@@ -3026,6 +3026,35 @@ pip install -r requirements.txt
 deactivate
 ```
 
+### uv (Fast Environment and Package Manager)
+
+`uv` is a fast Rust-based tool from Astral that can create virtual environments, install packages, resolve dependencies, and manage a `pyproject.toml` workflow. It complements the built-in `venv`: `uv venv` creates the environment, while `uv pip` installs into it without requiring activation.
+
+Install `uv` with the official installer or your system package manager, then use it like this:
+
+```bash
+# Install uv (choose one)
+curl -LsSf https://astral.sh/uv/install.sh | sh
+brew install uv                    # macOS alternative
+
+# Create and activate an environment
+uv venv .venv
+source .venv/bin/activate           # macOS/Linux
+# .venv\\Scripts\\activate          # Windows
+
+# Install packages into the environment
+uv pip install requests flask
+
+# Install an existing requirements file
+uv pip install -r requirements.txt
+
+# Resolve and lock declared dependencies from pyproject.toml
+uv lock
+uv sync
+```
+
+The important distinction is that `uv` can manage the complete workflow: `uv lock` records exact resolved versions in `uv.lock`, and `uv sync` makes the environment match that lock file. This makes a fresh checkout reproducible while keeping the human-edited dependency declarations in `pyproject.toml`.
+
 ### pip — Package Manager
 
 `pip install` fetches from PyPI. Pin versions in `requirements.txt` so teammates and servers install the same stack.
