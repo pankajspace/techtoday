@@ -1,5 +1,5 @@
 /* ==========================================================================
-   TechToday — AI Demos Stylesheet
+   TechToday — AI Projects Stylesheet
    Slick design system matching the main homepage courses:
    - Polished catalog page with glowing cards and clean masonry grid
    - Spacious, elegant course typography and layout
@@ -9,11 +9,15 @@
    ========================================================================== */
 
 /* --------------------------------------------------------------------------
-   1. Catalog Page Styles (ai-demos.html)
+   1. Catalog Page Styles (ai-projects.html)
    -------------------------------------------------------------------------- */
 
 header .nav {
     padding: 0.75rem 1.5rem;
+}
+
+.project-shell {
+    padding: 1.5rem 0 0.5rem;
 }
 
 .hero {
