@@ -23430,7 +23430,7 @@ When load factor exceeds the threshold, we perform rehashing:
 
 ### Questions
 
-1. Check if given element exists in Q queries | Hash Set **T(N + Q) avg, S(N)** | DAT (Direct Address Table) **T(N + M + Q), S(M)**
+1. Check if given element exists in Q queries | DAT (Direct Address Table) **T(N + M + Q), S(M)** | Hash Set **T(N + Q) avg, S(N)**
 
 ```text
 Given an array of size N and Q queries. In each query, an element is given. We have to check whether that element exists or not in the given array.
@@ -23444,41 +23444,46 @@ Queries:
 14 → true
 ```
 
+#### 1. DAT (Direct Address Table)
+
 ```python
-# Checks membership for a batch of queries against an input array using a hash set.
+# Checks membership for a batch of queries using a Direct Address Table (DAT).
 #
 # Algorithm Explanation:
-# 1. Pre-process (Hash): Convert `arr` into a Python `set` (`elements_set`), which
-#    is backed by a hash table. This takes O(N) average time.
-# 2. Query: For each value `q` in `queries`, test `q in elements_set` in O(1)
-#    average time instead of scanning `arr` linearly in O(N) per query.
+# 1. Find the range: get the maximum value in `arr` to size the table.
+# 2. Create the DAT: allocate a list of `max_val + 1` slots filled with 0.
+# 3. Mark: for every element x, set dat[x] = 1 (the value itself is the index).
+# 4. Query: q exists only if it is inside the table range and dat[q] == 1.
 #
-# Note: Unlike a Direct Access Table (array indexed by element value) which
-# requires non-negative integers and O(max_val) space, a Python `set` works for
-# any hashable values (including negative or very large integers) and uses space
-# proportional only to the number of distinct elements in `arr`.
-#
-# Parameters:
-#   arr (iterable): Collection of N elements to search within.
-#   queries (iterable): Collection of Q target values to check for membership.
-# Returns:
-#   list[bool]: Boolean list where each entry indicates whether the corresponding
-#               query value exists in `arr`.
-def check_elements_queries(arr, queries):
-    # Step 1: Build a hash set from `arr` for O(1) average-time membership lookups
-    elements_set = set(arr)
+# Note: Works only for non-negative integers, and wastes space when max_val is
+# much larger than the number of elements.
+def check_elements_dat(arr, queries):
+    # Step 1: Find the largest value (-1 if arr is empty, giving an empty table)
+    max_val = max(arr, default=-1)
 
-    # Step 2: Evaluate each query against `elements_set` and collect boolean results
-    return [q in elements_set for q in queries]
+    # Step 2: Create a table with indices 0..max_val, all marked absent
+    dat = [0] * (max_val + 1)
+
+    # Step 3: Mark each element as present at its own index
+    for x in arr:
+        dat[x] = 1
+
+    # Step 4: Answer each query with a direct index lookup.
+    # The range check avoids an IndexError for large q, and stops a negative q
+    # from wrapping around to the end of the Python list.
+    result = []
+    for q in queries:
+        result.append(0 <= q <= max_val and dat[q] == 1)
+    return result
 
 
 # Test Case:
-# - Input array: [1, 5, 3, 7, 2]
-# - Queries: 5 (present -> True), 4 (absent -> False), 2 (present -> True)
-print(check_elements_queries([1, 5, 3, 7, 2], [5, 4, 2]))  # [True, False, True]
+arr = [2, 4, 11, 15, 6, 8, 14, 9]
+queries = [4, 10, 17, 14]
+print(check_elements_dat(arr, queries))  # [True, False, False, True]
 
-# Time Complexity: O(N + Q) average - Constructs elements_set from arr in O(N) average time, then checks q in elements_set in O(1) average time across each of the Q queries (O(N * (N + Q)) worst-case hash collisions).
-# Space Complexity: O(N) auxiliary, O(N + Q) total - Stores up to N distinct elements in elements_set (O(N) auxiliary space), plus O(Q) output space for the returned boolean list.
+# Time Complexity: O(N + M + Q) - Finding max_val and marking elements take O(N), allocating the table takes O(M), and Q lookups take O(1) each.
+# Space Complexity: O(M) auxiliary - The table has M + 1 slots, where M = max(arr), plus O(Q) for the returned list.
 ```
 
 ```javascript
@@ -23565,6 +23570,64 @@ for (let i = 0; i < queries.length; i++) {
 
 // Time Complexity: O(N + M + Q) - Finding maxVal (M) and marking dat[x] = 1 take O(N), allocating new Array(maxVal + 1).fill(0) takes O(M), and answering Q queries via O(1) index lookup takes O(Q).
 // Space Complexity: O(M) - Allocates the Direct Access Table array dat of length M + 1, where M = max(arr).
+```
+
+#### 2. Hash Set
+
+```python
+# Checks membership for a batch of queries using a hash set.
+#
+# Algorithm Explanation:
+# 1. Pre-process: put every element of `arr` into a set (backed by a hash table).
+# 2. Query: test `q in elements_set`, which takes O(1) average time, instead of
+#    scanning `arr` in O(N) for every query.
+#
+# Note: Unlike a DAT, a set also handles negative and very large values, and its
+# space depends on the number of distinct elements, not on the maximum value.
+def check_elements_set(arr, queries):
+    # Step 1: Build a hash set from arr
+    elements_set = set(arr)
+
+    # Step 2: Look up each query in the set
+    return [q in elements_set for q in queries]
+
+
+# Test Case:
+arr = [2, 4, 11, 15, 6, 8, 14, 9]
+queries = [4, 10, 17, 14]
+print(check_elements_set(arr, queries))  # [True, False, False, True]
+
+# Time Complexity: O(N + Q) average - Building the set takes O(N) and each of the Q lookups takes O(1) on average (O(N) each in the worst case if all keys collide).
+# Space Complexity: O(N) auxiliary - The set stores up to N distinct elements, plus O(Q) for the returned list.
+```
+
+```javascript
+/*
+ * Checks membership for a batch of queries using a hash set.
+ *
+ * Algorithm Explanation:
+ * 1. Pre-process: put every element of `arr` into a Set (backed by a hash table).
+ * 2. Query: test elementsSet.has(q), which takes O(1) average time, instead of
+ *    scanning `arr` in O(N) for every query.
+ *
+ * Note: Unlike a DAT, a Set also handles negative and very large values, and its
+ * space depends on the number of distinct elements, not on the maximum value.
+ */
+function checkElementsSet(arr, queries) {
+    // Step 1: Build a hash set from arr
+    const elementsSet = new Set(arr);
+
+    // Step 2: Look up each query in the set
+    return queries.map((q) => elementsSet.has(q));
+}
+
+// Test Case:
+const arr = [2, 4, 11, 15, 6, 8, 14, 9];
+const queries = [4, 10, 17, 14];
+console.log(checkElementsSet(arr, queries)); // [ true, false, false, true ]
+
+// Time Complexity: O(N + Q) average - Building the Set takes O(N) and each of the Q lookups takes O(1) on average (O(N) each in the worst case if all keys collide).
+// Space Complexity: O(N) auxiliary - The Set stores up to N distinct elements, plus O(Q) for the returned array.
 ```
 
 > **Interactive animation:** `my-t44-q01`
