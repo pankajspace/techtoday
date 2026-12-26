@@ -23322,6 +23322,10 @@ test(tree4, 5, 0); // no path sums to 5
 
 ### Theory
 
+A **Direct Address Table (DAT)** is an array where each value is used directly as its own index. To store `5`, we set `dat[5] = 1`; to check whether `5` exists, we just read `dat[5]`. Both insert and search take `O(1)` time.
+
+The catch is that the table needs `max + 1` slots. For `[3, 1000000]`, we would allocate 1,000,001 slots to store just 2 values, and very large values may not fit in memory at all.
+
 To overcome the issues of DAT (specifically space wastage and size limits), we utilize the advantage of DAT but with a fixed-size table. This is **Hashing**.
 
 ### Concept:

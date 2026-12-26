@@ -27749,6 +27749,11 @@ test(tree4, 5, 0); // no path sums to 5
                             </div>
                         </div>
                         <div class="part-body" id="body-44-hashing-3-internal-implementation-problems-theory">
+                            <p>A <strong>Direct Address Table (DAT)</strong> is an array where each value is used directly as its own
+                                index. To store <code>5</code>, we set <code>dat[5] = 1</code>; to check whether <code>5</code> exists, we
+                                just read <code>dat[5]</code>. Both insert and search take <code>O(1)</code> time.</p>
+                            <p>The catch is that the table needs <code>max + 1</code> slots. For <code>[3, 1000000]</code>, we would
+                                allocate 1,000,001 slots to store just 2 values, and very large values may not fit in memory at all.</p>
                             <p>To overcome the issues of DAT (specifically space wastage and size limits), we utilize
                                 the advantage of DAT but with a fixed-size table. This is <strong>Hashing</strong>.</p>
                             <h4 id="44-hashing-3-internal-implementation-problems-concept" class="theory-subheading">
