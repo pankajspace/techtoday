@@ -22028,15 +22028,18 @@ console.log(nodeToRootPath(root, B)); // [40, 45, 30, 50]
 
 > **Interactive animation:** `my-t43-q03`
 
-4. Lowest Common Ancestor (LCA) in a Binary Search Tree (BST) | Path Tracing **T(N), S(H)** | Optimized BST LCA **T(H), S(1)**
+4. Lowest Common Ancestor (LCA) in a Binary Tree & BST (We are all connected / Earliest Common Ancestor) | Path Tracing **T(N), S(H)** | Optimized BST LCA **T(H), S(1)** | Post-Order DFS **T(N), S(H)**
 
 ```text
-Given a Binary Search Tree (BST) and two nodes B and C, find the Lowest Common Ancestor (LCA) of B and C in the BST.
+Given a Binary Tree (or Binary Search Tree) and two nodes B and C, find the Lowest Common Ancestor (LCA) / Earliest Common Ancestor of B and C.
 
-Approach:
-1. Calculate the node to root path for both B and C.
-2. Compare the paths to find the first uncommon node. The previous node to this uncommon node is the LCA.
-3. If either path is exhausted the previous node is the LCA.
+Variant ("We are all connected"):
+It is said that we all humans are related through some common ancestor at some point of time. Assume that a person can have 0, 1 or 2 children only. Given a Binary Tree A representing the family tree, discover the earliest common family member who connects two given people B and C.
+
+Approaches:
+1. Path Tracing (any Binary Tree): Calculate the node-to-root path for both B and C, then compare paths from the root downward until they diverge; the last matching node is the LCA.
+2. Optimized BST LCA (BST only): Walk down from the root using BST ordering until B and C split into different subtrees (or one equals the current node).
+3. Post-Order DFS — Single Pass LCA (any Binary Tree): Recurse left and right in one pass; the node where both subtrees return non-null is the LCA.
 ```
 
 #### 1. Path Tracing
@@ -22575,15 +22578,7 @@ test(bst, 10, 11, null); // both missing
 // Space Complexity: O(1) - Both exists and lowestCommonAncestorBST use iterative while loops with only constant pointer variables (current).
 ```
 
-> **Interactive animation:** `my-t43-q04`
-
-5. We are all connected / Lowest Common Ancestor in a Binary Tree / Earliest Common Ancestor **T(N), S(H)**
-
-```text
-It is said that we all humans are related through some common ancestor at some point of time.
-Assume that a person can have 0, 1 or 2 children only.
-Given the Binary tree A representing the family tree, discover the earliest common family member who connects two given people B and C in a family tree.
-```
+#### 3. Post-Order DFS (Single Pass LCA — Binary Tree)
 
 ```python
 # ==========================================
@@ -22678,164 +22673,86 @@ print(lowest_common_ancestor(root, n10, n90).val)  # Output: 50
 ```
 
 ```javascript
-/**
+/*
  * ==========================================
- * ALGORITHM EXPLANATION
+ * ALGORITHM EXPLANATION: Single-Pass Post-Order DFS LCA
  * ==========================================
- * 1. nodeToRootPath(root, B):
- * - Performs a DFS traversal to find 'B'.
- * - Builds an array representing the path from 'B' upwards to 'root'.
- * - Returns [B, Parent(B), ..., Root].
+ * Problem: Find the Lowest Common Ancestor (LCA) of two target nodes `p` and `q`
+ * in a general Binary Tree (no BST ordering assumed).
  *
- * 2. earliestCommonAncestor(root, B, C):
- * - Generates paths for both B and C.
- * - If either B or C is missing (empty path), returns null.
- * - Compares the two paths starting from the end (the Root).
- * - Since the paths are Node->Root, the end of the arrays are the Root.
- * - It iterates backwards (Root -> Child) until the paths diverge.
- * - The last common value seen is the LCA.
+ * Approach (Single-Pass Recursive Post-Order DFS):
+ * 1. Base case: If `root` is null, or `root` matches `p` or `q`, return `root`.
+ * 2. Recurse on `root.left` and `root.right` to search both subtrees.
+ * 3. Combine results:
+ *    - If BOTH `left` and `right` are non-null, `p` and `q` lie in different
+ *      subtrees, so `root` is their Lowest Common Ancestor.
+ *    - Otherwise, propagate whichever non-null node was found (or null if
+ *      neither target exists in this subtree).
  * ==========================================
  */
 
-/**
- * Given a binary tree and a target value B, returns an array of node-values
- * from B up to the root. If B is not found, returns an empty array.
- */
-function nodeToRootPath(root, B) {
-    // Initialize an empty array to store the path values if found
-    const path = [];
-
-    // Helper function to perform DFS traversal
-    function findPath(node, target) {
-        // Base case: if node is null, we've reached a leaf's child, return false
-        if (!node) return false;
-
-        // Found target: add it, and signal “found” up the call stack
-        // Logic: If this node is the target, start building the path
-        if (node.val === target) {
-            path.push(node.val);
-            return true;
-        }
-
-        // Search left subtree
-        // Logic: Recurse left. If target is found in left subtree,
-        // add current node to path (it is an ancestor) and return true.
-        if (findPath(node.left, target)) {
-            path.push(node.val);
-            return true;
-        }
-
-        // Search right subtree
-        // Logic: Recurse right. If target is found in right subtree,
-        // add current node to path and return true.
-        if (findPath(node.right, target)) {
-            path.push(node.val);
-            return true;
-        }
-
-        // Not found here
-        // Logic: Target exists in neither left nor right subtrees of this node
-        return false;
-    }
-
-    // Trigger the helper function starting from the root
-    findPath(root, B);
-
-    // Return the constructed path (e.g., [Target, Parent, ..., Root])
-    return path;
+function TreeNode(val, left = null, right = null) {
+    this.val = val;
+    this.left = left;
+    this.right = right;
 }
 
 /**
- * Finds the earliest common ancestor (by value) of B and C in the tree.
- * Returns the ancestor’s value, or null if either B or C is missing.
+ * Finds the Lowest Common Ancestor of nodes `p` and `q` in a general binary tree.
  *
- * @param {TreeNode|null} root – root of the family tree
- * @param {any} B – value of first person
- * @param {any} C – value of second person
- * @returns {any|null} – the LCA value or null
+ * @param {TreeNode|null} root
+ * @param {TreeNode} p
+ * @param {TreeNode} q
+ * @returns {TreeNode|null}
  */
-function earliestCommonAncestor(root, B, C) {
-    // 1) Get both node→root paths
-    const pathB = nodeToRootPath(root, B); // e.g. [B, …, root]
-    const pathC = nodeToRootPath(root, C);
-
-    // If either person isn’t in the tree, no common ancestor
-    // Check if either path array is empty, implying the node wasn't found
-    if (pathB.length === 0 || pathC.length === 0) {
-        return null;
+function lowestCommonAncestor(root, p, q) {
+    // Base case: reached null or matched one of the target nodes
+    if (!root || root === p || root === q) {
+        return root;
     }
 
-    // 2) Walk from the end (the root) backwards until they diverge
-    // Initialize pointers to the end of both arrays (location of Root)
-    let i = pathB.length - 1;
-    let j = pathC.length - 1;
-    let lca = null;
+    // Search left and right subtrees
+    const left = lowestCommonAncestor(root.left, p, q);
+    const right = lowestCommonAncestor(root.right, p, q);
 
-    // Loop as long as indices are valid and the values at those indices match
-    while (i >= 0 && j >= 0 && pathB[i] === pathC[j]) {
-        // As long as the values match, remember it as the current LCA
-        // Update LCA to the current matching node (moving downwards from Root)
-        lca = pathB[i];
-
-        // Move pointers inward (towards the specific nodes B and C)
-        i--;
-        j--;
+    // If both subtrees found a target, current node is the split point (LCA)
+    if (left && right) {
+        return root;
     }
 
-    // Return the last node that was common to both paths
-    return lca;
+    // Otherwise, bubble up the non-null match (or null if neither found)
+    return left || right;
 }
 
-//       50
-//      /  \
-//    30    80
-//   /  \   /  \
-//  10  45 60  90
-//      /   \
-//     40   65
+//        50
+//       /  \
+//     30    80
+//    /  \   / \
+//   10  45 60  90
+//       /   \
+//      40   65
+const n10 = new TreeNode(10);
+const n40 = new TreeNode(40);
+const n45 = new TreeNode(45, n40, null);
+const n30 = new TreeNode(30, n10, n45);
+const n65 = new TreeNode(65);
+const n60 = new TreeNode(60, null, n65);
+const n90 = new TreeNode(90);
+const n80 = new TreeNode(80, n60, n90);
+const familyRoot = new TreeNode(50, n30, n80);
 
-// Constructing the sample Binary Tree structure for testing
-const root = {
-    val: 50,
-    left: {
-        val: 30,
-        left: { val: 10, left: null, right: null },
-        right: {
-            val: 45,
-            left: { val: 40, left: null, right: null },
-            right: null
-        }
-    },
-    right: {
-        val: 80,
-        left: { val: 60, left: null, right: { val: 65, left: null, right: null } },
-        right: { val: 90, left: null, right: null }
-    }
-};
+console.log(lowestCommonAncestor(familyRoot, n10, n40).val); // Output: 30
+console.log(lowestCommonAncestor(familyRoot, n40, n65).val); // Output: 50
+console.log(lowestCommonAncestor(familyRoot, n60, n65).val); // Output: 60
+console.log(lowestCommonAncestor(familyRoot, n10, n90).val); // Output: 50
 
-// A helper to run a test
-function testLCA(B, C, expected) {
-    const got = earliestCommonAncestor(root, B, C);
-    console.log(
-        `LCA(${B}, ${C}) = ${got} ` +
-        (got === expected ? '✅' : `❌ (expected ${expected})`)
-    );
-}
-
-// Executing test cases
-testLCA(10, 40, 30);  // 10→30→50 and 40→45→30→50 ⇒ common path-up: [50,30], so LCA=30
-testLCA(40, 65, 50);  // paths meet first at the root 50
-testLCA(60, 65, 60);  // 65→60→80→50 and 60→80→50 ⇒ first common is 60
-testLCA(10, 90, 50);  // one on left-subtree, one on right-subtree
-testLCA(40, 999, null); // 999 not in tree
-
-// Time Complexity: O(N) - Runs two O(N) DFS traversals via nodeToRootPath to build pathB and pathC, then compares common ancestors backwards from the root in O(H) steps.
-// Space Complexity: O(H) - DFS recursion stack in findPath and the two node-to-root arrays (pathB, pathC) each use at most O(H) space (O(log N) balanced, O(N) skewed).
+// Time Complexity: O(N) - Single-pass post-order DFS visits each of the N nodes at most once with O(1) work per node.
+// Space Complexity: O(H) - Recursion call stack depth is bounded by tree height H (O(log N) balanced, O(N) skewed).
 ```
 
-> **Interactive animation:** `my-t43-q05`
+> **Interactive animation:** `my-t43-q04`
 
-6. Recover Binary Search Tree (BST) by Swapping Two Nodes | Recursive Inorder **T(N), S(H)** | Morris Traversal **T(N), S(1)**
+5. Recover Binary Search Tree (BST) by Swapping Two Nodes | Recursive Inorder **T(N), S(H)** | Morris Traversal **T(N), S(1)**
 
 ```text
 In a binary search tree (BST), the in-order traversal of the tree results in a sorted sequence. However, if two nodes in the tree are swapped by mistake, the BST property gets violated. The goal of this problem is to recover the tree by swapping the two misplaced nodes back to their correct positions, while maintaining the structure of the tree.
@@ -23141,7 +23058,7 @@ console.log('After :', inorderList(root)); // [1, 2, 3, 4]
 
 > **Interactive animation:** `my-t43-q06`
 
-7. Path Sum **T(N), S(H)**
+6. Path Sum **T(N), S(H)**
 
 ```text
 Given a binary tree and a sum, determine if the tree has a root-to-leaf path such that adding up all the values along the path equals the given sum.

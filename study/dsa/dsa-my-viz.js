@@ -24238,21 +24238,70 @@ window.DSA_VIZ_PLUGINS.push((api) => {
         },
     };
 
-    /* ---- my-t43-q04: Lowest Common Ancestor (LCA) in a BST ---- */
+    /* ---- my-t43-q04: Lowest Common Ancestor (LCA) in a Binary Tree & BST ---- */
     VIZ["my-t43-q04"] = {
-        title: "Lowest Common Ancestor in a BST (p = 3, q = 5)",
+        title: "Lowest Common Ancestor (LCA) — Binary Tree & BST",
         legend: [
             ["lg-act", "current / split node"],
-            ["lg-cmp", "traversed ancestor"],
-            ["lg-out", "pruned / mismatched"],
+            ["lg-cmp", "traversed ancestor / non-null return"],
+            ["lg-out", "pruned / mismatched / None"],
             ["lg-done", "LCA found"],
         ],
         options: [
             { value: "path", label: "1. Path Tracing O(H) Space" },
             { value: "bst", label: "2. Optimized BST Split O(1) Space" },
+            { value: "dfs", label: "3. Post-Order DFS Single-Pass (Binary Tree)" },
         ],
         build(option) {
             const mode = option || "path";
+            if (mode === "dfs") {
+                const btNodes = [
+                    { v: 3, x: 260, y: 34, l: 1, r: 2 },
+                    { v: 5, x: 145, y: 98, l: 3, r: 4 },
+                    { v: 1, x: 375, y: 98, l: 5, r: 6 },
+                    { v: 6, x: 85, y: 164, l: null, r: null },
+                    { v: 2, x: 205, y: 164, l: null, r: null },
+                    { v: 0, x: 315, y: 164, l: null, r: null },
+                    { v: 8, x: 435, y: 164, l: null, r: null },
+                ];
+                const btFrames = [];
+                const ret = {};
+
+                const snap = (actIdx, statesOverride, callNote, note) => {
+                    const states = { ...statesOverride };
+                    const subs = {};
+                    Object.entries(ret).forEach(([k, v]) => {
+                        subs[k] = `ret:${v}`;
+                    });
+                    if (actIdx !== null && !subs[actIdx]) subs[actIdx] = "visiting";
+                    btFrames.push({
+                        stage: stackHTML(
+                            treeSVG(btNodes, { w: 520, h: 208, states, subs }),
+                            rowHTML("DFS rule", chipsHTML([`targets: p = 6, q = 2`, callNote], { 0: "is-cmp", 1: "is-act" }))
+                        ),
+                        note,
+                    });
+                };
+
+                snap(0, { 0: "n-act" }, "lca(3, 6, 2)", "Post-order DFS searches for <code>p = 6</code> and <code>q = 2</code>. A node matching <code>p</code> or <code>q</code> returns itself immediately; a node receiving non-<code>None</code> from <em>both</em> children is the LCA.");
+                snap(1, { 0: "n-cmp", 1: "n-act" }, "descend 3 → 5 → 6", "From root <code>3</code>, recurse into left child <code>5</code>, which in turn recurses into <code>5.left = 6</code>.");
+                ret[3] = "6";
+                snap(3, { 0: "n-cmp", 1: "n-cmp", 3: "n-act" }, "node 6 == p → return 6", "Base case hit at <code>6</code>: <code>root == p</code>, so return <code>Node(6)</code> directly back to parent <code>5</code>.");
+                ret[4] = "2";
+                snap(4, { 0: "n-cmp", 1: "n-cmp", 3: "n-cmp", 4: "n-act" }, "node 2 == q → return 2", "Now <code>5</code> recurses into <code>5.right = 2</code>. Base case hit: <code>root == q</code>, so return <code>Node(2)</code>.");
+                ret[1] = "5";
+                snap(1, { 0: "n-cmp", 1: "n-done", 3: "n-cmp", 4: "n-cmp" }, "left=6 & right=2 → return 5!", "At <code>5</code>: <code>left = 6</code> and <code>right = 2</code> are BOTH non-<code>None</code>! Node <code>5</code> is the split point, so it returns <code>Node(5)</code> to root <code>3</code>.");
+                ret[5] = "None";
+                ret[6] = "None";
+                snap(2, { 0: "n-cmp", 1: "n-done", 2: "n-act", 3: "n-cmp", 4: "n-cmp", 5: "n-out", 6: "n-out" }, "search 3.right = 1", "Root <code>3</code> still checks <code>3.right = 1</code>. Leaves <code>0</code> and <code>8</code> match neither target, so both return <code>None</code>.");
+                ret[2] = "None";
+                snap(2, { 0: "n-cmp", 1: "n-done", 2: "n-out", 3: "n-cmp", 4: "n-cmp", 5: "n-out", 6: "n-out" }, "left=None, right=None → None", "At <code>1</code>: both subtrees returned <code>None</code>, so <code>1</code> returns <code>None</code> up to root <code>3</code>.");
+                ret[0] = "5";
+                snap(0, { 0: "n-act", 1: "n-done", 2: "n-out", 3: "n-cmp", 4: "n-cmp", 5: "n-out", 6: "n-out" }, "left=5, right=None → 5", "At root <code>3</code>: <code>left = Node(5)</code> and <code>right = None</code>. Propagate the single non-<code>None</code> result <code>Node(5)</code>!");
+                snap(null, { 0: "n-done", 1: "n-done", 2: "n-out", 3: "n-cmp", 4: "n-cmp", 5: "n-out", 6: "n-out" }, "Answer: Node(5)", "<b>Conclusion.</b> Earliest common ancestor is <code>5</code>. Single-pass post-order DFS visits every node at most once in <code>O(N)</code> time and <code>O(H)</code> call-stack space without storing root-to-node path arrays.");
+
+                return btFrames;
+            }
             const nodes = [
                 { v: 6, x: 270, y: 28, l: 1, r: 2 },
                 { v: 2, x: 150, y: 84, l: 3, r: 4 },
