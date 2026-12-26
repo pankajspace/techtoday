@@ -4146,6 +4146,32 @@ pre.is-collapsible-code.is-code-collapsed .copy-code {
     height: auto;
 }
 
+/* Phones: keep diagrams at full size so labels stay readable, and swipe inside the box */
+@media (max-width: 700px) {
+    .cs-diagram {
+        padding: 12px 10px;
+    }
+
+    .cs-diagram-title::after {
+        content: "Swipe to see it all \2192";
+        display: block;
+        margin-top: 4px;
+        color: var(--muted);
+        font-size: 11px;
+        font-weight: 400;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .cs-diagram-stage {
+        overscroll-behavior-x: contain;
+    }
+
+    .cs-diagram-stage svg {
+        max-width: none;
+    }
+}
+
 /* === UNIT TOC & COMPACT LAYOUT START === */
 /* Compact Page Layout & Sidebar Spacing (Maximise Content Area) */
 .study-layout {
