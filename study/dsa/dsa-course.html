@@ -205,6 +205,7 @@
                             </div>
 
                             <ol class="theory-ordered-list"><li><code>O(1)</code> <strong>constant</strong> — array index, hash lookup on average. Input size is irrelevant.</li><li><code>O(log n)</code> <strong>logarithmic</strong> — binary search, balanced trees. You halve the problem each step.</li><li><code>O(n)</code> <strong>linear</strong> — one pass over everything.</li><li><code>O(n log n)</code> <strong>linearithmic</strong> — the good sorts (merge sort, heap sort). In practice, close enough to linear.</li><li><code>O(n²)</code> <strong>quadratic</strong> — nested loops comparing every pair. Fine for thousands, painful beyond.</li><li><code>O(2ⁿ)</code> / <code>O(n!)</code> <strong>exponential / factorial</strong> — every subset, every permutation. Dies around <code>n = 30</code> and <code>n = 12</code> respectively.</li></ol>
+                <div class="cs-diagram" data-cs-diagram="dm78-complexity-growth"></div>
 
                             <div class="callout callout-tip">
                                 <p>A yardstick worth memorising: a machine does roughly <strong>10⁸ simple operations
@@ -318,6 +319,7 @@
                                     everyone from
                                     4 onward shuffles one place right. On a big array that is real work.</li>
                             </ul>
+                <div class="cs-diagram" data-cs-diagram="th-array-memory"></div>
 
                             <div class="ascii">index: 0 1 2 3 4
                                 [ 10 | 20 | 30 | 40 | 50 ] insert 25 at index 2
@@ -338,6 +340,7 @@
                                 <code>2n</code>. Spread over all of them that is <code>O(1)</code> each, which is what
                                 <strong>amortised</strong> means — a long run is fast, not that every single call is.
                             </p>
+                <div class="cs-diagram" data-cs-diagram="th-dynamic-array"></div>
                         </div>
                     </div>
                     <div class="part-section is-collapsed" id="2-arrays-questions">
@@ -746,6 +749,7 @@ System.out.println(Arrays.toString(Arrays.copyOf(data, k))); // [0, 1, 2, 3, 4]
                                     loop? Convert to a
                                     list of characters, edit, then join back once.</li>
                             </ul>
+                <div class="cs-diagram" data-cs-diagram="th-string-immutable"></div>
 
                             <div class="callout callout-tip">
                                 <p><strong>Characters are not bytes.</strong> JavaScript strings are UTF-16, so an emoji
@@ -1208,6 +1212,7 @@ System.out.println(firstUniqChar("loveleetcode")); // 2
                                     first and
                                     follow 99 pointers. There is no index arithmetic.</li>
                             </ul>
+                <div class="cs-diagram" data-cs-diagram="dm87-linked-list-ops"></div>
 
                             <h4 id="the-three-flavours" class="theory-subheading">The three flavours<a class="headerlink"
                                     href="#the-three-flavours" title="Permanent link">#</a></h4>
@@ -1223,6 +1228,7 @@ System.out.println(firstUniqChar("loveleetcode")); // 2
                                     <em>repeat mode</em> in a music player, or a round-robin scheduler.
                                 </li>
                             </ol>
+                <div class="cs-diagram" data-cs-diagram="th-doubly-list"></div>
                         </div>
                     </div>
                     <div class="part-section is-collapsed" id="4-linked-lists-questions">
@@ -1693,6 +1699,7 @@ System.out.println(hasCycle(head));         // true
                                 </li>
                                 <li>Depth-first search, and checking balanced brackets.</li>
                             </ol>
+                <div class="cs-diagram" data-cs-diagram="th-stack-lifo"></div>
                         </div>
                     </div>
                     <div class="part-section is-collapsed" id="5-stacks-questions">
@@ -2014,6 +2021,7 @@ System.out.println(removeDuplicates("abbaca")); // "ca"
                             <p>A queue is fairness. Data enters at the back (<strong>enqueue</strong>) and leaves from
                                 the front
                                 (<strong>dequeue</strong>).</p>
+                <div class="cs-diagram" data-cs-diagram="dm88-queue-linked-list"></div>
 
                             <div class="analogy">
                                 <span class="analogy-icon">🎟️</span>
@@ -2047,6 +2055,7 @@ System.out.println(removeDuplicates("abbaca")); // "ca"
                                     arrived an hour earlier. Usually built on a <em>heap</em> (below).
                                 </li>
                             </ol>
+                <div class="cs-diagram" data-cs-diagram="th-queue-variants"></div>
 
                             <div class="callout callout-warn">
                                 <p>In JavaScript, never use <code>array.shift()</code> as a queue. It re-indexes the
@@ -2064,6 +2073,7 @@ System.out.println(removeDuplicates("abbaca")); // "ca"
                                     the smallest item right now?</em> — and deliberately keeps everything else unsorted,
                                 which is why
                                 it is cheaper than a full tree. It needs no pointers at all: store the tree in a plain <code>O(n)</code>-space array where the children of index <code>i</code> live at <code>2i+1</code> and <code>2i+2</code>. Peeking at the top takes <code>O(1)</code>, pushing or popping sifts along the tree height in <code>O(log n)</code>, and building a heap bottom-up from <code>n</code> items takes <code>O(n)</code>.</p>
+                <div class="cs-diagram" data-cs-diagram="dm31-minheap-tree"></div>
 
                             <div class="viz" data-viz="heap"></div>
 
@@ -2725,6 +2735,7 @@ System.out.println(counter.ping(1) + " " + counter.ping(100) + " " +
                                 that turns a key
                                 into a slot number.
                             </p>
+                <div class="cs-diagram" data-cs-diagram="dm81-hashset-lookup"></div>
 
                             <div class="analogy">
                                 <span class="analogy-icon">📱</span>
@@ -3156,6 +3167,7 @@ System.out.println(Arrays.toString(intersection(new int[]{1, 2, 2, 1}, new int[]
                                 <strong>leaves</strong>, which are
                                 nodes with no children of their own.
                             </p>
+                <div class="cs-diagram" data-cs-diagram="th-tree-anatomy"></div>
 
                             <div class="analogy">
                                 <span class="analogy-icon">👴</span>
@@ -3174,6 +3186,7 @@ System.out.println(Arrays.toString(intersection(new int[]{1, 2, 2, 1}, new int[]
                             <p>A <strong>BST</strong> adds one rule: every value in the left subtree is smaller than its
                                 parent, every
                                 value on the right is larger. That single invariant turns a walk into a search — at each node you throw away an entire subtree without looking at it. Search, insertion, and deletion each follow a single root-to-leaf path in <code>O(h)</code> time (<code>O(log n)</code> balanced, <code>O(n)</code> skewed), using <code>O(1)</code> auxiliary space iteratively or <code>O(h)</code> call-stack space recursively.</p>
+                <div class="cs-diagram" data-cs-diagram="th-bst-search"></div>
 
                             <div class="viz" data-viz="bst-search"></div>
 
@@ -3426,6 +3439,7 @@ System.out.println(tree.inOrder());         // [1, 4, 6, 7, 8, 10, 13, 14]
                                 pointer rearrangement that pulls one node up and pushes another down while preserving
                                 the ordering.
                                 The result is a guaranteed <code>O(log n)</code> height instead of a hopeful one, keeping search, insertion, and deletion at <code>O(log n)</code> worst-case time (<code>O(log n)</code> call-stack space when recursive).</p>
+                <div class="cs-diagram" data-cs-diagram="th-avl-rotation"></div>
 
                             <figure class="figure">
                                 <svg viewBox="0 0 620 220" width="620" role="img"
@@ -3689,6 +3703,7 @@ System.out.println(root.value + " " + root.height); // 20 3 (height 3 instead of
                                 travel the same
                                 <code>c → a</code> edges before splitting. Lookup and insertion take <code>O(L)</code> time for a word or prefix of length <code>L</code> (independent of how many words are stored), using <code>O(1)</code> auxiliary space for queries, <code>O(L)</code> new nodes per insert, and <code>O(total characters)</code> worst-case storage across all inserted words.
                             </p>
+                <div class="cs-diagram" data-cs-diagram="th-trie"></div>
 
                             <div class="viz" data-viz="trie"></div>
 
@@ -3916,6 +3931,7 @@ System.out.println(trie.autocomplete("car", 10)); // [car, card, care]
                                 in <em>when</em> the node itself is visited relative to its children — a one-line change
                                 with completely
                                 different uses. In-order on a BST comes out perfectly sorted. All three recursive depth-first traversals run in <code>O(n)</code> time and <code>O(h)</code> auxiliary call-stack space (<code>O(n)</code> total space when collecting all <code>n</code> values into an output list).</p>
+                <div class="cs-diagram" data-cs-diagram="th-tree-orders"></div>
 
                             <h4>In-order traversal (Left &rarr; Root &rarr; Right)</h4>
                             <p>Visits the left subtree, then the root, then the right subtree. Produces sorted order on
@@ -4561,6 +4577,7 @@ System.out.println(levelOrder(tree));   // [[3], [9, 20], [15, 7]]
                                         circles.</em>
                                 </li>
                             </ol>
+                <div class="cs-diagram" data-cs-diagram="dm65-graph-repr-1"></div>
 
                             <h4 id="graph-traversals" class="theory-subheading"><span id="graph-traversal-and-shortest-paths"></span><span
                                     id="8-graph-traversal-and-shortest-paths"></span><span
@@ -4585,6 +4602,7 @@ System.out.println(levelOrder(tree));   // [[3], [9, 20], [15, 7]]
                                     paths on
                                     unweighted graphs.</li>
                             </ul>
+                <div class="cs-diagram" data-cs-diagram="th-bfs-dfs"></div>
 
                             <div class="analogy">
                                 <span class="analogy-icon">💧</span>
@@ -4616,6 +4634,7 @@ System.out.println(levelOrder(tree));   // [[3], [9, 20], [15, 7]]
                                 the recorded
                                 cost is lowered. With a binary min-heap and lazy deletion, Dijkstra runs in <code>O((V + E) log V)</code> time (on simple graphs) and uses <code>O(V + E)</code> auxiliary space (<code>O(V)</code> for distance/visited maps plus up to <code>O(E)</code> queued heap entries). This is what powers Google Maps.
                             </p>
+                <div class="cs-diagram" data-cs-diagram="th-relaxation"></div>
 
                             <div class="viz" data-viz="dijkstra"></div>
 
@@ -5455,6 +5474,7 @@ System.out.println(dfsIterative(treeNet, "A")); // [A, B, D, E, C, F]
                         </div>
                         <div class="part-body" id="body-10-searching-theory">
                             <ol class="theory-ordered-list"><li><strong>Linear search</strong> — <code>O(n)</code> time, <code>O(1)</code> auxiliary space. Check every item one by one with a single loop index. Slow, but it is the only option on unsorted data.</li><li><strong>Binary search</strong> — <code>O(log n)</code> time, <code>O(1)</code> auxiliary space iteratively (<code>O(log n)</code> call-stack space if written recursively). Requires <strong>sorted</strong> data: open in the middle, decide whether the target is left or right, throw the other half away, and repeat.</li></ol>
+                <div class="cs-diagram" data-cs-diagram="dm86-binary-search-halving"></div>
 
                             <div class="analogy">
                                 <span class="analogy-icon">📖</span>
@@ -5864,6 +5884,7 @@ System.out.println(firstBadVersion(6, isBad)); // 4
                                 with the
                                 trade-offs on display. Below, each algorithm is animated step by step alongside its core
                                 mechanism.</p>
+                <div class="cs-diagram" data-cs-diagram="th-simple-sorts"></div>
 
                             <h4>1. Bubble sort</h4>
                             <p>Compare adjacent elements and swap them if they are out of order, repeating until the array is sorted. After pass <code>k</code>, the largest <code>k</code> values are parked at the end. <code>O(n²)</code> worst/average time, <code>O(n)</code> best-case time on already-sorted data (via early exit when a pass makes zero swaps), and <code>O(1)</code> auxiliary space (in-place, stable).
@@ -6093,6 +6114,7 @@ System.out.println(Arrays.toString(nums));  // [5, 12, 29, 38, 47]
                                 in linear time using two pointers. Guaranteed <code class="big-o o-ok">O(n log n)</code>
                                 in all cases,
                                 stable, but requires <code class="big-o o-warn">O(n)</code> auxiliary space.</p>
+                <div class="cs-diagram" data-cs-diagram="dm84-merge-sort-levels"></div>
                             <div class="viz" data-viz="sorting" data-option="merge"></div>
 
                             <div class="code-tabs" data-label="Merge sort">
@@ -6174,6 +6196,7 @@ System.out.println(Arrays.toString(sorted)); // [5, 12, 29, 38, 47]
 
                             <h4>5. Quicksort</h4>
                             <p>Pick a pivot element, partition smaller elements to its left and larger elements to its right, and recurse on each side. <code>O(n log n)</code> average time and <code>O(n²)</code> worst-case time. In-place two-pointer partitioning (shown in Java below) uses <code>O(log n)</code> average (<code>O(n)</code> worst-case) recursion-stack space with excellent cache performance, whereas functional list-filtering versions (shown in Python and JavaScript for readability) allocate new subarrays using <code>O(n)</code> average (<code>O(n²)</code> worst-case) extra space.</p>
+                <div class="cs-diagram" data-cs-diagram="th-quick-partition"></div>
                             <div class="viz" data-viz="sorting" data-option="quick"></div>
 
                             <div class="code-tabs" data-label="Quicksort">
@@ -6249,6 +6272,7 @@ System.out.println(Arrays.toString(nums));  // [5, 12, 29, 38, 47]
                                 the root to the
                                 end and sift down. Guaranteed <code class="big-o o-ok">O(n log n)</code> time and <code
                                     class="big-o o-great">O(1)</code> auxiliary space, but not stable.</p>
+                <div class="cs-diagram" data-cs-diagram="th-heap-sort"></div>
                             <div class="viz" data-viz="sorting" data-option="heap"></div>
 
                             <div class="code-tabs" data-label="Heapsort">
@@ -6671,6 +6695,8 @@ System.out.println(Arrays.toString(sortedSquares(new int[]{-4, -1, 0, 3, 10})));
                         <div class="part-body" id="body-10-greedy-theory">
                             <p><strong>Philosophy:</strong> take the best option available <em>right now</em> and never
                                 look back.</p>
+                <div class="cs-diagram" data-cs-diagram="th-philosophies"></div>
+                <div class="cs-diagram" data-cs-diagram="th-greedy-trap"></div>
 
                             <div class="analogy">
                                 <span class="analogy-icon">💵</span>
@@ -7023,6 +7049,7 @@ System.out.println(lemonadeChange(new int[]{5, 5, 10, 10, 20})); // false
                                     input.</li>
                                 <li><strong>Progress</strong> — every path must move toward the base case.</li>
                             </ol>
+                <div class="cs-diagram" data-cs-diagram="dm84-merge-sort-levels"></div>
 
                             <div class="callout callout-warn">
                                 <p>Miss the base case, or fail to shrink the input, and the recursion never stops. Each
@@ -7374,6 +7401,7 @@ System.out.println(mySqrt(16));             // 4
                         <div class="part-body" id="body-10-dynamic-programming-theory">
                             <p><strong>Philosophy:</strong> those who do not remember the past are condemned to
                                 recompute it.</p>
+                <div class="cs-diagram" data-cs-diagram="dm92-topdown-vs-bottomup"></div>
 
                             <div class="analogy">
                                 <span class="analogy-icon">📔</span>
@@ -7859,6 +7887,7 @@ System.out.println(minCostClimbingStairs(new int[]{1, 100, 1, 1, 1, 100, 1, 1, 1
                             <p><strong>Philosophy:</strong> try a path; on hitting a dead end, step back to the last
                                 junction and try a
                                 different one.</p>
+                <div class="cs-diagram" data-cs-diagram="th-take-skip"></div>
 
                             <div class="analogy">
                                 <span class="analogy-icon">🧩</span>
@@ -8571,6 +8600,7 @@ System.out.println(subsetXORSum(new int[]{5, 1, 6})); // 28
                                 here is
                                 universally "best".
                             </p>
+                <div class="cs-diagram" data-cs-diagram="th-solve-steps"></div>
 
                             <p>The material is arranged so that each section only depends on the ones before it.
                                 Complexity analysis
@@ -8763,6 +8793,8 @@ for (const ch of "mississippi") freq.set(ch, (freq.get(ch) ?? 0) + 1);
                                 matter how
                                 cleverly the loop body is optimised.
                             </p>
+                <div class="cs-diagram" data-cs-diagram="dm78-complexity-growth"></div>
+                <div class="cs-diagram" data-cs-diagram="th-loop-counting"></div>
 
                             <h3 id="the-notations">The three notations<a class="headerlink" href="#the-notations"
                                     title="Permanent link">#</a></h3>
@@ -9082,6 +9114,7 @@ function sumPairsOnce(nums) {             // the O(n^2) -&gt; O(n) rewrite
                                 time. Everything
                                 else — objects, lists, trees, graphs — is a convention layered on top of that flat
                                 array.</p>
+                <div class="cs-diagram" data-cs-diagram="th-memory-stack-heap"></div>
 
                             <figure class="figure">
                                 <svg viewBox="0 0 640 240" width="640" role="img"
@@ -9346,6 +9379,8 @@ console.log(depth());               // ~10,000-15,000 depending on engine
                                 fact gives you <code>O(1)</code> random access and is the reason arrays are the default
                                 container in
                                 every language.</p>
+                <div class="cs-diagram" data-cs-diagram="th-cache-locality"></div>
+                <div class="cs-diagram" data-cs-diagram="th-dynamic-array"></div>
 
                             <div class="analogy">
                                 <span class="analogy-icon">🎬</span>
@@ -9815,6 +9850,7 @@ console.log(maxProfit([7, 6, 4, 3, 1]));      // 0 - never profitable
                                 <li><b>Naive search</b> <code class="big-o o-bad">O(n·m)</code></li>
                                 <li><b>Immutable</b> in both languages</li>
                             </ul>
+                <div class="cs-diagram" data-cs-diagram="th-palindrome"></div>
 
                             <div class="callout callout-interview">
                                 <p>When a string problem mentions <em>lowercase English letters</em>, you can replace
@@ -10172,6 +10208,7 @@ console.log(longestCommonPrefix(["dog", "racecar"]));             // ""
                                 candidate per step instead of testing every pair. An <code>O(n²)</code> double loop
                                 collapses into a
                                 single <code>O(n)</code> pass with no extra memory.</p>
+                <div class="cs-diagram" data-cs-diagram="th-two-pointers"></div>
 
                             <div class="viz" data-viz="two-pointers"></div>
 
@@ -10498,6 +10535,8 @@ console.log(maxArea([1, 8, 6, 2, 5, 4, 8, 3, 7]));   // 49
                                 entering on the right, subtract the element leaving on the left. Recomputation of
                                 <code>O(k)</code> per
                                 window becomes <code>O(1)</code>, and the whole scan becomes linear.</p>
+                <div class="cs-diagram" data-cs-diagram="th-fixed-window"></div>
+                <div class="cs-diagram" data-cs-diagram="th-variable-window"></div>
 
                             <div class="viz" data-viz="sliding-window"></div>
 
@@ -10848,6 +10887,8 @@ console.log(minSubArrayLen(11, [1, 1, 1, 1]));        // 0
                                 design:
                                 <strong>pay once up front to make the repeated operation cheap.</strong>
                             </p>
+                <div class="cs-diagram" data-cs-diagram="th-prefix-sum"></div>
+                <div class="cs-diagram" data-cs-diagram="th-difference-array"></div>
 
                             <div class="ascii">nums = [ 3, 1, 4, 1, 5, 9, 2 ]
                                 prefix = [0, 3, 4, 8, 9, 14, 23, 25] prefix[i] = sum of first i values
@@ -11258,6 +11299,8 @@ console.log(applyRanges(5, [[0, 2, 10], [1, 4, 20], [3, 3, 5]]));
                                 is the entire idea; everything else is damage control for the fact that two different
                                 keys can land in
                                 the same bucket.</p>
+                <div class="cs-diagram" data-cs-diagram="dm26-hashing-collisions"></div>
+                <div class="cs-diagram" data-cs-diagram="dm27-hash-chaining"></div>
 
                             <div class="analogy">
                                 <span class="analogy-icon">📱</span>
@@ -11795,6 +11838,8 @@ console.log(longestConsecutive([100, 4, 200, 1, 3, 2]));   // 4
                                 live anywhere in memory. You lose <code>O(1)</code> indexing and cache locality; you
                                 gain the ability to
                                 splice elements in and out without moving anything else.</p>
+                <div class="cs-diagram" data-cs-diagram="th-reverse-list"></div>
+                <div class="cs-diagram" data-cs-diagram="th-cycle-start"></div>
 
                             <div class="analogy">
                                 <span class="analogy-icon">🗺️</span>
@@ -12245,6 +12290,8 @@ console.log(cache.get(2));            // -1
                                 closed. Function calls, brackets, HTML tags, undo history, and depth-first search are
                                 all nesting
                                 problems, which is why the stack appears everywhere.</p>
+                <div class="cs-diagram" data-cs-diagram="th-parentheses"></div>
+                <div class="cs-diagram" data-cs-diagram="th-monotonic-stack"></div>
 
                             <div class="analogy">
                                 <span class="analogy-icon">🍽️</span>
@@ -12587,6 +12634,7 @@ console.log(s.getMin());                // 2
                                 breadth-first search. Because BFS explores in arrival order, it visits nodes in order of
                                 distance from
                                 the source, which is why it finds shortest paths in unweighted graphs.</p>
+                <div class="cs-diagram" data-cs-diagram="th-monotonic-deque"></div>
 
                             <div class="analogy">
                                 <span class="analogy-icon">🎟️</span>
@@ -12633,6 +12681,7 @@ console.log(s.getMin());                // 2
                                 <code>(index + 1) %
                     capacity</code> — giving genuinely constant memory. This is what audio buffers, network packet
                                 queues and streaming windows are built on.</p>
+                <div class="cs-diagram" data-cs-diagram="th-circular-queue"></div>
 
                             <div class="ascii">capacity 6, head=4, tail=1, size=3 (tail is the next free slot)
 
@@ -13087,6 +13136,7 @@ console.log(orangesRotting([[2, 1, 1], [1, 1, 0], [0, 1, 1]]));   // 4
                                     recursion
                                     and a stack overflow.</li>
                             </ol>
+                <div class="cs-diagram" data-cs-diagram="dm12-fact5-chain"></div>
 
                             <div class="viz" data-viz="recursion"></div>
 
@@ -13518,6 +13568,8 @@ function reverseRecursive(node) {       // O(n) time, O(n) STACK
                                 with the trade-offs laid bare. Each algorithm is animated step by step alongside its
                                 implementation
                                 below.</p>
+                <div class="cs-diagram" data-cs-diagram="dm83-count-sort"></div>
+                <div class="cs-diagram" data-cs-diagram="dm85-comparator-sign"></div>
 
                             <h3 id="the-three-properties">The three properties that matter<a class="headerlink"
                                     href="#the-three-properties" title="Permanent link">#</a></h3>
@@ -14457,6 +14509,8 @@ console.log(largestNumber([0, 0]));              // "0"
                                 one given two hours; the bug that shipped in Java's standard library for nine years was
                                 an integer
                                 overflow in <code>(lo + hi) / 2</code>.</p>
+                <div class="cs-diagram" data-cs-diagram="th-first-true"></div>
+                <div class="cs-diagram" data-cs-diagram="th-search-answer"></div>
 
                             <div class="viz" data-viz="binary-search"></div>
 
@@ -14867,6 +14921,8 @@ console.log(searchRotated([4, 5, 6, 7, 0, 1, 2], 3));   // -1
                                 path between any
                                 two nodes, which is what makes recursion on trees so clean — no cycle detection is
                                 needed.</p>
+                <div class="cs-diagram" data-cs-diagram="th-tree-types"></div>
+                <div class="cs-diagram" data-cs-diagram="th-tree-answers-up"></div>
 
                             <div class="analogy">
                                 <span class="analogy-icon">👴</span>
@@ -15498,6 +15554,8 @@ function lowestCommonAncestor(root, p, q) {   // O(n) time, O(h) stack
                                 values in the right subtree are larger. That invariant turns a tree walk into a binary
                                 search — at each
                                 node you discard an entire subtree.</p>
+                <div class="cs-diagram" data-cs-diagram="dm18-bst-valid-vs-invalid"></div>
+                <div class="cs-diagram" data-cs-diagram="dm19-bst-delete-3cases"></div>
 
                             <div class="viz" data-viz="bst-search"></div>
 
@@ -15929,6 +15987,7 @@ function lcaBST(root, p, q) {           // O(h) time, O(1) space
                                 binary trees is the <strong>rotation</strong>: a constant-time pointer rearrangement
                                 that reduces height
                                 on one side while preserving the BST ordering.</p>
+                <div class="cs-diagram" data-cs-diagram="th-btree"></div>
 
                             <figure class="figure">
                                 <svg viewBox="0 0 620 220" width="620" role="img"
@@ -16585,6 +16644,8 @@ function treeToDoublyList(root) {       // O(n) time, O(h) stack, no allocation
                                 A <strong>priority queue</strong> is the abstract idea; a <strong>binary heap</strong>
                                 is the usual
                                 implementation.</p>
+                <div class="cs-diagram" data-cs-diagram="dm31-minheap-tree"></div>
+                <div class="cs-diagram" data-cs-diagram="th-topk-heap"></div>
 
                             <p>The elegant part is that a heap needs no pointers at all. Store the complete binary tree
                                 level by level
@@ -17043,6 +17104,7 @@ function kClosest(points, k) {          // O(n log k) time, O(k) space
                                 Everything below a node shares that node's prefix, which makes the operations a hash map
                                 cannot do —
                                 autocomplete, prefix counting, longest common prefix — trivially cheap.</p>
+                <div class="cs-diagram" data-cs-diagram="th-trie"></div>
 
                             <p>The headline property is that lookup time depends on the <strong>length of the
                                     key</strong>, not on how
@@ -17660,6 +17722,7 @@ console.log(tm.keysWithPrefix("z"));           // []
                                 their
                                 representatives are identical.
                             </p>
+                <div class="cs-diagram" data-cs-diagram="th-dsu"></div>
 
                             <p>Two optimisations turn a potentially <code>O(n)</code> structure into an effectively
                                 constant one.
@@ -18003,6 +18066,7 @@ console.log(findRedundantConnection([[1, 2], [1, 3], [2, 3]]));   // [2, 3]
                                 Learning to <em>see</em> a problem as a graph is more than half the battle; once you do,
                                 four or five
                                 standard algorithms cover almost everything.</p>
+                <div class="cs-diagram" data-cs-diagram="dm65-graph-repr-1"></div>
 
                             <h3 id="graph-vocabulary">Vocabulary you need<a class="headerlink" href="#graph-vocabulary"
                                     title="Permanent link">#</a></h3>
@@ -18538,6 +18602,8 @@ function solveSurrounded(board) {       // O(rows * cols)
                                 completely. Both visit every reachable vertex once and every edge once, so both are
                                 <code>O(V + E)</code>.
                             </p>
+                <div class="cs-diagram" data-cs-diagram="th-bfs-dfs"></div>
+                <div class="cs-diagram" data-cs-diagram="th-grid-flood"></div>
 
                             <div class="analogy">
                                 <span class="analogy-icon">💧</span>
@@ -19410,6 +19476,8 @@ console.log(minutesToRotAll([[2, 1, 1], [1, 1, 0], [0, 1, 1]]));   // 4
                                 prerequisites,
                                 spreadsheet recalculation, package installation, and job scheduling are all topological
                                 sorts.</p>
+                <div class="cs-diagram" data-cs-diagram="dm76-topo-dag-5"></div>
+                <div class="cs-diagram" data-cs-diagram="th-cycle-states"></div>
 
                             <p>Such an order exists <strong>if and only if the graph has no cycle</strong>. A cycle
                                 means a circular
@@ -19844,6 +19912,8 @@ console.log(alienOrder(["wrt", "wrf", "er", "ett", "rftt"]));   // "wertf"
                             <p>Every shortest-path algorithm is built from one primitive: <strong>relaxation</strong>.
                                 If the currently
                                 known distance to <code>v</code> is worse than going via <code>u</code>, improve it:</p>
+                <div class="cs-diagram" data-cs-diagram="th-shortest-chooser"></div>
+                <div class="cs-diagram" data-cs-diagram="dm74-dijkstra-cities"></div>
 
                             <div class="ascii">if dist[u] + weight(u, v) &lt; dist[v]:
                                 dist[v] = dist[u] + weight(u, v)
@@ -20280,6 +20350,7 @@ console.log(networkDelayTime([[1,2,1]], 2, 2));                   // -1
                             </p>
 
                             <ol class="theory-ordered-list"><li><strong>Kruskal</strong> — sort all edges by weight (<code>O(E log E)</code> time, <code>O(V + E)</code> space), then add each one unless it would create a cycle. Union-Find is the cycle test, which is precisely why the two topics sit next to each other. Great on sparse graphs or when edges are already given as a list.</li><li><strong>Prim</strong> — grow a single tree from an arbitrary vertex, always adding the cheapest edge that reaches a new vertex (<code>O(E log V)</code> time with a binary heap and <code>O(V + E)</code> lazy-heap space, or <code>O(V²)</code> time and <code>O(V)</code> space scanning a min-edge array without a heap). Structurally identical to Dijkstra with a different relaxation rule, and better on dense graphs (<code>E ≈ V²</code>) where <code>O(V²)</code> unheaped Prim avoids materialising and sorting <code>O(V²)</code> edges in <code>O(V² log V)</code>.</li></ol>
+                <div class="cs-diagram" data-cs-diagram="dm73-mst-8node"></div>
                         </div>
                     </div>
                     <div class="part-section is-collapsed" id="39-minimum-spanning-trees-questions">
@@ -20631,6 +20702,8 @@ console.log(minCostToSupplyWater(3, [1, 2, 2], [[1, 2, 1], [2, 3, 1]]));   // 3
                                     is the same
                                     problem on a smaller input.</li>
                             </ol>
+                <div class="cs-diagram" data-cs-diagram="th-greedy-trap"></div>
+                <div class="cs-diagram" data-cs-diagram="dm43-activity-selection"></div>
 
                             <div class="callout callout-warn">
                                 <p><strong>The classic counterexample.</strong> Making change for 30 with coins {25, 10,
@@ -20886,6 +20959,7 @@ console.log(minPlatforms([900, 940, 950], [910, 1200, 1120]));   // 2
                                 answers. The subproblems being <em>independent</em> is what distinguishes this from
                                 dynamic programming,
                                 where subproblems overlap and are therefore cached.</p>
+                <div class="cs-diagram" data-cs-diagram="th-quick-partition"></div>
                         </div>
                     </div>
                     <div class="part-section is-collapsed" id="41-divide-and-conquer-questions">
@@ -21170,6 +21244,8 @@ console.log(countInversions([2, 4, 1, 3, 5]));      // 3
                                 branch the moment it cannot possibly work, and undo the last decision before trying the
                                 next one. It is
                                 DFS over a tree of decisions.</p>
+                <div class="cs-diagram" data-cs-diagram="th-choose-explore"></div>
+                <div class="cs-diagram" data-cs-diagram="th-nqueens"></div>
 
                             <p>The pattern is always the same three lines, and recognising it makes subsets,
                                 permutations,
@@ -21542,6 +21618,8 @@ console.log(solveNQueens(8));                 // 92
                                 is. The reputation for difficulty comes from the modelling step — deciding what a
                                 "state" is — not from
                                 the technique.</p>
+                <div class="cs-diagram" data-cs-diagram="th-dp-steps"></div>
+                <div class="cs-diagram" data-cs-diagram="th-subset-sum"></div>
 
                             <div class="analogy">
                                 <span class="analogy-icon">📔</span>
@@ -22097,6 +22175,8 @@ console.log(knapsack([1, 3, 4, 2], [15, 20, 30, 18], 6));  // 63
                                 bitmask <em>is</em> a set: 32 boolean flags in a single integer, with union,
                                 intersection and membership
                                 as single CPU instructions. That is what makes subset-DP feasible.</p>
+                <div class="cs-diagram" data-cs-diagram="th-bit-tricks"></div>
+                <div class="cs-diagram" data-cs-diagram="th-bitmask-subsets"></div>
 
                             <div class="viz" data-viz="bits"></div>
 
@@ -22454,6 +22534,8 @@ console.log(countBits(8));      // [0, 1, 1, 2, 1, 2, 2, 3, 1]
                                 <li><b>Sieve</b> <code class="big-o o-good">O(n log log n)</code> time, <code class="big-o o-good">O(n)</code> space</li>
                                 <li><b>Modular power</b> <code class="big-o o-great">O(log e)</code> time, <code class="big-o o-great">O(1)</code> space</li>
                             </ul>
+                <div class="cs-diagram" data-cs-diagram="th-gcd"></div>
+                <div class="cs-diagram" data-cs-diagram="th-sieve"></div>
 
                             <div class="callout callout-warn">
                                 <p>JavaScript numbers are IEEE-754 doubles: integers above <code>2⁵³ − 1</code>
@@ -22764,6 +22846,7 @@ console.log(modPow(2, 100, 1000000007).toString()); // 976371285
                                 <em>both</em> fast queries
                                 and fast updates, you need a tree.
                             </p>
+                <div class="cs-diagram" data-cs-diagram="th-segment-tree"></div>
 
                             <h3 id="fenwick-tree">Fenwick tree (binary indexed tree)<a class="headerlink"
                                     href="#fenwick-tree" title="Permanent link">#</a></h3>
@@ -22775,6 +22858,7 @@ console.log(modPow(2, 100, 1000000007).toString()); // 976371285
                                 tile the
                                 prefix.
                             </p>
+                <div class="cs-diagram" data-cs-diagram="th-fenwick"></div>
 
                             <div class="ascii">index: 1 2 3 4 5 6 7 8
                                 covers: [1] [1-2] [3] [1-4] [5] [5-6] [7] [1-8]
@@ -23150,6 +23234,7 @@ console.log(arr.sumRange(0, 2));    // 8
                                 right amount instead
                                 of by one, so the text pointer never moves backwards. Total time <code>O(n + m)</code>.
                             </p>
+                <div class="cs-diagram" data-cs-diagram="th-kmp"></div>
 
                             <div class="ascii">pattern: A B A B C
                                 LPS: 0 0 1 2 0 lps[i] = longest proper prefix of pattern[0..i] that is also a suffix
@@ -23511,6 +23596,8 @@ console.log(longestPalindrome("cbbd"));    // 'bb'
                                 a line across
                                 the timeline and track how many intervals are active at once.
                             </p>
+                <div class="cs-diagram" data-cs-diagram="th-merge-intervals"></div>
+                <div class="cs-diagram" data-cs-diagram="th-sweep-line"></div>
 
                             <div class="ascii">intervals: [1,3] [2,6] [8,10] [15,18]
 
@@ -23770,6 +23857,7 @@ console.log(maxConcurrent([[0, 30], [5, 10], [15, 20]]));   // 2
                         </div>
                         <div class="part-body" id="body-49-complexity-cheat-sheet-theory">
                             <p>These are the numbers to be able to recite. Everything is average case unless noted.</p>
+                <div class="cs-diagram" data-cs-diagram="th-constraints"></div>
 
                             <h3 id="data-structure-costs">Data structures<a class="headerlink"
                                     href="#data-structure-costs" title="Permanent link">#</a></h3>
@@ -23901,6 +23989,7 @@ console.log(maxConcurrent([[0, 30], [5, 10], [15, 20]]));   // 2
                                 </li>
                                 <li><b>"Linked list, one pass"</b> Dummy head plus fast/slow pointers.</li>
                             </ul>
+                <div class="cs-diagram" data-cs-diagram="th-pattern-chooser"></div>
 
                             <h3 id="a-method-for-attacking-a-problem">A method for attacking any problem<a
                                     class="headerlink" href="#a-method-for-attacking-a-problem"
@@ -24084,6 +24173,7 @@ console.log(maxConcurrent([[0, 30], [5, 10], [15, 20]]));   // 2
     </main>
     <footer class="study-footer">TechToday Study Library &mdash; Data Structures &amp; Algorithms</footer>
     <button class="back-to-top" type="button" aria-label="Back to top">&uarr;</button>
+    <script src="dsa-my-diagrams.js?v=20261226b" defer></script>
     <script src="dsa-study.js" defer></script>
 </body>
 

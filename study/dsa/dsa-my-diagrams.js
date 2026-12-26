@@ -1,5 +1,5 @@
 /* ==========================================================================
-   TechToday - DSA My Course Whiteboard SVG Diagrams (82 Static Diagrams)
+   TechToday - DSA Whiteboard SVG Diagrams (shared by every DSA course page)
    Hydrates <div class="cs-diagram" data-cs-diagram="..."></div> elements
    using the exact same visual language as the Recursion course diagrams.
    ========================================================================== */
@@ -1732,7 +1732,1354 @@
                 { u: "TC", v: "TB", dir: true, col: C.green },
             ], { footer: "Edges: TD→TA, TA→TB, TA→TC, TC→TB  ⇒  Unique valid order: TD, TA, TC, TB!" }),
         },
+
+        /* ==================================================================
+           Theory diagrams (78-93): one per theory section that had none
+           ================================================================== */
+
+        /* 78. Topic 1 theory: growth of each complexity class */
+        "dm78-complexity-growth": {
+            title: "Growth Rates — Approximate Steps When n = 1,000,000",
+            render() {
+                const W = 720, H = 318, x0 = 124, unit = 36, y0 = 34, dy = 28;
+                const rows = [
+                    ["O(1)", 0.08, "1", C.green, C.greenBg],
+                    ["O(log log n)", 0.63, "≈ 4", C.green, C.greenBg],
+                    ["O(log n)", 1.3, "≈ 20", C.green, C.greenBg],
+                    ["O(√n)", 3, "1,000", C.green, C.greenBg],
+                    ["O(n)", 6, "10⁶", C.blue, C.blueBg],
+                    ["O(n log n)", 7.3, "≈ 2 × 10⁷", C.blue, C.blueBg],
+                    ["O(n²)", 12, "10¹²  → TLE", C.red, C.redBg],
+                    ["O(2ⁿ)", 13.4, "astronomically large  → TLE", C.red, C.redBg],
+                ];
+                const lim = x0 + 8 * unit;
+                let s = `<line x1="${lim}" y1="24" x2="${lim}" y2="${y0 + rows.length * dy}" stroke="${C.amber}" stroke-width="1.6" stroke-dasharray="5 4"/>`;
+                s += txt(lim, 16, "safe limit ≈ 10⁸ steps", C.amber, 10.2);
+                rows.forEach(([lbl, len, val, st, bg], i) => {
+                    const y = y0 + i * dy, w = len * unit, inside = len > 10;
+                    s += txt(x0 - 10, y + 15, lbl, st, 11, "end") + box(x0, y, w, 21, st, bg, 5, 1.4);
+                    s += inside ? txt(x0 + w - 10, y + 15, val, C.text, 10.2, "end") : txt(x0 + w + 8, y + 15, val, C.text, 10.2, "start");
+                });
+                s += pill(18, 276, 684, 30, "Bar length counts powers of ten: each extra step right is 10× more work", C.blue, C.blueSoft, 10.5);
+                return svgWrap(W, H, s);
+            },
+        },
+
+        /* 79. Topic 2 theory: ranges and logarithms */
+        "dm79-ranges-logs": {
+            title: "Counting a Range & Reading a Logarithm",
+            render() {
+                const W = 720, H = 232;
+                let s = "";
+                const line = (y, label, open, count, st, bg) => {
+                    s += txt(20, y + 4, label, st, 11.5, "start");
+                    s += `<line x1="96" y1="${y}" x2="400" y2="${y}" stroke="${C.slate}" stroke-width="1.4"/>`;
+                    for (let v = 1; v <= 7; v++) {
+                        const x = 104 + (v - 1) * 48, end = v === 2 || v === 6;
+                        const inR = v > 2 && v < 6 || (end && !open);
+                        s += `<circle cx="${x}" cy="${y}" r="12" fill="${C.bg}"/>`;
+                        s += `<circle cx="${x}" cy="${y}" r="12" fill="${inR ? bg : C.bg}" stroke="${inR ? st : C.slate}" stroke-width="1.6" ${end && open ? 'stroke-dasharray="3 3"' : ""}/>`;
+                        s += txt(x, y + 4, String(v), inR ? C.text : C.muted, 10.5);
+                    }
+                    s += txt(252, y + 34, count, st, 10.2);
+                };
+                line(36, "[2, 6]", false, "inclusive: b - a + 1 = 6 - 2 + 1 = 5 numbers", C.green, C.greenBg);
+                line(110, "(2, 6)", true, "exclusive: b - a - 1 = 6 - 2 - 1 = 3 numbers", C.purple, C.purpleBg);
+                s += panel(438, 14, 264, 142, "SAME FACT, THREE WAYS", C.amber, C.amberSoft);
+                s += txt(570, 68, "2³ = 8", C.text, 13) + txt(570, 94, "∛8 = 2", C.text, 13) + txt(570, 120, "log₂(8) = 3", C.text, 13);
+                s += txt(570, 144, "8 → 4 → 2 → 1 : three halvings", C.amber, 10);
+                s += pill(18, 184, 684, 32, "log₂(n) = how many times you can halve n before reaching 1", C.blue, C.blueSoft, 10.8);
+                return svgWrap(W, H, s);
+            },
+        },
+
+        /* 80. Topic 4 theory: counting subarrays */
+        "dm80-subarray-counting": {
+            title: "Counting Subarrays — All of Them vs Fixed Size K",
+            render() {
+                const W = 720, H = 258;
+                let s = panel(14, 12, 338, 186, "ALL SUBARRAYS OF [1, 2, 3]", C.blue, C.blueSoft);
+                [["start 0", ["[1]", "[1,2]", "[1,2,3]"], "3"], ["start 1", ["[2]", "[2,3]"], "2"], ["start 2", ["[3]"], "1"]].forEach(([l, items, n], r) => {
+                    const y = 54 + r * 46;
+                    s += txt(28, y + 20, l, C.muted, 10, "start");
+                    items.forEach((it, i) => { s += box(84 + i * 74, y, 68, 32, C.blue, C.bg, 6, 1.4) + txt(118 + i * 74, y + 20, it, C.text, 10.8); });
+                    s += txt(328, y + 20, n, C.amber, 12);
+                });
+                s += panel(368, 12, 338, 186, "SIZE K = 3 IN [1, 2, 3, 4, 5]", C.green, C.greenSoft);
+                for (let r = 0; r < 3; r++) {
+                    for (let c = 0; c < 5; c++) {
+                        const on = c >= r && c < r + 3, y = 54 + r * 46;
+                        s += box(384 + c * 44, y, 38, 32, on ? C.green : C.slate, on ? C.greenBg : C.bg, 6, on ? 1.6 : 1);
+                        s += txt(403 + c * 44, y + 20, String(c + 1), on ? C.text : C.muted, 11);
+                    }
+                    s += txt(692, 74 + r * 46, `[${r}..${r + 2}]`, C.green, 10.5, "end");
+                }
+                s += pill(14, 212, 338, 32, "3 + 2 + 1 = N(N + 1) / 2 = 6", C.blue, C.blueBg, 11);
+                s += pill(368, 212, 338, 32, "N - K + 1 = 5 - 3 + 1 = 3", C.green, C.greenBg, 11);
+                return svgWrap(W, H, s);
+            },
+        },
+
+        /* 81. Topic 25 theory: HashSet lookup */
+        "dm81-hashset-lookup": {
+            title: "HashSet — has(7) Jumps Straight to One Bucket",
+            render() {
+                const W = 720, H = 268;
+                let s = defsArrows();
+                s += node(76, 110, 100, 44, "has(7)", "value", C.amber, C.amberBg);
+                s += arrow(128, 110, 164, 110, "amber", C.amber);
+                s += node(232, 110, 128, 44, "hash(7)", "7 % 5 = 2", C.purple, C.purpleBg);
+                s += arrow(298, 110, 342, 110, "amber", C.amber);
+                const buckets = [[10], [], [12, 7], [], [24]];
+                buckets.forEach((vals, i) => {
+                    const y = 14 + i * 40, hit = i === 2, st = hit ? C.amber : C.slate;
+                    s += box(348, y, 92, 32, st, hit ? C.amberBg : C.bg, 6, hit ? 2 : 1.2) + txt(394, y + 20, `bucket ${i}`, hit ? C.amber : C.muted, 10.5);
+                    if (!vals.length) s += txt(462, y + 20, "empty", C.muted, 10, "start");
+                    vals.forEach((v, j) => {
+                        const x = 474 + j * 84, found = v === 7;
+                        s += arrow(x - 32, y + 16, x - 4, y + 16, hit ? "amber" : "slate", st);
+                        s += box(x, y, 50, 32, found ? C.green : C.blue, found ? C.greenBg : C.blueBg, 6, 1.6) + txt(x + 25, y + 20, String(v), C.text, 11.5);
+                    });
+                });
+                s += txt(616, 114, "← found", C.green, 10.5, "start");
+                s += pill(18, 222, 684, 32, "Average O(1): short chains  •  Worst O(N): every value lands in the same bucket", C.blue, C.blueSoft, 10.5);
+                return svgWrap(W, H, s);
+            },
+        },
+
+        /* 82. Topic 26 theory: HashMap key -> value */
+        "dm82-hashmap-frequency": {
+            title: "HashMap — Each Key Stores a Value (Counting \"banana\")",
+            render() {
+                const W = 720, H = 262;
+                let s = defsArrows();
+                [..."banana"].forEach((ch, i) => {
+                    const st = ch === "a" ? C.green : ch === "n" ? C.purple : C.blue, bg = ch === "a" ? C.greenBg : ch === "n" ? C.purpleBg : C.blueBg;
+                    s += box(22 + i * 40, 26, 34, 34, st, bg, 6, 1.5) + txt(39 + i * 40, 48, ch, C.text, 12.5);
+                });
+                s += txt(139, 84, "for each ch:", C.muted, 10.2) + txt(139, 102, "map[ch] = (map[ch] || 0) + 1", C.amber, 10.5);
+                s += arrow(270, 43, 330, 43, "amber", C.amber);
+                s += txt(384, 18, "KEY", C.muted, 9.8) + txt(480, 18, "VALUE", C.muted, 9.8);
+                [["b", 1, C.blue, C.blueBg], ["a", 3, C.green, C.greenBg], ["n", 2, C.purple, C.purpleBg]].forEach(([k, v, st, bg], i) => {
+                    const y = 28 + i * 44;
+                    s += box(346, y, 76, 34, st, bg, 6, 1.6) + txt(384, y + 22, `"${k}"`, C.text, 12);
+                    s += arrow(424, y + 17, 446, y + 17, "slate", C.slate, 1.6);
+                    s += box(450, y, 60, 34, C.amber, C.amberBg, 6, 1.6) + txt(480, y + 22, String(v), C.text, 12);
+                });
+                s += txt(530, 50, "keys are unique", C.muted, 10, "start") + txt(530, 94, "values can change", C.muted, 10, "start") + txt(530, 138, "keys may collide", C.muted, 10, "start");
+                [["get(\"a\")", "→ 3", C.green, C.greenSoft], ["has(\"z\")", "→ false", C.red, C.redSoft], ["set(\"b\", 5)", "overwrites 1", C.amber, C.amberSoft], ["delete(\"n\")", "removes pair", C.purple, C.purpleSoft]].forEach(([a, b, st, bg], i) => {
+                    s += box(18 + i * 172, 170, 164, 42, st, bg, 8, 1.4) + txt(100 + i * 172, 188, a, C.text, 11) + txt(100 + i * 172, 204, b, st, 10);
+                });
+                s += pill(18, 222, 680, 28, "All four operations hash the key first, so each is O(1) on average", C.blue, C.blueSoft, 10.5);
+                return svgWrap(W, H, s);
+            },
+        },
+
+        /* 83. Topic 27 theory: count sort */
+        "dm83-count-sort": {
+            title: "Count Sort — Count Each Value, Then Write It Back in Order",
+            render() {
+                const W = 720, H = 256;
+                const col = [[C.blue, C.blueBg], [C.purple, C.purpleBg], [C.green, C.greenBg]];
+                const A = [2, 0, 2, 1, 0, 2], cnt = [2, 1, 3], out = [0, 0, 1, 2, 2, 2];
+                let s = defsArrows();
+                const strip = (arr, y) => arr.forEach((v, i) => {
+                    s += box(190 + i * 58, y, 50, 34, col[v][0], col[v][1], 6, 1.6) + txt(215 + i * 58, y + 22, String(v), C.text, 12);
+                });
+                s += txt(20, 34, "1. Input (N = 6)", C.muted, 10.5, "start");
+                strip(A, 14);
+                s += arrow(361, 52, 361, 74, "slate", C.slate) + txt(374, 67, "scan once: O(N)", C.muted, 9.8, "start");
+                s += txt(20, 102, "2. Counts (K = 3)", C.muted, 10.5, "start");
+                cnt.forEach((c, v) => {
+                    s += box(190 + v * 116, 80, 108, 40, col[v][0], col[v][1], 7, 1.6) + txt(244 + v * 116, 104, `value ${v} × ${c}`, C.text, 11);
+                });
+                s += arrow(361, 124, 361, 146, "slate", C.slate) + txt(374, 139, "write back: O(N + K)", C.muted, 9.8, "start");
+                s += txt(20, 172, "3. Sorted", C.muted, 10.5, "start");
+                strip(out, 152);
+                s += pill(18, 208, 684, 32, "K = max - min + 1  •  Time O(N + K), counts use O(K) space  →  only for small K", C.amber, C.amberSoft, 10.5);
+                return svgWrap(W, H, s);
+            },
+        },
+
+        /* 84. Topic 28 theory: merge sort levels */
+        "dm84-merge-sort-levels": {
+            title: "Merge Sort — Split in Half, Then Merge Sorted Halves",
+            render() {
+                const W = 720, H = 388, cw = 54, ox = 124;
+                const levels = [
+                    [[5, 2, 8, 1, 9, 3, 7, 4]], [[5, 2, 8, 1], [9, 3, 7, 4]], [[5, 2], [8, 1], [9, 3], [7, 4]],
+                    [[5], [2], [8], [1], [9], [3], [7], [4]],
+                    [[2, 5], [1, 8], [3, 9], [4, 7]], [[1, 2, 5, 8], [3, 4, 7, 9]], [[1, 2, 3, 4, 5, 7, 8, 9]],
+                ];
+                let s = "";
+                levels.forEach((lvl, r) => {
+                    const y = 14 + r * 46, st = r < 3 ? C.blue : r === 3 ? C.amber : C.green, bg = r < 3 ? C.blueBg : r === 3 ? C.amberBg : C.greenBg;
+                    let k = 0;
+                    lvl.forEach((g) => {
+                        const gx = ox + k * cw, gw = g.length * cw, mid = gx + gw / 2;
+                        s += box(gx + 3, y, gw - 6, 30, st, bg, 7, 1.6);
+                        g.forEach((v, i) => { s += txt(gx + i * cw + cw / 2, y + 20, String(v), C.text, 12); });
+                        if (r < 3) s += [-1, 1].map((d) => `<line x1="${mid}" y1="${y + 30}" x2="${mid + d * gw / 4}" y2="${y + 46}" stroke="${C.blue}" stroke-width="1.3"/>`).join("");
+                        if (r > 3) s += [-1, 1].map((d) => `<line x1="${mid + d * gw / 4}" y1="${y - 16}" x2="${mid}" y2="${y}" stroke="${C.green}" stroke-width="1.3"/>`).join("");
+                        k += g.length;
+                    });
+                });
+                s += txt(20, 80, "SPLIT", C.blue, 12, "start") + txt(20, 96, "log₂ 8 = 3 levels", C.muted, 9, "start");
+                s += txt(20, 172, "BASE CASE", C.amber, 11, "start") + txt(20, 186, "size 1: sorted", C.muted, 9, "start");
+                s += txt(20, 264, "MERGE", C.green, 12, "start") + txt(20, 280, "O(N) per level", C.muted, 9, "start");
+                s += pill(18, 342, 684, 32, "log N levels × N work per level = O(N log N)  •  O(N) extra space  •  stable", C.purple, C.purpleSoft, 10.5);
+                return svgWrap(W, H, s);
+            },
+        },
+
+        /* 85. Topic 30 theory: comparator sign */
+        "dm85-comparator-sign": {
+            title: "Comparator — The Sign of compare(a, b) Decides the Order",
+            render() {
+                const W = 720, H = 236;
+                let s = "";
+                [["negative  ( < 0 )", "a comes first", "2 - 9 = -7", ["2", "9"], C.green, C.greenBg], ["zero  ( = 0 )", "keep original order", "5 - 5 = 0", ["5", "5"], C.blue, C.blueBg], ["positive  ( > 0 )", "b comes first", "9 - 2 = 7", ["2", "9"], C.amber, C.amberBg]].forEach(([h, m, ex, out, st, bg], i) => {
+                    const x = 16 + i * 232;
+                    s += panel(x, 12, 222, 112, h, st, C.bg);
+                    s += txt(x + 111, 62, m, C.text, 11.2);
+                    s += txt(x + 18, 98, ex, st, 11, "start") + txt(x + 122, 98, "→", C.muted, 12);
+                    out.forEach((v, j) => { s += box(x + 138 + j * 38, 80, 32, 28, st, bg, 6, 1.5) + txt(x + 154 + j * 38, 98, v, C.text, 11.5); });
+                });
+                s += box(16, 136, 338, 48, C.red, C.redSoft, 8, 1.5) + txt(185, 156, "[10, 9, 2, 1].sort()", C.text, 11) + txt(185, 174, "→ [1, 10, 2, 9]   compared as strings", C.red, 10.2);
+                s += box(366, 136, 338, 48, C.green, C.greenSoft, 8, 1.5) + txt(535, 156, "[10, 9, 2, 1].sort((a, b) => a - b)", C.text, 11) + txt(535, 174, "→ [1, 2, 9, 10]   compared as numbers", C.green, 10.2);
+                s += pill(16, 194, 688, 30, "a - b sorts ascending  •  b - a sorts descending", C.purple, C.purpleSoft, 11);
+                return svgWrap(W, H, s);
+            },
+        },
+
+        /* 86. Topic 31 theory: binary search halving */
+        "dm86-binary-search-halving": {
+            title: "Binary Search — Target 38, Search Space Halves Every Step",
+            render() {
+                const W = 720, H = 262, A = [2, 5, 8, 12, 16, 23, 38, 56];
+                let s = "";
+                A.forEach((_, i) => { s += txt(119 + i * 54, 18, String(i), C.muted, 9.8); });
+                [[0, 7, 3, "12 < 38 → go right"], [4, 7, 5, "23 < 38 → go right"], [6, 7, 6, "38 = 38 → found"]].forEach(([lo, hi, mid, note], r) => {
+                    const y = 28 + r * 62, done = r === 2;
+                    s += txt(18, y + 21, `step ${r + 1}`, C.muted, 10.5, "start");
+                    A.forEach((v, i) => {
+                        const live = i >= lo && i <= hi, m = i === mid;
+                        const st = m ? (done ? C.green : C.amber) : live ? C.blue : C.slate;
+                        s += `<g opacity="${live ? 1 : 0.35}">` + box(95 + i * 54, y, 48, 32, st, m ? (done ? C.greenBg : C.amberBg) : live ? C.blueBg : C.bg, 6, m ? 2.2 : 1.3) + txt(119 + i * 54, y + 21, String(v), C.text, 11.8) + "</g>";
+                    });
+                    s += txt(119 + mid * 54, y + 46, lo === mid ? "lo, mid" : "mid", done ? C.green : C.amber, 9.8);
+                    if (lo !== mid) s += txt(119 + lo * 54, y + 46, "lo", C.blue, 9.8);
+                    s += txt(119 + hi * 54, y + 46, "hi", C.blue, 9.8);
+                    s += txt(536, y + 21, note, done ? C.green : C.text, 10.5, "start");
+                });
+                s += pill(18, 218, 684, 32, "Space: 8 → 4 → 2  •  Each check must rule out one half  •  O(log N)", C.purple, C.purpleSoft, 10.8);
+                return svgWrap(W, H, s);
+            },
+        },
+
+        /* 87. Topic 33 theory: linked list insert and delete */
+        "dm87-linked-list-ops": {
+            title: "Singly Linked List — Insert & Delete Only Relink Pointers",
+            render() {
+                const W = 720, H = 282;
+                let s = defsArrows();
+                const cell = (x, y, v, st, bg) => {
+                    s += box(x, y, 74, 34, st, bg, 7, 1.6) + `<line x1="${x + 46}" y1="${y}" x2="${x + 46}" y2="${y + 34}" stroke="${st}" stroke-width="1.2"/>`;
+                    s += txt(x + 23, y + 22, String(v), C.text, 12) + `<circle cx="${x + 60}" cy="${y + 17}" r="3.4" fill="${st}"/>`;
+                };
+                const X = [90, 226, 362, 498];
+                const base = (y, skip) => {
+                    s += txt(22, y + 22, "head", C.amber, 11, "start") + arrow(56, y + 17, 86, y + 17, "amber", C.amber);
+                    [10, 20, 30, 40].forEach((v, i) => {
+                        const del = skip === "del" && i === 2;
+                        cell(X[i], y, v, del ? C.red : C.blue, del ? C.redBg : C.blueBg);
+                        const nx = i < 3 ? X[i + 1] - 4 : 616, cut = skip === "ins" ? i === 1 : i === 1 || i === 2;
+                        s += arrow(X[i] + 76, y + 17, nx, y + 17, cut ? "slate" : "blue", cut ? C.slate : C.blue, 1.7, cut ? "4 4" : "");
+                    });
+                    s += txt(622, y + 22, "null", C.muted, 11, "start");
+                };
+                s += txt(22, 20, "insertAtPosition(2, 25): walk to node 20, then relink two pointers", C.green, 10.8, "start");
+                base(34, "ins");
+                cell(294, 92, 25, C.green, C.greenBg);
+                s += arrow(276, 70, 306, 90, "green", C.green, 2) + arrow(362, 92, 388, 72, "green", C.green, 2);
+                s += txt(262, 88, "2", C.green, 11) + txt(396, 90, "1", C.green, 11);
+                s += txt(22, 154, "deleteNode(30): point node 20 past node 30", C.red, 10.8, "start");
+                base(168, "del");
+                s += `<path d="M 286 204 C 320 236, 470 236, 520 206" fill="none" stroke="${C.green}" stroke-width="2" marker-end="url(#arr-green)"/>`;
+                s += pill(18, 240, 684, 30, "Finding the spot: O(N)  •  Changing the pointers: O(1)  •  No shifting", C.purple, C.purpleSoft, 10.8);
+                return svgWrap(W, H, s);
+            },
+        },
+
+        /* 88. Topic 36 theory: linked-list queue */
+        "dm88-queue-linked-list": {
+            title: "Queue (FIFO) — Leave From the Head, Join at the Tail",
+            render() {
+                const W = 720, H = 196;
+                let s = defsArrows();
+                const nodes = [["10", C.red, C.redBg], ["20", C.blue, C.blueBg], ["30", C.blue, C.blueBg], ["40", C.green, C.greenBg]];
+                nodes.forEach(([v, st, bg], i) => {
+                    const x = 150 + i * 114;
+                    s += box(x, 62, 76, 40, st, bg, 8, 1.8, i === 3 ? 'stroke-dasharray="5 4"' : "") + txt(x + 38, 87, v, C.text, 12.5);
+                    if (i < 3) s += arrow(x + 78, 82, x + 110, 82, i === 2 ? "green" : "blue", i === 2 ? C.green : C.blue);
+                });
+                s += arrow(146, 82, 104, 82, "red", C.red) + txt(56, 78, "dequeue()", C.red, 11) + txt(56, 94, "returns 10", C.muted, 9.8);
+                s += arrow(616, 82, 574, 82, "green", C.green) + txt(664, 78, "enqueue(40)", C.green, 11) + txt(664, 94, "new tail", C.muted, 9.8);
+                s += txt(188, 24, "head (front)", C.amber, 10.8) + arrow(188, 32, 188, 58, "amber", C.amber);
+                s += txt(416, 24, "tail (before)", C.amber, 10.8) + arrow(416, 32, 416, 58, "amber", C.amber);
+                s += txt(188, 122, "head = head.next", C.red, 10) + txt(472, 122, "tail.next = node; tail = node", C.green, 10);
+                s += pill(18, 148, 684, 32, "First in, first out  •  Keeping both pointers makes every operation O(1)", C.purple, C.purpleSoft, 10.8);
+                return svgWrap(W, H, s);
+            },
+        },
+
+        /* 89. Topic 41 theory: fast and slow pointers */
+        "dm89-fast-slow-middle": {
+            title: "Fast & Slow Pointers — When Fast Ends, Slow Is at the Middle",
+            render() {
+                const W = 720, H = 246;
+                let s = "";
+                const list = (ox, n, title, trace, foot) => {
+                    s += txt(ox + 168, 20, title, C.text, 11);
+                    trace.forEach(([sl, f], r) => {
+                        const y = 34 + r * 54, last = r === trace.length - 1;
+                        s += txt(ox, y + 18, r ? `step ${r}` : "start", C.muted, 9.8, "start");
+                        for (let i = 1; i <= n + 1; i++) {
+                            const x = ox + 50 + (i - 1) * 50, nul = i > n, isS = i === sl, isF = i === f;
+                            const st = isS && last ? C.green : isS ? C.blue : isF ? C.amber : C.slate;
+                            const bg = isS && last ? C.greenBg : isS ? C.blueBg : isF ? C.amberBg : C.bg;
+                            s += nul ? txt(x + 19, y + 18, "null", isF ? C.amber : C.muted, 10) : box(x, y, 38, 28, st, bg, 6, isS || isF ? 2 : 1.1) + txt(x + 19, y + 18, String(i), C.text, 11.2);
+                            if (i < n + 1) s += `<line x1="${x + 38}" y1="${y + 14}" x2="${x + 50}" y2="${y + 14}" stroke="${C.slate}" stroke-width="1.2"/>`;
+                            const tag = isS && isF ? "S F" : isS ? "S" : isF ? "F" : "";
+                            if (tag) s += txt(x + 19, y + 42, tag, isS ? (last ? C.green : C.blue) : C.amber, 10.5);
+                        }
+                    });
+                    s += pill(ox, 202, 338, 30, foot, C.green, C.greenSoft, 10.2);
+                };
+                list(14, 5, "Odd size = 5", [[1, 1], [2, 3], [3, 5]], "exact middle: floor(5 / 2) + 1 = 3");
+                list(372, 4, "Even size = 4", [[1, 1], [2, 3], [3, 5]], "second middle: floor(4 / 2) + 1 = 3");
+                s += `<line x1="361" y1="14" x2="361" y2="190" stroke="${C.slate}" stroke-opacity="0.4"/>`;
+                return svgWrap(W, H, s);
+            },
+        },
+
+        /* 90. Topic 43 theory: BST inorder is sorted */
+        "dm90-bst-inorder-sorted": {
+            title: "BST Property — Inorder (Left → Node → Right) Reads Out Sorted",
+            render() {
+                const W = 720, H = 292;
+                const P = { 5: [90, 142], 10: [180, 86], 15: [270, 142], 20: [360, 32], 25: [450, 142], 30: [540, 86], 35: [630, 142] };
+                let s = "";
+                Object.values(P).forEach(([x, y]) => { s += `<line x1="${x}" y1="${y + 18}" x2="${x}" y2="194" stroke="${C.slate}" stroke-width="1.1" stroke-dasharray="3 4" opacity="0.6"/>`; });
+                [[20, 10], [20, 30], [10, 5], [10, 15], [30, 25], [30, 35]].forEach(([a, b]) => {
+                    s += `<line x1="${P[a][0]}" y1="${P[a][1]}" x2="${P[b][0]}" y2="${P[b][1]}" stroke="${C.blue}" stroke-width="1.6"/>`;
+                });
+                Object.entries(P).forEach(([v, [x, y]], i) => {
+                    const root = v === "20", st = root ? C.amber : C.blue;
+                    s += `<circle cx="${x}" cy="${y}" r="18" fill="${C.bg}"/><circle cx="${x}" cy="${y}" r="18" fill="${root ? C.amberBg : C.blueBg}" stroke="${st}" stroke-width="1.8"/>` + txt(x, y + 4, v, C.text, 11.5);
+                    s += box(x - 32, 196, 64, 32, C.green, C.greenBg, 6, 1.6) + txt(x, 216, v, C.text, 12);
+                });
+                s += txt(200, 36, "smaller than 20", C.muted, 10) + txt(520, 36, "larger than 20", C.muted, 10);
+                s += pill(18, 246, 684, 32, "Drop every node straight down: left to right is the inorder, and it is sorted", C.green, C.greenSoft, 10.5);
+                return svgWrap(W, H, s);
+            },
+        },
+
+        /* 91. Topic 45 theory: permutations vs combinations */
+        "dm91-permutation-combination": {
+            title: "Counting — OR Adds, AND Multiplies, Combinations Ignore Order",
+            render() {
+                const W = 720, H = 304;
+                let s = panel(14, 12, 224, 112, "ADDITION RULE (OR)", C.blue, C.blueSoft);
+                s += txt(126, 66, "3 teas or 2 coffees", C.text, 10.5) + txt(126, 86, "pick one drink", C.muted, 10) + txt(126, 110, "3 + 2 = 5 ways", C.blue, 12);
+                s += panel(14, 136, 224, 112, "MULTIPLICATION RULE (AND)", C.purple, C.purpleSoft);
+                s += txt(126, 190, "3 shirts and 2 trousers", C.text, 10.5) + txt(126, 210, "pick one of each", C.muted, 10) + txt(126, 234, "3 × 2 = 6 ways", C.purple, 12);
+                s += panel(252, 12, 454, 236, "PICK r = 2 FROM n = 3 ITEMS {A, B, C}", C.amber, C.amberSoft);
+                s += txt(362, 66, "Permutations", C.amber, 10.8) + txt(362, 82, "order matters", C.muted, 9.8);
+                s += txt(612, 66, "Combinations", C.green, 10.8) + txt(612, 82, "order ignored", C.muted, 9.8);
+                [["A B", "B A"], ["A C", "C A"], ["B C", "C B"]].forEach((pr, i) => {
+                    const y = 94 + i * 36;
+                    pr.forEach((t, j) => { s += box(284 + j * 82, y, 74, 28, C.amber, C.amberBg, 6, 1.4) + txt(321 + j * 82, y + 18, t, C.text, 11.2); });
+                    s += txt(499, y + 19, "same →", C.muted, 10);
+                    s += box(560, y, 104, 28, C.green, C.greenBg, 6, 1.6) + txt(612, y + 18, `{${pr[0].replace(" ", ", ")}}`, C.text, 11.2);
+                });
+                s += txt(362, 226, "3P2 = 3! / 1! = 6", C.amber, 11) + txt(499, 226, "÷ 2!", C.muted, 11) + txt(612, 226, "3C2 = 6 / 2 = 3", C.green, 11);
+                s += pill(14, 260, 692, 32, "Pascal's rule: nCr = (n-1)Cr + (n-1)C(r-1)   e.g. 4C2 = 3C2 + 3C1 = 3 + 3 = 6", C.blue, C.blueSoft, 10.5);
+                return svgWrap(W, H, s);
+            },
+        },
+
+        /* 92. Topic 49 theory: memoization vs tabulation */
+        "dm92-topdown-vs-bottomup": {
+            title: "Two Ways to Do DP — fib(5) Top-Down vs Bottom-Up",
+            render() {
+                const W = 720, H = 332;
+                let s = defsArrows() + panel(14, 12, 338, 262, "TOP-DOWN (MEMOIZATION)", C.blue, C.blueSoft);
+                const main = [[210, 62, "f(5)"], [178, 108, "f(4)"], [146, 154, "f(3)"], [114, 200, "f(2)"], [82, 246, "f(1)"]];
+                const side = [[280, 108, "f(3) saved"], [248, 154, "f(2) saved"], [216, 200, "f(1) base"], [184, 246, "f(0) base"]];
+                for (let i = 0; i < 4; i++) {
+                    const [x, y] = main[i];
+                    s += arrow(x - 6, y + 14, main[i + 1][0] + 6, main[i + 1][1] - 15, "blue", C.blue, 1.5) + arrow(x + 14, y + 14, side[i][0] - 14, side[i][1] - 15, i < 2 ? "green" : "slate", i < 2 ? C.green : C.slate, 1.5);
+                }
+                main.forEach(([x, y, l]) => { s += box(x - 27, y - 14, 54, 28, C.blue, C.bg, 7, 1.7) + txt(x, y + 4, l, C.text, 11); });
+                side.forEach(([x, y, l], i) => {
+                    const st = i < 2 ? C.green : C.slate;
+                    s += box(x - 42, y - 14, 84, 28, st, C.bg, 7, 1.5) + txt(x, y + 4, l, st, 10.2);
+                });
+                s += panel(368, 12, 338, 262, "BOTTOM-UP (TABULATION)", C.purple, C.purpleSoft);
+                [0, 1, 1, 2, 3, 5].forEach((v, i) => {
+                    const x = 384 + i * 52, st = i === 5 ? C.green : i < 2 ? C.slate : C.purple;
+                    s += txt(x + 23, 76, `dp[${i}]`, C.muted, 9.8) + box(x, 84, 46, 40, st, i === 5 ? C.greenBg : C.bg, 7, 1.7) + txt(x + 23, 109, String(v), C.text, 13);
+                });
+                s += `<path d="M 615 126 C 615 150, 656 150, 662 128" fill="none" stroke="${C.green}" stroke-width="1.7" marker-end="url(#arr-green)"/>`;
+                s += `<path d="M 563 126 C 563 166, 668 166, 671 128" fill="none" stroke="${C.green}" stroke-width="1.7" marker-end="url(#arr-green)"/>`;
+                s += txt(537, 184, "dp[i] = dp[i-1] + dp[i-2]", C.green, 11.5);
+                s += txt(537, 212, "start at the base cases,", C.muted, 10.2) + txt(537, 228, "loop up to the answer", C.muted, 10.2);
+                s += pill(14, 286, 692, 32, "Same subproblems, each solved once: O(2ⁿ) time drops to O(n), paid for with O(n) space", C.amber, C.amberSoft, 10.5);
+                return svgWrap(W, H, s);
+            },
+        },
+
+        /* 93. Topic 51 theory: knapsack variations (weights 6,3,2,4 / values 30,14,9,16 / capacity 10) */
+        "dm93-knapsack-variations": {
+            title: "Three Knapsacks — Same Items, Capacity 10, Different Answers",
+            render() {
+                const W = 720, H = 304;
+                const I = { A: [6, 30, C.blue, C.blueBg], B: [3, 14, C.purple, C.purpleBg], C: [4, 16, C.green, C.greenBg], D: [2, 9, C.amber, C.amberBg] };
+                let s = "";
+                Object.entries(I).forEach(([k, [w, v, st, bg]], i) => {
+                    s += box(14 + i * 175, 12, 167, 40, st, bg, 8, 1.6) + txt(97 + i * 175, 29, `${k}: weight ${w}, value ${v}`, C.text, 10.5) + txt(97 + i * 175, 44, `${+(v / w).toFixed(2)} per unit`, st, 9.4);
+                });
+                [["FRACTIONAL", "cut items: greedy works", [["A", 6], ["B", 3], ["D", 1, "½D"]], "30 + 14 + 4.5 = 48.5", C.blue],
+                 ["0-1", "take or skip: use DP", [["A", 6], ["C", 4]], "30 + 16 = 46", C.green],
+                 ["UNBOUNDED", "repeat items: use DP", [["A", 6], ["D", 2], ["D", 2]], "30 + 9 + 9 = 48", C.amber]].forEach(([h, m, parts, tot, st], i) => {
+                    const x = 14 + i * 234, u = 19;
+                    s += panel(x, 66, 224, 176, h, st, C.bg) + txt(x + 112, 116, m, C.text, 10.6);
+                    let px = x + 17;
+                    parts.forEach(([k, w, lbl]) => {
+                        s += box(px, 130, w * u, 40, I[k][2], I[k][3], 4, 1.6) + txt(px + w * u / 2, 154, lbl || k, C.text, w < 2 ? 9 : 12);
+                        px += w * u;
+                    });
+                    s += txt(x + 17, 186, "0", C.muted, 9.4) + txt(x + 207, 186, "10", C.muted, 9.4) + txt(x + 112, 186, "weight used", C.muted, 9.4);
+                    s += txt(x + 112, 222, tot, st, 12);
+                });
+                s += pill(14, 256, 692, 34, "Greedy fails for 0-1: best ratio first takes A + B = 44, but A + C = 46", C.red, C.redSoft, 11);
+                return svgWrap(W, H, s);
+            },
+        },
     };
+
+    /* ==========================================================================
+       Shared concept diagrams (ids start with "th-")
+       Used by the theory sections of every DSA course. P maps a one-letter
+       colour key to [stroke, fill]: b blue, a amber, g green, p purple, r red, s slate.
+       ========================================================================== */
+    const P = {
+        b: [C.blue, C.blueBg], a: [C.amber, C.amberBg], g: [C.green, C.greenBg],
+        p: [C.purple, C.purpleBg], r: [C.red, C.redBg], s: [C.slate, C.bg],
+    };
+    const NAMES = { b: "blue", a: "amber", g: "green", p: "purple", r: "red", s: "slate" };
+    const card = (x, y, w, h, label, k = "b", size = 11.5) =>
+        box(x, y, w, h, P[k][0], P[k][1], 7, 1.6) + txt(x + w / 2, y + h / 2 + 4, label, k === "s" ? C.muted : C.text, size);
+    const card2 = (x, y, w, h, label, sub, k = "b") =>
+        box(x, y, w, h, P[k][0], P[k][1], 8, 1.6) + txt(x + w / 2, y + h / 2 - 3, label, C.text, 11) + txt(x + w / 2, y + h / 2 + 13, sub, P[k][0], 9.6);
+    const cells = (arr, x, y, cw, opts = {}) => {
+        const { k = "b", hl = {}, idx = false, h = 32 } = opts;
+        return arr.map((v, i) => card(x + i * cw, y, cw - 6, h, String(v), hl[i] || k, 11.8) +
+            (idx ? txt(x + i * cw + (cw - 6) / 2, y - 7, String(i), C.muted, 9.4) : "")).join("");
+    };
+    const note = (x, y, s, k = "", anchor = "start", size = 10.4) => txt(x, y, s, k === "w" ? C.text : k ? P[k][0] : C.muted, size, anchor);
+    const mid = (x, y, s, k = "", size = 10.4) => note(x, y, s, k, "middle", size);
+    const seg = (x1, y1, x2, y2, k = "s", dash = "", sw = 1.5) =>
+        `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${P[k][0]}" stroke-width="${sw}"${dash ? ` stroke-dasharray="${dash}"` : ""}/>`;
+    const arr = (x1, y1, x2, y2, k = "s", dash = "") => arrow(x1, y1, x2, y2, NAMES[k], P[k][0], 1.7, dash);
+    const curve = (d, k = "g", dash = "") =>
+        `<path d="${d}" fill="none" stroke="${P[k][0]}" stroke-width="1.8"${dash ? ` stroke-dasharray="${dash}"` : ""} marker-end="url(#arr-${NAMES[k]})"/>`;
+    const circ = (x, y, label, k = "b", r = 17) =>
+        `<circle cx="${x}" cy="${y}" r="${r}" fill="${C.bg}"/><circle cx="${x}" cy="${y}" r="${r}" fill="${P[k][1]}" stroke="${P[k][0]}" stroke-width="1.8"/>` + txt(x, y + 4, String(label), k === "s" ? C.muted : C.text, 11.4);
+    /* nodes: { id: [x, y, label, colour] }, edges: [[from, to, colour, dash]] */
+    const net = (nodes, edges, dir = false, r = 17) => edges.map(([a, b, k = "s", dash = ""]) => {
+        const [x1, y1] = nodes[a], [x2, y2] = nodes[b];
+        const d = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / d, uy = (y2 - y1) / d;
+        return dir ? arr(x1 + ux * r, y1 + uy * r, x2 - ux * (r + 3), y2 - uy * (r + 3), k, dash) : seg(x1, y1, x2, y2, k, dash);
+    }).join("") + Object.values(nodes).map(([x, y, l, k]) => circ(x, y, l, k || "b", r)).join("");
+    /* Every concept diagram is 720 wide and ends with a one-line takeaway. */
+    const concept = (title, H, draw, take, k = "p") => ({
+        title,
+        render: () => svgWrap(720, H, defsArrows() + draw() + pill(18, H - 40, 684, 30, take, P[k][0], P[k][1], 10.6)),
+    });
+    /* 7-node perfect tree centred on cx: positions in level order */
+    const tree7 = (cx, y, w, dy) => [[cx, y], [cx - w, y + dy], [cx + w, y + dy], [cx - 1.5 * w, y + 2 * dy], [cx - w / 2, y + 2 * dy], [cx + w / 2, y + 2 * dy], [cx + 1.5 * w, y + 2 * dy]];
+    const treeOf = (pos, vals, hl = {}, r = 17, edgeHl = {}) => {
+        const n = {}, e = [];
+        vals.forEach((v, i) => {
+            if (v === null) return;
+            n[i] = [...pos[i], v, hl[i] || "b"];
+            if (i) e.push([Math.floor((i - 1) / 2), i, edgeHl[i] || "s"]);
+        });
+        return net(n, e, false, r);
+    };
+
+    Object.assign(DIAGRAMS, {
+        /* ---------- Programming basics and complexity ---------- */
+        "th-program-flow": concept("From a Problem to a Working Program", 206, () => {
+            let s = "";
+            [["Problem", "what is asked?", "a"], ["Steps", "pseudocode", "b"], ["Code", "one language", "p"], ["Run", "the computer obeys", "b"], ["Output", "is it right?", "g"]].forEach(([a, b, k], i) => {
+                s += card2(18 + i * 140, 24, 124, 52, a, b, k);
+                if (i < 4) s += arr(144 + i * 140, 50, 155 + i * 140, 50, "s");
+            });
+            return s + curve("M 640 80 C 620 134, 230 134, 222 82", "r", "5 4") + mid(430, 144, "wrong output → dry run on paper, fix the steps first", "r");
+        }, "Input → processing → output: think in steps before you think in code"),
+
+        "th-language-run": concept("How Your Code Reaches the CPU", 232, () => {
+            let s = "";
+            [["C++", [["main.cpp", "source"], ["compiler", "checks and translates"], ["machine code", "runs directly"]], "b"], ["Java", [["Main.java", "source"], ["javac", "makes bytecode"], ["JVM", "runs the bytecode"]], "a"], ["Python", [["main.py", "source"], ["interpreter", "makes bytecode"], ["virtual machine", "runs step by step"]], "g"]].forEach(([l, steps, k], r) => {
+                const y = 14 + r * 58;
+                s += note(24, y + 26, l, k, "start", 12.5);
+                steps.forEach(([a, b], i) => { s += card2(104 + i * 206, y, 176, 44, a, b, k); if (i < 2) s += arr(284 + i * 206, y + 22, 306 + i * 206, y + 22, k); });
+            });
+            return s;
+        }, "Different routes, same logic: loops, conditions and functions work alike in all three"),
+
+        "th-pattern-grid": concept("Printing a Shape — Outer Loop = Rows, Inner Loops = Columns", 244, () => {
+            let s = mid(204, 18, "columns →", "p");
+            for (let r = 0; r < 4; r++) {
+                s += note(24, 50 + r * 42, `row ${r + 1}`, "b");
+                for (let c = 0; c < 7; c++) { const on = c >= 3 - r && c <= 3 + r; if (c <= 3 + r) s += card(84 + c * 42, 28 + r * 42, 36, 34, on ? "*" : "·", on ? "g" : "s", 13); }
+            }
+            s += panel(410, 26, 292, 158, "ROW i OUT OF n = 4", C.amber, C.amberSoft);
+            return s + note(426, 84, "1. print n - i spaces", "w") + note(426, 112, "2. print 2i - 1 stars", "w") + note(426, 140, "3. start a new line", "w") + note(426, 168, "row 3 → 1 space, 5 stars", "a");
+        }, "Write down spaces and stars for each row, find the formula, then write the loops"),
+
+        "th-loop-counting": concept("Reading Complexity From Loops", 252, () => {
+            let s = "";
+            const dot = (x, y, k) => `<circle cx="${x}" cy="${y}" r="5" fill="${P[k][0]}"/>`;
+            [["ONE LOOP", "n steps", "O(n)", "g", (r, c) => r === 2], ["LOOP IN LOOP", "n × n steps", "O(n²)", "r", () => true], ["INNER FROM i", "n(n + 1) / 2 steps", "O(n²)", "a", (r, c) => c >= r], ["HALVE EACH TIME", "8, 4, 2, 1", "O(log n)", "b", (r, c) => false]].forEach(([h, a, o, k, on], i) => {
+                const x = 14 + i * 175;
+                s += panel(x, 12, 167, 188, h, P[k][0], C.bg);
+                if (i < 3) for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) { if (on(r, c)) s += dot(x + 44 + c * 20, 62 + r * 18, k); }
+                else [8, 4, 2, 1].forEach((n, r) => { s += box(x + 24, 56 + r * 23, n * 15, 14, P.b[0], P.b[1], 4, 1.4); });
+                s += mid(x + 83, 166, a, "w", 10) + mid(x + 83, 188, o, k, 12.5);
+            });
+            return s;
+        }, "Loops after each other add up  •  Loops inside each other multiply"),
+
+        "th-constraints": concept("From the Constraint to the Complexity You Can Afford", 262, () => {
+            let s = note(30, 20, "largest n") + note(170, 20, "still fits in ≈ 10⁸ steps") + note(440, 20, "typical idea");
+            [["n ≤ 10", "O(n!)", "all orderings", "r"], ["n ≤ 20", "O(2ⁿ)", "all subsets, bitmask", "r"], ["n ≤ 400", "O(n³)", "DP on ranges, three loops", "a"], ["n ≤ 5,000", "O(n²)", "all pairs, 2D DP table", "a"], ["n ≤ 10⁶", "O(n log n) or O(n)", "sort, heap, window, hash map", "g"], ["n ≥ 10⁹", "O(log n) or O(1)", "binary search, formula", "b"]].forEach(([a, b, c, k], i) => {
+                const y = 30 + i * 31;
+                s += card(20, y, 126, 26, a, k, 11) + card(160, y, 220, 26, b, k, 11) + note(440, y + 17, c, "w");
+                s += arr(388, y + 13, 428, y + 13, k);
+            });
+            return s;
+        }, "Read the constraint first: it often tells you the pattern before the story does"),
+
+        "th-memory-stack-heap": concept("Where Things Live — Call Stack and Heap", 246, () => {
+            let s = panel(18, 12, 260, 184, "CALL STACK", C.blue, C.blueSoft) + panel(330, 12, 372, 184, "HEAP", C.purple, C.purpleSoft);
+            s += card2(34, 52, 228, 58, "sum(list)", "total = 0,  list = ●", "b") + card2(34, 122, 228, 58, "main()", "nums = ●", "s");
+            s += cells([10, 20, 30, 40], 440, 88, 56, { k: "p" }) + mid(549, 144, "one shared array object", "p");
+            return s + arr(266, 84, 434, 100, "b") + arr(266, 154, 434, 112, "s");
+        }, "A call adds a frame, a return removes it  •  Frames hold references, not copies"),
+
+        "th-cache-locality": concept("Memory Hierarchy — Why Arrays Beat Linked Lists in Practice", 262, () => {
+            let s = "";
+            [["Registers", "fastest", "g"], ["L1 / L2 / L3", "very fast", "g"], ["RAM", "≈ 100× slower", "a"], ["Disk", "far slower", "r"]].forEach(([a, b, k], i) => { s += card2(18 + i * 176, 12, 156, 46, a, b, k); if (i < 3) s += arr(176 + i * 176, 35, 190 + i * 176, 35, "s"); });
+            s += note(20, 96, "array", "g", "start", 11.5) + box(92, 76, 236, 42, C.green, "none", 8, 1.6, 'stroke-dasharray="5 4"') + cells([1, 2, 3, 4], 100, 81, 56, { k: "g" }) + note(346, 101, "neighbours arrive together in one cache line", "g");
+            s += note(20, 172, "list", "r", "start", 11.5);
+            [[100, 154], [260, 136], [400, 172], [570, 146]].forEach(([x, y], i, a) => { s += card(x, y, 50, 32, String(i + 1), "r"); if (i < 3) s += arr(x + 52, y + 16, a[i + 1][0] - 4, a[i + 1][1] + 16, "r"); });
+            return s + note(20, 208, "nodes are scattered", "r");
+        }, "Both scans are O(n), but following scattered pointers may miss the cache each time"),
+
+        /* ---------- Problem solving ---------- */
+        "th-solve-steps": concept("A Repeatable Way to Solve Any Problem", 206, () => {
+            let s = "";
+            [["Understand", "restate, constraints", "a"], ["Example", "small case by hand", "b"], ["Brute force", "correct but slow", "r"], ["Optimise", "find repeated work", "p"], ["Test", "edge cases", "g"]].forEach(([a, b, k], i) => {
+                s += card2(12 + i * 142, 30, 128, 56, a, b, k);
+                if (i < 4) s += arr(141 + i * 142, 58, 152 + i * 142, 58, "s");
+            });
+            return s + mid(360, 116, "Which work is repeated? Which structure makes exactly that step cheap?", "p", 11) + mid(360, 140, "edge cases: empty, one item, duplicates, negatives, largest n", "g");
+        }, "A slow correct solution is the starting point, not a failure"),
+
+        "th-philosophies": concept("Four Philosophies — How Each One Treats a Choice", 262, () => {
+            let s = "";
+            [["GREEDY", "take the best now", "g"], ["DIVIDE & CONQUER", "split, solve, combine", "b"], ["DYNAMIC PROGRAMMING", "solve once, reuse", "a"], ["BACKTRACKING", "try, undo, try again", "r"]].forEach(([h, m, k], i) => {
+                const x = 14 + i * 175, cx = x + 83;
+                s += panel(x, 12, 167, 200, h, P[k][0], C.bg) + mid(cx, 200, m, "w", 10.2);
+                const n = { a: [cx, 66], b: [cx - 40, 112], c: [cx + 40, 112], d: [cx - 58, 160], e: [cx - 20, 160], f: [cx + 20, 160], g: [cx + 58, 160] };
+                if (i === 0) s += net({ a: [...n.a, "", "g"], b: [...n.b, "", "s"], c: [...n.c, "", "g"], f: [...n.f, "", "g"], g: [...n.g, "", "s"] }, [["a", "b"], ["a", "c", "g"], ["c", "f", "g"], ["c", "g"]], false, 10);
+                if (i === 1) s += net(n, [["a", "b", "b"], ["a", "c", "b"], ["b", "d", "b"], ["b", "e", "b"], ["c", "f", "b"], ["c", "g", "b"]], false, 10);
+                if (i === 2) s += net({ a: n.a, b: n.b, c: n.c, d: [...n.d], e: [cx, 160, "", "a"], g: n.g }, [["a", "b", "a"], ["a", "c", "a"], ["b", "d", "a"], ["b", "e", "a"], ["c", "e", "a"], ["c", "g", "a"]], false, 10);
+                if (i === 3) s += net({ a: [...n.a, "", "g"], b: [...n.b, "×", "r"], c: [...n.c, "", "g"], f: [...n.f, "×", "r"], g: [...n.g, "", "g"] }, [["a", "b", "r", "4 3"], ["a", "c", "g"], ["c", "f", "r", "4 3"], ["c", "g", "g"]], false, 10);
+            });
+            return s.replace(/>undefined</g, "><");
+        }, "No choice to regret → greedy  •  Repeated subproblems → DP  •  All solutions → backtracking"),
+
+        "th-pattern-chooser": concept("Signal in the Question → Pattern to Try First", 292, () => {
+            let s = "";
+            [["sorted array, pair or triplet", "two pointers", "b"], ["contiguous subarray / substring", "sliding window or prefix sum", "b"], ["seen before? count? group?", "hash set / hash map", "g"], ["smallest x that still works", "binary search on the answer", "g"], ["top k, k-th, always the smallest", "heap", "a"], ["next greater, matching brackets", "stack", "a"], ["fewest steps, no weights", "BFS", "p"], ["count ways, best total, choices repeat", "dynamic programming", "p"]].forEach(([a, b, k], i) => {
+                const y = 12 + i * 29;
+                s += card(24, y, 330, 24, a, "s", 10.8).replace(C.muted, C.text) + arr(360, y + 12, 398, y + 12, k) + card(404, y, 292, 24, b, k, 11);
+            });
+            return s;
+        }, "Say the signal out loud, name the pattern, then check that its condition really holds", "b"),
+
+        "th-collections-chooser": concept("Which Collection Do I Need?", 262, () => {
+            let s = note(24, 22, "I need ...") + mid(352, 22, "C++", "b") + mid(490, 22, "Java", "a") + mid(626, 22, "Python", "g");
+            [["items by position", "vector", "ArrayList", "list"], ["each value once", "unordered_set", "HashSet", "set"], ["key → value", "unordered_map", "HashMap", "dict"], ["keys kept in order", "map", "TreeMap", "sorted(d)"], ["work at both ends", "deque", "ArrayDeque", "deque"], ["best item first", "priority_queue", "PriorityQueue", "heapq"]].forEach((r, i) => {
+                const y = 32 + i * 30;
+                s += note(24, y + 17, r[0], "w", "start", 11);
+                r.slice(1).forEach((v, j) => { s += card(286 + j * 137, y, 130, 25, v, "bag"[j], 10.8); });
+            });
+            return s;
+        }, "Watch out: C++ priority_queue gives the largest first, Java and Python the smallest", "a"),
+
+        /* ---------- Maths ---------- */
+        "th-digit-peel": concept("Digits of a Number — % 10 Takes the Last, / 10 Removes It", 222, () => {
+            let s = mid(104, 20, "n") + mid(300, 20, "n % 10  (digit)", "a") + mid(530, 20, "reverse = reverse × 10 + digit", "g");
+            [["472", "2", "0 × 10 + 2 = 2"], ["47", "7", "2 × 10 + 7 = 27"], ["4", "4", "27 × 10 + 4 = 274"]].forEach(([n, d, r], i) => {
+                const y = 30 + i * 42;
+                s += card(64, y, 80, 32, n, "b", 12.5) + arr(150, y + 16, 254, y + 16, "s") + card(260, y, 80, 32, d, "a", 12.5) + arr(346, y + 16, 414, y + 16, "s") + card(420, y, 220, 32, r, "g");
+                if (i < 2) s += note(20, y + 41, "/ 10 ↓", "b");
+            });
+            return s + mid(104, 168, "0 → stop");
+        }, "One round per digit, so a number n needs about log₁₀(n) rounds: O(log n)"),
+
+        "th-sieve": concept("Sieve of Eratosthenes — Cross Out Multiples, Primes Remain", 262, () => {
+            let s = "";
+            for (let v = 1; v <= 30; v++) {
+                const c = (v - 1) % 10, r = Math.floor((v - 1) / 10);
+                const by = v === 1 ? 1 : [2, 3, 5].find((p) => v !== p && v % p === 0);
+                const k = v === 1 ? "s" : !by ? "g" : by === 2 ? "b" : by === 3 ? "a" : "p";
+                const x = 30 + c * 67, y = 14 + r * 46;
+                s += card(x, y, 58, 38, String(v), k, 12) + (by ? seg(x + 10, y + 30, x + 48, y + 8, k, "", 1.3) : "");
+            }
+            s += note(34, 174, "■ prime", "g") + note(134, 174, "■ crossed by 2", "b") + note(278, 174, "■ crossed by 3", "a") + note(422, 174, "■ crossed by 5", "p");
+            return s + mid(360, 202, "5 × 5 = 25 ≤ 30, but 7 × 7 = 49 > 30: crossing with 2, 3 and 5 is enough", "w");
+        }, "For each prime p start at p × p: smaller multiples are already crossed  •  O(n log log n)", "g"),
+
+        "th-gcd": concept("Euclid's GCD — Replace (a, b) by (b, a % b) Until b Is 0", 184, () => {
+            let s = "";
+            [["(48, 18)", "48 % 18 = 12", "b"], ["(18, 12)", "18 % 12 = 6", "b"], ["(12, 6)", "12 % 6 = 0", "b"], ["(6, 0)", "stop: gcd = 6", "g"]].forEach(([a, b, k], i) => { s += card2(18 + i * 176, 28, 150, 56, a, b, k); if (i < 3) s += arr(170 + i * 176, 56, 190 + i * 176, 56, "s"); });
+            return s + mid(360, 116, "Every number that divides 48 and 18 also divides the remainder 12", "a");
+        }, "The remainder shrinks fast: O(log min(a, b)) steps"),
+
+        "th-mod-clock": concept("Modular Arithmetic — Numbers on a Clock", 262, () => {
+            let s = `<circle cx="130" cy="108" r="84" fill="none" stroke="${C.slate}" stroke-width="1.4"/>`;
+            for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; s += circ(+(130 + 84 * Math.sin(a)).toFixed(1), +(108 - 84 * Math.cos(a)).toFixed(1), i, i === 10 ? "a" : i === 3 ? "g" : i === 9 ? "p" : "b", 13); }
+            s += mid(130, 112, "mod 12", "w", 12);
+            [["(10 + 5) % 12 = 15 % 12 = 3", "g"], ["-3 → ((-3 % 12) + 12) % 12 = 9", "p"], ["(a + b) % m = ((a % m) + (b % m)) % m", "b"], ["(a × b) % m = ((a % m) × (b % m)) % m", "b"]].forEach(([t, k], i) => { s += card(264, 22 + i * 44, 438, 34, t, k, 11.6); });
+            return s;
+        }, "Reduce after every step to keep numbers small  •  Division needs a modular inverse"),
+
+        /* ---------- Arrays and strings ---------- */
+        "th-array-memory": concept("Array — The Address of A[i] Is Pure Arithmetic", 204, () => {
+            let s = cells([12, 7, 25, 9, 31, 4], 126, 36, 82, { idx: true, h: 40, hl: { 3: "a" } });
+            [0, 1, 2, 3, 4, 5].forEach((i) => { s += mid(164 + i * 82, 94, String(1000 + i * 4), i === 3 ? "a" : ""); });
+            return note(24, 60, "value", "w") + note(24, 94, "address") + note(24, 29, "index") + s + mid(360, 132, "address of A[3] = base + index × size = 1000 + 3 × 4 = 1012", "a", 12);
+        }, "Read or write by index: O(1)  •  Insert in the middle: O(n), because items must shift"),
+
+        "th-dynamic-array": concept("Why Appending Is Cheap — The Array Doubles When Full", 262, () => {
+            let s = "";
+            [[["1"], 1, "full"], [["1", "2"], 2, "copy 1"], [["1", "2", "3", ""], 4, "copy 2"], [["1", "2", "3", "4", "5", "", "", ""], 8, "copy 4"]].forEach(([v, cap, t], r) => {
+                const y = 14 + r * 44, old = r ? cap / 2 : 0;
+                s += note(20, y + 21, `capacity ${cap}`, "w");
+                v.forEach((x, i) => { s += card(126 + i * 50, y, 44, 32, x || "·", !x ? "s" : i < old ? "a" : "g"); });
+                s += note(546, y + 21, r ? `${t} old item${old > 1 ? "s" : ""}` : "first item", r ? "a" : "g");
+            });
+            return s + note(126, 206, "■ copied to a new block", "a") + note(316, 206, "■ new item", "g") + note(424, 206, "1 + 2 + 4 = 7 copies for 5 appends");
+        }, "Total copies stay below 2n, so one append costs O(1) on average (amortised)"),
+
+        "th-string-immutable": concept("Strings Are Immutable — Every += Builds a New String", 240, () => {
+            let s = panel(16, 12, 338, 178, "text += ch  →  O(n²)", C.red, C.redSoft) + panel(366, 12, 338, 178, "collect, then join  →  O(n)", C.green, C.greenSoft);
+            ["c", "ca", "cat", "cats"].forEach((w, r) => {
+                [...w].forEach((ch, i) => { s += card(34 + i * 40, 52 + r * 33, 34, 27, ch, i < w.length - 1 ? "r" : "b"); });
+                s += note(212, 70 + r * 33, r ? `${r} copied again` : "new string", r ? "r" : "");
+            });
+            s += cells(["c", "a", "t", "s"], 442, 62, 48, { k: "b" }) + mid(535, 114, "push into one array") + arr(535, 122, 535, 142, "g") + card(465, 146, 140, 30, "\"cats\"", "g", 12);
+            return s;
+        }, "Many small changes? Work on an array of characters and join once at the end"),
+
+        "th-prefix-sum": concept("Prefix Sum — Any Range Sum With One Subtraction", 232, () => {
+            let s = note(20, 46, "nums", "w") + cells([3, 1, 4, 1, 5, 9, 2], 138, 26, 66, { idx: true, hl: { 2: "g", 3: "g", 4: "g" } });
+            s += note(20, 126, "prefix", "w") + cells([0, 3, 4, 8, 9, 14, 23, 25], 105, 106, 66, { idx: true, k: "s", hl: { 2: "a", 5: "p" } }).replace(new RegExp(C.muted + '" font-family', "g"), `${C.text}" font-family`);
+            return s + mid(360, 170, "sum(2..4) = prefix[5] - prefix[2] = 14 - 4 = 10", "g", 12);
+        }, "prefix[i] = sum of the first i items  •  Build once O(n), each query O(1)"),
+
+        "th-prefix-map": concept("Prefix Sum + Map — Count Subarrays With Sum k = 6", 246, () => {
+            let s = note(20, 42, "nums", "w") + cells([1, 2, 4, 3], 170, 22, 100, { hl: { 1: "g", 2: "g" } });
+            s += note(20, 102, "prefix sum", "w") + cells([1, 3, 7, 10], 170, 82, 100, { k: "s", hl: { 0: "a", 2: "p" } }).replace(new RegExp(C.muted, "g"), C.text);
+            s += curve("M 410 118 C 390 150, 240 150, 218 120", "p") + mid(314, 162, "at sum 7: is 7 - 6 = 1 in the map? yes", "p", 11);
+            return s + mid(360, 188, "between the two sums lies [2, 4], and 2 + 4 = 6", "g", 11);
+        }, "Subarray sum = later prefix - earlier prefix  •  Start the map with {0: 1}"),
+
+        "th-difference-array": concept("Difference Array — Add 5 to the Range [1..3] in O(1)", 226, () => {
+            let s = note(20, 48, "difference", "w") + cells([0, "+5", 0, 0, "-5", 0], 170, 28, 80, { idx: true, k: "s", hl: { 1: "g", 4: "r" } });
+            s += mid(247 + 36, 80, "start: +5", "g") + mid(527, 80, "end + 1: -5", "r") + arr(400, 90, 400, 116, "s") + note(412, 108, "running sum");
+            return s + note(20, 144, "real values", "w") + cells([0, 5, 5, 5, 0, 0], 170, 124, 80, { k: "s", hl: { 1: "g", 2: "g", 3: "g" } });
+        }, "Many range updates: mark only the two borders, then one prefix pass at the end"),
+
+        "th-carry-forward": concept("Carry Forward — Count Pairs \"a ... g\" in One Pass", 214, () => {
+            const w = [..."baagdcag"], a = [0, 1, 2, 2, 2, 2, 3, 3], ans = [0, 0, 0, 2, 2, 2, 2, 5], hl = {};
+            w.forEach((c, i) => { hl[i] = c === "a" ? "g" : c === "g" ? "a" : "s"; });
+            return note(20, 38, "letter", "w") + cells(w, 160, 18, 64, { hl }) + note(20, 82, "count of a", "g") + a.map((v, i) => mid(189 + i * 64, 82, String(v), hl[i] === "g" ? "g" : "", 12)).join("") +
+                note(20, 116, "pairs so far", "a") + ans.map((v, i) => mid(189 + i * 64, 116, String(v), hl[i] === "a" ? "a" : "", 12)).join("") + mid(382, 148, "at each g: pairs += count of a   →   2 + 3 = 5", "a", 11.4);
+        }, "Carry the useful fact with you instead of scanning again: O(n²) becomes O(n)"),
+
+        "th-voting": concept("Boyer-Moore Voting — Different Values Cancel Out", 236, () => {
+            const v = [2, 2, 1, 1, 1, 2, 2], cand = [2, 2, 2, 2, 1, 1, 2], cnt = [1, 2, 1, 0, 1, 0, 1];
+            let s = note(20, 38, "nums", "w") + cells(v, 170, 18, 70, { hl: { 2: "p", 3: "p", 4: "p" } });
+            s += note(20, 88, "candidate", "a") + cells(cand, 170, 68, 70, { k: "a", hl: { 4: "p", 5: "p" } }) + note(20, 138, "count", "g") + cells(cnt, 170, 118, 70, { k: "g", hl: { 3: "r", 5: "r" } });
+            return s + mid(360, 178, "count is 0 → the next value becomes the candidate", "r");
+        }, "More than half the votes cannot be cancelled  •  If not guaranteed, count once more"),
+
+        "th-matrix-index": concept("2D Array — Rows, Columns and Diagonals", 262, () => {
+            let s = "";
+            for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) s += card(48 + c * 50, 34 + r * 42, 44, 36, `${r},${c}`, r === c ? "g" : r + c === 3 ? "a" : r === 1 ? "b" : "s", 10.8);
+            [0, 1, 2, 3].forEach((i) => { s += mid(70 + i * 50, 24, `c${i}`) + note(18, 56 + i * 42, `r${i}`); });
+            [["row i: fix r, move c", "b"], ["main diagonal: r - c = 0", "g"], ["other diagonal: r + c = n - 1", "a"], ["flat index = r × columns + c", "p"]].forEach(([t, k], i) => { s += card(300, 34 + i * 42, 400, 34, t, k, 11.6); });
+            return s;
+        }, "Visit all cells: O(rows × columns)  •  Neighbours: (r±1, c) and (r, c±1), check borders"),
+
+        "th-dutch-flag": concept("Three-Way Partition — Everything Has a Region", 224, () => {
+            let s = "";
+            [["0", "0", "g"], ["0", "0", "g"], ["1", "1", "b"], ["1", "1", "b"], ["?", "?", "s"], ["?", "?", "s"], ["?", "?", "s"], ["2", "2", "p"], ["2", "2", "p"]].forEach(([v, , k], i) => { s += card(60 + i * 67, 40, 60, 38, v, k, 13); });
+            s += mid(123, 28, "all 0", "g") + mid(257, 28, "all 1", "b") + mid(425, 28, "not checked yet") + mid(592, 28, "all 2", "p");
+            [[224, "low", "g"], [358, "mid", "a"], [492, "high", "p"]].forEach(([x, l, k]) => { s += arr(x, 104, x, 82, k) + mid(x, 118, l, k, 11.5); });
+            return s + mid(360, 152, "nums[mid]:  0 → swap with low, both + 1   •   1 → mid + 1   •   2 → swap with high, high - 1", "w", 10.6) + mid(360, 172, "after a swap with high, look at mid again: the new value is unknown", "a");
+        }, "The loop ends when mid passes high: one pass, no extra memory"),
+
+        /* ---------- Two pointers and windows ---------- */
+        "th-two-pointers": concept("Two Pointers — Find a Pair With Sum 11 in a Sorted Array", 236, () => {
+            let s = "";
+            [[0, 4, "1 + 11 = 12  too large → R moves left", "r"], [0, 3, "1 + 8 = 9  too small → L moves right", "a"], [1, 3, "3 + 8 = 11  found", "g"]].forEach(([l, r, t, k], i) => {
+                const y = 12 + i * 60, hl = {};
+                [0, 1, 2, 3, 4].forEach((j) => { hl[j] = j < l || j > r ? "s" : j === l || j === r ? k : "b"; });
+                s += cells([1, 3, 6, 8, 11], 30, y, 64, { hl }) + mid(59 + l * 64, y + 46, "L", k, 11) + mid(59 + r * 64, y + 46, "R", k, 11) + note(376, y + 20, t, k, "start", 11);
+            });
+            return s;
+        }, "Each step rules out one item for good, so O(n²) pairs become O(n) steps"),
+
+        "th-fixed-window": concept("Fixed Window — Best Sum of k = 3 Neighbours", 258, () => {
+            const A = [2, 1, 5, 1, 3, 2];
+            let s = "";
+            ["2 + 1 + 5 = 8", "8 - 2 + 1 = 7", "7 - 1 + 3 = 9  ← best", "9 - 5 + 2 = 6"].forEach((t, r) => {
+                const hl = {}; A.forEach((_, i) => { hl[i] = i >= r && i < r + 3 ? (r === 2 ? "g" : "b") : i === r - 1 ? "r" : "s"; });
+                s += cells(A, 40, 14 + r * 48, 60, { hl }) + note(436, 35 + r * 48, t, r === 2 ? "g" : "w", "start", 11.6);
+            });
+            return s + note(40, 208, "■ inside", "b") + note(126, 208, "■ just left the window", "r");
+        }, "New sum = old sum - item that leaves + item that enters: O(1) per move"),
+
+        "th-variable-window": concept("Growing Window — Longest Part Without a Repeated Letter", 256, () => {
+            const A = [..."abcad"];
+            let s = "";
+            [[0, 2, "valid: length 3", "g"], [0, 3, "a appears twice → invalid", "r"], [1, 3, "move left until valid again", "a"], [1, 4, "valid: length 4 → best", "g"]].forEach(([l, r, t, k], i) => {
+                const y = 12 + i * 50, hl = {}; A.forEach((_, j) => { hl[j] = j >= l && j <= r ? k : "s"; });
+                s += cells(A, 40, y, 62, { hl }) + note(384, y + 20, t, k, "start", 11.4) + mid(68 + l * 62, y + 44, "L", k) + mid(68 + r * 62, y + 44, "R", k);
+            });
+            return s;
+        }, "Right always moves on, left follows when needed: each moves at most n times → O(n)"),
+
+        "th-exactly-k": concept("Exactly k = At Most k − At Most (k − 1)", 246, () => {
+            let s = mid(360, 20, "subarrays of [1, 2, 1, 3] by number of different values", "w", 11);
+            s += box(24, 34, 672, 128, C.blue, C.blueSoft, 10, 1.6) + note(40, 54, "at most 2 different: 8", "b", "start", 11);
+            s += box(40, 66, 300, 82, C.red, C.redSoft, 9, 1.5) + note(54, 86, "at most 1 different: 4", "r", "start", 11);
+            ["[1]", "[2]", "[1]", "[3]"].forEach((t, i) => { s += card(54 + i * 70, 100, 62, 32, t, "r"); });
+            ["[1,2]", "[2,1]", "[1,2,1]", "[1,3]"].forEach((t, i) => { s += card(356 + i * 83, 100, 76, 32, t, "g"); });
+            return s + mid(520, 86, "exactly 2 different", "g", 11) + mid(360, 188, "exactly(2) = 8 - 4 = 4", "g", 13);
+        }, "\"At most\" is easy: every valid window ending at right adds right - left + 1"),
+
+        /* ---------- Sorting ---------- */
+        "th-simple-sorts": concept("Three Simple Sorts — The First Round on [5, 3, 8, 1]", 240, () => {
+            let s = "";
+            [["BUBBLE", "swap wrong neighbours", [3, 5, 1, 8], { 3: "g" }, "largest is at the end", "b"], ["SELECTION", "swap smallest to front", [1, 3, 8, 5], { 0: "g" }, "smallest is at the start", "a"], ["INSERTION", "insert 3 before 5", [3, 5, 8, 1], { 0: "g", 1: "g" }, "first part is sorted", "p"]].forEach(([h, m, out, hl, res, k], i) => {
+                const x = 14 + i * 234;
+                s += panel(x, 12, 224, 178, h, P[k][0], C.bg) + cells([5, 3, 8, 1], x + 15, 52, 50, { k: "s" }).replace(new RegExp(C.muted, "g"), C.text) + mid(x + 112, 104, m, k) + cells(out, x + 15, 116, 50, { k: "s", hl }).replace(new RegExp(C.muted, "g"), C.text) + mid(x + 112, 174, res, "g");
+            });
+            return s;
+        }, "All O(n²) on average  •  Insertion sort is O(n) when the data is almost sorted"),
+
+        "th-quick-partition": concept("Quick Sort — Partition Around a Pivot", 250, () => {
+            let s = cells([7, 2, 9, 4, 1, 6, 5], 136, 16, 66, { k: "b", hl: { 6: "a" } }) + note(604, 37, "pivot = 5", "a");
+            s += arr(250, 56, 180, 84, "g") + arr(364, 56, 364, 84, "a") + arr(480, 56, 540, 84, "p");
+            s += cells([2, 4, 1], 86, 90, 62, { k: "g" }) + card(334, 90, 60, 32, "5", "a", 12.5) + cells([7, 9, 6], 452, 90, 62, { k: "p" });
+            s += mid(176, 142, "smaller: sort again", "g") + mid(364, 142, "final position", "a") + mid(542, 142, "larger: sort again", "p");
+            return s + cells([1, 2, 4, 5, 6, 7, 9], 136, 158, 66, { k: "g", hl: { 3: "a" } });
+        }, "Average O(n log n), in place  •  Bad pivots give O(n²): choose the pivot at random"),
+
+        "th-heap-sort": concept("Heap Sort — Move the Largest to the End, Repair, Repeat", 246, () => {
+            const step = (y, a, done, t, k) => { const hl = {}; a.forEach((_, i) => { hl[i] = i >= a.length - done ? "g" : i === 0 ? "a" : "b"; }); return cells(a, 40, y, 62, { hl }) + note(376, y + 20, t, k, "start", 11); };
+            return step(12, [9, 5, 7, 1, 3], 0, "max heap: the largest is at index 0", "a") + step(50, [3, 5, 7, 1, 9], 1, "swap first and last, 9 is finished", "g") + step(88, [7, 5, 3, 1, 9], 1, "sift 3 down, 7 is on top", "a") + step(126, [1, 5, 3, 7, 9], 2, "swap again, 7 is finished", "g") + step(164, [5, 1, 3, 7, 9], 2, "sift 1 down, and so on", "a");
+        }, "n removals × O(log n) repair = O(n log n)  •  O(1) extra memory  •  not stable"),
+
+        /* ---------- Binary search ---------- */
+        "th-first-true": concept("Boundary Search — Find the First YES", 236, () => {
+            const v = [1, 3, 4, 5, 5, 8, 9];
+            let s = note(20, 48, "value", "w") + cells(v, 170, 28, 70, { idx: true });
+            const row = (y, l, from, k) => note(20, y + 18, l, "w") + v.map((_, i) => card(170 + i * 70, y, 64, 26, i >= from ? "YES" : "no", i === from ? k : i >= from ? "g" : "s", 10.6)).join("");
+            s += row(76, "value >= 5 ?", 3, "a") + row(124, "value > 5 ?", 5, "p");
+            return s + mid(412, 116, "lower bound = 3", "a") + mid(552, 164, "upper bound = 5", "p") + note(20, 184, "how many 5s? 5 - 3 = 2", "g", "start", 11);
+        }, "The answers change only once, so each check of the middle removes half"),
+
+        "th-rotated": concept("Rotated Sorted Array — One Half Is Always Sorted", 262, () => {
+            const v = [4, 5, 6, 7, 0, 1, 2];
+            let s = "";
+            v.forEach((x, i) => { const h = 22 + x * 15, k = i === 3 ? "a" : i < 3 ? "g" : "b"; s += box(70 + i * 56, 160 - h, 46, h, P[k][0], P[k][1], 5, 1.6) + mid(93 + i * 56, 153, String(x), "w", 12); });
+            s += mid(149, 180, "sorted half", "g") + mid(261, 180, "mid", "a") + mid(373, 180, "other half", "b") + seg(289, 20, 289, 166, "r", "5 4") + note(296, 32, "break", "r");
+            s += panel(478, 16, 224, 148, "TARGET = 0", C.amber, C.amberSoft) + note(492, 72, "left half: 4 to 7", "w") + note(492, 96, "is 0 in 4..7? no", "w") + note(492, 120, "→ search right half", "a") + note(492, 144, "low = mid + 1", "a");
+            return s;
+        }, "First ask which half is sorted, then ask whether the target lies inside it"),
+
+        "th-search-answer": concept("Binary Search on the Answer — Smallest Speed That Works", 236, () => {
+            let s = note(20, 24, "Koko: piles [3, 6, 7, 11], 8 hours allowed", "w", "start", 11) + note(20, 66, "speed") + note(20, 106, "hours") + note(20, 146, "enough?");
+            [[1, 27], [2, 15], [3, 10], [4, 8], [5, 8], [6, 6]].forEach(([sp, h], i) => {
+                const ok = h <= 8, k = i === 3 ? "a" : ok ? "g" : "r", x = 110 + i * 98;
+                s += card(x, 46, 88, 32, String(sp), k, 12.5) + mid(x + 44, 106, String(h), ok ? "g" : "r", 12) + card(x, 128, 88, 28, ok ? "YES" : "no", k, 11);
+            });
+            return s + mid(448, 178, "↑ answer = 4", "a", 11.5);
+        }, "Guess an answer, check it in O(n), halve the range: O(n × log(range))"),
+
+        "th-partition-two": concept("Median of Two Sorted Arrays — Cut Both at Once", 236, () => {
+            let s = note(24, 40, "A", "b", "start", 13) + cells([1, 3], 196, 20, 62, { k: "g" }) + cells([8, 9], 346, 20, 62, { k: "p" });
+            s += note(24, 98, "B", "b", "start", 13) + cells([2, 4, 5], 134, 78, 62, { k: "g" }) + cells([7, 10], 346, 78, 62, { k: "p" });
+            s += seg(331, 10, 331, 124, "a", "6 4", 2) + mid(331, 140, "cut", "a", 11.5) + mid(226, 140, "left half: 5 items", "g") + mid(436, 140, "right half: 4 items", "p");
+            s += note(510, 40, "3 <= 7  ✓", "w", "start", 12) + note(510, 66, "5 <= 8  ✓", "w", "start", 12) + note(510, 98, "odd total → median", "a") + note(510, 116, "= max(3, 5) = 5", "a");
+            return s + mid(360, 176, "wrong cut? largest left of A > smallest right of B → move the cut in A to the left", "");
+        }, "Search only the cut in the shorter array: O(log(min(m, n)))"),
+
+        "th-matrix-staircase": concept("Search a Sorted Matrix — Start at the Top Right Corner", 262, () => {
+            const M = [[1, 4, 7, 11], [2, 5, 8, 12], [3, 6, 9, 16], [10, 13, 14, 17]], path = ["0,3", "0,2", "0,1", "1,1", "2,1"];
+            let s = "";
+            M.forEach((row, r) => row.forEach((v, c) => { const p = path.indexOf(`${r},${c}`); s += card(50 + c * 66, 18 + r * 46, 56, 36, String(v), p === 4 ? "g" : p >= 0 ? "a" : "s", 12.4); }));
+            s += arr(248, 36, 241, 36, "a") + arr(182, 36, 175, 36, "a") + arr(144, 56, 144, 63, "a") + arr(144, 102, 144, 109, "g");
+            [["target = 6", "w"], ["value too large → go left", "a"], ["value too small → go down", "a"], ["11 → 7 → 4 → 5 → 6 found", "g"]].forEach(([t, k], i) => { s += note(368, 48 + i * 40, t, k, "start", 12); });
+            return s;
+        }, "Each step removes a whole row or column: O(rows + columns)"),
+
+        /* ---------- Linked lists ---------- */
+        "th-class-object": concept("Class and Objects — One Plan, Many Nodes", 218, () => {
+            let s = panel(18, 14, 208, 142, "class Node", C.purple, C.purpleSoft) + note(36, 72, "data", "w", "start", 12) + note(36, 98, "next = null", "w", "start", 12) + note(36, 134, "the plan", "p");
+            s += arr(230, 85, 274, 85, "p") + mid(252, 76, "new", "p");
+            [10, 20, 30].forEach((v, i) => { const x = 284 + i * 132; s += box(x, 60, 98, 50, C.blue, C.blueBg, 8, 1.7) + seg(x + 58, 60, x + 58, 110, "b") + txt(x + 29, 90, String(v), C.text, 12.5) + `<circle cx="${x + 78}" cy="85" r="4" fill="${C.blue}"/>` + (i < 2 ? arr(x + 82, 85, x + 128, 85, "b") : arr(x + 82, 85, x + 118, 85, "s")); });
+            return s + note(668, 89, "null") + mid(464, 138, "three objects: each has its own data and its own next", "b");
+        }, "A variable such as head holds a reference to an object, not the object itself"),
+
+        "th-doubly-list": concept("Doubly Linked List — Delete a Node in O(1)", 236, () => {
+            let s = "";
+            [10, 20, 30, 40].forEach((v, i) => {
+                const x = 74 + i * 156, k = i === 1 ? "r" : "b";
+                s += card(x, 78, 92, 40, String(v), k, 13);
+                if (i < 3) { const cut = i < 2; s += arr(x + 96, 90, x + 150, 90, cut ? "s" : "b", cut ? "4 4" : "") + arr(x + 152, 107, x + 98, 107, cut ? "s" : "p", cut ? "4 4" : ""); }
+            });
+            s += curve("M 124 74 C 150 26, 400 26, 430 73", "b") + curve("M 430 122 C 400 170, 150 170, 124 123", "p");
+            return s + mid(277, 24, "node.prev.next = node.next", "b", 11) + mid(277, 178, "node.next.prev = node.prev", "p", 11) + note(528, 40, "→ next", "b") + note(528, 58, "← prev", "p");
+        }, "Two links per node: more memory, but no walk to find the node before"),
+
+        "th-reverse-list": concept("Reverse a List — Turn One Link per Step", 262, () => {
+            let s = "";
+            [["start", [0, 0, 0], -1, 0], ["step 1", [1, 0, 0], 0, 1], ["step 2", [1, 1, 0], 1, 2]].forEach(([t, turned, p, c], r) => {
+                const y = 14 + r * 62; s += note(20, y + 21, t) + note(100, y + 21, "null");
+                [1, 2, 3].forEach((v, i) => { const x = 170 + i * 140; s += card(x, y, 60, 32, String(v), i === c ? "a" : i <= p ? "g" : "b", 12.5) + mid(x + 30, y + 47, i === p ? "prev" : i === c ? "curr" : "", i === p ? "g" : "a"); });
+                s += (turned[0] ? arr(166, y + 16, 134, y + 16, "g") : "") + [0, 1].map((i) => { const x = 234 + i * 140; return turned[i + 1] ? arr(x + 72, y + 16, x + 2, y + 16, "g") : turned[i] ? "" : arr(x, y + 16, x + 72, y + 16, "b"); }).join("");
+                s += arr(514, y + 16, 548, y + 16, "b") + note(556, y + 21, "null");
+            });
+            return s + mid(360, 208, "next = curr.next  →  curr.next = prev  →  prev = curr  →  curr = next", "w", 11.2);
+        }, "Save next before you turn the link  •  At the end prev is the new head"),
+
+        "th-cycle-start": concept("Floyd — From the Meeting Point, L More Steps Reach the Start", 262, () => {
+            const cx = 440, cy = 108, n = { h: [70, 108, "H", "b"], a: [205, 108, "", "b"] };
+            for (let i = 0; i < 6; i++) { const a = Math.PI + i * Math.PI / 3; n[i] = [+(cx + 98 * Math.cos(a)).toFixed(1), +(cy + 78 * Math.sin(a)).toFixed(1), i === 0 ? "S" : i === 4 ? "M" : "", i === 0 ? "g" : i === 4 ? "a" : "b"]; }
+            let s = net(n, [["h", "a", "b"], ["a", 0, "b"], [0, 1], [1, 2], [2, 3], [3, 4], [4, 5, "a"], [5, 0, "a"]], true);
+            s += mid(206, 84, "L = 2 steps", "b", 11) + note(570, 64, "H = head", "b") + note(570, 86, "S = start of loop", "g") + note(570, 108, "M = first meeting", "a");
+            return s + mid(cx, 112, "loop of 6", "", 10.6) + mid(168, 160, "slow: 2 + 4 = 6 steps", "w") + mid(168, 180, "fast: 12 steps, one full round more", "w");
+        }, "Put one pointer on H and one on M, move both one step at a time: they meet at S"),
+
+        "th-merge-lists": concept("Merge Two Sorted Lists — Always Take the Smaller Head", 236, () => {
+            const list = (y, l, v, k) => note(22, y + 21, l, k, "start", 12) + v.map((x, i) => card(90 + i * 92, y, 56, 32, String(x), k, 12.4) + (i < v.length - 1 ? arr(148 + i * 92, y + 16, 178 + i * 92, y + 16, k) : "")).join("");
+            let s = list(14, "A", [1, 4, 6], "b") + list(58, "B", [2, 3, 7], "p") + note(384, 34, "compare 1 and 2 → take 1", "w") + note(384, 56, "compare 4 and 2 → take 2", "w") + note(384, 78, "compare 4 and 3 → take 3 ...", "w");
+            s += card(18, 122, 64, 32, "dummy", "s", 10.8) + arr(84, 138, 104, 138, "s");
+            [[1, "b"], [2, "p"], [3, "p"], [4, "b"], [6, "b"], [7, "p"]].forEach(([v, k], i) => { s += card(108 + i * 96, 122, 56, 32, String(v), k, 12.4) + (i < 5 ? arr(166 + i * 96, 138, 200 + i * 96, 138, "g") : ""); });
+            return s + mid(360, 180, "the answer is dummy.next: the first node needs no special case", "g");
+        }, "O(n + m) time, O(1) memory: nodes are linked again, not copied"),
+
+        "th-lru-cache": concept("LRU Cache — Map to Find, Doubly Linked List to Order", 252, () => {
+            let s = mid(100, 22, "HASH MAP", "a") + mid(470, 22, "DOUBLY LINKED LIST", "b");
+            ["A", "B", "C"].forEach((k, i) => { s += card(50, 34 + i * 42, 100, 32, `key ${k}`, "a"); });
+            [["C", 270], ["A", 420], ["B", 570]].forEach(([k, x], i) => { s += card2(x, 90, 92, 46, k, ["newest", "", "oldest"][i], i === 2 ? "r" : "b"); if (i < 2) s += arr(x + 96, 108, x + 145, 108, "b") + arr(x + 146, 122, x + 98, 122, "b"); });
+            s += curve("M 152 50 C 320 34, 440 40, 462 86", "a", "4 4") + curve("M 152 92 C 230 60, 560 30, 612 86", "a", "4 4") + curve("M 152 136 C 190 144, 230 140, 264 122", "a", "4 4");
+            return s + mid(360, 170, "get(A): map finds the node, then it moves to the front", "g", 11) + mid(360, 192, "put when full: remove the last node, delete its key from the map", "r", 11);
+        }, "Both structures together make get and put O(1)"),
+
+        /* ---------- Stacks and queues ---------- */
+        "th-stack-lifo": concept("Stack (LIFO) — Last In, First Out", 246, () => {
+            let s = "";
+            [["push(10)", [10]], ["push(20)", [10, 20]], ["push(30)", [10, 20, 30]], ["pop() → 30", [10, 20]], ["peek() → 20", [10, 20]]].forEach(([t, v], i) => {
+                const x = 22 + i * 138, k = i < 3 ? "g" : i === 3 ? "r" : "a";
+                s += `<path d="M ${x} 44 L ${x} 164 L ${x + 112} 164 L ${x + 112} 44" fill="none" stroke="${C.slate}" stroke-width="1.6"/>` + mid(x + 56, 24, t, k, 11.4);
+                v.forEach((n, j) => { const top = j === v.length - 1; s += card(x + 8, 126 - j * 38, 96, 32, String(n), top ? k === "r" ? "b" : k : "b", 12.4); });
+                s += mid(x + 56, 184, `top = ${v[v.length - 1]}`);
+            });
+            return s;
+        }, "Only the top is reachable: push, pop and peek are O(1)"),
+
+        "th-parentheses": concept("Brackets — The Last One Opened Must Close First", 246, () => {
+            const inp = [..."{[()]}"], st = [["{"], ["{", "["], ["{", "[", "("], ["{", "["], ["{"], []];
+            let s = "";
+            inp.forEach((c, i) => {
+                const x = 24 + i * 116, open = i < 3;
+                s += card(x + 24, 12, 46, 32, c, open ? "b" : "g", 14) + mid(x + 47, 62, open ? "push" : "match, pop", open ? "b" : "g", 10);
+                s += `<path d="M ${x + 14} 74 L ${x + 14} 172 L ${x + 80} 172 L ${x + 80} 74" fill="none" stroke="${C.slate}" stroke-width="1.4"/>`;
+                st[i].forEach((v, j) => { s += card(x + 20, 142 - j * 30, 54, 26, v, "a", 13); });
+            });
+            return s + mid(651, 126, "empty", "g", 10) + mid(360, 192, "invalid if: wrong type on top, nothing to pop, or something is left at the end", "r");
+        }, "Empty stack at the end = valid: O(n) time, O(n) memory", "g"),
+
+        "th-monotonic-stack": concept("Monotonic Stack — Next Greater Element of [2, 1, 5, 3, 6]", 262, () => {
+            const v = [2, 1, 5, 3, 6], w = 62; let s = "";
+            v.forEach((x, i) => { const h = 14 + x * 18; s += box(26 + i * w, 160 - h, 44, h, P.b[0], P.b[1], 5, 1.6) + mid(48 + i * w, 152, String(x), "w", 12.4); });
+            s += mid(48, 180, "→ 5", "g") + mid(110, 180, "→ 5", "g") + mid(172, 180, "→ 6", "g") + mid(234, 180, "→ 6", "g") + mid(296, 180, "none", "");
+            [["2", "push", "2"], ["1", "push", "2 1"], ["5", "pops 1 and 2 → their answer is 5", "5"], ["3", "push", "5 3"], ["6", "pops 3 and 5 → their answer is 6", "6"]].forEach(([a, t, st], i) => { const y = 34 + i * 30; s += card(356, y, 30, 24, a, "a") + note(396, y + 16, t, t[1] === "o" ? "g" : "") + card(642, y, 60, 24, st, "b", 11.4); });
+            return s + mid(371, 24, "new") + mid(672, 24, "stack");
+        }, "Whoever pushes you out is your answer  •  Each item enters and leaves once: O(n)"),
+
+        "th-monotonic-deque": concept("Sliding Window Maximum — A Deque With Falling Values", 256, () => {
+            const v = [1, 3, -1, -3, 5, 3]; let s = mid(556, 18, "deque (front = max)", "a");
+            [[["3", "-1"], 3], [["3", "-1", "-3"], 3], [["5"], 5], [["5", "3"], 5]].forEach(([d, m], r) => {
+                const hl = {}, y = 26 + r * 46; v.forEach((_, i) => { hl[i] = i >= r && i < r + 3 ? "b" : "s"; });
+                s += cells(v, 24, y, 56, { hl }) + arr(366, y + 16, 396, y + 16, "s");
+                d.forEach((x, j) => { s += card(478 + j * 54, y, 48, 32, x, j ? "b" : "a"); });
+                s += note(406, y + 20, `max ${m}`, "a", "start", 11.6);
+            });
+            return s;
+        }, "New item removes smaller ones at the back  •  Items too old leave at the front: O(n)"),
+
+        "th-circular-queue": concept("Circular Queue — The End Wraps Around to the Start", 236, () => {
+            let s = cells(["C", "D", "", "", "A", "B"].map((x) => x || "·"), 96, 62, 88, { idx: true, h: 42, k: "g", hl: { 2: "s", 3: "s" } });
+            s += arr(489, 140, 489, 110, "a") + mid(489, 156, "front = 4", "a", 11.4) + arr(313, 140, 313, 110, "b") + mid(313, 156, "next free = 2", "b", 11.4);
+            s += curve("M 577 48 C 560 20, 170 20, 137 42", "g") + mid(357, 16, "after index 5 comes index 0", "g");
+            return s + mid(360, 182, "next = (index + 1) % capacity", "w", 12);
+        }, "Places freed at the front are used again: no shifting, every operation O(1)"),
+
+        "th-queue-variants": concept("Queue Variants — Who Enters and Who Leaves Where", 252, () => {
+            let s = "";
+            const box3 = (y, l, sub, vals, hl, k) => { s += note(22, y + 16, l, k, "start", 11.6) + note(22, y + 32, sub, "", "start", 9.8) + cells(vals, 330, y + 4, 60, { hl, k: "b" }); };
+            box3(10, "Queue", "first in, first out", ["A", "B", "C"], { 0: "g" }, "b"); s += arr(324, 30, 280, 30, "g") + arr(556, 30, 512, 30, "b") + note(562, 34, "enter at the back", "b");
+            box3(74, "Deque", "both ends open", ["A", "B", "C"], { 0: "g", 2: "g" }, "p"); s += arr(324, 88, 280, 88, "g") + arr(280, 102, 324, 102, "b") + arr(512, 88, 556, 88, "g") + arr(556, 102, 512, 102, "b") + note(562, 98, "enter and leave", "p");
+            box3(138, "Priority queue", "most important first", ["9", "2", "5"], { 1: "g" }, "a"); s += curve("M 414 180 C 404 206, 330 204, 284 172", "g") + note(562, 162, "smallest leaves (min)", "a");
+            return s;
+        }, "Deque can act as a stack or a queue  •  Priority queue is usually a heap"),
+
+        /* ---------- Trees ---------- */
+        "th-tree-anatomy": concept("Tree Vocabulary", 262, () => {
+            const p = tree7(270, 34, 104, 68); let s = "";
+            [["level 0", 34], ["level 1", 102], ["level 2", 170]].forEach(([l, y]) => { s += seg(80, y, 470, y, "s", "2 6", 1) + note(18, y + 4, l); });
+            s += treeOf(p, ["A", "B", "C", "D", "E", "F", null], { 0: "a", 3: "g", 4: "g", 5: "g" });
+            [["A: root, no parent", "a"], ["B: parent of D and E", "b"], ["D and E: siblings", "b"], ["D, E, F: leaves, no children", "g"], ["depth of D: 2 edges from the root", "p"], ["height of A: 2 edges to a leaf", "p"]].forEach(([t, k], i) => { s += note(488, 32 + i * 30, t, k); });
+            return s;
+        }, "n nodes always have n - 1 edges  •  Every node has exactly one path from the root"),
+
+        "th-tree-types": concept("Types of Binary Trees", 246, () => {
+            let s = "";
+            [["FULL", "0 or 2 children", [1, 2, 3, null, null, 6, 7], "b"], ["COMPLETE", "filled left to right", [1, 2, 3, 4, 5, 6, null], "a"], ["PERFECT", "every level is full", [1, 2, 3, 4, 5, 6, 7], "g"], ["SKEWED", "like a linked list", null, "r"]].forEach(([h, m, v, k], i) => {
+                const x = 14 + i * 175; s += panel(x, 12, 167, 184, h, P[k][0], C.bg) + mid(x + 83, 184, m, "w", 10);
+                if (v) { const hl = {}; v.forEach((_, j) => { hl[j] = k; }); s += treeOf(tree7(x + 83, 62, 40, 46), v.map((n) => (n === null ? null : "")), hl, 10); }
+                else s += net({ a: [x + 40, 62, "", "r"], b: [x + 68, 92, "", "r"], c: [x + 96, 122, "", "r"], d: [x + 124, 152, "", "r"] }, [["a", "b"], ["b", "c"], ["c", "d"]], false, 10);
+            });
+            return s;
+        }, "Balanced: height ≈ log n  •  Skewed: height ≈ n, and all operations get slow"),
+
+        "th-tree-orders": concept("Four Ways to Visit a Tree", 256, () => {
+            let s = treeOf(tree7(160, 38, 76, 64), [1, 2, 3, 4, 5, 6, 7], { 0: "a" });
+            [["Preorder", "node, left, right", "1 2 4 5 3 6 7", "a"], ["Inorder", "left, node, right", "4 2 5 1 6 3 7", "g"], ["Postorder", "left, right, node", "4 5 2 6 7 3 1", "p"], ["Level order", "row by row (queue)", "1 2 3 4 5 6 7", "b"]].forEach(([a, b, o, k], i) => {
+                const y = 14 + i * 47; s += note(322, y + 14, a, k, "start", 11.8) + note(322, y + 30, b, "", "start", 9.8);
+                s += cells(o.split(" "), 480, y, 32, { k, h: 28 });
+            });
+            return s;
+        }, "Pre: copy a tree  •  In: sorted values of a BST  •  Post: answers from the children first"),
+
+        "th-build-tree": concept("Rebuild a Tree From Preorder and Inorder", 252, () => {
+            let s = note(20, 40, "preorder", "w") + cells([3, 9, 20, 15, 7], 112, 20, 58, { k: "p", hl: { 0: "a", 1: "g" } });
+            s += note(20, 108, "inorder", "w") + cells([9, 3, 15, 20, 7], 112, 88, 58, { k: "p", hl: { 0: "g", 1: "a" } });
+            s += arr(142, 56, 188, 84, "a") + mid(138, 140, "left", "g") + mid(196, 140, "root", "a") + mid(312, 140, "right", "p");
+            s += note(20, 172, "1. first of preorder = root", "a") + note(20, 192, "2. find it in inorder: left and right part", "w");
+            return s + net({ a: [560, 34, 3, "a"], b: [500, 92, 9, "g"], c: [620, 92, 20, "p"], d: [580, 152, 15, "p"], e: [660, 152, 7, "p"] }, [["a", "b"], ["a", "c"], ["c", "d"], ["c", "e"]]);
+        }, "Repeat for both parts  •  A map from value to inorder index makes it O(n)"),
+
+        "th-tree-answers-up": concept("Answers From Below — Height and Diameter in One Pass", 252, () => {
+            const n = { a: [230, 36, 3, "a"], b: [140, 98, 2, "b"], c: [320, 98, 1, "g"], d: [80, 162, 1, "g"], e: [200, 162, 1, "g"] };
+            let s = net(n, [["a", "b", "a"], ["a", "c", "a"], ["b", "d", "a"], ["b", "e"]]) + mid(230, 192, "number = height in nodes");
+            s += panel(400, 14, 302, 172, "AT EVERY NODE", C.purple, C.purpleSoft) + note(416, 72, "1. ask left and right for heights", "w") + note(416, 98, "2. best = max(best, left + right)", "a") + note(416, 124, "3. return 1 + max(left, right)", "b") + note(416, 160, "root: 2 + 1 = 3 edges (amber path)", "a");
+            return s;
+        }, "Return one thing (height), update another (best): O(n) instead of O(n²)"),
+
+        "th-tree-views": concept("Coordinates — Columns and Rows Give Every View", 262, () => {
+            let s = "";
+            [[74, "-2"], [162, "-1"], [250, "0"], [338, "1"], [426, "2"]].forEach(([x, c]) => { s += seg(x, 24, x, 200, "s", "2 5", 1) + mid(x, 16, c, "a", 11); });
+            s += treeOf([[250, 42], [162, 108], [338, 108], [74, 174], [232, 174], [268, 174], [426, 174]], [1, 2, 3, 4, 5, 6, 7], { 0: "a" }, 16);
+            [["top view: 4 2 1 3 7", "a"], ["left view: 1 2 4", "g"], ["right view: 1 3 7", "p"], ["column 0: 1 5 6", "b"]].forEach(([t, k], i) => { s += note(490, 56 + i * 34, t, k, "start", 11.6); });
+            return s;
+        }, "Go left: column - 1  •  Go right: column + 1  •  Top view = first node in each column"),
+
+        "th-bst-search": concept("BST Search — One Comparison Drops a Whole Subtree", 252, () => {
+            const p = tree7(200, 36, 92, 66); let s = treeOf(p, [20, 10, 30, 5, 15, 25, 35], { 0: "a", 1: "a", 2: "s", 3: "s", 4: "g", 5: "s", 6: "s" }, 18, { 1: "a", 4: "g" });
+            s += panel(410, 16, 292, 164, "SEARCH 15", C.amber, C.amberSoft) + note(428, 74, "15 < 20 → go left", "w", "start", 11.6) + note(428, 100, "15 > 10 → go right", "w", "start", 11.6) + note(428, 126, "15 = 15 → found", "g", "start", 11.6) + note(428, 160, "3 comparisons for 7 nodes", "a");
+            return s;
+        }, "Left < node < right  •  Search, insert, delete cost O(height): keep the tree balanced"),
+
+        "th-avl-rotation": concept("Rotation — Repair an Unbalanced Tree in O(1)", 236, () => {
+            let s = net({ a: [210, 34, 30, "r"], b: [140, 90, 20, "a"], c: [70, 146, 10, "b"] }, [["a", "b"], ["b", "c"]]) + note(236, 32, "balance +2: too heavy left", "r") + note(166, 94, "20 moves up", "a");
+            s += arr(330, 104, 410, 104, "g") + mid(370, 92, "rotate right", "g") + net({ a: [550, 50, 20, "a"], b: [470, 126, 10, "b"], c: [630, 126, 30, "b"] }, [["a", "b"], ["a", "c"]]);
+            return s + mid(140, 184, "height 3", "r") + mid(550, 184, "height 2, order still 10 < 20 < 30", "g");
+        }, "Small rotations after insert and delete keep the height at O(log n)"),
+
+        "th-btree": concept("B-Tree — Wide Nodes, Few Levels", 220, () => {
+            const nodeB = (x, y, v, k) => v.map((n, i) => box(x + i * 44, y, 44, 34, P[k][0], P[k][1], 3, 1.5) + txt(x + 22 + i * 44, y + 22, String(n), C.text, 12)).join("");
+            let s = nodeB(316, 20, [20, 40], "a") + nodeB(86, 104, [5, 10, 15], "b") + nodeB(316, 104, [25, 30], "b") + nodeB(502, 104, [45, 50, 60], "b");
+            s += arr(316, 56, 154, 100, "s") + arr(360, 56, 360, 100, "s") + arr(404, 56, 566, 100, "s");
+            return s + mid(152, 156, "less than 20", "b") + mid(360, 156, "20 to 40", "b") + mid(568, 156, "more than 40", "b");
+        }, "One node = one disk page with hundreds of keys: millions of rows in 3 to 4 reads"),
+
+        /* ---------- Heaps and tries ---------- */
+        "th-topk-heap": concept("Top k — Keep Only the k = 2 Largest in a Min Heap", 246, () => {
+            let s = mid(76, 20, "new item") + mid(296, 20, "heap of size 2 (root = smallest)", "a") + note(440, 20, "what happens");
+            [[5, [5], "push"], [1, [1, 5], "push, the heap is full"], [9, [5, 9], "9 > 1 → remove 1, add 9"], [3, [5, 9], "3 < 5 → ignore"], [7, [7, 9], "7 > 5 → remove 5, add 7"]].forEach(([n, h, t], i) => {
+                const y = 30 + i * 33; s += card(50, y, 52, 27, String(n), "b") + arr(108, y + 13, 228, y + 13, "s");
+                h.forEach((v, j) => { s += card(240 + j * 58, y, 52, 27, String(v), j ? "g" : "a"); }); s += note(440, y + 18, t, i === 3 ? "r" : "w");
+            });
+            return s;
+        }, "The root is the k-th largest: 7  •  O(n log k) time, O(k) memory  •  k largest → MIN heap"),
+
+        "th-trie": concept("Trie — Words Share Their Beginnings", 262, () => {
+            const n = { r: [200, 26, "•", "s"], c: [120, 78, "c", "b"], d: [280, 78, "d", "b"], a: [120, 130, "a", "b"], o: [280, 130, "o", "g"], ar: [76, 184, "r", "g"], at: [164, 184, "t", "g"], g: [280, 184, "g", "g"] };
+            let s = net(n, [["r", "c"], ["r", "d"], ["c", "a"], ["d", "o"], ["a", "ar"], ["a", "at"], ["o", "g"]]);
+            [["words: car, cat, do, dog", "w"], ["green = a word ends here", "g"], ["car and cat share \"ca\"", "b"], ["\"ca\" is a prefix, not a word", "a"], ["search(\"cap\"): no p below a → false", "r"]].forEach(([t, k], i) => { s += note(390, 48 + i * 32, t, k, "start", 11.4); });
+            return s;
+        }, "Search costs O(length of the word), no matter how many words are stored"),
+
+        "th-xor-trie": concept("Binary Trie — Largest XOR Partner for 5 (101)", 262, () => {
+            const n = { r: [180, 26, "•", "s"], a0: [100, 78, 0, "a"], a1: [260, 78, 1, "s"], b1: [100, 130, 1, "a"], b2: [260, 130, 1, "s"], c0: [100, 184, 0, "a"], c1: [260, 184, 1, "s"] };
+            let s = net(n, [["r", "a0", "a"], ["r", "a1"], ["a0", "b1", "a"], ["a1", "b2"], ["b1", "c0", "a"], ["b2", "c1"]]) + mid(100, 214, "2 = 010", "a") + mid(260, 214, "7 = 111");
+            [["5 has 1 → want 0: exists", 60], ["5 has 0 → want 1: exists", 112], ["5 has 1 → want 0: exists", 164]].forEach(([t, y]) => { s += note(340, y, t, "w", "start", 11.6); });
+            return s + note(340, 200, "101 XOR 010 = 111 = 7", "g", "start", 13);
+        }, "Go from the highest bit down and take the opposite bit whenever it exists"),
+
+        /* ---------- Graphs ---------- */
+        "th-bfs-dfs": concept("BFS vs DFS — Only the Container Differs", 262, () => {
+            let s = panel(14, 12, 340, 200, "BFS: QUEUE, LEVEL BY LEVEL", C.blue, C.bg) + panel(366, 12, 340, 200, "DFS: STACK, DEEP FIRST", C.purple, C.bg);
+            s += treeOf(tree7(184, 66, 70, 50), [1, 2, 3, 4, 5, 6, 7], { 0: "a", 3: "g", 4: "g", 5: "g", 6: "g" }, 15) + treeOf(tree7(536, 66, 70, 50), [1, 2, 5, 3, 4, 6, 7], { 0: "a", 1: "p", 2: "p", 3: "p", 4: "p", 5: "p", 6: "p" }, 15, { 1: "p", 3: "p" });
+            return s + mid(184, 202, "fewest steps, nearest first", "b") + mid(536, 202, "paths, cycles, components", "p");
+        }, "Numbers = order of visits  •  Both O(V + E)  •  BFS marks a node when it enters the queue"),
+
+        "th-grid-flood": concept("Grid as a Graph — Counting Islands", 262, () => {
+            const G = ["AA..B", "A..BB", "..C..", "DD..."]; let s = "";
+            G.forEach((row, r) => [...row].forEach((c, i) => { s += card(40 + i * 54, 16 + r * 48, 46, 40, c === "." ? "~" : c, { A: "g", B: "a", C: "p", D: "b" }[c] || "s", 13); }));
+            s += panel(352, 18, 350, 184, "FLOOD FILL", C.green, C.greenSoft);
+            ["1. scan all cells", "2. new land found → islands + 1", "3. DFS or BFS marks all its land", "4. go on scanning"].forEach((t, i) => { s += note(370, 78 + i * 26, t, "w", "start", 11.4); });
+            return s + note(370, 188, "4 starts → 4 islands (diagonals do not count)", "g");
+        }, "Cell = node, neighbour = edge  •  Every cell is handled once: O(rows × columns)"),
+
+        "th-bipartite": concept("Bipartite — Two Colours Are Enough Without an Odd Cycle", 240, () => {
+            let s = net({ a: [90, 48, 0, "b"], b: [250, 48, 1, "a"], c: [250, 148, 2, "b"], d: [90, 148, 3, "a"] }, [["a", "b"], ["b", "c"], ["c", "d"], ["d", "a"]]) + mid(170, 102, "cycle of 4 ✓", "g", 11.4);
+            s += net({ a: [540, 40, 0, "b"], b: [450, 148, 1, "a"], c: [630, 148, 2, "r"] }, [["a", "b"], ["a", "c"], ["b", "c", "r"]]) + mid(540, 112, "cycle of 3 ✗", "r", 11.4) + mid(540, 184, "2 needs a third colour", "r");
+            return s + mid(170, 184, "every edge joins blue and amber", "g");
+        }, "Give each neighbour the other colour  •  A neighbour with the same colour → not bipartite"),
+
+        "th-cycle-states": concept("Directed Cycle — Three States of a Node", 240, () => {
+            let s = net({ 0: [80, 50, 0, "a"], 1: [200, 50, 1, "a"], 2: [320, 50, 2, "a"], 3: [200, 144, 3, "g"], 4: [320, 144, 4, "a"] }, [[0, 1, "a"], [1, 2, "a"], [1, 3], [2, 4, "a"], [4, 1, "r"]], true);
+            s += mid(236, 118, "back edge", "r");
+            [["not visited", "s"], ["on the current path", "a"], ["finished, safe", "g"]].forEach(([t, k], i) => { s += circ(440, 40 + i * 38, "", k, 11) + note(464, 44 + i * 38, t, k === "s" ? "" : k, "start", 11.6); });
+            return s + note(430, 162, "edge to amber → cycle", "r", "start", 11.6) + note(430, 182, "edge to green → no cycle", "g", "start", 11.6);
+        }, "\"Visited before\" is not enough: the node must still be on the current path", "a"),
+
+        "th-relaxation": concept("Relaxation — Found a Shorter Way? Update the Distance", 226, () => {
+            let s = net({ a: [100, 100, "A", "g"], b: [400, 40, "B", "a"], c: [250, 150, "C", "b"] }, [["a", "b"], ["a", "c", "g"], ["c", "b", "g"]], true, 20);
+            s += mid(236, 58, "4", "r", 13) + mid(164, 142, "1", "g", 13) + mid(340, 108, "2", "g", 13);
+            s += panel(462, 14, 240, 154, "DISTANCE TO B", C.amber, C.amberSoft) + note(480, 72, "direct: 4", "r", "start", 12) + note(480, 98, "over C: 1 + 2 = 3", "g", "start", 12) + note(480, 126, "3 < 4 → dist[B] = 3", "a", "start", 12) + note(480, 152, "parent[B] = C", "", "start", 11);
+            return s;
+        }, "Every shortest path algorithm repeats this step, they differ only in the order"),
+
+        "th-shortest-chooser": concept("Which Shortest Path Algorithm?", 232, () => {
+            let s = "";
+            [["all edges cost the same", "BFS", "O(V + E)", "g"], ["weights 0 or more", "Dijkstra (min heap)", "O((V + E) log V)", "b"], ["directed, no cycles", "topological order + relax", "O(V + E)", "g"], ["negative weights possible", "Bellman-Ford", "O(V × E)", "a"], ["between all pairs", "Floyd-Warshall", "O(V³)", "r"]].forEach(([a, b, c, k], i) => {
+                const y = 12 + i * 34; s += note(24, y + 19, a, "w", "start", 11.4) + arr(236, y + 14, 268, y + 14, k) + card(276, y, 240, 28, b, k) + note(540, y + 19, c, k, "start", 11.4);
+            });
+            return s;
+        }, "Ask first: do the edges have weights, and can a weight be negative?"),
+
+        "th-dsu": concept("Union-Find — Path Compression Makes the Tree Flat", 246, () => {
+            let s = net({ a: [70, 170, 1, "a"], b: [130, 126, 2, "b"], c: [190, 82, 3, "b"], d: [250, 38, 4, "g"] }, [["a", "b", "s"], ["b", "c", "s"], ["c", "d", "s"]], true) + note(276, 42, "leader", "g") + mid(210, 178, "find(1) walks 3 steps", "a", 11);
+            s += arr(320, 106, 396, 106, "p") + mid(358, 94, "find(1)", "p");
+            s += net({ d: [560, 46, 4, "g"], a: [460, 138, 1, "b"], b: [560, 138, 2, "b"], c: [660, 138, 3, "b"] }, [["a", "d", "g"], ["b", "d", "g"], ["c", "d", "g"]], true);
+            return s + mid(560, 178, "next time: 1 step each", "g", 11);
+        }, "Same leader = same group  •  Union: hang the smaller tree under the larger one"),
+
+        "th-bridge": concept("Bridges — time[] and low[] Show Whether There Is a Way Around", 246, () => {
+            let s = net({ 0: [90, 48, 0, "b"], 1: [270, 104, 1, "b"], 2: [90, 160, 2, "b"], 3: [430, 104, 3, "a"] }, [[0, 1], [1, 2], [2, 0, "g"], [1, 3, "r"]]);
+            s += note(114, 40, "time 0, low 0", "") + note(228, 78, "time 1, low 0", "") + note(114, 182, "time 2, low 0", "") + note(390, 78, "time 3, low 3", "a") + mid(350, 126, "bridge", "r", 11.4) + note(34, 108, "way back", "g", "start", 9.8);
+            s += panel(502, 20, 200, 164, "EDGE u → v", C.red, C.redSoft) + note(516, 78, "bridge if", "w", "start", 11.4) + note(516, 100, "low[v] > time[u]", "r", "start", 12) + note(516, 134, "1 → 3: 3 > 1 yes", "a", "start", 11) + note(516, 158, "0 → 1: 0 > 0 no", "g", "start", 11);
+            return s;
+        }, "low = earliest node reachable from below without the edge you came by: O(V + E)"),
+
+        "th-scc": concept("Strongly Connected Components — Groups With a Way There and Back", 236, () => {
+            let s = box(24, 16, 272, 158, C.blue, C.blueSoft, 14, 1.5, 'stroke-dasharray="6 4"') + box(400, 16, 296, 158, C.green, C.greenSoft, 14, 1.5, 'stroke-dasharray="6 4"');
+            s += net({ a: [80, 60, 0, "b"], b: [240, 60, 1, "b"], c: [160, 142, 2, "b"], d: [450, 60, 3, "g"], e: [640, 60, 4, "g"], f: [546, 142, 5, "g"] }, [["a", "b", "b"], ["b", "c", "b"], ["c", "a", "b"], ["d", "e", "g"], ["e", "f", "g"], ["f", "d", "g"], ["b", "d", "a"]], true);
+            return s + mid(348, 44, "one way", "a") + mid(160, 104, "group 1", "b", 11) + mid(546, 100, "group 2", "g", 11);
+        }, "Inside a group every node reaches every other  •  Between groups there are no cycles"),
+
+        /* ---------- Greedy and intervals ---------- */
+        "th-greedy-trap": concept("Greedy Can Fail — Pay 6 With Coins {1, 3, 4}", 222, () => {
+            let s = panel(16, 12, 338, 160, "GREEDY: LARGEST FIRST", C.red, C.redSoft) + panel(366, 12, 338, 160, "BEST: TRY ALL CHOICES (DP)", C.green, C.greenSoft);
+            [4, 1, 1].forEach((v, i) => { s += circ(110 + i * 75, 92, v, "r", 26); }); [3, 3].forEach((v, i) => { s += circ(495 + i * 80, 92, v, "g", 26); });
+            return s + mid(185, 152, "3 coins", "r", 12.5) + mid(535, 152, "2 coins", "g", 12.5);
+        }, "Look for a small counterexample before you trust a greedy rule", "a"),
+
+        "th-jump-reach": concept("Jump Game — Carry the Farthest Reachable Index", 214, () => {
+            let s = note(20, 48, "nums", "w") + cells([2, 3, 1, 1, 4], 180, 28, 100, { idx: true, hl: { 1: "a", 4: "g" } }) + note(20, 90, "i + nums[i]") + note(20, 122, "farthest", "g");
+            [2, 4, 3, 4, 8].forEach((v, i) => { s += mid(227 + i * 100, 90, String(v), i === 1 ? "a" : "", 12); });
+            ["2", "4", "4", "4", "8"].forEach((v, i) => { s += mid(227 + i * 100, 122, v, "g", 12.4); });
+            return s + mid(360, 152, "farthest >= last index (4) → reachable  •  i > farthest → stuck", "w", 11);
+        }, "No need to choose a jump: one number is enough, O(n) time and O(1) memory"),
+
+        "th-merge-intervals": concept("Merge Intervals — Sort by Start, Compare With the Last One", 252, () => {
+            const X = (t) => 90 + t * 46; let s = "";
+            for (let t = 1; t <= 12; t++) s += seg(X(t), 26, X(t), 200, "s", "1 6", 1) + mid(X(t), 18, String(t));
+            const bar = (a, b, y, k) => box(X(a), y, X(b) - X(a), 24, C.bg, C.bg, 6, 1.7) + box(X(a), y, X(b) - X(a), 24, P[k][0], P[k][1], 6, 1.7) + mid((X(a) + X(b)) / 2, y + 16, `[${a}, ${b}]`, "w", 11);
+            s += note(20, 48, "sorted", "b") + bar(1, 3, 32, "b") + bar(2, 6, 62, "b") + bar(8, 10, 92, "b") + bar(9, 12, 122, "b") + note(20, 180, "merged", "g") + bar(1, 6, 164, "g") + bar(8, 12, 164, "g");
+            return s;
+        }, "start <= last end → overlap: last end = max(both ends)  •  otherwise a new interval"),
+
+        "th-sweep-line": concept("Sweep Line — How Many Meetings at the Same Time?", 252, () => {
+            const X = (t) => 90 + t * 66; let s = "";
+            for (let t = 1; t <= 8; t++) s += mid(X(t), 16, String(t));
+            [["A", 1, 4], ["B", 2, 6], ["C", 3, 5], ["D", 7, 8]].forEach(([l, a, b], i) => { s += box(X(a), 24 + i * 26, X(b) - X(a), 20, P.b[0], P.b[1], 5, 1.5) + mid((X(a) + X(b)) / 2, 38 + i * 26, l, "w", 11); });
+            s += note(20, 155, "running", "a");
+            [1, 2, 3, 2, 1, 0, 1].forEach((n, i) => { const h = 6 + n * 16; s += box(X(i + 1) + 2, 194 - h, 62, h, P[n === 3 ? "r" : "a"][0], P[n === 3 ? "r" : "a"][1], 3, 1.4) + mid(X(i + 1) + 33, n === 0 ? 184 : 190, String(n), "w", 11); });
+            return s + note(20, 173, "meetings", "a") + note(630, 164, "max = 3", "r", "start", 11.4);
+        }, "Start: +1, end: -1, in order of time  •  The highest value = rooms needed: O(n log n)"),
+
+        /* ---------- Backtracking and subsets ---------- */
+        "th-take-skip": concept("Take or Skip — Every Path Is One Subset of [1, 2, 3]", 262, () => {
+            const Y = [28, 78, 130, 188]; let s = "";
+            const draw = (lvl, x, w, set) => {
+                if (lvl === 3) return card(x - 38, Y[3] - 13, 76, 26, `[${set.join(",")}]`, "g", 11);
+                const l = x - w, r = x + w;
+                return seg(x, Y[lvl] + 12, l, Y[lvl + 1] - 12, "b") + seg(x, Y[lvl] + 12, r, Y[lvl + 1] - 12, "s", "4 4") + card(x - 36, Y[lvl] - 12, 72, 24, `[${set.join(",")}]`, "b", 10.6) + draw(lvl + 1, l, w / 2, [...set, lvl + 1]) + draw(lvl + 1, r, w / 2, set);
+            };
+            s += draw(0, 360, 172, []);
+            return s + note(20, 58, "take 1 or not", "b") + note(20, 22, "── take", "b") + note(620, 22, "- - skip", "");
+        }, "Two choices per item → 2ⁿ subsets  •  After \"take\" comes undo, then \"skip\""),
+
+        "th-nqueens": concept("N-Queens — Place, Check, Undo (n = 4)", 262, () => {
+            const board = (ox, q, bad) => { let b = ""; for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) { const on = q[r] === c; b += card(ox + c * 44, 34 + r * 44, 40, 40, on ? "Q" : bad && r === 2 ? "×" : "", on ? (bad ? "a" : "g") : bad && r === 2 ? "r" : "s", 14); } return b; };
+            return mid(118, 22, "dead end: row 2 has no safe cell", "r") + board(32, [0, 2], true) + arr(226, 122, 272, 122, "p") + mid(249, 110, "undo", "p") + mid(376, 22, "solution", "g") + board(290, [1, 3, 0, 2], false) +
+                note(494, 62, "one queen per row", "w", "start", 11.2) + note(494, 92, "same column: c", "b", "start", 11.2) + note(494, 122, "same diagonal: r - c", "a", "start", 11.2) + note(494, 152, "same diagonal: r + c", "p", "start", 11.2) + note(494, 186, "three sets → check in O(1)", "g", "start", 11.2);
+        }, "Cut a branch as soon as it cannot work: that is what makes backtracking usable"),
+
+        "th-choose-explore": concept("Backtracking Template — Choose, Explore, Undo", 204, () => {
+            let s = "";
+            [["Finished?", "save a copy", "g"], ["Choose", "path.push(x)", "b"], ["Explore", "solve(next)", "a"], ["Undo", "path.pop()", "r"]].forEach(([a, b, k], i) => { s += card2(24 + i * 176, 24, 144, 56, a, b, k); if (i < 3) s += arr(170 + i * 176, 52, 196 + i * 176, 52, "s"); });
+            return s + curve("M 624 84 C 600 128, 300 128, 274 86", "p") + mid(448, 138, "next choice at the same level", "p", 11);
+        }, "After undo the path looks exactly as before, so the next choice starts clean"),
+
+        /* ---------- Dynamic programming ---------- */
+        "th-dp-steps": concept("DP in Four Steps — Fibonacci as the Example", 222, () => {
+            let s = "";
+            [["1. RECURSION", "f(n-1) + f(n-2)", "time O(2ⁿ)", "r"], ["2. MEMOIZATION", "save each f(i)", "O(n) + call stack", "a"], ["3. TABULATION", "loop i = 2 .. n", "O(n), no recursion", "b"], ["4. LESS MEMORY", "keep last two", "O(1) memory", "g"]].forEach(([h, a, b, k], i) => {
+                const x = 14 + i * 177; s += panel(x, 14, 160, 120, h, P[k][0], P[k][1]) + mid(x + 80, 76, a, "w", 11) + mid(x + 80, 110, b, k, 10.6);
+                if (i < 3) s += arr(x + 161, 74, x + 174, 74, "s");
+            });
+            return s + mid(360, 160, "state + transition + base case stay the same in all four versions", "w", 11.2);
+        }, "Get step 1 right first: steps 2 to 4 are almost mechanical"),
+
+        "th-stock-states": concept("Stocks — Two States per Day, Prices [7, 1, 5, 3, 6, 4]", 262, () => {
+            let s = card2(30, 60, 110, 50, "free", "no share", "g") + card2(230, 60, 110, 50, "hold", "own a share", "a");
+            s += curve("M 142 72 C 170 58, 200 58, 226 72", "r") + mid(185, 50, "buy: - price", "r") + curve("M 228 100 C 200 114, 170 114, 144 100", "g") + mid(185, 128, "sell: + price", "g") + mid(185, 160, "or do nothing");
+            const row = (y, l, v, k, hl) => { s += note(374, y + 18, l, k, "start", 11.4) + cells(v, 430, y, 46, { k: "s", hl, h: 28 }).replace(new RegExp(C.muted, "g"), C.text); };
+            row(32, "price", [7, 1, 5, 3, 6, 4], "b", {}); row(82, "hold", [-7, -1, -1, 1, 1, 3], "a", { 1: "a", 3: "a" }); row(132, "free", [0, 0, 4, 4, 7, 7], "g", { 2: "g", 4: "g" });
+            return s + note(374, 192, "profit = (5 - 1) + (6 - 3) = 7", "g", "start", 11.8);
+        }, "Limits such as fee, rest day or number of trades only change one line or add one state"),
+
+        "th-subset-sum": concept("Subset Sum — Which Totals Can [2, 3, 4] Make?", 246, () => {
+            const rows = [["{ }", [0]], ["+ 2", [0, 2]], ["+ 3", [0, 2, 3, 5]], ["+ 4", [0, 2, 3, 4, 5, 6, 7]]]; let s = "";
+            for (let c = 0; c < 8; c++) s += mid(186 + c * 64, 18, String(c), "", 11);
+            rows.forEach(([l, set], r) => { s += note(40, 46 + r * 40, l, "w", "start", 12); for (let c = 0; c < 8; c++) { const on = set.includes(c), fresh = on && r && !rows[r - 1][1].includes(c); s += card(158 + c * 64, 26 + r * 40, 58, 32, on ? "yes" : "·", fresh ? "g" : on ? "b" : "s", 11); } });
+            return s + note(160, 196, "■ possible before (skip)", "b") + note(384, 196, "■ new: total - item was possible (take)", "g");
+        }, "dp[t] = skip or take = dp[t] or dp[t - item]  •  O(items × target)"),
+
+        "th-lis": concept("Longest Increasing Subsequence", 256, () => {
+            const v = [10, 9, 2, 5, 3, 7, 101], l = [1, 1, 1, 2, 2, 3, 4], hl = { 2: "g", 4: "g", 5: "g", 6: "g" };
+            let s = note(20, 78, "nums", "w") + cells(v, 150, 58, 78, { k: "s", hl }).replace(new RegExp(C.muted, "g"), C.text) + note(20, 122, "length", "a") + l.map((n, i) => mid(186 + i * 78, 122, String(n), hl[i] ? "g" : "a", 13)).join("");
+            s += curve("M 342 54 C 380 22, 450 22, 494 53", "g") + curve("M 504 54 C 520 32, 556 32, 572 53", "g") + curve("M 580 54 C 598 32, 634 32, 650 53", "g");
+            return s + mid(360, 156, "length[i] = 1 + best length[j] with j < i and nums[j] < nums[i]", "w", 11.4) + mid(360, 186, "faster: keep the smallest last value for each length, place by binary search", "p", 11);
+        }, "Answer 4: 2 → 3 → 7 → 101  •  O(n²) with the table, O(n log n) with binary search", "g"),
+
+        "th-lcs": concept("Longest Common Subsequence — \"ACE\" and \"ABCDE\"", 262, () => {
+            const T = [[0, 0, 0, 0, 0, 0], [0, 1, 1, 1, 1, 1], [0, 1, 1, 2, 2, 2], [0, 1, 1, 2, 2, 3]], cols = ["", ..."ABCDE"], rows = ["", ..."ACE"]; let s = "";
+            cols.forEach((c, i) => { s += mid(90 + i * 50, 20, c || "\"\"", "b", 12); }); rows.forEach((c, i) => { s += mid(44, 51 + i * 42, c || "\"\"", "a", 12); });
+            T.forEach((row, r) => row.forEach((v, c) => { const m = r && c && rows[r] === cols[c]; s += card(67 + c * 50, 30 + r * 42, 46, 34, String(v), m ? "g" : "s", 12.4); }));
+            s += panel(400, 24, 302, 170, "FILL ONE CELL", C.purple, C.purpleSoft) + note(416, 80, "letters equal:", "g", "start", 11.4) + note(416, 100, "1 + diagonal cell", "w", "start", 11.4) + note(416, 132, "letters different:", "r", "start", 11.4) + note(416, 152, "max(cell above, cell left)", "w", "start", 11.4) + note(416, 180, "answer = last cell = 3 (ACE)", "g");
+            return s;
+        }, "Edit distance and longest palindrome use the same table with other rules: O(n × m)"),
+
+        "th-interval-dp": concept("DP on Ranges — Choose the Last Step, Solve Both Sides", 262, () => {
+            let s = mid(196, 20, "A × B × C × D: where is the last multiplication?", "w");
+            [[["A"], ["B C D"]], [["A B"], ["C D"]], [["A B C"], ["D"]]].forEach(([l, r], i) => { const y = 34 + i * 52, wl = 40 + (l[0].length - 1) * 28, wr = 40 + (r[0].length - 1) * 28; s += card(36, y, wl, 36, l[0], "b", 13) + mid(36 + wl + 18, y + 23, "×", "a", 16) + card(36 + wl + 36, y, wr, 36, r[0], "g", 13) + note(300, y + 22, `k = ${i + 1}`, "a", "start", 11.6); });
+            s += mid(548, 20, "table: row i, column j", "w");
+            const order = ["g", "b", "p", "a"]; for (let i = 0; i < 4; i++) for (let j = i; j < 4; j++) s += card(446 + j * 52, 34 + i * 40, 46, 34, `${i},${j}`, order[j - i], 10.8);
+            return s + mid(548, 210, "length 1 → 2 → 3 → 4", "g");
+        }, "f(i, j) = best over k of f(i, k) + f(k + 1, j) + joining cost  •  O(n³)"),
+
+        /* ---------- Bits ---------- */
+        "th-bit-tricks": concept("Bit Tricks on x = 22 (10110)", 262, () => {
+            let s = [4, 3, 2, 1, 0].map((b, i) => mid(170 + i * 34, 18, String(b))).join("");
+            [["x", "10110", "", "22", "b", -1], ["set bit 0", "10111", "x | (1 << 0)", "23", "g", 4], ["clear bit 1", "10100", "x & ~(1 << 1)", "20", "r", 3], ["flip bit 3", "11110", "x ^ (1 << 3)", "30", "a", 1], ["drop lowest 1", "10100", "x & (x - 1)", "20", "p", 3]].forEach(([l, bits, op, val, k, hl], r) => {
+                const y = 28 + r * 36; s += note(20, y + 19, l, r ? k : "w", "start", 11.2);
+                [...bits].forEach((b, i) => { s += card(156 + i * 34, y, 28, 28, b, i === hl ? k : "s", 12).replace(C.muted, C.text); });
+                s += note(370, y + 19, op, "w", "start", 11.8) + note(590, y + 19, `= ${val}`, k, "start", 11.8);
+            });
+            return s;
+        }, "Check bit i: (x >> i) & 1  •  Power of two: x > 0 and x & (x - 1) is 0"),
+
+        "th-xor-cancel": concept("XOR — Pairs Cancel, the Single Value Stays", 236, () => {
+            let s = cells([4, 1, 2, 1, 2], 40, 16, 58, { k: "s", hl: { 0: "g", 1: "b", 2: "p", 3: "b", 4: "p" } }) + note(40, 74, "4 ^ (1 ^ 1) ^ (2 ^ 2)", "w", "start", 12) + note(40, 98, "= 4 ^ 0 ^ 0 = 4", "g", "start", 12.4) + note(40, 138, "a ^ a = 0", "b", "start", 11.6) + note(40, 160, "a ^ 0 = a", "b", "start", 11.6) + note(160, 138, "order does not matter", "") + note(160, 160, "equal bits → 0, different → 1", "");
+            [["4", "100"], ["1", "001"], ["2", "010"], ["1", "001"], ["2", "010"]].forEach(([n, b], r) => { s += note(440, 32 + r * 26, n, "w", "start", 12); [...b].forEach((x, i) => { s += card(480 + i * 44, 16 + r * 26, 38, 22, x, x === "1" ? "a" : "s", 11.4); }); });
+            s += seg(436, 150, 612, 150, "s") + note(420, 172, "XOR", "g", "start", 11.6);
+            [..."100"].forEach((x, i) => { s += card(480 + i * 44, 156, 38, 24, x, x === "1" ? "g" : "s", 12); });
+            return s + note(622, 172, "odd count → 1", "g", "start", 9.8);
+        }, "Works for \"every value appears twice except one\": O(n) time, O(1) memory"),
+
+        "th-bitmask-subsets": concept("Bitmask — Every Number Is One Subset of {A, B, C}", 226, () => {
+            let s = "";
+            for (let m = 0; m < 8; m++) { const x = 18 + (m % 4) * 174, y = 16 + Math.floor(m / 4) * 80, set = [..."ABC"].filter((_, i) => m >> i & 1); s += box(x, y, 162, 68, P.s[0], P.s[1], 8, 1.3) + note(x + 12, y + 28, String(m), "a", "start", 13); [2, 1, 0].forEach((b, i) => { s += card(x + 38 + i * 38, y + 10, 32, 26, m >> b & 1 ? "1" : "0", m >> b & 1 ? "g" : "s", 12); }); s += mid(x + 81, y + 57, `{${set.join(", ")}}`, "w", 11.2); }
+            return s;
+        }, "Bits from right to left stand for A, B, C  •  Loop from 0 to 2ⁿ - 1 to see all subsets"),
+
+        /* ---------- Range queries and strings ---------- */
+        "th-segment-tree": concept("Segment Tree — Sum of [2..5] From Two Ready Blocks", 262, () => {
+            const v = [24, 11, 13, 3, 8, 6, 7, 2, 1, 5, 3, 4, 2, 6, 1], pos = [];
+            v.forEach((_, i) => { const l = Math.floor(Math.log2(i + 1)), k = i + 1 - 2 ** l; pos.push([24 + (k + 0.5) * (672 / 2 ** l), 28 + l * 50]); });
+            let s = ""; v.forEach((_, i) => { if (i) { const p = pos[(i - 1) >> 1]; s += seg(p[0], p[1] + 13, pos[i][0], pos[i][1] - 13, "s"); } });
+            v.forEach((x, i) => { const w = i < 7 ? 64 : 52; s += box(pos[i][0] - w / 2, pos[i][1] - 14, w, 28, C.bg, C.bg, 7, 1) + card(pos[i][0] - w / 2, pos[i][1] - 14, w, 28, String(x), i === 4 || i === 5 ? "g" : i > 8 && i < 13 ? "a" : i >= 7 ? "b" : "s", 12); });
+            for (let i = 0; i < 8; i++) s += mid(pos[7 + i][0], 206, `[${i}]`);
+            return s + note(24, 32, "sum(2..5) = 8 + 6 = 14", "g", "start", 11.4);
+        }, "Query and update touch O(log n) nodes  •  Use it when the values change"),
+
+        "th-fenwick": concept("Fenwick Tree — Each Index Stores One Block", 256, () => {
+            let s = ""; const X = (i) => 70 + (i - 1) * 78;
+            [[8, 1], [4, 2], [2, 3], [6, 3], [1, 4], [3, 4], [5, 4], [7, 4]].forEach(([i, r]) => { const len = i & -i, k = [7, 6, 4].includes(i) ? "g" : "b"; s += card(X(i - len + 1), 12 + (r - 1) * 36, len * 78 - 8, 28, len > 1 ? `tree[${i}] = ${i - len + 1}..${i}` : `tree[${i}]`, k, 10.8); });
+            for (let i = 1; i <= 8; i++) s += mid(X(i) + 35, 168, String(i), "", 11);
+            return s + mid(360, 196, "prefix(7) = tree[7] + tree[6] + tree[4]  •  7 → 6 → 4 → 0", "g", 11.4);
+        }, "Block length = lowest set bit (i & -i)  •  Query: subtract it, update: add it  •  O(log n)"),
+
+        "th-kmp": concept("KMP — Do Not Compare the Same Letters Again", 262, () => {
+            let s = note(20, 34, "pattern", "w") + cells([..."ababc"], 130, 14, 46, { k: "b", h: 30 }) + note(20, 68, "LPS", "a") + [0, 0, 1, 2, 0].map((v, i) => mid(150 + i * 46, 68, String(v), i === 3 ? "a" : "", 12.4)).join("") + note(386, 34, "LPS = longest start that is also an end", "a") + note(386, 56, "\"abab\": \"ab\" is both → 2", "w");
+            s += note(20, 112, "text", "w") + cells([..."abababc"], 130, 92, 46, { k: "s", h: 30, hl: { 4: "r" } }).replace(new RegExp(C.muted, "g"), C.text);
+            s += note(20, 148, "first try") + cells([..."ababc"], 130, 128, 46, { k: "g", h: 30, hl: { 4: "r" } }) + note(20, 188, "shift by 2") + cells([..."ababc"], 222, 168, 46, { k: "g", h: 30, hl: { 0: "p", 1: "p" } });
+            return s + note(474, 148, "a ≠ c → use LPS = 2", "r") + note(474, 188, "first 2 letters already match", "p");
+        }, "The text pointer never goes back: O(n + m) instead of O(n × m)"),
+
+        "th-rolling-hash": concept("Rolling Hash — Slide a Window Over 27182 in O(1)", 246, () => {
+            let s = ""; const A = [2, 7, 1, 8, 2];
+            [["2×100 + 7×10 + 1", "271"], ["(271 - 2×100) × 10 + 8", "718"], ["(718 - 7×100) × 10 + 2", "182"]].forEach(([t, h], r) => { const hl = {}, y = 14 + r * 46; A.forEach((_, i) => { hl[i] = i >= r && i < r + 3 ? "b" : i === r - 1 ? "r" : "s"; }); s += cells(A, 30, y, 52, { hl }) + note(310, y + 20, t, "w", "start", 11.6) + arr(530, y + 16, 566, y + 16, "s") + card(574, y, 84, 32, h, "g", 13); });
+            return s + mid(360, 174, "remove the first letter  →  shift by the base  →  add the new letter", "a", 11.2) + mid(360, 194, "real use: a larger base and modulo a big prime");
+        }, "Same hash? Compare the letters once to be sure, because collisions can happen"),
+
+        "th-palindrome": concept("Two Pointers on a String — Palindrome Check", 200, () => {
+            let s = cells([..."racecar"], 124, 40, 68, { k: "b", h: 38, hl: { 0: "g", 6: "g", 1: "p", 5: "p", 2: "a", 4: "a", 3: "s" } });
+            s += curve("M 155 36 C 200 4, 520 4, 563 35", "g") + mid(360, 104, "r = r,  a = a,  c = c,  the middle letter has no partner", "w", 11.4) + mid(360, 130, "one difference → not a palindrome, stop at once", "r");
+            return s;
+        }, "Compare from both ends to the middle: n / 2 comparisons, O(1) memory"),
+        /* ---------- Small techniques ---------- */
+        "th-one-pass": concept("One Pass — Carry a Small Piece of Information", 222, () => {
+            const v = [4, 9, 2, 7, 5]; let s = note(20, 38, "nums", "w") + cells(v, 200, 18, 84, { k: "b" });
+            [["sum", [4, 13, 15, 22, 27], "g"], ["largest", [4, 9, 9, 9, 9], "a"], ["second largest", ["-", 4, 4, 7, 7], "p"]].forEach(([l, a, k], r) => { s += note(20, 84 + r * 32, l, k, "start", 11.4) + a.map((x, i) => mid(239 + i * 84, 84 + r * 32, String(x), i && a[i] === a[i - 1] ? "" : k, 12.6)).join(""); });
+            return s + mid(407, 172, "coloured = updated at this item");
+        }, "Choose what to remember, choose its start value, update it once per item: O(n)"),
+
+        "th-reader-writer": concept("Reader and Writer — Move Zeros to the End In Place", 252, () => {
+            let s = "";
+            [[[0, 3, 0, 5], 0, 1, "3 is good → swap, writer + 1"], [[3, 0, 0, 5], 1, 3, "5 is good → swap, writer + 1"], [[3, 5, 0, 0], 2, -1, "done: good items kept their order"]].forEach(([v, w, r, t], i) => {
+                const y = 14 + i * 62, hl = {}; for (let j = 0; j < w; j++) hl[j] = "g"; if (r >= 0) hl[r] = "a";
+                s += cells(v, 60, y, 72, { k: "s", hl }).replace(new RegExp(C.muted, "g"), C.text) + mid(93 + w * 72, y + 47, "writer", "g") + (r >= 0 ? mid(93 + r * 72, y + 47, "reader", "a") : "") + note(376, y + 20, t, i === 2 ? "g" : "w", "start", 11.4);
+            });
+            return s;
+        }, "The writer is never ahead of the reader, so nothing is lost: O(n) time, O(1) memory"),
+
+        "th-three-reversals": concept("Rotate Left by k = 2 With Three Reversals", 232, () => {
+            const row = (y, l, v, hl) => note(20, y + 20, l, "w") + cells(v, 290, y, 70, { k: "s", hl }).replace(new RegExp(C.muted, "g"), C.text);
+            return row(12, "start", [1, 2, 3, 4, 5], { 0: "a", 1: "a", 2: "b", 3: "b", 4: "b" }) + row(54, "1. reverse the first k", [2, 1, 3, 4, 5], { 0: "a", 1: "a" }) + row(96, "2. reverse the rest", [2, 1, 5, 4, 3], { 2: "b", 3: "b", 4: "b" }) + row(138, "3. reverse everything", [3, 4, 5, 1, 2], { 0: "g", 1: "g", 2: "g", 3: "g", 4: "g" });
+        }, "O(n) time and O(1) memory  •  Same result: the item at i comes from (i + k) % n"),
+
+        "th-count-inversions": concept("Count Pairs While Merging — Two Sorted Halves", 226, () => {
+            let s = note(40, 28, "left half", "b") + cells([2, 5, 8], 40, 40, 66, { k: "b", hl: { 1: "a", 2: "a" } }) + note(300, 28, "right half", "p") + cells([1, 3, 9], 300, 40, 66, { k: "p", hl: { 1: "g" } });
+            s += note(520, 48, "3 is taken now", "g", "start", 11.4) + note(520, 70, "5 and 8 are larger", "a", "start", 11.4) + note(520, 92, "→ + 2 pairs", "a", "start", 11.8);
+            return s + mid(360, 128, "1 is smaller than 2, 5, 8 → 3 pairs  •  3 is smaller than 5, 8 → 2 pairs  •  9 → 0", "w", 11) + mid(360, 156, "3 + 2 + 0 = 5 pairs between the halves", "g", 12);
+        }, "Everything still waiting in the left half counts at once: O(n log n) instead of O(n²)"),
+
+        "th-consecutive": concept("Longest Run of Consecutive Numbers With a Set", 232, () => {
+            let s = note(20, 38, "set", "w") + cells([100, 4, 200, 1, 3, 2], 130, 18, 92, { k: "s", hl: { 1: "g", 3: "a", 4: "g", 5: "g" } }).replace(new RegExp(C.muted, "g"), C.text);
+            s += note(20, 98, "0 not in set → 1 starts a run", "a") + cells([1, 2, 3, 4], 300, 78, 76, { k: "g", hl: { 0: "a" } }) + note(612, 98, "length 4", "g", "start", 11.6);
+            return s + note(20, 146, "3 in set → 4 is not a start, skip it", "r") + note(20, 172, "99 and 199 missing → 100 and 200 are runs of length 1");
+        }, "Count only from the start of a run: every number is visited about twice → O(n)"),
+
+        "th-text-to-number": concept("Read a Number — value = value × 10 + digit", 216, () => {
+            let s = "";
+            [["4", "0 × 10 + 4", "4"], ["7", "4 × 10 + 7", "47"], ["2", "47 × 10 + 2", "472"]].forEach(([d, t, v], i) => { const x = 24 + i * 232; s += card(x, 18, 44, 34, `"${d}"`, "b", 12.4) + arr(x + 48, 35, x + 70, 35, "s") + card(x + 74, 18, 134, 34, t, "a") + arr(x + 141, 56, x + 141, 78, "g") + card(x + 96, 82, 90, 34, v, "g", 13); });
+            return s + mid(360, 150, "order of the rules: spaces → sign → digits → stop at the first other character", "w", 11.2);
+        }, "Each new digit moves the older ones one place to the left  •  Check the limit while reading"),
+
+        "th-bracket-depth": concept("Brackets as a Staircase — One Counter Is Enough", 252, () => {
+            const b = [..."(()())"], d = [1, 2, 1, 2, 1, 0], X = (i) => 170 + i * 72, Y = (v) => 160 - v * 48; let s = "";
+            [0, 1, 2].forEach((v) => { s += seg(130, Y(v), 620, Y(v), "s", "2 6", 1) + note(60, Y(v) + 4, `depth ${v}`); });
+            let px = X(0) - 36, py = Y(0);
+            b.forEach((c, i) => { const x = X(i) + 36, y = Y(d[i]); s += seg(px, py, x, y, c === "(" ? "g" : "a", "", 2.6) + mid((px + x) / 2, 188, c, c === "(" ? "g" : "a", 15); px = x; py = y; });
+            d.forEach((v, i) => { s += `<circle cx="${X(i) + 36}" cy="${Y(v)}" r="4.5" fill="${C.blue}"/>` + txt(X(i) + 36, Y(v) - 10, String(v), C.blue, 11.5); });
+            return s;
+        }, "Valid: never below 0 and 0 at the end  •  Highest step = nesting depth", "g"),
+
+        "th-expand-center": concept("Longest Palindrome — Grow From the Middle", 246, () => {
+            const w = [..."xabacy"]; let s = "";
+            [[2, 2, "centre b: length 1", "a"], [1, 3, "a = a → length 3", "g"], [0, 4, "x ≠ c → stop, best = \"aba\"", "r"]].forEach(([l, r, t, k], i) => { const hl = {}; w.forEach((_, j) => { hl[j] = j === l || j === r ? k : j > l && j < r ? "g" : "s"; }); s += cells(w, 40, 14 + i * 46, 58, { hl }) + note(420, 35 + i * 46, t, k, "start", 11.6); });
+            return s + mid(360, 174, "centres: on a letter (odd length) or between two letters (even length)", "w", 11.2);
+        }, "2n - 1 centres × O(n) growing = O(n²) time, O(1) memory"),
+
+        "th-fast-power": concept("Fast Power — Halve the Exponent Instead of Counting Down", 232, () => {
+            let s = "";
+            [["3¹³", "odd", "3 × (3²)⁶"], ["9⁶", "even", "(9²)³"], ["81³", "odd", "81 × (81²)¹"], ["6561¹", "stop", "3 × 81 × 6561"]].forEach(([a, t, b], i) => { const k = t === "odd" ? "a" : t === "even" ? "b" : "g"; s += panel(14 + i * 177, 14, 160, 112, a, P[k][0], P[k][1]) + mid(94 + i * 177, 72, t, k, 11.4) + mid(94 + i * 177, 102, b, "w", 11.4); if (i < 3) s += arr(175 + i * 177, 70, 188 + i * 177, 70, "s"); });
+            return s + mid(360, 158, "13 → 6 → 3 → 1: 3 halvings instead of 13 multiplications", "p", 11.4) + mid(360, 180, "3¹³ = 1,594,323", "g", 12);
+        }, "Even: square the base  •  Odd: take one factor out first  •  O(log n) steps"),
+
+        "th-gap-pointers": concept("n-th Node From the End — Two Pointers With a Gap of n = 2", 226, () => {
+            const row = (y, l, sl, f) => { let s = note(20, y + 21, l, "w"); [1, 2, 3, 4, 5].forEach((v, i) => { const x = 110 + i * 100; s += card(x, y, 58, 32, String(v), v === sl ? (f === 6 ? "g" : "b") : v === f ? "a" : "s", 12.4) + arr(x + 61, y + 16, x + 96, y + 16, "s") + (v === sl ? mid(x + 29, y + 47, "slow", f === 6 ? "g" : "b") : "") + (v === f ? mid(x + 29, y + 47, "fast", "a") : ""); }); return s + note(612, y + 21, "null", f === 6 ? "a" : "") + (f === 6 ? note(612, y + 47, "fast", "a") : ""); };
+            return row(18, "start", 1, 3) + row(84, "end", 4, 6) + mid(360, 160, "fast starts 2 nodes ahead, then both move one step at a time", "w", 11.2);
+        }, "When fast falls off the end, slow is the 2nd node from the end: one pass"),
+
+        "th-letter-tree": concept("Phone Keys \"23\" — One Level per Key, One Branch per Letter", 246, () => {
+            let s = card(320, 12, 80, 28, "start", "s"); const a = [..."abc"], b = [..."def"];
+            a.forEach((x, i) => { const cx = 130 + i * 230; s += seg(360, 40, cx, 74, "b") + card(cx - 26, 74, 52, 28, x, "b", 13); b.forEach((y, j) => { const lx = cx - 72 + j * 72; s += seg(cx, 102, lx, 144, "g") + card(lx - 28, 144, 56, 28, x + y, "g", 12.4); }); });
+            return s + note(20, 60, "key 2", "b") + note(14, 128, "key 3", "g");
+        }, "Number of leaves = product of the choices per level: 3 × 3 = 9 words"),
+
+        "th-word-graph": concept("A Hidden Graph — Words Are Nodes, One Changed Letter Is an Edge", 236, () => {
+            const N = { hit: [70, 96, "a"], hot: [190, 96, "b"], dot: [320, 46, "b"], lot: [320, 146, "b"], dog: [450, 46, "b"], log: [450, 146, "b"], cog: [580, 96, "g"] };
+            let s = [["hit", "hot", "g"], ["hot", "dot", "g"], ["hot", "lot"], ["dot", "lot"], ["dot", "dog", "g"], ["lot", "log"], ["dog", "log"], ["dog", "cog", "g"], ["log", "cog"]].map(([a, b, k = "s"]) => seg(N[a][0], N[a][1], N[b][0], N[b][1], k, "", k === "g" ? 2.4 : 1.4)).join("");
+            Object.entries(N).forEach(([w, [x, y, k]]) => { s += box(x - 32, y - 15, 64, 30, C.bg, C.bg, 7, 1) + card(x - 32, y - 15, 64, 30, w, k, 12.4); });
+            return s + note(622, 100, "4 changes", "g", "start", 11) + note(24, 32, "start = hit,  goal = cog", "a");
+        }, "Every change costs the same → BFS finds the fewest steps"),
+
+        "th-last-choice-dp": concept("When the Last Choice Matters, It Belongs to the State", 246, () => {
+            const T = [[10, 40, 70], [20, 50, 80], [30, 60, 90]], D = [[10, 40, 70], [90, 120, 120], [150, 180, 210]]; let s = mid(196, 20, "points for the day", "w") + mid(534, 20, "best total if the day ends with ...", "w");
+            const hl = ["0,2", "1,1", "2,2"];
+            ["run", "swim", "ride"].forEach((c, j) => { s += mid(137 + j * 74, 42, c, "b") + mid(465 + j * 74, 42, c, "b"); });
+            T.forEach((row, r) => { s += note(26, 72 + r * 42, `day ${r + 1}`); row.forEach((v, c) => { const on = hl.includes(`${r},${c}`); s += card(104 + c * 74, 52 + r * 42, 66, 34, String(v), on ? "a" : "s", 12.2) + card(432 + c * 74, 52 + r * 42, 66, 34, String(D[r][c]), on ? "g" : "s", 12.2); }); });
+            return s + arr(334, 111, 420, 111, "p") + mid(360, 194, "rule: not the same activity two days in a row → 70 + 50 + 90 = 210", "g", 11.4);
+        }, "best[day][a] = points[day][a] + best other activity of the day before"),
+
+        "th-reverse-words": concept("Words in Reverse Order — Collect From the Back", 214, () => {
+            let s = note(20, 40, "input", "w") + card(150, 20, 110, 32, "the", "b", 12.4) + card(280, 20, 110, 32, "sky", "a", 12.4) + card(410, 20, 110, 32, "is", "p", 12.4) + card(540, 20, 110, 32, "blue", "g", 12.4);
+            s += arr(595, 56, 210, 102, "g") + arr(465, 56, 335, 102, "p") + arr(335, 56, 465, 102, "a") + arr(205, 56, 590, 102, "b");
+            return s + note(20, 126, "result", "w") + card(150, 106, 110, 32, "blue", "g", 12.4) + card(280, 106, 110, 32, "is", "p", 12.4) + card(410, 106, 110, 32, "sky", "a", 12.4) + card(540, 106, 110, 32, "the", "b", 12.4);
+        }, "Skip spaces, collect one word, repeat: the letters inside a word stay as they are"),
+    });
 
     const hydrateDsaMyDiagrams = () => {
         document.querySelectorAll(".cs-diagram[data-cs-diagram]").forEach((el) => {

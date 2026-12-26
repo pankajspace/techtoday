@@ -147,6 +147,7 @@
                     <li><strong>Choose its start value</strong>: <code>0</code> for sums and counts, the first item for comparisons.</li>
                     <li><strong>Update it in the loop</strong>, then return it.</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="th-one-pass"></div>
                 <h4 id="1-linear-scan-what-to-carry" class="theory-subheading">What to carry<a class="headerlink" href="#1-linear-scan-what-to-carry" title="Permanent link">#</a></h4>
                 <ol class="theory-ordered-list">
                     <li><strong>Cancel pairs</strong>: the majority survives when different items remove each other.</li>
@@ -154,6 +155,7 @@
                     <li><strong>Drop what cannot help</strong>: a negative running sum never helps the next subarray (Kadane).</li>
                     <li><strong>Products</strong>: a negative number turns the smallest product into the largest, so keep both.</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="th-reader-writer"></div>
                 <div class="code-tabs">
                     <div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
 function runningBest(nums) {
@@ -605,6 +607,7 @@ print(max_product([-2, 0, 3]))  # 3
                     <li><strong>Fix one, search the rest</strong>: 3 Sum and 4 Sum fix numbers until a two pointer search is left.</li>
                     <li><strong>Rain water</strong>: the water above a place depends on the highest wall on each side.</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="th-two-pointers"></div>
                 <div class="code-tabs">
                     <div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
 function keepEven(nums) {
@@ -636,6 +639,7 @@ print(keep_even([3, 4, 1, 8, 6]))  # [4, 8, 6]
                     <li>The question says "subarray": think of a running value and of when to restart it.</li>
                     <li>The question says "in place": think of swapping, reversing, or using the array itself as memory.</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="th-dutch-flag"></div>
                 <div class="analogy">
                     <span class="analogy-icon">📦</span>
                     <div class="analogy-body"><b>Picture it &mdash; packing a shelf</b><p>One hand (the reader) picks each book, the other hand (the writer) points at the next free place on the left. Only books you want to keep are moved to the free place.</p></div>
@@ -1178,6 +1182,8 @@ print(trap([0, 1, 0, 2, 1, 0, 1, 3, 2, 1, 2, 1]))  # 6
                     <li><strong>Merge</strong>: split in half, sort both halves, merge them. Always <code>O(N log N)</code>, but needs extra memory.</li>
                     <li><strong>Count pairs <code>i &lt; j</code> with a condition</strong>: count them in the merge step, when both halves are sorted.</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="dm84-merge-sort-levels"></div>
+                <div class="cs-diagram" data-cs-diagram="th-count-inversions"></div>
                 <div class="code-tabs">
                     <div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
 function crossPairs(left, right) {
@@ -1444,6 +1450,7 @@ print(reverse_pairs([5, 4, 4, 3, 3]))  # 0
                     <li><strong>When the table gets full</strong>, it is doubled and all keys are placed again. This is rare, so insertion stays <code>O(1)</code> on average.</li>
                     <li><strong>Small numbers need no hash function.</strong> An array with <code>count[value]</code> is a perfect hash table for them.</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="dm27-hash-chaining"></div>
                 <div class="ascii">table with 5 buckets, bucket = key % 5
 
 bucket 0:  10 -&gt; 25
@@ -1485,6 +1492,7 @@ print((hash_table([10, 7, 4, 12, 25], 5)))  # [[10, 25], [], [7, 12], [], [4]]
                     <li>Store the earlier prefixes in a map. For the <strong>longest</strong> part store the first position; for the <strong>number</strong> of parts store the count.</li>
                     <li>Start with the prefix <code>0</code> before the array. Without it you miss all parts that begin at index 0.</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="th-prefix-map"></div>
                 <h4 id="4-hashing-prefix-sums-which-set-or-map-to-build" class="theory-subheading">Which set or map to build<a class="headerlink" href="#4-hashing-prefix-sums-which-set-or-map-to-build" title="Permanent link">#</a></h4>
                 <ol class="theory-ordered-list">
                     <li><strong>Value -&gt; index</strong> to find the partner of a number.</li>
@@ -1493,6 +1501,7 @@ print((hash_table([10, 7, 4, 12, 25], 5)))  # [[10, 25], [], [7, 12], [], [4]]
                     <li><strong>Prefix -&gt; count</strong> for the number of subarrays.</li>
                     <li>The same works with XOR, because <code>a ^ b ^ b = a</code>: XOR can be undone, just like addition.</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="th-consecutive"></div>
                 <div class="code-tabs">
                     <div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
 function prefixSums(nums) {
@@ -1989,6 +1998,7 @@ answer   no no no YES YES YES
                   ^
                   low ends here: the first yes</div>
                 <p>Every binary search is this picture with a different question.</p>
+                <div class="cs-diagram" data-cs-diagram="th-first-true"></div>
                 <div class="code-tabs">
                     <div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
 function firstYes(answers) {
@@ -2029,6 +2039,8 @@ print(first_yes([False, False, False, True, True]))  # 3
                     <li><strong>Rows and columns sorted</strong>: start in the top right corner. Everything left is smaller, everything below is larger, so each comparison removes a row or a column.</li>
                     <li><strong>Peak in a matrix</strong>: binary search over columns, and take the largest item of the middle column.</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="th-rotated"></div>
+                <div class="cs-diagram" data-cs-diagram="th-matrix-staircase"></div>
                 <div class="code-tabs">
                     <div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
 function sortedHalf(nums) {
@@ -2461,6 +2473,7 @@ print(find_peak_grid([[1, 4], [3, 2]]))  # [1, 0]
                     <li><strong>Check</strong>: <code>isPossible(x)</code>, usually one greedy pass over the array.</li>
                     <li><strong>Monotone</strong>: if <code>x</code> works, everything larger works too. Without this property binary search is wrong.</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="th-search-answer"></div>
                 <div class="ascii">Koko eats at speed s, 8 hours allowed
 
 speed      1   2   3   4   5   6 ...
@@ -2899,6 +2912,7 @@ print(matrix_median([[1, 3, 5], [2, 6, 9], [3, 6, 9]]))  # 5
                     <li><strong>A cut is right</strong> when the last item on the left of each array is not larger than the first item on the right of the other one.</li>
                     <li><strong>A cut is wrong</strong> in one of two ways, and each tells you in which direction to continue. So this is a normal binary search.</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="th-partition-two"></div>
                 <div class="code-tabs">
                     <div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
 function leftPart(a, b, cutA, half) {
@@ -3164,6 +3178,7 @@ print(median([1, 3, 8], [7, 9, 10, 11]))  # 8
                     <li><strong>Shortest valid window</strong>: move the right border until the window is valid. Then shrink from the left as long as it stays valid, and measure while shrinking.</li>
                     <li><strong>Number of windows with exactly k</strong>: that is hard to do directly. Use <code>atMost(k) - atMost(k - 1)</code>.</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="th-variable-window"></div>
                 <div class="ascii">longest window with sum &lt;= 14 in [2, 5, 1, 7, 10]
 
 [2] 5  1  7  10     sum 2
@@ -3211,6 +3226,7 @@ print(longest_at_most([2, 5, 1, 7, 10], 14))  # 3
                     <li><strong>Slide</strong>: add one item, remove one item. The size never changes.</li>
                     <li><strong>Turn the question around</strong>: the largest sum outside is the total minus the smallest sum inside.</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="th-fixed-window"></div>
                 <h4 id="8-sliding-window-state-and-condition-for-each-problem" class="theory-subheading">State and condition for each problem<a class="headerlink" href="#8-sliding-window-state-and-condition-for-each-problem" title="Permanent link">#</a></h4>
                 <ol class="theory-ordered-list">
                     <li>No repeated letters: last position of each letter.</li>
@@ -3600,6 +3616,7 @@ print(min_window("a", "aa") == "")  # True
                     <li><strong>Exactly = at most minus at most</strong>: <code>exactly(k) = atMost(k) - atMost(k - 1)</code>.</li>
                     <li><strong>Last positions</strong>: for "contains all", the smallest last position decides how many starts are possible.</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="th-exactly-k"></div>
                 <div class="ascii">windows ending at index 3, left border at 1
 
 index    0  1  2  3
@@ -3842,6 +3859,7 @@ print(nice_subarrays([2, 4, 6], 1))  # 0
                     <li><strong>Trust the call.</strong> Assume that the smaller call is right, and only check your own step. You do not need to follow every level in your head.</li>
                     <li>Every waiting call lives on the <strong>call stack</strong>. <code>N</code> nested calls use <code>O(N)</code> memory, and too many of them stop the program with a stack overflow.</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="dm12-fact5-chain"></div>
                 <div class="ascii">sum(3)
   3 + sum(2)
         2 + sum(1)
@@ -3871,6 +3889,7 @@ print(countdown(3))  # [3, 2, 1, 'go']
                 <div class="viz" data-walk="12-c1" data-title="Watch this code run"></div>
                 <h4 id="10-subsets-combinations-take-or-skip" class="theory-subheading">Take or skip<a class="headerlink" href="#10-subsets-combinations-take-or-skip" title="Permanent link">#</a></h4>
                 <p>A subsequence keeps the order of the items but may leave some out. There are <code>2^n</code> of them, and one small recursion creates them all.</p>
+                <div class="cs-diagram" data-cs-diagram="th-take-skip"></div>
                 <h4 id="10-subsets-combinations-four-questions-one-function" class="theory-subheading">Four questions, one function<a class="headerlink" href="#10-subsets-combinations-four-questions-one-function" title="Permanent link">#</a></h4>
                 <p>The same "take or skip" function answers four different questions. Only the <strong>return value</strong> changes.</p>
                 <ol class="theory-ordered-list">
@@ -3918,6 +3937,7 @@ print(count([1, 2, 1], 2))  # 2
                     <li><strong>Prune early.</strong> Do not start a branch that can never become valid.</li>
                     <li><strong>Choices</strong> = the letters of that key, 3 or 4 of them.</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="th-choose-explore"></div>
                 <div class="ascii">[1, 2, 2]: which 2 may start a branch?
 
 level loop:   1        2        2
@@ -4367,6 +4387,7 @@ print((partition("aab")))  # [['a', 'a', 'b'], ['aa', 'b']]
                     <li><strong>Mark, recurse, unmark</strong>: leave the state exactly as you found it.</li>
                     <li><strong>One answer or all</strong>: return <code>true</code> to stop everything, or collect and continue.</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="th-nqueens"></div>
                 <div class="ascii">template
 
 go(state):
@@ -4710,6 +4731,7 @@ print(solve_sudoku(PUZZLE)[8])  # 345286179
                     <li>Nodes can lie anywhere in memory, so there is no way to jump to item <code>k</code>. You must walk.</li>
                     <li>Changing the list means changing <code>next</code> references. The nodes themselves do not move.</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="th-class-object"></div>
                 <div class="ascii">head
  |
 [4 | o]---&gt;[7 | o]---&gt;[1 | o]---&gt; null</div>
@@ -4767,6 +4789,7 @@ print(seen)  # [4, 7, 1]
                     <li><strong>Length of the loop</strong>: stay at the meeting point with one pointer and count one round with the other.</li>
                     <li><strong>Two pointers with a gap</strong>: to find the n-th node from the end, start one pointer n steps earlier.</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="dm89-fast-slow-middle"></div>
                 <div class="code-tabs">
                     <div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
 class ListNode {
@@ -4822,6 +4845,7 @@ print(middle(to_list([1, 2, 3, 4, 5])))  # 3
                     <li><code>slow</code> walked <code>L + d</code> steps, <code>fast</code> twice as many. The difference, <code>L + d</code>, is a number of full rounds.</li>
                     <li>So from the meeting point, <code>L</code> more steps end a full round, exactly at the start of the loop. From the head it is also <code>L</code> steps.</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="th-cycle-start"></div>
                 <div class="analogy">
                     <span class="analogy-icon">🚂</span>
                     <div class="analogy-body"><b>Picture it &mdash; a running track</b><p>Two runners start together, one twice as fast. On a straight road they never meet again. On a round track the fast one always comes from behind.</p></div>
@@ -5690,6 +5714,8 @@ print(loop_length(to_list([1, 2])))  # 0
                     <li><strong>Divide and conquer</strong>: find the middle, cut, solve both halves, merge.</li>
                     <li><strong>Copies</strong>: remember which new node belongs to which old node, with a map or by placing the copy next to the original.</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="th-reverse-list"></div>
+                <div class="cs-diagram" data-cs-diagram="th-merge-lists"></div>
                 <div class="code-tabs">
                     <div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
 class ListNode {
@@ -6731,6 +6757,7 @@ print(" ".join(flat))  # 5 7 8 10 19 20 22 50
                     <li><strong>Previous greater or smaller</strong>: after the removals, the item below you in the stack is the answer.</li>
                     <li><strong>Why linear?</strong> Every item is pushed once and popped at most once.</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="th-monotonic-stack"></div>
                 <div class="ascii">next greater for [4, 5, 2, 10]      stack holds values that are still waiting
 
 4        stack 4
@@ -6768,6 +6795,7 @@ print(pops([4, 5, 2, 10]))  # [[4, 5], [2, 10], [5, 10]]
                     <li><strong>Histogram and rectangles</strong>: for each bar, the nearest smaller bar on both sides limits the width.</li>
                     <li><strong>Window maximum</strong>: a double-ended queue that keeps only useful candidates.</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="th-monotonic-deque"></div>
                 <div class="analogy">
                     <span class="analogy-icon">🥞</span>
                     <div class="analogy-body"><b>Picture it &mdash; people in a line looking forward</b><p>A tall person hides all shorter people in front of them from those behind. When somebody tall arrives, the shorter ones who were waiting become unimportant: nobody will ever see them again.</p></div>
@@ -7412,6 +7440,7 @@ print(maximal_rectangle([[1, 0, 1, 0, 0], [1, 0, 1, 1, 1], [1, 1, 1, 1, 1], [1, 
                     <li><strong>Elimination</strong>: if one comparison always rules out one candidate, <code>N - 1</code> comparisons are enough.</li>
                     <li><strong>Caches</strong>: a map for the lookup plus a linked list for the order, so that every operation is <code>O(1)</code>.</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="th-lru-cache"></div>
                 <div class="code-tabs">
                     <div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
 function useOrder(accesses, capacity) {
@@ -7905,6 +7934,7 @@ print([a, cache.get(2), cache.get(3), cache.get(1)])  # [10, -1, 30, 10]
                     <li><strong>Exchange argument</strong>: take any best solution. If you can swap its first choice for the greedy one without making it worse, greedy is right.</li>
                     <li><strong>Counterexample first</strong>: spend one minute looking for a small input that breaks the idea.</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="th-greedy-trap"></div>
                 <div class="code-tabs">
                     <div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
 function greedyCoins(coins, amount) {
@@ -7941,6 +7971,7 @@ print(greedy_coins([4, 3, 1], 6))  # [4, 1, 1]
                     <li><strong>Range of states</strong>: if a symbol can mean several things, keep the smallest and the largest possible value.</li>
                     <li><strong>Two passes</strong>: rules about the left and the right neighbour are easier one at a time.</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="th-jump-reach"></div>
                 <div class="code-tabs">
                     <div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
 function possibleDepths(s) {
@@ -8175,6 +8206,8 @@ print(candy([1, 3, 4, 5, 2]))  # 11
                     <li><strong>How many at the same time?</strong> Sort starts and ends separately, and sweep over the time line.</li>
                     <li><strong>Two intervals overlap</strong> if each one starts before the other one ends.</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="dm43-activity-selection"></div>
+                <div class="cs-diagram" data-cs-diagram="th-merge-intervals"></div>
                 <div class="ascii">time    1  2  3  4  5  6  7  8
 A       [-----]
 B          [-----------]
@@ -8570,6 +8603,7 @@ print(job_sequencing([[2, 100], [1, 19], [2, 27], [1, 25], [3, 15]]))  # [3, 142
                     <li><strong>Remove the top</strong>: put the <strong>last</strong> item at the top and let it move <strong>down</strong>, always to the better child.</li>
                     <li><strong>Leaves</strong> begin at index <code>floor(n / 2)</code>. They are heaps already, so building a heap starts just before them.</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="dm31-minheap-tree"></div>
                 <div class="ascii">          2                 index  0  1  2  3  4
         /   \               array  2  5  3  9  6
        5     3
@@ -8598,12 +8632,14 @@ print([f["parent"], f["left"], f["right"]])  # [1, 9, 10]
                     <li><strong>Top k</strong>: a heap with only <code>k</code> items. For the largest, use a <strong>min</strong> heap, so that the weakest is on top.</li>
                     <li><strong>Median</strong>: two heaps, one for each half.</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="dm42-two-heaps-median"></div>
                 <h4 id="18-heap-priority-queue-which-heap" class="theory-subheading">Which heap?<a class="headerlink" href="#18-heap-priority-queue-which-heap" title="Permanent link">#</a></h4>
                 <ol class="theory-ordered-list">
                     <li>"The k <strong>largest</strong>" needs a <strong>min</strong> heap of size <code>k</code>.</li>
                     <li>"The k <strong>smallest</strong>" needs a <strong>max</strong> heap of size <code>k</code>.</li>
                     <li>The top must be the item that you want to throw out next.</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="th-topk-heap"></div>
                 <div class="code-tabs">
                     <div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
 class Heap {
@@ -9179,6 +9215,7 @@ print([first, m.find_median()])  # [1.5, 2]
                     <li><strong>Degenerate</strong>: every node has one child. Such a tree is a linked list, and its height is <code>N</code>.</li>
                     <li><strong>Traversal order</strong> says when the node itself is visited: before (pre), between (in) or after (post) its subtrees. Level order goes row by row.</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="th-tree-orders"></div>
                 <div class="ascii">            1
           /   \
          2     3
@@ -9200,6 +9237,7 @@ level       1 2 3 4 5 6      row by row</div>
                     <li><strong>Views</strong>: for each column (top, bottom) or each row (left, right), only the first or the last node counts.</li>
                     <li><strong>Distances</strong>: a node must know its parent. Store the parents in a map, then do a breadth first search in three directions.</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="th-tree-views"></div>
                 <div class="ascii">column   -2  -1   0   1   2
 
 row 0             1
@@ -9866,6 +9904,7 @@ print(vertical_order(to_tree([1, 2, 3, 4, 6, 5, 7])))  # [[4], [2], [1, 5, 6], [
                     <li><strong>Two values</strong>: sometimes the best answer passes <strong>through</strong> the node but cannot be extended upwards. Then return the part that can be extended, and update the best answer on the side.</li>
                     <li><strong>Paths</strong>: carry the way from the root down, and undo on the way back.</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="th-tree-answers-up"></div>
                 <div class="code-tabs">
                     <div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
 class TreeNode {
@@ -9923,6 +9962,7 @@ print(heights(to_tree([1, 2, 3, 4])))  # [[4, 1], [2, 2], [3, 1], [1, 3]]
                     <li><strong>Look up</strong> the position of the root in a map. Searching it each time makes the solution quadratic.</li>
                     <li><strong>Serialisation</strong>: write a mark for missing nodes. Then one traversal is enough to rebuild the tree.</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="th-build-tree"></div>
                 <div class="ascii">preorder  [3 | 9 | 20 15 7]        root = 3
 inorder   [9 | 3 | 15 20 7]        left part = 9, right part = 15 20 7</div>
                 <h4 id="20-dfs-tree-dp-morris-a-traversal-in-constant-space" class="theory-subheading">Morris: a traversal in constant space<a class="headerlink" href="#20-dfs-tree-dp-morris-a-traversal-in-constant-space" title="Permanent link">#</a></h4>
@@ -9933,6 +9973,7 @@ inorder   [9 | 3 | 15 20 7]        left part = 9, right part = 15 20 7</div>
                     <li><strong>Second arrival</strong>: the thread exists already, so the left side is finished. Remove the thread and go right.</li>
                     <li><strong>No left child</strong>: visit the node and go right. This may be a thread that leads back up.</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="dm24-morris-threaded-tree"></div>
                 <div class="ascii">        1                        1
        / \                      /^ \
       2   3     -&gt;             2 |  3
@@ -10653,6 +10694,7 @@ print(serialize(deserialize(text)) == text)  # True
                     <li><strong>All operations cost the height.</strong> Balanced trees have a height of about <code>log N</code>. If you insert sorted values, the tree becomes a list with height <code>N</code>.</li>
                     <li><strong>Self-balancing trees</strong> (AVL, red-black) rotate nodes to keep the height small. The sorted maps in C++ and Java are built this way.</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="th-bst-search"></div>
                 <div class="ascii">          8
         /   \
        3     10
@@ -10715,6 +10757,7 @@ print(path_to(to_tree([8, 3, 10, 1, 6, None, 14]), 6))  # [8, 3, 6]
                     <li><strong>Order questions</strong> (k-th, next, previous): think of the inorder list.</li>
                     <li><strong>LCA</strong>: the first node where the two values go different ways.</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="dm90-bst-inorder-sorted"></div>
                 <div class="code-tabs">
                     <div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
 class TreeNode {
@@ -11650,6 +11693,7 @@ print(largest_bst(to_tree([2, 1, 3])))  # 3
                     <li><strong>Tree</strong>: a connected graph without a cycle. It has exactly <code>V - 1</code> edges.</li>
                     <li><strong>Weights</strong>: edges can have a cost, such as a distance or a price.</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="th-bfs-dfs"></div>
                 <div class="ascii">edges: 0-1, 0-2, 1-2, 3-4
 
     0 --- 1          3 --- 4
@@ -11701,6 +11745,7 @@ print(build_graph(5, [[0, 1], [0, 2], [1, 2], [3, 4]]))  # [[1, 2], [0, 2], [0, 
                     <li><strong>Start from many cells at once</strong> (multi-source BFS) for "distance to the nearest" and for things that spread.</li>
                     <li><strong>Mark in the grid itself</strong> if you may change it. That saves the visited table.</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="th-grid-flood"></div>
                 <div class="code-tabs">
                     <div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
 function neighbours(r, c, rows, cols) {
@@ -11732,6 +11777,7 @@ print(neighbours(0, 0, 3, 3))  # [[1, 0], [0, 1]]
                     <li><strong>Undirected</strong>: a visited neighbour that is not the node you came from closes a cycle.</li>
                     <li><strong>Bipartite</strong>: two colours are enough, and no edge has the same colour at both ends. This is true exactly when there is no cycle of odd length.</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="th-bipartite"></div>
                 <div class="analogy">
                     <span class="analogy-icon">🗺️</span>
                     <div class="analogy-body"><b>Picture it &mdash; a new city</b><p>BFS explores like a wave: first all streets around the hotel, then one block further. DFS follows one street as far as it goes, and returns to the last crossing when it ends.</p></div>
@@ -12303,6 +12349,8 @@ print(is_bipartite([[1, 2], [0, 2], [0, 1]]))  # False
                     <li><strong>Topological order</strong>: every arrow points forward. It exists exactly when there is no directed cycle.</li>
                     <li><strong>Kahn's algorithm</strong>: repeat "take a node without incoming arrows and remove it".</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="th-cycle-states"></div>
+                <div class="cs-diagram" data-cs-diagram="dm76-topo-dag-5"></div>
                 <div class="ascii">directed graph, not a cycle       directed cycle
 
 0 -&gt; 1                            0 -&gt; 1
@@ -12341,6 +12389,7 @@ print(in_degrees(4, [[0, 1], [0, 2], [1, 3], [2, 3]]))  # [0, 1, 1, 2]
                     <li><strong>Time and low</strong>: <code>time[v]</code> is the moment of the first visit. <code>low[v]</code> is the earliest moment that you can reach from the subtree of <code>v</code> over <strong>one</strong> extra edge.</li>
                     <li>If a child cannot get back above its parent, the connection between them is critical.</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="th-bridge"></div>
                 <div class="ascii">low values show a way around
 
 0 --- 1             edge 1-3 is a bridge:
@@ -12971,6 +13020,7 @@ print(articulation_points(3, [[0, 1], [1, 2], [2, 0]]))  # [-1]
                     <li><strong>Between all pairs</strong>: Floyd-Warshall. Allow one more node as a stop in each round.</li>
                     <li><strong>Another meaning of cost</strong>: the largest edge on the way, or the highest cell. Dijkstra still works, as long as the cost never gets smaller along a path.</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="th-shortest-chooser"></div>
                 <h4 id="24-shortest-path-why-dijkstra-is-right" class="theory-subheading">Why Dijkstra is right<a class="headerlink" href="#24-shortest-path-why-dijkstra-is-right" title="Permanent link">#</a></h4>
                 <ol class="theory-ordered-list">
                     <li>The heap gives the node with the smallest distance so far.</li>
@@ -12978,6 +13028,7 @@ print(articulation_points(3, [[0, 1], [1, 2], [2, 0]]))  # [-1]
                     <li>With weights of zero or more, a longer way can never become shorter again. So the distance is final.</li>
                     <li>A negative edge destroys exactly this argument.</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="th-relaxation"></div>
                 <div class="code-tabs">
                     <div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
 class Heap {
@@ -13052,6 +13103,7 @@ print(first_finished([[[1, 4], [2, 1]], [[3, 1]], [[1, 2], [3, 5]], []], 0))  # 
                     <li><strong>Weights in a graph without cycles</strong>: relax the edges in topological order. That is linear and allows negative weights.</li>
                     <li><strong>All shortest ways</strong>: BFS for the distances, then walk back only along edges that lose exactly one step.</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="th-word-graph"></div>
                 <div class="code-tabs">
                     <div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
 function oneLetterApart(words) {
@@ -13822,6 +13874,7 @@ print(groups_over_time(5, [[0, 1], [2, 3], [0, 1], [1, 2]]))  # [4, 3, 3, 2]
                     <li><strong>Union</strong>: find both leaders. If they differ, hang the smaller group under the larger one.</li>
                     <li><strong>Cost</strong>: with both tricks each operation is almost <code>O(1)</code>.</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="th-dsu"></div>
                 <h4 id="25-dsu-mst-minimum-spanning-trees" class="theory-subheading">Minimum spanning trees<a class="headerlink" href="#25-dsu-mst-minimum-spanning-trees" title="Permanent link">#</a></h4>
                 <ol class="theory-ordered-list">
                     <li>A <strong>spanning tree</strong> contains all <code>V</code> nodes, exactly <code>V - 1</code> edges, and no cycle.</li>
@@ -13830,6 +13883,7 @@ print(groups_over_time(5, [[0, 1], [2, 3], [0, 1], [1, 2]]))  # [4, 3, 3, 2]
                     <li><strong>Prim</strong> grows one tree. It always adds the cheapest edge that leads to a new node, with a heap.</li>
                     <li><strong>Kruskal</strong> sorts all edges and takes each one that does not close a cycle. A disjoint set answers the cycle question.</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="dm73-mst-8node"></div>
                 <div class="ascii">edges: 0-1 (2), 0-3 (6), 1-2 (3), 1-3 (8), 1-4 (5), 2-4 (7)
 
     0 --2-- 1 --3-- 2
@@ -14428,6 +14482,7 @@ print(largest_island([[1, 1], [1, 1]]))  # 4
                     <li><strong>Base case</strong>: the states with an obvious answer.</li>
                     <li><strong>Complexity</strong> = number of states times the work per state.</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="dm92-topdown-vs-bottomup"></div>
                 <h4 id="26-state-transition-dp-the-four-steps" class="theory-subheading">The four steps<a class="headerlink" href="#26-state-transition-dp-the-four-steps" title="Permanent link">#</a></h4>
                 <ol class="theory-ordered-list">
                     <li><strong>Recursion</strong>: write the function with all choices.</li>
@@ -14435,6 +14490,7 @@ print(largest_island([[1, 1], [1, 1]]))  # 4
                     <li><strong>Tabulation</strong>: fill the table with loops, from the base case on. This is bottom-up.</li>
                     <li><strong>Less memory</strong>: keep only the rows or values that the next step needs.</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="th-dp-steps"></div>
                 <div class="ascii">fib(5) without memory: 15 calls            with memory: every value once
 
             5                              0 1 2 3 4 5
@@ -14483,6 +14539,7 @@ print(fib(6))  # 8
                     <li><strong>Only the last values matter</strong>, so two variables can replace the whole table.</li>
                     <li><strong>Circle</strong>: break it into two straight problems, one without the first item and one without the last.</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="dm48-climb-stairs-tree"></div>
                 <h4 id="26-state-transition-dp-the-last-choice-belongs-to-the-state" class="theory-subheading">The last choice belongs to the state<a class="headerlink" href="#26-state-transition-dp-the-last-choice-belongs-to-the-state" title="Permanent link">#</a></h4>
                 <p>Sometimes the index alone does not describe the situation. If the next choice depends on the last one, the last choice belongs into the state.</p>
                 <ol class="theory-ordered-list">
@@ -14490,6 +14547,7 @@ print(fib(6))  # 8
                     <li><strong>Transition</strong>: for each activity, take the best of the other activities of the day before.</li>
                     <li><strong>Memory</strong>: a day needs only the day before, so one row is enough.</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="th-last-choice-dp"></div>
                 <div class="code-tabs">
                     <div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
 function bestExcept(row) {
@@ -14511,6 +14569,7 @@ print(best_except([10, 40, 70]))  # [70, 70, 40]
                     <li><strong>Ways</strong>: add the cells above and to the left.</li>
                     <li><strong>Obstacles</strong>: a blocked cell has <code>0</code> ways or infinite cost.</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="dm50-unique-paths-3x3"></div>
                 <div class="ascii">number of ways, 3 x 3
 
 1  1  1
@@ -14522,6 +14581,7 @@ print(best_except([10, 40, 70]))  # [70, 70, 40]
                     <li><strong>Transitions</strong>: buy (<code>free -&gt; hold</code>, minus the price), sell (<code>hold -&gt; free</code>, plus the price), or do nothing.</li>
                     <li><strong>Limits</strong> become an extra part of the state: the number of trades left, or a day of rest.</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="th-stock-states"></div>
                 <div class="ascii">          buy: - price
    free  --------------&gt;  hold
     ^  \                  /  |
@@ -14959,6 +15019,7 @@ print(max_profit_k([3, 2, 6, 5, 0, 3], 2))  # 7
                     <li><strong>Items without limit</strong>: go from <strong>left to right</strong>, so that an item can be used again.</li>
                     <li><strong>Translate the story</strong>: partition, difference and target sum all become "subset with sum X".</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="th-subset-sum"></div>
                 <h4 id="27-knapsack-dp-the-translation" class="theory-subheading">The translation<a class="headerlink" href="#27-knapsack-dp-the-translation" title="Permanent link">#</a></h4>
                 <ol class="theory-ordered-list">
                     <li>Two parts with difference <code>d</code> and total <code>S</code>: the smaller part has the sum <code>(S - d) / 2</code>.</li>
@@ -15331,6 +15392,7 @@ print(count_change([2], 3))  # 0
                     <li><strong>Row 0 and column 0</strong> stand for an empty string. They hold the base cases.</li>
                     <li><strong>One string only?</strong> Compare it with its own reverse, or use a start and an end as the state.</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="th-lcs"></div>
                 <h4 id="28-sequence-dp-one-table-many-problems" class="theory-subheading">One table, many problems<a class="headerlink" href="#28-sequence-dp-one-table-many-problems" title="Permanent link">#</a></h4>
                 <ol class="theory-ordered-list">
                     <li>Longest common subsequence (LCS): the longest palindromic subsequence is the LCS with the reversed string.</li>
@@ -15381,6 +15443,7 @@ print(lcs_table("abc", "ac"))  # [[0, 0, 0], [0, 1, 1], [0, 1, 1], [0, 1, 2]]
                     <li><strong>Transition</strong>: look at every earlier item <code>j</code> that may stand before <code>i</code>, and take <code>dp[j] + 1</code>.</li>
                     <li><strong>Answer</strong>: the largest value in <code>dp</code>, not the last one.</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="th-lis"></div>
                 <div class="ascii">nums   10  9  2  5  3  7
 dp      1  1  1  2  2  3        7 can follow 5 (2 + 1) or 3 (2 + 1)</div>
                 <div class="code-tabs">
@@ -15948,6 +16011,7 @@ print(wildcard("", "**"))  # True
                     <li><strong>First or last?</strong> If the first choice makes the two sides depend on each other, choose the <strong>last</strong> action instead. That is the trick of "Burst balloons".</li>
                     <li><strong>Partition from the front</strong>: if only the first cut matters, one index is enough: <code>f(i) = best over the end of the first part</code>.</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="th-interval-dp"></div>
                 <div class="ascii">range of 4 matrices, three possible last multiplications
 
 (A)(B C D)      (A B)(C D)      (A B C)(D)</div>
@@ -16197,6 +16261,7 @@ print(min_cuts("aba"))  # 0
                     <li><strong>Fixed length</strong>: use the same number of bits for all numbers, for example 31. Leading zeros are part of the path.</li>
                     <li><strong>XOR</strong>: <code>a ^ b</code> has a 1 where the bits are different. To make it large, choose the <strong>opposite</strong> bit at each level whenever that child exists.</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="th-xor-trie"></div>
                 <div class="ascii">numbers with 3 bits:  5 = 101,  2 = 010
 
             root
@@ -16232,6 +16297,7 @@ print(bits(5, 4))  # [0, 1, 0, 1]
                     <li>A flag <code>end</code>: a word ends here. Without it you could not tell the word <code>app</code> from the beginning of <code>apple</code>.</li>
                     <li>Optional counters: how many words pass through, and how many end here.</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="th-trie"></div>
                 <h4 id="30-trie-what-the-problems-ask" class="theory-subheading">What the problems ask<a class="headerlink" href="#30-trie-what-the-problems-ask" title="Permanent link">#</a></h4>
                 <ol class="theory-ordered-list">
                     <li><strong>All prefixes exist</strong>: on the way down, every node must be the end of a word.</li>
@@ -16775,6 +16841,7 @@ print(max_xor_queries([5], [[1, 2]]))  # [-1]
                     <li><strong>Rolling</strong>: when the window moves by one, remove the first letter and add the new one in one step.</li>
                     <li><strong>Prefix hashes</strong>: with <code>h[i]</code> for the first <code>i</code> letters, the hash of any substring is <code>h[r] - h[l] * p^(r-l)</code>.</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="th-rolling-hash"></div>
                 <div class="ascii">base 10, digits as letters, window of length 3 in 31415
 
 314 -&gt; 314
@@ -16816,6 +16883,7 @@ print(rolling_values("31415", 3))  # [314, 141, 415]
                     <li><strong>LPS array</strong> (for KMP): <code>lps[i]</code> is the length of the longest part that is a real prefix <strong>and</strong> a suffix of the first <code>i + 1</code> letters. After a mismatch it tells how much is still matched.</li>
                     <li><strong>Z array</strong>: <code>z[i]</code> is how many letters from position <code>i</code> on agree with the beginning of the string.</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="th-kmp"></div>
                 <div class="ascii">index   0 1 2 3 4 5 6
 s       a a b a a b x
 lps     0 1 0 1 2 3 0
@@ -17126,6 +17194,7 @@ print(shortest_palindrome("abcd"))  # dcbabcd
                     <li><strong>NOT</strong> <code>~</code>: flips all bits. <strong>Shift</strong> <code>&lt;&lt;</code> and <code>&gt;&gt;</code>: multiply and divide by 2.</li>
                     <li><strong>Negative numbers</strong> use the two's complement: <code>-x = ~x + 1</code>.</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="th-bit-tricks"></div>
                 <div class="ascii">         i-th bit of n
 test     (n &gt;&gt; i) &amp; 1
 set      n | (1 &lt;&lt; i)
@@ -17178,6 +17247,8 @@ print(to_binary(13))  # 1101
                     <li><strong>Subsets as numbers</strong>: from <code>0</code> to <code>2^n - 1</code>, bit <code>i</code> says whether item <code>i</code> is in the subset.</li>
                     <li><strong>Repeating and missing</strong>: two unknown numbers need two equations.</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="th-xor-cancel"></div>
+                <div class="cs-diagram" data-cs-diagram="th-bitmask-subsets"></div>
                 <div class="code-tabs">
                     <div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
 function xorSteps(nums) {
@@ -17536,6 +17607,7 @@ print(repeat_and_missing([3, 5, 4, 1, 1]))  # [1, 2]
                     <li><strong>Smallest prime factor (SPF)</strong>: instead of a flag, store the first prime that hits a number. Then any number can be divided into its prime factors in a few steps.</li>
                     <li><strong>Range queries</strong>: with prefix sums over the flags, "how many primes from L to R?" is one subtraction.</li>
                 </ol>
+                <div class="cs-diagram" data-cs-diagram="th-sieve"></div>
                 <div class="ascii">sieve up to 20
 
  2  3  4  5  6  7  8  9 10 11 12 13 14 15 16 17 18 19 20
@@ -17710,6 +17782,7 @@ print(primes_up_to(1))  # []
     <footer class="study-footer">TechToday Study Library &mdash; DSA 180 Course</footer>
     <button class="back-to-top" type="button" aria-label="Back to top">&uarr;</button>
     <script src="dsa-a2z-walk.js" defer></script>
+    <script src="dsa-my-diagrams.js?v=20261226b" defer></script>
     <script src="dsa-study.js" defer></script>
 </body>
 

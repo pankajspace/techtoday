@@ -228,6 +228,7 @@
                                 <li><code>3<sup>4</sup> = 81 &hArr; <sup>4</sup>&radic;(81) = 3 &hArr; log<sub>3</sub>(81) = 4</code>
                                 </li>
                             </ul>
+                <div class="cs-diagram" data-cs-diagram="dm79-ranges-logs"></div>
                         </div>
                     </div>
                     <div class="part-section is-collapsed" id="1-problem-solving-questions">
@@ -899,9 +900,11 @@ function countPrimes(A) {
                             <p><code>O(1) < O(log log n) < O(log n) < O(&radic;(n)) < O(n) < O(n log n) < O(n<sup>2</sup>) < O(n<sup>3</sup>) < O(2<sup>n</sup>) < O(n!)</code>
                             </p>
                             <ol class="theory-ordered-list"><li><strong><code>O(1)</code> — Constant time</strong>: Operation count is independent of input size <code>n</code> (e.g., array index access <code>A[i]</code>, closed-form sum <code>(n(n+1)) / (2)</code>, average hash-set lookup).</li><li><strong><code>O(log log n)</code> — Double logarithmic time</strong>: Problem size shrinks by repeated square-rooting (<code>n &rarr; &radic;(n) &rarr; n<sup>1/4</sup> \dots</code>) or harmonic prime sums (e.g., per-element amortized marking factor in the <code>O(n log log n)</code> Sieve of Eratosthenes, interpolation search on uniform distributions).</li><li><strong><code>O(log n)</code> — Logarithmic time</strong>: Search space or problem value is divided by a constant factor (<code>k &ge; 2</code>) each step (e.g., binary search, balanced BST lookup, fast binary exponentiation).</li><li><strong><code>O(&radic;(n))</code> — Square root time</strong>: Loop runs while <code>i &times; i &le; n</code> (e.g., counting factors or trial-division primality check by pairing divisors <code>(i, n / i)</code>).</li><li><strong><code>O(n)</code> — Linear time</strong>: Visits each input element a constant number of times (e.g., single-pass max/min scan, two-pointer array reversal, building a prefix sum array).</li><li><strong><code>O(n log n)</code> — Linearithmic time</strong>: Performs <code>O(log n)</code> work across <code>n</code> elements or recursively splits in half with <code>O(n)</code> combine work per level (e.g., Merge Sort, Heap Sort, sorting + two pointers).</li><li><strong><code>O(n<sup>2</sup>)</code> — Quadratic time</strong>: Nested loops inspecting pairs of elements (e.g., brute-force all-pairs sum check, Bubble/Insertion/Selection Sort worst case).</li><li><strong><code>O(n<sup>3</sup>)</code> — Cubic time</strong>: Triple nested loops over triplets or <code>n &times; n</code> matrices (e.g., standard matrix multiplication, Floyd-Warshall all-pairs shortest paths).</li><li><strong><code>O(2<sup>n</sup>)</code> — Exponential time</strong>: Doubles work with each additional input element (e.g., generating all <code>2<sup>n</sup></code> subsets, unmemoized recursive Fibonacci).</li><li><strong><code>O(n!)</code> — Factorial time</strong>: Enumerates every ordering of <code>n</code> items (e.g., generating all <code>n!</code> permutations, brute-force Traveling Salesperson).</li></ol>
+                <div class="cs-diagram" data-cs-diagram="dm78-complexity-growth"></div>
 <h4 id="2-time-complexity-space-complexity" class="theory-subheading">Space Complexity<a class="headerlink" href="#2-time-complexity-space-complexity" title="Permanent link">#</a></h4>
 <p>Space complexity measures how an algorithm's memory usage scales with input size <code>n</code>:</p>
 <ol class="theory-ordered-list"><li><strong>Auxiliary Space vs. Input &amp; Output Space</strong>: <strong>Input space</strong> is memory already occupied by the given arguments; <strong>auxiliary space</strong> is the extra temporary working memory allocated by the algorithm (variables, hash sets, prefix tables, queues); <strong>output space</strong> is memory required strictly to hold the returned answer. Unless stated otherwise, complexity analysis reports <strong>auxiliary space</strong> (and notes total space when output dominates, such as <code>O(n)</code> auxiliary prefix array vs. <code>O(n + Q)</code> total with <code>Q</code> returned query answers).</li><li><strong>Recursion Call-Stack Depth</strong>: Every active recursive call allocates a stack frame storing parameters, local variables, and a return address. The maximum simultaneous recursion depth counts toward auxiliary space — e.g., <code>O(log n)</code> for binary search, <code>O(h)</code> for tree DFS of height <code>h</code> (<code>O(log n)</code> balanced, <code>O(n)</code> skewed), and <code>O(n)</code> for linear recursion.</li><li><strong>Hidden Copies, Slices, and Spreads</strong>: Slicing or copying inside expressions — such as Python <code>A[l:r]</code> / <code>s[::-1]</code>, repeated string concatenation in a loop, or JavaScript <code>A.slice(l, r)</code> / <code>[...A]</code> / <code>Math.max(...A)</code> — allocates <code>O(k)</code> extra memory (and <code>O(k)</code> time) rather than operating in-place in <code>O(1)</code> space.</li><li><strong>Space-Time Trade-offs</strong>: Allocating <code>O(n)</code> auxiliary structures (like a hash set in Two-Sum / Good Pair or a prefix sum array for range queries) frequently reduces time complexity from <code>O(n<sup>2</sup>)</code> or <code>O(n &middot; Q)</code> down to <code>O(n)</code> or <code>O(n + Q)</code>.</li></ol>
+                <div class="cs-diagram" data-cs-diagram="th-memory-stack-heap"></div>
 <h4 id="2-time-complexity-tle-time-limit-exceeded-note" class="theory-subheading">TLE (Time Limit Exceeded) Note<a class="headerlink" href="#2-time-complexity-tle-time-limit-exceeded-note" title="Permanent link">#</a></h4>
 <ul class="theory-list"><li>Online judges typically enforce an execution limit of ~1 second per test file; while a modern CPU runs ~<code>10<sup>9</sup></code> raw clock cycles per second, loop bookkeeping and language overhead allow roughly <code>10<sup>7</sup>–10<sup>8</sup></code> simple iterations per second.</li><li>Rule of thumb to avoid TLE: keep worst-case operations at or below <code>10<sup>8</sup></code> (e.g., for <code>n = 10<sup>5</sup></code>, aim for <code>O(n)</code> or <code>O(n log n)</code>, since <code>O(n<sup>2</sup>) = 10<sup>10</sup></code> operations will TLE).</li></ul>
                             <h4 id="2-time-complexity-logarithm-rules" class="theory-subheading">Logarithm Rules<a
@@ -967,6 +970,7 @@ function countPrimes(A) {
                                     allocation.</li>
                                 <li>In most statically-typed environments, array size is fixed upon creation.</li>
                             </ul>
+                <div class="cs-diagram" data-cs-diagram="th-array-memory"></div>
                             <h4 id="3-arrays-subarray-basics" class="theory-subheading">Subarray Basics<a
                                     class="headerlink" href="#3-arrays-subarray-basics" title="Permanent link">#</a>
                             </h4>
@@ -983,6 +987,7 @@ function countPrimes(A) {
                                     <code>[a, b] = b - a + 1</code>).
                                 </li>
                             </ul>
+                <div class="cs-diagram" data-cs-diagram="dm80-subarray-counting"></div>
                         </div>
                     </div>
                     <div class="part-section is-collapsed" id="3-arrays-questions">
@@ -1966,6 +1971,7 @@ function findSecondLargest(A) {
                                 <li>- <code>sum[0..R] = prefix[R]</code> (for <code>L = 0</code>)</li>
 <li>- <strong>Complexity Summary</strong>: Building a separate prefix sum array takes <code>O(N)</code> preprocessing time and <code>O(N)</code> auxiliary space (<code>O(1)</code> auxiliary space if accumulated in-place over the input array), reducing <code>Q</code> range sum queries from <code>O(N &times; Q)</code> brute force to <code>O(N + Q)</code> total time.</li>
                             </ul>
+                <div class="cs-diagram" data-cs-diagram="th-prefix-sum"></div>
                         </div>
                     </div>
                     <div class="part-section is-collapsed" id="4-prefix-sum-questions">
@@ -3021,6 +3027,7 @@ function equilibriumIndexPrefixSum(A) {
                                     href="#5-carry-forward-subarray-carry-forward-technique"
                                     title="Permanent link">#</a></h4>
                             <p>Carry forward allows computing properties of subarrays or pairs in a single linear pass by tracking and updating state (such as counts, running sums, or minimum/maximum values seen so far) rather than re-scanning, reducing nested <code>O(N<sup>2</sup>)</code> or <code>O(N<sup>3</sup>)</code> loops down to <code>O(N)</code> time and <code>O(1)</code> auxiliary space.</p>
+                <div class="cs-diagram" data-cs-diagram="th-carry-forward"></div>
                             <h4 id="5-carry-forward-subarray-subarrays-notes" class="theory-subheading">Subarrays
                                 Notes<a class="headerlink" href="#5-carry-forward-subarray-subarrays-notes"
                                     title="Permanent link">#</a></h4>
@@ -4401,6 +4408,7 @@ A[2] = -1  ──&gt; -1 * (2 + 1) * (3 - 2) = -1 * 3 * 1 =  -3
                                 <li>- Contribution of <code>A[i]</code> to total sum: <code>A[i] &times; (i + 1) &times; (N - i)</code>.</li>
 <li>- <strong>Complexity</strong>: <code>O(N)</code> time (one constant-time calculation per index) and <code>O(1)</code> auxiliary space.</li>
                             </ul>
+                <div class="cs-diagram" data-cs-diagram="dm02-subarray-contrib"></div>
                             <h4 id="6-sliding-window-contribution-fixed-size-subarrays" class="theory-subheading">Fixed
                                 Size Subarrays<a class="headerlink"
                                     href="#6-sliding-window-contribution-fixed-size-subarrays"
@@ -4409,6 +4417,7 @@ A[2] = -1  ──&gt; -1 * (2 + 1) * (3 - 2) = -1 * 3 * 1 =  -3
                                 <li>- For any array of size <code>N</code>, the number of subarrays of fixed size <code>K</code> is <code>N - K + 1</code>.</li>
 <li>- <strong>Fixed-Size Sliding Window Complexity</strong>: Summing the initial window takes <code>O(K)</code> time and sliding across the remaining <code>N - K</code> positions takes <code>O(N - K)</code> time (<code>O(1)</code> per step), giving <code>O(N)</code> total time and <code>O(1)</code> auxiliary space.</li>
                             </ul>
+                <div class="cs-diagram" data-cs-diagram="th-fixed-window"></div>
                         </div>
                     </div>
                     <div class="part-section is-collapsed" id="6-sliding-window-contribution-questions">
@@ -5823,6 +5832,7 @@ function countSubarraysWithSum(arr, targetSum) {
                             </ol>
                             <h4 id="7-sorting-basics-built-in-sorting-python-javascript" class="theory-subheading">Built-in Sorting (Python &amp; JavaScript)<a class="headerlink" href="#7-sorting-basics-built-in-sorting-python-javascript" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li><strong>Time Complexity</strong>: <code>O(N log N)</code> average and worst case (<code>O(N)</code> best case on pre-sorted runs with Timsort).</li><li><strong>Space Complexity</strong>: Sorts in-place without allocating a new output array, but Timsort (used by Python and modern V8/JavaScript engines) uses up to <code>O(N)</code> worst-case auxiliary space for temporary merge buffers (legacy QuickSort JS engines used <code>O(log N)</code> stack space).</li></ol>
+                <div class="cs-diagram" data-cs-diagram="dm85-comparator-sign"></div>
                             <div class="code-tabs">
                                 <div class="tab-pane" data-lang="python">
                                     <pre><code data-lang="python">
@@ -5884,6 +5894,7 @@ Sorted:    [ 10, 13, 14, 29, 37 ]</div>
                             <ul class="theory-list">
                                 <li><strong>Selection Sort</strong>: Repeatedly find the minimum element from the unsorted segment and swap it to the front. Time: <code>O(N<sup>2</sup>)</code> in best, average, and worst cases; Auxiliary Space: <code>O(1)</code>. Unstable.</li><li><strong>Insertion Sort</strong>: Build the sorted prefix one item at a time by shifting larger elements right and inserting each element into its proper position. Time: <code>O(N<sup>2</sup>)</code> worst/average, <code>O(N)</code> best (already sorted); Auxiliary Space: <code>O(1)</code>. Stable.</li><li><strong>Bubble Sort</strong>: Repeatedly swap adjacent out-of-order elements across passes. Time: <code>O(N<sup>2</sup>)</code> worst/average, <code>O(N)</code> best (when optimized with an early-exit <code>swapped</code> flag on an already-sorted array; <code>O(N<sup>2</sup>)</code> without the flag); Auxiliary Space: <code>O(1)</code>. Stable.</li>
                             </ul>
+                <div class="cs-diagram" data-cs-diagram="th-simple-sorts"></div>
                         </div>
                     </div>
                     <div class="part-section is-collapsed" id="7-sorting-basics-questions">
@@ -8537,6 +8548,7 @@ function rowWiseSum(arr) {
                                     <code>1234 = (1 &times; 10<sup>3</sup>) + (2 &times; 10<sup>2</sup>) + (3 &times; 10<sup>1</sup>) + (4 &times; 10<sup>0</sup>) = 1000 + 200 + 30 + 4 = 1234</code>
                                 </li>
                             </ul>
+                <div class="cs-diagram" data-cs-diagram="dm06-decimal-base10"></div>
                             <h4 id="9-bit-manipulations-basics-2-binary-number-system" class="theory-subheading">2.
                                 Binary Number System<a class="headerlink"
                                     href="#9-bit-manipulations-basics-2-binary-number-system"
@@ -8551,6 +8563,7 @@ function rowWiseSum(arr) {
                                     <code>1011<sub>2</sub> = (1 &times; 2<sup>3</sup>) + (0 &times; 2<sup>2</sup>) + (1 &times; 2<sup>1</sup>) + (1 &times; 2<sup>0</sup>) = 8 + 0 + 2 + 1 = 11<sub>10</sub></code>
                                 </li>
                             </ul>
+                <div class="cs-diagram" data-cs-diagram="dm07-binary-base2"></div>
                             <h4 id="9-bit-manipulations-basics-3-truth-table" class="theory-subheading">3. Truth Table<a
                                     class="headerlink" href="#9-bit-manipulations-basics-3-truth-table"
                                     title="Permanent link">#</a></h4>
@@ -8559,6 +8572,7 @@ function rowWiseSum(arr) {
 0   1     0       1       1      1
 1   0     0       1       1      0
 1   1     1       1       0      0</div>
+                <div class="cs-diagram" data-cs-diagram="dm08-bitwise-truth-table"></div>
                             <h4 id="9-bit-manipulations-basics-4-bitwise-operations-examples" class="theory-subheading">
                                 4. Bitwise Operations Examples<a class="headerlink"
                                     href="#9-bit-manipulations-basics-4-bitwise-operations-examples"
@@ -9107,6 +9121,7 @@ const ans2 = addBinary('1010110111001101101000', '1000011011000000111100110') //
                         <div class="part-body" id="body-10-strings-theory">
                             <h4 id="10-strings-string-immutability" class="theory-subheading">String Immutability<a class="headerlink" href="#10-strings-string-immutability" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li>Strings in Python, JavaScript, and Java are immutable: once created, their characters cannot be mutated in-place in memory.</li><li>Every modification (concatenation, slicing, or case conversion) allocates a new string. Repeatedly concatenating or prepending inside a loop of <code>N</code> iterations copies growing strings (<code>1 + 2 + ... + N = O(N^2)</code> time under naive string copying); collecting pieces in a list/array and joining once (<code>"".join(arr)</code> / <code>arr.join('')</code>) runs in <code>O(N)</code> time and <code>O(N)</code> space.</li></ol>
+                <div class="cs-diagram" data-cs-diagram="th-string-immutable"></div>
 <h4 id="10-strings-useful-string-operations-complexities" class="theory-subheading">Useful String Operations &amp; Complexities<a class="headerlink" href="#10-strings-useful-string-operations-complexities" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li>Length (<code>len(s)</code> / <code>str.length</code>): <code>O(1)</code> time, <code>O(1)</code> space.</li><li>Character Access (<code>s[i]</code> / <code>str.charAt(i)</code> or <code>str[i]</code>): <code>O(1)</code> time, <code>O(1)</code> space.</li><li>Substring / Slice (<code>s[start:end]</code> / <code>str.substring(start, end)</code>, exclusive of <code>end</code>): <code>O(K)</code> time and <code>O(K)</code> space to allocate a new string of length <code>K = end - start</code>.</li><li>Check Content (<code>sub in s</code> / <code>str.includes(sub)</code>): <code>O(N * M)</code> worst-case time (<code>O(1)</code> extra space) for text length <code>N</code> and pattern length <code>M</code>.</li><li>In-Place Mutation Simulation (<code>arr = list(s)</code> + <code>"".join(arr)</code> / <code>arr = str.split('')</code>, modify, <code>arr.join('')</code>): <code>O(N)</code> time and <code>O(N)</code> auxiliary space.</li></ol>
                         </div>
@@ -10429,6 +10444,7 @@ function isAlphanumeric(str) {
                                 <li>Finds the majority element (element occurring strictly more than <code>&lfloor;N/2&rfloor;</code> times) in <code>O(N)</code> time and <code>O(1)</code> auxiliary space.</li>
                                 <li><strong>Core Mechanism</strong>:</li>
                             </ul>
+                <div class="cs-diagram" data-cs-diagram="th-voting"></div>
                             <ol class="theory-ordered-list">
                                 <li>Maintain a <code>candidate</code> and a <code>count</code>.</li>
                                 <li>If <code>count === 0</code>, select the current element as the
@@ -12548,6 +12564,7 @@ function bobTheBuilder(A, B) {
                             <ul class="theory-list">
                                 <li><strong>Core Idea</strong>:</li>
                             </ul>
+                <div class="cs-diagram" data-cs-diagram="dm11-kadane-step"></div>
                             <p>Make a single <strong>greedy decision at every index</strong>: should I
                                 <strong>extend</strong> the current subarray to include this element, or
                                 <strong>restart</strong> a fresh subarray starting here? <code>`</code> At each index i:
@@ -13882,8 +13899,10 @@ Example for 2 x 3 Matrix:
                                 </li>
                                 <li><strong>Total contribution</strong>: <code>matrix[i][j] &times; Frequency</code>. Summing this across all cells yields the total submatrices sum in <code>O(N &times; M)</code> time and <code>O(1)</code> auxiliary space.</li>
 </ul>
+                <div class="cs-diagram" data-cs-diagram="dm03-matrix-8x10"></div>
 <h4 id="14-arrays-two-dimensional-key-2d-array-traversal-complexities" class="theory-subheading">Key 2D Array Traversal Complexities<a class="headerlink" href="#14-arrays-two-dimensional-key-2d-array-traversal-complexities" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li><strong>Staircase Search (<code>O(N + M)</code> time, <code>O(1)</code> auxiliary space)</strong>: Starting from the top-right or bottom-left corner of a row-wise and column-wise sorted <code>N &times; M</code> matrix eliminates one row or one column per comparison in at most <code>N + M</code> steps.</li><li><strong>Boundary Traversal (<code>O(N + M)</code> time, <code>O(1)</code> auxiliary space)</strong>: Walking the four outer edges visits <code>2(N + M - 2)</code> perimeter cells without scanning interior cells (plus <code>O(N + M)</code> output space if returning the boundary list).</li><li><strong>Spiral Traversal (<code>O(N &times; M)</code> time, <code>O(1)</code> auxiliary space)</strong>: Peeling concentric rings visits each cell of an <code>N &times; M</code> (or <code>N &times; N</code>) matrix once (plus <code>O(N &times; M)</code> space if accumulating into an output list or string).</li><li><strong>2D Submatrix Contribution (<code>O(N &times; M)</code> time, <code>O(1)</code> auxiliary space)</strong>: Computing <code>(i + 1)(j + 1)(N - i)(M - j) &times; matrix[i][j]</code> per cell sums all submatrices in a single pass.</li></ol>
+                <div class="cs-diagram" data-cs-diagram="th-matrix-index"></div>
                         </div>
                     </div>
                     <div class="part-section is-collapsed" id="14-arrays-two-dimensional-questions">
@@ -16121,6 +16140,7 @@ function plusOne(A) {
                                     <code>A + B = (A oplus B) + 2 &middot; (A \;\&\; B)</code>
                                 </li>
                             </ul>
+                <div class="cs-diagram" data-cs-diagram="th-xor-cancel"></div>
                             <h4 id="16-bit-manipulation-1-bitmask-operations" class="theory-subheading">Bitmask
                                 Operations<a class="headerlink" href="#16-bit-manipulation-1-bitmask-operations"
                                     title="Permanent link">#</a></h4>
@@ -16132,6 +16152,7 @@ function plusOne(A) {
                                 <li>**Unset <code>i<sup>th</sup></code> bit**: <code>N &amp; ~(1 &lt;&lt; i)</code></li>
                                 <li><strong>Toggle <code>i<sup>th</sup></code> bit</strong>: <code>N ^ (1 &lt;&lt; i)</code></li>
 </ul>
+                <div class="cs-diagram" data-cs-diagram="th-bit-tricks"></div>
 <h4 id="16-bit-manipulation-1-bit-manipulation-complexity-patterns" class="theory-subheading">Bit Manipulation Complexity Patterns<a class="headerlink" href="#16-bit-manipulation-1-bit-manipulation-complexity-patterns" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li><strong>Single Bitmask Operation (<code>O(1)</code> time, <code>O(1)</code> space)</strong>: Checking, setting, unsetting, or toggling a bit via fixed-width word shifts (<code>1 &lt;&lt; i</code>) and bitwise operators (<code>&amp;</code>, <code>|</code>, <code>^</code>, <code>~</code>) runs in constant time and space.</li><li><strong>Right-Shift Bit Scanning (<code>O(log A)</code> time, <code>O(1)</code> space)</strong>: Repeatedly shifting <code>A &gt;&gt;= 1</code> while <code>A &gt; 0</code> processes <code>&lfloor;log<sub>2</sub> A&rfloor; + 1</code> bits (at most 32 iterations for 32-bit integers).</li><li><strong>Fixed 32-Bit Array Scans (<code>O(N)</code> time, <code>O(1)</code> space)</strong>: Counting set bits across <code>N</code> integers for each of 32 fixed bit positions executes <code>32 &times; N = O(N)</code> constant-time operations with <code>O(1)</code> auxiliary space.</li></ol>
                         </div>
@@ -18370,6 +18391,7 @@ function subarrayOr(A) {
                                 <li><strong>Base Case</strong>: Identify the smallest valid input where the answer is
                                     known directly without recursion, preventing infinite call stacks.</li>
                             </ol>
+                <div class="cs-diagram" data-cs-diagram="dm12-fact5-chain"></div>
                             <h4 id="18-recursion-things-to-check-before-running-code" class="theory-subheading">Things
                                 to Check Before Running Code<a class="headerlink"
                                     href="#18-recursion-things-to-check-before-running-code"
@@ -18387,6 +18409,7 @@ function subarrayOr(A) {
                             </ol>
                             <h4 id="18-recursion-calculating-time-space-complexity-in-recursion" class="theory-subheading">Calculating Time &amp; Space Complexity in Recursion<a class="headerlink" href="#18-recursion-calculating-time-space-complexity-in-recursion" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li><strong>Time Complexity</strong>: When every call performs uniform non-recursive work, <code>Time Complexity = Total function calls &times; Work done per call</code> (more generally, sum the non-recursive work across all nodes in the recursion tree).</li><li><strong>Auxiliary Call-Stack Space</strong>: <code>Call-Stack Space = Maximum active depth of call stack &times; Local memory per frame</code>. Neither Python nor standard JavaScript engines (V8) perform tail-call optimization (TCO), so even tail-recursive functions consume <code>O(depth)</code> stack frames.</li><li><strong>Shared Structures &amp; Hidden Copies</strong>: Add any shared auxiliary data structures outside the call stack (such as an <code>O(N)</code> memoization map/array) and watch for per-call copies (like slicing <code>arr[1:]</code> or <code>s[1:-1]</code>, which adds <code>O(N)</code> time and memory per frame).</li><li><strong>Auxiliary vs Output Space</strong>: Distinguish auxiliary call-stack memory from required output storage (for example, Tower of Hanoi uses <code>O(N)</code> auxiliary stack frames while storing all <code>2^N - 1</code> moves requires <code>O(2^N)</code> output space).</li></ol>
+                <div class="cs-diagram" data-cs-diagram="dm13-fib5-tree"></div>
 <div class="ascii">Recursion Tree for fact(5):
 fact(5) -&gt; fact(4) -&gt; fact(3) -&gt; fact(2) -&gt; fact(1) -&gt; fact(0)
 TC: O(N) | SC: O(N)
@@ -20724,8 +20747,10 @@ function lastIndex(A, B) {
                             <ol class="theory-ordered-list">
                                 <li><code>(a<sup>b</sup>) (mod m)</code>: Computed via Fast Modular Exponentiation in <code>O(log b)</code> time (<code>O(log b)</code> recursion call-stack space, or <code>O(1)</code> auxiliary space iteratively).</li>
 </ol>
+                <div class="cs-diagram" data-cs-diagram="th-mod-clock"></div>
 <h4 id="20-maths-modular-arithmetic-gcd-properties-of-gcd-greatest-common-divisor" class="theory-subheading">Properties of GCD (Greatest Common Divisor)<a class="headerlink" href="#20-maths-modular-arithmetic-gcd-properties-of-gcd-greatest-common-divisor" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li><code>\gcd(a, b) = \gcd(b, a)</code></li><li><code>\gcd(0, a) = a</code> (for <code>a &gt; 0</code>)</li><li><code>\gcd(a, b) = \gcd(a - b, b)</code> (repeated subtraction, <code>O(\max(a, b))</code> worst-case time) and <code>\gcd(a, b) = \gcd(b, a (mod b))</code> (Euclidean Algorithm, <code>O(log(\min(a, b)))</code> time; <code>O(log(\min(a, b)))</code> recursion stack space or <code>O(1)</code> iterative space)</li><li><code>\gcd(a, b, c) = \gcd(\gcd(a, b), c)</code></li></ol>
+                <div class="cs-diagram" data-cs-diagram="th-gcd"></div>
                         </div>
                     </div>
                     <div class="part-section is-collapsed" id="20-maths-modular-arithmetic-gcd-questions">
@@ -22184,8 +22209,10 @@ function maxGcdAfterOneDeletion(A) {
                                 <li><code>size</code> - Number of entries: Time Complexity: <code>O(1)</code></li>
 <li>Space Complexity: <code>O(N)</code> auxiliary space to store <code>N</code> key-value entries and hash table buckets (worst-case <code>O(N)</code> operation time occurs only under hash collisions or table resizing)</li>
 </ol>
+                <div class="cs-diagram" data-cs-diagram="dm82-hashmap-frequency"></div>
 <h4 id="21-hashing-hashset-operations" class="theory-subheading">HashSet Operations<a class="headerlink" href="#21-hashing-hashset-operations" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li><code>add(value)</code> - Insert unique value: Time Complexity: Average <code>O(1)</code>, Worst <code>O(N)</code></li><li><code>delete(value)</code> - Remove value: Time Complexity: Average <code>O(1)</code>, Worst <code>O(N)</code></li><li><code>has(value)</code> - Check presence: Time Complexity: Average <code>O(1)</code>, Worst <code>O(N)</code></li><li><code>size</code> - Number of unique values: Time Complexity: <code>O(1)</code></li><li>Space Complexity: <code>O(N)</code> auxiliary space to store <code>N</code> unique values and hash table buckets</li></ol>
+                <div class="cs-diagram" data-cs-diagram="dm81-hashset-lookup"></div>
                         </div>
                     </div>
                     <div class="part-section is-collapsed" id="21-hashing-questions">
@@ -24997,6 +25024,7 @@ function countSubarraysZeroSum(arr) {
                                     elements <code>&le; 10<sup>6</sup></code>.</li>
                                 <li>Time Complexity: <code>O(N log N)</code> across best, average, and worst cases, Space Complexity: <code>O(N)</code> (<code>O(N)</code> temporary merge arrays plus <code>O(log N)</code> recursion call-stack depth).</li>
                             </ul>
+                <div class="cs-diagram" data-cs-diagram="dm83-count-sort"></div>
                             <h4 id="23-count-sort-merge-sort-merge-sort" class="theory-subheading">Merge Sort<a
                                     class="headerlink" href="#23-count-sort-merge-sort-merge-sort"
                                     title="Permanent link">#</a></h4>
@@ -25005,6 +25033,7 @@ function countSubarraysZeroSum(arr) {
                                 <li><strong>Mid Calculation Optimization</strong>: Safe calculation to prevent 32-bit
                                     integer overflow:</li>
                             </ul>
+                <div class="cs-diagram" data-cs-diagram="dm84-merge-sort-levels"></div>
                             <div class="code-tabs"><div class="tab-pane" data-lang="python"><pre><code data-lang="python">
 mid = lo + (hi - lo) // 2
 
@@ -26645,6 +26674,7 @@ function sortSubarray(A, B, C) {
                         </div>
                         <div class="part-body" id="body-24-quick-sort-comparator-theory">
 <p><em>Refer to core concepts from earlier modules; this session is dedicated to hands-on problem solving.</em></p>
+                <div class="cs-diagram" data-cs-diagram="th-quick-partition"></div>
 <h4 id="24-quick-sort-comparator-complexity-summary" class="theory-subheading">Complexity Summary<a class="headerlink" href="#24-quick-sort-comparator-complexity-summary" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li><strong>Lomuto / Two-Pointer Partitioning</strong>: <code>O(N)</code> time in a single scan and <code>O(1)</code> auxiliary space via in-place swaps.</li><li><strong>Deterministic Quick Sort (fixed pivot)</strong>: <code>O(N log N)</code> average time and <code>O(log N)</code> average call-stack space, degrading to <code>O(N<sup>2</sup>)</code> time and <code>O(N)</code> call-stack space on sorted, reverse-sorted, or all-equal inputs.</li><li><strong>Randomized Quick Sort</strong>: <code>O(N log N)</code> expected time and <code>O(log N)</code> expected call-stack space, with <code>O(N<sup>2</sup>)</code> worst-case time and <code>O(N)</code> stack space (including all-duplicate inputs under strict <code>&lt; pivot</code> Lomuto partitioning).</li><li><strong>QuickSelect</strong>: <code>O(N)</code> expected time (<code>N + N/2 + N/4 + \dots</code>) and <code>O(N<sup>2</sup>)</code> worst-case time, with <code>O(1)</code> auxiliary space when implemented iteratively.</li><li><strong>Built-in Sort with Custom Comparator</strong>: <code>O(C &middot; N log N)</code> time where <code>C</code> is the cost of one comparator invocation (e.g., <code>O(&radic;(M))</code> when recomputing factor counts per comparison, or <code>O(K)</code> when concatenating <code>K</code>-digit strings) and <code>O(N)</code> worst-case auxiliary space for Timsort.</li></ol>
                         </div>
@@ -30319,6 +30349,7 @@ function sumUsingPrefixSum(A) {
                                 <li>Time Complexity: <code>O(log N)</code>; Space Complexity: <code>O(1)</code> auxiliary for iterative binary search, or <code>O(log N)</code> call-stack space for recursive binary search.</li>
                                 <li>Key condition: Monotonicity of search space.</li>
                             </ul>
+                <div class="cs-diagram" data-cs-diagram="dm86-binary-search-halving"></div>
                         </div>
                     </div>
                     <div class="part-section is-collapsed" id="26-searching-1-binary-search-on-array-questions">
@@ -31709,6 +31740,7 @@ function solveStaircaseBinarySearch(A) {
                         </div>
                         <div class="part-body" id="body-27-searching-2-binary-search-on-answer-theory">
 <p><em>Refer to core concepts from earlier modules; this session is dedicated to hands-on problem solving.</em></p>
+                <div class="cs-diagram" data-cs-diagram="th-search-answer"></div>
 <h4 id="27-searching-2-binary-search-on-answer-binary-search-on-answer-complexity" class="theory-subheading">Binary Search on Answer Complexity<a class="headerlink" href="#27-searching-2-binary-search-on-answer-binary-search-on-answer-complexity" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li><strong>Monotonic Range &amp; Greedy Feasibility Check</strong>: Binary searching an integer answer space <code>[L, R]</code> performs <code>O(log(R - L))</code> iterations; with an <code>O(N)</code> linear feasibility scan per candidate, total time is <code>O(N log(R - L))</code> — e.g., <code>O(N log(sum - \max))</code> for workload partitioning, or <code>O(N log N)</code> when binary searching a window length <code>k \in [1, N]</code>.</li><li><strong>Initial Sorting Cost</strong>: When unordered inputs must be sorted before greedy placement or window checks (such as Aggressive Cows or window equalization), sorting adds <code>O(N log N)</code> time — giving <code>O(N log N + N log(\max - \min))</code> — and up to <code>O(N)</code> auxiliary merge space in Timsort (Python / V8 JavaScript).</li><li><strong>Auxiliary Space &amp; Unpacking Pitfalls</strong>: Iterative binary search with a scalar greedy check uses <code>O(1)</code> auxiliary space, whereas precomputing a prefix-sum array (<code>O(N)</code>) or unpacking/spreading an array into <code>max(*A)</code> / <code>Math.max(...A)</code> (<code>O(N)</code> call-frame arguments) allocates linear extra memory.</li></ol>
                         </div>
@@ -33110,6 +33142,8 @@ function maxOccurrences(A, B) {
                         </div>
                         <div class="part-body" id="body-28-practice-session-on-searching-theory">
 <p><em>Refer to core concepts from earlier modules; this session is dedicated to hands-on problem solving.</em></p>
+                <div class="cs-diagram" data-cs-diagram="th-rotated"></div>
+                <div class="cs-diagram" data-cs-diagram="th-partition-two"></div>
 <h4 id="28-practice-session-on-searching-searching-patterns-complexity-summary" class="theory-subheading">Searching Patterns Complexity Summary<a class="headerlink" href="#28-practice-session-on-searching-searching-patterns-complexity-summary" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li><strong>Modified Index Binary Search</strong> (rotated sorted array, single unique element in paired array): Eliminates half of <code>[0, N - 1]</code> per step using <code>O(1)</code> boundary/parity comparisons in <code>O(log N)</code> time and <code>O(1)</code> auxiliary space.</li><li><strong>Two-Array Partition Binary Search</strong> (median of two sorted arrays of sizes <code>M</code> and <code>N</code>): Binary searches partition cuts on the shorter array in <code>O(log(\min(M, N)))</code> time and <code>O(1)</code> auxiliary space without merging.</li><li><strong>Value-Range Binary Search with Counting Helpers</strong>: Multiplies <code>O(log(high - low))</code> value-range iterations by the per-candidate counting work — e.g., <code>O(N log M log(maxVal - minVal))</code> for row-sorted Matrix Median, <code>O(N<sup>2</sup> log(\max - \min))</code> with two-pointer triplet counting, and <code>O(log(A &middot; \min(B, C)))</code> with <code>O(1)</code> inclusion-exclusion counting.</li></ol>
                         </div>
@@ -34700,6 +34734,7 @@ class ListNode {
 </code></pre>
                                 </div>
                             </div>
+                <div class="cs-diagram" data-cs-diagram="th-class-object"></div>
                         </div>
                     </div>
                     <div class="part-section is-collapsed" id="29-classes-objects-linked-list-introduction-questions">
@@ -35117,6 +35152,8 @@ list.append(9);
                         <div class="part-body" id="body-30-linked-list-basic-problems-theory">
                             <h4 id="30-linked-list-basic-problems-linked-list-core-operations" class="theory-subheading">Linked List Core Operations<a class="headerlink" href="#30-linked-list-basic-problems-linked-list-core-operations" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li><strong>Traversal / Linear Search</strong>: <code>O(N)</code> time to visit up to <code>N</code> nodes sequentially; <code>O(1)</code> auxiliary space iteratively (or <code>O(N)</code> call-stack space recursively).</li><li><strong>Access <code>k</code>-th Node</strong>: <code>O(k)</code> time (bounded by <code>O(N)</code>) and <code>O(1)</code> auxiliary space, since linked lists lack <code>O(1)</code> random index access.</li><li><strong>Insertion at Head</strong>: <code>O(1)</code> time and <code>O(1)</code> auxiliary space by rewiring <code>newNode.next = head</code>.</li><li><strong>Insertion at Tail</strong>: <code>O(1)</code> time with a maintained <code>tail</code> pointer, or <code>O(N)</code> time without one by traversing from <code>head</code> (making <code>N</code> repeated tail appends <code>O(N<sup>2</sup>)</code>); <code>O(1)</code> auxiliary space per insertion.</li><li><strong>Deletion of Node</strong>: <code>O(1)</code> time if a reference to the preceding node is already available, else <code>O(N)</code> time to locate it from <code>head</code>; <code>O(1)</code> auxiliary space.</li></ol>
+                <div class="cs-diagram" data-cs-diagram="dm87-linked-list-ops"></div>
+                <div class="cs-diagram" data-cs-diagram="th-reverse-list"></div>
                         </div>
                     </div>
                     <div class="part-section is-collapsed" id="30-linked-list-basic-problems-questions">
@@ -37372,6 +37409,7 @@ const newHead2 = reverseKGroup(head2, B2); // Reverse the linked list in groups 
                                 <li>- Primary operations: <code>push(x)</code> <code>O(1)</code> (worst-case <code>O(1)</code> for fixed-array and linked-list stacks; amortized <code>O(1)</code> for dynamic-array stacks due to occasional <code>O(N)</code> resizing), <code>pop()</code> <code>O(1)</code>, <code>peek()</code> <code>O(1)</code>, <code>isEmpty()</code> <code>O(1)</code>, <code>size()</code> <code>O(1)</code>. Storing <code>N</code> elements requires <code>O(N)</code> space.</li>
 <li>- Monotonic stack traversals process <code>N</code> elements in <code>O(N)</code> amortized total time and <code>O(N)</code> auxiliary space because each element or index is pushed at most once and popped at most once.</li>
                             </ul>
+                <div class="cs-diagram" data-cs-diagram="th-stack-lifo"></div>
                             <h4 id="31-stacks-expression-notations" class="theory-subheading">Expression Notations<a
                                     class="headerlink" href="#31-stacks-expression-notations"
                                     title="Permanent link">#</a></h4>
@@ -37382,6 +37420,7 @@ const newHead2 = reverseKGroup(head2, B2); // Reverse the linked list in groups 
                                 </li>
                                 <li><strong>Prefix (Polish)</strong>: Operator before operands: <code>+ A B</code></li>
                             </ul>
+                <div class="cs-diagram" data-cs-diagram="dm17-infix-postfix-prefix"></div>
                         </div>
                     </div>
                     <div class="part-section is-collapsed" id="31-stacks-questions">
@@ -41191,8 +41230,10 @@ function sortStack(input) {
                         <div class="part-body" id="body-33-queues-implementation-problems-theory">
                             <h4 id="33-queues-implementation-problems-queue-definition" class="theory-subheading">Queue Definition<a class="headerlink" href="#33-queues-implementation-problems-queue-definition" title="Permanent link">#</a></h4>
 <ul class="theory-list"><li>FIFO (First In, First Out) data structure.</li><li>Operations: <code>enqueue(x)</code> (insert at rear) <code>O(1)</code>, <code>dequeue()</code> (remove from front) <code>O(1)</code>, <code>front()</code> <code>O(1)</code>, <code>isEmpty()</code> <code>O(1)</code>, <code>size()</code> <code>O(1)</code>.</li><li>Space Complexity: <code>O(N)</code> to store <code>N</code> queued elements (<code>O(1)</code> auxiliary space per individual operation).</li><li>Implementable via circular arrays, two-pointer arrays, or singly linked lists with <code>head</code> and <code>tail</code> pointers.</li></ul>
+                <div class="cs-diagram" data-cs-diagram="dm88-queue-linked-list"></div>
 <h4 id="33-queues-implementation-problems-queue-deque-complexity-patterns" class="theory-subheading">Queue &amp; Deque Complexity Patterns<a class="headerlink" href="#33-queues-implementation-problems-queue-deque-complexity-patterns" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li><strong>Circular Array / Two-Pointer Array / Linked List Queue (<code>head</code> &amp; <code>tail</code>)</strong>: All core operations (<code>enqueue</code>, <code>dequeue</code>, <code>front</code>, <code>isEmpty</code>, <code>size</code>) run in <code>O(1)</code> time and <code>O(1)</code> auxiliary space (<code>O(N)</code> storage for <code>N</code> items). By contrast, calling naive <code>Array.shift()</code> (JS) or <code>list.pop(0)</code> (Python) shifts all remaining items in <code>O(N)</code> time per dequeue.</li><li><strong>Queue using Two Stacks (Push-Efficient / Lazy Transfer)</strong>: <code>enqueue</code> pushes onto <code>stackIn</code> in <code>O(1)</code> time; <code>dequeue</code> and <code>front</code> transfer <code>stackIn</code> to <code>stackOut</code> only when <code>stackOut</code> is empty, achieving <code>O(1)</code> amortized time (<code>O(N)</code> worst-case single transfer) and <code>O(N)</code> total space.</li><li><strong>Queue using Stack (Pop-Efficient / Eager Reversal)</strong>: <code>enqueue</code> pours all <code>N</code> elements into a temporary stack and back in <code>O(N)</code> time and <code>O(N)</code> auxiliary space so that <code>dequeue</code> and <code>front</code> run in <code>O(1)</code> worst-case time.</li><li><strong>Doubly Ended Queue (Deque via Doubly Linked List)</strong>: Supports <code>O(1)</code> insertion and deletion at both front and rear (<code>enqueueFront</code>, <code>enqueueRear</code>, <code>dequeueFront</code>, <code>dequeueRear</code>, <code>front</code>, <code>rear</code>) using <code>O(N)</code> node storage.</li><li><strong>Monotonic Deque for Sliding Window Min/Max (window size <code>K</code> over <code>N</code> elements)</strong>: With a true <code>O(1)</code> deque (<code>collections.deque</code> or linked/circular deque), each index is pushed once and popped at most once for <code>O(N)</code> total time and <code>O(K)</code> auxiliary space (plus <code>O(N - K + 1)</code> output space when returning all window results); backing the deque with a plain array and calling <code>shift()</code> / <code>pop(0)</code> costs up to <code>O(K)</code> per front eviction and degrades worst-case time to <code>O(N &middot; K)</code>.</li></ol>
+                <div class="cs-diagram" data-cs-diagram="th-circular-queue"></div>
                         </div>
                     </div>
                     <div class="part-section is-collapsed" id="33-queues-implementation-problems-questions">
@@ -43415,6 +43456,7 @@ function sumOfMinAndMax(A, B) {
                                 <li><strong>Height</strong>: Maximum distance from root to deepest leaf (measured in
                                     edges or nodes).</li>
                             </ol>
+                <div class="cs-diagram" data-cs-diagram="th-tree-anatomy"></div>
                             <figure class="figure mermaid-fig">
                                 <pre class="mermaid">
 graph TD
@@ -43455,8 +43497,10 @@ graph TD
                                     linked list).</li>
                                 <li><strong>Balanced Binary Tree</strong>: Heights of left and right subtrees of every node differ by at most 1.</li>
 </ol>
+                <div class="cs-diagram" data-cs-diagram="th-tree-types"></div>
 <h4 id="34-trees-1-structure-traversal-binary-tree-traversal-complexities" class="theory-subheading">Binary Tree Traversal Complexities<a class="headerlink" href="#34-trees-1-structure-traversal-binary-tree-traversal-complexities" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li><strong>Recursive DFS Traversals (Pre-order, In-order, Post-order)</strong>: Visits every node once in <code>O(N)</code> time and uses <code>O(H)</code> auxiliary recursion call-stack space, where <code>H</code> is the tree height — <code>O(log N)</code> for a balanced binary tree and <code>O(N)</code> in the worst case for a degenerate (skewed) tree.</li><li><strong>Iterative DFS Traversals (Explicit Stack)</strong>: Pushes and pops each node a constant number of times in <code>O(N)</code> time. Uses <code>O(H)</code> auxiliary stack space along the active root-to-descendant path (<code>O(log N)</code> balanced, <code>O(N)</code> skewed), plus <code>O(N)</code> output space when returning all <code>N</code> node values.</li><li><strong>Level-Order BFS Traversals &amp; Tree Views (Queue)</strong>: With a true <code>O(1)</code> FIFO queue (<code>collections.deque</code> or head-pointer queue), every node is enqueued and dequeued once in <code>O(N)</code> time (using a plain array with <code>shift()</code> / <code>pop(0)</code> shifts up to <code>O(W)</code> elements per dequeue and degrades to <code>O(N<sup>2</sup>)</code> worst-case on wide trees). Uses <code>O(W)</code> auxiliary queue space where <code>W</code> is the maximum level width — up to <code>&lceil;N / 2&rceil; = O(N)</code> on the leaf level of a complete/perfect binary tree (<code>O(1)</code> on a skewed tree).</li><li><strong>Level-Order Serialization &amp; Deserialization</strong>: Processes <code>N</code> nodes and <code>N + 1</code> null child markers (<code>2N + 1 = O(N)</code> entries) in <code>O(N)</code> time with an <code>O(1)</code> queue (<code>O(N<sup>2</sup>)</code> worst-case with array <code>shift()</code> / <code>pop(0)</code>), using <code>O(W)</code> (up to <code>O(N)</code>) auxiliary queue space and <code>O(N)</code> output space for the serialized array or reconstructed tree.</li></ol>
+                <div class="cs-diagram" data-cs-diagram="th-tree-orders"></div>
                         </div>
                     </div>
                     <div class="part-section is-collapsed" id="34-trees-1-structure-traversal-questions">
@@ -45535,8 +45579,10 @@ const root2 = deserialize(arr2);
                                 <li>All keys in the right subtree are strictly greater than the node&#x27;s key.</li>
                                 <li><strong>Inorder Traversal Property</strong>: The inorder traversal of a BST yields keys in strictly ascending sorted order.</li>
 </ul>
+                <div class="cs-diagram" data-cs-diagram="dm18-bst-valid-vs-invalid"></div>
 <h4 id="35-trees-2-bst-bst-operation-complexities" class="theory-subheading">BST Operation Complexities<a class="headerlink" href="#35-trees-2-bst-bst-operation-complexities" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li><strong>Search, Insert, Delete, Find Min/Max</strong>: <code>O(H)</code> time where <code>H</code> is tree height (<code>O(log N)</code> for a balanced BST, <code>O(N)</code> worst-case for a skewed BST). Iterative implementations use <code>O(1)</code> auxiliary space, while recursive implementations use <code>O(H)</code> call-stack auxiliary space.</li><li><strong>Traversal &amp; BST Validation</strong>: <code>O(N)</code> time to visit all <code>N</code> nodes and <code>O(H)</code> recursion call-stack auxiliary space (<code>O(log N)</code> balanced, <code>O(N)</code> skewed).</li><li><strong>Construct Balanced BST from Sorted Array</strong>: <code>O(N)</code> time and <code>O(log N)</code> recursion call-stack auxiliary space (<code>O(N)</code> total space including the <code>N</code> constructed tree nodes).</li></ol>
+                <div class="cs-diagram" data-cs-diagram="th-bst-search"></div>
                         </div>
                     </div>
                     <div class="part-section is-collapsed" id="35-trees-2-bst-questions">
@@ -47596,6 +47642,7 @@ const CCountAssg = 20; // Upper bound
                                     (e.g. <code>if (node.left != null)</code>).</li>
                                 <li><strong>Reactive Approach</strong>: Allow recursive calls to handle null nodes as base cases (e.g. <code>if (node == null) return</code>). Often produces cleaner, less bug-prone code.</li>
 </ul>
+                <div class="cs-diagram" data-cs-diagram="th-tree-answers-up"></div>
 <h4 id="36-practice-session-on-binary-trees-tree-recursion-complexity-summary" class="theory-subheading">Tree Recursion Complexity Summary<a class="headerlink" href="#36-practice-session-on-binary-trees-tree-recursion-complexity-summary" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li><strong>Single-Pass &amp; Two-Pass DFS Traversals</strong>: Visiting each node once with <code>O(1)</code> work per node takes <code>O(N)</code> time and <code>O(H)</code> recursion call-stack auxiliary space, where <code>H</code> is tree height (<code>O(log N)</code> balanced, <code>O(N)</code> skewed).</li><li><strong>Tree Construction from Traversals</strong>: Linearly scanning <code>inorder</code> for each of the <code>N</code> roots takes <code>O(N^2)</code> time (reducible to <code>O(N)</code> time with an <code>O(N)</code> index hash map), using <code>O(H)</code> recursion call-stack auxiliary space and <code>O(N)</code> output space for the <code>N</code> constructed nodes.</li></ol>
                         </div>
@@ -51483,6 +51530,7 @@ const C = 3;
                             <ul class="theory-list">
                                 <li><strong>Permutation</strong>: Arrangement where order matters:</li>
                             </ul>
+                <div class="cs-diagram" data-cs-diagram="dm91-permutation-combination"></div>
                             <p><code>nPr = (n!) / ((n - r)!)</code></p>
                             <ul class="theory-list">
                                 <li><strong>Combination</strong>: Selection where order does not matter:</li>
@@ -52717,6 +52765,8 @@ function solution(A) {
                         </div>
                         <div class="part-body" id="body-39-practice-session-on-prime-numbers-2-pointers-theory">
 <p><em>Refer to core concepts from earlier modules; this session is dedicated to hands-on problem solving.</em></p>
+                <div class="cs-diagram" data-cs-diagram="th-sieve"></div>
+                <div class="cs-diagram" data-cs-diagram="th-two-pointers"></div>
 <h4 id="39-practice-session-on-prime-numbers-2-pointers-prime-sieves-two-pointer-complexity-summary" class="theory-subheading">Prime Sieves &amp; Two-Pointer Complexity Summary<a class="headerlink" href="#39-practice-session-on-prime-numbers-2-pointers-prime-sieves-two-pointer-complexity-summary" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li><strong>Prime vs. Divisor Sieves</strong>: A modified Sieve of Eratosthenes (e.g., counting distinct prime factors up to <code>A</code>) iterates over multiples of primes only (<code>\sum<sub>p &le; A</sub> A/p</code>) in <code>O(A log log A)</code> time and <code>O(A)</code> auxiliary space, whereas a full divisor-counting sieve iterates over multiples of every integer <code>1 \dots M</code> (<code>\sum<sub>i=1</sub><sup>M</sup> M/i</code>) in <code>O(M log M)</code> time and <code>O(M)</code> auxiliary space (plus <code>O(N)</code> when answering <code>N</code> array queries).</li><li><strong>Monotonic Two-Pointer Sweeps on Sorted Arrays</strong>: Opposite-end pointers (<code>left = 0, right = N - 1</code> for pair sums and rectangle area bounds) and same-direction pointers (<code>left = 0, right = 1</code> for pair differences) never backtrack, running in <code>O(N)</code> time and <code>O(1)</code> auxiliary space on one sorted array, or <code>O(N + M)</code> time across two sorted arrays.</li><li><strong>Unsorted Input Trade-offs (Sorting vs. Hashing &amp; 3-Sum)</strong>: Sorting before running two pointers takes <code>O(N log N)</code> time and up to <code>O(N)</code> Timsort worst-case merge-buffer space (versus <code>O(N)</code> average time and <code>O(N)</code> space with a Hash Set for pair-sum existence); fixing one outer element with an inner two-pointer sweep (3-Sum Closest) runs in <code>O(N<sup>2</sup>)</code> time.</li></ol>
                         </div>
@@ -55193,6 +55243,7 @@ console.log(findClosestPair([5, 10, 20], [1, 2, 30], 13)); // [10, 2]
                         </div>
                         <div class="part-body" id="body-40-practice-session-on-maths-2-pointers-theory">
 <p><em>Refer to core concepts from earlier modules; this session is dedicated to hands-on problem solving.</em></p>
+                <div class="cs-diagram" data-cs-diagram="th-variable-window"></div>
 <h4 id="40-practice-session-on-maths-2-pointers-base-conversion-permutation-rank-sliding-window-complexity" class="theory-subheading">Base Conversion, Permutation Rank &amp; Sliding Window Complexity<a class="headerlink" href="#40-practice-session-on-maths-2-pointers-base-conversion-permutation-rank-sliding-window-complexity" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li><strong>Bijective Base-26 Conversion (Excel Column Title &amp; Number)</strong>: Converting column number <code>N</code> to a title performs <code>L = &lfloor;log<sub>26</sub> N&rfloor; + 1 = O(log N)</code> divisions using <code>O(log N)</code> output string space (repeatedly prepending <code>letter + res</code> onto an immutable string copies <code>1 + 2 + \dots + L = O((log N)<sup>2</sup>)</code> characters, reducible to <code>O(log N)</code> by pushing to a list and reversing); converting a length-<code>L</code> title to its number scans once in <code>O(L)</code> time and <code>O(1)</code> auxiliary space.</li><li><strong>Lexicographical Permutation Rank</strong>: Precomputing factorials up to <code>N!</code> takes <code>O(N)</code> time and <code>O(N)</code> auxiliary space; counting smaller unused characters to the right via nested loops (or <code>indexOf</code> + <code>splice</code> on a sorted character list) takes <code>O(N<sup>2</sup>)</code> time and <code>O(N)</code> auxiliary space.</li><li><strong>Two-Pointer &amp; Sliding-Window Sweeps</strong>: Container With Most Water, positive-integer Subarray With Given Sum, Max Continuous Series of 1s (flipping at most <code>B</code> zeros), and 3-Array Pointer Minimization advance pointers monotonically in <code>O(N)</code> (or <code>O(N<sub>A</sub> + N<sub>B</sub> + N<sub>C</sub>)</code>) time and <code>O(1)</code> auxiliary space (plus up to <code>O(N)</code> output space when returning a subarray or index list).</li></ol>
                         </div>
@@ -56600,8 +56651,10 @@ console.log(maxOnesAfterFlips(
                                     without changing relative order (<code>2<sup>N</sup></code> total).</li>
                                 <li><strong>Subset</strong>: Any selection of elements where order does not matter (<code>2<sup>N</sup></code> total).</li>
 </ul>
+                <div class="cs-diagram" data-cs-diagram="th-choose-explore"></div>
 <h4 id="41-backtracking-backtracking-time-space-complexity" class="theory-subheading">Backtracking Time &amp; Space Complexity<a class="headerlink" href="#41-backtracking-backtracking-time-space-complexity" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li><strong>State-Space Tree Time Complexity</strong>: Determined by the number of visited recursion states multiplied by per-node work plus base-case copying cost — e.g., <code>O(2<sup>N</sup>)</code> for include/exclude subset traversal without copying (<code>O(N &middot; 2<sup>N</sup>)</code> when cloning each subset into an output list), <code>O(N &middot; N!)</code> for generating and copying all <code>N!</code> permutations, <code>O(N &middot; 4<sup>N</sup>)</code> for keypad letter combinations, and <code>O\!&le;ft(\frac{4<sup>N</sup>}{&radic;(N)}\right)</code> to construct all <code>C<sub>N</sub> = (1) / (N+1)\binom{2N}{N}</code> valid parentheses strings of length <code>2N</code>.</li><li><strong>Auxiliary Space vs. Output Space</strong>: In-place backtracking that mutates and restores state (<code>push</code>/<code>pop</code> or swaps) requires only <code>O(D)</code> <strong>auxiliary space</strong> for the recursion call stack and active path of maximum depth <code>D</code> (typically <code>O(N)</code>), whereas <strong>total space</strong> includes all stored results (<code>O(N &middot; 2<sup>N</sup>)</code> for subsets, <code>O(N &middot; N!)</code> for permutations). Passing newly concatenated immutable strings down a depth-<code>2N</code> call stack holds <code>0 + 1 + \dots + 2N = O(N<sup>2</sup>)</code> characters simultaneously on the active stack, and bottom-up DP memoizing all intermediate Catalan lists <code>dp[0..N]</code> uses <code>O\!&le;ft(\frac{4<sup>N</sup>}{&radic;(N)}\right)</code> auxiliary space.</li></ol>
+                <div class="cs-diagram" data-cs-diagram="th-take-skip"></div>
                         </div>
                     </div>
                     <div class="part-section is-collapsed" id="41-backtracking-questions">
@@ -57646,6 +57699,7 @@ function kthSymbol(A, B) {
                         </div>
                         <div class="part-body" id="body-42-practice-session-on-backtracking-theory">
 <p><em>Refer to core concepts from earlier modules; this session is dedicated to hands-on problem solving.</em></p>
+                <div class="cs-diagram" data-cs-diagram="th-nqueens"></div>
 <h4 id="42-practice-session-on-backtracking-backtracking-grid-path-complexity-summary" class="theory-subheading">Backtracking &amp; Grid Path Complexity Summary<a class="headerlink" href="#42-practice-session-on-backtracking-backtracking-grid-path-complexity-summary" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li><strong>Mutable Path Buffer vs. Immutable String Concatenation</strong>: Backtracking with a single shared mutable buffer (<code>push</code>/<code>pop</code>) uses <code>O(D)</code> auxiliary space for recursion depth <code>D</code> and copies only at valid leaves, whereas passing new concatenated strings (<code>path + "1"</code> or <code>path + "D"</code>) allocates per-frame prefixes (up to <code>O(D<sup>2</sup>)</code> active stack string memory in Python) and pays <code>O(D)</code> string materialization across all generated paths—e.g., <code>&Theta;(n &middot; \phi<sup>n</sup>) \subseteq O(n &middot; 2<sup>n</sup>)</code> for staircase paths (<code>\phi \approx 1.618</code>) and <code>&Theta;&le;ft((A + B)\binom{A + B - 2}{A - 1}\right) \subseteq O((A + B) &middot; 2<sup>A + B</sup>)</code> for <code>A &times; B</code> grid paths.</li><li><strong>Shortest Path in a Binary Maze (BFS vs. Backtracking DFS)</strong>: Unweighted shortest path via BFS visits each of the <code>M &middot; N</code> cells at most once in <code>O(M &middot; N)</code> time and <code>O(M &middot; N)</code> space when backed by an <code>O(1)</code>-dequeue queue (<code>collections.deque</code> or head-index pointer; using <code>list.pop(0)</code> / <code>Array.shift()</code> adds <code>O(|queue|)</code> shifting per dequeue, up to <code>O((M &middot; N)<sup>2</sup>)</code> worst-case), whereas backtracking DFS over simple paths explores up to <code>O(3<sup>M &middot; N</sup>)</code> states (at most 3 unvisited neighbors after the starting cell) in <code>O(M &middot; N)</code> <code>visited</code> + call-stack space.</li><li><strong>Implicit Tree Bitwise Walk &amp; Subset-Sum Pruning</strong>: Walking from row <code>A</code> up to row <code>1</code> via index parity (<code>b &amp; 1</code>, <code>b &gt;&gt; 1</code>) solves K-th Symbol in <code>O(A)</code> time and <code>O(1)</code> space (for 64-bit <code>B &le; 10<sup>18</sup></code>) without <code>O(2<sup>A</sup>)</code> row construction; include/exclude subset-sum backtracking explores <code>O(2<sup>N</sup>)</code> states in <code>O(N)</code> recursion stack space.</li></ol>
                         </div>
@@ -59056,6 +59110,8 @@ function subsetSum(A, B) {
                         <div class="part-body" id="body-43-linked-list-sorting-and-problems-theory">
                             <h4 id="43-linked-list-sorting-and-problems-mid-calculation-linked-list-sorting-complexities" class="theory-subheading">Mid Calculation &amp; Linked List Sorting Complexities<a class="headerlink" href="#43-linked-list-sorting-and-problems-mid-calculation-linked-list-sorting-complexities" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li><strong>Slow &amp; Fast Pointer Midpoint (<code>O(N)</code> Time, <code>O(1)</code> Auxiliary Space)</strong>: Advancing <code>slow</code> by 1 step and <code>fast</code> by 2 steps locates the midpoint in <code>&lfloor;N / 2&rfloor;</code> iterations; stopping at <code>fast.next != null &amp;&amp; fast.next.next != null</code> selects the end of the first half on even-length lists (essential for balanced Merge Sort splitting and palindrome halving).</li><li><strong>In-Place Merge &amp; Top-Down Merge Sort (<code>O(N log N)</code> Time, <code>O(log N)</code> Space)</strong>: Two-pointer dummy-node merging splices two sorted lists of lengths <code>N</code> and <code>M</code> in <code>O(N + M)</code> time and <code>O(1)</code> auxiliary space; recursive linked-list Merge Sort does <code>O(N)</code> split + merge work across <code>&lceil;log<sub>2</sub> N&rceil;</code> halving levels in <code>O(N log N)</code> time and <code>O(log N)</code> recursion call-stack space (no <code>O(N)</code> temporary merge array required).</li><li><strong>In-Place Reversal, Pair Swapping &amp; All-Center Palindrome Scan</strong>: Iterative pointer reversal, palindrome checking (split + reverse second half + compare), and pairwise node swapping all run in <code>O(N)</code> time and <code>O(1)</code> auxiliary space; reversing the traversed prefix on-the-fly while expanding around every odd/even center finds the longest palindromic sublist in <code>O(N<sup>2</sup>)</code> time and <code>O(1)</code> auxiliary space.</li></ol>
+                <div class="cs-diagram" data-cs-diagram="dm89-fast-slow-middle"></div>
+                <div class="cs-diagram" data-cs-diagram="th-merge-lists"></div>
                         </div>
                     </div>
                     <div class="part-section is-collapsed" id="43-linked-list-sorting-and-problems-questions">
@@ -61050,8 +61106,11 @@ const list2 = buildList([2, 1, 2, 1, 2, 2, 1, 3, 2, 2]);
                                 <li>Arrays exhibit high spatial locality (contiguous cache lines), whereas Linked Lists
                                     have poor spatial locality due to non-contiguous node pointers.</li>
                             </ul>
+                <div class="cs-diagram" data-cs-diagram="th-cache-locality"></div>
                             <h4 id="44-linked-list-doubly-linked-list-detecting-loop-cycle-detection-floyd-s-tortoise-and-hare-dll-complexities" class="theory-subheading">Cycle Detection (Floyd's Tortoise and Hare) &amp; DLL Complexities<a class="headerlink" href="#44-linked-list-doubly-linked-list-detecting-loop-cycle-detection-floyd-s-tortoise-and-hare-dll-complexities" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li><strong>Doubly Linked List Direct Updates &amp; LRU Cache</strong>: Given a direct node or <code>tail</code> reference, inserting or deleting in a doubly linked list updates <code>prev</code>/<code>next</code> pointers in <code>O(1)</code> time and <code>O(1)</code> auxiliary space; pairing a Hash Map (<code>key -&gt; node</code>) with a sentinel-bounded DLL delivers <code>O(1)</code> average time per <code>get</code>/<code>put</code> in <code>O(capacity)</code> space.</li><li><strong>Floyd's Cycle Detection, Entry Point &amp; Removal (<code>O(N)</code> Time, <code>O(1)</code> Space)</strong>: Advancing <code>slow</code> by 1 step and <code>fast</code> by 2 steps detects any cycle in at most <code>N</code> iterations without an <code>O(N)</code> hash set; resetting one pointer to <code>head</code> and stepping both 1 node at a time meets at the exact cycle start in <code>O(N)</code> time, and walking the cycle once severs the loop tail in <code>O(1)</code> space (matching the <code>O(N + M)</code> time, <code>O(1)</code> space two-pointer intersection, <code>O(N)</code> in-place list reorder, and <code>O(N)</code> two-dummy partition patterns).</li><li><strong>Flattening a 2D Sorted Linked List (<code>K</code> Horizontal Lists, <code>N</code> Total Nodes)</strong>: Sequential right-to-left two-way merging repeatedly re-scans accumulated nodes in <code>O(N &middot; K)</code> worst-case time (using <code>O(N)</code> call-stack space when <code>merge</code> is recursive, <code>O(K)</code> if <code>merge</code> is iterative, and <code>O(1)</code> only when both <code>flatten</code> and <code>merge</code> are iterative), whereas divide-and-conquer or min-heap <code>K</code>-way merging runs in <code>O(N log K)</code> time.</li></ol>
+                <div class="cs-diagram" data-cs-diagram="th-cycle-start"></div>
+                <div class="cs-diagram" data-cs-diagram="th-doubly-list"></div>
                         </div>
                     </div>
                     <div class="part-section is-collapsed"
@@ -63492,6 +63551,7 @@ printList(flatHead);
                                 <li>Inorder traversal of a Binary Search Tree produces elements in strictly ascending
                                     sorted order.</li>
                             </ul>
+                <div class="cs-diagram" data-cs-diagram="dm90-bst-inorder-sorted"></div>
                             <h4 id="45-trees-3-morris-inorder-traversal-lca-morris-inorder-traversal"
                                 class="theory-subheading">Morris Inorder Traversal<a class="headerlink"
                                     href="#45-trees-3-morris-inorder-traversal-lca-morris-inorder-traversal"
@@ -63501,6 +63561,7 @@ printList(flatHead);
                                     space without using recursion or an explicit stack by temporarily threading leaf
                                     predecessors to their successor roots.</li>
                             </ul>
+                <div class="cs-diagram" data-cs-diagram="dm24-morris-threaded-tree"></div>
                             <div class="ascii">Morris Inorder Traversal — Threading Mechanism:
 Original Binary Tree with temporary predecessor threads (dotted lines):
 
@@ -66718,6 +66779,7 @@ let root = new TreeNode(
                         </div>
                         <div class="part-body" id="body-46-practice-session-on-binary-trees-2-theory">
 <p><em>Refer to core concepts from earlier modules; this session is dedicated to hands-on problem solving.</em></p>
+                <div class="cs-diagram" data-cs-diagram="th-tree-views"></div>
 <h4 id="46-practice-session-on-binary-trees-2-binary-tree-traversal-view-complexity-reference" class="theory-subheading">Binary Tree Traversal &amp; View Complexity Reference<a class="headerlink" href="#46-practice-session-on-binary-trees-2-binary-tree-traversal-view-complexity-reference" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li><strong>Height / Identical / Invert Binary Tree (DFS)</strong>: <code>O(N)</code> time (or <code>O(\min(N, M))</code> for identical check) and <code>O(H)</code> recursion call-stack auxiliary space (<code>O(log N)</code> balanced, <code>O(N)</code> skewed; <code>O(N)</code> auxiliary space if memoizing every node in a map).</li><li><strong>Diameter of Binary Tree</strong>: Naive top-down height recomputation takes <code>O(N log N)</code> on balanced trees and <code>O(N<sup>2</sup>)</code> worst-case on skewed trees with <code>O(H)</code> stack space; single-pass post-order DFS optimizes time to <code>O(N)</code> with <code>O(H)</code> stack space.</li><li><strong>Level / Vertical / Top / Bottom Views (BFS + Column Map)</strong>: <code>O(N)</code> time with a true <code>O(1)</code>-dequeue queue (<code>collections.deque</code> or pointer queue), but <code>O(N<sup>2</sup>)</code> worst-case time when using plain list <code>pop(0)</code> or JS Array <code>shift()</code> across levels of width <code>W = &Theta;(N)</code>; uses <code>O(W)</code> to <code>O(N)</code> auxiliary space for the BFS queue and column hash map.</li><li><strong>Next Pointer Binary Tree</strong>: <code>O(N)</code> time and <code>O(1)</code> auxiliary space via iterative level-threading on a perfect binary tree, versus <code>O(W)</code> auxiliary queue space (up to <code>O(N)</code>) using general BFS level-order traversal.</li></ol>
                         </div>
@@ -70040,8 +70102,10 @@ const t3 = build(42);
                                     hash index.</li>
                                 <li><strong>Open Addressing</strong>: Linear probing, quadratic probing, or double hashing within a fixed-size table.</li>
 </ul>
+                <div class="cs-diagram" data-cs-diagram="dm26-hashing-collisions"></div>
 <h4 id="47-hashing-3-internal-implementation-problems-complexity-breakdown-dat-vs-separate-chaining-hash-map" class="theory-subheading">Complexity Breakdown (DAT vs Separate-Chaining Hash Map)<a class="headerlink" href="#47-hashing-3-internal-implementation-problems-complexity-breakdown-dat-vs-separate-chaining-hash-map" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li><strong>Direct Address Table (DAT)</strong>: Allocating and zero-initializing a table up to maximum key <code>M</code> takes <code>O(M)</code> time and <code>O(M)</code> auxiliary space; marking <code>N</code> elements and answering <code>Q</code> existence queries takes <code>O(N + Q)</code> time (<code>O(1)</code> worst-case per lookup), giving <code>O(N + M + Q)</code> total time.</li><li><strong>Hash Map Core Operations (<code>put</code>, <code>get</code>, <code>containsKey</code>, <code>remove</code>)</strong>: With a uniform hash function and load factor <code>&alpha; = n / B</code> bounded by a constant (e.g., <code>&alpha; &le; 0.75</code>, where <code>n</code> is stored entries and <code>B</code> is bucket capacity), each operation runs in <code>O(1)</code> average/amortized time (for bounded key length) and degrades to <code>O(n)</code> worst-case time if all <code>n</code> keys collide into a single bucket chain.</li><li><strong>Rehashing (<code>resize</code>) &amp; Full Traversal (<code>keySet</code>, iteration)</strong>: Doubling bucket capacity and re-inserting all <code>n</code> entries takes <code>O(n + B) = O(n)</code> time per resize (amortized <code>O(1)</code> per insertion); scanning all buckets and chains for <code>keySet()</code> or iteration takes <code>O(n + B)</code> time.</li><li><strong>Hash Map Space Complexity</strong>: Requires <code>O(n + B)</code> space for <code>B</code> bucket slots plus <code>n</code> linked-list entry nodes (<code>O(n)</code> when capacity <code>B</code> scales proportionally with <code>n</code>).</li></ol>
+                <div class="cs-diagram" data-cs-diagram="dm27-hash-chaining"></div>
                         </div>
                     </div>
                     <div class="part-section is-collapsed" id="47-hashing-3-internal-implementation-problems-questions">
@@ -74632,6 +74696,7 @@ function solve(A) {
                                 <li><strong>Max-Heap</strong>: Key at any node <code>&ge;</code> keys of its children.
                                     Root holds maximum.</li>
                             </ul>
+                <div class="cs-diagram" data-cs-diagram="dm28-heap-properties"></div>
                             <h4 id="49-heaps-introduction-array-representation-index-formulas"
                                 class="theory-subheading">Array Representation &amp; Index Formulas<a class="headerlink"
                                     href="#49-heaps-introduction-array-representation-index-formulas"
@@ -74642,6 +74707,7 @@ function solve(A) {
                                 <li>Left child of node <code>i</code>: <code>2i + 1</code></li>
                                 <li>Right child of node <code>i</code>: <code>2i + 2</code></li>
                             </ul>
+                <div class="cs-diagram" data-cs-diagram="dm31-minheap-tree"></div>
                             <h4 id="49-heaps-introduction-heap-operations-complexities" class="theory-subheading">Heap Operations &amp; Complexities<a class="headerlink" href="#49-heaps-introduction-heap-operations-complexities" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li><strong>Insert (<code>up-heapify</code>)</strong>: Append at the end of the array and bubble up along parent ancestors in <code>O(log N)</code> time and <code>O(1)</code> iterative auxiliary space.</li><li><strong>Extract Min/Max (<code>down-heapify</code>)</strong>: Swap the root with the last element, pop the end, and sift down along smaller/larger children in <code>O(log N)</code> time and <code>O(1)</code> iterative auxiliary space.</li><li><strong>Peek</strong>: Inspect the root element at index <code>0</code> in <code>O(1)</code> time and <code>O(1)</code> auxiliary space.</li><li><strong>Build Heap (Floyd's Bottom-Up <code>heapify</code>)</strong>: Sift down from the last non-leaf node <code>&lfloor;N / 2&rfloor; - 1</code> to <code>0</code> in <code>O(N)</code> time and <code>O(1)</code> in-place auxiliary space (faster than <code>N</code> repeated insertions in <code>O(N log N)</code> time).</li><li><strong>Storage Space</strong>: Storing <code>N</code> elements in the backing array takes <code>O(N)</code> space; iterative heapify operations use <code>O(1)</code> auxiliary space (whereas recursive heapify uses <code>O(log N)</code> call-stack space).</li></ol>
                         </div>
@@ -77062,6 +77128,7 @@ function solution(A, B) {
                         <div class="part-body" id="body-50-heap-sort-greedy-theory">
                             <h4 id="50-heap-sort-greedy-questions-3-solution" class="theory-subheading">Heap Sort<a class="headerlink" href="#50-heap-sort-greedy-questions-3-solution" title="Permanent link">#</a></h4>
 <ul class="theory-list"><li>In-place sorting algorithm using Max-Heap:</li></ul>
+                <div class="cs-diagram" data-cs-diagram="th-heap-sort"></div>
 <ol class="theory-ordered-list"><li>Build Max-Heap from array in <code>O(N)</code> time via bottom-up sift-down.</li><li>Repeatedly swap root with last unsorted element and down-heapify in <code>O(log N)</code> time across <code>N - 1</code> extractions.</li><li>Time Complexity: <code>O(N log N)</code> (best, average, and worst cases); Auxiliary Space Complexity: <code>O(1)</code> with iterative sift-down (<code>O(log N)</code> call-stack space if sift-down is recursive). Unstable.</li></ol>
                             <h4 id="50-heap-sort-greedy-greedy-algorithms" class="theory-subheading">Greedy Algorithms<a
                                     class="headerlink" href="#50-heap-sort-greedy-greedy-algorithms"
@@ -77071,6 +77138,7 @@ function solution(A, B) {
                                     global optimum.</li>
                                 <li>Requires Greedy-Choice Property and Optimal Substructure.</li>
                             </ul>
+                <div class="cs-diagram" data-cs-diagram="th-greedy-trap"></div>
                         </div>
                     </div>
                     <div class="part-section is-collapsed" id="50-heap-sort-greedy-questions">
@@ -81633,6 +81701,7 @@ function minimumWindowSubstring(text, pattern) {
 <li>  - <strong>Bottom-Up (Tabulation)</strong>: Iterative computation filling a DP table from base cases; uses <code>O(states)</code> table memory without recursion call-stack overhead.</li>
 <li>  - <strong>Space Optimization</strong>: Retaining only a constant rolling window of predecessor variables (reducing auxiliary space from <code>O(N)</code> to <code>O(1)</code>) when transitions depend only on a fixed number of immediate prior states.</li>
                             </ul>
+                <div class="cs-diagram" data-cs-diagram="dm92-topdown-vs-bottomup"></div>
                             <h4 id="53-dp-1-one-dimensional-when-dp-fails" class="theory-subheading">When DP Fails<a
                                     class="headerlink" href="#53-dp-1-one-dimensional-when-dp-fails"
                                     title="Permanent link">#</a></h4>
@@ -82739,6 +82808,7 @@ function maximumSumValue(arr, B, C, D) {
                         <div class="part-body" id="body-54-dp-2-two-dimensional-theory">
                             <h4 id="54-dp-2-two-dimensional-2d-dynamic-programming" class="theory-subheading">2D Dynamic Programming<a class="headerlink" href="#54-dp-2-two-dimensional-2d-dynamic-programming" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li><strong>State Representation</strong>: <code>dp[i][j]</code> captures the optimal answer for subproblems parameterized by two dimensions (e.g., grid coordinates, prefix lengths, or remaining sum/budget).</li><li><strong>Time Complexity</strong>: With <code>N &times; M</code> distinct states and <code>O(K)</code> work per transition, evaluating all states takes <code>O(N &times; M &times; K)</code> time.</li><li><strong>Space Complexity &amp; Rolling Optimization</strong>: A full 2D table requires <code>O(N &times; M)</code> auxiliary space (plus recursion call-stack depth in top-down memoization), which reduces to <code>O(M)</code> via a 1D rolling array whenever row <code>i</code> depends only on row <code>i - 1</code> and/or row <code>i</code>.</li></ol>
+                <div class="cs-diagram" data-cs-diagram="dm50-unique-paths-3x3"></div>
                         </div>
                     </div>
                     <div class="part-section is-collapsed" id="54-dp-2-two-dimensional-questions">
@@ -84663,6 +84733,7 @@ function countNonIntersectingChords(A) {
                         <div class="part-body" id="body-55-dp-3-knapsack-theory">
                             <h4 id="55-dp-3-knapsack-knapsack-variants" class="theory-subheading">Knapsack Variants<a class="headerlink" href="#55-dp-3-knapsack-knapsack-variants" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li><strong>0-1 Knapsack</strong>: Each item may be chosen at most once. Solved via 2D DP (<code>dp[i][w] = max(dp[i-1][w], val[i] + dp[i-1][w - wt[i]])</code>) or backward 1D rolling DP. Time: <code>O(N &times; W)</code>, Space: <code>O(N &times; W)</code> (2D table) or <code>O(W)</code> (1D array). When <code>W</code> is huge but <code>V<sub>sum</sub> = \sum val[i]</code> is small, inverting the state to minimum weight per value runs in <code>O(N &times; V<sub>sum</sub>)</code> time and <code>O(V<sub>sum</sub>)</code> space.</li><li><strong>Fractional Knapsack</strong>: Items may be divided arbitrarily. Solved greedily by sorting items in descending order of <code>value/weight</code> ratio. Time: <code>O(N log N)</code>, Space: <code>O(N)</code> to store item-ratio records (plus sort auxiliary memory).</li><li><strong>Unbounded Knapsack</strong>: Unlimited copies of each item are available. Solved via 2D DP (<code>dp[i][w - wt[i]]</code>) or forward 1D DP. Time: <code>O(N &times; W)</code>, Space: <code>O(N &times; W)</code> (2D table) or <code>O(W)</code> (1D array).</li></ol>
+                <div class="cs-diagram" data-cs-diagram="dm93-knapsack-variations"></div>
                         </div>
                     </div>
                     <div class="part-section is-collapsed" id="55-dp-3-knapsack-questions">
@@ -87616,10 +87687,13 @@ function findLongestFibonacciSubsequenceSet(A) {
                                 </li>
                                 <li>Types: Directed vs Undirected, Weighted vs Unweighted, Cyclic vs Acyclic.</li>
                             </ul>
+                <div class="cs-diagram" data-cs-diagram="dm52-graph-intro"></div>
                             <h4 id="57-graphs-1-introduction-dfs-cycle-detection-graph-representations" class="theory-subheading">Graph Representations<a class="headerlink" href="#57-graphs-1-introduction-dfs-cycle-detection-graph-representations" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li><strong>Adjacency Matrix</strong>: 2D array of size <code>V &times; V</code>. Build time: <code>O(V<sup>2</sup> + E)</code> (<code>O(V<sup>2</sup>)</code> for simple graphs due to zero-initialization), Space: <code>O(V<sup>2</sup>)</code>, Edge lookup: <code>O(1)</code>, Neighbor iteration for one vertex: <code>O(V)</code>.</li><li><strong>Adjacency List</strong>: Array of <code>V</code> lists storing neighbors of each vertex. Build time: <code>O(V + E)</code>, Space: <code>O(V + E)</code> (<code>2E</code> entries for undirected, <code>E</code> for directed), Edge lookup: <code>O(\deg(u))</code>, optimal for sparse graphs.</li></ol>
+                <div class="cs-diagram" data-cs-diagram="dm65-graph-repr-1"></div>
 <h4 id="57-graphs-1-introduction-dfs-cycle-detection-dfs-directed-cycle-detection" class="theory-subheading">DFS &amp; Directed Cycle Detection<a class="headerlink" href="#57-graphs-1-introduction-dfs-cycle-detection-dfs-directed-cycle-detection" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li><strong>Depth-First Search (DFS)</strong>: Visits every reachable vertex and edge once in <code>O(V + E)</code> time using <code>O(V)</code> auxiliary space for the <code>visited</code> array and up to <code>O(V)</code> recursion call-stack depth (<code>O(V + E)</code> total space if building the adjacency list).</li><li><strong>Cycle Detection in Directed Graphs</strong>: Solvable in <code>O(V + E)</code> time and <code>O(V)</code> auxiliary space (beyond the adjacency list) either via DFS with <code>visited</code> + path <code>recursionStack</code> arrays or via Kahn's Algorithm (in-degree tracking with an <code>O(1)</code> FIFO queue).</li></ol>
+                <div class="cs-diagram" data-cs-diagram="th-cycle-states"></div>
                         </div>
                     </div>
                     <div class="part-section is-collapsed" id="57-graphs-1-introduction-dfs-cycle-detection-questions">
@@ -88893,8 +88967,10 @@ const F2 = [29, 6, 26];
                         <div class="part-body" id="body-58-graphs-2-bfs-mst-theory">
                             <h4 id="58-graphs-2-bfs-mst-breadth-first-search-bfs" class="theory-subheading">Breadth First Search (BFS)<a class="headerlink" href="#58-graphs-2-bfs-mst-breadth-first-search-bfs" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li><strong>Level-Order Traversal</strong>: Traverses a graph level-by-level using a FIFO queue and a <code>visited</code> set/array in <code>O(V + E)</code> time and <code>O(V)</code> auxiliary space (requires an <code>O(1)</code> deque or head-index pointer; using array <code>pop(0)</code> / <code>shift()</code> degrades dequeueing to <code>O(V<sup>2</sup> + E)</code>).</li><li><strong>Shortest Paths in Unweighted Graphs</strong>: Guarantees minimum-edge shortest paths from the source in <code>O(V + E)</code> time.</li><li><strong>Multisource BFS</strong>: Enqueues all source nodes simultaneously at distance <code>0</code> to compute shortest distances from the nearest source in a single <code>O(V + E)</code> pass.</li></ol>
+                <div class="cs-diagram" data-cs-diagram="th-bfs-dfs"></div>
 <h4 id="58-graphs-2-bfs-mst-questions-4-solution" class="theory-subheading">Minimum Spanning Tree (MST)<a class="headerlink" href="#58-graphs-2-bfs-mst-questions-4-solution" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li><strong>Prim's Algorithm (Binary Min-Heap)</strong>: Greedily grows the MST from a starting vertex in <code>O((V + E) log V)</code> time (<code>O(E log V)</code> for connected simple graphs) using <code>O(V + E)</code> auxiliary space for the adjacency list, <code>visited</code> array, and lazy priority queue (up to <code>O(E)</code> candidate edges).</li><li><strong>Kruskal's Algorithm (Sorting + Disjoint Set Union)</strong>: Sorts all <code>E</code> edges by weight and merges components via DSU (path compression + union by rank/size) in <code>O(V + E log E)</code> time (sorting dominates <code>O(E &middot; &alpha;(V))</code> DSU operations) and <code>O(V + E)</code> auxiliary space including sort buffer (<code>O(V)</code> for DSU arrays beyond sorting).</li></ol>
+                <div class="cs-diagram" data-cs-diagram="dm73-mst-8node"></div>
                         </div>
                     </div>
                     <div class="part-section is-collapsed" id="58-graphs-2-bfs-mst-questions">
@@ -91212,8 +91288,10 @@ const B = [
                         <div class="part-body" id="body-59-graphs-3-dijkstra-algo-topological-sort-theory">
                             <h4 id="59-graphs-3-dijkstra-algo-topological-sort-dijkstra-s-algorithm" class="theory-subheading">Dijkstra&#x27;s Algorithm<a class="headerlink" href="#59-graphs-3-dijkstra-algo-topological-sort-dijkstra-s-algorithm" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li><strong>Single-Source Shortest Paths</strong>: Computes shortest paths in directed or undirected graphs with non-negative edge weights using a Min-Heap (Priority Queue) to greedily expand the nearest unsettled vertex.</li><li><strong>Time Complexity</strong>: <code>O((V + E) log V)</code> with a binary Min-Heap (<code>O(E log V)</code> for connected simple graphs).</li><li><strong>Space Complexity</strong>: <code>O(V + E)</code> auxiliary space when constructing the adjacency list and using lazy heap insertions (up to <code>O(E)</code> stale heap entries), or <code>O(V)</code> auxiliary space beyond a given adjacency list when using an indexed Min-Heap with <code>decrease-key</code>.</li></ol>
+                <div class="cs-diagram" data-cs-diagram="dm74-dijkstra-cities"></div>
 <h4 id="59-graphs-3-dijkstra-algo-topological-sort-topological-sort" class="theory-subheading">Topological Sort<a class="headerlink" href="#59-graphs-3-dijkstra-algo-topological-sort-topological-sort" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li><strong>DAG Ordering</strong>: Linear ordering of vertices in a Directed Acyclic Graph (DAG) such that for every directed edge <code>u &rarr; v</code>, <code>u</code> appears before <code>v</code>.</li><li><strong>Kahn's Algorithm &amp; DFS</strong>: Both Kahn's Algorithm (in-degree array + <code>O(1)</code> FIFO queue) and DFS post-order reversal run in <code>O(V + E)</code> time and <code>O(V)</code> auxiliary space beyond the <code>O(V + E)</code> adjacency list, detecting a cycle whenever fewer than <code>V</code> vertices are ordered.</li><li><strong>Lexicographically Smallest Topological Sort</strong>: Replacing Kahn's FIFO queue with a Min-Heap runs in <code>O(V log V + E)</code> time, since each vertex enters and exits the heap at most once while each of the <code>E</code> edges is relaxed once in <code>O(1)</code>.</li></ol>
+                <div class="cs-diagram" data-cs-diagram="dm76-topo-dag-5"></div>
                         </div>
                     </div>
                     <div class="part-section is-collapsed" id="59-graphs-3-dijkstra-algo-topological-sort-questions">
@@ -99006,6 +99084,7 @@ function minMeetingRooms(intervals) {
     <button class="back-to-top" type="button" aria-label="Back to top">&uarr;</button>
     <script src="dsa-my-viz.js" defer></script>
     <script src="dsa-my-advanced-viz.js" defer></script>
+    <script src="dsa-my-diagrams.js?v=20261226b" defer></script>
     <script src="dsa-study.js" defer></script>
 </body>
 
