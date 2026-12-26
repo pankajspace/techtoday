@@ -24071,301 +24071,83 @@ map.display(); // Visualizing buckets after more insertions
 
 ```javascript
 /*
- * ALGORITHM EXPLANATION: HASH MAP (SEPARATE CHAINING)
- * ---------------------------------------------------
+ * ======================================================================================
+ * ALGORITHM EXPLANATION: BUILT-IN JAVASCRIPT MAP AS AN OPTIMIZED HASH MAP
+ * ======================================================================================
  *
- * 1. Data Structure Overview:
- * - This implementation uses a "Separate Chaining" technique to handle collisions.
- * - The main storage is an array (buckets), where each index holds a Linked List.
- * - Each node in the linked list stores a key-value pair.
+ * 1. Overview:
+ * - Unlike manual separate-chaining implementations, JavaScript's built-in `Map` is a
+ *   highly optimized hash table implemented inside the engine. V8 (Chrome / Node.js)
+ *   uses chaining internally, whereas Python's `dict` uses open addressing.
+ * - It provides insertion, lookup, membership testing, and deletion in O(1) average
+ *   time while preserving insertion order (guaranteed since ES2015 / ES6).
  *
- * 2. Hashing Mechanism:
- * - A hash function converts the key (stringified) into an integer hash code.
- * - The hash code is compressed to an index within the bucket array bounds using
- * the modulo operator: index = hash % capacity.
+ * 2. Key Operations & Idiomatic Equivalents to a Custom HashMap:
+ * - Initialization:
+ *   const myMap = new Map();         // Empty map (or new Map([[key, val], ...]))
+ * - PUT (Insert / Update) — O(1) amortized:
+ *   myMap.set(key, val);             // Inserts new key or updates existing key's value
+ * - GET (Retrieve safely) — O(1) average:
+ *   myMap.get(key);                  // Returns value if present, else undefined (never throws)
+ *   myMap.get(key) ?? defaultVal;    // Falls back when the result is undefined or null
+ * - CONTAINS (Membership check) — O(1) average:
+ *   myMap.has(key);                  // Returns true if `key` exists, false otherwise
+ * - REMOVE (Delete) — O(1) average:
+ *   myMap.delete(key);               // Returns true if `key` was removed, false if missing
+ * - KEY SET / SIZE / ITERATION:
+ *   [...myMap.keys()];               // O(n) array of all keys
+ *   myMap.size;                      // O(1) number of stored pairs (a property, not a method)
+ *   myMap.size === 0;                // O(1) check whether the map is empty
+ *   for (const [key, val] of myMap) { ... }  // O(n) iteration over [key, value] pairs
  *
- * 3. Operations:
- * - PUT (Insert/Update):
- * a. Compute the index using the hash function.
- * b. Traverse the linked list at that index.
- * c. If the key exists, update its value.
- * d. If the key is not found, prepend a new Node to the list (head insertion)
- * for O(1) insertion time relative to the specific bucket.
- * e. If the number of elements exceeds (capacity * loadFactor), resize the map.
+ * 3. Dynamic Resizing (Rehashing) Under the Hood:
+ * - The engine grows and rehashes the table automatically as entries are added, keeping
+ *   chains short and operations O(1) amortized.
+ * - The spec only requires average access time to be sublinear; engines meet this with
+ *   hash tables, which is why O(1) average is the accepted complexity.
  *
- * - GET (Retrieve):
- * a. Compute the index.
- * b. Traverse the linked list at that index.
- * c. Return the value if the key is found, otherwise return undefined.
+ * 4. Key Equality (Common Pitfall):
+ * - Any value can be a key. Primitives match by value, but 1 and "1" are different keys.
+ * - Objects and arrays match by reference, so an equal-looking array is a different key.
+ *   For grid coordinates, use a string key such as `${row},${col}`.
  *
- * - REMOVE (Delete):
- * a. Compute the index.
- * b. Traverse the list keeping track of the 'prev' node.
- * c. If the key is found, update pointers to bypass the current node (prev.next = curr.next).
+ * 5. Map vs Plain Object `{}`:
+ * - Prefer Map: a plain object converts number keys to strings, moves integer-like keys
+ *   to the front instead of keeping insertion order, and has no `size` property.
  *
- * 4. Resizing (Rehashing):
- * - When the 'count' exceeds the threshold (capacity * load factor), the array size doubles.
- * - A new, larger array is created.
- * - Every existing key-value pair is "re-put" into the new array. This is necessary
- * because the modulo index (hash % newCapacity) changes with the new capacity.
- *
+ * ======================================================================================
  */
 
-// Node class for linked list
-class Node {
-    constructor(key, value) {
-        // The key associated with the data
-        this.key = key;
-        // The value stored
-        this.value = value;
-        // Pointer to the next node in the chain (for collisions)
-        this.next = null;
-    }
+// In JavaScript, the standard Map is already an optimized hash map:
+const myMap = new Map();
+
+myMap.set("name", "John");
+myMap.set("age", 30);
+myMap.set("city", "New York");
+
+console.log(myMap.get("name")); // John
+console.log(myMap.get("country")); // undefined
+console.log(myMap.get("country") ?? "N/A"); // N/A
+console.log(myMap.has("city")); // true
+console.log(myMap.size); // 3
+
+myMap.set("name", "Jane"); // Update existing key (keeps its original position)
+console.log(myMap.delete("age")); // true
+console.log([...myMap.keys()]); // [ 'name', 'city' ]
+
+for (const [key, val] of myMap) {
+    console.log(`${key} -> ${val}`); // name -> Jane, then city -> New York
 }
 
-// HashMap implementation using array of linked lists
-class HashMap {
-    constructor(capacity = 16) {
-        // Initialize buckets array with 'capacity' size, filled with null
-        this.buckets = new Array(capacity).fill(null);
-        // Current total capacity of the array
-        this.capacity = capacity;
-        // Number of key-value pairs currently stored
-        this.count = 0;
-        // Threshold ratio for resizing (0.75 is standard trade-off between time/space)
-        this.loadFactor = 0.75;
-    }
+// Arrays are compared by reference, so use a string key for coordinates
+const grid = new Map();
+grid.set([1, 2], "array key");
+console.log(grid.get([1, 2])); // undefined
+grid.set("1,2", "string key");
+console.log(grid.get("1,2")); // string key
 
-    // Hash function
-    hash(key) {
-        let hash = 0;
-        // Ensure key is treated as a string for consistent hashing
-        const str = String(key);
-        // Iterate over each character of the string
-        for (let i = 0; i < str.length; i++) {
-            // Bitwise shift and subtraction (hash * 31 + char) variant
-            hash = (hash << 5) - hash + str.charCodeAt(i);
-            // Force result to be a 32-bit integer via bitwise AND
-            hash = hash & hash; // Convert to 32-bit integer
-        }
-        // Return positive index within current capacity bounds
-        return Math.abs(hash) % this.capacity;
-    }
-
-    // Resize when load factor exceeded
-    resize() {
-        // Store reference to the current buckets
-        const oldBuckets = this.buckets;
-        // Double the capacity
-        this.capacity *= 2;
-        // Create new, larger bucket array
-        this.buckets = new Array(this.capacity).fill(null);
-        // Reset count (it will be incremented inside 'put')
-        this.count = 0;
-
-        // Iterate through all chains in the old buckets
-        for (const head of oldBuckets) {
-            let curr = head;
-            // Traverse the linked list at this bucket
-            while (curr) {
-                // Re-insert existing key-value into the new, larger bucket array
-                // This recalculates the hash index based on the new capacity
-                this.put(curr.key, curr.value);
-                curr = curr.next;
-            }
-        }
-    }
-
-    // 1. put(key, value) - O(1) average
-    put(key, value) {
-        // Determine index for this key
-        const idx = this.hash(key);
-
-        // Check if key exists and update
-        // Start at the head of the linked list for this index
-        let curr = this.buckets[idx];
-        while (curr) {
-            // If key match found
-            if (curr.key === key) {
-                // Update the value
-                curr.value = value;
-                // Exit method, no need to insert new node
-                return;
-            }
-            // Move to next node
-            curr = curr.next;
-        }
-
-        // Insert new node at head (if key was not found)
-        const newNode = new Node(key, value);
-        // Point new node's next to the current head of the bucket
-        newNode.next = this.buckets[idx];
-        // Set bucket head to the new node
-        this.buckets[idx] = newNode;
-        // Increment total item count
-        this.count++;
-
-        // Resize if load factor exceeded
-        // Check if current load exceeds 75%
-        if (this.count / this.capacity > this.loadFactor) {
-            this.resize();
-        }
-    }
-
-    // 2. get(key) - O(1) average
-    get(key) {
-        // Determine index
-        const idx = this.hash(key);
-        // Access the head of the chain at this index
-        let curr = this.buckets[idx];
-
-        // Traverse the chain
-        while (curr) {
-            // If key matches
-            if (curr.key === key) {
-                // Return the value
-                return curr.value;
-            }
-            // Move to next node
-            curr = curr.next;
-        }
-
-        // Key not found in the map
-        return undefined;
-    }
-
-    // 3. containsKey(key) - O(1) average
-    containsKey(key) {
-        // Determine index
-        const idx = this.hash(key);
-        // Start traversal
-        let curr = this.buckets[idx];
-
-        while (curr) {
-            // If key is found
-            if (curr.key === key) {
-                return true;
-            }
-            curr = curr.next;
-        }
-
-        // Key was not found after checking chain
-        return false;
-    }
-
-    // 4. remove(key) - O(1) average
-    remove(key) {
-        // Determine index
-        const idx = this.hash(key);
-        let curr = this.buckets[idx];
-        // Keep track of previous node to perform deletion
-        let prev = null;
-
-        while (curr) {
-            // If key matches
-            if (curr.key === key) {
-                // If it's not the head node (middle or end of chain)
-                if (prev) {
-                    // Skip the current node by linking prev to curr's next
-                    prev.next = curr.next;
-                } else {
-                    // If it is the head node, move head pointer to next
-                    this.buckets[idx] = curr.next;
-                }
-                // Decrement item count
-                this.count--;
-                // Return the removed value
-                return curr.value;
-            }
-            // Advance pointers
-            prev = curr;
-            curr = curr.next;
-        }
-
-        // Key not found, nothing to remove
-        return undefined;
-    }
-
-    // 5. keySet() - O(n)
-    keySet() {
-        // Array to hold all keys
-        const keys = [];
-        // Iterate over every bucket in the array
-        for (const head of this.buckets) {
-            let curr = head;
-            // Traverse the chain in the current bucket
-            while (curr) {
-                // Add key to collection
-                keys.push(curr.key);
-                curr = curr.next;
-            }
-        }
-        return keys;
-    }
-
-    // 6. size() - O(1)
-    size() {
-        // Return tracked count
-        return this.count;
-    }
-
-    // 7. isEmpty() - O(1)
-    isEmpty() {
-        // Check if count is zero
-        return this.count === 0;
-    }
-
-    // 8. [Symbol.iterator]() - Make the Map iterable
-    // This uses a Generator function (*) to yield values one by one
-    *[Symbol.iterator]() {
-        // Iterate through each bucket in the array
-        for (const head of this.buckets) {
-            let curr = head;
-
-            // Traverse the linked list in the current bucket
-            while (curr) {
-                // 'yield' pauses execution and returns the current [key, value] pair
-                // The loop resumes here when the iterator asks for the next item
-                yield [curr.key, curr.value];
-
-                curr = curr.next;
-            }
-        }
-    }
-}
-
-// Example usage
-const map = new HashMap();
-
-map.put("name", "John");
-map.put("age", 30);
-map.put("city", "New York");
-
-console.log("get('name'):", map.get("name")); // John
-console.log("get('age'):", map.get("age")); // 30
-console.log("containsKey('city'):", map.containsKey("city")); // true
-console.log("containsKey('country'):", map.containsKey("country")); // false
-console.log("size():", map.size()); // 3
-console.log("isEmpty():", map.isEmpty()); // false
-
-console.log("remove('age'):", map.remove("age")); // 30
-console.log("size() after remove:", map.size()); // 2
-console.log("keySet():", map.keySet()); // ["name", "city"]
-
-map.put("name", "Jane"); // Update existing key
-console.log("get('name') after update:", map.get("name")); // Jane
-
-// Iterate using the iterator
-console.log("--- Iterating over HashMap ---");
-for (const [key, val] of map) {
-    console.log(`${key}: ${val}`);
-}
-// Output:
-// name: Jane
-// city: New York
-
-// Time Complexity: O(1) amortized put/get/remove/containsKey (O(L) for key length L), O(N + B) keySet - hash(key) hashes String(key) of length L in O(L); 0.75 load-factor doubling keeps put, get, containsKey, and remove O(1) amortized for bounded-length keys (O(N) worst-case), size/isEmpty O(1), and keySet/iterator traversal O(N + B).
-// Space Complexity: O(N + B) - Allocates this.buckets of capacity B (O(N) after resizing) plus N linked-list Node instances (and an O(N) array when keySet() is called).
+// Time Complexity: O(1) average/amortized set/get/has/delete, O(N) iteration/keys - the engine's hash table runs set, get, has, and delete in O(1) average/amortized time (O(N) worst-case collisions or resize) and size in O(1), while keys()/entries() iteration takes O(N).
+// Space Complexity: O(N) - Map stores N key-value entries plus a bucket table proportional to N.
 ```
 
 > **Interactive animation:** `my-t44-q02`
