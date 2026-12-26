@@ -24057,13 +24057,43 @@ map.display(); // Visualizing buckets after more insertions
 # - Keys must be hashable (immutable types like `int`, `str`, `tuple` of hashables) so
 #   their `hash(key)` remains constant while stored in the table.
 #
+# 4. Key Equality (Common Pitfall):
+# - Keys match by value (`==` plus an equal hash), so 1 and "1" are different keys, but
+#   1, 1.0 and True are all the same key.
+# - Tuples match by value, so (row, col) works directly as a key for grid coordinates.
+#   Lists are mutable and unhashable: using one as a key raises TypeError.
+#
+# 5. dict vs defaultdict / Counter (from `collections`):
+# - Prefer a plain dict by default. Use defaultdict(list) or defaultdict(int) when each
+#   missing key needs a starting value, and Counter(items) when counting frequencies.
+#
 # ======================================================================================
 
-# In Python, standard dict is already an optimized hash map:
-# my_map = {}
-# my_map[key] = val (O(1))
-# val = my_map.get(key, default) (O(1))
-# del my_map[key] (O(1))
+# In Python, the standard dict is already an optimized hash map:
+my_map = {}
+
+my_map["name"] = "John"
+my_map["age"] = 30
+my_map["city"] = "New York"
+
+print(my_map.get("name"))  # John
+print(my_map.get("country"))  # None
+print(my_map.get("country", "N/A"))  # N/A
+print("city" in my_map)  # True
+print(len(my_map))  # 3
+
+my_map["name"] = "Jane"  # Update existing key (keeps its original position)
+print(my_map.pop("age", None))  # 30 (removes the key and returns its value)
+print(list(my_map.keys()))  # ['name', 'city']
+
+for key, val in my_map.items():
+    print(f"{key} -> {val}")  # name -> Jane, then city -> New York
+
+# Tuples are compared by value, so they work directly as coordinate keys
+grid = {}
+grid[(1, 2)] = "tuple key"
+print(grid.get((1, 2)))  # tuple key
+# grid[[1, 2]] = "list key"  # TypeError: unhashable type: 'list'
 
 # Time Complexity: O(1) average/amortized lookup/insert/delete, O(N) iteration/keys - CPython dict open addressing runs insert/update, get, in, and del/pop in O(1) average/amortized time (O(N) worst-case collisions or resize) and len() in O(1), while keys()/items() iteration takes O(N).
 # Space Complexity: O(N) - CPython's compact dictionary stores N key-value entries alongside a sparse hash-index table proportional to N.
