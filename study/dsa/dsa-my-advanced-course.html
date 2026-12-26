@@ -70135,167 +70135,183 @@ const t3 = build(42);
                                 <div class="code-tabs">
                                     <div class="tab-pane" data-lang="python">
                                         <pre><code data-lang="python">
-# Input 1 : `${q} -&gt; false`
-# Output 1 : Computed result
-# Explanation 1 : Evaluating `${q} -&gt; false` yields Computed result.
+# Input 1 : arr = [2, 4, 11, 15, 6, 8, 14, 9], queries = [4, 10, 17, 14]
+# Output 1 : [True, False, False, True]
+# Explanation 1 : 4 and 14 are in arr; 10 and 17 are not.
 #
-# Input 2 : `${q} -&gt; true`
-# Output 2 : Computed result
-# Explanation 2 : Evaluating `${q} -&gt; true` yields Computed result.
-
 # Constraints
-# 1 &lt;= N &lt;= 10^5
-# 1 &lt;= A[i] &lt;= 10^9
+# 1 &lt;= N, Q &lt;= 10^5
+# 0 &lt;= arr[i] &lt;= 10^6 (a DAT needs non-negative, reasonably small values)
 
 # solution
+# Checks membership for a batch of queries using a Direct Address Table (DAT).
+#
+# Algorithm Explanation:
+# 1. Find the range: get the maximum value in `arr` to size the table.
+# 2. Create the DAT: allocate a list of `max_val + 1` slots filled with 0.
+# 3. Mark: for every element x, set dat[x] = 1 (the value itself is the index).
+# 4. Query: q exists only if it is inside the table range and dat[q] == 1.
+#
+# Note: Works only for non-negative integers, and wastes space when max_val is
+# much larger than the number of elements.
+def check_elements_dat(arr, queries):
+    # Step 1: Find the largest value (-1 if arr is empty, giving an empty table)
+    max_val = max(arr, default=-1)
 
+    # Step 2: Create a table with indices 0..max_val, all marked absent
+    dat = [0] * (max_val + 1)
+
+    # Step 3: Mark each element as present at its own index
+    for x in arr:
+        dat[x] = 1
+
+    # Step 4: Answer each query with a direct index lookup.
+    # The range check avoids an IndexError for large q, and stops a negative q
+    # from wrapping around to the end of the Python list.
+    result = []
+    for q in queries:
+        result.append(0 &lt;= q &lt;= max_val and dat[q] == 1)
+    return result
+
+
+# Test Case:
 arr = [2, 4, 11, 15, 6, 8, 14, 9]
-
 queries = [4, 10, 17, 14]
+print(check_elements_dat(arr, queries))  # [True, False, False, True]
 
-maxVal = -1
-
-for i in range(len(arr)):
-    if (arr[i] &gt; maxVal):
-        maxVal = arr[i]
-
-dat = [0] * (maxVal + 1)
-
-for i in range(len(arr)):
-    x = arr[i]
-    dat[x] = 1
-
-for i in range(len(queries)):
-    q = queries[i]
-    if (q &gt; maxVal):
-        pass
-    elif dat[q] == 1:
-        pass
-    else:
-        pass
-
-# Test Case 1 : print(`${q} -&gt; false`);
-# Test Case 2 : print(`${q} -&gt; true`);
-
-# Time Complexity : O(N + M + Q)
-# Time Complexity Explanation : Scans arr in O(N) to find maxVal = M, allocates and zero-initializes dat = [0] * (M + 1) in O(M), marks N elements in O(N), and answers Q queries via O(1) direct index lookup in O(Q).
-# Space Complexity : O(M)
-# Space Complexity Explanation : Allocates the direct address table list dat of length maxVal + 1 = M + 1, where M is the maximum value in arr.
+# Time Complexity: O(N + M + Q) - Finding max_val and marking elements take O(N), allocating the table takes O(M), and Q lookups take O(1) each.
+# Space Complexity: O(M) auxiliary - The table has M + 1 slots, where M = max(arr), plus O(Q) for the returned list.
 </code></pre>
                                     </div>
                                     <div class="tab-pane" data-lang="javascript">
                                         <pre><code data-lang="javascript">
-// Input 1 : `${q} -&gt; false`
-// Output 1 : Computed result
-// Explanation 1 : Evaluating `${q} -&gt; false` yields Computed result.
+// Input 1 : arr = [2, 4, 11, 15, 6, 8, 14, 9], queries = [4, 10, 17, 14]
+// Output 1 : [true, false, false, true]
+// Explanation 1 : 4 and 14 are in arr; 10 and 17 are not.
 //
-// Input 2 : `${q} -&gt; true`
-// Output 2 : Computed result
-// Explanation 2 : Evaluating `${q} -&gt; true` yields Computed result.
-
 // Constraints
-// 1 &lt;= N &lt;= 10^5
-// 1 &lt;= A[i] &lt;= 10^9
+// 1 &lt;= N, Q &lt;= 10^5
+// 0 &lt;= arr[i] &lt;= 10^6 (a DAT needs non-negative, reasonably small values)
 
 // solution
 /*
- * ALGORITHM EXPLANATION:
- * ----------------------
- * The Direct Access Table (DAT) technique (also known as Frequency Array or Hashing by Index)
- * utilizes the element's value directly as an index in a lookup array.
- * * 1. Identify Range: Determine the maximum value in the input array to define the
- * size of the lookup table.
- * 2. Initialize DAT: Create a new array (dat[]) of size (Max_Value + 1), initialized
- * to 0 or false.
- * 3. Pre-process (Map): Iterate through the input array. For every element 'x', set
- * dat[x] = 1 (or true). This marks 'x' as present.
- * 4. Query: For any query 'q':
- * - If 'q' exceeds the Max_Value, it definitely does not exist.
- * - Otherwise, return true if dat[q] is 1, else false.
- * * Constraint Note: Efficient O(1) lookups, but space-intensive. Best for non-negative
- * integers within a reasonable range.
+ * Checks membership for a batch of queries using a Direct Address Table (DAT).
+ *
+ * Algorithm Explanation:
+ * 1. Find the range: get the maximum value in `arr` to size the table.
+ * 2. Create the DAT: allocate an array of maxVal + 1 slots filled with 0.
+ * 3. Mark: for every element x, set dat[x] = 1 (the value itself is the index).
+ * 4. Query: q exists only if dat[q] === 1. An index outside the table reads as
+ *    undefined, so negative or too-large queries correctly give false.
+ *
+ * Note: Works only for non-negative integers, and wastes space when maxVal is
+ * much larger than the number of elements.
  */
+function checkElementsDat(arr, queries) {
+    // Step 1: Find the largest value (-1 if arr is empty, giving an empty table)
+    let maxVal = -1;
+    for (const x of arr) {
+        if (x &gt; maxVal) maxVal = x;
+    }
 
-// Given an array of size N
+    // Step 2: Create a table with indices 0..maxVal, all marked absent
+    const dat = new Array(maxVal + 1).fill(0);
+
+    // Step 3: Mark each element as present at its own index
+    for (const x of arr) {
+        dat[x] = 1;
+    }
+
+    // Step 4: Answer each query with a direct index lookup
+    return queries.map((q) =&gt; dat[q] === 1);
+}
+
+// Test Case:
 const arr = [2, 4, 11, 15, 6, 8, 14, 9];
-
-// Q queries to check
 const queries = [4, 10, 17, 14];
+console.log(checkElementsDat(arr, queries)); // [ true, false, false, true ]
 
-// ---------------------------------------------------------
-// STEP 1: Determine the size for the Direct Access Table
-// ---------------------------------------------------------
+// Time Complexity: O(N + M + Q) - Finding maxVal and marking elements take O(N), allocating the table takes O(M), and Q lookups take O(1) each.
+// Space Complexity: O(M) auxiliary - The table has M + 1 slots, where M = max(arr), plus O(Q) for the returned array.
+</code></pre>
+                                    </div>
+                                </div>
+                                <h4 id="47-hashing-3-internal-implementation-problems-questions-1-solution-2" class="theory-subheading">2. Hash Set<a class="headerlink" href="#47-hashing-3-internal-implementation-problems-questions-1-solution-2" title="Permanent link">#</a></h4>
+                                <div class="code-tabs">
+                                    <div class="tab-pane" data-lang="python">
+                                        <pre><code data-lang="python">
+# Input 1 : arr = [2, 4, 11, 15, 6, 8, 14, 9], queries = [4, 10, 17, 14]
+# Output 1 : [True, False, False, True]
+# Explanation 1 : 4 and 14 are in arr; 10 and 17 are not.
+#
+# Constraints
+# 1 &lt;= N, Q &lt;= 10^5
+# -10^9 &lt;= arr[i] &lt;= 10^9
 
-// Start with a low value for max calculation
-let maxVal = -1;
+# solution
+# Checks membership for a batch of queries using a hash set.
+#
+# Algorithm Explanation:
+# 1. Pre-process: put every element of `arr` into a set (backed by a hash table).
+# 2. Query: test `q in elements_set`, which takes O(1) average time, instead of
+#    scanning `arr` in O(N) for every query.
+#
+# Note: Unlike a DAT, a set also handles negative and very large values, and its
+# space depends on the number of distinct elements, not on the maximum value.
+def check_elements_set(arr, queries):
+    # Step 1: Build a hash set from arr
+    elements_set = set(arr)
 
-// Iterate through the array to find the maximum element
-for (let i = 0; i &lt; arr.length; i++) {
-    if (arr[i] &gt; maxVal) {
-        maxVal = arr[i];
-    }
-}
-// maxVal is now 15 based on the input: [2, 4, 11, 15, 6, 8, 14, 9]
-
-// ---------------------------------------------------------
-// STEP 2: Create and Fill the DAT
-// ---------------------------------------------------------
-
-// Create an array of size (maxVal + 1) filled with 0.
-// This ensures index 15 exists.
-const dat = new Array(maxVal + 1).fill(0);
-
-// Iterate through the original array again to fill the table
-for (let i = 0; i &lt; arr.length; i++) {
-    const x = arr[i];
-
-    // Use the element value 'x' as the index.
-    // Set the value at that index to 1 to mark presence.
-    dat[x] = 1;
-}
-
-// ---------------------------------------------------------
-// STEP 3: Process Queries
-// ---------------------------------------------------------
+    # Step 2: Look up each query in the set
+    return [q in elements_set for q in queries]
 
 
-// Loop through each query number
-for (let i = 0; i &lt; queries.length; i++) {
-    const q = queries[i];
+# Test Case:
+arr = [2, 4, 11, 15, 6, 8, 14, 9]
+queries = [4, 10, 17, 14]
+print(check_elements_set(arr, queries))  # [True, False, False, True]
 
-    // Corner case: If the query number is larger than our largest known number,
-    // it cannot exist in our table.
-    if (q &gt; maxVal) {
-    }
-    // Check the DAT at index 'q'. If it's 1, the element exists.
-    else if (dat[q] === 1) {
-    }
-    // If it is 0 (or undefined if we hadn't filled it), it does not exist.
-    else {
-    }
-}
+# Time Complexity: O(N + Q) average - Building the set takes O(N) and each of the Q lookups takes O(1) on average (O(N) each in the worst case if all keys collide).
+# Space Complexity: O(N) auxiliary - The set stores up to N distinct elements, plus O(Q) for the returned list.
+</code></pre>
+                                    </div>
+                                    <div class="tab-pane" data-lang="javascript">
+                                        <pre><code data-lang="javascript">
+// Input 1 : arr = [2, 4, 11, 15, 6, 8, 14, 9], queries = [4, 10, 17, 14]
+// Output 1 : [true, false, false, true]
+// Explanation 1 : 4 and 14 are in arr; 10 and 17 are not.
+//
+// Constraints
+// 1 &lt;= N, Q &lt;= 10^5
+// -10^9 &lt;= arr[i] &lt;= 10^9
 
-/* * COMPLEXITY ANALYSIS
- * -------------------
- * Let N be the size of the input array.
- * Let Q be the number of queries.
- * Let M be the maximum value (magnitude) of an element in the array.
- * * Time Complexity: O(N + M + Q)
- * - Finding maxVal = M takes O(N).
- * - Initializing new Array(M + 1).fill(0) takes O(M), and marking arr elements takes O(N).
- * - Processing all queries takes O(Q) because direct indexing dat[q] is O(1).
- * - Total: O(N + M + Q).
- * * Space Complexity: O(M)
- * - Calling .fill(0) allocates a dense auxiliary array dat of size M + 1.
+// solution
+/*
+ * Checks membership for a batch of queries using a hash set.
+ *
+ * Algorithm Explanation:
+ * 1. Pre-process: put every element of `arr` into a Set (backed by a hash table).
+ * 2. Query: test elementsSet.has(q), which takes O(1) average time, instead of
+ *    scanning `arr` in O(N) for every query.
+ *
+ * Note: Unlike a DAT, a Set also handles negative and very large values, and its
+ * space depends on the number of distinct elements, not on the maximum value.
  */
+function checkElementsSet(arr, queries) {
+    // Step 1: Build a hash set from arr
+    const elementsSet = new Set(arr);
 
-// Test Case 1 : console.log(`${q} -&gt; false`);
-// Test Case 2 : console.log(`${q} -&gt; true`);
+    // Step 2: Look up each query in the set
+    return queries.map((q) =&gt; elementsSet.has(q));
+}
 
-// Time Complexity : O(N + M + Q)
-// Time Complexity Explanation : Finds maxVal = M in O(N), allocates and zero-fills dat of length M + 1 via new Array(maxVal + 1).fill(0) in O(M), populates N entries in O(N), and processes Q queries in O(1) each.
-// Space Complexity : O(M)
-// Space Complexity Explanation : Allocates a dense M + 1 element lookup array dat (where M = maxVal is the largest element in arr), plus O(1) loop scalars.
+// Test Case:
+const arr = [2, 4, 11, 15, 6, 8, 14, 9];
+const queries = [4, 10, 17, 14];
+console.log(checkElementsSet(arr, queries)); // [ true, false, false, true ]
+
+// Time Complexity: O(N + Q) average - Building the Set takes O(N) and each of the Q lookups takes O(1) on average (O(N) each in the worst case if all keys collide).
+// Space Complexity: O(N) auxiliary - The Set stores up to N distinct elements, plus O(Q) for the returned array.
 </code></pre>
                                     </div>
                                 </div>
