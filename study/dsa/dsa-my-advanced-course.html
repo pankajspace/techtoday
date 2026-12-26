@@ -70324,138 +70324,267 @@ console.log(checkElementsSet(arr, queries)); // [ true, false, false, true ]
                                 <div class="code-tabs">
                                     <div class="tab-pane" data-lang="python">
                                         <pre><code data-lang="python">
-# Input 1 : "get('name'):", map.get("name")
+# Input 1 : "get('name'):", hash_map.get("name")
 # Output 1 : John
-# Explanation 1 : Evaluating "get('name'):", map.get("name") yields John.
+# Explanation 1 : Evaluating "get('name'):", hash_map.get("name") yields John.
 #
-# Input 2 : "get('age'):", map.get("age")
+# Input 2 : "get('age'):", hash_map.get("age")
 # Output 2 : 30
-# Explanation 2 : Evaluating "get('age'):", map.get("age") yields 30.
+# Explanation 2 : Evaluating "get('age'):", hash_map.get("age") yields 30.
 
 # Constraints
 # 1 &lt;= N &lt;= 10^5
 # 1 &lt;= A[i] &lt;= 10^9
 
 # solution
+# ALGORITHM EXPLANATION: HASH MAP (SEPARATE CHAINING)
+# ---------------------------------------------------
+#
+# 1. Data Structure Overview:
+# - This implementation uses a "Separate Chaining" technique to handle collisions.
+# - The main storage is a list (buckets), where each index holds a Linked List.
+# - Each node in the linked list stores a key-value pair.
+#
+# 2. Hashing Mechanism:
+# - A hash function converts the key (stringified) into an integer hash code.
+# - The hash code is compressed to an index within the bucket list bounds using
+#   the modulo operator: index = hash % capacity.
+#
+# 3. Operations:
+# - PUT (Insert/Update):
+#   a. Compute the index using the hash function.
+#   b. Traverse the linked list at that index.
+#   c. If the key exists, update its value.
+#   d. If the key is not found, prepend a new Node to the list (head insertion)
+#      for O(1) insertion time relative to the specific bucket.
+#   e. If the number of elements exceeds (capacity * load_factor), resize the map.
+#
+# - GET (Retrieve):
+#   a. Compute the index.
+#   b. Traverse the linked list at that index.
+#   c. Return the value if the key is found, otherwise return None.
+#
+# - REMOVE (Delete):
+#   a. Compute the index.
+#   b. Traverse the list keeping track of the 'prev' node.
+#   c. If the key is found, update pointers to bypass the current node (prev.next = curr.next).
+#
+# 4. Resizing (Rehashing):
+# - When the 'count' exceeds the threshold (capacity * load factor), the list size doubles.
+# - A new, larger list is created.
+# - Every existing key-value pair is "re-put" into the new list. This is necessary
+#   because the modulo index (hash % new_capacity) changes with the new capacity.
 
+# Node class for linked list
 class Node:
     def __init__(self, key, value):
+        # The key associated with the data
         self.key = key
+        # The value stored
         self.value = value
+        # Pointer to the next node in the chain (for collisions)
         self.next = None
 
+# HashMap implementation using array of linked lists
 class HashMap:
     def __init__(self, capacity=16):
+        # Initialize buckets list with 'capacity' size, filled with None
         self.buckets = [None] * capacity
+        # Current total capacity of the list
         self.capacity = capacity
+        # Number of key-value pairs currently stored
         self.count = 0
-        self.loadFactor = 0.75
+        # Threshold ratio for resizing (0.75 is standard trade-off between time/space)
+        self.load_factor = 0.75
 
-    def hash(self, key):
-        hash = 0
-        str = str(key)
-        for i in range(str.length):
-            hash = (((hash &lt;&lt; 5) - hash) + ord(str[i]))
-            hash = (hash &amp; hash)
-        return (abs(hash) % self.capacity)
+    # Hash function
+    def _hash(self, key):
+        hash_code = 0
+        # Ensure key is treated as a string for consistent hashing
+        # Iterate over each character of the string
+        for ch in str(key):
+            # Bitwise shift and subtraction (hash * 31 + char) variant
+            hash_code = (hash_code &lt;&lt; 5) - hash_code + ord(ch)
+            # Python integers never overflow, so keep only the lowest 32 bits
+            hash_code &amp;= 0xFFFFFFFF
+        # Return index within current capacity bounds
+        return hash_code % self.capacity
 
-    def resize(self):
-        oldBuckets = self.buckets
+    # Resize when load factor exceeded
+    def _resize(self):
+        # Store reference to the current buckets
+        old_buckets = self.buckets
+        # Double the capacity
         self.capacity *= 2
+        # Create new, larger bucket list
         self.buckets = [None] * self.capacity
+        # Reset count (it will be incremented inside 'put')
         self.count = 0
-        for head in oldBuckets:
+
+        # Iterate through all chains in the old buckets
+        for head in old_buckets:
             curr = head
+            # Traverse the linked list at this bucket
             while curr:
+                # Re-insert existing key-value into the new, larger bucket list
+                # This recalculates the hash index based on the new capacity
                 self.put(curr.key, curr.value)
                 curr = curr.next
 
+    # 1. put(key, value) - O(1) average
     def put(self, key, value):
-        idx = self.hash(key)
-        curr = self.buckets[idx]
-        while curr:
-            if curr.key == key:
-                curr.value = value
-                return
-            curr = curr.next
-        newNode = Node(key, value)
-        newNode.next = self.buckets[idx]
-        self.buckets[idx] = newNode
-        self.count += 1
-        if (self.count // self.capacity &gt; self.loadFactor):
-            self.resize()
+        # Determine index for this key
+        idx = self._hash(key)
 
-    def get(self, key):
-        idx = self.hash(key)
+        # Check if key exists and update
+        # Start at the head of the linked list for this index
         curr = self.buckets[idx]
         while curr:
+            # If key match found
             if curr.key == key:
-                return curr.value
+                # Update the value
+                curr.value = value
+                # Exit method, no need to insert new node
+                return
+            # Move to next node
             curr = curr.next
+
+        # Insert new node at head (if key was not found)
+        new_node = Node(key, value)
+        # Point new node's next to the current head of the bucket
+        new_node.next = self.buckets[idx]
+        # Set bucket head to the new node
+        self.buckets[idx] = new_node
+        # Increment total item count
+        self.count += 1
+
+        # Resize if load factor exceeded
+        # Check if current load exceeds 75% (use /, not //, to keep the fraction)
+        if self.count / self.capacity &gt; self.load_factor:
+            self._resize()
+
+    # 2. get(key) - O(1) average
+    def get(self, key):
+        # Determine index
+        idx = self._hash(key)
+        # Access the head of the chain at this index
+        curr = self.buckets[idx]
+
+        # Traverse the chain
+        while curr:
+            # If key matches
+            if curr.key == key:
+                # Return the value
+                return curr.value
+            # Move to next node
+            curr = curr.next
+
+        # Key not found in the map
         return None
 
+    # 3. containsKey(key) - O(1) average
     def containsKey(self, key):
-        idx = self.hash(key)
+        # Determine index
+        idx = self._hash(key)
+        # Start traversal
         curr = self.buckets[idx]
+
         while curr:
+            # If key is found
             if curr.key == key:
                 return True
             curr = curr.next
+
+        # Key was not found after checking chain
         return False
 
+    # 4. remove(key) - O(1) average
     def remove(self, key):
-        idx = self.hash(key)
+        # Determine index
+        idx = self._hash(key)
         curr = self.buckets[idx]
+        # Keep track of previous node to perform deletion
         prev = None
+
         while curr:
+            # If key matches
             if curr.key == key:
+                # If it's not the head node (middle or end of chain)
                 if prev:
+                    # Skip the current node by linking prev to curr's next
                     prev.next = curr.next
                 else:
+                    # If it is the head node, move head pointer to next
                     self.buckets[idx] = curr.next
+                # Decrement item count
                 self.count -= 1
+                # Return the removed value
                 return curr.value
+            # Advance pointers
             prev = curr
             curr = curr.next
+
+        # Key not found, nothing to remove
         return None
 
+    # 5. keySet() - O(n + B) where B is bucket capacity
     def keySet(self):
+        # List to hold all keys
         keys = []
+        # Iterate over every bucket in the list
         for head in self.buckets:
             curr = head
+            # Traverse the chain in the current bucket
             while curr:
+                # Add key to collection
                 keys.append(curr.key)
                 curr = curr.next
         return keys
 
+    # 6. size() - O(1)
     def size(self):
+        # Return tracked count
         return self.count
 
+    # 7. isEmpty() - O(1)
     def isEmpty(self):
+        # Check if count is zero
         return self.count == 0
 
-    def undefined(self):
+    # 8. __iter__() - Make the map iterable
+    # This is a generator method that yields values one by one
+    def __iter__(self):
+        # Iterate through each bucket in the list
         for head in self.buckets:
             curr = head
+
+            # Traverse the linked list in the current bucket
             while curr:
-                yield [curr.key, curr.value]
+                # 'yield' pauses execution and returns the current (key, value) pair
+                # The loop resumes here when the iterator asks for the next item
+                yield curr.key, curr.value
+
                 curr = curr.next
 
-map = HashMap()
+# Example usage
+hash_map = HashMap()
 
-map.put("name", "John")
+hash_map.put("name", "John")
+hash_map.put("age", 30)
+hash_map.put("city", "New York")
 
-map.put("age", 30)
+print("get('name'):", hash_map.get("name"))  # get('name'): John
+print("get('age'):", hash_map.get("age"))  # get('age'): 30
 
-map.put("city", "New York")
+hash_map.put("name", "Jane")  # Update existing key
 
-map.put("name", "Jane")
-
-for key, val in map:
-    pass
-
-# Test Case 1 : print("get('name'):", map.get("name")); // Expected: John
-# Test Case 2 : print("get('age'):", map.get("age")); // Expected: 30
+# Iterate using the iterator (bucket order, not insertion order)
+for key, val in hash_map:
+    print(f"{key}: {val}")
+# Output:
+# city: New York
+# name: Jane
+# age: 30
 
 # Time Complexity : O(1) average, O(n) worst-case per operation
 # Time Complexity Explanation : For bounded key length, put (amortized with doubling resize), get, containsKey, and remove run in O(1) average time and O(n) worst-case when all n entries collide (or during an O(n + B) resize); size/isEmpty are O(1), and keySet/iteration take O(n + B) over B = capacity buckets.
@@ -70749,24 +70878,189 @@ map.put("name", "John");
 map.put("age", 30);
 map.put("city", "New York");
 
-
+console.log("get('name'):", map.get("name")); // get('name'): John
+console.log("get('age'):", map.get("age")); // get('age'): 30
 
 map.put("name", "Jane"); // Update existing key
 
-// Iterate using the iterator
+// Iterate using the iterator (bucket order, not insertion order)
 for (const [key, val] of map) {
+    console.log(`${key}: ${val}`);
 }
 // Output:
-// name: Jane
 // city: New York
-
-// Test Case 1 : console.log("get('name'):", map.get("name")); // Expected: John
-// Test Case 2 : console.log("get('age'):", map.get("age")); // Expected: 30
+// name: Jane
+// age: 30
 
 // Time Complexity : O(1) average, O(n) worst-case per operation
 // Time Complexity Explanation : For bounded key length, put (amortized across O(n + B) doubling resizes at loadFactor 0.75), get, containsKey, and remove take O(1) average time and O(n) worst-case on full bucket collision; size/isEmpty are O(1), while keySet and Symbol.iterator scan all B buckets and n nodes in O(n + B).
 // Space Complexity : O(n + B)
 // Space Complexity Explanation : Allocates B = this.capacity slots in this.buckets and n linked-list Node objects across collision chains (O(n) when B scales with n; keySet returns an O(n) array of keys when called).
+</code></pre>
+                                    </div>
+                                </div>
+                                <h4 id="47-hashing-3-internal-implementation-problems-questions-2-solution-2" class="theory-subheading">2. Optimized Hash Map (Rehashing / Built-in Dict)<a class="headerlink" href="#47-hashing-3-internal-implementation-problems-questions-2-solution-2" title="Permanent link">#</a></h4>
+                                <div class="code-tabs">
+                                    <div class="tab-pane" data-lang="python">
+                                        <pre><code data-lang="python">
+# ======================================================================================
+# ALGORITHM EXPLANATION: BUILT-IN PYTHON DICT AS AN OPTIMIZED HASH MAP
+# ======================================================================================
+#
+# 1. Overview:
+# - Unlike manual separate-chaining implementations, Python's built-in `dict` is a
+#   highly optimized C-level hash table (using compact open addressing with pseudo-random
+#   probing and automatic dynamic resizing).
+# - It provides insertion, lookup, membership testing, and deletion in amortized O(1)
+#   time while preserving insertion order (guaranteed since Python 3.7+).
+#
+# 2. Key Operations &amp; Idiomatic Equivalents to a Custom HashMap:
+# - Initialization:
+#   my_map = {}                  # Empty dictionary (or dict())
+# - PUT (Insert / Update) — O(1) amortized:
+#   my_map[key] = val            # Inserts new key or updates existing key's value
+# - GET (Retrieve safely) — O(1) average:
+#   val = my_map.get(key, default)  # Returns value if present, else `default` (None if omitted)
+#   # Note: `my_map[key]` raises KeyError if missing; `.get()` avoids exceptions.
+# - CONTAINS (Membership check) — O(1) average:
+#   key in my_map                # Returns True if `key` exists, False otherwise
+# - REMOVE (Delete) — O(1) average:
+#   del my_map[key]              # Removes `key` (raises KeyError if missing)
+#   val = my_map.pop(key, None)  # Safely removes `key` and returns its value (or default)
+# - KEY SET / SIZE / ITERATION:
+#   list(my_map.keys())          # O(n) list of all keys (or iterate directly over `my_map`)
+#   len(my_map)                  # O(1) number of stored key-value pairs
+#   not my_map                   # O(1) check whether the map is empty
+#   for key, val in my_map.items(): ...  # O(n) iteration over (key, value) pairs
+#
+# 3. Dynamic Resizing (Rehashing) Under the Hood:
+# - CPython's `dict` tracks its load factor automatically and resizes when the table
+#   reaches roughly 2/3 full, keeping probe sequences short and operations O(1) amortized.
+# - Keys must be hashable (immutable types like `int`, `str`, `tuple` of hashables) so
+#   their `hash(key)` remains constant while stored in the table.
+#
+# 4. Key Equality (Common Pitfall):
+# - Keys match by value (`==` plus an equal hash), so 1 and "1" are different keys, but
+#   1, 1.0 and True are all the same key.
+# - Tuples match by value, so (row, col) works directly as a key for grid coordinates.
+#   Lists are mutable and unhashable: using one as a key raises TypeError.
+#
+# 5. dict vs defaultdict / Counter (from `collections`):
+# - Prefer a plain dict by default. Use defaultdict(list) or defaultdict(int) when each
+#   missing key needs a starting value, and Counter(items) when counting frequencies.
+#
+# ======================================================================================
+
+# In Python, the standard dict is already an optimized hash map:
+my_map = {}
+
+my_map["name"] = "John"
+my_map["age"] = 30
+my_map["city"] = "New York"
+
+print(my_map.get("name"))  # John
+print(my_map.get("country"))  # None
+print(my_map.get("country", "N/A"))  # N/A
+print("city" in my_map)  # True
+print(len(my_map))  # 3
+
+my_map["name"] = "Jane"  # Update existing key (keeps its original position)
+print(my_map.pop("age", None))  # 30 (removes the key and returns its value)
+print(list(my_map.keys()))  # ['name', 'city']
+
+for key, val in my_map.items():
+    print(f"{key} -&gt; {val}")  # name -&gt; Jane, then city -&gt; New York
+
+# Tuples are compared by value, so they work directly as coordinate keys
+grid = {}
+grid[(1, 2)] = "tuple key"
+print(grid.get((1, 2)))  # tuple key
+# grid[[1, 2]] = "list key"  # TypeError: unhashable type: 'list'
+
+# Time Complexity: O(1) average/amortized lookup/insert/delete, O(N) iteration/keys - CPython dict open addressing runs insert/update, get, in, and del/pop in O(1) average/amortized time (O(N) worst-case collisions or resize) and len() in O(1), while keys()/items() iteration takes O(N).
+# Space Complexity: O(N) - CPython's compact dictionary stores N key-value entries alongside a sparse hash-index table proportional to N.
+</code></pre>
+                                    </div>
+                                    <div class="tab-pane" data-lang="javascript">
+                                        <pre><code data-lang="javascript">
+/*
+ * ======================================================================================
+ * ALGORITHM EXPLANATION: BUILT-IN JAVASCRIPT MAP AS AN OPTIMIZED HASH MAP
+ * ======================================================================================
+ *
+ * 1. Overview:
+ * - Unlike manual separate-chaining implementations, JavaScript's built-in `Map` is a
+ *   highly optimized hash table implemented inside the engine. V8 (Chrome / Node.js)
+ *   uses chaining internally, whereas Python's `dict` uses open addressing.
+ * - It provides insertion, lookup, membership testing, and deletion in O(1) average
+ *   time while preserving insertion order (guaranteed since ES2015 / ES6).
+ *
+ * 2. Key Operations &amp; Idiomatic Equivalents to a Custom HashMap:
+ * - Initialization:
+ *   const myMap = new Map();         // Empty map (or new Map([[key, val], ...]))
+ * - PUT (Insert / Update) — O(1) amortized:
+ *   myMap.set(key, val);             // Inserts new key or updates existing key's value
+ * - GET (Retrieve safely) — O(1) average:
+ *   myMap.get(key);                  // Returns value if present, else undefined (never throws)
+ *   myMap.get(key) ?? defaultVal;    // Falls back when the result is undefined or null
+ * - CONTAINS (Membership check) — O(1) average:
+ *   myMap.has(key);                  // Returns true if `key` exists, false otherwise
+ * - REMOVE (Delete) — O(1) average:
+ *   myMap.delete(key);               // Returns true if `key` was removed, false if missing
+ * - KEY SET / SIZE / ITERATION:
+ *   [...myMap.keys()];               // O(n) array of all keys
+ *   myMap.size;                      // O(1) number of stored pairs (a property, not a method)
+ *   myMap.size === 0;                // O(1) check whether the map is empty
+ *   for (const [key, val] of myMap) { ... }  // O(n) iteration over [key, value] pairs
+ *
+ * 3. Dynamic Resizing (Rehashing) Under the Hood:
+ * - The engine grows and rehashes the table automatically as entries are added, keeping
+ *   chains short and operations O(1) amortized.
+ * - The spec only requires average access time to be sublinear; engines meet this with
+ *   hash tables, which is why O(1) average is the accepted complexity.
+ *
+ * 4. Key Equality (Common Pitfall):
+ * - Any value can be a key. Primitives match by value, but 1 and "1" are different keys.
+ * - Objects and arrays match by reference, so an equal-looking array is a different key.
+ *   For grid coordinates, use a string key such as `${row},${col}`.
+ *
+ * 5. Map vs Plain Object `{}`:
+ * - Prefer Map: a plain object converts number keys to strings, moves integer-like keys
+ *   to the front instead of keeping insertion order, and has no `size` property.
+ *
+ * ======================================================================================
+ */
+
+// In JavaScript, the standard Map is already an optimized hash map:
+const myMap = new Map();
+
+myMap.set("name", "John");
+myMap.set("age", 30);
+myMap.set("city", "New York");
+
+console.log(myMap.get("name")); // John
+console.log(myMap.get("country")); // undefined
+console.log(myMap.get("country") ?? "N/A"); // N/A
+console.log(myMap.has("city")); // true
+console.log(myMap.size); // 3
+
+myMap.set("name", "Jane"); // Update existing key (keeps its original position)
+console.log(myMap.delete("age")); // true
+console.log([...myMap.keys()]); // [ 'name', 'city' ]
+
+for (const [key, val] of myMap) {
+    console.log(`${key} -&gt; ${val}`); // name -&gt; Jane, then city -&gt; New York
+}
+
+// Arrays are compared by reference, so use a string key for coordinates
+const grid = new Map();
+grid.set([1, 2], "array key");
+console.log(grid.get([1, 2])); // undefined
+grid.set("1,2", "string key");
+console.log(grid.get("1,2")); // string key
+
+// Time Complexity: O(1) average/amortized set/get/has/delete, O(N) iteration/keys - the engine's hash table runs set, get, has, and delete in O(1) average/amortized time (O(N) worst-case collisions or resize) and size in O(1), while keys()/entries() iteration takes O(N).
+// Space Complexity: O(N) - Map stores N key-value entries plus a bucket table proportional to N.
 </code></pre>
                                     </div>
                                 </div>
