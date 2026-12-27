@@ -29,6 +29,12 @@ Fast-track Scaler DSA curriculum covering 56 topics across 5 units: time complex
 
 [Start learning →](dsa-my-advanced-course.html)
 
+### Coding Patterns Course
+
+19 interview patterns and 101 problems across Basic & Advanced — two pointers, hash maps, sliding windows, binary search, stacks, heaps, intervals, trees, tries, graphs, backtracking, DP, greedy, bits and math, plus a problem-solving toolkit, in JavaScript and Python.
+
+[Start learning →](dsa-coding-patterns-course.html)
+
 ### Recursion Course
 
 44 topics (139 questions, 188 animations) — covering call stacks, Leap of Faith, trees, backtracking, N-Queens, graph DFS, Master Theorem, memoization-to-DP, trampolines, and playbooks.

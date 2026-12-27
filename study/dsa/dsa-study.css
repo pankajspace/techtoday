@@ -175,6 +175,21 @@ body.is-dsa180 .study>h1:first-child::before {
     content: "DSA 180 course";
 }
 
+body.is-patterns .study>h1:first-child::before {
+    content: "Coding patterns course";
+}
+
+/* links from the problem index stop below the sticky header */
+body.is-patterns .worked {
+    scroll-margin-top: 72px;
+}
+
+@media (max-width: 960px) {
+    body.is-patterns .worked {
+        scroll-margin-top: 122px;
+    }
+}
+
 /* level of a question: Basic, Core or Pro */
 .q-tag {
     display: inline-block;

@@ -1,8 +1,8 @@
 /* ==========================================================================
    TechToday - DSA A2Z Course Code Walkthroughs
    Plays recorded runs of the published solutions: the current line on one
-   side, the live data on the other. The recordings live in dsa-a2z-steps/ and
-   are loaded when a walkthrough is opened for the first time.
+   side, the live data on the other. The recordings live in dsa-a2z-steps/ (or in
+   the folder named by <body data-walk-steps>) and are loaded when a walkthrough is opened for the first time.
    Loaded before dsa-study.js, which supplies the render helpers.
    ========================================================================== */
 
@@ -231,7 +231,10 @@ window.DSA_VIZ_PLUGINS.push((api) => {
                 if (vals.length > 14) break;
             }
             if (end) { arrows[vals.length - 1] = ""; tags[vals.length] = "back to"; vals.push(end); marks[vals.length - 1] = "c"; }
-            rows.push(K.list(vals, marks, tags, arrows));
+            // a list that hangs below a node of another list says which one
+            const up = Object.keys(h).find((p) => h[p][1].child?.R === Number(i));
+            const row = K.list(vals, marks, tags, arrows);
+            rows.push(up ? K.row(esc(`child of ${objText({ R: up }, h)}`), row) : row);
         };
         all.filter((i) => !into.has(i)).forEach(walk);
         all.filter((i) => !seen.has(i)).forEach((i) => { if (!seen.has(i)) walk(i); });
@@ -386,7 +389,7 @@ window.DSA_VIZ_PLUGINS.push((api) => {
     const load = (topic) => (loading[topic] ??= new Promise((res, rej) => {
         if (window.A2Z_STEPS?.[topic]) return res(window.A2Z_STEPS[topic]);
         const s = document.createElement("script");
-        s.src = `dsa-a2z-steps/${String(topic).padStart(2, "0")}.js`;
+        s.src = `${document.body.dataset.walkSteps || "dsa-a2z-steps"}/${String(topic).padStart(2, "0")}.js`;
         s.onload = () => res(window.A2Z_STEPS[topic]);
         s.onerror = () => { delete loading[topic]; rej(new Error("not loaded")); };
         document.head.append(s);
