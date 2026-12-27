@@ -176,7 +176,7 @@ body.is-dsa180 .study>h1:first-child::before {
 }
 
 body.is-patterns .study>h1:first-child::before {
-    content: "Coding patterns course";
+    content: "DSA 101 course";
 }
 
 /* links from the problem index stop below the sticky header */

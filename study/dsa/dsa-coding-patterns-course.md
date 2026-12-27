@@ -1,6 +1,6 @@
 <!--
 Source: dsa-coding-patterns-course.html
-Title: Coding Patterns Course | TechToday
+Title: DSA 101 Course | TechToday
 Description: 19 coding interview patterns with 101 worked problems: two pointers, hash maps, linked lists, fast and slow pointers, sliding windows, binary search, stacks, heaps, intervals, prefix sums, trees, tries, graphs, backtracking, dynamic programming, greedy, sorting, bit manipulation, math and geometry, each with animated JavaScript and Python solutions.
 Theme-color: #0b0d10
 Stylesheets: dsa-study.css, ../../site-header.css
@@ -8,14 +8,14 @@ Scripts: dsa-a2z-walk.js, dsa-coding-patterns-diagrams.js, dsa-study.js
 Body-class: is-all is-a2z is-patterns
 Back-href: dsa-courses.html
 Back-label: DSA Courses
-Footer: Coding Patterns Course
+Footer: DSA 101 Course
 -->
 
 Navigation: [TechToday](../../index.html) · [← DSA Courses](dsa-courses.html)
 
 <a id="dsa-coding-patterns-course"></a>
 
-# Coding Patterns
+# DSA 101
 
 Work through 19 interview patterns and 101 problems. Start with **Basic** for the patterns on arrays, strings, lists, stacks and heaps, then continue to **Advanced** for trees, graphs, backtracking, dynamic programming and the problem-solving toolkit. Every solution comes in JavaScript and Python, and every animation replays a real run of that code line by line.
 

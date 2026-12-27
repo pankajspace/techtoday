@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Coding Patterns Course - whiteboard SVG diagrams
+   DSA 101 Course - whiteboard SVG diagrams
    Fills every <div class="cs-diagram" data-cs-diagram="key"></div>.
    Same visual language as dsa-my-diagrams.js. No dependencies.
    ========================================================================== */
