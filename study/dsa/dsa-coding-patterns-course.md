@@ -17,13 +17,11 @@ Navigation: [TechToday](../../index.html) · [← DSA Courses](dsa-courses.html)
 
 # DSA 108
 
-Work through 20 interview patterns and 108 problems. Start with **Basic** for the patterns on arrays, strings, recursion, lists, stacks and heaps, then continue to **Advanced** for trees, graphs, backtracking, dynamic programming and the problem-solving toolkit. Every solution comes in JavaScript and Python, and every animation replays a real run of that code line by line.
+Work through 20 interview patterns and 108 problems, one pattern per topic. The topics build on each other, so follow them in order. After topic 11 you can already solve most questions on arrays, strings and lists; topics 12 to 20 add trees, graphs, backtracking, dynamic programming and more, and the last six help you to review and to solve new problems. Every solution comes in JavaScript and Python, and every animation replays a real run of that code line by line.
 
 <a id="table-of-contents"></a>
 
 ## Table of Contents
-
-**Basic**
 
 1. [Two Pointers](#1-two-pointers)
 2. [Hash Maps and Sets](#2-hash-maps-and-sets)
@@ -36,38 +34,21 @@ Work through 20 interview patterns and 108 problems. Start with **Basic** for th
 9. [Heaps](#9-heaps)
 10. [Intervals](#10-intervals)
 11. [Prefix Sums](#11-prefix-sums)
-12. [Basic Recap](#12-basic-recap)
-
-**Advanced**
-
-13. [Trees](#13-trees)
-14. [Tries](#14-tries)
-15. [Graphs](#15-graphs)
-16. [Backtracking](#16-backtracking)
-17. [Dynamic Programming](#17-dynamic-programming)
-18. [Greedy](#18-greedy)
-19. [Sort and Search](#19-sort-and-search)
-20. [Bit Manipulation](#20-bit-manipulation)
-21. [Math and Geometry](#21-math-and-geometry)
+12. [Trees](#12-trees)
+13. [Tries](#13-tries)
+14. [Graphs](#14-graphs)
+15. [Backtracking](#15-backtracking)
+16. [Dynamic Programming](#16-dynamic-programming)
+17. [Greedy](#17-greedy)
+18. [Sort and Search](#18-sort-and-search)
+19. [Bit Manipulation](#19-bit-manipulation)
+20. [Math and Geometry](#20-math-and-geometry)
+21. [Recap of All Patterns](#21-recap-of-all-patterns)
 22. [How to Approach a New Problem](#22-how-to-approach-a-new-problem)
 23. [Mental Models and Visualisation Guide](#23-mental-models-and-visualisation-guide)
 24. [Tips, Heuristics and Common Pitfalls](#24-tips-heuristics-and-common-pitfalls)
 25. [Cheat Sheet](#25-cheat-sheet)
 26. [Where to Go Next](#26-where-to-go-next)
-
----
-
-<a id="basic"></a>
-
-## Basic
-
-The eleven patterns to start with: arrays, strings, recursion, linked lists, stacks, heaps and intervals. After Basic you can turn most nested-loop solutions into a single pass and explain why that is correct.
-
-<a id="unit-1"></a>
-
-## Unit 1 — Pointers and Lookups
-
-Remove an inner loop by moving two positions wisely, or by remembering what you have already seen.
 
 ---
 
@@ -200,7 +181,7 @@ Then follow the same recipe each time:
 
 > **Warning**
 >
-> If the question asks for the original **indexes** and the array is not sorted, do not sort first. Use a hash map instead (Chapter 2).
+> If the question asks for the original **indexes** and the array is not sorted, do not sort first. Use a hash map instead (Topic 2).
 
 ### Questions
 
@@ -1358,7 +1339,7 @@ nums = [2, 7],           target = 4   -> []         2 + 2 would use index 0 twic
 
 **How to think about it**
 
-1. The slow way tests all pairs, as in "Pair Sum - Sorted" of Chapter 1. That costs `O(N^2)`.
+1. The slow way tests all pairs, as in "Pair Sum - Sorted" of Topic 1. That costs `O(N^2)`.
 2. The fast solution of that chapter needs sorted values. You could sort first, but that costs `O(N log N)` and mixes up the indexes that you must return.
 3. Look at the equation `x + y = target`. It has two unknowns, but once you hold `x`, the other one is fixed: `y = target - x`. Call it the **complement** of `x`. So you are not looking for a pair. You are looking for **one known value**.
 4. A linear search for this value costs `O(N)` for each `x`, which is `O(N^2)` again. The search is the slow part, so replace it by a hash map.
@@ -1411,7 +1392,7 @@ print(pair_sum_unsorted([2, 7], 4))  # []
 
 ##### 2. Sort, then converge **T(N log N), S(N)**
 
-Sort the **indexes** by the value they point to, so that nothing is lost. Then run the two pointers of Chapter 1. This is a real improvement and a good second answer, but the sorting costs more than the search itself.
+Sort the **indexes** by the value they point to, so that nothing is lost. Then run the two pointers of Topic 1. This is a real improvement and a good second answer, but the sorting costs more than the search itself.
 
 ```javascript
 // Approach: Sort, then converge
@@ -2563,14 +2544,6 @@ print(geometric_triplets([1, -2, 4, -8], -2))  # 2
 
 ---
 
-<a id="unit-2"></a>
-
-## Unit 2 — Recursion, Linked Lists and Windows
-
-Solve one step and trust the rest, rewire nodes safely, move at two speeds, and slide a range over a sequence.
-
----
-
 <a id="3-recursion"></a>
 
 ## 3. Recursion
@@ -2716,7 +2689,7 @@ Look at **how many** smaller calls one call makes, and **how much** smaller they
 3. **Branching**: two or more calls. The calls form a tree, and it can grow very fast. Q3 follows a single path in such a tree, Q4 walks through all of it.
 4. **Following nested data**: the data contains smaller data of the same kind: a list inside a list (Q2), brackets inside brackets (Q5). The recursion has exactly the shape of the data.
 5. **Building by choices**: each call makes one decision and passes the unfinished solution on (Q6).
-6. **Splitting**: cut the input at some point, solve **both** parts, combine the results. Q7 tries every cut. Merge sort cuts only in the middle (Chapter 19).
+6. **Splitting**: cut the input at some point, solve **both** parts, combine the results. Q7 tries every cut. Merge sort cuts only in the middle (Topic 18).
 
 > **Diagram:** `re-shapes` — Count the Calls and You Know the Cost. For N = 8: linear makes 8 calls, halving makes 3, two calls on half the size make about 15, two calls on N - 1 make about 255.
 
@@ -2737,7 +2710,7 @@ Look at **how many** smaller calls one call makes, and **how much** smaller they
 
 > **Key idea**
 >
-> If different branches of the tree ask for the **same** smaller problem, store each answer the first time. This is **memoisation**, and it can turn `2^N` calls into `N`. It is the bridge from recursion to dynamic programming (Chapter 17). Q7 uses it.
+> If different branches of the tree ask for the **same** smaller problem, store each answer the first time. This is **memoisation**, and it can turn `2^N` calls into `N`. It is the bridge from recursion to dynamic programming (Topic 16). Q7 uses it.
 
 <a id="3-recursion-when-to-use-it-and-how-to-approach-the-problem"></a>
 
@@ -3704,7 +3677,7 @@ print(decode_string("2[a]3[b]"))  # aabbb
 
 > **Tip**
 >
-> This little reader is a real **parser**: one function for each kind of nested part, and one shared position. The same structure reads JSON, formulas with brackets (Chapter 8, Evaluate Expression) and programming languages.
+> This little reader is a real **parser**: one function for each kind of nested part, and one shared position. The same structure reads JSON, formulas with brackets (Topic 8, Evaluate Expression) and programming languages.
 
 > **Interactive animation:** `code 03-q5`
 
@@ -3798,7 +3771,7 @@ print(*generate_parentheses(3))  # ((())) (()()) (())() ()(()) ()()()
 
 **The cost.** The number of results is a well-known sequence, the **Catalan numbers**: 1, 2, 5, 14, 42, … They grow like `4^n / (n × √n)`. The recursion makes fewer than 6 calls per result, because no path is wasted, and creating a text costs up to `2n`. Together that is `O(4^n / √n)`. It is still exponential, but it cannot be much better: the output itself is that large.
 
-No undo step is needed here. Each call gets a **new** text, `text + "("`, and the old one is unchanged. Chapter 16 (Backtracking) shows the other way: one shared list, and every change is taken back.
+No undo step is needed here. Each call gets a **new** text, `text + "("`, and the old one is unchanged. Topic 15 (Backtracking) shows the other way: one shared list, and every change is taken back.
 
 ```javascript
 // Approach: Add only what is allowed
@@ -4108,7 +4081,7 @@ print(len(ways_to_compute("1+2+3+4+5+6+7+8+9")))  # 1430
 
 > **Interview**
 >
-> "Which operation is the **last** one?" is worth remembering. The same question solves the best order for multiplying a chain of matrices, bursting balloons, and the cheapest order of cutting a stick. All of them split a range at one point and solve both sides. With one value per range, this is called **interval DP** (Chapter 17).
+> "Which operation is the **last** one?" is worth remembering. The same question solves the best order for multiplying a chain of matrices, bursting balloons, and the cheapest order of cutting a stick. All of them split a range at one point and solve both sides. With one value per range, this is called **interval DP** (Topic 16).
 
 > **Interactive animation:** `code 03-q7`
 
@@ -4266,7 +4239,7 @@ The recipe:
 2. **List the nodes you must hold** at the moment of each change. Whatever you still need after an overwrite must be in a variable **before** it.
 3. **Choose the order**: save, redirect, advance.
 4. **Ask whether the head can change.** If yes, use a dummy node.
-5. **Need a position relative to the end?** Use two pointers with a fixed distance, or a slow and a fast pointer for the middle (Chapter 5).
+5. **Need a position relative to the end?** Use two pointers with a fixed distance, or a slow and a fast pointer for the middle (Topic 5).
 6. **Trace the small cases**: empty list, one node, two nodes, and a change at the head and at the last node.
 
 Two loop conditions appear again and again. `while (curr)` visits every node and ends on `null`. `while (curr.next)` stops **on** the last node, which you want when you need to attach something there; it requires a list that is not empty.
@@ -5664,7 +5637,7 @@ You get a singly linked list. Return whether its values read the same from front
 
 **How to think about it**
 
-1. In an array you would let two pointers walk inward from both ends (Chapter 1). A singly linked list has no way back, so the right pointer cannot move left. That is the whole problem.
+1. In an array you would let two pointers walk inward from both ends (Topic 1). A singly linked list has no way back, so the right pointer cannot move left. That is the whole problem.
 2. Copying the values into an array solves it with `O(N)` extra space. So does making a reversed copy of the list and comparing the two.
 3. Can you **reverse the list itself**, without a copy? If you reverse all of it, the original order is gone and there is nothing left to compare with.
 4. But you do not need the whole list twice. A palindrome only says that the **first half** equals the **reversed second half**. So reverse only the second half. The first half stays as it is, and now you can walk through both halves at the same time.
@@ -5755,7 +5728,7 @@ print(is_palindrome_list(to_list([5, 8, 5, 8])))  # False
 
 ##### 2. Reverse the second half **T(N), S(1)**
 
-1. **Find the middle.** `slow` moves one node at a time, `fast` moves two. When `fast` reaches the end, `slow` has gone half as far and stands on the middle. With an even length it stands on the **second** of the two middle nodes. Chapter 5 explains this in detail (Linked List Midpoint).
+1. **Find the middle.** `slow` moves one node at a time, `fast` moves two. When `fast` reaches the end, `slow` has gone half as far and stands on the middle. With an even length it stands on the **second** of the two middle nodes. Topic 5 explains this in detail (Linked List Midpoint).
 2. **Reverse from the middle.** The old last node is now the head of that half.
 3. **Compare** node by node until the second half is finished. A single different pair means `false`.
 
@@ -6335,7 +6308,7 @@ print(to_array(flatten_list(build([[1, [3, 4]], [2, [5]]]))))  # [1, 2, 3, 4, 5]
 - **Replaces** `a visited set, or a second pass` <!-- ok -->
 - **Needs** `a "next" step from every element` <!-- ok -->
 
-This is a special form of two pointers (Chapter 1). Both pointers start at the same place and go the same way, but at **different speeds**. What you learn does not come from the values they stand on. It comes from **where the two are relative to each other**.
+This is a special form of two pointers (Topic 1). Both pointers start at the same place and go the same way, but at **different speeds**. What you learn does not come from the values they stand on. It comes from **where the two are relative to each other**.
 
 1. **The slow pointer** normally takes one step per round: `slow = slow.next`.
 2. **The fast pointer** normally takes two steps per round: `fast = fast.next.next`.
@@ -7184,7 +7157,7 @@ print(happy_number(999999999))  # False
 - **Replaces** `O(N^2) or slower loops over all ranges` <!-- bad -->
 - **Finds** `a contiguous part of an array or string` <!-- ok -->
 
-A **window** is a contiguous part of a sequence: a subarray or a substring. Two pointers mark its ends, `left` and `right`, and both ends belong to the window. The window travels through the sequence in **one direction only** while you look for a part that meets a requirement. So this is a special form of the two pointers of Chapter 1: the pointers do not matter one by one, but as the borders of a range.
+A **window** is a contiguous part of a sequence: a subarray or a substring. Two pointers mark its ends, `left` and `right`, and both ends belong to the window. The window travels through the sequence in **one direction only** while you look for a part that meets a requirement. So this is a special form of the two pointers of Topic 1: the pointers do not matter one by one, but as the borders of a range.
 
 1. **The slow way** is to choose every start and every end with nested loops. A sequence of length `N` has `N × (N + 1) / 2` contiguous parts, so you spend at least `O(N^2)`, and more if you also scan each part.
 2. **The waste** is that neighbouring parts are nearly equal. The part from 2 to 6 and the part from 3 to 6 differ in one element, but the nested loops examine the second one from zero.
@@ -7344,7 +7317,7 @@ A dynamic window throws starts away for ever. That is only right if the conditio
 
 1. **Adding an element can only make things worse, and removing one can only make things better** (for "longest" problems). "Sum at most 8" with positive numbers, "no duplicate" and "at most 2 replacements" are like this.
 2. With **negative numbers** the sum loses this property. In `[5, 4, -3]` with limit 6, the window `5, 4` is too large, so 5 is dropped. But the whole array has the sum 6 and was valid. The window never sees it again.
-3. In that case use prefix sums (Chapter 11) instead.
+3. In that case use prefix sums (Topic 11) instead.
 
 > **Diagram:** `sw-safe` — Dropping the Left Element Must Never Lose an Answer. Positive numbers: once 5 + 4 = 9 is over 6, every longer part from 5 is too. With -3 behind it, 5 + 4 - 3 = 6 is valid and lost.
 
@@ -8025,14 +7998,6 @@ print(longest_uniform("edcbbab", 1))  # 4
 > Approach 3 is short, but the old value of `highest` looks like a mistake to anyone who reads it. Explain it before you are asked: "it may be too high after a slide, but the window only grows when a real count beats it". If you are not sure of the argument, write approach 2. For 26 letters it is linear too.
 
 > **Interactive animation:** `code 06-q3`
-
----
-
-<a id="unit-3"></a>
-
-## Unit 3 — Searching, Stacks and Heaps
-
-Halve the search space, keep the most recent or the most important item on top.
 
 ---
 
@@ -9480,7 +9445,7 @@ index 1:  5/12  about 42%       index 3:  4/12  about 33%
 4. What remains is a lookup: **to which segment does a number belong?**
    1. You could store the index for each of the 12 numbers in a hash map or an array. The lookup is instant, but the memory grows with the **sum** of the weights. With weights in the millions this is impossible.
    2. Better: store only where each segment **ends**. The next segment begins directly behind it, so the ends describe everything. That is one number per index.
-5. The end of a segment is the length of all segments before it plus its own length. So the ends are the running totals of the weights, called **prefix sums**: `[2, 7, 8, 12]`. (Chapter 11 covers them in detail.)
+5. The end of a segment is the length of all segments before it plus its own length. So the ends are the running totals of the weights, called **prefix sums**: `[2, 7, 8, 12]`. (Topic 11 covers them in detail.)
 6. Take the number 6. Its segment cannot end before 6. It ends at 6 or later, and the nearest end at or after it is the right one, because the ends behind that one belong to other segments. So you look for **the first prefix sum that is not smaller than the number**. Here this is 7, at index 1.
 7. Weights are positive, so the prefix sums are sorted. "The first value at least as large as the target" is a lower bound, the same search as in Q1.
 
@@ -12654,14 +12619,6 @@ print(sort_k_sorted([1, 4, 8], 1))  # [1, 4, 8]
 
 ---
 
-<a id="unit-4"></a>
-
-## Unit 4 — Ranges
-
-Sort and sweep intervals, answer range questions from prefix sums, and look back at the whole level.
-
----
-
 <a id="10-intervals"></a>
 
 ## 10. Intervals
@@ -13413,7 +13370,7 @@ print(largest_overlap([[1, 9], [2, 8], [3, 4], [5, 6]]))  # 3
 
 > **Interview**
 >
-> The same problem is often called "How many meeting rooms are needed?". A common second solution keeps the end times of the running meetings in a **min-heap** (Chapter 9): for each meeting in the order of the starts, remove all ends that are not later than its start, add its own end, and record the size of the heap. That is also `O(N log N)`, and it additionally tells you **which** room becomes free.
+> The same problem is often called "How many meeting rooms are needed?". A common second solution keeps the end times of the running meetings in a **min-heap** (Topic 9): for each meeting in the order of the starts, remove all ends that are not later than its start, add its own end, and record the size of the heap. That is also `O(N log N)`, and it additionally tells you **which** room becomes free.
 
 > **Interactive animation:** `code 10-q3`
 
@@ -13787,7 +13744,7 @@ nums = [2, 1, -1, 1, 3], k = 3   -> 4
 3. The leading 0 matters. Subarrays that start at index 0 have nothing in front of them. Their condition would be `prefix value = k`, which is the same as `prefix value - 0 = k`. With the 0 in the list, this is an ordinary pair and needs no special treatment.
 4. Trying all pairs is `O(N^2)`. Better than before, but it treats **both** values as unknown.
 5. Only one of them is unknown. When you stand at the later value `sum`, the earlier one must be exactly `sum - k`. So the only question is: **how often has `sum - k` appeared before?**
-6. "Have I seen this value before?" is the job of a **hash map**, as for the unsorted pair sum in Chapter 2. The map stores each prefix value together with **how often** it occurred. A set is not enough: with zeros or negative numbers the same prefix value can occur several times, and each occurrence is the start of a different subarray.
+6. "Have I seen this value before?" is the job of a **hash map**, as for the unsorted pair sum in Topic 2. The map stores each prefix value together with **how often** it occurred. A set is not enough: with zeros or negative numbers the same prefix value can occur several times, and each occurrence is the start of a different subarray.
 7. The map replaces the prefix array completely. One running `sum` is enough.
 
 > **Diagram:** `ps-ksum-levels` — Count the Pairs That Are k Apart. The prefix values of [2, 1, -1, 1, 3] are 0, 2, 3, 2, 3, 6. With k = 3 the pairs are 0 and the first 3, 0 and the second 3, the first 3 and 6, the second 3 and 6.
@@ -14239,94 +14196,9 @@ print(product_except_self([-1, 2, -3]))  # [-6, 3, -2]
 
 ---
 
-<a id="12-basic-recap"></a>
+<a id="12-trees"></a>
 
-## 12. Basic Recap
-
-### Theory
-
-Eleven patterns, one page. Read each line, say the reason behind it aloud, and go back to the chapter if the reason does not come.
-
-<a id="12-basic-recap-the-eleven-patterns-in-one-line-each"></a>
-
-#### The eleven patterns in one line each
-
-1. **[Two pointers](#1-two-pointers)**: when each move changes the result in a known direction, one comparison rules out a whole element.
-2. **[Hash maps and sets](#2-hash-maps-and-sets)**: when the inner loop only asks "have I seen this?", store what you have seen and ask in `O(1)`.
-3. **[Recursion](#3-recursion)**: solve one step yourself, and trust the same function with the smaller rest.
-4. **[Linked lists](#4-linked-lists)**: a change is a change of arrows. Save the next node before you overwrite the arrow to it.
-5. **[Fast and slow pointers](#5-fast-and-slow-pointers)**: two speeds turn position questions (middle, cycle) into "where is slow when fast stops?".
-6. **[Sliding windows](#6-sliding-windows)**: when neighbouring ranges overlap, update the answer for what enters and what leaves instead of starting again.
-7. **[Binary search](#7-binary-search)**: when a yes/no question flips exactly once over an ordered range, halve the range.
-8. **[Stacks](#8-stacks)**: when the most recent open item must be handled first, keep it on top.
-9. **[Heaps](#9-heaps)**: when you need the smallest or largest again and again while data changes, do not sort again, keep a heap.
-10. **[Intervals](#10-intervals)**: sort by start, and each interval only has to be compared with the one before it.
-11. **[Prefix sums](#11-prefix-sums)**: a range is the difference of two prefixes.
-
-> **Diagram:** `rc-map` — Eleven Patterns, Four Ways to Save Work. Skip work that cannot matter: two pointers, binary search, fast and slow. Remember work already done: hash map, prefix sums, sliding window. Keep data in a useful order: stack, heap, intervals, linked list. Hand on the rest: recursion.
-
-<a id="12-basic-recap-what-they-have-in-common"></a>
-
-#### What they have in common
-
-1. Every one of them starts from a slow solution that **repeats** something: the same search, the same sum, the same comparison.
-2. The pattern is chosen by naming that repeated work. "I search the rest of the array for a partner" → hash map. "I add up the same range again" → prefix sums or a window.
-3. Each has an **invariant**, one sentence that is true after every step. If you can state it, the code is nearly written and the edge cases are visible.
-4. Most trade memory for time. Two pointers and binary search are the exceptions: they need no memory, but they need order.
-
-> **Diagram:** `rc-tradeoff` — One Problem, Three Prices: Pair With a Given Sum. Nested loops: N^2 time, no memory. Hash map: N time, N memory. Two pointers on a sorted array: N time, no memory.
-
-<a id="12-basic-recap-costs-worth-knowing-by-heart"></a>
-
-#### Costs worth knowing by heart
-
-1. **Hash map or set**: insert, find, delete in `O(1)` on average, `O(N)` in the worst case.
-2. **Linked list**: insert or delete in `O(1)` at a known node, `O(N)` to reach position `k`.
-3. **Stack and queue**: push, pop and peek in `O(1)`. In JavaScript, `array.shift()` is **not** `O(1)`; use an index that moves forward.
-4. **Heap**: look at the top in `O(1)`, insert and remove in `O(log N)`, build from `N` items in `O(N)`.
-5. **Sorting**: `O(N log N)`. Often the hidden price of two pointers and intervals.
-6. **Binary search**: `O(log N)`. One million items need about 20 steps.
-
-<a id="12-basic-recap-you-can-now"></a>
-
-#### You can now
-
-1. Replace a nested loop over pairs with a map, or with two pointers if the data is sorted.
-2. Reverse, split and join linked lists without losing nodes, and find their middle and their loops.
-3. Write a recursion from its promise, its base case and one step, and say what it costs.
-4. Solve "longest" and "count" questions on substrings with a window, and on subarray sums with a prefix map.
-5. Write binary search for the first and the last position without off-by-one errors, and use it on a range of possible answers.
-6. Recognise when a monotonic stack or deque gives the next larger element or the maximum of each window.
-7. Keep the top `K`, the median or a merged order with heaps.
-8. Merge, intersect and count intervals by sweeping from left to right.
-
-> **Tip**
->
-> Test yourself without the editor: take a question title from Basic, say the pattern, the invariant and the complexity in 30 seconds, and only then open the solution. Repeat after one day and after one week the ones that took longer.
-
-> **Key idea**
->
-> A pattern is not a piece of code to remember. It is an answer to one question: **which work am I doing more than once, and what lets me skip it?**
-
----
-
-<a id="advanced"></a>
-
-## Advanced
-
-Branching data and harder decisions: trees, tries, graphs, backtracking, dynamic programming, greedy choices, sorting, bits and math, followed by a toolkit for recognising and solving new problems.
-
-<a id="unit-5"></a>
-
-## Unit 5 — Trees and Tries
-
-Solve a problem for a node by combining the answers of its children, and share prefixes between words.
-
----
-
-<a id="13-trees"></a>
-
-## 13. Trees
+## 12. Trees
 
 ### Theory
 
@@ -14344,7 +14216,7 @@ In this chapter `N` is the number of nodes, `H` is the height, and `W` is the nu
 3. **Edges point down.** A node knows its children, but normally not its parent. To get information back up, you **return** it from a function.
 4. **The invariant that makes trees easy**: the left child and the right child are themselves roots of smaller trees. Whatever is true for the whole tree can be asked again for each part.
 
-<a id="13-trees-the-words-you-need"></a>
+<a id="12-trees-the-words-you-need"></a>
 
 #### The words you need
 
@@ -14364,7 +14236,7 @@ In this chapter `N` is the number of nodes, `H` is the height, and `W` is the nu
 >
 > Books disagree about height. Some count edges, so a single node has height 0. This chapter counts nodes, because then "no tree" is 0 and the recursive rule stays short: `height = 1 + max(left height, right height)`. In an interview, say which definition you use.
 
-<a id="13-trees-depth-first-search-dfs"></a>
+<a id="12-trees-depth-first-search-dfs"></a>
 
 #### Depth-first search (DFS)
 
@@ -14461,9 +14333,9 @@ print(three_orders(build([7, 3, 9, 1, 5, 8])))  # ['7 3 1 5 9 8', '1 3 5 7 8 9',
 # Space Complexity: O(H) for the open calls, plus the output
 ```
 
-> **Interactive animation:** `code 13-c1`
+> **Interactive animation:** `code 12-c1`
 
-<a id="13-trees-why-recursion-works-on-a-tree"></a>
+<a id="12-trees-why-recursion-works-on-a-tree"></a>
 
 #### Why recursion works on a tree
 
@@ -14475,7 +14347,7 @@ print(three_orders(build([7, 3, 9, 1, 5, 8])))  # ['7 3 1 5 9 8', '1 3 5 7 8 9',
 
 > **Diagram:** `tr-bubble` — Each Call Returns One Answer About Its Own Subtree. Heights in the tree 7 → (3 → 1, 5), (9 → 8): leaves return 1, nodes 3 and 9 return 2, and 7 returns 1 + max(2, 2) = 3.
 
-<a id="13-trees-breadth-first-search-bfs"></a>
+<a id="12-trees-breadth-first-search-bfs"></a>
 
 #### Breadth-first search (BFS)
 
@@ -14580,9 +14452,9 @@ print(levels(build([7, 3, 9, 1, 5, 8])))  # [[7], [3, 9], [1, 5, 8]]
 # Space Complexity: O(W) - the queue holds at most two neighbouring levels
 ```
 
-> **Interactive animation:** `code 13-c2`
+> **Interactive animation:** `code 12-c2`
 
-<a id="13-trees-what-the-traversals-cost"></a>
+<a id="12-trees-what-the-traversals-cost"></a>
 
 #### What the traversals cost
 
@@ -14599,7 +14471,7 @@ print(levels(build([7, 3, 9, 1, 5, 8])))  # [[7], [3, 9], [1, 5, 8]]
 >
 > In JavaScript `queue.shift()` may move all remaining elements one place forward. This is fine for interview-size inputs. For very large trees keep an index to the front instead (`const node = queue[head++]`), or collect the next level in a new array. In Python use `deque.popleft()`, never `list.pop(0)`.
 
-<a id="13-trees-when-to-use-it-and-how-to-approach-the-problem"></a>
+<a id="12-trees-when-to-use-it-and-how-to-approach-the-problem"></a>
 
 #### When to use it and how to approach the problem
 
@@ -14649,7 +14521,7 @@ This is a guide, not a law. Several of them can be solved with the other travers
 >
 > On paper, draw the tree and write next to each node, in a second colour, the **value its call returns**. Fill in the leaves first and work upwards. For BFS draw the queue as a row under the tree and put a bar `|` where each level ends.
 
-<a id="13-trees-where-it-is-used-file-systems"></a>
+<a id="12-trees-where-it-is-used-file-systems"></a>
 
 #### Where it is used: file systems
 
@@ -14669,7 +14541,7 @@ This is a guide, not a law. Several of them can be solved with the other travers
 
 ### Questions
 
-<a id="13-trees-q1"></a>
+<a id="12-trees-q1"></a>
 
 #### Q1. Invert Binary Tree
 
@@ -14694,7 +14566,7 @@ levels: [4, 9, 2, null, 6, 7, 3]   ->   [4, 2, 9, 3, 7, 6]
 
 > **Diagram:** `tr-invert` — Swap Whole Subtrees, Then Repeat Inside Each One. Tree 4 → (9 → right 6), (2 → 7, 3): swapping at 4 moves 9 together with its 6; the swaps at 2 and 9 finish the mirror.
 
-<a id="13-trees-q1-recursive-dfs"></a>
+<a id="12-trees-q1-recursive-dfs"></a>
 
 ##### 1. Recursive DFS **T(N), S(H)**
 
@@ -14804,7 +14676,7 @@ print(show(invert_tree(build([1, 2, None, 3]))))  # [1, None, 2, None, 3]
 # Space Complexity: O(H) - the call stack; O(N) if the tree is a chain
 ```
 
-<a id="13-trees-q1-iterative-dfs-with-your-own-stack"></a>
+<a id="12-trees-q1-iterative-dfs-with-your-own-stack"></a>
 
 ##### 2. Iterative DFS with your own stack **T(N), S(H)**
 
@@ -14947,9 +14819,9 @@ print(show(invert_tree(build([1, 2, None, 3]))))  # [1, None, 2, None, 3]
 >
 > Replace the stack by a queue and you have a BFS solution. It is just as correct, because the order of the swaps does not matter.
 
-> **Interactive animation:** `code 13-q1`
+> **Interactive animation:** `code 12-q1`
 
-<a id="13-trees-q2"></a>
+<a id="12-trees-q2"></a>
 
 #### Q2. Balanced Binary Tree Validation
 
@@ -14977,7 +14849,7 @@ A binary tree is **height-balanced** when at **every** node the heights of the l
 
 > **Diagram:** `tr-balanced` — One Unbalanced Node Is Enough, Even When the Root Looks Fine. In 6 → (4 → 2 → 1), (9 → 8, 10): node 4 has heights 2 and 0 and returns -1; node 6 would accept 3 and 2, but it receives -1.
 
-<a id="13-trees-q2-measure-the-heights-again-at-every-node"></a>
+<a id="12-trees-q2-measure-the-heights-again-at-every-node"></a>
 
 ##### 1. Measure the heights again at every node **T(N × H), S(H)**
 
@@ -15066,7 +14938,7 @@ print(is_balanced(build([6, 4, 9, 2, 5, 8, 10, 1])))  # True
 # Space Complexity: O(H) - the call stack
 ```
 
-<a id="13-trees-q2-one-pass-return-the-height-or-1"></a>
+<a id="12-trees-q2-one-pass-return-the-height-or-1"></a>
 
 ##### 2. One pass: return the height or -1 **T(N), S(H)**
 
@@ -15180,9 +15052,9 @@ print(is_balanced(build([1, 2, 2, 3, None, None, 3, 4, None, None, 4])))  # Fals
 >
 > You can also check the left result **before** you start the right call and return -1 at once. The worst case stays `O(N)`, but an unbalanced left side then saves the whole walk through the right side. Another version returns a pair `(balanced, height)`: more to write, but no number with a double meaning.
 
-> **Interactive animation:** `code 13-q2`
+> **Interactive animation:** `code 12-q2`
 
-<a id="13-trees-q3"></a>
+<a id="12-trees-q3"></a>
 
 #### Q3. Rightmost Nodes of a Binary Tree
 
@@ -15210,7 +15082,7 @@ Return the value of the last node on the right for each level of a binary tree, 
 
 > **Diagram:** `tr-rightmost` — The Right Branch Ends Early, but the Left Side Goes Deeper. Levels [8], [3, 5], [1, 6, 9], [2]: the last nodes are 8, 5, 9, 2, while the right branch alone gives only 8, 5, 9.
 
-<a id="13-trees-q3-level-order-traversal"></a>
+<a id="12-trees-q3-level-order-traversal"></a>
 
 ##### 1. Level-order traversal **T(N), S(N)**
 
@@ -15321,7 +15193,7 @@ print(rightmost_nodes(build([1, 2, 3, 4, 5, 6, 7])))  # [1, 3, 7]
 # Space Complexity: O(N) - the last level can hold about N / 2 nodes; the output is not counted
 ```
 
-<a id="13-trees-q3-dfs-right-side-first"></a>
+<a id="12-trees-q3-dfs-right-side-first"></a>
 
 ##### 2. DFS, right side first **T(N), S(H)**
 
@@ -15423,9 +15295,9 @@ print(rightmost_nodes(build([1, 2, None, 3])))  # [1, 2, 3]
 >
 > Level-order traversal is a skeleton for many questions: the leftmost node, the sum, the largest value, the average of each level, or a zigzag order. Only the line that uses `i` or `node.val` changes.
 
-> **Interactive animation:** `code 13-q3`
+> **Interactive animation:** `code 12-q3`
 
-<a id="13-trees-q4"></a>
+<a id="12-trees-q4"></a>
 
 #### Q4. Widest Binary Tree Level
 
@@ -15456,7 +15328,7 @@ The width of a level is the distance from its leftmost to its rightmost node, bo
 
 > **Diagram:** `tr-width-index` — Numbered Places Turn a Gap into a Subtraction. The last level holds nodes at places 7 and 14, so its width is 14 - 7 + 1 = 8, although only two nodes are there.
 
-<a id="13-trees-q4-level-order-with-an-index-for-each-node"></a>
+<a id="12-trees-q4-level-order-with-an-index-for-each-node"></a>
 
 ##### 1. Level order with an index for each node **T(N), S(N)**
 
@@ -15564,7 +15436,7 @@ print(widest_level(build([1, 2, 3, None, 4, 5])))  # 2
 # Space Complexity: O(N) - the last level can hold about N / 2 nodes
 ```
 
-<a id="13-trees-q4-start-every-level-at-index-0-again"></a>
+<a id="12-trees-q4-start-every-level-at-index-0-again"></a>
 
 ##### 2. Start every level at index 0 again **T(N), S(N)**
 
@@ -15686,9 +15558,9 @@ print(widest_level(build(deep)))  # 2
 >
 > With a root at index 0 the children are at `2i + 1` and `2i + 2`; with a root at index 1 they are at `2i` and `2i + 1`. Both work. The same numbering lets a **heap** store its tree in a plain array.
 
-> **Interactive animation:** `code 13-q4`
+> **Interactive animation:** `code 12-q4`
 
-<a id="13-trees-q5"></a>
+<a id="12-trees-q5"></a>
 
 #### Q5. Binary Search Tree Validation
 
@@ -15720,7 +15592,7 @@ Equal values are not allowed on either side.
 
 > **Diagram:** `tr-bst-bounds` — Every Step Down Narrows the Allowed Range. 8 allows (-∞, +∞); 4 allows (-∞, 8); 12 allows (8, +∞); the place of 6 allows (8, 12), so 6 fails.
 
-<a id="13-trees-q5-pass-the-allowed-range-down"></a>
+<a id="12-trees-q5-pass-the-allowed-range-down"></a>
 
 ##### 1. Pass the allowed range down **T(N), S(H)**
 
@@ -15845,7 +15717,7 @@ check 8 in (-∞, +∞): fine             8
 
 Two things are worth noticing. The calls start at the root, but the **results** begin at the bottom and bubble up. And 12 and 8 return `false` although their own values are inside their ranges: a node answers for its **whole subtree**.
 
-<a id="13-trees-q5-inorder-must-be-strictly-increasing"></a>
+<a id="12-trees-q5-inorder-must-be-strictly-increasing"></a>
 
 ##### 2. Inorder must be strictly increasing **T(N), S(H)**
 
@@ -15951,9 +15823,9 @@ print(is_valid_bst(build([2, None, 2])))  # False
 >
 > Ask whether **equal values** are allowed, and on which side. Definitions differ. Here both comparisons are strict; if equal values may go right, only the check against `low` changes.
 
-> **Interactive animation:** `code 13-q5`
+> **Interactive animation:** `code 12-q5`
 
-<a id="13-trees-q6"></a>
+<a id="12-trees-q6"></a>
 
 #### Q6. Lowest Common Ancestor
 
@@ -15986,7 +15858,7 @@ p = 4, q = 9   -> 7
 
 > **Diagram:** `tr-lca-cases` — The LCA Is Where p and q Are Found in Two Different Places. Left and right: LCA. Node and left, or node and right: LCA. Both on the left: a lower node contains both.
 
-<a id="13-trees-q6-count-the-places-where-p-or-q-is-found"></a>
+<a id="12-trees-q6-count-the-places-where-p-or-q-is-found"></a>
 
 ##### 1. Count the places where p or q is found **T(N), S(H)**
 
@@ -16106,7 +15978,7 @@ print(lowest_common_ancestor(tree, find(tree, 3), find(tree, 6)).val)  # 1
 # Space Complexity: O(H) - the call stack; O(N) if the tree is a chain
 ```
 
-<a id="13-trees-q6-return-the-node-that-was-found"></a>
+<a id="12-trees-q6-return-the-node-that-was-found"></a>
 
 ##### 2. Return the node that was found **T(N), S(H)**
 
@@ -16227,9 +16099,9 @@ print(lowest_common_ancestor(tree, find(tree, 3), find(tree, 6)).val)  # 1
 >
 > Two variants are easier. If the tree is a **BST**, go down from the root: both values smaller → left, both greater → right, otherwise you stand on the LCA. If nodes know their **parent**, walk up from `p` and mark the nodes, then walk up from `q` until you meet a marked one.
 
-> **Interactive animation:** `code 13-q6`
+> **Interactive animation:** `code 12-q6`
 
-<a id="13-trees-q7"></a>
+<a id="12-trees-q7"></a>
 
 #### Q7. Build Binary Tree From Preorder and Inorder Traversals
 
@@ -16257,7 +16129,7 @@ inorder  = [7, 1, 4, 6, 2, 3]      ->       /   \
 
 > **Diagram:** `tr-build-split` — Preorder Names the Root, Inorder Splits the Rest. Root 4: inorder [7, 1 | 4 | 6, 2, 3], so 7 and 1 go left, and 6, 2, 3 go right.
 
-<a id="13-trees-q7-search-and-cut-the-arrays"></a>
+<a id="12-trees-q7-search-and-cut-the-arrays"></a>
 
 ##### 1. Search and cut the arrays **T(N^2), S(N^2)**
 
@@ -16343,7 +16215,7 @@ print(show(build_tree([], [])))  # []
 # Space Complexity: O(N^2) - in a chain all the copies are alive at the same time
 ```
 
-<a id="13-trees-q7-ranges-and-a-hash-map"></a>
+<a id="12-trees-q7-ranges-and-a-hash-map"></a>
 
 ##### 2. Ranges and a hash map **T(N), S(N)**
 
@@ -16467,9 +16339,9 @@ print(show(build_tree([2, 1, 3], [1, 2, 3])))  # [2, 1, 3]
 >
 > **Postorder** and inorder work in the same way: the root is the **last** value, so walk backwards and build the right subtree first. Preorder and postorder together are not enough: with `[4, 7]` and `[7, 4]`, node 7 can still be on either side.
 
-> **Interactive animation:** `code 13-q7`
+> **Interactive animation:** `code 12-q7`
 
-<a id="13-trees-q8"></a>
+<a id="12-trees-q8"></a>
 
 #### Q8. Maximum Sum of a Continuous Path in a Binary Tree
 
@@ -16498,7 +16370,7 @@ A **path** is a sequence of nodes in which each node is connected to the next on
 
 > **Diagram:** `tr-path-return` — Record Both Sides, but Return Only One. At node 5: recorded 4 + 5 + 13 = 22. Returned to 2: with both sides the path splits; with one side, 5 + 6 + 7 = 18 can be continued.
 
-<a id="13-trees-q8-measure-both-sides-again-at-every-top"></a>
+<a id="12-trees-q8-measure-both-sides-again-at-every-top"></a>
 
 ##### 1. Measure both sides again at every top **T(N × H), S(H)**
 
@@ -16590,7 +16462,7 @@ print(max_path_sum(build([-3, -5, -2])))  # -2
 # Space Complexity: O(H) - the call stack
 ```
 
-<a id="13-trees-q8-one-pass-record-both-sides-return-one"></a>
+<a id="12-trees-q8-one-pass-record-both-sides-return-one"></a>
 
 ##### 2. One pass: record both sides, return one **T(N), S(H)**
 
@@ -16716,9 +16588,9 @@ print(max_path_sum(build([-9, 4, 6])))  # 6
 >
 > "What I **record** here" and "what I **return** to my parent" are two different questions. The same split solves the longest path between two nodes (the **diameter**) and the longest path of equal values. Whenever an answer may use both children but the parent can use only one, look for it.
 
-> **Interactive animation:** `code 13-q8`
+> **Interactive animation:** `code 12-q8`
 
-<a id="13-trees-q9"></a>
+<a id="12-trees-q9"></a>
 
 #### Q9. Binary Tree Symmetry
 
@@ -16749,7 +16621,7 @@ Return whether a binary tree is symmetric around a vertical line through its roo
 
 > **Diagram:** `tr-symmetry` — Mirror Partners: Outer with Outer, Inner with Inner. In 6 → 3 → (1, 8) and 6 → 3 → (8, 1): the left 1 is compared with the right 1, and the left 8 with the right 8.
 
-<a id="13-trees-q9-invert-one-half-and-compare"></a>
+<a id="12-trees-q9-invert-one-half-and-compare"></a>
 
 ##### 1. Invert one half and compare **T(N), S(H)**
 
@@ -16849,7 +16721,7 @@ print(is_symmetric(build([1, 2, 2, None, 3, None, 3])))  # False
 # Space Complexity: O(H) - the call stack
 ```
 
-<a id="13-trees-q9-walk-both-halves-as-mirror-images"></a>
+<a id="12-trees-q9-walk-both-halves-as-mirror-images"></a>
 
 ##### 2. Walk both halves as mirror images **T(N), S(H)**
 
@@ -16964,9 +16836,9 @@ print(is_symmetric(build([1, 2, 2, 3, 4, 3, 4])))  # False
 >
 > For an iterative version, put **pairs** on a stack or into a queue. Take out `(a, b)`, make the same checks, and add the pairs `(a.left, b.right)` and `(a.right, b.left)`.
 
-> **Interactive animation:** `code 13-q9`
+> **Interactive animation:** `code 12-q9`
 
-<a id="13-trees-q10"></a>
+<a id="12-trees-q10"></a>
 
 #### Q10. Binary Tree Columns
 
@@ -16995,7 +16867,7 @@ column  -1   0   +1   +2
 
 > **Diagram:** `tr-columns` — Column Numbers: Left Is -1, Right Is +1. DFS visits 9 before 6, so column +1 would be [9, 6]. BFS visits 6 in row 1 and 9 in row 3, so it gets [6, 9].
 
-<a id="13-trees-q10-dfs-then-sort-by-row"></a>
+<a id="12-trees-q10-dfs-then-sort-by-row"></a>
 
 ##### 1. DFS, then sort by row **T(N log N), S(N)**
 
@@ -17087,7 +16959,7 @@ print(tree_columns(build([])))  # []
 # Space Complexity: O(N) - the map with all values
 ```
 
-<a id="13-trees-q10-bfs-with-column-numbers"></a>
+<a id="12-trees-q10-bfs-with-column-numbers"></a>
 
 ##### 2. BFS with column numbers **T(N), S(N)**
 
@@ -17210,9 +17082,9 @@ print(tree_columns(build([1, 2, 3, None, 4, 5])))  # [[2], [1, 4, 5], [3]]
 >
 > Do not mix this up with the indexes of Q4. There every place in a level has its **own** number, which doubles with the depth. Here several nodes may share a column, and the number changes by only 1 per step.
 
-> **Interactive animation:** `code 13-q10`
+> **Interactive animation:** `code 12-q10`
 
-<a id="13-trees-q11"></a>
+<a id="12-trees-q11"></a>
 
 #### Q11. Kth Smallest Number in a Binary Search Tree
 
@@ -17240,7 +17112,7 @@ k = 4   -> 7     sorted: 2, 4, 5, 7, 9, 10, 11, 15
 
 > **Diagram:** `tr-kth` — Inorder Is a Sorted List You Can Stop Reading. For k = 4 the walk visits 2, 4, 5, 7 and stops; 9, 10, 11 and 15 are never processed.
 
-<a id="13-trees-q11-collect-everything-and-sort"></a>
+<a id="12-trees-q11-collect-everything-and-sort"></a>
 
 ##### 1. Collect everything and sort **T(N log N), S(N)**
 
@@ -17327,7 +17199,7 @@ print(kth_smallest(build([9, 4, 11, 2, 7, 10, 15, None, None, 5]), 4))  # 7
 # Space Complexity: O(N) - the list of values
 ```
 
-<a id="13-trees-q11-recursive-inorder-traversal"></a>
+<a id="12-trees-q11-recursive-inorder-traversal"></a>
 
 ##### 2. Recursive inorder traversal **T(N), S(N)**
 
@@ -17422,7 +17294,7 @@ print(kth_smallest(build([3, 2, None, 1]), 3))  # 3
 >
 > A popular short form returns a new list from every call: `inorder(left) + [val] + inorder(right)`. It is correct, but each `+` copies all values of the subtree, so a value is copied once for each of its ancestors. The total is `O(N × H)`: about `N log N` in a balanced tree and `O(N^2)` in a chain. One shared list avoids this.
 
-<a id="13-trees-q11-iterative-inorder-stop-at-k"></a>
+<a id="12-trees-q11-iterative-inorder-stop-at-k"></a>
 
 ##### 3. Iterative inorder, stop at k **T(H + K), S(H)**
 
@@ -17543,9 +17415,9 @@ print(kth_smallest(build([1, None, 2, None, 3]), 2))  # 2
 >
 > Follow-up: "What if the tree changes often and this question is asked again and again?" Store in each node the **number of nodes in its left subtree**. Then one comparison per level tells you whether the answer is on the left, here, or on the right, and a query takes `O(H)`.
 
-> **Interactive animation:** `code 13-q11`
+> **Interactive animation:** `code 12-q11`
 
-<a id="13-trees-q12"></a>
+<a id="12-trees-q12"></a>
 
 #### Q12. Serialize and Deserialize a Binary Tree
 
@@ -17569,7 +17441,7 @@ You need two functions. `serialize` turns a binary tree into a string. `deserial
 
 > **Diagram:** `tr-serialize` — Without the Empty Places, One Text Fits Many Trees. "6,2" does not say on which side 2 stands. With marks, 6,2,#,4,#,#,9,7,#,#,# fits only one tree.
 
-<a id="13-trees-q12-preorder-with-marks-for-empty-places"></a>
+<a id="12-trees-q12-preorder-with-marks-for-empty-places"></a>
 
 ##### 1. Preorder with marks for empty places **T(N), S(N)**
 
@@ -17741,7 +17613,7 @@ print(show(deserialize(serialize(build([1, 2, None, 3])))))  # [1, 2, None, 3]
 2. **BFS** (level by level): the root is the first entry, as in preorder. Rebuild with a queue: each node takes the next two entries as its children. See version 3.
 3. **Inorder** (left, node, right): the root is somewhere in the middle, and so is the root of every subtree. Even `#` marks do not help: a root 1 with right child 2 and a root 2 with left child 1 both give `#,1,#,2,#`. It is not impossible, but you must write **more** into the text, for example the depth of each node or which value is the root of each part.
 
-<a id="13-trees-q12-postorder-read-backwards"></a>
+<a id="12-trees-q12-postorder-read-backwards"></a>
 
 ##### 2. Postorder, read backwards **T(N), S(N)**
 
@@ -17889,7 +17761,7 @@ print(show(deserialize(serialize(build([1, 2, None, 3])))))  # [1, 2, None, 3]
 # Space Complexity: O(N) - the list of parts, plus O(H) for the call stack
 ```
 
-<a id="13-trees-q12-bfs-level-by-level"></a>
+<a id="12-trees-q12-bfs-level-by-level"></a>
 
 ##### 3. BFS, level by level **T(N), S(N)**
 
@@ -18055,13 +17927,13 @@ print(show(deserialize(serialize(build([1, 2, None, 3])))))  # [1, 2, None, 3]
 >
 > Writing preorder **and** inorder and rebuilding as in Q7 also works, but only if all values are different. The version with marks has no such condition: the tests above contain the value 25 twice.
 
-> **Interactive animation:** `code 13-q12`
+> **Interactive animation:** `code 12-q12`
 
 ---
 
-<a id="14-tries"></a>
+<a id="13-tries"></a>
 
-## 14. Tries
+## 13. Tries
 
 ### Theory
 
@@ -18081,7 +17953,7 @@ Store the word `cart` as a chain of nodes: `c → a → r → t`. Now add `cat`.
 
 > **Diagram:** `tri-share` — Words That Begin Alike Share Their Nodes. car, cart, cat, do and dog have 15 letters in total, but the trie needs only 8 nodes below the root. The nodes of r, both t, o and g mark the end of a word.
 
-<a id="14-tries-what-a-trie-node-stores"></a>
+<a id="13-tries-what-a-trie-node-stores"></a>
 
 #### What a trie node stores
 
@@ -18141,7 +18013,7 @@ insert(root, "cab")
 print([i for i in range(26) if root.children[i]][0])  # 2
 ```
 
-<a id="14-tries-the-operations-and-their-cost"></a>
+<a id="13-tries-the-operations-and-their-cost"></a>
 
 #### The operations and their cost
 
@@ -18154,7 +18026,7 @@ All operations start at the root and take one step per letter. The number of sto
 
 With a hash map each step takes `O(1)` time on average, with an array always.
 
-<a id="14-tries-collecting-all-words-with-a-prefix"></a>
+<a id="13-tries-collecting-all-words-with-a-prefix"></a>
 
 #### Collecting all words with a prefix
 
@@ -18258,9 +18130,9 @@ print(suggest(words, "x"))  # []
 # Space Complexity: O(D) - the call stack, as deep as the longest completion
 ```
 
-> **Interactive animation:** `code 14-c1`
+> **Interactive animation:** `code 13-c1`
 
-<a id="14-tries-deleting-a-word"></a>
+<a id="13-tries-deleting-a-word"></a>
 
 #### Deleting a word
 
@@ -18360,9 +18232,9 @@ print(r.end, len(r.children))  # True 0
 # Space Complexity: O(K) - the call stack
 ```
 
-> **Interactive animation:** `code 14-c2`
+> **Interactive animation:** `code 13-c2`
 
-<a id="14-tries-when-to-use-it-and-how-to-approach-the-problem"></a>
+<a id="13-tries-when-to-use-it-and-how-to-approach-the-problem"></a>
 
 #### When to use it and how to approach the problem
 
@@ -18396,7 +18268,7 @@ The questions of this chapter:
 >
 > On paper, draw the root as an empty circle, write one letter in each node, and draw a **double circle** where a word ends. For a search, put your finger on the root and move it one letter at a time.
 
-<a id="14-tries-where-it-is-used-autocomplete"></a>
+<a id="13-tries-where-it-is-used-autocomplete"></a>
 
 #### Where it is used: autocomplete
 
@@ -18417,7 +18289,7 @@ The questions of this chapter:
 
 ### Questions
 
-<a id="14-tries-q1"></a>
+<a id="13-tries-q1"></a>
 
 #### Q1. Design a Trie
 
@@ -18455,7 +18327,7 @@ search("car")        true
 
 > **Diagram:** `tri-search-vs-prefix` — Same Walk, Different Last Check. With cart and dog stored, both walks for "car" reach r; search looks at the marker and says no, hasPrefix says yes.
 
-<a id="14-tries-q1-a-hash-set-of-words"></a>
+<a id="13-tries-q1-a-hash-set-of-words"></a>
 
 ##### 1. A hash set of words **T(N × K), S(N × K)**
 
@@ -18526,7 +18398,7 @@ print(trie.search("car"))  # True
 # Space Complexity: O(N * K) - every word is stored completely
 ```
 
-<a id="14-tries-q1-a-trie-with-hash-maps"></a>
+<a id="13-tries-q1-a-trie-with-hash-maps"></a>
 
 ##### 2. A trie with hash maps **T(K), S(K)**
 
@@ -18655,9 +18527,9 @@ print(Trie().search("a"), Trie().has_prefix("a"))  # False False
 >
 > The end marker belongs to the **last** node only, so set it after the loop. If you set it inside the loop, every prefix becomes a word, and `search("ca")` returns `true`.
 
-> **Interactive animation:** `code 14-q1`
+> **Interactive animation:** `code 13-q1`
 
-<a id="14-tries-q2"></a>
+<a id="13-tries-q2"></a>
 
 #### Q2. Insert and Search Words with Wildcards
 
@@ -18685,7 +18557,7 @@ search(".ot")     true      "cot"
 
 > **Diagram:** `tri-wildcard` — A Dot Tries Every Child, a Letter Tries One. Search ".ot" with bat, cold and cot stored: the branch b has no o and stops; the branch c finds o, then t with an end marker.
 
-<a id="14-tries-q2-compare-with-every-stored-word"></a>
+<a id="13-tries-q2-compare-with-every-stored-word"></a>
 
 ##### 1. Compare with every stored word **T(N × K), S(N × K)**
 
@@ -18765,7 +18637,7 @@ print(store.search(".ot"))  # True
 # Space Complexity: O(N * K) - all words are stored completely
 ```
 
-<a id="14-tries-q2-a-trie-with-a-branching-search"></a>
+<a id="13-tries-q2-a-trie-with-a-branching-search"></a>
 
 ##### 2. A trie with a branching search **T(K) or T(26^K), S(K)**
 
@@ -18901,9 +18773,9 @@ print(store.search("..x"), store.search("b..."))  # False False
 >
 > Without recursion: keep a **set of current nodes**, at first only the root. For a letter, replace each node by its child for that letter; for a dot, replace each node by all of its children. At the end check whether one of the nodes has an end marker.
 
-> **Interactive animation:** `code 14-q2`
+> **Interactive animation:** `code 13-q2`
 
-<a id="14-tries-q3"></a>
+<a id="13-tries-q3"></a>
 
 #### Q3. Find All Words on a Board
 
@@ -18933,7 +18805,7 @@ board     s e a        words = ["sea", "sear", "into", "tot", "stop"]
 
 > **Diagram:** `tri-board-visited` — Without a Mark, "tot" Would Use the Same t Twice. t is replaced by # while the path uses it, so the neighbour of o no longer looks like a t; on the way back the letter returns.
 
-<a id="14-tries-q3-search-each-word-separately"></a>
+<a id="13-tries-q3-search-each-word-separately"></a>
 
 ##### 1. Search each word separately **T(W × M × N × 4 × 3^(L - 1)), S(L)**
 
@@ -19005,7 +18877,7 @@ print(find_words(board, ["sea", "sear", "into", "tot", "stop"]))  # ['sea', 'sea
 # Space Complexity: O(L) - the call stack
 ```
 
-<a id="14-tries-q3-one-search-with-a-trie"></a>
+<a id="13-tries-q3-one-search-with-a-trie"></a>
 
 ##### 2. One search with a trie **T(W × L + M × N × 4 × 3^(L - 1)), S(W × L)**
 
@@ -19154,21 +19026,13 @@ print(find_words([["a", "b"], ["b", "a"]], ["ab", "aba", "abab", "ababa"]))  # [
 >
 > A useful speed-up: when a node has no children left and its word was found, remove it from its parent, as in "Deleting a word" above. The trie shrinks while you search, and finished branches are not walked again.
 
-> **Interactive animation:** `code 14-q3`
+> **Interactive animation:** `code 13-q3`
 
 ---
 
-<a id="unit-6"></a>
+<a id="14-graphs"></a>
 
-## Unit 6 — Graphs and Exhaustive Search
-
-Explore connections without going in circles, and build every solution without wasted work.
-
----
-
-<a id="15-graphs"></a>
-
-## 15. Graphs
+## 14. Graphs
 
 ### Theory
 
@@ -19193,7 +19057,7 @@ And these rules hold for every algorithm that walks through a graph:
 3. **One start reaches one component.** If the graph may have several, start again from every node that is still unmarked.
 4. **The invariant**: every marked node is reachable from the start, and every edge that leaves the finished area leads to a node that is still waiting. When nothing is waiting, everything reachable has been found.
 
-<a id="15-graphs-three-properties-to-check-first"></a>
+<a id="14-graphs-three-properties-to-check-first"></a>
 
 #### Three properties to check first
 
@@ -19203,7 +19067,7 @@ And these rules hold for every algorithm that walks through a graph:
 
 > **Diagram:** `gr-kinds` — Three Questions Before You Choose an Algorithm. The same four nodes drawn three times: with arrows (0→1, 0→2, 1→3, 2→3), with weights (4, 1, 2, 7), and with the cycle 0-1-2 marked.
 
-<a id="15-graphs-three-ways-to-store-a-graph"></a>
+<a id="14-graphs-three-ways-to-store-a-graph"></a>
 
 #### Three ways to store a graph
 
@@ -19273,7 +19137,7 @@ print(matrix[3])  # [0, 1, 1, 0, 1]
 print([node.val for node in nodes[3].neighbors])  # [1, 2, 4]
 ```
 
-<a id="15-graphs-depth-first-search-follow-one-path-to-its-end"></a>
+<a id="14-graphs-depth-first-search-follow-one-path-to-its-end"></a>
 
 #### Depth-first search: follow one path to its end
 
@@ -19307,9 +19171,9 @@ def dfs(node, graph, visited):
 print(dfs(0, [[1, 2], [0, 3], [0, 3], [1, 2, 4], [3]], {}))  # [0, 1, 3, 2, 4]
 ```
 
-> **Interactive animation:** `code 15-c1`
+> **Interactive animation:** `code 14-c1`
 
-<a id="15-graphs-breadth-first-search-spread-out-in-rings"></a>
+<a id="14-graphs-breadth-first-search-spread-out-in-rings"></a>
 
 #### Breadth-first search: spread out in rings
 
@@ -19359,7 +19223,7 @@ def bfs(start, graph):
 print(bfs(0, [[1, 2], [0, 3], [0, 3], [1, 2, 4], [3]]))  # [0, 1, 2, 3, 4]
 ```
 
-> **Interactive animation:** `code 15-c2`
+> **Interactive animation:** `code 14-c2`
 
 > **Diagram:** `gr-dfs-bfs` — DFS Goes Deep, BFS Goes Wide. On the same graph DFS visits 0, 1, 3, 2, 4 and BFS visits 0, 1, 2, 3, 4 in rings at distance 0, 1, 2 and 3.
 
@@ -19376,7 +19240,7 @@ print(bfs(0, [[1, 2], [0, 3], [0, 3], [1, 2, 4], [3]]))  # [0, 1, 2, 3, 4]
 >
 > Deep recursion has limits: Python stops at about 1,000 nested calls by default, and JavaScript at roughly 10,000. For large inputs use BFS, or DFS with your own stack. Also note that `queue.shift()` in JavaScript can cost `O(N)` on a long array. The solutions below collect the next ring in a new array instead, which avoids it.
 
-<a id="15-graphs-a-matrix-is-a-graph-in-disguise"></a>
+<a id="14-graphs-a-matrix-is-a-graph-in-disguise"></a>
 
 #### A matrix is a graph in disguise
 
@@ -19387,7 +19251,7 @@ print(bfs(0, [[1, 2], [0, 3], [0, 3], [1, 2, 4], [3]]))  # [0, 1, 2, 3, 4]
 
 > **Diagram:** `gr-matrix` — Four Direction Vectors Replace the Adjacency List. From cell (1, 1): up gives (0, 1), down (2, 1), left (1, 0), right (1, 2). From the corner (0, 0) only down and right stay inside.
 
-<a id="15-graphs-when-to-use-it-and-how-to-approach-the-problem"></a>
+<a id="14-graphs-when-to-use-it-and-how-to-approach-the-problem"></a>
 
 #### When to use it and how to approach the problem
 
@@ -19420,7 +19284,7 @@ Then follow this recipe:
 >
 > On paper, draw the circles and lines first, even for a grid or a list of words. Put a cross on each visited node, and keep the waiting nodes in a row beside the drawing: take them from the right end for DFS, from the left end for BFS.
 
-<a id="15-graphs-where-it-is-used-social-networks"></a>
+<a id="14-graphs-where-it-is-used-social-networks"></a>
 
 #### Where it is used: social networks
 
@@ -19440,7 +19304,7 @@ Then follow this recipe:
 >
 > BFS finds the path with the **fewest edges**. That is the shortest path only when all edges cost the same. As soon as the edges have different weights, you need Dijkstra.
 
-<a id="15-graphs-further-reading"></a>
+<a id="14-graphs-further-reading"></a>
 
 #### Further reading
 
@@ -19450,7 +19314,7 @@ Then follow this recipe:
 
 ### Questions
 
-<a id="15-graphs-q1"></a>
+<a id="14-graphs-q1"></a>
 
 #### Q1. Graph Deep Copy
 
@@ -19475,7 +19339,7 @@ copy:      the same picture, made of four new nodes
 
 > **Diagram:** `gr-clone-map` — The Map Turns "Clone It" into "Clone It Once". While node 4 is copied, 2 is already in the map and its clone is reused; 3 is not, so it is created and stored.
 
-<a id="15-graphs-q1-dfs-with-a-map-of-clones"></a>
+<a id="14-graphs-q1-dfs-with-a-map-of-clones"></a>
 
 ##### 1. DFS with a map of clones **T(N + E), S(N)**
 
@@ -19599,7 +19463,7 @@ print(show(graph_deep_copy(build(3, [[1, 2], [2, 3], [1, 3]]))))  # 1:2,3 2:1,3 
 # Space Complexity: O(N) - the map and up to N nested calls (the copy itself is O(N + E))
 ```
 
-<a id="15-graphs-q1-bfs-with-a-map-of-clones"></a>
+<a id="14-graphs-q1-bfs-with-a-map-of-clones"></a>
 
 ##### 2. BFS with a map of clones **T(N + E), S(N)**
 
@@ -19723,9 +19587,9 @@ print(show(graph_deep_copy(build(1, []))))  # 1:
 >
 > In Python, do not write `def copy(node, clones={})`. A default value is created **once** and shared by all calls. The second time you copy the same graph, the old map is still full, and you get the first copy back instead of a new one.
 
-> **Interactive animation:** `code 15-q1`
+> **Interactive animation:** `code 14-q1`
 
-<a id="15-graphs-q2"></a>
+<a id="14-graphs-q2"></a>
 
 #### Q2. Count Islands
 
@@ -19748,7 +19612,7 @@ A matrix contains `1` for land and `0` for water. Land cells that touch **up, do
 
 > **Diagram:** `gr-islands` — Each New Start Is a New Island. The scan starts a traversal at (0, 0), (1, 3) and (3, 0). All other land cells are already marked when the scan reaches them.
 
-<a id="15-graphs-q2-dfs-with-a-set-of-visited-cells"></a>
+<a id="14-graphs-q2-dfs-with-a-set-of-visited-cells"></a>
 
 ##### 1. DFS with a set of visited cells **T(M × N), S(M × N)**
 
@@ -19824,7 +19688,7 @@ print(count_islands([[1, 1, 0, 0], [0, 1, 0, 1], [0, 0, 0, 1], [1, 0, 0, 1]]))  
 # Space Complexity: O(M * N) - the set, and the call stack when all cells are land
 ```
 
-<a id="15-graphs-q2-dfs-that-marks-cells-in-the-matrix"></a>
+<a id="14-graphs-q2-dfs-that-marks-cells-in-the-matrix"></a>
 
 ##### 2. DFS that marks cells in the matrix **T(M × N), S(M × N)**
 
@@ -19926,7 +19790,7 @@ print(count_islands([[1, 1, 1], [1, 0, 1], [1, 1, 1]]))  # 1
 # Space Complexity: O(M * N) - up to M * N nested calls when all cells are land
 ```
 
-<a id="15-graphs-q2-bfs-that-marks-cells-in-the-matrix"></a>
+<a id="14-graphs-q2-bfs-that-marks-cells-in-the-matrix"></a>
 
 ##### 3. BFS that marks cells in the matrix **T(M × N), S(M × N)**
 
@@ -20019,9 +19883,9 @@ print(count_islands([[1, 1], [1, 1]]))  # 1
 >
 > **Ask whether you may change the input.** Marking cells inside the matrix destroys the caller's data. Say so, and offer the choice: mark in place, use a set, or restore the cells at the end by turning every `-1` back into `1`.
 
-> **Interactive animation:** `code 15-q2`
+> **Interactive animation:** `code 14-q2`
 
-<a id="15-graphs-q3"></a>
+<a id="14-graphs-q3"></a>
 
 #### Q3. Matrix Infection
 
@@ -20043,7 +19907,7 @@ second 0     second 1     second 2     second 3     second 4
 
 > **Diagram:** `gr-infection` — All Sources Start in Level 0. The number in each cell is the second in which it is infected: sources (0, 0) and (2, 3) are 0, and the last cell (2, 0) gets 4.
 
-<a id="15-graphs-q3-play-every-second-on-the-whole-matrix"></a>
+<a id="14-graphs-q3-play-every-second-on-the-whole-matrix"></a>
 
 ##### 1. Play every second on the whole matrix **T((M × N)^2), S(M × N)**
 
@@ -20127,7 +19991,7 @@ print(matrix_infection([[2, 1, 0], [0, 0, 1]]))  # -1
 # Space Complexity: O(M * N) - the cells infected in one second
 ```
 
-<a id="15-graphs-q3-bfs-by-levels-from-all-sources"></a>
+<a id="14-graphs-q3-bfs-by-levels-from-all-sources"></a>
 
 ##### 2. BFS by levels from all sources **T(M × N), S(M × N)**
 
@@ -20244,9 +20108,9 @@ print(matrix_infection([[1, 1, 1], [1, 2, 1], [1, 1, 1]]))  # 2
 >
 > A classic queue works too: remember `size = queue.length` at the start of a level and remove exactly that many cells before you add one second. That is the level-order traversal you know from trees.
 
-> **Interactive animation:** `code 15-q3`
+> **Interactive animation:** `code 14-q3`
 
-<a id="15-graphs-q4"></a>
+<a id="14-graphs-q4"></a>
 
 #### Q4. Bipartite Graph Validation
 
@@ -20271,7 +20135,7 @@ graph = [[1, 2], [0, 2], [0, 1]]                   -> false     a triangle
 
 > **Diagram:** `gr-bipartite` — An Even Cycle Works, an Odd Cycle Breaks. Going round 4 nodes the colours fit when you return to the start. Going round 5 nodes, node 4 needs the colour that its neighbour 0 already has.
 
-<a id="15-graphs-q4-dfs-that-alternates-two-colours"></a>
+<a id="14-graphs-q4-dfs-that-alternates-two-colours"></a>
 
 ##### 1. DFS that alternates two colours **T(N + E), S(N)**
 
@@ -20348,7 +20212,7 @@ print(bipartite_graph_validation([[1], [0], [3, 4], [2, 4], [2, 3]]))  # False
 # Space Complexity: O(N) - the colours, and up to N nested calls
 ```
 
-<a id="15-graphs-q4-bfs-that-alternates-two-colours"></a>
+<a id="14-graphs-q4-bfs-that-alternates-two-colours"></a>
 
 ##### 2. BFS that alternates two colours **T(N + E), S(N)**
 
@@ -20419,9 +20283,9 @@ print(bipartite_graph_validation([[1], [0], [3, 4], [2, 4], [2, 3]]))  # False
 >
 > Many questions hide this one: "split people into two teams so that no two rivals are together", "can the wires be drawn on two layers?". The nodes are the people, the edges are the conflicts, and the question is whether the graph is bipartite.
 
-> **Interactive animation:** `code 15-q4`
+> **Interactive animation:** `code 14-q4`
 
-<a id="15-graphs-q5"></a>
+<a id="14-graphs-q5"></a>
 
 #### Q5. Longest Increasing Path
 
@@ -20444,7 +20308,7 @@ The matrix holds positive integers. From a cell, a path moves on to a neighbour 
 
 > **Diagram:** `gr-increasing` — Every Cell Knows Its Best Path, So Nobody Asks Twice. The matrix with its values and, beside it, the stored lengths `[[1, 2, 5], [4, 3, 4], [2, 1, 2]]`: 3 + 1 for the cell 3, and 4 + 1 for the cell 2.
 
-<a id="15-graphs-q5-dfs-from-every-cell"></a>
+<a id="14-graphs-q5-dfs-from-every-cell"></a>
 
 ##### 1. DFS from every cell **T(M × N × 3^(M × N)), S(M × N)**
 
@@ -20515,7 +20379,7 @@ print(longest_increasing_path([[9, 8, 2], [1, 5, 3], [6, 7, 4]]))  # 5
 # Space Complexity: O(M * N) - the call stack is as deep as the longest path
 ```
 
-<a id="15-graphs-q5-dfs-with-memoization"></a>
+<a id="14-graphs-q5-dfs-with-memoization"></a>
 
 ##### 2. DFS with memoization **T(M × N), S(M × N)**
 
@@ -20617,9 +20481,9 @@ print(longest_increasing_path([[1, 2, 3], [6, 5, 4], [7, 8, 9]]))  # 9
 >
 > The same answer can be found without recursion. Remove all cells that have no smaller neighbour, then those that have none among the remaining cells, and so on. The number of rounds is the length of the longest path. This is the topological sort of Q8 applied to a matrix. DFS is shorter to write.
 
-> **Interactive animation:** `code 15-q5`
+> **Interactive animation:** `code 14-q5`
 
-<a id="15-graphs-q6"></a>
+<a id="14-graphs-q6"></a>
 
 #### Q6. Shortest Transformation Sequence
 
@@ -20644,7 +20508,7 @@ cat -> cot -> cog -> dog        4 words, 3 steps
 
 > **Diagram:** `gr-words` — The Dictionary Is a Graph and BFS Reaches dog in Ring 3. Ring 0: cat. Ring 1: cot, cut, hat. Ring 2: cog, dot. Ring 3: dog, so 3 + 1 = 4 words.
 
-<a id="15-graphs-q6-build-the-graph-then-bfs"></a>
+<a id="14-graphs-q6-build-the-graph-then-bfs"></a>
 
 ##### 1. Build the graph, then BFS **T(N × L^2), S(N × L + E)**
 
@@ -20740,7 +20604,7 @@ print(shortest_transformation("cat", "dog", ["cat", "cot", "cut", "hat", "cog", 
 # Space Complexity: O(N * L + E) - the word sets and the adjacency list
 ```
 
-<a id="15-graphs-q6-bfs-that-finds-neighbours-when-needed"></a>
+<a id="14-graphs-q6-bfs-that-finds-neighbours-when-needed"></a>
 
 ##### 2. BFS that finds neighbours when needed **T(N × L^2), S(N × L)**
 
@@ -20843,7 +20707,7 @@ print(shortest_transformation("cat", "dog", []))  # 0
 # Space Complexity: O(N * L) - the dictionary set, the visited set and the levels
 ```
 
-<a id="15-graphs-q6-bidirectional-bfs"></a>
+<a id="14-graphs-q6-bidirectional-bfs"></a>
 
 ##### 3. Bidirectional BFS **T(N × L^2), S(N × L)**
 
@@ -20983,9 +20847,9 @@ print(shortest_transformation("cat", "dog", ["cat", "hat", "dog", "dot"]))  # 0
 >
 > Bidirectional search needs a **known** end node and edges you can follow **backwards**. Here both hold: if "cat" becomes "cot" by one letter, the reverse is true as well.
 
-> **Interactive animation:** `code 15-q6`
+> **Interactive animation:** `code 14-q6`
 
-<a id="15-graphs-q7"></a>
+<a id="14-graphs-q7"></a>
 
 #### Q7. Merging Communities
 
@@ -21019,7 +20883,7 @@ getCommunitySize(5)   -> 1
 
 > **Diagram:** `gr-union-size` — Attach the Small Group and Few People Move Down. Group A has 4 members, group B has 2. Attach B under A: 2 people get one step further. Attach A under B: 4 people do.
 
-<a id="15-graphs-q7-one-label-for-each-person"></a>
+<a id="14-graphs-q7-one-label-for-each-person"></a>
 
 ##### 1. One label for each person **T(N), S(N)**
 
@@ -21094,7 +20958,7 @@ print(people.get_community_size(2), people.get_community_size(5))  # 4 1
 # Space Complexity: O(N) - two arrays
 ```
 
-<a id="15-graphs-q7-parent-pointers-no-optimisation"></a>
+<a id="14-graphs-q7-parent-pointers-no-optimisation"></a>
 
 ##### 2. Parent pointers, no optimisation **T(N), S(N)**
 
@@ -21177,7 +21041,7 @@ print(people.get_community_size(2), people.get_community_size(5))  # 4 1
 # Space Complexity: O(N) - two arrays, and up to N nested calls of find
 ```
 
-<a id="15-graphs-q7-union-by-size-and-path-compression"></a>
+<a id="14-graphs-q7-union-by-size-and-path-compression"></a>
 
 ##### 3. Union by size and path compression **T(1) amortised, S(N)**
 
@@ -21329,9 +21193,9 @@ print(row.get_community_size(500))  # 1000
 >
 > Always connect the **representatives**, never `x` and `y` themselves. Writing `parent[y] = x` pulls only `y` and those below it out of their community and leaves the rest behind.
 
-> **Interactive animation:** `code 15-q7`
+> **Interactive animation:** `code 14-q7`
 
-<a id="15-graphs-q8"></a>
+<a id="14-graphs-q8"></a>
 
 #### Q8. Prerequisites
 
@@ -21357,7 +21221,7 @@ n = 4, pairs = [[0, 1], [1, 2], [2, 3], [3, 1]]                   -> false
 
 An order in which every arrow points forward is called a **topological order**, and finding one is **topological sort**. It exists exactly when the directed graph has no cycle. So "can all courses be taken?" and "does a topological order exist?" are the same question.
 
-<a id="15-graphs-q8-look-for-a-free-course-again-and-again"></a>
+<a id="14-graphs-q8-look-for-a-free-course-again-and-again"></a>
 
 ##### 1. Look for a free course again and again **T(N × (N + E)), S(N + E)**
 
@@ -21414,7 +21278,7 @@ print(can_take_all(4, [[0, 1], [1, 2], [2, 3], [3, 1]]))  # False
 # Space Complexity: O(N + E) - the lists of prerequisites
 ```
 
-<a id="15-graphs-q8-dfs-that-looks-for-a-cycle"></a>
+<a id="14-graphs-q8-dfs-that-looks-for-a-cycle"></a>
 
 ##### 2. DFS that looks for a cycle **T(N + E), S(N + E)**
 
@@ -21486,7 +21350,7 @@ print(can_take_all(4, [[0, 1], [1, 2], [2, 3], [3, 1]]))  # False
 # Space Complexity: O(N + E) - the adjacency list, the states and the call stack
 ```
 
-<a id="15-graphs-q8-kahn-s-algorithm"></a>
+<a id="14-graphs-q8-kahn-s-algorithm"></a>
 
 ##### 3. Kahn's algorithm **T(N + E), S(N + E)**
 
@@ -21584,9 +21448,9 @@ print(can_take_all(2, [[0, 1], [0, 1]]))  # True
 >
 > The same algorithm orders build steps, database migrations, spreadsheet formulas and package installations. Look for the words "before", "depends on" and "requires".
 
-> **Interactive animation:** `code 15-q8`
+> **Interactive animation:** `code 14-q8`
 
-<a id="15-graphs-q9"></a>
+<a id="14-graphs-q9"></a>
 
 #### Q9. Shortest Path
 
@@ -21617,12 +21481,12 @@ Here the weights are not negative and there is one start, so Dijkstra fits. This
 2. From the start you can write down a distance for its direct neighbours: node 1 gets 7, node 2 gets 2. These are only offers. A detour may beat them.
 3. Which of these offers can you already **trust**? The smallest one. Any other route to node 2 has to leave the start through some other neighbour. That first part alone already costs at least 7, and the rest cannot make it cheaper, because no weight is negative. So 2 is final.
 4. Go to node 2 and improve its neighbours: node 1 can now be reached for `2 + 3 = 5` instead of 7, node 4 for `2 + 8 = 10`. This step, "is the way through me shorter?", is called **relaxing** an edge.
-5. Repeat: among all nodes that are not final, take the one with the **smallest known distance**. By the same argument it is final. That is the **greedy choice** of Dijkstra's algorithm: the best local step, the nearest open node, leads to the best overall result. Chapter 18 explains when such choices are safe.
+5. Repeat: among all nodes that are not final, take the one with the **smallest known distance**. By the same argument it is final. That is the **greedy choice** of Dijkstra's algorithm: the best local step, the nearest open node, leads to the best overall result. Topic 17 explains when such choices are safe.
 6. At the end, replace every infinity by `-1`.
 
 > **Diagram:** `gr-dijkstra` — The Nearest Open Node Is Always Final. The graph with its weights, and the rows of `dist` after each step: node 0, then 2, then 1 (7 becomes 5), then 3, then 4 (10 becomes 8).
 
-<a id="15-graphs-q9-bellman-ford-relax-all-edges"></a>
+<a id="14-graphs-q9-bellman-ford-relax-all-edges"></a>
 
 ##### 1. Bellman-Ford: relax all edges **T(N × E), S(N)**
 
@@ -21682,7 +21546,7 @@ print(shortest_path(6, [[0, 1, 7], [0, 2, 2], [1, 2, 3], [1, 3, 1], [2, 4, 8], [
 # Space Complexity: O(N) - the distances
 ```
 
-<a id="15-graphs-q9-floyd-warshall-all-pairs-at-once"></a>
+<a id="14-graphs-q9-floyd-warshall-all-pairs-at-once"></a>
 
 ##### 2. Floyd-Warshall: all pairs at once **T(N^3), S(N^2)**
 
@@ -21731,7 +21595,7 @@ print(shortest_path(6, [[0, 1, 7], [0, 2, 2], [1, 2, 3], [1, 3, 1], [2, 4, 8], [
 # Space Complexity: O(N^2) - one distance for each pair
 ```
 
-<a id="15-graphs-q9-dijkstra-with-a-scan"></a>
+<a id="14-graphs-q9-dijkstra-with-a-scan"></a>
 
 ##### 3. Dijkstra with a scan **T(N^2 + E), S(N + E)**
 
@@ -21798,7 +21662,7 @@ print(shortest_path(6, [[0, 1, 7], [0, 2, 2], [1, 2, 3], [1, 3, 1], [2, 4, 8], [
 # Space Complexity: O(N + E) - the adjacency list
 ```
 
-<a id="15-graphs-q9-dijkstra-with-a-min-heap"></a>
+<a id="14-graphs-q9-dijkstra-with-a-min-heap"></a>
 
 ##### 4. Dijkstra with a min-heap **T((N + E) log N), S(N + E)**
 
@@ -21937,9 +21801,9 @@ print(shortest_path(3, [[0, 1, 1], [1, 2, 1], [0, 2, 5]], 2))  # [2, 1, 0]
 >
 > Say why you choose the algorithm before you write it: "The edges have different weights, so BFS is not enough. No weight is negative and there is one start, so I use Dijkstra." If the weights are not described, ask whether they can be negative or all equal.
 
-> **Interactive animation:** `code 15-q9`
+> **Interactive animation:** `code 14-q9`
 
-<a id="15-graphs-q10"></a>
+<a id="14-graphs-q10"></a>
 
 #### Q10. Connect the Dots
 
@@ -21964,7 +21828,7 @@ A-B 3   B-C 3   C-D 5   C-E 5      total 16
 
 > **Diagram:** `gr-kruskal` — Cheapest First, but Never Inside One Group. In order of cost: A-B 3 and B-C 3 are bought, A-C 4 is skipped because it closes a cycle, C-D 5 and C-E 5 are bought. Four edges, total 16.
 
-<a id="15-graphs-q10-kruskal-s-algorithm-with-union-find"></a>
+<a id="14-graphs-q10-kruskal-s-algorithm-with-union-find"></a>
 
 ##### 1. Kruskal's algorithm with Union-Find **T(N^2 log N), S(N^2)**
 
@@ -22088,7 +21952,7 @@ print(connect_the_dots([[-1, -1], [1, 1], [-1, 1]]))  # 4
 # Space Complexity: O(N^2) - the list of edges
 ```
 
-<a id="15-graphs-q10-prim-s-algorithm"></a>
+<a id="14-graphs-q10-prim-s-algorithm"></a>
 
 ##### 2. Prim's algorithm **T(N^2), S(N)**
 
@@ -22170,13 +22034,13 @@ print(connect_the_dots([[2, 2], [2, 2], [3, 2]]))  # 1
 >
 > A minimum spanning tree does **not** contain the shortest path between every two points. In the example, A and C cost 4 when connected directly, but 6 on the way through B. The MST minimises the sum of all edges, Dijkstra minimises the distance from one start.
 
-> **Interactive animation:** `code 15-q10`
+> **Interactive animation:** `code 14-q10`
 
 ---
 
-<a id="16-backtracking"></a>
+<a id="15-backtracking"></a>
 
-## 16. Backtracking
+## 15. Backtracking
 
 ### Theory
 
@@ -22195,7 +22059,7 @@ print(connect_the_dots([[2, 2], [2, 2], [3, 2]]))  # 1
 
 It is a form of brute force, but an organised one: nothing is forgotten, nothing is tried twice, and hopeless parts can be skipped as a whole.
 
-<a id="16-backtracking-the-state-space-tree"></a>
+<a id="15-backtracking-the-state-space-tree"></a>
 
 #### The state space tree
 
@@ -22219,7 +22083,7 @@ You never build this tree in memory. It is the picture of the recursion: each no
 >
 > The thread is the call stack. On paper, draw the tree from top to bottom, write the current state into each node, and cross out a leaf when it fails. When you go back up an edge, erase what that edge had added.
 
-<a id="16-backtracking-the-template"></a>
+<a id="15-backtracking-the-template"></a>
 
 #### The template
 
@@ -22269,7 +22133,7 @@ def explore(state, n, result):
 print(all_strings(2))  # ['aa', 'ab', 'ba', 'bb']
 ```
 
-> **Interactive animation:** `code 16-c1`
+> **Interactive animation:** `code 15-c1`
 
 > **Diagram:** `bt-template` — Choose, Explore, Undo. The state `[a]` gains b and becomes `[a, b]`, the call below runs and returns, b is removed, and the state is `[a]` again, ready for the next letter.
 
@@ -22277,7 +22141,7 @@ print(all_strings(2))  # ['aa', 'ab', 'ba', 'bb']
 >
 > **Save a copy, not the list itself.** All calls work on the same list. If you push `state` directly into the result, every entry is the same object, and at the end all of them are empty. Write `result.push([...state])` in JavaScript and `result.append(state[:])` in Python.
 
-<a id="16-backtracking-three-shapes-of-decision"></a>
+<a id="15-backtracking-three-shapes-of-decision"></a>
 
 #### Three shapes of decision
 
@@ -22289,7 +22153,7 @@ Most problems belong to one of three families. The difference is what you may ch
 
 > **Diagram:** `bt-shapes` — Which Choices Does a Node Have? Three small trees for the numbers 1, 2, 3 after the first choice. Permutation after 2: 1 or 3. Subset after 1: with 2 or without 2. Combination after 2: 2 or 3, never back to 1.
 
-<a id="16-backtracking-how-to-estimate-the-cost"></a>
+<a id="15-backtracking-how-to-estimate-the-cost"></a>
 
 #### How to estimate the cost
 
@@ -22312,7 +22176,7 @@ Level 1 has up to `b` nodes, level 2 has `b × b`, level 3 has `b × b × b`. So
 
 > **Diagram:** `bt-prune` — One Check Near the Root Removes a Whole Subtree. A tree with 3 options and depth 3 has 27 leaves. Cutting one node on level 1 removes 9 of them at once; cutting on level 2 removes 3.
 
-<a id="16-backtracking-when-to-use-it-and-how-to-approach-the-problem"></a>
+<a id="15-backtracking-when-to-use-it-and-how-to-approach-the-problem"></a>
 
 #### When to use it and how to approach the problem
 
@@ -22322,7 +22186,7 @@ Signals that point to backtracking:
 2. It asks for **one valid** arrangement under strict rules, such as a puzzle or a schedule, and there is no formula or greedy rule.
 3. The limits are **small**: `N` up to about 10 for permutations, up to about 20 for subsets.
 
-If the question only wants the **number** of ways or the **best** value, and different paths lead to the same situation, think of dynamic programming (Chapter 17) first.
+If the question only wants the **number** of ways or the **best** value, and different paths lead to the same situation, think of dynamic programming (Topic 16) first.
 
 The recipe:
 
@@ -22334,7 +22198,7 @@ The recipe:
 6. Write choose, explore, undo. Check that **every** change is undone, not only the obvious one.
 7. Test an empty input, one element, an input without a solution, and count the results against the formula.
 
-<a id="16-backtracking-where-it-is-used-programs-that-play-games"></a>
+<a id="15-backtracking-where-it-is-used-programs-that-play-games"></a>
 
 #### Where it is used: programs that play games
 
@@ -22356,7 +22220,7 @@ The recipe:
 
 ### Questions
 
-<a id="16-backtracking-q1"></a>
+<a id="15-backtracking-q1"></a>
 
 #### Q1. Find All Permutations
 
@@ -22377,7 +22241,7 @@ nums = [1, 2, 3]
 
 > **Diagram:** `bt-permutations` — Each Level Fills One Place. Root `[]` → `[1]`, `[2]`, `[3]` → two options each → one option each: 6 leaves. The path `[1, 2, 3]` → back to `[1]` → `[1, 3, 2]` is marked.
 
-<a id="16-backtracking-q1-candidate-list-and-a-set-of-used-numbers"></a>
+<a id="15-backtracking-q1-candidate-list-and-a-set-of-used-numbers"></a>
 
 ##### 1. Candidate list and a set of used numbers **T(N × N!), S(N)**
 
@@ -22456,7 +22320,7 @@ print(len(find_all_permutations([1, 2, 3, 4, 5])))  # 120
 # Space Complexity: O(N) - recursion depth, candidate and used (without the output)
 ```
 
-<a id="16-backtracking-q1-swap-inside-the-array"></a>
+<a id="15-backtracking-q1-swap-inside-the-array"></a>
 
 ##### 2. Swap inside the array **T(N × N!), S(N)**
 
@@ -22524,9 +22388,9 @@ print(len(find_all_permutations([1, 2, 3, 4, 5])))  # 120
 >
 > **What if values repeat?** Then `used` must store **indexes**, not values, and one value must not be tried twice for the same place. Keep a small set inside each call with the values already tried there, and skip them.
 
-> **Interactive animation:** `code 16-q1`
+> **Interactive animation:** `code 15-q1`
 
-<a id="16-backtracking-q2"></a>
+<a id="15-backtracking-q2"></a>
 
 #### Q2. Find All Subsets
 
@@ -22546,7 +22410,7 @@ nums = [3, 6, 8]
 
 > **Diagram:** `bt-subsets` — Two Answers for Each Number Give 2^N Leaves. Level i = 0 decides 3, i = 1 decides 6, i = 2 decides 8. The path in, out, in ends at `[3, 8]`.
 
-<a id="16-backtracking-q2-take-it-or-leave-it"></a>
+<a id="15-backtracking-q2-take-it-or-leave-it"></a>
 
 ##### 1. Take it or leave it **T(N × 2^N), S(N)**
 
@@ -22616,7 +22480,7 @@ print(len(find_all_subsets([1, 2, 3, 4, 5, 6])))  # 64
 # Space Complexity: O(N) - recursion depth and the current subset (without the output)
 ```
 
-<a id="16-backtracking-q2-choose-the-next-number"></a>
+<a id="15-backtracking-q2-choose-the-next-number"></a>
 
 ##### 2. Choose the next number **T(N × 2^N), S(N)**
 
@@ -22677,11 +22541,11 @@ print(len(find_all_subsets([1, 2, 3, 4, 5, 6])))  # 64
 
 > **Tip**
 >
-> "In or out" is one bit for each number. So the numbers from `0` to `2^N - 1`, written in binary, are all the subsets: with `[3, 6, 8]`, the pattern `101` means `[3, 8]`. A simple loop over these numbers replaces the recursion. Chapter 20 covers bit operations.
+> "In or out" is one bit for each number. So the numbers from `0` to `2^N - 1`, written in binary, are all the subsets: with `[3, 6, 8]`, the pattern `101` means `[3, 8]`. A simple loop over these numbers replaces the recursion. Topic 19 covers bit operations.
 
-> **Interactive animation:** `code 16-q2`
+> **Interactive animation:** `code 15-q2`
 
-<a id="16-backtracking-q3"></a>
+<a id="15-backtracking-q3"></a>
 
 #### Q3. N Queens
 
@@ -22712,7 +22576,7 @@ n = 3   -> 0          n = 1   -> 1
 
 > **Diagram:** `bt-diagonals` — Two Numbers Name the Two Diagonals of a Square. On a 4 × 4 board the square (2, 1) lies on the diagonal `r - c = 1` with (1, 0) and (3, 2), and on the anti-diagonal `r + c = 3` with (0, 3), (1, 2) and (3, 0).
 
-<a id="16-backtracking-q3-compare-with-every-placed-queen"></a>
+<a id="15-backtracking-q3-compare-with-every-placed-queen"></a>
 
 ##### 1. Compare with every placed queen **T(N × N!), S(N)**
 
@@ -22780,7 +22644,7 @@ print(n_queens(6))  # 4
 # Space Complexity: O(N) - one column for each row, and the recursion depth
 ```
 
-<a id="16-backtracking-q3-three-sets-for-the-occupied-lines"></a>
+<a id="15-backtracking-q3-three-sets-for-the-occupied-lines"></a>
 
 ##### 2. Three sets for the occupied lines **T(N!), S(N)**
 
@@ -22873,9 +22737,9 @@ print(n_queens(8))  # 92
 >
 > If the question asks for the **boards** and not for their number, keep the array `queens` from the first approach next to the sets. When a row equals `n`, turn it into text: in row `r`, column `queens[r]` gets the `Q`.
 
-> **Interactive animation:** `code 16-q3`
+> **Interactive animation:** `code 15-q3`
 
-<a id="16-backtracking-q4"></a>
+<a id="15-backtracking-q4"></a>
 
 #### Q4. Combinations of a Sum
 
@@ -22899,7 +22763,7 @@ nums = [2, 3, 5], target = 8
 
 > **Diagram:** `bt-combinations` — The Start Index Cuts Off Every Repeated Spelling. nums = [2, 3, 5], target = 5. `[2, 3]` and `[5]` reach 0. After 3 the branch back to 2 does not exist, so `[3, 2]` is never built.
 
-<a id="16-backtracking-q4-try-every-order-and-remove-duplicates"></a>
+<a id="15-backtracking-q4-try-every-order-and-remove-duplicates"></a>
 
 ##### 1. Try every order and remove duplicates **T(N^(target/m)), S(results)**
 
@@ -22958,7 +22822,7 @@ print(combinations_of_sum([2, 3, 5], 8))  # [[2, 2, 2, 2], [2, 3, 3], [3, 5]]
 # Space Complexity: O(R * target / m) - the set holds all R different combinations
 ```
 
-<a id="16-backtracking-q4-start-index"></a>
+<a id="15-backtracking-q4-start-index"></a>
 
 ##### 2. Start index **T(N^(target/m)), S(target/m)**
 
@@ -23060,9 +22924,9 @@ print(combinations_of_sum([1], 1))  # [[1]]
 >
 > The constraint "positive" is essential. With a 0 in the array you could add it forever without changing the sum, and with negative numbers the sum could come back down after passing the target. Check the constraints before you rely on "it can only get worse".
 
-> **Interactive animation:** `code 16-q4`
+> **Interactive animation:** `code 15-q4`
 
-<a id="16-backtracking-q5"></a>
+<a id="15-backtracking-q5"></a>
 
 #### Q5. Phone Keypad Combinations
 
@@ -23085,7 +22949,7 @@ digits = "47"
 
 > **Diagram:** `bt-keypad` — One Level for Each Digit. Root `""` → digit 4: g, h, i → digit 7: p, q, r, s below each, 12 leaves such as "gp", "hr" and "is".
 
-<a id="16-backtracking-q5-extend-all-words-digit-by-digit"></a>
+<a id="15-backtracking-q5-extend-all-words-digit-by-digit"></a>
 
 ##### 1. Extend all words digit by digit **T(N × 4^N), S(N × 4^N)**
 
@@ -23138,7 +23002,7 @@ print(" ".join(phone_keypad_combinations("47")))  # gp gq gr gs hp hq hr hs ip i
 # Space Complexity: O(N * 4^N) - the list of partial words
 ```
 
-<a id="16-backtracking-q5-backtracking-over-the-digits"></a>
+<a id="15-backtracking-q5-backtracking-over-the-digits"></a>
 
 ##### 2. Backtracking over the digits **T(N × 4^N), S(N)**
 
@@ -23225,21 +23089,13 @@ print(len(phone_keypad_combinations("7979")))  # 256
 >
 > **Do not spend your minutes on typing.** Writing out the keypad map is easy but slow. Explain in one sentence what it holds, ask whether you may fill it in later, and go straight to the recursion. Interviewers usually agree, because the recursion is what they want to see. Do say how the skipped part works, so that it is clear you could write it.
 
-> **Interactive animation:** `code 16-q5`
+> **Interactive animation:** `code 15-q5`
 
 ---
 
-<a id="unit-7"></a>
+<a id="16-dynamic-programming"></a>
 
-## Unit 7 — Optimisation
-
-Reuse the answers of smaller problems, or prove that the best local choice is safe.
-
----
-
-<a id="17-dynamic-programming"></a>
-
-## 17. Dynamic Programming
+## 16. Dynamic Programming
 
 ### Theory
 
@@ -23252,7 +23108,7 @@ Many problems contain **smaller versions of themselves**, and those contain smal
 
 **Dynamic programming (DP)** is recursion with a memory. It saves the answer of each subproblem, so each one is solved **at most once**.
 
-<a id="17-dynamic-programming-four-words-you-need"></a>
+<a id="16-dynamic-programming-four-words-you-need"></a>
 
 #### Four words you need
 
@@ -23330,9 +23186,9 @@ print(count_calls(5))  # [9, 7]
 print(count_calls(20))  # [13529, 37]
 ```
 
-> **Interactive animation:** `code 17-c1`
+> **Interactive animation:** `code 16-c1`
 
-<a id="17-dynamic-programming-two-directions-top-down-and-bottom-up"></a>
+<a id="16-dynamic-programming-two-directions-top-down-and-bottom-up"></a>
 
 #### Two directions: top-down and bottom-up
 
@@ -23347,7 +23203,7 @@ print(count_calls(20))  # [13529, 37]
 
 > **Diagram:** `dp-directions` — Same Table, Two Directions. Top-down starts at `f(5)` and goes down to the base cases, then fills the store on the way back. Bottom-up starts at the base cases and fills `dp[2]`, `dp[3]`, `dp[4]`, `dp[5]`.
 
-<a id="17-dynamic-programming-one-dimension-or-two"></a>
+<a id="16-dynamic-programming-one-dimension-or-two"></a>
 
 #### One dimension or two?
 
@@ -23361,7 +23217,7 @@ The number of values that describe a subproblem is the number of dimensions of t
 
 > **Diagram:** `dp-dimensions` — The Arrows Tell You the Order, the Base Cases and the Space. 1D: `dp[i]` reads the two cells before it, so keep two variables. 2D: `dp[r][c]` reads the cell above and the cell to the left, so keep two rows.
 
-<a id="17-dynamic-programming-when-to-use-it-and-how-to-approach-the-problem"></a>
+<a id="16-dynamic-programming-when-to-use-it-and-how-to-approach-the-problem"></a>
 
 #### When to use it and how to approach the problem
 
@@ -23389,7 +23245,7 @@ Then follow the same recipe each time:
 >
 > On paper, draw the table as empty boxes and write the base cases in first. Then pick one box in the middle and draw an arrow from every box it needs. Those arrows give you the formula, the order and the space.
 
-<a id="17-dynamic-programming-where-it-is-used-splitting-words-without-spaces"></a>
+<a id="16-dynamic-programming-where-it-is-used-splitting-words-without-spaces"></a>
 
 #### Where it is used: splitting words without spaces
 
@@ -23457,7 +23313,7 @@ print(split_query("hotelsinrome", ["hotel", "hotels", "in", "sin", "rome"]))
 print(split_query("hotelsinparis", ["hotel", "hotels", "in", "sin", "rome"]))  # []
 ```
 
-> **Interactive animation:** `code 17-c2`
+> **Interactive animation:** `code 16-c2`
 
 - **Strength — Huge savings.** Exponential recursion often becomes `O(N)` or `O(N^2)`, because the number of different subproblems is small.
 - **Strength — Always looks at every option.** Unlike a greedy choice, the recurrence compares all choices, so it does not get trapped by a good looking first step.
@@ -23472,7 +23328,7 @@ print(split_query("hotelsinparis", ["hotel", "hotels", "in", "sin", "rome"]))  #
 >
 > Create the memo **inside** the outer function, once for each main call. A global memo stays alive between calls. For a pure formula such as Fibonacci that is harmless, but as soon as the answer also depends on another input (the coins, the strings), old entries give wrong results.
 
-<a id="17-dynamic-programming-further-reading"></a>
+<a id="16-dynamic-programming-further-reading"></a>
 
 #### Further reading
 
@@ -23481,7 +23337,7 @@ print(split_query("hotelsinparis", ["hotel", "hotels", "in", "sin", "rome"]))  #
 
 ### Questions
 
-<a id="17-dynamic-programming-q1"></a>
+<a id="16-dynamic-programming-q1"></a>
 
 #### Q1. Climbing Stairs
 
@@ -23503,7 +23359,7 @@ n = 5   -> 8
 
 > **Diagram:** `dp-stairs` — The Last Move Came From One of Two Steps. Step 5 is reached from step 4 (5 ways) or step 3 (3 ways), so there are 5 + 3 = 8 ways. The full list is 1, 2, 3, 5, 8.
 
-<a id="17-dynamic-programming-q1-plain-recursion"></a>
+<a id="16-dynamic-programming-q1-plain-recursion"></a>
 
 ##### 1. Plain recursion **T(2^N), S(N)**
 
@@ -23539,7 +23395,7 @@ print(climbing_stairs(5))  # 8
 # Space Complexity: O(N) - the call stack
 ```
 
-<a id="17-dynamic-programming-q1-top-down-with-a-memo"></a>
+<a id="16-dynamic-programming-q1-top-down-with-a-memo"></a>
 
 ##### 2. Top-down with a memo **T(N), S(N)**
 
@@ -23586,7 +23442,7 @@ print(climbing_stairs(40))  # 165580141
 # Space Complexity: O(N) - the memo and a call stack of depth N
 ```
 
-<a id="17-dynamic-programming-q1-bottom-up-with-an-array"></a>
+<a id="16-dynamic-programming-q1-bottom-up-with-an-array"></a>
 
 ##### 3. Bottom-up with an array **T(N), S(N)**
 
@@ -23631,7 +23487,7 @@ print(climbing_stairs(5))  # 8
 # Space Complexity: O(N) - an array of N + 1 values
 ```
 
-<a id="17-dynamic-programming-q1-keep-only-the-last-two-values"></a>
+<a id="16-dynamic-programming-q1-keep-only-the-last-two-values"></a>
 
 ##### 4. Keep only the last two values **T(N), S(1)**
 
@@ -23692,9 +23548,9 @@ print(climbing_stairs(40))  # 165580141
 >
 > If the bottom-up version does not come to you, say so and write the top-down one first. It lets you find the recurrence, then add the memo, as two separate steps. Then translate it: same meaning, same base cases, a loop instead of calls. With practice you will be able to go from the recurrence straight to the table.
 
-> **Interactive animation:** `code 17-q1`
+> **Interactive animation:** `code 16-q1`
 
-<a id="17-dynamic-programming-q2"></a>
+<a id="16-dynamic-programming-q2"></a>
 
 #### Q2. Minimum Coin Combination
 
@@ -23717,7 +23573,7 @@ coins = [3, 6],    target = 7   -> -1    only multiples of 3 are possible
 
 > **Diagram:** `dp-coins` — Every Coin Leaves a Smaller Target. Target 8 with coins 1, 4, 5 leaves 7, 4 or 3. They need 3, 1 and 3 coins. The best is 1 + 1 = 2 coins.
 
-<a id="17-dynamic-programming-q2-plain-recursion"></a>
+<a id="16-dynamic-programming-q2-plain-recursion"></a>
 
 ##### 1. Plain recursion **T(N^(target/m)), S(target/m)**
 
@@ -23769,7 +23625,7 @@ print(min_coin_combination([3, 6], 7))  # -1
 # Space Complexity: O(target / m) - the call stack
 ```
 
-<a id="17-dynamic-programming-q2-top-down-with-a-memo"></a>
+<a id="16-dynamic-programming-q2-top-down-with-a-memo"></a>
 
 ##### 2. Top-down with a memo **T(target × N), S(target)**
 
@@ -23829,7 +23685,7 @@ print(min_coin_combination([3, 6], 7))  # -1
 # Space Complexity: O(target) - the memo; the call stack is only target / m deep
 ```
 
-<a id="17-dynamic-programming-q2-bottom-up-over-all-amounts"></a>
+<a id="16-dynamic-programming-q2-bottom-up-over-all-amounts"></a>
 
 ##### 3. Bottom-up over all amounts **T(target × N), S(target)**
 
@@ -23906,9 +23762,9 @@ print(min_coin_combination([9, 6, 1], 12))  # 2
 >
 > Words such as **minimum, maximum, longest** and **shortest** are a hint. Many DP questions ask you to optimise one value, for example the lowest cost or the longest sequence. The hint is not a proof: check that the problem splits into subproblems, and that they repeat.
 
-> **Interactive animation:** `code 17-q2`
+> **Interactive animation:** `code 16-q2`
 
-<a id="17-dynamic-programming-q3"></a>
+<a id="16-dynamic-programming-q3"></a>
 
 #### Q3. Matrix Pathways
 
@@ -23928,7 +23784,7 @@ m = 3, n = 4   -> 10
 
 > **Diagram:** `dp-paths` — Paths to a Cell = Paths From Above + Paths From the Left. In a 3 × 4 matrix the first row and column are 1. Then 2, 3, 4 and 3, 6, 10. The last cell is 4 + 6 = 10.
 
-<a id="17-dynamic-programming-q3-plain-recursion"></a>
+<a id="16-dynamic-programming-q3-plain-recursion"></a>
 
 ##### 1. Plain recursion **T(2^(M+N)), S(M+N)**
 
@@ -23968,7 +23824,7 @@ print(matrix_pathways(3, 4))  # 10
 # Space Complexity: O(M + N) - the call stack
 ```
 
-<a id="17-dynamic-programming-q3-fill-the-whole-table"></a>
+<a id="16-dynamic-programming-q3-fill-the-whole-table"></a>
 
 ##### 2. Fill the whole table **T(M × N), S(M × N)**
 
@@ -24014,7 +23870,7 @@ print(matrix_pathways(3, 4))  # 10
 # Space Complexity: O(M * N) - the table
 ```
 
-<a id="17-dynamic-programming-q3-keep-two-rows"></a>
+<a id="16-dynamic-programming-q3-keep-two-rows"></a>
 
 ##### 3. Keep two rows **T(M × N), S(N)**
 
@@ -24084,9 +23940,9 @@ print(matrix_pathways(4, 3))  # 10
 >
 > The table answers any follow-up, for example "some cells are blocked" (set them to 0). For the pure question there is also a formula: every path has `m - 1` moves down among `m + n - 2` moves, so the count is "`m + n - 2` choose `m - 1`". For 3 × 4 that is 5 choose 2 = 10.
 
-> **Interactive animation:** `code 17-q3`
+> **Interactive animation:** `code 16-q3`
 
-<a id="17-dynamic-programming-q4"></a>
+<a id="16-dynamic-programming-q4"></a>
 
 #### Q4. Neighborhood Burglary
 
@@ -24108,7 +23964,7 @@ houses = [20, 50, 40, 10, 30]   -> 90     houses 0, 2 and 4:  20 + 40 + 30
 
 > **Diagram:** `dp-burglary` — Taking the Richest House First Costs Its Neighbours. Greedy: 50 + 30 = 80. Best: 20 + 40 + 30 = 90.
 
-<a id="17-dynamic-programming-q4-plain-recursion"></a>
+<a id="16-dynamic-programming-q4-plain-recursion"></a>
 
 ##### 1. Plain recursion **T(2^N), S(N)**
 
@@ -24152,7 +24008,7 @@ print(neighborhood_burglary([20, 50, 40, 10, 30]))  # 90
 # Space Complexity: O(N) - the call stack
 ```
 
-<a id="17-dynamic-programming-q4-bottom-up-array"></a>
+<a id="16-dynamic-programming-q4-bottom-up-array"></a>
 
 ##### 2. Bottom-up array **T(N), S(N)**
 
@@ -24212,7 +24068,7 @@ print(neighborhood_burglary([20, 50, 40, 10, 30]))  # 90
 # Space Complexity: O(N) - the array
 ```
 
-<a id="17-dynamic-programming-q4-two-variables"></a>
+<a id="16-dynamic-programming-q4-two-variables"></a>
 
 ##### 3. Two variables **T(N), S(1)**
 
@@ -24278,9 +24134,9 @@ print(neighborhood_burglary([0, 0, 0]))  # 0
 >
 > Do not think of the solution as "all even houses or all odd houses". In `[80, 10, 10, 80]` the best choice is house 0 and house 3, with **two** skipped houses between them. The formula handles this by itself, because "skip" can happen several times in a row.
 
-> **Interactive animation:** `code 17-q4`
+> **Interactive animation:** `code 16-q4`
 
-<a id="17-dynamic-programming-q5"></a>
+<a id="16-dynamic-programming-q5"></a>
 
 #### Q5. Longest Common Subsequence
 
@@ -24304,7 +24160,7 @@ s1 = "bdcab", s2 = "abcb"   -> 3     "bcb"  (b·c·b in the first, ·bcb in the 
 
 > **Diagram:** `dp-lcs` — Match: Go Diagonal. No Match: Take the Better Neighbour. The table for "bdcab" and "abcb", with zeros in the last row and column. It is filled from the bottom right, and `dp[0][0]` = 3.
 
-<a id="17-dynamic-programming-q5-plain-recursion"></a>
+<a id="16-dynamic-programming-q5-plain-recursion"></a>
 
 ##### 1. Plain recursion **T(2^(M+N)), S(M+N)**
 
@@ -24349,7 +24205,7 @@ print(longest_common_subsequence("bdcab", "abcb"))  # 3
 # Space Complexity: O(M + N) - the call stack
 ```
 
-<a id="17-dynamic-programming-q5-fill-the-whole-table"></a>
+<a id="16-dynamic-programming-q5-fill-the-whole-table"></a>
 
 ##### 2. Fill the whole table **T(M × N), S(M × N)**
 
@@ -24402,7 +24258,7 @@ print(longest_common_subsequence("bdcab", "abcb"))  # 3
 # Space Complexity: O(M * N) - a table of (M + 1) * (N + 1) values
 ```
 
-<a id="17-dynamic-programming-q5-keep-two-rows"></a>
+<a id="16-dynamic-programming-q5-keep-two-rows"></a>
 
 ##### 3. Keep two rows **T(M × N), S(N)**
 
@@ -24475,9 +24331,9 @@ print(longest_common_subsequence("aaaa", "aa"))  # 2
 >
 > A subsequence may have gaps; a **substring** may not. For the longest common substring, the "letters differ" case is simply 0, because a gap ends the match, and the answer is the largest value anywhere in the table.
 
-> **Interactive animation:** `code 17-q5`
+> **Interactive animation:** `code 16-q5`
 
-<a id="17-dynamic-programming-q6"></a>
+<a id="16-dynamic-programming-q6"></a>
 
 #### Q6. Longest Palindrome in a String
 
@@ -24502,7 +24358,7 @@ s = "cdabbac"   -> "abba"
 
 > **Diagram:** `dp-palindrome` — Equal Ends and a Palindrome Inside. Table for "cdabbac": the diagonal is true, "bb" at (3, 4) is true, and "abba" at (2, 5) is true because a = a and (3, 4) is true. (0, 6) has equal ends but (1, 5) is false.
 
-<a id="17-dynamic-programming-q6-check-every-substring"></a>
+<a id="16-dynamic-programming-q6-check-every-substring"></a>
 
 ##### 1. Check every substring **T(N^3), S(1)**
 
@@ -24564,7 +24420,7 @@ print(longest_palindrome_in_a_string("cdabbac"))  # abba
 # Space Complexity: O(1) - a start and a length (the returned string is not counted)
 ```
 
-<a id="17-dynamic-programming-q6-interval-dp-short-substrings-first"></a>
+<a id="16-dynamic-programming-q6-interval-dp-short-substrings-first"></a>
 
 ##### 2. Interval DP, short substrings first **T(N^2), S(N^2)**
 
@@ -24650,7 +24506,7 @@ print(longest_palindrome_in_a_string("cdabbac"))  # abba
 # Space Complexity: O(N^2) - the table (the returned string is not counted)
 ```
 
-<a id="17-dynamic-programming-q6-expand-around-each-center"></a>
+<a id="16-dynamic-programming-q6-expand-around-each-center"></a>
 
 ##### 3. Expand around each center **T(N^2), S(1)**
 
@@ -24725,7 +24581,7 @@ print(longest_palindrome_in_a_string("cdabbac"))  # abba
 # Space Complexity: O(1) - two pointers (the returned string is not counted)
 ```
 
-<a id="17-dynamic-programming-q6-manacher-s-algorithm"></a>
+<a id="16-dynamic-programming-q6-manacher-s-algorithm"></a>
 
 ##### 4. Manacher's algorithm **T(N), S(N)**
 
@@ -24814,9 +24670,9 @@ print(longest_palindrome_in_a_string("abacdaaaad"))  # daaaad
 >
 > Offer the `O(N^2)` time, `O(1)` space expansion as your main solution. You can mention that Manacher's algorithm reaches `O(N)`, but it is very specialised, and few interviewers expect it. They want to see solid basics and clear problem solving, not a trick that hardly anyone would invent in 40 minutes. To read more, see [Longest palindromic substring](https://en.wikipedia.org/wiki/Longest_palindromic_substring).
 
-> **Interactive animation:** `code 17-q6`
+> **Interactive animation:** `code 16-q6`
 
-<a id="17-dynamic-programming-q7"></a>
+<a id="16-dynamic-programming-q7"></a>
 
 #### Q7. Maximum Subarray Sum
 
@@ -24839,7 +24695,7 @@ nums = [2, 1, -5, 4, -1, 3, -7]   -> 6     the block [4, -1, 3]
 
 > **Diagram:** `dp-kadane` — Continue or Restart, Whichever Is Larger. For `[2, 1, -5, 4, -1, 3, -7]` the running sums are 2, 3, -2, 4, 3, 6, -1. The restart is at 4, and the best is 6.
 
-<a id="17-dynamic-programming-q7-sum-every-subarray"></a>
+<a id="16-dynamic-programming-q7-sum-every-subarray"></a>
 
 ##### 1. Sum every subarray **T(N^2), S(1)**
 
@@ -24887,7 +24743,7 @@ print(maximum_subarray_sum([2, 1, -5, 4, -1, 3, -7]))  # 6
 # Space Complexity: O(1) - two sums
 ```
 
-<a id="17-dynamic-programming-q7-kadane-s-algorithm"></a>
+<a id="16-dynamic-programming-q7-kadane-s-algorithm"></a>
 
 ##### 2. Kadane's algorithm **T(N), S(1)**
 
@@ -24932,7 +24788,7 @@ print(maximum_subarray_sum([2, 1, -5, 4, -1, 3, -7]))  # 6
 # Space Complexity: O(1) - two sums
 ```
 
-<a id="17-dynamic-programming-q7-the-same-idea-as-a-dp-array"></a>
+<a id="16-dynamic-programming-q7-the-same-idea-as-a-dp-array"></a>
 
 ##### 3. The same idea as a DP array **T(N), S(N)**
 
@@ -25002,7 +24858,7 @@ print(maximum_subarray_sum([2, 1, -5, 4, -1, 3, -7]))  # 6
 # Space Complexity: O(N) - the DP array
 ```
 
-<a id="17-dynamic-programming-q7-the-dp-array-reduced-to-one-variable"></a>
+<a id="16-dynamic-programming-q7-the-dp-array-reduced-to-one-variable"></a>
 
 ##### 4. The DP array reduced to one variable **T(N), S(1)**
 
@@ -25063,9 +24919,9 @@ print(maximum_subarray_sum([5, -9, 5]))  # 5
 >
 > "Best block that **ends exactly at** `i`" is a pattern of its own. Use it when the answer must be one unbroken block. "Best among the first `i`" (as in Q4) would not work here, because you could not tell whether element `i` may be attached to it.
 
-> **Interactive animation:** `code 17-q7`
+> **Interactive animation:** `code 16-q7`
 
-<a id="17-dynamic-programming-q8"></a>
+<a id="16-dynamic-programming-q8"></a>
 
 #### Q8. 0/1 Knapsack
 
@@ -25091,7 +24947,7 @@ items 1 and 2:  weight 3 + 3 = 6,  value 30 + 35 = 65
 
 > **Diagram:** `dp-knapsack-choice` — Take It or Leave It: Two Smaller Bags. Item 0 (weight 4, value 50) with capacity 6. Take: 50 + best(1, 2) = 55. Leave: best(1, 6) = 65. The best is 65.
 
-<a id="17-dynamic-programming-q8-plain-recursion"></a>
+<a id="16-dynamic-programming-q8-plain-recursion"></a>
 
 ##### 1. Plain recursion **T(2^N), S(N)**
 
@@ -25140,7 +24996,7 @@ print(knapsack(6, [4, 3, 3, 1], [50, 30, 35, 5]))  # 65
 # Space Complexity: O(N) - the call stack
 ```
 
-<a id="17-dynamic-programming-q8-table-of-items-and-capacities"></a>
+<a id="16-dynamic-programming-q8-table-of-items-and-capacities"></a>
 
 ##### 2. Table of items and capacities **T(N × cap), S(N × cap)**
 
@@ -25201,7 +25057,7 @@ print(knapsack(6, [4, 3, 3, 1], [50, 30, 35, 5]))  # 65
 # Space Complexity: O(N * cap) - a table of (N + 1) * (cap + 1) values
 ```
 
-<a id="17-dynamic-programming-q8-keep-two-rows"></a>
+<a id="16-dynamic-programming-q8-keep-two-rows"></a>
 
 ##### 3. Keep two rows **T(N × cap), S(cap)**
 
@@ -25271,9 +25127,9 @@ print(knapsack(4, [2, 2, 2], [3, 3, 3]))  # 6
 >
 > `O(N × cap)` depends on the **size of a number**, not only on the number of items. With a capacity of one billion and only 30 items, the table is far too large, and other methods are better. This is called pseudo-polynomial time. The same is true for the target in Q2.
 
-> **Interactive animation:** `code 17-q8`
+> **Interactive animation:** `code 16-q8`
 
-<a id="17-dynamic-programming-q9"></a>
+<a id="16-dynamic-programming-q9"></a>
 
 #### Q9. Largest Square in a Matrix
 
@@ -25297,7 +25153,7 @@ A matrix contains only 0s and 1s. Find the largest **square** that consists only
 
 > **Diagram:** `dp-square` — The Smallest of Three Neighbours Is the Limit. Left: neighbours 2, 2, 2 give 1 + 2 = 3. Right: neighbours 2, 2, 1 give only 1 + 1 = 2, because of one 0.
 
-<a id="17-dynamic-programming-q9-grow-a-square-from-every-cell"></a>
+<a id="16-dynamic-programming-q9-grow-a-square-from-every-cell"></a>
 
 ##### 1. Grow a square from every cell **T(M × N × K^3), S(1)**
 
@@ -25366,7 +25222,7 @@ print(largest_square([[1, 0, 1, 1, 1], [1, 1, 1, 1, 1], [0, 1, 1, 1, 1], [1, 1, 
 # Space Complexity: O(1) - a few numbers
 ```
 
-<a id="17-dynamic-programming-q9-table-of-side-lengths"></a>
+<a id="16-dynamic-programming-q9-table-of-side-lengths"></a>
 
 ##### 2. Table of side lengths **T(M × N), S(M × N)**
 
@@ -25448,7 +25304,7 @@ print(largest_square([[1, 0, 1, 1, 1], [1, 1, 1, 1, 1], [0, 1, 1, 1, 1], [1, 1, 
 # Space Complexity: O(M * N) - the table
 ```
 
-<a id="17-dynamic-programming-q9-keep-two-rows"></a>
+<a id="16-dynamic-programming-q9-keep-two-rows"></a>
 
 ##### 3. Keep two rows **T(M × N), S(N)**
 
@@ -25530,13 +25386,13 @@ print(largest_square([[1, 1], [1, 1], [1, 1]]))  # 4
 >
 > Two easy slips: returning the side length instead of the **area**, and updating the maximum only in the inner loop. Then a matrix with a single row or column, where only base cases exist, would return 0.
 
-> **Interactive animation:** `code 17-q9`
+> **Interactive animation:** `code 16-q9`
 
 ---
 
-<a id="18-greedy"></a>
+<a id="17-greedy"></a>
 
-## 18. Greedy
+## 17. Greedy
 
 ### Theory
 
@@ -25552,7 +25408,7 @@ A **greedy algorithm** solves a problem step by step. At each step it takes the 
 3. **Greedy choice property**: taking the local optimum at every step gives a global optimum. If the problem has this property, greedy is correct. If it does not, greedy still gives you an answer, but perhaps a wrong one.
 4. **The invariant**: after each step, there is still a best solution that agrees with all the choices made so far. If you can explain why one step keeps this true, you have proved the algorithm.
 
-<a id="18-greedy-when-every-stage-stands-alone"></a>
+<a id="17-greedy-when-every-stage-stands-alone"></a>
 
 #### When every stage stands alone
 
@@ -25561,11 +25417,11 @@ You plan a hike from hut A to hut D, and you want to pass huts B and C on the wa
 1. You could compare every complete tour. With 3, 2 and 2 trails that is `3 × 2 × 2 = 12` tours, and each new stage multiplies the number again.
 2. Or you take the fastest trail on each stage: you look at only `3 + 2 + 2 = 7` trails.
 3. The second way is greedy, and here it is correct. **Why?** The huts are fixed, so today's trail does not change which trails you can take tomorrow. The stages are independent, and a sum is smallest when each part is smallest.
-4. Change one detail and it breaks. If a fast trail ended at a different hut, today's choice would change tomorrow's options. Then the shortest first stage could lead to a terrible second one, and you would need a shortest path algorithm (Chapter 15).
+4. Change one detail and it breaks. If a fast trail ended at a different hut, today's choice would change tomorrow's options. Then the shortest first stage could lead to a terrible second one, and you would need a shortest path algorithm (Topic 14).
 
 > **Diagram:** `gr-stages` — Independent Stages: the Best Trail Each Day Gives the Best Tour. A to B: 90, 70, 80 → take 70. B to C: 60, 45 → take 45. C to D: 50, 65 → take 50. Total 165 minutes.
 
-<a id="18-greedy-greedy-and-dynamic-programming"></a>
+<a id="17-greedy-greedy-and-dynamic-programming"></a>
 
 #### Greedy and dynamic programming
 
@@ -25573,7 +25429,7 @@ Both are used mostly for **optimisation** problems (a minimum, a maximum, or "is
 
 1. **DP looks at every choice**, solves the subproblem behind each one, and then takes the best.
 2. **Greedy takes one choice** first and solves only the one subproblem that is left.
-3. So a problem that greedy solves can generally be solved with DP too, only slower. The reverse is not true: many DP problems have no safe greedy choice. Neighborhood Burglary and 0/1 Knapsack in Chapter 17 are examples.
+3. So a problem that greedy solves can generally be solved with DP too, only slower. The reverse is not true: many DP problems have no safe greedy choice. Neighborhood Burglary and 0/1 Knapsack in Topic 16 are examples.
 4. The same question can change sides when the input changes. Paying an amount with the fewest coins by always taking the largest coin is right for coins 1, 2, 5, but wrong for coins 1, 4, 5.
 
 > **Diagram:** `gr-vs-dp` — Greedy Follows One Path, DP Compares All of Them. Pay 8 with coins 1, 4, 5. Greedy: 8 → 3 → 2 → 1 → 0, four coins. DP also follows 8 → 4 → 0, two coins.
@@ -25627,9 +25483,9 @@ print(compare_coins([1, 2, 5], 8))  # [3, 3]
 print(compare_coins([1, 4, 5], 8))  # [4, 2]
 ```
 
-> **Interactive animation:** `code 18-c1`
+> **Interactive animation:** `code 17-c1`
 
-<a id="18-greedy-when-to-use-it-and-how-to-approach-the-problem"></a>
+<a id="17-greedy-when-to-use-it-and-how-to-approach-the-problem"></a>
 
 #### When to use it and how to approach the problem
 
@@ -25663,7 +25519,7 @@ Then follow this recipe:
 >
 > On paper, write the state after each step, mark the option you took with a circle, and cross out the options you gave up. Next to each cross write **why** nothing was lost. An empty place there is where your algorithm may be wrong.
 
-<a id="18-greedy-where-it-is-used-huffman-coding"></a>
+<a id="17-greedy-where-it-is-used-huffman-coding"></a>
 
 #### Where it is used: Huffman coding
 
@@ -25734,9 +25590,9 @@ print(huffman_codes("abracadabra"))
 # {'a': '0', 'b': '110', 'r': '111', 'c': '100', 'd': '101'}
 ```
 
-> **Interactive animation:** `code 18-c2`
+> **Interactive animation:** `code 17-c2`
 
-The code sorts in every round to stay short. With a min-heap (Chapter 9) each round costs only `O(log K)` for `K` different characters.
+The code sorts in every round to stay short. With a min-heap (Topic 9) each round costs only `O(log K)` for `K` different characters.
 
 - **Strength — Fast.** One decision per step, no going back. Often one pass, or a sort and one pass.
 - **Strength — Little memory.** There is no table of subproblems, usually just a few variables.
@@ -25753,7 +25609,7 @@ The code sorts in every round to stay short. With a min-heap (Chapter 9) each ro
 
 ### Questions
 
-<a id="18-greedy-q1"></a>
+<a id="17-greedy-q1"></a>
 
 #### Q1. Jump to the End
 
@@ -25775,7 +25631,7 @@ nums = [2, 1, 0, 0, 3]      -> false    index 2 is a 0, and nothing jumps over i
 
 > **Diagram:** `gr-jump-nearest` — The Nearest Index That Reaches the Goal Is a Safe New Goal. In `[2, 4, 2, 2, 0, 3]` both index 1 and index 3 reach index 5. Index 1 also reaches index 3, so nothing is lost by moving the goal to 3.
 
-<a id="18-greedy-q1-mark-every-reachable-index"></a>
+<a id="17-greedy-q1-mark-every-reachable-index"></a>
 
 ##### 1. Mark every reachable index **T(N^2), S(N)**
 
@@ -25825,7 +25681,7 @@ print(jump_to_the_end([2, 1, 0, 0, 3]))  # False
 # Space Complexity: O(N) - the array of marks
 ```
 
-<a id="18-greedy-q1-forward-keep-the-furthest-index"></a>
+<a id="17-greedy-q1-forward-keep-the-furthest-index"></a>
 
 ##### 2. Forward: keep the furthest index **T(N), S(1)**
 
@@ -25868,7 +25724,7 @@ print(jump_to_the_end([2, 1, 0, 0, 3]))  # False
 # Space Complexity: O(1) - one number
 ```
 
-<a id="18-greedy-q1-backward-move-the-destination"></a>
+<a id="17-greedy-q1-backward-move-the-destination"></a>
 
 ##### 3. Backward: move the destination **T(N), S(1)**
 
@@ -25931,9 +25787,9 @@ print(jump_to_the_end([3, 2, 1, 0, 4]))  # False
 >
 > A 0 at the **last** index is harmless, since you do not need to jump from there. A 0 anywhere else is harmless too, as long as some earlier index can jump over it.
 
-> **Interactive animation:** `code 18-q1`
+> **Interactive animation:** `code 17-q1`
 
-<a id="18-greedy-q2"></a>
+<a id="17-greedy-q2"></a>
 
 #### Q2. Gas Stations
 
@@ -25964,7 +25820,7 @@ station    fill in    drive    tank after the drive
 
 > **Diagram:** `gr-gas-skip` — A Failed Start Also Rules Out Every Station in Between. Start at 2 with net gains 2, 1, -4: the tank goes 2, 3, -1. Starting at 3 gives 1, -3: it arrives with 2 units less. So 2, 3 and 4 are all out.
 
-<a id="18-greedy-q2-try-every-start"></a>
+<a id="17-greedy-q2-try-every-start"></a>
 
 ##### 1. Try every start **T(N^2), S(1)**
 
@@ -26016,7 +25872,7 @@ print(gas_stations([1, 2, 3], [3, 3, 3]))  # -1
 # Space Complexity: O(1) - a few numbers
 ```
 
-<a id="18-greedy-q2-restart-after-each-failure"></a>
+<a id="17-greedy-q2-restart-after-each-failure"></a>
 
 ##### 2. Restart after each failure **T(N), S(1)**
 
@@ -26100,9 +25956,9 @@ print(gas_stations([4, 1, 1], [1, 2, 3]))  # 0
 >
 > A formal proof like this one is hard to find under time pressure. If you get stuck, say it openly and agree on a compromise with your interviewer: show the rule on a few **different** examples, such as an impossible circle, a start at 0, a start at the last station, and two failed segments. That gives both of you good confidence, even without a full proof.
 
-> **Interactive animation:** `code 18-q2`
+> **Interactive animation:** `code 17-q2`
 
-<a id="18-greedy-q3"></a>
+<a id="17-greedy-q3"></a>
 
 #### Q3. Candies
 
@@ -26132,7 +25988,7 @@ Start with one candy each, which settles rule 1. For rule 2, look at simple rows
 
 > **Diagram:** `gr-candies` — One Pass for Each Neighbour, Keep the Larger. Ratings 1, 2, 4, 3, 5, 4, 2, 2. Left pass: 1, 2, 3, 1, 2, 1, 1, 1. Right pass changes 5 to 3 candies and the second 4 to 2, and keeps 3 at the first 4. Total 14.
 
-<a id="18-greedy-q3-fix-one-broken-pair-after-another"></a>
+<a id="17-greedy-q3-fix-one-broken-pair-after-another"></a>
 
 ##### 1. Fix one broken pair after another **T(N^2), S(N)**
 
@@ -26191,7 +26047,7 @@ print(candies([5, 5, 2]))  # 4
 # Space Complexity: O(N) - the candy counts
 ```
 
-<a id="18-greedy-q3-two-passes"></a>
+<a id="17-greedy-q3-two-passes"></a>
 
 ##### 2. Two passes **T(N), S(N)**
 
@@ -26272,21 +26128,13 @@ print(candies([3, 1, 3]))  # 5
 >
 > "Look at each side in its own pass, then combine" works for many array questions in which an element depends on both directions, for example the product of all other elements, or trapped rain water.
 
-> **Interactive animation:** `code 18-q3`
+> **Interactive animation:** `code 17-q3`
 
 ---
 
-<a id="unit-8"></a>
+<a id="18-sort-and-search"></a>
 
-## Unit 8 — Sorting, Bits and Math
-
-Order data on purpose, work on single bits, and use a formula instead of a loop.
-
----
-
-<a id="19-sort-and-search"></a>
-
-## 19. Sort and Search
+## 18. Sort and Search
 
 ### Theory
 
@@ -26302,7 +26150,7 @@ Order data on purpose, work on single bits, and use a formula instead of a loop.
 3. **There is no best sort.** The right one depends on the data structure, the value range, the memory you may use, and whether equal elements must keep their order.
 4. **Every sort grows a region that is already correct.** Name that region and you have the invariant: "the left part is sorted" (insertion sort), "both halves are sorted" (merge sort), "the pivot is in its final place" (quicksort).
 
-<a id="19-sort-and-search-three-properties-you-must-be-able-to-name"></a>
+<a id="18-sort-and-search-three-properties-you-must-be-able-to-name"></a>
 
 #### Three properties you must be able to name
 
@@ -26313,7 +26161,7 @@ Order data on purpose, work on single bits, and use a formula instead of a loop.
 
 > **Diagram:** `ss-stable` — A Stable Sort Keeps the Earlier Order Among Equals. Four products already ordered by price; sorting by rating with a stable sort keeps pen before cap and mug before bag, an unstable one may swap them.
 
-<a id="19-sort-and-search-why-comparisons-cannot-beat-n-log-n"></a>
+<a id="18-sort-and-search-why-comparisons-cannot-beat-n-log-n"></a>
 
 #### Why comparisons cannot beat N log N
 
@@ -26325,7 +26173,7 @@ Order data on purpose, work on single bits, and use a formula instead of a loop.
 
 > **Diagram:** `ss-lower-bound` — Six Possible Orders Need Three Questions. The decision tree for a, b, c: ask a < b, then b < c, then a < c; six leaves do not fit into two levels.
 
-<a id="19-sort-and-search-the-nine-sorting-algorithms-to-know"></a>
+<a id="18-sort-and-search-the-nine-sorting-algorithms-to-know"></a>
 
 #### The nine sorting algorithms to know
 
@@ -26384,11 +26232,11 @@ def insertion_sort(cards):
 print(insertion_sort(["3a", "1b", "3c", "1d", "2e"]))  # ['1b', '1d', '2e', '3a', '3c']
 ```
 
-> **Interactive animation:** `code 19-c1`
+> **Interactive animation:** `code 18-c1`
 
 If you change `>` to `>=`, the result is still sorted by digit, but `1d` ends up before `1b`. One character decides whether the sort is stable.
 
-<a id="19-sort-and-search-when-to-use-it-and-how-to-approach-the-problem"></a>
+<a id="18-sort-and-search-when-to-use-it-and-how-to-approach-the-problem"></a>
 
 #### When to use it and how to approach the problem
 
@@ -26422,7 +26270,7 @@ The problems of this chapter fall into two groups:
 >
 > On paper, draw merge sort as a tree of halves that closes again, quicksort as a row with one fixed cell per round, and counting sort as a row of buckets with tally marks.
 
-<a id="19-sort-and-search-where-it-is-used-product-lists-in-a-shop"></a>
+<a id="18-sort-and-search-where-it-is-used-product-lists-in-a-shop"></a>
 
 #### Where it is used: product lists in a shop
 
@@ -26444,7 +26292,7 @@ The problems of this chapter fall into two groups:
 >
 > "Counting sort is `O(N)`" is only half true. The range `K` is part of the cost: sorting the two numbers `[5, 1000000000]` this way would need a billion counters.
 
-<a id="19-sort-and-search-further-reading"></a>
+<a id="18-sort-and-search-further-reading"></a>
 
 #### Further reading
 
@@ -26460,7 +26308,7 @@ The problems of this chapter fall into two groups:
 
 ### Questions
 
-<a id="19-sort-and-search-q1"></a>
+<a id="18-sort-and-search-q1"></a>
 
 #### Q1. Sort Linked List
 
@@ -26489,7 +26337,7 @@ sort(head):
 
 > **Diagram:** `ss-merge-tree` — Split Down to Single Nodes, Then Merge Back Up. 7 2 9 4 1 → 7 2 9 and 4 1 → … → 2 7 9 and 1 4 → 1 2 4 7 9.
 
-<a id="19-sort-and-search-q1-copy-the-values-into-an-array"></a>
+<a id="18-sort-and-search-q1-copy-the-values-into-an-array"></a>
 
 ##### 1. Copy the values into an array **T(N log N), S(N)**
 
@@ -26583,7 +26431,7 @@ print(show(sort_linked_list(build([7, 2, 9, 4, 1]))))  # 1 -> 2 -> 4 -> 7 -> 9
 # Space Complexity: O(N) - the array of values
 ```
 
-<a id="19-sort-and-search-q1-merge-sort-on-the-nodes"></a>
+<a id="18-sort-and-search-q1-merge-sort-on-the-nodes"></a>
 
 ##### 2. Merge sort on the nodes **T(N log N), S(log N)**
 
@@ -26775,9 +26623,9 @@ print(sort_linked_list(early) is one and one.next is early and early.next is lat
 >
 > If you are asked for `O(1)` space, describe **bottom-up** merge sort: merge neighbouring runs of length 1, then 2, then 4, with loops instead of recursion. The time stays `O(N log N)` and the stack disappears.
 
-> **Interactive animation:** `code 19-q1`
+> **Interactive animation:** `code 18-q1`
 
-<a id="19-sort-and-search-q2"></a>
+<a id="18-sort-and-search-q2"></a>
 
 #### Q2. Sort Array
 
@@ -26804,7 +26652,7 @@ quicksort(part):
 
 Compare this with merge sort. Merge sort splits without thinking and does the work while **merging**. Quicksort does the work while **splitting** and has nothing to merge.
 
-<a id="19-sort-and-search-q2-quicksort-with-the-last-element-as-pivot"></a>
+<a id="18-sort-and-search-q2-quicksort-with-the-last-element-as-pivot"></a>
 
 ##### 1. Quicksort with the last element as pivot **T(N^2), S(N)**
 
@@ -26814,7 +26662,7 @@ The bounds above are the worst case. On average it is `O(N log N)` time and `O(l
 
 1. Any element can be the pivot. Take the **last** one for now, because it is out of the way there.
 2. Only one group needs attention: move all numbers **smaller** than the pivot to the left, and the others end up on the right by themselves.
-3. Use two pointers. `i` reads every number. `lo` marks the slot where the next smaller number belongs. This is the same write-and-read idea as "Shift Zeros to the End" in Chapter 1.
+3. Use two pointers. `i` reads every number. `lo` marks the slot where the next smaller number belongs. This is the same write-and-read idea as "Shift Zeros to the End" in Topic 1.
 4. When `nums[i]` is smaller than the pivot, exchange `nums[lo]` and `nums[i]`, then move `lo` one step.
 5. **Invariant**: everything before `lo` is smaller than the pivot, and everything from `lo` up to `i` is equal or larger.
 6. At the end `lo` stands on the first number that is not smaller, which is exactly the pivot's final place. Swap the pivot into it.
@@ -26907,7 +26755,7 @@ print(sort_array([7]))  # [7]
 2. **Average**: pivots split the parts roughly in the middle, so there are about `log2(N)` levels: `O(N log N)` time, `O(log N)` stack.
 3. **Worst**: every pivot is the smallest or largest of its part. One side is empty, the other has one element less, so there are `N` levels: `(N - 1) + (N - 2) + … + 1`, which is `O(N^2)` time, and `O(N)` stack.
 
-<a id="19-sort-and-search-q2-random-pivot"></a>
+<a id="18-sort-and-search-q2-random-pivot"></a>
 
 ##### 2. Random pivot **T(N log N) average, S(log N) average**
 
@@ -27013,7 +26861,7 @@ print(sort_array([3, -2, 0, -2, 3]))  # [-2, -2, 0, 3, 3]
 >
 > A random pivot does **not** help against many equal values. In `[4, 4, 4, 4, 4, 4, 4, 4]` every choice is a 4, nothing is smaller, and `lo` never moves. The pivot lands at the far left each time, so this costs `7 + 6 + … + 1 = 28` comparisons and grows like `N^2`. The next approach repairs this.
 
-<a id="19-sort-and-search-q2-three-way-partition-for-many-duplicates"></a>
+<a id="18-sort-and-search-q2-three-way-partition-for-many-duplicates"></a>
 
 ##### 3. Three-way partition for many duplicates **T(N log N) average, S(log N) average**
 
@@ -27104,7 +26952,7 @@ print(sort_array([]))  # []
 # Space Complexity: O(log N) average - the recursion stack
 ```
 
-<a id="19-sort-and-search-q2-follow-up-counting-sort-for-a-small-range"></a>
+<a id="18-sort-and-search-q2-follow-up-counting-sort-for-a-small-range"></a>
 
 ##### 4. Follow-up: counting sort for a small range **T(N + K), S(N + K)**
 
@@ -27169,7 +27017,7 @@ print(sort_array([1000, 0, 7]))  # [0, 7, 1000]
 # Space Complexity: O(N + K) - the result (not in place) and the counts
 ```
 
-<a id="19-sort-and-search-q2-stable-counting-sort-with-running-totals"></a>
+<a id="18-sort-and-search-q2-stable-counting-sort-with-running-totals"></a>
 
 ##### 5. Stable counting sort with running totals **T(N + K), S(N + K)**
 
@@ -27239,9 +27087,9 @@ print(sort_array([5, 5, 5]))  # [5, 5, 5]
 >
 > When new constraints appear in the middle of the interview, treat them as a hint and not as a detail. Say what each one makes possible: "no negatives" means that values can be indexes, "at most 1000" means that the counting array stays small.
 
-> **Interactive animation:** `code 19-q2`
+> **Interactive animation:** `code 18-q2`
 
-<a id="19-sort-and-search-q3"></a>
+<a id="18-sort-and-search-q3"></a>
 
 #### Q3. Kth Largest Integer
 
@@ -27258,7 +27106,7 @@ nums = [7, 3, 9, 5, 1, 8], k = 3   ->  7      in descending order: 9, 8, 7, 5, 3
 3. **Less order, first idea**: if you hold the **k largest** values, the smallest of them is the k-th largest. You need fast access to the smallest member of a group: a **min-heap** of size `k`.
 4. **Less order, second idea**: only one value has to stand at its sorted position. Putting one value at its sorted position is what the **partition** step of quicksort does: **quickselect**.
 
-<a id="19-sort-and-search-q3-sort-and-index"></a>
+<a id="18-sort-and-search-q3-sort-and-index"></a>
 
 ##### 1. Sort and index **T(N log N), S(N)**
 
@@ -27289,7 +27137,7 @@ print(kth_largest([7, 3, 9, 5, 1, 8], 3))  # 7
 # Space Complexity: O(N) - a sorted copy, so the input stays as it is
 ```
 
-<a id="19-sort-and-search-q3-min-heap-with-the-k-largest-so-far"></a>
+<a id="18-sort-and-search-q3-min-heap-with-the-k-largest-so-far"></a>
 
 ##### 2. Min-heap with the k largest so far **T(N log K), S(K)**
 
@@ -27386,7 +27234,7 @@ print(kth_largest([-5, -1, -3], 2))  # -3
 # Space Complexity: O(K) - the heap never grows beyond K
 ```
 
-<a id="19-sort-and-search-q3-quickselect"></a>
+<a id="18-sort-and-search-q3-quickselect"></a>
 
 ##### 3. Quickselect **T(N) average, S(log N) average**
 
@@ -27511,9 +27359,9 @@ print(kth_largest([1, 2, 3, 4, 5], 2))  # 4
 >
 > Quickselect makes one recursive call, and it is the last thing the function does. You can replace it with a `while` loop that moves `left` or `right`, and the extra space drops to `O(1)`.
 
-> **Interactive animation:** `code 19-q3`
+> **Interactive animation:** `code 18-q3`
 
-<a id="19-sort-and-search-q4"></a>
+<a id="18-sort-and-search-q4"></a>
 
 #### Q4. Dutch National Flag
 
@@ -27530,7 +27378,7 @@ nums = [1, 2, 0, 2, 1, 0]   ->  [0, 0, 1, 1, 2, 2]
 3. The 0s belong at the left end and the 2s at the right end. If both are placed correctly, the 1s have nowhere else to go. So you only need to handle **two** of the three values.
 4. That suggests one pointer at each end: `left` for the next 0, `right` for the next 2, and a third pointer `i` that reads the elements.
 
-<a id="19-sort-and-search-q4-built-in-sort"></a>
+<a id="18-sort-and-search-q4-built-in-sort"></a>
 
 ##### 1. Built-in sort **T(N log N), S(N)**
 
@@ -27561,7 +27409,7 @@ print(dutch_national_flag([1, 2, 0, 2, 1, 0]))  # [0, 0, 1, 1, 2, 2]
 # Space Complexity: O(N) - the built-in sort may use a buffer
 ```
 
-<a id="19-sort-and-search-q4-count-then-overwrite"></a>
+<a id="18-sort-and-search-q4-count-then-overwrite"></a>
 
 ##### 2. Count, then overwrite **T(N), S(1)**
 
@@ -27607,7 +27455,7 @@ print(dutch_national_flag([1, 2, 0, 2, 1, 0]))  # [0, 0, 1, 1, 2, 2]
 # Space Complexity: O(1) - three counters
 ```
 
-<a id="19-sort-and-search-q4-one-pass-with-three-pointers"></a>
+<a id="18-sort-and-search-q4-one-pass-with-three-pointers"></a>
 
 ##### 3. One pass with three pointers **T(N), S(1)**
 
@@ -27706,13 +27554,13 @@ print(dutch_national_flag([1, 1, 1]))  # [1, 1, 1]
 >
 > Replace "0, 1, 2" by "smaller than, equal to, larger than a pivot" and this is the three-way partition of Q2. It is worth knowing by heart, because it also solves "group negatives, zeros and positives" and similar three-group tasks.
 
-> **Interactive animation:** `code 19-q4`
+> **Interactive animation:** `code 18-q4`
 
 ---
 
-<a id="20-bit-manipulation"></a>
+<a id="19-bit-manipulation"></a>
 
-## 20. Bit Manipulation
+## 19. Bit Manipulation
 
 ### Theory
 
@@ -27730,7 +27578,7 @@ A computer stores an integer as a row of **bits**, each 0 or 1. **Bit manipulati
 
 > **Diagram:** `bm-places` — A Number Is a Row of Switches. 13 is 1101: positions 3, 2 and 0 are on, so 8 + 4 + 1 = 13.
 
-<a id="20-bit-manipulation-the-four-bitwise-operators"></a>
+<a id="19-bit-manipulation-the-four-bitwise-operators"></a>
 
 #### The four bitwise operators
 
@@ -27756,7 +27604,7 @@ Two rules of XOR are worth remembering word for word, because whole solutions ar
 1. `a ^ 0 = a`: XOR with 0 changes nothing.
 2. `a ^ a = 0`: a number cancels itself.
 
-<a id="20-bit-manipulation-the-two-shift-operators"></a>
+<a id="19-bit-manipulation-the-two-shift-operators"></a>
 
 #### The two shift operators
 
@@ -27766,7 +27614,7 @@ Two rules of XOR are worth remembering word for word, because whole solutions ar
 
 > **Diagram:** `bm-shifts` — A Shift Multiplies or Divides by a Power of Two. 6 << 2: 110 → 11000 = 24. 22 >> 2: 10110 → 101 = 5, the last two bits are lost.
 
-<a id="20-bit-manipulation-the-tricks-to-know-by-heart"></a>
+<a id="19-bit-manipulation-the-tricks-to-know-by-heart"></a>
 
 #### The tricks to know by heart
 
@@ -27834,9 +27682,9 @@ print(is_even(20), is_even(7))  # True False
 print(is_power_of_two(16), is_power_of_two(20), is_power_of_two(0))  # True False False
 ```
 
-> **Interactive animation:** `code 20-c1`
+> **Interactive animation:** `code 19-c1`
 
-<a id="20-bit-manipulation-one-integer-instead-of-32-booleans"></a>
+<a id="19-bit-manipulation-one-integer-instead-of-32-booleans"></a>
 
 #### One integer instead of 32 booleans
 
@@ -27877,9 +27725,9 @@ print(first_repeated("badge") == "")  # True
 print(first_repeated("cabbage"))  # b
 ```
 
-> **Interactive animation:** `code 20-c2`
+> **Interactive animation:** `code 19-c2`
 
-<a id="20-bit-manipulation-signs-and-sizes-what-differs-between-languages"></a>
+<a id="19-bit-manipulation-signs-and-sizes-what-differs-between-languages"></a>
 
 #### Signs and sizes: what differs between languages
 
@@ -27889,7 +27737,7 @@ print(first_repeated("cabbage"))  # b
 4. **Python** integers have no fixed size. Nothing overflows and nothing wraps, so apply a mask such as `& 0xFFFFFFFF` when you need exactly 32 bits.
 5. A right shift of a negative number rounds **down**: `-5 >> 1` is `-3`.
 
-<a id="20-bit-manipulation-when-to-use-it-and-how-to-approach-the-problem"></a>
+<a id="19-bit-manipulation-when-to-use-it-and-how-to-approach-the-problem"></a>
 
 #### When to use it and how to approach the problem
 
@@ -27918,7 +27766,7 @@ The problems of this chapter are one example of each theme: **counting bits** (H
 >
 > On paper, write the position numbers on top, the number below, the mask below that, and compute column by column. Never try to do it in decimal.
 
-<a id="20-bit-manipulation-where-it-is-used-networks"></a>
+<a id="19-bit-manipulation-where-it-is-used-networks"></a>
 
 #### Where it is used: networks
 
@@ -27940,7 +27788,7 @@ The problems of this chapter are one example of each theme: **counting bits** (H
 
 ### Questions
 
-<a id="20-bit-manipulation-q1"></a>
+<a id="19-bit-manipulation-q1"></a>
 
 #### Q1. Hamming Weights of Integers
 
@@ -27965,7 +27813,7 @@ i   binary   set bits
 3. Then think about the whole task. The answer contains **all** numbers from 0 to `n`, so when you reach `x`, the answers for everything smaller are already there.
 4. Shifting `x` right gives a smaller number, and it loses only one bit. So the answer for `x` is almost the answer for `x >> 1`. That is dynamic programming.
 
-<a id="20-bit-manipulation-q1-look-at-the-last-bit-then-shift"></a>
+<a id="19-bit-manipulation-q1-look-at-the-last-bit-then-shift"></a>
 
 ##### 1. Look at the last bit, then shift **T(N log N), S(1)**
 
@@ -28028,7 +27876,7 @@ print(count_set_bits(22))  # 3
 >
 > Two answers for the time are fine if you explain them. A number `x` has about `log2(x)` bits, so the total is `O(N log N)`. If you say that all integers have 32 bits, one count takes at most 32 steps, a constant, and the total becomes `O(N)`.
 
-<a id="20-bit-manipulation-q1-remove-one-set-bit-at-a-time"></a>
+<a id="19-bit-manipulation-q1-remove-one-set-bit-at-a-time"></a>
 
 ##### 2. Remove one set bit at a time **T(N log N), S(1)**
 
@@ -28080,7 +27928,7 @@ print(count_set_bits(22), count_set_bits(32))  # 3 1
 # Space Complexity: O(1) - nothing besides the output
 ```
 
-<a id="20-bit-manipulation-q1-dynamic-programming-on-x-1"></a>
+<a id="19-bit-manipulation-q1-dynamic-programming-on-x-1"></a>
 
 ##### 3. Dynamic programming on x >> 1 **T(N), S(1)**
 
@@ -28141,9 +27989,9 @@ print(hamming_weights(1023)[1023], hamming_weights(1024)[1024])  # 10 1
 >
 > `dp[x] = dp[x & (x - 1)] + 1` works as well: remove the lowest set bit, use the answer of that smaller number, and add the bit again. Whenever a task asks for **all** values from 0 to `n`, look for a smaller number that differs from `x` in only one place.
 
-> **Interactive animation:** `code 20-q1`
+> **Interactive animation:** `code 19-q1`
 
-<a id="20-bit-manipulation-q2"></a>
+<a id="19-bit-manipulation-q2"></a>
 
 #### Q2. Lonely Integer
 
@@ -28159,7 +28007,7 @@ nums = [4, 9, 7, 9, 4]   ->  7
 2. If you sort first, equal numbers are neighbours, and you can find the single one without a map. That costs more time.
 3. To get both, linear time and constant space, you need an operation in which a pair **disappears** by itself. The XOR rules say exactly that: `a ^ a = 0` and `a ^ 0 = a`.
 
-<a id="20-bit-manipulation-q2-count-with-a-hash-map"></a>
+<a id="19-bit-manipulation-q2-count-with-a-hash-map"></a>
 
 ##### 1. Count with a hash map **T(N), S(N)**
 
@@ -28197,7 +28045,7 @@ print(lonely_integer([4, 9, 7, 9, 4]))  # 7
 # Space Complexity: O(N) - about N / 2 different numbers are stored
 ```
 
-<a id="20-bit-manipulation-q2-sort-and-compare-neighbours"></a>
+<a id="19-bit-manipulation-q2-sort-and-compare-neighbours"></a>
 
 ##### 2. Sort and compare neighbours **T(N log N), S(N)**
 
@@ -28239,7 +28087,7 @@ print(lonely_integer([5, 8, 5]))  # 8
 # Space Complexity: O(N) - only what the built-in sort uses; O(log N) with your own quicksort
 ```
 
-<a id="20-bit-manipulation-q2-xor-everything"></a>
+<a id="19-bit-manipulation-q2-xor-everything"></a>
 
 ##### 3. XOR everything **T(N), S(1)**
 
@@ -28301,9 +28149,9 @@ print(lonely_integer([1, 1, 2]))  # 2
 >
 > The same rule finds a **missing number**: XOR all indexes and all values, and everything that appears in both groups cancels. Explaining **why** the order does not matter is what the interviewer wants to hear, not only the one-line loop.
 
-> **Interactive animation:** `code 20-q2`
+> **Interactive animation:** `code 19-q2`
 
-<a id="20-bit-manipulation-q3"></a>
+<a id="19-bit-manipulation-q3"></a>
 
 #### Q3. Swap Odd and Even Bits
 
@@ -28322,7 +28170,7 @@ n = 13     1101  ->    1110   = 14
 
 > **Diagram:** `bm-swap-flow` — Split, Shift, Merge. 100110 → even bits 000100 and odd bits 100010 → shifted 001000 and 010001 → OR gives 011001 = 25.
 
-<a id="20-bit-manipulation-q3-pair-by-pair"></a>
+<a id="19-bit-manipulation-q3-pair-by-pair"></a>
 
 ##### 1. Pair by pair **T(1), S(1)**
 
@@ -28366,7 +28214,7 @@ print(swap_odd_even_bits(13))  # 14
 # Space Complexity: O(1) - a few integers
 ```
 
-<a id="20-bit-manipulation-q3-two-masks-two-shifts-one-or"></a>
+<a id="19-bit-manipulation-q3-two-masks-two-shifts-one-or"></a>
 
 ##### 2. Two masks, two shifts, one OR **T(1), S(1)**
 
@@ -28437,13 +28285,13 @@ print(swap_odd_even_bits(0x55555555) == 0xAAAAAAAA)  # True
 >
 > The same recipe with other masks swaps larger blocks: `0x33333333` and `0xCCCCCCCC` with a shift of 2 swap neighbouring pairs of bits, `0x0F0F0F0F` and `0xF0F0F0F0` with a shift of 4 swap half bytes. Doing all sizes one after the other reverses the 32 bits of a number.
 
-> **Interactive animation:** `code 20-q3`
+> **Interactive animation:** `code 19-q3`
 
 ---
 
-<a id="21-math-and-geometry"></a>
+<a id="20-math-and-geometry"></a>
 
-## 21. Math and Geometry
+## 20. Math and Geometry
 
 ### Theory
 
@@ -28461,7 +28309,7 @@ These problems do not need a special data structure. They need a **fact about nu
 
 Five tools cover almost all of it: greatest common divisor, modular arithmetic, care with decimals, care with overflow, and pattern recognition.
 
-<a id="21-math-and-geometry-greatest-common-divisor-gcd"></a>
+<a id="20-math-and-geometry-greatest-common-divisor-gcd"></a>
 
 #### Greatest common divisor (GCD)
 
@@ -28508,9 +28356,9 @@ print(gcd(9, 0))  # 9
 print(4 // gcd(4, 6) * 6)  # 12
 ```
 
-> **Interactive animation:** `code 21-c1`
+> **Interactive animation:** `code 20-c1`
 
-<a id="21-math-and-geometry-modular-arithmetic"></a>
+<a id="20-math-and-geometry-modular-arithmetic"></a>
 
 #### Modular arithmetic
 
@@ -28525,7 +28373,7 @@ print(4 // gcd(4, 6) * 6)  # 12
 
 > **Diagram:** `mg-mod-circle` — Modulo Walks Around a Circle. Eight seats 0 to 7: from seat 6, five steps forward pass 7 and 0 and end at (6 + 5) % 8 = 3.
 
-<a id="21-math-and-geometry-floating-point-precision"></a>
+<a id="20-math-and-geometry-floating-point-precision"></a>
 
 #### Floating-point precision
 
@@ -28564,7 +28412,7 @@ print(compare_fractions(999999999, 1000000000, 999999998, 999999999))  # [True, 
 print(abs(0.1 + 0.2 - 0.3) < 1e-9)  # True
 ```
 
-<a id="21-math-and-geometry-integer-overflow-and-underflow"></a>
+<a id="20-math-and-geometry-integer-overflow-and-underflow"></a>
 
 #### Integer overflow and underflow
 
@@ -28573,7 +28421,7 @@ print(abs(0.1 + 0.2 - 0.3) < 1e-9)  # True
 3. The middle of a range is the classic case: `(low + high) / 2` can overflow, `low + (high - low) / 2` cannot.
 4. Python integers grow as needed. JavaScript numbers are exact only up to `2^53 - 1` (`Number.MAX_SAFE_INTEGER`); above that use `BigInt`.
 
-<a id="21-math-and-geometry-recognizing-patterns"></a>
+<a id="20-math-and-geometry-recognizing-patterns"></a>
 
 #### Recognizing patterns
 
@@ -28582,7 +28430,7 @@ print(abs(0.1 + 0.2 - 0.3) < 1e-9)  # True
 3. Look for symmetry, for a repeating block, for a relation to the previous result, and for a dependence on `n % 2` or `n % 4`.
 4. **Then find the reason.** If the next line depends only on the previous line, and a line occurs again, everything after it repeats too. Without a reason, a pattern in ten lines is only a guess.
 
-<a id="21-math-and-geometry-when-to-use-it-and-how-to-approach-the-problem"></a>
+<a id="20-math-and-geometry-when-to-use-it-and-how-to-approach-the-problem"></a>
 
 #### When to use it and how to approach the problem
 
@@ -28613,7 +28461,7 @@ The problems of this chapter fall into two groups:
 >
 > On paper, draw circles for remainders, a grid with four border lines for matrices, a small coordinate system for points, and a table of the first ten results for patterns.
 
-<a id="21-math-and-geometry-where-it-is-used-computer-graphics"></a>
+<a id="20-math-and-geometry-where-it-is-used-computer-graphics"></a>
 
 #### Where it is used: computer graphics
 
@@ -28639,7 +28487,7 @@ The problems of this chapter fall into two groups:
 
 ### Questions
 
-<a id="21-math-and-geometry-q1"></a>
+<a id="20-math-and-geometry-q1"></a>
 
 #### Q1. Spiral Traversal
 
@@ -28661,7 +28509,7 @@ Return all elements of a matrix in spiral order: start at the top left corner, g
 
 > **Diagram:** `mg-spiral-bounds` — Each Side You Finish Moves One Boundary Inward. Right along the top: top moves down. Down the right side: right moves left. Left along the bottom: bottom moves up. Up the left side: left moves right.
 
-<a id="21-math-and-geometry-q1-remember-visited-cells"></a>
+<a id="20-math-and-geometry-q1-remember-visited-cells"></a>
 
 ##### 1. Remember visited cells **T(M × N), S(M × N)**
 
@@ -28721,7 +28569,7 @@ print(*spiral_traversal([[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12]]))  # 1 2 3
 # Space Complexity: O(M * N) - the set holds every cell
 ```
 
-<a id="21-math-and-geometry-q1-four-shrinking-boundaries"></a>
+<a id="20-math-and-geometry-q1-four-shrinking-boundaries"></a>
 
 ##### 2. Four shrinking boundaries **T(M × N), S(1)**
 
@@ -28819,9 +28667,9 @@ print(*spiral_traversal([[1, 2, 3], [4, 5, 6], [7, 8, 9]]))  # 1 2 3 6 9 8 7 4 5
 >
 > Say the invariant before you write the loops, and then test one row and one column on paper. Nearly all wrong solutions to this problem pass on a square matrix and fail on these two.
 
-> **Interactive animation:** `code 21-q1`
+> **Interactive animation:** `code 20-q1`
 
-<a id="21-math-and-geometry-q2"></a>
+<a id="20-math-and-geometry-q2"></a>
 
 #### Q2. Reverse 32-Bit Integer
 
@@ -28844,7 +28692,7 @@ n = 1999999999   ->     0      9999999991 is too large
 
 > **Diagram:** `mg-reverse-digits` — Take the Last Digit, Append It to the Result. 573 → digit 3, result 3 → digit 7, result 37 → digit 5, result 375.
 
-<a id="21-math-and-geometry-q2-reverse-the-text"></a>
+<a id="20-math-and-geometry-q2-reverse-the-text"></a>
 
 ##### 1. Reverse the text **T(log N), S(log N)**
 
@@ -28886,7 +28734,7 @@ print(reverse_integer(1999999999))  # 0
 # Space Complexity: O(log N) - the digits as text
 ```
 
-<a id="21-math-and-geometry-q2-digit-by-digit-with-the-check-before-the-step"></a>
+<a id="20-math-and-geometry-q2-digit-by-digit-with-the-check-before-the-step"></a>
 
 ##### 2. Digit by digit, with the check before the step **T(log N), S(1)**
 
@@ -28973,9 +28821,9 @@ print(reverse_integer(-2147483648))  # 0
 >
 > The sentence "the environment stores only 32-bit integers" is the heart of the question. JavaScript and Python would not overflow here, so show that you follow the rule anyway: do the check **before** the multiplication, and explain why no test of the last digit is needed.
 
-> **Interactive animation:** `code 21-q2`
+> **Interactive animation:** `code 20-q2`
 
-<a id="21-math-and-geometry-q3"></a>
+<a id="20-math-and-geometry-q3"></a>
 
 #### Q3. Maximum Collinear Points
 
@@ -29001,7 +28849,7 @@ slope = rise / run = (y2 - y1) / (x2 - x1)
 
 > **Diagram:** `mg-same-slope` — Equal Slope Is Not Enough, a Shared Point Is Needed. Left: two parallel lines with slope 1. Right: both slopes measured from the same focal point give one line.
 
-<a id="21-math-and-geometry-q3-test-every-pair-as-a-line"></a>
+<a id="20-math-and-geometry-q3-test-every-pair-as-a-line"></a>
 
 ##### 1. Test every pair as a line **T(N^3), S(1)**
 
@@ -29058,7 +28906,7 @@ print(max_collinear([[0, 1], [1, 2], [1, 0], [2, 3], [3, 1], [4, 5]]))  # 4
 # Space Complexity: O(1) - a few numbers
 ```
 
-<a id="21-math-and-geometry-q3-count-slopes-from-each-focal-point"></a>
+<a id="20-math-and-geometry-q3-count-slopes-from-each-focal-point"></a>
 
 ##### 2. Count slopes from each focal point **T(N^2 log M), S(N)**
 
@@ -29202,9 +29050,9 @@ print(max_collinear([[0, 0], [1000000000, 999999999], [999999999, 999999998]])) 
 >
 > Many solutions with decimal slopes pass small tests. Mention the rounding problem yourself and offer the reduced pair. This question is asked to see whether you notice it.
 
-> **Interactive animation:** `code 21-q3`
+> **Interactive animation:** `code 20-q3`
 
-<a id="21-math-and-geometry-q4"></a>
+<a id="20-math-and-geometry-q4"></a>
 
 #### Q4. The Josephus Problem
 
@@ -29226,7 +29074,7 @@ count 1 3 1   remove 1      left: 3
 3. There is one difference: the counting now starts at person `k`, not at person 0. The smaller problem numbers its people from its own start.
 4. So the answer of the smaller problem is right except for the numbering. Translate the number back, and you have the answer for `n`.
 
-<a id="21-math-and-geometry-q4-simulate-with-a-circular-linked-list"></a>
+<a id="20-math-and-geometry-q4-simulate-with-a-circular-linked-list"></a>
 
 ##### 1. Simulate with a circular linked list **T(N × K), S(N)**
 
@@ -29292,7 +29140,7 @@ print(josephus(5, 3))  # 3
 # Space Complexity: O(N) - one node per person
 ```
 
-<a id="21-math-and-geometry-q4-recursion-on-a-smaller-circle"></a>
+<a id="20-math-and-geometry-q4-recursion-on-a-smaller-circle"></a>
 
 ##### 2. Recursion on a smaller circle **T(N), S(N)**
 
@@ -29340,7 +29188,7 @@ print(josephus(12, 4))  # 0
 # Space Complexity: O(N) - the recursion is N calls deep
 ```
 
-<a id="21-math-and-geometry-q4-one-variable-from-small-to-large"></a>
+<a id="20-math-and-geometry-q4-one-variable-from-small-to-large"></a>
 
 ##### 3. One variable, from small to large **T(N), S(1)**
 
@@ -29407,9 +29255,9 @@ print(josephus(41, 3))  # 30
 >
 > The recursive version is easier to explain, so start with it and then remove the stack. For `n = 100000` most languages would run out of stack space, which is a good reason to give for the loop. This step from recursion to one variable is the same as in dynamic programming.
 
-> **Interactive animation:** `code 21-q4`
+> **Interactive animation:** `code 20-q4`
 
-<a id="21-math-and-geometry-q5"></a>
+<a id="20-math-and-geometry-q5"></a>
 
 #### Q5. Triangle Numbers
 
@@ -29437,7 +29285,7 @@ n = 6   ->  4      because 1, 5 and 15 are odd and 30 is even
 
 > **Diagram:** `mg-triangle-parity` — Write 0 for Even and the Pattern Appears. Rows 3 to 6 start with 1010, 1101, 1000, 1110; rows 7 to 10 repeat them; the first 0 is at position 2, 3, 2, 4.
 
-<a id="21-math-and-geometry-q5-build-the-whole-triangle"></a>
+<a id="20-math-and-geometry-q5-build-the-whole-triangle"></a>
 
 ##### 1. Build the whole triangle **T(N^2), S(N)**
 
@@ -29487,7 +29335,7 @@ print(triangle_numbers(4))  # 3
 # Space Complexity: O(N) - the current row and the next one
 ```
 
-<a id="21-math-and-geometry-q5-follow-only-the-first-four-values"></a>
+<a id="20-math-and-geometry-q5-follow-only-the-first-four-values"></a>
 
 ##### 2. Follow only the first four values **T(N), S(1)**
 
@@ -29529,7 +29377,7 @@ print(triangle_numbers(4))  # 3
 # Space Complexity: O(1) - four values
 ```
 
-<a id="21-math-and-geometry-q5-use-the-cycle-of-four-rows"></a>
+<a id="20-math-and-geometry-q5-use-the-cycle-of-four-rows"></a>
 
 ##### 3. Use the cycle of four rows **T(1), S(1)**
 
@@ -29601,15 +29449,110 @@ print(triangle_numbers(1000000001))  # 2
 >
 > The method is worth more than this one answer: **simplify** (half of the triangle, 0 and 1 instead of numbers, aligned rows), **collect** small results, **guess** a rule, **test** it on more rows, and **prove** that it must continue. A slow solution turned into a constant-time one this way.
 
-> **Interactive animation:** `code 21-q5`
+> **Interactive animation:** `code 20-q5`
 
 ---
 
-<a id="unit-9"></a>
+<a id="21-recap-of-all-patterns"></a>
 
-## Unit 9 — Problem-Solving Toolkit
+## 21. Recap of All Patterns
 
-Recognise the pattern of a new problem, picture it, avoid the usual traps, and review everything quickly.
+### Theory
+
+Twenty patterns, one page. Read each line, say the reason behind it aloud, and go back to the topic if the reason does not come.
+
+<a id="21-recap-of-all-patterns-each-pattern-in-one-line"></a>
+
+#### Each pattern in one line
+
+1. **[Two pointers](#1-two-pointers)**: when each move changes the result in a known direction, one comparison rules out a whole element.
+2. **[Hash maps and sets](#2-hash-maps-and-sets)**: when the inner loop only asks "have I seen this?", store what you have seen and ask in `O(1)`.
+3. **[Recursion](#3-recursion)**: solve one step yourself, and trust the same function with the smaller rest.
+4. **[Linked lists](#4-linked-lists)**: a change is a change of arrows. Save the next node before you overwrite the arrow to it.
+5. **[Fast and slow pointers](#5-fast-and-slow-pointers)**: two speeds turn position questions (middle, cycle) into "where is slow when fast stops?".
+6. **[Sliding windows](#6-sliding-windows)**: when neighbouring ranges overlap, update the answer for what enters and what leaves instead of starting again.
+7. **[Binary search](#7-binary-search)**: when a yes/no question flips exactly once over an ordered range, halve the range.
+8. **[Stacks](#8-stacks)**: when the most recent open item must be handled first, keep it on top.
+9. **[Heaps](#9-heaps)**: when you need the smallest or largest again and again while data changes, do not sort again, keep a heap.
+10. **[Intervals](#10-intervals)**: sort by start, and each interval only has to be compared with the one before it.
+11. **[Prefix sums](#11-prefix-sums)**: a range is the difference of two prefixes.
+12. **[Trees](#12-trees)**: ask what one node needs from its two children and what it reports to its parent.
+13. **[Tries](#13-tries)**: words that begin alike share a path, so a prefix costs one step per letter, whatever the number of words.
+14. **[Graphs](#14-graphs)**: mark what you have reached. DFS for groups, BFS for fewest steps, Dijkstra when the steps have different costs.
+15. **[Backtracking](#15-backtracking)**: choose, explore, undo, and cut a branch as soon as it cannot succeed.
+16. **[Dynamic programming](#16-dynamic-programming)**: when different paths need the same smaller answer, compute it once and store it.
+17. **[Greedy](#17-greedy)**: take the best local choice, but only if you can say why it never hurts later.
+18. **[Sort and search](#18-sort-and-search)**: pay for order once, or for only as much order as the question needs.
+19. **[Bit manipulation](#19-bit-manipulation)**: treat a number as a row of switches. Pairs cancel with XOR, a mask selects positions.
+20. **[Math and geometry](#20-math-and-geometry)**: find the rule behind the simulation, and stay exact: integers instead of rounded decimals.
+
+> **Diagram:** `rc-map` — Twenty Patterns, Five Ways to Save Work. Skip what cannot matter: two pointers, fast and slow, binary search, greedy. Remember what is known: hash map, prefix sums, sliding window, trie, dynamic programming. Keep an order: linked list, stack, heap, intervals, sorting. Explore step by step: recursion, trees, graphs, backtracking. Use a rule: bits, math.
+
+<a id="21-recap-of-all-patterns-what-they-have-in-common"></a>
+
+#### What they have in common
+
+1. Almost every one of them starts from a slow solution that **repeats** something: the same search, the same sum, the same smaller problem.
+2. The pattern is chosen by naming that repeated work. "I search the rest of the array for a partner" → hash map. "I add up the same range again" → prefix sums or a window. "Two branches ask the same question" → dynamic programming.
+3. Each has an **invariant**, one sentence that is true after every step. If you can state it, the code is nearly written and the edge cases are visible.
+4. Most trade memory for time. Two pointers and binary search are the exceptions: they need no memory, but they need order.
+
+> **Diagram:** `rc-tradeoff` — One Problem, Three Prices: Pair With a Given Sum. Nested loops: N^2 time, no memory. Hash map: N time, N memory. Two pointers on a sorted array: N time, no memory.
+
+<a id="21-recap-of-all-patterns-patterns-that-are-easy-to-confuse"></a>
+
+#### Patterns that are easy to confuse
+
+1. **Window or prefix sums?** All numbers positive and a condition that only gets worse → window. Negative numbers, or an exact sum to count → prefix sums with a map.
+2. **Two pointers or hash map?** Sorted, or the order does not matter → two pointers. The original indexes are needed → hash map.
+3. **Greedy or dynamic programming?** Try to break the greedy rule with three or four numbers. One counterexample → dynamic programming.
+4. **Backtracking or dynamic programming?** All solutions → backtracking. Only their number, or the best value → dynamic programming.
+5. **BFS or DFS?** Fewest steps → BFS. Reachable, groups, paths, or a result built from the neighbours → DFS.
+6. **Heap, sorting or quickselect?** Data keeps arriving, or only the top `K` is wanted → heap. Everything is wanted in order → sorting. One position in a fixed array → quickselect.
+7. **Hash set or trie?** Whole words → hash set. Prefixes and wildcards → trie.
+
+> **Diagram:** `rc-confuse` — One Question Separates Each Pair. Can numbers be negative? Does the best local choice ever hurt later? Do you want all solutions or only the best value? Does every step cost the same?
+
+<a id="21-recap-of-all-patterns-costs-worth-knowing-by-heart"></a>
+
+#### Costs worth knowing by heart
+
+1. **Hash map or set**: insert, find, delete in `O(1)` on average, `O(N)` in the worst case.
+2. **Linked list**: insert or delete in `O(1)` at a known node, `O(N)` to reach position `k`.
+3. **Stack and queue**: push, pop and peek in `O(1)`. In JavaScript, `array.shift()` is **not** `O(1)`; use an index that moves forward.
+4. **Heap**: look at the top in `O(1)`, insert and remove in `O(log N)`, build from `N` items in `O(N)`.
+5. **Sorting**: `O(N log N)`. Often the hidden price of two pointers and intervals.
+6. **Binary search**: `O(log N)`. One million items need about 20 steps.
+7. **Trees**: every traversal is `O(N)`. The stack is as deep as the tree: `log N` when balanced, `N` in the worst case.
+8. **Graphs**: DFS and BFS are `O(N + E)` for `N` nodes and `E` edges. Dijkstra with a heap is `O((N + E) log N)`.
+9. **Recursion**: number of calls × work per call. The space is the depth.
+10. **Backtracking**: `2^N` subsets, `N!` permutations, times the cost of copying one.
+11. **Dynamic programming**: number of states × work per state.
+
+<a id="21-recap-of-all-patterns-you-can-now"></a>
+
+#### You can now
+
+1. Replace a nested loop over pairs with a map, or with two pointers if the data is sorted.
+2. Write a recursion from its promise, its base case and one step, and say what it costs.
+3. Reverse, split and join linked lists without losing nodes, and find their middle and their loops.
+4. Solve "longest" and "count" questions on substrings with a window, and on subarray sums with a prefix map.
+5. Write binary search for the first and the last position without off-by-one errors, and use it on a range of possible answers.
+6. Recognise when a monotonic stack or deque gives the next larger element or the maximum of each window.
+7. Keep the top `K`, the median or a merged order with heaps, and merge or count intervals by sweeping from left to right.
+8. Solve a tree question by deciding what goes down as a parameter and what comes back as a return value.
+9. Turn grids, words and prerequisites into graphs, and choose the right traversal from the question.
+10. List all solutions with backtracking, and turn a slow recursion into a table when only the best value counts.
+11. Give a reason for a greedy choice, or find the counterexample that rules it out.
+12. Pick a sorting algorithm for the data at hand, cancel pairs with XOR, and avoid overflow and rounding errors.
+
+> **Tip**
+>
+> Test yourself without the editor: take any question title from the [index of all problems](#25-cheat-sheet), say the pattern, the invariant and the complexity in 30 seconds, and only then open the solution. Repeat after one day and after one week the ones that took longer.
+
+> **Key idea**
+>
+> A pattern is not a piece of code to remember. It is an answer to one question: **which work am I doing more than once, and what lets me skip it?**
 
 ---
 
@@ -29641,9 +29584,9 @@ A new problem is rarely a new idea. It is a known pattern in different clothes. 
 
 A program does very roughly 100 million simple steps per second. So the limit in the question tells you what is allowed:
 
-1. `N ≤ 10`: `O(N!)` is fine. Think of permutations and [backtracking](#16-backtracking).
+1. `N ≤ 10`: `O(N!)` is fine. Think of permutations and [backtracking](#15-backtracking).
 2. `N ≤ 20`: `O(2^N)`. Subsets, backtracking, sometimes a bit mask.
-3. `N ≤ 500`: `O(N^3)`. Three loops, or [DP](#17-dynamic-programming) with an inner choice.
+3. `N ≤ 500`: `O(N^3)`. Three loops, or [DP](#16-dynamic-programming) with an inner choice.
 4. `N ≤ 5,000`: `O(N^2)`. DP over two indexes, all pairs.
 5. `N ≤ 100,000`: `O(N log N)`. Sorting, heap, binary search inside a loop.
 6. `N ≤ 1,000,000`: `O(N)`. One pass: two pointers, window, hash map, prefix sums, stack.
@@ -29664,16 +29607,16 @@ A program does very roughly 100 million simple steps per second. So the limit in
 7. "Next larger / smaller element", "matching brackets", "undo" → [stack](#8-stacks).
 8. "Top `K`", "k-th largest", "merge `K` sorted", "median of a stream" → [heap](#9-heaps).
 9. "Overlapping, meetings, free time" → sort the [intervals](#10-intervals), or sweep over start and end points.
-10. "Prefix of a word, dictionary, autocomplete, wildcard" → [trie](#14-tries).
-11. "Fewest steps" with equal costs, "level by level", "spreads every minute" → BFS on a [graph](#15-graphs).
+10. "Prefix of a word, dictionary, autocomplete, wildcard" → [trie](#13-tries).
+11. "Fewest steps" with equal costs, "level by level", "spreads every minute" → BFS on a [graph](#14-graphs).
 12. "Connected, islands, reachable, groups that merge" → DFS or union-find.
 13. "Must come before", "prerequisites" → topological sort.
 14. "Cheapest route" with different positive costs → Dijkstra. "Connect everything as cheaply as possible" → minimum spanning tree.
-15. "All combinations, all ways, place N items" → [backtracking](#16-backtracking).
-16. "Number of ways", "minimum cost", "longest … " where choices depend on earlier choices → [dynamic programming](#17-dynamic-programming).
-17. "Can you reach, minimum number of …" and a local rule that never hurts → [greedy](#18-greedy).
+15. "All combinations, all ways, place N items" → [backtracking](#15-backtracking).
+16. "Number of ways", "minimum cost", "longest … " where choices depend on earlier choices → [dynamic programming](#16-dynamic-programming).
+17. "Can you reach, minimum number of …" and a local rule that never hurts → [greedy](#17-greedy).
 18. "Nested to any depth", "brackets in brackets", "folders in folders", or size `N` that contains the same problem of size `N - 1` or `N / 2` → [recursion](#3-recursion).
-19. "Appears once, others twice", "without extra memory", "count bits" → [bit manipulation](#20-bit-manipulation).
+19. "Appears once, others twice", "without extra memory", "count bits" → [bit manipulation](#19-bit-manipulation).
 
 > **Diagram:** `ap-tree` — Four Questions That Find the Pattern. Is it a range of neighbours? A choice at each step? Connections between things? Repeated smallest or largest?
 
@@ -30470,69 +30413,69 @@ The cost is that of the last, best approach in each question. Open the link to s
   1. [Sum Between Range](#11-prefix-sums-q1) `T(1) per query, S(N)`
   2. [K-Sum Subarrays](#11-prefix-sums-q2) `T(N), S(N)`
   3. [Product Array Without Current Element](#11-prefix-sums-q3) `T(N), S(1)`
-- **[Trees](#13-trees)**
-  1. [Invert Binary Tree](#13-trees-q1) `T(N), S(H)`
-  2. [Balanced Binary Tree Validation](#13-trees-q2) `T(N), S(H)`
-  3. [Rightmost Nodes of a Binary Tree](#13-trees-q3) `T(N), S(H)`
-  4. [Widest Binary Tree Level](#13-trees-q4) `T(N), S(N)`
-  5. [Binary Search Tree Validation](#13-trees-q5) `T(N), S(H)`
-  6. [Lowest Common Ancestor](#13-trees-q6) `T(N), S(H)`
-  7. [Build Binary Tree From Preorder and Inorder Traversals](#13-trees-q7) `T(N), S(N)`
-  8. [Maximum Sum of a Continuous Path in a Binary Tree](#13-trees-q8) `T(N), S(H)`
-  9. [Binary Tree Symmetry](#13-trees-q9) `T(N), S(H)`
-  10. [Binary Tree Columns](#13-trees-q10) `T(N), S(N)`
-  11. [Kth Smallest Number in a Binary Search Tree](#13-trees-q11) `T(H + K), S(H)`
-  12. [Serialize and Deserialize a Binary Tree](#13-trees-q12) `T(N), S(N)`
-- **[Tries](#14-tries)**
-  1. [Design a Trie](#14-tries-q1) `T(K), S(K)`
-  2. [Insert and Search Words with Wildcards](#14-tries-q2) `T(K) or T(26^K), S(K)`
-  3. [Find All Words on a Board](#14-tries-q3) `T(W × L + M × N × 4 × 3^(L - 1)), S(W × L)`
-- **[Graphs](#15-graphs)**
-  1. [Graph Deep Copy](#15-graphs-q1) `T(N + E), S(N)`
-  2. [Count Islands](#15-graphs-q2) `T(M × N), S(M × N)`
-  3. [Matrix Infection](#15-graphs-q3) `T(M × N), S(M × N)`
-  4. [Bipartite Graph Validation](#15-graphs-q4) `T(N + E), S(N)`
-  5. [Longest Increasing Path](#15-graphs-q5) `T(M × N), S(M × N)`
-  6. [Shortest Transformation Sequence](#15-graphs-q6) `T(N × L^2), S(N × L)`
-  7. [Merging Communities](#15-graphs-q7) `T(1) amortised, S(N)`
-  8. [Prerequisites](#15-graphs-q8) `T(N + E), S(N + E)`
-  9. [Shortest Path](#15-graphs-q9) `T((N + E) log N), S(N + E)`
-  10. [Connect the Dots](#15-graphs-q10) `T(N^2), S(N)`
-- **[Backtracking](#16-backtracking)**
-  1. [Find All Permutations](#16-backtracking-q1) `T(N × N!), S(N)`
-  2. [Find All Subsets](#16-backtracking-q2) `T(N × 2^N), S(N)`
-  3. [N Queens](#16-backtracking-q3) `T(N!), S(N)`
-  4. [Combinations of a Sum](#16-backtracking-q4) `T(N^(target/m)), S(target/m)`
-  5. [Phone Keypad Combinations](#16-backtracking-q5) `T(N × 4^N), S(N)`
-- **[Dynamic Programming](#17-dynamic-programming)**
-  1. [Climbing Stairs](#17-dynamic-programming-q1) `T(N), S(1)`
-  2. [Minimum Coin Combination](#17-dynamic-programming-q2) `T(target × N), S(target)`
-  3. [Matrix Pathways](#17-dynamic-programming-q3) `T(M × N), S(N)`
-  4. [Neighborhood Burglary](#17-dynamic-programming-q4) `T(N), S(1)`
-  5. [Longest Common Subsequence](#17-dynamic-programming-q5) `T(M × N), S(N)`
-  6. [Longest Palindrome in a String](#17-dynamic-programming-q6) `T(N), S(N)`
-  7. [Maximum Subarray Sum](#17-dynamic-programming-q7) `T(N), S(1)`
-  8. [0/1 Knapsack](#17-dynamic-programming-q8) `T(N × cap), S(cap)`
-  9. [Largest Square in a Matrix](#17-dynamic-programming-q9) `T(M × N), S(N)`
-- **[Greedy](#18-greedy)**
-  1. [Jump to the End](#18-greedy-q1) `T(N), S(1)`
-  2. [Gas Stations](#18-greedy-q2) `T(N), S(1)`
-  3. [Candies](#18-greedy-q3) `T(N), S(N)`
-- **[Sort and Search](#19-sort-and-search)**
-  1. [Sort Linked List](#19-sort-and-search-q1) `T(N log N), S(log N)`
-  2. [Sort Array](#19-sort-and-search-q2) `T(N + K), S(N + K)`
-  3. [Kth Largest Integer](#19-sort-and-search-q3) `T(N) average, S(log N) average`
-  4. [Dutch National Flag](#19-sort-and-search-q4) `T(N), S(1)`
-- **[Bit Manipulation](#20-bit-manipulation)**
-  1. [Hamming Weights of Integers](#20-bit-manipulation-q1) `T(N), S(1)`
-  2. [Lonely Integer](#20-bit-manipulation-q2) `T(N), S(1)`
-  3. [Swap Odd and Even Bits](#20-bit-manipulation-q3) `T(1), S(1)`
-- **[Math and Geometry](#21-math-and-geometry)**
-  1. [Spiral Traversal](#21-math-and-geometry-q1) `T(M × N), S(1)`
-  2. [Reverse 32-Bit Integer](#21-math-and-geometry-q2) `T(log N), S(1)`
-  3. [Maximum Collinear Points](#21-math-and-geometry-q3) `T(N^2 log M), S(N)`
-  4. [The Josephus Problem](#21-math-and-geometry-q4) `T(N), S(1)`
-  5. [Triangle Numbers](#21-math-and-geometry-q5) `T(1), S(1)`
+- **[Trees](#12-trees)**
+  1. [Invert Binary Tree](#12-trees-q1) `T(N), S(H)`
+  2. [Balanced Binary Tree Validation](#12-trees-q2) `T(N), S(H)`
+  3. [Rightmost Nodes of a Binary Tree](#12-trees-q3) `T(N), S(H)`
+  4. [Widest Binary Tree Level](#12-trees-q4) `T(N), S(N)`
+  5. [Binary Search Tree Validation](#12-trees-q5) `T(N), S(H)`
+  6. [Lowest Common Ancestor](#12-trees-q6) `T(N), S(H)`
+  7. [Build Binary Tree From Preorder and Inorder Traversals](#12-trees-q7) `T(N), S(N)`
+  8. [Maximum Sum of a Continuous Path in a Binary Tree](#12-trees-q8) `T(N), S(H)`
+  9. [Binary Tree Symmetry](#12-trees-q9) `T(N), S(H)`
+  10. [Binary Tree Columns](#12-trees-q10) `T(N), S(N)`
+  11. [Kth Smallest Number in a Binary Search Tree](#12-trees-q11) `T(H + K), S(H)`
+  12. [Serialize and Deserialize a Binary Tree](#12-trees-q12) `T(N), S(N)`
+- **[Tries](#13-tries)**
+  1. [Design a Trie](#13-tries-q1) `T(K), S(K)`
+  2. [Insert and Search Words with Wildcards](#13-tries-q2) `T(K) or T(26^K), S(K)`
+  3. [Find All Words on a Board](#13-tries-q3) `T(W × L + M × N × 4 × 3^(L - 1)), S(W × L)`
+- **[Graphs](#14-graphs)**
+  1. [Graph Deep Copy](#14-graphs-q1) `T(N + E), S(N)`
+  2. [Count Islands](#14-graphs-q2) `T(M × N), S(M × N)`
+  3. [Matrix Infection](#14-graphs-q3) `T(M × N), S(M × N)`
+  4. [Bipartite Graph Validation](#14-graphs-q4) `T(N + E), S(N)`
+  5. [Longest Increasing Path](#14-graphs-q5) `T(M × N), S(M × N)`
+  6. [Shortest Transformation Sequence](#14-graphs-q6) `T(N × L^2), S(N × L)`
+  7. [Merging Communities](#14-graphs-q7) `T(1) amortised, S(N)`
+  8. [Prerequisites](#14-graphs-q8) `T(N + E), S(N + E)`
+  9. [Shortest Path](#14-graphs-q9) `T((N + E) log N), S(N + E)`
+  10. [Connect the Dots](#14-graphs-q10) `T(N^2), S(N)`
+- **[Backtracking](#15-backtracking)**
+  1. [Find All Permutations](#15-backtracking-q1) `T(N × N!), S(N)`
+  2. [Find All Subsets](#15-backtracking-q2) `T(N × 2^N), S(N)`
+  3. [N Queens](#15-backtracking-q3) `T(N!), S(N)`
+  4. [Combinations of a Sum](#15-backtracking-q4) `T(N^(target/m)), S(target/m)`
+  5. [Phone Keypad Combinations](#15-backtracking-q5) `T(N × 4^N), S(N)`
+- **[Dynamic Programming](#16-dynamic-programming)**
+  1. [Climbing Stairs](#16-dynamic-programming-q1) `T(N), S(1)`
+  2. [Minimum Coin Combination](#16-dynamic-programming-q2) `T(target × N), S(target)`
+  3. [Matrix Pathways](#16-dynamic-programming-q3) `T(M × N), S(N)`
+  4. [Neighborhood Burglary](#16-dynamic-programming-q4) `T(N), S(1)`
+  5. [Longest Common Subsequence](#16-dynamic-programming-q5) `T(M × N), S(N)`
+  6. [Longest Palindrome in a String](#16-dynamic-programming-q6) `T(N), S(N)`
+  7. [Maximum Subarray Sum](#16-dynamic-programming-q7) `T(N), S(1)`
+  8. [0/1 Knapsack](#16-dynamic-programming-q8) `T(N × cap), S(cap)`
+  9. [Largest Square in a Matrix](#16-dynamic-programming-q9) `T(M × N), S(N)`
+- **[Greedy](#17-greedy)**
+  1. [Jump to the End](#17-greedy-q1) `T(N), S(1)`
+  2. [Gas Stations](#17-greedy-q2) `T(N), S(1)`
+  3. [Candies](#17-greedy-q3) `T(N), S(N)`
+- **[Sort and Search](#18-sort-and-search)**
+  1. [Sort Linked List](#18-sort-and-search-q1) `T(N log N), S(log N)`
+  2. [Sort Array](#18-sort-and-search-q2) `T(N + K), S(N + K)`
+  3. [Kth Largest Integer](#18-sort-and-search-q3) `T(N) average, S(log N) average`
+  4. [Dutch National Flag](#18-sort-and-search-q4) `T(N), S(1)`
+- **[Bit Manipulation](#19-bit-manipulation)**
+  1. [Hamming Weights of Integers](#19-bit-manipulation-q1) `T(N), S(1)`
+  2. [Lonely Integer](#19-bit-manipulation-q2) `T(N), S(1)`
+  3. [Swap Odd and Even Bits](#19-bit-manipulation-q3) `T(1), S(1)`
+- **[Math and Geometry](#20-math-and-geometry)**
+  1. [Spiral Traversal](#20-math-and-geometry-q1) `T(M × N), S(1)`
+  2. [Reverse 32-Bit Integer](#20-math-and-geometry-q2) `T(log N), S(1)`
+  3. [Maximum Collinear Points](#20-math-and-geometry-q3) `T(N^2 log M), S(N)`
+  4. [The Josephus Problem](#20-math-and-geometry-q4) `T(N), S(1)`
+  5. [Triangle Numbers](#20-math-and-geometry-q5) `T(1), S(1)`
 
 > **Tip**
 >
@@ -30569,11 +30512,11 @@ These are asked less often, but they do appear, mostly in senior interviews:
 
 #### A practice plan that works
 
-1. **Weeks 1 and 2**: Basic, one chapter a day. Read the theory, then solve each question yourself for 20 minutes **before** you open a solution.
-2. **Weeks 3 and 4**: Advanced, one chapter in two days. Trees, graphs and DP deserve the most time.
+1. **Weeks 1 and 2**: topics 1 to 11, one a day. Read the theory, then solve each question yourself for 20 minutes **before** you open a solution.
+2. **Weeks 3 and 4**: topics 12 to 20, one in two days. Trees, graphs and DP deserve the most time.
 3. **Every day**: repeat two old questions from memory. Say the pattern, the invariant and the cost, then write the code.
 4. **Repeat** each question after 1, 3, 7 and 21 days. Move on only when you can write it without looking.
-5. **Mix the chapters** from week 3 on. Knowing in advance that a question is "a window question" hides the hardest part, which is choosing the pattern.
+5. **Mix the topics** from week 3 on. Knowing in advance that a question is "a window question" hides the hardest part, which is choosing the pattern.
 6. **Weekly**: one mock interview, aloud, 45 minutes, two questions, no editor help.
 
 > **Diagram:** `nx-repeat` — Four Short Repeats Beat One Long Evening. Solve on day 0, repeat on day 1, 3, 7 and 21: about 20, 10, 5, 5 and 5 minutes.

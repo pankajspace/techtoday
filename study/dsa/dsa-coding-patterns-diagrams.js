@@ -1205,18 +1205,6 @@
 })(H));
 
     /* chapter 12 */
-    Object.assign(DIAGRAMS, (({ C, P, box, txt, note, mid, card, card2, panel, pill, seg, arr, curve, cells, net, diagram }) => ({
-    "rc-map": diagram("Eleven Patterns, Four Ways to Save Work", 296, () => {
-        const col = (x, title, k, list, why) => panel(x, 12, 166, 226, title, k) + list.map((t, i) => card(x + 10, 54 + i * 38, 146, 30, t, k, 10.8)).join("") + mid(x + 83, 226, why, "", 9.8);
-        return col(16, "SKIP WORK", "a", ["two pointers", "binary search", "fast and slow"], "the rest cannot matter") + col(190, "REMEMBER WORK", "b", ["hash map or set", "prefix sums", "sliding window"], "already computed") + col(364, "KEEP AN ORDER", "g", ["stack", "heap", "sorted intervals", "linked list"], "the next is at hand") + col(538, "HAND ON THE REST", "p", ["recursion"], "one step, then trust");
-    }, "Name the repeated work first: the pattern follows from it", "p"),
-    "rc-tradeoff": diagram("One Problem, Three Prices: Pair With a Given Sum", 262, () => {
-        const row = (y, name, need, t, k, m, mk) => card2(18, y, 160, 46, name, need, k) + note(196, y + 19, "time") + note(196, y + 39, "memory") + box(250, y + 6, t[0], 14, k, 4) + note(258 + t[0], y + 18, t[1], k) + (m[0] ? box(250, y + 27, m[0], 14, mk, 4) : "") + note((m[0] ? 258 : 250) + m[0], y + 39, m[1], m[0] ? mk : "g");
-        return row(16, "Nested loops", "any array", [340, "N^2 = 1,000,000"], "r", [0, "none"], "s") + row(80, "Hash map", "any array", [34, "N = 1,000"], "g", [34, "up to N = 1,000 entries"], "a") + row(144, "Two pointers", "sorted array", [34, "N = 1,000"], "g", [0, "none"], "s");
-    }, "For N = 1,000 (bars not to scale). Order in the input is worth as much as memory", "a"),
-}))(H));
-
-    /* chapter 13 */
     Object.assign(DIAGRAMS, (({ C, P, box, txt, note, mid, card, card2, panel, pill, seg, arr, curve, cells, net, diagram }) => {
     /* binary tree from [label, colour, left, right] at the centre x, spread dx */
     const T = (t, x, y, dx, dy, { r = 16, shrink = 0.5, k = "b" } = {}) => {
@@ -1388,7 +1376,7 @@
     };
 })(H));
 
-    /* chapter 14 */
+    /* chapter 13 */
     Object.assign(DIAGRAMS, (({ C, P, box, txt, note, mid, card, card2, panel, pill, seg, arr, curve, cells, net, diagram }) => {
     /* trie of the words; marks: { prefix: colour }, a ring marks the end of a word */
     const trie = (words, x0, y0, dx, dy, { marks = {}, k = "b", r = 13, ends = words, dash = {} } = {}) => {
@@ -1477,7 +1465,7 @@
     };
 })(H));
 
-    /* chapter 15 */
+    /* chapter 14 */
     Object.assign(DIAGRAMS, (({ C, P, box, txt, note, mid, card, card2, panel, pill, seg, arr, curve, cells, net, diagram }) => {
     /* pointer label above or below a cell row: x is the cell centre */
     const at = (x0, i, cw) => x0 + i * cw + (cw - 6) / 2;
@@ -1639,7 +1627,7 @@
     };
 })(H));
 
-    /* chapter 16 */
+    /* chapter 15 */
     Object.assign(DIAGRAMS, (({ C, P, box, txt, note, mid, card, card2, panel, pill, seg, arr, curve, cells, net, diagram }) => {
     const at = (x0, i, cw) => x0 + i * cw + (cw - 6) / 2;
     /* rectangular tree node, centred on x; edge between two nodes */
@@ -1739,7 +1727,7 @@
     };
 })(H));
 
-    /* chapter 17 */
+    /* chapter 16 */
     Object.assign(DIAGRAMS, (({ C, P, box, txt, note, mid, card, card2, panel, pill, seg, arr, curve, cells, net, diagram }) => {
     const at = (x0, i, cw) => x0 + i * cw + (cw - 6) / 2;
     /* 2D table: rows of values, cell size cw x ch, colour from hl["r,c"], row and column labels */
@@ -1888,7 +1876,7 @@
     };
 })(H));
 
-    /* chapter 18 */
+    /* chapter 17 */
     Object.assign(DIAGRAMS, (({ C, P, box, txt, note, mid, card, card2, panel, pill, seg, arr, curve, cells, net, diagram }) => {
     const at = (x0, i, cw) => x0 + i * cw + (cw - 6) / 2;
     return {
@@ -1962,7 +1950,7 @@
     };
 })(H));
 
-    /* chapter 19 */
+    /* chapter 18 */
     Object.assign(DIAGRAMS, (({ C, P, box, txt, note, mid, card, card2, panel, pill, seg, arr, curve, cells, net, diagram }) => {
     /* pointer label above a cell row: x is the cell centre */
     const ptr = (x, y, label, k) => mid(x, y, label, k, 11) + arr(x, y + 5, x, y + 22, k);
@@ -2092,7 +2080,7 @@
     };
 })(H));
 
-    /* chapter 20 */
+    /* chapter 19 */
     Object.assign(DIAGRAMS, (({ C, P, box, txt, note, mid, card, card2, panel, pill, seg, arr, curve, cells, net, diagram }) => {
     const at = (x0, i, cw) => x0 + i * cw + (cw - 6) / 2;
     /* a row of bits: one = colour of the 1s, zero = colour of the 0s */
@@ -2185,7 +2173,7 @@
     };
 })(H));
 
-    /* chapter 21 */
+    /* chapter 20 */
     Object.assign(DIAGRAMS, (({ C, P, box, txt, note, mid, card, card2, panel, pill, seg, arr, curve, cells, net, diagram }) => {
     const at = (x0, i, cw) => x0 + i * cw + (cw - 6) / 2;
     const rect = (x, y, w, h, k, sw = 1.6) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${P[k][1]}" stroke="${P[k][0]}" stroke-width="${sw}"/>`;
@@ -2311,6 +2299,22 @@
         }, "n odd → 2  •  n a multiple of 4 → 3  •  other even n → 4", "g"),
     };
 })(H));
+
+    /* chapter 21 */
+    Object.assign(DIAGRAMS, (({ C, P, box, txt, note, mid, card, card2, panel, pill, seg, arr, curve, cells, net, diagram }) => ({
+    "rc-map": diagram("Twenty Patterns, Five Ways to Save Work", 330, () => {
+        const col = (i, title, k, list, why) => { const x = 14 + i * 140; return panel(x, 12, 132, 262, title, k) + list.map((t, j) => card(x + 8, 54 + j * 36, 116, 29, t, k, 10.4)).join("") + why.map((w, j) => mid(x + 66, 248 + j * 15, w, "", 9.6)).join(""); };
+        return col(0, "SKIP", "a", ["two pointers", "fast and slow", "binary search", "greedy"], ["the rest", "cannot matter"]) + col(1, "REMEMBER", "b", ["hash map", "prefix sums", "sliding window", "trie", "DP"], ["already", "computed"]) + col(2, "KEEP AN ORDER", "g", ["linked list", "stack", "heap", "intervals", "sorting"], ["the next one", "is at hand"]) + col(3, "EXPLORE", "p", ["recursion", "trees", "graphs", "backtracking"], ["one step,", "then the rest"]) + col(4, "USE A RULE", "r", ["bits", "math"], ["no simulation", "needed"]);
+    }, "Name the repeated work first: the pattern follows from it", "p"),
+    "rc-confuse": diagram("One Question Separates Each Pair", 300, () => {
+        const row = (y, q, a1, b1, a2, b2) => card(20, y, 270, 40, q, "p", 11) + arr(294, y + 20, 322, y + 20, "s") + card2(326, y - 2, 182, 44, b1, a1, "b") + card2(518, y - 2, 182, 44, b2, a2, "g");
+        return row(18, "Can numbers be negative?", "no", "sliding window", "yes", "prefix sums and a map") + row(76, "Can the best step now hurt later?", "never, with a reason", "greedy", "yes, one example is enough", "dynamic programming") + row(134, "What is wanted?", "all solutions", "backtracking", "the number or the best", "dynamic programming") + row(192, "Does every step cost the same?", "yes", "BFS", "no, but never negative", "Dijkstra");
+    }, "Not sure? Try both ideas on an input of four elements", "a"),
+    "rc-tradeoff": diagram("One Problem, Three Prices: Pair With a Given Sum", 262, () => {
+        const row = (y, name, need, t, k, m, mk) => card2(18, y, 160, 46, name, need, k) + note(196, y + 19, "time") + note(196, y + 39, "memory") + box(250, y + 6, t[0], 14, k, 4) + note(258 + t[0], y + 18, t[1], k) + (m[0] ? box(250, y + 27, m[0], 14, mk, 4) : "") + note((m[0] ? 258 : 250) + m[0], y + 39, m[1], m[0] ? mk : "g");
+        return row(16, "Nested loops", "any array", [340, "N^2 = 1,000,000"], "r", [0, "none"], "s") + row(80, "Hash map", "any array", [34, "N = 1,000"], "g", [34, "up to N = 1,000 entries"], "a") + row(144, "Two pointers", "sorted array", [34, "N = 1,000"], "g", [0, "none"], "s");
+    }, "For N = 1,000 (bars not to scale). Order in the input is worth as much as memory", "a"),
+}))(H));
 
     /* chapter 22 */
     Object.assign(DIAGRAMS, (({ C, P, box, txt, note, mid, card, card2, panel, pill, seg, arr, curve, cells, net, diagram }) => ({
