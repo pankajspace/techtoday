@@ -30952,43 +30952,6 @@ printPascalOptimized(5);
                             <div class="cs-diagram" data-cs-diagram="dm33-maxheap-tree"></div>
                             <p>Property check: every parent ≥ its children (max-heap order) and the shape is complete.
                             </p>
-                            <h4 id="47-heaps-introduction-array-representation-of-tree" class="theory-subheading">Array
-                                representation of Tree<a class="headerlink"
-                                    href="#47-heaps-introduction-array-representation-of-tree"
-                                    title="Permanent link">#</a></h4>
-                            <div class="cs-diagram" data-cs-diagram="dm29-heap-init-array"></div>
-                            <p>Are we really making a tree OR is it just visualisation? → We are assuming array as tree.
-                            </p>
-                            <p>Advantages:</p>
-                            <p>1) Element is available at certain index.</p>
-                            <p>2) This visualised tree will be always complete binary tree.</p>
-                            <h4 id="47-heaps-introduction-index-mapping-formula-same-for-both-min-heap-and-max-heap"
-                                class="theory-subheading">Index mapping formula (same for both min-heap and max-heap)<a
-                                    class="headerlink"
-                                    href="#47-heaps-introduction-index-mapping-formula-same-for-both-min-heap-and-max-heap"
-                                    title="Permanent link">#</a></h4>
-                            <p>Here i is the index of current node.</p>
-                            <ol class="theory-ordered-list">
-                                <li>Parent index: <code>Math.floor((i - 1) / 2)</code> (integer division)</li>
-                                <li>Left child index: <code>2 * i + 1</code></li>
-                                <li>Right child index: <code>2 * i + 2</code></li>
-                            </ol>
-                            <h4 id="47-heaps-introduction-min-heap" class="theory-subheading">Min-heap<a
-                                    class="headerlink" href="#47-heaps-introduction-min-heap"
-                                    title="Permanent link">#</a></h4>
-                            <div class="cs-diagram" data-cs-diagram="dm30-minheap-array"></div>
-                            <p><strong>Tree view (index in parentheses):</strong></p>
-                            <div class="cs-diagram" data-cs-diagram="dm31-minheap-tree"></div>
-                            <p>Property check: every parent ≤ its children (min-heap order) and the shape is a complete
-                                binary tree.</p>
-                            <h4 id="47-heaps-introduction-max-heap" class="theory-subheading">Max-heap<a
-                                    class="headerlink" href="#47-heaps-introduction-max-heap"
-                                    title="Permanent link">#</a></h4>
-                            <div class="cs-diagram" data-cs-diagram="dm32-maxheap-array"></div>
-                            <p><strong>Tree view (index in parentheses):</strong></p>
-                            <div class="cs-diagram" data-cs-diagram="dm33-maxheap-tree"></div>
-                            <p>Property check: every parent ≥ its children (max-heap order) and the shape is complete.
-                            </p>
                             <h4 id="47-heaps-introduction-sorting-approaches-overview" class="theory-subheading">Sorting Approaches Overview<a class="headerlink" href="#47-heaps-introduction-sorting-approaches-overview" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li><strong>Naive Sorts</strong> (Bubble Sort, Selection Sort, Insertion Sort):<ul class="theory-list"><li><strong>Time Complexity</strong>: <code>O(n²)</code> average and worst case (<code>O(n)</code> best case on already-sorted input for Insertion Sort and early-exit Bubble Sort; <code>O(n²)</code> in all cases for Selection Sort).</li><li><strong>Space Complexity</strong>: <code>O(1)</code> auxiliary space (in-place swaps/shifts).</li></ul></li><li><strong>Efficient Divide-and-Conquer Sorts</strong> (Merge Sort, QuickSort):<ul class="theory-list"><li><strong>Merge Sort</strong>: <code>O(n log n)</code> time in all cases (best, average, worst); <code>O(n)</code> auxiliary space for temporary merge buffers (stable).</li><li><strong>QuickSort</strong>: <code>O(n log n)</code> best/average time, <code>O(n²)</code> worst-case time on unbalanced pivot splits; <code>O(log n)</code> average recursion call-stack space (<code>O(n)</code> worst-case naive recursion stack without tail-call optimization).</li></ul></li><li><strong>Heap Sort</strong> (uses <strong>binary heap</strong> data structure):<ul class="theory-list"><li><strong>Time Complexity</strong>: <code>O(n log n)</code> in all cases (<code>O(n)</code> bottom-up heap build + <code>n - 1</code> extractions at <code>O(log n)</code> each).</li><li><strong>Space Complexity</strong>: <code>O(1)</code> auxiliary space in-place when <code>down-heapify</code> is iterative (<code>O(log n)</code> call-stack space if <code>down-heapify</code> is recursive).</li><li><strong>Stability</strong>: Not stable.</li></ul></li></ol>
                             <h4 id="47-heaps-introduction-heap-sort-using-max-heap" class="theory-subheading">Heap Sort
