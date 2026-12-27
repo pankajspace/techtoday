@@ -4,7 +4,7 @@ Title: DSA 108 Course | TechToday
 Description: 20 coding interview patterns with 108 worked problems: two pointers, hash maps, recursion, linked lists, fast and slow pointers, sliding windows, binary search, stacks, heaps, intervals, prefix sums, trees, tries, graphs, backtracking, dynamic programming, greedy, sorting, bit manipulation, math and geometry, each with animated JavaScript and Python solutions.
 Theme-color: #0b0d10
 Stylesheets: dsa-study.css, ../../site-header.css
-Scripts: dsa-a2z-walk.js, dsa-coding-patterns-diagrams.js, dsa-study.js
+Scripts: dsa-a2z-walk.js, dsa-108-diagrams.js, dsa-study.js
 Body-class: is-all is-a2z is-patterns
 Back-href: dsa-courses.html
 Back-label: DSA Courses
