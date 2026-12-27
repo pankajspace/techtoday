@@ -1,5 +1,5 @@
 /* ==========================================================================
-   DSA 101 Course - whiteboard SVG diagrams
+   DSA 108 Course - whiteboard SVG diagrams
    Fills every <div class="cs-diagram" data-cs-diagram="key"></div>.
    Same visual language as dsa-my-diagrams.js. No dependencies.
    ========================================================================== */
@@ -277,6 +277,101 @@
 
     /* chapter 3 */
     Object.assign(DIAGRAMS, (({ C, P, box, txt, note, mid, card, card2, panel, pill, seg, arr, curve, cells, net, diagram }) => {
+    const at = (x0, i, cw) => x0 + i * cw + (cw - 6) / 2;
+    /* tree of labelled boxes: nodes { id: [cx, y, label, colour, width] }, edges [[a, b, colour, dash]] */
+    const tree = (nodes, edges, h = 30) => edges.map(([a, b, k = "s", d = ""]) => seg(nodes[a][0], nodes[a][1] + h, nodes[b][0], nodes[b][1], k, d)).join("") +
+        Object.values(nodes).map(([x, y, l, k = "b", w = 70]) => card(x - w / 2, y, w, h, l, k, 11.4)).join("");
+    return {
+        "re-promise": diagram("Solve One Step, Trust the Same Function With the Rest", 236, () => {
+            let s = note(20, 41, "total of", "w") + cells([4, 1, 6, 2], 130, 20, 66, { hl: { 0: "a" } }) + note(420, 41, "this function returns the total", "p");
+            s += arr(160, 56, 160, 92, "a") + arr(292, 56, 292, 92, "p");
+            s += card2(110, 96, 100, 48, "4", "my own step", "a") + mid(226, 125, "+", "w", 16) + card2(242, 96, 180, 48, "total([1, 6, 2]) = 9", "trusted, not followed", "p");
+            return s + arr(426, 120, 470, 120, "g") + card2(474, 96, 150, 48, "4 + 9 = 13", "the promise holds", "g") + mid(332, 172, "base case: total([]) = 0, nothing to trust", "", 10.6);
+        }, "Check the base case and one step: like dominoes, the rest follows", "a"),
+
+        "re-stack": diagram("Down to the Base Case, Then the Answers Come Back", 306, () => {
+            const v = [[0, "4", 13, "4 + 9"], [1, "1", 9, "1 + 8"], [2, "6", 8, "6 + 2"], [3, "2", 2, "2 + 0"], [4, "end", 0, "base case"]];
+            let s = mid(150, 20, "calls go down", "a", 11.4) + mid(560, 20, "answers come back", "g", 11.4);
+            v.forEach(([i, x, r, how], k) => { const y = 30 + k * 45; s += card2(230, y, 200, 34, `total(nums, ${i})`, i < 4 ? `nums[${i}] = ${x}` : "nothing left", i < 4 ? "b" : "p") + card(500, y, 120, 34, how, i < 4 ? "s" : "p", 11) + card(640, y, 60, 34, String(r), "g", 12.6) + arr(434, y + 17, 496, y + 17, "s") + mid(630, y + 21, "=", "w", 12); if (k < 4) s += arr(214, y + 17, 214, y + 58, "a") + arr(710, y + 58, 710, y + 20, "g"); });
+            return s + mid(108, 110, "each call", "", 10.4) + mid(108, 126, "waits for", "", 10.4) + mid(108, 142, "the next one", "", 10.4);
+        }, "5 frames at the deepest point: the space is the depth, not the number of all calls", "g"),
+
+        "re-before-after": diagram("The Line Above the Call Runs Going Down, the Line Below Coming Back", 268, () => {
+            let s = ""; [3, 2, 1].forEach((n, i) => { const y = 16 + i * 56; s += card(150 + i * 40, y, 130, 32, `down ${n}`, "a", 11.6) + card(460 - i * 40, y, 130, 32, `up ${n}`, "g", 11.6) + mid(120 + i * 40, y + 21, i + 1, "a", 12) + mid(612 - i * 40, y + 21, 6 - i, "g", 12); if (i < 2) s += arr(215 + i * 40, y + 34, 247 + i * 40, y + 54, "a") + arr(493 - i * 40, y + 54, 525 - i * 40, y + 34, "g"); });
+            s += card(310, 178, 120, 30, "visit(0): stop", "p", 11) + arr(304, 162, 330, 174, "a") + arr(410, 174, 436, 162, "g");
+            return s + note(20, 38, "before", "a", "start", 12) + note(20, 56, "the call", "a", "start", 10.4) + note(652, 38, "after", "g", "start", 12) + note(652, 56, "the call", "g", "start", 10.4);
+        }, "Same function, two orders: 3, 2, 1 on the way down and 1, 2, 3 on the way back", "p"),
+
+        "re-shapes": diagram("Count the Calls and You Know the Cost", 300, () => {
+            const dot = (x, y, k, r = 5) => box(x - r, y - r, 2 * r, 2 * r, k, r, 1.4);
+            const col = (x, t, u, k, body, n) => panel(x, 12, 166, 230, t, k) + body + mid(x + 83, 214, n, k, 12) + mid(x + 83, 232, u, "", 10);
+            let a = ""; for (let i = 0; i < 8; i++) { if (i) a += seg(99, 56 + (i - 1) * 18, 99, 56 + i * 18, "b"); } for (let i = 0; i < 8; i++) a += dot(99, 56 + i * 18, "b");
+            let h = ""; [0, 1, 2].forEach((i) => { if (i) h += seg(273, 66 + (i - 1) * 40, 273, 66 + i * 40, "g"); }); [8, 4, 2].forEach((n, i) => { h += dot(273, 66 + i * 40, "g", 7) + note(288, 70 + i * 40, `size ${n}`, ""); });
+            const tr = (cx, k, y0, dy, w, lv) => { let s = "", d = ""; for (let l = 0; l < lv; l++) for (let i = 0; i < 2 ** l; i++) { const X = cx + ((i + 0.5) / 2 ** l - 0.5) * w; if (l) s += seg(cx + ((Math.floor(i / 2) + 0.5) / 2 ** (l - 1) - 0.5) * w, y0 + (l - 1) * dy, X, y0 + l * dy, k, "", 1.2); d += dot(X, y0 + l * dy, k, l > 3 ? 2.6 : 4.4); } return s + d; };
+            return col(16, "ONE, SIZE N - 1", "O(N)", "b", a, "8 calls") + col(190, "ONE, HALF", "O(log N)", "g", h, "3 calls") + col(364, "TWO, HALF EACH", "O(N)", "a", tr(447, "a", 62, 36, 140, 4), "15 calls") + col(538, "TWO, SIZE N - 1", "O(2^N)", "r", tr(621, "r", 62, 20, 150, 5) + mid(621, 166, "and 3 more levels", "", 9.6), "255 calls");
+        }, "N = 8 each time. Two innocent calls in one line can make the difference between 8 and 255", "p"),
+
+        "re-choose": diagram("Recursion or Loop?", 262, () => {
+            const row = (y, q, s, a, u, k) => card2(20, y, 300, 46, q, s, "p") + arr(324, y + 23, 396, y + 23, k) + mid(358, y + 15, "yes", k) + card2(400, y, 300, 46, a, u, k);
+            return row(12, "One straight chain of calls?", "sum, count, search in a list", "Write a loop", "shorter, and no stack limit", "b") + row(76, "The same smaller problem twice?", "fib(5) needs fib(3) twice", "Recursion with a memo", "each part is solved once", "a") + row(140, "Nested data or several branches?", "brackets, trees, all choices", "Plain recursion", "a loop would need its own stack", "g") + arr(170, 60, 170, 72, "s") + arr(170, 124, 170, 136, "s") + note(182, 71, "no", "", "start", 9.6) + note(182, 135, "no", "", "start", 9.6);
+        }, "Very deep input? Keep your own stack, whatever the shape", "r"),
+
+        "re-json": diagram("One Call per Nested Part", 284, () => {
+            const N = { o: [330, 14, '{ id: 7, tags: [...] }', "a", 200], n: [190, 78, "7", "g", 60], l: [440, 78, '["a", ["b"]]', "a", 130], a: [360, 142, '"a"', "g", 60], m: [520, 142, '["b"]', "a", 80], b: [520, 188, '"b"', "g", 60] };
+            return tree(N, [["o", "n", "b"], ["o", "l", "b"], ["l", "a", "b"], ["l", "m", "b"], ["m", "b", "b"]], 28) + note(20, 34, "amber: makes calls", "a") + note(20, 52, "green: base case", "g") + mid(220, 64, "id", "") + note(600, 34, "depth unknown:", "w") + note(600, 50, "no fixed number", "") + note(600, 66, "of loops", "");
+        }, "write(value): a plain value is written, a container calls write for each part", "g"),
+
+        "re-power": diagram("Halve the Power, Square the Answer", 262, () => {
+            const v = [[13, "64 × 64 × 2", 8192, "odd"], [6, "8 × 8", 64, "even"], [3, "2 × 2 × 2", 8, "odd"], [1, "1 × 1 × 2", 2, "odd"], [0, "base case", 1, ""]];
+            return v.map(([p, how, r, w], i) => { const x = 18 + i * 140; return card2(x, 30, 116, 44, `2^${p}`, w ? `${p} is ${w}` : "power 0", i === 4 ? "p" : "a") + card2(x, 134, 116, 48, String(r), how, i ? "b" : "g") + (i < 4 ? arr(x + 118, 52, x + 136, 52, "a") + arr(x + 136, 158, x + 118, 158, "g") : arr(x + 58, 76, x + 58, 130, "p")); }).join("") + mid(300, 20, "down: half of the power, rounded down", "a", 11) + mid(300, 204, "back: square it, and multiply by 2 once more if the power is odd", "g", 11);
+        }, "13 → 6 → 3 → 1 → 0: 5 calls instead of 14. For a billion: about 30", "g"),
+
+        "re-flatten": diagram("The Calls Have the Shape of the Data", 262, () => {
+            let s = note(20, 37, "input", "w") + [["4", 90, "g", 50], ["[ 7, [ 1, 9 ] ]", 150, "a", 190], ["[ ]", 350, "s", 60], ["3", 420, "g", 50]].map(([l, x, k, w]) => card(x, 18, w, 32, l, k, 12)).join("");
+            s += arr(245, 54, 245, 84, "a") + note(256, 74, "call 2", "a") + card(170, 88, 50, 32, "7", "g", 12) + card(230, 88, 110, 32, "[ 1, 9 ]", "a", 12) + arr(285, 124, 285, 150, "a") + note(296, 142, "call 3", "a") + card(230, 154, 50, 32, "1", "g", 12) + card(290, 154, 50, 32, "9", "g", 12);
+            s += arr(380, 54, 380, 84, "s") + note(391, 74, "call 4: nothing to do", "");
+            return s + note(520, 110, "result", "w") + cells([4, 7, 1, 9, 3], 520, 120, 37, { k: "g" }) + note(520, 176, "written in the order", "") + note(520, 192, "in which it is met", "") + note(520, 39, "call 1: the outer list", "a");
+        }, "A call for an inner list is finished before the loop goes on, so the order is right", "g"),
+
+        "re-grammar": diagram("Ask Only the Parent, Not the Whole Row", 296, () => {
+            const R = ["0", "01", "0110", "01101001"], path = [0, 1, 2, 5];
+            let s = ""; const X = (r, i) => 60 + ((i + 0.5) / 2 ** r) * 400;
+            for (let r = 1; r < 4; r++) [...R[r]].forEach((_, i) => { const on = path[r] === i; s += seg(X(r - 1, i >> 1), 20 + (r - 1) * 58 + 30, X(r, i), 20 + r * 58, on ? "a" : "s", on ? "" : "3 4", on ? 2.4 : 1.2); });
+            R.forEach((row, r) => { s += note(18, 40 + r * 58, `row ${r + 1}`, ""); [...row].forEach((c, i) => { s += card(X(r, i) - 18, 20 + r * 58, 36, 30, c, path[r] === i ? "a" : "s", 12.6); }); });
+            [["row 1", "always 0", "p"], ["2nd child", "opposite: 1", "a"], ["1st child", "a copy: 1", "b"], ["2nd child", "opposite: 0", "g"]].forEach(([a, b, k], r) => { s += note(500, 33 + r * 58, a, "") + note(500, 49 + r * 58, b, k, "start", 11.4); });
+            return s;
+        }, "Position 6 → parent 3 → parent 2 → parent 1: 4 calls instead of 8 symbols", "a"),
+
+        "re-hanoi": diagram("Everything Turns Around the Largest Disk", 262, () => {
+            const peg = (x, l, disks) => seg(x, 58, x, 168, "s", "", 3) + seg(x - 23, 168, x + 23, 168, "s", "", 3) + mid(x, 186, l, "w", 11) + disks.map(([w, k], i) => box(x - w / 2, 152 - i * 16, w, 14, k, 5)).join("");
+            const S = [[28, "b"], [16, "b"]], big = [42, "a"];
+            const scene = (x, t, a, b, c, w, k) => mid(x + 84, 20, t, k, 11) + mid(x + 84, 38, w, "", 10) + peg(x + 32, "A", a) + peg(x + 84, "B", b) + peg(x + 136, "C", c);
+            return scene(8, "start", [big, ...S], [], [], "n disks on A", "p") + scene(186, "1. small tower", [big], S, [], "n - 1 disks, A → B", "b") + scene(364, "2. largest disk", [], S, [big], "one move, A → C", "a") + scene(542, "3. small tower", [], [], [big, ...S], "n - 1 disks, B → C", "g") + [181, 359, 537].map((x) => seg(x, 14, x, 190, "s", "3 5", 1)).join("");
+        }, "Steps 1 and 3 are the same problem with n - 1 disks: M(n) = 2 × M(n - 1) + 1 = 2^n - 1", "a"),
+
+        "re-decode": diagram("An Opening Bracket Starts a Call, a Closing Bracket Ends It", 300, () => {
+            const ch = [..."2[ab3[c]]d"], lv = [0, 1, 1, 1, 1, 2, 2, 2, 1, 0], K = ["b", "a", "p"];
+            let s = ch.map((c, i) => card(140 + i * 44, 16, 38, 32, c, c === "[" || c === "]" ? K[i === 1 || i === 8 ? 1 : 2] : K[lv[i]], 12.6)).join("") + note(20, 37, "input", "w");
+            const row = (y, l, x1, x2, k, reads, back) => note(20, y + 14, l, k, "start", 11.4) + seg(x1, y + 10, x2, y + 10, k, "", 3) + note(590, y + 6, reads, "") + note(590, y + 22, back, k, "start", 11);
+            s += row(72, "call 1", 140, 574, "b", "2, then d", "abcccabcccd") + row(122, "call 2", 228, 530, "a", "ab, 3", "abccc") + row(172, "call 3", 404, 486, "p", "c", "c");
+            s += arr(203, 86, 224, 124, "a") + arr(385, 136, 400, 174, "p") + arr(490, 174, 508, 140, "g") + arr(534, 124, 552, 90, "g");
+            return s + mid(330, 224, "back in call 2:  \"ab\" + 3 × \"c\"", "p", 11) + mid(330, 242, "back in call 1:  2 × \"abccc\" + \"d\"", "a", 11);
+        }, "All calls share one read position: after ] the caller goes on right behind it", "g"),
+
+        "re-parens": diagram("Two Rules, and No Path Ends in a Dead End", 314, () => {
+            const N = { r: [330, 12, "start", "p", 70], x: [560, 66, ")", "r", 60], a: [270, 66, "(", "b", 60], b: [170, 120, "((", "b", 70], c: [370, 120, "()", "b", 70], d: [170, 174, "(()", "b", 80], e: [370, 174, "()(", "b", 80], f: [170, 222, "(())", "g", 90], g: [370, 222, "()()", "g", 90] };
+            return tree(N, [["r", "a", "a"], ["r", "x", "r", "4 4"], ["a", "b", "a"], ["a", "c", "a"], ["b", "d", "a"], ["c", "e", "a"], ["d", "f", "a"], ["e", "g", "a"]], 26) + mid(646, 83, "nothing is open", "r") + note(20, 137, "2 opened: no", "") + note(20, 151, "third ( allowed", "") + note(430, 137, "0 open: ) is", "") + note(430, 151, "not allowed", "") + note(520, 192, "( while opened < n", "a", "start", 11) + note(520, 212, ") while closed < opened", "a", "start", 11);
+        }, "n = 2: 8 calls lead to 2 results. Testing at the end would build 16 texts", "g"),
+
+        "re-ways": diagram("Choose the Operator That Comes Last, Then Solve Both Sides", 290, () => {
+            const row = (y, i, l, r, res, k) => { const t = ["2", "*", "3", "-", "4", "*", "5"]; return cells(t, 20, y, 36, { k: "s", h: 34, hl: { [i]: "a" } }) + arr(274, y + 17, 300, y + 17, k) + card2(304, y - 4, 110, 42, l[0], l[1], "b") + mid(428, y + 22, t[i], "a", 15) + card2(442, y - 4, 110, 42, r[0], r[1], "b") + arr(556, y + 17, 580, y + 17, "g") + card(584, y - 4, 120, 42, res, "g", 12); };
+            return mid(146, 24, "amber: carried out last", "a") + mid(359, 24, "left side", "w") + mid(497, 24, "right side", "w") + mid(644, 24, "results", "g") + row(46, 1, ["2", "one result"], ["-17, -5", "3-4*5: two ways"], "-34, -10", "a") + row(112, 3, ["6", "2*3"], ["20", "4*5"], "-14", "a") + row(178, 5, ["-2, 2", "2*3-4: two ways"], ["5", "one result"], "-10, 10", "a");
+        }, "Every result on the left with every result on the right: 2 + 1 + 2 = 5 results", "g"),
+    };
+})(H));
+
+    /* chapter 4 */
+    Object.assign(DIAGRAMS, (({ C, P, box, txt, note, mid, card, card2, panel, pill, seg, arr, curve, cells, net, diagram }) => {
     const W = 44, HH = 32;
     /* chain of nodes joined by arrows. v: values, o: { k, hl, gap, end, cut, w } ; cut: indexes whose arrow is not drawn; ah: arrow colours */
     const chain = (v, x, y, { k = "b", hl = {}, gap = 30, end = false, cut = [], ah = {}, w = W } = {}) => v.map((n, i) => card(x + i * (w + gap), y, w, HH, n, hl[i] || k, 12) +
@@ -421,7 +516,7 @@
     };
 })(H));
 
-    /* chapter 4 */
+    /* chapter 5 */
     Object.assign(DIAGRAMS, (({ C, P, box, txt, note, mid, card, card2, panel, pill, seg, arr, curve, cells, net, diagram }) => {
     /* linked list as a row of circles: hl maps position to colour */
     const row = (v, x, y, gap, hl = {}, r = 18) => net(Object.fromEntries(v.map((t, i) => [i, [x + i * gap, y, t, hl[i] || "s"]])), v.slice(1).map((_, i) => [i, i + 1, "s"]), true, r);
@@ -503,7 +598,7 @@
     };
 })(H));
 
-    /* chapter 5 */
+    /* chapter 6 */
     Object.assign(DIAGRAMS, (({ C, P, box, txt, note, mid, card, card2, panel, pill, seg, arr, curve, cells, net, diagram }) => {
     const at = (x0, i, cw) => x0 + i * cw + (cw - 6) / 2;
     /* frame around cells l..r of a row that starts at (x, y) */
@@ -579,7 +674,7 @@
     };
 })(H));
 
-    /* chapter 6 */
+    /* chapter 7 */
     Object.assign(DIAGRAMS, (({ C, P, box, txt, note, mid, card, card2, panel, pill, seg, arr, curve, cells, net, diagram }) => {
     const at = (x0, i, cw) => x0 + i * cw + (cw - 6) / 2;
     /* small pointer label with an arrow down to a cell row at y */
@@ -715,7 +810,7 @@
     };
 })(H));
 
-    /* chapter 7 */
+    /* chapter 8 */
     Object.assign(DIAGRAMS, (({ C, P, box, txt, note, mid, card, card2, panel, pill, seg, arr, curve, cells, net, diagram }) => {
     const ptr = (x, y, label, k, up = true) => (up ? mid(x, y, label, k, 11) + arr(x, y + 5, x, y + 22, k) : arr(x, y - 16, x, y - 30, k) + mid(x, y, label, k, 11));
     const at = (x0, i, cw) => x0 + i * cw + (cw - 6) / 2;
@@ -834,7 +929,7 @@
     };
 })(H));
 
-    /* chapter 8 */
+    /* chapter 9 */
     Object.assign(DIAGRAMS, (({ C, P, box, txt, note, mid, card, card2, panel, pill, seg, arr, curve, cells, net, diagram }) => {
     const at = (x0, i, cw) => x0 + i * cw + (cw - 6) / 2;
     /* a heap as a tree: v in array order, (x, y) is the root, w the distance of the two children, flip draws it upside down */
@@ -937,7 +1032,7 @@
     };
 })(H));
 
-    /* chapter 9 */
+    /* chapter 10 */
     Object.assign(DIAGRAMS, (({ C, P, box, txt, note, mid, card, card2, panel, pill, seg, arr, curve, cells, net, diagram }) => {
     const at = (x0, i, cw) => x0 + i * cw + (cw - 6) / 2;
     /* an interval as a bar with end marks: X maps a value to an x position; ends "cc" closed, "co" half-open, "oo" open */
@@ -1027,7 +1122,7 @@
     };
 })(H));
 
-    /* chapter 10 */
+    /* chapter 11 */
     Object.assign(DIAGRAMS, (({ C, P, box, txt, note, mid, card, card2, panel, pill, seg, arr, curve, cells, net, diagram }) => {
     const at = (x0, i, cw) => x0 + i * cw + (cw - 6) / 2;
     return {
@@ -1109,11 +1204,11 @@
     };
 })(H));
 
-    /* chapter 11 */
+    /* chapter 12 */
     Object.assign(DIAGRAMS, (({ C, P, box, txt, note, mid, card, card2, panel, pill, seg, arr, curve, cells, net, diagram }) => ({
-    "rc-map": diagram("Ten Patterns, Three Ways to Save Work", 296, () => {
-        const col = (x, title, k, list, why) => panel(x, 12, 222, 226, title, k) + list.map((t, i) => card(x + 14, 54 + i * 38, 194, 30, t, k, 11)).join("") + mid(x + 111, 226, why, "", 10);
-        return col(14, "SKIP WORK", "a", ["two pointers", "binary search", "fast and slow"], "the rest cannot matter") + col(249, "REMEMBER WORK", "b", ["hash map or set", "prefix sums", "sliding window"], "it was already computed") + col(484, "KEEP AN ORDER", "g", ["stack", "heap", "sorted intervals", "linked list"], "the next one is at hand");
+    "rc-map": diagram("Eleven Patterns, Four Ways to Save Work", 296, () => {
+        const col = (x, title, k, list, why) => panel(x, 12, 166, 226, title, k) + list.map((t, i) => card(x + 10, 54 + i * 38, 146, 30, t, k, 10.8)).join("") + mid(x + 83, 226, why, "", 9.8);
+        return col(16, "SKIP WORK", "a", ["two pointers", "binary search", "fast and slow"], "the rest cannot matter") + col(190, "REMEMBER WORK", "b", ["hash map or set", "prefix sums", "sliding window"], "already computed") + col(364, "KEEP AN ORDER", "g", ["stack", "heap", "sorted intervals", "linked list"], "the next is at hand") + col(538, "HAND ON THE REST", "p", ["recursion"], "one step, then trust");
     }, "Name the repeated work first: the pattern follows from it", "p"),
     "rc-tradeoff": diagram("One Problem, Three Prices: Pair With a Given Sum", 262, () => {
         const row = (y, name, need, t, k, m, mk) => card2(18, y, 160, 46, name, need, k) + note(196, y + 19, "time") + note(196, y + 39, "memory") + box(250, y + 6, t[0], 14, k, 4) + note(258 + t[0], y + 18, t[1], k) + (m[0] ? box(250, y + 27, m[0], 14, mk, 4) : "") + note((m[0] ? 258 : 250) + m[0], y + 39, m[1], m[0] ? mk : "g");
@@ -1121,7 +1216,7 @@
     }, "For N = 1,000 (bars not to scale). Order in the input is worth as much as memory", "a"),
 }))(H));
 
-    /* chapter 12 */
+    /* chapter 13 */
     Object.assign(DIAGRAMS, (({ C, P, box, txt, note, mid, card, card2, panel, pill, seg, arr, curve, cells, net, diagram }) => {
     /* binary tree from [label, colour, left, right] at the centre x, spread dx */
     const T = (t, x, y, dx, dy, { r = 16, shrink = 0.5, k = "b" } = {}) => {
@@ -1293,7 +1388,7 @@
     };
 })(H));
 
-    /* chapter 13 */
+    /* chapter 14 */
     Object.assign(DIAGRAMS, (({ C, P, box, txt, note, mid, card, card2, panel, pill, seg, arr, curve, cells, net, diagram }) => {
     /* trie of the words; marks: { prefix: colour }, a ring marks the end of a word */
     const trie = (words, x0, y0, dx, dy, { marks = {}, k = "b", r = 13, ends = words, dash = {} } = {}) => {
@@ -1382,7 +1477,7 @@
     };
 })(H));
 
-    /* chapter 14 */
+    /* chapter 15 */
     Object.assign(DIAGRAMS, (({ C, P, box, txt, note, mid, card, card2, panel, pill, seg, arr, curve, cells, net, diagram }) => {
     /* pointer label above or below a cell row: x is the cell centre */
     const at = (x0, i, cw) => x0 + i * cw + (cw - 6) / 2;
@@ -1544,7 +1639,7 @@
     };
 })(H));
 
-    /* chapter 15 */
+    /* chapter 16 */
     Object.assign(DIAGRAMS, (({ C, P, box, txt, note, mid, card, card2, panel, pill, seg, arr, curve, cells, net, diagram }) => {
     const at = (x0, i, cw) => x0 + i * cw + (cw - 6) / 2;
     /* rectangular tree node, centred on x; edge between two nodes */
@@ -1644,7 +1739,7 @@
     };
 })(H));
 
-    /* chapter 16 */
+    /* chapter 17 */
     Object.assign(DIAGRAMS, (({ C, P, box, txt, note, mid, card, card2, panel, pill, seg, arr, curve, cells, net, diagram }) => {
     const at = (x0, i, cw) => x0 + i * cw + (cw - 6) / 2;
     /* 2D table: rows of values, cell size cw x ch, colour from hl["r,c"], row and column labels */
@@ -1793,7 +1888,7 @@
     };
 })(H));
 
-    /* chapter 17 */
+    /* chapter 18 */
     Object.assign(DIAGRAMS, (({ C, P, box, txt, note, mid, card, card2, panel, pill, seg, arr, curve, cells, net, diagram }) => {
     const at = (x0, i, cw) => x0 + i * cw + (cw - 6) / 2;
     return {
@@ -1867,7 +1962,7 @@
     };
 })(H));
 
-    /* chapter 18 */
+    /* chapter 19 */
     Object.assign(DIAGRAMS, (({ C, P, box, txt, note, mid, card, card2, panel, pill, seg, arr, curve, cells, net, diagram }) => {
     /* pointer label above a cell row: x is the cell centre */
     const ptr = (x, y, label, k) => mid(x, y, label, k, 11) + arr(x, y + 5, x, y + 22, k);
@@ -1997,7 +2092,7 @@
     };
 })(H));
 
-    /* chapter 19 */
+    /* chapter 20 */
     Object.assign(DIAGRAMS, (({ C, P, box, txt, note, mid, card, card2, panel, pill, seg, arr, curve, cells, net, diagram }) => {
     const at = (x0, i, cw) => x0 + i * cw + (cw - 6) / 2;
     /* a row of bits: one = colour of the 1s, zero = colour of the 0s */
@@ -2090,7 +2185,7 @@
     };
 })(H));
 
-    /* chapter 20 */
+    /* chapter 21 */
     Object.assign(DIAGRAMS, (({ C, P, box, txt, note, mid, card, card2, panel, pill, seg, arr, curve, cells, net, diagram }) => {
     const at = (x0, i, cw) => x0 + i * cw + (cw - 6) / 2;
     const rect = (x, y, w, h, k, sw = 1.6) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${P[k][1]}" stroke="${P[k][0]}" stroke-width="${sw}"/>`;
@@ -2217,7 +2312,7 @@
     };
 })(H));
 
-    /* chapter 21 */
+    /* chapter 22 */
     Object.assign(DIAGRAMS, (({ C, P, box, txt, note, mid, card, card2, panel, pill, seg, arr, curve, cells, net, diagram }) => ({
     "ap-routine": diagram("The Slow Solution Is a Step, Not a Failure", 256, () => {
         const a = [["1 Restate", "one example", "b"], ["2 Clarify", "empty? sorted?", "b"], ["3 Limits", "how large is N?", "b"], ["4 Slow way", "and its cost", "a"]], z = [["5 Repeated work", "name it", "a"], ["6 Pattern", "and invariant", "p"], ["7 Trace", "edge cases too", "g"]];
@@ -2235,7 +2330,7 @@
     }, "Smallest or largest again and again while data changes: add a heap to any of them", "a"),
 }))(H));
 
-    /* chapter 22 */
+    /* chapter 23 */
     Object.assign(DIAGRAMS, (({ C, P, box, txt, note, mid, card, card2, panel, pill, seg, arr, curve, cells, net, diagram }) => {
     const at = (x0, i, cw) => x0 + i * cw + (cw - 6) / 2;
     return {
@@ -2266,7 +2361,7 @@
     };
 })(H));
 
-    /* chapter 23 */
+    /* chapter 24 */
     Object.assign(DIAGRAMS, (({ C, P, box, txt, note, mid, card, card2, panel, pill, seg, arr, curve, cells, net, diagram }) => ({
     "tt-mid": diagram("left = mid Needs the Upper Middle", 256, () => {
         const side = (x, t, k, m, f, a, b) => panel(x, 12, 336, 190, t, k) + mid(x + 168, 62, f, "p", 11.4) + card(x + 98, 88, 64, 36, "4", m === 4 ? "a" : "b", 13) + card(x + 174, 88, 64, 36, "5", m === 5 ? "a" : "b", 13) + mid(x + 130, 82, "left", "b") + mid(x + 206, 82, "right", "b") + mid(m === 4 ? x + 130 : x + 206, 142, "mid", "a", 11) + mid(x + 168, 168, a, "w", 11) + mid(x + 168, 188, b, k, 11.4);
@@ -2278,7 +2373,7 @@
     }, "Here [2, 1, 4, 1, 1] with limit 6: the window did not shrink in step 3", "r"),
 }))(H));
 
-    /* chapter 25 */
+    /* chapter 26 */
     Object.assign(DIAGRAMS, (({ C, P, box, txt, note, mid, card, card2, panel, pill, seg, arr, curve, cells, net, diagram }) => ({
     "nx-repeat": diagram("Four Short Repeats Beat One Long Evening", 246, () => {
         const v = [[0, 20, 60, "b"], [1, 10, 130, "a"], [3, 5, 230, "a"], [7, 5, 390, "a"], [21, 5, 640, "g"]];

@@ -389,7 +389,7 @@ window.DSA_VIZ_PLUGINS.push((api) => {
     const load = (topic) => (loading[topic] ??= new Promise((res, rej) => {
         if (window.A2Z_STEPS?.[topic]) return res(window.A2Z_STEPS[topic]);
         const s = document.createElement("script");
-        s.src = `${document.body.dataset.walkSteps || "dsa-a2z-steps"}/${String(topic).padStart(2, "0")}.js`;
+        s.src = `${document.body.dataset.walkSteps || "dsa-a2z-steps"}/${String(topic).padStart(2, "0")}.js${document.body.dataset.walkVersion ? `?v=${document.body.dataset.walkVersion}` : ""}`;
         s.onload = () => res(window.A2Z_STEPS[topic]);
         s.onerror = () => { delete loading[topic]; rej(new Error("not loaded")); };
         document.head.append(s);
