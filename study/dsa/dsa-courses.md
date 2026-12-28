@@ -23,6 +23,18 @@ Fast-track Scaler DSA curriculum covering 56 topics across 5 units: time complex
 
 [Start learning →](dsa-my-course.html)
 
+### Blind 75 Course
+
+All 75 questions of the original Blind 75 list in the same order: arrays, bits, dynamic programming, graphs, intervals, linked lists, matrices, strings, trees and heaps. With LeetCode samples and constraints, 111 tested solutions with code animations, and a pattern guide, in JavaScript and Python.
+
+[Start learning →](blind-75-course.html)
+
+### Grind 75 Course
+
+The 75 questions of the Grind 75 study plan in the original order: 8 weeks with about 8 hours each, from easy basics to hard questions. With LeetCode samples and constraints, suggested times, 101 tested solutions with code animations, and a pattern guide, in JavaScript and Python.
+
+[Start learning →](grind-75-course.html)
+
 ### DSA My All Course
 
 63 topics across Basic & Advanced — covering theory, questions, and problems on sliding windows, binary search, recursion, trees, Morris traversal, backtracking, heaps, DP, and graphs.

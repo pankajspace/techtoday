@@ -183,6 +183,14 @@ body.is-structures .study>h1:first-child::before {
     content: "Data structures course";
 }
 
+body.is-blind75 .study>h1:first-child::before {
+    content: "Blind 75 course";
+}
+
+body.is-grind75 .study>h1:first-child::before {
+    content: "Grind 75 course";
+}
+
 /* links from the problem index stop below the sticky header */
 body.is-patterns .worked {
     scroll-margin-top: 72px;
