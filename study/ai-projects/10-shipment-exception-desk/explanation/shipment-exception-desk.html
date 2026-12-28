@@ -484,7 +484,7 @@
 
                     <p><strong>2. LangChain LCEL Classification &amp; Drafting Chains (<code>chains.py</code>)</strong></p>
                     <ul>
-                        <li><strong>Shared Model Client:</strong> All three chains pipe their prompt templates into a shared deterministic <code>ChatOpenAI(model="gpt-4o-mini", temperature=0.0)</code> instance (<code>llm</code>).</li>
+                        <li><strong>Shared Model Client:</strong> All three chains pipe their prompt templates into a shared deterministic <code>ChatOpenAI(model="gpt-5.4-mini", temperature=0.0)</code> instance (<code>llm</code>).</li>
                         <li><strong>Classification Chain (<code>_classify_prompt</code>, <code>_clean_category</code>, <code>classify_chain</code>):</strong>
                             <ul>
                                 <li><code>_classify_prompt</code> (Step ①) instructs the model to classify <code>{report_text}</code> into one of four lowercase labels: <code>delayed</code>, <code>damaged</code>, <code>lost</code>, or <code>unknown</code>.</li>
@@ -1143,7 +1143,7 @@ load_dotenv(dotenv_path)
 
 # ④ initialize the ChatOpenAI instance used by all chains
 llm = ChatOpenAI(
-    model=os.getenv(&quot;OPENAI_MODEL&quot;, &quot;gpt-4o-mini&quot;),
+    model=os.getenv(&quot;OPENAI_MODEL&quot;, &quot;gpt-5.4-mini&quot;),
     temperature=0.0,
     api_key=os.getenv(&quot;OPENAI_API_KEY&quot;),
 )</code></pre>

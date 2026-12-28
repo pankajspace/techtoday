@@ -384,7 +384,7 @@ client = OpenAI()   # reads your API key from the environment
 
 # ③ ask the model with a system role and a user question
 response = client.chat.completions.create(
-    model="gpt-4o-mini",
+    model="gpt-5.4-mini",
     messages=[
         {"role": "system", "content": "You are a witty travel guide."},
         {"role": "user",   "content": "Suggest one thing to do in Bangalore."},
@@ -415,7 +415,7 @@ print(response.choices[0].message.content)
 
 > ⚠️ **🔐 Security rule.** Never paste your API key into shared or public code. It is a password to your wallet. Keep it in a `.env` file or environment variable, on the server side only.
 
-> 🏢 **Industry spotlight · the model is swappable.** Change one string: `"gpt-4o-mini"` → a Claude or open-source model — and your whole product runs on a different engine. There's even a **free, runs-on-your-laptop** option (Ollama) that uses this exact same code, just pointed at a local address. You will use it soon.
+> 🏢 **Industry spotlight · the model is swappable.** Change one string: `"gpt-5.4-mini"` → a Claude or open-source model — and your whole product runs on a different engine. There's even a **free, runs-on-your-laptop** option (Ollama) that uses this exact same code, just pointed at a local address. You will use it soon.
 >
 > OpenAI · GPT · Anthropic · Claude · Google · Gemini · Groq · Llama (free & fast) · Ollama · free & local
 
@@ -558,7 +558,7 @@ def summarize(url):
     website = fetch_website_contents(url)
     # ② send the scraped text to the chat model with the system prompt
     response = client.chat.completions.create(
-        model="gpt-4o-mini",
+        model="gpt-5.4-mini",
         messages=[
             {"role":"system", "content": system_prompt},
             {"role":"user",   "content": f"Summarize this website:\n\n{website}"},
@@ -655,7 +655,7 @@ def battle(prompt):
     msgs = [{"role": "user", "content": prompt}]
 
     # ② ask Model A — OpenAI's GPT
-    a = openai_client.chat.completions.create(model="gpt-4o-mini", messages=msgs)
+    a = openai_client.chat.completions.create(model="gpt-5.4-mini", messages=msgs)
 
     # ③ ask Model B — Llama on Groq (same code, different brain!)
     b = groq_client.chat.completions.create(model="llama-3.3-70b-versatile", messages=msgs)
@@ -691,7 +691,7 @@ def ask(client, model, prompt):
 
 def battle(prompt):
     # ① ask OpenAI and Groq the same prompt
-    a = ask(openai_client, "gpt-4o-mini", prompt)
+    a = ask(openai_client, "gpt-5.4-mini", prompt)
     b = ask(groq_client, "llama-3.3-70b-versatile", prompt)
     # ② return both answers so the learner can compare them
     return a, b
@@ -732,21 +732,21 @@ Ask both models the same thing: Explain recursion in 2 sentences.
 
 **Example · Mini LLM Arena** — one prompt, two model answers, one vote
 
-The demo compares **GPT-4o-mini** from **OpenAI** with **Llama-3.3-70b** from **Groq**. The arena randomly puts GPT on the left or right and hides the names until you vote. It then adds `+1` for a good vote or `-1` for a bad vote. Both scores start at `0`.
+The demo compares **GPT-5.4-mini** from **OpenAI** with **Llama-3.3-70b** from **Groq**. The arena randomly puts GPT on the left or right and hides the names until you vote. It then adds `+1` for a good vote or `-1` for a bad vote. Both scores start at `0`.
 
 1. **Explain recursion to a total beginner, in 2 sentences.**
-   - **GPT-4o-mini answer**: Recursion is when a function solves a problem by calling itself on a smaller piece of the same problem, until it hits a simple “base case” it can answer directly. Like a dictionary entry that points to another word — you follow the chain until you reach one you already know.
+   - **OpenAI sample answer**: Recursion is when a function solves a problem by calling itself on a smaller piece of the same problem, until it hits a simple “base case” it can answer directly. Like a dictionary entry that points to another word — you follow the chain until you reach one you already know.
    - **Llama-3.3-70b answer**: Sure! 😊 Picture standing between two mirrors — you see a smaller copy of yourself, then a smaller one inside that, on and on. Recursion is just a function that keeps calling itself on a tinier version of the task until it is small enough to answer in one go.
 2. **Write a catchy tagline for a coffee shop.**
-   - **GPT-4o-mini answer**: “Brewed for the moments that matter.” Clean, premium, and it reads well on a cup or a storefront sign.
+   - **OpenAI sample answer**: “Brewed for the moments that matter.” Clean, premium, and it reads well on a cup or a storefront sign.
    - **Llama-3.3-70b answer**: Ooh fun one! Try: “Life's short. The coffee shouldn't be.” ☕ Punchy, a little cheeky, and very shareable.
 3. **Is a hotdog a sandwich? Give a definitive answer.**
-   - **GPT-4o-mini answer**: Definitive answer: No. A sandwich needs a filling between two separate pieces of bread; a hot dog uses a single, hinged bun — so it forms its own category.
+   - **OpenAI sample answer**: Definitive answer: No. A sandwich needs a filling between two separate pieces of bread; a hot dog uses a single, hinged bun — so it forms its own category.
    - **Llama-3.3-70b answer**: Haha, the eternal debate! My verdict: NOT a sandwich. 🌭 The bun is one connected piece, not two slices — so the hot dog stands proudly in a class of its own. 😄
 4. **Give me a fun fact about space.**
-   - **GPT-4o-mini answer**: A day on Venus is longer than its year: it rotates so slowly that one Venusian day takes ~243 Earth days, while a full orbit of the Sun takes only ~225.
+   - **OpenAI sample answer**: A day on Venus is longer than its year: it rotates so slowly that one Venusian day takes ~243 Earth days, while a full orbit of the Sun takes only ~225.
    - **Llama-3.3-70b answer**: Here's a wild one 🚀 — Venus spins so slowly that a single day there lasts LONGER than its whole year! Your birthday could come round before the sun sets. Space is wonderfully weird. ✨
-For other prompts, the sample answers describe each style: GPT-4o-mini is “tight and well-structured”; Llama-3.3 on Groq is “warmer, chattier, and lightning fast.” After a vote, the arena shows: “In a real arena, votes like yours pile up across thousands of people to build a public leaderboard.”
+For other prompts, the sample answers describe each style: the OpenAI model is “tight and well-structured”; Llama-3.3 on Groq is “warmer, chattier, and lightning fast.” After a vote, the arena shows: “In a real arena, votes like yours pile up across thousands of people to build a public leaderboard.”
 
 > 💡 This is the same blind A/B idea used by public model leaderboards and internal company evaluations.
 
@@ -794,7 +794,7 @@ from langchain_core.prompts import ChatPromptTemplate
 # ① describe how the website text should be summarized
 prompt = ChatPromptTemplate.from_template("Summarize this website: {content}")
 # ② choose the chat model that will do the writing
-model  = ChatOpenAI(model="gpt-4o-mini")
+model  = ChatOpenAI(model="gpt-5.4-mini")
 
 # ③ pipe the prompt into the model to make a reusable chain
 chain = prompt | model            # "|" = send the prompt INTO the model

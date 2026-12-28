@@ -1473,7 +1473,7 @@ FINANCIAL_MODELING_PREP_API_KEY <span class="token operator">=</span> os<span cl
   <h4>Step 3 — The agent and the question</h4>
   <div class="code"><div class="head">Python · lab_2a_ratio_tool.py · step 3<span class="sp"></span><button class="copy" type="button">Copy</button></div><pre class="language-python" tabindex="0"><code class="language-python">fundamental_retrieval_agent <span class="token operator">=</span> Agent<span class="token punctuation">(</span>
     name<span class="token operator">=</span><span class="token string">"Fundamental Retrieval Agent"</span><span class="token punctuation">,</span>
-    model<span class="token operator">=</span><span class="token string">"gpt-4o-mini"</span><span class="token punctuation">,</span>
+    model<span class="token operator">=</span><span class="token string">"gpt-5.4-mini"</span><span class="token punctuation">,</span>
     instructions<span class="token operator">=</span><span class="token triple-quoted-string string">"""
 You are a Fundamental Retrieval Agent.
 Tasks:
@@ -1534,7 +1534,7 @@ recent fiscal year, knowing that we are in 2026.
 
 portfolio_agent <span class="token operator">=</span> Agent<span class="token punctuation">(</span>
     name<span class="token operator">=</span><span class="token string">"Portfolio Rebalancing Agent"</span><span class="token punctuation">,</span>
-    model<span class="token operator">=</span><span class="token string">"gpt-4o-mini"</span><span class="token punctuation">,</span>
+    model<span class="token operator">=</span><span class="token string">"gpt-5.4-mini"</span><span class="token punctuation">,</span>
     instructions<span class="token operator">=</span><span class="token triple-quoted-string string">"""You are a Portfolio Rebalancing Agent for a professional investor.
 Your goal is to propose clear, explainable rebalancing actions that keep the
 portfolio aligned with the target risk/return profile and constraints.
@@ -2008,7 +2008,7 @@ trend <span class="token operator">=</span> <span class="token string">"Uptrend"
 tools <span class="token operator">=</span> <span class="token punctuation">[</span>FunctionTool<span class="token punctuation">.</span>from_defaults<span class="token punctuation">(</span>get_latest_price<span class="token punctuation">)</span><span class="token punctuation">]</span>       <span class="token comment"># LlamaIndex's way to wrap a function as a tool</span>
 
 agent_prices <span class="token operator">=</span> ReActAgent<span class="token punctuation">(</span>
-    llm<span class="token operator">=</span>OpenAI<span class="token punctuation">(</span>model<span class="token operator">=</span><span class="token string">"gpt-4o"</span><span class="token punctuation">,</span> api_key<span class="token operator">=</span>OPENAI_API_KEY<span class="token punctuation">)</span><span class="token punctuation">,</span>
+    llm<span class="token operator">=</span>OpenAI<span class="token punctuation">(</span>model<span class="token operator">=</span><span class="token string">"gpt-5.4"</span><span class="token punctuation">,</span> api_key<span class="token operator">=</span>OPENAI_API_KEY<span class="token punctuation">)</span><span class="token punctuation">,</span>
     tools<span class="token operator">=</span>tools<span class="token punctuation">,</span>
     timeout<span class="token operator">=</span><span class="token number">120</span><span class="token punctuation">,</span>              <span class="token comment"># give up after 120 s instead of hanging forever</span>
     verbose<span class="token operator">=</span><span class="token boolean">False</span><span class="token punctuation">,</span>
@@ -2297,7 +2297,7 @@ nbr_iterations <span class="token operator">=</span> <span class="token number">
     <span class="token punctuation">}</span></code></pre></div>
 
   <h4>Step 2 — Three agents, each with a JSON contract</h4>
-  <div class="code"><div class="head">Python · lab_2f_buy_hold_sell.py · step 2<span class="sp"></span><button class="copy" type="button">Copy</button></div><pre class="language-python" tabindex="0"><code class="language-python">MODEL <span class="token operator">=</span> <span class="token string">"gpt-4o-mini"</span>
+  <div class="code"><div class="head">Python · lab_2f_buy_hold_sell.py · step 2<span class="sp"></span><button class="copy" type="button">Copy</button></div><pre class="language-python" tabindex="0"><code class="language-python">MODEL <span class="token operator">=</span> <span class="token string">"gpt-5.4-mini"</span>
 
 fundamental_retrieval_agent <span class="token operator">=</span> Agent<span class="token punctuation">(</span>
     name<span class="token operator">=</span><span class="token string">"Fundamental Retrieval Agent"</span><span class="token punctuation">,</span> model<span class="token operator">=</span>MODEL<span class="token punctuation">,</span> tools<span class="token operator">=</span><span class="token punctuation">[</span>get_company_fundamentals<span class="token punctuation">]</span><span class="token punctuation">,</span>

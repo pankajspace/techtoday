@@ -270,7 +270,7 @@ Instead of letting an LLM guess stock numbers or do mental arithmetic, the agent
 1. **`temperature=0`**: Produces consistent, deterministic business recommendations rather than creative phrasing.
 2. **`max_iterations=6`**: Hard cap on reasoning rounds to prevent infinite tool-calling loops and runaway token bills.
 3. **`timeout=45` and `max_retries=2`**: Absorbs transient OpenAI hiccups without hanging requests indefinitely.
-4. **Model configurable via `OPENAI_MODEL`**: Defaults to `gpt-4o-mini` (cheapest reliable tool-calling model) and can be upgraded (e.g., to `gpt-4.1-mini`) via environment variable without touching code.
+4. **Model configurable via `OPENAI_MODEL`**: Defaults to `gpt-5.4-mini` (a small model with reliable tool calling) and can be upgraded (e.g., to `gpt-5.4`) via environment variable without touching code.
 
 ### Safety Choice: Read-Only Tools
 
@@ -312,9 +312,9 @@ Guidelines:
 
 TOOLS = [lookup_inventory, calculate_reorder]
 
-# OpenAI model used by the agent. gpt-4o-mini is the cheapest model with
-# reliable tool calling; set OPENAI_MODEL=gpt-4.1-mini for higher quality.
-OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
+# OpenAI model used by the agent. gpt-5.4-mini is a small model with
+# reliable tool calling; set OPENAI_MODEL=gpt-5.4 for higher quality.
+OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-5.4-mini")
 
 
 def build_agent() -> AgentExecutor:
@@ -653,7 +653,7 @@ Parameters:
 
   OpenAIModel:
     Type: String
-    Default: gpt-4o-mini
+    Default: gpt-5.4-mini
     Description: OpenAI chat model used by the agent (must support tool calling)
 
   # MinValue: 0 lets you scale Fargate tasks to zero to pause compute cost while keeping EFS data intact
@@ -928,7 +928,7 @@ $ aws cloudformation describe-stacks --stack-name inventory-github-oidc \
 #
 # Repository configuration (Settings -> Secrets and variables -> Actions):
 #   variables:  AWS_ROLE_ARN (required)  AWS_REGION (default us-east-1)
-#               DEPLOY_VERSION (default v1)  OPENAI_MODEL (default gpt-4o-mini)
+#               DEPLOY_VERSION (default v1)  OPENAI_MODEL (default gpt-5.4-mini)
 #   secrets:    OPENAI_API_KEY (required)  API_KEY (required)
 # =============================================================================
 name: Deploy to AWS
@@ -958,7 +958,7 @@ concurrency:
 env:
   AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
   VERSION: ${{ vars.DEPLOY_VERSION || 'v1' }}
-  OPENAI_MODEL: ${{ vars.OPENAI_MODEL || 'gpt-4o-mini' }}
+  OPENAI_MODEL: ${{ vars.OPENAI_MODEL || 'gpt-5.4-mini' }}
 
 jobs:
   deploy:
@@ -1176,7 +1176,7 @@ frontend-1  | * Running on local URL:  http://0.0.0.0:7860
    - **Answer:** **C** — Keeping conversation state in the Gradio client and passing `history` on each `POST /chat` request leaves the FastAPI backend completely stateless, allowing backend tasks to restart or scale out without dropping active chats.
 9. **For `SKU001` (`current_inventory=45`, `avg_demand=12.0` units/day, `lead_time=5` days, `safety_stock=20`), how does the deterministic `calculate_reorder` tool evaluate whether to reorder?**
    - **A.** It computes `reorder_point = 12 * 5 + 20 = 80`; since `45 <= 80`, it flags a reorder with recommended quantity `80 + (12 * 5) - 45 = 95` units.
-   - **B.** It asks `gpt-4o-mini` at `temperature=0` to estimate the reorder point and safety buffer directly from the SKU description.
+   - **B.** It asks `gpt-5.4-mini` at `temperature=0` to estimate the reorder point and safety buffer directly from the SKU description.
    - **C.** It computes `reorder_point = 12 * 5 = 60` ignoring safety stock; since `45 < 60`, it recommends ordering `15` units.
    - **D.** It compares `current_inventory` against `safety_stock` (`45 > 20`) and reports that no reorder is needed for another 2 days.
    - **Answer:** **A** — The Python `@tool` function `calculate_reorder` computes `reorder_point = avg_demand * lead_time + safety_stock` (`12 * 5 + 20 = 80`). Because `45 <= 80`, a reorder is needed with `max(0, int(reorder_point + avg_demand * lead_time - current_inventory)) = 95` units.

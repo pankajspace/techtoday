@@ -980,7 +980,7 @@ def get_company_fundamentals(ticker: str) -&gt; dict[str, pd.DataFrame]:
   <h4>Step 3 — The agent and the question</h4>
   <div class="code"><div class="head">Python · lab_2a_ratio_tool.py · step 3</div><pre><code class="language-python">fundamental_retrieval_agent = Agent(
     name="Fundamental Retrieval Agent",
-    model="gpt-4o-mini",
+    model="gpt-5.4-mini",
     instructions="""
 You are a Fundamental Retrieval Agent.
 Tasks:
@@ -1041,7 +1041,7 @@ print(fundamental_results.final_output)</code></pre></div>
 
 portfolio_agent = Agent(
     name="Portfolio Rebalancing Agent",
-    model="gpt-4o-mini",
+    model="gpt-5.4-mini",
     instructions="""You are a Portfolio Rebalancing Agent for a professional investor.
 Your goal is to propose clear, explainable rebalancing actions that keep the
 portfolio aligned with the target risk/return profile and constraints.
@@ -1508,7 +1508,7 @@ def get_latest_price(ticker_symbol: str):
 tools = [FunctionTool.from_defaults(get_latest_price)]       # LlamaIndex's way to wrap a function as a tool
 
 agent_prices = ReActAgent(
-    llm=OpenAI(model="gpt-4o", api_key=OPENAI_API_KEY),
+    llm=OpenAI(model="gpt-5.4", api_key=OPENAI_API_KEY),
     tools=tools,
     timeout=120,              # give up after 120 s instead of hanging forever
     verbose=False,
@@ -1788,7 +1788,7 @@ def get_company_fundamentals(ticker: str) -&gt; dict[str, pd.DataFrame]:
     }</code></pre></div>
 
   <h4>Step 2 — Three agents, each with a JSON contract</h4>
-  <div class="code"><div class="head">Python · lab_2f_buy_hold_sell.py · step 2</div><pre><code class="language-python">MODEL = "gpt-4o-mini"
+  <div class="code"><div class="head">Python · lab_2f_buy_hold_sell.py · step 2</div><pre><code class="language-python">MODEL = "gpt-5.4-mini"
 
 fundamental_retrieval_agent = Agent(
     name="Fundamental Retrieval Agent", model=MODEL, tools=[get_company_fundamentals],

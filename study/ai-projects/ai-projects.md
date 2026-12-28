@@ -12,7 +12,7 @@ Navigation: [TechToday](../../index.html) · [← Home](../../index.html)
 Small projects that show big AI ideas
 
 1. **AI Basics** ([ⓘ Theory](01-ai-basics/theory/llms-prompting.html))
-   - Direct OpenAI (GPT-4o mini) and Groq LPU (LLaMA 3.3 70B) chat completions: system personas and prompts, temperature tuning, low-latency inference, and Pydantic schema validation.
+   - Direct OpenAI (GPT-5.4 mini) and Groq LPU (LLaMA 3.3 70B) chat completions: system personas and prompts, temperature tuning, low-latency inference, and Pydantic schema validation.
    - [Open project →](01-ai-basics/index.html)
 2. **LangChain & Agents** ([ⓘ Theory](02-langchain-agents/theory/langchain-agents.html))
    - LangChain Expression Language (LCEL) chains, multi-turn conversational memory, native OpenAI function calling execution loops, and LangGraph cyclical ReAct agent graphs.

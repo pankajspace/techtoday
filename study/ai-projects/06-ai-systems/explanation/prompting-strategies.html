@@ -245,7 +245,7 @@
 
                     <p><strong>2. Pydantic Data Schemas &amp; In-Context Exemplars</strong></p>
                     <ul>
-                        <li><code>PromptingStrategiesRequest(BaseModel)</code>: Defines the benchmark parameters with defaults for <code>question: str</code> (the multi-step pen purchase word problem), <code>expected_answer: str = "293"</code>, <code>model: str = "gpt-4o-mini"</code>, and <code>temperature: float = 0.7</code>.</li>
+                        <li><code>PromptingStrategiesRequest(BaseModel)</code>: Defines the benchmark parameters with defaults for <code>question: str</code> (the multi-step pen purchase word problem), <code>expected_answer: str = "293"</code>, <code>model: str = "gpt-5.4-mini"</code>, and <code>temperature: float = 0.7</code>.</li>
                         <li><code>StrategyResult(BaseModel)</code>: Captures the evaluation metrics for a single prompting strategy: <code>name: str</code>, <code>response_text: str</code>, <code>extracted_answer: str</code>, <code>is_correct: bool</code>, <code>prompt_tokens: int</code>, <code>completion_tokens: int</code>, <code>total_tokens: int</code>, and <code>latency_seconds: float</code>.</li>
                         <li><code>PromptingStrategiesResponse(BaseModel)</code>: Wraps the comparative benchmark output containing <code>expected_answer: str</code>, <code>model: str</code>, <code>temperature: float</code>, and <code>strategies: List[StrategyResult]</code>.</li>
                         <li><code>FEW_SHOT_EXAMPLES</code>: A multi-line prompt constant containing two worked arithmetic demonstrations (<code>Example 1</code> on counting apples and <code>Example 2</code> on worker widget output). Each exemplar pairs a <code>Question:</code> with numbered <code>Thought:</code> steps and a final <code>Answer: &lt;number&gt;</code> delimiter to calibrate the model's step-by-step decomposition and output format.</li>
@@ -253,7 +253,7 @@
 
                     <p><strong>3. Provider Resolution, Answer Extraction &amp; Accuracy Scoring</strong></p>
                     <ul>
-                        <li><code>_resolve_client_and_model(model_choice: str) -&gt; tuple[OpenAI, str]</code>: Resolves the requested model family (Google Gemini, Groq, or OpenAI <code>gpt-4o</code> / <code>gpt-4o-mini</code>) into an initialized OpenAI-compatible client and concrete model identifier so the three prompting strategies can be compared across different model families.</li>
+                        <li><code>_resolve_client_and_model(model_choice: str) -&gt; tuple[OpenAI, str]</code>: Resolves the requested model family (Google Gemini, Groq, or OpenAI <code>gpt-5.4</code> / <code>gpt-5.4-mini</code>) into an initialized OpenAI-compatible client and concrete model identifier so the three prompting strategies can be compared across different model families.</li>
                         <li><code>extract_final_answer(response_text: str) -&gt; str</code>: Isolates the final numeric conclusion from a free-text or step-by-step reasoning trace:
                             <ul>
                                 <li><strong>Step ①:</strong> Searches for all case-insensitive occurrences of <code>answer\s*:</code> using <code>re.finditer()</code>. If found, it slices the text after the <em>last</em> <code>Answer:</code> delimiter (<code>matches[-1].end()</code>) so intermediate reasoning steps are ignored; otherwise, it falls back to the final non-empty line.</li>
@@ -396,7 +396,7 @@ class PromptingStrategiesRequest(BaseModel):
 
     question: str = &quot;A shop sells pens at 23 rupees each. Ravi buys 7 pens, returns 2 of them, then buys 4 more. He pays the final bill with a 500 rupee note. How much change does he get? (Answer with the number only)&quot;
     expected_answer: str = &quot;293&quot;
-    model: str = &quot;gpt-4o-mini&quot;
+    model: str = &quot;gpt-5.4-mini&quot;
     temperature: float = 0.7
 
 
@@ -415,7 +415,7 @@ class PromptingStrategiesResponse(BaseModel):
     &quot;&quot;&quot;Output payload from Prompting Strategies Benchmark.&quot;&quot;&quot;
 
     expected_answer: str
-    model: str = &quot;gpt-4o-mini&quot;
+    model: str = &quot;gpt-5.4-mini&quot;
     temperature: float = 0.7
     strategies: List[StrategyResult]
 
@@ -458,7 +458,7 @@ def _resolve_client_and_model(model_choice: str) -&gt; tuple[OpenAI, str]:
             ),
             os.getenv(&quot;GROQ_MODEL&quot;, &quot;openai/gpt-oss-20b&quot;),
         )
-    resolved_model = model_choice.strip() if choice in (&quot;gpt-4o&quot;, &quot;gpt-4o-mini&quot;) else os.getenv(&quot;OPENAI_MODEL&quot;, &quot;gpt-4o-mini&quot;)
+    resolved_model = model_choice.strip() if choice in (&quot;gpt-5.4&quot;, &quot;gpt-5.4-mini&quot;) else os.getenv(&quot;OPENAI_MODEL&quot;, &quot;gpt-5.4-mini&quot;)
     return (
         OpenAI(
             api_key=os.getenv(&quot;OPENAI_API_KEY&quot;),
@@ -497,7 +497,7 @@ def evaluate_accuracy(extracted: str, expected: str) -&gt; bool:
 def run_prompting_strategies(
     question: str = &quot;A shop sells pens at 23 rupees each. Ravi buys 7 pens, returns 2 of them, then buys 4 more. He pays the final bill with a 500 rupee note. How much change does he get? (Answer with the number only)&quot;,
     expected_answer: str = &quot;293&quot;,
-    model: str = &quot;gpt-4o-mini&quot;,
+    model: str = &quot;gpt-5.4-mini&quot;,
     temperature: float = 0.7,
 ) -&gt; dict:
     &quot;&quot;&quot;Execute all three prompting strategies and compare metrics.&quot;&quot;&quot;
@@ -672,7 +672,7 @@ def prompting_strategies_route():
     data = request.get_json(force=True, silent=True) or {}
     question = (data.get(&quot;question&quot;) or &quot;&quot;).strip()
     expected = (data.get(&quot;expected_answer&quot;) or &quot;&quot;).strip()
-    model = data.get(&quot;model&quot;) or &quot;gpt-4o-mini&quot;
+    model = data.get(&quot;model&quot;) or &quot;gpt-5.4-mini&quot;
     temp = float(data.get(&quot;temperature&quot;, 0.7))
     if not question:
         return jsonify({&quot;error&quot;: &quot;Question cannot be empty&quot;}), 400
@@ -690,7 +690,7 @@ def sycophancy_trap_route():
     # ① Parse case_type, model, and temperature from JSON body
     data = request.get_json(force=True, silent=True) or {}
     case_type = data.get(&quot;case_type&quot;) or &quot;Math Gaslight&quot;
-    model = data.get(&quot;model&quot;) or &quot;gpt-4o-mini&quot;
+    model = data.get(&quot;model&quot;) or &quot;gpt-5.4-mini&quot;
     temp = float(data.get(&quot;temperature&quot;, 0.7))
     try:
         # ② Run the multi-turn sycophancy trap evaluation in 02_sycophancy_trap.py

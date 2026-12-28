@@ -274,7 +274,7 @@
                     <ul>
                         <li>Accepts <code>question: str</code> and returns a dictionary matching <code>ToolErrorInjectionResponse</code>:
                             <ul>
-                                <li><strong>Step ①:</strong> Initializes the <code>OpenAI</code> client for the configured model (default <code>"gpt-4o-mini"</code>) and defines <code>tools_schema</code> exposing the <code>get_weather(city: str)</code> function.</li>
+                                <li><strong>Step ①:</strong> Initializes the <code>OpenAI</code> client for the configured model (default <code>"gpt-5.4-mini"</code>) and defines <code>tools_schema</code> exposing the <code>get_weather(city: str)</code> function.</li>
                                 <li><strong>Step ②:</strong> Defines the two system prompt configurations in <code>scenarios</code>:
                                     <ul>
                                         <li><strong>Scenario A (Plain Prompt):</strong> <em>"You are a weather assistant. Answer user queries using the get_weather tool."</em></li>
@@ -456,7 +456,7 @@ def run_tool_error_injection(
         api_key=os.getenv(&quot;OPENAI_API_KEY&quot;),
         base_url=os.getenv(&quot;OPENAI_BASE_URL&quot;, &quot;https://api.openai.com/v1&quot;),
     )
-    model = os.getenv(&quot;OPENAI_MODEL&quot;, &quot;gpt-4o-mini&quot;)
+    model = os.getenv(&quot;OPENAI_MODEL&quot;, &quot;gpt-5.4-mini&quot;)
 
     tools_schema = [
         {

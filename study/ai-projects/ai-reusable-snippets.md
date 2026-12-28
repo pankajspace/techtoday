@@ -113,7 +113,7 @@ def process_payload(
 # 2. Sequence star-unpacking and dictionary merging (**kwargs)
 first, *middle, last = [1, 2, 3, 4, 5]  # first=1, middle=[2, 3, 4], last=5
 defaults = {"temperature": 0.0, "timeout": 15.0}
-overrides = {"temperature": 0.7, "model": "gpt-4o-mini"}
+overrides = {"temperature": 0.7, "model": "gpt-5.4-mini"}
 config = {**defaults, **overrides}
 ```
 
@@ -234,7 +234,7 @@ def create_llm_client(provider: str = "OPENAI", timeout: float = 15.0) -> tuple[
         "GEMINI": "https://generativelanguage.googleapis.com/v1beta/openai/",
     }
     default_models = {
-        "OPENAI": "gpt-4o-mini",
+        "OPENAI": "gpt-5.4-mini",
         "GROQ": "llama-3.3-70b-versatile",
         "GEMINI": "gemini-3.6-flash",
     }
@@ -243,7 +243,7 @@ def create_llm_client(provider: str = "OPENAI", timeout: float = 15.0) -> tuple[
         base_url=os.getenv(f"{prefix}_BASE_URL", default_urls.get(prefix)),
         timeout=timeout,
     )
-    model = os.getenv(f"{prefix}_MODEL", default_models.get(prefix, "gpt-4o-mini"))
+    model = os.getenv(f"{prefix}_MODEL", default_models.get(prefix, "gpt-5.4-mini"))
     return client, model
 
 # 2. Single-turn chat completion call
@@ -280,7 +280,7 @@ prompt = ChatPromptTemplate.from_messages([
 
 # 2. Initialize ChatOpenAI wrapper
 model = ChatOpenAI(
-    model=os.getenv("OPENAI_MODEL", "gpt-4o-mini"),
+    model=os.getenv("OPENAI_MODEL", "gpt-5.4-mini"),
     base_url=os.getenv("OPENAI_BASE_URL") or None,
     temperature=0.0,
     timeout=20.0,
@@ -307,7 +307,7 @@ from langchain_openai import ChatOpenAI
 load_dotenv(find_dotenv())
 
 model = ChatOpenAI(
-    model=os.getenv("OPENAI_MODEL", "gpt-4o-mini"),
+    model=os.getenv("OPENAI_MODEL", "gpt-5.4-mini"),
     base_url=os.getenv("OPENAI_BASE_URL") or None,
     temperature=0.0,
     timeout=15.0,
@@ -344,7 +344,7 @@ from openai import OpenAI
 
 load_dotenv(find_dotenv())
 client = OpenAI(timeout=15.0)
-model = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
+model = os.getenv("OPENAI_MODEL", "gpt-5.4-mini")
 
 # 1. Define pure Python tool function(s) and map by name
 def sample_tool(arg1: str) -> str:
@@ -538,7 +538,7 @@ def answer_with_local_rag(source_text: str, question: str, k: int = 3) -> str:
         "Context:\n{context}\n\nQuestion: {question}"
     )
     model = ChatOpenAI(
-        model=os.getenv("OPENAI_MODEL", "gpt-4o-mini"),
+        model=os.getenv("OPENAI_MODEL", "gpt-5.4-mini"),
         base_url=os.getenv("OPENAI_BASE_URL") or None,
         temperature=0,
     )
@@ -1195,7 +1195,7 @@ def call_structured_llm(
     client,
     prompt: str,
     schema_format: dict[str, Any] = response_format_config,
-    model: str = "gpt-4o-mini",
+    model: str = "gpt-5.4-mini",
     max_retries: int = 4,
 ) -> dict[str, Any]:
     last_err = ""
@@ -1566,7 +1566,7 @@ volumes:
    3. Batch Semantic Search: Encode query and documents with `SentenceTransformer("all-MiniLM-L6-v2").encode(..., convert_to_tensor=True)`, compute `util.cos_sim(query_embedding, doc_embeddings)[0]`, sort `(i, float(scores[i]))` descending, and slice `[:top_k]`.
 
 ### 10.2. LLM Provider & Framework Selection Rules
-1. **OpenAI (`gpt-4o-mini`):** Default choice for strict `json_schema` structured outputs, LCEL chains, and grounded RAG synthesis (`base_url="https://api.openai.com/v1"`).
+1. **OpenAI (`gpt-5.4-mini`):** Default choice for strict `json_schema` structured outputs, LCEL chains, and grounded RAG synthesis (`base_url="https://api.openai.com/v1"`).
 2. **Groq (`llama-3.3-70b-versatile` / `openai/gpt-oss-20b`):** Best for low-latency ReAct tool loops and MCP agents (`base_url="https://api.groq.com/openai/v1"`).
 3. **Google Gemini (`gemini-3.6-flash`):** Ideal as an independent cross-provider seat in a multi-judge voting panel (`base_url="https://generativelanguage.googleapis.com/v1beta/openai/"`).
 4. **Amazon Bedrock (`amazon.nova-lite-v1:0`):** Default for AWS IAM-authenticated workloads using `strands-agents` or `langchain-aws` (`bedrock_converse`).

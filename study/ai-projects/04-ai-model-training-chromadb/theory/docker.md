@@ -830,7 +830,7 @@ def ask(q: Question):
         "Answer using ONLY the context below. If it does not contain the answer, "
         f"say you don't know.\n\nCONTEXT:\n{context}")
     # ④ GENERATE - let the LLM write the final answer
-    resp = llm.chat.completions.create(model="gpt-4o-mini",
+    resp = llm.chat.completions.create(model="gpt-5.4-mini",
         messages=[{"role": "system", "content": system_prompt},
                   {"role": "user", "content": q.query}])
     # ⑤ return the model answer plus how many chunks supported it
@@ -1177,7 +1177,7 @@ def chat(req: Chat):
     for _ in range(5):                                  # the agent loop
         # ③ ask the model for the next assistant message or tool call
         resp = llm.chat.completions.create(
-            model="gpt-4o-mini", messages=history, tools=TOOL_DEFS)
+            model="gpt-5.4-mini", messages=history, tools=TOOL_DEFS)
         msg = resp.choices[0].message
         if not msg.tool_calls:                            # no tool needed?
             break                                         # then we're done

@@ -267,7 +267,7 @@
                         <li><strong><code>TOOLS: list[dict]</code>:</strong> The JSON Schema specification passed to OpenAI's <code>tools=</code> parameter. It declares <code>"type": "function"</code>, names the tool <code>"get_price"</code>, explains when to call it via <code>"description": "Get the price of a shop item the user asks about."</code>, and requires a string parameter <code>"item"</code>.</li>
                         <li><strong><code>run_agent_with_tool(question: str = "How much are the shoes?") -&gt; str</code>:</strong> Executes the Think &rarr; Act &rarr; Observe &rarr; Answer loop across seven numbered steps:
                             <ol>
-                                <li><strong>Step ① — Initialize Client and Conversation History:</strong> Creates <code>client = OpenAI(timeout=15.0)</code>, selects <code>model = os.getenv("OPENAI_MODEL", "gpt-4o-mini")</code>, and initializes <code>messages = [{"role": "user", "content": question}]</code>.</li>
+                                <li><strong>Step ① — Initialize Client and Conversation History:</strong> Creates <code>client = OpenAI(timeout=15.0)</code>, selects <code>model = os.getenv("OPENAI_MODEL", "gpt-5.4-mini")</code>, and initializes <code>messages = [{"role": "user", "content": question}]</code>.</li>
                                 <li><strong>Step ② — Phase 1 (First LLM Call with Tool Schema):</strong> Calls <code>msg = client.chat.completions.create(model=model, messages=messages, tools=TOOLS).choices[0].message</code> so the model can decide whether to answer directly or request <code>get_price</code>.</li>
                                 <li><strong>Step ③ — Phase 2 (Inspect <code>msg.tool_calls</code>):</strong> Checks <code>if not msg.tool_calls:</code>. When the question does not require a price lookup, the model leaves <code>tool_calls</code> empty and the function returns <code>msg.content or ""</code> immediately.</li>
                                 <li><strong>Step ④ — Append Assistant Tool-Call Request:</strong> Appends <code>msg</code> to <code>messages</code> so the assistant's <code>tool_calls</code> entry precedes the corresponding tool outputs, satisfying the Chat Completions state-machine contract.</li>
@@ -465,7 +465,7 @@ def run_agent_with_tool(question: str = &quot;How much are the shoes?&quot;) -&g
     &quot;&quot;&quot;
     # ① Initialize OpenAI client and conversation history with the user&#x27;s prompt
     client = OpenAI(timeout=15.0)
-    model = os.getenv(&quot;OPENAI_MODEL&quot;, &quot;gpt-4o-mini&quot;)
+    model = os.getenv(&quot;OPENAI_MODEL&quot;, &quot;gpt-5.4-mini&quot;)
     messages = [{&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: question}]
 
     # ② Phase 1: Send user message along with available tool definitions.

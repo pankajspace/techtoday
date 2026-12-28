@@ -983,7 +983,7 @@ from llama_index.core.workflow import Context
 from llama_index.llms.openai import OpenAI
 
 load_dotenv()                      # reads OPENAI_API_KEY from .env
-MODEL = "gpt-4o"                   # any tool-calling OpenAI model works — change one line
+MODEL = "gpt-5.4"                   # any tool-calling OpenAI model works — change one line
 llm = OpenAI(model=MODEL)</code></pre></div>
   <p><code>load_dotenv()</code> copies the keys from your <code>.env</code> file into environment variables, where the OpenAI client finds them. Every agent will share this one <code>llm</code> object.</p>
 
@@ -2118,7 +2118,7 @@ from langgraph.graph import END, START, StateGraph
 from investment_committee import OPUS_MODEL, SONNET_MODEL, run_committee
 
 load_dotenv()
-BEAR_MODEL = "gpt-4o"                       # a DIFFERENT model family on purpose
+BEAR_MODEL = "gpt-5.4"                       # a DIFFERENT model family on purpose
 
 bull_model = ChatAnthropic(model=OPUS_MODEL, max_tokens=1500)
 bear_model = ChatOpenAI(model=BEAR_MODEL, max_tokens=1500)
@@ -2846,7 +2846,7 @@ from pydantic import BaseModel, Field, ValidationError
 import claims_rules as R
 
 load_dotenv()
-llm = OpenAI(model="gpt-4o")
+llm = OpenAI(model="gpt-5.4")
 
 
 class FraudArgument(BaseModel):
@@ -3212,7 +3212,7 @@ from llama_index.core.workflow import Context
 from llama_index.llms.openai import OpenAI
 
 load_dotenv()                      # reads OPENAI_API_KEY from .env
-MODEL = "gpt-4o"                   # any tool-calling OpenAI model works — change one line
+MODEL = "gpt-5.4"                   # any tool-calling OpenAI model works — change one line
 llm = OpenAI(model=MODEL)
 
 # Each rule: (metric label, how to read the number, function that returns a band)
@@ -4104,7 +4104,7 @@ from langgraph.graph import END, START, StateGraph
 from investment_committee import OPUS_MODEL, SONNET_MODEL, run_committee
 
 load_dotenv()
-BEAR_MODEL = "gpt-4o"                       # a DIFFERENT model family on purpose
+BEAR_MODEL = "gpt-5.4"                       # a DIFFERENT model family on purpose
 
 bull_model = ChatAnthropic(model=OPUS_MODEL, max_tokens=1500)
 bear_model = ChatOpenAI(model=BEAR_MODEL, max_tokens=1500)
@@ -4698,7 +4698,7 @@ from llama_index.llms.openai import OpenAI
 import claims_rules as R
 
 load_dotenv()
-MODEL = "gpt-4o"
+MODEL = "gpt-5.4"
 llm = OpenAI(model=MODEL)
 
 async def _load(ctx: Context, agent: str):
@@ -4873,7 +4873,7 @@ from pydantic import BaseModel, Field, ValidationError
 import claims_rules as R
 
 load_dotenv()
-llm = OpenAI(model="gpt-4o")
+llm = OpenAI(model="gpt-5.4")
 
 
 class FraudArgument(BaseModel):

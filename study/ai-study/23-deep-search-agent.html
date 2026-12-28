@@ -1920,7 +1920,7 @@ def price_for(model: str) -&gt; tuple[float, float]:
     # Heuristic tiering: default unknown models to &quot;large&quot; so cost estimates err on the safe side
     if any(k in m for k in (&quot;mini&quot;, &quot;flash&quot;, &quot;haiku&quot;, &quot;nano&quot;, &quot;small&quot;, &quot;8b&quot;, &quot;20b&quot;, &quot;lite&quot;)):
         return PRICE_PER_MTOK[&quot;small&quot;]
-        # -&gt; e.g. price_for(&quot;gpt-4o-mini&quot;) -&gt; (0.1, 0.5)
+        # -&gt; e.g. price_for(&quot;gpt-5.4-mini&quot;) -&gt; (0.1, 0.5)
     return PRICE_PER_MTOK[&quot;large&quot;]
 
 
@@ -1967,7 +1967,7 @@ class Budget:
     <div class="code-output-header"><span class="code-output-label">Usage &amp; Sample Output</span></div>
 <pre class="code-output-pre"><code data-lang="text">
 &gt;&gt;&gt; from deepsearch.budget import Budget, price_for, estimate_tokens
-&gt;&gt;&gt; price_for(&quot;gpt-4o-mini&quot;)
+&gt;&gt;&gt; price_for(&quot;gpt-5.4-mini&quot;)
 (0.1, 0.5)
 &gt;&gt;&gt; b = Budget(max_usd=0.25, max_tool_calls=50)
 &gt;&gt;&gt; b.charge_llm(&quot;mock-llm&quot;, input_tokens=4200, output_tokens=650, stage=&quot;extractor&quot;)

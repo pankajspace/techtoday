@@ -272,7 +272,7 @@
                         </li>
                         <li><code>run_cot_vs_direct_benchmark(problem_title: str = "Spatial Navigation (Grid)") -&gt; dict</code>: Executes the head-to-head reliability comparison:
                             <ul>
-                                <li><strong>Step ①:</strong> Initializes the <code>OpenAI</code> client for the configured model (default <code>"gpt-4o-mini"</code>) and loads the selected puzzle's <code>question</code> and <code>correct_answers</code> from <code>PROBLEMS</code>.</li>
+                                <li><strong>Step ①:</strong> Initializes the <code>OpenAI</code> client for the configured model (default <code>"gpt-5.4-mini"</code>) and loads the selected puzzle's <code>question</code> and <code>correct_answers</code> from <code>PROBLEMS</code>.</li>
                                 <li><strong>Step ② (Direct Strategy):</strong> Appends <em>"Answer in one short sentence. Do not show working."</em> to force a single-pass answer without intermediate reasoning tokens, calls <code>client.chat.completions.create()</code> at <code>temperature=0.3</code> while timing latency with <code>time.perf_counter()</code>, and grades <code>text_d</code> with <code>evaluate_cot_accuracy(text_d, accepted)</code>.</li>
                                 <li><strong>Step ③ (Chain-of-Thought Strategy):</strong> Appends <em>"Think step by step, then state your final answer clearly on a new line."</em> so the model writes out each intermediate state transition before concluding, calls the LLM at the same <code>temperature=0.3</code>, records latency <code>dur_c</code>, and grades <code>text_c</code> with <code>evaluate_cot_accuracy(text_c, accepted)</code>.</li>
                                 <li><strong>Step ④:</strong> Extracts the final line of the CoT trace (<code>text_c.strip().splitlines()[-1]</code>) as <code>extracted_answer</code> and returns <code>problem_title</code>, <code>accepted_answers</code>, <code>direct_result</code>, and <code>cot_result</code>.</li>
@@ -459,7 +459,7 @@ def run_cot_vs_direct_benchmark(problem_title: str = &quot;Spatial Navigation (G
         api_key=os.getenv(&quot;OPENAI_API_KEY&quot;),
         base_url=os.getenv(&quot;OPENAI_BASE_URL&quot;, &quot;https://api.openai.com/v1&quot;),
     )
-    model = os.getenv(&quot;OPENAI_MODEL&quot;, &quot;gpt-4o-mini&quot;)
+    model = os.getenv(&quot;OPENAI_MODEL&quot;, &quot;gpt-5.4-mini&quot;)
 
     preset = PROBLEMS.get(problem_title, PROBLEMS[&quot;Spatial Navigation (Grid)&quot;])
     q_text = preset[&quot;question&quot;]

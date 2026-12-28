@@ -115,7 +115,7 @@
                         <code>{"source": filename}</code> metadata to each chunk, and performs an idempotent
                         <code>collection.upsert()</code>. Subsequent questions immediately query the indexed collection,
                         retrieve the top 3 chunks with their source filenames, and synthesize a grounded answer with
-                        <code>gpt-4o-mini</code>.
+                        <code>gpt-5.4-mini</code>.
                     </p>
                 </div>
             </section>
@@ -261,7 +261,7 @@
                             <ul>
                                 <li><strong>Step ④ — RETRIEVE:</strong> Calls <code>collection.query(query_texts=[question], n_results=3)</code> to fetch the top-3 semantically matching chunks (<code>retrieved_docs</code>) and their metadata dicts (<code>retrieved_metas</code>), joining the chunks with <code>"\n\n---\n\n"</code> into <code>context</code>.</li>
                                 <li><strong>Step ⑤ — AUGMENT:</strong> Builds the <code>ScalerGPT</code> system prompt instructing the model to answer using <em>only</em> the retrieved <code>CONTEXT</code> and to say it doesn't know if the answer is absent.</li>
-                                <li><strong>Step ⑥ — GENERATE:</strong> Calls <code>llm.chat.completions.create(model=model, messages=[...])</code> with <code>gpt-4o-mini</code> and pairs the grounded answer with the total indexed chunk count (<code>collection.count()</code>) and structured <code>sources</code> list.</li>
+                                <li><strong>Step ⑥ — GENERATE:</strong> Calls <code>llm.chat.completions.create(model=model, messages=[...])</code> with <code>gpt-5.4-mini</code> and pairs the grounded answer with the total indexed chunk count (<code>collection.count()</code>) and structured <code>sources</code> list.</li>
                             </ul>
                         </li>
                     </ul>
@@ -353,7 +353,7 @@ This service demonstrates a complete Retrieval-Augmented Generation (RAG) workfl
 2. Reads `.md` and `.txt` notes from `docs/`, splits them into paragraph chunks, embeds them with OpenAI&#x27;s
    `text-embedding-3-small`, and upserts them into the `&quot;notes&quot;` Chroma collection.
 3. Executes the 3-stage RAG pipeline (Retrieve -&gt; Augment -&gt; Generate): queries top-3 relevant chunks from
-   ChromaDB, injects them into a grounded system prompt, and generates a factual answer with `gpt-4o-mini`.
+   ChromaDB, injects them into a grounded system prompt, and generates a factual answer with `gpt-5.4-mini`.
 &quot;&quot;&quot;
 
 import os
@@ -469,7 +469,7 @@ def ask_chromadb_notes(question: str) -&gt; dict:
         base_url=os.getenv(&quot;OPENAI_BASE_URL&quot;) or None,
         timeout=20.0,
     )
-    model = os.getenv(&quot;OPENAI_MODEL&quot;, &quot;gpt-4o-mini&quot;)
+    model = os.getenv(&quot;OPENAI_MODEL&quot;, &quot;gpt-5.4-mini&quot;)
     resp = llm.chat.completions.create(
         model=model,
         messages=[

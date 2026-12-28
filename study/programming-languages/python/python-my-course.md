@@ -256,7 +256,7 @@ T = TypeVar("T")
 def first_or_default(items: list[T], default: T) -> T:
     return items[0] if items else default
 
-print(first_or_default(["gpt-4o", "llama3"], "none"))  # gpt-4o
+print(first_or_default(["gpt-5.4", "llama3"], "none"))  # gpt-5.4
 print(first_or_default([], 0))  # 0
 
 # Forward reference: a class can mention itself thanks to postponed annotations
@@ -865,9 +865,9 @@ print(f"{delta:+.1f}")  # +3.3
 print(f"{7:03d}")       # 007
 print(f"[{'id':<6}|{'score':>7}|{'ok':^4}]")  # [id    |  score| ok ]
 
-model = "gpt-4o"
-print(f"{model!r}")  # 'gpt-4o'
-print(f"{model=}")   # model='gpt-4o'
+model = "gpt-5.4"
+print(f"{model!r}")  # 'gpt-5.4'
+print(f"{model=}")   # model='gpt-5.4'
 
 # Aligned metrics table
 for name, score in [("faithfulness", 0.912), ("relevance", 0.78)]:
@@ -3025,11 +3025,11 @@ import os
 import sys
 
 # 1. Reading variables: values are ALWAYS strings, so convert explicitly
-os.environ["MODEL_NAME"] = "gpt-4o-mini"  # normally set by the shell, Docker, CI, or a .env file
-model = os.getenv("MODEL_NAME", "gpt-4o")
+os.environ["MODEL_NAME"] = "gpt-5.4-mini"  # normally set by the shell, Docker, CI, or a .env file
+model = os.getenv("MODEL_NAME", "gpt-5.4")
 max_retries = int(os.getenv("MAX_RETRIES", "3"))
 temperature = float(os.getenv("TEMPERATURE", "0.2"))
-print(model, max_retries, temperature)  # gpt-4o-mini 3 0.2
+print(model, max_retries, temperature)  # gpt-5.4-mini 3 0.2
 
 # 2. Booleans: bool() of any non-empty string is True, so compare against a set
 print(bool("false"))  # True  (the classic trap)
@@ -3050,7 +3050,7 @@ except KeyError as err:
 
 # 5. Loading a .env file (pip install python-dotenv)
 # .env contents:            OPENAI_API_KEY=sk-local-123
-#                           MODEL_NAME=gpt-4o-mini
+#                           MODEL_NAME=gpt-5.4-mini
 # from dotenv import load_dotenv
 # load_dotenv()                # does NOT override variables already set in the shell
 # load_dotenv(override=True)   # .env wins over the shell
@@ -3077,7 +3077,7 @@ print(child_env["LOG_LEVEL"], "LOG_LEVEL" in os.environ)  # DEBUG False
 
 **Interview question**
 
-*Write `load_settings(env)` that reads `OPENAI_API_KEY` (required), `MODEL_NAME` (default `"gpt-4o-mini"`), `TEMPERATURE` (float, default `0.2`, must be between 0 and 2), and `DEBUG` (true for `1/true/yes/on`). Collect every problem and raise a single `ValueError` listing them. Accept the environment as a mapping so the function is testable (pass `os.environ` in production).*
+*Write `load_settings(env)` that reads `OPENAI_API_KEY` (required), `MODEL_NAME` (default `"gpt-5.4-mini"`), `TEMPERATURE` (float, default `0.2`, must be between 0 and 2), and `DEBUG` (true for `1/true/yes/on`). Collect every problem and raise a single `ValueError` listing them. Accept the environment as a mapping so the function is testable (pass `os.environ` in production).*
 
 <details>
 <summary><strong>Answer — Validated Settings Loader</strong></summary>
@@ -3107,14 +3107,14 @@ def load_settings(env: Mapping[str, str]) -> dict:
         raise ValueError("; ".join(errors))
     return {
         "api_key": api_key,
-        "model": env.get("MODEL_NAME", "gpt-4o-mini"),
+        "model": env.get("MODEL_NAME", "gpt-5.4-mini"),
         "temperature": temperature,
         "debug": env.get("DEBUG", "").strip().lower() in TRUTHY,
     }
 
 # Test cases
 settings = load_settings({"OPENAI_API_KEY": "sk-test", "DEBUG": "True"})
-print(settings["model"], settings["temperature"], settings["debug"])  # gpt-4o-mini 0.2 True
+print(settings["model"], settings["temperature"], settings["debug"])  # gpt-5.4-mini 0.2 True
 
 try:
     load_settings({"TEMPERATURE": "hot"})
@@ -3407,9 +3407,9 @@ print(tokens - budget)  # Counter({'prompt': 20, 'tool': 5})  (only positive ove
 
 # 5. defaultdict: nested auto-creating structures
 scores = defaultdict(lambda: defaultdict(list))
-scores["gpt-4o"]["faithfulness"].append(0.91)
-scores["gpt-4o"]["faithfulness"].append(0.87)
-print(dict(scores["gpt-4o"]))  # {'faithfulness': [0.91, 0.87]}
+scores["gpt-5.4"]["faithfulness"].append(0.91)
+scores["gpt-5.4"]["faithfulness"].append(0.87)
+print(dict(scores["gpt-5.4"]))  # {'faithfulness': [0.91, 0.87]}
 
 # 6. OrderedDict: order-aware tools that plain dicts lack
 recent = OrderedDict.fromkeys(["a", "b", "c"])
@@ -3418,13 +3418,13 @@ print(list(recent))              # ['b', 'c', 'a']
 print(recent.popitem(last=False))  # ('b', None)  (remove the OLDEST entry)
 
 # 7. ChainMap: layered lookups without copying (first mapping wins)
-defaults = {"model": "gpt-4o-mini", "temperature": 0.2, "top_k": 5}
+defaults = {"model": "gpt-5.4-mini", "temperature": 0.2, "top_k": 5}
 env_config = {"temperature": 0.0}
 cli_args = {"top_k": 8}
 config = ChainMap(cli_args, env_config, defaults)
-print(config["model"], config["temperature"], config["top_k"])  # gpt-4o-mini 0.0 8
-defaults["model"] = "gpt-4o"  # ChainMap is a live view of the underlying dicts
-print(config["model"])  # gpt-4o
+print(config["model"], config["temperature"], config["top_k"])  # gpt-5.4-mini 0.0 8
+defaults["model"] = "gpt-5.4"  # ChainMap is a live view of the underlying dicts
+print(config["model"])  # gpt-5.4
 ```
 
 - **Strength — Fast, Tested Building Blocks** Each container encodes a common pattern (queues, bounded buffers, records, tallies, LRU ordering, layered lookups) with C-level performance, so code is shorter, faster, and harder to get wrong than hand-written equivalents.
@@ -3873,8 +3873,8 @@ print(tools.get("reverse")("agent"))  # tnega
 print(tools.names())                  # ['reverse', 'upper']
 
 prices: Registry[float] = Registry("model price")
-prices.register("gpt-4o-mini", 0.15)
-print(prices.get("gpt-4o-mini") * 2)  # 0.3
+prices.register("gpt-5.4-mini", 0.75)
+print(prices.get("gpt-5.4-mini") * 2)  # 1.5
 
 try:
     tools.get("search")
@@ -4131,10 +4131,10 @@ with TemporaryDirectory() as tmp:  # the temp folder is deleted when the block e
 
     # 3. JSON config file and an append-only JSON Lines log
     config_file = data_dir / "config.json"
-    config_file.write_text(json.dumps({"model": "gpt-4o-mini", "temperature": 0.2}, indent=2), encoding="utf-8")
+    config_file.write_text(json.dumps({"model": "gpt-5.4-mini", "temperature": 0.2}, indent=2), encoding="utf-8")
     with open(config_file, encoding="utf-8") as f:
         config = json.load(f)
-    print(config["model"])  # gpt-4o-mini
+    print(config["model"])  # gpt-5.4-mini
 
     traces = data_dir / "traces.jsonl"
     for i, ms in enumerate([120, 95]):

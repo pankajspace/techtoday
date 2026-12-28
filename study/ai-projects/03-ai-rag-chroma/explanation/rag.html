@@ -114,7 +114,7 @@
                         splits the paragraph into 200-character overlapping chunks, embeds them locally with
                         <code>all-MiniLM-L6-v2</code> into an ephemeral <strong>Chroma</strong> vector store, retrieves
                         the top <code>k &le; 3</code> chunks closest to the user's question, deletes the temporary
-                        collection, and calls <code>gpt-4o-mini</code> at <code>temperature=0</code> with a strict
+                        collection, and calls <code>gpt-5.4-mini</code> at <code>temperature=0</code> with a strict
                         grounding prompt.
                     </p>
                 </div>
@@ -452,7 +452,7 @@ def answer_rag(paragraph: str, question: str) -&gt; dict:
     # ⑤ Generate an answer grounded only in the retrieved context
     #   (temperature=0 for deterministic, factual responses)
     model = ChatOpenAI(
-        model=os.getenv(&quot;OPENAI_MODEL&quot;, &quot;gpt-4o-mini&quot;),
+        model=os.getenv(&quot;OPENAI_MODEL&quot;, &quot;gpt-5.4-mini&quot;),
         base_url=os.getenv(&quot;OPENAI_BASE_URL&quot;) or None,
         temperature=0,
     )
@@ -674,7 +674,7 @@ if __name__ == &quot;__main__&quot;:
 <p>Use these numbered takeaways to revise the end-to-end Retrieval-Augmented Generation (RAG) architecture:</p>
                     <ol>
                         <li><strong>The Three Pillars of RAG (Retrieve, Augment, Generate):</strong> Instead of relying on an LLM&apos;s static parametric memory, RAG (1) retrieves relevant document chunks from a vector store, (2) augments the prompt with those chunks as context, and (3) generates an answer grounded in that context.</li>
-                        <li><strong>Hybrid Local + Cloud Stack:</strong> This pipeline runs chunking and embedding locally on CPU with <code>all-MiniLM-L6-v2</code> (free and fast) and only calls the cloud LLM (<code>gpt-4o-mini</code>) once for the final synthesis step.</li>
+                        <li><strong>Hybrid Local + Cloud Stack:</strong> This pipeline runs chunking and embedding locally on CPU with <code>all-MiniLM-L6-v2</code> (free and fast) and only calls the cloud LLM (<code>gpt-5.4-mini</code>) once for the final synthesis step.</li>
                         <li><strong>Per-Request Ephemeral Collections (<code>uuid.uuid4()</code>):</strong> Naming each Chroma collection <code>f"rag_{uuid.uuid4().hex[:8]}"</code> guarantees that concurrent requests indexing different user-supplied paragraphs never overwrite or pollute each other&apos;s vectors.</li>
                         <li><strong>Guaranteed Cleanup via <code>try / finally</code>:</strong> Calling <code>db.delete_collection()</code> inside a <code>finally</code> block ensures the temporary vector index is freed even if similarity search raises an exception.</li>
                         <li><strong>Dynamic $k$ Selection (<code>k=min(3, len(chunks))</code>):</strong> Clamping <code>k</code> to <code>len(chunks)</code> prevents ChromaDB from requesting more neighbors than exist when the input passage is short.</li>

@@ -135,7 +135,7 @@ flowchart LR
 >
 > **Phase 2 — Querying (online, every question):** turn the question into numbers → find nearest chunks in the database → paste them into the prompt → LLM answers. Milliseconds per query.
 
-> 🔑 **💡 The important idea.** You are *not* retraining the model. The model stays exactly the same `gpt-4o-mini` you called through the raw OpenAI API. We're only changing **what goes into the prompt**. RAG is, at its core, very fancy *prompt engineering* — automated.
+> 🔑 **💡 The important idea.** You are *not* retraining the model. The model stays exactly the same `gpt-5.4-mini` you called through the raw OpenAI API. We're only changing **what goes into the prompt**. RAG is, at its core, very fancy *prompt engineering* — automated.
 
 ---
 
@@ -708,7 +708,7 @@ load_dotenv()
 # ⑤ open the same vector store we built in step 1
 embedder = HuggingFaceEmbeddings(model_name="all-MiniLM-L6-v2")
 db       = Chroma(persist_directory="./chroma_db", embedding_function=embedder)
-model    = ChatOpenAI(model="gpt-4o-mini", temperature=0)
+model    = ChatOpenAI(model="gpt-5.4-mini", temperature=0)
 
 # ⑥ the prompt: instructions + chunks + question
 prompt = ChatPromptTemplate.from_template("""
@@ -788,7 +788,7 @@ Here is what happens inside `rag_answer("How long do I have to return something?
    {question}
    . One string goes to the LLM.
 5. 5 · LLM answers from context.
-   GPT-4o-mini replies:
+   GPT-5.4-mini replies:
    "You can return items within 30 days of purchase."
    ✅ The answer came from the chunk, not from memory.
 
@@ -1154,7 +1154,7 @@ from dotenv import load_dotenv
 # ① load the API key and create the PDF assistant model
 load_dotenv()
 
-model = ChatOpenAI(model="gpt-4o-mini", temperature=0)
+model = ChatOpenAI(model="gpt-5.4-mini", temperature=0)
 
 # ② define the grounded answer prompt and source-citation format
 prompt = ChatPromptTemplate.from_template("""

@@ -261,7 +261,7 @@
                     <ul>
                         <li>Accepts <code>query: str</code> and returns a dictionary matching <code>ToolSchemaCalibrationResponse</code>:
                             <ul>
-                                <li><strong>Step ①:</strong> Initializes the <code>OpenAI</code> client for the configured model (default <code>"gpt-4o-mini"</code>).</li>
+                                <li><strong>Step ①:</strong> Initializes the <code>OpenAI</code> client for the configured model (default <code>"gpt-5.4-mini"</code>).</li>
                                 <li><strong>Step ②:</strong> Defines the 4-element <code>conditions</code> list representing the 2&times;2 matrix where all three candidate tools accept the exact same parameter schema (<code>{"city": {"type": "string"}}</code>):
                                     <ul>
                                         <li><strong>Condition A (<code>Descriptive Names x Loose Descriptions</code>):</strong> Pairs descriptive function names (<code>get_current_weather</code>, <code>get_hourly_precipitation</code>, <code>get_historical_climate</code>) with terse, minimal descriptions; <code>correct_target</code> is <code>"get_hourly_precipitation"</code>.</li>
@@ -408,7 +408,7 @@ def run_tool_schema_calibration(
         api_key=os.getenv(&quot;OPENAI_API_KEY&quot;),
         base_url=os.getenv(&quot;OPENAI_BASE_URL&quot;, &quot;https://api.openai.com/v1&quot;),
     )
-    model = os.getenv(&quot;OPENAI_MODEL&quot;, &quot;gpt-4o-mini&quot;)
+    model = os.getenv(&quot;OPENAI_MODEL&quot;, &quot;gpt-5.4-mini&quot;)
 
     # ② Define the 2x2 calibration matrix (Descriptive vs Opaque names x Loose vs Tight docstrings)
     conditions = [

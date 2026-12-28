@@ -187,7 +187,7 @@ content: "Anthropic builds safe AI…"
 
 tokens_used: 213
 
-model: "gpt-4o-mini"
+model: "gpt-5.4-mini"
 
 finish_reason: "stop"
 
@@ -243,7 +243,7 @@ load_dotenv()
 prompt = ChatPromptTemplate.from_template(            # ①
     "Give a short, friendly summary of this website:\n\n{website}")
 
-model  = ChatOpenAI(model="gpt-4o-mini", temperature=0.3)   # ②
+model  = ChatOpenAI(model="gpt-5.4-mini", temperature=0.3)   # ②
 
 parser = StrOutputParser()                             # ③
 
@@ -403,7 +403,7 @@ def agent(user_message):
     messages = [{"role": "user", "content": user_message}]
 
     response = client.chat.completions.create(          # ① send message + tools menu
-        model="gpt-4o-mini", messages=messages, tools=tools)
+        model="gpt-5.4-mini", messages=messages, tools=tools)
     msg = response.choices[0].message
 
     if msg.tool_calls:                                  # ② did it ask for a tool?
@@ -413,7 +413,7 @@ def agent(user_message):
             result = get_price(args["item"])
             messages.append({"role": "tool", "tool_call_id": call.id, "content": result})
         response = client.chat.completions.create(      # ④ send it all back → nice answer
-            model="gpt-4o-mini", messages=messages)
+            model="gpt-5.4-mini", messages=messages)
         msg = response.choices[0].message
 
     return msg.content

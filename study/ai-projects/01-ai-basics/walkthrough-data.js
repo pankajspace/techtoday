@@ -1,13 +1,13 @@
 /* ==========================================================================
    01-ai-basics — Interactive Animated Demo Walkthrough Data
-   Covers: 1) Travel Guide (OpenAI GPT-4o mini)  2) Joke Generator (Groq LPU)
+   Covers: 1) Travel Guide (OpenAI GPT-5.4 mini)  2) Joke Generator (Groq LPU)
    ========================================================================== */
 
 window.PROJECT_WALKTHROUGH = {
     id: "01-ai-basics",
     icon: "🧠",
     title: "AI Basics",
-    tagline: "Direct OpenAI (GPT-4o mini) and Groq LPU (LLaMA 3.3 70B) chat completions with system personas",
+    tagline: "Direct OpenAI (GPT-5.4 mini) and Groq LPU (LLaMA 3.3 70B) chat completions with system personas",
     docLink: {
         href: "theory/llms-prompting.html",
         label: "📖 Theory Guide: LLMs & Prompting",
@@ -18,16 +18,16 @@ window.PROJECT_WALKTHROUGH = {
             number: "01",
             title: "✈️ Travel Guide",
             concept:
-                "Direct OpenAI Chat Completions (gpt-4o-mini) pairing a witty system persona with a dynamic user city prompt and Pydantic request/response schemas.",
+                "Direct OpenAI Chat Completions (gpt-5.4-mini) pairing a witty system persona with a dynamic user city prompt and Pydantic request/response schemas.",
             endpoint: "POST /api/travel",
             explainerHref: "explanation/travel-guide.html",
             actionLabel: "Suggest Activity",
-            busyLabel: "Querying OpenAI gpt-4o-mini…",
+            busyLabel: "Querying OpenAI gpt-5.4-mini…",
             nodes: [
                 { kind: "1. Client", name: "Browser UI", sub: "City + Quick Pick" },
                 { kind: "2. Gateway", name: "Flask /api/travel", sub: "Validate + 30/hr Limit" },
                 { kind: "3. Prompt", name: "Message Array", sub: "system + user roles" },
-                { kind: "4. LLM API", name: "OpenAI GPT-4o mini", sub: "15s timeout HTTPS" },
+                { kind: "4. LLM API", name: "OpenAI GPT-5.4 mini", sub: "15s timeout HTTPS" },
                 { kind: "5. Output", name: "JSON Envelope", sub: "choices[0].message" },
             ],
             scenarios: [
@@ -37,7 +37,7 @@ window.PROJECT_WALKTHROUGH = {
                     fields: [{ label: "Destination City", value: "Bangalore" }],
                     metrics: [
                         { k: "Provider", v: "OpenAI API" },
-                        { k: "Model", v: "gpt-4o-mini" },
+                        { k: "Model", v: "gpt-5.4-mini" },
                         { k: "Latency", v: "580 ms" },
                         { k: "Token Usage", v: "22 in / 46 out" },
                     ],
@@ -89,7 +89,7 @@ Content-Type: application/json
                             narrative:
                                 "<code>get_travel_suggestion('Bangalore')</code> separates <strong>who the model is</strong> (<code>system</code> persona) from <strong>what the user wants</strong> (<code>user</code> instruction).",
                             payload: `client = OpenAI(timeout=15.0)
-model = "gpt-4o-mini"
+model = "gpt-5.4-mini"
 messages = [
   {"role": "system", "content": "You are a witty travel guide."},
   {"role": "user",   "content": "Suggest one thing to do in Bangalore."}
@@ -97,17 +97,17 @@ messages = [
                             desc: "Separating <code>system</code> persona rules from the dynamic <code>user</code> city string keeps tone consistent across every city.",
                         },
                         {
-                            title: "Stateless OpenAI GPT-4o mini Inference",
+                            title: "Stateless OpenAI GPT-5.4 mini Inference",
                             layer: "OpenAI SDK",
                             uiState: "processing",
-                            statusText: "Awaiting stateless ChatCompletion from OpenAI gpt-4o-mini…",
+                            statusText: "Awaiting stateless ChatCompletion from OpenAI gpt-5.4-mini…",
                             nodeStates: ["done", "done", "done", "active", "idle"],
                             meta: "HTTPS · api.openai.com/v1/chat/completions",
                             narrative:
                                 "<code>client.chat.completions.create()</code> transmits the 2-message array over TLS with a strict <code>15.0s</code> network timeout and receives a structured <code>ChatCompletion</code> object.",
                             payload: `{
   "id": "chatcmpl-A9f2kLp01",
-  "model": "gpt-4o-mini-2024-07-18",
+  "model": "gpt-5.4-mini-2026-03-17",
   "choices": [{
     "index": 0,
     "finish_reason": "stop",
@@ -145,7 +145,7 @@ Content-Type: application/json
                     fields: [{ label: "Destination City", value: "Tokyo" }],
                     metrics: [
                         { k: "Provider", v: "OpenAI API" },
-                        { k: "Model", v: "gpt-4o-mini" },
+                        { k: "Model", v: "gpt-5.4-mini" },
                         { k: "Latency", v: "610 ms" },
                         { k: "Token Usage", v: "21 in / 48 out" },
                     ],
@@ -194,11 +194,11 @@ Content-Type: application/json
                             layer: "OpenAI SDK",
                             uiState: "processing",
                             nodeStates: ["done", "done", "done", "active", "idle"],
-                            meta: "gpt-4o-mini · 610 ms",
+                            meta: "gpt-5.4-mini · 610 ms",
                             narrative:
                                 "Because Chat Completions is stateless, OpenAI has zero memory of the earlier Bangalore query and treats Tokyo as a fresh single-turn request.",
                             payload: `{
-  "model": "gpt-4o-mini",
+  "model": "gpt-5.4-mini",
   "finish_reason": "stop",
   "usage": { "prompt_tokens": 21, "completion_tokens": 48 }
 }`,
@@ -226,7 +226,7 @@ Content-Type: application/json
                     fields: [{ label: "Destination City", value: "Paris" }],
                     metrics: [
                         { k: "Provider", v: "OpenAI API" },
-                        { k: "Model", v: "gpt-4o-mini" },
+                        { k: "Model", v: "gpt-5.4-mini" },
                         { k: "Latency", v: "545 ms" },
                         { k: "Token Usage", v: "21 in / 44 out" },
                     ],
@@ -267,12 +267,12 @@ Content-Type: application/json
                             desc: "Role-tagged message array ready for OpenAI.",
                         },
                         {
-                            title: "GPT-4o mini Completion",
+                            title: "GPT-5.4 mini Completion",
                             layer: "OpenAI SDK",
                             uiState: "processing",
                             nodeStates: ["done", "done", "done", "active", "idle"],
                             meta: "545 ms inference",
-                            narrative: "<code>gpt-4o-mini</code> generates a concise, witty Paris activity suggestion.",
+                            narrative: "<code>gpt-5.4-mini</code> generates a concise, witty Paris activity suggestion.",
                             payload: `response.choices[0].finish_reason == "stop"`,
                             desc: "Low-cost frontier model completes in ~0.55s.",
                         },
@@ -296,7 +296,7 @@ import os
 def get_travel_suggestion(city: str = "Bangalore") -> str:
     # 1. Initialize OpenAI client with explicit 15s network timeout
     client = OpenAI(timeout=15.0)
-    model = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
+    model = os.getenv("OPENAI_MODEL", "gpt-5.4-mini")
 
     # 2. Separate behavioral persona (system) from user task input (user)
     messages = [
@@ -579,7 +579,7 @@ def get_groq_joke(topic: str = "programming") -> str:
     response = client.chat.completions.create(model=model, messages=messages)
     return response.choices[0].message.content or ""`,
             takeaways: [
-                "<strong>Provider Portability via <code>base_url</code>:</strong> The OpenAI REST spec is an industry standard—swapping from GPT-4o mini to Groq LLaMA 3.3 70B requires zero new SDKs.",
+                "<strong>Provider Portability via <code>base_url</code>:</strong> The OpenAI REST spec is an industry standard—swapping from GPT-5.4 mini to Groq LLaMA 3.3 70B requires zero new SDKs.",
                 "<strong>LPU Latency Advantage:</strong> Custom inference hardware (Groq LPU) delivers 70B-parameter open-weights completions in ~180 ms (~500+ tok/s).",
                 "<strong>Externalized Env Config:</strong> Keeping <code>GROQ_API_KEY</code>, <code>GROQ_BASE_URL</code>, and <code>GROQ_MODEL</code> in environment variables lets you switch models without code edits.",
             ],

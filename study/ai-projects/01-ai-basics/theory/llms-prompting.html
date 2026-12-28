@@ -1015,7 +1015,7 @@ client = OpenAI()   # reads your API key from the environment
 
 # ③ ask the model with a system role and a user question
 response = client.chat.completions.create(
-    model="gpt-4o-mini",
+    model="gpt-5.4-mini",
     messages=[
         {"role": "system", "content": "You are a witty travel guide."},
         {"role": "user",   "content": "Suggest one thing to do in Bangalore."},
@@ -1078,7 +1078,7 @@ print(response.choices[0].message.content)
               </div>
               <div class="callout callout-interview">
                 <p><strong>Industry spotlight · the model is swappable.</strong> Change one string:
-                  <code>"gpt-4o-mini"</code> → a Claude or
+                  <code>"gpt-5.4-mini"</code> → a Claude or
                   open-source model — and your whole product runs on a different engine. There's even
                   a <strong>free, runs-on-your-laptop</strong> option (Ollama) that uses this exact
                   same code, just pointed at a local address. You will use it soon.
@@ -1307,7 +1307,7 @@ def summarize(url):
     website = fetch_website_contents(url)
     # ② send the scraped text to the chat model with the system prompt
     response = client.chat.completions.create(
-        model="gpt-4o-mini",
+        model="gpt-5.4-mini",
         messages=[
             {"role":"system", "content": system_prompt},
             {"role":"user",   "content": f"Summarize this website:\n\n{website}"},
@@ -1588,7 +1588,7 @@ def battle(prompt):
     msgs = [{"role": "user", "content": prompt}]
 
     # ② ask Model A — OpenAI's GPT
-    a = openai_client.chat.completions.create(model="gpt-4o-mini", messages=msgs)
+    a = openai_client.chat.completions.create(model="gpt-5.4-mini", messages=msgs)
 
     # ③ ask Model B — Llama on Groq (same code, different brain!)
     b = groq_client.chat.completions.create(model="llama-3.3-70b-versatile", messages=msgs)
@@ -1622,7 +1622,7 @@ def ask(client, model, prompt):
 
 def battle(prompt):
     # ① ask OpenAI and Groq the same prompt
-    a = ask(openai_client, "gpt-4o-mini", prompt)
+    a = ask(openai_client, "gpt-5.4-mini", prompt)
     b = ask(groq_client, "llama-3.3-70b-versatile", prompt)
     # ② return both answers so the learner can compare them
     return a, b
@@ -1672,7 +1672,7 @@ Ask both models the same thing: Explain recursion in 2 sentences.
                 <div class="viz-head"><span class="viz-title">Example · Mini LLM Arena</span><span class="viz-step">one
                     prompt, two model answers, one vote</span></div>
                 <div class="viz-stage is-text">
-                  <p>The demo compares <strong>GPT-4o-mini</strong> from <strong>OpenAI</strong> with
+                  <p>The demo compares <strong>GPT-5.4-mini</strong> from <strong>OpenAI</strong> with
                     <strong>Llama-3.3-70b</strong> from <strong>Groq</strong>. The arena randomly puts GPT on the left
                     or right and hides the names until you vote. It then adds <code>+1</code> for a good vote or
                     <code>-1</code> for a bad vote. Both scores start at <code>0</code>.
@@ -1681,7 +1681,7 @@ Ask both models the same thing: Explain recursion in 2 sentences.
                     <div class="data-card">
                       <div class="data-card-header">Explain recursion to a total beginner, in 2 sentences.</div>
                       <div class="data-card-body">
-                        <div class="data-field"><span class="data-label">GPT-4o-mini answer</span><span
+                        <div class="data-field"><span class="data-label">OpenAI sample answer</span><span
                             class="data-val">Recursion is when a function solves a problem by calling itself on a
                             smaller piece of the same problem, until it hits a simple “base case” it can answer
                             directly. Like a dictionary entry that points to another word — you follow the chain until
@@ -1696,7 +1696,7 @@ Ask both models the same thing: Explain recursion in 2 sentences.
                     <div class="data-card">
                       <div class="data-card-header">Write a catchy tagline for a coffee shop.</div>
                       <div class="data-card-body">
-                        <div class="data-field"><span class="data-label">GPT-4o-mini answer</span><span
+                        <div class="data-field"><span class="data-label">OpenAI sample answer</span><span
                             class="data-val">“Brewed for the moments that matter.” Clean, premium, and it reads well on
                             a cup or a storefront sign.</span></div>
                         <div class="data-field"><span class="data-label">Llama-3.3-70b answer</span><span
@@ -1707,7 +1707,7 @@ Ask both models the same thing: Explain recursion in 2 sentences.
                     <div class="data-card">
                       <div class="data-card-header">Is a hotdog a sandwich? Give a definitive answer.</div>
                       <div class="data-card-body">
-                        <div class="data-field"><span class="data-label">GPT-4o-mini answer</span><span
+                        <div class="data-field"><span class="data-label">OpenAI sample answer</span><span
                             class="data-val">Definitive answer: No. A sandwich needs a filling between two separate
                             pieces of bread; a hot dog uses a single, hinged bun — so it forms its own category.</span>
                         </div>
@@ -1720,7 +1720,7 @@ Ask both models the same thing: Explain recursion in 2 sentences.
                     <div class="data-card">
                       <div class="data-card-header">Give me a fun fact about space.</div>
                       <div class="data-card-body">
-                        <div class="data-field"><span class="data-label">GPT-4o-mini answer</span><span
+                        <div class="data-field"><span class="data-label">OpenAI sample answer</span><span
                             class="data-val">A day on Venus is longer than its year: it rotates so slowly that one
                             Venusian day takes ~243 Earth days, while a full orbit of the Sun takes only ~225.</span>
                         </div>
@@ -1731,7 +1731,7 @@ Ask both models the same thing: Explain recursion in 2 sentences.
                       </div>
                     </div>
                   </div>
-                  <p>For other prompts, the sample answers describe each style: GPT-4o-mini is “tight and
+                  <p>For other prompts, the sample answers describe each style: the OpenAI model is “tight and
                     well-structured”; Llama-3.3 on Groq is “warmer, chattier, and lightning fast.” After a vote, the
                     arena shows: “In a real arena, votes like yours pile up across thousands of people to build a public
                     leaderboard.”</p>
@@ -1838,7 +1838,7 @@ from langchain_core.prompts import ChatPromptTemplate
 # ① describe how the website text should be summarized
 prompt = ChatPromptTemplate.from_template("Summarize this website: {content}")
 # ② choose the chat model that will do the writing
-model  = ChatOpenAI(model="gpt-4o-mini")
+model  = ChatOpenAI(model="gpt-5.4-mini")
 
 # ③ pipe the prompt into the model to make a reusable chain
 chain = prompt | model            # "|" = send the prompt INTO the model

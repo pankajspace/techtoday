@@ -255,7 +255,7 @@
                     <ul>
                         <li>Accepts <code>review_text: str</code> and returns a dictionary matching <code>VarianceDeterminismResponse</code>:
                             <ul>
-                                <li><strong>Step ①:</strong> Initializes the <code>OpenAI</code> client for the configured model (default <code>"gpt-4o-mini"</code>).</li>
+                                <li><strong>Step ①:</strong> Initializes the <code>OpenAI</code> client for the configured model (default <code>"gpt-5.4-mini"</code>).</li>
                                 <li><strong>Step ② (Strategy A &mdash; Unconstrained Freeform):</strong> Prompts the model with <em>"Extract product, sentiment, pros, cons, and rating from this review"</em> without specifying an output format, producing conversational prose or bullet points in <code>text_a</code> that fail strict JSON parsing.</li>
                                 <li><strong>Step ③ (Strategy B &mdash; Prompt-Constrained Instructional JSON):</strong> Instructs the model in natural language to extract the 5 keys (<code>'product'</code>, <code>'sentiment'</code>, <code>'pros'</code>, <code>'cons'</code>, <code>'rating'</code>) as JSON without markdown ticks or commentary, storing the response in <code>text_b</code>.</li>
                                 <li><strong>Step ④ (Strategy C &mdash; API Schema-Enforced JSON Mode):</strong> Calls <code>client.chat.completions.create()</code> with <code>response_format={"type": "json_object"}</code>, constraining token sampling at the API decoding level so the model is guaranteed to emit valid JSON syntax in <code>text_c</code>.</li>
@@ -404,7 +404,7 @@ def run_variance_determinism_benchmark(
         api_key=os.getenv(&quot;OPENAI_API_KEY&quot;),
         base_url=os.getenv(&quot;OPENAI_BASE_URL&quot;, &quot;https://api.openai.com/v1&quot;),
     )
-    model = os.getenv(&quot;OPENAI_MODEL&quot;, &quot;gpt-4o-mini&quot;)
+    model = os.getenv(&quot;OPENAI_MODEL&quot;, &quot;gpt-5.4-mini&quot;)
 
     # ② Strategy A: Unconstrained freeform prompt (high variance, usually fails JSON parsing)
     prompt_a = f&quot;Extract product, sentiment, pros, cons, and rating from this review:\n\n{review_text}&quot;

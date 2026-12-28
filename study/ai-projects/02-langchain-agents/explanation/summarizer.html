@@ -248,7 +248,7 @@
                         <li><strong>LCEL Chain Construction and Execution:</strong>
                             <ol>
                                 <li><strong>Step ① — Create a Reusable Prompt Template:</strong> Defines <code>prompt = ChatPromptTemplate.from_template("Give a short, friendly summary of this long text:\n\n{data}")</code>, exposing <code>{data}</code> as a named input variable.</li>
-                                <li><strong>Step ② — Initialize the LangChain Chat Model:</strong> Instantiates <code>model = ChatOpenAI(model=os.getenv("OPENAI_MODEL", "gpt-4o-mini"), api_key=os.getenv("OPENAI_API_KEY") or "missing-key", base_url=os.getenv("OPENAI_BASE_URL") or None, temperature=0.3, timeout=20.0)</code>. Setting <code>temperature=0.3</code> keeps the generated summary factually grounded in the source passage.</li>
+                                <li><strong>Step ② — Initialize the LangChain Chat Model:</strong> Instantiates <code>model = ChatOpenAI(model=os.getenv("OPENAI_MODEL", "gpt-5.4-mini"), api_key=os.getenv("OPENAI_API_KEY") or "missing-key", base_url=os.getenv("OPENAI_BASE_URL") or None, temperature=0.3, timeout=20.0)</code>. Setting <code>temperature=0.3</code> keeps the generated summary factually grounded in the source passage.</li>
                                 <li><strong>Step ③ — Initialize the Output Parser:</strong> Creates <code>parser = StrOutputParser()</code> to unwrap the model's <code>AIMessage</code> response object into a plain Python <code>str</code>.</li>
                                 <li><strong>Step ④ — Compose the Pipeline with LCEL (<code>|</code>):</strong> Links <code>chain = prompt | model | parser</code> into a unified <code>RunnableSequence</code> where each stage's output automatically feeds into the next stage's input.</li>
                                 <li><strong>Step ⑤ — Invoke the Chain in <code>summarize(long_text: str = TEXT_LANGCHAIN) -&gt; str</code>:</strong> Calls <code>return chain.invoke({"data": long_text})</code>, binding <code>long_text</code> to the <code>{data}</code> placeholder and returning the parsed summary string.</li>
@@ -260,7 +260,7 @@
                     <ol>
                         <li><code>summarize(long_text)</code> receives the passage to condense and passes <code>{"data": long_text}</code> into <code>chain.invoke()</code>.</li>
                         <li><code>ChatPromptTemplate</code> substitutes <code>long_text</code> into the <code>{data}</code> slot to produce a formatted <code>PromptValue</code>.</li>
-                        <li><code>ChatOpenAI</code> sends the rendered prompt to <code>gpt-4o-mini</code> at <code>temperature=0.3</code> and returns an <code>AIMessage</code> containing the summary.</li>
+                        <li><code>ChatOpenAI</code> sends the rendered prompt to <code>gpt-5.4-mini</code> at <code>temperature=0.3</code> and returns an <code>AIMessage</code> containing the summary.</li>
                         <li><code>StrOutputParser</code> extracts <code>AIMessage.content</code> as a plain string and returns it to fulfill the <code>SummarizerResponse</code> contract.</li>
                     </ol>
                 </div>
@@ -398,7 +398,7 @@ prompt = ChatPromptTemplate.from_template(
 # ② the same model from Class 1, wrapped for LangChain
 #   (placeholder key avoids an import-time crash when OPENAI_API_KEY is unset)
 model = ChatOpenAI(
-    model=os.getenv(&quot;OPENAI_MODEL&quot;, &quot;gpt-4o-mini&quot;),
+    model=os.getenv(&quot;OPENAI_MODEL&quot;, &quot;gpt-5.4-mini&quot;),
     api_key=os.getenv(&quot;OPENAI_API_KEY&quot;) or &quot;missing-key&quot;,
     base_url=os.getenv(&quot;OPENAI_BASE_URL&quot;) or None,
     temperature=0.3,

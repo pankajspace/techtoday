@@ -110,7 +110,7 @@ ratios = collect_ratios(ticker)
 
 
 # Step 2 · three agents, each with a strict JSON contract to enforce separation of concerns
-MODEL = "gpt-4o-mini"
+MODEL = "gpt-5.4-mini"
 
 # Agent 1: pure data fetcher — forbids interpretation so raw numbers stay uncontaminated
 fundamental_retrieval_agent = Agent(
@@ -401,8 +401,8 @@ from pydantic import BaseModel, Field
 
 load_dotenv()                          # copies the .env values into os.environ
 
-PLANNING_MODEL = "openai:gpt-4o"       # "provider:model" in one string
-SYNTHESIS_MODEL = "openai:gpt-4o"
+PLANNING_MODEL = "openai:gpt-5.4"       # "provider:model" in one string
+SYNTHESIS_MODEL = "openai:gpt-5.4"
 # Prefer Claude? Set ANTHROPIC_API_KEY and use "anthropic:<model name>",
 # e.g. "anthropic:claude-sonnet-5-5" — check your provider's current names.
 
@@ -822,7 +822,7 @@ from llama_index.core.workflow import Context
 from llama_index.llms.openai import OpenAI
 
 load_dotenv()                      # reads OPENAI_API_KEY from .env
-MODEL = "gpt-4o"                   # any tool-calling OpenAI model works — change one line
+MODEL = "gpt-5.4"                   # any tool-calling OpenAI model works — change one line
 llm = OpenAI(model=MODEL)
 
 # Each rule: (metric label, how to read the number, function that returns a band)

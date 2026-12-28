@@ -320,7 +320,7 @@ eta = round(float(model.predict(X)[0]), 1)  # -> 41.1`,
             number: "02",
             title: "📚 ScalerGPT ChromaDB Notes",
             concept:
-                "ChromaDB collection ('notes') auto-ingesting curriculum markdown files from docs/ with OpenAI text-embedding-3-small, source metadata tags, and grounded GPT-4o-mini synthesis.",
+                "ChromaDB collection ('notes') auto-ingesting curriculum markdown files from docs/ with OpenAI text-embedding-3-small, source metadata tags, and grounded GPT-5.4-mini synthesis.",
             endpoint: "POST /api/chromadb",
             explainerHref: "explanation/chromadb.html",
             actionLabel: "Query Notes",
@@ -415,7 +415,7 @@ collection.upsert(ids=ids, documents=documents, metadatas=metadatas)`,
                             nodeStates: ["done", "done", "done", "done", "done"],
                             meta: "HTTP 200 OK · docs_indexed = 15",
                             narrative:
-                                "<code>gpt-4o-mini</code> answers strictly from the retrieved context and returns the answer, <code>docs_indexed: 15</code>, and source-tagged chunk citations.",
+                                "<code>gpt-5.4-mini</code> answers strictly from the retrieved context and returns the answer, <code>docs_indexed: 15</code>, and source-tagged chunk citations.",
                             payload: `{
   "answer": "Every Dockerfile instruction creates a cached layer...",
   "docs_indexed": 15,
@@ -568,7 +568,7 @@ collection.upsert(ids=ids, documents=documents, metadatas=metadatas)`,
                             nodeSubs: { 3: "Bind mounts absent in docs!" },
                             meta: "Partial refusal triggered",
                             narrative:
-                                "ScalerGPT's system prompt (<code>Answer using ONLY the context below. If the context does not contain the answer, say you don't know</code>) prevents GPT-4o mini from inventing uncited bind-mount details.",
+                                "ScalerGPT's system prompt (<code>Answer using ONLY the context below. If the context does not contain the answer, say you don't know</code>) prevents GPT-5.4 mini from inventing uncited bind-mount details.",
                             payload: `system_prompt = (
   "You are ScalerGPT, a helpful teaching assistant. "
   "Answer the user's question using ONLY the context below. "
@@ -690,7 +690,7 @@ history = [{"role": "user", "content": "What is 23*47, and what time is it right
                             nodeStates: ["done", "done", "active", "idle", "idle"],
                             meta: "for _ in range(5): Lap 1",
                             narrative:
-                                "Inside the bounded <code>for _ in range(5):</code> safety fuse, Lap 1 calls <code>gpt-4o-mini</code> with <code>TOOL_DEFS</code> and receives two parallel tool calls.",
+                                "Inside the bounded <code>for _ in range(5):</code> safety fuse, Lap 1 calls <code>gpt-5.4-mini</code> with <code>TOOL_DEFS</code> and receives two parallel tool calls.",
                             payload: `msg.tool_calls = [
   {"id": "call_calc_1", "function": {"name": "calculator",   "arguments": "{\\"expression\\": \\"23*47\\"}"}},
   {"id": "call_time_2", "function": {"name": "get_datetime", "arguments": "{}"}}
@@ -785,7 +785,7 @@ history.append({"role": "user", "content": "Now multiply that previous result by
                             nodeStates: ["done", "done", "active", "idle", "idle"],
                             meta: "Memory + Tool synergy",
                             narrative:
-                                "Reading Turn 1 from Redis history, <code>gpt-4o-mini</code> resolves <em>'that previous result'</em> to <code>1081</code> and emits <code>calculator(expression='1081*2')</code>!",
+                                "Reading Turn 1 from Redis history, <code>gpt-5.4-mini</code> resolves <em>'that previous result'</em> to <code>1081</code> and emits <code>calculator(expression='1081*2')</code>!",
                             payload: `msg.tool_calls = [{
   "id": "call_calc_3",
   "function": {"name": "calculator", "arguments": "{\\"expression\\": \\"1081*2\\"}"}
@@ -872,7 +872,7 @@ history.append({"role": "user", "content": "Now multiply that previous result by
                             nodeSubs: { 3: "0 tools called (idle)" },
                             meta: "if not msg.tool_calls: break",
                             narrative:
-                                "Seeing <code>calculator({'expression': '23*47'}) -> 1081</code> at the top of the transcript, <code>gpt-4o-mini</code> answers directly on Lap 1 with <code>msg.tool_calls == None</code> and breaks out of the loop!",
+                                "Seeing <code>calculator({'expression': '23*47'}) -> 1081</code> at the top of the transcript, <code>gpt-5.4-mini</code> answers directly on Lap 1 with <code>msg.tool_calls == None</code> and breaks out of the loop!",
                             payload: `if not msg.tool_calls:
     break  # Exits on Lap 1 of 5!`,
                             desc: "Tools stay idle when Redis session memory already holds the answer.",

@@ -112,7 +112,7 @@
                         as <code>"demo"</code>) and the latest <code>message</code>. The backend loads that session's
                         conversation list from Redis under <code>history:{session_id}</code> (or falls back to an
                         in-memory dictionary if Redis is not running), runs a bounded 5-lap tool-calling loop with
-                        <code>gpt-4o-mini</code>, persists the updated history back to the store, and returns the final
+                        <code>gpt-5.4-mini</code>, persists the updated history back to the store, and returns the final
                         answer alongside a full trace of invoked tools and the total stored message count.
                     </p>
                 </div>
@@ -524,7 +524,7 @@ def run_redis_agent(
         base_url=os.getenv(&quot;OPENAI_BASE_URL&quot;) or None,
         timeout=20.0,
     )
-    model = os.getenv(&quot;OPENAI_MODEL&quot;, &quot;gpt-4o-mini&quot;)
+    model = os.getenv(&quot;OPENAI_MODEL&quot;, &quot;gpt-5.4-mini&quot;)
 
     # ③ Bounded agent loop (max 5 laps safety fuse)
     tool_calls_trace: list[dict] = []

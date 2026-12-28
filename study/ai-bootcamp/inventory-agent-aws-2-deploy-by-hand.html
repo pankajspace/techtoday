@@ -584,7 +584,7 @@ aws iam get-role --role-name AWSServiceRoleForElasticLoadBalancing --query Role.
 <p class="code-cap"><strong>Block 2.</strong> The variables.</p>
 <div class="code"><pre>VERSION=v1
 REGION=us-east-1
-OPENAI_MODEL=gpt-4o-mini
+OPENAI_MODEL=gpt-5.4-mini
 [ -f ~/.inventory-api-key ] || (umask 077; openssl rand -hex 24 &gt; ~/.inventory-api-key)
 API_KEY=$(cat ~/.inventory-api-key)
 ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
@@ -597,12 +597,12 @@ CLUSTER=inventory-$VERSION</pre></div>
 
 <p class="code-cap"><strong>Block 4.</strong> Check everything is filled in.</p>
 <div class="code"><pre>echo "openai: ${#OPENAI_API_KEY} chars | api: ${#API_KEY} chars | $OPENAI_MODEL | $ECR | $STACK | $CLUSTER"</pre></div>
-<aside class="note expect"><p class="nt">What you should see</p><p><code>openai: 164 chars | api: 48 chars | gpt-4o-mini | 123456789012.dkr.ecr.us-east-1.amazonaws.com | inventory-stack-v1 | inventory-v1</code>, with your own account number. The OpenAI count varies by key type; anything well over 50 is fine. If <code>openai</code> shows 0, redo Block 3. If the registry starts with <code>.dkr</code> or is empty, run Block 1 and then Block 2 again.</p></aside>
+<aside class="note expect"><p class="nt">What you should see</p><p><code>openai: 164 chars | api: 48 chars | gpt-5.4-mini | 123456789012.dkr.ecr.us-east-1.amazonaws.com | inventory-stack-v1 | inventory-v1</code>, with your own account number. The OpenAI count varies by key type; anything well over 50 is fine. If <code>openai</code> shows 0, redo Block 3. If the registry starts with <code>.dkr</code> or is empty, run Block 1 and then Block 2 again.</p></aside>
 
 <dl class="parts">
 <dt><code>VERSION</code></dt><dd>Goes into every resource name, so v1 and v2 can live side by side. Lowercase letters, digits and dashes, at most 12 characters. Increase it for each new deployment.</dd>
 <dt><code>REGION</code></dt><dd>Where everything is built. <code>us-east-1</code> here; Mumbai (<code>ap-south-1</code>) also works. Keep it the same as the CLI default region you chose above.</dd>
-<dt><code>OPENAI_MODEL</code></dt><dd><code>gpt-4o-mini</code> is the cheapest model with tool calling; <code>gpt-4.1-mini</code> gives better answers.</dd>
+<dt><code>OPENAI_MODEL</code></dt><dd><code>gpt-5.4-mini</code> is a small model with reliable tool calling; <code>gpt-5.4</code> gives better answers.</dd>
 <dt><code>API_KEY</code></dt><dd>The shared password between frontend and backend. The <code>[ -f … ] ||</code> line creates a random one in <code>~/.inventory-api-key</code> the first time only, readable by you alone. Every later session reads the same file, so the key never changes.</dd>
 <dt><code>ACCOUNT_ID</code></dt><dd>Your 12-digit account number, fetched automatically. <code>$( … )</code> means “run this command and use its output here”.</dd>
 <dt><code>ECR</code></dt><dd>The address of your private image store, built from your account and region.</dd>
@@ -949,7 +949,7 @@ aws ecs update-service --cluster $CLUSTER --service inventory-backend --force-ne
 <div class="code"><pre>aws ecs describe-services --cluster $CLUSTER --services inventory-backend --region $REGION \
   --query "services[0].events[:5].message" --output table</pre></div>
 <h3>Changed a setting (model, CPU, memory)</h3>
-<p>Re-run Step 5 with the new value, for example <code>OpenAIModel=gpt-4.1-mini</code>. CloudFormation compares the new blueprint with what exists and changes only the difference: here, a new task definition revision for the backend and a rolling update. Nothing else is touched.</p>
+<p>Re-run Step 5 with the new value, for example <code>OpenAIModel=gpt-5.4</code>. CloudFormation compares the new blueprint with what exists and changes only the difference: here, a new task definition revision for the backend and a rolling update. Nothing else is touched.</p>
 <h3>A whole new version alongside the old one</h3>
 <p>Set <code>VERSION=v2</code>, re-run the variables block, then Steps 3, 5, 6 and 9. Version 1 keeps serving at its own URL while you test version 2. When you are happy, delete v1:</p>
 <div class="code"><pre>aws cloudformation delete-stack --stack-name inventory-stack-v1 --region $REGION</pre></div>

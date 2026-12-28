@@ -258,7 +258,7 @@
                         <li><strong><code>class MemoryChatRequest(BaseModel)</code> &amp; <code>class MemoryChatResponse(BaseModel)</code>:</strong> Pydantic schemas defining the input payload (<code>message: str = "My favorite color is navy blue."</code> and <code>history: list[ChatMessage] = []</code>) and output payload (<code>message: str</code>, <code>response: str</code>, and updated <code>history: list[ChatMessage]</code>).</li>
                         <li><strong>Chain Setup and <code>chat_with_memory(question: str, history: list[ChatMessage]) -&gt; tuple[str, list[ChatMessage]]</code>:</strong>
                             <ol>
-                                <li><strong>Step ① — Initialize the <code>ChatOpenAI</code> Client:</strong> Configures <code>model = ChatOpenAI(model=os.getenv("OPENAI_MODEL", "gpt-4o-mini"), api_key=os.getenv("OPENAI_API_KEY") or "missing-key", base_url=os.getenv("OPENAI_BASE_URL") or None, timeout=15.0)</code>.</li>
+                                <li><strong>Step ① — Initialize the <code>ChatOpenAI</code> Client:</strong> Configures <code>model = ChatOpenAI(model=os.getenv("OPENAI_MODEL", "gpt-5.4-mini"), api_key=os.getenv("OPENAI_API_KEY") or "missing-key", base_url=os.getenv("OPENAI_BASE_URL") or None, timeout=15.0)</code>.</li>
                                 <li><strong>Step ② — Build the Multi-Turn Prompt Template:</strong> Uses <code>ChatPromptTemplate.from_messages([...])</code> to combine three ordered sections:
                                     <ul>
                                         <li><code>("system", "You are a friendly assistant. Use the conversation history to stay consistent.")</code></li>
@@ -278,7 +278,7 @@
                     <ol>
                         <li><code>chat_with_memory(question, history)</code> receives the user's new question along with the list of prior <code>ChatMessage</code> turns.</li>
                         <li>The prior messages are converted into <code>(role, content)</code> tuples and injected into <code>MessagesPlaceholder("history")</code> between the <code>system</code> instruction and <code>("human", "{question}")</code>.</li>
-                        <li><code>chain.invoke()</code> sends the complete, ordered message sequence to <code>ChatOpenAI</code> (<code>gpt-4o-mini</code>), allowing the stateless model to resolve references to earlier turns.</li>
+                        <li><code>chain.invoke()</code> sends the complete, ordered message sequence to <code>ChatOpenAI</code> (<code>gpt-5.4-mini</code>), allowing the stateless model to resolve references to earlier turns.</li>
                         <li>The assistant's reply is extracted from <code>.content</code> and appended with the user's question as new <code>ChatMessage</code> entries, producing the updated history for the next turn.</li>
                     </ol>
                 </div>
@@ -408,7 +408,7 @@ class MemoryChatResponse(BaseModel):
 # ① Initialize the ChatOpenAI client
 #   (placeholder key avoids an import-time crash when OPENAI_API_KEY is unset)
 model = ChatOpenAI(
-    model=os.getenv(&quot;OPENAI_MODEL&quot;, &quot;gpt-4o-mini&quot;),
+    model=os.getenv(&quot;OPENAI_MODEL&quot;, &quot;gpt-5.4-mini&quot;),
     api_key=os.getenv(&quot;OPENAI_API_KEY&quot;) or &quot;missing-key&quot;,
     base_url=os.getenv(&quot;OPENAI_BASE_URL&quot;) or None,
     timeout=15.0,

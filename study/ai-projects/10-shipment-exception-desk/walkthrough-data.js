@@ -80,7 +80,7 @@ window.PROJECT_WALKTHROUGH = {
                             nodeStates: ["done", "active", "idle", "idle", "idle"],
                             meta: "chains.py · classify_chain.invoke() -> 'delayed'",
                             narrative:
-                                "LangChain Expression Language pipes <code>_classify_prompt</code> through <code>ChatOpenAI(gpt-4o-mini, temperature=0.0)</code>, <code>StrOutputParser()</code>, and <code>RunnableLambda(_clean_category)</code>, normalizing output to <code>\"delayed\"</code>.",
+                                "LangChain Expression Language pipes <code>_classify_prompt</code> through <code>ChatOpenAI(gpt-5.4-mini, temperature=0.0)</code>, <code>StrOutputParser()</code>, and <code>RunnableLambda(_clean_category)</code>, normalizing output to <code>\"delayed\"</code>.",
                             payload: `classify_chain = _classify_prompt | llm | StrOutputParser() | RunnableLambda(_clean_category)
 # Raw LLM output: "delayed" -> _clean_category() -> "delayed"`,
                             desc: "<code>RunnableLambda(_clean_category)</code> guarantees the downstream router only ever sees one of 4 canonical strings.",

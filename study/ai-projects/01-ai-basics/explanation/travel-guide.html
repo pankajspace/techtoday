@@ -7,7 +7,7 @@
     <meta name="theme-color" content="#0b0d10" />
     <title>How it works — Travel Guide &middot; AI Basics</title>
     <meta name="description"
-        content="✈️ Travel Guide sends one chat request to OpenAI (gpt-4o-mini) with a system persona and a user prompt, and returns the model&#x27;s single travel suggestion for the city you type." />
+        content="✈️ Travel Guide sends one chat request to OpenAI (gpt-5.4-mini) with a system persona and a user prompt, and returns the model&#x27;s single travel suggestion for the city you type." />
     <link rel="icon"
         href="../css/logo.svg" />
     <link rel="stylesheet" href="../css/info.css" />
@@ -45,7 +45,7 @@
             <h1 id="how-it-works">✈️ Travel Guide<a class="headerlink" href="#how-it-works"
                     title="Permanent link">#</a></h1>
 
-            <p class="lede"><strong>✈️ Travel Guide</strong> sends one chat request to OpenAI (<code>gpt-4o-mini</code>) with a system persona and a user prompt, and returns the model's single travel suggestion for the city you type.</p>
+            <p class="lede"><strong>✈️ Travel Guide</strong> sends one chat request to OpenAI (<code>gpt-5.4-mini</code>) with a system persona and a user prompt, and returns the model's single travel suggestion for the city you type.</p>
 
             <div class="course-toolbar">
                 <div class="course-toolbar-info">
@@ -105,7 +105,7 @@
                     <p>
                         <strong>Travel Guide</strong> is the foundational building block of every LLM application: a
                         stateless, single-turn call to the <strong>OpenAI Chat Completions API</strong> using
-                        <code>gpt-4o-mini</code>. Given any city name (such as <em>"Bangalore"</em> or <em>"Kyoto"</em>),
+                        <code>gpt-5.4-mini</code>. Given any city name (such as <em>"Bangalore"</em> or <em>"Kyoto"</em>),
                         the service constructs a two-message conversation and returns a concise, witty travel
                         recommendation.
                     </p>
@@ -262,7 +262,7 @@
                         <li><strong><code>get_travel_suggestion(city: str = "Bangalore") -&gt; str</code>:</strong> Generates a witty travel suggestion from OpenAI through five numbered steps:
                             <ol>
                                 <li><strong>Step ① — Initialize the OpenAI Client:</strong> Instantiates <code>client = OpenAI(timeout=15.0)</code>, which authenticates with <code>OPENAI_API_KEY</code> and sets a 15-second request timeout.</li>
-                                <li><strong>Step ② — Select the Target Model:</strong> Reads the model identifier via <code>model = os.getenv("OPENAI_MODEL", "gpt-4o-mini")</code>, defaulting to <code>gpt-4o-mini</code> for fast, cost-efficient single-turn generation.</li>
+                                <li><strong>Step ② — Select the Target Model:</strong> Reads the model identifier via <code>model = os.getenv("OPENAI_MODEL", "gpt-5.4-mini")</code>, defaulting to <code>gpt-5.4-mini</code> for fast, cost-efficient single-turn generation.</li>
                                 <li><strong>Step ③ — Build Role-Tagged Prompt Messages:</strong> Constructs the two-turn <code>messages</code> list separating behavioral instructions from the user's task:
                                     <ul>
                                         <li><code>{"role": "system", "content": "You are a witty travel guide."}</code> sets the assistant's persona and tone.</li>
@@ -279,7 +279,7 @@
                     <ol>
                         <li>A target <code>city</code> string (modeled by <code>TravelRequest</code>) is passed into <code>get_travel_suggestion(city)</code>.</li>
                         <li>The function combines the persistent <code>system</code> persona (<code>"You are a witty travel guide."</code>) with the dynamic <code>user</code> prompt (<code>f"Suggest one thing to do in {city}."</code>) into a single <code>messages</code> array.</li>
-                        <li><code>client.chat.completions.create()</code> sends the message array and model name (<code>gpt-4o-mini</code>) to OpenAI, where the model conditions its response on both the persona and the city.</li>
+                        <li><code>client.chat.completions.create()</code> sends the message array and model name (<code>gpt-5.4-mini</code>) to OpenAI, where the model conditions its response on both the persona and the city.</li>
                         <li>The generated text is extracted from <code>response.choices[0].message.content</code> to fulfill the <code>TravelResponse</code> contract (<code>city</code> and <code>suggestion</code>).</li>
                     </ol>
                 </div>
@@ -310,7 +310,7 @@
 flowchart TD
     UI["index.html + main.js<br/>POST /api/travel"]:::entry -->|"city"| R["app.py<br/>travel_suggestion()"]:::fn
     R -->|"city"| S["01_chat_openai.py<br/>get_travel_suggestion()"]:::fn
-    S -->|"system persona + user prompt"| O[("OpenAI API<br/>gpt-4o-mini")]:::ext
+    S -->|"system persona + user prompt"| O[("OpenAI API<br/>gpt-5.4-mini")]:::ext
     O -->|"suggestion text"| S
     S -->|"suggestion text"| R
     R -->|"JSON { city, suggestion }"| UI
@@ -409,8 +409,8 @@ def get_travel_suggestion(city: str = &quot;Bangalore&quot;) -&gt; str:
     #   with a 15-second safety timeout
     client = OpenAI(timeout=15.0)
 
-    # ② Fetch model identifier configured in .env (defaults to gpt-4o-mini if unspecified)
-    model = os.getenv(&quot;OPENAI_MODEL&quot;, &quot;gpt-4o-mini&quot;)
+    # ② Fetch model identifier configured in .env (defaults to gpt-5.4-mini if unspecified)
+    model = os.getenv(&quot;OPENAI_MODEL&quot;, &quot;gpt-5.4-mini&quot;)
 
     # ③ Build the conversation messages:
     # - system message: assigns the persona/tone (&quot;witty travel guide&quot;)
@@ -609,7 +609,7 @@ if __name__ == &quot;__main__&quot;:
     <li><strong>Chat Completions Message Array:</strong> Modern LLMs consume an ordered list of role-tagged objects (<code>{"role": ..., "content": ...}</code>) rather than a single flat text string, separating instructions from user input.</li>
     <li><strong>System Role Persona Framing:</strong> The <code>system</code> message (<code>"You are a helpful travel guide."</code>) conditions the model's tone, domain focus, and vocabulary before it reads the user's request.</li>
     <li><strong>Inline Output Length &amp; Cardinality Constraints:</strong> Specifying <em>"one must-visit place"</em> and <em>"in 2 sentences"</em> directly inside the user prompt bounds response verbosity and latency without hard-truncating tokens via <code>max_tokens</code>.</li>
-    <li><strong>Cost-Efficient Small Frontier Models (<code>gpt-4o-mini</code>):</strong> Using <code>gpt-4o-mini</code> for focused single-turn generation provides low latency and a fraction of the token cost of larger reasoning models while maintaining high fluency.</li>
+    <li><strong>Cost-Efficient Small Frontier Models (<code>gpt-5.4-mini</code>):</strong> Using <code>gpt-5.4-mini</code> for focused single-turn generation provides low latency and a fraction of the token cost of larger reasoning models while maintaining high fluency.</li>
     <li><strong>Response Object Navigation (<code>choices[0].message.content</code>):</strong> The OpenAI SDK returns a <code>ChatCompletion</code> envelope containing a list of candidate <code>choices</code>, token <code>usage</code> metadata, and the assistant's generated <code>message.content</code>.</li>
     <li><strong>Defensive Timeout Configuration (<code>timeout=15.0</code>):</strong> Setting an explicit 15-second timeout on the <code>OpenAI</code> client prevents hung upstream connections from blocking web worker threads.</li>
     <li><strong>Decoupled Environment Credentials (<code>dotenv</code>):</strong> Loading <code>OPENAI_API_KEY</code> and <code>OPENAI_MODEL</code> from <code>.env</code> via <code>python-dotenv</code> keeps secrets outside source code and allows model upgrades via configuration alone.</li>

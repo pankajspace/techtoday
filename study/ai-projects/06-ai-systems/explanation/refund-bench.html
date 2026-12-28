@@ -129,7 +129,7 @@
                             turning <em>"two of the four were cold and spilled"</em> into specific line-item claims) while
                             stripping insults and refund demands.</li>
                         <li><strong>Stage 3 (Parallel Multi-Judge Voting Bench):</strong> Three independent model
-                            families &mdash; <strong>OpenAI</strong> (<code>gpt-4o-mini</code>), <strong>Google
+                            families &mdash; <strong>OpenAI</strong> (<code>gpt-5.4-mini</code>), <strong>Google
                             Gemini</strong> (<code>gemini-3.8-flash</code>), and <strong>Groq</strong>
                             (<code>openai/gpt-oss-20b</code>) &mdash; evaluate each grievance concurrently via
                             <code>ThreadPoolExecutor</code> and vote <code>UPHELD</code>, <code>REJECTED</code>, or
@@ -270,7 +270,7 @@
 
                     <p><strong>2. Multi-Provider Judges, Bench Layouts &amp; Evidence Snapshot</strong></p>
                     <ul>
-                        <li><code>get_openai_client()</code>, <code>get_gemini_client()</code>, and <code>get_grok_client()</code>: Initialize OpenAI-compatible clients for three distinct model families &mdash; <code>OPENAI_MODEL</code> (<code>"gpt-4o-mini"</code>), <code>GEMINI_MODEL</code> (<code>"gemini-3.8-flash"</code>), and <code>GROK_MODEL</code> (<code>"openai/gpt-oss-20b"</code>) &mdash; so the voting bench combines uncorrelated model architectures.</li>
+                        <li><code>get_openai_client()</code>, <code>get_gemini_client()</code>, and <code>get_grok_client()</code>: Initialize OpenAI-compatible clients for three distinct model families &mdash; <code>OPENAI_MODEL</code> (<code>"gpt-5.4-mini"</code>), <code>GEMINI_MODEL</code> (<code>"gemini-3.8-flash"</code>), and <code>GROK_MODEL</code> (<code>"openai/gpt-oss-20b"</code>) &mdash; so the voting bench combines uncorrelated model architectures.</li>
                         <li><code>AUTO_APPROVE_CAP = 2000.0</code>: Financial circuit-breaker threshold (in INR) above which approved refunds are held for human supervisor review.</li>
                         <li><code>BENCH_CHOICES</code>: Defines the selectable judge bench configurations:
                             <ul>
@@ -451,7 +451,7 @@ def get_env(name: str, default: str = &quot;&quot;) -&gt; str:
     return os.environ.get(name, default)
 
 
-OPENAI_MODEL = get_env(&quot;OPENAI_MODEL&quot;, &quot;gpt-4o-mini&quot;)
+OPENAI_MODEL = get_env(&quot;OPENAI_MODEL&quot;, &quot;gpt-5.4-mini&quot;)
 GEMINI_MODEL = get_env(&quot;GEMINI_MODEL&quot;, &quot;gemini-3.8-flash&quot;)
 GROK_MODEL = get_env(&quot;GROK_MODEL&quot;) or get_env(&quot;GROQ_MODEL&quot;, &quot;openai/gpt-oss-20b&quot;)
 
@@ -1159,7 +1159,7 @@ def prompting_strategies_route():
     data = request.get_json(force=True, silent=True) or {}
     question = (data.get(&quot;question&quot;) or &quot;&quot;).strip()
     expected = (data.get(&quot;expected_answer&quot;) or &quot;&quot;).strip()
-    model = data.get(&quot;model&quot;) or &quot;gpt-4o-mini&quot;
+    model = data.get(&quot;model&quot;) or &quot;gpt-5.4-mini&quot;
     temp = float(data.get(&quot;temperature&quot;, 0.7))
     if not question:
         return jsonify({&quot;error&quot;: &quot;Question cannot be empty&quot;}), 400
@@ -1177,7 +1177,7 @@ def sycophancy_trap_route():
     # ① Parse case_type, model, and temperature from JSON body
     data = request.get_json(force=True, silent=True) or {}
     case_type = data.get(&quot;case_type&quot;) or &quot;Math Gaslight&quot;
-    model = data.get(&quot;model&quot;) or &quot;gpt-4o-mini&quot;
+    model = data.get(&quot;model&quot;) or &quot;gpt-5.4-mini&quot;
     temp = float(data.get(&quot;temperature&quot;, 0.7))
     try:
         # ② Run the multi-turn sycophancy trap evaluation in 02_sycophancy_trap.py

@@ -588,7 +588,7 @@ def calculate_reorder(
 <dt><code>temperature=0</code></dt><dd>Makes the model choose its most likely words, so the same question gets nearly the same answer. Good for business decisions, bad for poetry.</dd>
 <dt><code>max_iterations=6</code></dt><dd>Hard stop after six rounds. Protects against loops and surprise bills.</dd>
 <dt><code>timeout=45, max_retries=2</code></dt><dd>If OpenAI is slow or has a hiccup, wait up to 45 seconds and retry twice before giving up with a clear error.</dd>
-<dt><code>OPENAI_MODEL</code></dt><dd>The model name comes from an environment variable (default <code>gpt-4o-mini</code>, the cheapest model with reliable tool calling). Switch to <code>gpt-4.1-mini</code> for better answers without touching code.</dd>
+<dt><code>OPENAI_MODEL</code></dt><dd>The model name comes from an environment variable (default <code>gpt-5.4-mini</code>, a small model with reliable tool calling). Switch to <code>gpt-5.4</code> for better answers without touching code. Some newer models, such as <code>gpt-6-luna</code>, accept <code>temperature=0</code> only together with <code>reasoning_effort="none"</code>.</dd>
 </dl>
 
 <h3>Where does the conversation memory live?</h3>
@@ -925,7 +925,7 @@ def calculate_reorder(
 <g class="hop" id="h-dns"><rect x="318" y="72" width="224" height="62" rx="6" class="bx-soft"/><text x="430" y="98" text-anchor="middle" class="t-b">Private DNS</text><text x="430" y="119" text-anchor="middle" class="t-m">backend.inventory-v1.local</text></g>
 <g class="hop" id="h-be"><rect x="560" y="150" width="190" height="110" rx="6" class="bx"/><text x="655" y="182" text-anchor="middle" class="t-b">Backend task</text><text x="655" y="203" text-anchor="middle" class="t-s">FastAPI, port 8000</text><text x="655" y="224" text-anchor="middle" class="t-s">LangChain agent + tools</text></g>
 <g class="hop" id="h-efs"><rect x="560" y="300" width="190" height="66" rx="6" class="bx-green"/><text x="655" y="328" text-anchor="middle" class="t-b">EFS disk</text><text x="655" y="348" text-anchor="middle" class="t-m">/app/data/inventory.db</text></g>
-<g class="hop" id="h-ai"><rect x="815" y="160" width="150" height="90" rx="6" class="bx-ext"/><text x="890" y="196" text-anchor="middle" class="t-b">OpenAI API</text><text x="890" y="218" text-anchor="middle" class="t-s">gpt-4o-mini</text></g>
+<g class="hop" id="h-ai"><rect x="815" y="160" width="150" height="90" rx="6" class="bx-ext"/><text x="890" y="196" text-anchor="middle" class="t-b">OpenAI API</text><text x="890" y="218" text-anchor="middle" class="t-s">gpt-5.4-mini</text></g>
 
 <text x="182" y="420" class="t-s">AWS services outside your VPC</text>
 <g class="hop" id="h-ecr"><rect x="190" y="432" width="160" height="62" rx="6" class="bx-soft"/><text x="270" y="460" text-anchor="middle" class="t-b">ECR</text><text x="270" y="479" text-anchor="middle" class="t-s">your images</text></g>
@@ -990,7 +990,7 @@ def calculate_reorder(
 <tr><td>Frontend public</td><td><code>--ingress external</code></td><td>Application Load Balancer</td></tr>
 <tr><td>Persistent disk</td><td>Storage account + file share, linked by a REST call</td><td>EFS + access point, in the template</td></tr>
 <tr><td>Secrets</td><td>Container Apps secrets</td><td>SSM Parameter Store</td></tr>
-<tr><td>Language model</td><td>Groq, Llama 3.3</td><td>OpenAI, gpt-4o-mini</td></tr>
+<tr><td>Language model</td><td>Groq, Llama 3.3</td><td>OpenAI, gpt-5.4-mini</td></tr>
 <tr><td>Delete everything</td><td><code>az group delete</code></td><td><code>aws cloudformation delete-stack</code></td></tr>
 </tbody></table></div>
 <h3>Four differences that are not just new names</h3>
@@ -1003,7 +1003,7 @@ def calculate_reorder(
 <div class="code"><pre>- from langchain_groq import ChatGroq
 - llm = ChatGroq(model="llama-3.3-70b-versatile", ...)
 + from langchain_openai import ChatOpenAI
-+ llm = ChatOpenAI(model=os.getenv("OPENAI_MODEL", "gpt-4o-mini"), ...)</pre></div>
++ llm = ChatOpenAI(model=os.getenv("OPENAI_MODEL", "gpt-5.4-mini"), ...)</pre></div>
 <aside class="note real"><p class="nt">In the real world</p><p>Companies regularly switch model providers for price, quality or data-residency reasons. Code that talks to the model through an abstraction layer turns that from a rewrite into an afternoon's work. That is a design lesson worth more than the deployment itself.</p></aside>
 </section>
 
@@ -1039,13 +1039,13 @@ def calculate_reorder(
 <tr><td>Public IPv4 address</td><td>$0.005 per address per hour</td><td>2 for the load balancer always, 1 per running task</td></tr>
 <tr><td>Private DNS zone</td><td>$0.50 per month (charged for the month, not by the day)</td><td>the stack exists</td></tr>
 <tr><td>EFS, ECR, logs</td><td>a few cents</td><td>tiny for this app</td></tr>
-<tr><td>OpenAI gpt-4o-mini</td><td>$0.15 per million input tokens, $0.60 per million output</td><td>each question</td></tr>
+<tr><td>OpenAI gpt-5.4-mini</td><td>$0.75 per million input tokens, $4.50 per million output</td><td>each question</td></tr>
 </tbody></table></div>
 <h3>Worked example: the backend for three days</h3>
 <p>Backend = 1 vCPU + 2 GB. Per hour: 1 × $0.04048 + 2 × $0.004445 = <strong>$0.04937</strong>. For 72 hours: $0.04937 × 72 = <strong>$3.55</strong>. The frontend (0.5 vCPU, 1 GB) works out to $0.0247 an hour, or $1.78 for three days.</p>
 <h3>Worked example: one question to the agent</h3>
 <p>Each question makes about 3 calls to OpenAI (remember the agent loop). Each call sends the system prompt, the tool descriptions, the conversation and the tool results: roughly 800 tokens in, plus a short reply. Call it 2,500 input tokens and 200 output tokens per question:</p>
-<p>2,500 × $0.15 ÷ 1,000,000 + 200 × $0.60 ÷ 1,000,000 ≈ <strong>$0.0005 per question</strong>. A thousand questions cost about 50 cents. The language model is the cheapest part of this project; the always-on infrastructure is what you pay for.</p>
+<p>2,500 × $0.75 ÷ 1,000,000 + 200 × $4.50 ÷ 1,000,000 ≈ <strong>$0.0028 per question</strong>. A thousand questions cost about $2.80. For a class or a workshop, the language model is a small part of the bill; the always-on infrastructure is what you pay for.</p>
 
 <div class="widget" id="cost">
 <p class="wt">Cost calculator</p>
@@ -1054,7 +1054,7 @@ def calculate_reorder(
 <div><label for="c-days">Days the stack exists: <span id="c-days-v"></span></label><input id="c-days" type="range" min="1" max="31" value="3"></div>
 <div><label for="c-hours">Hours per day the containers run: <span id="c-hours-v"></span></label><input id="c-hours" type="range" min="0" max="24" value="24"></div>
 <div><label for="c-q">Questions asked in total: <span id="c-q-v"></span></label><input id="c-q" type="range" min="0" max="5000" step="10" value="30"></div>
-<div><label for="c-model">Model</label><select id="c-model"><option value="0.15,0.60">gpt-4o-mini</option><option value="0.40,1.60">gpt-4.1-mini</option></select></div>
+<div><label for="c-model">Model</label><select id="c-model"><option value="0.75,4.50">gpt-5.4-mini</option><option value="2.50,15.00">gpt-5.4</option></select></div>
 </div>
 <div class="table-wrap"><table class="cost-table">
 <thead><tr><th>Item</th><th>Cost (USD)</th></tr></thead>

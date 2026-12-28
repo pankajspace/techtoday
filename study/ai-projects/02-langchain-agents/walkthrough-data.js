@@ -28,7 +28,7 @@ window.PROJECT_WALKTHROUGH = {
                 { kind: "1. Client", name: "Browser UI", sub: "Passage + Quick Pick" },
                 { kind: "2. Gateway", name: "Flask /api/summarize", sub: "Validate + 30/hr Limit" },
                 { kind: "3. Prompt", name: "ChatPromptTemplate", sub: "Fills {data} slot" },
-                { kind: "4. LLM", name: "ChatOpenAI", sub: "gpt-4o-mini (temp=0.3)" },
+                { kind: "4. LLM", name: "ChatOpenAI", sub: "gpt-5.4-mini (temp=0.3)" },
                 { kind: "5. Parser", name: "StrOutputParser", sub: "AIMessage -> str" },
             ],
             scenarios: [
@@ -44,7 +44,7 @@ window.PROJECT_WALKTHROUGH = {
                     ],
                     metrics: [
                         { k: "Pipeline", v: "prompt | model | parser" },
-                        { k: "Model", v: "gpt-4o-mini (temp 0.3)" },
+                        { k: "Model", v: "gpt-5.4-mini (temp 0.3)" },
                         { k: "Compression", v: "332 -> 168 chars" },
                         { k: "Latency", v: "620 ms" },
                     ],
@@ -107,14 +107,14 @@ messages = [
                             title: "Generate AIMessage with ChatOpenAI",
                             layer: "LCEL Step 2",
                             uiState: "processing",
-                            statusText: "Running ChatOpenAI(model='gpt-4o-mini', temperature=0.3)…",
+                            statusText: "Running ChatOpenAI(model='gpt-5.4-mini', temperature=0.3)…",
                             nodeStates: ["done", "done", "done", "active", "idle"],
                             meta: "temperature=0.3 · timeout=20.0s",
                             narrative:
-                                "<code>ChatOpenAI</code> sends the formatted prompt to <code>gpt-4o-mini</code> at low temperature (<code>0.3</code>) for faithful, low-drift summarization and returns an <code>AIMessage</code>.",
+                                "<code>ChatOpenAI</code> sends the formatted prompt to <code>gpt-5.4-mini</code> at low temperature (<code>0.3</code>) for faithful, low-drift summarization and returns an <code>AIMessage</code>.",
                             payload: `AIMessage(
   content="Retrieval-Augmented Generation (RAG) improves LLM accuracy by looking up trusted external knowledge before answering. This lets teams build domain-expert AI assistants without costly model fine-tuning.",
-  response_metadata={"model_name": "gpt-4o-mini", "finish_reason": "stop"},
+  response_metadata={"model_name": "gpt-5.4-mini", "finish_reason": "stop"},
   usage_metadata={"input_tokens": 64, "output_tokens": 35, "total_tokens": 99}
 )`,
                             desc: "Setting <code>temperature=0.3</code> keeps the summary readable while discouraging hallucinated details.",
@@ -149,7 +149,7 @@ Content-Type: application/json
                     ],
                     metrics: [
                         { k: "Pipeline", v: "prompt | model | parser" },
-                        { k: "Model", v: "gpt-4o-mini (temp 0.3)" },
+                        { k: "Model", v: "gpt-5.4-mini (temp 0.3)" },
                         { k: "Compression", v: "223 -> 142 chars" },
                         { k: "Latency", v: "540 ms" },
                     ],
@@ -197,7 +197,7 @@ Content-Type: application/json
                             layer: "LCEL Step 2",
                             uiState: "processing",
                             nodeStates: ["done", "done", "done", "active", "idle"],
-                            meta: "gpt-4o-mini · 540 ms",
+                            meta: "gpt-5.4-mini · 540 ms",
                             narrative:
                                 "<code>ChatOpenAI</code> condenses the 3-concept passage (reasoning, memory/tools, feedback adaptation) into a crisp sentence.",
                             payload: `AIMessage(content="Autonomous AI agents pair reasoning models with memory, planning, and external tools...")`,
@@ -232,7 +232,7 @@ prompt = ChatPromptTemplate.from_template(
 
 # 2. LangChain ChatOpenAI wrapper with low temperature & timeout
 model = ChatOpenAI(
-    model=os.getenv("OPENAI_MODEL", "gpt-4o-mini"),
+    model=os.getenv("OPENAI_MODEL", "gpt-5.4-mini"),
     temperature=0.3,
     timeout=20.0,
 )
@@ -262,7 +262,7 @@ def summarize(long_text: str) -> str:
                 { kind: "1. Client", name: "Browser State", sub: "message + history[]" },
                 { kind: "2. Gateway", name: "Flask /api/memory-chat", sub: "Pydantic ChatMessage" },
                 { kind: "3. Memory", name: "MessagesPlaceholder", sub: "Expands prior turns" },
-                { kind: "4. LLM", name: "ChatOpenAI", sub: "gpt-4o-mini" },
+                { kind: "4. LLM", name: "ChatOpenAI", sub: "gpt-5.4-mini" },
                 { kind: "5. Persist", name: "Updated History", sub: "Appends user + assistant" },
             ],
             scenarios: [
@@ -333,9 +333,9 @@ reply, updated_history = chat_with_memory("Hi, my name is Alex.", [])`,
                             uiState: "processing",
                             statusText: "Awaiting ChatOpenAI response…",
                             nodeStates: ["done", "done", "done", "active", "idle"],
-                            meta: "gpt-4o-mini · 510 ms",
+                            meta: "gpt-5.4-mini · 510 ms",
                             narrative:
-                                "<code>gpt-4o-mini</code> greets Alex warmly based on the current turn.",
+                                "<code>gpt-5.4-mini</code> greets Alex warmly based on the current turn.",
                             payload: `AIMessage(content="Hello Alex! Nice to meet you—how can I help you today?")`,
                             desc: "The LLM itself still retains zero state after returning this <code>AIMessage</code>.",
                         },
@@ -474,7 +474,7 @@ prompt = ChatPromptTemplate.from_messages([
     MessagesPlaceholder("history"),
     ("human", "{question}"),
 ])
-chain = prompt | ChatOpenAI(model="gpt-4o-mini", timeout=15.0)
+chain = prompt | ChatOpenAI(model="gpt-5.4-mini", timeout=15.0)
 
 def chat_with_memory(question: str, history: list[ChatMessage]):
     lc_history = [(msg.role, msg.content) for msg in history]
@@ -528,7 +528,7 @@ def chat_with_memory(question: str, history: list[ChatMessage]):
                             nodeStates: ["active", "idle", "idle", "idle", "idle"],
                             meta: "Catalog: shoes ₹799, hat ₹399, bag ₹1420…",
                             narrative:
-                                "User selects <strong>Shoes</strong> (<code>How much are the shoes?</code>). GPT-4o mini has no built-in knowledge of our private <code>PRICES</code> dictionary.",
+                                "User selects <strong>Shoes</strong> (<code>How much are the shoes?</code>). GPT-5.4 mini has no built-in knowledge of our private <code>PRICES</code> dictionary.",
                             payload: `POST /api/agent
 { "message": "How much are the shoes?" }`,
                             desc: "Private store prices live only inside Python's <code>PRICES</code> dictionary, so the LLM must request a tool lookup.",
@@ -538,7 +538,7 @@ def chat_with_memory(question: str, history: list[ChatMessage]):
                             layer: "OpenAI Pass 1",
                             uiState: "submitting",
                             buttonText: "LLM Pass 1: Planning…",
-                            statusText: "Sending prompt + get_price JSON Schema to gpt-4o-mini…",
+                            statusText: "Sending prompt + get_price JSON Schema to gpt-5.4-mini…",
                             nodeStates: ["done", "active", "idle", "idle", "idle"],
                             meta: "finish_reason = 'tool_calls'",
                             narrative:
@@ -579,7 +579,7 @@ messages.append({
                             title: "LLM Pass 2: Synthesize Grounded Answer",
                             layer: "OpenAI Pass 2",
                             uiState: "processing",
-                            statusText: "Feeding tool output back to gpt-4o-mini for final answer…",
+                            statusText: "Feeding tool output back to gpt-5.4-mini for final answer…",
                             nodeStates: ["done", "done", "done", "active", "idle"],
                             meta: "3 messages in transcript",
                             narrative:
@@ -639,7 +639,7 @@ messages.append({
                             nodeStates: ["done", "active", "idle", "idle", "idle"],
                             meta: "len(msg.tool_calls) == 2",
                             narrative:
-                                "<code>gpt-4o-mini</code> emits <strong>two</strong> entries inside <code>msg.tool_calls</code>—one for <code>bag</code> and one for <code>hat</code>—each with its own unique <code>call.id</code>.",
+                                "<code>gpt-5.4-mini</code> emits <strong>two</strong> entries inside <code>msg.tool_calls</code>—one for <code>bag</code> and one for <code>hat</code>—each with its own unique <code>call.id</code>.",
                             payload: `msg.tool_calls = [
   {"id": "call_bag_01", "function": {"name": "get_price", "arguments": "{\\"item\\": \\"bag\\"}"}},
   {"id": "call_hat_02", "function": {"name": "get_price", "arguments": "{\\"item\\": \\"hat\\"}"}}
@@ -771,7 +771,7 @@ def run_agent_with_tool(question: str) -> str:
 
     # Pass 1: Let the LLM decide whether to call get_price
     msg = client.chat.completions.create(
-        model="gpt-4o-mini", messages=messages, tools=TOOLS
+        model="gpt-5.4-mini", messages=messages, tools=TOOLS
     ).choices[0].message
     if not msg.tool_calls:
         return msg.content or ""
@@ -788,7 +788,7 @@ def run_agent_with_tool(question: str) -> str:
 
     # Pass 2: Send tool observations back for final natural-language answer
     return client.chat.completions.create(
-        model="gpt-4o-mini", messages=messages
+        model="gpt-5.4-mini", messages=messages
     ).choices[0].message.content or ""`,
             takeaways: [
                 "<strong>LLMs Emit Intent, Python Executes Code:</strong> Function calling returns JSON arguments (<code>msg.tool_calls</code>); your server owns actual execution and security boundaries.",

@@ -153,7 +153,7 @@ client = OpenAI()
 # beta.chat.completions.parse() uses constrained Structured Outputs so the response
 # is guaranteed to match EarningsSummary; temperature=0 maximizes extraction repeatability.
 resp = client.beta.chat.completions.parse(
-    model="gpt-4o-mini",
+    model="gpt-5.4-mini",
     temperature=0,
     messages=[
         {"role": "system", "content": "Extract metrics strictly from the provided 10-K excerpt."},

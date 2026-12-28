@@ -621,11 +621,11 @@ def compute_similarity(text1: str, text2: str) -> dict:
             number: "03",
             title: "🔍 Vector RAG QA",
             concept:
-                "Complete 4-stage RAG pipeline: Split (200/40) -> Ephemeral Chroma Vector Index (all-MiniLM-L6-v2) -> Top-3 Similarity Search -> Strictly Grounded GPT-4o-mini Generation.",
+                "Complete 4-stage RAG pipeline: Split (200/40) -> Ephemeral Chroma Vector Index (all-MiniLM-L6-v2) -> Top-3 Similarity Search -> Strictly Grounded GPT-5.4-mini Generation.",
             endpoint: "POST /api/rag",
             explainerHref: "explanation/rag.html",
             actionLabel: "Answer via RAG",
-            busyLabel: "Chunking -> Chroma Index -> Top-3 Retrieval -> GPT-4o-mini…",
+            busyLabel: "Chunking -> Chroma Index -> Top-3 Retrieval -> GPT-5.4-mini…",
             nodes: [
                 { kind: "1. Split", name: "TextSplitter", sub: "size=200, overlap=40" },
                 { kind: "2. Index", name: "Chroma.from_texts", sub: "384-D MiniLM vectors" },
@@ -806,7 +806,7 @@ Question: How long do I have to return something?`,
                             nodeStates: ["done", "done", "done", "done", "done"],
                             meta: "HTTP 200 OK",
                             narrative:
-                                "<code>gpt-4o-mini</code> quotes <code>within 5 to 7 business days after inspection</code> directly from Chunk #2.",
+                                "<code>gpt-5.4-mini</code> quotes <code>within 5 to 7 business days after inspection</code> directly from Chunk #2.",
                             payload: `{
   "answer": "Refunds are processed back to the original payment method within 5 to 7 business days after inspection."
 }`,
@@ -912,7 +912,7 @@ def answer_rag(paragraph: str, question: str) -> dict:
     relevant_chunks = [d.page_content for d in db.similarity_search(question, k=min(3, len(chunks)))]
     db.delete_collection()
 
-    model = ChatOpenAI(model="gpt-4o-mini", temperature=0)
+    model = ChatOpenAI(model="gpt-5.4-mini", temperature=0)
     answer = (prompt | model).invoke({"context": "\\n\\n".join(relevant_chunks), "question": question}).content
     return {"answer": answer.strip(), "sources": relevant_chunks}`,
             takeaways: [

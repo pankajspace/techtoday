@@ -310,7 +310,7 @@ flowchart LR
               </blockquote>
               <div class="callout callout-key">
                 <p><strong>💡 The important idea.</strong> You are <em>not</em> retraining the
-                  model. The model stays exactly the same <code>gpt-4o-mini</code> you called through the raw
+                  model. The model stays exactly the same <code>gpt-5.4-mini</code> you called through the raw
                   OpenAI API. We're only changing <strong>what goes into the prompt</strong>. RAG is, at its
                   core, very fancy <em>prompt engineering</em> — automated.</p>
               </div>
@@ -1476,7 +1476,7 @@ load_dotenv()
 # ⑤ open the same vector store we built in step 1
 embedder = HuggingFaceEmbeddings(model_name="all-MiniLM-L6-v2")
 db       = Chroma(persist_directory="./chroma_db", embedding_function=embedder)
-model    = ChatOpenAI(model="gpt-4o-mini", temperature=0)
+model    = ChatOpenAI(model="gpt-5.4-mini", temperature=0)
 
 # ⑥ the prompt: instructions + chunks + question
 prompt = ChatPromptTemplate.from_template("""
@@ -1554,7 +1554,7 @@ print(rag_answer("How long do I have to return something?"))
                     <li><strong>4 · Put the chunks into the prompt.</strong> The retrieved chunks become
                       <code>{context}</code>. The question becomes <code>{question}</code>. One string goes to the LLM.
                     </li>
-                    <li><strong>5 · LLM answers from context.</strong> GPT-4o-mini replies: <em>"You can return items
+                    <li><strong>5 · LLM answers from context.</strong> GPT-5.4-mini replies: <em>"You can return items
                         within 30 days of purchase."</em> ✅ The answer came from the chunk, not from memory.</li>
                   </ol>
                 </div>
@@ -1993,7 +1993,7 @@ from dotenv import load_dotenv
 # ① load the API key and create the PDF assistant model
 load_dotenv()
 
-model = ChatOpenAI(model="gpt-4o-mini", temperature=0)
+model = ChatOpenAI(model="gpt-5.4-mini", temperature=0)
 
 # ② define the grounded answer prompt and source-citation format
 prompt = ChatPromptTemplate.from_template("""

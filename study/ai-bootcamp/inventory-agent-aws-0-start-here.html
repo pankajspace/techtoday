@@ -487,7 +487,7 @@ footer.foot { border-top: 1px solid var(--line); padding: 1.2rem; text-align: ce
 <h2 data-toc="What changed from Azure">If you have seen the Azure version</h2>
 <p>This guide is a port of an earlier Azure Container Apps deployment of the same app. The app logic is unchanged. What differs:</p>
 <ul>
-<li>The language model moved from Groq (Llama 3.3) to <strong>OpenAI</strong> (<code>gpt-4o-mini</code> by default, configurable).</li>
+<li>The language model moved from Groq (Llama 3.3) to <strong>OpenAI</strong> (<code>gpt-5.4-mini</code> by default, configurable).</li>
 <li>About ten Azure CLI commands, including a hand-written REST call to attach the disk, became <strong>one CloudFormation template</strong> deployed with one command.</li>
 <li>Images are pulled with an <strong>IAM role</strong> instead of a registry admin password.</li>
 <li>Two latent bugs were fixed: the disk now mounts at <code>/app/data</code> so it no longer hides <code>schema.sql</code>, and the health check no longer depends on <code>curl</code>, which the image does not contain.</li>

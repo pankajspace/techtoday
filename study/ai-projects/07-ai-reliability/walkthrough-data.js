@@ -79,7 +79,7 @@ window.PROJECT_WALKTHROUGH = {
                                 "Flask validates the request quota and loads the puzzle specification from <code>PROBLEMS['Spatial Navigation (Grid)']</code>.",
                             payload: `POST /api/cot-vs-direct HTTP/1.1
 { "problem_title": "Spatial Navigation (Grid)" }`,
-                            desc: "Service initializes <code>OpenAI()</code> with <code>gpt-4o-mini</code> at <code>temperature=0.3</code>.",
+                            desc: "Service initializes <code>OpenAI()</code> with <code>gpt-5.4-mini</code> at <code>temperature=0.3</code>.",
                         },
                         {
                             title: "Run Direct Strategy (Working Forbidden)",
@@ -274,7 +274,7 @@ window.PROJECT_WALKTHROUGH = {
             codeFile: "src/python/01_cot_vs_direct.py",
             code: `def run_cot_vs_direct_benchmark(problem_title: str = "Spatial Navigation (Grid)") -> dict:
     client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
-    model = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
+    model = os.getenv("OPENAI_MODEL", "gpt-5.4-mini")
     preset = PROBLEMS.get(problem_title, PROBLEMS["Spatial Navigation (Grid)"])
     q_text, accepted = preset["question"], preset["correct_answers"]
 
@@ -387,7 +387,7 @@ cleaned_b = text_b.replace("\`\`\`json", "").replace("\`\`\`", "").strip()`,
                             narrative:
                                 "Passing <code>response_format={\"type\": \"json_object\"}</code> masks invalid syntax tokens during logit sampling so the decoder is mathematically incapable of emitting non-JSON text or markdown fences.",
                             payload: `resp_c = client.chat.completions.create(
-  model="gpt-4o-mini",
+  model="gpt-5.4-mini",
   messages=[{"role": "user", "content": prompt_c}],
   response_format={"type": "json_object"}
 )
@@ -488,7 +488,7 @@ cleaned_b = text_b.replace("\`\`\`json", "").replace("\`\`\`", "").strip()`,
             codeFile: "src/python/02_variance_determinism.py",
             code: `def run_variance_determinism_benchmark(review_text: str) -> dict:
     client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
-    model = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
+    model = os.getenv("OPENAI_MODEL", "gpt-5.4-mini")
 
     # Strategy A: Unconstrained freeform prompt (high variance, fails json.loads)
     text_a = client.chat.completions.create(
@@ -787,7 +787,7 @@ correct_target = "service_fn_102" -> is_correct_routing = False`,
                             nodeStates: ["done", "tool", "idle", "idle", "idle"],
                             meta: "2 tool_calls: Tokyo & Paris",
                             narrative:
-                                "In both Scenario A and Scenario B, <code>gpt-4o-mini</code> emits two parallel <code>get_weather</code> tool calls: one for <code>Tokyo</code> and one for <code>Paris</code>.",
+                                "In both Scenario A and Scenario B, <code>gpt-5.4-mini</code> emits two parallel <code>get_weather</code> tool calls: one for <code>Tokyo</code> and one for <code>Paris</code>.",
                             payload: `"tool_calls": [
   { "id": "call_tok_01", "function": { "name": "get_weather", "arguments": "{\\"city\\": \\"Tokyo\\"}" } },
   { "id": "call_par_02", "function": { "name": "get_weather", "arguments": "{\\"city\\": \\"Paris\\"}" } }

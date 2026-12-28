@@ -687,7 +687,7 @@ print(result.output.model_dump_json(indent=2))   # validated JSON, not prose</co
     <div><b>5 + 1</b>specialist agents + an orchestrator</div>
     <div><b>8</b>tools, all plain Python on free Yahoo Finance data</div>
     <div><b>30–60 s</b>per stock, 15–25k tokens</div>
-    <div><b>$0.15–0.25</b>per analysis at gpt-4o prices</div>
+    <div><b>$0.15–0.40</b>per analysis at gpt-5.4 prices</div>
   </div>
   <div class="box skip"><span class="tag">⏭️ Already covered — we won't repeat</span>
     <p>Why multi-agent beats one giant agent, agents-as-tools vs handoffs, <code>@function_tool</code>, <code>Agent(...)</code> and <code>Runner.run(...)</code>. Here we spend the time on <strong>this project's code</strong> and the finance needed to read it.</p>
@@ -1533,7 +1533,7 @@ financial_data_agent = Agent(
     name="FinancialDataAgent",
     instructions=FINANCIAL_DATA_INSTRUCTIONS,
     tools=[get_income_statement, get_balance_sheet, get_cash_flow_statement, compute_key_ratios],
-    model="gpt-4o",
+    model="gpt-5.4",
 )</code></pre></div>
   <ol class="walk">
     <li><strong>The imports show the folder layout</strong>: agents live in <code>agents/</code>, tools in <code>tools/</code>. The agent file only <em>uses</em> tools; it never fetches data itself.</li>
@@ -1585,7 +1585,7 @@ news_sentiment_agent = Agent(
     name="NewsAndSentimentAgent",
     instructions=NEWS_SENTIMENT_INSTRUCTIONS,
     tools=[search_recent_news, analyze_sentiment],
-    model="gpt-4o",
+    model="gpt-5.4",
 )</code></pre></div>
   <ol class="walk">
     <li><strong>A tool chain through the LLM</strong>: step 2 says "call analyze_sentiment <em>with the JSON output from step 1</em>". The LLM copies tool 1's result into tool 2's argument — tools never talk directly.</li>
@@ -1636,7 +1636,7 @@ risk_agent = Agent(
     name="RiskAgent",
     instructions=RISK_INSTRUCTIONS,
     tools=[get_balance_sheet, compute_key_ratios, search_recent_news],
-    model="gpt-4o",
+    model="gpt-5.4",
 )</code></pre></div>
   <ol class="walk">
     <li><strong>Same data, different eyes.</strong> It borrows two tools from the FinancialDataAgent and one from the news agent. The data is identical; the job is to find what could go wrong. (And thanks to the cache, those calls cost nothing extra.)</li>
@@ -1707,7 +1707,7 @@ valuation_agent = Agent(
     name="ValuationAgent",
     instructions=VALUATION_INSTRUCTIONS,
     tools=[run_dcf_model, get_peer_multiples],
-    model="gpt-4o",
+    model="gpt-5.4",
 )</code></pre></div>
   <ol class="walk">
     <li><strong>The LLM picks the DCF inputs — but inside a fence.</strong> Baseline 8 / 9 / 3, and only listed triggers may change them. It must cite the number that triggered a change. Creativity where it helps, rules where it matters.</li>
@@ -1789,7 +1789,7 @@ report_writer_agent = Agent(
     name="ReportWriterAgent",
     instructions=REPORT_WRITER_INSTRUCTIONS,
     tools=[],                 # pure synthesis -- no external tools needed
-    model="gpt-4o",
+    model="gpt-5.4",
 )</code></pre></div>
   <ol class="walk">
     <li><strong>The rating is a lookup, not an opinion.</strong> Valuation row × risk column → one cell. Same inputs always give the same rating, and an auditor can check it in seconds.</li>
@@ -1902,7 +1902,7 @@ orchestrator = Agent(
             ),
         ),
     ],
-    model="gpt-4o",
+    model="gpt-5.4",
 )</code></pre></div>
   <ol class="walk">
     <li><code>.as_tool(tool_name=…, tool_description=…)</code> wraps a whole agent — its instructions, its tools, its model — into one function the orchestrator can call by name. To the orchestrator, <code>valuation_analysis(...)</code> looks no different from <code>run_dcf_model(...)</code>.</li>

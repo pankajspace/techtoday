@@ -644,7 +644,7 @@ concurrency:
 <div class="code"><pre>env:
   AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
   VERSION: ${{ vars.DEPLOY_VERSION || 'v1' }}
-  OPENAI_MODEL: ${{ vars.OPENAI_MODEL || 'gpt-4o-mini' }}</pre></div>
+  OPENAI_MODEL: ${{ vars.OPENAI_MODEL || 'gpt-5.4-mini' }}</pre></div>
 <p><code>||</code> means “if the repository variable is not set, use this default”. The same variable names as Part 2's variables block, now living in GitHub instead of your terminal.</p>
 
 <h3>The steps, mapped to Part 2</h3>
@@ -823,7 +823,7 @@ ROLE_ARN=$(aws cloudformation describe-stacks --region $REGION --stack-name gith
 <div class="code"><pre>gh variable set AWS_ROLE_ARN   --repo $GITHUB_REPO --body "$ROLE_ARN"
 gh variable set AWS_REGION     --repo $GITHUB_REPO --body "$REGION"
 gh variable set DEPLOY_VERSION --repo $GITHUB_REPO --body "v1"
-gh variable set OPENAI_MODEL   --repo $GITHUB_REPO --body "gpt-4o-mini"
+gh variable set OPENAI_MODEL   --repo $GITHUB_REPO --body "gpt-5.4-mini"
 printf %s "$(cat ~/.inventory-api-key)" | gh secret set API_KEY --repo $GITHUB_REPO
 printf %s "$OPENAI_API_KEY" | gh secret set OPENAI_API_KEY --repo $GITHUB_REPO
 gh variable list --repo $GITHUB_REPO; gh secret list --repo $GITHUB_REPO</pre></div>
@@ -840,7 +840,7 @@ gh variable list --repo $GITHUB_REPO; gh secret list --repo $GITHUB_REPO</pre></
 <tr><td><code>AWS_ROLE_ARN</code></td><td>variable</td><td>The role from piece C. <strong>Required.</strong></td></tr>
 <tr><td><code>AWS_REGION</code></td><td>variable</td><td>Where to deploy. Default <code>us-east-1</code>.</td></tr>
 <tr><td><code>DEPLOY_VERSION</code></td><td>variable</td><td>Which versioned stack the pipeline manages. Default <code>v1</code>. If your Part 2 stack <code>inventory-stack-v1</code> still exists, the pipeline simply updates it.</td></tr>
-<tr><td><code>OPENAI_MODEL</code></td><td>variable</td><td>Default <code>gpt-4o-mini</code>.</td></tr>
+<tr><td><code>OPENAI_MODEL</code></td><td>variable</td><td>Default <code>gpt-5.4-mini</code>.</td></tr>
 <tr><td><code>OPENAI_API_KEY</code></td><td>secret</td><td>Your OpenAI key. <strong>Required.</strong> Copied into SSM on every run.</td></tr>
 <tr><td><code>API_KEY</code></td><td>secret</td><td>The shared frontend/backend key, from <code>~/.inventory-api-key</code>. <strong>Required.</strong></td></tr>
 </tbody></table></div>

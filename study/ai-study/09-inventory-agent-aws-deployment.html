@@ -154,7 +154,7 @@
 <rect x="361.7" y="316.0" width="256.7" height="60.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
 <text x="368.7" y="334.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• lookup_inventory tool</text>
 <text x="368.7" y="351.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• calculate_reorder math</text>
-<text x="368.7" y="368.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• gpt-4o-mini (temp=0)</text>
+<text x="368.7" y="368.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• gpt-5.4-mini (temp=0)</text>
 <rect x="661.3" y="274.0" width="274.7" height="112.0" rx="8" fill="url(#grad-m09-d1-emerald)" stroke="#34d399" stroke-width="1.5" />
 <rect x="670.3" y="283.0" width="256.7" height="25" rx="4" fill="#059669" fill-opacity="0.28" stroke="#34d399" stroke-width="0.8" />
 <text x="798.7" y="300.0" fill="#6ee7b7" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">Encrypted AWS EFS</text>
@@ -424,7 +424,7 @@ $ curl -s -X POST http://localhost:8000/chat \
 <li><strong><code>temperature=0</code></strong>: Produces consistent, deterministic business recommendations rather than creative phrasing.</li>
 <li><strong><code>max_iterations=6</code></strong>: Hard cap on reasoning rounds to prevent infinite tool-calling loops and runaway token bills.</li>
 <li><strong><code>timeout=45</code> and <code>max_retries=2</code></strong>: Absorbs transient OpenAI hiccups without hanging requests indefinitely.</li>
-<li><strong>Model configurable via <code>OPENAI_MODEL</code></strong>: Defaults to <code>gpt-4o-mini</code> (cheapest reliable tool-calling model) and can be upgraded (e.g., to <code>gpt-4.1-mini</code>) via environment variable without touching code.</li>
+<li><strong>Model configurable via <code>OPENAI_MODEL</code></strong>: Defaults to <code>gpt-5.4-mini</code> (a small model with reliable tool calling) and can be upgraded (e.g., to <code>gpt-5.4</code>) via environment variable without touching code.</li>
 </ol>
 <h3 id="2-tool-calling-agent-reorder-math-guardrails-safety-choice-read-only-tools">Safety Choice: Read-Only Tools<a class="headerlink" href="#2-tool-calling-agent-reorder-math-guardrails-safety-choice-read-only-tools" title="Permanent link">#</a></h3>
 <p>Both tools only <strong>read</strong> data or compute numbers. Keeping an agent&#x27;s toolset read-only dramatically reduces the blast radius of prompt injection; any future write tool (such as <code>place_order</code>) would require human confirmation, authorization checks, and spend caps.</p>
@@ -477,9 +477,9 @@ Guidelines:
 
 TOOLS = [lookup_inventory, calculate_reorder]
 
-# OpenAI model used by the agent. gpt-4o-mini is the cheapest model with
-# reliable tool calling; set OPENAI_MODEL=gpt-4.1-mini for higher quality.
-OPENAI_MODEL = os.getenv(&quot;OPENAI_MODEL&quot;, &quot;gpt-4o-mini&quot;)
+# OpenAI model used by the agent. gpt-5.4-mini is a small model with
+# reliable tool calling; set OPENAI_MODEL=gpt-5.4 for higher quality.
+OPENAI_MODEL = os.getenv(&quot;OPENAI_MODEL&quot;, &quot;gpt-5.4-mini&quot;)
 
 
 def build_agent() -&gt; AgentExecutor:
@@ -950,7 +950,7 @@ Parameters:
 
   OpenAIModel:
     Type: String
-    Default: gpt-4o-mini
+    Default: gpt-5.4-mini
     Description: OpenAI chat model used by the agent (must support tool calling)
 
   # MinValue: 0 lets you scale Fargate tasks to zero to pause compute cost while keeping EFS data intact
@@ -1373,7 +1373,7 @@ $ aws cloudformation describe-stacks --stack-name inventory-github-oidc \
 #
 # Repository configuration (Settings -&gt; Secrets and variables -&gt; Actions):
 #   variables:  AWS_ROLE_ARN (required)  AWS_REGION (default us-east-1)
-#               DEPLOY_VERSION (default v1)  OPENAI_MODEL (default gpt-4o-mini)
+#               DEPLOY_VERSION (default v1)  OPENAI_MODEL (default gpt-5.4-mini)
 #   secrets:    OPENAI_API_KEY (required)  API_KEY (required)
 # =============================================================================
 name: Deploy to AWS
@@ -1403,7 +1403,7 @@ concurrency:
 env:
   AWS_REGION: ${{ vars.AWS_REGION || &#x27;us-east-1&#x27; }}
   VERSION: ${{ vars.DEPLOY_VERSION || &#x27;v1&#x27; }}
-  OPENAI_MODEL: ${{ vars.OPENAI_MODEL || &#x27;gpt-4o-mini&#x27; }}
+  OPENAI_MODEL: ${{ vars.OPENAI_MODEL || &#x27;gpt-5.4-mini&#x27; }}
 
 jobs:
   deploy:
@@ -1777,7 +1777,7 @@ frontend-1  | * Running on local URL:  http://0.0.0.0:7860
                                     <p class="mcq-q">For <code>SKU001</code> (<code>current_inventory=45</code>, <code>avg_demand=12.0</code> units/day, <code>lead_time=5</code> days, <code>safety_stock=20</code>), how does the deterministic <code>calculate_reorder</code> tool evaluate whether to reorder?</p>
                                     <div class="mcq-options" role="group" aria-label="Answer choices">
                                         <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">It computes <code>reorder_point = 12 * 5 + 20 = 80</code>; since <code>45 &lt;= 80</code>, it flags a reorder with recommended quantity <code>80 + (12 * 5) - 45 = 95</code> units.</span></button>
-                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">It asks <code>gpt-4o-mini</code> at <code>temperature=0</code> to estimate the reorder point and safety buffer directly from the SKU description.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">It asks <code>gpt-5.4-mini</code> at <code>temperature=0</code> to estimate the reorder point and safety buffer directly from the SKU description.</span></button>
                                         <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">It computes <code>reorder_point = 12 * 5 = 60</code> ignoring safety stock; since <code>45 &lt; 60</code>, it recommends ordering <code>15</code> units.</span></button>
                                         <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">It compares <code>current_inventory</code> against <code>safety_stock</code> (<code>45 &gt; 20</code>) and reports that no reorder is needed for another 2 days.</span></button>
                                     </div>

@@ -2242,27 +2242,27 @@ VIZ["star-unpacking"] = {
             });
             return [
                 mk(
-                    [{ text: "'model': 'gpt-4o-mini'" }, { text: "'temp': 0.7" }, { text: "'retries': 2" }],
+                    [{ text: "'model': 'gpt-5.4-mini'" }, { text: "'temp': 0.7" }, { text: "'retries': 2" }],
                     [{ text: "'temp': 0.0" }, { text: "'timeout': 30" }],
                     [],
                     "Start with two dicts: <code>defaults</code> and <code>overrides</code>. Neither original dict will be mutated."
                 ),
                 mk(
-                    [{ text: "'model': 'gpt-4o-mini'", cls: "is-act" }, { text: "'temp': 0.7", cls: "is-act" }, { text: "'retries': 2", cls: "is-act" }],
+                    [{ text: "'model': 'gpt-5.4-mini'", cls: "is-act" }, { text: "'temp': 0.7", cls: "is-act" }, { text: "'retries': 2", cls: "is-act" }],
                     [{ text: "'temp': 0.0" }, { text: "'timeout': 30" }],
-                    [{ text: "'model': 'gpt-4o-mini'", cls: "is-done" }, { text: "'temp': 0.7", cls: "is-cmp" }, { text: "'retries': 2", cls: "is-done" }],
+                    [{ text: "'model': 'gpt-5.4-mini'", cls: "is-done" }, { text: "'temp': 0.7", cls: "is-cmp" }, { text: "'retries': 2", cls: "is-done" }],
                     "<b>Step 1:</b> <code>**defaults</code> unpacks all key-value pairs from <code>defaults</code> into the new dict."
                 ),
                 mk(
-                    [{ text: "'model': 'gpt-4o-mini'", cls: "is-done" }, { text: "'temp': 0.7", cls: "is-out" }, { text: "'retries': 2", cls: "is-done" }],
+                    [{ text: "'model': 'gpt-5.4-mini'", cls: "is-done" }, { text: "'temp': 0.7", cls: "is-out" }, { text: "'retries': 2", cls: "is-done" }],
                     [{ text: "'temp': 0.0", cls: "is-act" }, { text: "'timeout': 30" }],
-                    [{ text: "'model': 'gpt-4o-mini'", cls: "is-done" }, { text: "'temp': 0.0 (overwritten!)", cls: "is-act" }, { text: "'retries': 2", cls: "is-done" }],
+                    [{ text: "'model': 'gpt-5.4-mini'", cls: "is-done" }, { text: "'temp': 0.0 (overwritten!)", cls: "is-act" }, { text: "'retries': 2", cls: "is-done" }],
                     "<b>Step 2:</b> <code>**overrides</code> unpacks next — matching key <code>'temp'</code> overwrites <code>0.7</code> with <code>0.0</code> (rightmost wins!)."
                 ),
                 mk(
-                    [{ text: "'model': 'gpt-4o-mini'", cls: "is-done" }, { text: "'temp': 0.7", cls: "is-ghost" }, { text: "'retries': 2", cls: "is-done" }],
+                    [{ text: "'model': 'gpt-5.4-mini'", cls: "is-done" }, { text: "'temp': 0.7", cls: "is-ghost" }, { text: "'retries': 2", cls: "is-done" }],
                     [{ text: "'temp': 0.0", cls: "is-done" }, { text: "'timeout': 30", cls: "is-act" }],
-                    [{ text: "'model': 'gpt-4o-mini'", cls: "is-done" }, { text: "'temp': 0.0", cls: "is-done" }, { text: "'retries': 2", cls: "is-done" }, { text: "'timeout': 30", cls: "is-done" }],
+                    [{ text: "'model': 'gpt-5.4-mini'", cls: "is-done" }, { text: "'temp': 0.0", cls: "is-done" }, { text: "'retries': 2", cls: "is-done" }, { text: "'timeout': 30", cls: "is-done" }],
                     "<b>Conclusion.</b> <code>{**defaults, **overrides}</code> (or <code>defaults | overrides</code> in Python 3.9+) merges dicts cleanly with rightmost keys winning and originals untouched."
                 ),
             ];
