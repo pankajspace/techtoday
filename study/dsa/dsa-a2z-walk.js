@@ -2,7 +2,7 @@
    TechToday - DSA A2Z Course Code Walkthroughs
    Plays recorded runs of the published solutions: the current line on one
    side, the live data on the other. The recordings live in dsa-a2z-steps/ (or in
-   the folder named by <body data-walk-steps>) and are loaded when a walkthrough is opened for the first time.
+   the folder named by <body data-walk-steps> or data-steps) and are loaded when a walkthrough is opened for the first time.
    Loaded before dsa-study.js, which supplies the render helpers.
    ========================================================================== */
 
@@ -170,12 +170,18 @@ window.DSA_VIZ_PLUGINS.push((api) => {
     const plain = (v) => v === null || typeof v !== "object";
     const key = (v) => JSON.stringify(v);
     const eq = (a, b) => key(a) === key(b);
+    /* nodes that keep their two children in one array: red-black trees, binary tries */
+    const pair = (f) => Array.isArray(f.child) && f.child.length === 2;
+    const side = (f, k) => (pair(f) ? f.child[k] : k ? f.right : f.left)?.R;
     const objText = (v, h) => {
         const o = h[v.R];
         if (!o) return "object";
         const f = o[1];
         if ("val" in f) return text(f.val, h, 1);
         if ("key" in f) return f.key === null ? "dummy" : text(f.key, h, 1);
+        if (o[0].endsWith("Node") && "value" in f) return f.value === null ? "dummy" : f.value === "-∞" ? "head" : text(f.value, h, 1);
+        if ("start" in f && "end" in f) return `${f.start}-${f.end}`;
+        if ("count" in f && pair(f)) return String(f.count);
         return o[0];
     };
     function text(v, h, d = 0) {
@@ -242,8 +248,8 @@ window.DSA_VIZ_PLUGINS.push((api) => {
     };
     /* binary trees: every root that is not a child of another node */
     const drawTrees = (h, names) => {
-        const all = Object.keys(h).filter((i) => "left" in h[i][1]);
-        const kid = new Set(all.flatMap((i) => [h[i][1].left?.R, h[i][1].right?.R]).filter(Boolean).map(String));
+        const all = Object.keys(h).filter((i) => "left" in h[i][1] || pair(h[i][1]));
+        const kid = new Set(all.flatMap((i) => [side(h[i][1], 0), side(h[i][1], 1)]).filter(Boolean).map(String));
         const roots = all.filter((i) => !kid.has(i));
         return (roots.length ? roots : all.slice(0, 1)).slice(0, 3).map((r) => {
             const seen = new Set();
@@ -253,22 +259,47 @@ window.DSA_VIZ_PLUGINS.push((api) => {
                 if (!i || !h[i] || seen.has(i) || d > 5) return;
                 seen.add(i);
                 deep = Math.max(deep, d);
-                arr[at] = cut(objText({ R: i }, h), 4);
-                if (names[i]) { marks[at] = "a"; subs[at] = cut(names[i].join(","), 12); }
-                fill(h[i][1].left?.R, 2 * at + 1, d + 1);
-                fill(h[i][1].right?.R, 2 * at + 2, d + 1);
+                const f = h[i][1];
+                const extra = "red" in f ? (f.red ? "red" : "black") : "maxEnd" in f || "max_end" in f ? `max ${f.maxEnd ?? f.max_end}` : "";
+                arr[at] = cut(objText({ R: i }, h), "start" in f ? 5 : 4);
+                if (f.red) marks[at] = "o";
+                if (extra) subs[at] = extra;
+                if (names[i]) { marks[at] = "a"; subs[at] = cut((extra ? [extra] : []).concat(names[i]).join(","), 16); }
+                fill(side(f, 0), 2 * at + 1, d + 1);
+                fill(side(f, 1), 2 * at + 2, d + 1);
             };
             fill(Number(r), 0, 0);
             return K.tree(Array.from(arr, (x) => x ?? null), marks, subs, deep > 3 ? 640 : 460);
         }).join("");
     };
+    /* skip list: one row per level, the highest on top */
+    const drawLevels = (h, names) => {
+        const all = Object.keys(h).filter((i) => Array.isArray(h[i][1].next));
+        const into = new Set(all.flatMap((i) => h[i][1].next.map((x) => x?.R)).filter(Boolean));
+        const free = all.filter((i) => !into.has(Number(i))).sort((a, b) => (objText({ R: b }, h) === "head") - (objText({ R: a }, h) === "head"));
+        return free.slice(0, 2).map((first) => {
+            const line = [];
+            for (let i = Number(first); i && h[i] && line.length < 14; i = h[i][1].next[0]?.R) line.push(i);
+            const top = Math.max(...line.map((i) => h[i][1].next.length));
+            const rows = [], marks = {};
+            for (let level = top - 1; level >= 0; level -= 1) {
+                line.forEach((i, c) => { if (names[i] && level < h[i][1].next.length) marks[`${top - 1 - level},${c}`] = "a"; });
+                rows.push(line.map((i) => (level < h[i][1].next.length ? cut(objText({ R: i }, h), 5) : "")));
+            }
+            return K.grid(rows, marks, [rows.map((_, r) => `L${top - 1 - r}`), line.map((i) => (names[i] ? cut(names[i].join(","), 9) : ""))]);
+        }).join("");
+    };
     /* nodes with a children map or list: tries, B-trees, folders */
     const drawKids = (h, names) => {
-        const all = Object.keys(h).filter((i) => "children" in h[i][1]);
-        const kids = (i) => { const c = h[i][1].children; return c?.M ? c.M.map(([k, v]) => [k, v?.R]) : (c || []).map((v) => [null, v?.R]); };
+        const all = Object.keys(h).filter((i) => "children" in h[i][1] || "edges" in h[i][1]);
+        const kids = (i) => {
+            const c = h[i][1].children;
+            // radix tree: the edge carries a piece of text
+            if (h[i][1].edges?.M) return h[i][1].edges.M.map(([, e]) => (Array.isArray(e) ? [e[0], e[1]?.R] : [h[e.R]?.[1].text, h[e.R]?.[1].node?.R]));
+            return c?.M ? c.M.map(([k, v]) => [k, v?.R]) : (c || []).map((v) => [null, v?.R]); };
         const sub = new Set(all.flatMap((i) => kids(i).map((x) => String(x[1]))));
-        const mk = (i, t, d) => { const f = h[i][1]; return { t: t ?? (f.keys ? f.keys.join(" ") : "·"), s: names[i] ? "a" : f.end ? "d" : "", sub: names[i] ? cut(names[i].join(","), 10) : f.passing ? String(f.passing) : "", c: d > 7 ? [] : kids(i).filter((x) => h[x[1]]).map(([k, c]) => mk(c, k, d + 1)) }; };
-        return all.filter((i) => !sub.has(i)).slice(0, 2).map((i) => K.ntree(mk(i, null, 0), 420, 54, h[i][1].keys ? 22 : 15)).join("");
+        const mk = (i, t, d) => { const f = h[i][1]; return { t: t ?? (f.keys ? f.keys.join(" ") : h[i][0].endsWith("Node") && typeof f.value === "string" ? cut(f.value, 7) : "·"), s: names[i] ? "a" : f.end || f.isWord || f.is_word ? "d" : "", sub: names[i] ? cut(names[i].join(","), 10) : f.passing ? String(f.passing) : "", c: d > 7 ? [] : kids(i).filter((x) => h[x[1]]).map(([k, c]) => mk(c, k, d + 1)) }; };
+        return all.filter((i) => !sub.has(i)).slice(0, 2).map((i) => K.ntree(mk(i, null, 0), h[i][1].keys ? 460 : 420, h[i][1].keys ? 74 : 54, h[i][1].keys ? 26 : "value" in h[i][1] ? 22 : h[i][1].edges ? 19 : 15)).join("");
     };
     /* adjacency structures become a picture of the graph */
     const GRAPH = /^(graph|neighbours|after|adj|left)$/;
@@ -279,7 +310,7 @@ window.DSA_VIZ_PLUGINS.push((api) => {
         const ids = new Set(G.map((x) => x[0]));
         const E = [];
         for (const [u, x] of G) {
-            const out = x?.M ? x.M.map(([k, w]) => [k, w]) : Array.isArray(x) ? (name === "left" ? x.map((w, i) => [i, w]).filter((p) => p[1]) : x.map((y) => (Array.isArray(y) ? [y[0], y[1]] : [y]))) : null;
+            const out = x?.S ? x.S.map((y) => [y]) : x?.M ? x.M.map(([k, w]) => (w === true ? [k] : [k, w])) : Array.isArray(x) ? (name === "left" ? x.map((w, i) => [i, w]).filter((p) => p[1]) : x.map((y) => (Array.isArray(y) ? [y[0], y[1]] : [y]))) : null;
             if (!out) return null;
             for (const [t, w] of out) { if (!plain(t) || !ids.has(String(t)) || String(t) === u) return null; E.push([u, String(t), w]); }
         }
@@ -324,11 +355,12 @@ window.DSA_VIZ_PLUGINS.push((api) => {
         const names = {};
         for (const [k, x] of Object.entries(v)) if (x && x.R) (names[x.R] ??= []).push(k.replace(/^(self|this)\./, ""));
         const fields = (x) => h[x.R]?.[1] || {};
-        const kinds = { next: false, left: false, children: false };
-        Object.values(h).forEach((o) => { for (const k of Object.keys(kinds)) if (k in o[1]) kinds[k] = true; });
-        if (kinds.left) out.push(drawTrees(h, names));
+        const kinds = { next: false, left: false, children: false, edges: false };
+        Object.values(h).forEach((o) => { for (const k of Object.keys(kinds)) if (k in o[1]) kinds[k] = true; if (pair(o[1])) kinds.left = true; if (Array.isArray(o[1].next)) kinds.levels = true; });
+        if (kinds.levels) out.push(drawLevels(h, names));
+        else if (kinds.left) out.push(drawTrees(h, names));
         else if (kinds.next) out.push(drawLists(h, names));
-        if (kinds.children) out.push(drawKids(h, names));
+        if (kinds.children || kinds.edges) out.push(drawKids(h, names));
         const show = (name, x, o, label = name) => {
             const base = name.replace(/^(self|this)\./, "");
             if (x === null || typeof x === "number" || typeof x === "boolean") { small.push([label, x === null ? "null" : String(x), o !== undefined && !eq(x, o)]); return; }
@@ -344,6 +376,11 @@ window.DSA_VIZ_PLUGINS.push((api) => {
             if (g) { out.push(drawGraph(g, v, h)); return; }
             if (Array.isArray(x)) {
                 if (!x.length) { out.push(K.row(esc(label), K.chips([]))); return; }
+                // sparse table: one row of cells per level
+                if (base === "levels" && x.every((r) => Array.isArray(r) && r.length <= 12 && r.every(plain))) {
+                    x.forEach((r, i) => out.push(K.row(esc(`${label}[${i}]`), K.cells(r, diff(r, o?.[i])))));
+                    return;
+                }
                 if (rect(x) && x.length <= 12 && x[0].length <= 14 && (rec.g[name] || (x.length > 2 && x[0].length > 3))) {
                     const m = {};
                     if (rect(o)) x.forEach((r, i) => Array.from(r).forEach((c, j) => { if (!eq(c, Array.from(o[i] || [])[j])) m[`${i},${j}`] = "d"; }));
@@ -365,7 +402,7 @@ window.DSA_VIZ_PLUGINS.push((api) => {
             if (x.M) { const was = new Map((o?.M || []).map(([a, b]) => [key(a), b])); out.push(K.row(esc(label), K.chips(x.M.map(([a, b]) => `${cut(text(a, h, 1), 12)}: ${cut(text(b, h, 1), 24)}`), Object.fromEntries(x.M.map(([a, b], i) => [i, o?.M && !eq(was.get(key(a)), b) ? "d" : ""]))))); return; }
             if (x.R) {
                 const f = fields(x);
-                if ("next" in f || "left" in f || "children" in f) return;
+                if ("next" in f || "left" in f || "children" in f || "edges" in f || pair(f)) return;
                 const p = prev?.h[x.R]?.[1] || {};
                 Object.entries(f).forEach(([a, b]) => { if (b && !b.X) show(a, b, p[a], `${label}.${a}`); else if (b === null || typeof b !== "object") show(a, b, p[a], `${label}.${a}`); });
             }
@@ -386,10 +423,10 @@ window.DSA_VIZ_PLUGINS.push((api) => {
     });
 
     const loading = {};
-    const load = (topic) => (loading[topic] ??= new Promise((res, rej) => {
+    const load = (topic, folder) => (loading[topic] ??= new Promise((res, rej) => {
         if (window.A2Z_STEPS?.[topic]) return res(window.A2Z_STEPS[topic]);
         const s = document.createElement("script");
-        s.src = `${document.body.dataset.walkSteps || "dsa-a2z-steps"}/${String(topic).padStart(2, "0")}.js${document.body.dataset.walkVersion ? `?v=${document.body.dataset.walkVersion}` : ""}`;
+        s.src = `${folder || document.body.dataset.walkSteps || "dsa-a2z-steps"}/${String(topic).padStart(2, "0")}.js${document.body.dataset.walkVersion ? `?v=${document.body.dataset.walkVersion}` : ""}`;
         s.onload = () => res(window.A2Z_STEPS[topic]);
         s.onerror = () => { delete loading[topic]; rej(new Error("not loaded")); };
         document.head.append(s);
@@ -501,7 +538,7 @@ window.DSA_VIZ_PLUGINS.push((api) => {
             group(Object.keys(NAMES).filter((l) => runs[l]).map((l) => [NAMES[l], l]), lang, "Language", (l) => { lang = l; store.set(l); open(cur); });
             draw();
         };
-        const start = () => load(topic).then((d) => {
+        const start = () => load(topic, root.dataset.steps).then((d) => {
             data = d;
             const runs = data[id];
             const many = runs.length > 1;

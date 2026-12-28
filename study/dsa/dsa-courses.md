@@ -37,7 +37,7 @@ Fast-track Scaler DSA curriculum covering 56 topics across 5 units: time complex
 
 ### Data Structures Course
 
-How every data structure works inside and how to build it: 22 topics and 127 implementation questions — arrays, bitsets, strings, linked lists, skip lists, stacks, queues, hash maps, Bloom filters, binary, AVL and red-black trees, B-trees, heaps, tries, graphs, union-find, Fenwick, segment and interval trees, and sparse tables, in JavaScript and Python.
+How every data structure works inside and how to build it: 22 topics and 130 implementation questions — arrays, bitsets, strings, linked lists, skip lists, stacks, queues, hash maps, Bloom filters, binary, AVL and red-black trees, B-trees, heaps, tries, graphs, union-find, Fenwick, segment and interval trees, and sparse tables, in JavaScript and Python.
 
 [Start learning →](data-structures-course.html)
 

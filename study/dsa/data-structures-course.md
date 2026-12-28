@@ -1,7 +1,7 @@
 <!--
 Source: data-structures-course.html
 Title: Data Structures Course | TechToday
-Description: How every core data structure works inside and how to build it: arrays, strings, linked lists, stacks, queues, hash maps, trees, AVL trees, heaps, tries, graphs, union-find, Fenwick and segment trees, and structures built from other structures. 127 implementation questions in JavaScript and Python.
+Description: How every core data structure works inside and how to build it: arrays, strings, linked lists, skip lists, stacks, queues, hash maps, Bloom filters, AVL and red-black trees, B-trees, heaps, tries, graphs, union-find, Fenwick, segment and interval trees. 130 implementation questions in JavaScript and Python.
 Theme-color: #0b0d10
 Stylesheets: dsa-study.css, ../../site-header.css
 Scripts: dsa-a2z-walk.js, dsa-my-viz.js, dsa-my-advanced-viz.js, dsa-my-diagrams.js, dsa-108-diagrams.js, dsa-study.js
@@ -17,7 +17,7 @@ Navigation: [TechToday](../../index.html) · [← DSA Courses](dsa-courses.html)
 
 # Data Structures
 
-This course shows how data structures work inside and how to build them: how each one stores its values, what each operation costs, and how to implement, change and check it. It has 22 topics and 127 questions, all about the structures themselves. Problems that only *use* a structure are in the other courses, such as the [DSA My All Course](dsa-my-advanced-course.md) and the [DSA 108 Course](dsa-108-course.md).
+This course shows how data structures work inside and how to build them: how each one stores its values, what each operation costs, and how to implement, change and check it. It has 22 topics and 130 questions, all about the structures themselves. Problems that only *use* a structure are in the other courses, such as the [DSA My All Course](dsa-my-advanced-course.md) and the [DSA 108 Course](dsa-108-course.md).
 
 <a id="table-of-contents"></a>
 
@@ -216,6 +216,8 @@ print(numbers)  # 10 15 20 30
 print(numbers.remove_at(0), numbers)  # 10 15 20 30
 ```
 
+> **Interactive animation:** `code n1-run`
+
 <a id="1-arrays-q2"></a>
 
 #### Q2. Bitset From Scratch
@@ -322,6 +324,8 @@ for i in [32, 50]:
 seats.union(more)
 print(seats.count(), len(seats.words))  # 5 4
 ```
+
+> **Interactive animation:** `code n18-run`
 
 ### Operations and Transformations
 
@@ -1116,6 +1120,8 @@ product = a.multiply(t)
 print(product.get(0, 0), product.get(999, 999), product.stored())  # 25 9 2
 ```
 
+> **Interactive animation:** `code n19-run`
+
 ### Operations and Transformations
 
 <a id="2-2d-arrays-matrices-op1"></a>
@@ -1520,6 +1526,8 @@ builder.delete_last(4).append("s")
 print(builder.to_string())  # Cats
 print(builder.reverse().to_string())  # staC
 ```
+
+> **Interactive animation:** `code n20-run`
 
 <a id="3-strings-q2"></a>
 
@@ -6922,6 +6930,8 @@ print(numbers)  # 4 <-> 2 <-> 1
 print(numbers.remove_first(), numbers.remove_last(), numbers.size)  # 4 1 1
 ```
 
+> **Interactive animation:** `code n2-run`
+
 <a id="5-doubly-and-circular-linked-lists-q2"></a>
 
 #### Q2. Circular Linked List Class
@@ -7058,6 +7068,8 @@ ring.rotate()
 print(*ring.to_list())  # B C A
 print(ring.remove_first(), *ring.to_list())  # B C A
 ```
+
+> **Interactive animation:** `code n3-run`
 
 ### Operations and Transformations
 
@@ -7470,6 +7482,8 @@ print(numbers.has(40), numbers.has(45), numbers.insert(20))  # True False False
 print(numbers.delete(30), numbers.delete(30))  # True False
 print(*numbers.range(15, 45))  # 20 40
 ```
+
+> **Interactive animation:** `code n21-run`
 
 ---
 
@@ -8123,6 +8137,8 @@ print(*stack.items)  # 9 6
 print(stack.pop(), stack.peek())  # 6 9
 ```
 
+> **Interactive animation:** `code n34-run`
+
 ### Operations and Transformations
 
 <a id="7-stacks-op1"></a>
@@ -8673,6 +8689,8 @@ print(*queue.cells, "front", queue.front)  # 4 2 3 front 1
 print(queue.dequeue(), queue.dequeue(), queue.dequeue(), queue.dequeue())  # 2 3 4 None
 ```
 
+> **Interactive animation:** `code n5-run`
+
 <a id="8-queues-and-deques-q3"></a>
 
 #### Q3. Double-Ended Queue (Deque) Implementation
@@ -9046,6 +9064,8 @@ queue.dequeue()  # 9 leaves
 print(queue.max())  # 5
 print(*window_maximums([1, 3, 2, 0, 5, 4], 3))  # 3 3 5 5
 ```
+
+> **Interactive animation:** `code n22-run`
 
 ---
 
@@ -10211,6 +10231,8 @@ numbers.set(9, "NINE")
 print(numbers.get(9), numbers.size)  # NINE 1
 ```
 
+> **Interactive animation:** `code n7-run`
+
 <a id="9-hash-maps-and-sets-q3"></a>
 
 #### Q3. Hash Set From Scratch
@@ -10318,6 +10340,8 @@ print(names.size, len(names.buckets))  # 4 8
 print(names.delete("bee"), names.has("bee"), names.has("cat"))  # True False True
 ```
 
+> **Interactive animation:** `code n6-run`
+
 <a id="9-hash-maps-and-sets-q4"></a>
 
 #### Q4. Multiset (Counter)
@@ -10420,6 +10444,8 @@ common = letters.intersection(Multiset("cabana"))
 print(common.count("a"), common.count("n"), common.size)  # 3 1 4
 ```
 
+> **Interactive animation:** `code n23-run`
+
 <a id="9-hash-maps-and-sets-q5"></a>
 
 #### Q5. Bloom Filter
@@ -10508,6 +10534,8 @@ print(seen.may_contain("guest"))  # False
 wrong = sum(seen.may_contain("other" + str(i)) for i in range(1000))
 print(str(wrong) + " wrong answers in 1000 questions")  # 7 wrong answers in 1000 questions
 ```
+
+> **Interactive animation:** `code n24-run`
 
 <a id="9-hash-maps-and-sets-q6"></a>
 
@@ -11252,6 +11280,8 @@ print(tree.height(), tree.has(5), tree.has(9))  # 3 True False
 tree.delete(2)
 print(" | ".join(" ".join(map(str, level)) for level in tree.levels()))  # 1 | 6 3 | 4 5
 ```
+
+> **Interactive animation:** `code n25-run`
 
 <a id="10-binary-trees-q2"></a>
 
@@ -12065,6 +12095,8 @@ print(*disk.preorder())  # home photos 2025 2026 summer music
 print(disk.height(), disk.add("videos", "new"))  # 4 False
 print(disk.remove("2026"), *disk.preorder())  # True home photos 2025 music
 ```
+
+> **Interactive animation:** `code n26-run`
 
 ### Operations and Transformations
 
@@ -15983,6 +16015,8 @@ for value in [30, 10, 20]:  # left-right case
 print(root.value, root.left.value, root.right.value)  # 20 10 30
 ```
 
+> **Interactive animation:** `code n8-run`
+
 <a id="11-binary-search-trees-q8"></a>
 
 #### Q8. Red-Black Tree
@@ -16188,6 +16222,8 @@ for value in [30, 10, 20]:
     bend.insert(value)
 print(bend.root.value, bend.root.red, bend.root.child[0].red)  # 20 False True
 ```
+
+> **Interactive animation:** `code n27-run`
 
 ### Operations and Transformations
 
@@ -17196,6 +17232,511 @@ print(in_order(root))  # [1, 2, 3, 4]
 
 > **Interactive animation:** `my-t43-q06`
 
+<a id="11-binary-search-trees-op5"></a>
+
+#### Q5. Delete From an AVL Tree
+
+Remove a value from an AVL tree so that the two sides of every node still differ by at most 1 in height.
+
+**How it works**
+
+1. Delete as in every binary search tree: a node with at most one child is replaced by that child. A node with two children takes the next larger value, which is then deleted on the right.
+2. On the way back to the root, correct the height of each node and rotate if needed. This is the same `rebalance` as after an insertion.
+3. **The difference**: after an insertion, one repair is enough. After a deletion, a subtree can get lower, so the nodes above may need a repair too.
+4. If the higher child is itself balanced (balance 0), one single rotation is right. This case never happens after an insertion.
+
+<a id="11-binary-search-trees-op5-delete-as-usual-then-rebalance-on-the-way-up"></a>
+
+##### 1. Delete as Usual, Then Rebalance on the Way Up **T(log N) per delete, S(log N)**
+
+```javascript
+class Node {
+    constructor(value) {
+        this.value = value;
+        this.left = null;
+        this.right = null;
+        this.height = 1;
+    }
+}
+
+const height = (node) => (node ? node.height : 0);
+const balance = (node) => height(node.left) - height(node.right);
+const update = (node) => {
+    node.height = 1 + Math.max(height(node.left), height(node.right));
+};
+
+function rotateRight(node) {
+    const top = node.left;
+    node.left = top.right; // these values lie between top and node
+    top.right = node;
+    update(node); // the lower node first
+    update(top);
+    return top;
+}
+
+function rotateLeft(node) {
+    const top = node.right;
+    node.right = top.left;
+    top.left = node;
+    update(node);
+    update(top);
+    return top;
+}
+
+// corrects the height and rotates if one side is too high
+function rebalance(node) {
+    update(node);
+    if (balance(node) > 1) {
+        if (balance(node.left) < 0) node.left = rotateLeft(node.left); // left-right
+        return rotateRight(node);
+    }
+    if (balance(node) < -1) {
+        if (balance(node.right) > 0) node.right = rotateRight(node.right); // right-left
+        return rotateLeft(node);
+    }
+    return node;
+}
+
+function insert(node, value) {
+    if (!node) return new Node(value);
+    if (value < node.value) node.left = insert(node.left, value);
+    else if (value > node.value) node.right = insert(node.right, value);
+    else return node; // no duplicates
+    return rebalance(node);
+}
+
+function remove(node, value) {
+    if (!node) return null;
+    if (value < node.value) node.left = remove(node.left, value);
+    else if (value > node.value) node.right = remove(node.right, value);
+    else if (!node.left || !node.right) return node.left ?? node.right; // at most one child
+    else {
+        let next = node.right; // the next larger value
+        while (next.left) next = next.left;
+        node.value = next.value;
+        node.right = remove(node.right, next.value);
+    }
+    return rebalance(node);
+}
+
+const inorder = (node) => (node ? [...inorder(node.left), node.value, ...inorder(node.right)] : []);
+
+let root = null;
+for (const value of [50, 30, 70, 20, 40, 60, 80, 10]) root = insert(root, value);
+root = remove(root, 60); // a leaf
+root = remove(root, 80); // now the left side is too high
+console.log(root.value, root.height, inorder(root).join(" "));  // 30 3 10 20 30 40 50 70
+root = remove(root, 30); // the root has two children
+console.log(root.value, root.height, inorder(root).join(" "));  // 40 3 10 20 40 50 70
+```
+
+```python
+class Node:
+    def __init__(self, value):
+        self.value = value
+        self.left = None
+        self.right = None
+        self.height = 1
+
+def height(node):
+    return node.height if node else 0
+
+def balance(node):
+    return height(node.left) - height(node.right)
+
+def update(node):
+    node.height = 1 + max(height(node.left), height(node.right))
+
+def rotate_right(node):
+    top = node.left
+    node.left = top.right  # these values lie between top and node
+    top.right = node
+    update(node)  # the lower node first
+    update(top)
+    return top
+
+def rotate_left(node):
+    top = node.right
+    node.right = top.left
+    top.left = node
+    update(node)
+    update(top)
+    return top
+
+# corrects the height and rotates if one side is too high
+def rebalance(node):
+    update(node)
+    if balance(node) > 1:
+        if balance(node.left) < 0:
+            node.left = rotate_left(node.left)  # left-right
+        return rotate_right(node)
+    if balance(node) < -1:
+        if balance(node.right) > 0:
+            node.right = rotate_right(node.right)  # right-left
+        return rotate_left(node)
+    return node
+
+def insert(node, value):
+    if node is None:
+        return Node(value)
+    if value < node.value:
+        node.left = insert(node.left, value)
+    elif value > node.value:
+        node.right = insert(node.right, value)
+    else:
+        return node  # no duplicates
+    return rebalance(node)
+
+def remove(node, value):
+    if node is None:
+        return None
+    if value < node.value:
+        node.left = remove(node.left, value)
+    elif value > node.value:
+        node.right = remove(node.right, value)
+    elif node.left is None or node.right is None:
+        return node.left or node.right  # at most one child
+    else:
+        following = node.right  # the next larger value
+        while following.left:
+            following = following.left
+        node.value = following.value
+        node.right = remove(node.right, following.value)
+    return rebalance(node)
+
+def inorder(node):
+    return inorder(node.left) + [node.value] + inorder(node.right) if node else []
+
+root = None
+for value in [50, 30, 70, 20, 40, 60, 80, 10]:
+    root = insert(root, value)
+root = remove(root, 60)  # a leaf
+root = remove(root, 80)  # now the left side is too high
+print(root.value, root.height, *inorder(root))  # 30 3 10 20 30 40 50 70
+root = remove(root, 30)  # the root has two children
+print(root.value, root.height, *inorder(root))  # 40 3 10 20 40 50 70
+```
+
+> **Interactive animation:** `code n37-run`
+
+<a id="11-binary-search-trees-op6"></a>
+
+#### Q6. Delete From a Red-Black Tree
+
+Remove a value from a red-black tree so that all colour rules stay true.
+
+**How it works**
+
+1. **Two children**: copy the next larger value into the node, then delete that one instead. It has at most one child.
+2. **One child**: the child is always red and has no children. Copy its value and drop it. No rule is broken.
+3. **A red leaf**: just remove it. **A black leaf** is the hard case, because its path loses a black node.
+4. **Case 1, the sibling is red**: rotate, so that the sibling becomes black. Then go on with one of the other cases.
+5. **Case 2, the sibling has no red child**: make the sibling red. Now both sides miss one black node. A red parent turns black and repairs it, otherwise the problem moves up.
+6. **Case 3, only the inner child of the sibling is red**: rotate it to the outside.
+7. **Case 4, the outer child is red**: rotate the parent and hand over the colours. Done.
+
+<a id="11-binary-search-trees-op6-four-cases-around-the-sibling"></a>
+
+##### 1. Four Cases Around the Sibling **T(log N) per delete, S(N)**
+
+```javascript
+class Node {
+    constructor(value, parent) {
+        this.value = value;
+        this.parent = parent;
+        this.child = [null, null]; // 0 = left, 1 = right
+        this.red = true;
+    }
+}
+
+class RedBlackTree {
+    constructor() {
+        this.root = null;
+    }
+    has(value) {
+        let node = this.root;
+        while (node && node.value !== value) node = node.child[value < node.value ? 0 : 1];
+        return node !== null;
+    }
+    insert(value) {
+        let parent = null, node = this.root, side = 0;
+        while (node) {
+            if (value === node.value) return false; // no duplicates
+            parent = node;
+            side = value < node.value ? 0 : 1;
+            node = node.child[side];
+        }
+        const added = new Node(value, parent);
+        if (parent) parent.child[side] = added;
+        else this.root = added;
+        this.repair(added);
+        return true;
+    }
+    repair(node) {
+        while (node.parent?.red) {
+            let parent = node.parent;
+            const grand = parent.parent; // exists, because a red node is never the root
+            const side = parent === grand.child[0] ? 0 : 1;
+            const uncle = grand.child[1 - side];
+            if (uncle?.red) {
+                parent.red = uncle.red = false;
+                grand.red = true;
+                node = grand; // the problem may have moved up
+                continue;
+            }
+            if (node === parent.child[1 - side]) { // a bend: make it straight
+                this.rotate(parent, side);
+                parent = node;
+            }
+            parent.red = false;
+            grand.red = true;
+            this.rotate(grand, 1 - side);
+            break;
+        }
+        this.root.red = false;
+    }
+    delete(value) {
+        let node = this.root;
+        while (node && node.value !== value) node = node.child[value < node.value ? 0 : 1];
+        if (!node) return false;
+        if (node.child[0] && node.child[1]) { // two children: take the next larger value
+            let next = node.child[1];
+            while (next.child[0]) next = next.child[0];
+            node.value = next.value;
+            node = next; // this node has at most one child
+        }
+        const child = node.child[0] ?? node.child[1];
+        if (child) { // it is always red and has no children
+            node.value = child.value;
+            node.child = [null, null];
+            return true;
+        }
+        if (!node.red) this.replaceBlack(node); // its paths would lose a black node
+        if (!node.parent) this.root = null;
+        else node.parent.child[node === node.parent.child[0] ? 0 : 1] = null;
+        return true;
+    }
+    // the paths through node need one more black node
+    replaceBlack(node) {
+        while (node !== this.root) {
+            const parent = node.parent;
+            const side = node === parent.child[0] ? 0 : 1;
+            let sibling = parent.child[1 - side];
+            if (sibling.red) { // case 1: get a black sibling
+                sibling.red = false;
+                parent.red = true;
+                this.rotate(parent, side);
+                sibling = parent.child[1 - side];
+            }
+            const near = sibling.child[side], far = sibling.child[1 - side];
+            if (!near?.red && !far?.red) { // case 2: the sibling gives up its black
+                sibling.red = true;
+                if (parent.red) {
+                    parent.red = false;
+                    return;
+                }
+                node = parent; // the problem moves up
+                continue;
+            }
+            if (!far?.red) { // case 3: move the red child to the outside
+                near.red = false;
+                sibling.red = true;
+                this.rotate(sibling, 1 - side);
+                sibling = near;
+            }
+            sibling.red = parent.red; // case 4: one rotation solves it
+            parent.red = false;
+            sibling.child[1 - side].red = false;
+            this.rotate(parent, side);
+            return;
+        }
+    }
+    // node moves down to the given side, its other child takes its place
+    rotate(node, side) {
+        const top = node.child[1 - side];
+        node.child[1 - side] = top.child[side];
+        if (top.child[side]) top.child[side].parent = node;
+        top.parent = node.parent;
+        if (!node.parent) this.root = top;
+        else node.parent.child[node === node.parent.child[0] ? 0 : 1] = top;
+        top.child[side] = node;
+        node.parent = top;
+    }
+    // black nodes on every path, or -1 if a rule is broken
+    blackHeight(node = this.root) {
+        if (!node) return 0;
+        const left = this.blackHeight(node.child[0]), right = this.blackHeight(node.child[1]);
+        const redPair = node.red && (node.child[0]?.red || node.child[1]?.red);
+        return left < 0 || left !== right || redPair ? -1 : left + (node.red ? 0 : 1);
+    }
+    values(node = this.root) {
+        return node ? [...this.values(node.child[0]), node.value, ...this.values(node.child[1])] : [];
+    }
+}
+
+const tree = new RedBlackTree();
+[40, 20, 60, 10, 30, 50, 70, 80].forEach((value) => tree.insert(value));
+console.log(tree.delete(10), tree.delete(99), tree.blackHeight());  // true false 2
+console.log(tree.delete(40), tree.root.value);  // true 50
+[20, 30, 50].forEach((value) => tree.delete(value));
+console.log(tree.values().join(" "), tree.blackHeight());  // 60 70 80 2
+```
+
+```python
+class Node:
+    def __init__(self, value, parent):
+        self.value = value
+        self.parent = parent
+        self.child = [None, None]  # 0 = left, 1 = right
+        self.red = True
+
+def is_red(node):
+    return node is not None and node.red
+
+class RedBlackTree:
+    def __init__(self):
+        self.root = None
+
+    def has(self, value):
+        node = self.root
+        while node and node.value != value:
+            node = node.child[0 if value < node.value else 1]
+        return node is not None
+
+    def insert(self, value):
+        parent, node, side = None, self.root, 0
+        while node:
+            if value == node.value:
+                return False  # no duplicates
+            parent = node
+            side = 0 if value < node.value else 1
+            node = node.child[side]
+        added = Node(value, parent)
+        if parent:
+            parent.child[side] = added
+        else:
+            self.root = added
+        self.repair(added)
+        return True
+
+    def repair(self, node):
+        while is_red(node.parent):
+            parent = node.parent
+            grand = parent.parent  # exists, because a red node is never the root
+            side = 0 if parent is grand.child[0] else 1
+            uncle = grand.child[1 - side]
+            if is_red(uncle):
+                parent.red = uncle.red = False
+                grand.red = True
+                node = grand  # the problem may have moved up
+                continue
+            if node is parent.child[1 - side]:  # a bend: make it straight
+                self.rotate(parent, side)
+                parent = node
+            parent.red = False
+            grand.red = True
+            self.rotate(grand, 1 - side)
+            break
+        self.root.red = False
+
+    def delete(self, value):
+        node = self.root
+        while node and node.value != value:
+            node = node.child[0 if value < node.value else 1]
+        if node is None:
+            return False
+        if node.child[0] and node.child[1]:  # two children: take the next larger value
+            following = node.child[1]
+            while following.child[0]:
+                following = following.child[0]
+            node.value = following.value
+            node = following  # this node has at most one child
+        child = node.child[0] or node.child[1]
+        if child:  # it is always red and has no children
+            node.value = child.value
+            node.child = [None, None]
+            return True
+        if not node.red:
+            self.replace_black(node)  # its paths would lose a black node
+        if node.parent is None:
+            self.root = None
+        else:
+            node.parent.child[0 if node is node.parent.child[0] else 1] = None
+        return True
+
+    # the paths through node need one more black node
+    def replace_black(self, node):
+        while node is not self.root:
+            parent = node.parent
+            side = 0 if node is parent.child[0] else 1
+            sibling = parent.child[1 - side]
+            if sibling.red:  # case 1: get a black sibling
+                sibling.red = False
+                parent.red = True
+                self.rotate(parent, side)
+                sibling = parent.child[1 - side]
+            near, far = sibling.child[side], sibling.child[1 - side]
+            if not is_red(near) and not is_red(far):  # case 2: the sibling gives up its black
+                sibling.red = True
+                if parent.red:
+                    parent.red = False
+                    return
+                node = parent  # the problem moves up
+                continue
+            if not is_red(far):  # case 3: move the red child to the outside
+                near.red = False
+                sibling.red = True
+                self.rotate(sibling, 1 - side)
+                sibling = near
+            sibling.red = parent.red  # case 4: one rotation solves it
+            parent.red = False
+            sibling.child[1 - side].red = False
+            self.rotate(parent, side)
+            return
+
+    # node moves down to the given side, its other child takes its place
+    def rotate(self, node, side):
+        top = node.child[1 - side]
+        node.child[1 - side] = top.child[side]
+        if top.child[side]:
+            top.child[side].parent = node
+        top.parent = node.parent
+        if node.parent is None:
+            self.root = top
+        else:
+            node.parent.child[0 if node is node.parent.child[0] else 1] = top
+        top.child[side] = node
+        node.parent = top
+
+    # black nodes on every path, or -1 if a rule is broken
+    def black_height(self):
+        def walk(node):
+            if node is None:
+                return 0
+            left, right = walk(node.child[0]), walk(node.child[1])
+            red_pair = node.red and (is_red(node.child[0]) or is_red(node.child[1]))
+            if left < 0 or left != right or red_pair:
+                return -1
+            return left + (0 if node.red else 1)
+        return walk(self.root)
+
+    def values(self):
+        def walk(node):
+            return walk(node.child[0]) + [node.value] + walk(node.child[1]) if node else []
+        return walk(self.root)
+
+tree = RedBlackTree()
+for value in [40, 20, 60, 10, 30, 50, 70, 80]:
+    tree.insert(value)
+print(tree.delete(10), tree.delete(99), tree.black_height())  # True False 2
+print(tree.delete(40), tree.root.value)  # True 50
+for value in [20, 30, 50]:
+    tree.delete(value)
+print(*tree.values(), tree.black_height())  # 60 70 80 2
+```
+
+> **Interactive animation:** `code n35-run`
+
 ---
 
 <a id="12-b-trees"></a>
@@ -17420,6 +17961,319 @@ tree.insert(100)
 print("  /  ".join(tree.levels()))  # [40]  /  [20] [60 80]  /  [10] [25 30] [50] [70] [90 100]
 print(tree.has(70), tree.has(75), tree.insert(70))  # True False False
 ```
+
+> **Interactive animation:** `code n28-run`
+
+### Operations and Transformations
+
+<a id="12-b-trees-op1"></a>
+
+#### Q1. Delete From a B-Tree
+
+Remove a key from a B-tree so that no node becomes too empty and all leaves stay on one level.
+
+**How it works**
+
+1. Walk down from the root. Before you enter a child, make sure that it has at least `t` keys. Then it can lose one without a problem.
+2. **Borrow**: if a direct neighbour has a key to spare, it goes up into the parent, and the key of the parent comes down into the child.
+3. **Merge**: if no neighbour has one to spare, join the child, the key between them and the neighbour into one node.
+4. **The key is in a leaf**: remove it.
+5. **The key is in an inner node**: replace it with the largest key on its left or the smallest key on its right, and delete that one in the leaf. If both sides have only `t - 1` keys, merge them first.
+6. When the root has no keys left, its only child becomes the root. This is the only way in which the tree gets lower.
+
+<a id="12-b-trees-op1-give-every-child-enough-keys-before-you-enter-it"></a>
+
+##### 1. Give Every Child Enough Keys Before You Enter It **T(log N) per delete, S(N)**
+
+```javascript
+class BTreeNode {
+    constructor() {
+        this.keys = [];
+        this.children = []; // empty in a leaf
+    }
+}
+
+class BTree {
+    constructor(t) {
+        this.t = t; // minimum degree, at least 2
+        this.root = new BTreeNode();
+    }
+    // index of the first key that is not smaller
+    place(node, key) {
+        let i = 0;
+        while (i < node.keys.length && node.keys[i] < key) i++;
+        return i;
+    }
+    has(key) {
+        let node = this.root;
+        while (true) {
+            const i = this.place(node, key);
+            if (node.keys[i] === key) return true;
+            if (node.children.length === 0) return false;
+            node = node.children[i];
+        }
+    }
+    isFull(node) {
+        return node.keys.length === 2 * this.t - 1;
+    }
+    splitChild(parent, i) {
+        const left = parent.children[i], right = new BTreeNode();
+        right.keys = left.keys.splice(this.t); // the last t - 1 keys
+        right.children = left.children.splice(this.t);
+        parent.keys.splice(i, 0, left.keys.pop()); // the middle key moves up
+        parent.children.splice(i + 1, 0, right);
+    }
+    insert(key) {
+        if (this.has(key)) return false;
+        if (this.isFull(this.root)) {
+            const newRoot = new BTreeNode();
+            newRoot.children.push(this.root);
+            this.root = newRoot;
+            this.splitChild(newRoot, 0);
+        }
+        let node = this.root;
+        while (node.children.length > 0) {
+            let i = this.place(node, key);
+            if (this.isFull(node.children[i])) {
+                this.splitChild(node, i);
+                if (key > node.keys[i]) i++; // which half?
+            }
+            node = node.children[i];
+        }
+        node.keys.splice(this.place(node, key), 0, key);
+        return true;
+    }
+    delete(key) {
+        if (!this.has(key)) return false;
+        this.deleteFrom(this.root, key);
+        if (this.root.keys.length === 0 && this.root.children.length > 0) this.root = this.root.children[0]; // one level less
+        return true;
+    }
+    // node has at least t keys, or it is the root
+    deleteFrom(node, key) {
+        const i = this.place(node, key);
+        if (node.children.length === 0) {
+            node.keys.splice(i, 1);
+        } else if (node.keys[i] === key) {
+            const left = node.children[i], right = node.children[i + 1];
+            if (left.keys.length >= this.t) {
+                node.keys[i] = this.largest(left);
+                this.deleteFrom(left, node.keys[i]);
+            } else if (right.keys.length >= this.t) {
+                node.keys[i] = this.smallest(right);
+                this.deleteFrom(right, node.keys[i]);
+            } else {
+                this.merge(node, i); // key moves down into left
+                this.deleteFrom(left, key);
+            }
+        } else {
+            this.deleteFrom(this.fill(node, i), key);
+        }
+    }
+    largest(node) {
+        while (node.children.length > 0) node = node.children.at(-1);
+        return node.keys.at(-1);
+    }
+    smallest(node) {
+        while (node.children.length > 0) node = node.children[0];
+        return node.keys[0];
+    }
+    // gives child i at least t keys and returns the child to enter
+    fill(node, i) {
+        const child = node.children[i], left = node.children[i - 1], right = node.children[i + 1];
+        if (child.keys.length >= this.t) return child;
+        if (left && left.keys.length >= this.t) { // borrow from the left through the parent
+            child.keys.unshift(node.keys[i - 1]);
+            node.keys[i - 1] = left.keys.pop();
+            if (left.children.length > 0) child.children.unshift(left.children.pop());
+            return child;
+        }
+        if (right && right.keys.length >= this.t) { // borrow from the right
+            child.keys.push(node.keys[i]);
+            node.keys[i] = right.keys.shift();
+            if (right.children.length > 0) child.children.push(right.children.shift());
+            return child;
+        }
+        this.merge(node, right ? i : i - 1);
+        return right ? child : left;
+    }
+    // joins child i, key i and child i + 1
+    merge(node, i) {
+        const left = node.children[i], right = node.children[i + 1];
+        left.keys.push(node.keys[i], ...right.keys);
+        left.children.push(...right.children);
+        node.keys.splice(i, 1);
+        node.children.splice(i + 1, 1);
+    }
+    // one text per level, nodes in brackets
+    levels() {
+        const lines = [];
+        let level = [this.root];
+        while (level.length > 0) {
+            lines.push(level.map((node) => "[" + node.keys.join(" ") + "]").join(" "));
+            level = level.flatMap((node) => node.children);
+        }
+        return lines;
+    }
+}
+
+const tree = new BTree(2); // 1 to 3 keys per node
+[10, 20, 30, 40, 50, 60, 70, 80].forEach((key) => tree.insert(key));
+console.log(tree.levels().join("  /  "));  // [20 40 60]  /  [10] [30] [50] [70 80]
+tree.delete(50); // the leaf borrows through the parent
+console.log(tree.levels().join("  /  "));  // [20 40 70]  /  [10] [30] [60] [80]
+tree.delete(20); // merge
+console.log(tree.levels().join("  /  "));  // [40 70]  /  [10 30] [60] [80]
+console.log(tree.delete(20), tree.has(30));  // false true
+```
+
+```python
+class BTreeNode:
+    def __init__(self):
+        self.keys = []
+        self.children = []  # empty in a leaf
+
+class BTree:
+    def __init__(self, t):
+        self.t = t  # minimum degree, at least 2
+        self.root = BTreeNode()
+
+    # index of the first key that is not smaller
+    def place(self, node, key):
+        i = 0
+        while i < len(node.keys) and node.keys[i] < key:
+            i += 1
+        return i
+
+    def has(self, key):
+        node = self.root
+        while True:
+            i = self.place(node, key)
+            if i < len(node.keys) and node.keys[i] == key:
+                return True
+            if not node.children:
+                return False
+            node = node.children[i]
+
+    def is_full(self, node):
+        return len(node.keys) == 2 * self.t - 1
+
+    def split_child(self, parent, i):
+        t = self.t
+        left, right = parent.children[i], BTreeNode()
+        middle = left.keys[t - 1]
+        left.keys, right.keys = left.keys[:t - 1], left.keys[t:]
+        left.children, right.children = left.children[:t], left.children[t:]
+        parent.keys.insert(i, middle)  # the middle key moves up
+        parent.children.insert(i + 1, right)
+
+    def insert(self, key):
+        if self.has(key):
+            return False
+        if self.is_full(self.root):
+            new_root = BTreeNode()
+            new_root.children.append(self.root)
+            self.root = new_root
+            self.split_child(new_root, 0)
+        node = self.root
+        while node.children:
+            i = self.place(node, key)
+            if self.is_full(node.children[i]):
+                self.split_child(node, i)
+                if key > node.keys[i]:  # which half?
+                    i += 1
+            node = node.children[i]
+        node.keys.insert(self.place(node, key), key)
+        return True
+
+    def delete(self, key):
+        if not self.has(key):
+            return False
+        self.delete_from(self.root, key)
+        if not self.root.keys and self.root.children:
+            self.root = self.root.children[0]  # one level less
+        return True
+
+    # node has at least t keys, or it is the root
+    def delete_from(self, node, key):
+        i = self.place(node, key)
+        if not node.children:
+            node.keys.pop(i)
+        elif i < len(node.keys) and node.keys[i] == key:
+            left, right = node.children[i], node.children[i + 1]
+            if len(left.keys) >= self.t:
+                node.keys[i] = self.largest(left)
+                self.delete_from(left, node.keys[i])
+            elif len(right.keys) >= self.t:
+                node.keys[i] = self.smallest(right)
+                self.delete_from(right, node.keys[i])
+            else:
+                self.merge(node, i)  # key moves down into left
+                self.delete_from(left, key)
+        else:
+            self.delete_from(self.fill(node, i), key)
+
+    def largest(self, node):
+        while node.children:
+            node = node.children[-1]
+        return node.keys[-1]
+
+    def smallest(self, node):
+        while node.children:
+            node = node.children[0]
+        return node.keys[0]
+
+    # gives child i at least t keys and returns the child to enter
+    def fill(self, node, i):
+        child = node.children[i]
+        left = node.children[i - 1] if i > 0 else None
+        right = node.children[i + 1] if i + 1 < len(node.children) else None
+        if len(child.keys) >= self.t:
+            return child
+        if left and len(left.keys) >= self.t:  # borrow from the left through the parent
+            child.keys.insert(0, node.keys[i - 1])
+            node.keys[i - 1] = left.keys.pop()
+            if left.children:
+                child.children.insert(0, left.children.pop())
+            return child
+        if right and len(right.keys) >= self.t:  # borrow from the right
+            child.keys.append(node.keys[i])
+            node.keys[i] = right.keys.pop(0)
+            if right.children:
+                child.children.append(right.children.pop(0))
+            return child
+        self.merge(node, i if right else i - 1)
+        return child if right else left
+
+    # joins child i, key i and child i + 1
+    def merge(self, node, i):
+        left, right = node.children[i], node.children[i + 1]
+        left.keys += [node.keys[i]] + right.keys
+        left.children += right.children
+        node.keys.pop(i)
+        node.children.pop(i + 1)
+
+    # one text per level, nodes in brackets
+    def levels(self):
+        lines = []
+        level = [self.root]
+        while level:
+            lines.append(" ".join("[" + " ".join(map(str, node.keys)) + "]" for node in level))
+            level = [child for node in level for child in node.children]
+        return lines
+
+tree = BTree(2)  # 1 to 3 keys per node
+for key in [10, 20, 30, 40, 50, 60, 70, 80]:
+    tree.insert(key)
+print("  /  ".join(tree.levels()))  # [20 40 60]  /  [10] [30] [50] [70 80]
+tree.delete(50)  # the leaf borrows through the parent
+print("  /  ".join(tree.levels()))  # [20 40 70]  /  [10] [30] [60] [80]
+tree.delete(20)  # merge
+print("  /  ".join(tree.levels()))  # [40 70]  /  [10 30] [60] [80]
+print(tree.delete(20), tree.has(30))  # False True
+```
+
+> **Interactive animation:** `code n36-run`
 
 ---
 
@@ -19210,6 +20064,8 @@ print(is_min_heap([2, 4, 5, 3, 6, 7]))  # False
 print(is_min_heap([]))  # True
 ```
 
+> **Interactive animation:** `code n9-run`
+
 <a id="13-heaps-and-priority-queues-op2"></a>
 
 #### Q2. Heap Queries
@@ -20330,6 +21186,8 @@ print(tree.has("romanus"), tree.has("roman"), tree.has("rom"))  # True False Tru
 print(tree.starts_with("roma"), tree.starts_with("romx"))  # True False
 ```
 
+> **Interactive animation:** `code n29-run`
+
 <a id="14-tries-q3"></a>
 
 #### Q3. Binary Trie
@@ -20445,6 +21303,8 @@ print(trie.max_xor(5))  # 28
 trie.remove(25)
 print(trie.max_xor(5))  # 15
 ```
+
+> **Interactive animation:** `code n30-run`
 
 ### Operations and Transformations
 
@@ -21243,6 +22103,8 @@ print(graph.remove_edge("A", "B"), graph.has_edge("B", "A"), graph.has_edge("A",
 graph.remove_node("C")
 print(len(graph.neighbours), graph.has_edge("A", "C"))  # 2 False
 ```
+
+> **Interactive animation:** `code n10-run`
 
 <a id="15-graphs-q3"></a>
 
@@ -22839,6 +23701,8 @@ sums.set(2, 10)
 print(sums.range(1, 3), sums.range(0, 4))  # 13 20
 ```
 
+> **Interactive animation:** `code n11-run`
+
 ---
 
 <a id="18-segment-tree"></a>
@@ -22974,6 +23838,8 @@ print(minimum.query(2, 5))  # 3
 total = SegmentTree([5, 2, 8, 1], lambda a, b: a + b, 0)
 print(total.query(1, 3))  # 11
 ```
+
+> **Interactive animation:** `code n12-run`
 
 <a id="18-segment-tree-q2"></a>
 
@@ -23113,6 +23979,8 @@ tree.add(0, 5, -1)
 print(tree.sum(0, 5), tree.sum(0, 0))  # 55 0
 ```
 
+> **Interactive animation:** `code n32-run`
+
 ---
 
 <a id="19-sparse-tables"></a>
@@ -23215,6 +24083,8 @@ table = SparseTable([5, 2, 4, 7, 6, 3, 1, 9])
 print(len(table.levels), *table.levels[1])  # 4 2 2 4 6 3 1 1
 print(table.min(0, 2), table.min(2, 5), table.min(3, 3), table.min(0, 7))  # 2 3 7 1
 ```
+
+> **Interactive animation:** `code n31-run`
 
 ---
 
@@ -23383,6 +24253,8 @@ print(show(calendar.overlaps(11, 15)))  # 10-12 11-13 14-18
 print(show(calendar.overlaps(9, 10)))  # free
 print(show(calendar.overlaps(17, 20)), calendar.root.max_end)  # 14-18 18
 ```
+
+> **Interactive animation:** `code n33-run`
 
 ---
 
@@ -23676,9 +24548,13 @@ The cost is that of the last approach shown in each question. Open the link to s
     2. [Does Every Node Have Only One Child?](#11-binary-search-trees-op2) `T(N), S(1)`
     3. [Kth Smallest Number in a Binary Search Tree](#11-binary-search-trees-op3) `T(H + K), S(H)`
     4. [Recover a Search Tree With Two Swapped Nodes](#11-binary-search-trees-op4) `T(N), S(1)`
+    5. [Delete From an AVL Tree](#11-binary-search-trees-op5) `T(log N) per delete, S(log N)`
+    6. [Delete From a Red-Black Tree](#11-binary-search-trees-op6) `T(log N) per delete, S(N)`
 - **[B-Trees](#12-b-trees)**
   - Implementation
     1. [B-Tree: Search and Insert](#12-b-trees-q1) `T(log N) per operation, S(N)`
+  - Operations and Transformations
+    1. [Delete From a B-Tree](#12-b-trees-op1) `T(log N) per delete, S(N)`
 - **[Heaps and Priority Queues](#13-heaps-and-priority-queues)**
   - Implementation
     1. [Min-Heap Class](#13-heaps-and-priority-queues-q1) `T(log N), S(N)`
