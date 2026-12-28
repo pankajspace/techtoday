@@ -12275,7 +12275,7 @@ print(check([("domain", "adapters"), ("application", "adapters")]))
 #### Where to Go Next
 
 1. [All Software Architecture courses](software-architecture-courses.html): the catalog of this topic.
-2. [High Level Design](../hld/hld-courses.html): the mechanics of scaling, consistency and reliability, with 15 case studies.
+2. [High Level Design](../hld/hld-courses.html): the mechanics of scaling, consistency and reliability, with 21 case studies.
 3. [Low Level Design](../lld/lld-courses.html): the same thinking inside one service.
 4. [Design Patterns](../design-patterns/design-patterns-courses.html): proven solutions at the level of classes.
 5. [Martin Fowler: Software Architecture Guide](https://martinfowler.com/architecture/): free, clear articles by many authors.

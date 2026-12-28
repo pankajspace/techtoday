@@ -3,6 +3,26 @@
    Page chrome, syntax highlighting, language tabs and the animation engine.
    ========================================================================== */
 
+/* -------------------------------------------------- links to moved topics */
+
+/* The toolkit topics 49 to 52 became 55 to 58; old links and bookmarks still work. */
+const MOVED_TOPICS = {
+    "49-decision-playbook": "55-decision-playbook",
+    "50-mental-models": "56-mental-models",
+    "51-tips-pitfalls": "57-tips-pitfalls",
+    "52-cheat-sheet": "58-cheat-sheet",
+};
+
+const followMovedTopic = () => {
+    const old = Object.keys(MOVED_TOPICS).find((id) => window.location.hash.includes(id));
+    if (!old) return;
+    const hash = window.location.hash.replace(old, MOVED_TOPICS[old]);
+    window.history.replaceState(null, "", hash);
+};
+
+followMovedTopic();
+window.addEventListener("hashchange", followMovedTopic); // registered first, so it runs before the other handlers
+
 /* ------------------------------------------------------------------ chrome */
 
 const progress = document.querySelector(".progress");
@@ -1081,6 +1101,30 @@ document.querySelectorAll(".code-tabs").forEach((wrap) => {
         });
     });
 
+    /* Off-screen topics get their real height only when they are drawn, so a long jump can
+       end in the wrong place. Once the scrolling rests, correct it, unless the reader moves. */
+    let settling = 0;
+    const stopSettling = () => clearInterval(settling);
+    ["wheel", "touchstart", "pointerdown", "keydown"].forEach((type) => window.addEventListener(type, stopSettling, { passive: true }));
+
+    const settleOn = (target) => {
+        stopSettling();
+        const wanted = parseFloat(getComputedStyle(target).scrollMarginTop) || 0;
+        let last = NaN;
+        let corrections = 0;
+        const started = Date.now();
+        settling = setInterval(() => {
+            const top = target.getBoundingClientRect().top;
+            const resting = Math.abs(top - last) < 1;
+            last = top;
+            if (Date.now() - started > 5000) return stopSettling();
+            if (!resting) return;
+            if (Math.abs(top - wanted) < 4 || corrections === 4) return stopSettling();
+            corrections += 1;
+            target.scrollIntoView({ behavior: "instant", block: "start" });
+        }, 120);
+    };
+
     const openAndScrollTo = (targetId) => {
         if (!targetId) return;
         const cleanId = targetId.startsWith("#") ? targetId.slice(1) : targetId;
@@ -1097,9 +1141,11 @@ document.querySelectorAll(".code-tabs").forEach((wrap) => {
             toggleCard(section, ".topic-header", true);
             setTimeout(() => {
                 target.scrollIntoView({ behavior: "smooth", block: "start" });
+                settleOn(target);
             }, 60);
         } else {
             target.scrollIntoView({ behavior: "smooth", block: "start" });
+            settleOn(target);
         }
     };
 
