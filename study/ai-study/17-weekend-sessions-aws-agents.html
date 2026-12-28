@@ -1378,7 +1378,7 @@ read_resource(&quot;greeting://Developer&quot;)
 <ol>
 <li><strong>AWS Lambda</strong> (<code>lambda/</code>): Serverless, event-driven behind API Gateway, packaged as a container image via SAM (avoiding zip size limits). Best for short, bursty, stateless tasks (e.g., single-shot contract analysis).
 <ul>
-<li><em>Design constraints</em>: Stateless (create a fresh agent per request or externalize state), cold starts (keep heavy client init outside the handler), and the <strong>15-minute execution ceiling</strong>.</li>
+<li><em>Design constraints</em>: Stateless (create a fresh agent per request or externalize state), cold starts (keep heavy client init outside the handler), and the <strong>30-minute execution ceiling</strong>.</li>
 </ul></li>
 <li><strong>Amazon ECS on Fargate</strong> (<code>ecs-fargate/</code>): Always-on containerized web server behind an Application Load Balancer (<code>/health</code>, <code>/</code>, <code>POST /schedule</code>, demonstrated with a hospital scheduling agent). Best when you need custom web UIs, WebSockets, VPC networking, or steady traffic.
 <ul>
@@ -2055,13 +2055,13 @@ On a $50,000 purchase, their 15% Enterprise discount saves $7,500.00 (net total:
                                     </div>
                                     <p class="mcq-q">Why is Amazon Bedrock AgentCore Runtime often a better fit for interactive, long-running agents than AWS Lambda?</p>
                                     <div class="mcq-options" role="group" aria-label="Answer choices">
-                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">AgentCore Runtime provides isolated per-session microVMs that stay warm for up to 8 hours while billing only for active compute, whereas Lambda is stateless, has cold starts, and hits a 15-minute execution ceiling.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">AgentCore Runtime provides isolated per-session microVMs that stay warm for up to 8 hours while billing only for active compute, whereas Lambda is stateless, has cold starts, and hits a 30-minute execution ceiling.</span></button>
                                         <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">AgentCore Runtime eliminates the need for IAM roles or Cognito authentication, whereas Lambda requires custom VPC peering for every Bedrock call.</span></button>
                                         <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">Lambda cannot run Python container images or the Strands Agents SDK, whereas AgentCore Runtime supports Strands natively.</span></button>
                                         <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">AgentCore Runtime automatically fine-tunes Claude on session logs between turns, whereas Lambda discards all model weights on shutdown.</span></button>
                                     </div>
                                     <div class="mcq-explanation" hidden>
-                                        <p><strong>Answer: A</strong> &mdash; Lambda excels at short, stateless, bursty tasks but faces cold starts and a hard 15-minute ceiling. AgentCore Runtime wraps any framework with <code>BedrockAgentCoreApp</code>, isolates each <code>runtimeSessionId</code> in its own microVM for up to 8 hours, and charges only for active compute.</p>
+                                        <p><strong>Answer: A</strong> &mdash; Lambda excels at short, stateless, bursty tasks but faces cold starts and a hard 30-minute ceiling. AgentCore Runtime wraps any framework with <code>BedrockAgentCoreApp</code>, isolates each <code>runtimeSessionId</code> in its own microVM for up to 8 hours, and charges only for active compute.</p>
                                     </div>
                                 </div>
                                 <div class="mcq-card" data-answer="C">

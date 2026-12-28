@@ -460,7 +460,7 @@ Agent: Yes! You're software engineer Alex from Seattle who enjoys vegetarian Ita
    - **B.** **API Gateway HTTP API's hard 30-second integration timeout** — synchronous multi-agent runs exceeding 30 seconds will time out at API Gateway unless redesigned with streaming, WebSockets, or async polling.
    - **C.** UUIDv4 session IDs expire after 15 seconds.
    - **D.** Claude Sonnet 4.6 refuses requests taking longer than 3 seconds.
-   - **Answer:** **B** — Never confuse Lambda's configurable timeout (up to 15 min) with API Gateway HTTP API's fixed 30-second ceiling.
+   - **Answer:** **B** — Never confuse Lambda's configurable timeout (up to 30 min) with API Gateway HTTP API's fixed 30-second ceiling.
 6. **In `c3_hooks_demo.py`, in what order do Strands hook events fire when a user prompt triggers a single `@tool` call?**
    - **A.** `AgentInitializedEvent` (at `Agent()` creation) → `MessageAddedEvent` (user) → `MessageAddedEvent` (assistant `toolUse`) → `BeforeToolCallEvent` → `AfterToolCallEvent` → `MessageAddedEvent` (`toolResult`) → `MessageAddedEvent` (assistant final text).
    - **B.** `BeforeToolCallEvent` → `AgentInitializedEvent` → `AfterToolCallEvent`.

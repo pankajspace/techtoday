@@ -905,7 +905,7 @@ select.sel{font:inherit;padding:8px 10px;border-radius:10px;border:1.5px solid v
       <thead><tr><th></th><th>Lambda</th><th>ECS Fargate</th><th>AgentCore Runtime</th></tr></thead>
       <tbody>
         <tr><td>Shape</td><td>Function per request</td><td>Always-on web service</td><td>Managed agent runtime, one microVM per session</td></tr>
-        <tr><td>Max run time</td><td>15 min (API Gateway: 29 s by default)</td><td>Unlimited</td><td>Up to 8 hours per session</td></tr>
+        <tr><td>Max run time</td><td>30 min (API Gateway: 29 s by default)</td><td>Unlimited</td><td>Up to 8 hours per session</td></tr>
         <tr><td>You manage</td><td>Packaging</td><td>Containers, load balancer, scaling</td><td>Just the agent code</td></tr>
         <tr><td>Good for</td><td>Short, bursty, event-driven tasks</td><td>Existing container platforms, custom web apps</td><td>Long-running, stateful, multi-user agents</td></tr>
       </tbody>
@@ -1058,7 +1058,7 @@ Parameters:
     Type: String
     Default: global.anthropic.claude-sonnet-4-6
     Description: "Bedrock model or inference profile ID used by the agent."</code></pre></div>
-  <div class="prose"><p><code>Timeout: 900</code> is Lambda's maximum (15 minutes) and <code>MemorySize: 1024</code> gives the function 1 GB (Lambda also scales CPU with memory). The two parameters let the deploy script choose the CPU architecture and the model without editing the template.</p></div>
+  <div class="prose"><p><code>Timeout: 900</code> stops a run after 15 minutes (since November 2026 you can set up to 1,800 seconds, 30 minutes) and <code>MemorySize: 1024</code> gives the function 1 GB (Lambda also scales CPU with memory). The two parameters let the deploy script choose the CPU architecture and the model without editing the template.</p></div>
   <div class="code"><div class="bar"><span class="file">lambda/template.yaml · the function, its trigger, a bucket and the endpoint output</span><button class="copy">Copy</button></div><pre><code class="lang-yaml">Resources:
   DocumentAnalysisFunction:
     Type: AWS::Serverless::Function
@@ -1214,10 +1214,10 @@ table = boto3.<span class="tok-f">resource</span>(<span class="tok-s">"dynamodb"
   <figure class="fig">
     <div class="scroll-hint">Swipe sideways to see the full diagram</div>
     <div class="scroll">
-    <svg viewBox="0 0 1100 285" role="img" aria-label="The 15-minute ceiling. A normal contract finishes in under a minute. A 200-page contract needs many model calls and cross-references; twelve minutes in it is still going, and at 15 minutes Lambda stops the invocation and the work is lost. Lambda durable functions checkpoint completed steps; when the function reruns it replays from the start but skips completed checkpoints, resuming where it left off.">
+    <svg viewBox="0 0 1100 285" role="img" aria-label="The 30-minute ceiling. A normal contract finishes in under a minute. A 200-page contract needs many model calls and cross-references; twenty-five minutes in it is still going, and at 30 minutes Lambda stops the invocation and the work is lost. Lambda durable functions checkpoint completed steps; when the function reruns it replays from the start but skips completed checkpoints, resuming where it left off.">
       <text x="20" y="34" class="lab">time →</text>
       <path d="M200 26 H1060" class="ln" marker-end="url(#ah)"></path>
-      <path d="M900 40 V242" stroke="var(--risk)" stroke-width="4" stroke-dasharray="8 6"></path><text x="906" y="60" class="lab ink-risk">15 min limit</text>
+      <path d="M900 40 V242" stroke="var(--risk)" stroke-width="4" stroke-dasharray="8 6"></path><text x="906" y="60" class="lab ink-risk">30 min limit</text>
       <text x="20" y="104" class="tm">Simple contract</text><rect x="200" y="82" width="70" height="34" rx="8" class="tool"></rect><text x="282" y="106" class="ts">done</text>
       <text x="20" y="164" class="tm">200-page contract</text><rect x="200" y="142" width="700" height="34" rx="8" class="risk"></rect><text x="214" y="165" class="ts" style="fill:var(--ink)">model call · cross-reference · model call · report…</text><text x="916" y="166" class="lab ink-risk">killed</text>
       <text x="20" y="224" class="tm">Durable function</text>
@@ -1227,10 +1227,10 @@ table = boto3.<span class="tok-f">resource</span>(<span class="tok-s">"dynamodb"
       <text x="200" y="266" class="ts">a rerun replays from the start, skipping ✓ steps, and resumes</text>
     </svg>
     </div>
-    <figcaption><b>Fifteen minutes is plenty, until it isn't.</b> Most single-agent tasks fit easily; multi-agent workflows with retries and slow calls can hit the wall.</figcaption>
+    <figcaption><b>Thirty minutes is plenty, until it isn't.</b> Most single-agent tasks fit easily; multi-agent workflows with retries and slow calls can hit the wall.</figcaption>
   </figure>
-  <div class="prose"><p>A month in, a customer uploads a 200-page contract. The agent calls the model many times, cross-references clauses and builds a detailed report. Twelve minutes in, it's still going; at 15 minutes Lambda stops the invocation. <button class="kw" data-k="durable-functions" type="button">Lambda durable functions</button> (announced at re:Invent 2025) use checkpoint-and-replay: the function reruns from the start but skips completed checkpoints, resuming where it left off. That works, but it adds complexity to your design.</p></div>
-  <div class="callout warn"><h5><span class="ico">!</span>In the lab, the real limit is 29 seconds</h5><p>The lab puts Lambda behind an API Gateway REST API, which times out after <strong>29 seconds</strong> by default, long before Lambda's 15 minutes. Keep requests short, use a faster model (<code>global.anthropic.claude-haiku-4-5-20251001-v1:0</code>), or use a Lambda Function URL or AgentCore Runtime for long-running agents.</p></div>
+  <div class="prose"><p>A month in, a customer uploads a 200-page contract. The agent calls the model many times, cross-references clauses and builds a detailed report. Twenty-five minutes in, it's still going; at 30 minutes Lambda stops the invocation. (Until November 2026 the limit was 15 minutes, and each function keeps the timeout you set.) <button class="kw" data-k="durable-functions" type="button">Lambda durable functions</button> (announced at re:Invent 2025) use checkpoint-and-replay: the function reruns from the start but skips completed checkpoints, resuming where it left off. That works, but it adds complexity to your design.</p></div>
+  <div class="callout warn"><h5><span class="ico">!</span>In the lab, the real limit is 29 seconds</h5><p>The lab puts Lambda behind an API Gateway REST API, which times out after <strong>29 seconds</strong> by default, long before Lambda's own limit. Keep requests short, use a faster model (<code>global.anthropic.claude-haiku-4-5-20251001-v1:0</code>), or use a Lambda Function URL or AgentCore Runtime for long-running agents.</p></div>
   <div class="callout code-tie"><h5><span class="ico">→</span>When Lambda fits</h5><p>Lambda works well when your agent responds to an event, does its work and finishes. If it needs to stay running, hold persistent connections, or coordinate a team of agents in a long process, you need something with more staying power. That's next.</p></div>
 
   <section id="lab-lambda" aria-labelledby="ll-h">
@@ -1987,8 +1987,8 @@ Shall I book patient P-1234 for 09:00–10:00 in OR-3?</pre></div></div>
   <figure class="fig">
     <div class="scroll-hint">Swipe sideways to see the full diagram</div>
     <div class="scroll">
-    <svg viewBox="0 0 1100 290" role="img" aria-label="Runtime time limits by invocation pattern. A synchronous request-response call can take up to 15 minutes, similar to Lambda. A streaming connection, HTTP response streaming or WebSocket, can stay open for up to 60 minutes. An asynchronous job, such as batch processing, multi-agent research or a long document pipeline, can run for up to 8 hours; the agent reports HealthyBusy on its ping endpoint while it works.">
-      <text x="20" y="64" class="t">Synchronous request</text><rect x="300" y="40" width="24" height="40" rx="6" class="data"></rect><text x="338" y="68" class="tm">15 minutes (like Lambda)</text>
+    <svg viewBox="0 0 1100 290" role="img" aria-label="Runtime time limits by invocation pattern. A synchronous request-response call can take up to 15 minutes. A streaming connection, HTTP response streaming or WebSocket, can stay open for up to 60 minutes. An asynchronous job, such as batch processing, multi-agent research or a long document pipeline, can run for up to 8 hours; the agent reports HealthyBusy on its ping endpoint while it works.">
+      <text x="20" y="64" class="t">Synchronous request</text><rect x="300" y="40" width="24" height="40" rx="6" class="data"></rect><text x="338" y="68" class="tm">15 minutes</text>
       <text x="20" y="144" class="t">Streaming connection</text><rect x="300" y="120" width="98" height="40" rx="6" class="proto"></rect><text x="412" y="148" class="tm">60 minutes · HTTP streaming or WebSocket</text>
       <text x="20" y="224" class="t">Asynchronous job</text><rect x="300" y="200" width="780" height="40" rx="6" class="brain"></rect><text x="320" y="228" class="tm">8 hours · batch jobs, multi-agent research, long document pipelines</text>
       <text x="300" y="276" class="ts">bars drawn to scale: 15 min · 60 min · 480 min</text>
@@ -2270,7 +2270,7 @@ CMD [<span class="tok-s">"opentelemetry-instrument"</span>, <span class="tok-s">
       <tbody>
         <tr><td>Session model</td><td>Stateless: each invocation is independent</td><td>Shared container across requests</td><td>Dedicated microVM per user session</td></tr>
         <tr><td>State across turns</td><td>Persist externally (DynamoDB), reload every call</td><td>In memory within the container</td><td>Kept automatically in the microVM</td></tr>
-        <tr><td>Max execution</td><td>15 minutes per invocation</td><td>No limit (the container stays running)</td><td>15 min sync, 60 min streaming, 8 hours async</td></tr>
+        <tr><td>Max execution</td><td>30 minutes per invocation</td><td>No limit (the container stays running)</td><td>15 min sync, 60 min streaming, 8 hours async</td></tr>
         <tr><td>Scaling unit</td><td>Per request</td><td>Per container (task count)</td><td>Per session</td></tr>
         <tr><td>Pricing model</td><td>Per invocation + duration</td><td>Per allocated vCPU/memory (always on)</td><td>Resources actually consumed; CPU stops billing while waiting</td></tr>
         <tr><td>Auth, observability, policy</td><td>You build it</td><td>You build it</td><td>Managed services you configure</td></tr>
@@ -3394,7 +3394,7 @@ FAILS, OPEN_UNTIL = <span class="tok-n">0</span>, <span class="tok-n">0.0</span>
     <figcaption><b>A legacy system becomes "just another tool".</b> The ticketing system was built by another team years ago; an MCP server made it callable without custom integration code.</figcaption>
   </figure>
   <div class="prose"><p>The agent monitors vibration sensors continuously, analyses thermal images for heat patterns, and runs everything through a SageMaker model trained to predict bearing failures. When the risk score crosses a threshold, it checks parts inventory in the warehouse database and creates a maintenance ticket automatically. It also knows to check parts before scheduling maintenance and to schedule during low-production periods, which it learned from the tool descriptions and production schedules, not from hard-coded rules.</p></div>
-  <div class="callout code-tie"><h5><span class="ico">→</span>Deployment fit: Amazon ECS</h5><p>This is continuous monitoring, so it runs on ECS as a long-lived service. Lambda's 15-minute limit rules it out for an agent that never stops processing sensor data, and AgentCore Runtime's per-session isolation doesn't map well to a workload with no distinct user sessions.</p></div>
+  <div class="callout code-tie"><h5><span class="ico">→</span>Deployment fit: Amazon ECS</h5><p>This is continuous monitoring, so it runs on ECS as a long-lived service. Lambda's 30-minute limit rules it out for an agent that never stops processing sensor data, and AgentCore Runtime's per-session isolation doesn't map well to a workload with no distinct user sessions.</p></div>
 
   <h3>E-commerce: customer support with specialised agents</h3>
   <div class="prose"><p>An online retailer built one agent to handle all customer support: order tracking, product recommendations and returns. It confused return policies with shipping policies, recommended out-of-stock products, and knew a little about everything without knowing enough about anything.</p></div>
@@ -3471,7 +3471,7 @@ FAILS, OPEN_UNTIL = <span class="tok-n">0</span>, <span class="tok-n">0.0</span>
         <tr><td>What changes in production</td><td>Reliability, security, scale, cost and debugging all stop being optional</td></tr>
         <tr><td>Lambda handler</td><td>Expensive, stateless setup at module level; a fresh agent per request; state in DynamoDB if you need it</td></tr>
         <tr><td>Cold start</td><td>The extra seconds while a new execution environment starts and runs your setup code</td></tr>
-        <tr><td>Lambda limits</td><td>15 minutes per invocation (29 s behind a default REST API), 250 MB zip vs 10 GB image</td></tr>
+        <tr><td>Lambda limits</td><td>30 minutes per invocation (29 s behind a default REST API), 250 MB zip vs 10 GB image</td></tr>
         <tr><td>Bedrock IAM</td><td>Allow both the foundation-model ARNs and the inference-profile ARNs</td></tr>
         <tr><td>ECS service, task definition, Fargate</td><td>The kitchen that keeps copies running, the recipe card, and servers you never see</td></tr>
         <tr><td>Browser-carried history</td><td>Simple for demos; server-side sessions survive refreshes and can be audited</td></tr>
@@ -3923,7 +3923,7 @@ sorter("#pick-list","#pick-score",[
   ["Summarise every invoice PDF uploaded to S3, about 20 seconds each, with traffic that comes and goes.",0,"Short, independent and event-triggered: a Lambda function attached to the S3 upload event."],
   ["A support agent where each customer chats over several turns and must never see another customer's data.",2,"Multi-turn and many users who must be isolated: one microVM per session on AgentCore Runtime."],
   ["A team of six agents that call each other with plain function calls, plus a GPU for a local model.",1,"One container holds the whole team, and only ECS (with the EC2 launch type) gives you GPUs."],
-  ["Continuous monitoring of factory sensors that never stops and has no user sessions.",1,"A long-lived service on ECS. Lambda's 15 minutes rules it out, and Runtime's per-session model doesn't fit."],
+  ["Continuous monitoring of factory sensors that never stops and has no user sessions.",1,"A long-lived service on ECS. Lambda's 30-minute limit rules it out, and Runtime's per-session model doesn't fit."],
   ["Score each card transaction as it arrives: one independent decision, scaling to zero at night.",0,"Each event is independent with no state: Lambda scales from zero to hundreds of concurrent invocations."],
   ["A research agent that sometimes needs three hours for a report, and you'd rather not build auth and tracing yourself.",2,"Runtime allows asynchronous jobs of up to 8 hours and gives you Identity and Observability as managed services."]
 ],["Lambda","ECS","AgentCore Runtime"],"You can match workloads to platforms.");
@@ -4043,7 +4043,7 @@ stepper("#mx-svg","#mx-steps","#mx-out",[
 (function(){
   const Q=[
     ["In the Lambda lab, why is the model client created at module level but a new Agent created inside the handler?",["Agents can't be created at module level","The model client is expensive and holds no conversation; the agent holds history, and a warm environment serves many different callers","It makes cold starts disappear","Lambda requires it"],1,"Share what's expensive and stateless; create per request what holds one caller's conversation."],
-    ["The Lambda lab sits behind an API Gateway REST API. Roughly how long can a request take before it times out by default?",["29 seconds","15 minutes","60 minutes","8 hours"],0,"Lambda itself allows 15 minutes, but the REST API in front of it times out at 29 seconds by default."],
+    ["The Lambda lab sits behind an API Gateway REST API. Roughly how long can a request take before it times out by default?",["29 seconds","15 minutes","60 minutes","8 hours"],0,"Lambda itself allows up to 30 minutes, but the REST API in front of it times out at 29 seconds by default."],
     ["Your Lambda agent uses global.anthropic.claude-sonnet-4-6 and gets AccessDeniedException. What's most likely missing from the IAM policy?",["s3:GetObject","ecs:RunTask","Nothing; it must be a model ID typo","The inference-profile ARN (and the region-less foundation-model ARN)"],3,"IDs starting with us. or global. are inference profiles; IAM must allow the profile and the models behind it."],
     ["On ECS, what keeps two copies of your agent running and replaces one that crashes at 3 AM?",["The task definition","The load balancer","The ECS service","CloudWatch"],2,"The task definition is the recipe; the service keeps the desired number of tasks running and replaces failed ones."],
     ["In the ECS lab, how does the agent know \"the 9 AM slot\" refers to Dr. Arti's knee replacement?",["The browser sends the full history with each message and the server seeds a fresh agent with it","The container remembers every user","The load balancer keeps sessions","AgentCore Memory"],0,"The browser carries the history; production systems usually store it server-side instead."],

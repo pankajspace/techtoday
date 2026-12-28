@@ -1010,7 +1010,7 @@ Running an agent in a local Jupyter notebook proves logic, not production readin
 
 1. **Choosing a compute target**:
    1. **AWS Lambda** (`lambda/`): Serverless, event-driven behind API Gateway, packaged as a container image via SAM (avoiding zip size limits). Best for short, bursty, stateless tasks (e.g., single-shot contract analysis).
-      - *Design constraints*: Stateless (create a fresh agent per request or externalize state), cold starts (keep heavy client init outside the handler), and the **15-minute execution ceiling**.
+      - *Design constraints*: Stateless (create a fresh agent per request or externalize state), cold starts (keep heavy client init outside the handler), and the **30-minute execution ceiling**.
    2. **Amazon ECS on Fargate** (`ecs-fargate/`): Always-on containerized web server behind an Application Load Balancer (`/health`, `/`, `POST /schedule`, demonstrated with a hospital scheduling agent). Best when you need custom web UIs, WebSockets, VPC networking, or steady traffic.
       - *Design constraint*: Because multiple container replicas sit behind an ALB, conversation state cannot live only in process memory — store it externally (e.g., DynamoDB, Redis, or AgentCore Memory).
    3. **Amazon Bedrock AgentCore Runtime** (`agentcore-runtime/`): Purpose-built serverless runtime for AI agents. Wraps any framework (Strands, LangGraph, CrewAI) with `BedrockAgentCoreApp` and exposes `invoke_agent_runtime` keyed by `runtimeSessionId`.
@@ -1442,11 +1442,11 @@ The seven weekend sessions form a single progressive architecture from prototype
    - **D.** MCP handles outbound OAuth token injection for REST APIs, whereas A2A replaces OpenTelemetry for distributed trace visualization.
    - **Answer:** **B** — In MCP, the LLM lives on the client side and invokes structured tools/resources on servers. In A2A, both sides are autonomous agents with private LLMs and tools that collaborate via Agent Cards, Messages, Tasks, and Artifacts. Production systems compose them as **A2A outside, MCP inside**.
 6. **Why is Amazon Bedrock AgentCore Runtime often a better fit for interactive, long-running agents than AWS Lambda?**
-   - **A.** AgentCore Runtime provides isolated per-session microVMs that stay warm for up to 8 hours while billing only for active compute, whereas Lambda is stateless, has cold starts, and hits a 15-minute execution ceiling.
+   - **A.** AgentCore Runtime provides isolated per-session microVMs that stay warm for up to 8 hours while billing only for active compute, whereas Lambda is stateless, has cold starts, and hits a 30-minute execution ceiling.
    - **B.** AgentCore Runtime eliminates the need for IAM roles or Cognito authentication, whereas Lambda requires custom VPC peering for every Bedrock call.
    - **C.** Lambda cannot run Python container images or the Strands Agents SDK, whereas AgentCore Runtime supports Strands natively.
    - **D.** AgentCore Runtime automatically fine-tunes Claude on session logs between turns, whereas Lambda discards all model weights on shutdown.
-   - **Answer:** **A** — Lambda excels at short, stateless, bursty tasks but faces cold starts and a hard 15-minute ceiling. AgentCore Runtime wraps any framework with `BedrockAgentCoreApp`, isolates each `runtimeSessionId` in its own microVM for up to 8 hours, and charges only for active compute.
+   - **Answer:** **A** — Lambda excels at short, stateless, bursty tasks but faces cold starts and a hard 30-minute ceiling. AgentCore Runtime wraps any framework with `BedrockAgentCoreApp`, isolates each `runtimeSessionId` in its own microVM for up to 8 hours, and charges only for active compute.
 7. **Why do you still need Amazon Bedrock AgentCore Policy (Cedar) if you have already attached Amazon Bedrock Guardrails to your agent?**
    - **A.** Bedrock Guardrails only inspect tool JSON outputs, whereas Cedar policies filter harmful natural-language prose before it reaches the user.
    - **B.** Bedrock Guardrails only work with open-weights models on SageMaker, whereas Cedar policies are required to call Claude models on Bedrock.
