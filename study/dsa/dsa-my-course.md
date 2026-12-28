@@ -699,6 +699,24 @@ Thus it has exactly 2 factors. For example, 2, 3, 5, 7, 11, 13, 17, 19, 23, 29 a
 ```
 
 ```python
+# count_factors: from Q1
+def count_factors(n):
+    count = 0  # Total number of positive divisors of n
+    i = 1      # Candidate divisor starting from 1
+
+    # Loop from 1 up to sqrt(n) using i * i <= n to avoid floating-point sqrt
+    while i * i <= n:
+        if n % i == 0:  # i divides n evenly, so i is a factor
+            count += 1  # Count factor i
+            if i != n // i:
+                # Count the paired factor (n // i) only if it differs from i
+                # (avoids double-counting when n is a perfect square)
+                count += 1
+        i += 1
+
+    return count
+
+
 # Algorithm Overview:
 # Checks whether a given integer N is a prime number.
 # By definition, a prime number is a positive integer greater than 1 that has
@@ -723,6 +741,21 @@ print(is_prime(1))   # False (1 is not prime as it has only 1 factor)
 ```
 
 ```javascript
+// countFactors: from Q1
+function countFactors(n) {
+  let count = 0;
+  for (let i = 1; i <= (n / i); i++) { // Loop from 1 to sqrt(n)
+    if (n % i === 0) { // If i is a factor of n
+      if (i == n / i) {
+        count++; // If both factors are the same (perfect square), count only once
+      } else {
+        count += 2; // Otherwise, count both factors
+      }
+    }
+  }
+  return count;
+}
+
 function isPrime(N) {
   if (countFactors(N) == 2) {
     return true;
@@ -2463,6 +2496,32 @@ print(rotate_matrix(matrix))
 ```
 
 ```javascript
+// transpose: from the question before this one
+function transpose(matrix) {
+    let size = matrix.length;
+
+    // We only iterate over the UPPER triangle (col starts at row+1, not 0).
+    // Reason: transposing swaps matrix[row][col] ↔ matrix[col][row].
+    // If col started at 0, every pair would be swapped twice (once as (row,col)
+    // and again as (col,row)), which would undo all the swaps and return the
+    // original matrix. Starting col at row+1 ensures each pair is visited once.
+    // The main diagonal (row == col) never needs to move, so we skip it too.
+    for (let row = 0; row < size; row++) {
+        for (let col = row + 1; col < size; col++) {
+            // Swap matrix[row][col] and matrix[col][row] using a temp variable.
+            // After the swap, the element originally at row, col
+            // is now at col, row — that's the definition of a transpose.
+            let swapTemp = matrix[row][col];
+            matrix[row][col] = matrix[col][row];
+            matrix[col][row] = swapTemp;
+
+            // Alternate way using destructuring
+            // [matrix[row][col], matrix[col][row]] = [matrix[col][row], matrix[row][col]];
+        }
+    }
+    return matrix;
+}
+
 // Key insight: a 90° clockwise rotation = Transpose + Reverse each row.
 // Why this works:
 //   Original col 0 (top→bottom) becomes row 0 (left→right) after clockwise rotation.
@@ -3551,7 +3610,7 @@ def min_cost_to_empty_array(arr):
 # [2, 1, 4] sorted desc -> [4, 2, 1]: 4*1 + 2*2 + 1*3 = 4 + 4 + 3 = 11
 print(min_cost_to_empty_array([2, 1, 4]))     # 11 (4*1 + 2*2 + 1*3 = 11)
 # [3, 5, 1, -3] sorted desc -> [5, 3, 1, -3]: 5*1 + 3*2 + 1*3 + (-3)*4 = 2
-print(min_cost_to_empty_array([3, 5, 1, -3]))  # 15
+print(min_cost_to_empty_array([3, 5, 1, -3]))  # 2 (5*1 + 3*2 + 1*3 + -3*4 = 2)
 
 # Time Complexity: O(N log N) - arr.sort(reverse=True) takes O(N log N) time via Timsort, followed by a single O(N) loop summing arr[i] * (i + 1).
 # Space Complexity: O(N) - Uses O(1) extra scalar variables (n, cost, contribution, i), while Python's built-in arr.sort() (Timsort) allocates up to O(N) temporary merge space.
@@ -3597,7 +3656,7 @@ def count_noble_integers(arr):
 
 
 print(count_noble_integers([-1, -5, 3, 5, -10, 4]))  # 3
-print(count_noble_integers([-10, 1, 1, 3, 100]))     # 0
+print(count_noble_integers([5, 6, 7]))                # 0
 
 # Time Complexity: O(N log N) - Sorting arr in ascending order via arr.sort() takes O(N log N) time, and the single index-comparison loop takes O(N) time.
 # Space Complexity: O(N) - Uses O(1) scalar variables (count, i) outside sorting, while Python's built-in arr.sort() (Timsort) requires up to O(N) temporary merge buffer space.
@@ -3656,8 +3715,8 @@ def count_noble_integers_duplicates(arr):
 
 
 # Test cases
-print(count_noble_integers_duplicates([1, 2, 2, 3]))       # 0
-print(count_noble_integers_duplicates([-10, 1, 1, 2, 4, 4, 4, 8, 10]))  # 4
+print(count_noble_integers_duplicates([1, 2, 2, 3]))       # 1 (only 3 has exactly 3 smaller values)
+print(count_noble_integers_duplicates([-10, 1, 1, 2, 4, 4, 4, 8, 10]))  # 5 (1, 1, 4, 4, 4)
 
 # Time Complexity: O(N log N) - arr.sort() takes O(N log N) time via Timsort, and the single linear scan tracking smaller_count takes O(N) time.
 # Space Complexity: O(N) - Maintains O(1) scalar variables (count, smaller_count, i) outside sorting, while Python's Timsort uses up to O(N) temporary merge space.
@@ -5942,7 +6001,7 @@ print(unset_bit(7, 1))  # 5 (0111 -> 0101)
 // Unset ith bit
 function unsetBit(n, i) {
   // If ith bit is set, unset it
-  if(isBitSet(n, i)) {
+  if ((n & (1 << i)) !== 0) {
     n = n ^ (1 << i);
   }
   return n;
@@ -7526,7 +7585,7 @@ function countDistinct(arr) {
   return set.size;
 }
 const arr = [2, 6, 3, 8, 2, 8, 2, 8, 10, 6]
-console.log(countDistinct(arr)); // 6
+console.log(countDistinct(arr)); // 5
 
 // Time Complexity: O(N) - new Set(arr) traverses all N elements of arr performing O(1) average hash insertions, and set.size reads the cached count in O(1) time.
 // Space Complexity: O(N) - The Set instance 'set' stores up to N distinct elements in memory when every element of arr is unique.
@@ -7976,7 +8035,7 @@ print(count_subarrays_with_sum_zero([1, -1, -2, 2]))     # 3 -> [1, -1], [-2, 2]
 # num=-2: curr_sum=-2, count+=freq[-2](0) -> 1, freq={0: 2, 1: 1, -2: 1}
 # num= 2: curr_sum= 0, count+=freq[0](2) -> 3 ([-2, 2], [1, -1, -2, 2]), freq={0: 3, 1: 1, -2: 1}
 
-print(count_subarrays_with_sum_zero([-1, 2, -1]))        # 2
+print(count_subarrays_with_sum_zero([-1, 2, -1]))        # 1 -> [-1, 2, -1]
 print(count_subarrays_with_sum_zero([0, 0, 0]))          # 6 -> [0] (x3), [0, 0] (x2), [0, 0, 0] (x1)
 
 # Time Complexity: O(N) - Single loop over N elements in arr updating curr_sum and performing O(1) average defaultdict lookup and increment on freq[curr_sum].
@@ -8612,14 +8671,18 @@ console.log(sortColors([0])); // [0]
 
 ### Mid calculation optimization
 ```js
+const lo = 2, hi = 9;
 const mid = lo + Math.floor((hi - lo) / 2);
+console.log(mid); // 5
 
 // Time Complexity: O(1) - Computes the midpoint using a fixed number of arithmetic operations (hi - lo, division by 2, Math.floor, and addition) without (lo + hi) overflow.
 // Space Complexity: O(1) - Allocates only a single scalar numeric constant 'mid'.
 ```
 
 ```python
+lo, hi = 2, 9
 mid = lo + (hi - lo) // 2
+print(mid)  # 5
 
 # Time Complexity: O(1) - Evaluates three constant-time integer arithmetic operations (subtraction, floor division by 2, and addition) to compute mid.
 # Space Complexity: O(1) - Stores only a single scalar integer variable 'mid'.
@@ -9762,7 +9825,7 @@ def find_local_minima(arr):
 # Test cases
 print(find_local_minima([5, 9, 15, 16, 20, 21]))      # 5 (Detected by first-element boundary check)
 print(find_local_minima([21, 20, 19, 17, 15, 9, 7]))  # 7 (Detected by last-element boundary check)
-print(find_local_minima([3, 6, 1, 0, 9, 15, 8]))      # 0 (Binary search finds the valley)
+print(find_local_minima([7, 6, 1, 0, 9, 15, 18]))      # 0 (Binary search finds the valley)
 
 # Time Complexity: O(log N) - Checks boundary indices 0 and n - 1 in O(1) time, then halves the interior range [1..n-2] on each while-loop step by moving toward a smaller neighbor.
 # Space Complexity: O(1) - Uses only four scalar integer variables (n, low, high, mid) in an iterative loop.
@@ -9827,7 +9890,7 @@ function findLocalMinima(arr) {
 console.log(findLocalMinima([5, 9, 15, 16, 20, 21]));       // 5  (Detected by start check)
 console.log(findLocalMinima([21, 20, 19, 17, 15, 9, 7]));   // 7  (Detected by end check)
 console.log(findLocalMinima([5, 8, 12, 3]));                // 5  (First element check)
-console.log(findLocalMinima([3, 6, 1, 0, 9, 15, 8]));       // 0  (Binary search finds the valley)
+console.log(findLocalMinima([7, 6, 1, 0, 9, 15, 18]));       // 0  (Binary search finds the valley)
 
 // Time Complexity: O(log N) - Performs O(1) boundary checks at indices 0 and n - 1, then halves [low..high] on every iteration of the while loop by following the descending slope.
 // Space Complexity: O(1) - Maintains only four scalar variables (n, low, high, mid) with constant extra memory.
@@ -24839,6 +24902,22 @@ printPascalTriangleNCr(5);
 #### 3. Full Pascal Triangle using nCr Formula
 
 ```python
+# pascal_row_ncr: one row of the triangle
+def pascal_row_ncr(n):
+    # Initialize a list of length (n + 1) filled with 1s (row[0] is always 1)
+    row = [1] * (n + 1)
+    val = 1  # Holds the current binomial coefficient C(n, k - 1)
+
+    # Compute each remaining entry C(n, k) from the previous entry in O(1) time
+    for k in range(1, n + 1):
+        # Apply C(n, k) = C(n, k - 1) * (n - k + 1) // k
+        # Multiply before integer division to guarantee an exact integer result
+        val = val * (n - k + 1) // k
+        row[k] = val
+
+    return row
+
+
 # Algorithm Explanation:
 # Builds the first `num_rows` rows of Pascal's Triangle (rows 0 through
 # num_rows - 1) by reusing the O(r) binomial-coefficient row generator
@@ -24975,8 +25054,20 @@ print(pair_sum_brute([3], 6))               # Output: False
 
 ```javascript
 // Using Brute Force:
+function hasPairBruteForce(arr, k) {
+  // Try every pair (i, j) with i < j
+  for (let i = 0; i < arr.length; i++) {
+    for (let j = i + 1; j < arr.length; j++) {
+      if (arr[i] + arr[j] === k) return true;
+    }
+  }
+  return false;
+}
 
-// Time Complexity: O(N^2) - Brute-force pair-sum approach (stub header for nested loops over all i < j pairs) evaluates up to N * (N - 1) / 2 element pairs.
+console.log(hasPairBruteForce([1, 3, 5, 8, 11], 13)); // true (5 + 8)
+console.log(hasPairBruteForce([1, 3, 5, 8, 11], 10)); // false
+
+// Time Complexity: O(N^2) - Brute-force pair-sum approach evaluates up to N * (N - 1) / 2 element pairs.
 // Space Complexity: O(1) - Brute-force nested-loop scan requires only constant scalar loop indices with no auxiliary data structures.
 ```
 
@@ -25039,8 +25130,26 @@ print(pair_sum_bs([3], 6))               # Output: False
 
 ```javascript
 // Using Binary Search:
+function hasPairBinarySearch(arr, k) {
+  // Fix one element, then search its partner in the sorted part behind it
+  for (let i = 0; i < arr.length; i++) {
+    const target = k - arr[i];
+    let low = i + 1;
+    let high = arr.length - 1;
+    while (low <= high) {
+      const mid = low + Math.floor((high - low) / 2);
+      if (arr[mid] === target) return true;
+      if (arr[mid] < target) low = mid + 1;
+      else high = mid - 1;
+    }
+  }
+  return false;
+}
 
-// Time Complexity: O(N log N) - Binary-search pair-sum approach (stub header) fixes each of N elements and binary-searches the sorted suffix i + 1 .. N - 1 in O(log N) time.
+console.log(hasPairBinarySearch([1, 3, 5, 8, 11], 13)); // true (5 + 8)
+console.log(hasPairBinarySearch([1, 3, 5, 8, 11], 10)); // false
+
+// Time Complexity: O(N log N) - Binary-search pair-sum approach fixes each of N elements and binary-searches the sorted suffix i + 1 .. N - 1 in O(log N) time.
 // Space Complexity: O(1) - Iterative binary search over index bounds uses only constant scalar pointer variables.
 ```
 
@@ -25092,8 +25201,20 @@ print(pair_sum_set([3], 6))               # Output: False
 
 ```javascript
 // Using Hash Set:
+function hasPairHashSet(arr, k) {
+  const seen = new Set();
+  for (const value of arr) {
+    // Look up the partner first, so that an element is never paired with itself
+    if (seen.has(k - value)) return true;
+    seen.add(value);
+  }
+  return false;
+}
 
-// Time Complexity: O(N) - Hash-set pair-sum approach (stub header) scans N elements once with O(1) average complement lookup and insertion per element.
+console.log(hasPairHashSet([1, 3, 5, 8, 11], 13)); // true (5 + 8)
+console.log(hasPairHashSet([1, 3, 5, 8, 11], 10)); // false
+
+// Time Complexity: O(N) - Hash-set pair-sum approach scans N elements once with O(1) average complement lookup and insertion per element.
 // Space Complexity: O(N) - Stores up to N previously visited array elements inside the auxiliary Set in the worst case.
 ```
 
@@ -25963,6 +26084,8 @@ print(pascal_row_ncr_single(5))  # Output: [1, 5, 10, 10, 5, 1]
 
 ```javascript
 // nCr = n! / (r! * (n - r)!)
+
+/*
  * Algorithm Explanation:
  * * This function generates Pascal's Triangle up to 'n' rows using an optimized mathematical approach
  * based on the Binomial Coefficient (nCr) formula.
@@ -26010,8 +26133,6 @@ printPascalTriangleNCr(5);
 // 1 2 1
 // 1 3 3 1
 // 1 4 6 4 1
-
-/*
 
 // Time Complexity: O(n^2) - Outer loop runs i from 0 to n - 1 and inner loop runs j from 0 to i, printing and updating val in n * (n + 1) / 2 total O(1) arithmetic steps.
 // Space Complexity: O(1) - Prints coefficients directly via process.stdout.write using only three scalar variables (i, j, val) and no row/matrix storage.
@@ -27306,7 +27427,7 @@ maxHeap.insert(15);
 console.log(maxHeap.peek());        // Output: 20 (largest element)
 console.log(maxHeap.extractMax());  // Output: 20
 console.log(maxHeap.extractMax());  // Output: 15
-console.log(maxHeap.heap);          // Output: [5, 1, 10]
+console.log(maxHeap.heap);          // Output: [10, 5, 1]
 
 //     5
 //   /  \
@@ -27381,6 +27502,118 @@ print(pq.size())  # Output: 1
 ```
 
 ```javascript
+// MinHeap: from the question "Min-Heap Class Implementation"
+class MinHeap {
+    constructor() {
+        // Initialize an empty array to store heap elements
+        this.heap = [];
+    }
+
+    // Get index of parent/children
+    // Calculates parent index using the formula (i-1)/2
+    getParentIndex(i) { return Math.floor((i - 1) / 2); }
+    // Calculates left child index using 2i + 1
+    getLeftChildIndex(i) { return 2 * i + 1; }
+    // Calculates right child index using 2i + 2
+    getRightChildIndex(i) { return 2 * i + 2; }
+
+    // Swap helper
+    // Uses ES6 destructuring to swap values at two indices in the array
+    swap(i, j) {
+        [this.heap[i], this.heap[j]] = [this.heap[j], this.heap[i]];
+    }
+
+    // Insert a new value
+    insert(value) {
+        // Add value to the end of the array (maintains complete tree property)
+        this.heap.push(value);
+        // Move the value up to its correct position to maintain heap property
+        this.heapifyUp();
+    }
+
+    // Heapify up (fix after insertion)
+    heapifyUp() {
+        // Start at the last element added
+        let index = this.heap.length - 1;
+        // While we aren't at the root and the parent is larger than current element
+        while (
+            index > 0 &&
+            this.heap[this.getParentIndex(index)] > this.heap[index]
+        ) {
+            // Swap the element with its parent
+            this.swap(this.getParentIndex(index), index);
+            // Move the index pointer to the parent's position
+            index = this.getParentIndex(index);
+        }
+    }
+
+    // Extract minimum (root)
+    extractMin() {
+        // If heap is empty, return null
+        if (this.heap.length === 0) return null;
+        // If only one element, just pop and return it
+        if (this.heap.length === 1) return this.heap.pop();
+
+        // Store the root value to return later
+        const root = this.heap[0];
+        // Remove the last element and place it at the root
+        this.heap[0] = this.heap.pop(); // Move last to root
+        // Sink the new root down to its correct position
+        this.heapifyDown();
+        return root;
+    }
+
+    // Heapify down (fix after removal)
+    heapifyDown() {
+        let index = 0;
+
+        // Continue as long as the current node has at least a left child
+        while (this.getLeftChildIndex(index) < this.heap.length) {
+            // Assume the current node is the smallest
+            let smallerChildIndex = index;
+
+            // If left child exists and is smaller than current smaller, update smallerChildIndex
+            if (
+                this.getLeftChildIndex(index) < this.heap.length &&
+                this.heap[this.getLeftChildIndex(index)] < this.heap[smallerChildIndex]
+            ) {
+                smallerChildIndex = this.getLeftChildIndex(index);
+            }
+
+            // If right child exists and is smaller than the current smaller, update smallerChildIndex
+            if (
+                this.getRightChildIndex(index) < this.heap.length &&
+                this.heap[this.getRightChildIndex(index)] < this.heap[smallerChildIndex]
+            ) {
+                smallerChildIndex = this.getRightChildIndex(index);
+            }
+
+            // If the current node is already smaller than its smallest child, we are done
+            if (this.heap[index] <= this.heap[smallerChildIndex]) {
+                break;
+            } else {
+                // Otherwise, swap and continue descending the tree
+                this.swap(index, smallerChildIndex);
+            }
+
+            // Move index pointer to the smaller child's position
+            index = smallerChildIndex;
+        }
+    }
+
+    // Peek min element
+    // Returns the root of the heap (the minimum) without removing it
+    peek() {
+        return this.heap.length > 0 ? this.heap[0] : null;
+    }
+
+    // Size of heap
+    // Returns the total number of elements currently in the heap
+    size() {
+        return this.heap.length;
+    }
+}
+
 /**
  * ALGORITHM EXPLANATION: MIN-HEAP BASED PRIORITY QUEUE
  * ---------------------------------------------------
@@ -28619,6 +28852,27 @@ console.log("MAX-HEAP (array):", maxHeapArr);
 3. Sort an Array | Heap Sort **T(N log N), S(1)** iterative (**S(log N)** recursive)
 
 ```python
+# max_heapify: moves the value at index i down to its place
+def max_heapify(arr, n, i):
+    # Assume the current root node `i` holds the largest value
+    largest = i
+    left = 2 * i + 1   # Index of the left child in the array representation
+    right = 2 * i + 2  # Index of the right child in the array representation
+
+    # If the left child is within heap bounds and larger than current largest, update
+    if left < n and arr[left] > arr[largest]:
+        largest = left
+    # If the right child is within heap bounds and larger than current largest, update
+    if right < n and arr[right] > arr[largest]:
+        largest = right
+
+    # If either child was larger than the parent, swap and continue sifting down
+    if largest != i:
+        arr[i], arr[largest] = arr[largest], arr[i]
+        # Recursively restore the max-heap property on the affected child subtree
+        max_heapify(arr, n, largest)
+
+
 # Algorithm Explanation (Heapsort):
 # Heapsort is an in-place, comparison-based sorting algorithm (not stable) built
 # on a Binary Max-Heap. It works in two phases:
@@ -35918,6 +36172,11 @@ function solveCommutableIslandsPrim(A, B) {
 }
 
 // Example Usage:
+const A1 = 4;
+const B1 = [[1, 2, 1], [2, 3, 4], [1, 4, 3], [4, 3, 2], [1, 3, 10]];
+const A2 = 4;
+const B2 = [[1, 2, 1], [2, 3, 2], [3, 4, 4], [1, 4, 3]];
+
 console.log(`Minimal cost for Example 1 (Prim's): ${solveCommutableIslandsPrim(A1, B1)}`); // Expected output: 6
 console.log(`Minimal cost for Example 2 (Prim's): ${solveCommutableIslandsPrim(A2, B2)}`); // Expected output: 6
 
@@ -36193,7 +36452,7 @@ const destination = 5;
 // Note: Vertices are 1-based in the problem, let's adjust to 0-based for arrays.
 const adjusted_edges = edge_list.map(([u,v,w]) => [u-1, v-1, w]);
 
-console.log(`Shortest path from ${source} to ${destination}:`, findShortestPathWithWeights12(n_vertices, adjusted_edges, source - 1, destination - 1)); // expected output: 2 (path 1->2->4->5)
+console.log(`Shortest path from ${source} to ${destination}:`, findShortestPathWithWeights12(n_vertices, adjusted_edges, source - 1, destination - 1)); // expected output: 3 (path 1->2->4->5)
 
 // Time Complexity: O((V + E)^2) - Splitting weight-2 edges creates up to V + E vertices and 2E undirected edges in O(V + E) time, but dequeuing up to V + E vertices via queue.shift() takes O(V + E) per shift for O((V + E)^2) worst-case time (O(V + E) with an O(1) queue).
 // Space Complexity: O(V + E) - Allocates the transformed adjacency list graph of length n + E holding up to 4E neighbor entries, plus visited and queue of size up to n + E.
@@ -36824,6 +37083,10 @@ function topologicalSortDFS(n, prerequisites) {
 }
 
 // Example usage
+const numCourses = 4;
+const prereqs = [[0, 1], [0, 2], [1, 3], [2, 3]];
+const numCourses_cycle = 2;
+const prereqs_cycle = [[0, 1], [1, 0]];
 console.log("Topological Order (DFS):", topologicalSortDFS(numCourses, prereqs));
 console.log("Topological Order (DFS with cycle):", topologicalSortDFS(numCourses_cycle, prereqs_cycle));
 

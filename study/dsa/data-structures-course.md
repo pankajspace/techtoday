@@ -2297,7 +2297,7 @@ const V = 4; // Value to insert
 const P = 1; // Position to insert at
 const newHead = insertAtPosition(head, V, P); // Insert the new node
 
-const show = (head) => { const out = []; for (let n = head; n; n = n.next) out.push(n.data ?? n.value); return out; };
+const show = (head) => { const out = []; for (let n = head; n; n = n.next) out.push(n.data); return out; };
 console.log(show(newHead));  // [ 1, 4, 2, 3, 5 ]
 
 // Time Complexity : O(min(P, N))
@@ -2379,7 +2379,7 @@ const head = { data: 1, next: { data: 2, next: { data: 3, next: null } } }; // C
 const X = 2; // Value to delete
 const newHead = deleteNode(head, X); // Delete the node with value X
 
-const show = (head) => { const out = []; for (let n = head; n; n = n.next) out.push(n.data ?? n.value); return out; };
+const show = (head) => { const out = []; for (let n = head; n; n = n.next) out.push(n.data); return out; };
 console.log(show(newHead));  // [ 1, 3 ]
 
 // Time Complexity : O(N)
@@ -3475,7 +3475,7 @@ const tail = head.next.next;
 tail.next = head.next; // Creating a cycle at node with value 2
 const modifiedHead = removeCycle(head);
 
-const show = (head) => { const out = []; for (let n = head; n; n = n.next) out.push(n.data ?? n.value); return out; };
+const show = (head) => { const out = []; for (let n = head; n; n = n.next) out.push(n.value); return out; };
 console.log(show(modifiedHead));  // [ 1, 2, 3 ]
 
 // Time Complexity : O(n)
@@ -4149,7 +4149,7 @@ const updatedHead = insertNodeBeforeTail(head, tail, newNode);
  * Updated:  [1] <==> [2] <==> [3]
  */
 
-const show = (head) => { const out = []; for (let n = head; n; n = n.next) out.push(n.data ?? n.value); return out; };
+const show = (head) => { const out = []; for (let n = head; n; n = n.next) out.push(n.value); return out; };
 console.log(show(updatedHead));  // [ 1, 2, 3 ]
 
 // Time Complexity : O(1)
@@ -4259,7 +4259,7 @@ const nodeToDelete = head.next; // Node with value 2
 // Execute the deletion function on the middle node
 deleteNode(nodeToDelete);
 
-const show = (head) => { const out = []; for (let n = head; n; n = n.next) out.push(n.data ?? n.value); return out; };
+const show = (head) => { const out = []; for (let n = head; n; n = n.next) out.push(n.value); return out; };
 console.log(show(head));  // [ 1, 3 ]
 
 // Time Complexity : O(1)

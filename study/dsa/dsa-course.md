@@ -1471,48 +1471,48 @@ A **heap** is the usual implementation. It answers exactly one question fast —
 **Using and building a heap**
 
 ```python
-            import heapq
+import heapq
 
-            # heapq turns any list into a MIN-heap in place.
-            nums = [5, 1, 8, 3, 9, 2]
-            heapq.heapify(nums)             # O(n), not O(n log n)
-            heapq.heappush(nums, 0)         # O(log n)
-            smallest = heapq.heappop(nums)  # O(log n) -> 0
-            peek = nums[0]                  # O(1)
+# heapq turns any list into a MIN-heap in place.
+nums = [5, 1, 8, 3, 9, 2]
+heapq.heapify(nums)             # O(n), not O(n log n)
+heapq.heappush(nums, 0)         # O(log n)
+smallest = heapq.heappop(nums)  # O(log n) -> 0
+peek = nums[0]                  # O(1)
 
-            # Top-k without sorting everything: O(n log k) time, O(k) space.
-            def top_k(nums, k):
-                heap = []
-                for x in nums:
-                    heapq.heappush(heap, x)
-                    if len(heap) > k:
-                        heapq.heappop(heap)     # evict the smallest; keep the k largest
-                return sorted(heap, reverse=True)
+# Top-k without sorting everything: O(n log k) time, O(k) space.
+def top_k(nums, k):
+    heap = []
+    for x in nums:
+        heapq.heappush(heap, x)
+        if len(heap) > k:
+            heapq.heappop(heap)     # evict the smallest; keep the k largest
+    return sorted(heap, reverse=True)
 
-            # For a MAX-heap, negate the values (heapq has no max variant).
-            def max_heap_demo(values):
-                heap = [-v for v in values]
-                heapq.heapify(heap)
-                return -heapq.heappop(heap)     # largest
+# For a MAX-heap, negate the values (heapq has no max variant).
+def max_heap_demo(values):
+    heap = [-v for v in values]
+    heapq.heapify(heap)
+    return -heapq.heappop(heap)     # largest
 
-            # Priority queues: push (priority, tiebreaker, payload) tuples so that
-            # equal priorities never try to compare the payloads.
-            import itertools
-            counter = itertools.count()
-            tasks = []
-            heapq.heappush(tasks, (2, next(counter), "write tests"))
-            heapq.heappush(tasks, (1, next(counter), "fix outage"))
-            print(heapq.heappop(tasks)[2])      # 'fix outage'
+# Priority queues: push (priority, tiebreaker, payload) tuples so that
+# equal priorities never try to compare the payloads.
+import itertools
+counter = itertools.count()
+tasks = []
+heapq.heappush(tasks, (2, next(counter), "write tests"))
+heapq.heappush(tasks, (1, next(counter), "fix outage"))
+print(heapq.heappop(tasks)[2])      # 'fix outage'
 
-            print(top_k([7, 2, 9, 4, 1, 8], 3)) # [9, 8, 7]
-            print(heapq.nlargest(3, [7, 2, 9])) # [9, 7, 2] - built in
+print(top_k([7, 2, 9, 4, 1, 8], 3)) # [9, 8, 7]
+print(heapq.nlargest(3, [7, 2, 9])) # [9, 7, 2] - built in
 
 # Time Complexity: O(1) peek, O(log n) push/pop, O(n) heapify/max_heap_demo, O(n log k) top_k - heapify() sifts down in O(n), heappush/heappop take O(log n), nums[0] peek is O(1), max_heap_demo negates and heapifies in O(n), and top_k maintains a size-k heap across n items in O(n log k) plus O(k log k) final sort.
 # Space Complexity: O(1) auxiliary heapify, O(n) heap storage / max_heap_demo, O(k) top_k - heapq.heapify mutates nums in place in O(1) extra space, max_heap_demo allocates an O(n) negated list, and top_k / nlargest keep at most k + 1 elements in O(k) space.
 ```
 
 ```javascript
-            // JavaScript has no heap, so here is a complete one. Pass a comparator to
+// JavaScript has no heap, so here is a complete one. Pass a comparator to
             // get a max-heap or to order objects by any field.
             class Heap {
               constructor(compare = (a, b) => a - b, items = []) {
@@ -2264,88 +2264,88 @@ A **BST** adds one rule: every value in the left subtree is smaller than its par
 **A complete BST, including deletion**
 
 ```python
-            class BST:
-                class _Node:
-                    __slots__ = ("value", "left", "right")
+class BST:
+    class _Node:
+        __slots__ = ("value", "left", "right")
 
-                    def __init__(self, value):
-                        self.value = value
-                        self.left = self.right = None
+        def __init__(self, value):
+            self.value = value
+            self.left = self.right = None
 
-                def __init__(self):
-                    self.root = None
+    def __init__(self):
+        self.root = None
 
-                def insert(self, value):
-                    """O(h) time and stack space. Duplicates are ignored."""
-                    def go(node):
-                        if node is None:
-                            return BST._Node(value)
-                        if value < node.value:
-                            node.left = go(node.left)
-                        elif value > node.value:
-                            node.right = go(node.right)
-                        return node
-                    self.root = go(self.root)
+    def insert(self, value):
+        """O(h) time and stack space. Duplicates are ignored."""
+        def go(node):
+            if node is None:
+                return BST._Node(value)
+            if value < node.value:
+                node.left = go(node.left)
+            elif value > node.value:
+                node.right = go(node.right)
+            return node
+        self.root = go(self.root)
 
-                def contains(self, value):
-                    """O(h), iterative - no stack frames needed."""
-                    node = self.root
-                    while node:
-                        if value == node.value:
-                            return True
-                        node = node.left if value < node.value else node.right
-                    return False
+    def contains(self, value):
+        """O(h), iterative - no stack frames needed."""
+        node = self.root
+        while node:
+            if value == node.value:
+                return True
+            node = node.left if value < node.value else node.right
+        return False
 
-                def delete(self, value):
-                    """O(h) time and stack space. Three cases, see the comments."""
-                    def go(node, value):
-                        if node is None:
-                            return None
-                        if value < node.value:
-                            node.left = go(node.left, value)
-                        elif value > node.value:
-                            node.right = go(node.right, value)
-                        else:
-                            # Case 1 and 2: zero or one child - splice the child up.
-                            if node.left is None:
-                                return node.right
-                            if node.right is None:
-                                return node.left
-                            # Case 3: two children. Replace this value with its
-                            # in-order successor (smallest value in the right subtree),
-                            # then delete that successor from the right subtree.
-                            successor = node.right
-                            while successor.left:
-                                successor = successor.left
-                            node.value = successor.value
-                            node.right = go(node.right, successor.value)
-                        return node
-                    self.root = go(self.root, value)
+    def delete(self, value):
+        """O(h) time and stack space. Three cases, see the comments."""
+        def go(node, value):
+            if node is None:
+                return None
+            if value < node.value:
+                node.left = go(node.left, value)
+            elif value > node.value:
+                node.right = go(node.right, value)
+            else:
+                # Case 1 and 2: zero or one child - splice the child up.
+                if node.left is None:
+                    return node.right
+                if node.right is None:
+                    return node.left
+                # Case 3: two children. Replace this value with its
+                # in-order successor (smallest value in the right subtree),
+                # then delete that successor from the right subtree.
+                successor = node.right
+                while successor.left:
+                    successor = successor.left
+                node.value = successor.value
+                node.right = go(node.right, successor.value)
+            return node
+        self.root = go(self.root, value)
 
-                def in_order(self):
-                    """Sorted iteration for free. O(n) time, O(h) stack space."""
-                    stack, node = [], self.root
-                    while stack or node:
-                        while node:
-                            stack.append(node)
-                            node = node.left
-                        node = stack.pop()
-                        yield node.value
-                        node = node.right
+    def in_order(self):
+        """Sorted iteration for free. O(n) time, O(h) stack space."""
+        stack, node = [], self.root
+        while stack or node:
+            while node:
+                stack.append(node)
+                node = node.left
+            node = stack.pop()
+            yield node.value
+            node = node.right
 
-            tree = BST()
-            for v in [8, 3, 10, 1, 6, 14, 4, 7, 13]:
-                tree.insert(v)
-            print(list(tree.in_order()))    # [1, 3, 4, 6, 7, 8, 10, 13, 14]
-            tree.delete(3)
-            print(list(tree.in_order()))    # [1, 4, 6, 7, 8, 10, 13, 14]
+tree = BST()
+for v in [8, 3, 10, 1, 6, 14, 4, 7, 13]:
+    tree.insert(v)
+print(list(tree.in_order()))    # [1, 3, 4, 6, 7, 8, 10, 13, 14]
+tree.delete(3)
+print(list(tree.in_order()))    # [1, 4, 6, 7, 8, 10, 13, 14]
 
 # Time Complexity: O(h) insert/contains/delete (O(log n) balanced, O(n) skewed); O(n) in_order - insert, contains, and delete each follow a single root-to-leaf path of height h (O(log n) average/balanced, O(n) degenerate), while in_order pushes and pops each of the n nodes exactly once.
 # Space Complexity: O(h) auxiliary per op (O(1) contains); O(n) tree storage - insert and delete use O(h) recursion call-stack frames, iterative contains uses O(1) space, the in_order generator keeps at most h nodes on its explicit stack, and storing n _Node objects takes O(n) space.
 ```
 
 ```javascript
-            class BST {
+class BST {
               constructor() {
                 this.root = null;
               }
@@ -2506,83 +2506,83 @@ These trees notice when they are becoming lopsided and **rotate** — a constant
 **AVL insertion with rotations**
 
 ```python
-            class AVLNode:
-                __slots__ = ("value", "left", "right", "height")
+class AVLNode:
+    __slots__ = ("value", "left", "right", "height")
 
-                def __init__(self, value):
-                    self.value = value
-                    self.left = self.right = None
-                    self.height = 1
+    def __init__(self, value):
+        self.value = value
+        self.left = self.right = None
+        self.height = 1
 
-            def h(node):
-                return node.height if node else 0
+def h(node):
+    return node.height if node else 0
 
-            def update(node):
-                node.height = 1 + max(h(node.left), h(node.right))
+def update(node):
+    node.height = 1 + max(h(node.left), h(node.right))
 
-            def balance_factor(node):
-                """> 1 means left heavy, < -1 means right heavy."""
-                return h(node.left) - h(node.right) if node else 0
+def balance_factor(node):
+    """> 1 means left heavy, < -1 means right heavy."""
+    return h(node.left) - h(node.right) if node else 0
 
-            def rotate_right(y):
-                """    y            x
-                      / \\          / \\
-                     x   C   ->    A   y      O(1) pointer surgery, order preserved.
-                    / \\              / \\
-                   A   B            B   C
-                """
-                x = y.left
-                y.left = x.right
-                x.right = y
-                update(y)
-                update(x)
-                return x                # x is the new subtree root
+def rotate_right(y):
+    """    y            x
+          / \\          / \\
+         x   C   ->    A   y      O(1) pointer surgery, order preserved.
+        / \\              / \\
+       A   B            B   C
+    """
+    x = y.left
+    y.left = x.right
+    x.right = y
+    update(y)
+    update(x)
+    return x                # x is the new subtree root
 
-            def rotate_left(x):
-                y = x.right
-                x.right = y.left
-                y.left = x
-                update(x)
-                update(y)
-                return y
+def rotate_left(x):
+    y = x.right
+    x.right = y.left
+    y.left = x
+    update(x)
+    update(y)
+    return y
 
-            def avl_insert(node, value):
-                """Ordinary BST insert, then rebalance on the way back up. O(log n) time & stack."""
-                if node is None:
-                    return AVLNode(value)
-                if value < node.value:
-                    node.left = avl_insert(node.left, value)
-                elif value > node.value:
-                    node.right = avl_insert(node.right, value)
-                else:
-                    return node
+def avl_insert(node, value):
+    """Ordinary BST insert, then rebalance on the way back up. O(log n) time & stack."""
+    if node is None:
+        return AVLNode(value)
+    if value < node.value:
+        node.left = avl_insert(node.left, value)
+    elif value > node.value:
+        node.right = avl_insert(node.right, value)
+    else:
+        return node
 
-                update(node)
-                bf = balance_factor(node)
+    update(node)
+    bf = balance_factor(node)
 
-                if bf > 1 and value < node.left.value:      # left-left
-                    return rotate_right(node)
-                if bf < -1 and value > node.right.value:    # right-right
-                    return rotate_left(node)
-                if bf > 1:                                  # left-right
-                    node.left = rotate_left(node.left)
-                    return rotate_right(node)
-                if bf < -1:                                 # right-left
-                    node.right = rotate_right(node.right)
-                    return rotate_left(node)
-                return node
+    if bf > 1 and value < node.left.value:      # left-left
+        return rotate_right(node)
+    if bf < -1 and value > node.right.value:    # right-right
+        return rotate_left(node)
+    if bf > 1:                                  # left-right
+        node.left = rotate_left(node.left)
+        return rotate_right(node)
+    if bf < -1:                                 # right-left
+        node.right = rotate_right(node.right)
+        return rotate_left(node)
+    return node
 
-            root = None
-            for v in [10, 20, 30, 40, 50]:      # sorted input that would ruin a plain BST
-                root = avl_insert(root, v)
-            print(root.value, root.height)      # 20 3  - height 3 instead of 5
+root = None
+for v in [10, 20, 30, 40, 50]:      # sorted input that would ruin a plain BST
+    root = avl_insert(root, v)
+print(root.value, root.height)      # 20 3  - height 3 instead of 5
 
 # Time Complexity: O(log n) per avl_insert; O(1) per rotation - AVL rebalancing keeps tree height strictly O(log n); avl_insert descends one path of O(log n) nodes and performs O(1) height updates and pointer rotations at each level on unwind.
 # Space Complexity: O(log n) auxiliary per insert (O(n) tree storage) - Each avl_insert call recurses down at most O(log n) balanced tree levels on the call stack (while rotations use O(1) pointers and n inserted AVLNodes occupy O(n) space).
 ```
 
 ```javascript
-            const h = (node) => (node ? node.height : 0);
+const h = (node) => (node ? node.height : 0);
             const update = (node) => { node.height = 1 + Math.max(h(node.left), h(node.right)); };
             const balanceFactor = (node) => (node ? h(node.left) - h(node.right) : 0);
 
@@ -2713,75 +2713,75 @@ A **trie** (prefix tree) stores words along the *edges* rather than in the nodes
 **A trie with autocomplete**
 
 ```python
-            class Trie:
-                def __init__(self):
-                    self.children = {}      # character -> Trie
-                    self.is_word = False
-                    self.count = 0          # how many words pass through this node
+class Trie:
+    def __init__(self):
+        self.children = {}      # character -> Trie
+        self.is_word = False
+        self.count = 0          # how many words pass through this node
 
-                def insert(self, word):
-                    """O(len(word))."""
-                    node = self
-                    for ch in word:
-                        node = node.children.setdefault(ch, Trie())
-                        node.count += 1
-                    node.is_word = True
+    def insert(self, word):
+        """O(len(word))."""
+        node = self
+        for ch in word:
+            node = node.children.setdefault(ch, Trie())
+            node.count += 1
+        node.is_word = True
 
-                def _walk(self, prefix):
-                    """Follow a prefix; return the node it ends at, or None."""
-                    node = self
-                    for ch in prefix:
-                        node = node.children.get(ch)
-                        if node is None:
-                            return None
-                    return node
+    def _walk(self, prefix):
+        """Follow a prefix; return the node it ends at, or None."""
+        node = self
+        for ch in prefix:
+            node = node.children.get(ch)
+            if node is None:
+                return None
+        return node
 
-                def search(self, word):
-                    node = self._walk(word)
-                    return node is not None and node.is_word
+    def search(self, word):
+        node = self._walk(word)
+        return node is not None and node.is_word
 
-                def starts_with(self, prefix):
-                    return self._walk(prefix) is not None
+    def starts_with(self, prefix):
+        return self._walk(prefix) is not None
 
-                def count_prefix(self, prefix):
-                    """How many stored words begin with this prefix. O(len(prefix))."""
-                    node = self._walk(prefix)
-                    return node.count if node else 0
+    def count_prefix(self, prefix):
+        """How many stored words begin with this prefix. O(len(prefix))."""
+        node = self._walk(prefix)
+        return node.count if node else 0
 
-                def autocomplete(self, prefix, limit=10):
-                    """Every word under the prefix, via DFS from that node."""
-                    node = self._walk(prefix)
-                    if node is None:
-                        return []
-                    out = []
+    def autocomplete(self, prefix, limit=10):
+        """Every word under the prefix, via DFS from that node."""
+        node = self._walk(prefix)
+        if node is None:
+            return []
+        out = []
 
-                    def dfs(node, path):
-                        if len(out) >= limit:
-                            return
-                        if node.is_word:
-                            out.append(prefix + path)
-                        for ch, child in sorted(node.children.items()):
-                            dfs(child, path + ch)
+        def dfs(node, path):
+            if len(out) >= limit:
+                return
+            if node.is_word:
+                out.append(prefix + path)
+            for ch, child in sorted(node.children.items()):
+                dfs(child, path + ch)
 
-                    dfs(node, "")
-                    return out
+        dfs(node, "")
+        return out
 
-            trie = Trie()
-            for w in ["car", "card", "care", "cat", "dog"]:
-                trie.insert(w)
+trie = Trie()
+for w in ["car", "card", "care", "cat", "dog"]:
+    trie.insert(w)
 
-            print(trie.search("car"))            # True
-            print(trie.search("ca"))             # False - a prefix is not a word
-            print(trie.starts_with("ca"))        # True
-            print(trie.count_prefix("car"))      # 3
-            print(trie.autocomplete("car"))      # ['car', 'card', 'care']
+print(trie.search("car"))            # True
+print(trie.search("ca"))             # False - a prefix is not a word
+print(trie.starts_with("ca"))        # True
+print(trie.count_prefix("car"))      # 3
+print(trie.autocomplete("car"))      # ['car', 'card', 'care']
 
 # Time Complexity: O(L) insert/search/prefix; O(P + S * M) autocomplete - insert, search, starts_with, and count_prefix step through L characters with O(1) average dict lookups; autocomplete walks prefix of length P and runs DFS over S visited subtree nodes, sorting constant-alphabet children and concatenating path strings up to max word length M.
 # Space Complexity: O(1) auxiliary search/prefix; O(L) per insert; O(M^2 + K * M) autocomplete - _walk-based queries use O(1) pointers, insert allocates up to L Trie nodes (O(total chars) overall), and autocomplete holds up to M - P recursive frames with growing path strings (O(M^2)) plus up to K <= limit output words of length <= M.
 ```
 
 ```javascript
-            class Trie {
+class Trie {
               constructor() {
                 this.children = new Map();        // character -> Trie
                 this.isWord = false;
@@ -3223,43 +3223,43 @@ Visits both children before the parent. Essential for bottom-up calculations, di
 **The node, and the three depth-first orders**
 
 ```python
-            class TreeNode:
-                def __init__(self, value, left=None, right=None):
-                    self.value, self.left, self.right = value, left, right
+class TreeNode:
+    def __init__(self, value, left=None, right=None):
+        self.value, self.left, self.right = value, left, right
 
-            def preorder(node, out=None):
-                """Node, left, right. Use to serialise or copy a tree."""
-                out = [] if out is None else out
-                if node:
-                    out.append(node.value)
-                    preorder(node.left, out)
-                    preorder(node.right, out)
-                return out
+def preorder(node, out=None):
+    """Node, left, right. Use to serialise or copy a tree."""
+    out = [] if out is None else out
+    if node:
+        out.append(node.value)
+        preorder(node.left, out)
+        preorder(node.right, out)
+    return out
 
-            def inorder(node, out=None):
-                """Left, node, right. On a BST this yields sorted order."""
-                out = [] if out is None else out
-                if node:
-                    inorder(node.left, out)
-                    out.append(node.value)
-                    inorder(node.right, out)
-                return out
+def inorder(node, out=None):
+    """Left, node, right. On a BST this yields sorted order."""
+    out = [] if out is None else out
+    if node:
+        inorder(node.left, out)
+        out.append(node.value)
+        inorder(node.right, out)
+    return out
 
-            def postorder(node, out=None):
-                """Left, right, node. Children finish first - use to free or evaluate."""
-                out = [] if out is None else out
-                if node:
-                    postorder(node.left, out)
-                    postorder(node.right, out)
-                    out.append(node.value)
-                return out
+def postorder(node, out=None):
+    """Left, right, node. Children finish first - use to free or evaluate."""
+    out = [] if out is None else out
+    if node:
+        postorder(node.left, out)
+        postorder(node.right, out)
+        out.append(node.value)
+    return out
 
 # Time Complexity: O(n) - Each of preorder, inorder, and postorder visits every node in the n-node tree once and appends node.value to the shared out list in O(1) amortized time.
 # Space Complexity: O(h) auxiliary, O(n) including output - Recursion uses O(h) call-stack frames for tree height h (O(log n) balanced, O(n) skewed), while the returned out list holds all n node values.
 ```
 
 ```javascript
-            class TreeNode {
+class TreeNode {
               constructor(value, left = null, right = null) {
                 this.value = value;
                 this.left = left;
@@ -3353,31 +3353,31 @@ Visits nodes row by row from top to bottom using a FIFO queue in `O(n)` time and
 **Level-order (BFS)**
 
 ```python
-            from collections import deque
+from collections import deque
 
-            def level_order(root):
-                """BFS with a queue. Returns one list per level."""
-                if not root:
-                    return []
-                levels, q = [], deque([root])
-                while q:
-                    level = []
-                    for _ in range(len(q)):         # snapshot the size = this level
-                        node = q.popleft()
-                        level.append(node.value)
-                        if node.left:
-                            q.append(node.left)
-                        if node.right:
-                            q.append(node.right)
-                    levels.append(level)
-                return levels
+def level_order(root):
+    """BFS with a queue. Returns one list per level."""
+    if not root:
+        return []
+    levels, q = [], deque([root])
+    while q:
+        level = []
+        for _ in range(len(q)):         # snapshot the size = this level
+            node = q.popleft()
+            level.append(node.value)
+            if node.left:
+                q.append(node.left)
+            if node.right:
+                q.append(node.right)
+        levels.append(level)
+    return levels
 
 # Time Complexity: O(n) - Every node is enqueued once and dequeued once via deque.popleft() in O(1) time across all levels, visiting all n nodes in O(n) total time.
 # Space Complexity: O(w) auxiliary (O(n) worst-case and including output) - The deque q holds at most one level of maximum width w (up to (n + 1)/2 = O(n) nodes at the leaves of a complete tree), and levels stores all n values.
 ```
 
 ```javascript
-            function levelOrder(root) {             // BFS, one array per level
+function levelOrder(root) {             // BFS, one array per level
               if (!root) return [];
               const levels = [];
               let frontier = [root];
@@ -4031,62 +4031,119 @@ BFS finds the fewest *hops*. When edges have costs — kilometres, minutes, mone
 **Dijkstra with a priority queue**
 
 ```python
-            import heapq
-            from collections import defaultdict
+import heapq
+from collections import defaultdict
 
-            def dijkstra(graph, start):
-                """graph: {node: [(neighbour, weight)]}. O((V + E) log V) time, O(V + E) space."""
-                dist = defaultdict(lambda: float("inf"))
-                dist[start] = 0
-                prev = {}
-                visited = set()
-                pq = [(0, start)]           # (distance, node) - the heap orders by distance
+def dijkstra(graph, start):
+    """graph: {node: [(neighbour, weight)]}. O((V + E) log V) time, O(V + E) space."""
+    dist = defaultdict(lambda: float("inf"))
+    dist[start] = 0
+    prev = {}
+    visited = set()
+    pq = [(0, start)]           # (distance, node) - the heap orders by distance
 
-                while pq:
-                    d, node = heapq.heappop(pq)
-                    if node in visited:
-                        continue            # a stale entry from an earlier, worse path
-                    visited.add(node)       # this distance is now final
+    while pq:
+        d, node = heapq.heappop(pq)
+        if node in visited:
+            continue            # a stale entry from an earlier, worse path
+        visited.add(node)       # this distance is now final
 
-                    for neighbour, weight in graph[node]:
-                        candidate = d + weight
-                        if candidate < dist[neighbour]:     # relax
-                            dist[neighbour] = candidate
-                            prev[neighbour] = node
-                            heapq.heappush(pq, (candidate, neighbour))
-                            # We do not remove the old entry; we just skip it above.
-                            # This "lazy deletion" is simpler and still O(E log V).
+        for neighbour, weight in graph[node]:
+            candidate = d + weight
+            if candidate < dist[neighbour]:     # relax
+                dist[neighbour] = candidate
+                prev[neighbour] = node
+                heapq.heappush(pq, (candidate, neighbour))
+                # We do not remove the old entry; we just skip it above.
+                # This "lazy deletion" is simpler and still O(E log V).
 
-                return dict(dist), prev
+    return dict(dist), prev
 
-            def rebuild_path(prev, start, goal):
-                path, node = [], goal
-                while node != start:
-                    path.append(node)
-                    node = prev.get(node)
-                    if node is None:
-                        return None         # unreachable
-                path.append(start)
-                return path[::-1]
+def rebuild_path(prev, start, goal):
+    path, node = [], goal
+    while node != start:
+        path.append(node)
+        node = prev.get(node)
+        if node is None:
+            return None         # unreachable
+    path.append(start)
+    return path[::-1]
 
-            graph = {
-                "A": [("B", 4), ("C", 2)],
-                "B": [("A", 4), ("C", 1), ("D", 5)],
-                "C": [("A", 2), ("B", 1), ("D", 8), ("F", 10)],
-                "D": [("B", 5), ("C", 8), ("E", 2), ("F", 6)],
-                "E": [("D", 2), ("F", 3)],
-                "F": [("C", 10), ("D", 6), ("E", 3)],
-            }
-            dist, prev = dijkstra(graph, "A")
-            print(dist["F"])                            # 12
-            print(rebuild_path(prev, "A", "F"))         # ['A', 'C', 'B', 'D', 'F']
+graph = {
+    "A": [("B", 4), ("C", 2)],
+    "B": [("A", 4), ("C", 1), ("D", 5)],
+    "C": [("A", 2), ("B", 1), ("D", 8), ("F", 10)],
+    "D": [("B", 5), ("C", 8), ("E", 2), ("F", 6)],
+    "E": [("D", 2), ("F", 3)],
+    "F": [("C", 10), ("D", 6), ("E", 3)],
+}
+dist, prev = dijkstra(graph, "A")
+print(dist["F"])                            # 12
+print(rebuild_path(prev, "A", "F"))         # ['A', 'C', 'F']
 
 # Time Complexity: O((V + E) log V) dijkstra (O((V + E) log E) multigraph); O(V) rebuild_path - With lazy deletion, pq holds at most O(E) entries, performing up to O(E) heappush and heappop calls at O(log E) = O(log V) each on simple graphs; rebuild_path walks and reverses at most V prev links in O(V) time.
 # Space Complexity: O(V + E) - dist, prev, visited, and the rebuilt path list each hold at most O(V) vertices, while the lazy-deletion min-heap pq can store up to O(E) stale/candidate (distance, node) tuples.
 ```
 
 ```javascript
-            // Uses the Heap class from section 19.
+// Heap: from section 6
+class Heap {
+  constructor(compare = (a, b) => a - b, items = []) {
+    this.compare = compare;
+    this.data = items;
+    // Heapify bottom-up: O(n), not O(n log n).
+    for (let i = (this.data.length >> 1) - 1; i >= 0; i--) this.#siftDown(i);
+  }
+
+  get size() {
+    return this.data.length;
+  }
+
+  peek() {
+    return this.data[0];              // O(1)
+  }
+
+  push(value) {                       // O(log n)
+    this.data.push(value);
+    this.#siftUp(this.data.length - 1);
+  }
+
+  pop() {                             // O(log n)
+    if (this.data.length === 0) return undefined;
+    const top = this.data[0];
+    const last = this.data.pop();
+    if (this.data.length) {
+      this.data[0] = last;
+      this.#siftDown(0);
+    }
+    return top;
+  }
+
+  #siftUp(i) {
+    while (i > 0) {
+      const parent = (i - 1) >> 1;
+      if (this.compare(this.data[i], this.data[parent]) >= 0) break;
+      [this.data[i], this.data[parent]] = [this.data[parent], this.data[i]];
+      i = parent;
+    }
+  }
+
+  #siftDown(i) {
+    const n = this.data.length;
+    while (true) {
+      let best = i;
+      const l = 2 * i + 1;
+      const r = 2 * i + 2;
+      if (l < n && this.compare(this.data[l], this.data[best]) < 0) best = l;
+      if (r < n && this.compare(this.data[r], this.data[best]) < 0) best = r;
+      if (best === i) return;
+      [this.data[i], this.data[best]] = [this.data[best], this.data[i]];
+      i = best;
+    }
+  }
+}
+
+// Uses the Heap class from section 19.
             function dijkstra(graph, start) {       // O((V + E) log V) time, O(V + E) space
               const dist = new Map([[start, 0]]);
               const prev = new Map();
@@ -4133,7 +4190,7 @@ BFS finds the fewest *hops*. When edges have costs — kilometres, minutes, mone
             ]);
             const { dist, prev } = dijkstra(graph, "A");
             console.log(dist.get("F"));                     // 12
-            console.log(rebuildPath(prev, "A", "F"));       // ['A','C','B','D','F']
+            console.log(rebuildPath(prev, "A", "F"));       // ['A', 'C', 'F']
 
 // Time Complexity: O((V + E) log V) dijkstra (O((V + E) log E) multigraph); O(V) rebuildPath - Each edge relaxation pushes at most one [candidate, neighbour] pair into the min-heap pq, yielding at most O(V + E) heap push/pop operations of cost O(log E) = O(log V) on simple graphs, plus O(V) for rebuildPath.
 // Space Complexity: O(V + E) - The dist and prev Maps, visited Set, and path array each use O(V) space, while lazy deletion allows up to O(E) queued [distance, node] entries in pq.
@@ -5780,7 +5837,7 @@ private static long fibMemo(int n, Map<Integer, Long> memo) {
     return res;
 }
 
-System.out.println(fibMemo(50));            // 12586269025L
+System.out.println(fibMemo(50));            // 12586269025
 
 // Time Complexity: O(n) - The HashMap memo caches every solved subproblem k in 2..n so each is computed once with O(1) average lookup thereafter.
 // Space Complexity: O(n) - Allocates O(n) boxed entries in the HashMap memo plus O(n) recursion frames on the JVM call stack.
@@ -5833,7 +5890,7 @@ public static long fibIterative(int n) { // O(n) time, O(1) space - no recursion
     return a;
 }
 
-System.out.println(fibIterative(90));       // 2880067194370816120L
+System.out.println(fibIterative(90));       // 2880067194370816120
 
 // Time Complexity: O(n) - Iterates i from 0 to n - 1, performing O(1) primitive long addition and assignment per step.
 // Space Complexity: O(1) - Uses only primitive scalars a, b, temp, and i.
@@ -6355,7 +6412,7 @@ private static void backtrack(int idx, int h, int m, int count, int[] hours, int
     }
 }
 
-System.out.println(readBinaryWatch(1)); // [0:01, 0:02, 0:04, 0:08, 0:16, 0:32, 1:00, 2:00, 4:00, 8:00]
+System.out.println(readBinaryWatch(1)); // [1:00, 2:00, 4:00, 8:00, 0:01, 0:02, 0:04, 0:08, 0:16, 0:32]
 
 // Time Complexity: O(1) - Combinatorial backtracking over the fixed 10 LEDs (4 hours, 6 minutes) visits at most C(10, turnedOn) <= 2^10 = 1,024 states, pruning immediately when h > 11 or m > 59.
 // Space Complexity: O(1) - Allocates fixed 4- and 6-element hours/mins arrays, at most 10 recursion frames, and a bounded output list (<= 190 time strings).
@@ -6574,10 +6631,67 @@ freq = Counter("mississippi")   # {'i': 4, 's': 4, 'p': 2, 'm': 1}
 ```
 
 ```javascript
+// Heap: JavaScript has none, so here is a small one (see section 32)
+class Heap {
+  constructor(compare = (a, b) => a - b, items = []) {
+    this.compare = compare;
+    this.data = items;
+    // Heapify bottom-up: O(n), not O(n log n).
+    for (let i = (this.data.length >> 1) - 1; i >= 0; i--) this.#siftDown(i);
+  }
+
+  get size() {
+    return this.data.length;
+  }
+
+  peek() {
+    return this.data[0];              // O(1)
+  }
+
+  push(value) {                       // O(log n)
+    this.data.push(value);
+    this.#siftUp(this.data.length - 1);
+  }
+
+  pop() {                             // O(log n)
+    if (this.data.length === 0) return undefined;
+    const top = this.data[0];
+    const last = this.data.pop();
+    if (this.data.length) {
+      this.data[0] = last;
+      this.#siftDown(0);
+    }
+    return top;
+  }
+
+  #siftUp(i) {
+    while (i > 0) {
+      const parent = (i - 1) >> 1;
+      if (this.compare(this.data[i], this.data[parent]) >= 0) break;
+      [this.data[i], this.data[parent]] = [this.data[parent], this.data[i]];
+      i = parent;
+    }
+  }
+
+  #siftDown(i) {
+    const n = this.data.length;
+    while (true) {
+      let best = i;
+      const l = 2 * i + 1;
+      const r = 2 * i + 2;
+      if (l < n && this.compare(this.data[l], this.data[best]) < 0) best = l;
+      if (r < n && this.compare(this.data[r], this.data[best]) < 0) best = r;
+      if (best === i) return;
+      [this.data[i], this.data[best]] = [this.data[best], this.data[i]];
+      i = best;
+    }
+  }
+}
+
 // JavaScript gives you less, so you build a little more.
 const stack = [];               // push / pop
 const queue = [];               // shift() is O(n) - use an index or a ring buffer
-const heap = new MinHeap();     // not built in; we write one in section 32
+const heap = new Heap((a, b) => a - b); // smallest value on top
 const lookup = new Map();       // insertion-ordered hash map, any key type
 const seen = new Set();
 const graph = new Map();        // Map<node, node[]>
@@ -8569,6 +8683,33 @@ Reversal is the canonical linked-list question. The whole trick is that you need
 
 
 ```python
+# Node: from section 23
+class Node:
+    __slots__ = ("value", "next")       # __slots__ saves memory per node
+
+    def __init__(self, value, nxt=None):
+        self.value = value
+        self.next = nxt
+
+
+# from_list: builds a list
+def from_list(values):
+    """Build a list back-to-front so each node points at the one after it."""
+    head = None
+    for value in reversed(values):
+        head = Node(value, head)
+    return head
+
+
+# to_list: reads a list
+def to_list(head):
+    out = []
+    while head:
+        out.append(head.value)
+        head = head.next
+    return out
+
+
 def reverse(head):
     """Flip every pointer. O(n) time, O(1) space - the canonical question."""
     prev = None
@@ -8587,6 +8728,28 @@ print(to_list(reverse(head)))       # [5, 4, 3, 2, 1]
 ```
 
 ```javascript
+// ListNode: from section 23
+class ListNode {
+  constructor(value, next = null) {
+    this.value = value;
+    this.next = next;
+  }
+}
+
+// fromArray: builds a list
+function fromArray(values) {          // build back-to-front
+  let head = null;
+  for (let i = values.length - 1; i >= 0; i--) head = new ListNode(values[i], head);
+  return head;
+}
+
+// toArray: reads a list
+function toArray(head) {
+  const out = [];
+  for (let cur = head; cur; cur = cur.next) out.push(cur.value);
+  return out;
+}
+
 function reverse(head) {              // O(n) time, O(1) space
   let prev = null;
   let cur = head;
@@ -11625,7 +11788,7 @@ for v in [4, 1, 9, 7, 3]:
 
 print(nf.find_closest(5))   # 4  — both 4 and 7 are candidates; 4 is closer
 print(nf.find_closest(6))   # 7  — 7 is 1 away, 4 is 2 away
-print(nf.find_closest(8))   # 9 vs 7 — both 1 away, pick smaller → 7
+print(nf.find_closest(8))   # 7  — 7 and 9 are both 1 away, so the smaller one wins
 
 # Time Complexity: O(log n) find_closest, O(sqrt(n)) add (O(log n) in TreeSet) - find_closest runs SortedList.bisect_left in O(log n) and checks at most two neighbors (idx and idx - 1) in O(1); SortedList.add searches in O(log n) with O(sqrt(n)) chunk shift (strict O(log n) in a balanced BST).
 # Space Complexity: O(n) - SortedList stores all n stream elements across its segmented sublists and positional index tree, with O(1) extra variables per query.
@@ -11850,6 +12013,12 @@ Since the array is already sorted, its **middle element** is the median, so maki
 
 
 ```python
+# TreeNode: a node of a binary tree
+class TreeNode:
+    def __init__(self, value, left=None, right=None):
+        self.value, self.left, self.right = value, left, right
+
+
 def sorted_array_to_bst(nums):
     """O(n) time, O(log n) stack. Height is guaranteed to be ceil(log n)."""
     def build(lo, hi):
@@ -12124,6 +12293,24 @@ Hold one entry per list in a min-heap. Pop the smallest, append it, then push th
 
 
 ```python
+# Node: from section 23
+class Node:
+    __slots__ = ("value", "next")       # __slots__ saves memory per node
+
+    def __init__(self, value, nxt=None):
+        self.value = value
+        self.next = nxt
+
+
+# from_list: builds a list
+def from_list(values):
+    """Build a list back-to-front so each node points at the one after it."""
+    head = None
+    for value in reversed(values):
+        head = Node(value, head)
+    return head
+
+
 import heapq
 
 def merge_k_lists(lists):
@@ -12149,12 +12336,74 @@ def merge_k_lists(lists):
 
 # Three sorted lists -> one sorted list, touching each node once.
 
+def show(head):
+    return [head.value] + show(head.next) if head else []
+
+lists = [from_list([1, 4, 7]), from_list([2, 5]), from_list([3])]
+print(show(merge_k_lists(lists)))  # [1, 2, 3, 4, 5, 7]
+
 # Time Complexity: O(N log k) - Seeds up to k list heads and performs one O(log k) heappop and at most one O(log k) heappush for each of the N total nodes across all k lists.
 # Space Complexity: O(k) - The min-heap stores at most one (value, index, node) tuple per non-empty list (at most k tuples), while nodes are relinked in place via dummy and tail.
 ```
 
 ```javascript
-// Uses the Heap class from earlier in this section.
+// Heap: from the first question of this section
+class Heap {
+  constructor(compare = (a, b) => a - b, items = []) {
+    this.compare = compare;
+    this.data = items;
+    // Heapify bottom-up: O(n), not O(n log n).
+    for (let i = (this.data.length >> 1) - 1; i >= 0; i--) this.#siftDown(i);
+  }
+
+  get size() {
+    return this.data.length;
+  }
+
+  peek() {
+    return this.data[0];              // O(1)
+  }
+
+  push(value) {                       // O(log n)
+    this.data.push(value);
+    this.#siftUp(this.data.length - 1);
+  }
+
+  pop() {                             // O(log n)
+    if (this.data.length === 0) return undefined;
+    const top = this.data[0];
+    const last = this.data.pop();
+    if (this.data.length) {
+      this.data[0] = last;
+      this.#siftDown(0);
+    }
+    return top;
+  }
+
+  #siftUp(i) {
+    while (i > 0) {
+      const parent = (i - 1) >> 1;
+      if (this.compare(this.data[i], this.data[parent]) >= 0) break;
+      [this.data[i], this.data[parent]] = [this.data[parent], this.data[i]];
+      i = parent;
+    }
+  }
+
+  #siftDown(i) {
+    const n = this.data.length;
+    while (true) {
+      let best = i;
+      const l = 2 * i + 1;
+      const r = 2 * i + 2;
+      if (l < n && this.compare(this.data[l], this.data[best]) < 0) best = l;
+      if (r < n && this.compare(this.data[r], this.data[best]) < 0) best = r;
+      if (best === i) return;
+      [this.data[i], this.data[best]] = [this.data[best], this.data[i]];
+      i = best;
+    }
+  }
+}
+
 function mergeKLists(lists) {           // O(N log k) time, O(k) space
   const heap = new Heap((a, b) => a.value - b.value);
   for (const head of lists) if (head) heap.push(head);
@@ -12172,6 +12421,11 @@ function mergeKLists(lists) {           // O(N log k) time, O(k) space
   tail.next = null;
   return dummy.next;
 }
+
+const fromArray = (values) => values.reduceRight((next, value) => ({ value, next }), null);
+const merged = [];
+for (let n = mergeKLists([[1, 4, 7], [2, 5], [3]].map(fromArray)); n; n = n.next) merged.push(n.value);
+console.log(merged.join(" "));  // 1 2 3 4 5 7
 
 // Time Complexity: O(N log k) - Pushes up to k initial list heads and executes one pop and at most one push on a Heap of size at most k for each of the N total nodes.
 // Space Complexity: O(k) - The Heap holds at most k list head references simultaneously, and the merged list reuses existing node objects in place with O(1) extra pointers.
@@ -12220,30 +12474,93 @@ print(mf.median())                      # 4.0  -> sorted: [1, 3, 5, 15]
 ```
 
 ```javascript
-// JavaScript has no built-in heap; this uses the MinHeap from earlier in the
-// section, with the low half negated so a min-heap behaves like a max-heap.
+// Heap: from the first question of this section
+class Heap {
+  constructor(compare = (a, b) => a - b, items = []) {
+    this.compare = compare;
+    this.data = items;
+    // Heapify bottom-up: O(n), not O(n log n).
+    for (let i = (this.data.length >> 1) - 1; i >= 0; i--) this.#siftDown(i);
+  }
+
+  get size() {
+    return this.data.length;
+  }
+
+  peek() {
+    return this.data[0];              // O(1)
+  }
+
+  push(value) {                       // O(log n)
+    this.data.push(value);
+    this.#siftUp(this.data.length - 1);
+  }
+
+  pop() {                             // O(log n)
+    if (this.data.length === 0) return undefined;
+    const top = this.data[0];
+    const last = this.data.pop();
+    if (this.data.length) {
+      this.data[0] = last;
+      this.#siftDown(0);
+    }
+    return top;
+  }
+
+  #siftUp(i) {
+    while (i > 0) {
+      const parent = (i - 1) >> 1;
+      if (this.compare(this.data[i], this.data[parent]) >= 0) break;
+      [this.data[i], this.data[parent]] = [this.data[parent], this.data[i]];
+      i = parent;
+    }
+  }
+
+  #siftDown(i) {
+    const n = this.data.length;
+    while (true) {
+      let best = i;
+      const l = 2 * i + 1;
+      const r = 2 * i + 2;
+      if (l < n && this.compare(this.data[l], this.data[best]) < 0) best = l;
+      if (r < n && this.compare(this.data[r], this.data[best]) < 0) best = r;
+      if (best === i) return;
+      [this.data[i], this.data[best]] = [this.data[best], this.data[i]];
+      i = best;
+    }
+  }
+}
+
+// Two heaps share the numbers: low is a max-heap with the smaller half,
+// high is a min-heap with the larger half.
 class MedianFinder {                    // add: O(log n), median: O(1)
   constructor() {
-    this.low = new MinHeap();           // negated -> acts as a max-heap
-    this.high = new MinHeap();
+    this.low = new Heap((a, b) => b - a);    // largest value on top
+    this.high = new Heap((a, b) => a - b);   // smallest value on top
   }
 
   add(x) {
-    this.low.push(-x);                            // always land in low
-    this.high.push(-this.low.pop());              // pass its max up to high
-    if (this.high.size() > this.low.size()) {     // rebalance
-      this.low.push(-this.high.pop());
+    this.low.push(x);                              // always land in low
+    this.high.push(this.low.pop());                // pass its max up to high
+    if (this.high.size > this.low.size) {         // rebalance
+      this.low.push(this.high.pop());
     }
   }
 
   median() {
-    if (this.low.size() > this.high.size()) return -this.low.peek();
-    return (-this.low.peek() + this.high.peek()) / 2;
+    if (this.low.size > this.high.size) return this.low.peek();
+    return (this.low.peek() + this.high.peek()) / 2;
   }
 }
 
+const finder = new MedianFinder();
+[5, 15, 1].forEach((x) => finder.add(x));
+console.log(finder.median());  // 5
+finder.add(3);
+console.log(finder.median());  // 4
+
 // Time Complexity: O(log n) add, O(1) median - add executes at most three O(log n) push/pop rebalancing steps between this.low and this.high, and median inspects low.peek() and high.peek() in O(1).
-// Space Complexity: O(n) - The two MinHeap instances (low and high) together retain all n elements added from the data stream.
+// Space Complexity: O(n) - The two Heap instances (low and high) together retain all n elements added from the data stream.
 ```
 
 **Q4**
@@ -12273,19 +12590,83 @@ print(k_closest([[1, 3], [-2, 2], [5, 8], [0, 1]], 2))   # [[-2, 2], [0, 1]]
 ```
 
 ```javascript
-function kClosest(points, k) {          // O(n log k) time, O(k) space
-  const heap = new MinHeap();           // stores [-distance, x, y]
-  for (const [x, y] of points) {
-    heap.push([-(x * x + y * y), x, y]);   // negate so the worst sits on top
-    if (heap.size() > k) heap.pop();       // drop the current worst
+// Heap: from the first question of this section
+class Heap {
+  constructor(compare = (a, b) => a - b, items = []) {
+    this.compare = compare;
+    this.data = items;
+    // Heapify bottom-up: O(n), not O(n log n).
+    for (let i = (this.data.length >> 1) - 1; i >= 0; i--) this.#siftDown(i);
   }
-  return heap.toArray().map(([, x, y]) => [x, y]);
+
+  get size() {
+    return this.data.length;
+  }
+
+  peek() {
+    return this.data[0];              // O(1)
+  }
+
+  push(value) {                       // O(log n)
+    this.data.push(value);
+    this.#siftUp(this.data.length - 1);
+  }
+
+  pop() {                             // O(log n)
+    if (this.data.length === 0) return undefined;
+    const top = this.data[0];
+    const last = this.data.pop();
+    if (this.data.length) {
+      this.data[0] = last;
+      this.#siftDown(0);
+    }
+    return top;
+  }
+
+  #siftUp(i) {
+    while (i > 0) {
+      const parent = (i - 1) >> 1;
+      if (this.compare(this.data[i], this.data[parent]) >= 0) break;
+      [this.data[i], this.data[parent]] = [this.data[parent], this.data[i]];
+      i = parent;
+    }
+  }
+
+  #siftDown(i) {
+    const n = this.data.length;
+    while (true) {
+      let best = i;
+      const l = 2 * i + 1;
+      const r = 2 * i + 2;
+      if (l < n && this.compare(this.data[l], this.data[best]) < 0) best = l;
+      if (r < n && this.compare(this.data[r], this.data[best]) < 0) best = r;
+      if (best === i) return;
+      [this.data[i], this.data[best]] = [this.data[best], this.data[i]];
+      i = best;
+    }
+  }
+}
+
+function kClosest(points, k) {          // O(n log k) time, O(k) space
+  const heap = new Heap((a, b) => b[0] - a[0]);   // [distance, x, y], largest distance on top
+  for (const [x, y] of points) {
+    heap.push([x * x + y * y, x, y]);      // the worst of the kept points sits on top
+    if (heap.size > k) heap.pop();         // drop the current worst
+  }
+  const closest = [];
+  while (heap.size) {
+    const [, x, y] = heap.pop();
+    closest.unshift([x, y]);             // popped from far to near
+  }
+  return closest;
 }
 
 // Sorting is O(n log n) and needs the whole array up front; the size-k heap
 // works on a stream and never holds more than k points.
 
-// Time Complexity: O(n log k) - Iterates over n points with O(log k) push/pop operations on a MinHeap capped at k + 1 entries, followed by an O(k) map over the surviving k triples.
+console.log(kClosest([[1, 3], [-2, 2], [5, 8], [0, 1]], 2).join(" | "));  // 0,1 | -2,2
+
+// Time Complexity: O(n log k) - Iterates over n points with O(log k) push/pop operations on a Heap capped at k + 1 entries, followed by an O(k) map over the surviving k triples.
 // Space Complexity: O(k) - The heap stores at most k + 1 [-distance, x, y] arrays at any step in O(k) auxiliary space, plus O(k) for the mapped return array.
 ```
 
@@ -12461,6 +12842,61 @@ Checking every word against every root is `O(words × roots × length)`. A trie 
 
 
 ```python
+# Trie: from the question above
+class Trie:
+    def __init__(self):
+        self.children = {}      # character -> Trie
+        self.is_word = False
+        self.count = 0          # how many words pass through this node
+
+    def insert(self, word):
+        """O(len(word))."""
+        node = self
+        for ch in word:
+            node = node.children.setdefault(ch, Trie())
+            node.count += 1
+        node.is_word = True
+
+    def _walk(self, prefix):
+        """Follow a prefix; return the node it ends at, or None."""
+        node = self
+        for ch in prefix:
+            node = node.children.get(ch)
+            if node is None:
+                return None
+        return node
+
+    def search(self, word):
+        node = self._walk(word)
+        return node is not None and node.is_word
+
+    def starts_with(self, prefix):
+        return self._walk(prefix) is not None
+
+    def count_prefix(self, prefix):
+        """How many stored words begin with this prefix. O(len(prefix))."""
+        node = self._walk(prefix)
+        return node.count if node else 0
+
+    def autocomplete(self, prefix, limit=10):
+        """Every word under the prefix, via DFS from that node."""
+        node = self._walk(prefix)
+        if node is None:
+            return []
+        out = []
+
+        def dfs(node, path):
+            if len(out) >= limit:
+                return
+            if node.is_word:
+                out.append(prefix + path)
+            for ch, child in sorted(node.children.items()):
+                dfs(child, path + ch)
+
+        dfs(node, "")
+        return out
+
+
 def replace_words(roots, sentence):
     """O(total characters). Uses the Trie class from above."""
     trie = Trie()
@@ -12488,6 +12924,62 @@ print(replace_words(["cat", "bat", "rat"],
 ```
 
 ```javascript
+// Trie: from the question above
+class Trie {
+  constructor() {
+    this.children = new Map();        // character -> Trie
+    this.isWord = false;
+    this.count = 0;                   // words passing through this node
+  }
+
+  insert(word) {                      // O(word.length)
+    let node = this;
+    for (const ch of word) {
+      if (!node.children.has(ch)) node.children.set(ch, new Trie());
+      node = node.children.get(ch);
+      node.count++;
+    }
+    node.isWord = true;
+  }
+
+  #walk(prefix) {
+    let node = this;
+    for (const ch of prefix) {
+      node = node.children.get(ch);
+      if (!node) return null;
+    }
+    return node;
+  }
+
+  search(word) {
+    const node = this.#walk(word);
+    return Boolean(node?.isWord);
+  }
+
+  startsWith(prefix) {
+    return this.#walk(prefix) !== null;
+  }
+
+  countPrefix(prefix) {               // O(prefix.length)
+    return this.#walk(prefix)?.count ?? 0;
+  }
+
+  autocomplete(prefix, limit = 10) {
+    const start = this.#walk(prefix);
+    if (!start) return [];
+    const out = [];
+    const dfs = (node, path) => {
+      if (out.length >= limit) return;
+      if (node.isWord) out.push(prefix + path);
+      for (const ch of [...node.children.keys()].sort()) {
+        dfs(node.children.get(ch), path + ch);
+      }
+    };
+    dfs(start, "");
+    return out;
+  }
+}
+
 function replaceWords(roots, sentence) {    // O(total characters)
   const trie = new Trie();
   for (const root of roots) trie.insert(root);
@@ -12877,6 +13369,39 @@ Only the upper triangle needs scanning, since the matrix is symmetric and `union
 
 
 ```python
+# UnionFind: from section 34
+class UnionFind:
+    def __init__(self, n):
+        self.parent = list(range(n))    # every element is its own root
+        self.rank = [0] * n             # upper bound on tree height
+        self.count = n                  # number of disjoint groups
+
+    def find(self, x):
+        """Path compression: point every node on the path at the root."""
+        root = x
+        while self.parent[root] != root:
+            root = self.parent[root]
+        while self.parent[x] != root:   # second pass re-points the path
+            self.parent[x], x = root, self.parent[x]
+        return root
+
+    def union(self, a, b):
+        """Union by rank. Returns False if they were already connected."""
+        ra, rb = self.find(a), self.find(b)
+        if ra == rb:
+            return False                # already together - a cycle edge
+        if self.rank[ra] < self.rank[rb]:
+            ra, rb = rb, ra
+        self.parent[rb] = ra            # attach the shallower under the deeper
+        if self.rank[ra] == self.rank[rb]:
+            self.rank[ra] += 1
+        self.count -= 1
+        return True
+
+    def connected(self, a, b):
+        return self.find(a) == self.find(b)
+
+
 def count_provinces(grid):
     """O(n^2 * a(n)) - one union attempt per pair. Uses UnionFind from above."""
     n = len(grid)
@@ -12898,6 +13423,41 @@ print(count_provinces([[1, 1, 0],
 ```
 
 ```javascript
+// UnionFind: from section 34
+class UnionFind {
+  constructor(n) {
+    this.parent = Array.from({ length: n }, (_, i) => i);
+    this.rank = new Array(n).fill(0);
+    this.count = n;                     // number of disjoint groups
+  }
+
+  find(x) {                             // with path compression
+    let root = x;
+    while (this.parent[root] !== root) root = this.parent[root];
+    while (this.parent[x] !== root) {   // flatten the path
+      const next = this.parent[x];
+      this.parent[x] = root;
+      x = next;
+    }
+    return root;
+  }
+
+  union(a, b) {                         // union by rank
+    let ra = this.find(a);
+    let rb = this.find(b);
+    if (ra === rb) return false;        // already connected -> cycle edge
+    if (this.rank[ra] < this.rank[rb]) [ra, rb] = [rb, ra];
+    this.parent[rb] = ra;
+    if (this.rank[ra] === this.rank[rb]) this.rank[ra]++;
+    this.count--;
+    return true;
+  }
+
+  connected(a, b) {
+    return this.find(a) === this.find(b);
+  }
+}
+
 function countProvinces(grid) {         // uses UnionFind from above
   const n = grid.length;
   const uf = new UnionFind(n);
@@ -12931,6 +13491,39 @@ A DFS after every insertion re-walks the graph and lands at `O(n²)`. Union-find
 
 
 ```python
+# UnionFind: from section 34
+class UnionFind:
+    def __init__(self, n):
+        self.parent = list(range(n))    # every element is its own root
+        self.rank = [0] * n             # upper bound on tree height
+        self.count = n                  # number of disjoint groups
+
+    def find(self, x):
+        """Path compression: point every node on the path at the root."""
+        root = x
+        while self.parent[root] != root:
+            root = self.parent[root]
+        while self.parent[x] != root:   # second pass re-points the path
+            self.parent[x], x = root, self.parent[x]
+        return root
+
+    def union(self, a, b):
+        """Union by rank. Returns False if they were already connected."""
+        ra, rb = self.find(a), self.find(b)
+        if ra == rb:
+            return False                # already together - a cycle edge
+        if self.rank[ra] < self.rank[rb]:
+            ra, rb = rb, ra
+        self.parent[rb] = ra            # attach the shallower under the deeper
+        if self.rank[ra] == self.rank[rb]:
+            self.rank[ra] += 1
+        self.count -= 1
+        return True
+
+    def connected(self, a, b):
+        return self.find(a) == self.find(b)
+
+
 def find_redundant_connection(edges):
     """O(n * a(n)) time, O(n) space. The first edge joining two connected nodes is the cycle."""
     dsu = UnionFind(len(edges) + 1)     # nodes are labelled 1..n
@@ -12946,6 +13539,41 @@ print(find_redundant_connection([[1, 2], [1, 3], [2, 3]]))   # [2, 3]
 ```
 
 ```javascript
+// UnionFind: from section 34
+class UnionFind {
+  constructor(n) {
+    this.parent = Array.from({ length: n }, (_, i) => i);
+    this.rank = new Array(n).fill(0);
+    this.count = n;                     // number of disjoint groups
+  }
+
+  find(x) {                             // with path compression
+    let root = x;
+    while (this.parent[root] !== root) root = this.parent[root];
+    while (this.parent[x] !== root) {   // flatten the path
+      const next = this.parent[x];
+      this.parent[x] = root;
+      x = next;
+    }
+    return root;
+  }
+
+  union(a, b) {                         // union by rank
+    let ra = this.find(a);
+    let rb = this.find(b);
+    if (ra === rb) return false;        // already connected -> cycle edge
+    if (this.rank[ra] < this.rank[rb]) [ra, rb] = [rb, ra];
+    this.parent[rb] = ra;
+    if (this.rank[ra] === this.rank[rb]) this.rank[ra]++;
+    this.count--;
+    return true;
+  }
+
+  connected(a, b) {
+    return this.find(a) === this.find(b);
+  }
+}
+
 function findRedundantConnection(edges) {   // O(n * a(n)) time, O(n) space
   const dsu = new UnionFind(edges.length + 1);   // nodes are labelled 1..n
   for (const [a, b] of edges) {
@@ -13137,6 +13765,12 @@ The fix is a map from *original node* to *its copy*. It does double duty: it is 
 
 
 ```python
+class Node:
+    def __init__(self, value):
+        self.value = value
+        self.neighbours = []
+
+
 def clone_graph(node):
     """O(V + E). The map is both the visited set and the original -> copy index."""
     if node is None:
@@ -13153,6 +13787,12 @@ def clone_graph(node):
         return clone
 
     return dfs(node)
+
+a, b = Node("A"), Node("B")
+a.neighbours.append(b)
+b.neighbours.append(a)
+copy = clone_graph(a)
+print(copy.value, copy.neighbours[0].value, copy is a)  # A B False
 
 # Time Complexity: O(V + E) - DFS clones each of the V reachable vertices once (memoized in copies) and iterates over every vertex's neighbours list, traversing 2E undirected adjacency entries.
 # Space Complexity: O(V) auxiliary (O(V + E) including cloned graph) - The copies dictionary holds V node mappings and DFS recursion reaches up to O(V) stack frames, while the returned deep copy allocates V Node instances and 2E neighbour links.
@@ -14411,13 +15051,70 @@ graph = {
 }
 dist, prev = dijkstra(graph, "A")
 print(dist["F"])                            # 12
-print(rebuild_path(prev, "A", "F"))         # ['A', 'C', 'B', 'D', 'F']
+print(rebuild_path(prev, "A", "F"))         # ['A', 'C', 'F']
 
 # Time Complexity: O((V + E) log V) Dijkstra, O(V) rebuild_path - Lazy-deletion binary heap pq pushes at most one entry per edge relaxation (up to E pushes/pops at O(log V) on simple graphs); rebuild_path walks and reverses <= V nodes.
 # Space Complexity: O(V + E) - dist, prev, visited, and path hold up to O(V) vertices, while lazy deletion allows up to O(E) pending (candidate, neighbour) tuples in heap pq.
 ```
 
 ```javascript
+// Heap: from section 32
+class Heap {
+  constructor(compare = (a, b) => a - b, items = []) {
+    this.compare = compare;
+    this.data = items;
+    // Heapify bottom-up: O(n), not O(n log n).
+    for (let i = (this.data.length >> 1) - 1; i >= 0; i--) this.#siftDown(i);
+  }
+
+  get size() {
+    return this.data.length;
+  }
+
+  peek() {
+    return this.data[0];              // O(1)
+  }
+
+  push(value) {                       // O(log n)
+    this.data.push(value);
+    this.#siftUp(this.data.length - 1);
+  }
+
+  pop() {                             // O(log n)
+    if (this.data.length === 0) return undefined;
+    const top = this.data[0];
+    const last = this.data.pop();
+    if (this.data.length) {
+      this.data[0] = last;
+      this.#siftDown(0);
+    }
+    return top;
+  }
+
+  #siftUp(i) {
+    while (i > 0) {
+      const parent = (i - 1) >> 1;
+      if (this.compare(this.data[i], this.data[parent]) >= 0) break;
+      [this.data[i], this.data[parent]] = [this.data[parent], this.data[i]];
+      i = parent;
+    }
+  }
+
+  #siftDown(i) {
+    const n = this.data.length;
+    while (true) {
+      let best = i;
+      const l = 2 * i + 1;
+      const r = 2 * i + 2;
+      if (l < n && this.compare(this.data[l], this.data[best]) < 0) best = l;
+      if (r < n && this.compare(this.data[r], this.data[best]) < 0) best = r;
+      if (best === i) return;
+      [this.data[i], this.data[best]] = [this.data[best], this.data[i]];
+      i = best;
+    }
+  }
+}
+
 // Uses the Heap class from section 32.
 function dijkstra(graph, start) {       // O((V + E) log V)
   const dist = new Map([[start, 0]]);
@@ -14465,7 +15162,7 @@ const graph = new Map([
 ]);
 const { dist, prev } = dijkstra(graph, "A");
 console.log(dist.get("F"));                     // 12
-console.log(rebuildPath(prev, "A", "F"));       // ['A','C','B','D','F']
+console.log(rebuildPath(prev, "A", "F"));       // ['A', 'C', 'F']
 
 // Time Complexity: O((V + E) log V) Dijkstra, O(V) rebuildPath - Min-heap pq performs at most O(E) lazy pushes and pops taking O(log V) each on simple graphs, and rebuildPath traces and reverses at most V parent links.
 // Space Complexity: O(V + E) - dist, prev, and visited store up to V entries while lazy-deletion heap pq can hold up to O(E) candidate pairs before stale entries are popped.
@@ -14616,6 +15313,63 @@ print(network_delay_time([(1, 2, 1)], 2, 2))                         # -1
 ```
 
 ```javascript
+// Heap: from section 32
+class Heap {
+  constructor(compare = (a, b) => a - b, items = []) {
+    this.compare = compare;
+    this.data = items;
+    // Heapify bottom-up: O(n), not O(n log n).
+    for (let i = (this.data.length >> 1) - 1; i >= 0; i--) this.#siftDown(i);
+  }
+
+  get size() {
+    return this.data.length;
+  }
+
+  peek() {
+    return this.data[0];              // O(1)
+  }
+
+  push(value) {                       // O(log n)
+    this.data.push(value);
+    this.#siftUp(this.data.length - 1);
+  }
+
+  pop() {                             // O(log n)
+    if (this.data.length === 0) return undefined;
+    const top = this.data[0];
+    const last = this.data.pop();
+    if (this.data.length) {
+      this.data[0] = last;
+      this.#siftDown(0);
+    }
+    return top;
+  }
+
+  #siftUp(i) {
+    while (i > 0) {
+      const parent = (i - 1) >> 1;
+      if (this.compare(this.data[i], this.data[parent]) >= 0) break;
+      [this.data[i], this.data[parent]] = [this.data[parent], this.data[i]];
+      i = parent;
+    }
+  }
+
+  #siftDown(i) {
+    const n = this.data.length;
+    while (true) {
+      let best = i;
+      const l = 2 * i + 1;
+      const r = 2 * i + 2;
+      if (l < n && this.compare(this.data[l], this.data[best]) < 0) best = l;
+      if (r < n && this.compare(this.data[r], this.data[best]) < 0) best = r;
+      if (best === i) return;
+      [this.data[i], this.data[best]] = [this.data[best], this.data[i]];
+      i = best;
+    }
+  }
+}
+
 // Uses the Heap class from section 32.
 function networkDelayTime(times, n, k) {    // O((V + E) log V)
   const graph = new Map();
@@ -14672,6 +15426,39 @@ Both are greedy, and both are provably optimal because of the **cut property**: 
 
 
 ```python
+# UnionFind: from section 34
+class UnionFind:
+    def __init__(self, n):
+        self.parent = list(range(n))    # every element is its own root
+        self.rank = [0] * n             # upper bound on tree height
+        self.count = n                  # number of disjoint groups
+
+    def find(self, x):
+        """Path compression: point every node on the path at the root."""
+        root = x
+        while self.parent[root] != root:
+            root = self.parent[root]
+        while self.parent[x] != root:   # second pass re-points the path
+            self.parent[x], x = root, self.parent[x]
+        return root
+
+    def union(self, a, b):
+        """Union by rank. Returns False if they were already connected."""
+        ra, rb = self.find(a), self.find(b)
+        if ra == rb:
+            return False                # already together - a cycle edge
+        if self.rank[ra] < self.rank[rb]:
+            ra, rb = rb, ra
+        self.parent[rb] = ra            # attach the shallower under the deeper
+        if self.rank[ra] == self.rank[rb]:
+            self.rank[ra] += 1
+        self.count -= 1
+        return True
+
+    def connected(self, a, b):
+        return self.find(a) == self.find(b)
+
+
 import heapq
 
 def kruskal(n, edges):
@@ -14716,6 +15503,98 @@ print(kruskal(4, edges))    # ([(1, 2, 1), (0, 2, 2), (1, 3, 5)], 8)
 ```
 
 ```javascript
+// UnionFind: from section 34
+class UnionFind {
+  constructor(n) {
+    this.parent = Array.from({ length: n }, (_, i) => i);
+    this.rank = new Array(n).fill(0);
+    this.count = n;                     // number of disjoint groups
+  }
+
+  find(x) {                             // with path compression
+    let root = x;
+    while (this.parent[root] !== root) root = this.parent[root];
+    while (this.parent[x] !== root) {   // flatten the path
+      const next = this.parent[x];
+      this.parent[x] = root;
+      x = next;
+    }
+    return root;
+  }
+
+  union(a, b) {                         // union by rank
+    let ra = this.find(a);
+    let rb = this.find(b);
+    if (ra === rb) return false;        // already connected -> cycle edge
+    if (this.rank[ra] < this.rank[rb]) [ra, rb] = [rb, ra];
+    this.parent[rb] = ra;
+    if (this.rank[ra] === this.rank[rb]) this.rank[ra]++;
+    this.count--;
+    return true;
+  }
+
+  connected(a, b) {
+    return this.find(a) === this.find(b);
+  }
+}
+
+// Heap: from section 32
+class Heap {
+  constructor(compare = (a, b) => a - b, items = []) {
+    this.compare = compare;
+    this.data = items;
+    // Heapify bottom-up: O(n), not O(n log n).
+    for (let i = (this.data.length >> 1) - 1; i >= 0; i--) this.#siftDown(i);
+  }
+
+  get size() {
+    return this.data.length;
+  }
+
+  peek() {
+    return this.data[0];              // O(1)
+  }
+
+  push(value) {                       // O(log n)
+    this.data.push(value);
+    this.#siftUp(this.data.length - 1);
+  }
+
+  pop() {                             // O(log n)
+    if (this.data.length === 0) return undefined;
+    const top = this.data[0];
+    const last = this.data.pop();
+    if (this.data.length) {
+      this.data[0] = last;
+      this.#siftDown(0);
+    }
+    return top;
+  }
+
+  #siftUp(i) {
+    while (i > 0) {
+      const parent = (i - 1) >> 1;
+      if (this.compare(this.data[i], this.data[parent]) >= 0) break;
+      [this.data[i], this.data[parent]] = [this.data[parent], this.data[i]];
+      i = parent;
+    }
+  }
+
+  #siftDown(i) {
+    const n = this.data.length;
+    while (true) {
+      let best = i;
+      const l = 2 * i + 1;
+      const r = 2 * i + 2;
+      if (l < n && this.compare(this.data[l], this.data[best]) < 0) best = l;
+      if (r < n && this.compare(this.data[r], this.data[best]) < 0) best = r;
+      if (best === i) return;
+      [this.data[i], this.data[best]] = [this.data[best], this.data[i]];
+      i = best;
+    }
+  }
+}
+
 function kruskal(n, edges) {            // edges: [weight, u, v]
   const uf = new UnionFind(n);          // from section 34
   const sorted = [...edges].sort((a, b) => a[0] - b[0]);
@@ -14771,6 +15650,39 @@ Note this is *not* a shortest-path problem. The MST minimises the total wiring, 
 
 
 ```python
+# UnionFind: from section 34
+class UnionFind:
+    def __init__(self, n):
+        self.parent = list(range(n))    # every element is its own root
+        self.rank = [0] * n             # upper bound on tree height
+        self.count = n                  # number of disjoint groups
+
+    def find(self, x):
+        """Path compression: point every node on the path at the root."""
+        root = x
+        while self.parent[root] != root:
+            root = self.parent[root]
+        while self.parent[x] != root:   # second pass re-points the path
+            self.parent[x], x = root, self.parent[x]
+        return root
+
+    def union(self, a, b):
+        """Union by rank. Returns False if they were already connected."""
+        ra, rb = self.find(a), self.find(b)
+        if ra == rb:
+            return False                # already together - a cycle edge
+        if self.rank[ra] < self.rank[rb]:
+            ra, rb = rb, ra
+        self.parent[rb] = ra            # attach the shallower under the deeper
+        if self.rank[ra] == self.rank[rb]:
+            self.rank[ra] += 1
+        self.count -= 1
+        return True
+
+    def connected(self, a, b):
+        return self.find(a) == self.find(b)
+
+
 def min_cost_connect(points):
     """O(n^2 log n) - dominated by sorting the n^2 candidate edges."""
     n = len(points)
@@ -14800,6 +15712,41 @@ print(min_cost_connect([(0, 0), (2, 2), (3, 10), (5, 2), (7, 0)]))   # 20
 ```
 
 ```javascript
+// UnionFind: from section 34
+class UnionFind {
+  constructor(n) {
+    this.parent = Array.from({ length: n }, (_, i) => i);
+    this.rank = new Array(n).fill(0);
+    this.count = n;                     // number of disjoint groups
+  }
+
+  find(x) {                             // with path compression
+    let root = x;
+    while (this.parent[root] !== root) root = this.parent[root];
+    while (this.parent[x] !== root) {   // flatten the path
+      const next = this.parent[x];
+      this.parent[x] = root;
+      x = next;
+    }
+    return root;
+  }
+
+  union(a, b) {                         // union by rank
+    let ra = this.find(a);
+    let rb = this.find(b);
+    if (ra === rb) return false;        // already connected -> cycle edge
+    if (this.rank[ra] < this.rank[rb]) [ra, rb] = [rb, ra];
+    this.parent[rb] = ra;
+    if (this.rank[ra] === this.rank[rb]) this.rank[ra]++;
+    this.count--;
+    return true;
+  }
+
+  connected(a, b) {
+    return this.find(a) === this.find(b);
+  }
+}
+
 function minCostConnect(points) {       // O(n^2 log n), uses UnionFind
   const n = points.length;
   const edges = [];
@@ -14840,6 +15787,39 @@ Wells and pipes look like two different problems, which is what makes this a goo
 
 
 ```python
+# UnionFind: from section 34
+class UnionFind:
+    def __init__(self, n):
+        self.parent = list(range(n))    # every element is its own root
+        self.rank = [0] * n             # upper bound on tree height
+        self.count = n                  # number of disjoint groups
+
+    def find(self, x):
+        """Path compression: point every node on the path at the root."""
+        root = x
+        while self.parent[root] != root:
+            root = self.parent[root]
+        while self.parent[x] != root:   # second pass re-points the path
+            self.parent[x], x = root, self.parent[x]
+        return root
+
+    def union(self, a, b):
+        """Union by rank. Returns False if they were already connected."""
+        ra, rb = self.find(a), self.find(b)
+        if ra == rb:
+            return False                # already together - a cycle edge
+        if self.rank[ra] < self.rank[rb]:
+            ra, rb = rb, ra
+        self.parent[rb] = ra            # attach the shallower under the deeper
+        if self.rank[ra] == self.rank[rb]:
+            self.rank[ra] += 1
+        self.count -= 1
+        return True
+
+    def connected(self, a, b):
+        return self.find(a) == self.find(b)
+
+
 def min_cost_to_supply_water(n, wells, pipes):
     """O(E log E). A virtual node turns 'dig a well' into 'lay a pipe to 0'."""
     edges = [(cost, 0, house) for house, cost in enumerate(wells, start=1)]
@@ -14860,6 +15840,41 @@ print(min_cost_to_supply_water(3, [1, 2, 2], [[1, 2, 1], [2, 3, 1]]))   # 3
 ```
 
 ```javascript
+// UnionFind: from section 34
+class UnionFind {
+  constructor(n) {
+    this.parent = Array.from({ length: n }, (_, i) => i);
+    this.rank = new Array(n).fill(0);
+    this.count = n;                     // number of disjoint groups
+  }
+
+  find(x) {                             // with path compression
+    let root = x;
+    while (this.parent[root] !== root) root = this.parent[root];
+    while (this.parent[x] !== root) {   // flatten the path
+      const next = this.parent[x];
+      this.parent[x] = root;
+      x = next;
+    }
+    return root;
+  }
+
+  union(a, b) {                         // union by rank
+    let ra = this.find(a);
+    let rb = this.find(b);
+    if (ra === rb) return false;        // already connected -> cycle edge
+    if (this.rank[ra] < this.rank[rb]) [ra, rb] = [rb, ra];
+    this.parent[rb] = ra;
+    if (this.rank[ra] === this.rank[rb]) this.rank[ra]++;
+    this.count--;
+    return true;
+  }
+
+  connected(a, b) {
+    return this.find(a) === this.find(b);
+  }
+}
+
 function minCostToSupplyWater(n, wells, pipes) {   // O(E log E)
   const edges = wells.map((cost, i) => [cost, 0, i + 1]);   // 0 = water source
   for (const [a, b, cost] of pipes) edges.push([cost, a, b]);
@@ -15851,7 +16866,7 @@ def knapsack(weights, values, capacity):
             dp[c] = max(dp[c], dp[c - w] + v)
     return dp[capacity]
 
-print(knapsack([1, 3, 4, 2], [15, 20, 30, 18], 6))      # 63
+print(knapsack([1, 3, 4, 2], [15, 20, 30, 18], 6))      # 53
 
 # Time Complexity: O(n * W) - Outer loop visits n items via zip(weights, values) and inner loop sweeps c downwards across up to W = capacity states.
 # Space Complexity: O(W) - Uses a single 1D list dp of length W + 1 (capacity + 1) updated in place.
@@ -15869,7 +16884,7 @@ function knapsack(weights, values, capacity) {  // O(n*W) time, O(W) space
   return dp[capacity];
 }
 
-console.log(knapsack([1, 3, 4, 2], [15, 20, 30, 18], 6));  // 63
+console.log(knapsack([1, 3, 4, 2], [15, 20, 30, 18], 6));  // 53
 
 // Time Complexity: O(n * W) - Outer loop iterates over n = weights.length items while inner loop decrements c from W = capacity down to weights[i].
 // Space Complexity: O(W) - Allocates a single 1D array dp of length W + 1 (capacity + 1).
@@ -16210,7 +17225,7 @@ function sieve(n) {                     // O(n log log n) time, O(n) space
   return isPrime.flatMap((prime, i) => (prime ? [i] : []));
 }
 
-console.log(sieve(30));                            // [2,3,...,29]
+console.log(sieve(30));                            // [2, 3, 5, 7, 11, 13, 17, 19, 23, 29]
 
 // Time Complexity: O(n log log n) - Marks multiples from p*p to n for each prime p <= sqrt(n) in O(n log log n) total inner steps, followed by an O(n) flatMap pass.
 // Space Complexity: O(n) - Allocates the boolean array isPrime of length n + 1 plus the output array of primes.
@@ -16537,6 +17552,34 @@ A Fenwick tree balances them at `O(log n)` each. One wrinkle: it stores *deltas*
 
 
 ```python
+# Fenwick: from the question above
+class Fenwick:
+    """Prefix sums with point updates, both O(log n). 1-indexed internally."""
+
+    def __init__(self, n):
+        self.n = n
+        self.tree = [0] * (n + 1)
+
+    def update(self, i, delta):
+        """Add delta at index i (0-based). O(log n)."""
+        i += 1
+        while i <= self.n:
+            self.tree[i] += delta
+            i += i & -i             # jump to the next node that covers i
+
+    def prefix(self, i):
+        """Sum of the first i elements (0-based exclusive). O(log n)."""
+        total = 0
+        while i > 0:
+            total += self.tree[i]
+            i -= i & -i             # strip the lowest set bit
+        return total
+
+    def range_sum(self, lo, hi):
+        """Inclusive [lo, hi]."""
+        return self.prefix(hi + 1) - self.prefix(lo)
+
+
 class NumArray:
     """Both operations O(log n). Uses the Fenwick class from above."""
 
@@ -16564,6 +17607,28 @@ print(arr.sum_range(0, 2))      # 8
 ```
 
 ```javascript
+// Fenwick: from the question above
+class Fenwick {
+  constructor(n) {
+    this.n = n;
+    this.tree = new Array(n + 1).fill(0);
+  }
+
+  update(i, delta) {                    // O(log n), i is 0-based
+    for (let k = i + 1; k <= this.n; k += k & -k) this.tree[k] += delta;
+  }
+
+  prefix(i) {                           // sum of first i elements, O(log n)
+    let total = 0;
+    for (let k = i; k > 0; k -= k & -k) total += this.tree[k];
+    return total;
+  }
+
+  rangeSum(lo, hi) {                    // inclusive
+    return this.prefix(hi + 1) - this.prefix(lo);
+  }
+}
+
 class NumArray {                    // both operations O(log n)
   constructor(nums) {
     this.nums = [...nums];          // keep raw values...

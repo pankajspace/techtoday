@@ -1502,8 +1502,8 @@
     }
 
     .topic-menu {
-        margin: 0 -10px 6px;
-        padding: 0 10px;
+        margin: 0 -2.08% 6px;
+        padding: 0 2.08%;
     }
 
     .topic-menu-panel > summary {
@@ -2464,6 +2464,24 @@ Thus it has exactly 2 factors. For example, 2, 3, 5, 7, 11, 13, 17, 19, 23, 29 a
                                 <div class="code-tabs">
                                     <div class="tab-pane" data-lang="python">
                                         <pre><code data-lang="python">
+# count_factors: from Q1
+def count_factors(n):
+    count = 0  # Total number of positive divisors of n
+    i = 1      # Candidate divisor starting from 1
+
+    # Loop from 1 up to sqrt(n) using i * i &lt;= n to avoid floating-point sqrt
+    while i * i &lt;= n:
+        if n % i == 0:  # i divides n evenly, so i is a factor
+            count += 1  # Count factor i
+            if i != n // i:
+                # Count the paired factor (n // i) only if it differs from i
+                # (avoids double-counting when n is a perfect square)
+                count += 1
+        i += 1
+
+    return count
+
+
 # Algorithm Overview:
 # Checks whether a given integer N is a prime number.
 # By definition, a prime number is a positive integer greater than 1 that has
@@ -2489,6 +2507,21 @@ print(is_prime(1))   # False (1 is not prime as it has only 1 factor)
                                     </div>
                                     <div class="tab-pane" data-lang="javascript">
                                         <pre><code data-lang="javascript">
+// countFactors: from Q1
+function countFactors(n) {
+  let count = 0;
+  for (let i = 1; i &lt;= (n / i); i++) { // Loop from 1 to sqrt(n)
+    if (n % i === 0) { // If i is a factor of n
+      if (i == n / i) {
+        count++; // If both factors are the same (perfect square), count only once
+      } else {
+        count += 2; // Otherwise, count both factors
+      }
+    }
+  }
+  return count;
+}
+
 function isPrime(N) {
   if (countFactors(N) == 2) {
     return true;
@@ -4532,6 +4565,32 @@ print(rotate_matrix(matrix))
                                     </div>
                                     <div class="tab-pane" data-lang="javascript">
                                         <pre><code data-lang="javascript">
+// transpose: from the question before this one
+function transpose(matrix) {
+    let size = matrix.length;
+
+    // We only iterate over the UPPER triangle (col starts at row+1, not 0).
+    // Reason: transposing swaps matrix[row][col] ↔ matrix[col][row].
+    // If col started at 0, every pair would be swapped twice (once as (row,col)
+    // and again as (col,row)), which would undo all the swaps and return the
+    // original matrix. Starting col at row+1 ensures each pair is visited once.
+    // The main diagonal (row == col) never needs to move, so we skip it too.
+    for (let row = 0; row &lt; size; row++) {
+        for (let col = row + 1; col &lt; size; col++) {
+            // Swap matrix[row][col] and matrix[col][row] using a temp variable.
+            // After the swap, the element originally at row, col
+            // is now at col, row — that's the definition of a transpose.
+            let swapTemp = matrix[row][col];
+            matrix[row][col] = matrix[col][row];
+            matrix[col][row] = swapTemp;
+
+            // Alternate way using destructuring
+            // [matrix[row][col], matrix[col][row]] = [matrix[col][row], matrix[row][col]];
+        }
+    }
+    return matrix;
+}
+
 // Key insight: a 90° clockwise rotation = Transpose + Reverse each row.
 // Why this works:
 //   Original col 0 (top→bottom) becomes row 0 (left→right) after clockwise rotation.
@@ -5864,7 +5923,7 @@ def min_cost_to_empty_array(arr):
 # [2, 1, 4] sorted desc -&gt; [4, 2, 1]: 4*1 + 2*2 + 1*3 = 4 + 4 + 3 = 11
 print(min_cost_to_empty_array([2, 1, 4]))     # 11 (4*1 + 2*2 + 1*3 = 11)
 # [3, 5, 1, -3] sorted desc -&gt; [5, 3, 1, -3]: 5*1 + 3*2 + 1*3 + (-3)*4 = 2
-print(min_cost_to_empty_array([3, 5, 1, -3]))  # 15
+print(min_cost_to_empty_array([3, 5, 1, -3]))  # 2 (5*1 + 3*2 + 1*3 + -3*4 = 2)
 
 # Time Complexity: O(N log N) - arr.sort(reverse=True) takes O(N log N) time via Timsort, followed by a single O(N) loop summing arr[i] * (i + 1).
 # Space Complexity: O(N) - Uses O(1) extra scalar variables (n, cost, contribution, i), while Python's built-in arr.sort() (Timsort) allocates up to O(N) temporary merge space.
@@ -5912,7 +5971,7 @@ def count_noble_integers(arr):
 
 
 print(count_noble_integers([-1, -5, 3, 5, -10, 4]))  # 3
-print(count_noble_integers([-10, 1, 1, 3, 100]))     # 0
+print(count_noble_integers([5, 6, 7]))                # 0
 
 # Time Complexity: O(N log N) - Sorting arr in ascending order via arr.sort() takes O(N log N) time, and the single index-comparison loop takes O(N) time.
 # Space Complexity: O(N) - Uses O(1) scalar variables (count, i) outside sorting, while Python's built-in arr.sort() (Timsort) requires up to O(N) temporary merge buffer space.
@@ -5976,8 +6035,8 @@ def count_noble_integers_duplicates(arr):
 
 
 # Test cases
-print(count_noble_integers_duplicates([1, 2, 2, 3]))       # 0
-print(count_noble_integers_duplicates([-10, 1, 1, 2, 4, 4, 4, 8, 10]))  # 4
+print(count_noble_integers_duplicates([1, 2, 2, 3]))       # 1 (only 3 has exactly 3 smaller values)
+print(count_noble_integers_duplicates([-10, 1, 1, 2, 4, 4, 4, 8, 10]))  # 5 (1, 1, 4, 4, 4)
 
 # Time Complexity: O(N log N) - arr.sort() takes O(N log N) time via Timsort, and the single linear scan tracking smaller_count takes O(N) time.
 # Space Complexity: O(N) - Maintains O(1) scalar variables (count, smaller_count, i) outside sorting, while Python's Timsort uses up to O(N) temporary merge space.
@@ -6407,7 +6466,7 @@ decimalToBinary(13) // 1101
                                         href="#16-multiple-approaches-questions" title="Permanent link">#</a></h3>
                             </div>
                             <div class="part-header-right">
-                                <span class="part-counter">7</span>
+                                <span class="part-counter">4</span>
                                 <span class="part-arrow" aria-hidden="true">
                                     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
                                         stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -8818,7 +8877,7 @@ print(unset_bit(7, 1))  # 5 (0111 -&gt; 0101)
 // Unset ith bit
 function unsetBit(n, i) {
   // If ith bit is set, unset it
-  if(isBitSet(n, i)) {
+  if ((n &amp; (1 &lt;&lt; i)) !== 0) {
     n = n ^ (1 &lt;&lt; i);
   }
   return n;
@@ -10283,8 +10342,8 @@ console.log(fibonacci(7)); // 13
 </code></pre>
                                     </div>
                                 </div>
-                                <h4 id="24-recursion-dry-run-fibonacci-5" class="theory-subheading">Dry Run —
-                                    `fibonacci(5)`<a class="headerlink" href="#24-recursion-dry-run-fibonacci-5"
+                                <h4 id="24-recursion-dry-run-fibonacci-5-2" class="theory-subheading">Dry Run —
+                                    `fibonacci(5)`<a class="headerlink" href="#24-recursion-dry-run-fibonacci-5-2"
                                         title="Permanent link">#</a></h4>
                                 <div class="cs-diagram" data-cs-diagram="dm16-fib5-tabulation"></div>
                                 <div class="viz" data-viz="my-t24-q07"></div>
@@ -10644,7 +10703,7 @@ function countDistinct(arr) {
   return set.size;
 }
 const arr = [2, 6, 3, 8, 2, 8, 2, 8, 10, 6]
-console.log(countDistinct(arr)); // 6
+console.log(countDistinct(arr)); // 5
 
 // Time Complexity: O(N) - new Set(arr) traverses all N elements of arr performing O(1) average hash insertions, and set.size reads the cached count in O(1) time.
 // Space Complexity: O(N) - The Set instance 'set' stores up to N distinct elements in memory when every element of arr is unique.
@@ -10985,7 +11044,7 @@ console.log(lengthOfLongestSubstring("abcdbefdghij")); // 8 // "cbefdghi"
                                         title="Permanent link">#</a></h3>
                             </div>
                             <div class="part-header-right">
-                                <span class="part-counter">8</span>
+                                <span class="part-counter">6</span>
                                 <span class="part-arrow" aria-hidden="true">
                                     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
                                         stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -11178,7 +11237,7 @@ print(count_subarrays_with_sum_zero([1, -1, -2, 2]))     # 3 -&gt; [1, -1], [-2,
 # num=-2: curr_sum=-2, count+=freq[-2](0) -&gt; 1, freq={0: 2, 1: 1, -2: 1}
 # num= 2: curr_sum= 0, count+=freq[0](2) -&gt; 3 ([-2, 2], [1, -1, -2, 2]), freq={0: 3, 1: 1, -2: 1}
 
-print(count_subarrays_with_sum_zero([-1, 2, -1]))        # 2
+print(count_subarrays_with_sum_zero([-1, 2, -1]))        # 1 -&gt; [-1, 2, -1]
 print(count_subarrays_with_sum_zero([0, 0, 0]))          # 6 -&gt; [0] (x3), [0, 0] (x2), [0, 0, 0] (x1)
 
 # Time Complexity: O(N) - Single loop over N elements in arr updating curr_sum and performing O(1) average defaultdict lookup and increment on freq[curr_sum].
@@ -11937,13 +11996,17 @@ console.log(sortColors([0])); // [0]
                             <div class="cs-diagram" data-cs-diagram="dm84-merge-sort-levels"></div>
 <h4 id="28-merge-sort-mid-calculation-optimization" class="theory-subheading">Mid calculation optimization<a class="headerlink" href="#28-merge-sort-mid-calculation-optimization" title="Permanent link">#</a></h4>
                             <pre><code data-lang="javascript">
+const lo = 2, hi = 9;
 const mid = lo + Math.floor((hi - lo) / 2);
+console.log(mid); // 5
 
 // Time Complexity: O(1) - Computes the midpoint using a fixed number of arithmetic operations (hi - lo, division by 2, Math.floor, and addition) without (lo + hi) overflow.
 // Space Complexity: O(1) - Allocates only a single scalar numeric constant 'mid'.
 </code></pre>
                             <pre><code data-lang="python">
+lo, hi = 2, 9
 mid = lo + (hi - lo) // 2
+print(mid)  # 5
 
 # Time Complexity: O(1) - Evaluates three constant-time integer arithmetic operations (subtraction, floor division by 2, and addition) to compute mid.
 # Space Complexity: O(1) - Stores only a single scalar integer variable 'mid'.
@@ -13312,7 +13375,7 @@ def find_local_minima(arr):
 # Test cases
 print(find_local_minima([5, 9, 15, 16, 20, 21]))      # 5 (Detected by first-element boundary check)
 print(find_local_minima([21, 20, 19, 17, 15, 9, 7]))  # 7 (Detected by last-element boundary check)
-print(find_local_minima([3, 6, 1, 0, 9, 15, 8]))      # 0 (Binary search finds the valley)
+print(find_local_minima([7, 6, 1, 0, 9, 15, 18]))      # 0 (Binary search finds the valley)
 
 # Time Complexity: O(log N) - Checks boundary indices 0 and n - 1 in O(1) time, then halves the interior range [1..n-2] on each while-loop step by moving toward a smaller neighbor.
 # Space Complexity: O(1) - Uses only four scalar integer variables (n, low, high, mid) in an iterative loop.
@@ -13378,7 +13441,7 @@ function findLocalMinima(arr) {
 console.log(findLocalMinima([5, 9, 15, 16, 20, 21]));       // 5  (Detected by start check)
 console.log(findLocalMinima([21, 20, 19, 17, 15, 9, 7]));   // 7  (Detected by end check)
 console.log(findLocalMinima([5, 8, 12, 3]));                // 5  (First element check)
-console.log(findLocalMinima([3, 6, 1, 0, 9, 15, 8]));       // 0  (Binary search finds the valley)
+console.log(findLocalMinima([7, 6, 1, 0, 9, 15, 18]));       // 0  (Binary search finds the valley)
 
 // Time Complexity: O(log N) - Performs O(1) boundary checks at indices 0 and n - 1, then halves [low..high] on every iteration of the while loop by following the descending slope.
 // Space Complexity: O(1) - Maintains only four scalar variables (n, low, high, mid) with constant extra memory.
@@ -13393,7 +13456,7 @@ console.log(findLocalMinima([3, 6, 1, 0, 9, 15, 8]));       // 0  (Binary search
                                 <div class="ascii">Given an array of integers A, find and return the peak element in it.
 An array element is considered a peak if it is not smaller than its neighbors.
 For corner elements, we need to consider only one neighbor.</div>
-                                <h4 id="31-searching-1-binary-search-on-array-q2-solution" class="theory-subheading">1. Binary Search on Array<a class="headerlink" href="#31-searching-1-binary-search-on-array-q2-solution" title="Permanent link">#</a></h4>
+                                <h4 id="31-searching-1-binary-search-on-array-q2-solution-2" class="theory-subheading">1. Binary Search on Array<a class="headerlink" href="#31-searching-1-binary-search-on-array-q2-solution-2" title="Permanent link">#</a></h4>
 <p>We can optimize this to <strong>O(log N) time</strong> and <strong>O(1) auxiliary space</strong> using iterative Binary Search (note: if strict peaks are required across flat duplicate plateaus where <code>A[mid] == A[mid + 1]</code>, shrinking by 1 step degrades to <strong>O(N)</strong> worst-case time). The observation is that if we
                                     are at an element that is smaller than its neighbor, we can move towards the larger
                                     neighbor to find a peak. This is because if we climb the &quot;slope,&quot; we are
@@ -13626,7 +13689,7 @@ console.log(findPeakWithDuplicates([1, 2, 3, 1])); // 3
                                         title="Permanent link">#</a></h3>
                             </div>
                             <div class="part-header-right">
-                                <span class="part-counter">8</span>
+                                <span class="part-counter">6</span>
                                 <span class="part-arrow" aria-hidden="true">
                                     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
                                         stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -18064,7 +18127,7 @@ console.log(maxSlidingWindow(A2, B2)); // [7, 7, 7, 7]
                                 </h3>
                             </div>
                             <div class="part-header-right">
-                                <span class="part-counter">8</span>
+                                <span class="part-counter">6</span>
                                 <span class="part-arrow" aria-hidden="true">
                                     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
                                         stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -20510,7 +20573,7 @@ console.log(isBST); // true
                                         href="#39-two-pointers-questions" title="Permanent link">#</a></h3>
                             </div>
                             <div class="part-header-right">
-                                <span class="part-counter">8</span>
+                                <span class="part-counter">6</span>
                                 <span class="part-arrow" aria-hidden="true">
                                     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
                                         stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -29439,6 +29502,22 @@ printPascalTriangleNCr(5);
                                 <div class="code-tabs">
                                     <div class="tab-pane" data-lang="python">
                                         <pre><code data-lang="python">
+# pascal_row_ncr: one row of the triangle
+def pascal_row_ncr(n):
+    # Initialize a list of length (n + 1) filled with 1s (row[0] is always 1)
+    row = [1] * (n + 1)
+    val = 1  # Holds the current binomial coefficient C(n, k - 1)
+
+    # Compute each remaining entry C(n, k) from the previous entry in O(1) time
+    for k in range(1, n + 1):
+        # Apply C(n, k) = C(n, k - 1) * (n - k + 1) // k
+        # Multiply before integer division to guarantee an exact integer result
+        val = val * (n - k + 1) // k
+        row[k] = val
+
+    return row
+
+
 # Algorithm Explanation:
 # Builds the first `num_rows` rows of Pascal's Triangle (rows 0 through
 # num_rows - 1) by reusing the O(r) binomial-coefficient row generator
@@ -29616,8 +29695,20 @@ print(pair_sum_brute([3], 6))               # Output: False
                                     <div class="tab-pane" data-lang="javascript">
                                         <pre><code data-lang="javascript">
 // Using Brute Force:
+function hasPairBruteForce(arr, k) {
+  // Try every pair (i, j) with i &lt; j
+  for (let i = 0; i &lt; arr.length; i++) {
+    for (let j = i + 1; j &lt; arr.length; j++) {
+      if (arr[i] + arr[j] === k) return true;
+    }
+  }
+  return false;
+}
 
-// Time Complexity: O(N^2) - Brute-force pair-sum approach (stub header for nested loops over all i &lt; j pairs) evaluates up to N * (N - 1) / 2 element pairs.
+console.log(hasPairBruteForce([1, 3, 5, 8, 11], 13)); // true (5 + 8)
+console.log(hasPairBruteForce([1, 3, 5, 8, 11], 10)); // false
+
+// Time Complexity: O(N^2) - Brute-force pair-sum approach evaluates up to N * (N - 1) / 2 element pairs.
 // Space Complexity: O(1) - Brute-force nested-loop scan requires only constant scalar loop indices with no auxiliary data structures.
 </code></pre>
                                     </div>
@@ -29687,8 +29778,26 @@ print(pair_sum_bs([3], 6))               # Output: False
                                     <div class="tab-pane" data-lang="javascript">
                                         <pre><code data-lang="javascript">
 // Using Binary Search:
+function hasPairBinarySearch(arr, k) {
+  // Fix one element, then search its partner in the sorted part behind it
+  for (let i = 0; i &lt; arr.length; i++) {
+    const target = k - arr[i];
+    let low = i + 1;
+    let high = arr.length - 1;
+    while (low &lt;= high) {
+      const mid = low + Math.floor((high - low) / 2);
+      if (arr[mid] === target) return true;
+      if (arr[mid] &lt; target) low = mid + 1;
+      else high = mid - 1;
+    }
+  }
+  return false;
+}
 
-// Time Complexity: O(N log N) - Binary-search pair-sum approach (stub header) fixes each of N elements and binary-searches the sorted suffix i + 1 .. N - 1 in O(log N) time.
+console.log(hasPairBinarySearch([1, 3, 5, 8, 11], 13)); // true (5 + 8)
+console.log(hasPairBinarySearch([1, 3, 5, 8, 11], 10)); // false
+
+// Time Complexity: O(N log N) - Binary-search pair-sum approach fixes each of N elements and binary-searches the sorted suffix i + 1 .. N - 1 in O(log N) time.
 // Space Complexity: O(1) - Iterative binary search over index bounds uses only constant scalar pointer variables.
 </code></pre>
                                     </div>
@@ -29746,8 +29855,20 @@ print(pair_sum_set([3], 6))               # Output: False
                                     <div class="tab-pane" data-lang="javascript">
                                         <pre><code data-lang="javascript">
 // Using Hash Set:
+function hasPairHashSet(arr, k) {
+  const seen = new Set();
+  for (const value of arr) {
+    // Look up the partner first, so that an element is never paired with itself
+    if (seen.has(k - value)) return true;
+    seen.add(value);
+  }
+  return false;
+}
 
-// Time Complexity: O(N) - Hash-set pair-sum approach (stub header) scans N elements once with O(1) average complement lookup and insertion per element.
+console.log(hasPairHashSet([1, 3, 5, 8, 11], 13)); // true (5 + 8)
+console.log(hasPairHashSet([1, 3, 5, 8, 11], 10)); // false
+
+// Time Complexity: O(N) - Hash-set pair-sum approach scans N elements once with O(1) average complement lookup and insertion per element.
 // Space Complexity: O(N) - Stores up to N previously visited array elements inside the auxiliary Set in the worst case.
 </code></pre>
                                     </div>
@@ -30654,6 +30775,8 @@ print(pascal_row_ncr_single(5))  # Output: [1, 5, 10, 10, 5, 1]
                                     <div class="tab-pane" data-lang="javascript">
                                         <pre><code data-lang="javascript">
 // nCr = n! / (r! * (n - r)!)
+
+/*
  * Algorithm Explanation:
  * * This function generates Pascal's Triangle up to 'n' rows using an optimized mathematical approach
  * based on the Binomial Coefficient (nCr) formula.
@@ -30701,8 +30824,6 @@ printPascalTriangleNCr(5);
 // 1 2 1
 // 1 3 3 1
 // 1 4 6 4 1
-
-/*
 
 // Time Complexity: O(n^2) - Outer loop runs i from 0 to n - 1 and inner loop runs j from 0 to i, printing and updating val in n * (n + 1) / 2 total O(1) arithmetic steps.
 // Space Complexity: O(1) - Prints coefficients directly via process.stdout.write using only three scalar variables (i, j, val) and no row/matrix storage.
@@ -31934,7 +32055,7 @@ maxHeap.insert(15);
 console.log(maxHeap.peek());        // Output: 20 (largest element)
 console.log(maxHeap.extractMax());  // Output: 20
 console.log(maxHeap.extractMax());  // Output: 15
-console.log(maxHeap.heap);          // Output: [5, 1, 10]
+console.log(maxHeap.heap);          // Output: [10, 5, 1]
 
 //     5
 //   /  \
@@ -32015,6 +32136,118 @@ print(pq.size())  # Output: 1
                                     </div>
                                     <div class="tab-pane" data-lang="javascript">
                                         <pre><code data-lang="javascript">
+// MinHeap: from the question "Min-Heap Class Implementation"
+class MinHeap {
+    constructor() {
+        // Initialize an empty array to store heap elements
+        this.heap = [];
+    }
+
+    // Get index of parent/children
+    // Calculates parent index using the formula (i-1)/2
+    getParentIndex(i) { return Math.floor((i - 1) / 2); }
+    // Calculates left child index using 2i + 1
+    getLeftChildIndex(i) { return 2 * i + 1; }
+    // Calculates right child index using 2i + 2
+    getRightChildIndex(i) { return 2 * i + 2; }
+
+    // Swap helper
+    // Uses ES6 destructuring to swap values at two indices in the array
+    swap(i, j) {
+        [this.heap[i], this.heap[j]] = [this.heap[j], this.heap[i]];
+    }
+
+    // Insert a new value
+    insert(value) {
+        // Add value to the end of the array (maintains complete tree property)
+        this.heap.push(value);
+        // Move the value up to its correct position to maintain heap property
+        this.heapifyUp();
+    }
+
+    // Heapify up (fix after insertion)
+    heapifyUp() {
+        // Start at the last element added
+        let index = this.heap.length - 1;
+        // While we aren't at the root and the parent is larger than current element
+        while (
+            index &gt; 0 &amp;&amp;
+            this.heap[this.getParentIndex(index)] &gt; this.heap[index]
+        ) {
+            // Swap the element with its parent
+            this.swap(this.getParentIndex(index), index);
+            // Move the index pointer to the parent's position
+            index = this.getParentIndex(index);
+        }
+    }
+
+    // Extract minimum (root)
+    extractMin() {
+        // If heap is empty, return null
+        if (this.heap.length === 0) return null;
+        // If only one element, just pop and return it
+        if (this.heap.length === 1) return this.heap.pop();
+
+        // Store the root value to return later
+        const root = this.heap[0];
+        // Remove the last element and place it at the root
+        this.heap[0] = this.heap.pop(); // Move last to root
+        // Sink the new root down to its correct position
+        this.heapifyDown();
+        return root;
+    }
+
+    // Heapify down (fix after removal)
+    heapifyDown() {
+        let index = 0;
+
+        // Continue as long as the current node has at least a left child
+        while (this.getLeftChildIndex(index) &lt; this.heap.length) {
+            // Assume the current node is the smallest
+            let smallerChildIndex = index;
+
+            // If left child exists and is smaller than current smaller, update smallerChildIndex
+            if (
+                this.getLeftChildIndex(index) &lt; this.heap.length &amp;&amp;
+                this.heap[this.getLeftChildIndex(index)] &lt; this.heap[smallerChildIndex]
+            ) {
+                smallerChildIndex = this.getLeftChildIndex(index);
+            }
+
+            // If right child exists and is smaller than the current smaller, update smallerChildIndex
+            if (
+                this.getRightChildIndex(index) &lt; this.heap.length &amp;&amp;
+                this.heap[this.getRightChildIndex(index)] &lt; this.heap[smallerChildIndex]
+            ) {
+                smallerChildIndex = this.getRightChildIndex(index);
+            }
+
+            // If the current node is already smaller than its smallest child, we are done
+            if (this.heap[index] &lt;= this.heap[smallerChildIndex]) {
+                break;
+            } else {
+                // Otherwise, swap and continue descending the tree
+                this.swap(index, smallerChildIndex);
+            }
+
+            // Move index pointer to the smaller child's position
+            index = smallerChildIndex;
+        }
+    }
+
+    // Peek min element
+    // Returns the root of the heap (the minimum) without removing it
+    peek() {
+        return this.heap.length &gt; 0 ? this.heap[0] : null;
+    }
+
+    // Size of heap
+    // Returns the total number of elements currently in the heap
+    size() {
+        return this.heap.length;
+    }
+}
+
 /**
  * ALGORITHM EXPLANATION: MIN-HEAP BASED PRIORITY QUEUE
  * ---------------------------------------------------
@@ -32969,7 +33202,7 @@ console.log(heapQueries([[2, 5], [2, 3], [2, 1], [1, -1], [1, -1]]));   // [1, 3
                                         href="#48-heap-sort-greedy-questions" title="Permanent link">#</a></h3>
                             </div>
                             <div class="part-header-right">
-                                <span class="part-counter">8</span>
+                                <span class="part-counter">6</span>
                                 <span class="part-arrow" aria-hidden="true">
                                     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
                                         stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -33319,6 +33552,27 @@ console.log("MAX-HEAP (array):", maxHeapArr);
                                 <div class="code-tabs">
                                     <div class="tab-pane" data-lang="python">
                                         <pre><code data-lang="python">
+# max_heapify: moves the value at index i down to its place
+def max_heapify(arr, n, i):
+    # Assume the current root node `i` holds the largest value
+    largest = i
+    left = 2 * i + 1   # Index of the left child in the array representation
+    right = 2 * i + 2  # Index of the right child in the array representation
+
+    # If the left child is within heap bounds and larger than current largest, update
+    if left &lt; n and arr[left] &gt; arr[largest]:
+        largest = left
+    # If the right child is within heap bounds and larger than current largest, update
+    if right &lt; n and arr[right] &gt; arr[largest]:
+        largest = right
+
+    # If either child was larger than the parent, swap and continue sifting down
+    if largest != i:
+        arr[i], arr[largest] = arr[largest], arr[i]
+        # Recursively restore the max-heap property on the affected child subtree
+        max_heapify(arr, n, largest)
+
+
 # Algorithm Explanation (Heapsort):
 # Heapsort is an in-place, comparison-based sorting algorithm (not stable) built
 # on a Binary Max-Heap. It works in two phases:
@@ -34633,8 +34887,8 @@ Explanation: There are three ways to climb to the top.
 1. 1 step + 1 step + 1 step
 2. 1 step + 2 steps
 3. 2 steps + 1 step</div>
-                                <h4 id="49-dp-1-one-dimensional-explanation" class="theory-subheading">Explanation<a
-                                        class="headerlink" href="#49-dp-1-one-dimensional-explanation"
+                                <h4 id="49-dp-1-one-dimensional-explanation-2" class="theory-subheading">Explanation<a
+                                        class="headerlink" href="#49-dp-1-one-dimensional-explanation-2"
                                         title="Permanent link">#</a></h4>
                                 <p>Let&#x27;s denote the number of ways to reach the <code>n</code>th stair as
                                     <code>ways(n)</code>. To reach the <code>n</code>th stair, you must have come from
@@ -34659,8 +34913,8 @@ Explanation: There are three ways to climb to the top.
                                     <code>ways(2)=2</code>. If we define <code>ways(0)=1</code>, the sequence works
                                     perfectly.
                                 </p>
-                                <h4 id="49-dp-1-one-dimensional-diagrams" class="theory-subheading">Diagrams<a
-                                        class="headerlink" href="#49-dp-1-one-dimensional-diagrams"
+                                <h4 id="49-dp-1-one-dimensional-diagrams-2" class="theory-subheading">Diagrams<a
+                                        class="headerlink" href="#49-dp-1-one-dimensional-diagrams-2"
                                         title="Permanent link">#</a></h4>
                                 <p><strong>Paths to stair 4:</strong></p>
                                 <p>The problem can be visualized as finding all paths from a source (stair 0) to a
@@ -34810,8 +35064,8 @@ console.log(climbStairs(4)); // output: 5
                                 <div class="ascii">Given an integer N, find the minimum number of perfect squares required to sum up to N.
 Duplicate squares are allowed.
 A perfect square is an integer that is the square of an integer (e.g., 1, 4, 9, 16, ...).</div>
-                                <h4 id="49-dp-1-one-dimensional-input-output" class="theory-subheading">Input/Output<a
-                                        class="headerlink" href="#49-dp-1-one-dimensional-input-output"
+                                <h4 id="49-dp-1-one-dimensional-input-output-2" class="theory-subheading">Input/Output<a
+                                        class="headerlink" href="#49-dp-1-one-dimensional-input-output-2"
                                         title="Permanent link">#</a></h4>
                                 <div class="ascii">Input: N = 12
 Output: 3
@@ -34820,8 +35074,8 @@ Explanation: 12 = 4 + 4 + 4 (2^2 + 2^2 + 2^2)
 Input: N = 13
 Output: 2
 Explanation: 13 = 9 + 4 (3^2 + 2^2)</div>
-                                <h4 id="49-dp-1-one-dimensional-explanation" class="theory-subheading">Explanation<a
-                                        class="headerlink" href="#49-dp-1-one-dimensional-explanation"
+                                <h4 id="49-dp-1-one-dimensional-explanation-3" class="theory-subheading">Explanation<a
+                                        class="headerlink" href="#49-dp-1-one-dimensional-explanation-3"
                                         title="Permanent link">#</a></h4>
                                 <p>This problem asks for the minimum number of squares. A greedy approach (always
                                     subtracting the largest possible perfect square less than the remaining number) does
@@ -34846,16 +35100,16 @@ Explanation: 13 = 9 + 4 (3^2 + 2^2)</div>
                                 <p><code>dp[n] = min(dp[n - j*j]) + 1</code> for all <code>j</code> such that
                                     <code>j*j &lt;= n</code>.
                                 </p>
-                                <h4 id="49-dp-1-one-dimensional-diagrams" class="theory-subheading">Diagrams<a
-                                        class="headerlink" href="#49-dp-1-one-dimensional-diagrams"
+                                <h4 id="49-dp-1-one-dimensional-diagrams-3" class="theory-subheading">Diagrams<a
+                                        class="headerlink" href="#49-dp-1-one-dimensional-diagrams-3"
                                         title="Permanent link">#</a></h4>
                                 <p><strong>Recursion Tree for <code>n=12</code>:</strong></p>
                                 <p>This shows how the main problem <code>n=12</code> is broken down. We can see
                                     overlapping subproblems like <code>n=8</code> and <code>n=3</code>.</p>
                                 <div class="cs-diagram" data-cs-diagram="dm49-perfect-squares-12"></div>
-                                <h4 id="49-dp-1-one-dimensional-1-top-down-memoization" class="theory-subheading">1.
+                                <h4 id="49-dp-1-one-dimensional-1-top-down-memoization-2" class="theory-subheading">1.
                                     Top-Down (Memoization)<a class="headerlink"
-                                        href="#49-dp-1-one-dimensional-1-top-down-memoization"
+                                        href="#49-dp-1-one-dimensional-1-top-down-memoization-2"
                                         title="Permanent link">#</a></h4>
                                 <p>This solution directly translates the recursive relation into code with a cache to
                                     store results of subproblems.</p>
@@ -35002,9 +35256,9 @@ console.log(minSquaresMemoized(27)); // output: 3 , since 27 = 9 + 9 + 9, 3^2 + 
 </code></pre>
                                     </div>
                                 </div>
-                                <h4 id="49-dp-1-one-dimensional-2-bottom-up-tabulation" class="theory-subheading">2.
+                                <h4 id="49-dp-1-one-dimensional-2-bottom-up-tabulation-2" class="theory-subheading">2.
                                     Bottom-Up (Tabulation)<a class="headerlink"
-                                        href="#49-dp-1-one-dimensional-2-bottom-up-tabulation"
+                                        href="#49-dp-1-one-dimensional-2-bottom-up-tabulation-2"
                                         title="Permanent link">#</a></h4>
                                 <p>This solution builds the <code>dp</code> table from the bottom up, starting from the
                                     smallest subproblem.</p>
@@ -35504,8 +35758,8 @@ console.log(houseRobberSpaceOptimized(houses4)); // Expected output: 110
                                 <b>Q2</b>
                                 <p class="worked-q">Unique Paths in a Grid</p>
                                 <div class="ascii">Given an `n x m` matrix, find the total number of unique paths from the top-left corner (0, 0) to the bottom-right corner (n-1, m-1). You can only move one step down or one step right at a time.</div>
-                                <h4 id="50-dp-2-two-dimensional-theory" class="theory-subheading">Theory<a
-                                        class="headerlink" href="#50-dp-2-two-dimensional-theory"
+                                <h4 id="50-dp-2-two-dimensional-theory-2" class="theory-subheading">Theory<a
+                                        class="headerlink" href="#50-dp-2-two-dimensional-theory-2"
                                         title="Permanent link">#</a></h4>
                                 <p>To reach any cell <code>(i, j)</code>, you must have come from either the cell above
                                     it, <code>(i-1, j)</code>, or the cell to its left, <code>(i, j-1)</code>.
@@ -35531,13 +35785,13 @@ console.log(houseRobberSpaceOptimized(houses4)); // Expected output: 110
                                     &#x27;D&#x27; is the destination (2,2). The paths show different ways to get from S
                                     to D by only moving right or down.</p>
                                 <div class="cs-diagram" data-cs-diagram="dm50-unique-paths-3x3"></div>
-                                <h4 id="50-dp-2-two-dimensional-input-output" class="theory-subheading">Input/Output<a
-                                        class="headerlink" href="#50-dp-2-two-dimensional-input-output"
+                                <h4 id="50-dp-2-two-dimensional-input-output-2" class="theory-subheading">Input/Output<a
+                                        class="headerlink" href="#50-dp-2-two-dimensional-input-output-2"
                                         title="Permanent link">#</a></h4>
                                 <div class="ascii">Input: n = 3, m = 3
 Output: 6</div>
-                                <h4 id="50-dp-2-two-dimensional-dry-run" class="theory-subheading">Dry Run<a
-                                        class="headerlink" href="#50-dp-2-two-dimensional-dry-run"
+                                <h4 id="50-dp-2-two-dimensional-dry-run-2" class="theory-subheading">Dry Run<a
+                                        class="headerlink" href="#50-dp-2-two-dimensional-dry-run-2"
                                         title="Permanent link">#</a></h4>
                                 <p>Let&#x27;s trace a 3x3 grid using a DP table.</p>
                                 <p>Unique Paths DP Grid:</p>
@@ -36111,8 +36365,8 @@ console.log(solution(2, 4)); // Expected Output: 4
                             <div class="worked">
                                 <b>Q4</b>
                                 <p class="worked-q">Catalan Numbers</p>
-                                <h4 id="50-dp-2-two-dimensional-theory" class="theory-subheading">Theory<a
-                                        class="headerlink" href="#50-dp-2-two-dimensional-theory"
+                                <h4 id="50-dp-2-two-dimensional-theory-3" class="theory-subheading">Theory<a
+                                        class="headerlink" href="#50-dp-2-two-dimensional-theory-3"
                                         title="Permanent link">#</a></h4>
                                 <p>The Catalan numbers are a sequence of natural numbers that appear in many counting
                                     problems in combinatorics. They are denoted by <code>C_n</code>.</p>
@@ -36339,8 +36593,8 @@ console.log(getCatalanNumber(8)); // 1430
                                 <b>Q5</b>
                                 <p class="worked-q">Count of Unique BSTs</p>
                                 <div class="ascii">Given a number N, count the total number of unique Binary Search Trees (BSTs) that can be formed using N distinct numbers (e.g., from 1 to N).</div>
-                                <h4 id="50-dp-2-two-dimensional-theory" class="theory-subheading">Theory<a
-                                        class="headerlink" href="#50-dp-2-two-dimensional-theory"
+                                <h4 id="50-dp-2-two-dimensional-theory-4" class="theory-subheading">Theory<a
+                                        class="headerlink" href="#50-dp-2-two-dimensional-theory-4"
                                         title="Permanent link">#</a></h4>
                                 <p>This is a classic combinatorial problem whose solution is the Nth Catalan number.</p>
                                 <p>Let&#x27;s see why. If we have <code>N</code> distinct keys (say 1, 2, ..., N), we
@@ -36374,13 +36628,13 @@ console.log(getCatalanNumber(8)); // 1430
                                 <p>This is exactly the recurrence relation for the Catalan numbers, where
                                     <code>Count(N) = C_N</code>.
                                 </p>
-                                <h4 id="50-dp-2-two-dimensional-input-output" class="theory-subheading">Input/Output<a
-                                        class="headerlink" href="#50-dp-2-two-dimensional-input-output"
+                                <h4 id="50-dp-2-two-dimensional-input-output-3" class="theory-subheading">Input/Output<a
+                                        class="headerlink" href="#50-dp-2-two-dimensional-input-output-3"
                                         title="Permanent link">#</a></h4>
                                 <div class="ascii">Input: N = 3
 Output: 5</div>
-                                <h4 id="50-dp-2-two-dimensional-explanation" class="theory-subheading">Explanation<a
-                                        class="headerlink" href="#50-dp-2-two-dimensional-explanation"
+                                <h4 id="50-dp-2-two-dimensional-explanation-2" class="theory-subheading">Explanation<a
+                                        class="headerlink" href="#50-dp-2-two-dimensional-explanation-2"
                                         title="Permanent link">#</a></h4>
                                 <p>For <code>N=3</code>, the keys are {1, 2, 3}.</p>
                                 <ul class="theory-list">
@@ -36506,8 +36760,8 @@ console.log(countUniqueBsts(4)); // Expected output: 14
                                 <p class="worked-q">Unique Binary Search Trees II</p>
                                 <div class="ascii">Given an integer A, return how many structurally unique Binary Search Trees (BSTs) can be formed
 that store the values 1...A (each value used exactly once). The answer equals the A-th Catalan number.</div>
-                                <h4 id="50-dp-2-two-dimensional-constraints" class="theory-subheading">Constraints<a
-                                        class="headerlink" href="#50-dp-2-two-dimensional-constraints"
+                                <h4 id="50-dp-2-two-dimensional-constraints-2" class="theory-subheading">Constraints<a
+                                        class="headerlink" href="#50-dp-2-two-dimensional-constraints-2"
                                         title="Permanent link">#</a></h4>
                                 <div class="ascii">1 &lt;= A &lt;= 18</div>
                                 <h4 id="50-dp-2-two-dimensional-input-output-format" class="theory-subheading">
@@ -36519,9 +36773,9 @@ that store the values 1...A (each value used exactly once). The answer equals th
 
 Output Format:
 - A single integer: the number of structurally unique BSTs that can be formed using 1...A.</div>
-                                <h4 id="50-dp-2-two-dimensional-input-output-examples" class="theory-subheading">
+                                <h4 id="50-dp-2-two-dimensional-input-output-examples-2" class="theory-subheading">
                                     Input/Output Examples<a class="headerlink"
-                                        href="#50-dp-2-two-dimensional-input-output-examples"
+                                        href="#50-dp-2-two-dimensional-input-output-examples-2"
                                         title="Permanent link">#</a></h4>
                                 <div class="ascii">Example Input:
 1
@@ -36646,23 +36900,23 @@ You must pick a subset of cells to maximize the total sum subject to adjacency r
 Goal: Return the maximum achievable sum.
 Key observation: If you pick any cell in column i, you cannot pick any cell in columns i-1 or i+1,
 and you also cannot pick the other cell in the same column i.</div>
-                                <h4 id="50-dp-2-two-dimensional-constraints" class="theory-subheading">Constraints<a
-                                        class="headerlink" href="#50-dp-2-two-dimensional-constraints"
+                                <h4 id="50-dp-2-two-dimensional-constraints-3" class="theory-subheading">Constraints<a
+                                        class="headerlink" href="#50-dp-2-two-dimensional-constraints-3"
                                         title="Permanent link">#</a></h4>
                                 <div class="ascii">1 &lt;= N &lt;= 20000
 1 &lt;= A[i][j] &lt;= 2000</div>
-                                <h4 id="50-dp-2-two-dimensional-input-output-format" class="theory-subheading">
+                                <h4 id="50-dp-2-two-dimensional-input-output-format-2" class="theory-subheading">
                                     Input/Output Format<a class="headerlink"
-                                        href="#50-dp-2-two-dimensional-input-output-format" title="Permanent link">#</a>
+                                        href="#50-dp-2-two-dimensional-input-output-format-2" title="Permanent link">#</a>
                                 </h4>
                                 <div class="ascii">Input Format:
 - A single 2D array A with exactly 2 rows and N columns.
 
 Output Format:
 - A single integer: the maximum possible sum.</div>
-                                <h4 id="50-dp-2-two-dimensional-input-output-examples" class="theory-subheading">
+                                <h4 id="50-dp-2-two-dimensional-input-output-examples-3" class="theory-subheading">
                                     Input/Output Examples<a class="headerlink"
-                                        href="#50-dp-2-two-dimensional-input-output-examples"
+                                        href="#50-dp-2-two-dimensional-input-output-examples-3"
                                         title="Permanent link">#</a></h4>
                                 <div class="ascii">Example Input:
 A = [
@@ -36684,8 +36938,8 @@ Example Output:
 Example Explanation:
 Compress each column to its best pick: [max(1,2)=2, max(2,3)=3, max(3,4)=4, max(4,5)=5] = [2,3,4,5]
 Now choose non-adjacent elements to maximize sum → 3 + 5 = 8.</div>
-                                <h4 id="50-dp-2-two-dimensional-solution" class="theory-subheading">1. Dynamic Programming (House Robber on Column Max)<a
-                                        class="headerlink" href="#50-dp-2-two-dimensional-solution"
+                                <h4 id="50-dp-2-two-dimensional-solution-2" class="theory-subheading">1. Dynamic Programming (House Robber on Column Max)<a
+                                        class="headerlink" href="#50-dp-2-two-dimensional-solution-2"
                                         title="Permanent link">#</a></h4>
                                 <div class="code-tabs">
                                     <div class="tab-pane" data-lang="python">
@@ -36864,14 +37118,14 @@ console.log(maxSumWithoutAdjacentIn2xNGrid(grid2)); // expected output: 8
                                 <div class="ascii">Find the count of A-digit positive numbers whose digits sum to B.
 - A valid A-digit number cannot have a leading zero (first digit must be 1..9).
 - Return the count modulo 1,000,000,007.</div>
-                                <h4 id="50-dp-2-two-dimensional-constraints" class="theory-subheading">Constraints<a
-                                        class="headerlink" href="#50-dp-2-two-dimensional-constraints"
+                                <h4 id="50-dp-2-two-dimensional-constraints-4" class="theory-subheading">Constraints<a
+                                        class="headerlink" href="#50-dp-2-two-dimensional-constraints-4"
                                         title="Permanent link">#</a></h4>
                                 <div class="ascii">1 &lt;= A &lt;= 1000
 1 &lt;= B &lt;= 10000</div>
-                                <h4 id="50-dp-2-two-dimensional-input-output-format" class="theory-subheading">
+                                <h4 id="50-dp-2-two-dimensional-input-output-format-3" class="theory-subheading">
                                     Input/Output Format<a class="headerlink"
-                                        href="#50-dp-2-two-dimensional-input-output-format" title="Permanent link">#</a>
+                                        href="#50-dp-2-two-dimensional-input-output-format-3" title="Permanent link">#</a>
                                 </h4>
                                 <div class="ascii">Input Format:
 - First argument: integer A (number of digits)
@@ -36879,9 +37133,9 @@ console.log(maxSumWithoutAdjacentIn2xNGrid(grid2)); // expected output: 8
 
 Output Format:
 - Single integer: number of valid A-digit numbers with digit sum exactly B (mod 1e9+7)</div>
-                                <h4 id="50-dp-2-two-dimensional-input-output-examples" class="theory-subheading">
+                                <h4 id="50-dp-2-two-dimensional-input-output-examples-4" class="theory-subheading">
                                     Input/Output Examples<a class="headerlink"
-                                        href="#50-dp-2-two-dimensional-input-output-examples"
+                                        href="#50-dp-2-two-dimensional-input-output-examples-4"
                                         title="Permanent link">#</a></h4>
                                 <div class="ascii">Example Input:
 A = 2
@@ -36898,8 +37152,8 @@ Example Output:
 1
 Example Explanation:
 Only valid number is 3.</div>
-                                <h4 id="50-dp-2-two-dimensional-solution" class="theory-subheading">1. Dynamic Programming with Prefix Sums (Digit DP)<a
-                                        class="headerlink" href="#50-dp-2-two-dimensional-solution"
+                                <h4 id="50-dp-2-two-dimensional-solution-3" class="theory-subheading">1. Dynamic Programming with Prefix Sums (Digit DP)<a
+                                        class="headerlink" href="#50-dp-2-two-dimensional-solution-3"
                                         title="Permanent link">#</a></h4>
                                 <div class="code-tabs">
                                     <div class="tab-pane" data-lang="python">
@@ -37833,8 +38087,8 @@ console.log("Max Happiness (Tabulation):", maxHappinessTabulation(costs3, happin
                                 <b>Q3</b>
                                 <p class="worked-q">Fractional Knapsack</p>
                                 <div class="ascii">Given N cakes with their happiness and weight. Find maximum total happiness that can be kept in a bag with capacity = W. Cakes can be divided.</div>
-                                <h4 id="51-dp-3-knapsack-input-output" class="theory-subheading">Input/Output<a
-                                        class="headerlink" href="#51-dp-3-knapsack-input-output"
+                                <h4 id="51-dp-3-knapsack-input-output-2" class="theory-subheading">Input/Output<a
+                                        class="headerlink" href="#51-dp-3-knapsack-input-output-2"
                                         title="Permanent link">#</a></h4>
                                 <div class="ascii">Input:
 Capacity = 70
@@ -37849,8 +38103,8 @@ Items (weight, protein/value):
 
 Output:
 Maximum Protein = 826</div>
-                                <h4 id="51-dp-3-knapsack-theory-observations" class="theory-subheading">Theory /
-                                    Observations<a class="headerlink" href="#51-dp-3-knapsack-theory-observations"
+                                <h4 id="51-dp-3-knapsack-theory-observations-2" class="theory-subheading">Theory /
+                                    Observations<a class="headerlink" href="#51-dp-3-knapsack-theory-observations-2"
                                         title="Permanent link">#</a></h4>
                                 <p>Since we can take fractions of items, the optimal strategy is a
                                     <strong>greedy</strong> one. We should prioritize items that give the most value per
@@ -38006,8 +38260,8 @@ console.log("Max Value (Fractional Knapsack):", fractionalKnapsack(weights, valu
                                 <b>Q4</b>
                                 <p class="worked-q">Unbounded Knapsack / 0-N Knapsack</p>
                                 <div class="ascii">Given N toys with their happiness and weight. Find maximum total happiness that can be kept in a bag with capacity W. Division of toys are not allowed and infinite toys of each type are available.</div>
-                                <h4 id="51-dp-3-knapsack-input-output" class="theory-subheading">Input/Output<a
-                                        class="headerlink" href="#51-dp-3-knapsack-input-output"
+                                <h4 id="51-dp-3-knapsack-input-output-3" class="theory-subheading">Input/Output<a
+                                        class="headerlink" href="#51-dp-3-knapsack-input-output-3"
                                         title="Permanent link">#</a></h4>
                                 <div class="ascii">Input:
 Capacity = 8 kg
@@ -38030,8 +38284,8 @@ Values = [1, 30]
 
 Output:
 Maximum value = 100 (by taking the item with weight 1 and value 1, one hundred times).</div>
-                                <h4 id="51-dp-3-knapsack-theory-observations" class="theory-subheading">Theory /
-                                    Observations<a class="headerlink" href="#51-dp-3-knapsack-theory-observations"
+                                <h4 id="51-dp-3-knapsack-theory-observations-3" class="theory-subheading">Theory /
+                                    Observations<a class="headerlink" href="#51-dp-3-knapsack-theory-observations-3"
                                         title="Permanent link">#</a></h4>
                                 <p>This variation is called the Unbounded Knapsack because you can select the same item
                                     multiple times. The recursive structure is slightly different from the 0-1 Knapsack.
@@ -38452,7 +38706,7 @@ console.log("Max Value (Unbounded Tabulation):", unboundedKnapsackTabulation(wei
                                         title="Permanent link">#</a></h3>
                             </div>
                             <div class="part-header-right">
-                                <span class="part-counter">8</span>
+                                <span class="part-counter">6</span>
                                 <span class="part-arrow" aria-hidden="true">
                                     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
                                         stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -38756,9 +39010,9 @@ console.log(JSON.stringify(adjList));
                                     <li>To handle disconnected graphs, you would loop through all vertices and start a
                                         DFS from any vertex that has not yet been visited.</li>
                                 </ol>
-                                <h4 id="52-graphs-1-introduction-dfs-cycle-detection-diagrams"
+                                <h4 id="52-graphs-1-introduction-dfs-cycle-detection-diagrams-2"
                                     class="theory-subheading">Diagrams<a class="headerlink"
-                                        href="#52-graphs-1-introduction-dfs-cycle-detection-diagrams"
+                                        href="#52-graphs-1-introduction-dfs-cycle-detection-diagrams-2"
                                         title="Permanent link">#</a></h4>
                                 <p><strong>Graph for DFS Traversal</strong></p>
                                 <div class="cs-diagram" data-cs-diagram="dm68-bfs-graph-7"></div>
@@ -40128,8 +40382,8 @@ breadthFirstSearch(adjList, 3);
                                         time we reach the destination, it must be via the shortest path from one of the
                                         initial sources.</li>
                                 </ol>
-                                <h4 id="53-graphs-2-bfs-mst-diagrams" class="theory-subheading">Diagrams<a
-                                        class="headerlink" href="#53-graphs-2-bfs-mst-diagrams"
+                                <h4 id="53-graphs-2-bfs-mst-diagrams-2" class="theory-subheading">Diagrams<a
+                                        class="headerlink" href="#53-graphs-2-bfs-mst-diagrams-2"
                                         title="Permanent link">#</a></h4>
                                 <div class="cs-diagram" data-cs-diagram="dm70-multisource-bfs"></div>
                                 <h4 id="53-graphs-2-bfs-mst-1-optimized-multisource-bfs" class="theory-subheading">1.
@@ -40304,8 +40558,8 @@ console.log(`Shortest distance to destination ${destination + 1} is: ${shortestD
 - 2 representing a rotten orange.
 Every minute, any fresh orange that is 4-directionally adjacent to a rotten orange becomes rotten.
 Return the minimum number of minutes that must elapse until no cell has a fresh orange. If this is impossible, return -1.</div>
-                                <h4 id="53-graphs-2-bfs-mst-explanation" class="theory-subheading">Explanation<a
-                                        class="headerlink" href="#53-graphs-2-bfs-mst-explanation"
+                                <h4 id="53-graphs-2-bfs-mst-explanation-2" class="theory-subheading">Explanation<a
+                                        class="headerlink" href="#53-graphs-2-bfs-mst-explanation-2"
                                         title="Permanent link">#</a></h4>
                                 <p>This problem is a perfect application of Multisource BFS. The initially &quot;rotten
                                     oranges&quot; are our multiple sources. The &quot;time&quot; it takes for a fresh
@@ -40482,8 +40736,8 @@ console.log(`Time to rot all oranges: ${orangesRotting(grid1)}`); // Expected ou
                                 <div class="ascii">Scenario: A company (like Flipkart) has N local distribution centers across a city. You are given the possible connections (bridges/roads) that can be built between these centers and the cost associated with each one.
 
 Goal: Find the minimum cost to construct roads such that all centers are connected, meaning it&#x27;s possible to travel from any center to any other center.</div>
-                                <h4 id="53-graphs-2-bfs-mst-theory-observations" class="theory-subheading">Theory /
-                                    Observations<a class="headerlink" href="#53-graphs-2-bfs-mst-theory-observations"
+                                <h4 id="53-graphs-2-bfs-mst-theory-observations-2" class="theory-subheading">Theory /
+                                    Observations<a class="headerlink" href="#53-graphs-2-bfs-mst-theory-observations-2"
                                         title="Permanent link">#</a></h4>
                                 <p>This problem is a classic example of finding a <strong>Minimum Spanning Tree
                                         (MST)</strong>. The goal is to connect all vertices (centers) in a weighted,
@@ -40501,8 +40755,8 @@ Goal: Find the minimum cost to construct roads such that all centers are connect
                                     connection (edge) from a vertex in the tree to a vertex outside the tree. A
                                     <strong>Priority Queue</strong> is used to efficiently find this cheapest edge.
                                 </p>
-                                <h4 id="53-graphs-2-bfs-mst-dry-run" class="theory-subheading">Dry Run<a
-                                        class="headerlink" href="#53-graphs-2-bfs-mst-dry-run"
+                                <h4 id="53-graphs-2-bfs-mst-dry-run-2" class="theory-subheading">Dry Run<a
+                                        class="headerlink" href="#53-graphs-2-bfs-mst-dry-run-2"
                                         title="Permanent link">#</a></h4>
                                 <p>Let&#x27;s trace Prim&#x27;s Algorithm on the example graph starting from
                                     <code>src = 1</code> (index 0). The graph has 6 vertices.
@@ -41204,6 +41458,11 @@ function solveCommutableIslandsPrim(A, B) {
 }
 
 // Example Usage:
+const A1 = 4;
+const B1 = [[1, 2, 1], [2, 3, 4], [1, 4, 3], [4, 3, 2], [1, 3, 10]];
+const A2 = 4;
+const B2 = [[1, 2, 1], [2, 3, 2], [3, 4, 4], [1, 4, 3]];
+
 console.log(`Minimal cost for Example 1 (Prim's): ${solveCommutableIslandsPrim(A1, B1)}`); // Expected output: 6
 console.log(`Minimal cost for Example 2 (Prim's): ${solveCommutableIslandsPrim(A2, B2)}`); // Expected output: 6
 
@@ -41499,7 +41758,7 @@ const destination = 5;
 // Note: Vertices are 1-based in the problem, let's adjust to 0-based for arrays.
 const adjusted_edges = edge_list.map(([u,v,w]) =&gt; [u-1, v-1, w]);
 
-console.log(`Shortest path from ${source} to ${destination}:`, findShortestPathWithWeights12(n_vertices, adjusted_edges, source - 1, destination - 1)); // expected output: 2 (path 1-&gt;2-&gt;4-&gt;5)
+console.log(`Shortest path from ${source} to ${destination}:`, findShortestPathWithWeights12(n_vertices, adjusted_edges, source - 1, destination - 1)); // expected output: 3 (path 1-&gt;2-&gt;4-&gt;5)
 
 // Time Complexity: O((V + E)^2) - Splitting weight-2 edges creates up to V + E vertices and 2E undirected edges in O(V + E) time, but dequeuing up to V + E vertices via queue.shift() takes O(V + E) per shift for O((V + E)^2) worst-case time (O(V + E) with an O(1) queue).
 // Space Complexity: O(V + E) - Allocates the transformed adjacency list graph of length n + E holding up to 4E neighbor entries, plus visited and queue of size up to n + E.
@@ -41512,9 +41771,9 @@ console.log(`Shortest path from ${source} to ${destination}:`, findShortestPathW
                                 <b>Q2</b>
                                 <p class="worked-q">Dijkstra's Algorithm</p>
                                 <div class="ascii">There are N cities in a country, you are living in city-1. Find the minimum distance to reach every other city from city-1. We need to return the answer in the form of an array where the i-th element is the shortest distance from city-1 to city-i.</div>
-                                <h4 id="54-graphs-3-dijkstra-algo-topological-sort-theory-observations"
+                                <h4 id="54-graphs-3-dijkstra-algo-topological-sort-theory-observations-2"
                                     class="theory-subheading">Theory / Observations<a class="headerlink"
-                                        href="#54-graphs-3-dijkstra-algo-topological-sort-theory-observations"
+                                        href="#54-graphs-3-dijkstra-algo-topological-sort-theory-observations-2"
                                         title="Permanent link">#</a></h4>
                                 <p><strong>Dijkstra&#x27;s algorithm</strong> is a classic greedy algorithm used to find
                                     the shortest paths from a single source vertex to all other vertices in a weighted
@@ -41556,9 +41815,9 @@ console.log(`Shortest path from ${source} to ${destination}:`, findShortestPathW
                                     connect all vertices with minimum total edge cost. Dijkstra&#x27;s prioritizes the
                                     minimum total path weight from the source, aiming to find the shortest path from the
                                     source.</p>
-                                <h4 id="54-graphs-3-dijkstra-algo-topological-sort-diagrams" class="theory-subheading">
+                                <h4 id="54-graphs-3-dijkstra-algo-topological-sort-diagrams-2" class="theory-subheading">
                                     Diagrams<a class="headerlink"
-                                        href="#54-graphs-3-dijkstra-algo-topological-sort-diagrams"
+                                        href="#54-graphs-3-dijkstra-algo-topological-sort-diagrams-2"
                                         title="Permanent link">#</a></h4>
                                 <p><strong>Example Graph:</strong></p>
                                 <div class="cs-diagram" data-cs-diagram="dm74-dijkstra-cities"></div>
@@ -41804,9 +42063,9 @@ console.log("Shortest distances from city 0:", shortestDistances);
                                 <b>Q3</b>
                                 <p class="worked-q">Topological Sort</p>
                                 <div class="ascii">Given N courses and a list of prerequisites, we have to check if it is possible to finish all the courses. For example, to take course 2, you must first take course 1. This is a prerequisite.</div>
-                                <h4 id="54-graphs-3-dijkstra-algo-topological-sort-theory-observations"
+                                <h4 id="54-graphs-3-dijkstra-algo-topological-sort-theory-observations-3"
                                     class="theory-subheading">Theory / Observations<a class="headerlink"
-                                        href="#54-graphs-3-dijkstra-algo-topological-sort-theory-observations"
+                                        href="#54-graphs-3-dijkstra-algo-topological-sort-theory-observations-3"
                                         title="Permanent link">#</a></h4>
                                 <p>This problem can be modeled as a directed graph where courses are vertices and
                                     prerequisites are directed edges. If course <code>u</code> is a prerequisite for
@@ -41862,9 +42121,9 @@ console.log("Shortest distances from city 0:", shortestDistances);
                                         cycle in the graph, and it&#x27;s impossible to finish all courses.
                                     </li>
                                 </ol>
-                                <h4 id="54-graphs-3-dijkstra-algo-topological-sort-diagrams" class="theory-subheading">
+                                <h4 id="54-graphs-3-dijkstra-algo-topological-sort-diagrams-3" class="theory-subheading">
                                     Diagrams<a class="headerlink"
-                                        href="#54-graphs-3-dijkstra-algo-topological-sort-diagrams"
+                                        href="#54-graphs-3-dijkstra-algo-topological-sort-diagrams-3"
                                         title="Permanent link">#</a></h4>
                                 <p><strong>Cyclic Graph (Impossible to finish)</strong></p>
                                 <p><code>1 -&gt; 2</code>, <code>1 -&gt; 3</code>, <code>2 -&gt; 3</code>,
@@ -42208,6 +42467,10 @@ function topologicalSortDFS(n, prerequisites) {
 }
 
 // Example usage
+const numCourses = 4;
+const prereqs = [[0, 1], [0, 2], [1, 3], [2, 3]];
+const numCourses_cycle = 2;
+const prereqs_cycle = [[0, 1], [1, 0]];
 console.log("Topological Order (DFS):", topologicalSortDFS(numCourses, prereqs));
 console.log("Topological Order (DFS with cycle):", topologicalSortDFS(numCourses_cycle, prereqs_cycle));
 
