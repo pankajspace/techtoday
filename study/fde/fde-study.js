@@ -157,19 +157,27 @@ const YAML_BUILTIN = new Set(
 );
 const JSON_KW = new Set("true false null".split(" "));
 const JSON_BUILTIN = new Set();
+const SQL_KW = new Set(
+    ("select from where and or not in is null as on join left right full outer inner group by order having limit " +
+        "with recursive union all distinct create view index concurrently using set alter role grant usage to schema " +
+        "tables connection login nologin insert update delete into values case when then else end explain analyze " +
+        "buffers interval between asc desc over at time zone").split(" ").flatMap((w) => [w, w.toUpperCase()])
+);
+const SQL_BUILTIN = new Set("COUNT SUM AVG ROUND MIN MAX COALESCE now date_trunc hnsw vector_cosine_ops int".split(" "));
 const LANG_SPEC = {
     python: [PY_KW, PY_BUILTIN],
     javascript: [JS_KW, JS_BUILTIN],
     bash: [SH_KW, SH_BUILTIN],
     yaml: [YAML_KW, YAML_BUILTIN],
     json: [JSON_KW, JSON_BUILTIN],
+    sql: [SQL_KW, SQL_BUILTIN],
 };
 const LANG_ALIAS = { js: "javascript", py: "python", sh: "bash", shell: "bash", dockerfile: "bash", yml: "yaml" };
 
 const buildTokenizer = (lang) => {
     const hashComment = lang === "python" || lang === "bash" || lang === "yaml";
     /* JSON has no comment syntax - "(?!)" is a group that can never match. */
-    const comment = lang === "json" ? "(?!)" : hashComment ? "#[^\\n]*" : "\\/\\/[^\\n]*|\\/\\*[\\s\\S]*?\\*\\/";
+    const comment = lang === "json" ? "(?!)" : lang === "sql" ? "--[^\\n]*" : hashComment ? "#[^\\n]*" : "\\/\\/[^\\n]*|\\/\\*[\\s\\S]*?\\*\\/";
     const strings =
         lang === "python"
             ? "[rbfu]{0,2}\"\"\"[\\s\\S]*?\"\"\"|[rbfu]{0,2}'''[\\s\\S]*?'''|[rbfu]{0,2}\"(?:\\\\.|[^\"\\\\])*\"|[rbfu]{0,2}'(?:\\\\.|[^'\\\\])*'"
@@ -477,7 +485,7 @@ VIZ["pilot-gap"] = {
 
         state[5] = "n-done";
         tag[5] = "live";
-        snap("One survives. MIT's 2025 enterprise study put the real ratio at roughly <strong>19 in 20 producing no measurable P&amp;L impact</strong> — and notice that <em>not one</em> of these seven died because the model was not smart enough.");
+        snap("<b>Conclusion.</b> One survives. MIT's 2025 study put the ratio at roughly <strong>19 in 20 with no measurable profit effect</strong> (a small sample, so quote it with care) — and notice that <em>not one</em> of these seven died because the model was not smart enough.");
 
         return frames;
     },
@@ -529,7 +537,7 @@ VIZ["engagement-loop"] = {
         snap(2, 2, false, "This stage is where the role stops looking like consulting. Nobody writes a runbook for a system they are about to walk away from.");
         snap(3, 3, false, "<strong>Hand off.</strong> The test of whether the work was real: can the customer's own engineers change it, debug it and deploy it without you?");
         snap(3, 4, true, "The fifth arrow is the one that makes the model economic. Patterns discovered in the field get <strong>extracted into the platform</strong> so the next engagement starts further along.");
-        snap(0, 4, true, "Then it starts again — new team, new workflow, same loop. Without the feedback arrow, an FDE org quietly degrades into a consultancy with a worse brand.");
+        snap(0, 4, true, "<b>Conclusion.</b> Then it starts again — new team, new workflow, same loop. Without the feedback arrow, an FDE org quietly degrades into a consultancy with a worse brand.");
 
         return frames;
     },
@@ -563,7 +571,7 @@ VIZ["discovery-gap"] = {
         const steps = [
             ["intake", "n-cmp", "", "You sit with an operator for a morning. Step one matches: a request arrives."],
             ["sheet", "n-act", "hidden", "Then a spreadsheet appears. Sarah maintains it. It is not in the diagram, it is not backed up, and every routing decision depends on it."],
-            ["phone Ops", "n-out", "45 min", "A phone call to Ops to check whether the site is actually staffed today. Forty-five minutes of the ninety-minute cycle, every single time."],
+            ["phone Ops", "n-out", "38 min", "A phone call to Ops to check whether the site is actually staffed today. Thirty-eight minutes of the ninety-minute cycle, every single time."],
             ["triage", "n-cmp", "4 min", "Now the documented triage step — four minutes, and the step the sponsor asked you to automate."],
             ["assign", "n-cmp", "", "Assignment happens exactly as documented."],
             ["rework", "n-out", "1 in 3", "One in three come back, because the phone call caught the staffing problem too late. Nobody counts these; they reopen under a new id."],
@@ -578,8 +586,8 @@ VIZ["discovery-gap"] = {
 
         real[1].state = "n-out";
         real[1].tag = "1 person";
-        snap("Three of the eight steps are invisible to the wiki, and <strong>they are the three that cost money</strong>. The sponsor asked you to automate triage — four minutes out of ninety.");
-        snap("This is why discovery is engineering work rather than a formality. Build the brief and you ship a 4% improvement nobody notices. Automate the staffing check and the rework loop and you take a third out of cycle time.");
+        snap("Three of the eight real steps are missing from the wiki, and <strong>they are the three that cost money</strong>. The sponsor asked you to automate triage — four minutes out of ninety.");
+        snap("<b>Conclusion.</b> This is why discovery is engineering work rather than a formality. Build the brief and you ship a 4% improvement nobody notices. Automate the staffing check and the rework loop and you take a third out of cycle time.");
 
         return frames;
     },
@@ -621,7 +629,7 @@ VIZ["ship-day-one"] = {
 
         state[4] = "n-done";
         snap("Five days, five artefacts, and the customer has watched their own data move through your system every day. That is what buys you the right to spend month two on the hard part.");
-        snap("The trap is the opposite failure: shipping something so flimsy the customer stops trusting you. <strong>Day one ships narrow, not shoddy</strong> — one workflow done properly beats six half-built ones.");
+        snap("<b>Conclusion.</b> The trap is the opposite failure: shipping something so flimsy the customer stops trusting you. <strong>Day one ships narrow, not shoddy</strong> — one workflow done properly beats six half-built ones.");
 
         return frames;
     },
@@ -699,7 +707,7 @@ VIZ["ontology-build"] = {
 
         frames.push({
             stage: view(5),
-            note: "It also gives you a permissions boundary, an audit surface, and a vocabulary that survives you leaving. Everything an FDE builds after day two sits on this.",
+            note: "<b>Conclusion.</b> It also gives you a permissions boundary, an audit surface, and a vocabulary that survives you leaving. Everything an FDE builds after day two sits on this.",
         });
 
         return frames;
@@ -754,7 +762,7 @@ VIZ["grounding-pipeline"] = {
         view(4, 3, "<strong>Rerank.</strong> Retrieve twenty, rerank, pass five. Cheap to add, and it is usually worth more than swapping the base model.");
         view(4, 4, "<strong>Prompt.</strong> The retrieved chunks go in with their citations. The instruction that matters most: <em>answer only from the passages; if they do not contain it, say so.</em>");
         view(4, 5, "<strong>Answer</strong> — with citations the operator can click. An answer the user cannot verify is an answer the compliance officer will delete.");
-        view(4, 6, "Every arrow here is a place the system can be wrong while looking perfectly confident. That is why the next thing you build is not a better prompt — it is an eval harness.");
+        view(4, 6, "<b>Conclusion.</b> Every arrow here is a place the system can be wrong while looking perfectly confident. That is why the next thing you build is not a better prompt — it is an eval harness.");
 
         return frames;
     },
@@ -798,7 +806,7 @@ VIZ["agent-loop"] = {
         view("n-act", 3, null, "Turn 4. Ground freight via the secondary hub, $860, arrives 11 hours late instead of 38.");
         view("n-done", 3, "pass", "Under the cap, carrier on the allowlist, route within policy. The guardrail passes and the booking tool executes.");
         view("n-done", 3, "pass", "One more control matters for anything that spends money or touches a customer: <strong>human sign-off above a threshold</strong>. Autonomy is a dial, and the customer sets it, not you.");
-        view("n-done", 3, "pass", "Write down the whole run — prompts, tool calls, observations, decision — as a trace. In six months that trace is the only way anyone will explain this booking to an auditor.");
+        view("n-done", 3, "pass", "<b>Conclusion.</b> Write down the whole run — prompts, tool calls, observations, decision — as a trace. In six months that trace is the only way anyone will explain this booking to an auditor.");
 
         return frames;
     },
@@ -853,7 +861,7 @@ VIZ["eval-harness"] = {
             "Pick the grader per case. Exact match for <code>escalate</code>, a structured-field check for extraction, and a model-graded rubric only where the answer is genuinely open-ended.");
 
         snap(row("v3 — 6 / 6 · full suite 340 cases", v3, v3m),
-            "Three hundred and forty cases sounds like a lot until you price one wrong decline letter. The suite is also the artefact you hand over — it is how the customer keeps the system honest after you leave.");
+            "<b>Conclusion.</b> Three hundred and forty cases sounds like a lot until you price one wrong decline letter. The suite is also the artefact you hand over — it is how the customer keeps the system honest after you leave.");
 
         return frames;
     },
@@ -904,7 +912,7 @@ VIZ["integration-wall"] = {
         });
         frames.push({
             stage: view(5, -1),
-            note: "This wall is also why FDE tooling choices look conservative. Every dependency you add is one more line on the sub-processor list and one more question you have to answer on a Thursday.",
+            note: "<b>Conclusion.</b> This wall is also why FDE tooling choices look conservative. Every dependency you add is one more line on the sub-processor list and one more question you have to answer on a Thursday.",
         });
 
         return frames;
@@ -945,17 +953,17 @@ VIZ["deploy-topology"] = {
                 [[["data", "c", "n-done", 0], ["inference API", "v", "n-cmp", 0], ["app + orchestration", "v", "n-cmp", 1]], "", "Orchestration and the app also sit vendor-side. One deploy pipeline, one on-call rota, one place to fix a bug for every customer."],
                 [[["data", "c", "n-done", 0], ["inference API", "v", "n-cmp", 0], ["app + orchestration", "v", "n-cmp", 1], ["traces + evals", "v", "n-cmp", 2]], "prompts and completions cross the boundary", "But every prompt crosses the boundary, and prompts contain the data. That single sentence is what kills this topology in regulated accounts."],
                 [[["data", "c", "n-done", 0], ["inference API", "v", "n-out", 0], ["app + orchestration", "v", "n-cmp", 1], ["traces + evals", "v", "n-out", 2]], "residency · retention · sub-processors", "Three questions decide it: where is data processed, how long are prompts retained, and is the model provider an approved sub-processor? Get these in writing in week one."],
-                [[["data", "c", "n-done", 0], ["inference API", "v", "n-cmp", 0], ["app + orchestration", "v", "n-cmp", 1], ["traces + evals", "v", "n-cmp", 2]], "", "Pick it when the data is not regulated and speed matters more than control. Most successful deployments start here and only move when a specific rule forces them."],
+                [[["data", "c", "n-done", 0], ["inference API", "v", "n-cmp", 0], ["app + orchestration", "v", "n-cmp", 1], ["traces + evals", "v", "n-cmp", 2]], "", "<b>Conclusion.</b> Pick it when the data is not regulated and speed matters more than control. Most successful deployments start here and only move when a specific rule forces them."],
             ];
             steps.forEach(([cfg, risk, note]) => frames.push({ stage: view(cfg, risk), note }));
         } else if (mode === "vpc") {
             const steps = [
-                [[["data", "c", "n-done", 0]], "", "The regulated-industry compromise, and the most common shape an FDE actually ships in 2026."],
+                [[["data", "c", "n-done", 0]], "", "The regulated-industry compromise, and the usual shape when the data is sensitive."],
                 [[["data", "c", "n-done", 0], ["app + orchestration", "c", "n-done", 1]], "", "Your application code runs <em>inside the customer's cloud account</em>. Their VPC, their IAM, their audit log. Data never leaves."],
                 [[["data", "c", "n-done", 0], ["app + orchestration", "c", "n-done", 1], ["traces + evals", "c", "n-done", 2]], "", "Traces stay inside too, which matters more than teams expect — a trace contains the full prompt, and the full prompt contains the record."],
                 [[["data", "c", "n-done", 0], ["app + orchestration", "c", "n-done", 1], ["traces + evals", "c", "n-done", 2], ["model weights / endpoint", "v", "n-cmp", 0]], "private link, no public egress", "Only the model call crosses, over a private link to a regional endpoint — or to the customer's own managed-model service, which is cleaner still."],
                 [[["data", "c", "n-done", 0], ["app + orchestration", "c", "n-out", 1], ["traces + evals", "c", "n-done", 2], ["model weights / endpoint", "v", "n-cmp", 0]], "you cannot ssh into it", "The cost lands on you: you cannot log in and look. Debugging happens through whatever telemetry you had the foresight to emit, reviewed by someone else."],
-                [[["data", "c", "n-done", 0], ["app + orchestration", "c", "n-done", 1], ["traces + evals", "c", "n-done", 2], ["model weights / endpoint", "v", "n-cmp", 0]], "one deploy per customer", "And upgrades fragment: eleven customers means eleven versions in the wild. Invest in a boring, scripted, identical deploy from the first account."],
+                [[["data", "c", "n-done", 0], ["app + orchestration", "c", "n-done", 1], ["traces + evals", "c", "n-done", 2], ["model weights / endpoint", "v", "n-cmp", 0]], "one deploy per customer", "<b>Conclusion.</b> And upgrades fragment: eleven customers means eleven versions in the wild. Invest in a boring, scripted, identical deploy from the first account."],
             ];
             steps.forEach(([cfg, risk, note]) => frames.push({ stage: view(cfg, risk), note }));
         } else {
@@ -965,7 +973,7 @@ VIZ["deploy-topology"] = {
                 [[["data", "c", "n-done", 0], ["open-weight model", "c", "n-done", 1], ["app + evals + traces", "c", "n-done", 2]], "", "Everything is inside. Nothing crosses. There is no vendor side of this diagram at all."],
                 [[["data", "c", "n-done", 0], ["open-weight model", "c", "n-out", 1], ["app + evals + traces", "c", "n-done", 2]], "smaller model · GPU capacity is finite", "So you design for a weaker model. More retrieval, tighter tools, narrower tasks, more human checkpoints — engineering compensating for capability."],
                 [[["data", "c", "n-done", 0], ["open-weight model", "c", "n-done", 1], ["app + evals + traces", "c", "n-done", 2]], "updates arrive on a USB drive", "Releases ship as signed artefacts, installed by cleared staff on their schedule. Your feedback loop is measured in weeks, so the evals have to be right before the artefact leaves."],
-                [[["data", "c", "n-done", 0], ["open-weight model", "c", "n-done", 1], ["app + evals + traces", "c", "n-done", 2]], "", "It is the hardest topology and the most defensible business. It is also where Palantir's two-decade head start still shows."],
+                [[["data", "c", "n-done", 0], ["open-weight model", "c", "n-done", 1], ["app + evals + traces", "c", "n-done", 2]], "", "<b>Conclusion.</b> It is the hardest topology and the most defensible business. It is also where Palantir's two-decade head start still shows."],
             ];
             steps.forEach(([cfg, risk, note]) => frames.push({ stage: view(cfg, risk), note }));
         }
@@ -994,11 +1002,11 @@ VIZ["trace-waterfall"] = {
         snap(base, { 3: "is-act" }, "Six spans on one request. The instinct is to optimise retrieval because that is the part you wrote — but retrieval is 180ms of 2,090ms.");
         snap(base, { 3: "is-out" }, "<strong>The model call is 67% of the budget.</strong> Measure before you tune; the bottleneck is almost never where the last person to guess said it was.");
         snap(base, { 3: "is-out", 4: "is-act" }, "The tool call is second at 320ms — a synchronous call to a mainframe-backed API that nobody can make faster. Design around it rather than through it.");
-        snap([40, 180, 90, 900, 320, 60], { 3: "is-cmp" }, "First change: stream the response. Total time is unchanged, but <em>time to first token</em> drops and the interface stops feeling dead. Perceived latency is the one users report.");
-        snap([40, 180, 90, 620, 320, 60], { 3: "is-cmp" }, "Second: cache the static prefix of the prompt. The system prompt and the schema are identical on every call — caching them cuts both latency and spend.");
-        snap([40, 180, 90, 620, 40, 60], { 4: "is-done" }, "Third: the tool result is stable for an hour. Cache it and the mainframe round-trip disappears from the hot path entirely.");
+        snap(base, { 3: "is-cmp" }, "First change: stream the response. Total time is unchanged, but <em>time to first token</em> drops and the interface stops feeling dead. Perceived latency is the one users report.");
+        snap([40, 180, 90, 900, 320, 60], { 3: "is-cmp" }, "Second: cache the static prefix of the prompt. The system prompt and the schema are identical on every call — caching them cuts both latency and spend.");
+        snap([40, 180, 90, 900, 40, 60], { 4: "is-done" }, "Third: the tool result is stable for an hour. Cache it and the mainframe round-trip disappears from the hot path entirely.");
         snap([40, 180, 90, 380, 40, 60], { 3: "is-done", 4: "is-done" }, "Fourth: route the easy 70% of requests to a smaller model and reserve the frontier model for the hard 30%. Evals tell you where that line sits.");
-        snap([40, 180, 90, 380, 40, 60], { 0: "is-aux", 1: "is-aux", 2: "is-aux", 3: "is-done", 4: "is-done", 5: "is-aux" }, "790ms, down from 2,090ms, and you touched nothing the customer's team maintains. Attach cost to the same trace and the same picture tells you the unit economics.");
+        snap([40, 180, 90, 380, 40, 60], { 0: "is-aux", 1: "is-aux", 2: "is-aux", 3: "is-done", 4: "is-done", 5: "is-aux" }, "<b>Conclusion.</b> 790ms, down from 2,090ms, and you touched nothing the customer's team maintains. Attach cost to the same trace and the same picture tells you the unit economics.");
 
         return frames;
     },
@@ -1065,7 +1073,7 @@ VIZ["decomposition"] = {
         snap("Prediction goes last and may never be justified. Saying that out loud is a signal, not a weakness — it shows you optimise for the outcome rather than for the interesting problem.");
 
         items = items.map((it) => ({ label: it.label, state: "n-done" }));
-        snap("Scored on: did you scope before solving, did you sequence by dependency, did you propose something shippable, and did you change your mind when given new information. Not on whether you said the word \"Kafka\".");
+        snap("<b>Conclusion.</b> Scored on: did you scope before solving, did you sequence by dependency, did you propose something shippable, and did you change your mind when given new information. Not on whether you said the word \"Kafka\".");
 
         return frames;
     },
@@ -1091,7 +1099,7 @@ VIZ["handover"] = {
         snap([1, 1, 1, 2, 2, 0, 0, 0], { 3: "is-cmp", 4: "is-cmp" }, "Then pair on a real change, with their hands on the keyboard. Watching you deploy teaches nobody anything; doing the deploy while you watch teaches everything.");
         snap([1, 1, 1, 2, 2, 3, 0, 0], { 5: "is-cmp" }, "Give away the pager next. Let their engineer take primary on-call with you as secondary for two weeks. The first page they handle alone is the real handover.");
         snap([1, 1, 1, 2, 2, 3, 4, 0], { 6: "is-cmp" }, "Hand over the eval suite with it. Without evals the customer can keep the system running but cannot safely change it — which means it freezes and slowly rots.");
-        snap([1, 1, 1, 2, 2, 3, 4, 5], { 7: "is-done" }, "Month eight: five people, and your name is not required. The measure of the engagement is not what you shipped — it is what still works, and still changes, ninety days after you leave.");
+        snap([1, 1, 1, 2, 2, 3, 4, 5], { 7: "is-done" }, "<b>Conclusion.</b> Month eight: five people, and your name is not required. The measure of the engagement is not what you shipped — it is what still works, and still changes, ninety days after you leave.");
 
         return frames;
     },
@@ -1144,7 +1152,7 @@ VIZ["platform-feedback"] = {
         state[4] = "n-done";
         tag[4] = "day 1";
         snap("Utility E gets it on day one, and their FDE spends that fortnight on the customer's actual problem instead. <strong>That compounding is the entire economic case for forward deployment.</strong>");
-        snap("Drop the feedback arrow and the maths inverts: cost per customer stays flat while contract sizes do not. That is a consultancy, and it is valued like one.");
+        snap("<b>Conclusion.</b> Drop the feedback arrow and the maths inverts: cost per customer stays flat while contract sizes do not. That is a consultancy, and it is valued like one.");
 
         return frames;
     },
@@ -1200,8 +1208,8 @@ VIZ["kv-cache"] = {
             stage: cellsHTML(toks, Object.fromEntries(toks.map((_, j) => [j, cached ? "is-done" : "is-cmp"]))) +
                 captionHTML(`total attention work: <b>${work}</b> token-positions`),
             note: cached
-                ? "Total work is linear in the sequence. The price is memory: the cache is roughly <code>2 &times; layers &times; heads &times; head_dim &times; seq_len</code> bytes per request, which is why a self-hosted deployment runs out of VRAM long before it runs out of FLOPs, and why batch size and context length trade against each other."
-                : "Total work is quadratic. Nobody serves this way — but the shape matters to you, because it is the same shape as a prompt you rebuild from scratch on every turn. <strong>Provider prompt caching is this optimisation exposed as an API</strong>: keep the long, stable prefix byte-identical and you get the cached price.",
+                ? "<b>Conclusion.</b> Total work is linear in the sequence. The price is memory: the cache is roughly <code>2 &times; layers &times; kv_heads &times; head_dim &times; seq_len &times; 2</code> bytes per request at fp16, which is why a self-hosted deployment runs out of VRAM long before it runs out of FLOPs, and why batch size and context length trade against each other."
+                : "<b>Conclusion.</b> Total work is quadratic. Nobody serves this way — but the shape matters to you, because it is the same shape as a prompt you rebuild from scratch on every turn. <strong>Provider prompt caching is this optimisation exposed as an API</strong>: keep the long, stable prefix byte-identical and you get the cached price.",
         });
 
         return frames;
@@ -1243,8 +1251,9 @@ VIZ["context-budget"] = {
 
         snap(
             [["system", "0.9k", "n-done"], ["tool schemas", "2.4k", "n-done"], ["history", "6.0k", "n-done"], ["retrieved", "24.0k", "n-out"], ["question", "0.1k", "n-done"]],
-            "Even when it fits, accuracy drops. Models attend well to the start and end of the window and weakly to the middle — <strong>lost in the middle</strong>. Chunks 8 to 15 are being paid for and not read.",
-            33.4
+            "So move to a model with a 200k window. Now it fits, and accuracy still drops: models use the start and the end of a long prompt better than its middle (<strong>lost in the middle</strong>). Chunks 8 to 15 are paid for and hardly used.",
+            33.4,
+            200
         );
 
         snap(
@@ -1261,7 +1270,7 @@ VIZ["context-budget"] = {
 
         snap(
             [["system", "0.9k", "n-done"], ["tool schemas", "1.1k", "n-done"], ["history", "1.4k", "n-done"], ["reranked", "3.6k", "n-done"], ["question", "0.1k", "n-done"]],
-            "7.1k instead of 33.4k: about a fifth of the cost, a visibly faster first token, and <em>higher</em> accuracy. <strong>Context is a budget you spend, not a bucket you fill.</strong>",
+            "<b>Conclusion.</b> 7.1k instead of 33.4k: about a fifth of the cost, a visibly faster first token, and <em>higher</em> accuracy. <strong>Context is a budget you spend, not a bucket you fill.</strong>",
             7.1
         );
 
@@ -1285,10 +1294,10 @@ VIZ["chunking"] = {
         const snap = (marks, cap, note) =>
             frames.push({ stage: cellsHTML(s, marks) + captionHTML(cap), note });
 
-        snap({}, "one sentence per box &nbsp;·&nbsp; question: <b>&ldquo;what is the late fee rate?&rdquo;</b>", "A page of a contract. The answer to the question spans two sentences: one names the concept, the next gives the number.");
+        snap({}, "one word per box &nbsp;·&nbsp; question: <b>&ldquo;what is the late fee rate?&rdquo;</b>", "A page of a contract. The answer to the question spans two sentences: one names the concept, the next gives the number.");
 
         const ans = { 9: "is-active", 10: "is-active", 11: "is-active", 12: "is-active", 13: "is-active", 14: "is-active" };
-        snap(ans, "the answer lives here", "This is what a correct answer needs in the same chunk: <code>The fee is 2% per day.</code> — a sentence whose subject is a pronoun.");
+        snap(ans, "the answer lives here", "This is what a correct answer needs in the same chunk: <code>The fee is 2% per day.</code> together with the words that say <em>which</em> fee it is.");
 
         if (option === "semantic") {
             snap({ 0: "is-window", 1: "is-window", 2: "is-window", 3: "is-window", 4: "is-window", 5: "is-window", 6: "is-window", 7: "is-window", 8: "is-window", 9: "is-window", 10: "is-window", 11: "is-window", 12: "is-window", 13: "is-window", 14: "is-window" },
@@ -1296,22 +1305,22 @@ VIZ["chunking"] = {
             snap({ 9: "is-done", 10: "is-done", 11: "is-done", 12: "is-done", 13: "is-done", 14: "is-done", 0: "is-window", 1: "is-window", 2: "is-window", 3: "is-window", 4: "is-window", 5: "is-window", 6: "is-window", 7: "is-window", 8: "is-window" },
                 "retrieved: §4.1 entire", "One chunk, complete clause, correct answer, and the citation is a section number a human can check. Prepend the heading path to the chunk text so the embedding carries its own context.");
             snap({ 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-done", 4: "is-done", 5: "is-done", 6: "is-done", 7: "is-done", 8: "is-done", 9: "is-done", 10: "is-done", 11: "is-done", 12: "is-done", 13: "is-done", 14: "is-done" },
-                "answer: 2% per day &nbsp;·&nbsp; source §4.1", "<strong>Chunk on the structure the author gave you.</strong> Fixed-size splitting is the default because it is easy, not because it is good — and for contracts, tickets and logs the structure is right there in the text.");
+                "answer: 2% per day &nbsp;·&nbsp; source §4.1", "<b>Conclusion.</b> <strong>Chunk on the structure the author gave you.</strong> Fixed-size splitting is the default because it is easy, not because it is good — and for contracts, tickets and logs the structure is right there in the text.");
             return frames;
         }
 
         const overlap = option === "overlap";
-        snap({ 0: "is-window", 1: "is-window", 2: "is-window", 3: "is-window", 4: "is-window", 5: "is-window", 6: "is-window", 7: "is-window", 8: "is-window", 9: "is-window" },
-            "chunk 1 = tokens 0–9", "Fixed-size splitting counts tokens and cuts. The cut lands mid-clause, because the splitter cannot read.");
-        snap({ 9: "is-out", 10: "is-out", 11: "is-out", 12: "is-out", 13: "is-out", 14: "is-out", 0: "is-dim", 1: "is-dim", 2: "is-dim", 3: "is-dim", 4: "is-dim", 5: "is-dim", 6: "is-dim", 7: "is-dim", 8: "is-dim" },
-            overlap ? "chunk 2 = tokens 8–17 (2-token overlap)" : "chunk 2 = tokens 10–17",
+        snap({ 0: "is-window", 1: "is-window", 2: "is-window", 3: "is-window", 4: "is-window", 5: "is-window", 6: "is-window", 7: "is-window", 8: "is-window" },
+            "chunk 1 = words 0–8", "Fixed-size splitting counts and cuts. Here the cut lands between the two sentences that belong together, because the splitter cannot read.");
+        snap({ 9: "is-out", 10: "is-out", 11: "is-out", 12: "is-out", 13: "is-out", 14: "is-out", 0: "is-dim", 1: "is-dim", 2: "is-dim", 3: "is-dim", 4: "is-dim", 5: "is-dim", 6: "is-dim", 7: overlap ? "is-out" : "is-dim", 8: overlap ? "is-out" : "is-dim" },
+            overlap ? "chunk 2 = words 7–16 (2 words of overlap)" : "chunk 2 = words 9–16",
             overlap
-                ? "With overlap, chunk 2 starts two tokens early. Cheap insurance — but the overlap has to be wider than the fact you are trying to keep whole, and here it is not."
+                ? "With overlap, chunk 2 starts two words early: <code>passes SLA. The fee is 2% per day.</code> Cheap insurance, but the overlap must be wide enough to reach the words <code>Late fees</code>, and here it is not."
                 : "Chunk 2 begins <code>The fee is 2% per day.</code> with no idea what &ldquo;the fee&rdquo; refers to. The chunk is a fact with its subject amputated.");
-        snap({ 10: "is-out", 11: "is-out", 12: "is-out", 13: "is-out", 14: "is-out" },
+        snap({ 9: "is-out", 10: "is-out", 11: "is-out", 12: "is-out", 13: "is-out", 14: "is-out" },
             "embedding of chunk 2", "Now embed that. &ldquo;Late fee&rdquo; never appears in the chunk, so the vector sits nowhere near the query — the retriever will not return it, and no amount of prompt engineering downstream recovers a chunk that was never fetched.");
         snap({ 0: "is-dim", 1: "is-dim", 2: "is-dim", 3: "is-dim", 4: "is-dim", 5: "is-dim", 6: "is-dim", 7: "is-dim", 8: "is-dim", 9: "is-out", 10: "is-out", 11: "is-out", 12: "is-out", 13: "is-out", 14: "is-out" },
-            "result: retrieval miss, or a confident wrong answer", "<strong>Most &ldquo;the model hallucinated&rdquo; bugs are chunking bugs.</strong> Before you touch the prompt, print the chunks the retriever actually returned and read them as a human would.");
+            "result: retrieval miss, or a confident wrong answer", "<b>Conclusion.</b> <strong>Most &ldquo;the model hallucinated&rdquo; bugs are chunking bugs.</strong> Before you touch the prompt, print the chunks the retriever actually returned and read them as a human would.");
 
         return frames;
     },
@@ -1379,7 +1388,7 @@ VIZ["ann-index"] = {
         snap("Local greedy search finds the true nearest neighbours after touching a few hundred nodes out of a million.", true);
 
         state[2][8] = "n-done";
-        snap("<strong>The cost you must budget for is memory, not CPU</strong> — the graph lives in RAM, roughly <code>vectors &times; dims &times; 4 bytes</code> plus the links. Ten million 1536-dim float32 vectors is about 60&nbsp;GB before you store a single piece of metadata. That number, not the query latency, is what decides the deployment topology.", true);
+        snap("<b>Conclusion.</b> <strong>The cost you must budget for is memory, not CPU</strong> — the graph lives in RAM, roughly <code>vectors &times; dims &times; 4 bytes</code> plus the links. Ten million 1536-dim float32 vectors is about 60&nbsp;GB before you store a single piece of metadata. That number, not the query latency, is what decides the deployment topology.", true);
 
         return frames;
     },
@@ -1414,7 +1423,7 @@ VIZ["hybrid-rrf"] = {
         grid[3][3] = "D-3"; grid[3][4] = "1/62 + 1/64 = .0318";
         grid[4][3] = "D-5 / D-9"; grid[4][4] = "1/63 = .0159";
         snap({ "3,3": "is-cmp", "3,4": "is-cmp", "4,3": "is-cmp", "4,4": "is-cmp" }, "Documents on one list only score roughly half as much. That is the useful property: agreement between two independent retrievers is evidence, and RRF prices it without a single tuned weight.");
-        snap({ "1,3": "is-done", "1,4": "is-done", "2,3": "is-done", "2,4": "is-done", "3,3": "is-done", "3,4": "is-done" }, "<strong>Hybrid is the default, not the optimisation.</strong> In enterprise corpora — tickets, claims, part catalogues — a large fraction of queries contain an identifier, and a pure-vector system fails exactly those queries while looking fine on your demo set.");
+        snap({ "1,3": "is-done", "1,4": "is-done", "2,3": "is-done", "2,4": "is-done", "3,3": "is-done", "3,4": "is-done" }, "<b>Conclusion.</b> <strong>Hybrid is the default, not the optimisation.</strong> In enterprise corpora — tickets, claims, part catalogues — a large fraction of queries contain an identifier, and a pure-vector system fails exactly those queries while looking fine on your demo set.");
 
         return frames;
     },
@@ -1457,7 +1466,7 @@ VIZ["rerank"] = {
         });
         frames.push({
             stage: cellsHTML(order, Object.fromEntries(order.map((_, i) => [i, "is-done"])), Object.fromEntries(order.map((id, i) => [i, ce[id]]))),
-            note: "<strong>Reranking is usually the highest-return change you can make to a mediocre RAG system</strong>, because it fixes precision without touching the index, the chunker or the prompt. Budget for it: a cross-encoder over 50 candidates adds 50–200&nbsp;ms, which is real but almost always worth it.",
+            note: "<b>Conclusion.</b> <strong>Reranking is usually the highest-return change you can make to a mediocre RAG system</strong>, because it fixes precision without touching the index, the chunker or the prompt. Budget for it: a cross-encoder over 50 candidates adds 50–200&nbsp;ms, which is real but almost always worth it.",
         });
 
         return frames;
@@ -1507,7 +1516,7 @@ VIZ["crag-loop"] = {
         snap({ q: "n-done", r: "n-done", g: "n-done", w: "n-done" }, { qr: "e-done", rg: "e-done", wr: "e-done", gw: "e-done" }, "Five of five relevant. The grade passes.");
         snap({ q: "n-done", r: "n-done", g: "n-done", w: "n-done", gen: "n-act" }, { qr: "e-done", rg: "e-done", wr: "e-done", gw: "e-done", ggen: "e-act" }, "Now generate, with an instruction the model can obey: answer only from these documents, cite the chunk id for each claim.");
         snap({ q: "n-done", r: "n-done", g: "n-done", w: "n-done", gen: "n-done", v: "n-act" }, { qr: "e-done", rg: "e-done", wr: "e-done", gw: "e-done", ggen: "e-done", genv: "e-act" }, "Self-RAG adds one more check: verify every sentence in the answer is entailed by a cited chunk. Cheap, and it catches the confident half-truths.");
-        snap({ q: "n-done", r: "n-done", g: "n-done", w: "n-done", gen: "n-done", v: "n-done", x: "n-out" }, { qr: "e-done", rg: "e-done", wr: "e-done", gw: "e-done", ggen: "e-done", genv: "e-done", wx: "e-idle" }, "And when two corrective passes still fail, take the exit on the right: <strong>say &ldquo;I could not find this&rdquo; and hand to a human.</strong> An abstention rate you can measure is worth more to a customer than an accuracy number you cannot.");
+        snap({ q: "n-done", r: "n-done", g: "n-done", w: "n-done", gen: "n-done", v: "n-done", x: "n-out" }, { qr: "e-done", rg: "e-done", wr: "e-done", gw: "e-done", ggen: "e-done", genv: "e-done", wx: "e-idle" }, "<b>Conclusion.</b> And when two corrective passes still fail, take the exit on the right: <strong>say &ldquo;I could not find this&rdquo; and hand to a human.</strong> An abstention rate you can measure is worth more to a customer than an accuracy number you cannot.");
 
         return frames;
     },
@@ -1559,7 +1568,7 @@ VIZ["graph-hop"] = {
         eState[1] = "e-done"; eState[0] = "e-done"; state.sup = "n-cmp";
         snap("Three hops, an exact answer, and a path you can show a regulator. A vector index would have returned the five documents most <em>similar</em> to the question and let the model guess.");
         Object.keys(state).forEach((k) => (state[k] = state[k] === "n-idle" ? "n-idle" : "n-done"));
-        snap("<strong>Use the graph for relationships and identity, the vector index for language.</strong> The practical pattern is: resolve entities with the graph, fetch narrative text with the vector store, and give the model both. Building the ontology is 80% of the work, and it is the same modelling conversation you would have had anyway.");
+        snap("<b>Conclusion.</b> <strong>Use the graph for relationships and identity, the vector index for language.</strong> The practical pattern is: resolve entities with the graph, fetch narrative text with the vector store, and give the model both. Building the ontology is 80% of the work, and it is the same modelling conversation you would have had anyway.");
 
         return frames;
     },
@@ -1605,9 +1614,9 @@ VIZ["langgraph-run"] = {
         snap({ start: "n-done", plan: "n-done", tools: "n-cmp", check: "n-act" }, { sp: "e-done", pt: "e-done", tc: "e-done" }, "{tool_calls: 2, steps: 3}", "A <em>conditional edge</em> is a plain function of state that returns the name of the next node. This is where you enforce the loop budget: <code>if state['steps'] &gt; 8: return 'approve'</code>.");
         snap({ start: "n-done", plan: "n-done", tools: "n-act", check: "n-done" }, { sp: "e-done", pt: "e-done", tc: "e-done", ct: "e-act" }, "{steps: 4}", "The check routes back to <code>tools</code>: one piece of evidence is missing. A cycle — which is exactly what a chain cannot express and why the graph exists.");
         snap({ start: "n-done", plan: "n-done", tools: "n-cmp", check: "n-act" }, { sp: "e-done", pt: "e-done", tc: "e-done", ct: "e-done" }, "{steps: 5, ready: true}", "Second pass, evidence complete. The condition now routes forward.");
-        snap({ start: "n-done", plan: "n-done", tools: "n-done", check: "n-done", human: "n-out" }, { sp: "e-done", pt: "e-done", tc: "e-done", ct: "e-done", ch: "e-act" }, "{steps: 6, awaiting_approval: true}", "<code>interrupt()</code> before the node that changes the world. The graph stops, the checkpoint holds the whole state, and the process can die — the run resumes from the thread id when the approver comes back tomorrow.");
+        snap({ start: "n-done", plan: "n-done", tools: "n-done", check: "n-done", human: "n-out" }, { sp: "e-done", pt: "e-done", tc: "e-done", ct: "e-done", ch: "e-act" }, "{steps: 6, awaiting_approval: true}", "<code>interrupt()</code> inside the approval node, before anything that changes the world. The graph stops, the checkpoint holds the whole state, and the process can die — the run resumes from the thread id when the approver comes back tomorrow.");
         snap({ start: "n-done", plan: "n-done", tools: "n-done", check: "n-done", human: "n-done", end: "n-act" }, { sp: "e-done", pt: "e-done", tc: "e-done", ct: "e-done", ch: "e-done", he: "e-act" }, "{approved_by: 'j.mills', steps: 7}", "Approved, resumed, decision written, run finished — with a checkpoint per step you can replay.");
-        snap({ start: "n-done", plan: "n-done", tools: "n-done", check: "n-done", human: "n-done", end: "n-done" }, { sp: "e-done", pt: "e-done", tc: "e-done", ct: "e-done", ch: "e-done", he: "e-done" }, "{thread_id: 'C-77001', steps: 7}", "<strong>The three things you get from a graph that a while-loop does not give you: durable pause, deterministic replay, and an edge condition you can unit-test.</strong> In a regulated customer estate, all three are requirements rather than luxuries.");
+        snap({ start: "n-done", plan: "n-done", tools: "n-done", check: "n-done", human: "n-done", end: "n-done" }, { sp: "e-done", pt: "e-done", tc: "e-done", ct: "e-done", ch: "e-done", he: "e-done" }, "{thread_id: 'C-77001', steps: 7}", "<b>Conclusion.</b> <strong>The three things you get from a graph that a while-loop does not give you: durable pause, deterministic replay, and an edge condition you can unit-test.</strong> In a regulated customer estate, all three are requirements rather than luxuries.");
 
         return frames;
     },
@@ -1650,7 +1659,7 @@ VIZ["supervisor-agents"] = {
         wState[3] = "n-act";
         snap("The notes worker summarises the handler's free text, unaffected by the billing outage.", ["e-done", "e-done", "e-idle", "e-act"]);
         wState[3] = "n-done"; sState = "n-done";
-        snap("The supervisor aggregates: <em>payable under §4.1, amount unavailable — billing degraded, routed to a human for the figure.</em> Partial, honest, and actionable — which beats a confident number sourced from nothing.", ["e-done", "e-done", "e-idle", "e-done"]);
+        snap("<b>Conclusion.</b> The supervisor aggregates: <em>payable under §4.1, amount unavailable — billing degraded, routed to a human for the figure.</em> Partial, honest, and actionable — which beats a confident number sourced from nothing.", ["e-done", "e-done", "e-idle", "e-done"]);
 
         return frames;
     },
@@ -1677,14 +1686,14 @@ VIZ["mcp-flow"] = {
         };
 
         snap({ host: "n-act" }, null, "", "MCP exists because every integration used to be bespoke. <code>N</code> models times <code>M</code> systems was <code>N&times;M</code> adapters; a protocol makes it <code>N+M</code>.");
-        snap({ host: "n-done", client: "n-act" }, [150, 300], "initialize", "The host spawns one client per server and they negotiate protocol version and capabilities. The client is a thin translator — it holds no business logic.");
+        snap({ host: "n-done", client: "n-act" }, [150, 300], "server/discover", "The host creates one client per server. Since the July 2026 revision there is no opening handshake: a client can ask <code>server/discover</code> for versions and capabilities, and then every request carries the version itself. The client is a thin translator and holds no business logic.");
         snap({ host: "n-done", client: "n-done", server: "n-act" }, [310, 380], "tools/list", "The server advertises its tools, resources and prompts. This is the important inversion: <strong>the customer's team owns and versions the tool definitions</strong>, not you, so the integration outlives your engagement.");
         snap({ host: "n-done", client: "n-done", server: "n-done" }, [380, 310, "e-done"], "schemas", "Schemas come back and become the function definitions in the model call. Same JSON Schema, same discipline as any tool calling — description quality still decides accuracy.");
         snap({ host: "n-done", client: "n-act", server: "n-done" }, [150, 380], "tools/call find_claims", "The model asks for a tool. The client forwards it across the boundary.");
         snap({ host: "n-done", client: "n-done", server: "n-act", sys: "n-act" }, [490, 600], "query as the end user", "The server calls the real system <em>with the end user's identity</em>, not a shared service account. This is the whole security argument: the boundary is where authorisation lives, and it is on the customer's side of it.");
         snap({ host: "n-done", client: "n-done", server: "n-done", sys: "n-done" }, [600, 380, "e-done"], "rows", "Results flow back. Note what did not cross the boundary: credentials, the full table, or any row this user may not see.");
         snap({ host: "n-done", client: "n-done", server: "n-out" }, [310, 380, "e-act"], "tools/call delete_claim", "Now a prompt-injected instruction in a claim note tries to call a destructive tool. The server rejects it — the allow-list, the rate limit and the write approval live server-side.");
-        snap({ host: "n-done", client: "n-done", server: "n-done", sys: "n-done" }, null, "", "<strong>Treat every MCP server as a piece of security surface, not a convenience.</strong> Ask who wrote it, what identity it runs as, whether tools are read-only by default, and what happens when the model is persuaded to call the worst one. A third-party server you did not audit is an unreviewed dependency with your customer's data behind it.");
+        snap({ host: "n-done", client: "n-done", server: "n-done", sys: "n-done" }, null, "", "<b>Conclusion.</b> <strong>Treat every MCP server as a piece of security surface, not a convenience.</strong> Ask who wrote it, what identity it runs as, whether tools are read-only by default, and what happens when the model is persuaded to call the worst one. A third-party server you did not audit is an unreviewed dependency with your customer's data behind it.");
 
         return frames;
     },
@@ -1705,8 +1714,8 @@ VIZ["lora-adapter"] = {
             ["-.3", ".52", ".88", "-.7", ".15", ".06", "-.9", ".47"],
         ];
         const all = (cls) => Object.fromEntries(W.flatMap((row, r) => row.map((_, c) => [`${r},${c}`, cls])));
-        const A = [["a1"], ["a2"], ["a3"], ["a4"], ["a5"], ["a6"]];
-        const B = [["b1", "b2", "b3", "b4", "b5", "b6", "b7", "b8"]];
+        const B = [["b1"], ["b2"], ["b3"], ["b4"], ["b5"], ["b6"]];
+        const A = [["a1", "a2", "a3", "a4", "a5", "a6", "a7", "a8"]];
         const frames = [];
 
         frames.push({
@@ -1722,20 +1731,20 @@ VIZ["lora-adapter"] = {
             note: "LoRA's observation: the <em>change</em> a fine-tune makes to a weight matrix is empirically low-rank. You do not need to move 48 numbers to express it.",
         });
         frames.push({
-            stage: gridHTML(W, all("is-done")) + gridHTML(A, Object.fromEntries(A.map((_, r) => [`${r},0`, "is-act"]))) + captionHTML("add <b>A</b> (6 &times; r, r = 1) &nbsp;·&nbsp; trainable"),
-            note: "Attach two small matrices beside it. <code>A</code> projects down to rank <code>r</code> — in practice 8 to 64, here 1 so it fits on screen.",
+            stage: gridHTML(W, all("is-done")) + gridHTML(B, Object.fromEntries(B.map((_, r) => [`${r},0`, "is-act"]))) + captionHTML("add <b>B</b> (6 &times; r, r = 1) &nbsp;·&nbsp; trainable"),
+            note: "Attach two small matrices beside it. This is <code>B</code>, 6 &times; <code>r</code>. The rank <code>r</code> is 8 to 64 in practice; here it is 1 so it fits on screen.",
         });
         frames.push({
-            stage: gridHTML(W, all("is-done")) + gridHTML(A, Object.fromEntries(A.map((_, r) => [`${r},0`, "is-act"]))) + gridHTML(B, Object.fromEntries(B[0].map((_, c) => [`0,${c}`, "is-act"]))) + captionHTML("and <b>B</b> (r &times; 8) &nbsp;·&nbsp; trainable &nbsp;·&nbsp; <b>14</b> parameters instead of 48"),
-            note: "<code>B</code> projects back up. The forward pass becomes <code>h = Wx + (BA)x &times; &alpha;/r</code>. Only <code>A</code> and <code>B</code> receive gradients — 14 numbers here, typically well under 1% of the model in practice.",
+            stage: gridHTML(W, all("is-done")) + gridHTML(B, Object.fromEntries(B.map((_, r) => [`${r},0`, "is-act"]))) + gridHTML(A, Object.fromEntries(A[0].map((_, c) => [`0,${c}`, "is-act"]))) + captionHTML("and <b>A</b> (r &times; 8) &nbsp;·&nbsp; trainable &nbsp;·&nbsp; <b>14</b> parameters instead of 48"),
+            note: "<code>A</code> takes the 8 inputs down to <code>r</code> numbers, and <code>B</code> takes them back up to 6. The forward pass becomes <code>h = Wx + B(Ax) &times; &alpha;/r</code>. Only <code>A</code> and <code>B</code> receive gradients — 14 numbers here, typically well under 1% of the model in practice.",
         });
         frames.push({
-            stage: gridHTML(W, all("is-done")) + gridHTML(A, Object.fromEntries(A.map((_, r) => [`${r},0`, "is-cmp"]))) + gridHTML(B, Object.fromEntries(B[0].map((_, c) => [`0,${c}`, "is-cmp"]))) + captionHTML("adapter artefact: a few MB, swappable per customer"),
+            stage: gridHTML(W, all("is-done")) + gridHTML(B, Object.fromEntries(B.map((_, r) => [`${r},0`, "is-cmp"]))) + gridHTML(A, Object.fromEntries(A[0].map((_, c) => [`0,${c}`, "is-cmp"]))) + captionHTML("adapter artefact: a few MB, swappable per customer"),
             note: "QLoRA goes further: quantise the frozen base to 4-bit and train the adapters in 16-bit on top. A 7B fine-tune then fits on a single 24&nbsp;GB consumer card — which is the difference between a GPU cluster request and an afternoon.",
         });
         frames.push({
             stage: gridHTML(W, all("is-cmp")) + captionHTML("merged for deployment, or served as a hot-swappable adapter"),
-            note: "<strong>The operational win matters more than the training win.</strong> One base model in memory, a directory of small adapters, and you can serve twelve customers' tuned behaviour from one GPU. The FDE question is never &ldquo;can we fine-tune&rdquo; — it is <em>&ldquo;is the failure a knowledge gap (use RAG) or a behaviour gap (fine-tune)?&rdquo;</em>",
+            note: "<b>Conclusion.</b> <strong>The operational win matters more than the training win.</strong> One base model in memory, a directory of small adapters, and you can serve twelve customers' tuned behaviour from one GPU. The FDE question is never &ldquo;can we fine-tune&rdquo; — it is <em>&ldquo;is the failure a knowledge gap (use RAG) or a behaviour gap (fine-tune)?&rdquo;</em>",
         });
 
         return frames;
@@ -1755,7 +1764,7 @@ VIZ["quantise"] = {
 
         frames.push({ stage: barsHTML(w, marks("is-aux")) + captionHTML("12 weights at fp16 &nbsp;·&nbsp; <b>2 bytes</b> each"), note: "Weights, at 16-bit precision. A 7B model at fp16 is about 14&nbsp;GB — too big for most single GPUs once you add the KV cache for a realistic batch." });
         frames.push({ stage: barsHTML(w, { ...marks("is-aux"), 2: "is-act" }) + captionHTML("find the range: min 5, max 47"), note: "Quantisation is a scale-and-round. Find the range of the block, divide it into a small number of levels, and store the level index instead of the number." });
-        frames.push({ stage: barsHTML(q, { ...marks("is-act") }) + captionHTML("snap each weight to the nearest of 16 levels"), note: "Four bits gives 16 levels. Each weight becomes an index, and the block keeps one scale factor — which is why it is <em>block-wise</em>: one global scale for the whole tensor would be ruined by a single outlier." });
+        frames.push({ stage: barsHTML(q, { ...marks("is-act") }) + captionHTML("snap each weight to the nearest level (the picture draws 7; 4 bits allow 16)"), note: "Four bits gives 16 levels. Each weight becomes an index, and the block keeps one scale factor — which is why it is <em>block-wise</em>: one global scale for the whole tensor would be ruined by a single outlier." });
         frames.push({
             stage: barsHTML(q, Object.fromEntries(w.map((v, i) => [i, v === q[i] ? "is-done" : "is-out"]))) + captionHTML("<b>0.5 bytes</b> each &nbsp;·&nbsp; 4&times; smaller &nbsp;·&nbsp; red bars moved"),
             note: "Most weights moved slightly; that error is the price. For <code>Q4_K_M</code>-class quantisation the measured quality loss on general benchmarks is small — but <strong>&ldquo;small on benchmarks&rdquo; is not &ldquo;small on your golden set&rdquo;</strong>, and structured-output adherence degrades before prose quality does.",
@@ -1766,7 +1775,7 @@ VIZ["quantise"] = {
         });
         frames.push({
             stage: barsHTML(q, marks("is-done")) + captionHTML("always re-run the eval suite after changing quantisation"),
-            note: "<strong>Treat quantisation level as a versioned part of the model, exactly like the prompt.</strong> Run the golden set at each level, publish the accuracy-per-pound table, and let the customer choose with numbers in front of them.",
+            note: "<b>Conclusion.</b> <strong>Treat quantisation level as a versioned part of the model, exactly like the prompt.</strong> Run the golden set at each level, publish the accuracy-per-pound table, and let the customer choose with numbers in front of them.",
         });
 
         return frames;
@@ -1805,7 +1814,7 @@ VIZ["guardrail-pipeline"] = {
         state[5] = "n-done"; tag[5] = ""; state[6] = "n-act";
         snap("&lt;PERSON_1&gt; &rarr; Jane Mills", "On the clean path, placeholders are restored after generation, so the handler reads a normal sentence.");
         state[6] = "n-done"; state[7] = "n-done";
-        snap("delivered, with an audit record of every stage", "<strong>No single rail is reliable; the layering is the control.</strong> And write down the real limit in the design doc: prompt injection has no complete defence, so the durable mitigation is that the tools behind the model cannot do anything catastrophic even when it is fully persuaded.");
+        snap("delivered, with an audit record of every stage", "<b>Conclusion.</b> <strong>No single rail is reliable; the layering is the control.</strong> And write down the real limit in the design doc: prompt injection has no complete defence, so the durable mitigation is that the tools behind the model cannot do anything catastrophic even when it is fully persuaded.");
 
         return frames;
     },
@@ -1839,7 +1848,7 @@ VIZ["gateway-fallback"] = {
         snap({ app: "n-done", gw: "n-act", p: "n-out", e1: "e-done", e2: "e-act", e3: "e-act", s: "n-act" }, "fallback &rarr; secondary", "Still limited, so route to a second provider. Because the gateway normalises the request shape, the application does not know this happened.");
         snap({ app: "n-done", gw: "n-done", p: "n-out", s: "n-done", e1: "e-done", e2: "e-act", e3: "e-done" }, "200 OK · 1.9s · £0.004 · logged", "Success. The gateway logs model, latency, tokens, cost and the trace id, tagged by tenant — which is how you answer &ldquo;what does this cost per claim?&rdquo; without a spreadsheet exercise.");
         snap({ app: "n-done", gw: "n-done", p: "n-out", s: "n-out", l: "n-act", e1: "e-done", e2: "e-act", e3: "e-act", e4: "e-act" }, "both providers down &rarr; degrade locally", "The interesting tier is the third. A small in-tenant model that handles the routine 60% keeps the workflow alive during a provider outage — degraded and honest beats unavailable.");
-        snap({ app: "n-done", gw: "n-done", l: "n-done", e1: "e-done", e4: "e-done" }, "one place to change models, prices and limits", "<strong>Put the gateway in on day one, before there is anything to route.</strong> Retrofitting it means editing every call site in a codebase the customer's team now owns, and it is the component that makes &ldquo;switch to the cheaper model for tier-1 tickets&rdquo; a config change rather than a project.");
+        snap({ app: "n-done", gw: "n-done", l: "n-done", e1: "e-done", e4: "e-done" }, "one place to change models, prices and limits", "<b>Conclusion.</b> <strong>Put the gateway in on day one, before there is anything to route.</strong> Retrofitting it means editing every call site in a codebase the customer's team now owns, and it is the component that makes &ldquo;switch to the cheaper model for tier-1 tickets&rdquo; a config change rather than a project.");
 
         return frames;
     },
@@ -1878,7 +1887,7 @@ VIZ["text-to-sql"] = {
         state[5] = "n-done"; state[6] = "n-act";
         snap("executed in 180ms · 312 rows", "Execute, on a read replica. Never point this at the primary — the whole point is that you do not know what query will arrive.");
         state[6] = "n-done"; state[7] = "n-done";
-        snap("answer + the SQL, shown to the user", "<strong>Show the generated SQL next to the answer, always.</strong> An analyst who can read the query will catch the subtle wrong join that no eval suite would have flagged, and the visible SQL is what converts a black box into a tool the team trusts.");
+        snap("answer + the SQL, shown to the user", "<b>Conclusion.</b> <strong>Show the generated SQL next to the answer, always.</strong> An analyst who can read the query will catch the subtle wrong join that no eval suite would have flagged, and the visible SQL is what converts a black box into a tool the team trusts.");
 
         return frames;
     },
@@ -1902,8 +1911,48 @@ VIZ["entitlement-filter"] = {
         snap({ 0: "is-out", 3: "is-out", 5: "is-out" }, { 0: "in prompt", 3: "in prompt", 5: "in prompt" }, "the model already saw them", "Second, and worse: in most implementations the filtering happens after the text reached the model. The summary leaks even when the citation list does not.");
         snap(Object.fromEntries(docs.map((_, i) => [i, allowed[i] ? "is-active" : "is-dim"])), {}, "pre-filtering: ACL as a metadata predicate on the query", "So filter <em>inside</em> the search. Store the ACL — group ids, classification, region — as metadata on every chunk, and pass the user's resolved groups as a hard predicate so the index never considers the rest.");
         snap({ 1: "is-done", 2: "is-done", 4: "is-done", 6: "is-done" }, { 1: "1", 2: "2", 4: "3", 6: "4" }, "top-4 of the permitted set", "Now the top-k is the top-k <em>of what this user may see</em>, which is both correct and better. Cost: your ingest pipeline must carry permissions through, and re-sync them when they change.");
-        snap({ 1: "is-done", 2: "is-done", 4: "is-done", 6: "is-done", 0: "is-out", 3: "is-out", 5: "is-out", 7: "is-out" }, {}, "plus the negative evals", "<strong>Write the denial tests into the golden set.</strong> &ldquo;Tier-1 asks a question only answerable from a legal document&rdquo; must assert a refusal, run in CI, and keep running after you leave. An entitlement bug is not a quality regression; it is a notifiable incident.");
+        snap({ 1: "is-done", 2: "is-done", 4: "is-done", 6: "is-done", 0: "is-out", 3: "is-out", 5: "is-out", 7: "is-out" }, {}, "plus the negative evals", "<b>Conclusion.</b> <strong>Write the denial tests into the golden set.</strong> &ldquo;Tier-1 asks a question only answerable from a legal document&rdquo; must assert a refusal, run in CI, and keep running after you leave. An entitlement bug is not a quality regression; it is a notifiable incident.");
 
+        return frames;
+    },
+};
+
+/* ---- A17b. A permission change reaches the index ---- */
+
+VIZ["permission-lag"] = {
+    title: "A document becomes confidential at 09:00 — when does the search know?",
+    legend: [["lg-done", "correct"], ["lg-act", "just changed"], ["lg-out", "out of date, or a leak"], ["lg-cmp", "checking"]],
+    options: [
+        { value: "copy", label: "Index copy only (nightly)" },
+        { value: "live", label: "Index + live check" },
+    ],
+    build(option) {
+        const live = option === "live";
+        const frames = [];
+        const snap = (clock, src, idx, user, note) => {
+            const [sState, sSub] = src, [iState, iSub] = idx, [uState, uSub] = user;
+            const body =
+                boxHTML(20, 40, 170, 60, "SharePoint", sState, sSub) +
+                boxHTML(235, 40, 170, 60, "search index", iState, iSub) +
+                boxHTML(450, 40, 170, 60, "answer for Sam", uState, uSub) +
+                arrowHTML(190, 70, 233, 70, iState === "n-act" ? "e-act" : "e-idle") +
+                arrowHTML(405, 70, 448, 70, uState === "n-idle" ? "e-idle" : "e-act") +
+                (live ? `<path d="M 535 120 C 520 150, 120 150, 105 122" class="${uState === "n-cmp" ? "e-act" : "e-idle"}" fill="none" stroke-dasharray="6 5"/><text x="320" y="158" class="n-sub">may Sam open this document now?</text>` : "");
+            frames.push({ stage: svgHTML(640, 170, body) + captionHTML(`time: <b>${clock}</b>`), note });
+        };
+        snap("08:00", ["n-done", "Sam may read"], ["n-done", "Sam may read"], ["n-idle", ""], "Both places agree. The index copied the access list of the document last night.");
+        snap("09:00", ["n-act", "Sam removed"], ["n-out", "Sam may read"], ["n-idle", ""], "The owner makes the document confidential and removes Sam. The source knows it at once. The index still has last night's copy.");
+        if (live) {
+            snap("10:15", ["n-done", "Sam removed"], ["n-out", "Sam may read"], ["n-cmp", "check 5 hits"], "Sam asks a question. The index finds the document, because its copy is old. Before any text goes to the model, the service asks the source about these five documents.");
+            snap("10:15", ["n-done", "says no"], ["n-out", "Sam may read"], ["n-done", "document dropped"], "The source says no, so the document is dropped. The model never sees the text. If the source does not answer, the result also counts as no.");
+            snap("02:00", ["n-done", "Sam removed"], ["n-act", "Sam removed"], ["n-done", "correct"], "The nightly job updates the index. Now the live check finds nothing to drop for this document.");
+            snap("—", ["n-done", ""], ["n-done", ""], ["n-done", ""], "<b>Conclusion.</b> The index is for speed, the source is for the truth. A live check on a few hits costs a little time and closes the gap completely. Use it at least for confidential documents.");
+        } else {
+            snap("10:15", ["n-done", "Sam removed"], ["n-out", "Sam may read"], ["n-out", "text shown"], "Sam asks a question. The index still allows it, so the confidential text goes into the answer. No error, no alert.");
+            snap("17:00", ["n-done", "Sam removed"], ["n-out", "Sam may read"], ["n-out", "still shown"], "The gap stays open the whole day: every question until the next nightly run can show the text.");
+            snap("02:00", ["n-done", "Sam removed"], ["n-act", "Sam removed"], ["n-done", "correct"], "The nightly job copies the new access list. The gap was 17 hours long.");
+            snap("—", ["n-done", ""], ["n-done", ""], ["n-done", ""], "<b>Conclusion.</b> A copy of permissions is always late. Know the delay as a number, write it into the security document, and shorten it where a leak would hurt. Then switch this animation to the live check.");
+        }
         return frames;
     },
 };
@@ -1912,7 +1961,7 @@ VIZ["entitlement-filter"] = {
 
 VIZ["prompt-cache-prefix"] = {
     title: "Prefix order decides whether prompt caching pays or misses",
-    legend: [["lg-done", "cache hit (~10% cost)"], ["lg-out", "cache miss (100% cost)"], ["lg-act", "evaluating prefix"], ["lg-idle", "not yet sent"]],
+    legend: [["lg-done", "cache hit (10% of the price or less)"], ["lg-out", "cache miss (100% cost)"], ["lg-act", "evaluating prefix"], ["lg-idle", "not yet sent"]],
     options: [
         { value: "stable", label: "Static-first prefix" },
         { value: "busted", label: "Dynamic timestamp first" },
@@ -1940,7 +1989,7 @@ VIZ["prompt-cache-prefix"] = {
                 "Turn 2 arrives with a new user question at the tail. The serving engine checks the prefix hash from token 0 forward.");
             snap({ 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-dim", 4: "is-out" }, { 0: "hit", 1: "hit", 2: "hit", 4: "miss (0.4k)" },
                 "11k tokens served from cache (~90% cheaper), only 0.4k prefilled",
-                "Bytes 0..11,000 match identically. The engine skips O(n²) prefill on 96% of the prompt, cutting TTFT by ~3–5× and input cost by ~80–90%.");
+                "The first 11,000 tokens match exactly. The engine skips O(n²) prefill on 96% of the prompt, so the first token arrives much sooner and the input cost falls by about 87%.");
             snap({ 0: "is-done", 1: "is-done", 2: "is-done", 4: "is-done" }, { 0: "hit", 1: "hit", 2: "hit", 4: "hit next" },
                 "stable prefix = predictable cost and low TTFT",
                 "<b>Conclusion.</b> Never inject volatile fields (timestamps, request IDs, shuffled tool order) above static context. Put them in the final user turn so the cache prefix stays intact.");
