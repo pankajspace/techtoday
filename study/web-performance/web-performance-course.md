@@ -4,7 +4,7 @@ Title: Web Performance Course | TechToday
 Description: A complete web performance course: Basic covers the way from URL to pixels, waterfalls, Core Web Vitals, lab and field data, render-blocking CSS and scripts, compression, caching, images, fonts, JavaScript cost, CDNs, long tasks, layout stability and smooth motion; Advanced covers HTTP/2 and HTTP/3, resource hints, cache design, Brotli and dictionaries, Service Workers, speculation rules, the rendering pipeline, scheduling, V8, memory, workers, LCP, INP and CLS in depth, real user monitoring, statistics, profiling, bundles, rendering strategies, React, third-party scripts, budgets, experiments and a case study, plus playbooks and a cheat sheet, with interactive animations and runnable JavaScript code.
 Theme-color: #0b0d10
 Stylesheets: web-performance-study.css, ../../site-header.css
-Scripts: web-performance-viz.js, web-performance-study.js
+Scripts: web-performance-diagrams.js, web-performance-viz.js, web-performance-study.js
 Back-href: web-performance-courses.html
 Back-label: Web Performance Courses
 Footer: Web Performance Course
@@ -16,7 +16,7 @@ Navigation: [TechToday](../../index.html) · [← Web Performance Courses](web-p
 
 # Web Performance
 
-A fast page shows what people came for quickly, answers when they tap, and holds still while they read. This course teaches you to find out *why* a page is slow and to fix the cause, not to work through a list of tricks. Start with **Basic** (16 topics) to read a waterfall, understand the Core Web Vitals and fix the most common problems, then continue to **Advanced** (36 topics) for the network, the inside of the browser, real user data, application architecture, keeping a site fast, a full case study and a problem-solving toolkit. All code is JavaScript. The outputs next to the code come from real runs, and the times in the examples are models that make the arithmetic easy to follow. Browser support is as of December 2026. Expand any topic, solution or animation to explore it step by step.
+A fast page shows what people came for quickly, answers when they tap, and holds still while they read. This course teaches you to find out *why* a page is slow and to fix the cause, not to work through a list of tricks. Start with **Basic** (16 topics) to read a waterfall, understand the Core Web Vitals and fix the most common problems, then continue to **Advanced** (36 topics) for the network, the inside of the browser, real user data, application architecture, keeping a site fast, a full case study and a problem-solving toolkit. All code is JavaScript. The outputs next to the code come from real runs (browser examples: Chrome 159), and the times in the examples are models that make the arithmetic easy to follow. Browser support is as of December 2026. Expand any topic, solution or animation to explore it step by step.
 
 <a id="table-of-contents"></a>
 
@@ -294,6 +294,8 @@ Example 1: A first visit, RTT = 100 ms, server needs 150 ms
   Nothing is visible yet. Four round trips are already spent.
 ```
 
+> **Diagram:** `round-trips` — First visit: four round trips before the first byte. DNS 100 ms → TCP 100 ms → TLS 100 ms → request 50 ms + 150 ms work + 50 ms back = first byte at 550 ms.
+
 > **Analogy** 🎬
 >
 > **Picture it — ordering by phone**
@@ -392,6 +394,37 @@ console.log("c:", suspect("HTML parsed"), "-> CSS or JS blocks rendering");
 console.log("d:", suspect("main image"), "-> main thread is busy");  // d: reacts -> main thread is busy
 // e is no single step: the cache hides the cost. Test with an empty cache.
 ```
+
+3. The same visitor clicks a second link on your site. What is left of the 990 ms?
+
+```text
+The visitor in Sydney again: DNS 30 ms, RTT 280 ms, server work 120 ms.
+A) the next page of your site, 5 seconds later     B) the same, but the HTML is still fresh in the cache
+C) the back button                                  D) the same site again on the next day
+```
+
+#### 1. Cross Out What Is Already Done **0 to 990 ms**
+
+Go through the chain and ask for each step: is the result still there? The address, the open connection and a stored copy have different lifetimes, so each case crosses out other steps.
+
+```javascript
+// Approach: only the steps that are really needed are added up.
+const cost = { dns: 30, tcp: 280, tls: 280, request: 280, server: 120 };
+const needs = {
+    "A, next page, connection still open": ["request", "server"],
+    "B, HTML still fresh in the cache": [],
+    "C, back button, page was kept (bfcache)": [],
+    "D, next day, everything closed again": ["dns", "tcp", "tls", "request", "server"],
+};
+for (const [name, steps] of Object.entries(needs)) console.log(`${name}: ${steps.reduce((sum, s) => sum + cost[s], 0)} ms`);
+// A, next page, connection still open: 400 ms
+// B, HTML still fresh in the cache: 0 ms
+// C, back button, page was kept (bfcache): 0 ms
+// D, next day, everything closed again: 990 ms
+// So always say which kind of visit you have measured. "Our TTFB is 400 ms" is true for A and wrong for new visitors.
+```
+
+- **Tip:** in your field data, separate first page views from later ones. An average of both describes neither.
 
 <a id="3-waterfall"></a>
 
@@ -546,6 +579,38 @@ ranked.forEach((p, i) => console.log(`${i + 1}. ${p.what}: ${p.ms} ms -> ${p.fix
 
 > **Interactive animation:** `q-rank-waterfall`
 
+3. The network is quiet for 700 ms. What happened there?
+
+```text
+Network        index.html 0-300    app.js 300-800    /api/list 1500-1800    12 images 1800-2300
+Main thread    parse 300-340       app.js runs 820-1490                     render 1800-1880
+```
+
+#### 1. Find the Gap, Then Ask the Main Thread **700 ms without a request**
+
+A gap means that nobody asked for anything. Merge all bars into one line, look for holes, and check what the main thread did at that time.
+
+```javascript
+// Approach: merge the busy times, then compare each hole with the tasks.
+const network = [[0, 300], [300, 800], [1500, 1800], [1800, 2300]];
+const tasks = [{ name: "parse", from: 300, to: 340 }, { name: "app.js runs", from: 820, to: 1490 }, { name: "render", from: 1800, to: 1880 }];
+
+let busyUntil = 0;
+for (const [from, to] of network.sort((a, b) => a[0] - b[0])) {
+    if (from - busyUntil > 100) {
+        const cause = tasks.find((t) => t.from < from && t.to > busyUntil);
+        const share = cause ? Math.round(((cause.to - cause.from) / (from - busyUntil)) * 100) : 0;
+        console.log(`gap ${busyUntil}-${from}: ${cause ? `${cause.name} (${share}% of it)` : "nobody works: look for a timer"}`);
+    }
+    busyUntil = Math.max(busyUntil, to);
+}
+// gap 800-1500: app.js runs (96% of it)
+// The request for the list is written somewhere inside app.js and has to wait until the whole file has run.
+```
+
+- **Cure:** ask for the data before the large script runs, for example with a small inline `fetch`, or put the list into the HTML ([topic 43](#43-data-fetching)).
+- **If the main thread is idle in the gap,** somebody is waiting on purpose: a `setTimeout`, an A/B tool, or a script that waits for the `load` event.
+
 <a id="4-core-web-vitals"></a>
 
 ## 4. Core Web Vitals: LCP, INP & CLS
@@ -578,10 +643,19 @@ Example 1: The limits
 2. For each metric, find the value at the **75th percentile**: 75% of the visits were at least this good.
 3. The page passes if **all three** values are in the green range.
 
+> **Diagram:** `vitals-limits` — Core Web Vitals: one bad value is enough to fail. LCP 2.4 s (good), INP 150 ms (good), CLS 0.12 (needs improvement) → the page fails.
+
 #### Two Helpers That Are Not Core
 
 1. **TTFB** (Time to First Byte): good up to 0.8 s. It is a part of LCP.
 2. **FCP** (First Contentful Paint): the first text or image of any kind, good up to 1.8 s.
+
+#### Which Browsers Report Them?
+
+1. **LCP and INP:** all current browsers. Safari was the last one, with version 26.2 in December 2025.
+2. **CLS:** only Chrome, Edge and other browsers with the same engine.
+3. **The public data of Google** (CrUX) contains only visits with Chrome on computers and Android. Visitors with an iPhone are not in it, because Chrome on the iPhone uses the engine of Safari.
+4. **So a page can pass and still be slow for a large group.** Your own measurement closes this gap ([topic 35](#35-rum)).
 
 > **Analogy** 🎬
 >
@@ -730,6 +804,17 @@ npx lighthouse https://example.com --preset=desktop
 npx lighthouse https://example.com --only-categories=performance --output=json --output-path=report.json
 ```
 
+#### The Same Insights in Two Places
+
+Since version 13 (October 2025) Lighthouse uses the same checks as the *Insights* sidebar of the Performance panel. So you can start with a report and continue in a recording without learning new names.
+
+1. **For LCP:** "LCP breakdown", "LCP request discovery", "Render-blocking requests", "Document request latency".
+2. **For INP:** "INP breakdown", "Forced reflow", "Optimize DOM size", "3rd parties".
+3. **For CLS:** "Layout shift culprits", "Font display".
+4. **For all:** "Use efficient cache lifetimes", "Improve image delivery", "Legacy JavaScript".
+
+These checks have no weight in the score. They explain the numbers, they do not change them.
+
 #### What the Lighthouse Score Means
 
 The score from 0 to 100 is a weighted mix of five lab metrics: **TBT** 30%, **LCP** 25%, **CLS** 25%, **FCP** 10% and **Speed Index** 10%. TBT (Total Blocking Time) stands in for INP, because nobody clicks during a lab test.
@@ -840,6 +925,7 @@ for (const axis of ["device", "country"]) {
 // device: phone 3.75 s, desktop 2.20 s
 // country: IN 4.05 s, DE 1.90 s
 // Both matter, and country matters more: distance to the server. Next test: from India, on a mid-range phone.
+// Averages of p75 values are only a quick look. For a report, calculate p75 again from all visits (topic 36).
 ```
 
 - **Tip:** the other usual suspects are cookie banners, A/B test scripts and logged-in pages. The lab robot often sees none of them.
@@ -887,6 +973,8 @@ Example 1: What happens to HTML parsing?
 2. **`async`** is for scripts that need nobody and are needed by nobody, such as analytics. The order is random.
 3. **`type="module"`** behaves like `defer`.
 
+> **Diagram:** `script-loading` — One script, three attributes: `<script>` stops the parser for 400 ms (DOM ready at 900), `async` interrupts it for 100 ms (700), `defer` never blocks it (700).
+
 ```html
 <head>
     <link rel="stylesheet" href="/app.css">
@@ -905,6 +993,24 @@ Example 1: What happens to HTML parsing?
 
 > **Interactive animation:** `wp-script-loading`
 
+#### Critical CSS in Practice
+
+The first screen needs only a small part of your styles. Put this part directly into the HTML (**critical CSS**), and load the complete file without blocking the paint.
+
+```html
+<head>
+    <style>/* critical.css: page frame, headline, hero, about 8 KB */</style>
+    <!-- "print" does not match, so nobody waits. When the file is there, it becomes valid for the screen -->
+    <link rel="stylesheet" href="/app.css" media="print" onload="this.media='all'">
+    <noscript><link rel="stylesheet" href="/app.css"></noscript>
+</head>
+```
+
+1. **Let a tool create it** in the build. By hand it is out of date after the next change.
+2. **If it is incomplete,** the page changes its look when the file arrives, and things jump. Compare both states once.
+3. **A strict Content Security Policy** forbids the `onload` attribute. Then a small script of your own must change `media`.
+4. **The opposite also exists:** `<script async blocking="render">` tells the browser to wait with the first paint on purpose, for example for an A/B test that would otherwise change the page visibly. Use it rarely.
+
 #### When to Use It & How to Approach Problems with It
 
 1. **Is the first paint much later than the first byte?** Open the waterfall and mark everything that arrives before the first paint.
@@ -921,7 +1027,7 @@ Example 1: What happens to HTML parsing?
 
 > **Tip**
 >
-> Lighthouse lists "Render blocking requests". Every entry there is a file between your visitor and the first pixel.
+> Lighthouse and the Performance panel list "Render-blocking requests". Every entry there is a file between your visitor and the first pixel.
 
 ### Questions
 
@@ -999,6 +1105,34 @@ console.log("defer, fresh: ", run(fresh, "defer"));  // defer, fresh:  works
 ```
 
 > **Interactive animation:** `q-async-race`
+
+3. Critical CSS inside the HTML or a normal file: which one is better for whom?
+
+```text
+RTT 150 ms, 0.2 KB per ms. HTML 20 KB. CSS: 40 KB as a file, or 12 KB critical CSS inside the HTML.
+The HTML is requested on every page view. The file stays in the cache after the first one.
+```
+
+#### 1. Calculate First and Later Views Separately **290 ms won once, 60 ms lost each time**
+
+Inline CSS removes a whole step from the chain, but it travels again with every page. So the answer depends on how many pages a visitor opens.
+
+```javascript
+// Approach: time to the first paint = round trips + bytes that must arrive before it.
+const rtt = 150, kbPerMs = 0.2;
+const step = (kb) => rtt + kb / kbPerMs;
+const file = { first: step(20) + step(40), later: step(20) };       // later: the CSS comes from the cache
+const inline = { first: step(20 + 12), later: step(20 + 12) };
+console.log("file:  ", file);  // file:   { first: 600, later: 250 }
+console.log("inline:", inline);  // inline: { first: 310, later: 310 }
+
+const won = file.first - inline.first, lost = inline.later - file.later;
+console.log("inline pays off below", Math.round(won / lost) + 1, "page views per visit");
+// inline pays off below 6 page views per visit
+// An article that people find with a search engine: inline. A shop or an app with many pages per visit: a file.
+```
+
+- **Trade-off:** critical CSS must be created by a tool in the build, otherwise it is out of date after the next design change.
 
 <a id="7-compression"></a>
 
@@ -1126,6 +1260,44 @@ for (const [name, kb] of Object.entries(steps)) {
 
 > **Interactive animation:** `q-bytes-to-seconds`
 
+3. The JSON of your API arrives uncompressed, although gzip is switched on. Why?
+
+```text
+Server setting:  gzip on; types: text/html text/css application/javascript; smallest size 1000 bytes
+/app.js            application/javascript    120 000 bytes
+/api/products      application/json          240 000 bytes
+/logo.svg          image/svg+xml               8 000 bytes
+/api/ping          application/json               15 bytes
+/photo.avif        image/avif                 90 000 bytes
+```
+
+#### 1. Check the Conditions One by One **Type, size, already packed?**
+
+Servers do not compress "everything". They compare the `Content-Type` with a list, and they skip small answers. Go through the conditions for each file and ask whether the result is what you want.
+
+```javascript
+// Approach: the decision of the server next to the decision that you would like.
+const setting = { types: ["text/html", "text/css", "application/javascript"], min: 1000 };
+const packed = (type) => /^(image\/(avif|webp|jpeg|png)|video\/|font\/woff2)/.test(type);
+const answers = [
+    ["/app.js", "application/javascript", 120000], ["/api/products", "application/json", 240000],
+    ["/logo.svg", "image/svg+xml", 8000], ["/api/ping", "application/json", 15], ["/photo.avif", "image/avif", 90000],
+];
+for (const [url, type, bytes] of answers) {
+    const does = setting.types.includes(type) && bytes >= setting.min;
+    const should = !packed(type) && bytes >= setting.min;
+    console.log(url.padEnd(14), does ? "compressed" : "not compressed", does === should ? "" : `<- add ${type}`);
+}
+// /app.js        compressed
+// /api/products  not compressed <- add application/json
+// /logo.svg      not compressed <- add image/svg+xml
+// /api/ping      not compressed
+// /photo.avif    not compressed
+// Two files are missing in the list. The last two are right as they are.
+```
+
+- **Other reasons to look for:** a proxy that removes `Accept-Encoding`, the header `Cache-Control: no-transform`, or a CDN that stored the uncompressed answer without `Vary: Accept-Encoding`.
+
 <a id="8-http-caching"></a>
 
 ## 8. HTTP Caching Basics
@@ -1160,7 +1332,10 @@ Example 1: Two kinds of files, two rules
 
 1. **`no-cache` does not mean "do not store".** It means "ask before you use it". The word for not storing is `no-store`.
 2. **`private`** is for pages of one user. Only the browser may keep them, no shared cache in between.
-3. **Build tools create the hash names for you.**
+3. **`immutable`** means "do not even ask when the visitor reloads the page". Firefox and Safari follow it. Chrome ignores the word, but it does not ask for fresh files on a normal reload anyway.
+4. **Build tools create the hash names for you.**
+
+> **Diagram:** `cache-decision` — HTTP cache: copy there and fresh → 0 ms; copy too old → ask the server → 304 costs one round trip; changed or no copy → full download.
 
 > **Analogy** 🎬
 >
@@ -1278,6 +1453,32 @@ console.log("Undo:   ", publish("console.log('v1')"));  // Undo:    app.fc787e.j
 ```
 
 > **Interactive animation:** `q-broken-release`
+
+3. You changed the logo, but some visitors see the old one for more than a week
+
+```text
+GET /logo.svg
+Last-Modified: 1 March        (100 days ago, nobody has touched the file since then)
+ETag: "a1"                     there is no Cache-Control header
+```
+
+#### 1. Calculate the Guess of the Browser **10% of the age**
+
+Without `Cache-Control` the browser may choose the lifetime on its own. The usual rule: a file that has not changed for a long time will probably not change soon. So it takes about 10% of the time since `Last-Modified`. During this time it does not even ask.
+
+```javascript
+// Approach: heuristic freshness = (date of the answer - Last-Modified) x 0.1.
+const day = 86400;
+const guess = (ageInDays) => (ageInDays * day * 0.1) / day;
+for (const age of [1, 100, 700]) console.log(`changed ${age} days ago -> fresh for ${guess(age)} days`);
+// changed 1 days ago -> fresh for 0.1 days
+// changed 100 days ago -> fresh for 10 days
+// changed 700 days ago -> fresh for 70 days
+// The better your file has proved itself, the longer the old version survives a change.
+```
+
+- **Cure for the future:** send a header with every answer. For the logo either a name with a hash and one year, or `no-cache`.
+- **Cure for today:** you cannot reach the old copies. Give the new logo a new file name in the HTML.
 
 <a id="9-images"></a>
 
@@ -1413,6 +1614,37 @@ console.log("18 images:", ((18 * kb) / 1000).toFixed(2), "MB");  // 18 images: 0
 
 > **Interactive animation:** `q-gallery`
 
+3. The images of the product cards are far too large, although `srcset` is there. Which word is missing?
+
+```text
+<img loading="lazy" width="300" height="300" alt="..."
+     srcset="card-400.avif 400w, card-800.avif 800w, card-1600.avif 1600w">
+Four cards per row, each 300 px wide. Window 1440 px, density 2. The browser loads card-1600.avif.
+KB per file: 400w 22, 800w 60, 1600w 170.    24 cards on the page.
+```
+
+#### 1. Ask What the Browser Assumes Without sizes **100vw, the whole window**
+
+The browser chooses the file *before* it knows the layout. Without `sizes` it assumes that the image is as wide as the window. So it calculates 1440 x 2 and takes the largest file.
+
+```javascript
+// Approach: the same choice with and without the right width.
+const files = { 400: 22, 800: 60, 1600: 170 };
+const choose = (cssWidth, density) => {
+    const widths = Object.keys(files).map(Number);
+    return widths.find((w) => w >= cssWidth * density) ?? widths.at(-1);
+};
+for (const [name, width] of [["no sizes (100vw)", 1440], ['sizes="300px"', 300]]) {
+    const w = choose(width, 2);
+    console.log(`${name}: needs ${width * 2} px -> card-${w}, 24 cards: ${24 * files[w]} KB`);
+}
+// no sizes (100vw): needs 2880 px -> card-1600, 24 cards: 4080 KB
+// sizes="300px": needs 600 px -> card-800, 24 cards: 1440 KB
+// For lazy images there is a shorter way: sizes="auto" (topic 44).
+```
+
+- **Tip:** in the console, `$0.currentSrc` shows the file that was chosen for the selected image, and `$0.width` the width on the page.
+
 <a id="10-fonts"></a>
 
 ## 10. Web Fonts Without Waiting
@@ -1428,7 +1660,7 @@ A web font is a file, and text cannot be drawn in that font before the file has 
 
 1. **While the font is missing** the browser shows either nothing (invisible text) or a replacement font.
 2. **`font-display`** decides which of the two happens.
-3. **When the font arrives,** the text is drawn again. If the letters have another width, lines break differently and the page jumps.
+3. **When the font arrives,** the text is drawn again. If the letters have another width, lines break differently and the page jumps. This can happen with `block` too: the invisible text already takes the space of the replacement font.
 
 ```text
 Example 1: What font-display does (values from the CSS standard)
@@ -1438,6 +1670,8 @@ Example 1: What font-display does (values from the CSS standard)
   fallback   | invisible, about 0.1 s       | swap only within about 3 s
   optional   | invisible, about 0.1 s       | no swap: use the font next time
 ```
+
+> **Diagram:** `font-timeline` — font-display over time, font arrives at 1.2 s: `block` shows nothing until then, `swap` and `fallback` show a replacement and exchange it, `optional` keeps the replacement.
 
 #### Four Steps to Fast Fonts
 
@@ -1491,7 +1725,7 @@ body {
 
 > **Warning**
 >
-> The `crossorigin` attribute on the font preload is required, even on your own server. Without it the font is loaded twice.
+> The `crossorigin` attribute on the font preload is required, even on your own server. Without it the browser asks for the font twice, once for the preload and once for the CSS.
 
 ### Questions
 
@@ -1521,7 +1755,8 @@ for (const [name, { hidden, swapUntil }] of Object.entries(rules)) {
 // swap      text at 0 s, is swapped at 1.2 s
 // fallback  text at 0.1 s, is swapped at 1.2 s
 // optional  text at 0.1 s, no swap
-// Reading matters most: swap. Stability matters most: optional.
+// "no swap" for block means: nobody sees two fonts. The lines can still move, because the hidden text
+// was laid out with the replacement font. Reading matters most: swap. Stability matters most: optional.
 ```
 
 > **Interactive animation:** `q-font-values`
@@ -1549,6 +1784,39 @@ console.log("keep:", kept.map(([n]) => n).join(", "), "=", sum(kept), "KB");  //
 ```
 
 > **Interactive animation:** `q-font-diet`
+
+3. You added a `preload` for the font, and now it is requested twice
+
+```text
+Request 1   /fonts/brand.woff2   Priority High      Initiator: index.html (preload)
+Request 2   /fonts/brand.woff2   Priority Highest   Initiator: app.css
+Console     "The resource ... was preloaded using link preload but not used within a few seconds"
+Head        <link rel=preload href=/fonts/brand.woff2 as=font type=font/woff2>
+```
+
+#### 1. Compare the Two Requests Field by Field **All of them must be equal**
+
+A preloaded file waits in a small memory of the page. The real request takes it from there only if it is *the same* request: the same URL, the same kind of file, and the same mode. Fonts are always requested in the anonymous CORS mode, even from your own server.
+
+```javascript
+// Approach: which field is different?
+const fromCss = { url: "/fonts/brand.woff2", as: "font", mode: "cors, no cookies" };
+const preloads = {
+    "without crossorigin": { url: "/fonts/brand.woff2", as: "font", mode: "no-cors" },
+    "other URL (?v=2)": { url: "/fonts/brand.woff2?v=2", as: "font", mode: "cors, no cookies" },
+    'as="style"': { url: "/fonts/brand.woff2", as: "style", mode: "cors, no cookies" },
+    "with crossorigin": { url: "/fonts/brand.woff2", as: "font", mode: "cors, no cookies" },
+};
+for (const [name, p] of Object.entries(preloads)) {
+    const different = Object.keys(fromCss).filter((k) => p[k] !== fromCss[k]);
+    console.log(`${name}:`, different.length ? `2 requests, different: ${different.join(", ")}` : "1 request");
+}
+// without crossorigin: 2 requests, different: mode
+// other URL (?v=2): 2 requests, different: url
+// as="style": 2 requests, different: as
+// with crossorigin: 1 request
+// If the font has a long max-age, the second request may be answered by the HTTP cache. It is still a mistake.
+```
 
 <a id="11-js-cost"></a>
 
@@ -1674,6 +1942,49 @@ console.log("first load:", first, "KB instead of", parts.reduce((s, p) => s + p.
 
 > **Interactive animation:** `q-what-to-split`
 
+3. After each release a few visitors see "Failed to fetch dynamically imported module"
+
+```text
+09:00  a visitor opens the page. It knows the file editor.a1.js, which is loaded on click.
+10:00  release: the build creates editor.b2.js, and the old files are deleted from the server.
+10:30  the same tab: click on "edit"
+```
+
+#### 1. A Tab Can Be Older Than the Release **Keep old files, reload once**
+
+Code splitting has a price that nobody sees during development: the page asks for some files much later. In the meantime the server may have moved on. Two measures belong together: the old files stay for some days, and the page can handle a missing one.
+
+```javascript
+// Approach: simulate the release while a tab is open.
+const server = new Set();
+function release(file, { keepOld }) { if (!keepOld) server.clear(); server.add(file); }
+
+async function openEditor(file, alreadyReloaded = false) {
+    try {
+        if (!server.has(file)) throw new Error("404");         // stands for: await import(file)
+        return "editor opens";
+    } catch {
+        return alreadyReloaded ? "show a message, do not reload again" : "reload the page once";
+    }
+}
+for (const keepOld of [false, true]) {
+    server.clear();
+    release("editor.a1.js", { keepOld });                       // the tab is opened now and remembers a1
+    release("editor.b2.js", { keepOld });
+    console.log(`old files ${keepOld ? "kept" : "deleted"}:`, await openEditor("editor.a1.js"));
+}
+// old files deleted: reload the page once
+// old files kept: editor opens
+server.delete("editor.a1.js");
+console.log("still missing after the reload:", await openEditor("editor.a1.js", true));
+// still missing after the reload: show a message, do not reload again
+```
+
+- **In practice:** Vite sends the event `vite:preloadError` for this case. Remember in `sessionStorage` that you have already reloaded, otherwise the page may reload for ever.
+- **Also check the HTML:** if it is cached for a long time, even new visitors get the old file names ([topic 8](#8-http-caching)).
+
+> **Interactive animation:** `q-old-chunk`
+
 <a id="12-cdn-ttfb"></a>
 
 ## 12. Time to First Byte & CDNs
@@ -1696,6 +2007,8 @@ A **CDN** (Content Delivery Network) is a group of servers in many cities. The v
 1. **Cache hit:** the edge has a copy and answers immediately.
 2. **Cache miss:** the edge asks your server (the **origin**), passes the answer on and keeps a copy.
 3. **Even without a copy it helps:** the connection is opened with a server nearby, and the edge already has a warm connection to the origin.
+
+> **Diagram:** `cdn-distance` — Time to first byte in Sydney: without CDN 3 x 280 + 120 = 960 ms, with a miss 30 + 280 + 120 = 430 ms, with a hit 30 ms.
 
 ```text
 Example 1: Sydney visits a site in Frankfurt (RTT 280 ms, to the edge 10 ms)
@@ -1800,6 +2113,44 @@ Object.entries(parts)
 ```
 
 > **Interactive animation:** `q-ttfb-parts`
+
+3. You have a CDN, but every answer says `x-cache: MISS`. Find the reason in the headers
+
+```text
+A) start page     cache-control: public, max-age=0, s-maxage=60      set-cookie: session=...
+B) help page      cache-control: private, max-age=600
+C) category page  cache-control: public, s-maxage=60                 vary: cookie
+D) article        cache-control: public, max-age=0
+E) price list     cache-control: public, s-maxage=60
+```
+
+#### 1. Read the Headers Like the CDN Does **One reason per page**
+
+A shared cache is careful: it stores only what is clearly meant for everybody. So look for the word that makes it careful, and not for a mistake in the CDN.
+
+```javascript
+// Approach: the questions of a shared cache, in their order.
+const pages = {
+    A: { cc: "public, max-age=0, s-maxage=60", setCookie: true }, B: { cc: "private, max-age=600" },
+    C: { cc: "public, s-maxage=60", vary: "cookie" }, D: { cc: "public, max-age=0" }, E: { cc: "public, s-maxage=60" },
+};
+function why({ cc, setCookie, vary }) {
+    if (/private|no-store/.test(cc)) return "marked as personal";
+    if (setCookie) return "sets a cookie, most CDNs do not store that";
+    if (/cookie/.test(vary ?? "")) return "one copy per cookie, so each visitor has their own";
+    const seconds = Number(cc.match(/s-maxage=(\d+)/)?.[1] ?? cc.match(/max-age=(\d+)/)?.[1] ?? 0);
+    return seconds > 0 ? `is stored for ${seconds} s` : "lifetime 0";
+}
+for (const [id, page] of Object.entries(pages)) console.log(`${id}: ${why(page)}`);
+// A: sets a cookie, most CDNs do not store that
+// B: marked as personal
+// C: one copy per cookie, so each visitor has their own
+// D: lifetime 0
+// E: is stored for 60 s
+```
+
+- **Cure for A:** do not start a session for visitors who only read. Set the cookie at the first action that needs it.
+- **Never** repair A by removing the check at the CDN. Then all visitors would get the same session ([topic 20](#20-caching-depth)).
 
 <a id="unit-3"></a>
 
@@ -1958,6 +2309,38 @@ console.log("one task of 250:", tbt([250]), "| five of 50:", tbt([50, 50, 50, 50
 
 > **Interactive animation:** `q-tbt`
 
+3. How often should the loop pause? Three versions of the same work
+
+```text
+10 000 items, 0.02 ms each: 200 ms of work in total. During the loop the visitor taps.
+Measured in Chrome 159: 200 pauses with setTimeout(0) take 814 ms, 200 pauses with scheduler.yield() less than 1 ms.
+```
+
+#### 1. Add Up Work and Pauses **200 ms, 40 seconds, 212 ms**
+
+A pause is not free. After a few nested `setTimeout` calls the browser waits at least 4 ms each time. So a pause after every item is as wrong as no pause at all.
+
+```javascript
+// Approach: total time and longest block for each version.
+const items = 10000, msPerItem = 0.02, timerPause = 4;
+const versions = {
+    "no pause": { every: items },
+    "setTimeout after every item": { every: 1 },
+    "setTimeout after every 50 ms": { every: 50 / msPerItem },
+};
+for (const [name, { every }] of Object.entries(versions)) {
+    const pauses = Math.ceil(items / every) - 1;
+    const total = items * msPerItem + pauses * timerPause;
+    console.log(`${name}: ${Math.round(total)} ms in total, longest block ${every * msPerItem} ms`);
+}
+// no pause: 200 ms in total, longest block 200 ms
+// setTimeout after every item: 40196 ms in total, longest block 0.02 ms
+// setTimeout after every 50 ms: 212 ms in total, longest block 50 ms
+// Pause by time and not by number of items: the same code also fits a phone that is four times slower.
+```
+
+- **`scheduler.yield()`** has no such waiting time. There a pause after each small piece is fine too.
+
 <a id="14-layout-stability"></a>
 
 ## 14. Layout Stability: Stop the Jumping
@@ -1991,6 +2374,8 @@ Example 1: On a phone, a text block of 50% of the screen moves down by 20%
   |       |     | text  |
   +-------+     +-------+
 ```
+
+> **Diagram:** `shift-score` — Layout shift of a banner: touched area 700 / 800 = 0.875, distance 120 / 800 = 0.15 → 0.875 x 0.15 = 0.131, above the limit of 0.1.
 
 #### Reserve the Space
 
@@ -2103,6 +2488,39 @@ for (const e of events) console.log(e.id, counts(e) ? "counts" : "does not count
 
 > **Interactive animation:** `q-which-shifts`
 
+3. An ad slot gets ads of different heights. How much space do you reserve?
+
+```text
+Ads: 250 px in 60% of the visits, 90 px in 25%, 600 px in 10%, no ad in 5%
+Screen 800 px high. Below the slot 500 px of text are visible.
+```
+
+#### 1. Compare Jumps and Gaps **250 px, and no 600 px ads here**
+
+Reserving too little makes the page jump, reserving too much leaves an empty area. Calculate both for each choice. Then ask whether a rare format is worth its price.
+
+```javascript
+// Approach: shift score and empty space, weighted with the share of visits.
+const ads = [[250, 0.6], [90, 0.25], [600, 0.1], [0, 0.05]];
+const screen = 800, textBelow = 500;
+for (const reserved of [0, 250, 600]) {
+    let jumps = 0, worst = 0, gap = 0;
+    for (const [height, share] of ads) {
+        const moved = Math.max(0, height - reserved);
+        if (moved) jumps += share;
+        worst = Math.max(worst, (Math.min(screen, textBelow + moved) / screen) * (moved / screen));
+        gap += share * Math.max(0, reserved - height);
+    }
+    console.log(`reserve ${reserved}: ${Math.round(jumps * 100)}% jump, worst score ${worst.toFixed(2)}, average gap ${Math.round(gap)} px`);
+}
+// reserve 0: 95% jump, worst score 0.75, average gap 0 px
+// reserve 250: 10% jump, worst score 0.44, average gap 53 px
+// reserve 600: 0% jump, worst score 0.00, average gap 368 px
+```
+
+- **Decision:** reserve 250 px and do not allow the 600 px format in this place. Put it at the side or at the end of the article, where nothing stands below it.
+- **If no ad comes,** leave the space empty. Closing it again would be a second jump.
+
 <a id="15-smooth-motion"></a>
 
 ## 15. Smooth Scrolling & Animation
@@ -2168,6 +2586,36 @@ const observer = new IntersectionObserver((entries) => {
 }, { rootMargin: "300px" }); // 300 px before it is visible
 observer.observe(document.querySelector("#end-of-list"));
 ```
+
+#### Movement That Follows the Scrolling
+
+A progress bar at the top or an image that fades in while it enters the screen: this used to need a scroll handler. With a **scroll-driven animation** CSS does it alone. The animation does not run with the time but with the scroll position.
+
+```css
+/* A reading progress bar without JavaScript */
+.progress {
+    position: fixed; inset: 0 0 auto 0; height: 4px;
+    background: currentColor;
+    transform-origin: left;
+    animation: grow linear both;
+    animation-timeline: scroll();      /* the scroll position of the page is the clock */
+}
+@keyframes grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+/* Cards fade in while they enter the screen */
+@media (prefers-reduced-motion: no-preference) {
+    .card {
+        animation: appear linear both;
+        animation-timeline: view();    /* the position of the element in the window is the clock */
+        animation-range: entry 0% entry 60%;
+    }
+}
+@keyframes appear { from { opacity: 0; transform: translateY(20px); } }
+```
+
+1. **It stays smooth when the main thread is busy,** because only `transform` and `opacity` change.
+2. **Support:** Chrome (115), Safari (26) and Firefox (159, October 2026). Older browsers show the page without the animation, so never hide content that only the animation makes visible.
+3. **Write `animation-timeline` after `animation`,** because the short form resets it.
 
 - **Strength — Smooth movement feels like quality.** People notice stutter at once, even if they cannot name it.
 - **Weakness — Layers cost memory.** `will-change: transform` on hundreds of elements makes a phone slower, not faster.
@@ -2310,6 +2758,93 @@ You can now:
 >
 > Take one page that you know well and do the "first hour" today. You will learn more from it than from reading the list twice.
 
+### Questions
+
+1. Read this report. In which order do you work?
+
+```text
+Product page, phones, p75:   TTFB 0.3 s   FCP 2.4 s   LCP 5.1 s   INP 170 ms   CLS 0.02
+In the head: 2 scripts without defer. The photo (900 KB) is inserted by JavaScript.
+```
+
+#### 1. Cut the Time Line at the Metrics **Two waits, 2.1 s and 2.7 s**
+
+Put TTFB, FCP and LCP on one line and look at the distances. Each distance has its own list of suspects. INP and CLS are good, so leave them alone.
+
+```javascript
+// Approach: distances between the metrics, then the matching suspects.
+const page = { TTFB: 300, FCP: 2400, LCP: 5100 };
+const parts = [
+    ["server and connection", page.TTFB, "nothing to do"],
+    ["first byte to first paint", page.FCP - page.TTFB, "defer the two scripts (topic 6)"],
+    ["first paint to main content", page.LCP - page.FCP, "photo into the HTML, right size, AVIF (topics 3 and 9)"],
+];
+for (const [name, ms, cure] of parts) console.log(`${name}: ${ms} ms -> ${cure}`);
+// server and connection: 300 ms -> nothing to do
+// first byte to first paint: 2100 ms -> defer the two scripts (topic 6)
+// first paint to main content: 2700 ms -> photo into the HTML, right size, AVIF (topics 3 and 9)
+// Both are worth it. Start with defer: it takes ten minutes, and the LCP profits from it too.
+```
+
+2. How many KB may arrive before the main image is visible?
+
+```text
+Goal: LCP 2.5 s for a new visitor on slow 4G (0.2 KB per ms, RTT 150 ms), server work 200 ms.
+```
+
+#### 1. Subtract the Waiting, Then Convert to KB **310 KB for everything before the LCP**
+
+The bandwidth is only used while something is loading. So first subtract all the round trips and the server work. The rest of the time multiplied by the bandwidth is your budget, and everything that comes before the LCP shares it.
+
+```javascript
+// Approach: time that is left x KB per ms, then divide the budget.
+const goal = 2500, rtt = 150, server = 200, kbPerMs = 0.2;
+const waiting = 4 * rtt + server;          // DNS, TCP, TLS, request
+const oneMoreTrip = rtt;                    // the browser finds CSS and photo in the HTML and asks for them
+const budget = (goal - waiting - oneMoreTrip) * kbPerMs;
+console.log("before the LCP:", budget, "KB");  // before the LCP: 310 KB
+
+const plan = { html: 20, css: 15, font: 25, photo: 120 };
+const used = Object.values(plan).reduce((a, b) => a + b);
+console.log("planned:", used, "KB, reserve:", budget - used, "KB");  // planned: 180 KB, reserve: 130 KB
+// The reserve is not for more JavaScript. It is for slow start (topic 17) and for visitors with a worse line.
+```
+
+3. Right or wrong? Eight sentences that you will hear at work
+
+```text
+1. "The page loads in 1.2 s on my laptop, so it is fast."       5. "We compress everything, also the photos."
+2. "no-cache means that nothing is stored."                     6. "Put async on all scripts, then it is safe."
+3. "All images get loading=lazy."                               7. "The average load time is fine."
+4. "The CDN is only for images."                                8. "An animation of left is fine, it is only 10 px."
+```
+
+#### 1. Name the Topic Behind Each Sentence **All eight are wrong**
+
+Answer aloud before you open the code. A good answer has two parts: why the sentence is wrong, and what you would do instead.
+
+```javascript
+// Approach: one word per sentence is enough to remember the correction.
+const better = ["p75 in the field", "no-store", "not the LCP image", "HTML too", "only text", "defer", "percentiles", "transform"];
+better.forEach((words, i) => console.log(`${i + 1}. ${words}`));
+// 1. p75 in the field
+// 2. no-store
+// 3. not the LCP image
+// 4. HTML too
+// 5. only text
+// 6. defer
+// 7. percentiles
+// 8. transform
+```
+- **1:** a fast device with a full cache says nothing about visitors. Look at p75 in the field ([topic 5](#5-lab-field)).
+- **2:** it means "ask before you use it". The word for not storing is `no-store` ([topic 8](#8-http-caching)).
+- **3:** not the main image. It would start later and make the LCP worse ([topic 9](#9-images)).
+- **4:** HTML profits most, because everything else waits for it ([topic 12](#12-cdn-ttfb)).
+- **5:** photos are already compressed. It costs processor time and saves nothing ([topic 7](#7-compression)).
+- **6:** `async` has no order. Scripts that need each other need `defer` ([topic 6](#6-critical-path)).
+- **7:** an average hides the slow group. Ask for a percentile ([topic 1](#1-why-speed)).
+- **8:** the distance does not matter. `left` needs a layout in every frame, `transform` does not ([topic 15](#15-smooth-motion)).
+
 <a id="advanced"></a>
 
 ## Advanced
@@ -2341,7 +2876,7 @@ A connection is slow at the beginning. The server does not know how much the lin
 2. **So a small file needs one round trip and a large one needs several,** even on a line with a high bandwidth.
 3. **Latency, not bandwidth, limits most web pages.** Files are small, and most connections never reach full speed.
 4. **A lost packet makes the window smaller.** Mobile networks lose packets more often.
-5. **A reused connection is already warm.** It needs no handshake and has a large window.
+5. **A reused connection is already warm.** It needs no handshake and has a large window. After a longer pause many servers make the window small again.
 
 #### What a New Connection Costs
 
@@ -2351,10 +2886,18 @@ Example 1: Round trips before the request can be sent
   TCP + TLS 1.2     TCP 1 + TLS 2     = 3
   TCP + TLS 1.3     TCP 1 + TLS 1     = 2
   QUIC (HTTP/3)     both together 1   = 1
-  TLS 1.3 or QUIC, second visit       = request can travel with the handshake (0-RTT)
+  second visit, QUIC with 0-RTT       = 0   the request travels with the first packet
+  second visit, TLS 1.3 with 0-RTT    = 1   TCP still needs its round trip
 ```
 
 **0-RTT** has a price: an attacker could send the same request again. Servers should allow it only for requests that change nothing.
+
+#### Fewer Round Trips Before the First Byte
+
+1. **Tell the browser about HTTP/3 in the DNS.** A DNS record of the type `HTTPS` says "this site speaks HTTP/3". Then even the first visit can start with QUIC. Without it the browser learns this only from the `alt-svc` header of the first answer, so the first visit still uses TCP.
+2. **Avoid the way over `http://`.** The same DNS record, or the **HSTS preload list** of the browsers, removes this redirect on the first visit too.
+3. **Keep the certificate chain short.** Before a QUIC server knows the visitor, it may send only three times as many bytes as it has received. A long chain does not fit, and the handshake needs one more round trip.
+4. **Do not close connections too early.** An idle time of about a minute on the server lets the next click use the open connection.
 
 #### Slow Start in Numbers
 
@@ -2376,6 +2919,8 @@ for (const kb of [14, 15, 40, 100, 500]) console.log(`${kb} KB: ${roundTrips(kb)
 // 100 KB: 4 round trips
 // 500 KB: 6 round trips
 ```
+
+> **Diagram:** `slow-start` — Slow start: 14 → 28 → 56 → 112 KB per round trip, in total 14, 42, 98, 210 KB. HTML of 13 KB needs 1 trip, 16 KB already 2.
 
 > **Analogy** 🎬
 >
@@ -2505,14 +3050,20 @@ Example 1: One lost packet (x), three files A, B, C
   HTTP/3 (QUIC)   A1 B1 C1 [x A2] B2 C2 ...    B2 and C2 are used at once, only A waits
 ```
 
+> **Diagram:** `lost-packet-lanes` — One lost packet: over TCP the files A, B and C all wait 150 ms; over QUIC only A waits, B and C are complete after 50 ms.
+
 #### Priorities
 
 If everything can travel at once, somebody has to say what comes first. The browser gives each request a priority, and the server should respect it.
 
-1. **Highest:** HTML, CSS, fonts that are already in use.
-2. **High:** scripts in the head, images in the visible area once the layout is known.
-3. **Low:** images in general, `async` and `defer` scripts, `prefetch`.
-4. **You can correct it** with `fetchpriority="high"` or `"low"` ([topic 19](#19-resource-hints)).
+1. **Highest:** HTML, CSS in the head, fonts that the visible text needs.
+2. **High:** scripts in the head without `async` or `defer`, module scripts, `fetch()`, preloaded fonts, and images in the visible area once the layout is known.
+3. **Medium:** the first five larger images of the page, before the layout is known.
+4. **Low:** all other images, preloaded images, `async` and `defer` scripts.
+5. **Lowest:** `prefetch`, and CSS for another medium such as `media="print"`.
+6. **You can correct it** with `fetchpriority="high"` or `"low"` ([topic 19](#19-resource-hints)).
+
+This is the list of Chrome (checked with version 159). Other browsers have similar ones, but not the same. Note the third group: an image that is late in the HTML gets no help, and `type="module"` is *not* low like `defer`.
 
 > **Analogy** 🎬
 >
@@ -2543,7 +3094,7 @@ console.log(`next time try ${protocol} on UDP port ${port}, remember it for ${se
 
 > **Warning**
 >
-> Forget HTTP/2 Server Push. Chrome removed it in 2022, because servers often pushed files that the browser already had. Use `preload` or Early Hints instead.
+> Forget HTTP/2 Server Push. Chrome removed it in 2022 and Firefox in 2024, because servers often pushed files that the browser already had. Use `preload` or Early Hints instead.
 
 > **Interview**
 >
@@ -2632,6 +3183,33 @@ console.log("hero High:", heroDone([{ name: "hero", kb: 200, priority: "High" },
 
 > **Interactive animation:** `q-hero-priority`
 
+4. HTTP/3 is switched on, but 40% of the requests still use HTTP/2. Is something broken?
+
+```text
+Server: answers over HTTP/2 and HTTP/3, header alt-svc: h3=":443"; ma=86400.  No HTTPS record in the DNS.
+Visits: A) new visitor   B) the same visitor, one hour later   C) back after a week
+        D) office network that blocks UDP
+```
+
+#### 1. Ask How the Browser Can Know It **The first visit cannot know**
+
+The browser does not guess. It needs a hint before it opens the connection, and it must be able to use UDP. Check for each visit whether both are true.
+
+```javascript
+// Approach: known in time, and UDP allowed?
+const maxAge = 24; // hours, from ma=86400
+const version = ({ lastVisitHoursAgo = Infinity, dnsRecord = false, udp = true }) =>
+    udp && (dnsRecord || lastVisitHoursAgo <= maxAge) ? "h3" : "h2";
+const visits = { A: {}, B: { lastVisitHoursAgo: 1 }, C: { lastVisitHoursAgo: 24 * 7 }, D: { lastVisitHoursAgo: 1, udp: false } };
+for (const dnsRecord of [false, true]) {
+    const result = Object.entries(visits).map(([id, v]) => `${id} ${version({ ...v, dnsRecord })}`);
+    console.log(dnsRecord ? "with the DNS record:   " : "without the DNS record:", result.join(", "));
+}
+// without the DNS record: A h2, B h3, C h2, D h2
+// with the DNS record:    A h3, B h3, C h3, D h2
+// Nothing is broken. D will always stay on HTTP/2, and that is fine: the browser falls back on its own.
+```
+
 <a id="19-resource-hints"></a>
 
 ## 19. Resource Hints, fetchpriority & Early Hints
@@ -2647,13 +3225,14 @@ The browser decides well, but it can only decide about files it knows. Hints tel
 
 1. **`dns-prefetch`** looks up the address. Cheap, small effect.
 2. **`preconnect`** does DNS, TCP and TLS. Use it for the two or three foreign domains that you need immediately.
-3. **`preload`** loads a file of *this* page at once, with high priority. For files that the browser would find late: fonts in the CSS, a background image, a file requested by a script.
+3. **`preload`** loads a file of *this* page at once, with the normal priority of its type: high for a font, low for an image. For files that the browser would find late: fonts in the CSS, a background image, a file requested by a script.
 4. **`modulepreload`** is the same for JavaScript modules, and it also reads the code already.
 5. **`prefetch`** loads something for the *next* page, with the lowest priority.
 6. **`fetchpriority`** does not load earlier, it only changes the place in the queue.
 
 ```html
-<link rel="preconnect" href="https://images.example" crossorigin>
+<link rel="preconnect" href="https://images.example">             <!-- for <img> -->
+<link rel="preconnect" href="https://api.example" crossorigin>     <!-- for fetch() without cookies, and for fonts -->
 <link rel="preload" href="/fonts/brand.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" as="image" href="hero-800.avif" fetchpriority="high"
       imagesrcset="hero-400.avif 400w, hero-800.avif 800w" imagesizes="100vw">
@@ -2676,6 +3255,12 @@ Example 1: Two answers to one request
   HTTP/2 200                                          after 500 ms, page is ready
   content-type: text/html
 ```
+
+1. **It needs HTTP/2 or HTTP/3,** and it works only for the page itself, not for files that belong to it.
+2. **Support is not equal.** Chrome, Edge and Firefox accept `preload` and `preconnect` in a 103 answer. Safari accepts only `preconnect`.
+3. **Your CDN can often do it for you:** it remembers the `Link` headers of the last answer and sends them early the next time.
+
+> **Diagram:** `early-hints-lanes` — 103 Early Hints: without them 500 ms HTML + 200 ms CSS + 50 ms paint = 750 ms; with a hint after 30 ms the CSS loads during the work → 550 ms.
 
 > **Analogy** 🎬
 >
@@ -2801,6 +3386,36 @@ console.log("fast server saves", (fast + css) - Math.max(fast, 30 + css), "ms");
 
 > **Interactive animation:** `q-early-hints`
 
+4. Two `preconnect` lines, and the hero image is not one millisecond faster
+
+```text
+<link rel=preconnect href=https://images.example crossorigin>     the hero is a normal <img> from images.example
+<link rel=preconnect href=https://api.example crossorigin>        the first fetch() to api.example comes after 14 s
+Network panel: the image shows "Initial connection 180 ms" again.
+```
+
+#### 1. Same Address, Other Drawer **The connection must fit and must still be open**
+
+The browser keeps two kinds of connections to each domain: one for requests with cookies (normal images, scripts, styles) and one for anonymous requests (fonts, `fetch()` without cookies, everything with `crossorigin`). A preconnect for the wrong kind helps nobody. And an unused connection is closed again after a short time, in Chrome after about 10 seconds.
+
+```javascript
+// Approach: compare the prepared connection with the one that is needed.
+const cases = [
+    { name: "hero image", hint: { anonymous: true }, need: { anonymous: false, after: 0.2 } },
+    { name: "API call", hint: { anonymous: true }, need: { anonymous: true, after: 14 } },
+    { name: "font", hint: { anonymous: true }, need: { anonymous: true, after: 0.4 } },
+];
+for (const { name, hint, need } of cases) {
+    const reason = hint.anonymous !== need.anonymous ? "wrong kind: remove crossorigin" : need.after > 10 ? "closed again: connect later" : "helps";
+    console.log(`${name}: ${reason}`);
+}
+// hero image: wrong kind: remove crossorigin
+// API call: closed again: connect later
+// font: helps
+```
+
+- **Tip:** look at the *Timing* tab of the request. If the preconnect worked, "Initial connection" and "SSL" are missing there.
+
 <a id="20-caching-depth"></a>
 
 ## 20. Caching in Depth: Layers, Keys & Stampedes
@@ -2817,6 +3432,8 @@ A request passes several caches before it reaches your database: memory of the p
 1. **Key:** normally the URL. The header `Vary` adds request headers to it.
 2. **Lifetime:** `max-age` for browsers, `s-maxage` for shared caches.
 3. **Deleting:** you can purge a CDN, but never the browsers of your visitors.
+
+> **Diagram:** `cache-layers` — Cache layers: 1000 requests → edge (90% hits) → 100 → shield (90% hits) → 10 → origin. For each layer: key, lifetime, and who can delete the copy.
 
 #### Never Let the Visitor Wait for a Refresh
 
@@ -2860,6 +3477,32 @@ console.log(cacheKey("https://shop.example/shoes?page=2&sort=price&fbclid=abc123
 > The key is the shelf mark. If two different books get the same mark, you hand out the wrong one. If each copy of one book gets its own mark, the shelf overflows and you never find a copy that is already there.
 
 > **Interactive animation:** `wp-swr`
+
+#### Tell the Browser Too: No-Vary-Search
+
+You can clean the key at your own CDN, but the browser also uses the complete URL as its key. A page that was prefetched as `/shoes` is not found when the link says `/shoes?utm_source=mail`. The header **`No-Vary-Search`** says which parameters do not change the content.
+
+```javascript
+// No-Vary-Search: key-order, params=("utm_source" "fbclid")
+// How a browser compares two URLs with this rule.
+function samePage(a, b, { ignore = [], keyOrder = false }) {
+    const key = (url) => {
+        const u = new URL(url, "https://shop.example");
+        const kept = [...u.searchParams].filter(([name]) => !ignore.includes(name));
+        if (keyOrder) kept.sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0));
+        return u.pathname + "?" + new URLSearchParams(kept);
+    };
+    return key(a) === key(b);
+}
+const rule = { ignore: ["utm_source", "fbclid"], keyOrder: true };
+console.log(samePage("/shoes", "/shoes?utm_source=mail", rule));  // true
+console.log(samePage("/shoes?page=2&sort=price", "/shoes?sort=price&page=2", rule));  // true
+console.log(samePage("/shoes", "/shoes?page=2", rule));  // false
+```
+
+1. **Where it works:** Firefox from version 154. Chrome uses it for prefetch and prerender since version 127, and for the normal HTTP cache since 141. Safari ignores it.
+2. **Your JavaScript still sees the real URL,** so statistics can read `utm_source` as before.
+3. **Never list a parameter that changes the page.** The visitor would see the wrong content, and you would not notice it in a test with an empty cache.
 
 #### When to Use It & How to Approach Problems with It
 
@@ -2998,6 +3641,40 @@ console.log("after: ", hitRate(requests.map(clean)));  // after:  1 keys, 83% hi
 
 > **Interactive animation:** `q-cache-keys`
 
+4. Every hour the database has a short, sharp peak. The cache is the reason
+
+```text
+A job fills the cache at 12:00 with 10 000 products. Every entry lives for 3600 seconds.
+At 13:00:00 all of them end in the same second.
+```
+
+#### 1. Give Every Entry Its Own End **10 000 in one second become 29**
+
+The stampede from question 1 was about one popular key. Here each key is loaded only once, but all at the same time. Add a little chance to the lifetime (**jitter**), and the peak becomes a flat line.
+
+```javascript
+// Approach: count how many entries end in the same second.
+let seed = 3; // fixed start value, so that everybody gets the same result
+const random = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+const busiestSecond = (lifetime) => {
+    const perSecond = new Map();
+    for (let i = 0; i < 10000; i++) {
+        const end = Math.floor(lifetime());
+        perSecond.set(end, (perSecond.get(end) ?? 0) + 1);
+    }
+    return Math.max(...perSecond.values());
+};
+console.log("fixed 3600 s:  ", busiestSecond(() => 3600), "loads in the worst second");
+// fixed 3600 s:   10000 loads in the worst second
+console.log("3240 to 3960 s:", busiestSecond(() => 3600 * (0.9 + random() * 0.2)), "loads in the worst second");
+// 3240 to 3960 s: 29 loads in the worst second
+// On average there are 10 000 / 720 = 14 per second now. Trade-off: some entries live 10% longer than planned.
+```
+
+- **Also possible:** `stale-while-revalidate`. Then an entry is only refreshed when somebody asks for it, and nobody waits.
+
+> **Interactive animation:** `q-ttl-jitter`
+
 <a id="21-compression-depth"></a>
 
 ## 21. Brotli, Zstandard & Shared Dictionaries
@@ -3050,6 +3727,8 @@ Example 1: The headers of a delta update
 ```
 
 Chrome and Edge (from 130) and Firefox (from 161) support this. Other browsers simply get the normal file.
+
+> **Diagram:** `dictionary-delta` — Shared dictionary: v2 differs from v1 in one line. Compressed alone 8737 bytes, with v1 as the dictionary 212 bytes.
 
 > **Analogy** 🎬
 >
@@ -3170,7 +3849,7 @@ console.log("content sent after flush:", bytes > 10);  // content sent after flu
 A **Service Worker** is a script that runs in the browser, but outside of your page. Every request of your pages passes through it, and it may answer from a cache, ask the network or do both. The HTTP cache follows headers, a Service Worker follows *your code*.
 
 1. **Life cycle:** `install` (fill the cache), `activate` (clean up), `fetch` (answer requests).
-2. **It works only from the second page view on,** because the first page has already been loaded without it.
+2. **It works only from the second page view on,** because the first page has already been loaded without it. With `clients.claim()` it takes over the open page too, but the files of that page are loaded by then.
 3. **A new version waits** until all tabs with the old version are closed, unless you call `skipWaiting()`.
 4. **It needs HTTPS** and has no access to the page itself.
 
@@ -3223,6 +3902,22 @@ self.addEventListener("fetch", (event) => {
 > Without one, you walk to the archive yourself every time. A good receptionist has the frequent forms at the desk and gives them to you at once. A bad one hands out last year's forms for ever, because nobody told them about the new ones.
 
 > **Interactive animation:** `wp-sw-strategies`
+
+#### Requests That Do Not Need the Worker
+
+A sleeping worker has to be started for *every* request, even if it then does nothing but ask the network. With **static routes** you tell the browser once, during the installation, which requests may go around the worker.
+
+```javascript
+// sw.js, next to the listeners above
+self.addEventListener("install", (event) => {
+    event.addRoutes?.([
+        { condition: { urlPattern: "/api/*" }, source: "network" },    // the worker is not even started
+        { condition: { urlPattern: "/assets/*" }, source: "cache" },   // straight from the cache, network if it is missing
+    ]);
+});
+```
+
+Chrome and Edge (from 123) and Safari (from 27) support this. Because of `?.` other browsers simply go on with the `fetch` listener.
 
 #### When to Use It & How to Approach Problems with It
 
@@ -3368,22 +4063,32 @@ You describe in JSON which links the browser may prepare. **Prefetch** loads the
 ```
 
 1. **`conservative`:** starts when the visitor presses the button. Hardly any waste, small gain.
-2. **`moderate`:** on a computer, starts after the pointer has rested on the link for 200 ms. A good default.
-3. **`eager` and `immediate`:** earlier and earlier, with more pages that nobody opens.
-4. **Support:** Chrome and Edge do both. Safari from 27.3 does prefetch. Others ignore the block, so it is safe to use.
+2. **`moderate`:** on a computer, starts after the pointer has rested on the link for 200 ms. A phone has no pointer, so there Chrome looks at the links that are visible after scrolling has stopped. A good default.
+3. **`eager`:** the same idea with much less patience, 10 ms on a computer.
+4. **`immediate`:** all matching links at once, with many pages that nobody opens.
+5. **Support:** Chrome and Edge do both. Safari from 27.3 does prefetch. Firefox is still working on it. Browsers without support ignore the block, so it is safe to use.
+
+Chrome also has limits, so that one page cannot prepare the whole site: at most 50 prefetches and 10 prerenders for `immediate`, and 2 prerenders at a time for the other three. When a third one starts, the oldest is thrown away.
 
 #### The Back/Forward Cache
 
-When you leave a page, the browser can freeze it completely, with its JavaScript memory, and keep it. The back button then shows it immediately. You do not have to do anything, except not to prevent it.
+When you leave a page, the browser can freeze it completely, with its JavaScript memory, and keep it for some minutes. The back button then shows it immediately. You do not have to do anything, except not to prevent it.
 
-1. **`unload` handlers** prevent it in many browsers. Use `pagehide` instead.
-2. **`Cache-Control: no-store`** on the HTML often prevents it.
-3. **Open connections** such as WebSockets can prevent it. Close them in `pagehide` and open them again in `pageshow`.
-4. **The Application panel** in DevTools has a "Back/forward cache" test that names the reason.
+The list of things that prevent it became much shorter in 2025 and 2026, so old articles are out of date here.
+
+1. **`unload` handlers.** Chrome does not run them any more (all visitors since version 155, October 2026). So they no longer cost you the bfcache there, but the code inside is dead. Firefox on a computer still throws such a page away. Use `pagehide` instead.
+2. **`Cache-Control: no-store`** on the HTML. Chrome keeps such pages since 2025, but for a shorter time, and it throws them away when the cookies change, for example after a logout. Other browsers may still refuse.
+3. **Open WebSockets.** Chrome (since 2026) and Safari close the connection and keep the page. Firefox still gives up the page. In every case the connection is gone when the visitor comes back, so open it again in `pageshow`.
+4. **`no-store` and a WebSocket together** still prevent it in Chrome.
+5. **The Application panel** in DevTools has a "Back/forward cache" test that names the reason.
+
+> **Diagram:** `bfcache-life` — bfcache: page A → `pagehide` → frozen with its memory → back button → page A after 0 ms with `persisted: true`. With a reason against it: a normal load with `persisted: false`.
 
 ```javascript
 addEventListener("pageshow", (event) => {
-    if (event.persisted) refreshCartNumber(); // the page comes from the bfcache and may be old
+    if (!event.persisted) return;  // a normal load
+    refreshCartNumber();           // the page comes from the bfcache and may be old
+    reconnectChat();               // the browser has closed the WebSocket
 });
 
 // Do not count a page that was only prerendered.
@@ -3419,7 +4124,7 @@ else startAnalytics();
 
 ```text
 Of 100 visitors who rest on a product link, 55 click it. A page costs 900 KB and 1.6 s.
-With "immediate", 40 links per list page would be prepared, and 1.2 of them are opened.
+With "immediate" Chrome prepares the first 10 links of the list (its limit), and on average 0.3 of them are opened.
 ```
 
 #### 1. Hit Rate Against Extra Data **moderate wins**
@@ -3434,7 +4139,7 @@ function judge(name, prepared, opened) {
     console.log(`${name}: ${Math.round((opened / prepared) * 100)}% hits, ${(wasted / opened).toFixed(1)} MB wasted per instant page`);
 }
 judge("moderate ", 100, 55);
-judge("immediate", 40, 1.2);
+judge("immediate", 10, 0.3);
 // moderate : 55% hits, 0.7 MB wasted per instant page
 // immediate: 3% hits, 29.1 MB wasted per instant page
 ```
@@ -3447,29 +4152,43 @@ judge("immediate", 40, 1.2);
 window.addEventListener("unload", sendStats)
 HTML answer: Cache-Control: no-store
 A WebSocket for the chat is open.
+It happens in all browsers, but not everywhere for the same reason.
 ```
 
 #### 1. Remove the Blockers One by One **Three reasons, three cures**
 
-The browser keeps the page only if *no* reason speaks against it. So removing two of three changes nothing. DevTools and the `notRestoredReasons` property in Chrome give you the list.
+The browser keeps the page only if *no* reason speaks against it. So removing two of three may change nothing. The rules also differ from browser to browser, so write down one list for each. DevTools and the `notRestoredReasons` property in Chrome give you the real list.
 
 ```javascript
-// Approach: a list of reasons. The page is kept only if the list is empty.
-const reasons = (page) => [
-    page.unload && "unload handler -> use pagehide",
-    page.noStore && "no-store on HTML -> no-cache, if nothing secret is on the page",
-    page.socket && "open WebSocket -> close in pagehide, open again in pageshow",
-].filter(Boolean);
-
-let page = { unload: true, noStore: true, socket: true };
-console.log(reasons(page).join("\n"));
-// unload handler -> use pagehide
-// no-store on HTML -> no-cache, if nothing secret is on the page
-// open WebSocket -> close in pagehide, open again in pageshow
-page = { unload: false, noStore: false, socket: true };
-console.log("two fixed, kept?", reasons(page).length === 0);  // two fixed, kept? false
-page.socket = false;
-console.log("all fixed, kept?", reasons(page).length === 0);  // all fixed, kept? true
+// Approach: a list of reasons per browser (December 2026). The page is kept only if the list is empty.
+function reasons(browser, page) {
+    const list = [];
+    if (page.unload && browser === "Firefox") list.push("unload");
+    if (page.noStore && browser !== "Chrome") list.push("no-store");  // "may refuse": plan for the worse case
+    if (page.socket && browser === "Firefox") list.push("socket");
+    if (page.socket && page.noStore && browser === "Chrome") list.push("socket + no-store");
+    return list.join(", ") || "kept";
+}
+const show = (title, page) => {
+    console.log(title);
+    for (const b of ["Chrome", "Safari", "Firefox"]) console.log(`  ${b}: ${reasons(b, page)}`);
+};
+show("today", { unload: true, noStore: true, socket: true });
+// today
+//   Chrome: socket + no-store
+//   Safari: no-store
+//   Firefox: unload, no-store, socket
+show("no-cache instead of no-store, pagehide instead of unload", { socket: true });
+// no-cache instead of no-store, pagehide instead of unload
+//   Chrome: kept
+//   Safari: kept
+//   Firefox: socket
+show("the chat connects only when somebody opens it", {});
+// the chat connects only when somebody opens it
+//   Chrome: kept
+//   Safari: kept
+//   Firefox: kept
+// Trade-off: use no-cache only if nothing secret is on the page. Bank details stay on no-store.
 ```
 
 > **Interactive animation:** `q-bfcache-blockers`
@@ -3498,6 +4217,54 @@ console.log("after pageshow:   ", pageA.cart);  // after pageshow:    2
 ```
 
 > **Interactive animation:** `q-bfcache-cart`
+
+4. Which of these links may the browser prepare? Write the rule
+
+```text
+/products/42     /products/42?utm_source=mail     /logout     /cart/add?id=42
+/reports/2026 (needs 8 s of database work)        https://partner.example/
+```
+
+#### 1. First What Changes Something, Then What Costs Much **Three groups**
+
+A prepared page is a real request with the cookies of the visitor. So ask: would it be a problem if a robot opened this link a hundred times? If something changes, the link is forbidden, also for prefetch. If it is only expensive, prefetch late or not at all.
+
+```javascript
+// Approach: forbidden, expensive, free. The first match decides.
+const rules = [
+    [/^\/(logout|cart\/add)/, "never: it changes something"],
+    [/^\/reports\//, "only on press (conservative): expensive for the server"],
+    [/^https?:/, "not here: another website"],
+    [/^\//, "prerender, moderate"],
+];
+const links = ["/products/42", "/products/42?utm_source=mail", "/logout", "/cart/add?id=42", "/reports/2026", "https://partner.example/"];
+for (const link of links) console.log(`${link} -> ${rules.find(([pattern]) => pattern.test(link))[1]}`);
+// /products/42 -> prerender, moderate
+// /products/42?utm_source=mail -> prerender, moderate
+// /logout -> never: it changes something
+// /cart/add?id=42 -> never: it changes something
+// /reports/2026 -> only on press (conservative): expensive for the server
+// https://partner.example/ -> not here: another website
+```
+
+#### 2. Write It as Speculation Rules **Everything, minus the exceptions**
+
+The same decision in the language of the browser. `href_matches` compares only links of your own site here, so the partner needs no rule. The expensive reports get a rule of their own.
+
+```json
+{
+    "prerender": [{
+        "where": { "and": [
+            { "href_matches": "/*" },
+            { "not": { "href_matches": ["/logout", "/cart/add*", "/reports/*"] } }
+        ]},
+        "eagerness": "moderate"
+    }],
+    "prefetch": [{ "where": { "href_matches": "/reports/*" }, "eagerness": "conservative" }]
+}
+```
+
+- **Better than any rule:** links that change something should not be links. Use a form with `POST`, then no browser and no search robot can trigger them by accident.
 
 <a id="24-server-time"></a>
 
@@ -3682,10 +4449,42 @@ const service = (ms) => new Promise((resolve) => setTimeout(resolve, ms, "person
 
 console.log("normal day:", await withLimit(service(5), 100, "bestsellers"));  // normal day: personal tips
 console.log("bad day:   ", await withLimit(service(5000), 100, "bestsellers"));  // bad day:    bestsellers
+// Promise.race does not stop the slow call. With fetch, pass signal: AbortSignal.timeout(100), then the request ends too.
 // Trade-off: 100 ms is a decision, not a law. Use the p95 of the healthy service as a start.
 ```
 
 > **Interactive animation:** `q-time-limit`
+
+4. Each of your services is slow only once in 100 calls. Why is every fifth page slow?
+
+```text
+One page asks 20 services at the same time and waits for all of them.
+Each call: 99% take 20 ms, 1% take 1000 ms.
+```
+
+#### 1. Calculate the Chance That All Are Fast **0.99 to the power of 20**
+
+The page is only fast if *every* call is fast. With one call this happens in 99% of the cases, with 20 calls much less often. The rare case of a service becomes the normal case of the page. This is called **tail latency amplification**.
+
+```javascript
+// Approach: probability that at least one of n calls is slow.
+const slowPage = (calls, slowCall = 0.01) => 1 - (1 - slowCall) ** calls;
+for (const calls of [1, 5, 20, 100]) console.log(`${calls} calls: ${(slowPage(calls) * 100).toFixed(1)}% slow pages`);
+// 1 calls: 1.0% slow pages
+// 5 calls: 4.9% slow pages
+// 20 calls: 18.2% slow pages
+// 100 calls: 63.4% slow pages
+
+// Cure: if there is no answer after 40 ms, send a second request to another server and take the faster one.
+console.log("with a second try:", (slowPage(20, 0.01 * 0.01) * 100).toFixed(1) + "% slow pages");
+// with a second try: 0.2% slow pages
+// Trade-off: about 1% more calls. Do it only for reading, and only if the two servers are slow independently of each other.
+```
+
+- **Other cures, often better:** fewer services per page, a time limit with a plan B, streaming the slow parts later.
+- **For your monitoring:** look at p99 of each service, not at its median. The page lives in the tail.
+
+> **Interactive animation:** `q-tail-calls`
 
 <a id="unit-5"></a>
 
@@ -3724,6 +4523,8 @@ Example 1: Where does a change enter?
    color, background, shadow ---+          |
    transform, opacity ---------------------+     (style runs in every case)
 ```
+
+> **Diagram:** `pipeline-entry` — Rendering pipeline: style → layout → paint → composite. `width` enters at layout, `color` at paint, `transform` at composite.
 
 #### Layers
 
@@ -3876,7 +4677,7 @@ Draw the strong shadow once on a pseudo-element and leave it invisible. On hover
 The browser waits with the layout until the end of the task, and that is why many changes are cheap. But if your code *reads* a size after it has *written* something, the browser has to calculate at once, because it must give you the right answer. This is a **forced layout** (also: forced reflow). In a loop it happens again and again: **layout thrashing**.
 
 1. **Writing** makes the layout invalid ("dirty"): `style`, `classList`, `textContent`, `append`.
-2. **Reading** needs a valid layout: `offsetWidth`, `offsetTop`, `clientHeight`, `scrollTop`, `getBoundingClientRect()`, `getComputedStyle(...).width`, `innerText`, `focus()`.
+2. **Reading** needs a valid layout: `offsetWidth`, `offsetTop`, `clientHeight`, `scrollTop`, `window.scrollY`, `getBoundingClientRect()`, `getComputedStyle(...).width`, `innerText`, `focus()`.
 3. **Read after write = forced layout.** Read after read costs nothing. Write after write costs nothing.
 
 ```text
@@ -3885,6 +4686,8 @@ Example 1: W = write, R = read, L = forced layout
   thrashing     W R(L) W R(L) W R(L) W R(L)      4 layouts, more with each element
   batched       R R R R  W W W W  ...  L         1 layout, at the end of the task
 ```
+
+> **Diagram:** `read-write-order` — Four cards: reading and writing in one loop needs 4 layouts, reading everything first and then writing needs 1.
 
 #### Count the Layouts
 
@@ -4017,29 +4820,52 @@ console.log(log.join(" "));  // RA RB RC WA WB WC
 
 ```javascript
 window.addEventListener("scroll", () => {
-    header.classList.toggle("small", window.scrollY > 100);          // write
-    progress.style.width = `${(window.scrollY / (document.body.scrollHeight - innerHeight)) * 100}%`; // read, then write
+    header.classList.toggle("small", window.scrollY > 100);
+    progress.style.width = `${(window.scrollY / (document.body.scrollHeight - innerHeight)) * 100}%`;
 });
 ```
 
 #### 1. Sort the Lines into R and W **One forced layout per scroll event**
 
-Mark each line. The first one writes (a class), the second one reads (`scrollHeight`). So each event forces a layout, for a value that hardly ever changes. Read it once and update it only when the size changes.
+Mark every access, not every line. The first line reads `scrollY` and writes a class. The second line reads `scrollY` and `scrollHeight` and writes a width. So there is a write between two reads, and each event forces a layout.
+
+The usual advice is "keep `scrollHeight` in a variable". That is not enough here, because `scrollY` needs a valid layout too. Read everything first, then write.
 
 ```javascript
-// Approach: count forced layouts for 60 scroll events.
-const perEvent = { before: ["W", "R", "W"], after: ["W", "W"] };
+// Approach: count forced layouts for 60 scroll events. When an event starts, the layout is still valid.
+const perEvent = {
+    "as it is":            ["R scrollY", "W class", "R scrollY", "R scrollHeight", "W width"],
+    "scrollHeight cached": ["R scrollY", "W class", "R scrollY", "W width"],
+    "all reads first":     ["R scrollY", "R scrollHeight", "W class", "W width"],
+};
 const forced = (ops) => {
-    let dirty = true, n = 0; // the previous event has left a dirty layout
-    for (const op of ops) { if (op === "W") dirty = true; else if (dirty) { n++; dirty = false; } }
+    let dirty = false, n = 0;
+    for (const op of ops) { if (op[0] === "W") dirty = true; else if (dirty) { n++; dirty = false; } }
     return n;
 };
-console.log("before:", 60 * forced(perEvent.before), "forced layouts per second");
-// before: 60 forced layouts per second
-console.log("after: ", 60 * forced(perEvent.after), "(scrollHeight comes from a ResizeObserver)");
-// after:  0 (scrollHeight comes from a ResizeObserver)
-// Even better: a CSS scroll-driven animation (animation-timeline: scroll()) needs no JavaScript at all.
+for (const [name, ops] of Object.entries(perEvent)) console.log(`${name}: ${60 * forced(ops)} per second`);
+// as it is: 60 per second
+// scrollHeight cached: 60 per second
+// all reads first: 0 per second
 ```
+
+#### 2. The Repaired Handler **All reads, then all writes**
+
+Nothing disappears from the code. Only the order changes: the values go into variables at the beginning, and after the first write nobody asks for the layout any more.
+
+```javascript
+// Approach: two reads at the top, two writes below.
+window.addEventListener("scroll", () => {
+    const y = window.scrollY, end = document.body.scrollHeight - innerHeight; // only reading
+    header.classList.toggle("small", y > 100);                                // only writing
+    progress.style.width = `${(y / end) * 100}%`;
+}, { passive: true });
+// Even better: a CSS scroll-driven animation needs no JavaScript for the progress bar (topic 15).
+```
+
+- **Measured** in Chrome 159 on a page with 1500 paragraphs, 30 calls: 267 ms as it is, 245 ms with a cached `scrollHeight`, 4 ms with all reads first.
+
+> **Interactive animation:** `q-scroll-reads`
 
 <a id="27-containment"></a>
 
@@ -4090,6 +4916,8 @@ Example 1: 10 000 rows with 40 px, window 600 px, scrolled to 80 000 px
 ```
 
 The rows above and below the window (here 5) are called **overscan**. They prevent white gaps during fast scrolling.
+
+> **Diagram:** `virtual-window` — Virtual list: scrollTop 80 000 px → first row 1995, last row 2020 → 25 rows exist, moved down by 79 800 px in a box of 400 000 px.
 
 > **Analogy** 🎬
 >
@@ -4219,6 +5047,8 @@ Example 1: One turn of the loop
   [ task ] -> [ microtask ][ microtask ] ... -> ( rAF -> style -> layout -> paint ) -> [ next task ]
                  until the queue is empty            only when a frame is due
 ```
+
+> **Diagram:** `event-loop-turn` — Event loop: one task → all microtasks → rendering if a frame is due → next turn. A click can only enter between two turns.
 
 The invariant: **between two microtasks nothing else can happen.** No click, no paint. That is why `await Promise.resolve()` is not a pause.
 
@@ -4393,6 +5223,39 @@ console.log(order.join(" > "));  // answer the click > preview > statistics > lo
 
 > **Interactive animation:** `q-priority-queue`
 
+4. `setTimeout` or `scheduler.yield()`: who has its turn after the pause?
+
+```text
+A list is processed in three pieces with a pause after each one.
+Another script has already planned a timer before the work starts.
+```
+
+#### 1. Watch the Order in a Real Browser **Back of the queue or front of the queue**
+
+Both pauses let the browser react to a click. The difference is what happens to *your* work afterwards. Run this in the console of Chrome or Firefox.
+
+```javascript
+// Approach: write down who runs, once for each kind of pause.
+async function order(pause) {
+    const log = [];
+    const other = new Promise((resolve) => setTimeout(() => { log.push("other timer"); resolve(); }, 0));
+    const start = performance.now();
+    while (performance.now() - start < 5);            // the timer is due now
+    for (let i = 1; i <= 3; i++) { log.push(`piece ${i}`); await pause(); }
+    await other;
+    return log.join(" > ");
+}
+console.log(await order(() => new Promise((resolve) => setTimeout(resolve, 0))));
+// piece 1 > other timer > piece 2 > piece 3
+console.log(await order(() => scheduler.yield()));
+// piece 1 > piece 2 > piece 3 > other timer
+```
+
+- **With `setTimeout`** every pause is a chance for all scripts of the page to push in front of you. With many third-party timers your list may take seconds.
+- **With `scheduler.yield()`** your work goes on first, but a click still comes before it. For work that nobody waits for, this is too polite to yourself: use `scheduler.postTask(fn, { priority: "background" })`.
+
+> **Interactive animation:** `q-pause-order`
+
 <a id="29-v8"></a>
 
 ## 29. How V8 Runs Your Code
@@ -4453,6 +5316,23 @@ Example 1: How many shapes does one place in the code see?
 > If every parcel has the address at the top left, the worker sorts without looking for it. With three kinds of parcels they check three places. If each parcel is different, they have to turn every one of them around.
 
 > **Interactive animation:** `wp-v8-tiers`
+
+#### Help the Engine at the Start: Compile Hints
+
+Skimming a function first and reading it completely later is good for code that may never run. For functions that run directly at the start it means double work. If you know that a file contains only such functions, say so in the first line.
+
+```javascript
+//# allFunctionsCalledOnLoad
+// boot.js: everything in this file runs during the start.
+function readSettings() { return { theme: "dark", language: "en" }; }
+function drawFrame(settings) { return `frame, ${settings.theme}, ${settings.language}`; }
+console.log(drawFrame(readSettings()));  // frame, dark, en
+```
+
+1. **What it does:** V8 compiles all functions of the file at once, on another thread, while the file is still arriving.
+2. **Where:** Chrome and Edge from version 136. For all others it is only a comment.
+3. **Use it for one small file.** For a whole bundle it does the opposite: the engine compiles much code that nobody needs, and that costs time and memory.
+4. **The build tool must keep the comment** and put the start code into a file of its own.
 
 #### When to Use It & How to Approach Problems with It
 
@@ -4580,6 +5460,8 @@ Example 1: Who is still holding the object?
   5. observer or subscription           store -> callback -> component
 ```
 
+> **Diagram:** `leak-path` — Leak: `window` → listener → closed dialog → DOM tree. The app has forgotten the dialog, but the listener still holds it.
+
 #### Clean Up with One Signal
 
 ```javascript
@@ -4609,16 +5491,24 @@ console.log("calls:", calls);  // calls: 1
 
 > **Interactive animation:** `wp-reachable`
 
+#### Memory in the Field
+
+A leak that needs three hours is hardly ever found in a test. Two signals from real visits help.
+
+1. **`performance.measureUserAgentSpecificMemory()`** returns the memory of the page and its frames. It works only in Chrome and Edge, and only on pages with *cross-origin isolation* ([topic 31](#31-workers-wasm)). Ask once every few minutes and send the value together with the age of the page.
+2. **Your own counters:** number of DOM elements, size of your caches, number of open subscriptions. They work in every browser, and they already name the part that grows.
+3. **Look at the value by age of the page.** If p75 after three hours is much higher than after ten minutes, there is a leak.
+
 #### When to Use It & How to Approach Problems with It
 
 1. **The page gets slower the longer it is open?** Suspect a leak.
 2. **Three snapshots:** Memory panel, heap snapshot. Then do the action ten times (open and close a dialog), take a snapshot, do it ten more times, take a third one.
 3. **Compare 2 and 3** and look for numbers that fit your action: exactly 10 new objects of one kind.
-4. **Read the "Retainers"** from bottom to top. They name the hand that holds the string.
+4. **Read the "Retainers".** The first line is the direct holder. Open it further and further, until you see something from your own code. That is the hand that holds the string.
 5. **In the field:** sudden closing of tabs and growing INP during long visits are the signs.
 
 - **Strength — Most leaks have one line as their reason.** And one line as the cure.
-- **Weakness — Not every growth is a leak.** The engine cleans up when it wants to. Click on the bin symbol before you measure.
+- **Weakness — Not every growth is a leak.** The engine cleans up when it wants to. Click on "Collect garbage" before you measure.
 
 > **Warning**
 >
@@ -4730,6 +5620,43 @@ console.log("first particle:", positions[0], positions[1], "| memory:", position
 
 > **Interactive animation:** `q-gc-frames`
 
+4. Read three heap snapshots. Which class leaks?
+
+```text
+Between two snapshots the dialog was opened and closed ten times.
+Number of objects     snapshot 1   snapshot 2   snapshot 3
+Dialog                         0           10           20
+HTMLDivElement                40          240          440      (20 per dialog)
+Product                      500          500          500
+Promise                       12           90           15
+string                     81000        93000        94000
+```
+
+#### 1. Look for Your Own Number **Exactly +10, twice**
+
+Do not start with the largest number or with the largest memory. Many things grow a little by chance. But something that grows by exactly the number of your actions, two times in a row, is no chance.
+
+```javascript
+// Approach: growth per action, and it must be the same in both rounds.
+const rows = {
+    Dialog: [0, 10, 20], HTMLDivElement: [40, 240, 440], Product: [500, 500, 500], Promise: [12, 90, 15], string: [81000, 93000, 94000],
+};
+const actions = 10;
+for (const [name, [a, b, c]] of Object.entries(rows)) {
+    const first = (b - a) / actions, second = (c - b) / actions;
+    const verdict = first > 0 && first === second && Number.isInteger(first) ? `leaks ${first} per action` : "no pattern";
+    console.log(`${name}: ${verdict}`);
+}
+// Dialog: leaks 1 per action
+// HTMLDivElement: leaks 20 per action
+// Product: no pattern
+// Promise: no pattern
+// string: no pattern
+// Start with Dialog. The 200 div elements hang on the ten dialogs and disappear together with them.
+```
+
+- **Next step:** click on one `Dialog`, open its *Retainers* and follow them until you see your own code: probably a listener, a timer or a store.
+
 <a id="31-workers-wasm"></a>
 
 ## 31. Web Workers, OffscreenCanvas & WebAssembly
@@ -4774,13 +5701,33 @@ self.onmessage = ({ data: { pixels } }) => {
 };
 ```
 
+#### Shared Memory
+
+Copying costs time, and transferring takes the data away from the sender. The third way is memory that both sides see at the same time: a **`SharedArrayBuffer`**. It is meant for a few special cases such as Wasm with several threads, audio, or a progress number that changes very often.
+
+```javascript
+// One number that both threads can see. No message is necessary. (In the browser: new Worker(url).)
+import { Worker } from "node:worker_threads";
+const shared = new Int32Array(new SharedArrayBuffer(4));
+const worker = new Worker(`
+    const { workerData } = require("node:worker_threads");
+    for (let i = 0; i < 1000; i++) Atomics.add(workerData, 0, 1);   // counts the finished rows
+`, { eval: true, workerData: shared });
+await new Promise((resolve) => worker.on("exit", resolve));
+console.log("rows finished:", Atomics.load(shared, 0));  // rows finished: 1000
+```
+
+1. **`Atomics`** makes sure that two threads do not overwrite each other. A normal `shared[0]++` can lose counts.
+2. **The page must be isolated** from others with two headers: `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`. Check it with `crossOriginIsolated`.
+3. **The price:** with these headers foreign images, scripts and frames load only if they allow it. Try it on one page first.
+
 #### WebAssembly
 
 **WebAssembly** (Wasm) is a compact format for compiled code from languages such as Rust, C++ or Go. It is not "faster JavaScript" in general.
 
 1. **Good for** long calculations with numbers: images, video, audio, compression, encryption, physics, and existing C++ libraries.
 2. **Bad for** working with the DOM and with many small calls between JavaScript and Wasm.
-3. **Predictable:** there are no wrong bets of the engine and no garbage collection in the way.
+3. **Predictable:** there are no wrong bets of the engine, and with Rust or C++ no garbage collection either. (Languages with a garbage collector, such as Kotlin or Dart, can use the one of the browser. All current browsers support this as **WasmGC**.)
 
 > **Analogy** 🎬
 >
@@ -4938,6 +5885,8 @@ Example 1: A typical slow page, LCP = 3.8 s
   Goal: the two delays close to zero. While you wait, something should be loading.
 ```
 
+> **Diagram:** `lcp-before-after` — LCP before: TTFB 700 + load delay 1600 + load 500 + render delay 1000 = 3800 ms. After: 700 + 500 + 100 = 1300 ms.
+
 The percentages above are a guideline from Google, not a law. The important idea: the two **delays** are pure waste. In the field data of slow sites they are often larger than the download itself.
 
 #### Which Cure for Which Part?
@@ -5083,6 +6032,33 @@ console.log("no hiding:   ", lcp({ image: 1600, css: 700, visible: 700 }));  // 
 
 > **Interactive animation:** `q-last-lock`
 
+4. In the field the LCP element is the text of the cookie banner. Is the LCP of 1.6 s good news?
+
+```text
+Phones, new visitors:      LCP element = p.cookie-text   visible area 380 x 220 px    LCP 1.6 s
+Phones, later visits:      LCP element = img.hero        visible area 360 x 200 px    LCP 3.4 s
+The banner is shown only once per visitor. 60% of the visits are from new visitors.
+```
+
+#### 1. Ask Which Element the Number Describes **The banner hides the slow photo**
+
+The LCP belongs to the *largest* element. On a small screen that can be a banner, and then the number says nothing about the photo behind it. Compare the areas and split the data by element before you are happy.
+
+```javascript
+// Approach: areas first, then the number that the visitors with a photo really have.
+const area = (w, h) => w * h;
+console.log("banner:", area(380, 220), "| photo:", area(360, 200));  // banner: 83600 | photo: 72000
+const visits = [{ element: "banner", share: 0.6, lcp: 1.6 }, { element: "photo", share: 0.4, lcp: 3.4 }];
+
+let seen = 0;
+const p75 = [...visits].sort((a, b) => a.lcp - b.lcp).find((v) => (seen += v.share) >= 0.75);
+console.log("p75 of all visits:", p75.lcp, "s, element:", p75.element);  // p75 of all visits: 3.4 s, element: photo
+// The page is not good. And if the share of new visitors rises to 80%, p75 "improves" to 1.6 s without any work.
+```
+
+- **What to do:** always send the LCP element along ([topic 35](#35-rum)) and look at each element separately.
+- **For the visitors:** a smaller banner at the bottom lets them see the photo, and then the photo is the LCP element again. The number gets worse, but it is honest.
+
 <a id="33-inp-depth"></a>
 
 ## 33. INP in Depth & Long Animation Frames
@@ -5106,6 +6082,26 @@ INP watches *all* interactions of a visit and reports one number for how badly i
 1. **Input delay:** the thread was busy. During loading this is the script start, later timers and foreign scripts.
 2. **Processing duration:** your handlers. Shorten them, or show something first and calculate later.
 3. **Presentation delay:** style, layout and paint of a large change, or work in `requestAnimationFrame`.
+
+#### Measure the Parts Yourself
+
+The browser gives you one entry for each slow event. The three parts are simple subtractions between its time stamps.
+
+```javascript
+new PerformanceObserver((list) => {
+    for (const e of list.getEntries()) {
+        if (!e.interactionId) continue;               // hovering and scrolling have no ID
+        report({
+            event: e.name,                            // "pointerup", "click", "keydown" ...
+            delay: e.processingStart - e.startTime,
+            work: e.processingEnd - e.processingStart,
+            paint: e.startTime + e.duration - e.processingEnd,
+        });
+    }
+}).observe({ type: "event", durationThreshold: 40, buffered: true });
+```
+
+`duration` is rounded to 8 ms, so that nobody can use it as a precise clock. Small differences mean nothing. And one tap creates several events: look at them together, otherwise the work of `click` looks like the painting of `pointerup` (question 4).
 
 #### Long Animation Frames (LoAF)
 
@@ -5134,6 +6130,8 @@ Example 1: An INP of 420 ms, explained by LoAF
   processing  190 ms      app.js, applyFilter, called by BUTTON#filter.onclick (120 ms forced layout)
   presentation 50 ms      style and layout for 900 rows
 ```
+
+> **Diagram:** `inp-owners` — INP 420 ms: input delay 180 (a timer in tagmanager.js) + processing 190 (applyFilter with forced layouts) + presentation 50 (900 rows).
 
 > **Analogy** 🎬
 >
@@ -5236,10 +6234,10 @@ for (const r of ranking) console.log(`${r.total} ms in ${r.count} frames: ${r.ke
 
 > **Interactive animation:** `q-loaf-ranking`
 
-3. INP is 180 ms on the computer and 480 ms on phones. Is the code different?
+3. INP is about 60 ms on the computer and 250 ms on phones. Is the code different?
 
 ```text
-Same code. Phone processor: about 4 times slower. Task: 45 ms handler on a computer.
+Same code. The phone is about 4 times slower. On the computer: 8 ms delay, 45 ms handler, 10 ms painting.
 ```
 
 #### 1. Set a Budget for the Slow Device **200 ms there is about 50 ms here**
@@ -5248,13 +6246,43 @@ Do not test whether it is fast on your machine. Calculate backwards: which time 
 
 ```javascript
 // Approach: from the limit on the phone back to your own machine.
-const slowdown = 4, limit = 200, paintOnPhone = 40, delayOnPhone = 30;
+const slowdown = 4, limit = 200, delayOnPhone = 8 * slowdown, paintOnPhone = 10 * slowdown;
 const handlerOnPhone = limit - paintOnPhone - delayOnPhone;
 console.log("your handler may take", handlerOnPhone / slowdown, "ms on your computer");
-// your handler may take 32.5 ms on your computer
+// your handler may take 32 ms on your computer
 console.log("today:", 45, "ms ->", 45 * slowdown + paintOnPhone + delayOnPhone, "ms on the phone");
-// today: 45 ms -> 250 ms on the phone
+// today: 45 ms -> 252 ms on the phone
 ```
+
+4. One tap creates three events. What is its INP, and which part is long?
+
+```text
+interactionId 71   pointerdown   start 1000   handlers 1004-1010   duration  16
+interactionId 71   pointerup     start 1090   handlers 1100-1105   duration 280
+interactionId 71   click         start 1090   handlers 1105-1130   duration 280
+```
+
+#### 1. Group by the ID, Take the Longest Event **280 ms, and it is the painting**
+
+All events with the same `interactionId` belong to one interaction. The longest one is its duration. For the parts look at the events that end in the same frame: the work begins with the first handler and ends with the last one.
+
+```javascript
+// Approach: longest event, then the three parts over all events of the same frame.
+const events = [
+    { name: "pointerdown", start: 1000, from: 1004, to: 1010, duration: 16 },
+    { name: "pointerup", start: 1090, from: 1100, to: 1105, duration: 280 },
+    { name: "click", start: 1090, from: 1105, to: 1130, duration: 280 },
+];
+const inp = Math.max(...events.map((e) => e.duration));
+const frame = events.filter((e) => e.duration === inp);
+const start = Math.min(...frame.map((e) => e.start));
+const from = Math.min(...frame.map((e) => e.from)), to = Math.max(...frame.map((e) => e.to));
+console.log({ inp, delay: from - start, work: to - from, paint: start + inp - to });
+// { inp: 280, delay: 10, work: 30, paint: 240 }
+// Your handlers need only 30 ms. The browser needs 240 ms to show the result: a very large change of the page.
+```
+
+- **Next step:** look at what the handler changes. A class on `<body>`, a dialog over a page with 20 000 elements, or a long list that becomes visible are the usual reasons. The cures are in [topic 27](#27-containment).
 
 <a id="34-cls-depth"></a>
 
@@ -5447,7 +6475,7 @@ CrUX tells you *that* a page is slow. Your own monitoring tells you *why*: which
 1. **`PerformanceObserver`** delivers entries as soon as they arise. With `buffered: true` you also get those from before your script started.
 2. **The values change until the end.** A larger LCP, a slower click and another shift can always come. So send only when the visitor leaves.
 3. **"Leaves" means `visibilitychange` to `hidden`.** On phones pages are often never closed properly, so `unload` and `beforeunload` are not reliable.
-4. **`navigator.sendBeacon()`** sends even if the page is just disappearing. It does not block anything.
+4. **`navigator.sendBeacon()`** sends even if the page is just disappearing. It does not block anything. The message may have at most about 64 KB.
 
 #### The web-vitals Library
 
@@ -5497,6 +6525,29 @@ Example 1: The way of one measurement
 > It runs all the time, needs little space and nobody notices it. Only after a problem do you read it. It is only useful if it also recorded *what* the pilots did, not only the height.
 
 > **Interactive animation:** `wp-rum-flow`
+
+#### fetchLater: Let the Browser Send It
+
+`sendBeacon` has one weak point: *you* must find the last good moment. With **`fetchLater()`** you hand the message over early, and the browser sends it when the page goes away, without any further code of yours. If a value changes, you take the message back and hand over a new one.
+
+```javascript
+let planned;
+function plan(metrics) {
+    planned?.abort();                                  // take the old message back
+    planned = new AbortController();
+    fetchLater("/rum", {
+        method: "POST",
+        body: JSON.stringify(metrics),
+        signal: planned.signal,
+        activateAfter: 10 * 60_000,                    // at the latest after ten minutes
+    });
+}
+// Without support: collect, and send with sendBeacon when the page is hidden.
+const save = "fetchLater" in globalThis ? plan : (metrics) => queue.set("latest", metrics);
+```
+
+1. **Support:** Chrome and Edge from version 135. Safari has it in its preview version. So you need the way with `sendBeacon` as well.
+2. **Limit:** about 64 KB for all waiting messages to one server. If it is full, `fetchLater` throws an error. For messages of one or two KB this does not matter.
 
 #### When to Use It & How to Approach Problems with It
 
@@ -5640,6 +6691,8 @@ Example 1: The shape of load times
         p50  p75      p95      the tail
 ```
 
+> **Diagram:** `long-tail-histogram` — Histogram of 1000 visits: 180, 420, 230, 90, 50, 30 per bucket. p50 is in 1-2 s, p75 in 2-3 s, p95 in 4-6 s.
+
 #### Why You Must Not Average Percentiles
 
 ```javascript
@@ -5782,6 +6835,45 @@ console.log("after, with the old mixture:", total(after, before), "s");  // afte
 
 > **Interactive animation:** `q-simpson`
 
+4. How many visits do you need for a p75 that you can trust?
+
+```text
+LCP of a typical site: half of the visits are below 1.8 s, with a long tail to the right.
+Question: if I measure again tomorrow without any change, how different is my p75?
+```
+
+#### 1. Repeat the Measurement 1000 Times **50 visits: +/- 0.5 s, 5000 visits: +/- 0.05 s**
+
+You cannot measure tomorrow a thousand times, but the computer can. Draw random visits from the same distribution, calculate p75 and repeat. The spread of the results is your uncertainty.
+
+```javascript
+// Approach: simulate many days without a change and look at the middle 90% of the results.
+let state = 42; // fixed start value (mulberry32, a small random generator)
+const random = () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+const normal = () => Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(2 * Math.PI * random());
+const visit = () => 1.8 * Math.exp(0.6 * normal());            // log-normal: median 1.8 s, long tail
+const p75 = (list) => list.sort((a, b) => a - b)[Math.ceil(0.75 * list.length) - 1];
+
+for (const n of [50, 500, 5000]) {
+    const days = Array.from({ length: 1000 }, () => p75(Array.from({ length: n }, visit))).sort((a, b) => a - b);
+    console.log(`${n} visits: p75 between ${days[50].toFixed(2)} and ${days[949].toFixed(2)} s`);
+}
+// 50 visits: p75 between 2.25 and 3.29 s
+// 500 visits: p75 between 2.53 and 2.86 s
+// 5000 visits: p75 between 2.65 and 2.75 s
+// With 50 visits the same page is "good" on one day and clearly not on the next.
+```
+
+- **Rule:** ten times the visits give about three times the precision, because the error shrinks with the square root.
+- **Before you compare two releases,** ask whether the difference is larger than this range.
+
+> **Interactive animation:** `q-p75-spread`
+
 <a id="37-devtools"></a>
 
 ## 37. Profiling with DevTools
@@ -5841,6 +6933,29 @@ console.log(measure.entryType, "|", measure.name, "|", measure.duration > 0);
 > You do not start with the single house. First the country (which phase is slow?), then the city (which task?), then the street (which function?). If you zoom in too early, you get lost.
 
 > **Interactive animation:** `wp-flame-chart`
+
+#### Your Own Track in the Recording
+
+A plain `measure` lands in the *Timings* row together with those of all libraries. With a few details it gets a row of its own, with a colour and a text that appears when the pointer rests on it.
+
+```javascript
+const from = performance.now();
+const found = Array.from({ length: 3000 }, (_, i) => i).filter((i) => i % 7 === 0);
+const entry = performance.measure("filter products", {
+    start: from,
+    detail: {
+        devtools: {
+            track: "Shop", trackGroup: "Our app", color: "primary",
+            properties: [["rows checked", "3000"], ["rows found", String(found.length)]],
+            tooltipText: "filter by size",
+        },
+    },
+});
+console.log(entry.detail.devtools.track, "|", entry.detail.devtools.properties.join(" | "));
+// Shop | rows checked,3000 | rows found,429
+```
+
+This works in Chrome and Edge. Other browsers ignore `detail` and still store the measurement, so the code can stay in the product. Use it for the five or six steps that your team talks about, not for every function.
 
 #### When to Use It & How to Approach Problems with It
 
@@ -5981,7 +7096,7 @@ In a **single-page app** (SPA) only the first page is a real page load. After th
 
 1. **LCP is measured only once,** for the first page. The product page after it can take four seconds, and nobody notices.
 2. **INP and CLS collect everything** from the whole visit under the *first* URL. A slow filter on `/search` makes `/home` look bad.
-3. **From version 151 Chrome recognises soft navigations** and reports separate values for them. Google publishes them as experimental data in CrUX. The official Core Web Vitals have not changed.
+3. **From version 151 Chrome recognises soft navigations** and reports separate values for them. Since October 2026 Google publishes them as experimental data in CrUX. The official Core Web Vitals have not changed.
 
 #### When Is It a Soft Navigation?
 
@@ -5989,7 +7104,7 @@ In a **single-page app** (SPA) only the first page is a real page load. After th
 Example 1: Three conditions, all from one interaction
 
   1. the visitor does something        click, key press
-  2. the URL changes                   history.pushState or the Navigation API
+  2. the URL changes                   pushState, replaceState or the Navigation API
   3. something visible is painted      new content, caused by this interaction
 
   automatic redirect after 3 s         -> no interaction: does not count
@@ -6035,6 +7150,24 @@ timer.contentReady("/hats", 1650);
 > With real pages the curtain falls between the scenes, and each scene is judged on its own. In an SPA the scenery is changed on the open stage. If the critic only writes down when the *first* scene started, nobody learns about the long breaks.
 
 > **Interactive animation:** `wp-soft-nav`
+
+#### What the Browser Reports
+
+You can look at the raw entries yourself. This test page has three buttons: one with `pushState`, one with `replaceState` and one that only shows new text.
+
+```javascript
+// Run on a test page in Chrome 151 or newer, then click the three buttons.
+new PerformanceObserver((list) => {
+    for (const e of list.getEntries()) console.log(new URL(e.name).pathname, "|", e.navigationType);
+}).observe({ type: "soft-navigation", buffered: true });
+// /p1 | push         (first button)
+// /r1 | replace      (second button)
+//                    (third button: no new URL, so no entry)
+```
+
+1. **`replaceState` counts too.** A search field that writes every letter into the URL creates many "pages".
+2. **A new LCP is measured only from new content.** What was already on the screen is not painted again, so it does not count.
+3. **CrUX has two versions since October 2026:** the normal values and experimental ones with soft navigations. Compare them for your site: a large difference shows that the pages after the first one behave differently.
 
 #### When to Use It & How to Approach Problems with It
 
@@ -6368,6 +7501,8 @@ Example 1: What the visitor gets, and when
 3. **Later hydration:** a component is hydrated when it becomes visible or is touched.
 4. **Resumability:** the server sends the state with the HTML, and nothing is run twice (Qwik).
 
+> **Diagram:** `visible-usable-bars` — Visible and usable: CSR 1240 / 1240 ms, SSR 300 / 1200, SSG 90 / 990, SSG with islands 90 / 180.
+
 > **Analogy** 🎬
 >
 > **Picture it — furniture**
@@ -6461,7 +7596,7 @@ console.log("origin answers:", requests.toLocaleString("en-US"), "full pages");
 
 #### 2. Static Frame with a Hole **The price comes separately**
 
-Keep the page static and reserve a place for the price. Fill the hole with a small request, or let the server stream it into the static frame (in Next.js this is called *Partial Prerendering*).
+Keep the page static and reserve a place for the price. Fill the hole with a small request, or let the server stream it into the static frame (in Next.js this is called *Partial Prerendering*. It is the normal behaviour with `cacheComponents`, from version 16 on).
 
 ```javascript
 // Approach: the page from the CDN, only the price from the origin.
@@ -6500,6 +7635,38 @@ console.log("when visible:", sum(parts.filter((p) => p.reacts && !p.visible)), "
 ```
 
 > **Interactive animation:** `q-hydration-gap`
+
+4. The HTML of a server-rendered list has almost four times the expected size. Where does the rest come from?
+
+```text
+200 products. The server renders the list as HTML and hydrates it with a framework.
+At the end of the HTML:  <script id="__DATA__" type="application/json">[{"id":0,"name":...
+```
+
+#### 1. Measure Both Copies **The data travels twice**
+
+To hydrate the list, the framework needs the data again, this time as JSON. So every product is in the HTML twice: once as text that people read, once as data for the script. Compression helps, because the copies are similar, but the browser must still read everything.
+
+```javascript
+// Approach: build a realistic page and measure the two parts.
+import { gzipSync } from "node:zlib";
+const products = Array.from({ length: 200 }, (_, i) => ({
+    id: i, name: `Running shoe ${i}`, price: 4900 + i * 10, image: `/img/shoe-${i}-400.avif`, stock: i % 7, brandId: i % 12,
+    description: `Light shoe number ${i} for road and forest, with a soft sole and a wide front.`,
+    seoText: `Buy running shoe ${i} online. Free delivery from 50 euros.`, warehouseCode: `WH-${(i * 37) % 90}`,
+}));
+const html = products.map((p) => `<li><a href="/p/${p.id}"><img src="${p.image}" alt=""><h3>${p.name}</h3><p>${p.price / 100} EUR</p></a></li>`).join("");
+const all = JSON.stringify(products);
+const needed = JSON.stringify(products.map(({ id, name, price, image }) => ({ id, name, price, image })));
+const kb = (text) => `${(text.length / 1000).toFixed(1)} KB, compressed ${(gzipSync(text).length / 1000).toFixed(1)} KB`;
+console.log("only HTML:          ", kb(html));  // only HTML:           21.8 KB, compressed 2.2 KB
+console.log("HTML + all data:    ", kb(html + all));  // HTML + all data:     79.9 KB, compressed 7.4 KB
+console.log("HTML + needed data: ", kb(html + needed));  // HTML + needed data:  38.1 KB, compressed 4.5 KB
+// Real texts are less regular than these, so they compress worse, and the difference on the wire is larger.
+```
+
+- **Cures:** give the component only the fields that it shows, hydrate only the interactive parts (islands), or use Server Components, whose code and data for static parts are not sent a second time as props.
+- **Where to look:** search the page source for the largest `<script>` without `src`.
 
 <a id="41-react-performance"></a>
 
@@ -6573,6 +7740,37 @@ console.log("list rendered:", counts);
 > A small change in one department should not lead to a meeting of the whole company. Moving state down means: the department decides on its own. `memo` is the doorman who asks: "Is there anything new for you? No? Then keep on working."
 
 > **Interactive animation:** `wp-react-rerender`
+
+#### Hidden but Ready: Activity
+
+A tab that the visitor opens again and again has two bad solutions: remove it (state and work are lost each time) or hide it with CSS (it keeps running). `<Activity>` (React 19.2) is the third way: a hidden part keeps its state and its DOM, but its effects are switched off, and React updates it only when there is nothing more important to do.
+
+```jsx
+import { Activity, useEffect, useState } from "react";
+import { render, click } from "./lab.mjs";
+const log = [];
+
+function Filter() {
+    const [n, setN] = useState(0);
+    useEffect(() => { log.push("effect on"); return () => log.push("effect off"); }, []);
+    return <button id="count" onClick={() => setN(n + 1)}>{n}</button>;
+}
+const Page = ({ open }) => <Activity mode={open ? "visible" : "hidden"}><Filter /></Activity>;
+
+await render(<Page open={true} />);
+await click("#count");
+await click("#count");
+await render(<Page open={false} />);
+await render(<Page open={true} />);
+console.log(log.join(", "));  // effect on, effect off, effect on
+console.log("state after reopening:", document.querySelector("#count").textContent);  // state after reopening: 2
+```
+
+You can also use it to prepare a part that the visitor will probably need next: render it hidden, and it is ready when they click.
+
+#### React in the Performance Panel
+
+Development and profiling builds of React 19.2 and newer add their own rows to the Performance panel of Chrome. The row *Scheduler* shows which kind of update was running (blocking, transition, suspense, idle), and the row *Components* shows how long each component needed. So you see React and the browser on one time line and need not compare two tools.
 
 #### When to Use It & How to Approach Problems with It
 
@@ -6703,6 +7901,47 @@ console.log(log.join(" -> "));
 ```
 
 > **Interactive animation:** `q-deferred`
+
+4. A new entry at the top of a list renders all 500 rows. The key is the index. Why?
+
+```jsx
+{items.map((item, index) => <Row key={index} item={item} />)}   // Row is wrapped in memo
+```
+
+#### 1. The Key Says Who Is Who **500 renders against 1**
+
+React compares the old and the new list by key. With the index as the key, the new entry gets key 0, which belonged to another entry before. So every row gets the data of its neighbour, `memo` sees new props, and all rows render. With an ID from the data, 500 rows keep their identity, and only one is new.
+
+```jsx
+// Approach: count the renders after one entry was added at the top.
+import { memo, useState } from "react";
+import { render, click } from "./lab.mjs";
+let renders = 0;
+const Row = memo(function Row({ item }) { renders++; return <li>{item.name}</li>; });
+const start = Array.from({ length: 500 }, (_, i) => ({ id: i, name: `entry ${i}` }));
+
+function List({ by }) {
+    const [items, setItems] = useState(start);
+    return <>
+        <button onClick={() => setItems([{ id: 999, name: "new" }, ...items])}>add</button>
+        <ul>{items.map((item, index) => <Row key={by === "index" ? index : item.id} item={item} />)}</ul>
+    </>;
+}
+for (const by of ["index", "id"]) {
+    await render(<List key={by} by={by} />);
+    renders = 0;
+    await click("button");
+    console.log(`key = ${by}: ${renders} renders`);
+}
+// key = index: 501 renders
+// key = id: 1 renders
+// It is also a bug: with the index, text typed into a field of row 3 suddenly belongs to another entry.
+```
+
+- **The index is fine** if the list never changes its order and entries are only added at the end.
+- **Never use a random value** such as `crypto.randomUUID()` during rendering. Then every row is new in every render.
+
+> **Interactive animation:** `q-index-key`
 
 <a id="42-third-party"></a>
 
@@ -7045,6 +8284,65 @@ console.log("page 1:", first, "offset, page 2:", byOffset(2), "cursor, page 2:",
 
 > **Interactive animation:** `q-offset-cursor`
 
+4. The visitor types "shoe" and sees the results for "sho". Only sometimes
+
+```text
+"sho"   request leaves at   0 ms, answer after 400 ms  (a slow search with many results)
+"shoe"  request leaves at 100 ms, answer after  80 ms
+```
+
+#### 1. Show What Arrives **The last answer wins, not the last question**
+
+Each answer replaces the list. If the older question takes longer, its answer arrives last and covers the right one.
+
+```javascript
+// Approach: the naive version, with two answers in the wrong order. (Times are scaled down by 10.)
+let list = "";
+const search = async (text, ms) => { await new Promise((r) => setTimeout(r, ms / 10)); list = `results for "${text}"`; };
+const first = search("sho", 400);
+await new Promise((r) => setTimeout(r, 10));
+await Promise.all([first, search("shoe", 80)]);
+console.log(list);  // results for "sho"
+```
+
+#### 2. Cancel the Old Question **One controller for the current search**
+
+A new letter makes the old question useless. So abort it: the browser closes the request, the server may stop its work, and the old answer can never reach the list.
+
+```javascript
+// Approach: abort the previous request before the next one starts.
+import { createServer } from "node:http";
+const server = createServer((request, response) => {
+    const text = new URL(request.url, "http://x").searchParams.get("q");
+    setTimeout(() => response.end(`results for "${text}"`), text === "sho" ? 80 : 20); // the older one is slower
+});
+await new Promise((resolve) => server.listen(0, resolve));
+const base = `http://localhost:${server.address().port}`;
+
+let list = "", controller;
+async function search(text) {
+    controller?.abort();
+    controller = new AbortController();
+    try {
+        const answer = await fetch(`${base}/?q=${encodeURIComponent(text)}`, { signal: controller.signal });
+        list = await answer.text();
+    } catch (error) {
+        if (error.name !== "AbortError") throw error;   // cancelled on purpose: nothing to report
+        console.log(`"${text}" cancelled`);
+    }
+}
+const old = search("sho");
+await new Promise((resolve) => setTimeout(resolve, 10));
+await Promise.all([old, search("shoe")]);
+console.log(list);
+// "sho" cancelled
+// results for "shoe"
+server.close();
+// TanStack Query does this for you if you pass its signal to fetch. A short pause before the search (debounce) saves even more.
+```
+
+> **Interactive animation:** `q-answer-race`
+
 <a id="44-media-depth"></a>
 
 ## 44. Images & Video in Depth
@@ -7060,7 +8358,7 @@ console.log("page 1:", first, "offset, page 2:", byOffset(2), "cursor, page 2:",
 
 1. **Lossy and lossless.** Photos: AVIF, WebP or JPEG. Screenshots and graphics with few colours: lossless WebP or PNG. Shapes: SVG.
 2. **Quality numbers cannot be compared.** AVIF 50 is not WebP 50. Compare by eye, or with a measure such as SSIMULACRA2 or DSSIM.
-3. **JPEG XL** is technically strong. Safari has supported it since version 17, and Chrome (155) and Firefox (158) followed in 2026. Use it only with a fallback for now.
+3. **JPEG XL** is technically strong. Safari has supported it since version 17, and Chrome (155) and Firefox (158) followed in October 2026. Edge does not support it yet. Use it only with a fallback for now.
 4. **Decoding:** a file of 200 KB with 4000 x 3000 pixels becomes 48 MB in memory. For memory only the number of pixels counts, not the file size.
 
 #### Decoding and Priority
@@ -7073,6 +8371,8 @@ console.log("page 1:", first, "offset, page 2:", byOffset(2), "cursor, page 2:",
 <!-- Lazy images: the browser takes the size from the layout -->
 <img srcset="g2-300.avif 300w, g2-600.avif 600w" sizes="auto, 300px" loading="lazy" width="300" height="200" alt="...">
 ```
+
+**`sizes="auto"`** is the shortest way to a right `sizes`. It works only together with `loading="lazy"`, because a lazy image starts after the layout is known. Chrome (126), Firefox (150) and Safari (27) support it. The value after the comma is the fallback for older browsers.
 
 #### Video
 
@@ -7117,7 +8417,7 @@ console.log(" 600 x  450:", decodedMb(600, 450), "MB");  //  600 x  450: 1.08 MB
 
 > **Warning**
 >
-> A `poster` has no `srcset`, and a video element has no `loading="lazy"` in all browsers. For large videos below the first screen use an `IntersectionObserver` or a facade.
+> A `poster` has no `srcset`. `loading="lazy"` for `<video>` is new and works only in Chrome and Edge (from 150). For large videos below the first screen use an `IntersectionObserver` or a facade.
 
 ### Questions
 
@@ -7229,7 +8529,7 @@ Example 1: A search form in three layers
 #### Adapt to the Situation
 
 1. **`Save-Data: on`** is a request header (Chromium). The visitor asks for less.
-2. **`navigator.connection` and `navigator.deviceMemory`** give hints, also only in Chromium. Treat them as hints, not as truth.
+2. **`navigator.connection`, `navigator.deviceMemory` and `navigator.cpuPerformance`** (new in Chrome 152, a class from 1 to 4) give hints, also only in Chromium. Treat them as hints, not as truth.
 3. **`prefers-reduced-motion`** works everywhere.
 4. **The simplest solution is often the best one:** a page that is light for everybody needs no switches.
 
@@ -7406,7 +8706,7 @@ Example 1: Three nets, one after the other
 }
 ```
 
-This is the file `lighthouserc.json`. The command `npx lhci autorun` reads it.
+This is the file `lighthouserc.json`. The command `npx @lhci/cli autorun` reads it. Write the full package name: `npx lhci` would load a foreign package that only has a similar name.
 
 > **Analogy** 🎬
 >
@@ -7695,6 +8995,54 @@ Object.entries(projects)
 // B: 100,000 euros a year, 3,333 per week of work
 // Gains cannot simply be added: after C and A, project B may bring much less. Measure again in between.
 ```
+
+4. Somebody looks at the A/B test every day and stops when it is "significant". How often is that wrong?
+
+```text
+Both groups get exactly the same page, so there is no effect at all.
+2000 visits per group and day, 14 days, limit |z| > 1.96 (5% error).
+```
+
+#### 1. Simulate Tests Without an Effect **5% become more than 20%**
+
+The limit of 5% is made for *one* look at the end. Each additional look is another chance to be fooled. So simulate many tests in which nothing is different, and count how often somebody would have cheered.
+
+```javascript
+// Approach: 4000 tests without an effect, once with one look and once with a look every day.
+let state = 7; // fixed start value (mulberry32)
+const random = () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+const normal = () => Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(2 * Math.PI * random());
+const perDay = 2000, rate = 0.024, days = 14, tests = 4000;
+const orders = () => perDay * rate + normal() * Math.sqrt(perDay * rate * (1 - rate)); // orders of one group on one day
+
+let atTheEnd = 0, onAnyDay = 0;
+for (let t = 0; t < tests; t++) {
+    let a = 0, b = 0, z = 0, cheered = false;
+    for (let day = 1; day <= days; day++) {
+        a += orders(); b += orders();
+        const n = day * perDay, p = (a + b) / (2 * n);
+        z = (a - b) / n / Math.sqrt(p * (1 - p) * (2 / n));
+        if (Math.abs(z) > 1.96) cheered = true;
+    }
+    if (Math.abs(z) > 1.96) atTheEnd++;
+    if (cheered) onAnyDay++;
+}
+console.log("one look at the end:", ((atTheEnd / tests) * 100).toFixed(1) + "% false alarms");
+// one look at the end: 5.7% false alarms
+console.log("a look every day:   ", ((onAnyDay / tests) * 100).toFixed(1) + "% false alarms");
+// a look every day:    22.9% false alarms
+// The first number is close to the promised 5%. The second one is more than four times as high.
+```
+
+- **Cure:** fix the end date before the start. You may look every day for *errors*, but the decision is made only once.
+- **If you must decide earlier,** use a method that is made for it (*sequential testing*). Many A/B tools offer it.
+
+> **Interactive animation:** `q-peeking`
 
 <a id="48-case-study"></a>
 
@@ -8200,7 +9548,7 @@ A collection for your daily work: rules of thumb, quick checks, and the mistakes
 2. **Does the CDN answer?** Look for `age` or `x-cache` in the headers.
 3. **Is the LCP image in the HTML?** *View source*, search for its file name.
 4. **Is it lazy by mistake?** Search for `loading="lazy"` in the first `<img>`.
-5. **What blocks the first paint?** Lighthouse, "Render blocking requests".
+5. **What blocks the first paint?** Lighthouse, "Render-blocking requests".
 6. **How much JavaScript is unused?** DevTools, "Coverage".
 7. **Does the page come back from the bfcache?** DevTools, Application, "Back/forward cache".
 8. **Does it work without the third-party scripts?** Block their domains.
@@ -8228,7 +9576,7 @@ A collection for your daily work: rules of thumb, quick checks, and the mistakes
 7. **`will-change` everywhere.**
 8. **An anti-flicker script that hides the whole page** until the A/B test is there.
 9. **Barrel files and "just one more library".**
-10. **An `unload` handler,** and with it no bfcache.
+10. **An `unload` handler.** Chrome does not run it any more, and Firefox does not keep the page for the back button.
 
 ```javascript
 // Some of these mistakes can be found automatically. A tiny linter for HTML:
@@ -8275,6 +9623,85 @@ console.log(lint(`<head><script src="/tags.js"></script><script defer src="/app.
 > **Tip**
 >
 > Write a short performance diary: date, change, number before, number after. After half a year it is the most valuable document in the team.
+
+### Questions
+
+1. Review this page. Find seven mistakes
+
+```html
+<head>
+    <script src="https://tags.example/t.js"></script>
+    <link rel="preload" href="/fonts/brand.woff2" as="font" type="font/woff2">
+    <link rel="stylesheet" href="/app.css">
+    <script defer src="/app.js"></script>
+    <script>addEventListener("unload", sendStats);</script>
+</head>
+<body>
+    <img src="/hero-4000.jpg" loading="lazy" alt="Summer sale">
+    <div style="background-image: url(/teaser.jpg)"></div>
+</body>
+```
+
+#### 1. Walk Down the Page Like the Browser **One question per line**
+
+Read from top to bottom. For each line ask: does somebody have to wait for this? Is it found early? Does it have a size? Does it still do what the author believed? Then sort your findings by what the visitor feels, not by line number.
+
+```javascript
+// Approach: note the mistake together with what it hurts, then group.
+const found = [
+    ["t.js without async", "first paint"], ["font preload without crossorigin", "loading"], ["unload handler", "back button"],
+    ["hero is lazy", "LCP"], ["one 4000 px file for all screens", "LCP"], ["hero without width and height", "CLS"],
+    ["teaser as a CSS background", "loading"],
+];
+const groups = Object.groupBy(found, ([, hurts]) => hurts);
+for (const [hurts, list] of Object.entries(groups)) console.log(`${hurts}: ${list.map(([what]) => what).join(", ")}`);
+// first paint: t.js without async
+// loading: font preload without crossorigin, teaser as a CSS background
+// back button: unload handler
+// LCP: hero is lazy, one 4000 px file for all screens
+// CLS: hero without width and height
+```
+- **`t.js` without `async`:** a foreign server decides when your page appears. Add `async`, or load it after the page ([topic 42](#42-third-party)).
+- **Font preload without `crossorigin`:** the font is requested twice ([topic 10](#10-fonts)).
+- **`unload`:** Chrome does not run it any more, and Firefox loses the bfcache. Use `pagehide`, or `visibilitychange` for statistics ([topic 23](#23-speculation-bfcache)).
+- **`loading="lazy"` on the hero:** it starts too late. Remove it and add `fetchpriority="high"` ([topic 32](#32-lcp-depth)).
+- **`hero-4000.jpg`:** one large file for all screens. Use `srcset`, `sizes` and AVIF ([topic 9](#9-images)).
+- **No `width` and `height`:** the page jumps when the hero arrives ([topic 14](#14-layout-stability)).
+- **A teaser as a CSS background:** the preload scanner cannot see a background image, and it can be neither lazy nor responsive in a simple way. Use an `<img>` ([topic 19](#19-resource-hints)).
+
+2. Review this script. What is slow, and what only looks slow?
+
+```javascript
+const rows = document.querySelectorAll("tr");
+const html = await (await fetch("/table")).text();
+const extra = await (await fetch("/extra")).json();
+for (const row of rows) {
+    row.style.height = row.offsetHeight + 4 + "px";
+}
+for (let i = 0; i < 100; i++) total += extra.values[i];
+window.addEventListener("scroll", () => { bar.style.width = getProgress() + "%"; });
+```
+
+#### 1. Estimate Before You Repair **Two real problems, one possible one, one harmless one**
+
+A review with twenty remarks helps nobody. Estimate the cost of each place for a real page, here 2000 rows and a round trip of 100 ms, and name only what a visitor can feel.
+
+```javascript
+// Approach: a rough cost per place, sorted.
+const rows = 2000, layoutMs = 0.8, rtt = 100;
+const places = [
+    { what: "two fetches one after the other", ms: rtt, cure: "Promise.all" },
+    { what: "read and write in one loop", ms: rows * layoutMs, cure: "read everything first, or use CSS" },
+    { what: "adding 100 numbers", ms: 0.001, cure: "leave it" },
+    { what: "scroll handler", ms: 1, cure: "does getProgress() read the layout? if yes: read first, or CSS" },
+];
+for (const p of places.sort((a, b) => b.ms - a.ms)) console.log(`${p.ms} ms: ${p.what} -> ${p.cure}`);
+// 1600 ms: read and write in one loop -> read everything first, or use CSS
+// 100 ms: two fetches one after the other -> Promise.all
+// 1 ms: scroll handler -> does getProgress() read the layout? if yes: read first, or CSS
+// 0.001 ms: adding 100 numbers -> leave it
+// A loop that looks old-fashioned is not a performance problem. Say so in the review too.
+```
 
 <a id="52-cheat-sheet"></a>
 
@@ -8360,10 +9787,13 @@ button.addEventListener("pointerenter", editor, { once: true });
 button.addEventListener("click", async () => (await editor()).open());
 
 // 5. Measure your own visitors
-import { onLCP, onINP, onCLS } from "web-vitals/attribution";
-for (const observe of [onLCP, onINP, onCLS]) observe((m) => queue.set(m.name, m));
+import { onLCP, onINP, onCLS } from "web-vitals";
+const queue = new Map();
+for (const observe of [onLCP, onINP, onCLS]) observe(({ name, value, id }) => queue.set(name, { value, id }));
 addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "hidden") navigator.sendBeacon("/rum", JSON.stringify([...queue.values()]));
+    if (document.visibilityState !== "hidden" || queue.size === 0) return;
+    navigator.sendBeacon("/rum", JSON.stringify(Object.fromEntries(queue)));
+    queue.clear();
 });
 ```
 
@@ -8416,6 +9846,34 @@ img, video { max-width: 100%; height: auto; }
 13. **Lab and field:** why, and what for whom.
 
 > **Interactive animation:** `wp-final-map`
+
+#### What Changed in 2025 and 2026
+
+Many articles on the web are older than these changes. State: December 2026.
+
+1. **Core Web Vitals in all browsers:** LCP and INP are now measured in Chrome, Edge, Firefox (LCP from 122, INP from 144) and Safari (both from 26.2). CLS is still only in Chromium.
+2. **Back button:** Chrome no longer runs `unload` handlers, keeps many pages with `no-store`, and closes WebSockets instead of giving up the page.
+3. **Single-page apps:** Chrome reports soft navigations from version 151, and CrUX has experimental values for them.
+4. **Prepared pages:** Safari prefetches with speculation rules from version 27.3.
+5. **Compression:** zstd works in all browsers (Safari from 26.3). Shared dictionaries work in Chrome, Edge and Firefox (from 161).
+6. **Images:** `sizes="auto"` works in all browsers. JPEG XL works in Safari, Chrome and Firefox, but not in Edge.
+7. **Movement:** scroll-driven animations work in all browsers since Firefox 159.
+8. **Giving way:** `scheduler.yield()` works in Chrome, Edge and Firefox (from 142), not in Safari.
+9. **React:** the React Compiler is stable since October 2025, `<Activity>` came with version 19.2.
+10. **Lighthouse:** since version 13 it shows the same insights as the Performance panel.
+
+#### Practice Tasks
+
+Do them on a real page, your own or one that you use every day. Write down one number before and one after.
+
+1. **Read:** save a waterfall, mark the LCP and draw the critical chain with a pencil. (30 minutes, [topic 3](#3-waterfall))
+2. **Unblock:** find everything that loads before the first paint and move one file out of the way. (30 minutes, [topic 6](#6-critical-path))
+3. **Shrink:** take the largest image and create three widths in AVIF with a right `sizes`. (45 minutes, [topic 9](#9-images))
+4. **Split the click:** record your slowest click, name its three parts and shorten the longest one. (60 minutes, [topic 33](#33-inp-depth))
+5. **Go back:** test five pages with the bfcache test and remove one reason. (30 minutes, [topic 23](#23-speculation-bfcache))
+6. **Measure people:** send LCP, INP and CLS with their reasons to a small server of your own and group them by page type. (half a day, [topic 35](#35-rum))
+7. **Guard:** add a size limit to your build and prove with an oversized file that it turns red. (45 minutes, [topic 46](#46-budgets-ci))
+8. **Explain:** tell a colleague without technical knowledge in three minutes why the page was slow and what it cost. If they can repeat it, you have understood it.
 
 #### Where to Go Next
 

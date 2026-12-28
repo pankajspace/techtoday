@@ -577,7 +577,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             "Text: invisible=0-400! | Font: load=0-1200* :: The page is laid out, but the text is not drawn.",
             "Text: invisible=0-1200! | Font: load=0-1200+ :: The visitor sees gaps. After 3 s at the latest a replacement would appear.",
             "Text: invisible=0-1200! brand_font=1200-2000+ | Font: load=0-1200+ :: The font arrives, and the text appears.",
-            "Text: invisible=0-1200! brand_font=1200-2000+ | Font: load=0-1200+ :: !!No swap to see, but nobody can read for 1.2 s.",
+            "Text: invisible=0-1200! brand_font=1200-2000+ | Font: load=0-1200+ :: !!No swap to see, but nobody can read for 1.2 s. The lines may still move, because the hidden text had the size of the replacement.",
         ]],
         swap: ["swap", [
             "Text: Arial=0-400* | Font: load=0-1200* :: A replacement is drawn at once. People can read.",
@@ -1130,17 +1130,17 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         "moderate:_prepared=100* :: `moderate`: 100 pages are prepared, because somebody rested on the link.",
         "moderate:_prepared=100 moderate:_opened=55+ :: 55 of them are opened.",
         "moderate:_MB_wasted=0.7+ :: 45 x 0.9 MB divided by 55 instant pages: 0.7 MB each.",
-        "moderate:_MB_wasted=0.7+ immediate:_MB_wasted=29.1! :: `immediate`: 40 pages prepared, 1.2 opened. 29 MB per instant page.",
+        "moderate:_MB_wasted=0.7+ immediate:_MB_wasted=29.1! :: `immediate`: 10 pages prepared (the limit of Chrome), 0.3 opened. 29 MB per instant page.",
         "moderate:_MB_wasted=0.7+ immediate:_MB_wasted=29.1! :: !!Later guesses are better guesses. Start with `moderate`.",
     ], "counting|useful|waste");
 
     flow("q-bfcache-blockers", "May the page be frozen?", "p:Leave_page@0,1 u:unload?@1.35,1 n:no-store?@2.7,1 s:Socket?@4.05,1 f:Frozen@5.4,0.2 x:Thrown_away@5.4,1.8", "p>u u>n n>s s>f u>x n>x s>x", [
         "p* u n s f x u>x~ n>x~ s>x~ :: The visitor leaves the page. May it be kept?",
-        "p+ p>u* u! u>x* x! n s f n>x~ s>x~ u=yes :: There is an `unload` handler. The page is thrown away.",
-        "p+ p>u+ u+ u>n* n! n>x* x! s f u>x~ s>x~ u=pagehide n=yes :: Fixed. The next reason: `no-store`.",
-        "p+ p>u+ u+ u>n+ n+ n>s* s! s>x* x! f u>x~ n>x~ u=pagehide n=no-cache s=open :: Fixed. Still not kept: the WebSocket is open.",
-        "p+ p>u+ u+ u>n+ n+ n>s+ s+ s>f* f+ x~ u>x~ n>x~ s>x~ u=pagehide n=no-cache s=closed :: Closed in `pagehide`: now the page may be frozen.",
-        "p+ u+ n+ s+ f+ x~ u>x~ n>x~ s>x~ f=back_button:_0_ms :: !!One reason is enough to lose the page. Go through the list to the end.",
+        "p+ p>u* u! u>x* x! n s f n>x~ s>x~ u=yes :: There is an `unload` handler. Firefox on a computer throws the page away. Chrome (from 155) ignores the handler.",
+        "p+ p>u+ u+ u>n* n! n>x* x! s f u>x~ s>x~ u=pagehide n=yes :: Fixed. Next: `no-store`. Chrome keeps such a page for a short time, other browsers may refuse.",
+        "p+ p>u+ u+ u>n+ n+ n>s* s! s>x* x! f u>x~ n>x~ u=pagehide n=no-cache s=open :: Fixed. The WebSocket is open: Chrome and Safari close it and keep the page, Firefox gives up the page.",
+        "p+ p>u+ u+ u>n+ n+ n>s+ s+ s>f* f+ x~ u>x~ n>x~ s>x~ u=pagehide n=no-cache s=on_demand :: The chat now connects only when somebody opens it: the page may be frozen in every browser.",
+        "p+ u+ n+ s+ f+ x~ u>x~ n>x~ s>x~ f=back_button:_0_ms :: !!One reason is enough to lose the page, and the reasons differ by browser. Go through the list to the end.",
     ], { px: 145, legend: "checking|ok|blocks" });
 
     rows("q-bfcache-cart", "Back to page A", [
@@ -1303,6 +1303,29 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         "phase: 2_writes* | reads: done+ | writes: write_A+ write_B+ write_C+ :: Phase 2: all writes.",
         "order: RA RB RC WA WB WC | forced: 0+ :: !!The widgets do not know each other, and still nobody disturbs anybody.",
     ], "now|done|problem|waiting");
+
+    rows("q-scroll-reads", "One scroll event, three versions of the code", {
+        now: ["as it is", [
+            "code: read_scrollY* | layout: valid+ | forced: 0 :: The event starts. The layout of the last frame is still valid, so reading is free.",
+            "code: read_scrollY write_class* | layout: dirty! | forced: 0 :: The class can change the height of the header. The layout is dirty.",
+            "code: read_scrollY write_class read_scrollY* | layout: calculate_now! | forced: 1! :: The second `scrollY` needs a valid layout: the browser must calculate at once.",
+            "code: read_scrollY write_class read_scrollY read_scrollHeight* | layout: valid+ | forced: 1! :: `scrollHeight` comes directly after it and is free now.",
+            "code: read_scrollY write_class read_scrollY read_scrollHeight write_width* | layout: dirty? | forced: 1! :: The last write is harmless.",
+            "forced: 60_per_second! :: !!One write between two reads is enough for a forced layout in every event.",
+        ]],
+        cached: ["scrollHeight cached", [
+            "code: read_scrollY* | layout: valid+ | forced: 0 :: The usual advice: keep `scrollHeight` in a variable.",
+            "code: read_scrollY write_class* | layout: dirty! | forced: 0 :: Writing makes the layout dirty, as before.",
+            "code: read_scrollY write_class read_scrollY* | layout: calculate_now! | forced: 1! :: `scrollY` is a read too. Nothing is won.",
+            "forced: 60_per_second! :: !!The list of dangerous reads is longer than most people think.",
+        ]],
+        first: ["all reads first", [
+            "code: read_scrollY* read_scrollHeight* | layout: valid+ | forced: 0 :: Both values are read at the beginning.",
+            "code: read_scrollY read_scrollHeight write_class* | layout: dirty? | forced: 0 :: Then the first write.",
+            "code: read_scrollY read_scrollHeight write_class write_width* | layout: dirty? | forced: 0 :: And the second one. Nobody asks any more.",
+            "forced: 0+ | normal_layout: 1,_before_the_paint+ :: !!The same four accesses in another order.",
+        ]],
+    }, "now|good|forced|dirty");
 
     rows("wp-virtual-list", "10 000 rows, a window for 5", [
         "created: 0+ 1+ 2+ 3+ 4+ 5? 6? | not_created: 7~ 8~ ...~ 9999~ :: Start: five visible rows and two spare ones. The rest does not exist.",
@@ -1584,7 +1607,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             "main: =0-9* | ^letter_visible=9 :: Only the letter is processed and painted.",
             "main: =0-9+ filter=9-34* | ^letter_visible=9 :: Then a pause. After it the filter runs.",
             "main: =0-9+ filter=9-34+ rows=34-37* | ^letter_visible=9 :: Only 30 rows are created: those in the window.",
-            "main: =0-9+ filter=9-34+ rows=34-37+ | ^letter_visible=9 list_ready=70 :: A next key press could interrupt here at any pause.",
+            "main: =0-9+ filter=9-34+ rows=34-37+ | ^list_ready=37 :: The list is ready after 37 ms. A next key press could interrupt at any pause.",
             "main: =0-9+ filter=9-34+ rows=34-37+ | before:_letter_after=0-296~ :: !!9 instead of 296 ms, by ordering and by leaving things out.",
         ]],
     }, "running|done|too long");
@@ -1675,7 +1698,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     }, "calculating|sent|not sent");
 
     bars("q-by-release", "LCP at p75 (ms)", [
-        "all_visits=3000! :: The total has become worse. Why?",
+        "all_visits=2800! :: The total has become worse. Why?",
         "release_41=2200 release_42=3300! :: Split by release: 42 is slower.",
         "desktop_41=1000+ desktop_42=1010+ :: Desktop: no difference.",
         "phone_41=2300 phone_42=3500! :: Phones: 1.2 s more.",
@@ -2293,6 +2316,108 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         "other_way_round=480! :: Whoever starts with compression works on code that will be thrown away.",
         "first_load=150+ later=240 removed=170~ :: !!Less, later, faster. In this order every step makes the next one smaller.",
     ], "this step|result|too much", " KB");
+
+    /* ---- Worked questions added later */
+    rows("q-old-chunk", "One tab, one release in between", {
+        deleted: ["old files deleted", [
+            "tab: knows_editor.a1.js | server: editor.a1.js+ :: 09:00. The visitor opens the page. The editor is not loaded yet.",
+            "tab: knows_editor.a1.js | server: editor.b2.js* :: 10:00. The release creates `b2` and deletes everything old.",
+            "tab: import(editor.a1.js)* | server: 404! :: 10:30. The visitor clicks on \"edit\". The tab asks for a file that is gone.",
+            "tab: reload_once? | server: editor.b2.js+ :: The emergency exit: load the page again. Unsaved text may be lost.",
+            "tab: error_404! :: !!A tab can be older than the release. Nobody notices this during development.",
+        ]],
+        kept: ["old files kept", [
+            "tab: knows_editor.a1.js | server: editor.a1.js+ :: The same visitor at 09:00.",
+            "tab: knows_editor.a1.js | server: editor.a1.js+ editor.b2.js* :: The release only adds files.",
+            "tab: import(editor.a1.js)* | server: editor.a1.js+ editor.b2.js :: The click finds the old file.",
+            "tab: editor_opens+ | next_visit: editor.b2.js+ :: The new version comes with the next page load.",
+            "tab: works+ :: !!Keep the files of the last releases for some days. Storage is cheap, lost text is not.",
+        ]],
+    }, "now|fine|missing|emergency");
+
+    bars("q-ttl-jitter", "Entries that end in the busiest second", [
+        "together=10000! :: All entries were stored at 12:00:00 and live for exactly 3600 s. At 13:00:00 they all end.",
+        "together=10000! database_can_do=500 :: The database gets 10 000 loads in one second. It can handle 500.",
+        "span_in_seconds=720* :: Now each entry gets 10% more or less, by chance: the ends are spread over 720 seconds.",
+        "on_average=14* busiest_second=29+ :: 10 000 / 720 = 14 per second, and 29 in the busiest one.",
+        "together=10000! with_jitter=29+ :: !!The same number of loads, but spread over time. A little chance removes the peak.",
+    ], "calculating|harmless|peak", "");
+
+    bars("q-tail-calls", "Pages with at least one slow call (%)", [
+        "1_call=1+ :: One service, slow once in 100 calls: 1% of the pages are slow.",
+        "1_call=1+ 5_calls=4.9* :: Five services: the page is only fast if all five are fast. 1 - 0.99^5 = 4.9%.",
+        "1_call=1+ 5_calls=4.9 20_calls=18.2! :: Twenty: almost every fifth page.",
+        "1_call=1+ 5_calls=4.9 20_calls=18.2! 100_calls=63.4! :: A hundred: the slow case is the normal case.",
+        "20_calls=18.2! 20_calls,_second_try=0.2+ :: A second request after 40 ms: both must be slow at the same time, and that is rare.",
+        "20_calls=18.2! 20_calls,_second_try=0.2+ :: !!Many good services make a slow page. Watch p99, not the median.",
+    ], "calculating|fine|too many", "%");
+
+    rows("q-pause-order", "Three pieces and a waiting timer", {
+        timer: ["setTimeout", [
+            "queue: other_timer | running: piece_1* :: The first piece is running. A foreign timer is already waiting.",
+            "queue: other_timer piece_2? | running: pause* :: `setTimeout` puts the rest at the end, behind the foreign timer.",
+            "queue: piece_2? | running: other_timer! :: So the other script comes first. Nobody knows how long it takes.",
+            "queue: empty~ | running: piece_2* piece_3* :: Only then does your list go on.",
+            "order: piece_1 other_timer! piece_2 piece_3 :: !!Every pause is an invitation for everybody else.",
+        ]],
+        yield: ["scheduler.yield()", [
+            "queue: other_timer | running: piece_1* :: The same start.",
+            "front_of_the_queue: piece_2* | queue: other_timer :: `yield` puts the rest at the front, before other waiting tasks.",
+            "clicks: first+ | front_of_the_queue: piece_2 :: Only input is more important: a click would have its turn now.",
+            "queue: other_timer | running: piece_2+ piece_3+ :: Without a click your work goes on at once.",
+            "order: piece_1+ piece_2+ piece_3+ other_timer :: !!You give way to the visitor, but not to the others.",
+        ]],
+    }, "now|your work|somebody else|waiting");
+
+    bars("q-p75-spread", "p75 of the same page on different days (ms)", [
+        "50_visits,_good_day=2250+ 50_visits,_bad_day=3290! :: 50 visits a day: p75 lies between 2.25 and 3.29 s, although nothing has changed.",
+        "500_visits,_good_day=2530 500_visits,_bad_day=2860 :: 500 visits: between 2.53 and 2.86 s.",
+        "5000_visits,_good_day=2650 5000_visits,_bad_day=2750 :: 5000 visits: between 2.65 and 2.75 s.",
+        "range_50=1040! range_500=330 range_5000=100+ :: The range becomes about three times smaller when the visits become ten times more.",
+        "range_50=1040! your_improvement=300* :: With 50 visits a day an improvement of 300 ms is invisible.",
+        "range_5000=100+ your_improvement=300* :: !!First ask how much the number moves on its own. Then ask what your change has done.",
+    ], "your change|steady|uncertain", " ms");
+
+    rows("q-index-key", "A new entry at the top of the list", {
+        index: ["key = index", [
+            "before: 0:Ann 1:Bob 2:Cem :: Three rows. The key is the place in the list.",
+            "after: 0:New* 1:Ann* 2:Bob* 3:Cem* :: A new entry at the top. Every name moves to another key.",
+            "key_0: Ann_->_New! | key_1: Bob_->_Ann! | key_2: Cem_->_Bob! :: React compares by key: every row has other props than before.",
+            "renders: 4_of_4! :: `memo` cannot help. All rows render.",
+            "with_500_rows: 501! :: !!The key says \"place\", but it should say \"who\".",
+        ]],
+        id: ["key = id", [
+            "before: a:Ann b:Bob c:Cem :: The same list. The key comes from the data.",
+            "after: x:New* a:Ann b:Bob c:Cem :: The new entry has a new key. The others keep theirs.",
+            "key_a: Ann_->_Ann+ | key_b: Bob_->_Bob+ | key_c: Cem_->_Cem+ :: Same key, same props: `memo` skips these rows.",
+            "renders: 1_of_4+ :: Only the new row renders. The DOM of the others is just moved down.",
+            "with_500_rows: 1+ :: !!A key is an identity. Take it from the data.",
+        ]],
+    }, "moves|unchanged|unnecessary");
+
+    time("q-answer-race", "Two questions on their way", {
+        naive: ["show what arrives", [
+            "sho: =0-100* :: The visitor has typed \"sho\". A slow search with many results.",
+            "sho: =0-400* | shoe: =100-180* :: One more letter: the second request starts 100 ms later.",
+            "sho: =0-400* | shoe: =100-180+ | list: shoe=180-400+ :: The second answer comes first. The list is right, for the moment.",
+            "sho: =0-400! | shoe: =100-180+ | list: shoe=180-400+ sho=400-600! :: Then the old answer arrives and replaces the list.",
+            "sho: =0-400! | shoe: =100-180+ | list: shoe=180-400+ sho=400-600! :: !!The last answer has won, not the last question.",
+        ]],
+        abort: ["cancel the old one", [
+            "sho: =0-100* :: The same start.",
+            "sho: =0-100! | shoe: =100-180* :: The new letter cancels the old request with `abort()`.",
+            "sho: =0-100! | shoe: =100-180+ | list: shoe=180-600+ :: Only one answer can arrive.",
+            "sho: =0-100! | shoe: =100-180+ | list: shoe=180-600+ :: !!One controller for the current question. Old ones cannot do any harm.",
+        ]],
+    }, "on the way|right|old");
+
+    bars("q-peeking", "False alarms in tests without any effect (%)", [
+        "promised=5+ :: The limit \"|z| above 1.96\" promises: in 5% of the cases chance looks like an effect.",
+        "promised=5+ one_look=5.7+ :: 4000 tests, one look after 14 days: 5.7%. As promised.",
+        "one_look=5.7+ after_day_1=5* :: Now somebody looks every day. On day 1 the risk is 5%.",
+        "one_look=5.7+ look_every_day=22.9! :: But the test runs for 14 days, and one lucky day is enough to stop it: 22.9%.",
+        "one_look=5.7+ look_every_day=22.9! :: !!Every look is another ticket in the lottery. Fix the end before the start.",
+    ], "looking|as promised|fooled", "%");
 
     rows("wp-final-map", "The whole course in one picture", [
         "measure: field* lab* | network: later~ | browser: later~ | keep: later~ :: Find out what is slow, for whom, and why (topics 1 to 5, 32 to 38).",
