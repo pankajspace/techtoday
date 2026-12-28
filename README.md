@@ -129,7 +129,7 @@ projects/techtoday/
     │   └── recursion/           ← recursion-course.html (Basic + Advanced, 44 topics, 139 questions, 188 animations)
     ├── fde/                     ← fde-courses.html catalog + course (Basic + Advanced)
     ├── git/                     ← git-courses.html catalog + course (Basic + Advanced)
-    ├── hld/                     ← hld-courses.html catalog + course (Basic + Advanced, 52 topics incl. 15 case studies)
+    ├── hld/                     ← hld-courses.html catalog + course (Basic + Advanced, 58 topics incl. 21 case studies)
     ├── html-css/                ← html-css-courses.html catalog + course (Basic + Advanced)
     ├── lld/                     ← lld-courses.html catalog + course (Basic + Advanced)
     ├── networking/              ← networking-courses.html catalog + course (Basic + Advanced)

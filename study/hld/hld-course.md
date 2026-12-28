@@ -1,10 +1,10 @@
 <!--
 Source: hld-course.html
 Title: High Level Design Course | TechToday
-Description: A complete High Level Design (system design) course: Basic covers requirements, estimation, latency and availability math, load balancing, stateless scaling, APIs, datastores, caching, queues, replication, sharding and a full URL shortener design; Advanced covers consistency, consensus, resharding, sagas, streams, overload, cells, multi-region, SLOs, 15 case studies from news feed to payments and LLM serving, plus playbooks and a cheat sheet, with interactive animations and runnable Python and JavaScript code.
+Description: A complete High Level Design (system design) course: Basic covers requirements, estimation, latency and availability math, load balancing, stateless scaling, APIs, datastores, caching, queues, replication, sharding and a full URL shortener design; Advanced covers consistency, consensus, resharding, sagas, streams, overload, cells, multi-region, SLOs, 21 case studies from news feed and payments to LLM serving, a key-value store and a stock exchange, plus playbooks and a cheat sheet, with interactive animations and runnable Python and JavaScript code.
 Theme-color: #0b0d10
 Stylesheets: hld-study.css, ../../site-header.css
-Scripts: hld-viz.js, hld-study.js
+Scripts: hld-diagrams.js, hld-viz.js, hld-study.js
 Back-href: hld-courses.html
 Back-label: High Level Design Courses
 Footer: High Level Design Course
@@ -16,7 +16,7 @@ Navigation: [TechToday](../../index.html) · [← High Level Design Courses](hld
 
 # High Level Design
 
-High Level Design (HLD) decides which services, datastores, caches and queues a system needs, how data moves between them, and what happens when one of them is slow or dead. Start with **Basic** (16 topics) to learn requirements, estimation, the core building blocks and one full design end to end, then continue to **Advanced** (36 topics) for distributed-data trade-offs, reliability at scale, 15 worked case studies and a problem-solving toolkit. Expand any topic, solution or animation to explore it step by step.
+High Level Design (HLD) decides which services, datastores, caches and queues a system needs, how data moves between them, and what happens when one of them is slow or dead. Start with **Basic** (16 topics) to learn requirements, estimation, the core building blocks and one full design end to end, then continue to **Advanced** (42 topics) for distributed-data trade-offs, reliability at scale, 21 worked case studies and a problem-solving toolkit with 40 practice prompts. Expand any topic, solution or animation to explore it step by step.
 
 <a id="table-of-contents"></a>
 
@@ -75,10 +75,16 @@ High Level Design (HLD) decides which services, datastores, caches and queues a 
 46. [Case Study: Ad-Click & Metrics Aggregation](#46-design-ad-aggregation)
 47. [Case Study: Distributed Job Scheduler](#47-design-job-scheduler)
 48. [Case Study: LLM Serving & RAG](#48-design-llm-serving)
-49. [How to Approach Different Kinds of Problems](#49-decision-playbook)
-50. [Mental Models & Visualisation Guide](#50-mental-models)
-51. [Tips, Heuristics & Common Pitfalls](#51-tips-pitfalls)
-52. [Cheat Sheet, Templates & Where to Go Next](#52-cheat-sheet)
+49. [Case Study: Distributed Key-Value Store](#49-design-key-value-store)
+50. [Case Study: Distributed Message Log](#50-design-message-log)
+51. [Case Study: Metrics Monitoring & Alerting](#51-design-monitoring)
+52. [Case Study: Real-Time Leaderboard](#52-design-leaderboard)
+53. [Case Study: Online Code Judge](#53-design-code-judge)
+54. [Case Study: Stock Exchange](#54-design-stock-exchange)
+55. [How to Approach Different Kinds of Problems](#55-decision-playbook)
+56. [Mental Models & Visualisation Guide](#56-mental-models)
+57. [Tips, Heuristics & Common Pitfalls](#57-tips-pitfalls)
+58. [Cheat Sheet, Templates & Where to Go Next](#58-cheat-sheet)
 
 ---
 
@@ -160,6 +166,20 @@ def unjustified(components):
 
 
 print("remove:", unjustified(design))  # remove: ['graph_db']
+```
+
+```javascript
+// A design is a set of components, each tied to the requirement that justifies it.
+const design = {
+    api: "serve create/read requests",
+    primaryDb: "orders must survive a crash",
+    queue: "email must not slow down checkout",
+    graphDb: null, // added because it sounded interesting
+};
+
+const unjustified = (components) => Object.keys(components).filter((name) => !components[name]);
+
+console.log("remove:", unjustified(design));  // remove: [ 'graphDb' ]
 ```
 
 - **Strength — Early leverage.** An hour on the split between components can save months of migration.
@@ -310,6 +330,71 @@ console.log("first to break:", Object.entries(limits).sort((a, b) => a[1] - b[1]
 
 > **Interactive animation:** `q-first-bottleneck`
 
+3. Review this diagram: which boxes can take the whole site down?
+
+```text
+user -> balancer -> app1, app2 -> cache (optional) -> database
+app1, app2 -> queue -> worker
+A box is a single point of failure if removing it cuts the user off from the database.
+```
+
+#### 1. Remove Each Box in Turn **2 single points of failure**
+
+Do in code what you should do with your finger on the whiteboard: cover one box and ask whether a path still exists. Boxes that sit side by side survive the test. Boxes that every path must cross do not.
+
+```python
+# Approach: delete one node at a time and check whether the database is still reachable.
+ARROWS = {
+    "user": ["balancer"], "balancer": ["app1", "app2"],
+    "app1": ["cache", "database", "queue"], "app2": ["cache", "database", "queue"],
+    "queue": ["worker"],
+}
+
+
+def reachable(start, goal, removed):
+    todo, seen = [start], {removed}
+    while todo:
+        box = todo.pop()
+        if box == goal:
+            return True
+        if box not in seen:
+            seen.add(box)
+            todo += [b for b in ARROWS.get(box, []) if b != removed]
+    return False
+
+
+boxes = ["balancer", "app1", "app2", "cache", "database", "queue", "worker"]
+print([b for b in boxes if not reachable("user", "database", removed=b)])  # ['balancer', 'database']
+# Trade-off: a box can also fail by being slow, which this test does not show.
+```
+
+```javascript
+// Approach: delete one node at a time and check whether the database is still reachable.
+const ARROWS = {
+    user: ["balancer"], balancer: ["app1", "app2"],
+    app1: ["cache", "database", "queue"], app2: ["cache", "database", "queue"],
+    queue: ["worker"],
+};
+
+function reachable(start, goal, removed) {
+    const todo = [start], seen = new Set([removed]);
+    while (todo.length) {
+        const box = todo.pop();
+        if (box === goal) return true;
+        if (seen.has(box)) continue;
+        seen.add(box);
+        todo.push(...(ARROWS[box] ?? []).filter((b) => b !== removed));
+    }
+    return false;
+}
+
+const boxes = ["balancer", "app1", "app2", "cache", "database", "queue", "worker"];
+console.log(boxes.filter((b) => !reachable("user", "database", b)));  // [ 'balancer', 'database' ]
+// Trade-off: a box can also fail by being slow, which this test does not show.
+```
+
+- **Fix:** run the balancer as a redundant pair (managed ones already are) and give the database a standby with automatic failover. Leave the cache alone: losing it costs speed, not the site.
+
 <a id="2-requirements"></a>
 
 ## 2. Functional & Non-Functional Requirements
@@ -382,6 +467,22 @@ for r in reqs:
     # fast feed              testable=False
     # feed p99 < 300ms       testable=True
     # never lose a payment   testable=True
+```
+
+```javascript
+// A requirement is testable only if it names a metric, a limit and a condition.
+const reqs = [
+    { text: "fast feed" },
+    { text: "feed p99 < 300ms", metric: "p99_ms", limit: 300, when: "50k rps" },
+    { text: "never lose a payment", metric: "lost", limit: 0, when: "one zone down" },
+];
+
+const isTestable = (r) => ["metric", "limit", "when"].every((k) => k in r);
+
+for (const r of reqs) console.log(`${r.text.padEnd(22)} testable=${isTestable(r)}`);
+// fast feed              testable=false
+// feed p99 < 300ms       testable=true
+// never lose a payment   testable=true
 ```
 
 - **Strength — Prevents wasted design.** Ten minutes of questions removes whole subsystems nobody needed.
@@ -538,6 +639,51 @@ try { buy(); } catch (e) { console.log("buy refused:", e.message); }  // buy ref
 
 > **Interactive animation:** `q-split-requirement`
 
+3. The product owner says "it must support one million users". What do you design for?
+
+```text
+Two products, both with 1,000,000 registered users:
+  chat app:  60% active daily, 200 actions each, spread over the day (peak 3x)
+  tax app:   used once a year, 80% of users in the last 3 days, 100 actions each (peak 5x)
+```
+
+#### 1. Turn Users Into Peak Requests **4,167 rps, or 3, or 1,543**
+
+"Users" is not a load. Ask three things: how many are active on the *worst* day, what does each one do, and how uneven is that day? The surprise here is the tax app: it sleeps for most of the year and then needs about 500 times its everyday capacity for three days.
+
+```python
+# Approach: registered users -> active on the worst day -> actions -> peak requests.
+def peak_rps(registered, active_share, actions, peak_factor):
+    return round(registered * active_share * actions / 86_400 * peak_factor)
+
+
+chat = peak_rps(1_000_000, 0.60, 200, 3)
+tax_peak = peak_rps(1_000_000, 0.80 / 3, 100, 5)
+tax_normal = peak_rps(1_000_000, 0.20 / 362, 100, 5)
+print("chat, every day      :", chat, "rps")  # chat, every day      : 4167 rps
+print("tax, last three days :", tax_peak, "rps")  # tax, last three days : 1543 rps
+print("tax, rest of the year:", tax_normal, "rps")  # tax, rest of the year: 3 rps
+print("tax app: peak / normal =", round(tax_peak / tax_normal))  # tax app: peak / normal = 514
+# Trade-off: sizing the tax app for its peak all year wastes 99% of the money.
+```
+
+```javascript
+// Approach: registered users -> active on the worst day -> actions -> peak requests.
+const peakRps = (registered, activeShare, actions, peakFactor) =>
+    Math.round(((registered * activeShare * actions) / 86_400) * peakFactor);
+
+const chat = peakRps(1_000_000, 0.6, 200, 3);
+const taxPeak = peakRps(1_000_000, 0.8 / 3, 100, 5);
+const taxNormal = peakRps(1_000_000, 0.2 / 362, 100, 5);
+console.log("chat, every day      :", chat, "rps");  // chat, every day      : 4167 rps
+console.log("tax, last three days :", taxPeak, "rps");  // tax, last three days : 1543 rps
+console.log("tax, rest of the year:", taxNormal, "rps");  // tax, rest of the year: 3 rps
+console.log("tax app: peak / normal =", Math.round(taxPeak / taxNormal));  // tax app: peak / normal = 514
+// Trade-off: sizing the tax app for its peak all year wastes 99% of the money.
+```
+
+- **What the numbers decide:** the chat app needs steady capacity and commitments. The tax app needs servers that can be added for a week, a load test before the deadline, and a queue for the final submission.
+
 <a id="3-estimation"></a>
 
 ## 3. Back-of-the-Envelope Estimation
@@ -560,7 +706,7 @@ A **back-of-the-envelope estimate** is a two-minute calculation that tells you w
 #### Numbers Worth Remembering
 
 1. **Memory read:** about 100 nanoseconds. **SSD random read:** about 100 microseconds. **Same-zone network round trip:** about 0.5 milliseconds.
-2. **Same-region zone to zone:** 1 to 2 milliseconds. **Across a continent:** about 40 to 70 milliseconds. **Across an ocean:** 70 to 150 milliseconds or more.
+2. **Same-region zone to zone:** 1 to 2 milliseconds. **Across a continent:** about 40 to 70 milliseconds. **Across an ocean:** 70 to 150 milliseconds, and 200 or more between distant continents.
 3. **One modern app server:** roughly 1,000 to 10,000 simple requests per second. **One relational database node:** thousands of writes and tens of thousands of simple indexed reads. **One Redis node:** about 100,000 operations per second.
 4. **Powers of two:** `2^10` is about a thousand, `2^20` a million, `2^30` a billion, `2^40` a trillion.
 
@@ -603,6 +749,21 @@ def estimate(dau, actions, bytes_each, peak=3, keep_days=365):
 
 print(estimate(dau=50_000_000, actions=40, bytes_each=200))
 # {'avg_rps': 23148, 'peak_rps': 69444, 'tb_per_year': 146.0}
+```
+
+```javascript
+function estimate({ dau, actions, bytesEach, peak = 3, keepDays = 365 }) {
+    const perDay = dau * actions;
+    const avg = perDay / 86_400;
+    return {
+        avgRps: Math.round(avg),
+        peakRps: Math.round(avg * peak),
+        tbPerYear: Math.round((perDay * bytesEach * keepDays) / 1e12),
+    };
+}
+
+console.log(estimate({ dau: 50_000_000, actions: 40, bytesEach: 200 }));
+// { avgRps: 23148, peakRps: 69444, tbPerYear: 146 }
 ```
 
 - **Strength — Rules out whole designs.** One division can show that sharding is unnecessary.
@@ -739,6 +900,47 @@ console.log("one zone lost:", Math.round((100 * 17000) / (2 * f.perZone * 1000))
 
 > **Interactive animation:** `q-fleet-size`
 
+3. Copy 50 TB to a new data centre. Network or a box of disks?
+
+```text
+Link: 1 Gbit/s, of which you may use 70%. A courier with disks takes 3 days,
+including copying on both sides. Which is faster? From which size on does the box win?
+```
+
+#### 1. Convert Bytes to Bits, Then Divide **6.6 days against 3**
+
+The classic mistake is to divide 50 TB by 1 "Gb" and be wrong by a factor of eight. Storage is counted in bytes and links in bits, so multiply by 8 first. Then use the share of the link you really get, never the number on the invoice.
+
+```python
+# Approach: seconds = bytes x 8 / usable bits per second.
+def transfer_days(terabytes, gbit_per_s, usable=0.7):
+    seconds = terabytes * 1e12 * 8 / (gbit_per_s * 1e9 * usable)
+    return seconds / 86_400
+
+
+print(f"50 TB over 1 Gbit/s : {transfer_days(50, 1):.1f} days")  # 50 TB over 1 Gbit/s : 6.6 days
+print(f"50 TB over 10 Gbit/s: {transfer_days(50, 10):.1f} days")  # 50 TB over 10 Gbit/s: 0.7 days
+box_days = 3
+break_even = box_days / transfer_days(1, 1)
+print(f"the box wins above {break_even:.0f} TB on a 1 Gbit/s link")  # the box wins above 23 TB on a 1 Gbit/s link
+# Trade-off: data keeps changing during the copy, so both ways need a second, small sync.
+```
+
+```javascript
+// Approach: seconds = bytes x 8 / usable bits per second.
+const transferDays = (terabytes, gbitPerS, usable = 0.7) =>
+    (terabytes * 1e12 * 8) / (gbitPerS * 1e9 * usable) / 86_400;
+
+console.log("50 TB over 1 Gbit/s :", transferDays(50, 1).toFixed(1), "days");  // 50 TB over 1 Gbit/s : 6.6 days
+console.log("50 TB over 10 Gbit/s:", transferDays(50, 10).toFixed(1), "days");  // 50 TB over 10 Gbit/s: 0.7 days
+const boxDays = 3;
+console.log("the box wins above", (boxDays / transferDays(1, 1)).toFixed(0), "TB on a 1 Gbit/s link");
+// the box wins above 23 TB on a 1 Gbit/s link
+// Trade-off: data keeps changing during the copy, so both ways need a second, small sync.
+```
+
+- **Reuse it:** the same division tells you how long a backup takes to restore. If restoring 50 TB takes a week, your recovery time is a week, whatever the document says.
+
 <a id="4-latency-throughput-availability"></a>
 
 ## 4. Latency, Throughput, Percentiles & Availability Math
@@ -798,6 +1000,19 @@ latencies = [40] * 95 + [60] * 3 + [900] * 2
 print("mean", sum(latencies) / len(latencies))  # mean 57.8
 print("p50", percentile(latencies, 50), "p95", percentile(latencies, 95), "p99", percentile(latencies, 99))
 # p50 40 p95 60 p99 900
+```
+
+```javascript
+// Percentiles tell a story the mean hides.
+function percentile(values, p) {
+    const ordered = [...values].sort((a, b) => a - b);
+    return ordered[Math.min(ordered.length - 1, Math.floor((ordered.length * p) / 100))];
+}
+
+const latencies = [...Array(95).fill(40), ...Array(3).fill(60), ...Array(2).fill(900)];
+console.log("mean", latencies.reduce((a, b) => a + b) / latencies.length);  // mean 57.8
+console.log("p50", percentile(latencies, 50), "p95", percentile(latencies, 95), "p99", percentile(latencies, 99));
+// p50 40 p95 60 p99 900
 ```
 
 - **Strength — Percentiles match experience.** Heavy users make many requests, so they meet the tail every day.
@@ -932,6 +1147,91 @@ console.log("database pair", pct(serial(0.9999, app, parallel(0.999, 2))));  // 
 
 > **Interactive animation:** `q-availability-blocks`
 
+3. Ten servers report their p99. What is the p99 of the service?
+
+```text
+Nine busy servers: 1,000 requests each, 10 ms, almost no slow ones.
+One sick server: 100 requests, all of them 500 ms.
+The dashboard shows the average of the ten p99 values.
+```
+
+#### 1. Average the Percentiles **59 ms, a made-up number**
+
+Each server has already thrown its data away and kept one number. Averaging ten such numbers gives every server the same weight, no matter how many requests it served. The result is the latency of no real request.
+
+```python
+# Approach 1: average of per-server p99 values.
+def p99(values):
+    return sorted(values)[int(len(values) * 0.99)]
+
+
+servers = [[10] * 1000 for _ in range(9)] + [[500] * 100]
+print("average of the p99s:", sum(p99(s) for s in servers) / 10, "ms")  # average of the p99s: 59.0 ms
+# Trade-off: easy to draw, and it describes nobody's experience.
+```
+
+```javascript
+// Approach 1: average of per-server p99 values.
+const p99 = (values) => [...values].sort((a, b) => a - b)[Math.floor(values.length * 0.99)];
+
+const servers = [...Array.from({ length: 9 }, () => Array(1000).fill(10)), Array(100).fill(500)];
+console.log("average of the p99s:", servers.reduce((sum, s) => sum + p99(s), 0) / 10, "ms");
+// average of the p99s: 59 ms
+// Trade-off: easy to draw, and it describes nobody's experience.
+```
+
+#### 2. Merge Histograms, Then Ask **500 ms, the truth**
+
+Let every server count its requests in fixed buckets: up to 10 ms, up to 50, up to 100, and so on. Counts can be added. Add the buckets of all servers and walk up until 99% of the requests are covered. That is how Prometheus and similar tools compute percentiles for a whole fleet.
+
+```python
+# Approach 2: add bucket counts from all servers, then read the percentile.
+from collections import Counter
+
+BOUNDS = [10, 50, 100, 250, 500, 1000]
+
+
+def histogram(values):
+    return Counter(next(b for b in BOUNDS if v <= b) for v in values)
+
+
+def percentile(hist, share):
+    total, seen = sum(hist.values()), 0
+    for bound in BOUNDS:
+        seen += hist[bound]
+        if seen >= total * share:
+            return bound
+
+
+servers = [[10] * 1000 for _ in range(9)] + [[500] * 100]
+fleet = sum((histogram(s) for s in servers), Counter())
+print("requests per bucket:", dict(fleet))  # requests per bucket: {10: 9000, 500: 100}
+print("p50:", percentile(fleet, 0.50), "| p99:", percentile(fleet, 0.99), "ms")  # p50: 10 | p99: 500 ms
+# Trade-off: the answer is only as exact as the buckets; put a boundary at your SLO.
+```
+
+```javascript
+// Approach 2: add bucket counts from all servers, then read the percentile.
+const BOUNDS = [10, 50, 100, 250, 500, 1000];
+
+function addTo(hist, values) {
+    for (const v of values) hist[BOUNDS.findIndex((b) => v <= b)]++;
+    return hist;
+}
+
+function percentile(hist, share) {
+    const total = hist.reduce((a, b) => a + b);
+    let seen = 0;
+    return BOUNDS[hist.findIndex((n) => (seen += n) >= total * share)];
+}
+
+const servers = [...Array.from({ length: 9 }, () => Array(1000).fill(10)), Array(100).fill(500)];
+const fleet = servers.reduce(addTo, BOUNDS.map(() => 0));
+console.log("requests per bucket:", fleet);  // requests per bucket: [ 9000, 0, 0, 0, 100, 0 ]
+console.log("p50:", percentile(fleet, 0.5), "| p99:", percentile(fleet, 0.99), "ms");  // p50: 10 | p99: 500 ms
+// Trade-off: the answer is only as exact as the buckets; put a boundary at your SLO.
+```
+
 <a id="unit-2"></a>
 
 ## Unit 2 — The Core Building Blocks
@@ -957,7 +1257,7 @@ Every request crosses the same few stops: **DNS** turns the name into an address
 2. **DNS is a slow switch.** Answers are cached for their time to live (TTL), and some clients ignore it. Use DNS to choose a region, not to dodge a dead server.
 3. **A load balancer spreads traffic and hides failure.** It health-checks servers and stops sending to those that fail. It must be redundant itself, or it is your single point of failure.
 4. **Layer 4 or layer 7.** An L4 balancer forwards connections without reading them: fast, works with any protocol. An L7 balancer reads HTTP, so it can route by path, retry, and end TLS.
-5. **Distance is physics.** An intercontinental round trip costs 70 to 150 ms however fast your code is. Only moving the answer closer fixes it.
+5. **Distance is physics.** An intercontinental round trip costs 70 to 250 ms however fast your code is. Only moving the answer closer fixes it.
 
 #### Picking a Balancing Algorithm
 
@@ -984,6 +1284,27 @@ Example 1: One request, one stop at a time
 
 > **Interactive animation:** `hld-request-path`
 
+#### Proxy, Gateway, Discovery and Mesh
+
+These four words describe jobs. One product often does several of them.
+
+1. **Reverse proxy:** sits in front of your servers and forwards requests. A load balancer is a reverse proxy that chooses between several servers.
+2. **API gateway:** a reverse proxy with rules for *clients*: check the token, apply rate limits, route `/orders` to one service and `/search` to another.
+3. **Service discovery:** servers come and go, so addresses cannot be written into configuration. Each instance registers itself in a registry and is removed when its heartbeat stops. Kubernetes does this for you: a stable service name always leads to the healthy pods.
+4. **Service mesh:** a small proxy next to every service handles timeouts, retries, mutual TLS and metrics for calls *between* services. It pays off with many services in several languages, and not before.
+5. **Keep business rules out of all four.** A gateway that knows about discounts becomes a second monolith that every team must wait for.
+
+```text
+Example 2: Who finds the server?
+
+  Server side:  Orders -> internal balancer -> any Payments instance
+                (simple clients, one extra hop)
+
+  Client side:  Orders asks registry: "where is Payments?" -> [10.0.1.4, 10.0.2.9]
+                Orders -> 10.0.2.9 directly
+                (no extra hop, but every client needs the logic)
+```
+
 #### When to Use It & How to Approach Problems with It
 
 1. **Trace one read and one write through every stop** and write a latency on each arrow.
@@ -1009,6 +1330,22 @@ def sticky(servers, key):
 print(round_robin(["a", "b", "c"], 5))  # ['a', 'b', 'c', 'a', 'b']
 print(least_connections({"a": 12, "b": 3, "c": 9}))  # b
 print(sticky(["a", "b", "c"], "user-7") == sticky(["a", "b", "c"], "user-7"))  # True
+```
+
+```javascript
+const roundRobin = (servers, n) => Array.from({ length: n }, (_, i) => servers[i % servers.length]);
+
+const leastConnections = (active) => Object.keys(active).reduce((a, b) => (active[b] < active[a] ? b : a));
+
+function sticky(servers, key) {
+    let hash = 0;
+    for (const ch of key) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+    return servers[hash % servers.length];
+}
+
+console.log(roundRobin(["a", "b", "c"], 5));  // [ 'a', 'b', 'c', 'a', 'b' ]
+console.log(leastConnections({ a: 12, b: 3, c: 9 }));  // b
+console.log(sticky(["a", "b", "c"], "user-7") === sticky(["a", "b", "c"], "user-7"));  // true
 ```
 
 - **Strength — Failures become invisible.** A dead server is out of rotation within a few health checks.
@@ -1102,7 +1439,7 @@ A new HTTPS connection: 1 RTT for TCP + 1 RTT for TLS 1.3, then 1 RTT per reques
 The page makes 1 HTML request, then 1 dependent API request.
 ```
 
-#### 1. Count Round Trips, Then Remove Them **900 ms -> 340 ms**
+#### 1. Count Round Trips, Then Remove Them **900 ms -> 290 ms**
 
 Do not start with the server; count the RTTs. Four trips at 200 ms are 800 of the 900 ms. Ending the connection at a nearby edge makes the handshake trips short, and caching HTML at the edge removes a whole ocean crossing.
 
@@ -1118,8 +1455,8 @@ def page_ms(edge_rtt, origin_rtt, html_cached, server_ms=50):
 direct = 2 * 200 + 2 * (200 + 50)
 print("direct to Virginia  ", direct)  # direct to Virginia   900
 print("edge terminates TLS ", page_ms(10, 200, html_cached=False))  # edge terminates TLS  540
-print("edge + cached HTML  ", page_ms(10, 200, html_cached=True) + 50)  # edge + cached HTML   340
-# (+50 ms allows for the edge validating the cached page now and then)
+print("edge + cached HTML  ", page_ms(10, 200, html_cached=True))  # edge + cached HTML   290
+# (when the cached page expires, one unlucky user pays the 540 ms again)
 # Trade-off: the remaining API trip only goes away with a regional copy of the data.
 ```
 
@@ -1133,11 +1470,112 @@ function pageMs(edgeRtt, originRtt, htmlCached, serverMs = 50) {
 
 console.log("direct", 2 * 200 + 2 * (200 + 50));  // direct 900
 console.log("edge TLS", pageMs(10, 200, false));  // edge TLS 540
-console.log("edge + cached HTML", pageMs(10, 200, true) + 50);  // edge + cached HTML 340
+console.log("edge + cached HTML", pageMs(10, 200, true));  // edge + cached HTML 290
+// (when the cached page expires, one unlucky user pays the 540 ms again)
 // Trade-off: the remaining API trip only goes away with a regional copy of the data.
 ```
 
 > **Interactive animation:** `q-sydney`
+
+3. A server answers its health check, but every real request on it fails
+
+```text
+Three servers. Server B lost its configuration: GET /health returns 200,
+all other requests return 500 within 1 ms. The balancer uses least connections.
+What do users see?
+```
+
+#### 1. Trust the Health Check **98% errors**
+
+A server that fails instantly always has the fewest open connections. So "least connections" loves it and sends it more and more. This is called a **black hole**: the most broken server looks the most available.
+
+```python
+# Approach 1: least connections; good requests stay open for a while, failures end at once.
+def simulate(requests):
+    open_until = {"A": [], "B": [], "C": []}
+    errors, sent = 0, {"A": 0, "B": 0, "C": 0}
+    for now in range(requests):                         # one request per ms
+        for s in open_until:
+            open_until[s] = [t for t in open_until[s] if t > now]
+        target = min(open_until, key=lambda s: len(open_until[s]))
+        sent[target] += 1
+        if target == "B":
+            errors += 1                                 # fails in under 1 ms
+        else:
+            open_until[target].append(now + 50)         # a real answer takes 50 ms
+    return sent, f"{errors / requests:.0%} errors"
+
+
+print(simulate(1000))  # ({'A': 20, 'B': 980, 'C': 0}, '98% errors')
+# Trade-off: none; a check that does not touch the real path proves very little.
+```
+
+```javascript
+// Approach 1: least connections; good requests stay open for a while, failures end at once.
+function simulate(requests) {
+    const open = { A: [], B: [], C: [] }, sent = { A: 0, B: 0, C: 0 };
+    let errors = 0;
+    for (let now = 0; now < requests; now++) {            // one request per ms
+        for (const s in open) open[s] = open[s].filter((t) => t > now);
+        const target = Object.keys(open).reduce((a, b) => (open[b].length < open[a].length ? b : a));
+        sent[target]++;
+        if (target === "B") errors++;                     // fails in under 1 ms
+        else open[target].push(now + 50);                 // a real answer takes 50 ms
+    }
+    return [sent, `${Math.round((errors / requests) * 100)}% errors`];
+}
+
+console.log(simulate(1000));  // [ { A: 20, B: 980, C: 0 }, '98% errors' ]
+// Trade-off: none; a check that does not touch the real path proves very little.
+```
+
+#### 2. Watch Real Traffic Too **5 errors, then B is out**
+
+Keep the active check, and add a passive one: the balancer counts errors on real requests. After five in a row it takes the server out for some time and tries it again later. This is **outlier detection**. Limit how many servers may be removed at once, or a bad release removes them all.
+
+```python
+# Approach 2: the balancer removes a server after 5 failed real requests in a row.
+def simulate(requests, eject_after):
+    open_until = {"A": [], "B": [], "C": []}
+    errors, sent = 0, {"A": 0, "B": 0, "C": 0}
+    for now in range(requests):
+        for s in open_until:
+            open_until[s] = [t for t in open_until[s] if t > now]
+        pool = [s for s in open_until if s != "B" or errors < eject_after]
+        target = min(pool, key=lambda s: len(open_until[s]))
+        sent[target] += 1
+        if target == "B":
+            errors += 1
+        else:
+            open_until[target].append(now + 50)
+    return sent, f"{errors / requests:.1%} errors"
+
+
+print(simulate(1000, eject_after=5))  # ({'A': 498, 'B': 5, 'C': 497}, '0.5% errors')
+# Trade-off: with little traffic, five errors in a row take a long time to appear.
+```
+
+```javascript
+// Approach 2: the balancer removes a server after 5 failed real requests in a row.
+function simulate(requests, ejectAfter) {
+    const open = { A: [], B: [], C: [] }, sent = { A: 0, B: 0, C: 0 };
+    let errors = 0;
+    for (let now = 0; now < requests; now++) {
+        for (const s in open) open[s] = open[s].filter((t) => t > now);
+        const pool = Object.keys(open).filter((s) => s !== "B" || errors < ejectAfter);
+        const target = pool.reduce((a, b) => (open[b].length < open[a].length ? b : a));
+        sent[target]++;
+        if (target === "B") errors++;
+        else open[target].push(now + 50);
+    }
+    return [sent, `${((errors / requests) * 100).toFixed(1)}% errors`];
+}
+
+console.log(simulate(1000, 5));  // [ { A: 498, B: 5, C: 497 }, '0.5% errors' ]
+// Trade-off: with little traffic, five errors in a row take a long time to appear.
+```
+
+> **Interactive animation:** `q-black-hole`
 
 <a id="6-stateless-scaling"></a>
 
@@ -1198,14 +1636,36 @@ def sign(payload):
     return payload + "." + hmac.new(SECRET, payload.encode(), hashlib.sha256).hexdigest()[:16]
 
 
-def verify(token):
+def verify(token, now):
     payload, _, _ = token.rpartition(".")
-    return payload if hmac.compare_digest(sign(payload), token) else None
+    if not hmac.compare_digest(sign(payload), token):
+        return "bad signature"
+    return payload if int(payload.split("exp=")[1]) > now else "expired"
 
 
-token = sign("user=7;exp=1700000900")
-print(verify(token))  # user=7;exp=1700000900
-print(verify(token.replace("user=7", "user=1")))  # None
+token = sign("user=7;exp=1000")
+print(verify(token, now=900))  # user=7;exp=1000
+print(verify(token, now=1001), "|", verify(token.replace("user=7", "user=1"), now=900))  # expired | bad signature
+```
+
+```javascript
+const { createHmac, timingSafeEqual } = require("node:crypto");
+
+const SECRET = "demo-only";
+const mac = (payload) => createHmac("sha256", SECRET).update(payload).digest();
+const sign = (payload) => `${payload}.${mac(payload).toString("hex")}`;
+
+function verify(token, now) {
+    const cut = token.lastIndexOf(".");
+    const payload = token.slice(0, cut);
+    const given = Buffer.from(token.slice(cut + 1), "hex");
+    if (given.length !== 32 || !timingSafeEqual(given, mac(payload))) return "bad signature";
+    return Number(payload.split("exp=")[1]) > now ? payload : "expired";
+}
+
+const token = sign("user=7;exp=1000");
+console.log(verify(token, 900));  // user=7;exp=1000
+console.log(verify(token, 1001), "|", verify(token.replace("user=7", "user=1"), 900));  // expired | bad signature
 ```
 
 - **Strength — Simple recovery.** Replacing a server is routine, so deploys and failures look the same.
@@ -1348,6 +1808,99 @@ console.log(check(16, 6, 500, 100));  // 96 connections: healthy
 // Fix: small pools per server, or a shared proxy such as PgBouncer that multiplexes them.
 ```
 
+3. Traffic triples within a minute. The autoscaler needs four. What happens in between?
+
+```text
+10 servers x 100 rps. Normal load 500 rps. At minute 2 it jumps to 1,500 rps.
+New servers are ready 4 minutes after the decision. Excess requests are rejected.
+```
+
+#### 1. Rely on the Autoscaler **120,000 rejected requests**
+
+Autoscaling is a loop with a delay: measure, decide, start the machine, load the application, warm the caches, join the balancer. Until that is done, you have only the servers you already had.
+
+```python
+# Approach 1: react when the load passes the limit; capacity arrives after the delay.
+def simulate(servers, load, delay, target_util=0.6, per_server=100):
+    pending, rejected, history = [], 0, []
+    for minute, rps in enumerate(load):
+        servers += sum(n for at, n in pending if at == minute)
+        pending = [(at, n) for at, n in pending if at > minute]
+        capacity = servers * per_server
+        rejected += max(0, rps - capacity) * 60
+        history.append(capacity)
+        want = -(-rps // (per_server * target_util))
+        missing = int(want - servers - sum(n for _, n in pending))
+        if missing > 0:
+            pending.append((minute + delay, missing))
+    return rejected, history
+
+
+load = [500, 500] + [1500] * 8
+print(simulate(10, load, delay=4))
+# (120000, [1000, 1000, 1000, 1000, 1000, 1000, 2500, 2500, 2500, 2500])
+# Trade-off: cheapest for slow daily curves, useless for the first minutes of a spike.
+```
+
+```javascript
+// Approach 1: react when the load passes the limit; capacity arrives after the delay.
+function simulate(servers, load, delay, targetUtil = 0.6, perServer = 100) {
+    const pending = [], history = [];
+    let rejected = 0, ordered = servers;
+    load.forEach((rps, minute) => {
+        for (const p of pending) if (p.at === minute) servers += p.n;
+        const capacity = servers * perServer;
+        rejected += Math.max(0, rps - capacity) * 60;
+        history.push(capacity);
+        const missing = Math.ceil(rps / (perServer * targetUtil)) - ordered;
+        if (missing > 0) { pending.push({ at: minute + delay, n: missing }); ordered += missing; }
+    });
+    return [rejected, history.join(" ")];
+}
+
+const load = [500, 500, ...Array(8).fill(1500)];
+console.log(simulate(10, load, 4));
+// [ 120000, '1000 1000 1000 1000 1000 1000 2500 2500 2500 2500' ]
+// Trade-off: cheapest for slow daily curves, useless for the first minutes of a spike.
+```
+
+#### 2. Scale Before the Spike **0 rejected**
+
+Ask whether the spike is *known*. A sale, a television advert or 9 a.m. on Monday has a time, so raise the minimum size beforehand. For unknown spikes, keep headroom, start faster (small images, warm pools), and put the work that can wait into a queue.
+
+```python
+# Approach 2: for a known event, raise the minimum before it begins.
+import math
+
+
+def servers_for(rps, per_server=100, target_util=0.6):
+    return math.ceil(rps / (per_server * target_util))
+
+
+normal, event = servers_for(500), servers_for(1500)
+print("normal minimum:", normal, "| from 30 minutes before the sale:", event)
+# normal minimum: 9 | from 30 minutes before the sale: 25
+print("rejected:", max(0, 1500 - event * 100) * 60)  # rejected: 0
+print("extra cost for a 3-hour event:", (event - normal) * 3, "server-hours")
+# extra cost for a 3-hour event: 48 server-hours
+# Trade-off: you pay for a few idle hours and must know the calendar of the business.
+```
+
+```javascript
+// Approach 2: for a known event, raise the minimum before it begins.
+const serversFor = (rps, perServer = 100, targetUtil = 0.6) => Math.ceil(rps / (perServer * targetUtil));
+
+const normal = serversFor(500), event = serversFor(1500);
+console.log("normal minimum:", normal, "| from 30 minutes before the sale:", event);
+// normal minimum: 9 | from 30 minutes before the sale: 25
+console.log("rejected:", Math.max(0, 1500 - event * 100) * 60);  // rejected: 0
+console.log("extra cost for a 3-hour event:", (event - normal) * 3, "server-hours");
+// extra cost for a 3-hour event: 48 server-hours
+// Trade-off: you pay for a few idle hours and must know the calendar of the business.
+```
+
+> **Interactive animation:** `q-autoscale`
+
 <a id="7-api-and-data-model"></a>
 
 ## 7. API & Data Model Design at the System Boundary
@@ -1392,6 +1945,26 @@ Example 1: From requirements to API and data
 
 > **Interactive animation:** `hld-api-idempotency`
 
+#### How the Server Reaches the Client
+
+HTTP starts with the client. When the *server* has news, you need one of five patterns. Take the first one that is good enough.
+
+1. **Polling:** the client asks every few seconds. Works everywhere. Most answers are "nothing new", and news waits half an interval on average.
+2. **Long polling:** the server keeps the request open until there is news or a timeout, then the client asks again. Nearly instant, and works through old proxies.
+3. **Server-sent events (SSE):** one long HTTP response that the server keeps writing to. One direction only. The browser reconnects by itself and says which event it saw last. Good for feeds, progress bars and streamed LLM answers.
+4. **WebSocket:** an open connection in both directions. Needed for chat, games and shared editing. You must build reconnecting, catching up and routing to the right server yourself.
+5. **Webhook:** for server to server. You call a URL that the customer registered. Sign the body, retry with backoff, and expect duplicates.
+
+```text
+Example 2: 100,000 clients, one update per client per minute
+
+  polling every 5 s    20,000 requests/s,  92% of them empty,  ~2.5 s late
+  long polling         ~1,700 requests/s   plus 100,000 open requests
+  SSE or WebSocket     ~1,700 messages/s   plus 100,000 open connections
+```
+
+> **Interactive animation:** `hld-live-updates`
+
 #### When to Use It & How to Approach Problems with It
 
 1. **Write the top three endpoints and their response shapes** before any boxes.
@@ -1410,6 +1983,21 @@ covered = {f for f in endpoints.values() if f}
 print("missing endpoint for:", features - covered)  # missing endpoint for: {'follow a user'}
 print("no requirement for:", [e for e, f in endpoints.items() if f is None])
 # no requirement for: ['GET /v1/stats']
+```
+
+```javascript
+// Deriving the endpoint list from features exposes gaps in both directions.
+const features = ["post a message", "read the feed", "follow a user"];
+const endpoints = {
+    "POST /v1/posts": "post a message",
+    "GET /v1/feed": "read the feed",
+    "GET /v1/stats": null,
+};
+const covered = new Set(Object.values(endpoints));
+console.log("missing endpoint for:", features.filter((f) => !covered.has(f)));
+// missing endpoint for: [ 'follow a user' ]
+console.log("no requirement for:", Object.keys(endpoints).filter((e) => !endpoints[e]));
+// no requirement for: [ 'GET /v1/stats' ]
 ```
 
 - **Strength — Teams can work in parallel.** Once the contract is fixed, client and server teams stop blocking each other.
@@ -1558,6 +2146,93 @@ console.log(create("k-1", "9 books"));  // 422 key reused with different body
 
 - **Watch out:** two retries can arrive at the same moment. The claim must be atomic, for example a unique constraint on the key column.
 
+3. A page shows 50 orders with customer names and takes two seconds. Why?
+
+```text
+GET /orders returns 50 orders with a customer_id.
+The client then calls GET /customers/{id} for each. One call takes 40 ms.
+```
+
+#### 1. One Call per Item (N+1) **51 calls, 2,040 ms**
+
+One request for the list, then one per row. It feels fast with three test orders and grows with the page size. The same mistake hides in database code that loads related rows inside a loop.
+
+```python
+# Approach 1: fetch each customer separately.
+CUSTOMERS = {i: f"customer-{i}" for i in range(20)}
+orders = [{"id": n, "customer_id": n % 20} for n in range(50)]
+calls = 1                                      # GET /orders
+
+
+def get_customer(customer_id):
+    global calls
+    calls += 1
+    return CUSTOMERS[customer_id]
+
+
+rows = [(o["id"], get_customer(o["customer_id"])) for o in orders]
+print("calls:", calls, "| in sequence:", calls * 40, "ms")  # calls: 51 | in sequence: 2040 ms
+# Trade-off: the simplest API, and the slowest page.
+```
+
+```javascript
+// Approach 1: fetch each customer separately.
+const CUSTOMERS = new Map(Array.from({ length: 20 }, (_, i) => [i, `customer-${i}`]));
+const orders = Array.from({ length: 50 }, (_, n) => ({ id: n, customerId: n % 20 }));
+let calls = 1;                                 // GET /orders
+
+function getCustomer(id) {
+    calls++;
+    return CUSTOMERS.get(id);
+}
+
+const rows = orders.map((o) => [o.id, getCustomer(o.customerId)]);
+console.log("calls:", calls, "| in sequence:", calls * 40, "ms");  // calls: 51 | in sequence: 2040 ms
+// Trade-off: the simplest API, and the slowest page.
+```
+
+#### 2. Collect the IDs, Ask Once **2 calls, 80 ms**
+
+Gather the distinct IDs and fetch them in one request: `GET /customers?ids=0,1,2`. If every client needs the names, let the server include them: `GET /orders?include=customer`. The rule: the number of calls must not depend on the number of rows.
+
+```python
+# Approach 2: one batch request for all distinct ids.
+CUSTOMERS = {i: f"customer-{i}" for i in range(20)}
+orders = [{"id": n, "customer_id": n % 20} for n in range(50)]
+calls = 1
+
+
+def get_customers(ids):
+    global calls
+    calls += 1
+    return {i: CUSTOMERS[i] for i in ids}
+
+
+names = get_customers({o["customer_id"] for o in orders})
+rows = [(o["id"], names[o["customer_id"]]) for o in orders]
+print("calls:", calls, "| ids sent:", len(names), "| time:", calls * 40, "ms")  # calls: 2 | ids sent: 20 | time: 80 ms
+print(rows[21])  # (21, 'customer-1')
+# Trade-off: limit the number of ids per call, and decide what happens to unknown ids.
+```
+
+```javascript
+// Approach 2: one batch request for all distinct ids.
+const CUSTOMERS = new Map(Array.from({ length: 20 }, (_, i) => [i, `customer-${i}`]));
+const orders = Array.from({ length: 50 }, (_, n) => ({ id: n, customerId: n % 20 }));
+let calls = 1;
+
+function getCustomers(ids) {
+    calls++;
+    return new Map([...ids].map((id) => [id, CUSTOMERS.get(id)]));
+}
+
+const names = getCustomers(new Set(orders.map((o) => o.customerId)));
+const rows = orders.map((o) => [o.id, names.get(o.customerId)]);
+console.log("calls:", calls, "| ids sent:", names.size, "| time:", calls * 40, "ms");  // calls: 2 | ids sent: 20 | time: 80 ms
+console.log(rows[21]);  // [ 21, 'customer-1' ]
+// Trade-off: limit the number of ids per call, and decide what happens to unknown ids.
+```
+
 <a id="8-choosing-a-datastore"></a>
 
 ## 8. Choosing a Datastore from Access Patterns
@@ -1604,6 +2279,26 @@ Example 1: Reading a sentence as a schema
 
 > **Interactive animation:** `hld-datastore-choice`
 
+#### Inside the Store: B-Tree or LSM-Tree
+
+Most databases keep data on disk in one of two ways. Knowing which one explains most of their behaviour.
+
+1. **B-tree** (PostgreSQL, MySQL): a sorted tree of pages, changed in place. A read follows one path from the root to the row. A write must first find and load the right page, so random writes on a huge table are slow.
+2. **LSM-tree** (Cassandra, RocksDB, Bigtable): writes go to a log and to a sorted table in memory. When the table is full, it is written to disk as one sorted file that never changes. Writing is very fast because nothing is searched first.
+3. **The LSM price comes later.** A key may be in several files, so a read may check several of them. Bloom filters skip most files. A background job, **compaction**, merges files and needs disk and CPU of its own.
+4. **Deletes in an LSM-tree are writes.** They add a marker called a *tombstone*. Reading a range full of tombstones is slow, so do not use such a store as a queue.
+5. **Rule of thumb:** mostly reads and transactions: B-tree. A constant stream of inserts: LSM-tree.
+
+```text
+Example 2: What an index costs and gives (100 million rows, B-tree)
+
+  without index:  read all 100M rows                     minutes
+  with index:     ~4 page reads, the top ones in memory  under 1 ms
+  price:          every INSERT also updates every index -> 5 indexes, about 6 writes
+```
+
+> **Interactive animation:** `hld-lsm-tree`
+
 #### When to Use It & How to Approach Problems with It
 
 1. **List every query with its rate, latency target and freshness need.**
@@ -1629,6 +2324,21 @@ def suggest(q):
 print(suggest({"transactions": True}))  # relational
 print(suggest({"writes_per_s": 200_000}))  # wide-column, partitioned
 print(suggest({"text_search": True}))  # search index (derived)
+```
+
+```javascript
+function suggest({ blobMb = 0, textSearch, scanRows = 0, transactions, adHoc, writesPerS = 0 }) {
+    if (blobMb >= 1) return "object storage";
+    if (textSearch) return "search index (derived)";
+    if (scanRows > 1e8) return "columnar warehouse (derived)";
+    if (transactions || adHoc) return "relational";
+    if (writesPerS > 50_000) return "wide-column, partitioned";
+    return "relational";
+}
+
+console.log(suggest({ transactions: true }));  // relational
+console.log(suggest({ writesPerS: 200_000 }));  // wide-column, partitioned
+console.log(suggest({ textSearch: true }));  // search index (derived)
 ```
 
 - **Strength — Right key, flat latency.** When the dominant query hits one partition, response time stays constant as data grows.
@@ -1785,6 +2495,97 @@ console.log("stores to operate:", 1 + needs.filter(([, r]) => r).length);  // st
 
 - **Tip:** PostgreSQL's built-in text search is often enough for a first version, which brings the count down to two.
 
+3. "My last 10 orders" is slow although there is an index. Which index is right?
+
+```text
+1,000,000 orders from 10,000 customers.
+SELECT ... WHERE customer_id = 42 ORDER BY created_at DESC LIMIT 10
+Compare an index on (created_at) with one on (customer_id, created_at).
+```
+
+#### 1. Index on the Sort Column **97,482 rows read**
+
+An index is a sorted list. Sorted by time, the ten newest orders of customer 42 are scattered among everybody else's. The database reads from the newest order backwards and throws away almost every row it finds.
+
+```python
+# Approach 1: walk an index sorted by time until 10 matching rows are found.
+N, CUSTOMERS = 1_000_000, 10_000
+by_time = range(N - 1, -1, -1)                  # order numbers, newest first
+
+
+def customer_of(order):
+    return order * 7919 % CUSTOMERS             # spreads each customer over the whole table
+
+
+rows_read, found = 0, []
+for order in by_time:
+    rows_read += 1
+    if customer_of(order) == 42:
+        found.append(order)
+        if len(found) == 10:
+            break
+print("rows read:", f"{rows_read:,}", "for", len(found), "results")  # rows read: 97,482 for 10 results
+# Trade-off: this index is right for "the latest orders of the whole shop".
+```
+
+```javascript
+// Approach 1: walk an index sorted by time until 10 matching rows are found.
+const N = 1_000_000, CUSTOMERS = 10_000;
+const customerOf = (order) => (order * 7919) % CUSTOMERS; // spreads each customer over the whole table
+
+let rowsRead = 0;
+const found = [];
+for (let order = N - 1; found.length < 10; order--) {     // newest first
+    rowsRead++;
+    if (customerOf(order) === 42) found.push(order);
+}
+console.log("rows read:", rowsRead.toLocaleString("en-US"), "for", found.length, "results");
+// rows read: 97,482 for 10 results
+// Trade-off: this index is right for "the latest orders of the whole shop".
+```
+
+#### 2. Composite Index, Filter First **10 rows read**
+
+Put the column that you compare with `=` first and the column you sort by second. Now all orders of customer 42 stand next to each other, already in time order. Jump to the end of that group and read ten entries.
+
+```python
+# Approach 2: index entries sorted by (customer_id, created_at).
+from bisect import bisect_right
+
+N, CUSTOMERS = 1_000_000, 10_000
+index = sorted((order * 7919 % CUSTOMERS, order) for order in range(N))
+end = bisect_right(index, (42, float("inf")))   # one search down the tree
+latest = index[end - 10:end][::-1]
+print("rows read:", len(latest), "| all from customer", {c for c, _ in latest})  # rows read: 10 | all from customer {42}
+print("newest first:", latest[0][1] > latest[1][1])  # newest first: True
+# Trade-off: one more index to update on each insert; it also serves WHERE customer_id = 42 alone.
+```
+
+```javascript
+// Approach 2: index entries sorted by (customer_id, created_at).
+const N = 1_000_000, CUSTOMERS = 10_000;
+const index = Float64Array.from({ length: N }, (_, order) => ((order * 7919) % CUSTOMERS) * N + order).sort();
+
+function firstAtLeast(key) {                              // one search down the tree
+    let lo = 0, hi = index.length;
+    while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (index[mid] < key) lo = mid + 1;
+        else hi = mid;
+    }
+    return lo;
+}
+
+const end = firstAtLeast(43 * N);
+const latest = [...index.slice(end - 10, end)].reverse().map((k) => [Math.floor(k / N), k % N]);
+console.log("rows read:", latest.length, "| all from customer", new Set(latest.map(([c]) => c)));
+// rows read: 10 | all from customer Set(1) { 42 }
+console.log("newest first:", latest[0][1] > latest[1][1]);  // newest first: true
+// Trade-off: one more index to update on each insert; it also serves WHERE customer_id = 42 alone.
+```
+
+- **Remember:** an index on `(a, b)` helps with `a` and with `a, b`, but not with `b` alone. Think of a phone book sorted by last name, then first name.
+
 <a id="9-caching-essentials"></a>
 
 ## 9. Caching Essentials
@@ -1835,6 +2636,14 @@ Example 1: Average read time with a 1 ms cache and a 20 ms database
 
 > **Interactive animation:** `hld-cache-aside`
 
+#### What to Throw Out When the Cache Is Full
+
+1. **LRU (least recently used):** remove what nobody has touched for longest. A good default, because recent use predicts future use.
+2. **LFU (least frequently used):** remove what is used least often. Better when the same items stay popular for weeks. Needs aging, or last year's hit never leaves.
+3. **FIFO and random:** very cheap and often only slightly worse.
+4. **The enemy of LRU is a scan.** One nightly report that reads every row once pushes out everything useful. Send such jobs to the database directly, or use a policy that admits an item only after its second request.
+5. **Watch evictions.** A cache that evicts items before their TTL is too small for its working set, or its TTLs are too long.
+
 #### When to Use It & How to Approach Problems with It
 
 1. **Reach for a cache when reads repeat** and slightly old answers are acceptable.
@@ -1851,6 +2660,18 @@ for h in (0.0, 0.90, 0.99):
     # hit 0%: 21.0 ms, db load 10,000/s
     # hit 90%: 3.0 ms, db load 1,000/s
     # hit 99%: 1.2 ms, db load 100/s
+```
+
+```javascript
+const averageMs = (hitRate, cacheMs = 1, dbMs = 20) => cacheMs + (1 - hitRate) * dbMs;
+
+for (const h of [0, 0.9, 0.99]) {
+    const load = Math.round(10_000 * (1 - h)).toLocaleString("en-US");
+    console.log(`hit ${h * 100}%: ${averageMs(h).toFixed(1)} ms, db load ${load}/s`);
+}
+// hit 0%: 21.0 ms, db load 10,000/s
+// hit 90%: 3.0 ms, db load 1,000/s
+// hit 99%: 1.2 ms, db load 100/s
 ```
 
 - **Strength — Cheap relief.** A few gigabytes of memory can remove most read traffic from a database.
@@ -2054,6 +2875,72 @@ console.log("after the TTL:", read());  // after the TTL: 12
 
 > **Interactive animation:** `q-cache-race`
 
+3. Memory for the cache is limited. What do you put in it?
+
+```text
+4 GB of cache. Four candidates:
+                     reads/s   database ms per read   size of the hot set   hit rate
+  product details      8,000            5                   2 GB              95%
+  user profiles        3,000            2                   1 GB              90%
+  search results         500          120                   6 GB              30%
+  daily bestsellers      200          400                 0.01 GB             99%
+```
+
+#### 1. Rank by Database Time Saved per Gigabyte **Bestsellers first**
+
+"Most reads" is the wrong ranking, and so is "slowest query". Multiply them: `reads x hit rate x milliseconds` is the database time that you save each second. Divide by the memory it takes and fill the cache from the top.
+
+```python
+# Approach: benefit density = saved database seconds per second and GB.
+candidates = {
+    "product details": (8000, 5, 2, 0.95),
+    "user profiles": (3000, 2, 1, 0.90),
+    "search results": (500, 120, 6, 0.30),
+    "bestsellers": (200, 400, 0.01, 0.99),
+}
+
+
+def saved_seconds(reads, ms, _gb, hit):
+    return reads * hit * ms / 1000
+
+
+free = 4.0
+for name, c in sorted(candidates.items(), key=lambda kv: -saved_seconds(*kv[1]) / kv[1][2]):
+    fits = c[2] <= free
+    free -= c[2] if fits else 0
+    print(f"{name:16} saves {saved_seconds(*c):5.1f} db-s/s, {c[2]:>4} GB -> {'cache' if fits else 'no room'}")
+    # bestsellers      saves  79.2 db-s/s, 0.01 GB -> cache
+    # product details  saves  38.0 db-s/s,    2 GB -> cache
+    # user profiles    saves   5.4 db-s/s,    1 GB -> cache
+    # search results   saves  18.0 db-s/s,    6 GB -> no room
+# Trade-off: hit rates are estimates; measure them and rank again after a week.
+```
+
+```javascript
+// Approach: benefit density = saved database seconds per second and GB.
+const candidates = [
+    { name: "product details", reads: 8000, ms: 5, gb: 2, hit: 0.95 },
+    { name: "user profiles", reads: 3000, ms: 2, gb: 1, hit: 0.9 },
+    { name: "search results", reads: 500, ms: 120, gb: 6, hit: 0.3 },
+    { name: "bestsellers", reads: 200, ms: 400, gb: 0.01, hit: 0.99 },
+];
+const savedSeconds = (c) => (c.reads * c.hit * c.ms) / 1000;
+
+let free = 4;
+for (const c of candidates.sort((a, b) => savedSeconds(b) / b.gb - savedSeconds(a) / a.gb)) {
+    const fits = c.gb <= free;
+    if (fits) free -= c.gb;
+    console.log(`${c.name.padEnd(16)} saves ${savedSeconds(c).toFixed(1).padStart(5)} db-s/s -> ${fits ? "cache" : "no room"}`);
+}
+// bestsellers      saves  79.2 db-s/s -> cache
+// product details  saves  38.0 db-s/s -> cache
+// user profiles    saves   5.4 db-s/s -> cache
+// search results   saves  18.0 db-s/s -> no room
+// Trade-off: hit rates are estimates; measure them and rank again after a week.
+```
+
+- **Reading the result:** the bestseller list has the fewest reads and wins by far, because each read costs 400 ms. That is also a hint to precompute it once an hour and forget about the query.
+
 <a id="10-blob-storage-and-cdn"></a>
 
 ## 10. Blob Storage & Content Delivery
@@ -2124,6 +3011,26 @@ def accept(url, now):
 url = presign("photos/42/v1.jpg", expires_at=1000)
 print(accept(url, now=900), "|", accept(url, now=1001), "|", accept(url.replace("42", "43"), now=900))
 # 200 stored | 403 expired | 403 bad signature
+```
+
+```javascript
+const { createHmac } = require("node:crypto");
+
+function presign(key, expiresAt, secret = "demo-only") {
+    const sig = createHmac("sha256", secret).update(`PUT\n${key}\n${expiresAt}`).digest("hex").slice(0, 12);
+    return `/${key}?exp=${expiresAt}&sig=${sig}`;
+}
+
+function accept(url, now) {
+    const [path, query] = url.split("?");
+    const exp = Number(new URLSearchParams(query).get("exp"));
+    if (presign(path.slice(1), exp) !== url) return "403 bad signature";
+    return now < exp ? "200 stored" : "403 expired";
+}
+
+const url = presign("photos/42/v1.jpg", 1000);
+console.log(accept(url, 900), "|", accept(url, 1001), "|", accept(url.replace("42", "43"), 900));
+// 200 stored | 403 expired | 403 bad signature
 ```
 
 - **Strength — App servers stay small.** Storing a 2 GB video costs them one tiny API call.
@@ -2266,6 +3173,99 @@ console.log(fetchFile(profile.avatar));  // new photo
 // Trade-off: old versions take space until a cleanup rule removes them.
 ```
 
+3. Only paying customers may watch the videos, but the CDN hit rate fell to zero
+
+```text
+Every link carries a personal signature: /v/42/seg1.ts?user=7&sig=ab12...
+1,000 customers watch the same 10 segments.
+```
+
+#### 1. The Whole URL Is the Cache Key **0% hits**
+
+By default a CDN treats each different URL as a different object. A personal signature makes every URL unique, so a thousand customers store a thousand copies of the same bytes and every request goes to the origin.
+
+```python
+# Approach 1: cache key = path + query string.
+def hit_rate(key_of, users=1000, segments=10):
+    cache, hits = set(), 0
+    for user in range(users):
+        for seg in range(segments):
+            key = key_of(f"/v/42/seg{seg}.ts", f"user={user}&sig=s{user}")
+            hits += key in cache
+            cache.add(key)
+    return f"{hits / (users * segments):.1%} hits, {len(cache)} objects at the edge"
+
+
+print(hit_rate(lambda path, query: path + "?" + query))  # 0.0% hits, 10000 objects at the edge
+# Trade-off: safe, and you pay for a CDN that caches nothing.
+```
+
+```javascript
+// Approach 1: cache key = path + query string.
+function hitRate(keyOf, users = 1000, segments = 10) {
+    const cache = new Set();
+    let hits = 0;
+    for (let user = 0; user < users; user++) {
+        for (let seg = 0; seg < segments; seg++) {
+            const key = keyOf(`/v/42/seg${seg}.ts`, `user=${user}&sig=s${user}`);
+            if (cache.has(key)) hits++;
+            cache.add(key);
+        }
+    }
+    return `${((hits / (users * segments)) * 100).toFixed(1)}% hits, ${cache.size} objects at the edge`;
+}
+
+console.log(hitRate((path, query) => `${path}?${query}`));  // 0.0% hits, 10000 objects at the edge
+// Trade-off: safe, and you pay for a CDN that caches nothing.
+```
+
+#### 2. Check the Signature at the Edge, Cache by Path **99.9% hits**
+
+Split the two jobs. The edge first *checks* the signature and its expiry time, and refuses bad ones. Then it looks up the content by the path only. For many small files, use one signed cookie for the whole folder, so that the player does not need a new signature for each segment.
+
+```python
+# Approach 2: verify first, then use only the path as the key.
+def hit_rate(users=1000, segments=10):
+    cache, hits, refused = set(), 0, 0
+    for user in range(users):
+        for seg in range(segments):
+            paid = user != 13                    # the edge verifies signature + expiry
+            if not paid:
+                refused += 1
+                continue
+            path = f"/v/42/seg{seg}.ts"
+            hits += path in cache
+            cache.add(path)
+    served = users * segments - refused
+    return f"{hits / served:.1%} hits, {len(cache)} objects at the edge, {refused} refused"
+
+
+print(hit_rate())  # 99.9% hits, 10 objects at the edge, 10 refused
+# Trade-off: a link stays valid until it expires, so keep lifetimes short for premium content.
+```
+
+```javascript
+// Approach 2: verify first, then use only the path as the key.
+function hitRate(users = 1000, segments = 10) {
+    const cache = new Set();
+    let hits = 0, refused = 0;
+    for (let user = 0; user < users; user++) {
+        for (let seg = 0; seg < segments; seg++) {
+            const paid = user !== 13;                    // the edge verifies signature + expiry
+            if (!paid) { refused++; continue; }
+            const path = `/v/42/seg${seg}.ts`;
+            if (cache.has(path)) hits++;
+            cache.add(path);
+        }
+    }
+    const served = users * segments - refused;
+    return `${((hits / served) * 100).toFixed(1)}% hits, ${cache.size} objects at the edge, ${refused} refused`;
+}
+
+console.log(hitRate());  // 99.9% hits, 10 objects at the edge, 10 refused
+// Trade-off: a link stays valid until it expires, so keep lifetimes short for premium content.
+```
+
 <a id="11-queues-and-async"></a>
 
 ## 11. Queues & Asynchronous Work
@@ -2323,6 +3323,18 @@ def drain_seconds(spike_rate, spike_s, normal_rate, worker_rate):
 print(drain_seconds(5000, 60, 600, 1000))  # (240000, 600.0)
 print(drain_seconds(5000, 60, 600, 2000))  # (180000, 128.57142857142858)
 print(drain_seconds(5000, 60, 1000, 1000))  # (240000, inf)
+```
+
+```javascript
+function drainSeconds(spikeRate, spikeS, normalRate, workerRate) {
+    const backlog = Math.max(0, spikeRate - workerRate) * spikeS;
+    const spare = workerRate - normalRate;
+    return [backlog, spare > 0 ? Math.round(backlog / spare) : Infinity];
+}
+
+console.log(drainSeconds(5000, 60, 600, 1000));  // [ 240000, 600 ]
+console.log(drainSeconds(5000, 60, 600, 2000));  // [ 180000, 129 ]
+console.log(drainSeconds(5000, 60, 1000, 1000));  // [ 240000, Infinity ]
 ```
 
 - **Strength — Failure isolation.** The email provider can be down for an hour and nobody at checkout notices.
@@ -2492,6 +3504,87 @@ console.log(run(["m1", "m2", "BROKEN", "m4"], (m) => { if (m === "BROKEN") throw
 
 > **Interactive animation:** `q-poison`
 
+3. A video job takes 10 minutes and runs three times, although no worker crashed
+
+```text
+The queue hides a message for 5 minutes after delivery (visibility timeout).
+If it is not confirmed by then, the queue delivers it again.
+```
+
+#### 1. A Fixed Timeout Shorter Than the Job **3 workers on one job**
+
+The queue cannot see that the worker is busy. After five minutes of silence it assumes a crash and gives the message to the next worker. Nothing is broken; the two sides simply disagree about how long the job may take.
+
+```python
+# Approach 1: the message reappears every 5 minutes until somebody confirms it.
+def deliveries(job_min, visibility_min):
+    first_done = job_min
+    return [t for t in range(0, first_done + 1, visibility_min) if t <= first_done]
+
+
+print("job started at minutes", deliveries(job_min=10, visibility_min=5))  # job started at minutes [0, 5, 10]
+print("with a 60-minute timeout:", deliveries(10, 60))  # with a 60-minute timeout: [0]
+print("but after a real crash the job waits up to 60 minutes")
+# but after a real crash the job waits up to 60 minutes
+# Trade-off: short timeouts cause double work, long ones delay the recovery.
+```
+
+```javascript
+// Approach 1: the message reappears every 5 minutes until somebody confirms it.
+function deliveries(jobMin, visibilityMin) {
+    const starts = [];
+    for (let t = 0; t <= jobMin; t += visibilityMin) starts.push(t);
+    return starts;
+}
+
+console.log("job started at minutes", deliveries(10, 5));  // job started at minutes [ 0, 5, 10 ]
+console.log("with a 60-minute timeout:", deliveries(10, 60));  // with a 60-minute timeout: [ 0 ]
+console.log("but after a real crash the job waits up to 60 minutes");
+// but after a real crash the job waits up to 60 minutes
+// Trade-off: short timeouts cause double work, long ones delay the recovery.
+```
+
+#### 2. Short Timeout, Renewed While Working **1 run, crash noticed in 2 minutes**
+
+Let the worker say "still busy" every minute, and let each message extend the timeout to two minutes from now. A living worker keeps the job as long as it needs. A dead one stops renewing, and the job is free again two minutes later.
+
+```python
+# Approach 2: a heartbeat extends the timeout; silence releases the job.
+def run(job_min, crash_at=None, beat=1, visibility=2):
+    hidden_until = visibility
+    for minute in range(1, job_min + 1):
+        if crash_at is not None and minute >= crash_at:
+            return f"crashed at {crash_at}, free again at minute {hidden_until}"
+        if minute % beat == 0:
+            hidden_until = minute + visibility
+    return f"finished at minute {job_min}, delivered once"
+
+
+print(run(job_min=10))  # finished at minute 10, delivered once
+print(run(job_min=10, crash_at=4))  # crashed at 4, free again at minute 5
+# Trade-off: a worker that hangs but keeps sending heartbeats needs a maximum job time.
+```
+
+```javascript
+// Approach 2: a heartbeat extends the timeout; silence releases the job.
+function run(jobMin, crashAt = Infinity, beat = 1, visibility = 2) {
+    let hiddenUntil = visibility;
+    for (let minute = 1; minute <= jobMin; minute++) {
+        if (minute >= crashAt) return `crashed at ${crashAt}, free again at minute ${hiddenUntil}`;
+        if (minute % beat === 0) hiddenUntil = minute + visibility;
+    }
+    return `finished at minute ${jobMin}, delivered once`;
+}
+
+console.log(run(10));  // finished at minute 10, delivered once
+console.log(run(10, 4));  // crashed at 4, free again at minute 5
+// Trade-off: a worker that hangs but keeps sending heartbeats needs a maximum job time.
+```
+
+- **Still needed:** the handler must be idempotent. A paused worker can wake up after the job was given away.
+
+> **Interactive animation:** `q-visibility-timeout`
+
 <a id="unit-3"></a>
 
 ## Unit 3 — Scaling, Surviving & Your First Full Design
@@ -2541,6 +3634,17 @@ Example 1: How lag turns into a support ticket
 
 > **Interactive animation:** `hld-replication`
 
+#### More Than One Writer
+
+A single leader is the default. Two other shapes exist, and both move the difficulty from failover to conflicts.
+
+1. **Multi-leader:** each region has its own leader, and they copy changes to each other. Local writes are fast everywhere. The same row can change in two places at once, so you need a rule for merging.
+2. **Leaderless** (Dynamo style, for example Cassandra): the client writes to several replicas and waits for `W` answers. It reads from `R` replicas and keeps the newest version. No failover is needed, because there is no leader to lose.
+3. **Leaderless stores repair themselves in three ways:** *read repair* fixes an old copy that a read has found, *hinted handoff* keeps writes for a node that is down for a moment, and a background job compares replicas and copies what is missing.
+4. **How to choose:** one leader until a requirement forbids it. Then multi-leader for several regions with mergeable data, leaderless for very large key-value data that must always accept writes.
+
+[Topic 18](#18-quorums-leaders-leases) explains `W` and `R`, and [Topic 49](#49-design-key-value-store) builds a complete leaderless store.
+
 #### When to Use It & How to Approach Problems with It
 
 1. **Reads are the bottleneck** and a cache alone is not enough: add read replicas.
@@ -2558,6 +3662,18 @@ for writes in (1_000, 5_000, 9_000):
     # 1000 writes/s -> [9000, 27000, 45000]
     # 5000 writes/s -> [5000, 15000, 25000]
     # 9000 writes/s -> [1000, 3000, 5000]
+```
+
+```javascript
+// Every node spends capacity applying all writes; what is left serves reads.
+const readCapacity = (replicas, nodeOps, writes) => Math.max(0, (replicas + 1) * (nodeOps - writes));
+
+for (const writes of [1000, 5000, 9000]) {
+    console.log(writes, "writes/s ->", [0, 2, 4].map((r) => readCapacity(r, 10_000, writes)));
+}
+// 1000 writes/s -> [ 9000, 27000, 45000 ]
+// 5000 writes/s -> [ 5000, 15000, 25000 ]
+// 9000 writes/s -> [ 1000, 3000, 5000 ]
 ```
 
 - **Strength — Simple read scaling.** Most products read far more than they write.
@@ -2731,6 +3847,85 @@ console.log("fast: ", failover({ ...base, sync: true, checkS: 2, promoteS: 4 }))
 
 > **Interactive animation:** `q-failover`
 
+3. A new comment appears, disappears after a refresh, and appears again
+
+```text
+Two replicas: R1 is 0.1 s behind the leader, R2 is 5 s behind.
+Each refresh goes to a random replica. The comment was written 1 s ago.
+```
+
+#### 1. Any Replica for Each Request **Time runs backwards**
+
+The first request reads R1, which has the comment. The next one reads R2, which does not. For the user, a comment has just vanished. Neither replica is wrong; the *switch* between them is the problem.
+
+```python
+# Approach 1: every request may hit a different replica.
+LAG = {"R1": 0.1, "R2": 5.0}
+
+
+def sees_comment(replica, now, written_at=0.0):
+    return now >= written_at + LAG[replica]
+
+
+visits = [("R1", 1.0), ("R2", 2.0), ("R1", 3.0), ("R2", 6.0)]
+print([sees_comment(r, t) for r, t in visits])  # [True, False, True, True]
+# Trade-off: load is spread perfectly, and pages contradict each other.
+```
+
+```javascript
+// Approach 1: every request may hit a different replica.
+const LAG = { R1: 0.1, R2: 5 };
+const seesComment = (replica, now, writtenAt = 0) => now >= writtenAt + LAG[replica];
+
+const visits = [["R1", 1], ["R2", 2], ["R1", 3], ["R2", 6]];
+console.log(visits.map(([r, t]) => seesComment(r, t)));  // [ true, false, true, true ]
+// Trade-off: load is spread perfectly, and pages contradict each other.
+```
+
+#### 2. Pin Each User to One Replica **Never goes backwards**
+
+Choose the replica by a hash of the user ID. One replica only moves forward in time, so the user may see news *late* but never sees it vanish. This guarantee is called **monotonic reads**. If the replica dies, the user moves to another one and may see one small jump.
+
+```python
+# Approach 2: hash(user) picks the replica, so one user has one timeline.
+import zlib
+
+LAG = {"R1": 0.1, "R2": 5.0}
+
+
+def replica_for(user):
+    return ["R1", "R2"][zlib.crc32(user.encode()) % 2]
+
+
+def never_backwards(seen):
+    return all(a <= b for a, b in zip(seen, seen[1:]))
+
+
+for user in ("ana", "tom"):
+    r = replica_for(user)
+    seen = [t >= LAG[r] for t in (1.0, 2.0, 3.0, 6.0)]
+    print(user, r, seen, "monotonic:", never_backwards(seen))
+    # ana R1 [True, True, True, True] monotonic: True
+    # tom R2 [False, False, False, True] monotonic: True
+# Trade-off: a very lagging replica gives some users old pages; remove it beyond a limit.
+```
+
+```javascript
+// Approach 2: hash(user) picks the replica, so one user has one timeline.
+const LAG = { R1: 0.1, R2: 5 };
+const replicaFor = (user) => ["R1", "R2"][[...user].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 0) % 2];
+const neverBackwards = (seen) => seen.every((v, i) => i === 0 || v >= seen[i - 1]);
+
+for (const user of ["ana", "bob"]) {
+    const r = replicaFor(user);
+    const seen = [1, 2, 3, 6].map((t) => t >= LAG[r]);
+    console.log(user, r, seen.join(" "), "| monotonic:", neverBackwards(seen));
+}
+// ana R1 true true true true | monotonic: true
+// bob R2 false false false true | monotonic: true
+// Trade-off: a very lagging replica gives some users old pages; remove it beyond a limit.
+```
+
 <a id="13-partitioning"></a>
 
 ## 13. Partitioning & Shard Keys
@@ -2774,6 +3969,15 @@ Example 1: Orders table, three candidate keys
 
 > **Interactive animation:** `hld-shard-key`
 
+#### Indexes in a Sharded Database
+
+You sharded orders by `customer_id`. Now somebody asks for all orders with `status = 'late'`. Two kinds of index can answer, and each makes one side pay.
+
+1. **Local index:** every shard indexes its own rows. A write touches one shard. A read by status must ask *all* shards and merge the answers.
+2. **Global index:** the index is a table of its own, sharded by `status`. A read asks one shard. A write must update two shards, usually with a short delay in between.
+3. **Beware of the slowest shard.** With 100 shards, a scatter read is as slow as the slowest of 100 answers ([Topic 4](#4-latency-throughput-availability)).
+4. **Rule of thumb:** local for rare questions and for questions that contain the shard key anyway. Global for a frequent question that lacks it.
+
 #### When to Use It & How to Approach Problems with It
 
 1. **Confirm the need:** writes above one node's limit, or data that cannot be stored, backed up or indexed on one node.
@@ -2797,6 +4001,25 @@ for key in ("day", "country", "customer"):
     # day       busiest shard holds 100%
     # country   busiest shard holds 57%
     # customer  busiest shard holds 25%
+```
+
+```javascript
+const { createHash } = require("node:crypto");
+const shard = (key, n = 4) => createHash("md5").update(String(key)).digest().readUInt32BE(0) % n;
+
+const orders = Array.from({ length: 10_000 }, (_, i) => ({
+    customer: i % 1000,
+    country: i % 10 < 4 ? "IN" : `C${i % 60}`,
+    day: "today",
+}));
+for (const key of ["day", "country", "customer"]) {
+    const counts = [0, 0, 0, 0];
+    for (const o of orders) counts[shard(o[key])]++;
+    console.log(`${key.padEnd(9)} busiest shard holds ${Math.round(Math.max(...counts) / 100)}%`);
+}
+// day       busiest shard holds 100%
+// country   busiest shard holds 55%
+// customer  busiest shard holds 26%
 ```
 
 - **Strength — Nearly linear writes.** Twice the shards gives about twice the write capacity, if the key is even.
@@ -2999,6 +4222,86 @@ console.log(login("a@x.io"), "|", login("nobody@x.io"));  // { email: 'a@x.io' }
 // Trade-off: changing an email now updates two shards, so do it in ordered, repeatable steps.
 ```
 
+3. Sensor data is partitioned by day. One node burns, the others sleep. Fix it.
+
+```text
+10,000 sensors, one reading per second each. 10 nodes.
+Queries: "last 24 hours of sensor X" (often), "all sensors in one hour" (rare, for reports).
+```
+
+#### 1. Partition by Day **One node takes 100% of the writes**
+
+Every reading of today has the same key, so it goes to the same node. Tomorrow another node burns. A time as the *first* part of the key always creates a moving hot spot.
+
+```python
+# Approach 1: key = day.
+import zlib
+from collections import Counter
+
+
+def node(key, n=10):
+    return zlib.crc32(key.encode()) % n
+
+
+writes = [(f"sensor-{s}", "2026-03-01") for s in range(10_000)]     # one second of data
+load = Counter(node(day) for _, day in writes)
+print("nodes in use:", len(load), "| busiest:", max(load.values()), "writes/s")
+# nodes in use: 1 | busiest: 10000 writes/s
+# Trade-off: deleting old data is trivial (drop a day), and nothing else is good about it.
+```
+
+```javascript
+// Approach 1: key = day.
+const { createHash } = require("node:crypto");
+const node = (key, n = 10) => createHash("md5").update(key).digest().readUInt32BE(0) % n;
+
+const load = new Map();
+for (let s = 0; s < 10_000; s++) {                       // one second of data
+    const target = node("2026-03-01");
+    load.set(target, (load.get(target) ?? 0) + 1);
+}
+console.log("nodes in use:", load.size, "| busiest:", Math.max(...load.values()), "writes/s");
+// nodes in use: 1 | busiest: 10000 writes/s
+// Trade-off: deleting old data is trivial (drop a day), and nothing else is good about it.
+```
+
+#### 2. Sensor First, Then a Time Bucket **About 1,000 writes per node**
+
+Use `(sensor, day)` as the partition key and the time as the sort key. The sensor spreads the writes. The day keeps partitions from growing forever: 86,400 rows each. "Last 24 hours of sensor X" reads at most two partitions.
+
+```python
+# Approach 2: key = (sensor, day), sorted by time inside.
+import zlib
+from collections import Counter
+
+
+def node(key, n=10):
+    return zlib.crc32(key.encode()) % n
+
+
+load = Counter(node(f"sensor-{s}|2026-03-01") for s in range(10_000))
+print("nodes in use:", len(load), "| busiest:", max(load.values()), "of an ideal 1000 writes/s")
+# nodes in use: 10 | busiest: 1049 of an ideal 1000 writes/s
+print("partitions for 'last 24 hours of sensor X':", len({"2026-02-28", "2026-03-01"}))
+# partitions for 'last 24 hours of sensor X': 2
+print("partitions for 'all sensors in one hour'  :", 10_000)  # partitions for 'all sensors in one hour'  : 10000
+# Trade-off: the rare report must read everything, so feed it from a warehouse instead.
+```
+
+```javascript
+// Approach 2: key = (sensor, day), sorted by time inside.
+const { createHash } = require("node:crypto");
+const node = (key, n = 10) => createHash("md5").update(key).digest().readUInt32BE(0) % n;
+
+const load = Array(10).fill(0);
+for (let s = 0; s < 10_000; s++) load[node(`sensor-${s}|2026-03-01`)]++;
+console.log("nodes in use:", load.filter(Boolean).length, "| busiest within 10% of ideal:", Math.max(...load) < 1100);
+// nodes in use: 10 | busiest within 10% of ideal: true
+console.log("partitions for 'last 24 hours of sensor X':", new Set(["2026-02-28", "2026-03-01"]).size);
+// partitions for 'last 24 hours of sensor X': 2
+// Trade-off: the rare report ("all sensors") must read everything; feed it from a warehouse.
+```
+
 <a id="14-surviving-failure"></a>
 
 ## 14. Redundancy, Timeouts, Retries & Graceful Degradation
@@ -3043,6 +4346,19 @@ Example 1: Timeouts must shrink as you go down
 
 > **Interactive animation:** `hld-circuit-breaker`
 
+#### Which Errors Deserve a Retry
+
+1. **Retry:** a refused connection, `503`, and `429` after the time in `Retry-After`. The server says "not now".
+2. **Retry only if the call is idempotent:** timeouts, dropped connections, `500` and `502`. The work may already be done.
+3. **Never retry:** `400`, `401`, `403`, `404`, `422`. The same request will fail in the same way.
+4. **Respect the deadline of the caller.** If the user has 200 ms left and the call needs 300 ms, answer with the fallback now.
+
+#### Bulkheads: One Pool per Dependency
+
+1. Give every dependency its own limited pool of threads or connections.
+2. If recommendations hang, they can use up *their* 20 threads. The other 180 still serve checkout.
+3. A timeout limits how long one call hurts. A bulkhead limits how many calls can hurt at the same time. You want both.
+
 #### When to Use It & How to Approach Problems with It
 
 1. **Go arrow by arrow:** what if this is down, slow, or returns rubbish?
@@ -3062,6 +4378,18 @@ def calls_reaching_db(layers, attempts):
 print(backoff_caps(6))  # [100, 200, 400, 800, 1600, 2000]
 print("1 layer:", calls_reaching_db(1, 3), "| 5 layers:", calls_reaching_db(5, 3))
 # 1 layer: 3 | 5 layers: 243
+```
+
+```javascript
+// Upper bounds; the real delay is random between 0 and the bound.
+const backoffCaps = (attempts, baseMs = 100, capMs = 2000) =>
+    Array.from({ length: attempts }, (_, i) => Math.min(capMs, baseMs * 2 ** i));
+
+const callsReachingDb = (layers, attempts) => attempts ** layers;
+
+console.log(backoffCaps(6));  // [ 100, 200, 400, 800, 1600, 2000 ]
+console.log("1 layer:", callsReachingDb(1, 3), "| 5 layers:", callsReachingDb(5, 3));
+// 1 layer: 3 | 5 layers: 243
 ```
 
 - **Strength — Failures stay local.** Users see one empty panel rather than an error page.
@@ -3216,7 +4544,7 @@ console.log("busiest 100 ms:", Math.max(...buckets.values()), "requests, capacit
 // Trade-off: easy to reason about, and it re-creates the outage on schedule.
 ```
 
-#### 2. Exponential Backoff With Full Jitter **Spread to about 100 or fewer per bucket**
+#### 2. Exponential Backoff With Full Jitter **Worst 100 ms: 120, not 1,000**
 
 Pick a random moment inside a window, and double the window after each failure. The window grows until the crowd fits. The picture to keep: a spike being smeared into a low, flat hill.
 
@@ -3269,6 +4597,85 @@ console.log("served", served, "| busiest 100 ms:", peak);  // served 1000 | busi
 
 > **Interactive animation:** `q-jitter`
 
+3. Users give up after one second, yet the servers stay busy with their requests
+
+```text
+Browser -> gateway -> orders -> inventory -> pricing. Each step needs 400 ms of work.
+The user leaves after 1,000 ms. How much work is done for nobody?
+```
+
+#### 1. Each Service Has Its Own Timeout **600 ms of wasted work**
+
+Every service waits politely for the next one and knows nothing about the user. The page has been closed for a while, and the last two services are still calculating. Under overload this wasted work is what keeps the overload alive.
+
+```python
+# Approach 1: nobody knows when the caller stops waiting.
+def run(steps, work_ms, user_waits_ms):
+    now, wasted = 0, 0
+    for _ in range(steps):
+        now += work_ms
+        wasted += min(work_ms, max(0, now - user_waits_ms))
+    return {"finished_at": now, "wasted_ms": wasted}
+
+
+print(run(steps=4, work_ms=400, user_waits_ms=1000))  # {'finished_at': 1600, 'wasted_ms': 600}
+# Trade-off: simple to configure, and expensive at exactly the wrong moment.
+```
+
+```javascript
+// Approach 1: nobody knows when the caller stops waiting.
+function run(steps, workMs, userWaitsMs) {
+    let now = 0, wasted = 0;
+    for (let i = 0; i < steps; i++) {
+        now += workMs;
+        wasted += Math.min(workMs, Math.max(0, now - userWaitsMs));
+    }
+    return { finishedAt: now, wastedMs: wasted };
+}
+
+console.log(run(4, 400, 1000));  // { finishedAt: 1600, wastedMs: 600 }
+// Trade-off: simple to configure, and expensive at exactly the wrong moment.
+```
+
+#### 2. Pass the Deadline Along **Stops after 800 ms**
+
+The gateway writes "answer needed by 12:00:01.000" into the request, and everybody passes it on. Before starting work, a service compares the time that is left with the time it usually needs. If it cannot finish, it answers at once with an error or a fallback. gRPC has deadlines built in; over HTTP, send the remaining milliseconds in a header.
+
+```python
+# Approach 2: a shared deadline; skip work that cannot finish in time.
+def run(steps, work_ms, deadline_ms):
+    now = 0
+    for step in range(1, steps + 1):
+        left = deadline_ms - now
+        if left < work_ms:
+            return {"stopped_before_step": step, "at_ms": now, "left_ms": left, "wasted_ms": 0}
+        now += work_ms
+    return {"finished_at": now}
+
+
+print(run(steps=4, work_ms=400, deadline_ms=1000))
+# {'stopped_before_step': 3, 'at_ms': 800, 'left_ms': 200, 'wasted_ms': 0}
+print(run(steps=2, work_ms=400, deadline_ms=1000))  # {'finished_at': 800}
+# Trade-off: send the remaining time and not a clock time if the clocks of your servers disagree.
+```
+
+```javascript
+// Approach 2: a shared deadline; skip work that cannot finish in time.
+function run(steps, workMs, deadlineMs) {
+    let now = 0;
+    for (let step = 1; step <= steps; step++) {
+        const left = deadlineMs - now;
+        if (left < workMs) return { stoppedBeforeStep: step, atMs: now, leftMs: left, wastedMs: 0 };
+        now += workMs;
+    }
+    return { finishedAt: now };
+}
+
+console.log(run(4, 400, 1000));  // { stoppedBeforeStep: 3, atMs: 800, leftMs: 200, wastedMs: 0 }
+console.log(run(2, 400, 1000));  // { finishedAt: 800 }
+// Trade-off: send the remaining time and not a clock time if the clocks of your servers disagree.
+```
+
 <a id="15-url-shortener"></a>
 
 ## 15. A Repeatable Design Workflow: URL Shortener End to End
@@ -3307,6 +4714,8 @@ Example 1: How long must a code be?
     7 characters -> 0.2% full; comfortable
 ```
 
+> **Diagram:** `shortener` — The redirect path stays short: most clicks end at the CDN or in Redis. Counting happens later, behind the queue.
+
 > **Analogy** 🎬
 >
 > **Picture it — a cloakroom ticket again**
@@ -3336,6 +4745,22 @@ def base62(n):
 
 print(base62(0), base62(61), base62(62), base62(6_000_000_000))  # 0 Z 10 6y3o5y
 print("7 characters hold", f"{62**7:,}")  # 7 characters hold 3,521,614,606,208
+```
+
+```javascript
+const ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+function base62(n) {
+    let out = "";
+    do {
+        out = ALPHABET[n % 62] + out;
+        n = Math.floor(n / 62);
+    } while (n > 0);
+    return out;
+}
+
+console.log(base62(0), base62(61), base62(62), base62(6_000_000_000));  // 0 Z 10 6y3o5y
+console.log("7 characters hold", (62 ** 7).toLocaleString("en-US"));  // 7 characters hold 3,521,614,606,208
 ```
 
 - **Strength — Tiny core.** One lookup by key, so reads scale with caches and replicas.
@@ -3530,6 +4955,85 @@ console.log(Object.fromEntries(batch));  // { celeb: 50000, blog: 300, docs: 40 
 // Trade-off: a worker crash can double count a batch unless each batch has an id.
 ```
 
+3. A short link is reported as phishing. It must stop working within a minute, everywhere.
+
+```text
+Links are cached in Redis for 24 hours. Some links also have an expiry date.
+Browsers remember 301 redirects. Redirects run through a CDN.
+```
+
+#### 1. Bound Every Copy, Then Delete **At most 60 seconds**
+
+List every place that holds a copy of the answer and give each one a limit. The browser: use `302` with `Cache-Control: max-age=60`, because you can never reach into it. The CDN: the same 60 seconds. Redis: delete the key when a link is blocked, and never cache longer than the link lives. Blocked links are stored as blocked, so that they do not cause a database read each time.
+
+```python
+# Approach: TTL = min(default, time until expiry); block = write + delete; cache the "no" as well.
+class Links:
+    def __init__(self):
+        self.db, self.cache, self.db_reads = {}, {}, 0
+
+    def add(self, code, url, expires=float("inf")):
+        self.db[code] = {"url": url, "expires": expires, "blocked": False}
+
+    def block(self, code):
+        self.db[code]["blocked"] = True
+        self.cache.pop(code, None)                    # commit first, then delete
+
+    def resolve(self, code, now, ttl=86_400):
+        answer, until = self.cache.get(code, (None, 0))
+        if until <= now:
+            self.db_reads += 1
+            row = self.db.get(code)
+            live = row and not row["blocked"] and row["expires"] > now
+            answer = f"302 {row['url']}" if live else "410 gone"
+            until = min(now + ttl, row["expires"]) if live else now + 60
+            self.cache[code] = (answer, until)
+        return answer
+
+
+links = Links()
+links.add("a1", "https://ok.example", expires=100)
+links.add("b2", "https://evil.example")
+print(links.resolve("a1", now=50), "|", links.resolve("a1", now=101))  # 302 https://ok.example | 410 gone
+print(links.resolve("b2", now=50))  # 302 https://evil.example
+links.block("b2")
+print(links.resolve("b2", now=51), links.resolve("b2", now=52), "| db reads:", links.db_reads)
+# 410 gone 410 gone | db reads: 4
+# Trade-off: 60 seconds at the edge instead of a day means more traffic for the redirect service.
+```
+
+```javascript
+// Approach: TTL = min(default, time until expiry); block = write + delete; cache the "no" as well.
+class Links {
+    db = new Map(); cache = new Map(); dbReads = 0;
+    add(code, url, expires = Infinity) { this.db.set(code, { url, expires, blocked: false }); }
+    block(code) {
+        this.db.get(code).blocked = true;
+        this.cache.delete(code);                        // commit first, then delete
+    }
+    resolve(code, now, ttl = 86_400) {
+        const cached = this.cache.get(code);
+        if (cached && cached.until > now) return cached.answer;
+        this.dbReads++;
+        const row = this.db.get(code);
+        const live = row && !row.blocked && row.expires > now;
+        const answer = live ? `302 ${row.url}` : "410 gone";
+        this.cache.set(code, { answer, until: live ? Math.min(now + ttl, row.expires) : now + 60 });
+        return answer;
+    }
+}
+
+const links = new Links();
+links.add("a1", "https://ok.example", 100);
+links.add("b2", "https://evil.example");
+console.log(links.resolve("a1", 50), "|", links.resolve("a1", 101));  // 302 https://ok.example | 410 gone
+console.log(links.resolve("b2", 50));  // 302 https://evil.example
+links.block("b2");
+console.log(links.resolve("b2", 51), links.resolve("b2", 52), "| db reads:", links.dbReads);
+// 410 gone 410 gone | db reads: 4
+// Trade-off: 60 seconds at the edge instead of a day means more traffic for the redirect service.
+```
+
 <a id="16-basic-recap"></a>
 
 ## 16. Basic Recap
@@ -3600,6 +5104,22 @@ for symptom, move in MOVES.items():
     # slow dependency  timeout -> breaker -> fallback
 ```
 
+```javascript
+const MOVES = {
+    "app cpu": "add stateless servers",
+    "db reads": "index -> cache -> replicas",
+    "db writes": "batch -> queue -> partition",
+    distance: "CDN -> edge TLS -> regional data",
+    "slow dependency": "timeout -> breaker -> fallback",
+};
+for (const [symptom, move] of Object.entries(MOVES)) console.log(symptom.padEnd(16), move);
+// app cpu          add stateless servers
+// db reads         index -> cache -> replicas
+// db writes        batch -> queue -> partition
+// distance         CDN -> edge TLS -> regional data
+// slow dependency  timeout -> breaker -> fallback
+```
+
 > **Tip**
 >
 > Before continuing, close the page and redraw the URL shortener from memory. If you get stuck, the place where you stopped is the topic to read again.
@@ -3612,7 +5132,7 @@ for symptom, move in MOVES.items():
 
 ## Advanced
 
-Everything a senior engineer is expected to defend: distributed-data trade-offs, behaviour under overload and regional failure, safe evolution and cost, fifteen full case studies, and a problem-solving toolkit.
+Everything a senior engineer is expected to defend: distributed-data trade-offs, behaviour under overload and regional failure, safe evolution and cost, twenty-one full case studies, and a problem-solving toolkit.
 
 <a id="unit-4"></a>
 
@@ -3666,6 +5186,30 @@ Example 1: A partition with x = 1 on both sides
 
 > **Interactive animation:** `hld-cap`
 
+#### Isolation Is a Different Question
+
+Consistency models describe *copies* of data. **Isolation levels** describe *transactions* that run at the same time, even on a single machine. Interviews mix the two up all the time.
+
+1. **Read committed** (the default in PostgreSQL): you never see uncommitted data. But two reads in one transaction can give different answers.
+2. **Snapshot isolation** (called *repeatable read* in PostgreSQL): the transaction sees the database as it was at its start. Reports are consistent. **Write skew** is still possible: two transactions read the same rows, change *different* rows, and break a rule together.
+3. **Serializable:** the result is the same as if the transactions had run one after another. The database cancels a transaction when it cannot guarantee that, so your code must retry.
+4. **Without serializable, lock what you decided on.** `SELECT ... FOR UPDATE` on the rows you read, a conditional update, or a unique constraint.
+
+```text
+Example 2: Write skew. Rule: at least one doctor stays on call.
+
+  Ana's transaction                  Ben's transaction
+  count on-call doctors -> 2
+                                     count on-call doctors -> 2
+  2 > 1, so set Ana off
+                                     2 > 1, so set Ben off
+  COMMIT                             COMMIT        -> nobody is on call
+
+  Both changed different rows, so snapshot isolation sees no conflict.
+```
+
+> **Interactive animation:** `hld-write-skew`
+
 #### When to Use It & How to Approach Problems with It
 
 1. **Ask per operation: what goes wrong if this read is five seconds old?** Money lost or a rule broken: use strong. Nothing much: use eventual.
@@ -3687,6 +5231,21 @@ for model in ("linearizable", "session", "eventual"):
     # linearizable  author: True  others: True
     # session       author: True  others: False
     # eventual      author: False others: False
+```
+
+```javascript
+// Is a write confirmed at writeAt guaranteed visible to a read at readAt?
+function visible(writeAt, readAt, lag, model, sameUser = false) {
+    const immediate = model === "linearizable" || (model === "session" && sameUser);
+    return readAt >= writeAt + (immediate ? 0 : lag);
+}
+
+for (const model of ["linearizable", "session", "eventual"]) {
+    console.log(`${model.padEnd(13)} author: ${visible(0, 50, 200, model, true)}, others: ${visible(0, 50, 200, model)}`);
+}
+// linearizable  author: true, others: true
+// session       author: true, others: false
+// eventual      author: false, others: false
 ```
 
 - **Strength — Precise vocabulary.** "Session consistency for the author, eventual for others" ends arguments quickly.
@@ -3936,6 +5495,16 @@ Example 1: Why the paused client is dangerous
 
 > **Interactive animation:** `hld-fencing`
 
+#### How a Cluster Notices That a Node Is Gone
+
+1. **Heartbeats:** each node says "I am alive" every second or so. After several missing heartbeats it is *suspected*. A short timeout reacts fast and raises false alarms; a long one does the reverse.
+2. **Everyone asks everyone** does not scale: 1,000 nodes would send a million heartbeats per second.
+3. **Gossip:** each node tells a few random others what it knows, once per second. News doubles its audience with every round, so 1,000 nodes know it after roughly ten rounds. The load per node stays constant.
+4. **Ask a second opinion.** Before declaring a node dead, let two or three others try to reach it. The problem may be your own network cable. The SWIM protocol works this way.
+5. **Gossip spreads facts, consensus makes decisions.** Use gossip for "who is in the cluster" and a majority vote for "who is the leader".
+
+> **Interactive animation:** `hld-gossip`
+
 #### When to Use It & How to Approach Problems with It
 
 1. **Exactly one worker must act:** a lease from a consensus store, plus fencing at the resource.
@@ -3960,6 +5529,21 @@ def overlaps(n, w, r):
 
 
 print(overlaps(3, 2, 2), overlaps(3, 1, 1), overlaps(3, 3, 1))  # True False True
+```
+
+```javascript
+const majority = (n) => Math.floor(n / 2) + 1;
+
+for (const n of [3, 4, 5, 7]) {
+    console.log(`${n} nodes: majority ${majority(n)}, survives ${n - majority(n)} failures`);
+}
+// 3 nodes: majority 2, survives 1 failures
+// 4 nodes: majority 3, survives 1 failures
+// 5 nodes: majority 3, survives 2 failures
+// 7 nodes: majority 4, survives 3 failures
+
+const overlaps = (n, w, r) => r + w > n;
+console.log(overlaps(3, 2, 2), overlaps(3, 1, 1), overlaps(3, 3, 1));  // true false true
 ```
 
 - **Strength — Automatic decisions.** Failover needs no human as long as a majority is alive.
@@ -4240,6 +5824,16 @@ moved = sum(h(k) % 4 != h(k) % 5 for k in keys) / len(keys)
 print(f"hash % N, 4 -> 5 nodes: {moved:.0%} of keys move")  # hash % N, 4 -> 5 nodes: 80% of keys move
 ```
 
+```javascript
+const { createHash } = require("node:crypto");
+const h = (s) => createHash("md5").update(s).digest().readUInt32BE(0);
+
+const keys = Array.from({ length: 10_000 }, (_, i) => `user:${i}`);
+const moved = keys.filter((k) => h(k) % 4 !== h(k) % 5).length / keys.length;
+console.log(`hash % N, 4 -> 5 nodes: ${Math.round(moved * 100)}% of keys move`);
+// hash % N, 4 -> 5 nodes: 80% of keys move
+```
+
 - **Strength — Growing becomes routine.** Add nodes one at a time and move a small share each time.
 - **Weakness — Range scans are lost.** Neighbouring keys end up on different nodes.
 - **Weakness — Few points means uneven load.** With one point per node, one server can easily get twice its share.
@@ -4264,7 +5858,7 @@ Keep all points in a sorted list. To find a key's owner, binary search for the f
 ```python
 # Approach: sorted virtual points; the owner is the next point clockwise.
 import hashlib
-from bisect import bisect
+from bisect import bisect_left
 from collections import Counter
 
 
@@ -4278,7 +5872,7 @@ class Ring:
         self.hashes = [p for p, _ in self.ring]
 
     def owner(self, key):
-        return self.ring[bisect(self.hashes, h(key)) % len(self.ring)][1]
+        return self.ring[bisect_left(self.hashes, h(key)) % len(self.ring)][1]
 
 
 keys = [f"user:{i}" for i in range(10_000)]
@@ -4535,6 +6129,18 @@ def db_load(rps, hit_rate, rebuild_s, hot_share, protected):
 
 print("unprotected:", db_load(100_000, 0.99, 0.5, 0.2, protected=False))  # unprotected: (1000, 10000)
 print("protected  :", db_load(100_000, 0.99, 0.5, 0.2, protected=True))  # protected  : (1000, 1)
+```
+
+```javascript
+function dbLoad({ rps, hitRate, rebuildS, hotShare, isProtected }) {
+    const steady = Math.round(rps * (1 - hitRate));
+    const stampede = isProtected ? 1 : Math.round(rps * hotShare * rebuildS);
+    return [steady, stampede];
+}
+
+const hot = { rps: 100_000, hitRate: 0.99, rebuildS: 0.5, hotShare: 0.2 };
+console.log("unprotected:", dbLoad({ ...hot, isProtected: false }));  // unprotected: [ 1000, 10000 ]
+console.log("protected  :", dbLoad({ ...hot, isProtected: true }));  // protected  : [ 1000, 1 ]
 ```
 
 - **Strength — Turns peaks into constants.** With request coalescing, database load per key does not depend on traffic.
@@ -4837,6 +6443,23 @@ print(run_saga(steps, fail_at="book courier"))
 # ['reserve stock', 'authorise card', 'book courier FAILED', 'void card', 'release stock']
 ```
 
+```javascript
+function runSaga(steps, failAt = null) {
+    const undo = [], log = [];
+    for (const [name, compensation] of steps) {
+        if (name === failAt) return [...log, `${name} FAILED`, ...undo.reverse()];
+        log.push(name);
+        undo.push(compensation);
+    }
+    return log;
+}
+
+const steps = [["reserve stock", "release stock"], ["authorise card", "void card"], ["book courier", "cancel courier"]];
+console.log(runSaga(steps).join(", "));  // reserve stock, authorise card, book courier
+console.log(runSaga(steps, "book courier").join(", "));
+// reserve stock, authorise card, book courier FAILED, void card, release stock
+```
+
 - **Strength — No global locks.** Every service commits on its own and stays available.
 - **Weakness — Users can see the middle.** Between steps the system is temporarily inconsistent, so design states such as "pending".
 - **Weakness — Compensations can fail too.** Retry them until they succeed, and alert a person if they do not.
@@ -4985,7 +6608,7 @@ but before it recorded that success.
 
 #### 1. Persist State, Resume, Rely on Idempotent Steps **Converges after restart**
 
-Write the intention *before* each call and the result after it. On restart, find unfinished sagas and repeat the step whose result is unknown. That is safe only because each step carries an idempotency key. The invariant: the stored state never claims more than what happened.
+Store the saga *before* its first call, and each result right after its call. On restart, find unfinished sagas. The first step without a stored result is the one in doubt: repeat it. That is safe only because each step carries an idempotency key. The invariant: the stored state never claims more than what happened.
 
 ```python
 # Approach: durable state + safe repetition of the uncertain step.
@@ -5062,7 +6685,7 @@ steps = {
     "send email": float("inf"),
     "charge card": 50,
     "hold hotel": 0,
-    "hold flight": 1,
+    "hold flight": 0,
 }
 
 
@@ -5083,7 +6706,7 @@ print("flight unavailable, good order:", compensation_cost(good, "hold flight"))
 
 ```javascript
 // Approach: sort by the cost of undoing; steps that cannot be undone go last.
-const steps = { "send email": Infinity, "charge card": 50, "hold hotel": 0, "hold flight": 1 };
+const steps = { "send email": Infinity, "charge card": 50, "hold hotel": 0, "hold flight": 0 };
 
 const compensationCost = (order, failing) =>
     order.slice(0, order.indexOf(failing)).reduce((sum, s) => sum + steps[s], 0);
@@ -5143,6 +6766,15 @@ Example 1: One write, four views
 
 > **Interactive animation:** `hld-stream-views`
 
+#### Batch, Stream, or Both
+
+1. **Batch** processes a finished amount of data, for example yesterday. Simple to repeat, easy to check, hours late.
+2. **Stream** processes each event as it arrives. Seconds late, and it must deal with late, duplicate and missing events.
+3. **Lambda architecture:** run both and let the exact batch result replace the quick one. Correct, but the same logic exists twice.
+4. **Kappa architecture:** stream only. To recompute, replay the log with new code. One code base, but you must keep the log long enough.
+5. **Change data capture (CDC):** a tool such as Debezium reads the database's own log and publishes every change as an event. No application code can forget to send it.
+6. **How to choose:** ask who acts on the result within a minute. If the answer is "nobody", use batch.
+
 #### When to Use It & How to Approach Problems with It
 
 1. **Several read shapes from one write:** publish changes and build views.
@@ -5167,6 +6799,17 @@ def status_view(events):
 print("sales:", sales_view(log))  # sales: 35
 print("status:", status_view(log))  # status: {9: 'cancelled', 10: 'placed', 11: 'placed'}
 print("as of event 2:", sales_view(log[:2]))  # as of event 2: 55
+```
+
+```javascript
+const log = [["placed", 9, 40], ["placed", 10, 15], ["cancelled", 9, 40], ["placed", 11, 20]];
+
+const salesView = (events) => events.reduce((sum, [kind, , amount]) => sum + (kind === "placed" ? amount : -amount), 0);
+const statusView = (events) => new Map(events.map(([kind, order]) => [order, kind]));
+
+console.log("sales:", salesView(log));  // sales: 35
+console.log("status:", statusView(log));  // status: Map(3) { 9 => 'cancelled', 10 => 'placed', 11 => 'placed' }
+console.log("as of event 2:", salesView(log.slice(0, 2)));  // as of event 2: 55
 ```
 
 - **Strength — Loose coupling.** New consumers appear without touching the producer.
@@ -5422,6 +7065,20 @@ print(lamport([("A", None), ("A", None), ("B", None), ("B", 2), ("A", 3)]))
 # [('A', 1), ('A', 2), ('B', 1), ('B', 3), ('A', 4)]
 ```
 
+```javascript
+// events: [process, received stamp or null] -> assigns logical times.
+function lamport(events) {
+    const clock = {};
+    return events.map(([process, received]) => {
+        clock[process] = Math.max(clock[process] ?? 0, received ?? 0) + 1;
+        return process + clock[process];
+    });
+}
+
+console.log(lamport([["A", null], ["A", null], ["B", null], ["B", 2], ["A", 3]]));
+// [ 'A1', 'A2', 'B1', 'B3', 'A4' ]
+```
+
 - **Strength — Time-sorted IDs serve twice.** They are the primary key and a cheap sort order.
 - **Weakness — IDs leak information.** A timestamp inside an ID reveals when the record was created. Use a random public ID if that matters.
 - **Weakness — Clock moving backwards.** A generator must refuse or wait, otherwise it can issue the same ID twice.
@@ -5458,7 +7115,8 @@ class Snowflake:
             raise RuntimeError(f"clock moved back {self.last - now} ms")
         self.seq = (self.seq + 1) & 4095 if now == self.last else 0
         if now == self.last and self.seq == 0:
-            now = self.last + 1          # a real generator waits for the next ms
+            while now <= self.last:      # all 4,096 used: wait for the next ms
+                now = self.clock()
         self.last = now
         return (now - EPOCH) << 22 | self.machine << 12 | self.seq
 
@@ -5476,6 +7134,12 @@ try:
     a.next()
 except RuntimeError as e:
     print("refused:", e)  # refused: clock moved back 10 ms
+
+reads = iter([EPOCH] * 4098 + [EPOCH + 1] * 9)     # a clock that stands still for 4,098 reads
+busy = Snowflake(3, lambda: next(reads))
+burst = [busy.next() for _ in range(4100)]
+print("4,100 in a burst, unique:", len(set(burst)), "| last one in ms", burst[-1] >> 22)
+# 4,100 in a burst, unique: 4100 | last one in ms 1
 # Trade-off: machine numbers must be assigned uniquely, e.g. from a lease.
 ```
 
@@ -5490,7 +7154,7 @@ class Snowflake {
         if (now < this.last) throw new Error(`clock moved back ${this.last - now} ms`);
         if (now === this.last) {
             this.seq = (this.seq + 1) & 4095;
-            if (this.seq === 0) now = this.last + 1; // a real generator waits for the next ms
+            while (this.seq === 0 && now <= this.last) now = this.clock(); // all 4,096 used: wait
         } else this.seq = 0;
         this.last = now;
         return (BigInt(now - EPOCH) << 22n) | (BigInt(this.machine) << 12n) | BigInt(this.seq);
@@ -5506,6 +7170,12 @@ console.log(ids.map((i) => [i >> 22n, (i >> 12n) & 1023n, i & 4095n].join("/")))
 // [ '5/1/0', '5/1/1', '5/2/0', '6/1/0' ]
 now -= 10;
 try { a.next(); } catch (e) { console.log("refused:", e.message); }  // refused: clock moved back 10 ms
+
+let reads = 0;                             // a clock that stands still for 4,098 reads
+const busy = new Snowflake(3, () => (reads++ < 4098 ? EPOCH : EPOCH + 1));
+const burst = Array.from({ length: 4100 }, () => busy.next());
+console.log("4,100 in a burst, unique:", new Set(burst).size, "| last one in ms", burst.at(-1) >> 22n);
+// 4,100 in a burst, unique: 4100 | last one in ms 1n
 // Trade-off: machine numbers must be assigned uniquely, e.g. from a lease.
 ```
 
@@ -5722,6 +7392,21 @@ for p in (0.1, 0.01, 0.001):
     # 100M items at 10.0% error: 59.9 MB, 3 hashes
     # 100M items at 1.0% error: 119.8 MB, 7 hashes
     # 100M items at 0.1% error: 179.7 MB, 10 hashes
+```
+
+```javascript
+function bloomSize(items, falsePositive) {
+    const bits = (-items * Math.log(falsePositive)) / Math.log(2) ** 2;
+    return { mb: (bits / 8 / 1e6).toFixed(1), hashes: Math.round((bits / items) * Math.log(2)) };
+}
+
+for (const p of [0.1, 0.01, 0.001]) {
+    const { mb, hashes } = bloomSize(100_000_000, p);
+    console.log(`100M items at ${(p * 100).toFixed(1)}% error: ${mb} MB, ${hashes} hashes`);
+}
+// 100M items at 10.0% error: 59.9 MB, 3 hashes
+// 100M items at 1.0% error: 119.8 MB, 7 hashes
+// 100M items at 0.1% error: 179.7 MB, 10 hashes
 ```
 
 - **Strength — Constant memory.** The size does not grow with the number of events.
@@ -6003,7 +7688,7 @@ Example 1: Same server, 10 ms per request, different load
   80%            50 ms
   90%           100 ms
   95%           200 ms
-  99%         1,000 ms   <- a 9% rise in traffic from 90% made it ten times slower
+  99%         1,000 ms   <- 10% more traffic than at 90% made it ten times slower
 ```
 
 > **Analogy** 🎬
@@ -6031,6 +7716,16 @@ for u in (0.5, 0.8, 0.9, 0.99):
     # 80% busy: 50 ms
     # 90% busy: 100 ms
     # 99% busy: 1000 ms
+```
+
+```javascript
+const timeInSystem = (serviceMs, utilisation) => serviceMs / (1 - utilisation);
+
+for (const u of [0.5, 0.8, 0.9, 0.99]) console.log(`${u * 100}% busy: ${timeInSystem(10, u).toFixed(0)} ms`);
+// 50% busy: 20 ms
+// 80% busy: 50 ms
+// 90% busy: 100 ms
+// 99% busy: 1000 ms
 ```
 
 - **Strength — Predictable under pressure.** Accepted requests stay fast even at three times the capacity.
@@ -6278,6 +7973,14 @@ Example 1: The loop in one line
 
 > **Interactive animation:** `hld-metastable`
 
+#### Rehearse the Failure
+
+1. **Write down what you expect:** "If one cache node dies, p99 stays below 400 ms." An experiment without an expectation teaches nothing.
+2. **Start small.** One node, during office hours, with a stop button and everyone informed. Production comes after the test environment.
+3. **Break things in this order:** kill a process, add 500 ms of delay to a dependency, fill a disk, block a zone. Delay finds more bugs than death.
+4. **Load test past the limit.** Go to twice the expected peak and then *back down*. A healthy system recovers without help. If it does not, you have found a metastable state on a quiet afternoon.
+5. **Turn each surprise into a ticket,** and run the same experiment again after the fix.
+
 #### When to Use It & How to Approach Problems with It
 
 1. **For each dependency ask:** "If this gets slow, does my system send it *more* work?" If yes, there is a loop.
@@ -6292,6 +7995,14 @@ def multiplier(attempts, layers):
 print("3 attempts at 1 layer :", multiplier(3, 1), "x")  # 3 attempts at 1 layer : 3 x
 print("3 attempts at 3 layers:", multiplier(3, 3), "x")  # 3 attempts at 3 layers: 27 x
 print("4 attempts at 3 layers:", multiplier(4, 3), "x")  # 4 attempts at 3 layers: 64 x
+```
+
+```javascript
+const multiplier = (attempts, layers) => attempts ** layers;
+
+console.log("3 attempts at 1 layer :", multiplier(3, 1), "x");  // 3 attempts at 1 layer : 3 x
+console.log("3 attempts at 3 layers:", multiplier(3, 3), "x");  // 3 attempts at 3 layers: 27 x
+console.log("4 attempts at 3 layers:", multiplier(4, 3), "x");  // 4 attempts at 3 layers: 64 x
 ```
 
 - **Strength — A useful question for reviews.** "What keeps this failure going?" finds problems that load tests miss.
@@ -6574,6 +8285,21 @@ print(f"fixed pairs of 8 workers : {1 / 4:.1%} of customers")
 # fixed pairs of 8 workers : 25.0% of customers
 print(f"shuffle, 8 choose 2      : {blast_radius(8, 2):.1%}")  # shuffle, 8 choose 2      : 3.6%
 print(f"shuffle, 100 choose 5    : 1 in {comb(100, 5):,}")  # shuffle, 100 choose 5    : 1 in 75,287,520
+```
+
+```javascript
+function comb(n, k) {
+    let result = 1;
+    for (let i = 1; i <= k; i++) result = (result * (n - k + i)) / i;
+    return result;
+}
+const blastRadius = (workers, perCustomer) => 1 / comb(workers, perCustomer);
+
+console.log(`fixed pairs of 8 workers : ${(100 / 4).toFixed(1)}% of customers`);
+// fixed pairs of 8 workers : 25.0% of customers
+console.log(`shuffle, 8 choose 2      : ${(blastRadius(8, 2) * 100).toFixed(1)}%`);  // shuffle, 8 choose 2      : 3.6%
+console.log(`shuffle, 100 choose 5    : 1 in ${comb(100, 5).toLocaleString("en-US")}`);
+// shuffle, 100 choose 5    : 1 in 75,287,520
 ```
 
 - **Strength — Limits unknown failures.** Isolation works even against bugs nobody predicted.
@@ -6863,6 +8589,21 @@ print("the same user travelling in Asia:", home_region_latency("ap", "eu"), "ms"
 # the same user travelling in Asia: 170 ms
 ```
 
+```javascript
+const RTT = { us_eu: 90, us_ap: 150, eu_ap: 170 };
+
+function homeRegionLatency(userRegion, home) {
+    if (userRegion === home) return 2;
+    return RTT[`${userRegion}_${home}`] ?? RTT[`${home}_${userRegion}`];
+}
+
+console.log("European user, home EU:", homeRegionLatency("eu", "eu"), "ms");  // European user, home EU: 2 ms
+console.log("European user, single US writer:", homeRegionLatency("eu", "us"), "ms");
+// European user, single US writer: 90 ms
+console.log("the same user travelling in Asia:", homeRegionLatency("ap", "eu"), "ms");
+// the same user travelling in Asia: 170 ms
+```
+
 - **Strength — Survives regional disasters.** And reduces latency for distant users at the same time.
 - **Weakness — Everything becomes harder.** Deploys, debugging, data migrations and on-call all multiply.
 - **Weakness — Hidden global dependencies.** One shared login service in a single region cancels the whole effort.
@@ -7090,6 +8831,14 @@ Example 1: Multi-window burn rate alerts for a 30-day window (Google SRE Workboo
 
 > **Interactive animation:** `hld-burn-rate`
 
+#### What Belongs on the First Dashboard
+
+1. **For every service, three graphs (RED):** *rate* of requests, *errors*, and *duration* as p50 and p99.
+2. **For every resource, three graphs (USE):** *utilisation*, *saturation* (how much work is waiting), and *errors*.
+3. **For every queue:** the age of the oldest message, the arrival rate, and the size of the dead-letter queue.
+4. **For the business:** orders per minute, compared with the same time last week. This graph notices problems that no server admits to.
+5. **Mark deployments as vertical lines.** The first question in most incidents is "what changed?"
+
 #### When to Use It & How to Approach Problems with It
 
 1. **Choose 2 or 3 user journeys** such as "log in" or "pay", and define one availability and one latency SLI for each.
@@ -7109,6 +8858,16 @@ def burn_rate(error_ratio, slo):
 print("99.9% allows", budget(0.999), "min per 30 days")  # 99.9% allows 43.2 min per 30 days
 print("1.44% errors burn at", burn_rate(0.0144, 0.999), "x")  # 1.44% errors burn at 14.4 x
 print("budget used in 1 h at 14.4x:", f"{14.4 * 1 / (30 * 24):.0%}")  # budget used in 1 h at 14.4x: 2%
+```
+
+```javascript
+const budgetMinutes = (slo, windowDays = 30) => (1 - slo) * windowDays * 24 * 60;
+const burnRate = (errorRatio, slo) => errorRatio / (1 - slo);
+
+console.log("99.9% allows", budgetMinutes(0.999).toFixed(1), "min per 30 days");  // 99.9% allows 43.2 min per 30 days
+console.log("1.44% errors burn at", burnRate(0.0144, 0.999).toFixed(1), "x");  // 1.44% errors burn at 14.4 x
+console.log("budget used in 1 h at 14.4x:", `${((14.4 / (30 * 24)) * 100).toFixed(0)}%`);
+// budget used in 1 h at 14.4x: 2%
 ```
 
 - **Strength — One language for all teams.** Product and engineering discuss the same number.
@@ -7408,6 +9167,18 @@ for n in (1, 5, 20):
     # 20 services in a chain: 98.02% available, 120 ms
 ```
 
+```javascript
+const availability = (callsInChain, each = 0.999) => `${(each ** callsInChain * 100).toFixed(2)}%`;
+const latencyMs = (callsInChain, network = 1, work = 5) => callsInChain * (network + work);
+
+for (const n of [1, 5, 20]) {
+    console.log(`${String(n).padStart(2)} services in a chain: ${availability(n)} available, ${latencyMs(n)} ms`);
+}
+//  1 services in a chain: 99.90% available, 6 ms
+//  5 services in a chain: 99.50% available, 30 ms
+// 20 services in a chain: 98.02% available, 120 ms
+```
+
 - **Strength — Independent releases.** The most important benefit of services, and the one to check for first.
 - **Weakness — Operations multiply.** Each service needs a pipeline, dashboards, alerts, and an owner.
 - **Weakness — Borders are hard to move.** A wrong border inside a monolith is an afternoon's work. Between services it is a quarter's.
@@ -7623,6 +9394,25 @@ Example 1: Trust borders in a simple system
 
 > **Interactive animation:** `hld-tenant-leak`
 
+#### Login, Tokens and "Sign in With ..."
+
+1. **Session cookie:** the server stores the session and the browser holds only an ID. Easy to revoke. The best default for a website.
+2. **Signed token (JWT):** the token itself says who you are, and any service can check the signature without a lookup. It stays valid until it expires, so give it 5 to 15 minutes and renew it with a **refresh token** that can be revoked.
+3. **OAuth 2.0** answers "may this *application* act for me?" A calendar app gets a token for your calendar and never sees your password.
+4. **OpenID Connect** adds the answer to "who is this *user*?" on top of OAuth. This is what "Sign in with Google" uses.
+5. **Between your own services,** use short-lived identities from the platform and not passwords in configuration files.
+
+```text
+Example 2: OAuth with PKCE, the flow for web and mobile apps
+
+  1. app -> login page of the provider, with a hashed secret
+  2. user logs in there and agrees
+  3. provider -> app: a code that works once, for about a minute
+  4. app -> provider: code + the original secret
+  5. provider -> app: access token (minutes) + refresh token (days)
+     A stolen code is useless without the secret from step 1.
+```
+
 #### When to Use It & How to Approach Problems with It
 
 1. **Mark each arrow that crosses a trust border** and write authentication, authorisation and limits next to it.
@@ -7649,6 +9439,29 @@ def verify(token, now, secret=b"demo-only"):
 token = sign({"sub": "u7", "tenant": "acme", "exp": 1000})
 print(verify(token, now=900))  # {'sub': 'u7', 'tenant': 'acme', 'exp': 1000}
 print(verify(token, now=1001), "|", verify("x" + token, now=900))  # expired | invalid signature
+```
+
+```javascript
+const { createHmac, timingSafeEqual } = require("node:crypto");
+
+const mac = (body, secret) => createHmac("sha256", secret).update(body).digest();
+
+function sign(claims, secret = "demo-only") {
+    const body = Buffer.from(JSON.stringify(claims)).toString("base64url");
+    return `${body}.${mac(body, secret).toString("base64url")}`;
+}
+
+function verify(token, now, secret = "demo-only") {
+    const [body, given = ""] = token.split(".");
+    const expected = mac(body, secret), actual = Buffer.from(given, "base64url");
+    if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) return "invalid signature";
+    const claims = JSON.parse(Buffer.from(body, "base64url"));
+    return claims.exp > now ? claims : "expired";
+}
+
+const token = sign({ sub: "u7", tenant: "acme", exp: 1000 });
+console.log(verify(token, 900));  // { sub: 'u7', tenant: 'acme', exp: 1000 }
+console.log(verify(token, 1001), "|", verify("x" + token, 900));  // expired | invalid signature
 ```
 
 - **Strength — Borders limit damage.** One compromised service does not mean that all data is lost.
@@ -7929,6 +9742,17 @@ Example 1: Renaming users.name to users.full_name with zero downtime
 
 > **Interactive animation:** `hld-expand-contract`
 
+#### Five Ways to Roll Out a Version
+
+1. **Rolling:** replace servers a few at a time. No extra hardware. Both versions run together, and going back takes as long as going forward.
+2. **Blue-green:** start a complete second environment, test it, then switch all traffic at once. Going back is one switch. You pay for two environments for a while, and both use the same database.
+3. **Canary:** 1% of real traffic first, then 10%, 50%, 100%, with an automatic stop. The safest way for code that serves users.
+4. **Shadow:** the new version gets a *copy* of the traffic and its answers are thrown away. Good for comparing results. Make sure that the copy cannot charge cards or send emails.
+5. **Feature flag:** the code is already everywhere, and a switch decides who sees it. Works per user or per country, and turns off in seconds.
+6. **How to combine:** ship with a canary, release with a flag, and use a shadow for rewrites.
+
+> **Interactive animation:** `hld-rollouts`
+
 #### When to Use It & How to Approach Problems with It
 
 1. **Write the steps of a migration as a list** and ask at each: "If we stop here for a week, does everything work? Can we go back one step?"
@@ -7945,6 +9769,15 @@ def read_v2(message):
 print(read_v2({"name": "Asha"}))  # {'name': 'Asha', 'tier': 'free'}
 print(read_v2({"full_name": "Asha K", "tier": "pro", "field_from_v3": 1}))
 # {'name': 'Asha K', 'tier': 'pro'}
+```
+
+```javascript
+// New reader: tolerates old messages and ignores unknown fields.
+const readV2 = ({ full_name, name = "unknown", tier = "free" }) => ({ name: full_name ?? name, tier });
+
+console.log(readV2({ name: "Asha" }));  // { name: 'Asha', tier: 'free' }
+console.log(readV2({ full_name: "Asha K", tier: "pro", field_from_v3: 1 }));
+// { name: 'Asha K', tier: 'pro' }
 ```
 
 - **Strength — Small steps, small problems.** Each change affects few users and can be undone.
@@ -8219,6 +10052,17 @@ print("70% of the disk reached in", months_until(2.0, 8.0, 0.10), "months")
 print("at 20% growth:", months_until(2.0, 8.0, 0.20), "months")  # at 20% growth: 6 months
 ```
 
+```javascript
+function monthsUntil(current, limit, growthPerMonth, threshold = 0.7) {
+    let months = 0;
+    for (; current < limit * threshold; months++) current *= 1 + growthPerMonth;
+    return months;
+}
+
+console.log("70% of the disk reached in", monthsUntil(2, 8, 0.1), "months");  // 70% of the disk reached in 11 months
+console.log("at 20% growth:", monthsUntil(2, 8, 0.2), "months");  // at 20% growth: 6 months
+```
+
 - **Strength — Forces clear thinking.** A price tag exposes unnecessary components quickly.
 - **Weakness — Extreme efficiency removes slack.** The cheapest system has no headroom for failure. Decide consciously how much safety you buy.
 - **Weakness — Engineers cost money as well.** Two weeks of work to save $50 a month is a loss.
@@ -8421,6 +10265,8 @@ Example 1: The final design
             [rules service] -- rules pushed to the gateways, kept in memory
 ```
 
+> **Diagram:** `rate-limiter` — The limiter is mostly inside the gateways. Redis is asked once per batch of tokens and not once per request.
+
 > **Analogy** 🎬
 >
 > **Picture it — a shared mobile data plan**
@@ -8450,6 +10296,19 @@ for batch in (1, 10, 100):
           # batch   1: 1,000,000 calls/s, up to    20 tokens parked in gateways
           # batch  10:   100,000 calls/s, up to   200 tokens parked in gateways
           # batch 100:    10,000 calls/s, up to 2,000 tokens parked in gateways
+```
+
+```javascript
+const redisCalls = (rps, batchSize) => rps / batchSize;
+const parkedTokens = (gateways, batchSize) => gateways * batchSize;
+const pretty = (n, width) => n.toLocaleString("en-US").padStart(width);
+
+for (const batch of [1, 10, 100]) {
+    console.log(`batch ${pretty(batch, 3)}: ${pretty(redisCalls(1_000_000, batch), 9)} calls/s, up to ${pretty(parkedTokens(20, batch), 5)} tokens parked`);
+}
+// batch   1: 1,000,000 calls/s, up to    20 tokens parked
+// batch  10:   100,000 calls/s, up to   200 tokens parked
+// batch 100:    10,000 calls/s, up to 2,000 tokens parked
 ```
 
 - **Strength — Protects everything behind it.** Buggy scripts and greedy clients are stopped before they cost anything.
@@ -8711,7 +10570,7 @@ A user opens the app and sees recent posts from everyone they follow. The whole 
 
 #### From Simple to Good
 
-1. **Baseline (pull):** at read time, fetch recent posts of all 300 followed people, merge and sort. Correct and always fresh, but 300 lookups per read x 70,000 reads per second is 21 million lookups per second.
+1. **Baseline (pull):** at read time, fetch recent posts of all 200 followed people, merge and sort. (The average user follows as many people as the average user has followers.) Correct and always fresh, but 200 lookups per read x 70,000 reads per second is 14 million lookups per second.
 2. **Push:** on every post, a queue and workers insert its ID into each follower's list. Reading is one lookup.
 3. **Bottleneck:** authors with millions of followers.
 4. **Hybrid:** push for ordinary authors, pull for the few celebrities, and merge both at read time. Users who have been inactive for a month get no pushes; their feed is built when they return.
@@ -8725,6 +10584,8 @@ Example 1: The hybrid
   read:   feed:{me}  +  recent posts of celebrities I follow
           -> merge -> load post bodies from cache -> rank -> return 20
 ```
+
+> **Diagram:** `news-feed` — Ordinary posts are pushed into ready lists. Posts of very large accounts are read from the posts database when somebody opens the feed.
 
 > **Analogy** 🎬
 >
@@ -8745,10 +10606,22 @@ def work_per_second(reads, following, writes, followers):
     return {"pull": reads * following, "push": writes * followers + reads}
 
 
-print("average user:", work_per_second(70_000, 300, 230, 200))
-# average user: {'pull': 21000000, 'push': 116000}
+print("average user:", work_per_second(70_000, 200, 230, 200))
+# average user: {'pull': 14000000, 'push': 116000}
 print("one celebrity post, push:", f"{50_000_000 / 100_000:.0f} s at 100k inserts/s")
 # one celebrity post, push: 500 s at 100k inserts/s
+```
+
+```javascript
+const workPerSecond = ({ reads, following, writes, followers }) => ({
+    pull: reads * following,
+    push: writes * followers + reads,
+});
+
+console.log("average user:", workPerSecond({ reads: 70_000, following: 200, writes: 230, followers: 200 }));
+// average user: { pull: 14000000, push: 116000 }
+console.log("one celebrity post, push:", 50_000_000 / 100_000, "s at 100k inserts/s");
+// one celebrity post, push: 500 s at 100k inserts/s
 ```
 
 - **Strength — Reads become one lookup.** Work is done once in the background, not for each scroll.
@@ -9002,6 +10875,8 @@ Example 1: The path of one message
                               [conn server 7] --ws--> Bob ("delivered" comes back)
 ```
 
+> **Diagram:** `chat` — The message is stored and numbered before it is delivered. If delivery fails, nothing is lost: Bob asks for everything after his last number.
+
 > **Analogy** 🎬
 >
 > **Picture it — a hotel switchboard**
@@ -9029,6 +10904,16 @@ print("polling every 5 s:", f"{polling_rps(10_000_000, 5):,}", "requests/s")
 # polling every 5 s: 2,000,000 requests/s
 print("connection servers:", -(-10_000_000 // 100_000))  # connection servers: 100
 print("unread:", unread(last_seq=57, read_seq=41))  # unread: 16
+```
+
+```javascript
+const pollingRps = (users, intervalS) => users / intervalS;
+const unread = (lastSeq, readSeq) => lastSeq - readSeq;
+
+console.log("polling every 5 s:", pollingRps(10_000_000, 5).toLocaleString("en-US"), "requests/s");
+// polling every 5 s: 2,000,000 requests/s
+console.log("connection servers:", Math.ceil(10_000_000 / 100_000));  // connection servers: 100
+console.log("unread:", unread(57, 41));  // unread: 16
 ```
 
 - **Strength — Sequence numbers solve three problems.** Order, gap detection, and catching up after being offline.
@@ -9320,6 +11205,8 @@ Example 1: Stages
         provider A, or B if A fails   ->   status events back
 ```
 
+> **Diagram:** `notifications` — One set of rules for everybody, then separate queues, so that a campaign can never delay a login code.
+
 > **Analogy** 🎬
 >
 > **Picture it — a post room in a large office**
@@ -9343,6 +11230,15 @@ campaign, code = 20_000_000, 1
 print(f"one queue: a login code waits up to {drain_time(campaign, 100, 110) / 60:.0f} min")
 # one queue: a login code waits up to 30 min
 print(f"own queue: {drain_time(code, 10, 110) * 1000:.1f} ms")  # own queue: 0.9 ms
+```
+
+```javascript
+const drainSeconds = (messages, workers, perWorkerRps) => messages / (workers * perWorkerRps);
+
+const campaign = 20_000_000, code = 1;
+console.log(`one queue: a login code waits up to ${(drainSeconds(campaign, 100, 110) / 60).toFixed(0)} min`);
+// one queue: a login code waits up to 30 min
+console.log(`own queue: ${(drainSeconds(code, 10, 110) * 1000).toFixed(1)} ms`);  // own queue: 0.9 ms
 ```
 
 - **Strength — One place for rules.** Preferences, legal requirements and frequency limits apply to every sender.
@@ -9455,18 +11351,23 @@ Send the first like at once, because it is exciting. Then open a window: collect
 
 ```python
 # Approach 2: immediate first message, then one digest per window.
+def summary(names):
+    rest = len(names) - 1
+    return names[0] + (f" and {rest} other{'s' if rest > 1 else ''}" if rest else "") + " liked your photo"
+
+
 def digest(events, window=60):
     out, bucket, opened = [], [], None
     for t, who in events:
         if opened is None or t >= opened + window:
             if bucket:
-                out.append((opened + window, f"{bucket[0]} and {len(bucket) - 1} others liked your photo"))
-            out.append((t, f"{who} liked your photo"))
+                out.append((opened + window, summary(bucket)))
+            out.append((t, summary([who])))
             opened, bucket = t, []
         else:
             bucket.append(who)
     if bucket:
-        out.append((opened + window, f"{bucket[0]} and {len(bucket) - 1} others liked your photo"))
+        out.append((opened + window, summary(bucket)))
     return out
 
 
@@ -9479,17 +11380,20 @@ for t, text in digest([(i * 1.5, f"user{i}") for i in range(40)]):
 
 ```javascript
 // Approach 2: immediate first message, then one digest per window.
+const summary = ([first, ...rest]) =>
+    first + (rest.length ? ` and ${rest.length} other${rest.length > 1 ? "s" : ""}` : "") + " liked your photo";
+
 function digest(events, window = 60) {
     const out = [];
     let bucket = [], opened = null;
     const flush = () => {
-        if (bucket.length) out.push([opened + window, `${bucket[0]} and ${bucket.length - 1} others liked your photo`]);
+        if (bucket.length) out.push([opened + window, summary(bucket)]);
         bucket = [];
     };
     for (const [t, who] of events) {
         if (opened === null || t >= opened + window) {
             flush();
-            out.push([t, `${who} liked your photo`]);
+            out.push([t, summary([who])]);
             opened = t;
         } else bucket.push(who);
     }
@@ -9548,6 +11452,7 @@ providers = [Provider("A", ok=False), Provider("B", ok=True)]
 print([deliver(providers, age_s=0) for _ in range(5)])
 # ['B after 2 s', 'B after 2 s', 'B after 2 s', 'B after 0 s', 'B after 0 s']
 print(deliver(providers, age_s=400))  # dropped: expired
+# Left out here: after a cool-down, let one message in a hundred test A again.
 # Trade-off: failover can duplicate a code if A was only slow; harmless for this type.
 ```
 
@@ -9579,6 +11484,7 @@ console.log(Array.from({ length: 5 }, () => deliver(providers, 0)));
 //   'B after 0 s'
 // ]
 console.log(deliver(providers, 400));  // dropped: expired
+// Left out here: after a cool-down, let one message in a hundred test A again.
 // Trade-off: failover can duplicate a code if A was only slow; harmless for this type.
 ```
 
@@ -9629,6 +11535,8 @@ Example 1: Reading and building are separate
                                    '-> trending (last hour) --> merged at read time
 ```
 
+> **Diagram:** `typeahead` — Reading and building never meet. Searches feed the log, a builder prepares a new version, and the servers swap it in.
+
 > **Analogy** 🎬
 >
 > **Picture it — a librarian who knows the visitors**
@@ -9661,6 +11569,25 @@ def build(counts, k=3, max_prefix=10):
 top = build(counts)
 print(top["w"], top["we"], top["wed"])
 # ['weather', 'world', 'weather today'] ['weather', 'weather today', 'web'] ['wedding']
+```
+
+```javascript
+const counts = { weather: 900, "weather today": 700, wedding: 300, web: 500, world: 800 };
+
+function build(counts, k = 3, maxPrefix = 10) {
+    const top = new Map();
+    for (const query of Object.keys(counts).sort((a, b) => counts[b] - counts[a])) {
+        for (let n = 1; n <= Math.min(query.length, maxPrefix); n++) {
+            const list = top.get(query.slice(0, n)) ?? [];
+            if (list.length < k) top.set(query.slice(0, n), [...list, query]);
+        }
+    }
+    return top;
+}
+
+const top = build(counts);
+console.log(top.get("w"), top.get("we"), top.get("wed"));
+// [ 'weather', 'world', 'weather today' ] [ 'weather', 'weather today', 'web' ] [ 'wedding' ]
 ```
 
 - **Strength — Serving is a lookup.** No sorting, no database, and simple to copy to every region.
@@ -9972,6 +11899,8 @@ Example 1: Two halves
              '-- picks 360p, 720p or 1080p for every segment
 ```
 
+> **Diagram:** `video` — Two halves that share only the storage. Above: slow, parallel processing. Below: plain files, served from nearby.
+
 > **Analogy** 🎬
 >
 > **Picture it — a relay of parcels**
@@ -10001,6 +11930,19 @@ for hit in (0, 0.95, 0.99):
     # CDN hit rate 0%: origin sends 625 Gbit/s
     # CDN hit rate 95%: origin sends 31 Gbit/s
     # CDN hit rate 99%: origin sends 6 Gbit/s
+```
+
+```javascript
+const petabytesPerDay = (hoursWatched, mbit) => (hoursWatched * 3600 * mbit) / 8 / 1e9;
+const originGbps = (hoursWatched, mbit, hitRate) => ((hoursWatched * 3600 * mbit) / 86_400 / 1000) * (1 - hitRate);
+
+console.log("egress:", petabytesPerDay(5e6, 3), "PB/day");  // egress: 6.75 PB/day
+for (const hit of [0, 0.95, 0.99]) {
+    console.log(`CDN hit rate ${hit * 100}%: origin sends ${originGbps(5e6, 3, hit).toFixed(0)} Gbit/s`);
+}
+// CDN hit rate 0%: origin sends 625 Gbit/s
+// CDN hit rate 95%: origin sends 31 Gbit/s
+// CDN hit rate 99%: origin sends 6 Gbit/s
 ```
 
 - **Strength — Playback is only static files.** No session on the server, so any edge can serve any segment.
@@ -10169,7 +12111,8 @@ console.log(play([8, 8, 2, 2, 5, 8], adaptive));  // { picked: [ 6, 6, 1, 1, 3, 
 3. Count views for billions of plays, and show the number on the page
 
 ```text
-58,000 views/s on average; one viral video gets 100,000 views/s alone.
+A larger platform: 5 billion views per day are 58,000 views/s on average.
+One viral video gets 100,000 views/s alone.
 The number on the page may be a minute old. Paid creators need exact totals.
 ```
 
@@ -10273,6 +12216,8 @@ Example 1: Saving a file with one changed chunk
   client -> server: commit again -> version 8 -> notify other devices
 ```
 
+> **Diagram:** `file-sync` — Large chunks go straight to storage. Only the small commit goes through the service that decides about conflicts.
+
 > **Analogy** 🎬
 >
 > **Picture it — a recipe card and a shared pantry**
@@ -10300,6 +12245,24 @@ print(chunks(old))  # ['63c1dd', '4a8d81', '90b485', '3989c4']
 print(chunks(new))  # ['63c1dd', '4a8d81', '7b3469', '3989c4']
 print("to upload:", len(set(chunks(new)) - set(chunks(old))), "of", len(chunks(new)), "chunks")
 # to upload: 1 of 4 chunks
+```
+
+```javascript
+const { createHash } = require("node:crypto");
+
+function chunks(data, size = 4) {
+    const out = [];
+    for (let i = 0; i < data.length; i += size) {
+        out.push(createHash("sha256").update(data.slice(i, i + size)).digest("hex").slice(0, 6));
+    }
+    return out;
+}
+
+const before = chunks("AAAABBBBCCCCDDDD"), after = chunks("AAAABBBBXXXXDDDD");
+console.log(before);  // [ '63c1dd', '4a8d81', '90b485', '3989c4' ]
+console.log(after);  // [ '63c1dd', '4a8d81', '7b3469', '3989c4' ]
+console.log("to upload:", after.filter((c) => !before.includes(c)).length, "of", after.length, "chunks");
+// to upload: 1 of 4 chunks
 ```
 
 - **Strength — Interrupted uploads resume.** Finished chunks are already stored.
@@ -10605,6 +12568,8 @@ Example 1: States of a seat
      '------------ held_until < now --------'      (no job needed: checked on access)
 ```
 
+> **Diagram:** `tickets` — The crowd is stopped twice before it reaches the database: by the cached seat map and by the waiting room.
+
 > **Analogy** 🎬
 >
 > **Picture it — a bakery on a Sunday**
@@ -10634,6 +12599,16 @@ print("seat map without CDN:", f"{map_requests(2_000_000, 5):,.0f} rps")
 # seat map without CDN: 400,000 rps
 print("cached for 1 s at the edge:", f"{map_requests(2_000_000, 5, 0.999):,.0f} rps")
 # cached for 1 s at the edge: 400 rps
+```
+
+```javascript
+const secondsToSell = (stock, checkoutRps) => stock / checkoutRps;
+const mapRequests = (users, refreshS, cdnHit = 0) => Math.round((users / refreshS) * (1 - cdnHit)).toLocaleString("en-US");
+
+console.log("sold out after", secondsToSell(10_000, 500), "s of processing");  // sold out after 20 s of processing
+console.log("seat map without CDN:", mapRequests(2_000_000, 5), "rps");  // seat map without CDN: 400,000 rps
+console.log("cached for 1 s at the edge:", mapRequests(2_000_000, 5, 0.999), "rps");
+// cached for 1 s at the edge: 400 rps
 ```
 
 - **Strength — Correct even if everything around it fails.** The rule lives in one conditional write.
@@ -10942,6 +12917,8 @@ Example 1: One sale of 100.00 as ledger entries (cents)
   sum                         0            <- always, or the transaction is rejected
 ```
 
+> **Diagram:** `payments` — The intention is stored before the provider is called. A worker repeats unknown payments with the same key, and the daily report finds the rest.
+
 > **Analogy** 🎬
 >
 > **Picture it — a notary's book**
@@ -10977,6 +12954,29 @@ try:
     post(ledger, "bug", [("provider", 100), ("seller", -90)])
 except ValueError as e:
     print("rejected:", e)  # rejected: bug does not balance
+```
+
+```javascript
+function post(ledger, tx, entries) {
+    if (entries.reduce((sum, [, amount]) => sum + amount, 0) !== 0) throw new Error(`${tx} does not balance`);
+    for (const [account, amount] of entries) ledger.push({ tx, account, amount });
+}
+const balance = (ledger, account) =>
+    ledger.filter((e) => e.account === account).reduce((sum, e) => sum + e.amount, 0);
+
+const ledger = [];
+post(ledger, "sale-1", [["provider", 10_000], ["seller", -9_000], ["fees", -1_000]]);
+post(ledger, "refund-1", [["provider", -10_000], ["seller", 9_000], ["fees", 1_000]]);
+post(ledger, "sale-2", [["provider", 5_000], ["seller", -4_500], ["fees", -500]]);
+for (const a of ["provider", "seller", "fees"]) console.log(a, balance(ledger, a));
+// provider 5000
+// seller -4500
+// fees -500
+try {
+    post(ledger, "bug", [["provider", 100], ["seller", -90]]);
+} catch (e) {
+    console.log("rejected:", e.message);  // rejected: bug does not balance
+}
 ```
 
 - **Strength — Every balance can be explained.** The entries are the history.
@@ -11284,6 +13284,8 @@ Example 1: Search in cell 5 and its neighbours
    +----+----+----+
 ```
 
+> **Diagram:** `ride-hailing` — Positions stay in memory and rides go to a database. The matcher makes sure that each driver has only one offer at a time.
+
 > **Analogy** 🎬
 >
 > **Picture it — a city map with squares**
@@ -11316,6 +13318,24 @@ here = cell(12.9795, 77.5950)
 print("same cell only :", sorted(index.get(here, set())))  # same cell only : ['d1']
 print("with neighbours:", sorted(d for c in neighbours(here) for d in index.get(c, ())))
 # with neighbours: ['d1', 'd2']
+```
+
+```javascript
+const SIZE = 0.01; // about 1.1 km north to south
+const cell = (lat, lng) => [Math.floor(lat / SIZE), Math.floor(lng / SIZE)];
+const neighbours = ([x, y]) => [-1, 0, 1].flatMap((dx) => [-1, 0, 1].map((dy) => `${x + dx},${y + dy}`));
+
+const drivers = { d1: [12.9716, 77.5946], d2: [12.9801, 77.5999], d3: [13.05, 77.7] };
+const index = new Map();
+for (const [d, pos] of Object.entries(drivers)) {
+    const key = cell(...pos).join();
+    index.set(key, [...(index.get(key) ?? []), d]);
+}
+
+const here = cell(12.9795, 77.595);
+console.log("same cell only :", index.get(here.join()) ?? []);  // same cell only : [ 'd1' ]
+console.log("with neighbours:", neighbours(here).flatMap((c) => index.get(c) ?? []).sort());
+// with neighbours: [ 'd1', 'd2' ]
 ```
 
 - **Strength — Very cheap updates.** Moving a driver means one set operation, and only if the cell has changed.
@@ -11605,7 +13625,7 @@ Several people type in one document. Each must see their own letters at once, wi
 #### Estimates
 
 1. 1 million open documents x 2 editors x 1 operation per second (grouped typing): 2 million operations per second, spread over many documents.
-2. One document creates perhaps 100 KB of operations per hour. Take a snapshot every few hundred operations.
+2. One document creates about 7,200 operations per hour. At 70 bytes each that is 500 KB. Take a snapshot every few hundred operations.
 3. A server that owns 10,000 documents handles 20,000 operations per second in memory. 100 servers are enough.
 
 #### API and Data
@@ -11630,6 +13650,8 @@ Example 1: Why positions break
   Applying Bob's operation unchanged to "CHAT":  "CHAST"   wrong
   Transformed: Ana inserted before 3, so 3 -> 4:  "CHATS"   right
 ```
+
+> **Diagram:** `collaborative-editor` — Everybody types without waiting. One server per document puts the operations into one order.
 
 > **Analogy** 🎬
 >
@@ -11660,6 +13682,17 @@ ana, bob = (1, "H"), (3, "S")
 print("naive      :", apply(apply("CAT", ana), bob))  # naive      : CHAST
 print("transformed:", apply(apply("CAT", ana), transform(bob, ana)))  # transformed: CHATS
 print("other order:", apply(apply("CAT", bob), transform(ana, bob)))  # other order: CHATS
+```
+
+```javascript
+const apply = (text, [pos, ch]) => text.slice(0, pos) + ch + text.slice(pos);
+// Shift op's position if `other` inserted before it.
+const transform = ([pos, ch], [otherPos]) => (otherPos <= pos ? [pos + 1, ch] : [pos, ch]);
+
+const ana = [1, "H"], bob = [3, "S"];
+console.log("naive      :", apply(apply("CAT", ana), bob));  // naive      : CHAST
+console.log("transformed:", apply(apply("CAT", ana), transform(bob, ana)));  // transformed: CHATS
+console.log("other order:", apply(apply("CAT", bob), transform(ana, bob)));  // other order: CHATS
 ```
 
 - **Strength — No waiting.** Typing always feels local.
@@ -11916,6 +13949,8 @@ Example 1: The loop with its components
         [seen? Bloom + DB] <- [normalise] <- [parser: extract links]
 ```
 
+> **Diagram:** `crawler` — The loop runs clockwise. The frontier decides *when* a host may be visited, and the Bloom filter decides *whether* a link is new.
+
 > **Analogy** 🎬
 >
 > **Picture it — a polite door-to-door survey**
@@ -11944,6 +13979,22 @@ def normalise(url):
 
 variants = ["HTTP://Shop.com/a/?b=2&a=1", "http://shop.com/a?a=1&b=2&utm_source=x", "http://shop.com/a/?a=1&b=2#top"]
 print({normalise(u) for u in variants})  # {'http://shop.com/a?a=1&b=2'}
+```
+
+```javascript
+const DROP = new Set(["utm_source", "utm_medium", "sessionid"]);
+
+function normalise(raw) {
+    const url = new URL(raw);                       // lower-cases scheme and host
+    for (const key of [...url.searchParams.keys()]) if (DROP.has(key)) url.searchParams.delete(key);
+    url.searchParams.sort();
+    url.hash = "";
+    url.pathname = url.pathname.replace(/\/+$/, "") || "/";
+    return url.href;
+}
+
+const variants = ["HTTP://Shop.com/a/?b=2&a=1", "http://shop.com/a?a=1&b=2&utm_source=x", "http://shop.com/a/?a=1&b=2#top"];
+console.log([...new Set(variants.map(normalise))]);  // [ 'http://shop.com/a?a=1&b=2' ]
 ```
 
 - **Strength — Splits naturally by host.** Each worker owns a set of hosts, including their limits and DNS entries.
@@ -12004,11 +14055,12 @@ from collections import defaultdict, deque
 class Frontier:
     def __init__(self, delay=1.0):
         self.delay, self.queues, self.heap = delay, defaultdict(deque), []
+        self.allowed = {}                # host -> earliest next visit, kept when its queue is empty
 
     def add(self, url, now=0.0):
         host = url.split("/")[0]
         if not self.queues[host]:
-            heapq.heappush(self.heap, (now, host))
+            heapq.heappush(self.heap, (max(now, self.allowed.get(host, 0.0)), host))
         self.queues[host].append(url)
 
     def next(self, now):
@@ -12016,8 +14068,9 @@ class Frontier:
             return None
         _, host = heapq.heappop(self.heap)
         url = self.queues[host].popleft()
+        self.allowed[host] = now + self.delay
         if self.queues[host]:
-            heapq.heappush(self.heap, (now + self.delay, host))
+            heapq.heappush(self.heap, (self.allowed[host], host))
         return url
 
 
@@ -12032,23 +14085,29 @@ for now in (0.0, 0.0, 0.0, 1.0, 1.0, 2.0):
     # 1.0 big.com/2
     # 1.0 tiny.org/2
     # 2.0 tiny.org/3
-# Time Complexity: O(log hosts) per URL. (A host that empties should also remember its last visit.)
+f.add("tiny.org/4", now=2.1)              # its queue was empty, but the last visit was at 2.0
+print(2.1, f.next(2.1), "|", 3.0, f.next(3.0))  # 2.1 None | 3.0 tiny.org/4
+# Time Complexity: O(log hosts) per URL.
 ```
 
 ```javascript
 // Approach 2: hosts ordered by next allowed time (sorted array for brevity; use a heap).
 class Frontier {
-    constructor(delay = 1) { this.delay = delay; this.queues = new Map(); this.ready = []; }
+    constructor(delay = 1) { this.delay = delay; this.queues = new Map(); this.ready = []; this.allowed = new Map(); }
     schedule(time, host) { this.ready.push([time, host]); this.ready.sort((a, b) => a[0] - b[0]); }
     add(url, now = 0) {
         const host = url.split("/")[0];
-        if (!this.queues.get(host)?.length) { this.queues.set(host, []); this.schedule(now, host); }
+        if (!this.queues.get(host)?.length) {
+            this.queues.set(host, []);
+            this.schedule(Math.max(now, this.allowed.get(host) ?? 0), host); // remembers the last visit
+        }
         this.queues.get(host).push(url);
     }
     next(now) {
         if (!this.ready.length || this.ready[0][0] > now) return null;
         const [, host] = this.ready.shift();
         const url = this.queues.get(host).shift();
+        this.allowed.set(host, now + this.delay);
         if (this.queues.get(host).length) this.schedule(now + this.delay, host);
         return url;
     }
@@ -12063,6 +14122,8 @@ for (const now of [0, 0, 0, 1, 1, 2]) console.log(now, f.next(now));
 // 1 tiny.org/2
 // 1 big.com/2
 // 2 tiny.org/3
+f.add("tiny.org/4", 2.1);             // its queue was empty, but the last visit was at 2.0
+console.log(2.1, f.next(2.1), "|", 3, f.next(3));  // 2.1 null | 3 tiny.org/4
 // Time Complexity: O(log hosts) per URL with a heap.
 ```
 
@@ -12254,6 +14315,8 @@ Example 1: One stream, two results
                  '-> [object storage: raw] -> [nightly exact recount]
 ```
 
+> **Diagram:** `ad-aggregation` — One log, two consumers: a quick count for the dashboard and an exact recount for the invoice.
+
 > **Analogy** 🎬
 >
 > **Picture it — counting votes on election night**
@@ -12280,6 +14343,22 @@ def per_minute(events):
 
 print(dict(per_minute(clicks)))  # {('ad1', 12): 2, ('ad2', 12): 1, ('ad1', 13): 1}
 print("events in:", len(clicks), "| rows out:", len(per_minute(clicks)))  # events in: 4 | rows out: 3
+```
+
+```javascript
+const clicks = [["ad1", 721], ["ad1", 779], ["ad2", 725], ["ad1", 782]]; // seconds since the start
+
+function perMinute(events) {
+    const counts = new Map();
+    for (const [ad, second] of events) {
+        const key = `${ad}@${Math.floor(second / 60)}`;
+        counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    return counts;
+}
+
+console.log(perMinute(clicks));  // Map(3) { 'ad1@12' => 2, 'ad2@12' => 1, 'ad1@13' => 1 }
+console.log("events in:", clicks.length, "| rows out:", perMinute(clicks).size);  // events in: 4 | rows out: 3
 ```
 
 - **Strength — Queries are fast.** They read sums, not billions of events.
@@ -12595,6 +14674,8 @@ Example 1: Parts of the scheduler
               '------- status, heartbeat -------- [workers x N] <--------'
 ```
 
+> **Diagram:** `job-scheduler` — Schedulers only find due jobs. Workers run them, renew their lease, and lose the job if they fall silent.
+
 > **Analogy** 🎬
 >
 > **Picture it — a hotel's wake-up service**
@@ -12622,6 +14703,19 @@ def next_run(last_scheduled, every, now, catch_up=False):
 print("on time     :", next_run(600, 300, now=601))  # on time     : 900
 print("after outage:", next_run(600, 300, now=2000))  # after outage: 2100
 print("catching up :", next_run(600, 300, now=2000, catch_up=True))  # catching up : 900
+```
+
+```javascript
+// Next time on the fixed grid, so delays do not accumulate.
+function nextRun(lastScheduled, every, now, catchUp = false) {
+    const candidate = lastScheduled + every;
+    if (catchUp || candidate > now) return candidate;
+    return candidate + (Math.floor((now - candidate) / every) + 1) * every;
+}
+
+console.log("on time     :", nextRun(600, 300, 601));  // on time     : 900
+console.log("after outage:", nextRun(600, 300, 2000));  // after outage: 2100
+console.log("catching up :", nextRun(600, 300, 2000, true));  // catching up : 900
 ```
 
 - **Strength — The database remembers.** Any scheduler or worker can be replaced at any time.
@@ -12877,6 +14971,8 @@ Example 1: A question passes through the system
                                       tokens streamed back, with sources
 ```
 
+> **Diagram:** `llm-serving` — The search sees the permissions of the user, so forbidden passages never reach the prompt. The scheduler keeps the expensive GPUs full.
+
 > **Analogy** 🎬
 >
 > **Picture it — a ski lift**
@@ -12904,6 +15000,18 @@ def parallel_requests(free_gpu_gb, tokens_per_request):
 print("one request, 2,300 tokens:", round(kv_cache_mb(2_300)), "MB")  # one request, 2,300 tokens: 754 MB
 print("requests in 100 GB:", parallel_requests(100, 2_300))  # requests in 100 GB: 132
 print("with 32,000 tokens each:", parallel_requests(100, 32_000))  # with 32,000 tokens each: 9
+```
+
+```javascript
+function kvCacheMb(tokens, { layers = 80, kvHeads = 8, headDim = 128, bytesPerValue = 2 } = {}) {
+    const perToken = 2 * layers * kvHeads * headDim * bytesPerValue; // key and value
+    return (tokens * perToken) / 1e6;
+}
+const parallelRequests = (freeGpuGb, tokensPerRequest) => Math.floor((freeGpuGb * 1000) / kvCacheMb(tokensPerRequest));
+
+console.log("one request, 2,300 tokens:", Math.round(kvCacheMb(2300)), "MB");  // one request, 2,300 tokens: 754 MB
+console.log("requests in 100 GB:", parallelRequests(100, 2300));  // requests in 100 GB: 132
+console.log("with 32,000 tokens each:", parallelRequests(100, 32_000));  // with 32,000 tokens each: 9
 ```
 
 - **Strength — Streaming hides latency.** A ten-second answer feels fast when it starts after half a second.
@@ -13154,15 +15262,2117 @@ for (const [name, c] of [["baseline", base], ["+ prefix cache", withCache], ["+ 
 
 <a id="unit-8"></a>
 
-## Unit 8 — Problem-Solving Toolkit
+## Unit 8 — Case Studies: Infrastructure, Ranking & Markets
+
+Six designs in which you build the tools that the other systems rely on, or in which order and rank are the product itself: a database, a log, a monitoring system, a leaderboard, a code judge and an exchange.
+
+---
+
+<a id="49-design-key-value-store"></a>
+
+## 49. Case Study: Distributed Key-Value Store
+
+### Theory
+
+- **Placement** `Hash ring, 3 copies` <!-- good -->
+- **Freshness** `R + W > N` <!-- great -->
+- **Node Down** `Keep a hint` <!-- great -->
+- **Hard Part** `Conflicts and deletes` <!-- bad -->
+
+Build the store behind the shopping cart: `put(key, value)` and `get(key)`, on many machines, **always accepting writes**. It is the best exercise in distributed data, because it uses nearly every idea of Unit 4 in one place. The design follows the paper that Amazon published about Dynamo in 2007; Cassandra uses many of the same ideas.
+
+#### Requirements
+
+1. **Functional:** `put`, `get`, `delete`; values up to 1 MB; no joins, no queries by value.
+2. **Non-functional:** p99 under 10 ms; writes succeed while a node or a zone is down; grow by adding nodes, without a pause.
+3. **Ask first:** may a read return old data for a moment? If not, use one leader per partition instead of the design below.
+
+#### Estimates
+
+1. 10 billion keys x 1 KB = 10 TB. Three copies: 30 TB. At 2 TB per node that is 15 nodes.
+2. 500,000 operations per second at the peak. Each one goes to 3 replicas: 1.5 million replica operations. At 50,000 per node that is 30 nodes.
+3. Throughput needs more nodes than storage does. Start with 30 and leave room for one zone to fail.
+
+#### API and Data
+
+1. `put(key, value, context)` and `get(key) -> value(s), context`. The context carries the version that the client saw.
+2. Each node stores its keys in an LSM-tree ([Topic 8](#8-choosing-a-datastore)): a log for safety, a table in memory, sorted files on disk.
+3. Each value carries a version. A delete is stored as a value too, called a **tombstone**.
+
+#### From Simple to Good
+
+1. **Baseline:** one hash map on one machine. Very fast, gone after a crash, limited by one memory.
+2. **Spread the keys** with consistent hashing and virtual nodes ([Topic 19](#19-consistent-hashing)). Any node can take a request and forward it; it is then the *coordinator*.
+3. **Copy each key** to the next three different machines on the ring, placed in different zones.
+4. **Tune the quorum:** `W = 2` and `R = 2` out of 3. One dead node hurts nobody, and reads overlap with writes.
+5. **Short failure:** write to a healthy neighbour together with a note, "this belongs to node C". When C is back, the neighbour hands the data over. This is **hinted handoff**.
+6. **Long failure:** replicas compare fingerprints of their data and copy only what differs. This is **anti-entropy** with Merkle trees.
+7. **Membership:** nodes learn about each other by gossip ([Topic 18](#18-quorums-leaders-leases)). There is no special node that can fail.
+
+```text
+Example 1: put("cart:7") with N = 3, W = 2, while node C is down
+
+  client -> coordinator (any node)
+               |-- write v5 --> A   ok
+               |-- write v5 --> B   ok          2 answers = W -> "saved"
+               |-- write v5 --> C   no answer
+               '-- write v5 --> D   ok, with the note "for C"
+
+  later: C is back -> D sends v5 to C and deletes its note
+```
+
+> **Diagram:** `key-value-store` — Two answers are enough to confirm a write. Node C gets its copy later: from the hint on D, or from comparing hash trees.
+
+> **Analogy** 🎬
+>
+> **Picture it — three neighbours with spare keys**
+>
+> You give a spare key to three neighbours. If one is on holiday, you hand hers to the house next to it with a note: "for Maria, when she is back". You can always get in, because two of three are at home. Now and then the neighbours compare their keys, in case somebody still has the old one.
+
+> **Interactive animation:** `hld-kv-write`
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Recognise the shape:** lookups by one key, huge volume, writes must never be refused. Carts, sessions, device state, user settings.
+2. **Say what you give up:** no transactions over several keys, no search, and conflicts that the application has to merge.
+3. **In an interview,** go in this order: partition, replicate, quorum, short failure, long failure, conflicts. Each step repairs a weakness of the one before.
+
+```python
+def nodes_needed(keys, value_bytes, copies, ops_per_s, node_tb, node_ops):
+    storage = keys * value_bytes * copies / 1e12 / node_tb
+    throughput = ops_per_s * copies / node_ops
+    return {"storage": round(storage), "throughput": round(throughput)}
+
+
+print(nodes_needed(10e9, 1000, 3, 500_000, node_tb=2, node_ops=50_000))  # {'storage': 15, 'throughput': 30}
+for n, w, r in ((3, 2, 2), (3, 1, 1), (3, 3, 1)):
+    print(f"N={n} W={w} R={r}: overlap={r + w > n}, writes survive {n - w} dead, reads survive {n - r} dead")
+    # N=3 W=2 R=2: overlap=True, writes survive 1 dead, reads survive 1 dead
+    # N=3 W=1 R=1: overlap=False, writes survive 2 dead, reads survive 2 dead
+    # N=3 W=3 R=1: overlap=True, writes survive 0 dead, reads survive 2 dead
+```
+
+```javascript
+function nodesNeeded({ keys, valueBytes, copies, opsPerS, nodeTb, nodeOps }) {
+    return {
+        storage: Math.round((keys * valueBytes * copies) / 1e12 / nodeTb),
+        throughput: Math.round((opsPerS * copies) / nodeOps),
+    };
+}
+
+console.log(nodesNeeded({ keys: 10e9, valueBytes: 1000, copies: 3, opsPerS: 500_000, nodeTb: 2, nodeOps: 50_000 }));
+// { storage: 15, throughput: 30 }
+for (const [n, w, r] of [[3, 2, 2], [3, 1, 1], [3, 3, 1]]) {
+    console.log(`N=${n} W=${w} R=${r}: overlap=${r + w > n}, writes survive ${n - w} dead, reads survive ${n - r} dead`);
+}
+// N=3 W=2 R=2: overlap=true, writes survive 1 dead, reads survive 1 dead
+// N=3 W=1 R=1: overlap=false, writes survive 2 dead, reads survive 2 dead
+// N=3 W=3 R=1: overlap=true, writes survive 0 dead, reads survive 2 dead
+```
+
+- **Strength — No failover.** There is no leader, so nothing has to be elected when a node dies.
+- **Strength — Tunable per request.** A cart can use `W = 1`, a setting that matters can use `W = 3`.
+- **Weakness — The application merges.** Two carts changed at the same time come back as two values.
+- **Weakness — One access path.** Every new question needs its own copy of the data under another key.
+
+> **Warning**
+>
+> `R + W > N` promises that a read *meets* the newest completed write. With hinted handoff, a write may count a node outside the usual three, and then even that is no longer certain.
+
+> **Interview**
+>
+> A strong answer names the trade in one sentence: "I choose availability for the cart, so I must handle two versions; for the payment I would use one leader per partition."
+
+### Questions
+
+1. Node C is down for ten minutes. Which writes does it miss, and how does it get them?
+
+```text
+N = 3 (A, B, C), W = 2. D is the next node on the ring.
+Writes k1 and k2 happen while C is down. Then C returns.
+```
+
+#### 1. Strict Quorum Only **C stays out of date**
+
+Two of three answers are enough, so the writes succeed. But C never hears about them. After its return, a read that asks B and C gets one new and one old answer, and any second failure leaves only one good copy.
+
+```python
+# Approach 1: write to whoever answers; nobody remembers the one that did not.
+nodes = {name: {} for name in "ABC"}
+up = {"A", "B"}
+
+
+def put(key, value, w=2):
+    acks = [n for n in "ABC" if n in up]
+    for n in acks:
+        nodes[n][key] = value
+    return "saved" if len(acks) >= w else "refused"
+
+
+print(put("k1", "v1"), put("k2", "v2"))  # saved saved
+up.add("C")
+print("C after its return:", nodes["C"])  # C after its return: {}
+# Trade-off: simple; the missing copies are found only by a later repair.
+```
+
+```javascript
+// Approach 1: write to whoever answers; nobody remembers the one that did not.
+const nodes = { A: {}, B: {}, C: {} };
+const up = new Set(["A", "B"]);
+
+function put(key, value, w = 2) {
+    const acks = Object.keys(nodes).filter((n) => up.has(n));
+    for (const n of acks) nodes[n][key] = value;
+    return acks.length >= w ? "saved" : "refused";
+}
+
+console.log(put("k1", "v1"), put("k2", "v2"));  // saved saved
+up.add("C");
+console.log("C after its return:", nodes.C);  // C after its return: {}
+// Trade-off: simple; the missing copies are found only by a later repair.
+```
+
+#### 2. Hinted Handoff **C catches up in seconds**
+
+The coordinator writes the third copy to the next healthy node, D, together with the name of the real owner. D keeps such notes in a separate list. As soon as gossip reports that C is alive, D sends the data and deletes the notes. Limit how long hints are kept, for example three hours. After a longer outage a full comparison is cheaper.
+
+```python
+# Approach 2: a neighbour stores the write and the name of its real owner.
+nodes = {name: {} for name in "ABCD"}
+hints, up = [], {"A", "B", "D"}
+
+
+def put(key, value, owners="ABC", spare="D"):
+    for owner in owners:
+        if owner in up:
+            nodes[owner][key] = value
+        else:
+            hints.append({"via": spare, "for": owner, "key": key, "value": value})
+
+
+def node_returned(name):
+    up.add(name)
+    mine = [h for h in hints if h["for"] == name]
+    for h in mine:
+        nodes[name][h["key"]] = h["value"]
+        hints.remove(h)
+    return len(mine)
+
+
+put("k1", "v1")
+put("k2", "v2")
+print("hints waiting:", len(hints))  # hints waiting: 2
+print("delivered:", node_returned("C"), "| C:", nodes["C"], "| left:", len(hints))
+# delivered: 2 | C: {'k1': 'v1', 'k2': 'v2'} | left: 0
+# Trade-off: if D dies before the handoff, the hint is lost and only a repair finds the gap.
+```
+
+```javascript
+// Approach 2: a neighbour stores the write and the name of its real owner.
+const nodes = { A: {}, B: {}, C: {}, D: {} };
+const up = new Set(["A", "B", "D"]);
+let hints = [];
+
+function put(key, value, owners = ["A", "B", "C"], spare = "D") {
+    for (const owner of owners) {
+        if (up.has(owner)) nodes[owner][key] = value;
+        else hints.push({ via: spare, owner, key, value });
+    }
+}
+
+function nodeReturned(name) {
+    up.add(name);
+    const mine = hints.filter((h) => h.owner === name);
+    for (const h of mine) nodes[name][h.key] = h.value;
+    hints = hints.filter((h) => h.owner !== name);
+    return mine.length;
+}
+
+put("k1", "v1");
+put("k2", "v2");
+console.log("hints waiting:", hints.length);  // hints waiting: 2
+console.log("delivered:", nodeReturned("C"), "| C:", nodes.C, "| left:", hints.length);
+// delivered: 2 | C: { k1: 'v1', k2: 'v2' } | left: 0
+// Trade-off: if D dies before the handoff, the hint is lost and only a repair finds the gap.
+```
+
+2. Two replicas hold a million keys and differ in one. Find it without sending a million keys.
+
+```text
+Replicas A and B hold the same 1,048,576 keys (2^20). One value differs.
+How many fingerprints must they exchange?
+```
+
+#### 1. Merkle Tree **41 comparisons instead of 1,048,576**
+
+Build a tree of hashes. A leaf is the hash of one key range, and each parent is the hash of its two children. Two replicas compare the top. If it is equal, *everything* below is equal and they are done. If not, they compare the two children and follow only the side that differs. The cost depends on the number of differences and not on the size of the data.
+
+```python
+# Approach: compare hashes from the root downwards and enter only branches that differ.
+import hashlib
+
+
+def h(text):
+    return hashlib.sha256(text.encode()).hexdigest()[:16]
+
+
+def build(values):
+    levels = [[h(v) for v in values]]
+    while len(levels[-1]) > 1:
+        below = levels[-1]
+        levels.append([h(below[i] + below[i + 1]) for i in range(0, len(below), 2)])
+    return levels[::-1]                      # the root comes first
+
+
+def differences(a, b):
+    compared, suspects = 1, [0] if a[0] != b[0] else []
+    for level in range(1, len(a)):
+        children = [c for i in suspects for c in (2 * i, 2 * i + 1)]
+        compared += len(children)
+        suspects = [c for c in children if a[level][c] != b[level][c]]
+    return suspects, compared
+
+
+values = [f"v{i}" for i in range(2**12)]      # 4,096 keys keep the demo quick
+other = values[:]
+other[2024] = "changed"
+print(differences(build(values), build(other)))  # ([2024], 25)
+print("for 2^20 keys:", 2 * 20 + 1, "comparisons")  # for 2^20 keys: 41 comparisons
+# Trade-off: every write changes a leaf and its parents, so trees are rebuilt from time to time.
+```
+
+```javascript
+// Approach: compare hashes from the root downwards and enter only branches that differ.
+const { createHash } = require("node:crypto");
+const h = (text) => createHash("sha256").update(text).digest("hex").slice(0, 16);
+
+function build(values) {
+    const levels = [values.map(h)];
+    while (levels[0].length > 1) {
+        const below = levels[0];
+        levels.unshift(Array.from({ length: below.length / 2 }, (_, i) => h(below[2 * i] + below[2 * i + 1])));
+    }
+    return levels;                           // the root comes first
+}
+
+function differences(a, b) {
+    let compared = 1, suspects = a[0][0] === b[0][0] ? [] : [0];
+    for (let level = 1; level < a.length; level++) {
+        const children = suspects.flatMap((i) => [2 * i, 2 * i + 1]);
+        compared += children.length;
+        suspects = children.filter((c) => a[level][c] !== b[level][c]);
+    }
+    return { suspects, compared };
+}
+
+const values = Array.from({ length: 2 ** 12 }, (_, i) => `v${i}`); // 4,096 keys keep the demo quick
+const other = values.with(2024, "changed");
+console.log(differences(build(values), build(other)));  // { suspects: [ 2024 ], compared: 25 }
+console.log("for 2^20 keys:", 2 * 20 + 1, "comparisons");  // for 2^20 keys: 41 comparisons
+// Trade-off: every write changes a leaf and its parents, so trees are rebuilt from time to time.
+```
+
+> **Interactive animation:** `q-merkle`
+
+3. A deleted item comes back to life a week later. How?
+
+```text
+Replicas A, B, C hold "cart:7". C is down. The user deletes the item.
+C returns after a week. The repair job compares the replicas.
+```
+
+#### 1. Really Remove the Row **The item returns**
+
+A and B have nothing, C has the item. To the repair job this looks like a value that A and B have *missed*. So it copies the item back. Absence carries no version, so nothing can say "this was deleted later".
+
+```python
+# Approach 1: deleting removes the row; the repair fills "gaps".
+replicas = {"A": {}, "B": {}, "C": {"cart:7": (1, "lamp")}}     # C slept through the delete
+
+
+def repair(replicas):
+    for key in {k for r in replicas.values() for k in r}:
+        newest = max(r[key] for r in replicas.values() if key in r)
+        for r in replicas.values():
+            r[key] = newest
+
+
+repair(replicas)
+print("A after the repair:", replicas["A"])  # A after the repair: {'cart:7': (1, 'lamp')}
+# Trade-off: none; without a trace, a delete cannot win against an old copy.
+```
+
+```javascript
+// Approach 1: deleting removes the row; the repair fills "gaps".
+const replicas = { A: {}, B: {}, C: { "cart:7": { v: 1, value: "lamp" } } }; // C slept through the delete
+
+function repair(replicas) {
+    const all = Object.values(replicas);
+    for (const key of new Set(all.flatMap(Object.keys))) {
+        const newest = all.map((r) => r[key]).filter(Boolean).sort((a, b) => b.v - a.v)[0];
+        for (const r of all) r[key] = newest;
+    }
+}
+
+repair(replicas);
+console.log("A after the repair:", replicas.A);  // A after the repair: { 'cart:7': { v: 1, value: 'lamp' } }
+// Trade-off: none; without a trace, a delete cannot win against an old copy.
+```
+
+#### 2. Write a Tombstone **Stays deleted**
+
+A delete is a write with a higher version that says "gone". The repair spreads it like any other value, and it beats the old copy on C. Tombstones may be thrown away only after *every* replica has seen them. So keep them longer than any node may be absent, for example ten days, and rebuild a node from scratch if it was away longer than that.
+
+```python
+# Approach 2: the delete is a versioned value; readers treat it as "not found".
+GONE = "<tombstone>"
+replicas = {"A": {"cart:7": (2, GONE)}, "B": {"cart:7": (2, GONE)}, "C": {"cart:7": (1, "lamp")}}
+
+
+def repair(replicas):
+    for key in {k for r in replicas.values() for k in r}:
+        newest = max(r[key] for r in replicas.values() if key in r)
+        for r in replicas.values():
+            r[key] = newest
+
+
+def get(replica, key):
+    version, value = replica.get(key, (0, GONE))
+    return None if value == GONE else value
+
+
+repair(replicas)
+print("C stores:", replicas["C"], "| a reader sees:", get(replicas["C"], "cart:7"))
+# C stores: {'cart:7': (2, '<tombstone>')} | a reader sees: None
+# Trade-off: deleted data uses space for days, and ranges full of tombstones are slow to read.
+```
+
+```javascript
+// Approach 2: the delete is a versioned value; readers treat it as "not found".
+const GONE = Symbol("tombstone");
+const replicas = {
+    A: { "cart:7": { v: 2, value: GONE } },
+    B: { "cart:7": { v: 2, value: GONE } },
+    C: { "cart:7": { v: 1, value: "lamp" } },
+};
+
+function repair(replicas) {
+    const all = Object.values(replicas);
+    for (const key of new Set(all.flatMap(Object.keys))) {
+        const newest = all.map((r) => r[key]).filter(Boolean).sort((a, b) => b.v - a.v)[0];
+        for (const r of all) r[key] = newest;
+    }
+}
+const get = (replica, key) => (replica[key]?.value === GONE ? undefined : replica[key]?.value);
+
+repair(replicas);
+console.log("C stores version", replicas.C["cart:7"].v, "| a reader sees:", get(replicas.C, "cart:7"));
+// C stores version 2 | a reader sees: undefined
+// Trade-off: deleted data uses space for days, and ranges full of tombstones are slow to read.
+```
+
+<a id="50-design-message-log"></a>
+
+## 50. Case Study: Distributed Message Log
+
+### Theory
+
+- **Core Idea** `Append to a file` <!-- great -->
+- **Order** `Per partition` <!-- good -->
+- **Safe Write** `Leader + in-sync copies` <!-- great -->
+- **Real Cost** `Storage, not CPU` <!-- ok -->
+
+Other designs say "put a log in front". Here you build that log: producers append events, many groups of consumers read them, each at its own speed, and nothing that was confirmed is ever lost. Apache Kafka is the well-known example, and this case explains why it is so fast.
+
+#### Requirements
+
+1. **Functional:** publish to a named topic; several independent consumer groups; read again from any earlier position; keep data for 7 days.
+2. **Non-functional:** 1 million messages per second; a confirmed message survives the loss of one machine; end-to-end delay under 100 ms.
+3. **Out of scope:** routing by content, delays per message and priorities. A classic queue does these better.
+
+#### Estimates
+
+1. 1 million messages per second x 1 KB = 1 GB per second in. With 3 copies, the disks write 3 GB per second.
+2. Seven days: `1 GB x 604,800 s = 605 TB`, times three copies: 1.8 PB.
+3. At 200 MB per second of writing per broker: 15 brokers. At 40 TB of disk per broker: 46 brokers. **Storage decides.** That is why modern logs move old segments to object storage.
+
+#### API and Data
+
+1. `produce(topic, key, value) -> partition, offset`. The key picks the partition.
+2. `fetch(topic, partition, offset, max_bytes) -> messages`. The *consumer* says where it wants to read.
+3. `commit(group, partition, offset)`: how far this group has got.
+4. A partition is a folder of **segment** files. Each is only appended to and never changed. Deleting old data means deleting whole files.
+
+#### From Simple to Good
+
+1. **Baseline:** a database table with `INSERT` and `DELETE`. Each message costs several index updates and a lock. It ends at some thousand messages per second.
+2. **Append to a file.** Writing at the end of a file is the fastest thing a disk can do. Reading in order lets the operating system load ahead and serve from memory.
+3. **Batch everything.** Producers collect messages for a few milliseconds and send, compress and store them as one block.
+4. **Partition the topic.** Order is guaranteed inside a partition only. Partitions give parallel writing and reading.
+5. **Replicate each partition.** One leader takes the writes and followers copy it. The followers that keep up form the **in-sync set**. A message counts as committed when *all* of the in-sync set have it.
+6. **Let the consumer keep the position.** The broker does not track each message, so a slow consumer costs nothing, and replay means setting a number back.
+
+```text
+Example 1: One partition, three brokers
+
+  offset          0 1 2 3 4 5 6 7
+  leader   (b1)   # # # # # # # #      new messages are appended here
+  follower (b2)   # # # # # # #        in sync, one behind
+  follower (b3)   # # # # # #          in sync, two behind
+                            ^
+                  committed up to 5: consumers see offsets 0..5
+
+  billing group  at offset 5      analytics group  at offset 2
+```
+
+> **Diagram:** `message-log` — The leader waits until the in-sync copies have a message. Each group of consumers keeps its own position.
+
+> **Analogy** 🎬
+>
+> **Picture it — a newspaper archive**
+>
+> The archive adds today's paper to the end of the shelf and never edits an old one. Readers use their own bookmark. The archive does not know who has read what, so a thousand slow readers cost it nothing. Once a year the oldest shelf is cleared in one go.
+
+> **Interactive animation:** `hld-log-replication`
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Recognise the shape:** a stream of facts that several systems need, now or later.
+2. **Start from the disk.** The whole design follows from "only append, read in order".
+3. **Then ask three questions:** when is a message safe, who remembers the position, and what happens when a broker or a consumer disappears?
+
+```python
+def plan(msgs_per_s, bytes_each, copies, days, broker_mb_s, broker_tb):
+    write_gb_s = msgs_per_s * bytes_each * copies / 1e9
+    storage_tb = msgs_per_s * bytes_each * copies * days * 86_400 / 1e12
+    return {
+        "brokers for writing": -(-write_gb_s * 1000 // broker_mb_s),
+        "brokers for storage": -(-storage_tb // broker_tb),
+        "storage_pb": round(storage_tb / 1000, 1),
+    }
+
+
+print(plan(1_000_000, 1000, 3, 7, broker_mb_s=200, broker_tb=40))
+# {'brokers for writing': 15.0, 'brokers for storage': 46.0, 'storage_pb': 1.8}
+print(plan(1_000_000, 1000, 3, 1, broker_mb_s=200, broker_tb=40)["brokers for storage"], "with 1 day on the brokers")
+# 7.0 with 1 day on the brokers
+```
+
+```javascript
+function plan({ msgsPerS, bytesEach, copies, days, brokerMbS, brokerTb }) {
+    const writeMbS = (msgsPerS * bytesEach * copies) / 1e6;
+    const storageTb = (msgsPerS * bytesEach * copies * days * 86_400) / 1e12;
+    return {
+        forWriting: Math.ceil(writeMbS / brokerMbS),
+        forStorage: Math.ceil(storageTb / brokerTb),
+        storagePb: (storageTb / 1000).toFixed(1),
+    };
+}
+
+const topic = { msgsPerS: 1_000_000, bytesEach: 1000, copies: 3, days: 7, brokerMbS: 200, brokerTb: 40 };
+console.log(plan(topic));  // { forWriting: 15, forStorage: 46, storagePb: '1.8' }
+console.log(plan({ ...topic, days: 1 }).forStorage, "with 1 day on the brokers");  // 7 with 1 day on the brokers
+```
+
+- **Strength — Extremely fast on ordinary disks.** Appending in batches avoids almost all random access.
+- **Strength — Many readers, one copy.** A new consumer group costs no extra writing.
+- **Weakness — One slow message blocks its partition.** Consumers go in order, so a message that takes a minute delays all that follow.
+- **Weakness — The partition count is hard to change.** With more partitions, a key moves to another one and its order is broken at that point.
+
+> **Key idea**
+>
+> Moving the position from the broker to the consumer is what makes the log cheap. The broker only stores and sends blocks of bytes.
+
+> **Warning**
+>
+> "In sync" can shrink to the leader alone. If you do not demand a minimum of two in-sync copies, "all of them have it" may mean "one has it".
+
+### Questions
+
+1. A confirmed message is gone after a broker crash. Which setting allowed it?
+
+```text
+Three copies. The producer got "ok" for message m3. Then the leader died.
+The new leader has never heard of m3.
+```
+
+#### 1. The Leader Confirms Alone **m3 is lost**
+
+The leader answers as soon as it has the message itself. The followers copy a moment later. If the leader dies in that moment, the message existed only on a machine that is gone, and the producer believes that all is well.
+
+```python
+# Approach 1: acknowledge after the leader's own write (acks = 1).
+class Partition:
+    def __init__(self):
+        self.logs = {"b1": [], "b2": [], "b3": []}
+        self.leader = "b1"
+
+    def produce(self, msg):
+        self.logs[self.leader].append(msg)
+        return "ok"                                   # the followers have not copied it yet
+
+    def followers_copy(self):
+        for b in self.logs:
+            self.logs[b] = list(self.logs[self.leader])
+
+    def leader_dies(self):
+        del self.logs[self.leader]
+        self.leader = max(self.logs, key=lambda b: len(self.logs[b]))
+
+
+p = Partition()
+p.produce("m1"), p.produce("m2")
+p.followers_copy()
+print("m3:", p.produce("m3"))  # m3: ok
+p.leader_dies()
+print("new leader", p.leader, "has", p.logs[p.leader])  # new leader b2 has ['m1', 'm2']
+# Trade-off: lowest delay; acceptable for metrics or page views.
+```
+
+```javascript
+// Approach 1: acknowledge after the leader's own write (acks = 1).
+class Partition {
+    logs = { b1: [], b2: [], b3: [] };
+    leader = "b1";
+    produce(msg) {
+        this.logs[this.leader].push(msg);
+        return "ok";                                  // the followers have not copied it yet
+    }
+    followersCopy() {
+        for (const b in this.logs) this.logs[b] = [...this.logs[this.leader]];
+    }
+    leaderDies() {
+        delete this.logs[this.leader];
+        this.leader = Object.keys(this.logs).reduce((a, b) => (this.logs[b].length > this.logs[a].length ? b : a));
+    }
+}
+
+const p = new Partition();
+p.produce("m1");
+p.produce("m2");
+p.followersCopy();
+console.log("m3:", p.produce("m3"));  // m3: ok
+p.leaderDies();
+console.log("new leader", p.leader, "has", p.logs[p.leader]);  // new leader b2 has [ 'm1', 'm2' ]
+// Trade-off: lowest delay; acceptable for metrics or page views.
+```
+
+#### 2. Wait for the In-Sync Copies, at Least Two **Refused rather than lost**
+
+The leader confirms only when every in-sync follower has the message. And it refuses to write if fewer than two copies are in sync. In Kafka these are `acks=all` and `min.insync.replicas=2`. The new leader is chosen from the in-sync set only, so it has everything that was confirmed.
+
+```python
+# Approach 2: acks = all, with a minimum number of in-sync copies.
+class Partition:
+    def __init__(self, min_in_sync=2):
+        self.logs = {"b1": [], "b2": [], "b3": []}
+        self.in_sync, self.leader, self.min = {"b1", "b2", "b3"}, "b1", min_in_sync
+
+    def produce(self, msg):
+        if len(self.in_sync) < self.min:
+            return "refused: too few copies"
+        for b in self.in_sync:
+            self.logs[b].append(msg)
+        return "ok"
+
+    def broker_dies(self, name):
+        self.in_sync.discard(name)
+        if name == self.leader and self.in_sync:
+            self.leader = min(self.in_sync)
+
+
+p = Partition()
+print(p.produce("m1"), p.produce("m2"), p.produce("m3"))  # ok ok ok
+p.broker_dies("b1")
+print("new leader", p.leader, "has", p.logs[p.leader])  # new leader b2 has ['m1', 'm2', 'm3']
+p.broker_dies("b3")
+print(p.produce("m4"))  # refused: too few copies
+# Trade-off: one more network trip per batch; with two brokers down you can read but not write.
+```
+
+```javascript
+// Approach 2: acks = all, with a minimum number of in-sync copies.
+class Partition {
+    logs = { b1: [], b2: [], b3: [] };
+    inSync = new Set(["b1", "b2", "b3"]);
+    leader = "b1";
+    constructor(minInSync = 2) { this.min = minInSync; }
+    produce(msg) {
+        if (this.inSync.size < this.min) return "refused: too few copies";
+        for (const b of this.inSync) this.logs[b].push(msg);
+        return "ok";
+    }
+    brokerDies(name) {
+        this.inSync.delete(name);
+        if (name === this.leader) [this.leader] = this.inSync;
+    }
+}
+
+const p = new Partition();
+console.log(p.produce("m1"), p.produce("m2"), p.produce("m3"));  // ok ok ok
+p.brokerDies("b1");
+console.log("new leader", p.leader, "has", p.logs[p.leader]);  // new leader b2 has [ 'm1', 'm2', 'm3' ]
+p.brokerDies("b3");
+console.log(p.produce("m4"));  // refused: too few copies
+// Trade-off: one more network trip per batch; with two brokers down you can read but not write.
+```
+
+2. A consumer asks for offset 7,340,112. The partition is 600 GB. How is it found at once?
+
+```text
+Segments of 1 GB. Each file is named after its first offset.
+Messages have different lengths, so you cannot calculate the position.
+```
+
+#### 1. Segment Names Plus a Sparse Index **Two searches and a short scan**
+
+Nobody indexes every message. First, a binary search over the file names finds the segment. Then a small index inside that segment says "offset 7,340,100 begins at byte 51,200", with one entry for about every 4 KB. Jump there and read forward for a few messages. The index is so small that it stays in memory.
+
+```python
+# Approach: binary search over segments, binary search in a sparse index, then scan.
+from bisect import bisect_right
+
+segment_starts = [0, 2_500_000, 5_000_000, 7_340_000]          # also the file names
+sparse_index = [(7_340_000 + i * 50, i * 25_600) for i in range(1000)]   # (offset, byte position)
+
+
+def locate(offset):
+    segment = segment_starts[bisect_right(segment_starts, offset) - 1]
+    entry = sparse_index[bisect_right(sparse_index, (offset, float("inf"))) - 1]
+    return {"file": f"{segment:020}.log", "jump_to_byte": entry[1], "then_skip": offset - entry[0]}
+
+
+print(locate(7_340_112))
+# {'file': '00000000000007340000.log', 'jump_to_byte': 51200, 'then_skip': 12}
+# Trade-off: a denser index means less scanning and more memory.
+```
+
+```javascript
+// Approach: binary search over segments, binary search in a sparse index, then scan.
+const segmentStarts = [0, 2_500_000, 5_000_000, 7_340_000];       // also the file names
+const sparseIndex = Array.from({ length: 1000 }, (_, i) => [7_340_000 + i * 50, i * 25_600]); // [offset, byte]
+
+function lastAtMost(sorted, wanted, keyOf = (x) => x) {
+    let lo = 0, hi = sorted.length;
+    while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (keyOf(sorted[mid]) <= wanted) lo = mid + 1;
+        else hi = mid;
+    }
+    return sorted[lo - 1];
+}
+
+function locate(offset) {
+    const segment = lastAtMost(segmentStarts, offset);
+    const [start, byte] = lastAtMost(sparseIndex, offset, (e) => e[0]);
+    return { file: `${String(segment).padStart(20, "0")}.log`, jumpToByte: byte, thenSkip: offset - start };
+}
+
+console.log(locate(7_340_112));
+// { file: '00000000000007340000.log', jumpToByte: 51200, thenSkip: 12 }
+// Trade-off: a denser index means less scanning and more memory.
+```
+
+3. A fourth consumer joins a group of three. The whole group pauses for 30 seconds.
+
+```text
+12 partitions, consumers c1, c2, c3. Now c4 starts.
+Each consumer keeps a local cache for its partitions, so moving a partition is expensive.
+```
+
+#### 1. Deal All Partitions Again **9 of 12 partitions move**
+
+The simple rule "partition number modulo consumers" is fair, but it forgets who had what. Partitions wander between consumers that existed before, and each of them has to load its cache again.
+
+```python
+# Approach 1: partition -> consumer by modulo; compare before and after.
+def assign(consumers, partitions=12):
+    return {p: consumers[p % len(consumers)] for p in range(partitions)}
+
+
+before, after = assign(["c1", "c2", "c3"]), assign(["c1", "c2", "c3", "c4"])
+moved = [p for p in before if before[p] != after[p]]
+print("moved:", len(moved), "of 12, needed: 3")  # moved: 9 of 12, needed: 3
+# Trade-off: no memory needed, and a large disturbance for each change.
+```
+
+```javascript
+// Approach 1: partition -> consumer by modulo; compare before and after.
+const assign = (consumers, partitions = 12) =>
+    Array.from({ length: partitions }, (_, p) => consumers[p % consumers.length]);
+
+const before = assign(["c1", "c2", "c3"]), after = assign(["c1", "c2", "c3", "c4"]);
+console.log("moved:", before.filter((c, p) => c !== after[p]).length, "of 12, needed: 3");  // moved: 9 of 12, needed: 3
+// Trade-off: no memory needed, and a large disturbance for each change.
+```
+
+#### 2. Sticky Assignment **Only 3 move**
+
+Keep every partition where it is, and take away only what the newcomer needs for a fair share. The nine partitions that stay go on working during the change. Kafka calls this *cooperative* rebalancing.
+
+```python
+# Approach 2: take single partitions from the most loaded consumer until all is fair.
+def rebalance(owned, newcomer):
+    owned = {c: list(ps) for c, ps in owned.items()} | {newcomer: []}
+    moved = []
+    while True:
+        most = max(owned, key=lambda c: len(owned[c]))
+        least = min(owned, key=lambda c: len(owned[c]))
+        if len(owned[most]) - len(owned[least]) <= 1:
+            return owned, moved
+        p = owned[most].pop()
+        owned[least].append(p)
+        moved.append(p)
+
+
+owned = {"c1": [0, 3, 6, 9], "c2": [1, 4, 7, 10], "c3": [2, 5, 8, 11]}
+new, moved = rebalance(owned, "c4")
+print(new)  # {'c1': [0, 3, 6], 'c2': [1, 4, 7], 'c3': [2, 5, 8], 'c4': [9, 10, 11]}
+print("moved:", len(moved), "| kept working:", 12 - len(moved))  # moved: 3 | kept working: 9
+# Trade-off: somebody must remember the old assignment; in Kafka the group coordinator does.
+```
+
+```javascript
+// Approach 2: take single partitions from the most loaded consumer until all is fair.
+function rebalance(owned, newcomer) {
+    const next = { ...structuredClone(owned), [newcomer]: [] }, moved = [];
+    const names = Object.keys(next);
+    for (;;) {
+        const most = names.reduce((a, b) => (next[b].length > next[a].length ? b : a));
+        const least = names.reduce((a, b) => (next[b].length < next[a].length ? b : a));
+        if (next[most].length - next[least].length <= 1) return { next, moved };
+        moved.push(next[most].pop());
+        next[least].push(moved.at(-1));
+    }
+}
+
+const { next, moved } = rebalance({ c1: [0, 3, 6, 9], c2: [1, 4, 7, 10], c3: [2, 5, 8, 11] }, "c4");
+console.log(next.c1, next.c4);  // [ 0, 3, 6 ] [ 9, 10, 11 ]
+console.log("moved:", moved.length, "| kept working:", 12 - moved.length);  // moved: 3 | kept working: 9
+// Trade-off: somebody must remember the old assignment; in Kafka the group coordinator does.
+```
+
+> **Interactive animation:** `q-rebalance`
+
+<a id="51-design-monitoring"></a>
+
+## 51. Case Study: Metrics Monitoring & Alerting
+
+### Theory
+
+- **Input** `500k samples/s` <!-- ok -->
+- **Compression** `16 bytes -> ~1.5` <!-- great -->
+- **Danger** `Label explosion` <!-- bad -->
+- **Rule** `Must outlive what it watches` <!-- great -->
+
+Thousands of servers report numbers such as CPU use, request rate and errors. The system stores them, draws graphs, and wakes somebody up when something is wrong. The writes never stop, nearly all reads ask for the *last hour*, and the system is needed most urgently at the moment when everything else is failing.
+
+#### Requirements
+
+1. **Functional:** collect metrics from all servers; graphs for any period; alert rules with notifications.
+2. **Non-functional:** an alert within a minute; dashboards under one second; details for 15 days, trends for two years.
+3. **Out of scope:** logs and traces. They need other stores ([Topic 29](#29-slo-observability)).
+
+#### Estimates
+
+1. 10,000 servers x 500 metrics = 5 million **time series**. One sample every 10 seconds: 500,000 samples per second.
+2. A raw sample is 16 bytes (time and value): `43 billion x 16 = 690 GB` per day.
+3. Neighbouring samples are nearly equal, so they compress very well. Facebook's Gorilla paper reports 1.37 bytes per sample on average. At 1.5 bytes: 65 GB per day, 1 TB for 15 days.
+
+#### API and Data
+
+1. A series is a name plus labels: `http_requests{service="cart", status="500"}`. Each different combination is a series of its own.
+2. A sample is `(timestamp, value)`. Samples of one series are stored together in blocks of two hours.
+3. A query names labels and a time range. An index maps `label=value` to series, like the inverted index in [Topic 38](#38-design-typeahead).
+
+#### From Simple to Good
+
+1. **Baseline:** one row per sample in a relational table. 500,000 inserts per second, and an index larger than the data.
+2. **Time-series store:** append to blocks in memory, compress, write them to disk every two hours. A log protects the newest data.
+3. **Pull or push?** *Pull:* the collector asks each server every 10 seconds. It notices at once if one does not answer. *Push:* the servers send. Works for short jobs and through firewalls. Many systems offer both.
+4. **Split by series** over several collectors, each scraping its share of the servers.
+5. **Downsample:** after 15 days keep one value per 5 minutes with minimum, maximum, sum and count. After that, one per hour.
+6. **Alerts run separately.** A rule engine evaluates queries every 30 seconds. A second component groups, silences and routes the notifications.
+
+```text
+Example 1: From a server to a phone
+
+  servers <--- scrape every 10 s --- [collectors, split by server]
+                                          |
+                                [time-series store: 2 h blocks]
+                                   |                      |
+                          [query service]           [rule engine, every 30 s]
+                                   |                      |  "burn rate > 14.4 for 5 min"
+                              dashboards            [alert manager: group, silence, route]
+                                                          |
+                                                     phone / ticket
+```
+
+> **Diagram:** `monitoring` — The path from a server to a phone has few parts, and somebody outside checks that the monitoring itself is alive.
+
+> **Analogy** 🎬
+>
+> **Picture it — a hospital ward**
+>
+> Nurses check each patient on a round (pull), so an empty bed is noticed. The chart keeps every value of today, and last year's chart keeps only daily averages. The alarm sounds when a value is bad *for some time*, not at each cough. And the alarm has its own battery.
+
+> **Interactive animation:** `hld-metrics-pipeline`
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Recognise the shape:** numbers with a time, written all the time, read mostly for "recently". Sensors, prices, energy meters.
+2. **Count the series, not the samples.** The number of label combinations decides memory use and cost.
+3. **Ask who watches the watcher.** Run it in its own cluster, and let an outside service complain when the regular "I am alive" message is missing.
+
+```python
+def monitoring_load(servers, metrics, every_s, bytes_per_sample):
+    series = servers * metrics
+    per_s = series / every_s
+    return series, per_s, per_s * 86_400 * bytes_per_sample / 1e9
+
+
+for size in (16, 1.5):
+    series, per_s, gb = monitoring_load(10_000, 500, 10, size)
+    print(f"{series:,} series, {per_s:,.0f} samples/s, {size} bytes each: {gb:,.0f} GB/day")
+    # 5,000,000 series, 500,000 samples/s, 16 bytes each: 691 GB/day
+    # 5,000,000 series, 500,000 samples/s, 1.5 bytes each: 65 GB/day
+```
+
+```javascript
+function monitoringLoad(servers, metrics, everyS, bytesPerSample) {
+    const series = servers * metrics;
+    const perS = series / everyS;
+    return { series, perS, gbPerDay: Math.round((perS * 86_400 * bytesPerSample) / 1e9) };
+}
+
+console.log(monitoringLoad(10_000, 500, 10, 16));  // { series: 5000000, perS: 500000, gbPerDay: 691 }
+console.log(monitoringLoad(10_000, 500, 10, 1.5));  // { series: 5000000, perS: 500000, gbPerDay: 65 }
+```
+
+- **Strength — Cheap per number.** Ten times less space than raw samples, and fast enough for live graphs.
+- **Weakness — Bad at single events.** "Which user got the error?" is a question for logs.
+- **Weakness — Averages of averages lie.** Downsample to sum and count, and keep the maximum, or peaks disappear.
+
+> **Warning**
+>
+> If the monitoring system runs on the cluster that it monitors, both go dark together. The alert that never arrives looks exactly like a quiet night.
+
+> **Interview**
+>
+> Mention label cardinality before you are asked. It is the most common way to break such a system in practice.
+
+### Questions
+
+1. After a small code change, the monitoring system runs out of memory
+
+```text
+Before: http_requests{service, status}    50 services x 8 status codes
+After:  http_requests{service, status, user_id}    1 million users
+```
+
+#### 1. Count the Label Combinations **400 series become 40 million**
+
+Every combination of label values is a separate series with its own block in memory and its own index entries. Labels *multiply*. So before you add a label, ask how many different values it can have. Anything without a limit (user, order, URL with IDs, error text) belongs into a log line.
+
+```python
+# Approach: series = product of label cardinalities (active combinations only).
+from math import prod
+
+
+def series(labels, active_share=1.0):
+    return int(prod(labels.values()) * active_share)
+
+
+before = {"service": 50, "status": 8}
+after = before | {"user_id": 1_000_000}
+print("before:", series(before))  # before: 400
+print(f"after : {series(after, active_share=0.1):,} (10% of the combinations occur)")
+# after : 40,000,000 (10% of the combinations occur)
+print("memory at 3 KB per series:", series(after, 0.1) * 3_000 / 1e9, "GB")  # memory at 3 KB per series: 120.0 GB
+# Fix: drop the label, put user_id into logs, and set a limit of series per service.
+```
+
+```javascript
+// Approach: series = product of label cardinalities (active combinations only).
+const series = (labels, activeShare = 1) => Object.values(labels).reduce((a, b) => a * b, 1) * activeShare;
+
+const before = { service: 50, status: 8 };
+const after = { ...before, userId: 1_000_000 };
+console.log("before:", series(before));  // before: 400
+console.log("after :", series(after, 0.1).toLocaleString("en-US"), "(10% of the combinations occur)");
+// after : 40,000,000 (10% of the combinations occur)
+console.log("memory at 3 KB per series:", (series(after, 0.1) * 3000) / 1e9, "GB");  // memory at 3 KB per series: 120 GB
+// Fix: drop the label, put user_id into logs, and set a limit of series per service.
+```
+
+2. Store a timestamp in one bit
+
+```text
+A server is scraped every 10 seconds. Timestamps as 64-bit numbers:
+1700000000, 1700000010, 1700000020, 1700000031, 1700000040, 1700000050
+```
+
+#### 1. Store the Change of the Change **Mostly zeros**
+
+The numbers are large, but the *distance* between them is always about 10. The *change* of that distance is nearly always 0, and a zero costs one bit. Only a late scrape costs a few bits more. This trick is called **delta-of-delta**. The values get a similar treatment: compare each with the one before and store only what differs.
+
+```python
+# Approach: timestamps -> deltas -> deltas of deltas; zeros cost one bit.
+stamps = [1700000000, 1700000010, 1700000020, 1700000031, 1700000040, 1700000050]
+
+deltas = [b - a for a, b in zip(stamps, stamps[1:])]
+dod = [b - a for a, b in zip(deltas, deltas[1:])]
+print("deltas          :", deltas)  # deltas          : [10, 10, 11, 9, 10]
+print("delta of deltas :", dod)  # delta of deltas : [0, 1, -2, 1]
+
+
+def bits(d):                         # the sizes used in the Gorilla paper
+    return 1 if d == 0 else 9 if -63 <= d <= 64 else 12 if -255 <= d <= 256 else 16 if -2047 <= d <= 2048 else 36
+
+
+regular = [0] * 97 + [1, -2, 1]      # 100 scrapes, one of them late
+print("raw:", 100 * 64, "bits | compressed:", sum(map(bits, regular)), "bits")  # raw: 6400 bits | compressed: 124 bits
+# Trade-off: you can only read a block from its beginning, so blocks are kept short (2 hours).
+```
+
+```javascript
+// Approach: timestamps -> deltas -> deltas of deltas; zeros cost one bit.
+const stamps = [1700000000, 1700000010, 1700000020, 1700000031, 1700000040, 1700000050];
+const diff = (xs) => xs.slice(1).map((x, i) => x - xs[i]);
+
+console.log("deltas          :", diff(stamps));  // deltas          : [ 10, 10, 11, 9, 10 ]
+console.log("delta of deltas :", diff(diff(stamps)));  // delta of deltas : [ 0, 1, -2, 1 ]
+
+function bits(d) {                   // the sizes used in the Gorilla paper
+    if (d === 0) return 1;
+    if (d >= -63 && d <= 64) return 9;
+    if (d >= -255 && d <= 256) return 12;
+    return d >= -2047 && d <= 2048 ? 16 : 36;
+}
+
+const regular = [...Array(97).fill(0), 1, -2, 1]; // 100 scrapes, one of them late
+console.log("raw:", 100 * 64, "bits | compressed:", regular.reduce((sum, d) => sum + bits(d), 0), "bits");
+// raw: 6400 bits | compressed: 124 bits
+// Trade-off: you can only read a block from its beginning, so blocks are kept short (2 hours).
+```
+
+> **Interactive animation:** `q-delta-of-delta`
+
+3. An alert fires and clears all night long
+
+```text
+Rule: error rate > 5%.  One value per minute:
+4 6 4 6 5 7 4 6 3 2 8 9 9 9 7 6 4 4 2 2
+```
+
+#### 1. Compare Each Value With the Limit **5 alerts for one problem**
+
+A value that dances around the limit crosses it again and again. After the third false alarm people stop looking, and then the real one arrives. This is **alert fatigue**, and it is more dangerous than a missing alert.
+
+```python
+# Approach 1: fire above the limit, clear below it.
+values = [4, 6, 4, 6, 5, 7, 4, 6, 3, 2, 8, 9, 9, 9, 7, 6, 4, 4, 2, 2]
+
+
+def alerts(values, limit=5):
+    fired, active = [], False
+    for minute, v in enumerate(values):
+        if v > limit and not active:
+            fired.append(minute)
+        active = v > limit
+    return fired
+
+
+print("fired at minutes", alerts(values))  # fired at minutes [1, 3, 5, 7, 10]
+# Trade-off: reacts at once, and cries wolf.
+```
+
+```javascript
+// Approach 1: fire above the limit, clear below it.
+const values = [4, 6, 4, 6, 5, 7, 4, 6, 3, 2, 8, 9, 9, 9, 7, 6, 4, 4, 2, 2];
+
+function alerts(values, limit = 5) {
+    return values.flatMap((v, minute) => (v > limit && !(values[minute - 1] > limit) ? [minute] : []));
+}
+
+console.log("fired at minutes", alerts(values));  // fired at minutes [ 1, 3, 5, 7, 10 ]
+// Trade-off: reacts at once, and cries wolf.
+```
+
+#### 2. Wait a Little, and Clear Lower **1 alert, 2 minutes later**
+
+Two small rules. Fire only if the value is above the limit for *three minutes in a row*. Clear only when it falls below a *lower* limit, here 3%. The gap between the two limits is called **hysteresis**; your heating at home uses it too. One real problem now produces one alert.
+
+```python
+# Approach 2: a waiting time before firing and a lower limit for clearing.
+values = [4, 6, 4, 6, 5, 7, 4, 6, 3, 2, 8, 9, 9, 9, 7, 6, 4, 4, 2, 2]
+
+
+def alerts(values, limit=5, clear_below=3, hold=3):
+    log, above, active = [], 0, False
+    for minute, v in enumerate(values):
+        above = above + 1 if v > limit else 0
+        if not active and above >= hold:
+            active = True
+            log.append(f"fire at {minute}")
+        elif active and v < clear_below:
+            active = False
+            log.append(f"clear at {minute}")
+    return log
+
+
+print(alerts(values))  # ['fire at 12', 'clear at 18']
+# Trade-off: you learn about real problems two minutes later; keep `hold` short for total outages.
+```
+
+```javascript
+// Approach 2: a waiting time before firing and a lower limit for clearing.
+const values = [4, 6, 4, 6, 5, 7, 4, 6, 3, 2, 8, 9, 9, 9, 7, 6, 4, 4, 2, 2];
+
+function alerts(values, { limit = 5, clearBelow = 3, hold = 3 } = {}) {
+    const log = [];
+    let above = 0, active = false;
+    values.forEach((v, minute) => {
+        above = v > limit ? above + 1 : 0;
+        if (!active && above >= hold) {
+            active = true;
+            log.push(`fire at ${minute}`);
+        } else if (active && v < clearBelow) {
+            active = false;
+            log.push(`clear at ${minute}`);
+        }
+    });
+    return log;
+}
+
+console.log(alerts(values));  // [ 'fire at 12', 'clear at 18' ]
+// Trade-off: you learn about real problems two minutes later; keep `hold` short for total outages.
+```
+
+- **Also group.** If one database fails, 40 services complain. Group alerts by cause and send one message that lists them.
+
+<a id="52-design-leaderboard"></a>
+
+## 52. Case Study: Real-Time Leaderboard
+
+### Theory
+
+- **Structure** `Sorted set` <!-- great -->
+- **Update and Rank** `O(log N)` <!-- great -->
+- **SQL COUNT(*) per Rank** `O(N)` <!-- bad -->
+- **Trust** `Scores from the server only` <!-- ok -->
+
+A game shows the top 10 players, your own rank, and the players just above and below you, a moment after each match. Reading the top 10 is easy. The hard question is the innocent one: "I have 1,570 points. *How many players are better than me?*"
+
+#### Requirements
+
+1. **Functional:** add points after a match; top 10; rank of a player; four neighbours above and below; a new board each month.
+2. **Non-functional:** visible within a second; millions of players; no player can enter their own score.
+3. **Ask:** must ranks be exact for everybody? Usually only at the top. "Top 12%" is enough for a player at place three million.
+
+#### Estimates
+
+1. 5 million daily players x 10 matches: 50 million updates per day, 580 per second, 3,000 at the peak.
+2. Rank queries: each player opens the board 5 times a day. 290 per second, 1,500 at the peak.
+3. Memory: 25 million monthly players x 100 bytes in a sorted set = 2.5 GB. **It fits in one Redis node.** Do not shard before you must.
+
+#### API and Data
+
+1. `POST /internal/matches/{id}/result`: called by the *game server*, never by the player's app.
+2. `GET /leaderboards/2026-03/top?limit=10` and `GET /leaderboards/2026-03/players/{id}` for rank and neighbours.
+3. Redis sorted set `lb:2026-03`: `ZINCRBY` adds points, `ZREVRANGE 0 9` gives the top 10, `ZREVRANK` gives a rank.
+4. `scores(match_id, player_id, points)` in a relational database. This is the truth. The sorted set can always be rebuilt from it.
+
+#### From Simple to Good
+
+1. **Baseline:** a table with an index on `score`. The top 10 is quick. A rank needs `COUNT(*) WHERE score > mine`, which counts millions of index entries for an average player.
+2. **Sorted set:** a structure that is kept in order and knows the size of each part, so it can skip whole blocks while counting. Update and rank take about 25 steps for 25 million players.
+3. **Order of writes:** first save the match in the database, then update the board through an event. The match ID makes a repeated event harmless.
+4. **A board per month** has its own key. A new month starts empty, and the old board moves to cheap storage.
+5. **Beyond one node:** split by *score range* or merge on read. See the second question.
+6. **Friends only?** Do not build a board per user. Fetch the scores of 200 friends in one call and sort them in memory.
+
+```text
+Example 1: The final design
+
+  game server --result--> [match service] --> [scores DB]       source of truth
+                                 |
+                                 '--event--> [board updater] --> [Redis sorted set lb:2026-03]
+                                             (ignores repeated match ids)      |
+  player's app  <------------- [leaderboard API: top 10, rank, neighbours] <---'
+```
+
+> **Diagram:** `leaderboard` — Scores are first saved as the truth and then copied into the sorted set, which can be rebuilt at any time.
+
+> **Analogy** 🎬
+>
+> **Picture it — a line of people sorted by height**
+>
+> To find your place you could count everybody who is taller. But if a sign stands after every hundred people, "100", "200", "300", you read the last sign before you and count only a few heads. A sorted set has such signs on several levels.
+
+> **Interactive animation:** `hld-leaderboard`
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Recognise the shape:** order by a number that changes all the time. Trending lists, auctions and best sellers are the same problem.
+2. **Separate three questions:** top K, rank of one, range around one. Each has its own cost.
+3. **Keep the truth elsewhere.** The board is a view. If Redis is lost, replay the scores of this month.
+
+```python
+from bisect import bisect_left, insort
+
+
+class Board:
+    """Sorted list as a small stand-in for a Redis sorted set."""
+
+    def __init__(self):
+        self.points, self.order = {}, []              # order holds (-points, player)
+
+    def add(self, player, points):                    # ZINCRBY
+        old = self.points.get(player)
+        if old is not None:
+            self.order.pop(bisect_left(self.order, (-old, player)))
+        self.points[player] = (old or 0) + points
+        insort(self.order, (-self.points[player], player))
+
+    def rank(self, player):                           # ZREVRANK + 1
+        return bisect_left(self.order, (-self.points[player], player)) + 1
+
+    def top(self, k):                                 # ZREVRANGE 0 k-1
+        return [(p, -s) for s, p in self.order[:k]]
+
+
+b = Board()
+for player, points in (("ana", 50), ("bob", 70), ("eve", 60), ("ana", 30)):
+    b.add(player, points)
+print(b.top(2), "| bob is number", b.rank("bob"))  # [('ana', 80), ('bob', 70)] | bob is number 2
+```
+
+```javascript
+// A sorted array as a small stand-in for a Redis sorted set.
+class Board {
+    points = new Map();
+    order = [];                                       // players, best first
+    compare = (a, b) => this.points.get(b) - this.points.get(a) || (a < b ? -1 : 1);
+    add(player, points) {                             // ZINCRBY
+        if (!this.points.has(player)) this.order.push(player);
+        this.points.set(player, (this.points.get(player) ?? 0) + points);
+        this.order.sort(this.compare);                // Redis needs O(log N) here
+    }
+    rank(player) { return this.order.indexOf(player) + 1; }                 // ZREVRANK + 1
+    top(k) { return this.order.slice(0, k).map((p) => [p, this.points.get(p)]); } // ZREVRANGE
+}
+
+const b = new Board();
+for (const [player, points] of [["ana", 50], ["bob", 70], ["eve", 60], ["ana", 30]]) b.add(player, points);
+console.log(b.top(2), "| bob is number", b.rank("bob"));  // [ [ 'ana', 80 ], [ 'bob', 70 ] ] | bob is number 2
+```
+
+- **Strength — All three questions from one structure.** Top, rank and neighbours need no second index.
+- **Strength — Small and rebuildable.** A lost node costs minutes, not data.
+- **Weakness — One key, one node.** A sorted set cannot be spread over a cluster automatically.
+- **Weakness — Cheating.** The hardest part is not technical: check results on the server and look for impossible scores.
+
+> **Tip**
+>
+> Show "top 12%" to players far down. It is more motivating than "place 3,184,220", and it can be computed once a minute from a histogram.
+
+### Questions
+
+1. "What is my rank?" takes two seconds with 10 million players
+
+```text
+SELECT COUNT(*) + 1 FROM scores WHERE points > 5000
+Scores are whole numbers between 0 and 100,000.
+```
+
+#### 1. Count Everybody Who Is Better **O(N) per question**
+
+Even with an index, the database must walk over every entry above you in order to count it. For an average player that is half of the table, and all of them ask right after a match.
+
+```python
+# Approach 1: count one by one.
+def players(n):
+    x = 1
+    for _ in range(n):
+        x = x * 48271 % 2147483647
+        yield x % 100_001
+
+
+scores = list(players(200_000))                  # a fiftieth of the real number
+steps = rank = 0
+for s in scores:
+    steps += 1
+    rank += s > 5000
+print("rank", rank + 1, "after", f"{steps:,}", "steps")  # rank 190047 after 200,000 steps
+# Trade-off: always exact, no extra structure; fine up to some ten thousand players.
+```
+
+```javascript
+// Approach 1: count one by one.
+function* players(n) {
+    let x = 1;
+    for (let i = 0; i < n; i++) {
+        x = (x * 48271) % 2147483647;
+        yield x % 100_001;
+    }
+}
+
+let steps = 0, rank = 0;
+for (const s of players(200_000)) {              // a fiftieth of the real number
+    steps++;
+    if (s > 5000) rank++;
+}
+console.log("rank", rank + 1, "after", steps.toLocaleString("en-US"), "steps");  // rank 190047 after 200,000 steps
+// Trade-off: always exact, no extra structure; fine up to some ten thousand players.
+```
+
+#### 2. Counts per Score in a Fenwick Tree **17 steps, whatever N is**
+
+There are only 100,001 possible scores. So count how many players have each score, and keep partial sums in a tree. A **Fenwick tree** (binary indexed tree) updates a count and answers "how many are at or below this score?" in about 17 steps. Your rank is `players - at or below + 1`. The memory depends on the range of scores and not on the number of players.
+
+```python
+# Approach 2: partial sums over score values.
+class Fenwick:
+    def __init__(self, size):
+        self.tree, self.steps = [0] * (size + 1), 0
+
+    def add(self, i, n):
+        i += 1
+        while i < len(self.tree):
+            self.tree[i] += n
+            i += i & -i                          # next range that contains i
+
+    def up_to(self, i):
+        i, total = i + 1, 0
+        while i > 0:
+            self.steps += 1
+            total += self.tree[i]
+            i -= i & -i                          # drop the lowest set bit
+        return total
+
+
+def players(n):
+    x = 1
+    for _ in range(n):
+        x = x * 48271 % 2147483647
+        yield x % 100_001
+
+
+board, n = Fenwick(100_001), 200_000
+for s in players(n):
+    board.add(s, 1)
+print("rank", n - board.up_to(5000) + 1, "after", board.steps, "steps")  # rank 190047 after 6 steps
+board.add(5000, -1)                              # the player wins a match: 5000 -> 60000
+board.add(60_000, 1)
+print("new rank", n - board.up_to(60_000) + 1)  # new rank 79890
+# Trade-off: gives ranks but no names; keep the top 100 in a separate sorted list.
+```
+
+```javascript
+// Approach 2: partial sums over score values.
+class Fenwick {
+    steps = 0;
+    constructor(size) { this.tree = new Int32Array(size + 1); }
+    add(i, n) {
+        for (i++; i < this.tree.length; i += i & -i) this.tree[i] += n; // next range that contains i
+    }
+    upTo(i) {
+        let total = 0;
+        for (i++; i > 0; i -= i & -i) { this.steps++; total += this.tree[i]; } // drop the lowest set bit
+        return total;
+    }
+}
+
+function* players(n) {
+    let x = 1;
+    for (let i = 0; i < n; i++) {
+        x = (x * 48271) % 2147483647;
+        yield x % 100_001;
+    }
+}
+
+const board = new Fenwick(100_001), n = 200_000;
+for (const s of players(n)) board.add(s, 1);
+console.log("rank", n - board.upTo(5000) + 1, "after", board.steps, "steps");  // rank 190047 after 6 steps
+board.add(5000, -1);                             // the player wins a match: 5000 -> 60000
+board.add(60_000, 1);
+console.log("new rank", n - board.upTo(60_000) + 1);  // new rank 79890
+// Trade-off: gives ranks but no names; keep the top 100 in a separate sorted list.
+```
+
+2. The game grows to 500 million players. One node is not enough.
+
+```text
+Sorted set: 500M x 100 bytes = 50 GB, and 60,000 updates per second.
+Split over 4 shards. Keep top 10 and rank working.
+```
+
+#### 1. Shard by Player, Merge on Read **4 calls per question**
+
+Hash the player ID, so updates spread evenly. The top 10 of the world must be among the top 10 of *each* shard: ask all, merge, keep ten. The global rank is the sum of "how many are better than me on your shard?" over all shards, plus one. Splitting by *score range* instead would answer from one shard, but players would have to move between shards, and most of them would crowd into the lowest range.
+
+```python
+# Approach: hash by player; scatter-gather for the top list and for ranks.
+import heapq
+import zlib
+from itertools import islice
+
+SHARDS = [{} for _ in range(4)]
+
+
+def shard_of(player):
+    return SHARDS[zlib.crc32(player.encode()) % 4]
+
+
+for i in range(10_000):
+    shard_of(f"p{i}")[f"p{i}"] = i * 7919 % 10_007
+
+
+def top(k):
+    parts = [heapq.nlargest(k, ((s, p) for p, s in shard.items())) for shard in SHARDS]
+    return [p for _, p in islice(heapq.merge(*parts, reverse=True), k)]
+
+
+def rank(player):
+    mine = shard_of(player)[player]
+    return 1 + sum(sum(s > mine for s in shard.values()) for shard in SHARDS)
+
+
+best = top(3)
+print(best, "ranks:", [rank(p) for p in best])  # ['p1040', 'p2080', 'p3120'] ranks: [1, 2, 3]
+print("shard sizes even:", max(map(len, SHARDS)) - min(map(len, SHARDS)) < 200)  # shard sizes even: True
+# Trade-off: each question asks all shards; cache the top list for a second.
+```
+
+```javascript
+// Approach: hash by player; scatter-gather for the top list and for ranks.
+const { createHash } = require("node:crypto");
+const SHARDS = Array.from({ length: 4 }, () => new Map());
+const shardOf = (player) => SHARDS[createHash("md5").update(player).digest()[0] % 4];
+
+for (let i = 0; i < 10_000; i++) shardOf(`p${i}`).set(`p${i}`, (i * 7919) % 10_007);
+
+const byScore = (a, b) => b[1] - a[1];
+const top = (k) =>
+    SHARDS.flatMap((shard) => [...shard].sort(byScore).slice(0, k)) // k from each shard is always enough
+        .sort(byScore).slice(0, k).map(([p]) => p);
+
+function rank(player) {
+    const mine = shardOf(player).get(player);
+    return 1 + SHARDS.reduce((sum, shard) => sum + [...shard.values()].filter((s) => s > mine).length, 0);
+}
+
+const best = top(3);
+console.log(best, "ranks:", best.map(rank));  // [ 'p1040', 'p2080', 'p3120' ] ranks: [ 1, 2, 3 ]
+const sizes = SHARDS.map((s) => s.size);
+console.log("shard sizes even:", Math.max(...sizes) - Math.min(...sizes) < 200);  // shard sizes even: true
+// Trade-off: each question asks all shards; cache the top list for a second.
+```
+
+3. Two players have the same points. Who comes first?
+
+```text
+Rule of the game: with equal points, whoever reached them earlier is ahead.
+The sorted set sorts by ONE number. Equal numbers are sorted by name.
+```
+
+#### 1. Pack Points and Time Into One Number **Points first, then time**
+
+Build a number whose high digits are the points and whose low digits are the time *left* until the end of the season. More points always win. With equal points, an earlier time leaves more time and therefore a larger number. Check the range: Redis stores scores as 64-bit floating point numbers, which are exact only up to `2^53`, about 9 quadrillion.
+
+```python
+# Approach: score = points x 10^7 + seconds left in the season.
+SEASON_END = 2_592_000                      # 30 days in seconds; needs 7 digits
+FACTOR = 10_000_000
+
+
+def pack(points, reached_at):
+    return points * FACTOR + (SEASON_END - reached_at)
+
+
+def points_of(score):
+    return score // FACTOR
+
+
+board = {"ana": pack(1500, reached_at=900), "bob": pack(1500, reached_at=300), "eve": pack(1499, reached_at=10)}
+print(sorted(board, key=board.get, reverse=True))  # ['bob', 'ana', 'eve']
+print("points shown for bob:", points_of(board["bob"]))  # points shown for bob: 1500
+print("largest safe number of points:", f"{2**53 // FACTOR - 1:,}")  # largest safe number of points: 900,719,924
+# Trade-off: ZINCRBY no longer works alone; read, compute and write in one atomic script.
+```
+
+```javascript
+// Approach: score = points x 10^7 + seconds left in the season.
+const SEASON_END = 2_592_000;               // 30 days in seconds; needs 7 digits
+const FACTOR = 10_000_000;
+
+const pack = (points, reachedAt) => points * FACTOR + (SEASON_END - reachedAt);
+const pointsOf = (score) => Math.floor(score / FACTOR);
+
+const board = { ana: pack(1500, 900), bob: pack(1500, 300), eve: pack(1499, 10) };
+console.log(Object.keys(board).sort((a, b) => board[b] - board[a]));  // [ 'bob', 'ana', 'eve' ]
+console.log("points shown for bob:", pointsOf(board.bob));  // points shown for bob: 1500
+console.log("largest safe number of points:", (Math.floor(Number.MAX_SAFE_INTEGER / FACTOR) - 1).toLocaleString("en-US"));
+// largest safe number of points: 900,719,924
+// Trade-off: ZINCRBY no longer works alone; read, compute and write in one atomic script.
+```
+
+> **Interactive animation:** `q-tie-break`
+
+<a id="53-design-code-judge"></a>
+
+## 53. Case Study: Online Code Judge
+
+### Theory
+
+- **Main Risk** `Strangers' code` <!-- bad -->
+- **Isolation** `One sandbox per run` <!-- great -->
+- **Load** `100x during contests` <!-- ok -->
+- **Fairness** `CPU time, not clock time` <!-- good -->
+
+Users submit programs, the system runs them against hidden tests and answers *accepted*, *wrong answer* or *time limit exceeded*. Two things make this special: you run code that strangers wrote, some of them on purpose to break out, and the load arrives in waves when a contest begins.
+
+#### Requirements
+
+1. **Functional:** submit code in several languages; verdict with time and memory; live contest ranking.
+2. **Non-functional:** a verdict within 10 seconds even during a contest; one submission can neither see nor slow down another; the same code gets the same verdict every time.
+3. **Security:** no network, no access to the tests, no way to stay on the machine after the run.
+
+#### Estimates
+
+1. Normal: 1 million submissions per day, 12 per second.
+2. Contest: 50,000 participants. In the busiest minute 12,000 submissions arrive, 200 per second.
+3. A submission runs 20 tests with 0.2 s of CPU each: 4 CPU seconds. At the peak: `200 x 4 = 800` cores. Normally 48.
+4. Source code is tiny, 5 KB each: 5 GB per day.
+
+#### API and Data
+
+1. `POST /submissions {problem, language, code}` answers `202` with an ID.
+2. The verdict arrives over server-sent events, or by asking `GET /submissions/{id}`.
+3. `submissions(id, user, problem, language, code_key, status, time_ms, memory_kb)`.
+4. Tests lie in object storage with a version number. Workers keep a local copy.
+
+#### From Simple to Good
+
+1. **Baseline:** the web server runs the program itself. An endless loop blocks it, and `rm -rf` or a stolen database password ends the experiment.
+2. **Queue and workers:** the API only stores and enqueues. Workers with no secrets and no network do the running.
+3. **Sandbox for each run:** a fresh container with limits on CPU time, memory, processes and output size, a read-only file system and a short list of allowed system calls. For hostile code, add a second wall: a small virtual machine (Firecracker) or gVisor, because containers share the kernel with the host.
+4. **Warm pool:** starting a sandbox costs up to a second. Keep some ready, use each one *once*, and throw it away.
+5. **Separate queues** for contests and for practice, so that a contest cannot be delayed by a batch of old submissions.
+6. **Scale before the contest.** The start time is in the calendar.
+
+```text
+Example 1: From submission to verdict
+
+  browser -> [API] -> [submissions DB]
+                |
+                '--> [queue: contest] ---+
+                     [queue: practice] --+--> [workers: no secrets, no network]
+                                                  |  one fresh sandbox per submission
+                                                  |  limits: 2 s CPU, 256 MB, 64 processes
+                                                  v
+             verdict <- [result service] <- compare output with the expected output
+```
+
+> **Diagram:** `code-judge` — Strangers' code runs in only one place: a sandbox that is used once and has nothing worth stealing.
+
+> **Analogy** 🎬
+>
+> **Picture it — a laboratory for unknown liquids**
+>
+> Each sample is opened inside a sealed glass box with gloves, never on the office desk. Afterwards the whole box is destroyed and not rinsed. The person who opens samples has no key to the archive. If a sample explodes, you lose one box.
+
+> **Interactive animation:** `hld-judge`
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Recognise the shape:** running untrusted work on your machines. Build servers, plug-ins, notebooks and AI agents that execute code are the same problem.
+2. **Assume the sandbox will be broken one day.** What does the attacker find then? The answer must be: nothing. No secrets, no network, no other user's data.
+3. **Size for the wave, not for the day,** and let practice submissions wait during a contest.
+
+```python
+def cores_needed(submissions_per_s, tests, cpu_s_per_test):
+    return round(submissions_per_s * tests * cpu_s_per_test)
+
+
+print("normal :", cores_needed(12, 20, 0.2), "cores")  # normal : 48 cores
+print("contest:", cores_needed(200, 20, 0.2), "cores")  # contest: 800 cores
+backlog = (200 - 400 / 4) * 60           # one minute at the peak with only 400 cores
+print("with 400 cores:", backlog, "waiting after a minute, the last one for", backlog / 100, "s")
+# with 400 cores: 6000.0 waiting after a minute, the last one for 60.0 s
+```
+
+```javascript
+const coresNeeded = (submissionsPerS, tests, cpuSPerTest) => Math.round(submissionsPerS * tests * cpuSPerTest);
+
+console.log("normal :", coresNeeded(12, 20, 0.2), "cores");  // normal : 48 cores
+console.log("contest:", coresNeeded(200, 20, 0.2), "cores");  // contest: 800 cores
+const backlog = (200 - 400 / 4) * 60;    // one minute at the peak with only 400 cores
+console.log("with 400 cores:", backlog, "waiting after a minute, the last one for", backlog / 100, "s");
+// with 400 cores: 6000 waiting after a minute, the last one for 60 s
+```
+
+- **Strength — Workers are disposable.** A broken worker is deleted and its submission runs again elsewhere.
+- **Weakness — Isolation costs time.** A small virtual machine adds a fraction of a second to each run.
+- **Weakness — Timing is noisy.** Neighbours on the same machine change the clock time. Measure CPU time, and give each run a core of its own.
+
+> **Warning**
+>
+> A container is a packaging tool first and a security wall second. All containers on a machine share one kernel, so a single kernel bug opens every one of them.
+
+> **Interview**
+>
+> Say "untrusted code" in your first sentence and design the isolation before the scaling. Interviewers use this problem to see whether you notice.
+
+### Questions
+
+1. Run a program that may loop for ever, crash or be correct, and return a verdict
+
+```text
+Three submissions for "print the sum of 2 and 3":
+  correct:  prints 5        wrong:  prints 6        endless:  never ends
+```
+
+#### 1. Separate Process With Hard Limits **The worker always survives**
+
+Never run the code inside your own process. Start a new process, give it a time limit from outside, collect its output, and decide by three facts: did it finish in time, was the exit code zero, does the output match? A loop cannot be stopped from inside, but the operating system can kill the process.
+
+```python
+# Approach: child process + timeout + exit code + comparison. (Add a real sandbox around it.)
+import subprocess
+import sys
+
+
+def judge(code, expected, limit_s=2):
+    try:
+        run = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True, timeout=limit_s)
+    except subprocess.TimeoutExpired:
+        return "time limit exceeded"
+    if run.returncode != 0:
+        return "runtime error: " + run.stderr.strip().splitlines()[-1]
+    return "accepted" if run.stdout.strip() == expected else "wrong answer"
+
+
+print(judge("print(2 + 3)", "5"))  # accepted
+print(judge("print(2 * 3)", "5"))  # wrong answer
+print(judge("print(5 / 0)", "5"))  # runtime error: ZeroDivisionError: division by zero
+print(judge("while True: pass", "5", limit_s=0.5))  # time limit exceeded
+# Trade-off: this stops accidents, not attackers; those need containers or virtual machines.
+```
+
+```javascript
+// Approach: child process + timeout + exit code + comparison. (Add a real sandbox around it.)
+const { spawnSync } = require("node:child_process");
+
+function judge(code, expected, limitMs = 2000) {
+    const run = spawnSync(process.execPath, ["-e", code], { encoding: "utf8", timeout: limitMs, env: {} });
+    if (run.error?.code === "ETIMEDOUT") return "time limit exceeded";
+    if (run.status !== 0) return "runtime error: " + run.stderr.match(/^\w*Error: .*$/m)?.[0];
+    return run.stdout.trim() === expected ? "accepted" : "wrong answer";
+}
+
+console.log(judge("console.log(2 + 3)", "5"));  // accepted
+console.log(judge("console.log(2 * 3)", "5"));  // wrong answer
+console.log(judge("null.length", "5"));
+// runtime error: TypeError: Cannot read properties of null (reading 'length')
+console.log(judge("while (true);", "5", 500));  // time limit exceeded
+// Trade-off: this stops accidents, not attackers; those need containers or virtual machines.
+```
+
+2. The judging bill is too high. Most submissions are wrong anyway.
+
+```text
+20 tests per submission, 0.2 s each. 60% of the submissions are wrong.
+A wrong one fails each single test with a probability of 50%.
+```
+
+#### 1. Run All Tests Every Time **4.0 s per submission**
+
+Users see how many tests they passed, which is friendly. But a program that fails test 1 still runs the other 19.
+
+```python
+# Approach 1: every test for every submission.
+tests, seconds = 20, 0.2
+print("CPU per submission:", tests * seconds, "s")  # CPU per submission: 4.0 s
+# Trade-off: complete feedback, highest cost; good for a class, not for a contest.
+```
+
+```javascript
+// Approach 1: every test for every submission.
+const tests = 20, seconds = 0.2;
+console.log("CPU per submission:", tests * seconds, "s");  // CPU per submission: 4 s
+// Trade-off: complete feedback, highest cost; good for a class, not for a contest.
+```
+
+#### 2. Stop at the First Failure, Best Tests First **1.8 s per submission**
+
+A wrong program fails after two tests on average, so stop there. Sort the tests by "failures found per second" from past submissions: small tricky cases first, the large slow test last. Accepted programs still run everything, so no verdict changes.
+
+```python
+# Approach 2: expected number of tests until the first failure.
+def expected_tests(p_fail, tests):
+    # test k runs only if the k - 1 tests before it have passed
+    return sum((1 - p_fail) ** (k - 1) for k in range(1, tests + 1))
+
+
+wrong = expected_tests(0.5, 20)
+mixed = 0.6 * wrong + 0.4 * 20
+print(f"tests for a wrong program: {wrong:.1f}")  # tests for a wrong program: 2.0
+print(f"CPU per submission: {mixed * 0.2:.1f} s, saved {1 - mixed / 20:.0%}")  # CPU per submission: 1.8 s, saved 54%
+# Trade-off: users only learn about the first failing test.
+```
+
+```javascript
+// Approach 2: expected number of tests until the first failure.
+function expectedTests(pFail, tests) {
+    let sum = 0;
+    for (let k = 1; k <= tests; k++) sum += (1 - pFail) ** (k - 1); // test k runs only if all before it passed
+    return sum;
+}
+
+const wrong = expectedTests(0.5, 20);
+const mixed = 0.6 * wrong + 0.4 * 20;
+console.log("tests for a wrong program:", wrong.toFixed(1));  // tests for a wrong program: 2.0
+console.log(`CPU per submission: ${(mixed * 0.2).toFixed(1)} s, saved ${Math.round((1 - mixed / 20) * 100)}%`);
+// CPU per submission: 1.8 s, saved 54%
+// Trade-off: users only learn about the first failing test.
+```
+
+3. The same program is accepted once and too slow the next time
+
+```text
+Limit: 1.0 s. The program needs 0.9 s of CPU.
+On a busy machine it shares a core with other submissions.
+```
+
+#### 1. Measure Clock Time **Verdict depends on the neighbours**
+
+If three programs share two cores, each gets only two thirds of a core. The program needs the same work and more time on the wall clock. The user did nothing different and got another verdict.
+
+```python
+# Approach 1: compare the wall clock with the limit.
+def wall_seconds(cpu_s, programs, cores):
+    return cpu_s * max(1, programs / cores)
+
+
+for programs in (2, 3):
+    t = wall_seconds(0.9, programs, cores=2)
+    print(f"{programs} programs on 2 cores: {t:.2f} s -> {'accepted' if t <= 1 else 'time limit exceeded'}")
+    # 2 programs on 2 cores: 0.90 s -> accepted
+    # 3 programs on 2 cores: 1.35 s -> time limit exceeded
+# Trade-off: trivial to measure and unfair at the peak.
+```
+
+```javascript
+// Approach 1: compare the wall clock with the limit.
+const wallSeconds = (cpuS, programs, cores) => cpuS * Math.max(1, programs / cores);
+
+for (const programs of [2, 3]) {
+    const t = wallSeconds(0.9, programs, 2);
+    console.log(`${programs} programs on 2 cores: ${t.toFixed(2)} s -> ${t <= 1 ? "accepted" : "time limit exceeded"}`);
+}
+// 2 programs on 2 cores: 0.90 s -> accepted
+// 3 programs on 2 cores: 1.35 s -> time limit exceeded
+// Trade-off: trivial to measure and unfair at the peak.
+```
+
+#### 2. Judge by CPU Time, Keep a Generous Clock Limit **Same verdict every time**
+
+The operating system counts the CPU time of each process. Compare *that* with the limit. Keep a second, larger limit on the clock, for example five times as long, because a program that sleeps uses no CPU and would stay for ever. Give each run its own core, and run a program again if it ends within 10% of the limit.
+
+```python
+# Approach 2: CPU time decides; the clock is only a safety net.
+def verdict(cpu_s, wall_s, limit=1.0):
+    if cpu_s > limit:
+        return "time limit exceeded"
+    if wall_s > 5 * limit:
+        return "stopped: sleeping or blocked"
+    return "accepted (run again to confirm)" if cpu_s > 0.9 * limit else "accepted"
+
+
+print("busy machine :", verdict(cpu_s=0.90, wall_s=1.35))  # busy machine : accepted
+print("sleep(60)    :", verdict(cpu_s=0.01, wall_s=5.10))  # sleep(60)    : stopped: sleeping or blocked
+print("near the edge:", verdict(cpu_s=0.95, wall_s=0.96))  # near the edge: accepted (run again to confirm)
+# Trade-off: CPU time still differs between processor models, so judge a contest on equal machines.
+```
+
+```javascript
+// Approach 2: CPU time decides; the clock is only a safety net.
+function verdict({ cpuS, wallS, limit = 1 }) {
+    if (cpuS > limit) return "time limit exceeded";
+    if (wallS > 5 * limit) return "stopped: sleeping or blocked";
+    return cpuS > 0.9 * limit ? "accepted (run again to confirm)" : "accepted";
+}
+
+console.log("busy machine :", verdict({ cpuS: 0.9, wallS: 1.35 }));  // busy machine : accepted
+console.log("sleep(60)    :", verdict({ cpuS: 0.01, wallS: 5.1 }));  // sleep(60)    : stopped: sleeping or blocked
+console.log("near the edge:", verdict({ cpuS: 0.95, wallS: 0.96 }));  // near the edge: accepted (run again to confirm)
+// Trade-off: CPU time still differs between processor models, so judge a contest on equal machines.
+```
+
+<a id="54-design-stock-exchange"></a>
+
+## 54. Case Study: Stock Exchange
+
+### Theory
+
+- **Rule** `Best price, then earliest` <!-- great -->
+- **Matching** `One thread per symbol` <!-- great -->
+- **Recovery** `Replay the same input` <!-- good -->
+- **Latency** `Under 1 ms inside` <!-- ok -->
+
+An exchange brings buyers and sellers together. The surprising part of the design: at its heart there is no cluster, no lock and no database call, but **a single thread that handles one order after the other, in memory**. Fairness demands one order of events, and one thread gives you exactly that.
+
+#### Requirements
+
+1. **Functional:** place and cancel limit orders; match them by price and then by time; publish trades and the order book; check the customer's money before matching.
+2. **Non-functional:** under one millisecond inside the exchange; no accepted order may be lost; the same input must always give the same trades.
+3. **Out of scope:** settlement, the transfer of shares and money afterwards. A ledger as in [Topic 42](#42-design-payments) does that.
+
+#### Estimates
+
+1. 1 billion orders on a trading day of 6.5 hours: `1B / 23,400 s = 43,000` per second, five times that at the opening: 215,000.
+2. About 100 popular symbols get most of them. The busiest one may see 10% of all: 21,500 orders per second.
+3. One thread needs about 2 microseconds per order in memory, so it handles 500,000 per second. **One thread is enough for a symbol,** and even for many symbols.
+4. 1 billion orders x 100 bytes = 100 GB of input per day. It must be kept for years.
+
+#### API and Data
+
+1. `place(client_order_id, symbol, side, price, quantity)` and `cancel(order_id)`. Prices are whole numbers of cents.
+2. **Order book** in memory: for each price a queue of orders. Buyers from the highest price down, sellers from the lowest price up.
+3. **Input log:** all accepted commands with a sequence number. It is the source of truth.
+4. **Output:** a stream of events with sequence numbers: `accepted`, `traded`, `cancelled`.
+
+#### From Simple to Good
+
+1. **Baseline:** orders in a database table; match with a transaction that locks rows. Some hundred matches per second, and the order of arrival gets lost between the locks.
+2. **Sequencer:** one component gives each command the next number and writes it to the log. From here on, there is one agreed order.
+3. **Matching engine:** one thread per symbol group reads the log and changes the book in memory. No locks, no waiting.
+4. **Hot standby:** a second engine reads *the same log* and calculates the same result, but its output is ignored. If the first one dies, the second already has the complete book.
+5. **Risk check in front:** before an order gets a number, reserve the money or the shares.
+6. **Market data behind:** publishers read the output stream and send it to all participants at the same time. Slow readers cannot slow down the engine.
+
+```text
+Example 1: The path of an order
+
+  client -> [gateway] -> [risk check: reserve money] -> [sequencer] -> input log #1, #2, #3 ...
+                                                                          |          |
+                                                             [matching engine]   [standby engine]
+                                                                          |      (same input,
+                                                                   output stream  same result)
+                                                                  /       |       \
+                                                          client reports  |   market data
+                                                                       ledger
+```
+
+> **Diagram:** `stock-exchange` — Only the log is precious. Both engines calculate the same result from it, and only one of them publishes.
+
+> **Analogy** 🎬
+>
+> **Picture it — one auctioneer with a loud voice**
+>
+> An auction with three auctioneers would need them to agree before each bid. So there is one, who takes bids strictly in turn and is very fast. A second person writes the same bids into the same book, ready to take over in the middle of a sentence.
+
+> **Interactive animation:** `hld-matching`
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Recognise the shape:** strict order, heavy contention on a small state, tiny delays. Auctions, game servers and advertising auctions are similar.
+2. **Do the arithmetic for one thread first.** If one can do it, all problems of concurrency disappear.
+3. **Make the core deterministic.** No clock, no random numbers and no network calls inside. Time and random values come in as part of the input.
+
+```python
+def per_second(orders_per_day, hours, peak):
+    return round(orders_per_day / (hours * 3600) * peak)
+
+
+peak = per_second(1_000_000_000, 6.5, 5)
+print("all symbols at the opening:", f"{peak:,}", "orders/s")  # all symbols at the opening: 213,675 orders/s
+print("busiest symbol (10%):", f"{peak // 10:,}", "| one thread at 2 us:", f"{1_000_000 // 2:,}")
+# busiest symbol (10%): 21,367 | one thread at 2 us: 500,000
+print("if every order waited 0.5 ms for a database:", 1000 / 0.5, "orders/s")
+# if every order waited 0.5 ms for a database: 2000.0 orders/s
+```
+
+```javascript
+const perSecond = (ordersPerDay, hours, peak) => Math.round((ordersPerDay / (hours * 3600)) * peak);
+const pretty = (n) => n.toLocaleString("en-US");
+
+const peak = perSecond(1_000_000_000, 6.5, 5);
+console.log("all symbols at the opening:", pretty(peak), "orders/s");  // all symbols at the opening: 213,675 orders/s
+console.log("busiest symbol (10%):", pretty(Math.floor(peak / 10)), "| one thread at 2 us:", pretty(1_000_000 / 2));
+// busiest symbol (10%): 21,367 | one thread at 2 us: 500,000
+console.log("if every order waited 0.5 ms for a database:", 1000 / 0.5, "orders/s");
+// if every order waited 0.5 ms for a database: 2000 orders/s
+```
+
+- **Strength — Simple to reason about.** One thread, one order of events, no race conditions.
+- **Strength — Every question can be answered later.** Replay the log up to any number and look at the book.
+- **Weakness — One thread is a hard ceiling.** A symbol that needs more cannot be split.
+- **Weakness — One bug, two engines.** The standby runs the same code on the same input and crashes in the same place.
+
+> **Key idea**
+>
+> A deterministic state machine plus an ordered log gives you recovery, a standby, an audit trail and tests with real data, all from the same idea.
+
+> **Interview**
+>
+> If you are asked to "scale the matching engine", first show with numbers that one thread is enough. Then scale what surrounds it: gateways, risk checks and market data.
+
+### Questions
+
+1. Match incoming orders by best price and then by time
+
+```text
+Sellers in the book:  101 x 50 (first), 101 x 30 (second), 102 x 100
+A buyer comes with: up to 102, quantity 100.
+```
+
+#### 1. A Queue per Price Level **O(log P) per level, O(1) per order**
+
+Keep the sell prices in a heap with the smallest on top, and a queue of orders for each price. While the buyer's limit reaches the best price, trade with the oldest order at that price. The trade happens at the price of the order that was *already waiting*. What remains of the buyer's quantity goes into the book. The invariant after each step: the best buy price is below the best sell price.
+
+```python
+# Approach: heap of prices + first-in-first-out queue at each price.
+import heapq
+from collections import defaultdict, deque
+
+
+class SellSide:
+    def __init__(self):
+        self.prices, self.queues = [], defaultdict(deque)
+
+    def add(self, order_id, price, qty):
+        if not self.queues[price]:
+            heapq.heappush(self.prices, price)
+        self.queues[price].append([order_id, qty])
+
+    def buy(self, limit, qty):
+        trades = []
+        while qty and self.prices and self.prices[0] <= limit:
+            price = self.prices[0]
+            queue = self.queues[price]
+            seller = queue[0]                          # oldest order at the best price
+            take = min(qty, seller[1])
+            trades.append((seller[0], price, take))
+            qty -= take
+            seller[1] -= take
+            if seller[1] == 0:
+                queue.popleft()
+            if not queue:
+                heapq.heappop(self.prices)
+        return trades, qty
+
+
+book = SellSide()
+for order in (("s1", 101, 50), ("s2", 101, 30), ("s3", 102, 100)):
+    book.add(*order)
+print(book.buy(limit=102, qty=100))  # ([('s1', 101, 50), ('s2', 101, 30), ('s3', 102, 20)], 0)
+print(book.buy(limit=101, qty=10), "| left at 102:", book.queues[102][0][1])  # ([], 10) | left at 102: 80
+# Time Complexity: O(log P) when a price level appears or empties, O(1) for each trade.
+```
+
+```javascript
+// Approach: sorted prices + first-in-first-out queue at each price.
+class SellSide {
+    prices = [];                                       // ascending; use a heap or tree for many levels
+    queues = new Map();
+    add(id, price, qty) {
+        if (!this.queues.has(price)) {
+            this.queues.set(price, []);
+            this.prices.push(price);
+            this.prices.sort((a, b) => a - b);
+        }
+        this.queues.get(price).push({ id, qty });
+    }
+    buy(limit, qty) {
+        const trades = [];
+        while (qty && this.prices.length && this.prices[0] <= limit) {
+            const price = this.prices[0], queue = this.queues.get(price);
+            const seller = queue[0];                   // oldest order at the best price
+            const take = Math.min(qty, seller.qty);
+            trades.push(`${seller.id}: ${take} at ${price}`);
+            qty -= take;
+            seller.qty -= take;
+            if (seller.qty === 0) queue.shift();
+            if (!queue.length) { this.queues.delete(price); this.prices.shift(); }
+        }
+        return { trades, left: qty };
+    }
+}
+
+const book = new SellSide();
+for (const order of [["s1", 101, 50], ["s2", 101, 30], ["s3", 102, 100]]) book.add(...order);
+console.log(book.buy(102, 100));  // { trades: [ 's1: 50 at 101', 's2: 30 at 101', 's3: 20 at 102' ], left: 0 }
+console.log(book.buy(101, 10), "| left at 102:", book.queues.get(102)[0].qty);  // { trades: [], left: 10 } | left at 102: 80
+// Time Complexity: O(log P) when a price level appears or empties (with a heap), O(1) for each trade.
+```
+
+> **Interactive animation:** `q-order-book`
+
+2. The engine crashes at 11:42 with the whole order book in memory. What now?
+
+```text
+The book was never written to a database. 80 million commands were processed today.
+Goal: continue within a second, with exactly the same book.
+```
+
+#### 1. Replay the Input Log From a Snapshot **Same input, same state**
+
+The book is a *result*. The input log is the truth. Load the last snapshot and run the commands after it through the same code. Because the engine is deterministic, the book is the same down to the last share. A standby does this all day long, so for it the "replay" is already finished when the first engine dies.
+
+```python
+# Approach: state = f(snapshot, commands after it). Determinism is what makes it work.
+import copy
+
+
+def apply(book, command):
+    seq, kind, order_id, qty = command
+    if kind == "add":
+        book[order_id] = qty
+    elif kind == "trade":
+        book[order_id] -= qty
+        if book[order_id] == 0:
+            del book[order_id]
+    book["_seq"] = seq
+
+
+log = [(1, "add", "o1", 50), (2, "add", "o2", 30), (3, "trade", "o1", 20), (4, "trade", "o2", 30), (5, "add", "o3", 10)]
+live = {}
+snapshot = None
+for command in log:
+    apply(live, command)
+    if command[0] == 3:
+        snapshot = copy.deepcopy(live)          # taken by the standby, so the live engine never stops
+
+recovered = copy.deepcopy(snapshot)
+todo = [c for c in log if c[0] > recovered["_seq"]]
+for command in todo:
+    apply(recovered, command)
+print("replayed", len(todo), "of", len(log), "commands, identical:", recovered == live)
+# replayed 2 of 5 commands, identical: True
+print(recovered)  # {'o1': 30, '_seq': 5, 'o3': 10}
+# Trade-off: one call to the clock or to a random generator inside apply() destroys all of this.
+```
+
+```javascript
+// Approach: state = f(snapshot, commands after it). Determinism is what makes it work.
+function apply(book, { seq, kind, id, qty }) {
+    if (kind === "add") book.orders[id] = qty;
+    if (kind === "trade" && (book.orders[id] -= qty) === 0) delete book.orders[id];
+    book.seq = seq;
+    return book;
+}
+
+const log = [["add", "o1", 50], ["add", "o2", 30], ["trade", "o1", 20], ["trade", "o2", 30], ["add", "o3", 10]]
+    .map(([kind, id, qty], i) => ({ seq: i + 1, kind, id, qty }));
+
+const live = { seq: 0, orders: {} };
+let snapshot;
+for (const command of log) {
+    apply(live, command);
+    if (command.seq === 3) snapshot = structuredClone(live); // taken by the standby, not by the live engine
+}
+
+const todo = log.filter((c) => c.seq > snapshot.seq);
+const recovered = todo.reduce(apply, structuredClone(snapshot));
+console.log("replayed", todo.length, "of", log.length, "commands, identical:", JSON.stringify(recovered) === JSON.stringify(live));
+// replayed 2 of 5 commands, identical: true
+console.log(recovered);  // { seq: 5, orders: { o1: 30, o3: 10 } }
+// Trade-off: one call to the clock or to Math.random() inside apply() destroys all of this.
+```
+
+3. A customer with $10,000 sends two orders of $8,000 at the same moment
+
+```text
+Checking the balance inside the matching engine would mean a database call per order.
+Without a check, the customer buys shares that they cannot pay for.
+```
+
+#### 1. Reserve Before the Order Gets a Number **Second order refused**
+
+Keep the available money of each customer in the memory of a risk service, sharded by customer, one thread per shard. When an order arrives, subtract its full value right away. This is a hold, as in [Topic 41](#41-design-ticket-booking). When it trades at a better price or is cancelled, give the difference back. The engine then never has to ask anybody.
+
+```python
+# Approach: hold the maximum cost at entry, settle the real cost on trade.
+class Risk:
+    def __init__(self, cash):
+        self.available, self.holds = cash, {}
+
+    def accept(self, order_id, price, qty):
+        cost = price * qty
+        if cost > self.available:
+            return f"{order_id} refused: needs {cost}, has {self.available}"
+        self.available -= cost
+        self.holds[order_id] = [price, qty]
+        return f"{order_id} accepted, available {self.available}"
+
+    def traded(self, order_id, price, qty):
+        limit, _ = self.holds[order_id]
+        self.available += (limit - price) * qty      # bought cheaper than the limit
+        self.holds[order_id][1] -= qty
+
+    def cancelled(self, order_id):
+        limit, qty = self.holds.pop(order_id)
+        self.available += limit * qty                # release what did not trade
+
+
+r = Risk(10_000)
+print(r.accept("a", price=80, qty=100))  # a accepted, available 2000
+print(r.accept("b", price=80, qty=100))  # b refused: needs 8000, has 2000
+r.traded("a", price=79, qty=60)
+r.cancelled("a")
+print("available:", r.available, "| spent:", 10_000 - r.available)  # available: 5260 | spent: 4740
+# Trade-off: money is blocked while an order waits, which is what the customer expects.
+```
+
+```javascript
+// Approach: hold the maximum cost at entry, settle the real cost on trade.
+class Risk {
+    holds = new Map();
+    constructor(cash) { this.available = cash; }
+    accept(id, price, qty) {
+        const cost = price * qty;
+        if (cost > this.available) return `${id} refused: needs ${cost}, has ${this.available}`;
+        this.available -= cost;
+        this.holds.set(id, { limit: price, qty });
+        return `${id} accepted, available ${this.available}`;
+    }
+    traded(id, price, qty) {
+        const hold = this.holds.get(id);
+        this.available += (hold.limit - price) * qty;    // bought cheaper than the limit
+        hold.qty -= qty;
+    }
+    cancelled(id) {
+        const { limit, qty } = this.holds.get(id);
+        this.available += limit * qty;                   // release what did not trade
+        this.holds.delete(id);
+    }
+}
+
+const r = new Risk(10_000);
+console.log(r.accept("a", 80, 100));  // a accepted, available 2000
+console.log(r.accept("b", 80, 100));  // b refused: needs 8000, has 2000
+r.traded("a", 79, 60);
+r.cancelled("a");
+console.log("available:", r.available, "| spent:", 10_000 - r.available);  // available: 5260 | spent: 4740
+// Trade-off: money is blocked while an order waits, which is what the customer expects.
+```
+
+- **The arithmetic:** 60 shares at 79 cost 4,740. The hold was 8,000, so 60 come back from the better price and 3,200 from the 40 cancelled shares.
+
+<a id="unit-9"></a>
+
+## Unit 9 — Problem-Solving Toolkit
 
 How to recognise the kind of problem in front of you, how to draw it, which rules of thumb to trust, and a compact reference for the last ten minutes before an interview or design review.
 
 ---
 
-<a id="49-decision-playbook"></a>
+<a id="55-decision-playbook"></a>
 
-## 49. How to Approach Different Kinds of Problems
+## 55. How to Approach Different Kinds of Problems
 
 ### Theory
 
@@ -13199,7 +17409,7 @@ Hundreds of design questions exist, but only about eight kinds of difficulty. On
 2. **First moves:** a log in front, batches, partitioning, aggregate early.
 3. **Then watch:** hot partitions, late events, duplicates.
 4. **When it changes:** if readers need the newest data at once, add a small fast path next to the batch path.
-5. **Study:** [Partitioning](#13-partitioning), [Event Streams](#22-streams-cqrs-derived-data), [Ad-Click Aggregation](#46-design-ad-aggregation).
+5. **Study:** [Partitioning](#13-partitioning), [Event Streams](#22-streams-cqrs-derived-data), [Ad-Click Aggregation](#46-design-ad-aggregation), [Key-Value Store](#49-design-key-value-store), [Message Log](#50-design-message-log), [Monitoring](#51-design-monitoring).
 
 #### Archetype 3: Fan-Out
 
@@ -13215,7 +17425,7 @@ Hundreds of design questions exist, but only about eight kinds of difficulty. On
 2. **First moves:** one atomic conditional write; holds with expiry; a queue in front.
 3. **Then watch:** the lock's throughput, abandoned holds, bots.
 4. **When it changes:** if one row is too slow, split it into buckets or decide in batches.
-5. **Study:** [Ticket Booking](#41-design-ticket-booking), [Rate Limiter](#34-design-rate-limiter), [Quorums and Leases](#18-quorums-leaders-leases).
+5. **Study:** [Ticket Booking](#41-design-ticket-booking), [Rate Limiter](#34-design-rate-limiter), [Quorums and Leases](#18-quorums-leaders-leases), [Stock Exchange](#54-design-stock-exchange).
 
 #### Archetype 5: Must Not Be Wrong
 
@@ -13231,7 +17441,7 @@ Hundreds of design questions exist, but only about eight kinds of difficulty. On
 2. **First moves:** WebSockets or server-sent events, a sequence number per topic, store first and deliver second.
 3. **Then watch:** reconnect storms, ordering, slow receivers.
 4. **When it changes:** if several people edit the *same* object, you need OT or CRDTs.
-5. **Study:** [Chat](#36-design-chat), [Collaborative Editing](#44-design-collaborative-editor).
+5. **Study:** [Chat](#36-design-chat), [Collaborative Editing](#44-design-collaborative-editor), [Leaderboard](#52-design-leaderboard).
 
 #### Archetype 7: Large Objects and Long Work
 
@@ -13239,7 +17449,7 @@ Hundreds of design questions exist, but only about eight kinds of difficulty. On
 2. **First moves:** object storage with signed URLs, metadata separate from content, queue plus workers, independent pieces.
 3. **Then watch:** transfer costs, repeated work, orphaned files.
 4. **When it changes:** if the work runs on scarce hardware, scheduling becomes the main topic.
-5. **Study:** [Video](#39-design-video), [File Sync](#40-design-file-sync), [LLM Serving](#48-design-llm-serving).
+5. **Study:** [Video](#39-design-video), [File Sync](#40-design-file-sync), [LLM Serving](#48-design-llm-serving), [Code Judge](#53-design-code-judge).
 
 #### Archetype 8: Search and Proximity
 
@@ -13249,8 +17459,107 @@ Hundreds of design questions exist, but only about eight kinds of difficulty. On
 4. **When it changes:** if positions move constantly, the index belongs in memory.
 5. **Study:** [Typeahead and Search](#38-design-typeahead), [Ride Hailing](#43-design-ride-hailing).
 
+#### A Full Interview, Minute by Minute: Hotel Booking
+
+Read this once, then do the same aloud with another prompt. The words in quotes are the kind of sentence that earns credit.
+
+1. **Minute 0 to 5, requirements.** "Users search hotels by city and dates, book a room, and cancel. I leave out reviews and payments to hotels. May we overbook? No. How large? 1 million rooms, 10 million searches a day, 200,000 bookings a day."
+2. **Minute 5 to 8, numbers.** "Searches: 115 per second, 600 at the peak. Bookings: 2 per second. So this is *not* a scaling problem for writes. The hard part is that no room may be sold twice."
+3. **Minute 8 to 13, API and data.** "`GET /hotels?city&from&to`, `POST /bookings` with an idempotency key. The main table is `inventory(hotel, room_type, date, total, booked)`, one row per night. A booking of three nights touches three rows."
+4. **Minute 13 to 20, simple design.** Draw a load balancer, a stateless service and one PostgreSQL. Trace a search and a booking aloud. "This already satisfies every functional requirement."
+5. **Minute 20 to 30, first deep dive: the invariant.** "`UPDATE inventory SET booked = booked + 1 WHERE ... AND booked < total` for all nights in one transaction. If fewer than three rows change, roll back. I update the nights in date order, so two bookings cannot block each other for ever."
+6. **Minute 30 to 37, second deep dive: search.** "Searching by city and dates does not fit this table. I feed a search index with changes from the database. It may be ten seconds old. That is fine, because the booking checks again. This is the split between browsing and buying."
+7. **Minute 37 to 42, failures.** "If the index is down, I show results from the cache without prices. If the payment times out, the booking stays *pending* with a hold of 15 minutes, and a worker asks the provider again with the same key."
+8. **Minute 42 to 45, close.** "I would alert on the rate of successful bookings compared with last week. At ten times the size, I would shard the inventory by hotel, since no booking touches two hotels."
+
 ```text
-Example 1: Symptom -> first thing to try -> what it costs
+Example 1: What this candidate did right
+
+  said the hard part out loud   "writes are few, the invariant is the problem"
+  used numbers to say NO        2 bookings/s -> no queue, no sharding
+  named each price              the index is 10 s old, and why that is harmless
+  finished                      simple design first, two deep dives, failures, metric
+```
+
+#### What Is Expected at Each Level
+
+1. **Mid-level:** a complete design that works, with the standard blocks in sensible places. Hints are fine.
+2. **Senior:** finds the bottleneck without help, goes deep on two topics, and names the cost of each choice.
+3. **Staff and above:** questions the requirements, chooses what *not* to build, and talks about migration, cost, teams and operation over years.
+4. **What fails at every level:** no numbers, no failure cases, buzzwords without a reason, and ignoring what the interviewer just said.
+
+#### Practice Bank: 40 Prompts and Their Crux
+
+Take one, set a timer to 45 minutes, and compare your deep dive with the crux given here. A prompt marked with a link is solved in this course.
+
+**Read-heavy**
+
+1. **Pastebin:** text in object storage, metadata in a table; expiry, private links, very large pastes.
+2. **Wikipedia:** cache whole pages at the edge and clear exactly the pages that an edit touches.
+3. **Product page of a big shop:** the page combines price, stock and reviews with three different freshness needs.
+4. **Weather API:** few distinct answers and many readers. Choose the grid and the cache time.
+5. **App store downloads:** a new version is requested by everybody in the same hour. CDN preload and staged release.
+
+**Write-heavy**
+
+1. **Smart meters for a country:** 30 million devices, and all of them report at the full hour. Spread them out.
+2. **Central log search:** what to index and what to keep only in cheap storage.
+3. **Metrics and alerting:** [Topic 51](#51-design-monitoring).
+4. **Location history of a fleet:** partition by vehicle and day, thin out old points.
+5. **Web analytics:** late events, unique visitors, one customer with half of the traffic. Compare with [Topic 46](#46-design-ad-aggregation).
+
+**Fan-out**
+
+1. **Photo sharing:** the feed of [Topic 35](#35-design-news-feed) plus the upload path of [Topic 10](#10-blob-storage-and-cdn).
+2. **Live comments under a football stream:** one video, two million viewers. Send samples, not every comment.
+3. **Breaking news push:** 50 million phones in two minutes, and then they all open the app.
+4. **Calendar invitations:** a meeting with 5,000 guests, repeating events, time zones.
+5. **Follow a live score:** SSE through an edge that shares one connection to the origin.
+
+**Contention**
+
+1. **Hotel booking:** the walkthrough above.
+2. **Online auction:** the last ten seconds. One sequencer per auction, the server's clock decides.
+3. **Coupon with 1,000 uses:** split counters, no overselling, one use per person.
+4. **Parking garage network:** holds that expire, sensors that disagree with the database.
+5. **Doctor appointments:** a double-booking rule that a unique constraint can enforce.
+
+**Must not be wrong**
+
+1. **Wallet with transfers between users:** the ledger of [Topic 42](#42-design-payments), and transfers between shards.
+2. **Subscription billing:** a million renewals on the first of the month, failed cards, proration.
+3. **Electronic voting in a company:** secret and countable at the same time.
+4. **Stock exchange:** [Topic 54](#54-design-stock-exchange).
+5. **Prescription service:** audit log, access rules, and what to do while offline.
+
+**Real time**
+
+1. **Multiplayer game server:** state in memory, 30 updates per second, what a player sees while the network is late.
+2. **Shared whiteboard:** an easier relative of [Topic 44](#44-design-collaborative-editor), because objects can be merged one by one.
+3. **Video calls:** media goes through a forwarding server and not through your API. Signalling is the small part.
+4. **Customer support chat:** the routing to a free agent is harder than the chat.
+5. **Leaderboard:** [Topic 52](#52-design-leaderboard).
+
+**Large objects and long work**
+
+1. **Photo processing with ten sizes per image:** queue, idempotent outputs, what to compute only on request.
+2. **Report generator:** `202` with a status link, limits per customer, cancelling.
+3. **Continuous integration service:** strangers' code again ([Topic 53](#53-design-code-judge)), plus caches for dependencies.
+4. **Object storage like S3:** metadata apart from bytes, erasure coding instead of three copies.
+5. **Email service:** large mailboxes, attachments stored once, search for each user, spam.
+
+**Search and proximity**
+
+1. **Restaurants near me:** nothing moves, so a database with a geo index is enough.
+2. **Food delivery:** three parties, [Topic 43](#43-design-ride-hailing) plus the time a kitchen needs.
+3. **Job search:** filters and relevance, and alerts for saved searches (the reversed search problem).
+4. **Similar products:** vectors, updated in batches, with filters for price and stock.
+5. **Maps and routes:** a graph cut into tiles, precomputed shortcuts, live traffic as weights.
+
+#### Symptom, First Move, Cost
+
+```text
+Example 2: Symptom -> first thing to try -> what it costs
 
   reads too slow               cache / index             stale data, slower writes
   database CPU at its limit    replicas, then shards     lag; no cross-shard joins
@@ -13281,9 +17590,9 @@ Example 1: Symptom -> first thing to try -> what it costs
 >
 > Interviewers write down *why* you decided something. Use this sentence pattern: "Because of [number or requirement] I choose [option] over [alternative], and I accept [cost]."
 
-<a id="50-mental-models"></a>
+<a id="56-mental-models"></a>
 
-## 50. Mental Models & Visualisation Guide
+## 56. Mental Models & Visualisation Guide
 
 ### Theory
 
@@ -13424,9 +17733,9 @@ Experts do not keep more boxes in their heads. They pick the *right drawing* for
 >
 > For every picture, write down its invariant in one sentence. If you cannot, you do not understand the design yet.
 
-<a id="51-tips-pitfalls"></a>
+<a id="57-tips-pitfalls"></a>
 
-## 51. Tips, Heuristics & Common Pitfalls
+## 57. Tips, Heuristics & Common Pitfalls
 
 ### Theory
 
@@ -13440,11 +17749,11 @@ Short rules that save time, followed by the mistakes that appear again and again
 #### Rules of Thumb for Numbers
 
 1. **A day has about 100,000 seconds** (86,400). So 1 million per day is about 12 per second.
-2. **Peak = 2 to 5 times the average,** and 10 to 100 times for planned events.
+2. **Peak = 2 to 10 times the average,** and up to 100 times or more for planned events.
 3. **One well-equipped relational database** often handles thousands of writes and tens of thousands of simple reads per second. Do not shard before you are near that.
 4. **One Redis node:** around 100,000 simple operations per second.
 5. **One stateless app server:** hundreds to a few thousand requests per second, depending on the work.
-6. **Network inside a zone:** below 1 ms. Between continents: 100 to 150 ms and more. No software changes that.
+6. **Network inside a zone:** below 1 ms. Between continents: 70 to 250 ms. No software changes that.
 7. **Plan for 60 to 70% utilisation,** and with three zones assume that one is missing.
 8. **Replicas x 3** for storage estimates, plus indexes, plus backups.
 
@@ -13512,9 +17821,9 @@ Example 1: The edge-case checklist for any design
 >
 > When the interviewer asks "are you sure?", they rarely mean "you are wrong". Repeat your assumption, state what would change your mind, and continue.
 
-<a id="52-cheat-sheet"></a>
+<a id="58-cheat-sheet"></a>
 
-## 52. Cheat Sheet, Templates & Where to Go Next
+## 58. Cheat Sheet, Templates & Where to Go Next
 
 ### Theory
 
@@ -13533,7 +17842,7 @@ Latency (order of magnitude)          Availability per year
   same-zone round trip   0.5 ms         99.99%    53 minutes
   cache lookup (Redis)   ~1 ms          99.999%   5 minutes
   indexed DB query       1-10 ms
-  cross-continent RTT    100-150 ms   Series:   multiply  A x B
+  intercontinental RTT   70-250 ms    Series:   multiply  A x B
                                       Parallel: 1 - (1-A)(1-B)
 Size
   UUID 16 B   |  tweet-like row ~300 B  |  photo ~1 MB  |  1 h of HD video ~2-4 GB
@@ -13614,6 +17923,39 @@ def dead(timeout):
 print(call_safely(flaky), "|", call_safely(dead))  # ok | fallback
 ```
 
+```javascript
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Timeout budget + limited retries + full jitter. Pass the same idempotency key every time.
+async function callSafely(fn, { attempts = 3, baseMs = 10, capMs = 2000, timeoutMs = 50, deadlineMs = 500 } = {}) {
+    const start = Date.now();
+    for (let attempt = 0; attempt < attempts; attempt++) {
+        const left = deadlineMs - (Date.now() - start);
+        if (left <= 0) break;
+        try {
+            return await fn(AbortSignal.timeout(Math.min(timeoutMs, left)));
+        } catch (e) {
+            if (e.name !== "TimeoutError") throw e; // a 400 will not get better
+            if (attempt < attempts - 1) await sleep(Math.random() * Math.min(capMs, baseMs * 2 ** attempt));
+        }
+    }
+    return "fallback";
+}
+
+// Stands in for fetch(url, { signal }): answers after `ms`, or stops when the signal fires.
+const slowCall = (ms) => (signal) =>
+    new Promise((resolve, reject) => {
+        const timer = setTimeout(resolve, ms, "ok");
+        signal.addEventListener("abort", () => { clearTimeout(timer); reject(signal.reason); });
+    });
+
+(async () => {
+    let calls = 0;
+    const flaky = (signal) => slowCall(calls++ === 0 ? 200 : 1)(signal);
+    console.log(await callSafely(flaky), "|", await callSafely(slowCall(200)));  // ok | fallback
+})();
+```
+
 #### Template: Cache-Aside With Protection
 
 ```python
@@ -13651,6 +17993,157 @@ read = make_reader(load, clock=lambda: now[0])
 print(read("a"), read("a"), read("zzz"), read("zzz"))  # (1, 'miss') (1, 'hit') (None, 'miss') (None, 'hit')
 now[0], up[0] = 200.0, False
 print(read("a"), read("b"))  # (1, 'stale') (None, 'error')
+```
+
+```javascript
+// Expiring entries, cached misses, one load at a time per key, stale answers if the source is down.
+function makeReader(load, { ttlMs = 60_000, clock = Date.now } = {}) {
+    const cache = new Map(), loading = new Map();
+
+    async function refresh(key) {
+        try {
+            const value = await load(key);
+            cache.set(key, { value, expires: clock() + ttlMs }); // also stores undefined: a cached miss
+            return [value, "miss"];
+        } catch {
+            return cache.has(key) ? [cache.get(key).value, "stale"] : [undefined, "error"];
+        } finally {
+            loading.delete(key);
+        }
+    }
+    return (key) => {
+        const hit = cache.get(key);
+        if (hit && hit.expires > clock()) return Promise.resolve([hit.value, "hit"]);
+        if (!loading.has(key)) loading.set(key, refresh(key));
+        return loading.get(key);
+    };
+}
+
+(async () => {
+    let now = 0, up = true, loads = 0;
+    const read = makeReader(async (key) => {
+        loads++;
+        if (!up) throw new Error("database down");
+        return { a: 1 }[key];
+    }, { clock: () => now });
+
+    await Promise.all([read("a"), read("a"), read("a")]);
+    console.log("3 readers at once, loads:", loads);  // 3 readers at once, loads: 1
+    console.log(await read("a"), await read("zzz"));  // [ 1, 'hit' ] [ undefined, 'miss' ]
+    now = 100_000;
+    up = false;
+    console.log(await read("a"), await read("b"));  // [ 1, 'stale' ] [ undefined, 'error' ]
+})();
+```
+
+#### Names and What They Are For
+
+You never need a product name to pass, but you should know what stands behind the common ones.
+
+1. **Relational:** PostgreSQL, MySQL. *Distributed SQL:* Spanner, CockroachDB, for strong transactions across nodes and regions.
+2. **Key-value and wide-column:** Redis or Valkey (in memory), DynamoDB (managed), Cassandra and ScyllaDB (leaderless, write-heavy).
+3. **Search and vectors:** Elasticsearch, OpenSearch; pgvector for vectors inside PostgreSQL.
+4. **Analytics:** ClickHouse, BigQuery, Snowflake. Never on the path of a user request without a cache.
+5. **Queues:** SQS, RabbitMQ. **Logs:** Kafka, Kinesis, Pulsar.
+6. **Stream processing:** Flink, Kafka Streams. **Change capture:** Debezium.
+7. **Coordination:** etcd, ZooKeeper, Consul, for leases, leader election and configuration.
+8. **Workflows:** Temporal, AWS Step Functions, for sagas with a stored state.
+9. **Edge:** CloudFront, Cloudflare, Fastly. **Proxies:** NGINX, Envoy, HAProxy.
+10. **Watching:** Prometheus and Grafana for metrics, OpenTelemetry for producing traces, Jaeger or Tempo for storing them.
+
+#### Template: Four Tables That Solve Most Reliability Questions
+
+```sql
+-- 1. Idempotency key: the same request twice has one effect.
+CREATE TABLE idempotency_keys (
+    key         TEXT PRIMARY KEY,          -- chosen by the client before the first attempt
+    body_hash   TEXT NOT NULL,             -- same key with another body: refuse with 422
+    response    TEXT,                      -- NULL while the first attempt is still running
+    created_at  INTEGER NOT NULL
+);
+
+-- 2. Outbox: written in the same transaction as the business change.
+CREATE TABLE outbox (
+    id          INTEGER PRIMARY KEY,
+    topic       TEXT NOT NULL,
+    body        TEXT NOT NULL,
+    sent_at     INTEGER                    -- NULL until the relay has published it
+);
+
+-- 3. Inbox: written in the same transaction as the consumer's change.
+CREATE TABLE inbox (
+    consumer    TEXT NOT NULL,
+    event_id    INTEGER NOT NULL,
+    PRIMARY KEY (consumer, event_id)       -- the second delivery fails here
+);
+
+-- 4. Hold: a reservation that ends by itself.
+CREATE TABLE holds (
+    resource_id TEXT PRIMARY KEY,          -- one active hold per seat, room or driver
+    owner       TEXT NOT NULL,
+    expires_at  INTEGER NOT NULL
+);
+-- Take it if it is free or expired. "1 row changed" means that you have it.
+INSERT INTO holds VALUES ('seat-A7', 'ana', 1600)
+ON CONFLICT (resource_id) DO UPDATE SET owner = excluded.owner, expires_at = excluded.expires_at
+WHERE holds.expires_at <= 1000;            -- 1000 stands for the current time
+```
+
+#### Template: Limit the Calls in Flight
+
+```python
+import asyncio
+
+
+async def run_all(jobs, limit):
+    """Runs all jobs, but never more than `limit` at the same time (a bulkhead)."""
+    gate = asyncio.Semaphore(limit)
+    running = peak = 0
+
+    async def guarded(job):
+        nonlocal running, peak
+        async with gate:
+            running += 1
+            peak = max(peak, running)
+            try:
+                return await job()
+            finally:
+                running -= 1
+
+    return await asyncio.gather(*(guarded(j) for j in jobs)), peak
+
+
+async def call(n):
+    await asyncio.sleep(0.01)                # stands for a request to a dependency
+    return n * n
+
+
+results, peak = asyncio.run(run_all([lambda n=n: call(n) for n in range(10)], limit=3))
+print(results, "| most at once:", peak)
+# [0, 1, 4, 9, 16, 25, 36, 49, 64, 81] | most at once: 3
+```
+
+```javascript
+// Runs all jobs, but never more than `limit` at the same time (a bulkhead).
+async function runAll(jobs, limit) {
+    const results = [];
+    let next = 0, running = 0, peak = 0;
+    async function worker() {
+        while (next < jobs.length) {
+            const i = next++;
+            peak = Math.max(peak, ++running);
+            try { results[i] = await jobs[i](); } finally { running--; }
+        }
+    }
+    await Promise.all(Array.from({ length: limit }, worker));
+    return { results, peak };
+}
+
+const call = (n) => new Promise((resolve) => setTimeout(resolve, 10, n * n)); // a request to a dependency
+
+runAll(Array.from({ length: 10 }, (_, n) => () => call(n)), 3).then(({ results, peak }) => {
+    console.log(results.join(" "), "| most at once:", peak);  // 0 1 4 9 16 25 36 49 64 81 | most at once: 3
+});
 ```
 
 #### Terms That Are Easily Confused

@@ -27,7 +27,8 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         const end = text.startsWith("!!");
         const html = esc(end ? text.slice(2).trim() : text)
             .replace(/`([^`]+)`/g, "<code>$1</code>")
-            .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
+            .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")
+            .replace(/(^|[\s(])\*([^*\s<][^*<]*)\*(?=[\s.,;:?!)]|$)/g, "$1<em>$2</em>");
         return end ? `<b>Conclusion.</b> ${html}` : html;
     };
 
@@ -346,9 +347,9 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         "TCP_handshake=200! TLS_handshake=200! HTML=250 API=250 :: Handshakes carry no data, yet they cost `400 ms`.",
         "TCP_handshake=10+ TLS_handshake=10+ HTML=260 API=260 :: End the connection at a Sydney edge, `10 ms` away. The edge keeps warm connections to the origin.",
         "TCP_handshake=10+ TLS_handshake=10+ HTML=260! API=260 :: The HTML is the same for everyone, so why cross the ocean?",
-        "TCP_handshake=10+ TLS_handshake=10+ HTML=60+ API=260 :: Cache it at the edge, with an allowance for checking freshness.",
-        "TCP_handshake=10+ TLS_handshake=10+ HTML=60+ API=260? :: The personal API call still crosses once.",
-        "TCP_handshake=10+ TLS_handshake=10+ HTML=60+ API=260? :: !!Count round trips first. `900 ms` became `340 ms` without touching the server code.",
+        "TCP_handshake=10+ TLS_handshake=10+ HTML=10+ API=260 :: Cache it at the edge, `10 ms` away.",
+        "TCP_handshake=10+ TLS_handshake=10+ HTML=10+ API=260? :: The personal API call still crosses once.",
+        "TCP_handshake=10+ TLS_handshake=10+ HTML=10+ API=260? :: !!Count round trips first. `900 ms` became `290 ms` without touching the server code.",
     ], "in focus|shortened|wasted|still remote", " ms");
 
     flow("hld-stateless", "Can you kill any server?", "u:User_7@0,1 l:Balancer@1,1 a:Server_A@2,0 b:Server_B@2,1 c:Server_C@2,2 s:Session_Store@3.1,1", "u>l l>a l>b l>c a>s b>s c>s", {
@@ -1261,9 +1262,9 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     flow("hld-feed-fanout", "One post, many feeds", "a:Author@0,1 p:Posts_DB@1.3,1 w:Workers@2.6,0 f:Feed_lists@3.9,0 r:Reader@3.9,2", "a>p p>w w>f f>r p>r", {
         pull: ["Pull (on read)", [
             "a* a>p* p* w~ f~ r :: Writing is trivial: store the post once.",
-            "r* p w~ f~ a r=follows_300 :: A reader opens the app. They follow 300 people.",
-            "r* p>r* p! w~ f~ a p=300_lookups r=waiting :: The database fetches recent posts of all 300, then merges and sorts.",
-            "p! r! w~ f~ a p=21M_lookups/s r=slow :: With 70,000 readers per second that is 21 million lookups per second.",
+            "r* p w~ f~ a r=follows_200 :: A reader opens the app. They follow 200 people.",
+            "r* p>r* p! w~ f~ a p=200_lookups r=waiting :: The database fetches recent posts of all 200, then merges and sorts.",
+            "p! r! w~ f~ a p=14M_lookups/s r=slow :: With 70,000 readers per second that is 14 million lookups per second.",
             "a+ p! r? w~ f~ :: !!Cheap to write, expensive to read. Wrong way round when reads are 100 times more frequent.",
         ]],
         push: ["Push (on write)", [
@@ -1713,4 +1714,292 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         "q! w? a d c r q=grows,_age_rises w=too_slow :: **Question 5: what grows under load?** The queue. Watch the age of the oldest message.",
         "a+ c+ d+ r+ q+ w+ :: !!One drawing, five questions: truth, delay, crash, loss, load. Ask them about every design.",
     ], { px: 140 });
+
+    /* ---- widgets for the added sections, questions and case studies ---- */
+
+    seq("hld-live-updates", "One piece of news, five ways to deliver it", "Client|Server", {
+        poll: ["Polling", [
+            "0>1 anything new? :: The client asks every 5 seconds.",
+            "1>0 no :: Most answers are empty, yet each one costs a full request.",
+            "@1 news arrives :: The news is there, but the server has no way to say so.",
+            "0>1 anything new? :: The next question comes up to 5 seconds later.",
+            "1>0 yes: the news :: !!Works everywhere. On average the news waits half an interval.",
+        ]],
+        long: ["Long polling", [
+            "0>1 anything new? :: The client asks once.",
+            "@1 keeps it open :: The server does not answer yet. It waits up to 30 seconds.",
+            "@1 news arrives :: Now there is something to say.",
+            "1>0 the news :: The open request is answered at once.",
+            "0>1 anything new? :: !!The client asks again immediately. Nearly instant, one request per message.",
+        ]],
+        sse: ["Server-sent events", [
+            "0>1 GET /events :: One normal HTTP request.",
+            "1>0 event 41 :: The server keeps the response open and writes to it.",
+            "1>0 event 42 :: More events follow without new requests.",
+            "@0 connection lost :: The phone enters a tunnel.",
+            "0>1 last event was 42 :: The browser reconnects by itself and names the last event.",
+            "1>0 event 43 :: !!One direction, simple, and it recovers alone. Good for feeds and streamed answers.",
+        ]],
+        ws: ["WebSocket", [
+            "0>1 upgrade to WebSocket :: The connection starts as HTTP and is then switched.",
+            "1>0 Ana is typing :: The server may speak at any time.",
+            "0>1 hello! :: The client may as well, on the same connection.",
+            "1>0 delivered :: No new handshake for any of these.",
+            "@1 remembers the client :: !!Both directions, lowest delay. The server is now stateful, so plan for reconnects.",
+        ]],
+        hook: ["Webhook (server to server)", [
+            "@0 registers a URL :: Here the client is a server too, for example a shop.",
+            "@1 payment succeeds :: Something happens at the payment provider.",
+            "1>0 POST /hooks, signed :: The provider calls the shop.",
+            "@0 is down :: No answer.",
+            "1>0 POST again, same id :: It tries again later, with growing pauses.",
+            "0>1 200 OK :: !!Check the signature, answer fast, and ignore an id that you have seen before.",
+        ]],
+    }, { gap: 330 });
+
+    rows("hld-lsm-tree", "An LSM-tree: write now, sort later", {
+        write: ["Writing", [
+            "Memory: | Log: | Disk: file_1:a..z :: A new write arrives: `k = 5`.",
+            "Memory: k=5* | Log: k=5* | Disk: file_1:a..z :: It goes to the log (for safety) and to a sorted table in memory. Nothing was searched on disk.",
+            "Memory: b=2 k=5 m=9* | Log: k=5 b=2 m=9* | Disk: file_1:a..z :: More writes follow. The table in memory stays sorted.",
+            "Memory: | Log: | Disk: file_2:b,k,m* file_1:a..z :: The table is full and is written as one sorted file. That file never changes again.",
+            "Memory: k=7* | Log: k=7* | Disk: file_2:b,k,m file_1:a..z :: An update of `k` is just another write. The old value stays in file 2.",
+            "Memory: k=7+ | Log: k=7+ | Disk: file_2:b,k,m file_1:a..z :: !!Every write is an append. That is why such stores accept so many.",
+        ]],
+        read: ["Reading", [
+            "Memory: k=7 | Files: file_3 file_2:k=5 file_1 :: We want `k`. The newest value wins, so search from new to old.",
+            "Memory: k=7+ | Files: file_3 file_2:k=5 file_1 :: Found in memory. Done.",
+            "Memory: k=7? | Files: file_3 file_2:k=5 file_1:c=1 :: Now we want `c`. It is not in memory.",
+            "Bloom_filters: 3:no+ 2:no+ 1:maybe* | Files: file_3~ file_2~ file_1:c=1* :: A Bloom filter for each file says which files can be skipped.",
+            "Compaction: file_3+file_2+file_1* | Files: one_merged_file+ :: In the background, files are merged and old values are dropped.",
+            "Compaction: done+ | Files: one_merged_file+ :: !!Fewer files make reads fast again. The price is disk and CPU for merging.",
+        ]],
+    });
+
+    seq("hld-write-skew", "Two doctors, one rule: somebody must stay on call", "Ana|Database|Ben", {
+        snapshot: ["Snapshot isolation", [
+            "0>1 count on call -> 2 :: Ana's transaction sees two doctors on call.",
+            "2>1 count on call -> 2 :: Ben's transaction sees the same picture.",
+            "0>1 set Ana off :: Two are on call, so one may leave. Correct from her point of view.",
+            "2>1 set Ben off :: The same reasoning, and a *different* row.",
+            "0>1 COMMIT ok :: No other transaction has changed her row.",
+            "2>1 COMMIT ok :: Nor his.",
+            "@1 on call: 0 :: !!Each one was right, and together they broke the rule. This is write skew.",
+        ]],
+        lock: ["Lock the rows you decided on", [
+            "0>1 SELECT .. FOR UPDATE -> 2 :: Ana reads both rows and locks them.",
+            "2>1 SELECT .. FOR UPDATE :: Ben wants to read the same rows and has to wait.",
+            "0>1 set Ana off, COMMIT :: Ana finishes and releases the locks.",
+            "1>2 now you: 1 on call :: Ben gets the *current* rows.",
+            "@2 only 1 left: stay :: His check now fails, as it should.",
+            "@1 on call: 1 :: !!Lock what your decision depends on, or use the serializable level and retry.",
+        ]],
+    }, { gap: 230 });
+
+    grid("hld-gossip", "News travels by gossip: 'node H is dead'", [
+        "round,A,B,C,D,E,F,G,knows;0,yes*,,,,,,,1 :: Node A notices that H no longer answers. Only A knows.",
+        "round,A,B,C,D,E,F,G,knows;0,yes,,,,,,,1;1,yes,,,yes*,,,,2 :: After a second, A tells one random node: D.",
+        "round,A,B,C,D,E,F,G,knows;0,yes,,,,,,,1;1,yes,,,yes,,,,2;2,yes,yes*,,yes,,yes*,,4 :: Now two nodes know it, and each tells one more.",
+        "round,A,B,C,D,E,F,G,knows;0,yes,,,,,,,1;1,yes,,,yes,,,,2;2,yes,yes,,yes,,yes,,4;3,yes,yes,yes*,yes,yes*,yes,,6 :: Four tell four others. Two of those knew it already; that waste is normal.",
+        "round,A,B,C,D,E,F,G,knows;0,yes,,,,,,,1;1,yes,,,yes,,,,2;2,yes,yes,,yes,,yes,,4;3,yes,yes,yes,yes,yes,yes,,6;4,yes+,yes+,yes+,yes+,yes+,yes+,yes+,7 :: !!The number about doubles each round: 7 nodes need 4 rounds, 1,000 nodes roughly ten. No node ever sends more than one message per round.",
+    ], "just told|knows");
+
+    rows("hld-rollouts", "Version 2 goes live", {
+        rolling: ["Rolling", [
+            "Servers: v1 v1 v1 v1 | Users_on_v2: 0% :: Four servers run version 1.",
+            "Servers: v2* v1 v1 v1 | Users_on_v2: 25% :: Replace one server, wait until it is healthy.",
+            "Servers: v2+ v2* v1 v1 | Users_on_v2: 50% :: Then the next. Both versions serve users at the same time.",
+            "Servers: v2+ v2+ v2+ v2+ | Users_on_v2: 100% :: !!No extra servers. Going back means doing it all again in reverse.",
+        ]],
+        bluegreen: ["Blue-green", [
+            "Blue: v1+ v1+ v1+ v1+ | Green: | Traffic: blue :: Blue serves everybody.",
+            "Blue: v1+ v1+ v1+ v1+ | Green: v2* v2* v2* v2* | Traffic: blue :: Build a complete second environment and test it without users.",
+            "Blue: v1? v1? v1? v1? | Green: v2+ v2+ v2+ v2+ | Traffic: green* :: Switch all traffic at once. Blue waits.",
+            "Blue: v1+ v1+ v1+ v1+ | Green: v2! v2! v2! v2! | Traffic: blue* :: Errors? Switch back within seconds.",
+            "Blue: v1+ v1+ v1+ v1+ | Green: v2! v2! v2! v2! | Traffic: blue+ :: !!Fastest way back, at the price of double hardware. A problem hits everybody at first.",
+        ]],
+        canary: ["Canary", [
+            "v1: 99%+ | v2: 1%* | Errors: v1=0.1% v2=? :: One percent of real users get version 2.",
+            "v1: 99%+ | v2: 1%+ | Errors: v1=0.1% v2=0.1%+ :: Compare both versions at the same moment. No difference.",
+            "v1: 90%+ | v2: 10%* | Errors: v1=0.1% v2=2.4%! :: At ten percent a rare problem appears.",
+            "v1: 100%+ | v2: 0%! | Errors: v1=0.1%+ :: The automatic check moves everybody back.",
+            "v1: 100%+ | v2: fix_and_try_again? :: !!Only one user in ten saw the bug, for a few minutes.",
+        ]],
+        shadow: ["Shadow", [
+            "Request: GET_/price* | v1: answers+ | v2: gets_a_copy* :: Version 2 receives a copy of each request.",
+            "User_sees: 19.99_from_v1+ | v1: 19.99+ | v2: 18.99! :: Its answer is only compared, never shown.",
+            "User_sees: 19.99_from_v1+ | Differences: 1_in_4000! :: You find the bug with real data and without harming a user.",
+            "User_sees: 19.99_from_v1+ | Side_effects_in_v2: switched_off+ :: !!Good for rewrites. The copy must not charge cards or send emails.",
+        ]],
+    });
+
+    bars("q-black-hole", "1,000 requests, one server that fails instantly", {
+        trust: ["Active health check only", [
+            "A=1 B=0 C=0 :: B lost its configuration. Its `/health` still says 200.",
+            "A=1 B=49! C=0 :: B fails in under 1 ms, so it never has open connections. It always looks free.",
+            "A=5 B=245! C=0 :: \"Least connections\" sends nearly every request to B.",
+            "A=20 B=980! C=0 :: After one second: 98% errors, although two of three servers are healthy.",
+            "A=20 B=980! C=0 :: !!A server that fails fast attracts traffic. Watch real answers, not only the health page.",
+        ]],
+        eject: ["With outlier detection", [
+            "A=1 B=5? C=0 :: The balancer also counts errors on real requests.",
+            "A=1 B=5! C=0 :: Five errors in a row: B is taken out for some time.",
+            "A=250+ B=5! C=249+ :: The healthy servers share the rest.",
+            "A=498+ B=5! C=497+ :: After one second: 0.5% errors.",
+            "A=498+ B=5? C=497+ :: !!B is tested again later. Never remove more than a part of the fleet this way.",
+        ]],
+    }, "in focus|healthy|failing|suspected");
+
+    bars("q-autoscale", "Capacity and load, minute by minute (rps)", {
+        react: ["React to the spike", [
+            "Load=500 Capacity=1000+ :: Minute 1: all is calm.",
+            "Load=1500! Capacity=1000 :: Minute 2: traffic triples. 500 requests per second are rejected. The autoscaler orders 15 servers.",
+            "Load=1500! Capacity=1000 :: Minute 3: machines are starting.",
+            "Load=1500! Capacity=1000 :: Minute 5: applications load, caches are cold.",
+            "Load=1500 Capacity=2500+ :: Minute 6: the new servers join. 120,000 requests were lost on the way.",
+            "Load=1500 Capacity=2500+ :: !!Autoscaling follows slow curves. The first minutes of a spike belong to the servers you already have.",
+        ]],
+        ahead: ["Scale before the event", [
+            "Load=500 Capacity=1000+ :: The sale begins in 30 minutes. The date is in the calendar.",
+            "Load=500 Capacity=2500* :: Raise the minimum to 25 servers now.",
+            "Load=1500 Capacity=2500+ :: The spike arrives and finds enough capacity.",
+            "Load=1500 Capacity=2500+ :: !!Cost: a few server-hours. For spikes that nobody can know, keep headroom and use queues.",
+        ]],
+    }, "just changed|enough|too much");
+
+    seq("q-visibility-timeout", "A job of 10 minutes and a timeout of 5", "Queue|Worker 1|Worker 2", {
+        fixed: ["Fixed timeout", [
+            "0>1 job 7 (hidden for 5 min) :: Worker 1 starts at minute 0.",
+            "@1 working ... :: It is healthy and busy.",
+            "@0 5 min: no answer :: The queue only sees silence and assumes a crash.",
+            "0>2 job 7 again :: Worker 2 starts the same job.",
+            "@1 done at minute 10 :: Two workers did the same work.",
+            "1>0 confirm :: !!The timeout must fit the longest job, or the worker must say that it is still alive.",
+        ]],
+        beat: ["With heartbeat", [
+            "0>1 job 7 (hidden for 2 min) :: A short timeout.",
+            "1>0 still busy: +2 min :: Every minute the worker extends it.",
+            "1>0 still busy: +2 min :: As long as it works, nobody else gets the job.",
+            "@1 crashes at minute 4 :: Now the messages stop.",
+            "@0 5 min: hidden time over :: The extension runs out.",
+            "0>2 job 7 again :: !!A living worker keeps its job for hours, a dead one loses it after two minutes.",
+        ]],
+    }, { gap: 230 });
+
+    flow("hld-kv-write", "A write while node C is down", "k:Client@0,1 co:Coordinator@1.3,1 a:Node_A@2.8,0 b:Node_B@2.8,0.9 c:Node_C@2.8,1.8 d:Node_D@2.8,2.7", "k>co co>a co>b co>c co>d d>c:hand_over", [
+        "k* k>co* co* d>c~ co=put_cart:7 :: Any node can be the coordinator. It hashes the key and finds the owners A, B and C.",
+        "co>a* co>b* co>c* a* b* c! d d>c~ c=down :: It writes to all three at once. C does not answer.",
+        "a+ b+ c! co+ co=2_of_3_answered d>c~ k+ k=saved :: `W = 2` is reached. The client gets its answer without waiting for C.",
+        "co>d* d* a+ b+ c! d>c~ d=note:_for_C :: The third copy goes to the next node, D, with a note for whom it is.",
+        "c* a+ b+ d? c=back_again d>c~ :: Ten minutes later C returns. Gossip tells everybody.",
+        "d>c* c+ a+ b+ d+ :: D hands the data over and deletes its note.",
+        "a+ b+ c+ d co+ k+ d>c~ :: !!No write was refused and no copy is missing. For longer outages, replicas compare hash trees.",
+    ], { px: 150, py: 66 });
+
+    rows("q-merkle", "Two replicas, eight keys, one difference", [
+        "Replica_A: root:9f3* | Replica_B: root:c21* :: Compare the top hash first. It differs, so something below differs.",
+        "Replica_A: left:77a+ right:e05! | Replica_B: left:77a+ right:18b! :: Compare its two children. The left half is equal: four keys are done with one comparison.",
+        "Replica_A: k5-k6:b40! k7-k8:3dd+ | Replica_B: k5-k6:f92! k7-k8:3dd+ :: Go down on the right side only.",
+        "Replica_A: k5:cc1+ k6:0ae! | Replica_B: k5:cc1+ k6:71f! :: And once more. Key 6 is the one.",
+        "Send: k6* | Compared: 7_hashes+ :: Copy the newer version of this single key.",
+        "Send: k6+ | 8_keys: 7_hashes | 1M_keys: 41_hashes+ :: !!The effort depends on the number of differences and not on the amount of data.",
+    ], "compared now|equal|different");
+
+    grid("hld-log-replication", "When is a message safe?", [
+        "broker,0,1,2,3,4,confirmed up to;b1 leader,m0,m1,m2,,,2;b2,m0,m1,m2,,,;b3,m0,m1,m2,,, :: All three copies are equal. Everything up to offset 2 is confirmed.",
+        "broker,0,1,2,3,4,confirmed up to;b1 leader,m0,m1,m2,m3*,,2;b2,m0,m1,m2,,,;b3,m0,m1,m2,,, :: The leader appends `m3`. It is not confirmed yet, and consumers cannot see it.",
+        "broker,0,1,2,3,4,confirmed up to;b1 leader,m0,m1,m2,m3,,2;b2,m0,m1,m2,m3*,,;b3,m0,m1,m2,,, :: b2 has copied it. One in-sync copy is still missing.",
+        "broker,0,1,2,3,4,confirmed up to;b1 leader,m0,m1,m2,m3,,3+;b2,m0,m1,m2,m3,,;b3,m0,m1,m2,m3*,, :: b3 as well. Now `m3` is confirmed, and the producer gets its answer.",
+        "broker,0,1,2,3,4,confirmed up to;b1 DEAD,m0?,m1?,m2?,m3?,m4?,;b2 leader,m0,m1,m2,m3+,,3;b3,m0,m1,m2,m3+,, :: The leader dies after appending `m4`. b2 takes over.",
+        "broker,0,1,2,3,4,confirmed up to;b1 DEAD,m0?,m1?,m2?,m3?,m4?,;b2 leader,m0,m1,m2,m3+,,3;b3,m0,m1,m2,m3+,, :: !!`m4` is gone, but nobody was told that it was safe. The producer gets no answer and sends it again.",
+    ], "just copied|safe||lost");
+
+    rows("q-rebalance", "A fourth consumer joins", {
+        modulo: ["Deal again (partition % 4)", [
+            "c1: 0 3 6 9 | c2: 1 4 7 10 | c3: 2 5 8 11 :: Twelve partitions, three consumers.",
+            "c1: 0 3! 6! 9! | c2: 1 4! 7! 10! | c3: 2 5! 8! 11! | c4: :: c4 joins. The new rule is `partition % 4`, and nine partitions change their owner.",
+            "c1: 0 4* 8* | c2: 1 5* 9* | c3: 2 6* 10* | c4: 3* 7* 11* :: Everybody loads new caches at the same moment.",
+            "c1: 0 4 8 | c2: 1 5 9 | c3: 2 6 10 | c4: 3 7 11 :: !!Nine partitions stopped for a while, although only three had to move.",
+        ]],
+        sticky: ["Sticky", [
+            "c1: 0 3 6 9 | c2: 1 4 7 10 | c3: 2 5 8 11 :: The same start.",
+            "c1: 0+ 3+ 6+ 9! | c2: 1+ 4+ 7+ 10! | c3: 2+ 5+ 8+ 11! | c4: :: Take one partition from each. The other nine go on working.",
+            "c1: 0+ 3+ 6+ | c2: 1+ 4+ 7+ | c3: 2+ 5+ 8+ | c4: 9* 10* 11* :: Give the three to c4.",
+            "c1: 0+ 3+ 6+ | c2: 1+ 4+ 7+ | c3: 2+ 5+ 8+ | c4: 9+ 10+ 11+ :: !!The smallest possible disturbance: three moves for a fair share.",
+        ]],
+    }, "loading|keeps working|stopped");
+
+    flow("hld-metrics-pipeline", "From a slow server to a ringing phone", "s:Servers@0,1 c:Collector@1.3,1 t:Time-series_store@2.7,1 d:Dashboard@4.2,0 r:Rule_engine@4.2,1 m:Alert_manager@4.2,2.1 p:Phone@2.7,2.1", "c>s:scrape c>t t>d t>r r>m m>p", [
+        "c>s* s* c* s=500_metrics_each :: Every 10 seconds the collector asks each server for its numbers.",
+        "c>t* t* s c t=16_->_1.5_bytes :: It appends them. Neighbouring values are similar, so they compress about ten times.",
+        "t>d* d* t d=last_hour :: Dashboards read almost only recent data, which is still in memory.",
+        "t>r* r* t r=errors_>_5%? :: The rule engine asks its questions every 30 seconds.",
+        "s! c! c=server_7_silent :: Server 7 no longer answers. With pull, silence itself is a signal.",
+        "r* r>m* m* r=true_for_3_min s! m=groups_40_alerts :: The rule has been true for three minutes. The alert manager joins 40 related alerts into one.",
+        "m>p* p* m+ s! p=1_message :: One message, one person.",
+        "s c+ t+ d+ r+ m+ p+ :: !!Keep this system apart from everything that it watches. It is needed most when the rest is down.",
+    ], { px: 150, py: 72 });
+
+    grid("q-delta-of-delta", "Timestamps shrink to single bits", [
+        "scrape,1,2,3,4,5,6;time 17000000..,00,10,20,31,40,50 :: Six timestamps with 64 bits each: 384 bits.",
+        "scrape,1,2,3,4,5,6;time 17000000..,00,10,20,31,40,50;difference,,10*,10*,11*,9*,10* :: Store only the distance to the one before. Small numbers.",
+        "scrape,1,2,3,4,5,6;time 17000000..,00,10,20,31,40,50;difference,,10,10,11,9,10;its change,,,0*,1*,-2*,1* :: Now store how much the *distance* changed. For regular scrapes this is 0.",
+        "scrape,1,2,3,4,5,6;its change,,,0,1,-2,1;bits,64,14,1+,9,9,9 :: A zero costs 1 bit. A late scrape costs 9.",
+        "scrapes,raw bits,compressed;100,6400,about 200+ :: !!With 100 regular scrapes almost every entry is a single bit. The values are compressed in a similar way.",
+    ], "calculated|tiny");
+
+    rows("hld-leaderboard", "Your rank without counting everybody", {
+        sorted: ["Sorted set", [
+            "Signs: 1 401 801 | Players: 950 720 610 505 390 220 :: The list is always sorted. Some entries carry a sign with their place.",
+            "Signs: 1* 401 801 | Looking_for: 505_points :: Where is the player with 505 points? Start on the upper level.",
+            "Signs: 1 401* 801 | Looking_for: 505_points :: Place 401 has 610 points, more than 505. Jump there, and 400 players are counted with one step.",
+            "Signs: 1 401 801! | Players: 610* 505* 390 :: Place 801 has only 390 points: too far. Go down one level and walk.",
+            "Players: 610 505+ | Rank: 402+ | Steps: ~25_for_25M_players+ :: !!Jumping over blocks of known size turns millions of steps into about 25.",
+        ]],
+        count: ["COUNT(*)", [
+            "Counted: 0 | Players: 950 720 610 505 390 220 :: The database has an index on the points.",
+            "Counted: 1 | Players: 950* 720 610 505 390 220 :: It walks over everybody who is better, one entry after the other.",
+            "Counted: 401? | Players: 950 720 610* 505 390 220 :: There is no sign that says how many came before.",
+            "Counted: 5,000,000! | Players: 950 720 610 505 390 220 :: For an average player among ten million, that is five million entries.",
+            "Counted: 5,000,000! :: !!Correct and slow. And after each match everybody asks at the same time.",
+        ]],
+    }, "looking here|found|too far / too slow");
+
+    rows("q-tie-break", "Equal points: the earlier player wins", [
+        "Ana: 1500_points | Bob: 1500_points :: Both have 1,500 points. A sorted set would now sort them by name.",
+        "Ana: 1500_points at_second_900* | Bob: 1500_points at_second_300* :: Bob got there first, so he should be ahead.",
+        "Ana: 1500 2591100_left* | Bob: 1500 2591700_left* :: Turn the time around: how much of the season was *left*? Earlier means more.",
+        "Ana: 15002591100 | Bob: 15002591700* :: Put both numbers together: points in front, time left behind.",
+        "1st: Bob+ | 2nd: Ana+ | Eve: 1499..._always_below+ :: !!Points always decide first because they are the high digits. Stay below `2^53`.",
+    ], "in focus|settled");
+
+    flow("hld-judge", "One submission, one sealed box", "u:User@0,1 a:API@1.2,1 q:Queue@2.4,1 w:Worker@3.6,1 b:Sandbox@4.9,0.1 t:Tests@4.9,1.9 r:Verdict@2.4,2.3", "u>a a>q q>w w>b t>w w>r r>u", [
+        "u* u>a* a* a=202_+_id :: The API stores the code and answers at once. It never runs it.",
+        "a>q* q* a+ q=contest_first :: The submission waits in a queue. Contests have their own.",
+        "q>w* w* t>w* t w=no_secrets :: A worker takes it and has the tests ready locally.",
+        "w>b* b* w b=fresh,_no_network :: The program runs in a new sandbox with limits on CPU, memory and processes.",
+        "b! w* b=endless_loop :: It never ends. The worker kills it from outside after two seconds.",
+        "b~ w+ w>b~ b=destroyed :: The sandbox is thrown away and never used again.",
+        "w>r* r* r>u* u+ w+ r=time_limit_exceeded b~ w>b~ :: The user gets the verdict.",
+        "u+ a+ q+ w+ r+ b~ w>b~ :: !!If somebody breaks out one day, they find a machine without secrets, network or other users' data.",
+    ], { px: 140, py: 72 });
+
+    flow("hld-matching", "One numbered list of orders, two equal engines", "c:Clients@0,1 k:Risk_check@1.2,1 s:Sequencer@2.4,1 l:Input_log@3.6,1 e:Engine@4.9,0.2 y:Standby@4.9,1.8 o:Events@6,0.2", "c>k k>s s>l l>e l>y e>o y>o", [
+        "c* c>k* k* k=reserve_money y>o~ :: An order arrives. The money for it is put aside first.",
+        "k>s* s* s=number_1042 y>o~ :: The sequencer gives it the next number. From now on its place is fixed.",
+        "s>l* l* l=stored_and_copied y>o~ :: It is written to a replicated log. Now it cannot be lost.",
+        "l>e* e* l>y* y* y>o~ y=same_input :: Both engines read the same list and make the same steps.",
+        "e>o* o* y? y>o~ o=trade_at_101 y=output_ignored :: Only the first engine publishes its events.",
+        "e! y* y>o~ l e=crash :: The engine dies. Its memory is gone, but the log is not.",
+        "y+ y>o* o+ e! l y=takes_over :: The standby has the same order book already and starts to publish.",
+        "c+ k+ s+ l+ y+ o+ e~ l>e~ e>o~ :: !!Same input, same order, same code: same result. That is the entire recovery plan.",
+    ], { px: 128, py: 76 });
+
+    grid("q-order-book", "A buyer wants 100 shares and pays up to 102", [
+        "seller,price,shares;s1 (first),101,50;s2 (second),101,30;s3,102,100;buyer,up to 102,100 :: The cheapest price stands on top. At the same price, the earlier order stands on top.",
+        "seller,price,shares;s1 (first)*,101*,50 -> 0*;s2 (second),101,30;s3,102,100;buyer,up to 102,100 -> 50 :: Best price, oldest order: s1 sells all 50.",
+        "seller,price,shares;s1 (sold)+,101,0;s2 (second)*,101*,30 -> 0*;s3,102,100;buyer,up to 102,50 -> 20 :: Same price, next in the queue: s2 sells 30.",
+        "seller,price,shares;s1 (sold)+,101,0;s2 (sold)+,101,0;s3*,102*,100 -> 80*;buyer,up to 102,20 -> 0 :: The level 101 is empty. The next price, 102, is still within the limit.",
+        "seller,price,shares;s3,102,80;buyer,done+,0+ :: !!100 shares, average price 101.20. Price first, then time: nobody can jump the queue.",
+    ], "trading now|done");
 });
