@@ -125,7 +125,7 @@ projects/techtoday/
     ├── design-patterns/         ← design-patterns-courses.html catalog + course (Basic + Advanced)
     ├── devops/                  ← devops-courses.html catalog + course (Basic + Advanced)
     ├── distributed-communication-patterns/ ← distributed-communication-patterns-courses.html catalog + course (Basic + Advanced)
-    ├── dsa/                     ← dsa-courses.html catalog + all course (76 topics), A2Z course (84 topics), 75 / 150 / 180 courses (extracts of A2Z in the order of those sheets), course (Basic + Advanced), DSA 108 course (dsa-108-course.html; 20 patterns, 108 problems + toolkit; recordings in dsa-108-steps/), data structures course (data-structures-course.html; 17 topics and 213 questions taken from the my all and 108 courses, reuses their diagram and animation files; not on the homepage tile), my and my all courses
+    ├── dsa/                     ← dsa-courses.html catalog + all course (76 topics), A2Z course (84 topics), 75 / 150 / 180 courses (extracts of A2Z in the order of those sheets), course (Basic + Advanced), DSA 108 course (dsa-108-course.html; 20 patterns, 108 problems + toolkit; recordings in dsa-108-steps/), data structures course (data-structures-course.html; implementation of data structures only, no problems that just use them; 19 topics, 95 questions; reuses the diagram and animation files of the my all and 108 courses; not on the homepage tile), my and my all courses
     │   └── recursion/           ← recursion-course.html (Basic + Advanced, 43 topics, 122 questions, 173 animations)
     ├── fde/                     ← fde-courses.html catalog + course (Basic + Advanced)
     ├── git/                     ← git-courses.html catalog + course (Basic + Advanced)
