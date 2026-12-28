@@ -177,7 +177,12 @@ const HCL_BUILTIN = new Set(
     ("var local each type default description sensitive value source version tags name " +
         "file templatefile jsonencode lookup merge concat length toset tolist coalesce try").split(" ")
 );
+const DOCKER_KW = new Set(
+    ("FROM AS RUN COPY ADD CMD ENTRYPOINT WORKDIR ENV ARG USER EXPOSE VOLUME LABEL HEALTHCHECK " +
+        "STOPSIGNAL SHELL ONBUILD").split(" ")
+);
 const LANG_SPEC = {
+    dockerfile: [DOCKER_KW, SH_BUILTIN],
     python: [PY_KW, PY_BUILTIN],
     javascript: [JS_KW, JS_BUILTIN],
     bash: [SH_KW, SH_BUILTIN],
@@ -187,7 +192,7 @@ const LANG_SPEC = {
 };
 
 const buildTokenizer = (lang) => {
-    const hashComment = lang === "python" || lang === "bash" || lang === "yaml" || lang === "hcl";
+    const hashComment = ["python", "bash", "yaml", "hcl", "dockerfile"].includes(lang);
     /* JSON has no comment syntax - "(?!)" is a group that can never match. */
     const comment = lang === "json" ? "(?!)" : hashComment ? "#[^\\n]*" : "\\/\\/[^\\n]*|\\/\\*[\\s\\S]*?\\*\\/";
     const strings =
@@ -286,6 +291,7 @@ document.querySelectorAll("pre").forEach((block) => {
 
 const LANG_LABEL = {
     bash: "Shell",
+    dockerfile: "Dockerfile",
     yaml: "YAML",
     hcl: "Terraform",
     json: "JSON",
@@ -309,7 +315,7 @@ const selectLang = (lang, persist = true) => {
 
 document.querySelectorAll(".code-tabs").forEach((wrap) => {
     const panes = [...wrap.querySelectorAll(".tab-pane")];
-    if (panes.length < 2) return;
+    if (panes.length < 2 && !wrap.dataset.label) return;
 
     const bar = document.createElement("div");
     bar.className = "tab-bar";
@@ -320,6 +326,13 @@ document.querySelectorAll(".code-tabs").forEach((wrap) => {
         label.className = "tab-label";
         label.textContent = wrap.dataset.label;
         bar.append(label);
+    }
+
+    /* A single block shows only its label: one tab would be a button without a choice. */
+    if (panes.length < 2) {
+        bar.removeAttribute("role");
+        wrap.prepend(bar);
+        return;
     }
 
     const buttons = panes.map((pane) => {
@@ -747,10 +760,10 @@ VIZ["feedback-loop"] = {
         });
         f.push({
             stage: panesHTML([
-                { title: "Throughput — how fast", items: [{ text: "Deployment frequency", cls: "is-act" }, { text: "elite: on demand", cls: "is-done" }, { text: "Lead time for change", cls: "is-act" }, { text: "elite: under one hour", cls: "is-done" }] },
-                { title: "Stability — how safe", items: [{ text: "Change failure rate", cls: "is-act" }, { text: "elite: under 15%", cls: "is-done" }, { text: "Time to restore", cls: "is-act" }, { text: "elite: under one hour", cls: "is-done" }] },
+                { title: "Throughput — how much gets through", items: [{ text: "Change lead time", cls: "is-act" }, { text: "Deployment frequency", cls: "is-act" }, { text: "Failed deployment recovery time", cls: "is-act" }] },
+                { title: "Instability — how often it goes wrong", items: [{ text: "Change fail rate", cls: "is-out" }, { text: "Deployment rework rate", cls: "is-out" }] },
             ]),
-            note: "<b>The conclusion worth memorising.</b> These are the four DORA metrics, and the finding that made them famous is that speed and safety are <em>not</em> a trade-off: the teams that deploy most often also break production least often. That is only possible because both come from the same cause — small changes, verified automatically, released reversibly. Every section of this course is one of those three words.",
+            note: "<b>The conclusion worth memorising.</b> These are the five DORA metrics, and the finding that made them famous is that speed and safety are <em>not</em> a trade-off: teams that deliver often tend to be the ones that break production less often. That is only possible because both come from the same cause — small changes, verified automatically, released reversibly. Every section of this course is one of those three words.",
         });
         return f;
     },
@@ -889,7 +902,7 @@ VIZ["build-promote"] = {
             });
             f.push({
                 stage: draw("n-done", [{ label: "build for dev", state: "n-act" }, { label: "build for staging", state: "n-idle" }, { label: "build for prod", state: "n-idle" }], [{ label: "dev", state: "n-done", sub: "sha256:aa11…", arrow: "e-done" }, { label: "staging", state: "n-idle" }, { label: "prod", state: "n-idle" }]),
-                note: "Monday: the dev build runs. <code>pip install</code> resolves a transitive dependency to <code>1.4.2</code>, the base image tag <code>python:3.12-slim</code> points at last week's rebuild. Digest <code>aa11…</code>. Tests pass.",
+                note: "Monday: the dev build runs. <code>pip install</code> resolves a transitive dependency to <code>1.4.2</code>, the base image tag <code>python:3.14-slim</code> points at last week's rebuild. Digest <code>aa11…</code>. Tests pass.",
             });
             f.push({
                 stage: draw("n-done", [{ label: "build for dev", state: "n-done" }, { label: "build for staging", state: "n-act" }, { label: "build for prod", state: "n-idle" }], [{ label: "dev", state: "n-done", sub: "sha256:aa11…", arrow: "e-done" }, { label: "staging", state: "n-done", sub: "sha256:bb22…", arrow: "e-done" }, { label: "prod", state: "n-idle" }]),
@@ -952,14 +965,14 @@ VIZ["image-layers"] = {
     ],
     build(option = "bad") {
         const BAD = [
-            "FROM python:3.12-slim",
+            "FROM python:3.14-slim",
             "WORKDIR /app",
             "COPY . .",
             "RUN pip install -r requirements.txt",
             "CMD [\"python\", \"app.py\"]",
         ];
         const GOOD = [
-            "FROM python:3.12-slim",
+            "FROM python:3.14-slim",
             "WORKDIR /app",
             "COPY requirements.txt .",
             "RUN pip install -r requirements.txt",
@@ -994,7 +1007,7 @@ VIZ["image-layers"] = {
                     { title: "Order layers by rate of change", items: [{ text: "1. base image (monthly)", cls: "is-done" }, { text: "2. system packages (monthly)", cls: "is-done" }, { text: "3. dependency manifest (weekly)", cls: "is-cmp" }, { text: "4. install dependencies (weekly)", cls: "is-cmp" }, { text: "5. application source (hourly)", cls: "is-act" }] },
                     { title: "Also worth doing", items: [{ text: "multi-stage: build fat, ship thin", cls: "is-done" }, { text: ".dockerignore excludes .git, node_modules", cls: "is-done" }, { text: "one RUN for apt-get update && install", cls: "is-done" }, { text: "pin the base image by digest", cls: "is-done" }] },
                 ]),
-                note: "<b>The rule that generalises.</b> A Dockerfile is a cache key expressed as a list. Put what changes least at the top and what changes most at the bottom, because <em>invalidating a layer invalidates everything below it</em>. That one sentence explains almost every Dockerfile optimisation you will ever read.",
+                note: "<b>The conclusion — the rule that generalises.</b> A Dockerfile is a cache key expressed as a list. Put what changes least at the top and what changes most at the bottom, because <em>invalidating a layer invalidates everything below it</em>. That one sentence explains almost every Dockerfile optimisation you will ever read.",
             });
             return f;
         }
@@ -1005,7 +1018,7 @@ VIZ["image-layers"] = {
         });
         f.push({
             stage: panesHTML([
-                { title: "Layers, bottom to top", stack: true, items: [{ text: "CMD python app.py — 0 B", cls: "is-cmp" }, { text: "RUN pip install — 312 MB", cls: "is-cmp" }, { text: "COPY . . — 8 MB", cls: "is-cmp" }, { text: "WORKDIR /app — 0 B", cls: "is-cmp" }, { text: "FROM python:3.12-slim — 130 MB", cls: "is-cmp" }] },
+                { title: "Layers, bottom to top", stack: true, items: [{ text: "CMD python app.py — 0 B", cls: "is-cmp" }, { text: "RUN pip install — 312 MB", cls: "is-cmp" }, { text: "COPY . . — 8 MB", cls: "is-cmp" }, { text: "WORKDIR /app — 0 B", cls: "is-cmp" }, { text: "FROM python:3.14-slim — 130 MB", cls: "is-cmp" }] },
             ]),
             note: "An image is a stack of read-only layers, each one the filesystem diff produced by a single instruction. The container adds a thin writable layer on top at run time. Each layer's cache key is the instruction text plus the digest of everything beneath it.",
         });
@@ -1023,7 +1036,7 @@ VIZ["image-layers"] = {
         });
         f.push({
             stage: codeHTML(BAD, { 0: "is-done", 1: "is-done", 2: "is-out", 3: "is-out", 4: "is-out" }),
-            note: "Four minutes, on every commit, on every CI run, for every developer. Multiply by a team and this single line ordering is one of the largest, cheapest wins available in most pipelines. Switch the picker to see the fix.",
+            note: "<b>The conclusion.</b> Four minutes, on every commit, on every CI run, for every developer. Multiply by a team and this single line ordering is one of the largest, cheapest wins available in most pipelines. Switch the picker to see the fix.",
         });
         return f;
     },
@@ -1134,7 +1147,7 @@ VIZ["k8s-reconcile"] = {
                 { label: "api-7d4-mq2", state: "n-out", sub: "node-2 lost" },
                 { label: "api-7d4-p8v", state: "n-done", sub: "Running, ready" },
             ], "n-act"),
-            note: "<b>A node dies.</b> Nobody paged anybody. The next pass of the loop sees 2 actual against 3 desired — the same comparison as on the very first frame, with a different answer.",
+            note: "<b>A node dies.</b> Nobody paged anybody. After about a minute without a sign of life the node is marked <code>NotReady</code>, and after five more minutes (the default) its Pods are given up. Then the loop sees 2 actual against 3 desired — the same comparison as on the very first frame, with a different answer.",
         });
         f.push({
             stage: draw(3, [
@@ -1228,7 +1241,7 @@ VIZ["k8s-networking"] = {
         });
         f.push({
             stage: draw({ user: "n-done", ing: "n-done", svc: "n-done", p1: "n-done", p2: "n-done", p3: "n-done" }, EP, 3),
-            note: "<b>The conclusion worth memorising.</b> Pod IPs are ephemeral, labels are the contract, and the endpoint list is the only thing standing between a broken Pod and your users. When traffic goes somewhere it should not, check the labels and <code>kubectl get endpoints</code> before you suspect anything more exotic.",
+            note: "<b>The conclusion worth memorising.</b> Pod IPs are ephemeral, labels are the contract, and the endpoint list is the only thing standing between a broken Pod and your users. When traffic goes somewhere it should not, check the labels and <code>kubectl get endpointslices</code> before you suspect anything more exotic.",
         });
         return f;
     },
@@ -1275,12 +1288,12 @@ VIZ["iac-plan"] = {
                     "aws_instance.web[0]: Refreshing state... [id=i-0a1]",
                     "",
                     "  ~ resource \"aws_instance\" \"web\" {",
-                    "      ~ instance_type = \"t3.large\" -> \"t3.small\"  # forces replacement",
+                    "      ~ instance_type = \"t3.large\" -> \"t3.small\"",
                     "    }",
                     "",
                     "Plan: 0 to add, 1 to change, 0 to destroy.",
                 ], { 1: "is-act", 4: "is-out", 7: "is-cmp" }),
-                note: "<b>Plan refreshes first.</b> It reads the live resource, compares it to state, then compares state to code. It has found the drift and intends to undo it — <em>silently reverting the fix that ended your incident</em>, in the middle of a routine deploy of something unrelated.",
+                note: "<b>Plan refreshes first.</b> It reads the live resource, compares it to state, then compares state to code. It has found the drift and intends to undo it — <em>silently reverting the fix that ended your incident</em> (with a stop and start of the machine), in the middle of a routine deploy of something unrelated.",
             });
             f.push({
                 stage: panesHTML([
@@ -1292,7 +1305,7 @@ VIZ["iac-plan"] = {
             f.push({
                 stage: panesHTML([
                     { title: "The state file is dangerous", items: [{ text: "contains secrets in plain text", cls: "is-out" }, { text: "concurrent applies corrupt it", cls: "is-out" }, { text: "losing it orphans every resource", cls: "is-out" }] },
-                    { title: "So it must be", items: [{ text: "remote (S3, GCS, Terraform Cloud)", cls: "is-done" }, { text: "locked (DynamoDB, native locking)", cls: "is-done" }, { text: "versioned and encrypted", cls: "is-done" }, { text: "one state per environment", cls: "is-done" }] },
+                    { title: "So it must be", items: [{ text: "remote (S3, GCS, HCP Terraform)", cls: "is-done" }, { text: "locked (S3: use_lockfile = true)", cls: "is-done" }, { text: "versioned and encrypted", cls: "is-done" }, { text: "one state per environment", cls: "is-done" }] },
                 ]),
                 note: "<b>The conclusion.</b> The state file is the most valuable and least protected artifact in most infrastructure repositories. Never on a laptop, never in Git, always locked — two engineers running <code>apply</code> at once against unlocked state is a genuinely bad afternoon.",
             });
@@ -1301,7 +1314,7 @@ VIZ["iac-plan"] = {
 
         f.push({
             stage: three(
-                [{ text: "resource aws_s3_bucket reports", cls: "is-act" }, { text: "versioning = enabled", cls: "is-act" }],
+                [{ text: "aws_s3_bucket reports", cls: "is-act" }, { text: "aws_s3_bucket_versioning reports", cls: "is-act" }],
                 [],
                 []
             ),
@@ -1313,20 +1326,22 @@ VIZ["iac-plan"] = {
                 "",
                 "  + resource \"aws_s3_bucket\" \"reports\" {",
                 "      + bucket = \"acme-reports\"",
-                "      + versioning { enabled = true }",
+                "    }",
+                "  + resource \"aws_s3_bucket_versioning\" \"reports\" {",
+                "      + versioning_configuration { status = \"Enabled\" }",
                 "    }",
                 "",
-                "Plan: 1 to add, 0 to change, 0 to destroy.",
-            ], { 0: "is-act", 7: "is-done" }),
+                "Plan: 2 to add, 0 to change, 0 to destroy.",
+            ], { 0: "is-act", 9: "is-done" }),
             note: "<b>Plan</b> is a dry run, and it is the single most valuable habit in infrastructure work: a reviewable diff of what is about to happen to production, produced before anything happens. Read the last line first — <code>0 to destroy</code> is the number that ruins weekends.",
         });
         f.push({
             stage: three(
-                [{ text: "resource aws_s3_bucket reports", cls: "is-done" }, { text: "versioning = enabled", cls: "is-done" }],
+                [{ text: "aws_s3_bucket reports", cls: "is-done" }, { text: "aws_s3_bucket_versioning reports", cls: "is-done" }],
                 [{ text: "aws_s3_bucket.reports", cls: "is-act" }, { text: "id = acme-reports", cls: "is-act" }],
                 [{ text: "s3://acme-reports", cls: "is-done" }, { text: "versioning: enabled", cls: "is-done" }]
             ),
-            note: "<b>Apply.</b> The resource is created and — critically — recorded in <b>state</b>. State is the map from your symbolic name <code>aws_s3_bucket.reports</code> to the real-world id. Without it, the tool cannot tell \"create a new bucket\" from \"this bucket is already mine\".",
+            note: "<b>Apply.</b> The resources are created and — critically — recorded in <b>state</b>. State is the map from your symbolic name <code>aws_s3_bucket.reports</code> to the real-world id. Without it, the tool cannot tell \"create a new bucket\" from \"this bucket is already mine\".",
         });
         f.push({
             stage: codeHTML([
@@ -1488,7 +1503,7 @@ VIZ["deploy-strategies"] = {
             f.push({ stage: fleet(["v1", "v1", "v1", "v1"], { 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-done" }) + traffic(100, 0, "0.2%"), note: "Four instances of v1, serving all traffic. The starting point for every strategy on this page." });
             f.push({ stage: fleet(["—", "—", "—", "—"], { 0: "is-out", 1: "is-out", 2: "is-out", 3: "is-out" }) + traffic(0, 0, "100%"), note: "<b>Recreate:</b> stop everything first. The site is down. This is not a strawman — it is what a plain <code>docker compose up</code> or an in-place package upgrade does by default." });
             f.push({ stage: fleet(["v2", "v2", "v2", "v2"], { 0: "is-active", 1: "is-active", 2: "is-active", 3: "is-active" }) + traffic(0, 100, "—"), note: "v2 starts. Depending on your boot time, the outage lasted between twenty seconds and five minutes, and the whole user base experienced it." });
-            f.push({ stage: fleet(["v2", "v2", "v2", "v2"], { 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-done" }) + traffic(0, 100, "0.2%"), note: "<b>When it is nonetheless the right answer:</b> a schema change the two versions cannot share, a licensing constraint on concurrent instances, a batch worker where a maintenance window is free. Simplicity has real value — just choose it deliberately rather than by default." });
+            f.push({ stage: fleet(["v2", "v2", "v2", "v2"], { 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-done" }) + traffic(0, 100, "0.2%"), note: "<b>The conclusion.</b> Recreate is the only strategy with planned downtime. It is still the right answer for a schema change the two versions cannot share, a licensing constraint on concurrent instances, a batch worker where a maintenance window is free. Simplicity has real value — just choose it deliberately rather than by default." });
             return f;
         }
 
@@ -1559,10 +1574,10 @@ VIZ["gitops"] = {
                 return svgHTML(W, H, s);
             };
             f.push({ stage: draw("n-done", "n-done", "n-done", { apply: "e-done" }), note: "<b>GitOps inverts the direction.</b> An agent lives <em>inside</em> the cluster and continuously compares the manifests in Git with what is running. Nothing outside ever pushes." });
-            f.push({ stage: draw("n-done", "n-act", "n-done", { pull: "e-act", apply: "e-done" }), note: "Every thirty seconds it pulls the repository and diffs. Git is not a trigger here — it is the <b>desired state</b>, in exactly the sense of the reconciliation loop you saw earlier, just with the source of truth outside the cluster." });
+            f.push({ stage: draw("n-done", "n-act", "n-done", { pull: "e-act", apply: "e-done" }), note: "Every few minutes (Argo CD: two to three), or at once when a webhook calls it, the agent pulls the repository and compares. Git is not a trigger here — it is the <b>desired state</b>, in exactly the sense of the reconciliation loop you saw earlier, just with the source of truth outside the cluster." });
             f.push({ stage: draw("n-act", "n-idle", "n-done", { ci: "e-act" }), note: "A release now looks like this: CI builds the image and opens a pull request that changes one line — <code>image: api:v1.9.0</code>. <b>The deploy is a commit</b>, reviewed and merged like any other change." });
             f.push({ stage: draw("n-done", "n-act", "n-act", { pull: "e-act", apply: "e-act" }), note: "The agent notices the new commit and applies it. You did not give CI credentials to the cluster; the cluster reached out. That single reversal is why GitOps is a security story as much as a delivery one." });
-            f.push({ stage: draw("n-done", "n-act", "n-out", { pull: "e-act", apply: "e-act" }, "someone ran kubectl scale --replicas=10"), note: "<b>Drift correction.</b> An engineer scales a Deployment by hand during an incident. Within a minute the agent sees actual ≠ Git and reverts it. Useful, and occasionally infuriating — which is the point: the only durable way to change the cluster is to change the repository." });
+            f.push({ stage: draw("n-done", "n-act", "n-out", { pull: "e-act", apply: "e-act" }, "someone ran kubectl scale --replicas=10"), note: "<b>Drift correction.</b> An engineer scales a Deployment by hand during an incident. Within seconds the agent sees actual ≠ Git and, with self-healing switched on, reverts it. Useful, and occasionally infuriating — which is the point: the only durable way to change the cluster is to change the repository." });
             f.push({ stage: draw("n-done", "n-done", "n-done", { pull: "e-done", apply: "e-done" }, "rollback = git revert"), note: "<b>Rollback is <code>git revert</code>.</b> The previous manifest is right there in history, the agent converges to it, and the audit trail of who changed production and when is the same log you already use for code." });
             f.push({
                 stage: panesHTML([
@@ -1592,7 +1607,7 @@ VIZ["gitops"] = {
             stage: panesHTML([
                 { title: "Push model", items: [{ text: "simple, few moving parts", cls: "is-done" }, { text: "any tool can deploy", cls: "is-done" }, { text: "cluster creds in CI", cls: "is-out" }, { text: "drift undetected", cls: "is-out" }, { text: "history = CI logs", cls: "is-out" }] },
             ]),
-            note: "<b>The trade-off.</b> Push is simpler and perfectly reasonable for a small number of environments. It becomes uncomfortable at scale for two reasons: the credential blast radius grows with every repository that can deploy, and nothing in the system can answer \"is the cluster still what we said it should be?\". Switch the picker for the alternative.",
+            note: "<b>The conclusion.</b> Push is simpler and perfectly reasonable for a small number of environments. It becomes uncomfortable at scale for two reasons: the credential blast radius grows with every repository that can deploy, and nothing in the system can answer \"is the cluster still what we said it should be?\". Switch the picker for the alternative.",
         });
         return f;
     },
@@ -1654,7 +1669,7 @@ VIZ["secrets-flow"] = {
 
         f.push({
             stage: codeHTML([
-                "FROM python:3.12-slim",
+                "FROM python:3.14-slim",
                 "ENV DB_PASSWORD=hunter2-prod",
                 "COPY . .",
                 "CMD [\"python\", \"app.py\"]",
@@ -1663,14 +1678,14 @@ VIZ["secrets-flow"] = {
         });
         f.push({
             stage: panesHTML([
-                { title: "Image layers", stack: true, items: [{ text: "CMD python app.py", cls: "is-cmp" }, { text: "COPY . .", cls: "is-cmp" }, { text: "ENV DB_PASSWORD=hunter2-prod", cls: "is-out" }, { text: "FROM python:3.12-slim", cls: "is-cmp" }] },
-                { title: "Who can read it", items: [{ text: "anyone with registry pull access", cls: "is-out" }, { text: "docker history — no pull needed", cls: "is-out" }, { text: "every CI job that builds it", cls: "is-out" }, { text: "every cached layer on every node", cls: "is-out" }] },
+                { title: "Image layers", stack: true, items: [{ text: "CMD python app.py", cls: "is-cmp" }, { text: "COPY . .", cls: "is-cmp" }, { text: "ENV DB_PASSWORD=hunter2-prod", cls: "is-out" }, { text: "FROM python:3.14-slim", cls: "is-cmp" }] },
+                { title: "Who can read it", items: [{ text: "anyone with registry pull access", cls: "is-out" }, { text: "anyone who can read the image config", cls: "is-out" }, { text: "every CI job that builds it", cls: "is-out" }, { text: "every cached layer on every node", cls: "is-out" }] },
             ]),
             note: "<b>Layers are not private.</b> <code>docker history</code> prints build instructions, and a pull gets the raw filesystem. \"It is in a private registry\" is a statement about one perimeter, not about the secret.",
         });
         f.push({
             stage: codeHTML([
-                "FROM python:3.12-slim",
+                "FROM python:3.14-slim",
                 "COPY secrets.env /tmp/secrets.env",
                 "RUN ./configure.sh && rm /tmp/secrets.env   # \"deleted\"",
                 "COPY . .",
@@ -1681,7 +1696,7 @@ VIZ["secrets-flow"] = {
             stage: panesHTML([
                 { title: "Consequences", items: [{ text: "rotation = rebuild + redeploy all", cls: "is-out" }, { text: "one image cannot serve two envs", cls: "is-out" }, { text: "no audit of who read it", cls: "is-out" }, { text: "leak is permanent in the registry", cls: "is-out" }] },
             ]),
-            note: "Beyond the exposure, this breaks the promotion model: if the image contains production credentials, the image you tested in staging is not the image you ship. <b>Secrets in the artifact and build-once-promote-everywhere are mutually exclusive.</b> Switch the picker for the alternative.",
+            note: "<b>The conclusion.</b> Beyond the exposure, this breaks the promotion model: if the image contains production credentials, the image you tested in staging is not the image you ship. <b>Secrets in the artifact and build-once-promote-everywhere are mutually exclusive.</b> Switch the picker for the alternative.",
         });
         return f;
     },
@@ -1757,19 +1772,23 @@ VIZ["db-migration"] = {
         if (option === "expand") {
             f.push({
                 stage: world([{ text: "email", cls: "is-done" }], [{ text: "reads email", cls: "is-done" }], [], "none"),
-                note: "Same goal — rename <code>email</code> to <code>contact_email</code> — done in four deploys instead of one. It looks like more work because it is more work; it is also the only version that never has a broken minute.",
+                note: "Same goal — rename <code>email</code> to <code>contact_email</code> — done in several small steps instead of one. It looks like more work because it is more work; it is also the only version that never has a broken minute.",
             });
             f.push({
                 stage: world([{ text: "email", cls: "is-done" }, { text: "contact_email (new, nullable)", cls: "is-act" }], [{ text: "reads email", cls: "is-done" }], [], "none"),
                 note: "<b>Expand.</b> Add the new column, nullable, with no other change. Old code does not know it exists, so this migration is safe to run at any time and safe to leave in place. <em>Additive changes are always deployable.</em>",
             });
             f.push({
-                stage: world([{ text: "email", cls: "is-done" }, { text: "contact_email", cls: "is-done" }], [{ text: "reads email", cls: "is-cmp" }], [{ text: "writes both, reads new", cls: "is-act" }], "none"),
-                note: "<b>Deploy code that writes both columns</b> and prefers the new one for reads. During the rolling update, v1 and v2 pods run side by side — and both work, because every row either version needs is present.",
+                stage: world([{ text: "email (the truth)", cls: "is-done" }, { text: "contact_email", cls: "is-act" }], [{ text: "reads and writes email", cls: "is-cmp" }], [{ text: "writes both, still reads email", cls: "is-act" }], "none"),
+                note: "<b>Deploy code that writes both columns but still reads the old one.</b> During the rolling update, v1 and v2 pods run side by side. A v1 pod changes only <code>email</code>, so for now only that column is always right. Reading the new column already here would show outdated values.",
             });
             f.push({
-                stage: world([{ text: "email", cls: "is-cmp" }, { text: "contact_email (backfilled)", cls: "is-done" }], [], [{ text: "writes both, reads new", cls: "is-done" }], "none"),
-                note: "<b>Backfill</b> the historical rows in batches, in the background, at a rate the database can absorb. Not one <code>UPDATE</code> over ten million rows — that locks the table and produces the outage you were avoiding.",
+                stage: world([{ text: "email (the truth)", cls: "is-done" }, { text: "contact_email (backfilled)", cls: "is-act" }], [], [{ text: "writes both, still reads email", cls: "is-done" }], "none"),
+                note: "<b>Backfill.</b> All v1 pods are gone. Now copy the historical rows in batches, in the background, at a rate the database can absorb. Not one <code>UPDATE</code> over ten million rows — it would keep every row locked until the end and produce the outage you were avoiding. Then compare both columns.",
+            });
+            f.push({
+                stage: world([{ text: "email (still written)", cls: "is-cmp" }, { text: "contact_email", cls: "is-done" }], [], [{ text: "writes both, reads contact_email", cls: "is-done" }], "none"),
+                note: "<b>Switch the reads.</b> A new deploy reads <code>contact_email</code> and still writes both. If anything looks wrong, roll the code back: <code>email</code> is up to date, so nothing is lost.",
             });
             f.push({
                 stage: world([{ text: "contact_email", cls: "is-done" }], [], [{ text: "reads and writes new only", cls: "is-done" }], "none"),
@@ -1780,7 +1799,7 @@ VIZ["db-migration"] = {
                     { title: "The invariant", items: [{ text: "each deploy is compatible", cls: "is-done" }, { text: "with the schema before it", cls: "is-done" }, { text: "and the schema after it", cls: "is-done" }] },
                     { title: "Which means", items: [{ text: "rolling updates are safe", cls: "is-done" }, { text: "code rollback is safe", cls: "is-done" }, { text: "migrations run independently", cls: "is-done" }] },
                 ]),
-                note: "<b>The conclusion worth memorising.</b> Expand-and-contract is the general answer to every destructive schema change: adding a column, splitting a table, changing a type, moving a field into a new service. The rule underneath it is short — <em>never deploy a change that requires two things to happen at the same instant</em> — and it is what makes zero-downtime deployment possible at all.",
+                note: "<b>The conclusion worth memorising.</b> Expand-and-contract is the general answer to every destructive schema change: renaming a column, splitting a table, changing a type, moving a field into a new service. The rule underneath it is short — <em>never deploy a change that requires two things to happen at the same instant</em> — and it is what makes zero-downtime deployment possible at all.",
             });
             return f;
         }
@@ -1809,7 +1828,7 @@ VIZ["db-migration"] = {
             stage: panesHTML([
                 { title: "Why it failed", items: [{ text: "code and schema coupled in one step", cls: "is-out" }, { text: "rolling update ⇒ both versions live", cls: "is-out" }, { text: "the destructive step came first", cls: "is-out" }, { text: "rollback did not restore the schema", cls: "is-out" }] },
             ]),
-            note: "<b>The lesson.</b> Any deploy that requires the code and the database to change at the same instant will break, because in a modern deployment the two versions of your code <em>always</em> overlap. Switch the picker for the pattern that fixes it.",
+            note: "<b>The conclusion.</b> Any deploy that requires the code and the database to change at the same instant will break, because in a modern deployment the two versions of your code <em>always</em> overlap. Switch the picker for the pattern that fixes it.",
         });
         return f;
     },
@@ -2071,11 +2090,11 @@ VIZ["autoscaling"] = {
         });
         f.push({
             stage: shot([98, 98, 97, 98, 98], ["is-out", "is-out", "is-out"], { 0: "is-out", 1: "is-out", 2: "is-out", 3: "is-out", 4: "is-out" }, panesHTML([{ title: "The lag nobody budgets for", items: [{ text: "metric scrape: 15 s", cls: "is-cmp" }, { text: "HPA evaluation: 15 s", cls: "is-cmp" }, { text: "scheduling + image pull: 20 s", cls: "is-cmp" }, { text: "app start + warm-up: 45 s", cls: "is-out" }, { text: "readiness gate: 10 s", cls: "is-cmp" }] }])),
-            note: "<b>Here is the part that surprises people.</b> Between \"the metric crossed the line\" and \"a Pod is serving traffic\" there is a minute and a half of unavoidable delay. Autoscaling is a control loop with dead time, and no amount of tuning removes it.",
+            note: "<b>Here is the part that surprises people.</b> Between \"the metric crossed the line\" and \"a Pod is serving traffic\" there are 105 seconds in this example that no setting removes completely. Autoscaling is a control loop with dead time: you can shorten it, not avoid it.",
         });
         f.push({
             stage: shot([98, 96, 80, 62, 55], ["is-done", "is-done", "is-done", "is-active", "is-active", "is-active"], { 0: "is-out", 1: "is-out", 2: "is-cmp", 3: "is-aux", 4: "is-aux" }),
-            note: "Three more Pods become ready and load per Pod falls back under target. The spike was absorbed — roughly ninety seconds after it started, which is fine for a gradual ramp and useless for a flash sale.",
+            note: "Three more Pods become ready and load per Pod falls back under target. The spike was absorbed — almost two minutes after it started, which is fine for a gradual ramp and useless for a flash sale.",
         });
         f.push({
             stage: shot([25, 24, 26, 25, 24], ["is-done", "is-done", "is-done", "is-dim", "is-dim", "is-dim"], { 0: "is-aux", 1: "is-aux", 2: "is-aux", 3: "is-aux", 4: "is-aux" }),
@@ -2197,7 +2216,7 @@ VIZ["container-lifecycle"] = {
         });
         f.push({
             stage: panesHTML([
-                { title: "Image layers — shared, read-only", stack: true, items: [{ text: "COPY . .", cls: "is-done" }, { text: "RUN pip install", cls: "is-done" }, { text: "FROM python:3.12-slim", cls: "is-done" }] },
+                { title: "Image layers — shared, read-only", stack: true, items: [{ text: "COPY . .", cls: "is-done" }, { text: "RUN pip install", cls: "is-done" }, { text: "FROM python:3.14-slim", cls: "is-done" }] },
                 { title: "Writable layer — this container only", items: [{ text: "/app/uploads/photo.png", cls: "is-act" }, { text: "/tmp/session-cache", cls: "is-act" }, { text: "/var/log/app.log", cls: "is-act" }] },
             ]),
             note: "Every write goes to the writable layer using <b>copy-on-write</b>: editing a file from an image layer copies it up first. This is why the image is never modified and why two containers from one image cannot see each other's changes.",
@@ -2209,7 +2228,7 @@ VIZ["container-lifecycle"] = {
         f.push({
             stage: panesHTML([
                 { title: "After docker rm", items: [{ text: "/app/uploads/photo.png", cls: "is-out" }, { text: "/tmp/session-cache", cls: "is-out" }, { text: "/var/log/app.log", cls: "is-out" }] },
-                { title: "In a named volume", items: [{ text: "/var/lib/postgresql/data", cls: "is-done" }] },
+                { title: "In a named volume", items: [{ text: "/var/lib/postgresql", cls: "is-done" }] },
             ]),
             note: "<b>And here is the lesson.</b> Removing the container destroys the writable layer and everything in it. Anything you intend to keep must be in a <b>volume</b>, which lives outside the container's lifecycle entirely.",
         });
@@ -2234,7 +2253,7 @@ VIZ["multi-stage"] = {
         const f = [];
         f.push({
             stage: codeHTML([
-                "FROM node:20",
+                "FROM node:26",
                 "WORKDIR /app",
                 "COPY package*.json ./",
                 "RUN npm ci                 # includes devDependencies",
@@ -2246,20 +2265,20 @@ VIZ["multi-stage"] = {
         });
         f.push({
             stage: panesHTML([
-                { title: "What is in the 1.1 GB image", items: [{ text: "node:20 base — 380 MB", cls: "is-cmp" }, { text: "devDependencies — 410 MB", cls: "is-out" }, { text: "TypeScript compiler — 65 MB", cls: "is-out" }, { text: "source + tests — 40 MB", cls: "is-out" }, { text: "npm cache — 180 MB", cls: "is-out" }, { text: "your dist/ — 3 MB", cls: "is-done" }] },
+                { title: "What is in the 1.85 GB image", items: [{ text: "node:26 base: Debian, gcc, git, Python — 1.8 GB", cls: "is-out" }, { text: "devDependencies + npm cache — 37 MB", cls: "is-out" }, { text: "source + tests — under 1 MB", cls: "is-out" }, { text: "production dependencies — 5 MB", cls: "is-done" }, { text: "your dist/ — 0.1 MB", cls: "is-done" }] },
             ]),
-            note: "Three megabytes of application inside 1.1 gigabytes of image. Everything marked in red runs in production and is never used there &mdash; it is slow to pull, and every package in it is a line in your vulnerability report.",
+            note: "About five megabytes that the application needs, inside 1.85 gigabytes of image (measured for a small Express service). Everything marked in red runs in production and is never used there &mdash; it is slow to pull, and every package in it is a line in your vulnerability report.",
         });
         f.push({
             stage: codeHTML([
-                "FROM node:20 AS build",
+                "FROM node:26 AS build",
                 "WORKDIR /app",
                 "COPY package*.json ./",
                 "RUN npm ci",
                 "COPY . .",
                 "RUN npm run build",
                 "",
-                "FROM node:20-slim AS runtime",
+                "FROM node:26-alpine AS runtime",
                 "WORKDIR /app",
                 "COPY package*.json ./",
                 "RUN npm ci --omit=dev",
@@ -2271,17 +2290,17 @@ VIZ["multi-stage"] = {
         });
         f.push({
             stage: panesHTML([
-                { title: "Stage: build — discarded", items: [{ text: "node:20 — 380 MB", cls: "is-out" }, { text: "devDependencies", cls: "is-out" }, { text: "TypeScript, source, tests", cls: "is-out" }, { text: "npm cache", cls: "is-out" }] },
-                { title: "Stage: runtime — shipped, 190 MB", items: [{ text: "node:20-slim — 120 MB", cls: "is-done" }, { text: "prod dependencies — 67 MB", cls: "is-done" }, { text: "dist/ — 3 MB", cls: "is-done" }] },
+                { title: "Stage: build — discarded", items: [{ text: "node:26 — 1.8 GB", cls: "is-out" }, { text: "devDependencies", cls: "is-out" }, { text: "TypeScript, source, tests", cls: "is-out" }, { text: "npm cache", cls: "is-out" }] },
+                { title: "Stage: runtime — shipped, 258 MB", items: [{ text: "node:26-alpine — 253 MB", cls: "is-done" }, { text: "production dependencies — 5 MB", cls: "is-done" }, { text: "dist/ — 0.1 MB", cls: "is-done" }] },
             ]),
-            note: "1.1 GB becomes 190 MB. That is faster pulls on every deploy and every autoscaling event, and a far smaller surface for a scanner to complain about.",
+            note: "1.85 GB becomes 258 MB. That is faster pulls on every deploy and every autoscaling event, and a far smaller surface for a scanner to complain about.",
         });
         f.push({
             stage: panesHTML([
-                { title: "The security half, often missed", items: [{ text: "no compiler in production", cls: "is-done" }, { text: "no npm, no package manager", cls: "is-done" }, { text: "no source, no .git", cls: "is-done" }, { text: "build secrets left behind", cls: "is-done" }] },
-                { title: "Base images, smallest last", items: [{ text: "node:20 — 380 MB", cls: "is-cmp" }, { text: "node:20-slim — 120 MB", cls: "is-act" }, { text: "distroless — 20 MB, no shell", cls: "is-done" }] },
+                { title: "The security half, often missed", items: [{ text: "no compiler in production", cls: "is-done" }, { text: "no npm, no package manager", cls: "is-done" }, { text: "no source, no .git", cls: "is-done" }, { text: "build-time files stay in the build stage", cls: "is-done" }] },
+                { title: "Runtime bases, size on disk", items: [{ text: "node:26 — 1.8 GB", cls: "is-out" }, { text: "node:26-slim — 360 MB", cls: "is-cmp" }, { text: "node:26-alpine — 253 MB", cls: "is-act" }, { text: "distroless Node — 248 MB, no shell", cls: "is-done" }] },
             ]),
-            note: "<b>The conclusion worth memorising.</b> Multi-stage is not only an optimisation &mdash; it is the cleanest way to guarantee that build-time material never reaches production. Note the trade at the bottom: distroless is the smallest and safest, and it has no shell, so <code>docker exec &hellip; sh</code> stops working. Keep a debug variant for when you need a prompt.",
+            note: "<b>The conclusion worth memorising.</b> Multi-stage is not only an optimisation &mdash; it is the cleanest way to guarantee that build-time material never reaches production. Note the trade at the bottom: distroless has the fewest foreign packages, and it has no shell, so <code>docker exec &hellip; sh</code> stops working. In Kubernetes, <code>kubectl debug</code> gives you a shell next to it.",
         });
         return f;
     },
@@ -2384,10 +2403,10 @@ VIZ["volumes"] = {
         if (option === "named") {
             f.push({
                 stage: panesHTML([
-                    { title: "Container  /var/lib/postgresql/data", items: [{ text: "base/", cls: "is-act" }, { text: "pg_wal/", cls: "is-act" }] },
+                    { title: "Container  /var/lib/postgresql", items: [{ text: "base/", cls: "is-act" }, { text: "pg_wal/", cls: "is-act" }] },
                     { title: "Volume  pgdata (managed by Docker)", items: [{ text: "base/", cls: "is-done" }, { text: "pg_wal/", cls: "is-done" }] },
                 ]),
-                note: "<code>-v pgdata:/var/lib/postgresql/data</code> mounts a volume that Docker manages. The path inside the container is normal; the bytes live outside the container's lifecycle.",
+                note: "<code>-v pgdata:/var/lib/postgresql</code> mounts a volume that Docker manages. The path inside the container is normal; the bytes live outside the container's lifecycle.",
             });
             f.push({
                 stage: panesHTML([
@@ -2413,9 +2432,9 @@ VIZ["volumes"] = {
         }
         f.push({
             stage: panesHTML([
-                { title: "Container writable layer", items: [{ text: "/var/lib/postgresql/data", cls: "is-act" }, { text: "10 000 rows", cls: "is-act" }] },
+                { title: "Container writable layer", items: [{ text: "/app/data/shop.db", cls: "is-act" }, { text: "10 000 rows", cls: "is-act" }] },
             ]),
-            note: "No volume. The database writes into the container's own writable layer, and everything works perfectly &mdash; for as long as this exact container exists.",
+            note: "No volume. An app with a SQLite file writes into the container's own writable layer, and everything works perfectly &mdash; for as long as this exact container exists.",
         });
         f.push({
             stage: panesHTML([
@@ -2428,7 +2447,7 @@ VIZ["volumes"] = {
             stage: panesHTML([
                 { title: "Symptoms you will recognise", items: [{ text: "\"my local data keeps disappearing\"", cls: "is-out" }, { text: "\"it works until I rebuild\"", cls: "is-out" }, { text: "\"the migration re-runs every time\"", cls: "is-out" }] },
             ]),
-            note: "<b>The diagnosis.</b> All three are the same cause: state in the writable layer. Switch the picker to see the fix &mdash; and note that this is not only a local inconvenience, it is exactly what happens to a production container on every deploy.",
+            note: "<b>The conclusion.</b> All three have the same cause: state in the writable layer. Switch the picker to see the fix &mdash; and note that this is not only a local inconvenience, it is exactly what happens to a production container on every deploy.",
         });
         return f;
     },
@@ -2447,7 +2466,7 @@ VIZ["compose-up"] = {
         const W = 700;
         const H = 210;
         const draw = (db, api, arrow, caption) => {
-            let s = boxHTML(60, 70, 200, 50, "db  postgres:16", db.state, db.sub);
+            let s = boxHTML(60, 70, 200, 50, "db  postgres:18", db.state, db.sub);
             s += boxHTML(420, 70, 200, 50, "api", api.state, api.sub);
             s += arrowHTML(265, 95, 414, 95, arrow, "connect");
             if (caption) s += capHTML(W / 2, 180, caption);
@@ -2497,7 +2516,7 @@ VIZ["compose-up"] = {
                 { title: "What you will see", items: [{ text: "api exited with code 1", cls: "is-out" }, { text: "works on the second up", cls: "is-out" }, { text: "flaky in CI, fine locally", cls: "is-out" }] },
                 { title: "Cause", items: [{ text: "\"running\" ≠ \"ready\"", cls: "is-act" }] },
             ]),
-            note: "The failure is timing-dependent, so it passes on a warm machine and fails on a cold CI runner &mdash; which is the most annoying kind of failure to diagnose. Switch the picker for the fix.",
+            note: "<b>The conclusion.</b> The failure is timing-dependent, so it passes on a warm machine and fails on a cold CI runner &mdash; which is the most annoying kind of failure to diagnose. Switch the picker for the fix.",
         });
         return f;
     },
@@ -2575,7 +2594,7 @@ VIZ["signals-pid1"] = {
                 { title: "Symptoms", items: [{ text: "docker stop always takes 10 s", cls: "is-out" }, { text: "exit code 137 on every stop", cls: "is-out" }, { text: "error spike at each deploy", cls: "is-out" }] },
                 { title: "Cause", items: [{ text: "PID 1 is /bin/sh", cls: "is-act" }] },
             ]),
-            note: "Check it with <code>docker exec &lt;c&gt; ps -o pid,cmd</code>: if PID 1 is a shell, this is you. Switch the picker for the one-line fix.",
+            note: "<b>The conclusion.</b> Check it with <code>docker exec &lt;c&gt; ps -o pid,args</code>: if PID 1 is a shell, this is you. (On Alpine the shell replaces itself for a simple command, so there you may see your app as PID 1.) Switch the picker for the first half of the fix; the second half is a handler in your code.",
         });
         return f;
     },
@@ -2590,14 +2609,14 @@ VIZ["registry-push"] = {
         const f = [];
         f.push({
             stage: panesHTML([
-                { title: "Local image  myapp:v1", stack: true, items: [{ text: "app source — 3 MB", cls: "is-act" }, { text: "dependencies — 180 MB", cls: "is-act" }, { text: "python:3.12-slim — 130 MB", cls: "is-act" }] },
+                { title: "Local image  myapp:v1", stack: true, items: [{ text: "app source — 3 MB", cls: "is-act" }, { text: "dependencies — 180 MB", cls: "is-act" }, { text: "python:3.14-slim — 130 MB", cls: "is-act" }] },
                 { title: "Registry", items: [], empty: "empty" },
             ]),
             note: "First push. Every layer is new to the registry, so all 313 MB is uploaded. This is the slow one, and it is the only slow one.",
         });
         f.push({
             stage: panesHTML([
-                { title: "Local image  myapp:v2", stack: true, items: [{ text: "app source — 3 MB (changed)", cls: "is-act" }, { text: "dependencies — 180 MB", cls: "is-done" }, { text: "python:3.12-slim — 130 MB", cls: "is-done" }] },
+                { title: "Local image  myapp:v2", stack: true, items: [{ text: "app source — 3 MB (changed)", cls: "is-act" }, { text: "dependencies — 180 MB", cls: "is-done" }, { text: "python:3.14-slim — 130 MB", cls: "is-done" }] },
                 { title: "Registry", items: [{ text: "sha256:aa11… 130 MB", cls: "is-done" }, { text: "sha256:bb22… 180 MB", cls: "is-done" }] },
             ]),
             note: "<b>You change one file and push again: 3 MB moves.</b> Layers are content-addressed, so the client asks the registry which digests it already has and uploads only the rest. This is the practical reason layer ordering matters (see the layer-cache animation).",
@@ -2638,8 +2657,8 @@ VIZ["debug-container"] = {
         const STEPS = [
             ["docker ps -a", "what is the exit code?"],
             ["docker logs <c>", "did it print anything?"],
-            ["exit 137?", "OOM — raise memory or fix the leak"],
-            ["exit 127?", "command not found — wrong path or wrong arch"],
+            ["exit 137?", "killed — out of memory, or ignored SIGTERM"],
+            ["exit 127? 255?", "127: command not found, 255: wrong CPU type"],
             ["exit 1 + traceback?", "your app — missing env var, unreachable dep"],
             ["no logs at all?", "entrypoint never ran — check ENTRYPOINT/CMD"],
         ];
@@ -2666,11 +2685,11 @@ VIZ["debug-container"] = {
         });
         f.push({
             stage: draw(["n-done", "n-done", "n-out"]),
-            note: "<b>137</b> is 128 + 9: <code>SIGKILL</code>, and in practice always the memory limit. There is no traceback because <code>SIGKILL</code> cannot be caught. Confirm with <code>docker inspect --format='{{.State.OOMKilled}}'</code>.",
+            note: "<b>137</b> is 128 + 9: <code>SIGKILL</code>. If the container died by itself, it was almost always the memory limit; if somebody stopped it, the app did not react to <code>SIGTERM</code>. There is no traceback because <code>SIGKILL</code> cannot be caught. Confirm with <code>docker inspect --format='{{.State.OOMKilled}}'</code>.",
         });
         f.push({
             stage: draw(["n-done", "n-done", "n-done", "n-out"]),
-            note: "<b>127</b> means the command was not found. Usually a typo in <code>CMD</code>, a binary that is not on <code>PATH</code> in the runtime stage, or &mdash; the one that wastes an afternoon &mdash; an <code>amd64</code> binary on an <code>arm64</code> machine.",
+            note: "<b>127</b> means the command was not found. Usually a typo in <code>CMD</code>, or a binary that is not on <code>PATH</code> in the runtime stage. <b>255</b> with <code>exec format error</code> is the one that wastes an afternoon: an <code>arm64</code> image from a laptop on an <code>amd64</code> server.",
         });
         f.push({
             stage: draw(["n-done", "n-done", "n-done", "n-done", "n-out"]),
@@ -2836,7 +2855,7 @@ VIZ["pod-lifecycle"] = {
             f.push({
                 stage: panesHTML([
                     { title: "Crashes with a traceback", items: [{ text: "missing env var or secret", cls: "is-out" }, { text: "cannot reach a dependency", cls: "is-out" }, { text: "migration failed", cls: "is-out" }] },
-                    { title: "Crashes with nothing", items: [{ text: "exit 137 — OOMKilled", cls: "is-out" }, { text: "exit 127 — bad command / wrong arch", cls: "is-out" }, { text: "liveness probe killing it", cls: "is-out" }] },
+                    { title: "Crashes with nothing", items: [{ text: "exit 137 — OOMKilled", cls: "is-out" }, { text: "exit 127 / 255 — bad command / wrong arch", cls: "is-out" }, { text: "liveness probe killing it", cls: "is-out" }] },
                 ]),
                 note: "<b>The conclusion.</b> Split the diagnosis on whether there is output. A traceback means your application ran and objected to something &mdash; nearly always configuration. Silence means it never really ran, and the exit code names which of the three causes it was.",
             });
@@ -2915,7 +2934,7 @@ VIZ["rollout"] = {
                     { title: "What you will see", items: [{ text: "502s for ~10 s after every deploy", cls: "is-out" }, { text: "rollout reported success", cls: "is-out" }, { text: "all pods Running the whole time", cls: "is-out" }] },
                     { title: "Cause", items: [{ text: "Running was treated as Ready", cls: "is-act" }] },
                 ]),
-                note: "<b>The lesson.</b> A readiness probe is not an optional refinement &mdash; it is the only signal the rollout has. Without it, every deploy is a gamble on your start-up being faster than the controller. Switch the picker to see the difference.",
+                note: "<b>The conclusion.</b> A readiness probe is not an optional refinement &mdash; it is the only signal the rollout has. Without it, every deploy is a gamble on your start-up being faster than the controller. Switch the picker to see the difference.",
             });
             return f;
         }
@@ -3271,7 +3290,7 @@ VIZ["kubectl-debug"] = {
         f.push({
             stage: panesHTML([
                 { title: "Always start here", items: [{ text: "kubectl describe pod <p>", cls: "is-act" }, { text: "kubectl get events --sort-by=.lastTimestamp", cls: "is-act" }, { text: "kubectl logs <p> --previous", cls: "is-act" }] },
-                { title: "When you need a shell", items: [{ text: "kubectl exec -it <p> -- sh", cls: "is-done" }, { text: "kubectl debug -it <p> --image=netshoot", cls: "is-done" }, { text: "kubectl port-forward <p> 8080:8080", cls: "is-done" }] },
+                { title: "When you need a shell", items: [{ text: "kubectl exec -it <p> -- sh", cls: "is-done" }, { text: "kubectl debug -it <p> --image=busybox:1.37", cls: "is-done" }, { text: "kubectl port-forward <p> 8080:8080", cls: "is-done" }] },
             ]),
             note: "<b>The conclusion worth memorising.</b> <code>describe</code> and <code>events</code> answer most questions before you reach for anything cleverer, because every controller that touched the Pod left a note there. And <code>kubectl debug</code> attaches a toolbox container to a running Pod &mdash; which is how you keep a distroless image in production and still get a shell when you need one.",
         });
@@ -3282,7 +3301,7 @@ VIZ["kubectl-debug"] = {
 /* ---- 7. Storage ---- */
 
 VIZ["pvc-pending"] = {
-    title: "Why your second replica is stuck Pending",
+    title: "Why your second replica never starts",
     legend: [["lg-done", "bound and running"], ["lg-act", "requesting"], ["lg-out", "cannot schedule"], ["lg-idle", "idle"]],
     build() {
         const f = [];
@@ -3303,9 +3322,9 @@ VIZ["pvc-pending"] = {
         f.push({
             stage: panesHTML([
                 { title: "pod-1  on node-a", items: [{ text: "mounted /data", cls: "is-done" }] },
-                { title: "pod-2  Pending", items: [{ text: "Multi-Attach error", cls: "is-out" }, { text: "volume already used by pod-1", cls: "is-out" }] },
+                { title: "pod-2  on node-b, ContainerCreating", items: [{ text: "Multi-Attach error", cls: "is-out" }, { text: "volume already used by pod-1", cls: "is-out" }] },
             ]),
-            note: "<b>You scale to two and the second Pod never starts.</b> <code>ReadWriteOnce</code> means the volume can be mounted by one <em>node</em> at a time, so a Deployment with several replicas sharing one PVC is a contradiction. This looks like a scheduling bug and it is a storage constraint.",
+            note: "<b>You scale to two and the second Pod never starts.</b> <code>ReadWriteOnce</code> means the volume can be mounted by one <em>node</em> at a time, so a Deployment with several replicas sharing one PVC is a contradiction. The Pod gets a node and then hangs in <code>ContainerCreating</code>: the disk cannot be attached to a second machine.",
         });
         f.push({
             stage: panesHTML([
@@ -3448,7 +3467,7 @@ VIZ["cascading-failure"] = {
                 { title: "What Kubernetes does now", items: [{ text: "liveness probes time out", cls: "is-out" }, { text: "it restarts every pod", cls: "is-out" }, { text: "reconnect storm on recovery", cls: "is-out" }, { text: "and it happens again", cls: "is-out" }] },
                 { title: "Why the platform cannot help", items: [{ text: "no pod is unhealthy", cls: "is-act" }, { text: "no container crashed", cls: "is-act" }, { text: "the bug is in the CALLERS", cls: "is-act" }] },
             ]),
-            note: "<b>This is the failure mode Kubernetes makes worse rather than better.</b> Restarting Pods does not fix a saturated call chain, and doing it to every replica at once adds a thundering herd on top. Resilience between services is an <em>application</em> concern &mdash; switch the picker to see the three patterns that fix it.",
+            note: "<b>The conclusion: this is the failure mode Kubernetes makes worse rather than better.</b> Restarting Pods does not fix a saturated call chain, and doing it to every replica at once adds a thundering herd on top. Resilience between services is an <em>application</em> concern &mdash; switch the picker to see the three patterns that fix it.",
         });
         return f;
     },

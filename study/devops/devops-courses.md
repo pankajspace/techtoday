@@ -11,7 +11,7 @@ Navigation: [TechToday](../../index.html) · [← Home](../../index.html)
 
 Docker, Kubernetes, CI/CD, IaC, observability and reliability for application developers — taught with interactive animations
 
-- **DevOps Course (Basic → Advanced)** — 44 topics (16 Basic, 28 Advanced) with 38 animations and runnable configs — covering Docker, Kubernetes, CI/CD, Terraform, GitOps, observability, SLOs, zero-downtime migrations, security, and troubleshooting. [Start learning →](devops-course.html)
+- **DevOps Course (Basic → Advanced)** — 44 topics (16 Basic, 28 Advanced) with 38 animations, 17 diagrams, 81 worked questions and tested configs — covering Docker, Kubernetes, CI/CD, Terraform, GitOps, observability, SLOs, zero-downtime migrations, security, and troubleshooting. [Start learning →](devops-course.html)
 
 ---
 
