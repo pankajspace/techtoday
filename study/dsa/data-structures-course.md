@@ -218,11 +218,11 @@ print(numbers.remove_at(0), numbers)  # 10 15 20 30
 
 ### Operations and Transformations
 
-<a id="1-arrays-q2"></a>
+<a id="1-arrays-op1"></a>
 
-#### Q2. Count the Occurrences of an Element (Linear Search)
+#### Q1. Count the Occurrences of an Element (Linear Search)
 
-<a id="1-arrays-q2-scan-once-and-count"></a>
+<a id="1-arrays-op1-scan-once-and-count"></a>
 
 ##### 1. Scan Once and Count **T(N), S(1)**
 
@@ -292,11 +292,11 @@ def countOccrrences(A, B):
 
 > **Interactive animation:** `adv-t03-q05`
 
-<a id="1-arrays-q3"></a>
+<a id="1-arrays-op2"></a>
 
-#### Q3. Reverse an Array
+#### Q2. Reverse an Array
 
-<a id="1-arrays-q3-in-place-two-pointer-swap"></a>
+<a id="1-arrays-op2-in-place-two-pointer-swap"></a>
 
 ##### 1. In-Place Two-Pointer Swap **T(N), S(1)**
 
@@ -369,11 +369,11 @@ def reverse(Arr, start, end):
 
 > **Interactive animation:** `my-t03-q01`
 
-<a id="1-arrays-q4"></a>
+<a id="1-arrays-op3"></a>
 
-#### Q4. Reverse an Array in a Range
+#### Q3. Reverse an Array in a Range
 
-<a id="1-arrays-q4-two-pointer-swap-inside-the-range"></a>
+<a id="1-arrays-op3-two-pointer-swap-inside-the-range"></a>
 
 ##### 1. Two-Pointer Swap Inside the Range **T(N), S(1)**
 
@@ -453,11 +453,11 @@ def reverse(A, B, C):
 
 > **Interactive animation:** `adv-t03-q02`
 
-<a id="1-arrays-q5"></a>
+<a id="1-arrays-op4"></a>
 
-#### Q5. Rotate an Array
+#### Q4. Rotate an Array
 
-<a id="1-arrays-q5-three-step-array-reversal"></a>
+<a id="1-arrays-op4-three-step-array-reversal"></a>
 
 ##### 1. Three-Step Array Reversal **T(N), S(1)**
 
@@ -892,11 +892,11 @@ print_anti_diagonal([[1, 2, 3], [4, 5, 6], [7, 8, 9]])  # 3 5 7
 
 ### Operations and Transformations
 
-<a id="2-2d-arrays-matrices-q6"></a>
+<a id="2-2d-arrays-matrices-op1"></a>
 
-#### Q6. Transpose a Square Matrix
+#### Q1. Transpose a Square Matrix
 
-<a id="2-2d-arrays-matrices-q6-swap-across-the-main-diagonal"></a>
+<a id="2-2d-arrays-matrices-op1-swap-across-the-main-diagonal"></a>
 
 ##### 1. Swap Across the Main Diagonal **T(N^2), S(1)**
 
@@ -980,11 +980,11 @@ print(transpose([[1, 2, 3], [4, 5, 6], [7, 8, 9]]))  # [[1, 4, 7], [2, 5, 8], [3
 
 > **Interactive animation:** `adv-t08-q01`
 
-<a id="2-2d-arrays-matrices-q7"></a>
+<a id="2-2d-arrays-matrices-op2"></a>
 
-#### Q7. Rotate a Matrix by 90 Degrees Clockwise
+#### Q2. Rotate a Matrix by 90 Degrees Clockwise
 
-<a id="2-2d-arrays-matrices-q7-transpose-then-reverse-each-row"></a>
+<a id="2-2d-arrays-matrices-op2-transpose-then-reverse-each-row"></a>
 
 ##### 1. Transpose, Then Reverse Each Row **T(N^2), S(1)**
 
@@ -1090,11 +1090,11 @@ print(rotate_matrix([[1, 2, 3], [4, 5, 6], [7, 8, 9]]))  # [[7, 4, 1], [8, 5, 2]
 
 > **Interactive animation:** `adv-t08-q02`
 
-<a id="2-2d-arrays-matrices-q8"></a>
+<a id="2-2d-arrays-matrices-op3"></a>
 
-#### Q8. Add Two Matrices
+#### Q3. Add Two Matrices
 
-<a id="2-2d-arrays-matrices-q8-add-cell-by-cell"></a>
+<a id="2-2d-arrays-matrices-op3-add-cell-by-cell"></a>
 
 ##### 1. Add Cell by Cell **T(N × M), S(N × M)**
 
@@ -1599,11 +1599,11 @@ print(count_occurrences("aaaa", "aa"))  # 3
 
 ### Operations and Transformations
 
-<a id="3-strings-q5"></a>
+<a id="3-strings-op1"></a>
 
-#### Q5. Is the Given Substring a Palindrome?
+#### Q1. Is the Given Substring a Palindrome?
 
-<a id="3-strings-q5-two-pointers"></a>
+<a id="3-strings-op1-two-pointers"></a>
 
 ##### 1. Two Pointers **T(N), S(1)**
 
@@ -2514,9 +2514,9 @@ print(to_array(delete_node(head, 2)))  # [1, 3]
 
 ### Operations and Transformations
 
-<a id="4-linked-lists-q8"></a>
+<a id="4-linked-lists-op1"></a>
 
-#### Q8. Linked List Reversal
+#### Q1. Linked List Reversal
 
 You get a singly linked list through its head. Reverse it and return the new head.
 
@@ -2534,7 +2534,7 @@ You get a singly linked list through its head. Reverse it and return the new hea
 
 > **Diagram:** `ll-reverse` — Save, Flip, Advance: One Step of the Reversal. With prev on 3 and curr on 8: save 5 in next, turn the arrow of 8 to 3, then move prev to 8 and curr to 5.
 
-<a id="4-linked-lists-q8-copy-the-values-and-build-a-new-list"></a>
+<a id="4-linked-lists-op1-copy-the-values-and-build-a-new-list"></a>
 
 ##### 1. Copy the values and build a new list **T(N), S(N)**
 
@@ -2620,7 +2620,7 @@ print(to_array(reverse_list(to_list([3, 8, 5, 6]))))  # [6, 5, 8, 3]
 # Space Complexity: O(N) - the array and N new nodes
 ```
 
-<a id="4-linked-lists-q8-flip-the-arrows-in-place"></a>
+<a id="4-linked-lists-op1-flip-the-arrows-in-place"></a>
 
 ##### 2. Flip the arrows in place **T(N), S(1)**
 
@@ -2725,7 +2725,7 @@ print(to_array(reverse_list(to_list([7, 7, 2]))))  # [2, 7, 7]
 # Space Complexity: O(1) - three references
 ```
 
-<a id="4-linked-lists-q8-recursion"></a>
+<a id="4-linked-lists-op1-recursion"></a>
 
 ##### 3. Recursion **T(N), S(N)**
 
@@ -2840,11 +2840,11 @@ print(to_array(reverse_list(to_list([1, 2]))))  # [2, 1]
 
 > **Interactive animation:** `code 04-q1`
 
-<a id="4-linked-lists-q9"></a>
+<a id="4-linked-lists-op2"></a>
 
-#### Q9. Reverse a Part of a Linked List (Reverse List II)
+#### Q2. Reverse a Part of a Linked List (Reverse List II)
 
-<a id="4-linked-lists-q9-reverse-the-links-in-the-range"></a>
+<a id="4-linked-lists-op2-reverse-the-links-in-the-range"></a>
 
 ##### 1. Reverse the Links in the Range **T(N), S(1)**
 
@@ -2993,11 +2993,11 @@ print(to_array(reverse_between(head, 2, 4)))  # [1, 4, 3, 2, 5]
 
 > **Interactive animation:** `adv-t30-q10`
 
-<a id="4-linked-lists-q10"></a>
+<a id="4-linked-lists-op3"></a>
 
-#### Q10. Reverse in Groups of K
+#### Q3. Reverse in Groups of K
 
-<a id="4-linked-lists-q10-reverse-group-by-group"></a>
+<a id="4-linked-lists-op3-reverse-group-by-group"></a>
 
 ##### 1. Reverse Group by Group **T(N), S(1)**
 
@@ -3160,11 +3160,11 @@ print(to_array(reverse_k_group(build([1, 2, 3, 4, 5, 6]), 3)))  # [3, 2, 1, 6, 5
 
 > **Interactive animation:** `adv-t30-q11`
 
-<a id="4-linked-lists-q11"></a>
+<a id="4-linked-lists-op4"></a>
 
-#### Q11. Swap List Nodes in Pairs
+#### Q4. Swap List Nodes in Pairs
 
-<a id="4-linked-lists-q11-in-place-pairwise-pointer-swapping-dummy-node"></a>
+<a id="4-linked-lists-op4-in-place-pairwise-pointer-swapping-dummy-node"></a>
 
 ##### 1. In-Place Pairwise Pointer Swapping (Dummy Node) **T(N), S(1)**
 
@@ -3305,9 +3305,9 @@ print(to_array(swap_pairs(build([7, 2, 1]))))  # [2, 7, 1]
 
 > **Interactive animation:** `adv-t43-q05`
 
-<a id="4-linked-lists-q12"></a>
+<a id="4-linked-lists-op5"></a>
 
-#### Q12. Remove the Kth Last Node From a Linked List
+#### Q5. Remove the Kth Last Node From a Linked List
 
 You get a singly linked list with at least one node, and a number `k` of at least 1. Remove the `k`-th node counted **from the end** and return the head. If the list has fewer than `k` nodes, leave it unchanged.
 
@@ -3329,7 +3329,7 @@ You get a singly linked list with at least one node, and a number `k` of at leas
 
 > **Diagram:** `ll-kth` — Keep a Distance of k, and the End Tells You the Place. With k = 3 leader moves from the dummy to 9. Then both move until leader is on 8. trailer is now on 2, and `2.next` jumps over 9 to 4.
 
-<a id="4-linked-lists-q12-count-then-walk-again"></a>
+<a id="4-linked-lists-op5-count-then-walk-again"></a>
 
 ##### 1. Count, then walk again **T(N), S(1)**
 
@@ -3426,7 +3426,7 @@ print(to_array(remove_kth_last(to_list([6, 2, 9]), 3)))  # [2, 9]
 # Space Complexity: O(1) - a counter, a dummy and a reference
 ```
 
-<a id="4-linked-lists-q12-leader-and-trailer-k-nodes-apart"></a>
+<a id="4-linked-lists-op5-leader-and-trailer-k-nodes-apart"></a>
 
 ##### 2. Leader and trailer, k nodes apart **T(N), S(1)**
 
@@ -3551,11 +3551,11 @@ print(to_array(remove_kth_last(to_list([6, 2, 9]), 4)))  # [6, 2, 9]
 
 > **Interactive animation:** `code 04-q2`
 
-<a id="4-linked-lists-q13"></a>
+<a id="4-linked-lists-op6"></a>
 
-#### Q13. Remove Duplicates from Sorted List
+#### Q6. Remove Duplicates from Sorted List
 
-<a id="4-linked-lists-q13-skip-equal-neighbours"></a>
+<a id="4-linked-lists-op6-skip-equal-neighbours"></a>
 
 ##### 1. Skip Equal Neighbours **T(N), S(1)**
 
@@ -3640,9 +3640,9 @@ print(to_array(remove_duplicates(Node(1, Node(1, Node(2))))))  # [1, 2]
 
 > **Interactive animation:** `adv-t30-q08`
 
-<a id="4-linked-lists-q14"></a>
+<a id="4-linked-lists-op7"></a>
 
-#### Q14. Linked List Midpoint
+#### Q7. Linked List Midpoint
 
 Return the middle node of a singly linked list. If the length is even, two nodes share the middle: return the **second** of them. The list has at least one node, and all values are different.
 
@@ -3660,11 +3660,11 @@ Return the middle node of a singly linked list. If the length is even, two nodes
 5. What remains is when to stop. Test both kinds of length:
    1. **Odd**: fast ends on the last node. Stop when `fast.next` is `null`.
    2. **Even**: fast steps over the end. Stop when `fast` is `null`. Slow is then on the second middle node.
-6. Both together give the loop condition `fast && fast.next`, the same as in Q20.
+6. Both together give the loop condition `fast && fast.next`, the same as in Q13.
 
 > **Diagram:** `fs-middle` — Two Ways for fast to End, One Middle for slow. Odd: 6, 1, 9, 4, 3, fast stops on 3 because fast.next is null. Even: 6, 1, 9, 4, fast becomes null. Slow stands on 9 in both.
 
-<a id="4-linked-lists-q14-count-then-walk-half-way"></a>
+<a id="4-linked-lists-op7-count-then-walk-half-way"></a>
 
 ##### 1. Count, then walk half way **T(N), S(1)**
 
@@ -3741,7 +3741,7 @@ print(linked_list_midpoint(build_list([6, 1, 9, 4])).val)  # 9
 # Space Complexity: O(1) - a counter and one reference
 ```
 
-<a id="4-linked-lists-q14-fast-and-slow-in-one-pass"></a>
+<a id="4-linked-lists-op7-fast-and-slow-in-one-pass"></a>
 
 ##### 2. Fast and slow in one pass **T(N), S(1)**
 
@@ -3819,7 +3819,7 @@ print(linked_list_midpoint(build_list([1, 2, 3, 4, 5, 6])).val)  # 4
 # Space Complexity: O(1) - two references
 ```
 
-<a id="4-linked-lists-q14-follow-up-return-the-first-middle-node"></a>
+<a id="4-linked-lists-op7-follow-up-return-the-first-middle-node"></a>
 
 ##### 3. Follow-up: return the first middle node **T(N), S(1)**
 
@@ -3908,11 +3908,11 @@ print(first_midpoint(build_list([1, 2])).val)  # 1
 
 > **Interactive animation:** `code 05-q2`
 
-<a id="4-linked-lists-q15"></a>
+<a id="4-linked-lists-op8"></a>
 
-#### Q15. Merge Two Sorted Lists
+#### Q8. Merge Two Sorted Lists
 
-<a id="4-linked-lists-q15-two-pointer-dummy-node-merge"></a>
+<a id="4-linked-lists-op8-two-pointer-dummy-node-merge"></a>
 
 ##### 1. Two-Pointer Dummy-Node Merge **T(N + M), S(1)**
 
@@ -4036,9 +4036,9 @@ print(to_array(merge_two_lists(l1, l2)))  # [1, 2, 3, 4, 5, 6]
 
 > **Interactive animation:** `my-t41-q02`
 
-<a id="4-linked-lists-q16"></a>
+<a id="4-linked-lists-op9"></a>
 
-#### Q16. Sort Linked List
+#### Q9. Sort Linked List
 
 You get the first node (the head) of a singly linked list. Rearrange the list into ascending order and return the new head.
 
@@ -4065,7 +4065,7 @@ sort(head):
 
 > **Diagram:** `ss-merge-tree` — Split Down to Single Nodes, Then Merge Back Up. 7 2 9 4 1 → 7 2 9 and 4 1 → … → 2 7 9 and 1 4 → 1 2 4 7 9.
 
-<a id="4-linked-lists-q16-copy-the-values-into-an-array"></a>
+<a id="4-linked-lists-op9-copy-the-values-into-an-array"></a>
 
 ##### 1. Copy the values into an array **T(N log N), S(N)**
 
@@ -4159,7 +4159,7 @@ print(show(sort_linked_list(build([7, 2, 9, 4, 1]))))  # 1 -> 2 -> 4 -> 7 -> 9
 # Space Complexity: O(N) - the array of values
 ```
 
-<a id="4-linked-lists-q16-merge-sort-on-the-nodes"></a>
+<a id="4-linked-lists-op9-merge-sort-on-the-nodes"></a>
 
 ##### 2. Merge sort on the nodes **T(N log N), S(log N)**
 
@@ -4353,11 +4353,11 @@ print(sort_linked_list(early) is one and one.next is early and early.next is lat
 
 > **Interactive animation:** `code 18-q1`
 
-<a id="4-linked-lists-q17"></a>
+<a id="4-linked-lists-op10"></a>
 
-#### Q17. Reorder a List
+#### Q10. Reorder a List
 
-<a id="4-linked-lists-q17-split-reverse-weave"></a>
+<a id="4-linked-lists-op10-split-reverse-weave"></a>
 
 ##### 1. Split, Reverse, Weave **T(N), S(1)**
 
@@ -4565,11 +4565,11 @@ def toArr(h):
 
 > **Interactive animation:** `adv-t44-q04`
 
-<a id="4-linked-lists-q18"></a>
+<a id="4-linked-lists-op11"></a>
 
-#### Q18. Partition a List
+#### Q11. Partition a List
 
-<a id="4-linked-lists-q18-two-lists-then-join"></a>
+<a id="4-linked-lists-op11-two-lists-then-join"></a>
 
 ##### 1. Two Lists, Then Join **T(N), S(1)**
 
@@ -4766,9 +4766,9 @@ result2 = partitionList(head2, 2)
 
 > **Interactive animation:** `adv-t44-q05`
 
-<a id="4-linked-lists-q19"></a>
+<a id="4-linked-lists-op12"></a>
 
-#### Q19. Palindromic Linked List
+#### Q12. Palindromic Linked List
 
 You get a singly linked list. Return whether its values read the same from front to back and from back to front.
 
@@ -4784,11 +4784,11 @@ You get a singly linked list. Return whether its values read the same from front
 3. Can you **reverse the list itself**, without a copy? If you reverse all of it, the original order is gone and there is nothing left to compare with.
 4. But you do not need the whole list twice. A palindrome only says that the **first half** equals the **reversed second half**. So reverse only the second half. The first half stays as it is, and now you can walk through both halves at the same time.
 5. With an odd length the middle node may belong to both halves. It is compared with itself, which does no harm.
-6. Two known tools do the work: find the middle node, and reverse from there (Q8).
+6. Two known tools do the work: find the middle node, and reverse from there (Q1).
 
 > **Diagram:** `ll-palindrome` — Reverse the Second Half, Then Walk Inward From Both Ends. In 4 → 9 → 2 → 9 → 4 the middle is 2. After the reversal, ptr1 starts on the first 4 and ptr2 on the last 4. The pairs 4 = 4, 9 = 9 and 2 = 2 are equal.
 
-<a id="4-linked-lists-q19-copy-the-values-into-an-array"></a>
+<a id="4-linked-lists-op12-copy-the-values-into-an-array"></a>
 
 ##### 1. Copy the values into an array **T(N), S(N)**
 
@@ -4866,11 +4866,11 @@ print(is_palindrome_list(to_list([5, 8, 5, 8])))  # False
 # Space Complexity: O(N) - the array of values
 ```
 
-<a id="4-linked-lists-q19-reverse-the-second-half"></a>
+<a id="4-linked-lists-op12-reverse-the-second-half"></a>
 
 ##### 2. Reverse the second half **T(N), S(1)**
 
-1. **Find the middle.** `slow` moves one node at a time, `fast` moves two. When `fast` reaches the end, `slow` has gone half as far and stands on the middle. With an even length it stands on the **second** of the two middle nodes. Q14, Linked List Midpoint, explains this in detail.
+1. **Find the middle.** `slow` moves one node at a time, `fast` moves two. When `fast` reaches the end, `slow` has gone half as far and stands on the middle. With an even length it stands on the **second** of the two middle nodes. Q7, Linked List Midpoint, explains this in detail.
 2. **Reverse from the middle.** The old last node is now the head of that half.
 3. **Compare** node by node until the second half is finished. A single different pair means `false`.
 
@@ -4995,7 +4995,7 @@ print(is_palindrome_list(to_list([1, 2])))  # False
 # Space Complexity: O(1) - a few references, the arrows are changed in place
 ```
 
-<a id="4-linked-lists-q19-the-same-and-repair-the-list"></a>
+<a id="4-linked-lists-op12-the-same-and-repair-the-list"></a>
 
 ##### 3. The same, and repair the list **T(N), S(1)**
 
@@ -5134,9 +5134,9 @@ print(is_palindrome_list(to_list([])))  # True
 
 > **Interactive animation:** `code 04-q5`
 
-<a id="4-linked-lists-q20"></a>
+<a id="4-linked-lists-op13"></a>
 
-#### Q20. Linked List Loop
+#### Q13. Linked List Loop
 
 You get the head of a singly linked list. Return whether the list contains a cycle, which means that the `next` of some node leads back to a node that came earlier, so that you can go around forever.
 
@@ -5170,7 +5170,7 @@ round   slow   fast          list 5 → 3 → 8 → 6 → 9 → back to 8
 
 > **Diagram:** `fs-loop` — Fast Enters First, Then Catches Slow From Behind. In 5 → 3 → 8 → 6 → 9 → 8, slow visits 5, 3, 8, 6 and fast visits 5, 8, 9, 6. They meet on 6 in round 3.
 
-<a id="4-linked-lists-q20-remember-every-node-in-a-set"></a>
+<a id="4-linked-lists-op13-remember-every-node-in-a-set"></a>
 
 ##### 1. Remember every node in a set **T(N), S(N)**
 
@@ -5248,7 +5248,7 @@ print(linked_list_loop(build_list([5, 3, 8])))  # False
 # Space Complexity: O(N) - the set can hold every node
 ```
 
-<a id="4-linked-lists-q20-floyd-s-cycle-detection"></a>
+<a id="4-linked-lists-op13-floyd-s-cycle-detection"></a>
 
 ##### 2. Floyd's cycle detection **T(N), S(1)**
 
@@ -5359,11 +5359,11 @@ print(linked_list_loop(build_list([2, 2, 2, 2])))  # False
 
 > **Interactive animation:** `code 05-q1`
 
-<a id="4-linked-lists-q21"></a>
+<a id="4-linked-lists-op14"></a>
 
-#### Q21. Find the Start of the Cycle
+#### Q14. Find the Start of the Cycle
 
-<a id="4-linked-lists-q21-floyd-s-cycle-detection-algorithm"></a>
+<a id="4-linked-lists-op14-floyd-s-cycle-detection-algorithm"></a>
 
 ##### 1. Floyd’s Cycle Detection Algorithm **T(N), S(1)**
 
@@ -5489,11 +5489,11 @@ print(find_cycle_start(nodes[0]).value)  # 2
 
 > **Interactive animation:** `my-t42-q06`
 
-<a id="4-linked-lists-q22"></a>
+<a id="4-linked-lists-op15"></a>
 
-#### Q22. Remove the Cycle
+#### Q15. Remove the Cycle
 
-<a id="4-linked-lists-q22-floyd-s-cycle-detection-algorithm"></a>
+<a id="4-linked-lists-op15-floyd-s-cycle-detection-algorithm"></a>
 
 ##### 1. Floyd’s Cycle Detection Algorithm **T(N), S(1)**
 
@@ -5640,11 +5640,11 @@ print(values)  # [1, 2, 3]
 
 > **Interactive animation:** `my-t42-q07`
 
-<a id="4-linked-lists-q23"></a>
+<a id="4-linked-lists-op16"></a>
 
-#### Q23. Copy List with Random Pointer
+#### Q16. Copy List with Random Pointer
 
-<a id="4-linked-lists-q23-interleave-the-copies"></a>
+<a id="4-linked-lists-op16-interleave-the-copies"></a>
 
 ##### 1. Interleave the Copies **T(N), S(1)**
 
@@ -5862,11 +5862,11 @@ print(describe(a), copied is a)  # [(1, 3), (2, 1), (3, None)] False
 
 > **Interactive animation:** `adv-t30-q05`
 
-<a id="4-linked-lists-q24"></a>
+<a id="4-linked-lists-op17"></a>
 
-#### Q24. Flatten a 2D Linked List
+#### Q17. Flatten a 2D Linked List
 
-<a id="4-linked-lists-q24-recursive-right-to-left-merge-2d-linked-list"></a>
+<a id="4-linked-lists-op17-recursive-right-to-left-merge-2d-linked-list"></a>
 
 ##### 1. Recursive Right-to-Left Merge (2D Linked List) **T(N × K), S(N)**
 
@@ -6104,9 +6104,9 @@ print(values)  # [3, 4, 7, 7, 8, 11, 20, 20, 20, 22, 28, 30, 31, 39, 39]
 
 > **Interactive animation:** `adv-t44-q06`
 
-<a id="4-linked-lists-q25"></a>
+<a id="4-linked-lists-op18"></a>
 
-#### Q25. Flatten a Multi-Level Linked List
+#### Q18. Flatten a Multi-Level Linked List
 
 Here each node has two references: `next` leads to the next node of the same list, and `child` leads to the head of another list one level below, or is `null`. Child lists can have children of their own.
 
@@ -6132,7 +6132,7 @@ result     1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9
 
 > **Diagram:** `ll-flatten` — Append Each Child List to the Tail; curr Finds It Later. At node 1 the list 4 → 5 is attached behind 3. At node 3 follows 6, at node 5 follows 7 → 8, at node 6 follows 9.
 
-<a id="4-linked-lists-q25-breadth-first-with-a-queue"></a>
+<a id="4-linked-lists-op18-breadth-first-with-a-queue"></a>
 
 ##### 1. Breadth-first with a queue **T(N), S(N)**
 
@@ -6252,7 +6252,7 @@ print(to_array(flatten_list(build([[1, [4, [5, [7, 8]]]], 2, [3, [[6, [9]]]]])))
 # Space Complexity: O(N) - the queue, when many nodes have a child
 ```
 
-<a id="4-linked-lists-q25-append-children-to-the-tail"></a>
+<a id="4-linked-lists-op18-append-children-to-the-tail"></a>
 
 ##### 2. Append children to the tail **T(N), S(1)**
 
@@ -6743,11 +6743,11 @@ print(ring.remove_first(), *ring.to_list())  # B C A
 
 ### Operations and Transformations
 
-<a id="5-doubly-and-circular-linked-lists-q3"></a>
+<a id="5-doubly-and-circular-linked-lists-op1"></a>
 
-#### Q3. Insert a Node Just Before the Tail
+#### Q1. Insert a Node Just Before the Tail
 
-<a id="5-doubly-and-circular-linked-lists-q3-rewire-four-pointers"></a>
+<a id="5-doubly-and-circular-linked-lists-op1-rewire-four-pointers"></a>
 
 ##### 1. Rewire Four Pointers **T(1), S(1)**
 
@@ -6846,11 +6846,11 @@ print(tail.value, tail.prev.value, tail.prev.prev.value)  # 3 2 1
 
 > **Interactive animation:** `my-t42-q02`
 
-<a id="5-doubly-and-circular-linked-lists-q4"></a>
+<a id="5-doubly-and-circular-linked-lists-op2"></a>
 
-#### Q4. Delete a Node From a Doubly Linked List
+#### Q2. Delete a Node From a Doubly Linked List
 
-<a id="5-doubly-and-circular-linked-lists-q4-rewire-both-neighbours"></a>
+<a id="5-doubly-and-circular-linked-lists-op2-rewire-both-neighbours"></a>
 
 ##### 1. Rewire Both Neighbours **T(1), S(1)**
 
@@ -7540,11 +7540,11 @@ print(stack.size())  # 1
 
 ### Operations and Transformations
 
-<a id="6-stacks-q4"></a>
+<a id="6-stacks-op1"></a>
 
-#### Q4. Sort a Stack With Another Stack
+#### Q1. Sort a Stack With Another Stack
 
-<a id="6-stacks-q4-auxiliary-stack"></a>
+<a id="6-stacks-op1-auxiliary-stack"></a>
 
 ##### 1. Auxiliary Stack **T(N^2), S(N)**
 
@@ -10899,11 +10899,11 @@ print(morris_inorder(root))  # [10, 30, 40, 45, 50, 60, 65, 80, 90]
 
 ### Operations and Transformations
 
-<a id="9-binary-trees-q7"></a>
+<a id="9-binary-trees-op1"></a>
 
-#### Q7. Height of a Binary Tree, Counted in Edges
+#### Q1. Height of a Binary Tree, Counted in Edges
 
-<a id="9-binary-trees-q7-recursion"></a>
+<a id="9-binary-trees-op1-recursion"></a>
 
 ##### 1. Recursion **T(N), S(N)**
 
@@ -10988,11 +10988,11 @@ print(height_in_edges(root))  # 2
 
 > **Interactive animation:** `my-t43-q09`
 
-<a id="9-binary-trees-q8"></a>
+<a id="9-binary-trees-op2"></a>
 
-#### Q8. Height of a Binary Tree, Counted in Nodes
+#### Q2. Height of a Binary Tree, Counted in Nodes
 
-<a id="9-binary-trees-q8-recursion"></a>
+<a id="9-binary-trees-op2-recursion"></a>
 
 ##### 1. Recursion **T(N), S(N)**
 
@@ -11076,11 +11076,11 @@ print(height_in_nodes(root))  # 3
 
 > **Interactive animation:** `my-t43-q10`
 
-<a id="9-binary-trees-q9"></a>
+<a id="9-binary-trees-op3"></a>
 
-#### Q9. Diameter of a Binary Tree
+#### Q3. Diameter of a Binary Tree
 
-<a id="9-binary-trees-q9-top-down-height-recomputation-brute-force"></a>
+<a id="9-binary-trees-op3-top-down-height-recomputation-brute-force"></a>
 
 ##### 1. Top-Down Height Recomputation (Brute Force) **T(N^2), S(H)**
 
@@ -11288,7 +11288,7 @@ print(diameter(TreeNode(1)))  # 0
 
 > **Interactive animation:** `my-t43-q11`
 
-<a id="9-binary-trees-q9-single-pass-post-order-dfs"></a>
+<a id="9-binary-trees-op3-single-pass-post-order-dfs"></a>
 
 ##### 2. Single-Pass Post-Order DFS **T(N), S(H)**
 
@@ -11460,9 +11460,9 @@ print(diameter_of_binary_tree(None))  # 0
 
 > **Interactive animation:** `adv-t46-q01`
 
-<a id="9-binary-trees-q10"></a>
+<a id="9-binary-trees-op4"></a>
 
-#### Q10. Balanced Binary Tree Validation
+#### Q4. Balanced Binary Tree Validation
 
 A binary tree is **height-balanced** when at **every** node the heights of the left and the right subtree differ by at most 1. Return whether the given tree is balanced.
 
@@ -11488,7 +11488,7 @@ A binary tree is **height-balanced** when at **every** node the heights of the l
 
 > **Diagram:** `tr-balanced` — One Unbalanced Node Is Enough, Even When the Root Looks Fine. In 6 → (4 → 2 → 1), (9 → 8, 10): node 4 has heights 2 and 0 and returns -1; node 6 would accept 3 and 2, but it receives -1.
 
-<a id="9-binary-trees-q10-measure-the-heights-again-at-every-node"></a>
+<a id="9-binary-trees-op4-measure-the-heights-again-at-every-node"></a>
 
 ##### 1. Measure the heights again at every node **T(N × H), S(H)**
 
@@ -11577,7 +11577,7 @@ print(is_balanced(build([6, 4, 9, 2, 5, 8, 10, 1])))  # True
 # Space Complexity: O(H) - the call stack
 ```
 
-<a id="9-binary-trees-q10-one-pass-return-the-height-or-1"></a>
+<a id="9-binary-trees-op4-one-pass-return-the-height-or-1"></a>
 
 ##### 2. One pass: return the height or -1 **T(N), S(H)**
 
@@ -11693,11 +11693,11 @@ print(is_balanced(build([1, 2, 2, 3, None, None, 3, 4, None, None, 4])))  # Fals
 
 > **Interactive animation:** `code 12-q2`
 
-<a id="9-binary-trees-q11"></a>
+<a id="9-binary-trees-op5"></a>
 
-#### Q11. Identical Binary Trees
+#### Q5. Identical Binary Trees
 
-<a id="9-binary-trees-q11-walk-both-trees-together"></a>
+<a id="9-binary-trees-op5-walk-both-trees-together"></a>
 
 ##### 1. Walk Both Trees Together **T(min(N, M)), S(min(H1, H2))**
 
@@ -11844,257 +11844,9 @@ print(are_identical(TreeNode(1, TreeNode(2)), TreeNode(1, None, TreeNode(2))))  
 
 > **Interactive animation:** `adv-t46-q02`
 
-<a id="9-binary-trees-q12"></a>
+<a id="9-binary-trees-op6"></a>
 
-#### Q12. Binary Tree Symmetry
-
-Return whether a binary tree is symmetric around a vertical line through its root: the left half must be the mirror image of the right half, in shape and in values.
-
-```text
-          6
-        /   \
-       3     3
-      / \   / \
-     1   8 8   1
-        /   \
-       5     5
-
--> true
-```
-
-**How to think about it**
-
-1. The root lies on the mirror line. It has no partner, so its value does not matter. The question is really about **two** trees: is the left subtree the mirror of the right one?
-2. In Q13 you learned what mirroring does: at every node, left and right change places. So the **left** child on one side must match the **right** child on the other side, and the other way round.
-3. Therefore walk through both halves **at the same time**, with two nodes `a` and `b` that always stand on mirrored places.
-4. At each pair ask:
-   1. Are both missing? Then this place matches.
-   2. Is only one missing? Then the shapes differ: not symmetric.
-   3. Do the values differ? Then it is not symmetric.
-   4. Otherwise compare two new pairs: the outer pair `a.left` with `b.right`, and the inner pair `a.right` with `b.left`.
-
-> **Diagram:** `tr-symmetry` — Mirror Partners: Outer with Outer, Inner with Inner. In 6 → 3 → (1, 8) and 6 → 3 → (8, 1): the left 1 is compared with the right 1, and the left 8 with the right 8.
-
-<a id="9-binary-trees-q12-invert-one-half-and-compare"></a>
-
-##### 1. Invert one half and compare **T(N), S(H)**
-
-This uses Q13 directly: invert the left subtree. If the tree was symmetric, the two halves are now **identical**, and comparing two trees for equality is a simple walk with the same direction on both sides. The weakness: it changes the input, so you would have to invert the half again afterwards.
-
-```javascript
-// Approach: Invert one half and compare
-// helper: one node of a binary tree
-class TreeNode {
-    constructor(val) {
-        this.val = val;
-        this.left = null;
-        this.right = null;
-    }
-}
-
-// helper: builds a tree from its levels, null = no node
-function build(values) {
-    const nodes = values.map((v) => (v === null ? null : new TreeNode(v)));
-    const kids = nodes.slice(1);
-    for (const node of nodes) {
-        if (!node) continue;
-        node.left = kids.shift() ?? null;
-        node.right = kids.shift() ?? null;
-    }
-    return nodes[0] ?? null;
-}
-
-function invert(node) {
-    if (!node) return;
-    [node.left, node.right] = [node.right, node.left];
-    invert(node.left);
-    invert(node.right);
-}
-
-function same(a, b) {
-    if (!a || !b) return a === b;
-    return a.val === b.val && same(a.left, b.left) && same(a.right, b.right);
-}
-
-function isSymmetric(root) {
-    if (!root) return true;
-    // a mirrored half turns into an equal half
-    invert(root.left);
-    return same(root.left, root.right);
-}
-
-console.log(isSymmetric(build([6, 3, 3, 1, 8, 8, 1, null, null, 5, null, null, 5])));  // true
-console.log(isSymmetric(build([1, 2, 2, null, 3, null, 3])));  // false
-
-// Time Complexity: O(N) - one walk to invert, one walk to compare
-// Space Complexity: O(H) - the call stack
-```
-
-```python
-# Approach: Invert one half and compare
-# helper: one node of a binary tree
-class TreeNode:
-    def __init__(self, val):
-        self.val = val
-        self.left = None
-        self.right = None
-
-# helper: builds a tree from its levels, None = no node
-def build(values):
-    nodes = [None if v is None else TreeNode(v) for v in values]
-    kids = iter(nodes[1:])
-    for node in nodes:
-        if node:
-            node.left = next(kids, None)
-            node.right = next(kids, None)
-    return nodes[0] if nodes else None
-
-def invert(node):
-    if not node:
-        return
-    node.left, node.right = node.right, node.left
-    invert(node.left)
-    invert(node.right)
-
-def same(a, b):
-    if not a or not b:
-        return a is b
-    return a.val == b.val and same(a.left, b.left) and same(a.right, b.right)
-
-def is_symmetric(root):
-    if not root:
-        return True
-    # a mirrored half turns into an equal half
-    invert(root.left)
-    return same(root.left, root.right)
-
-print(is_symmetric(build([6, 3, 3, 1, 8, 8, 1, None, None, 5, None, None, 5])))  # True
-print(is_symmetric(build([1, 2, 2, None, 3, None, 3])))  # False
-
-# Time Complexity: O(N) - one walk to invert, one walk to compare
-# Space Complexity: O(H) - the call stack
-```
-
-<a id="9-binary-trees-q12-walk-both-halves-as-mirror-images"></a>
-
-##### 2. Walk both halves as mirror images **T(N), S(H)**
-
-Compare without changing anything. If the outer pair fails, the function returns `false` without looking at the inner pair. The tests cover an empty tree, one node, a missing partner, different values, and halves that are **equal** but not mirrored.
-
-```javascript
-// Approach: Walk both halves as mirror images
-// helper: one node of a binary tree
-class TreeNode {
-    constructor(val) {
-        this.val = val;
-        this.left = null;
-        this.right = null;
-    }
-}
-
-// helper: builds a tree from its levels, null = no node
-function build(values) {
-    const nodes = values.map((v) => (v === null ? null : new TreeNode(v)));
-    const kids = nodes.slice(1);
-    for (const node of nodes) {
-        if (!node) continue;
-        node.left = kids.shift() ?? null;
-        node.right = kids.shift() ?? null;
-    }
-    return nodes[0] ?? null;
-}
-
-function isSymmetric(root) {
-    if (!root) return true;
-    return isMirror(root.left, root.right);
-}
-
-function isMirror(a, b) {
-    if (!a && !b) return true;
-    // a node on only one side breaks the symmetry
-    if (!a || !b) return false;
-    if (a.val !== b.val) return false;
-    // compare the outer pair
-    if (!isMirror(a.left, b.right)) return false;
-    // compare the inner pair
-    return isMirror(a.right, b.left);
-}
-
-console.log(isSymmetric(build([6, 3, 3, 1, 8, 8, 1, null, null, 5, null, null, 5])));  // true
-console.log(isSymmetric(build([])));  // true
-console.log(isSymmetric(build([1])));  // true
-console.log(isSymmetric(build([1, 2])));  // false
-console.log(isSymmetric(build([1, 2, 3])));  // false
-console.log(isSymmetric(build([1, 2, 2, null, 3, null, 3])));  // false
-console.log(isSymmetric(build([1, 2, 2, 3, 4, 3, 4])));  // false
-
-// Time Complexity: O(N) - each node is looked at once, as part of one pair
-// Space Complexity: O(H) - the call stack; O(N) for two long chains
-```
-
-```python
-# Approach: Walk both halves as mirror images
-# helper: one node of a binary tree
-class TreeNode:
-    def __init__(self, val):
-        self.val = val
-        self.left = None
-        self.right = None
-
-# helper: builds a tree from its levels, None = no node
-def build(values):
-    nodes = [None if v is None else TreeNode(v) for v in values]
-    kids = iter(nodes[1:])
-    for node in nodes:
-        if node:
-            node.left = next(kids, None)
-            node.right = next(kids, None)
-    return nodes[0] if nodes else None
-
-def is_symmetric(root):
-    if not root:
-        return True
-    return is_mirror(root.left, root.right)
-
-def is_mirror(a, b):
-    if not a and not b:
-        return True
-    # a node on only one side breaks the symmetry
-    if not a or not b:
-        return False
-    if a.val != b.val:
-        return False
-    # compare the outer pair
-    if not is_mirror(a.left, b.right):
-        return False
-    # compare the inner pair
-    return is_mirror(a.right, b.left)
-
-print(is_symmetric(build([6, 3, 3, 1, 8, 8, 1, None, None, 5, None, None, 5])))  # True
-print(is_symmetric(build([])))  # True
-print(is_symmetric(build([1])))  # True
-print(is_symmetric(build([1, 2])))  # False
-print(is_symmetric(build([1, 2, 3])))  # False
-print(is_symmetric(build([1, 2, 2, None, 3, None, 3])))  # False
-print(is_symmetric(build([1, 2, 2, 3, 4, 3, 4])))  # False
-
-# Time Complexity: O(N) - each node is looked at once, as part of one pair
-# Space Complexity: O(H) - the call stack; O(N) for two long chains
-```
-
-> **Interview**
->
-> **Handle missing nodes first.** Before you read `node.left` or `node.val`, make sure that the node exists. Here it happens in two places: the main function reads `root.left`, so it needs its own check for an empty tree, and the helper may get `null` on either side.
-
-> **Tip**
->
-> For an iterative version, put **pairs** on a stack or into a queue. Take out `(a, b)`, make the same checks, and add the pairs `(a.left, b.right)` and `(a.right, b.left)`.
-
-> **Interactive animation:** `code 12-q9`
-
-<a id="9-binary-trees-q13"></a>
-
-#### Q13. Invert Binary Tree
+#### Q6. Invert Binary Tree
 
 Turn a binary tree into its mirror image and return its root.
 
@@ -12117,7 +11869,7 @@ levels: [4, 9, 2, null, 6, 7, 3]   ->   [4, 2, 9, 3, 7, 6]
 
 > **Diagram:** `tr-invert` — Swap Whole Subtrees, Then Repeat Inside Each One. Tree 4 → (9 → right 6), (2 → 7, 3): swapping at 4 moves 9 together with its 6; the swaps at 2 and 9 finish the mirror.
 
-<a id="9-binary-trees-q13-recursive-dfs"></a>
+<a id="9-binary-trees-op6-recursive-dfs"></a>
 
 ##### 1. Recursive DFS **T(N), S(H)**
 
@@ -12227,7 +11979,7 @@ print(show(invert_tree(build([1, 2, None, 3]))))  # [1, None, 2, None, 3]
 # Space Complexity: O(H) - the call stack; O(N) if the tree is a chain
 ```
 
-<a id="9-binary-trees-q13-iterative-dfs-with-your-own-stack"></a>
+<a id="9-binary-trees-op6-iterative-dfs-with-your-own-stack"></a>
 
 ##### 2. Iterative DFS with your own stack **T(N), S(H)**
 
@@ -12372,11 +12124,259 @@ print(show(invert_tree(build([1, 2, None, 3]))))  # [1, None, 2, None, 3]
 
 > **Interactive animation:** `code 12-q1`
 
-<a id="9-binary-trees-q14"></a>
+<a id="9-binary-trees-op7"></a>
 
-#### Q14. Connect Each Node to Its Right Neighbour (Next Pointer)
+#### Q7. Binary Tree Symmetry
 
-<a id="9-binary-trees-q14-iterative-level-order-threading-o-1-auxiliary-space"></a>
+Return whether a binary tree is symmetric around a vertical line through its root: the left half must be the mirror image of the right half, in shape and in values.
+
+```text
+          6
+        /   \
+       3     3
+      / \   / \
+     1   8 8   1
+        /   \
+       5     5
+
+-> true
+```
+
+**How to think about it**
+
+1. The root lies on the mirror line. It has no partner, so its value does not matter. The question is really about **two** trees: is the left subtree the mirror of the right one?
+2. In Q6 you learned what mirroring does: at every node, left and right change places. So the **left** child on one side must match the **right** child on the other side, and the other way round.
+3. Therefore walk through both halves **at the same time**, with two nodes `a` and `b` that always stand on mirrored places.
+4. At each pair ask:
+   1. Are both missing? Then this place matches.
+   2. Is only one missing? Then the shapes differ: not symmetric.
+   3. Do the values differ? Then it is not symmetric.
+   4. Otherwise compare two new pairs: the outer pair `a.left` with `b.right`, and the inner pair `a.right` with `b.left`.
+
+> **Diagram:** `tr-symmetry` — Mirror Partners: Outer with Outer, Inner with Inner. In 6 → 3 → (1, 8) and 6 → 3 → (8, 1): the left 1 is compared with the right 1, and the left 8 with the right 8.
+
+<a id="9-binary-trees-op7-invert-one-half-and-compare"></a>
+
+##### 1. Invert one half and compare **T(N), S(H)**
+
+This uses Q6 directly: invert the left subtree. If the tree was symmetric, the two halves are now **identical**, and comparing two trees for equality is a simple walk with the same direction on both sides. The weakness: it changes the input, so you would have to invert the half again afterwards.
+
+```javascript
+// Approach: Invert one half and compare
+// helper: one node of a binary tree
+class TreeNode {
+    constructor(val) {
+        this.val = val;
+        this.left = null;
+        this.right = null;
+    }
+}
+
+// helper: builds a tree from its levels, null = no node
+function build(values) {
+    const nodes = values.map((v) => (v === null ? null : new TreeNode(v)));
+    const kids = nodes.slice(1);
+    for (const node of nodes) {
+        if (!node) continue;
+        node.left = kids.shift() ?? null;
+        node.right = kids.shift() ?? null;
+    }
+    return nodes[0] ?? null;
+}
+
+function invert(node) {
+    if (!node) return;
+    [node.left, node.right] = [node.right, node.left];
+    invert(node.left);
+    invert(node.right);
+}
+
+function same(a, b) {
+    if (!a || !b) return a === b;
+    return a.val === b.val && same(a.left, b.left) && same(a.right, b.right);
+}
+
+function isSymmetric(root) {
+    if (!root) return true;
+    // a mirrored half turns into an equal half
+    invert(root.left);
+    return same(root.left, root.right);
+}
+
+console.log(isSymmetric(build([6, 3, 3, 1, 8, 8, 1, null, null, 5, null, null, 5])));  // true
+console.log(isSymmetric(build([1, 2, 2, null, 3, null, 3])));  // false
+
+// Time Complexity: O(N) - one walk to invert, one walk to compare
+// Space Complexity: O(H) - the call stack
+```
+
+```python
+# Approach: Invert one half and compare
+# helper: one node of a binary tree
+class TreeNode:
+    def __init__(self, val):
+        self.val = val
+        self.left = None
+        self.right = None
+
+# helper: builds a tree from its levels, None = no node
+def build(values):
+    nodes = [None if v is None else TreeNode(v) for v in values]
+    kids = iter(nodes[1:])
+    for node in nodes:
+        if node:
+            node.left = next(kids, None)
+            node.right = next(kids, None)
+    return nodes[0] if nodes else None
+
+def invert(node):
+    if not node:
+        return
+    node.left, node.right = node.right, node.left
+    invert(node.left)
+    invert(node.right)
+
+def same(a, b):
+    if not a or not b:
+        return a is b
+    return a.val == b.val and same(a.left, b.left) and same(a.right, b.right)
+
+def is_symmetric(root):
+    if not root:
+        return True
+    # a mirrored half turns into an equal half
+    invert(root.left)
+    return same(root.left, root.right)
+
+print(is_symmetric(build([6, 3, 3, 1, 8, 8, 1, None, None, 5, None, None, 5])))  # True
+print(is_symmetric(build([1, 2, 2, None, 3, None, 3])))  # False
+
+# Time Complexity: O(N) - one walk to invert, one walk to compare
+# Space Complexity: O(H) - the call stack
+```
+
+<a id="9-binary-trees-op7-walk-both-halves-as-mirror-images"></a>
+
+##### 2. Walk both halves as mirror images **T(N), S(H)**
+
+Compare without changing anything. If the outer pair fails, the function returns `false` without looking at the inner pair. The tests cover an empty tree, one node, a missing partner, different values, and halves that are **equal** but not mirrored.
+
+```javascript
+// Approach: Walk both halves as mirror images
+// helper: one node of a binary tree
+class TreeNode {
+    constructor(val) {
+        this.val = val;
+        this.left = null;
+        this.right = null;
+    }
+}
+
+// helper: builds a tree from its levels, null = no node
+function build(values) {
+    const nodes = values.map((v) => (v === null ? null : new TreeNode(v)));
+    const kids = nodes.slice(1);
+    for (const node of nodes) {
+        if (!node) continue;
+        node.left = kids.shift() ?? null;
+        node.right = kids.shift() ?? null;
+    }
+    return nodes[0] ?? null;
+}
+
+function isSymmetric(root) {
+    if (!root) return true;
+    return isMirror(root.left, root.right);
+}
+
+function isMirror(a, b) {
+    if (!a && !b) return true;
+    // a node on only one side breaks the symmetry
+    if (!a || !b) return false;
+    if (a.val !== b.val) return false;
+    // compare the outer pair
+    if (!isMirror(a.left, b.right)) return false;
+    // compare the inner pair
+    return isMirror(a.right, b.left);
+}
+
+console.log(isSymmetric(build([6, 3, 3, 1, 8, 8, 1, null, null, 5, null, null, 5])));  // true
+console.log(isSymmetric(build([])));  // true
+console.log(isSymmetric(build([1])));  // true
+console.log(isSymmetric(build([1, 2])));  // false
+console.log(isSymmetric(build([1, 2, 3])));  // false
+console.log(isSymmetric(build([1, 2, 2, null, 3, null, 3])));  // false
+console.log(isSymmetric(build([1, 2, 2, 3, 4, 3, 4])));  // false
+
+// Time Complexity: O(N) - each node is looked at once, as part of one pair
+// Space Complexity: O(H) - the call stack; O(N) for two long chains
+```
+
+```python
+# Approach: Walk both halves as mirror images
+# helper: one node of a binary tree
+class TreeNode:
+    def __init__(self, val):
+        self.val = val
+        self.left = None
+        self.right = None
+
+# helper: builds a tree from its levels, None = no node
+def build(values):
+    nodes = [None if v is None else TreeNode(v) for v in values]
+    kids = iter(nodes[1:])
+    for node in nodes:
+        if node:
+            node.left = next(kids, None)
+            node.right = next(kids, None)
+    return nodes[0] if nodes else None
+
+def is_symmetric(root):
+    if not root:
+        return True
+    return is_mirror(root.left, root.right)
+
+def is_mirror(a, b):
+    if not a and not b:
+        return True
+    # a node on only one side breaks the symmetry
+    if not a or not b:
+        return False
+    if a.val != b.val:
+        return False
+    # compare the outer pair
+    if not is_mirror(a.left, b.right):
+        return False
+    # compare the inner pair
+    return is_mirror(a.right, b.left)
+
+print(is_symmetric(build([6, 3, 3, 1, 8, 8, 1, None, None, 5, None, None, 5])))  # True
+print(is_symmetric(build([])))  # True
+print(is_symmetric(build([1])))  # True
+print(is_symmetric(build([1, 2])))  # False
+print(is_symmetric(build([1, 2, 3])))  # False
+print(is_symmetric(build([1, 2, 2, None, 3, None, 3])))  # False
+print(is_symmetric(build([1, 2, 2, 3, 4, 3, 4])))  # False
+
+# Time Complexity: O(N) - each node is looked at once, as part of one pair
+# Space Complexity: O(H) - the call stack; O(N) for two long chains
+```
+
+> **Interview**
+>
+> **Handle missing nodes first.** Before you read `node.left` or `node.val`, make sure that the node exists. Here it happens in two places: the main function reads `root.left`, so it needs its own check for an empty tree, and the helper may get `null` on either side.
+
+> **Tip**
+>
+> For an iterative version, put **pairs** on a stack or into a queue. Take out `(a, b)`, make the same checks, and add the pairs `(a.left, b.right)` and `(a.right, b.left)`.
+
+> **Interactive animation:** `code 12-q9`
+
+<a id="9-binary-trees-op8"></a>
+
+#### Q8. Connect Each Node to Its Right Neighbour (Next Pointer)
+
+<a id="9-binary-trees-op8-iterative-level-order-threading-o-1-auxiliary-space"></a>
 
 ##### 1. Iterative Level-Order Threading (O(1) Auxiliary Space) **T(N), S(1)**
 
@@ -12608,7 +12608,7 @@ print(levels(connect(root)))  # [[1], [2, 3], [4, 5, 6, 7]]
 # Space Complexity : O(1)
 ```
 
-<a id="9-binary-trees-q14-level-order-with-a-queue"></a>
+<a id="9-binary-trees-op8-level-order-with-a-queue"></a>
 
 ##### 2. Level Order With a Queue **T(N^2), S(W)**
 
@@ -12818,11 +12818,11 @@ print(root.next, root.left.next.data, root.left.right.next.data)  # None 3 6
 
 > **Interactive animation:** `my-t43-q13`
 
-<a id="9-binary-trees-q15"></a>
+<a id="9-binary-trees-op9"></a>
 
-#### Q15. Flatten a Binary Tree to a Linked List
+#### Q9. Flatten a Binary Tree to a Linked List
 
-<a id="9-binary-trees-q15-hang-the-left-subtree-into-the-right-spine"></a>
+<a id="9-binary-trees-op9-hang-the-left-subtree-into-the-right-spine"></a>
 
 ##### 1. Hang the Left Subtree Into the Right Spine **T(N), S(1)**
 
@@ -12985,9 +12985,9 @@ print(right_spine(ex2))  # [1, 2, 3, 4, 5, 6]
 
 > **Interactive animation:** `adv-t48-q02`
 
-<a id="9-binary-trees-q16"></a>
+<a id="9-binary-trees-op10"></a>
 
-#### Q16. Build Binary Tree From Preorder and Inorder Traversals
+#### Q10. Build Binary Tree From Preorder and Inorder Traversals
 
 You get two arrays: the values of a binary tree in **preorder** and the values of the same tree in **inorder**. Rebuild the tree and return its root. All values are different.
 
@@ -13013,7 +13013,7 @@ inorder  = [7, 1, 4, 6, 2, 3]      ->       /   \
 
 > **Diagram:** `tr-build-split` — Preorder Names the Root, Inorder Splits the Rest. Root 4: inorder [7, 1 | 4 | 6, 2, 3], so 7 and 1 go left, and 6, 2, 3 go right.
 
-<a id="9-binary-trees-q16-search-and-cut-the-arrays"></a>
+<a id="9-binary-trees-op10-search-and-cut-the-arrays"></a>
 
 ##### 1. Search and cut the arrays **T(N^2), S(N^2)**
 
@@ -13099,7 +13099,7 @@ print(show(build_tree([], [])))  # []
 # Space Complexity: O(N^2) - in a chain all the copies are alive at the same time
 ```
 
-<a id="9-binary-trees-q16-ranges-and-a-hash-map"></a>
+<a id="9-binary-trees-op10-ranges-and-a-hash-map"></a>
 
 ##### 2. Ranges and a hash map **T(N), S(N)**
 
@@ -13225,11 +13225,11 @@ print(show(build_tree([2, 1, 3], [1, 2, 3])))  # [2, 1, 3]
 
 > **Interactive animation:** `code 12-q7`
 
-<a id="9-binary-trees-q17"></a>
+<a id="9-binary-trees-op11"></a>
 
-#### Q17. Build a Binary Tree From Inorder and Postorder
+#### Q11. Build a Binary Tree From Inorder and Postorder
 
-<a id="9-binary-trees-q17-root-is-the-last-postorder-value"></a>
+<a id="9-binary-trees-op11-root-is-the-last-postorder-value"></a>
 
 ##### 1. Root Is the Last Postorder Value **T(N^2), S(H)**
 
@@ -13385,9 +13385,9 @@ print(preorder(root))  # [1, 2, 4, 5, 7, 3, 6]
 
 > **Interactive animation:** `adv-t36-q04`
 
-<a id="9-binary-trees-q18"></a>
+<a id="9-binary-trees-op12"></a>
 
-#### Q18. Serialize and Deserialize a Binary Tree
+#### Q12. Serialize and Deserialize a Binary Tree
 
 You need two functions. `serialize` turns a binary tree into a string. `deserialize` turns that string back into exactly the same tree: the same values in the same shape. You are free to choose the format.
 
@@ -13409,7 +13409,7 @@ You need two functions. `serialize` turns a binary tree into a string. `deserial
 
 > **Diagram:** `tr-serialize` — Without the Empty Places, One Text Fits Many Trees. "6,2" does not say on which side 2 stands. With marks, 6,2,#,4,#,#,9,7,#,#,# fits only one tree.
 
-<a id="9-binary-trees-q18-preorder-with-marks-for-empty-places"></a>
+<a id="9-binary-trees-op12-preorder-with-marks-for-empty-places"></a>
 
 ##### 1. Preorder with marks for empty places **T(N), S(N)**
 
@@ -13581,7 +13581,7 @@ print(show(deserialize(serialize(build([1, 2, None, 3])))))  # [1, 2, None, 3]
 2. **BFS** (level by level): the root is the first entry, as in preorder. Rebuild with a queue: each node takes the next two entries as its children. See version 3.
 3. **Inorder** (left, node, right): the root is somewhere in the middle, and so is the root of every subtree. Even `#` marks do not help: a root 1 with right child 2 and a root 2 with left child 1 both give `#,1,#,2,#`. It is not impossible, but you must write **more** into the text, for example the depth of each node or which value is the root of each part.
 
-<a id="9-binary-trees-q18-postorder-read-backwards"></a>
+<a id="9-binary-trees-op12-postorder-read-backwards"></a>
 
 ##### 2. Postorder, read backwards **T(N), S(N)**
 
@@ -13729,7 +13729,7 @@ print(show(deserialize(serialize(build([1, 2, None, 3])))))  # [1, 2, None, 3]
 # Space Complexity: O(N) - the list of parts, plus O(H) for the call stack
 ```
 
-<a id="9-binary-trees-q18-bfs-level-by-level"></a>
+<a id="9-binary-trees-op12-bfs-level-by-level"></a>
 
 ##### 3. BFS, level by level **T(N), S(N)**
 
@@ -13893,7 +13893,7 @@ print(show(deserialize(serialize(build([1, 2, None, 3])))))  # [1, 2, None, 3]
 
 > **Tip**
 >
-> Writing preorder **and** inorder and rebuilding as in Q16 also works, but only if all values are different. The version with marks has no such condition: the tests above contain the value 25 twice.
+> Writing preorder **and** inorder and rebuilding as in Q10 also works, but only if all values are different. The version with marks has no such condition: the tests above contain the value 25 twice.
 
 > **Interactive animation:** `code 12-q12`
 
@@ -14816,9 +14816,9 @@ print(root.value, root.left.value, root.right.value)  # 20 10 30
 
 ### Operations and Transformations
 
-<a id="10-binary-search-trees-q8"></a>
+<a id="10-binary-search-trees-op1"></a>
 
-#### Q8. Binary Search Tree Validation
+#### Q1. Binary Search Tree Validation
 
 Check that a binary tree obeys the rules of a **binary search tree** (BST), and return `true` or `false`. In a BST, for **every** node:
 
@@ -14848,7 +14848,7 @@ Equal values are not allowed on either side.
 
 > **Diagram:** `tr-bst-bounds` — Every Step Down Narrows the Allowed Range. 8 allows (-∞, +∞); 4 allows (-∞, 8); 12 allows (8, +∞); the place of 6 allows (8, 12), so 6 fails.
 
-<a id="10-binary-search-trees-q8-pass-the-allowed-range-down"></a>
+<a id="10-binary-search-trees-op1-pass-the-allowed-range-down"></a>
 
 ##### 1. Pass the allowed range down **T(N), S(H)**
 
@@ -14973,7 +14973,7 @@ check 8 in (-∞, +∞): fine             8
 
 Two things are worth noticing. The calls start at the root, but the **results** begin at the bottom and bubble up. And 12 and 8 return `false` although their own values are inside their ranges: a node answers for its **whole subtree**.
 
-<a id="10-binary-search-trees-q8-inorder-must-be-strictly-increasing"></a>
+<a id="10-binary-search-trees-op1-inorder-must-be-strictly-increasing"></a>
 
 ##### 2. Inorder must be strictly increasing **T(N), S(H)**
 
@@ -15081,11 +15081,11 @@ print(is_valid_bst(build([2, None, 2])))  # False
 
 > **Interactive animation:** `code 12-q5`
 
-<a id="10-binary-search-trees-q9"></a>
+<a id="10-binary-search-trees-op2"></a>
 
-#### Q9. Does Every Node Have Only One Child?
+#### Q2. Does Every Node Have Only One Child?
 
-<a id="10-binary-search-trees-q9-narrow-the-allowed-range"></a>
+<a id="10-binary-search-trees-op2-narrow-the-allowed-range"></a>
 
 ##### 1. Narrow the Allowed Range **T(N), S(1)**
 
@@ -15234,9 +15234,9 @@ def checkOneChildPreorder(A):
 
 > **Interactive animation:** `adv-t35-q06`
 
-<a id="10-binary-search-trees-q10"></a>
+<a id="10-binary-search-trees-op3"></a>
 
-#### Q10. Kth Smallest Number in a Binary Search Tree
+#### Q3. Kth Smallest Number in a Binary Search Tree
 
 You get a binary search tree with at least one node, and a number `k` between 1 and the number of nodes. Return the `k`-th smallest value.
 
@@ -15262,7 +15262,7 @@ k = 4   -> 7     sorted: 2, 4, 5, 7, 9, 10, 11, 15
 
 > **Diagram:** `tr-kth` — Inorder Is a Sorted List You Can Stop Reading. For k = 4 the walk visits 2, 4, 5, 7 and stops; 9, 10, 11 and 15 are never processed.
 
-<a id="10-binary-search-trees-q10-collect-everything-and-sort"></a>
+<a id="10-binary-search-trees-op3-collect-everything-and-sort"></a>
 
 ##### 1. Collect everything and sort **T(N log N), S(N)**
 
@@ -15349,7 +15349,7 @@ print(kth_smallest(build([9, 4, 11, 2, 7, 10, 15, None, None, 5]), 4))  # 7
 # Space Complexity: O(N) - the list of values
 ```
 
-<a id="10-binary-search-trees-q10-recursive-inorder-traversal"></a>
+<a id="10-binary-search-trees-op3-recursive-inorder-traversal"></a>
 
 ##### 2. Recursive inorder traversal **T(N), S(N)**
 
@@ -15444,7 +15444,7 @@ print(kth_smallest(build([3, 2, None, 1]), 3))  # 3
 >
 > A popular short form returns a new list from every call: `inorder(left) + [val] + inorder(right)`. It is correct, but each `+` copies all values of the subtree, so a value is copied once for each of its ancestors. The total is `O(N × H)`: about `N log N` in a balanced tree and `O(N^2)` in a chain. One shared list avoids this.
 
-<a id="10-binary-search-trees-q10-iterative-inorder-stop-at-k"></a>
+<a id="10-binary-search-trees-op3-iterative-inorder-stop-at-k"></a>
 
 ##### 3. Iterative inorder, stop at k **T(H + K), S(H)**
 
@@ -15567,11 +15567,11 @@ print(kth_smallest(build([1, None, 2, None, 3]), 2))  # 2
 
 > **Interactive animation:** `code 12-q11`
 
-<a id="10-binary-search-trees-q11"></a>
+<a id="10-binary-search-trees-op4"></a>
 
-#### Q11. Recover a Search Tree With Two Swapped Nodes
+#### Q4. Recover a Search Tree With Two Swapped Nodes
 
-<a id="10-binary-search-trees-q11-morris-traversal"></a>
+<a id="10-binary-search-trees-op4-morris-traversal"></a>
 
 ##### 1. Morris Traversal **T(N), S(1)**
 
@@ -17568,9 +17568,9 @@ pq.add(5, 5)
 
 ### Operations and Transformations
 
-<a id="11-heaps-and-priority-queues-q8"></a>
+<a id="11-heaps-and-priority-queues-op1"></a>
 
-#### Q8. Is This Array a Min-Heap?
+#### Q1. Is This Array a Min-Heap?
 
 Check whether an array is a valid min-heap.
 
@@ -17580,7 +17580,7 @@ Check whether an array is a valid min-heap.
 2. Every value except the root has a parent at `(i - 1) / 2`, rounded down. No value may be smaller than its parent.
 3. If this holds for every pair, it holds along every path, so the root is the smallest value of all.
 
-<a id="11-heaps-and-priority-queues-q8-compare-every-child-with-its-parent"></a>
+<a id="11-heaps-and-priority-queues-op1-compare-every-child-with-its-parent"></a>
 
 ##### 1. Compare Every Child With Its Parent **T(N), S(1)**
 
@@ -17610,11 +17610,11 @@ print(is_min_heap([2, 4, 5, 3, 6, 7]))  # False
 print(is_min_heap([]))  # True
 ```
 
-<a id="11-heaps-and-priority-queues-q9"></a>
+<a id="11-heaps-and-priority-queues-op2"></a>
 
-#### Q9. Heap Queries
+#### Q2. Heap Queries
 
-<a id="11-heaps-and-priority-queues-q9-min-heap"></a>
+<a id="11-heaps-and-priority-queues-op2-min-heap"></a>
 
 ##### 1. Min-Heap **T(N log N), S(N)**
 
@@ -17815,11 +17815,11 @@ def heapQueries(A):
 
 > **Interactive animation:** `my-t47-q08`
 
-<a id="11-heaps-and-priority-queues-q10"></a>
+<a id="11-heaps-and-priority-queues-op3"></a>
 
-#### Q10. Heap Sort
+#### Q3. Heap Sort
 
-<a id="11-heaps-and-priority-queues-q10-heap-sort"></a>
+<a id="11-heaps-and-priority-queues-op3-heap-sort"></a>
 
 ##### 1. Heap Sort **T(N log N), S(1)**
 
@@ -18570,9 +18570,9 @@ print(Trie().search("a"), Trie().has_prefix("a"))  # False False
 
 ### Operations and Transformations
 
-<a id="12-tries-q2"></a>
+<a id="12-tries-op1"></a>
 
-#### Q2. Insert and Search Words with Wildcards
+#### Q1. Insert and Search Words with Wildcards
 
 Build a data structure with two operations:
 
@@ -18590,7 +18590,7 @@ search(".ot")     true      "cot"
 
 **How to think about it**
 
-1. Insert and search by letters: that is the trie of Q1, and `insert` can stay exactly as it is. Only `search` changes.
+1. Insert and search by letters: that is the trie of Q1 of Implementation, and `insert` can stay exactly as it is. Only `search` changes.
 2. What does `.` mean while you stand on a node? Any letter fits, so **every child** is a possible next step.
 3. With a normal letter there is one way to go. With `.` the search splits: try each child with the **rest** of the word. If one of them succeeds, the answer is `true`. If all fail, it is `false`.
 4. "Try each possibility with the rest" is recursion. Which information does a call need? The **node** where it continues, otherwise it would start again at the root, and the **position** in the word. Do not pass the remaining text itself: cutting a string copies it, which costs `O(K)` for each call.
@@ -18598,7 +18598,7 @@ search(".ot")     true      "cot"
 
 > **Diagram:** `tri-wildcard` — A Dot Tries Every Child, a Letter Tries One. Search ".ot" with bat, cold and cot stored: the branch b has no o and stops; the branch c finds o, then t with an end marker.
 
-<a id="12-tries-q2-compare-with-every-stored-word"></a>
+<a id="12-tries-op1-compare-with-every-stored-word"></a>
 
 ##### 1. Compare with every stored word **T(N × K), S(N × K)**
 
@@ -18678,7 +18678,7 @@ print(store.search(".ot"))  # True
 # Space Complexity: O(N * K) - all words are stored completely
 ```
 
-<a id="12-tries-q2-a-trie-with-a-branching-search"></a>
+<a id="12-tries-op1-a-trie-with-a-branching-search"></a>
 
 ##### 2. A trie with a branching search **T(K) or T(26^K), S(K)**
 
@@ -19612,11 +19612,11 @@ print(breadth_first_search(graph, 3))  # [(3, 0), (1, 1), (2, 1), (4, 1), (5, 1)
 
 ### Operations and Transformations
 
-<a id="13-graphs-q5"></a>
+<a id="13-graphs-op1"></a>
 
-#### Q5. Is There a Path in a Directed Graph?
+#### Q1. Is There a Path in a Directed Graph?
 
-<a id="13-graphs-q5-bfs-dfs"></a>
+<a id="13-graphs-op1-bfs-dfs"></a>
 
 ##### 1. BFS | DFS **T(A + M), S(A + M)**
 
@@ -19729,11 +19729,11 @@ print(has_path(5, [[1, 2], [2, 3], [3, 4], [4, 5]]))  # 1
 
 > **Interactive animation:** `my-t52-q06`
 
-<a id="13-graphs-q6"></a>
+<a id="13-graphs-op2"></a>
 
-#### Q6. Detect a Cycle in a Directed Graph
+#### Q2. Detect a Cycle in a Directed Graph
 
-<a id="13-graphs-q6-dfs-with-visited-recursion-stack"></a>
+<a id="13-graphs-op2-dfs-with-visited-recursion-stack"></a>
 
 ##### 1. DFS with Visited & Recursion Stack **T(V + E), S(V + E)**
 
@@ -19866,9 +19866,9 @@ print(has_cycle(5, [[0, 1], [0, 2], [1, 3], [1, 4], [2, 3]]))  # False
 
 > **Interactive animation:** `my-t52-q04`
 
-<a id="13-graphs-q7"></a>
+<a id="13-graphs-op3"></a>
 
-#### Q7. Bipartite Graph Validation
+#### Q3. Bipartite Graph Validation
 
 A graph is **bipartite** when you can colour every node with one of **two** colours so that no edge joins two nodes of the same colour. Given an undirected graph as an adjacency list (`graph[i]` holds the neighbours of node `i`), return whether it is bipartite. The graph may have several components.
 
@@ -19891,7 +19891,7 @@ graph = [[1, 2], [0, 2], [0, 1]]                   -> false     a triangle
 
 > **Diagram:** `gr-bipartite` — An Even Cycle Works, an Odd Cycle Breaks. Going round 4 nodes the colours fit when you return to the start. Going round 5 nodes, node 4 needs the colour that its neighbour 0 already has.
 
-<a id="13-graphs-q7-dfs-that-alternates-two-colours"></a>
+<a id="13-graphs-op3-dfs-that-alternates-two-colours"></a>
 
 ##### 1. DFS that alternates two colours **T(N + E), S(N)**
 
@@ -19968,7 +19968,7 @@ print(bipartite_graph_validation([[1], [0], [3, 4], [2, 4], [2, 3]]))  # False
 # Space Complexity: O(N) - the colours, and up to N nested calls
 ```
 
-<a id="13-graphs-q7-bfs-that-alternates-two-colours"></a>
+<a id="13-graphs-op3-bfs-that-alternates-two-colours"></a>
 
 ##### 2. BFS that alternates two colours **T(N + E), S(N)**
 
@@ -20041,9 +20041,9 @@ print(bipartite_graph_validation([[1], [0], [3, 4], [2, 4], [2, 3]]))  # False
 
 > **Interactive animation:** `code 14-q4`
 
-<a id="13-graphs-q8"></a>
+<a id="13-graphs-op4"></a>
 
-#### Q8. Graph Deep Copy
+#### Q4. Graph Deep Copy
 
 You receive one node of an undirected graph. Build a **deep copy** of the whole graph and return the copy of that node. The copy must share nothing with the original: every node in it is a new object, and its neighbours are new objects too. All values are different, and every node can be reached from the given one.
 
@@ -20066,7 +20066,7 @@ copy:      the same picture, made of four new nodes
 
 > **Diagram:** `gr-clone-map` — The Map Turns "Clone It" into "Clone It Once". While node 4 is copied, 2 is already in the map and its clone is reused; 3 is not, so it is created and stored.
 
-<a id="13-graphs-q8-dfs-with-a-map-of-clones"></a>
+<a id="13-graphs-op4-dfs-with-a-map-of-clones"></a>
 
 ##### 1. DFS with a map of clones **T(N + E), S(N)**
 
@@ -20190,7 +20190,7 @@ print(show(graph_deep_copy(build(3, [[1, 2], [2, 3], [1, 3]]))))  # 1:2,3 2:1,3 
 # Space Complexity: O(N) - the map and up to N nested calls (the copy itself is O(N + E))
 ```
 
-<a id="13-graphs-q8-bfs-with-a-map-of-clones"></a>
+<a id="13-graphs-op4-bfs-with-a-map-of-clones"></a>
 
 ##### 2. BFS with a map of clones **T(N + E), S(N)**
 
@@ -21143,11 +21143,11 @@ Every structure is fast at some operations and slow at others. If you need two o
 
 #### Useful combinations in other topics
 
-1. **Priority queue on a heap** ([Q7 of Heaps and Priority Queues](#11-heaps-and-priority-queues-q7)): add and remove in `O(log N)`. On a sorted array, adding costs `O(N)`.
+1. **Priority queue on a heap** ([Q7 of Heaps and Priority Queues, Implementation](#11-heaps-and-priority-queues-q7)): add and remove in `O(log N)`. On a sorted array, adding costs `O(N)`.
 2. **Hash map on an array of lists** ([Q2 of Hash Maps and Sets](#8-hash-maps-and-sets-q2)): two keys may share a bucket without losing an entry.
-3. **Stack on a linked list** ([Q3 of Stacks](#6-stacks-q3)): it never has to copy everything into a larger block.
+3. **Stack on a linked list** ([Q3 of Stacks, Implementation](#6-stacks-q3)): it never has to copy everything into a larger block.
 4. **Deque on a doubly linked list** ([Q3 of Queues and Deques](#7-queues-and-deques-q3)): add and remove at both ends in `O(1)`.
-5. **Graph on a map of sets** ([Q2 of Graphs](#13-graphs-q2)): add, remove and check an edge in `O(1)`.
+5. **Graph on a map of sets** ([Q2 of Graphs, Implementation](#13-graphs-q2)): add, remove and check an edge in `O(1)`.
 
 <a id="17-structures-built-from-other-structures-when-is-it-not-worth-it"></a>
 
@@ -22994,138 +22994,166 @@ One page to scan before an interview: costs, how to choose a structure, and an i
 The cost is that of the last approach shown in each question. Open the link to see all approaches.
 
 - **[Arrays](#1-arrays)**
-  1. [Dynamic Array From Scratch](#1-arrays-q1) `T(1) amortised append, S(N)`
-  2. [Count the Occurrences of an Element (Linear Search)](#1-arrays-q2) `T(N), S(1)`
-  3. [Reverse an Array](#1-arrays-q3) `T(N), S(1)`
-  4. [Reverse an Array in a Range](#1-arrays-q4) `T(N), S(1)`
-  5. [Rotate an Array](#1-arrays-q5) `T(N), S(1)`
+  - Implementation
+    1. [Dynamic Array From Scratch](#1-arrays-q1) `T(1) amortised append, S(N)`
+  - Operations and Transformations
+    1. [Count the Occurrences of an Element (Linear Search)](#1-arrays-op1) `T(N), S(1)`
+    2. [Reverse an Array](#1-arrays-op2) `T(N), S(1)`
+    3. [Reverse an Array in a Range](#1-arrays-op3) `T(N), S(1)`
+    4. [Rotate an Array](#1-arrays-op4) `T(N), S(1)`
 - **[2D Arrays (Matrices)](#2-2d-arrays-matrices)**
-  1. [Create and Print a 2D Array](#2-2d-arrays-matrices-q1) `T(N × M), S(N × M)`
-  2. [Row-Wise Sum](#2-2d-arrays-matrices-q2) `T(N × M), S(1)`
-  3. [Column-Wise Sum](#2-2d-arrays-matrices-q3) `T(N × M), S(1)`
-  4. [Print the Main Diagonal of a Square Matrix](#2-2d-arrays-matrices-q4) `T(N), S(1)`
-  5. [Print the Anti-Diagonal of a Square Matrix](#2-2d-arrays-matrices-q5) `T(N), S(1)`
-  6. [Transpose a Square Matrix](#2-2d-arrays-matrices-q6) `T(N^2), S(1)`
-  7. [Rotate a Matrix by 90 Degrees Clockwise](#2-2d-arrays-matrices-q7) `T(N^2), S(1)`
-  8. [Add Two Matrices](#2-2d-arrays-matrices-q8) `T(N × M), S(N × M)`
+  - Implementation
+    1. [Create and Print a 2D Array](#2-2d-arrays-matrices-q1) `T(N × M), S(N × M)`
+    2. [Row-Wise Sum](#2-2d-arrays-matrices-q2) `T(N × M), S(1)`
+    3. [Column-Wise Sum](#2-2d-arrays-matrices-q3) `T(N × M), S(1)`
+    4. [Print the Main Diagonal of a Square Matrix](#2-2d-arrays-matrices-q4) `T(N), S(1)`
+    5. [Print the Anti-Diagonal of a Square Matrix](#2-2d-arrays-matrices-q5) `T(N), S(1)`
+  - Operations and Transformations
+    1. [Transpose a Square Matrix](#2-2d-arrays-matrices-op1) `T(N^2), S(1)`
+    2. [Rotate a Matrix by 90 Degrees Clockwise](#2-2d-arrays-matrices-op2) `T(N^2), S(1)`
+    3. [Add Two Matrices](#2-2d-arrays-matrices-op3) `T(N × M), S(N × M)`
 - **[Strings](#3-strings)**
-  1. [Toggle the Case of Each Character](#3-strings-q1) `T(N), S(N)`
-  2. [Reverse a String](#3-strings-q2) `T(N), S(N)`
-  3. [Reverse the Words of a Sentence](#3-strings-q3) `T(N), S(N)`
-  4. [Count the Occurrences of a Substring](#3-strings-q4) `T(N × M), S(M)`
-  5. [Is the Given Substring a Palindrome?](#3-strings-q5) `T(N), S(1)`
+  - Implementation
+    1. [Toggle the Case of Each Character](#3-strings-q1) `T(N), S(N)`
+    2. [Reverse a String](#3-strings-q2) `T(N), S(N)`
+    3. [Reverse the Words of a Sentence](#3-strings-q3) `T(N), S(N)`
+    4. [Count the Occurrences of a Substring](#3-strings-q4) `T(N × M), S(M)`
+  - Operations and Transformations
+    1. [Is the Given Substring a Palindrome?](#3-strings-op1) `T(N), S(1)`
 - **[Linked Lists](#4-linked-lists)**
-  1. [Singly Linked List Implementation](#4-linked-lists-q1) `T(N), S(N)`
-  2. [Print a Linked List](#4-linked-lists-q2) `T(N), S(1)`
-  3. [Get the K-th Element](#4-linked-lists-q3) `T(K), S(1)`
-  4. [Search for a Value](#4-linked-lists-q4) `T(N), S(1)`
-  5. [Size of a Linked List](#4-linked-lists-q5) `T(N), S(1)`
-  6. [Insert a Node at Position P](#4-linked-lists-q6) `T(min(P, N)), S(1)`
-  7. [Delete a Node](#4-linked-lists-q7) `T(N), S(1)`
-  8. [Linked List Reversal](#4-linked-lists-q8) `T(N), S(N)`
-  9. [Reverse a Part of a Linked List (Reverse List II)](#4-linked-lists-q9) `T(N), S(1)`
-  10. [Reverse in Groups of K](#4-linked-lists-q10) `T(N), S(1)`
-  11. [Swap List Nodes in Pairs](#4-linked-lists-q11) `T(N), S(1)`
-  12. [Remove the Kth Last Node From a Linked List](#4-linked-lists-q12) `T(N), S(1)`
-  13. [Remove Duplicates from Sorted List](#4-linked-lists-q13) `T(N), S(1)`
-  14. [Linked List Midpoint](#4-linked-lists-q14) `T(N), S(1)`
-  15. [Merge Two Sorted Lists](#4-linked-lists-q15) `T(N + M), S(1)`
-  16. [Sort Linked List](#4-linked-lists-q16) `T(N log N), S(log N)`
-  17. [Reorder a List](#4-linked-lists-q17) `T(N), S(1)`
-  18. [Partition a List](#4-linked-lists-q18) `T(N), S(1)`
-  19. [Palindromic Linked List](#4-linked-lists-q19) `T(N), S(1)`
-  20. [Linked List Loop](#4-linked-lists-q20) `T(N), S(1)`
-  21. [Find the Start of the Cycle](#4-linked-lists-q21) `T(N), S(1)`
-  22. [Remove the Cycle](#4-linked-lists-q22) `T(N), S(1)`
-  23. [Copy List with Random Pointer](#4-linked-lists-q23) `T(N), S(1)`
-  24. [Flatten a 2D Linked List](#4-linked-lists-q24) `T(N × K), S(N)`
-  25. [Flatten a Multi-Level Linked List](#4-linked-lists-q25) `T(N), S(1)`
+  - Implementation
+    1. [Singly Linked List Implementation](#4-linked-lists-q1) `T(N), S(N)`
+    2. [Print a Linked List](#4-linked-lists-q2) `T(N), S(1)`
+    3. [Get the K-th Element](#4-linked-lists-q3) `T(K), S(1)`
+    4. [Search for a Value](#4-linked-lists-q4) `T(N), S(1)`
+    5. [Size of a Linked List](#4-linked-lists-q5) `T(N), S(1)`
+    6. [Insert a Node at Position P](#4-linked-lists-q6) `T(min(P, N)), S(1)`
+    7. [Delete a Node](#4-linked-lists-q7) `T(N), S(1)`
+  - Operations and Transformations
+    1. [Linked List Reversal](#4-linked-lists-op1) `T(N), S(N)`
+    2. [Reverse a Part of a Linked List (Reverse List II)](#4-linked-lists-op2) `T(N), S(1)`
+    3. [Reverse in Groups of K](#4-linked-lists-op3) `T(N), S(1)`
+    4. [Swap List Nodes in Pairs](#4-linked-lists-op4) `T(N), S(1)`
+    5. [Remove the Kth Last Node From a Linked List](#4-linked-lists-op5) `T(N), S(1)`
+    6. [Remove Duplicates from Sorted List](#4-linked-lists-op6) `T(N), S(1)`
+    7. [Linked List Midpoint](#4-linked-lists-op7) `T(N), S(1)`
+    8. [Merge Two Sorted Lists](#4-linked-lists-op8) `T(N + M), S(1)`
+    9. [Sort Linked List](#4-linked-lists-op9) `T(N log N), S(log N)`
+    10. [Reorder a List](#4-linked-lists-op10) `T(N), S(1)`
+    11. [Partition a List](#4-linked-lists-op11) `T(N), S(1)`
+    12. [Palindromic Linked List](#4-linked-lists-op12) `T(N), S(1)`
+    13. [Linked List Loop](#4-linked-lists-op13) `T(N), S(1)`
+    14. [Find the Start of the Cycle](#4-linked-lists-op14) `T(N), S(1)`
+    15. [Remove the Cycle](#4-linked-lists-op15) `T(N), S(1)`
+    16. [Copy List with Random Pointer](#4-linked-lists-op16) `T(N), S(1)`
+    17. [Flatten a 2D Linked List](#4-linked-lists-op17) `T(N × K), S(N)`
+    18. [Flatten a Multi-Level Linked List](#4-linked-lists-op18) `T(N), S(1)`
 - **[Doubly and Circular Linked Lists](#5-doubly-and-circular-linked-lists)**
-  1. [Doubly Linked List Class](#5-doubly-and-circular-linked-lists-q1) `T(1) per change, S(N)`
-  2. [Circular Linked List Class](#5-doubly-and-circular-linked-lists-q2) `T(1) at both ends, S(N)`
-  3. [Insert a Node Just Before the Tail](#5-doubly-and-circular-linked-lists-q3) `T(1), S(1)`
-  4. [Delete a Node From a Doubly Linked List](#5-doubly-and-circular-linked-lists-q4) `T(1), S(1)`
+  - Implementation
+    1. [Doubly Linked List Class](#5-doubly-and-circular-linked-lists-q1) `T(1) per change, S(N)`
+    2. [Circular Linked List Class](#5-doubly-and-circular-linked-lists-q2) `T(1) at both ends, S(N)`
+  - Operations and Transformations
+    1. [Insert a Node Just Before the Tail](#5-doubly-and-circular-linked-lists-op1) `T(1), S(1)`
+    2. [Delete a Node From a Doubly Linked List](#5-doubly-and-circular-linked-lists-op2) `T(1), S(1)`
 - **[Stacks](#6-stacks)**
-  1. [Stack on a Fixed-Size Array](#6-stacks-q1) `T(1), S(1)`
-  2. [Stack on a Dynamic Array](#6-stacks-q2) `T(1), S(N)`
-  3. [Stack on a Linked List](#6-stacks-q3) `T(1), S(N)`
-  4. [Sort a Stack With Another Stack](#6-stacks-q4) `T(N^2), S(N)`
+  - Implementation
+    1. [Stack on a Fixed-Size Array](#6-stacks-q1) `T(1), S(1)`
+    2. [Stack on a Dynamic Array](#6-stacks-q2) `T(1), S(N)`
+    3. [Stack on a Linked List](#6-stacks-q3) `T(1), S(N)`
+  - Operations and Transformations
+    1. [Sort a Stack With Another Stack](#6-stacks-op1) `T(N^2), S(N)`
 - **[Queues and Deques](#7-queues-and-deques)**
-  1. [Queue Implementation](#7-queues-and-deques-q1) `T(1), S(N)`
-  2. [Circular Queue (Ring Buffer)](#7-queues-and-deques-q2) `T(1) per operation, S(K)`
-  3. [Double-Ended Queue (Deque) Implementation](#7-queues-and-deques-q3) `T(1), S(N)`
+  - Implementation
+    1. [Queue Implementation](#7-queues-and-deques-q1) `T(1), S(N)`
+    2. [Circular Queue (Ring Buffer)](#7-queues-and-deques-q2) `T(1) per operation, S(K)`
+    3. [Double-Ended Queue (Deque) Implementation](#7-queues-and-deques-q3) `T(1), S(N)`
 - **[Hash Maps and Sets](#8-hash-maps-and-sets)**
-  1. [Does the Element Exist? Many Queries](#8-hash-maps-and-sets-q1) `T(N + Q), S(N)`
-  2. [Hash Map Implementation](#8-hash-maps-and-sets-q2) `T(1), S(N)`
-  3. [Hash Map With Open Addressing](#8-hash-maps-and-sets-q3) `T(1) average, S(N)`
-  4. [Hash Set From Scratch](#8-hash-maps-and-sets-q4) `T(1) average, S(N)`
+  - Implementation
+    1. [Does the Element Exist? Many Queries](#8-hash-maps-and-sets-q1) `T(N + Q), S(N)`
+    2. [Hash Map Implementation](#8-hash-maps-and-sets-q2) `T(1), S(N)`
+    3. [Hash Map With Open Addressing](#8-hash-maps-and-sets-q3) `T(1) average, S(N)`
+    4. [Hash Set From Scratch](#8-hash-maps-and-sets-q4) `T(1) average, S(N)`
 - **[Binary Trees](#9-binary-trees)**
-  1. [Preorder Traversal](#9-binary-trees-q1) `T(N), S(H)`
-  2. [Inorder Traversal](#9-binary-trees-q2) `T(N), S(H)`
-  3. [Postorder Traversal](#9-binary-trees-q3) `T(N), S(H)`
-  4. [Iterative Inorder Traversal](#9-binary-trees-q4) `T(N), S(H)`
-  5. [Iterative Level-Order Traversal](#9-binary-trees-q5) `T(N^2), S(W)`
-  6. [Morris Inorder Traversal](#9-binary-trees-q6) `T(N), S(1)`
-  7. [Height of a Binary Tree, Counted in Edges](#9-binary-trees-q7) `T(N), S(N)`
-  8. [Height of a Binary Tree, Counted in Nodes](#9-binary-trees-q8) `T(N), S(N)`
-  9. [Diameter of a Binary Tree](#9-binary-trees-q9) `T(N), S(H)`
-  10. [Balanced Binary Tree Validation](#9-binary-trees-q10) `T(N), S(H)`
-  11. [Identical Binary Trees](#9-binary-trees-q11) `T(min(N, M)), S(min(H1, H2))`
-  12. [Binary Tree Symmetry](#9-binary-trees-q12) `T(N), S(H)`
-  13. [Invert Binary Tree](#9-binary-trees-q13) `T(N), S(H)`
-  14. [Connect Each Node to Its Right Neighbour (Next Pointer)](#9-binary-trees-q14) `T(N^2), S(W)`
-  15. [Flatten a Binary Tree to a Linked List](#9-binary-trees-q15) `T(N), S(1)`
-  16. [Build Binary Tree From Preorder and Inorder Traversals](#9-binary-trees-q16) `T(N), S(N)`
-  17. [Build a Binary Tree From Inorder and Postorder](#9-binary-trees-q17) `T(N^2), S(H)`
-  18. [Serialize and Deserialize a Binary Tree](#9-binary-trees-q18) `T(N), S(N)`
+  - Implementation
+    1. [Preorder Traversal](#9-binary-trees-q1) `T(N), S(H)`
+    2. [Inorder Traversal](#9-binary-trees-q2) `T(N), S(H)`
+    3. [Postorder Traversal](#9-binary-trees-q3) `T(N), S(H)`
+    4. [Iterative Inorder Traversal](#9-binary-trees-q4) `T(N), S(H)`
+    5. [Iterative Level-Order Traversal](#9-binary-trees-q5) `T(N^2), S(W)`
+    6. [Morris Inorder Traversal](#9-binary-trees-q6) `T(N), S(1)`
+  - Operations and Transformations
+    1. [Height of a Binary Tree, Counted in Edges](#9-binary-trees-op1) `T(N), S(N)`
+    2. [Height of a Binary Tree, Counted in Nodes](#9-binary-trees-op2) `T(N), S(N)`
+    3. [Diameter of a Binary Tree](#9-binary-trees-op3) `T(N), S(H)`
+    4. [Balanced Binary Tree Validation](#9-binary-trees-op4) `T(N), S(H)`
+    5. [Identical Binary Trees](#9-binary-trees-op5) `T(min(N, M)), S(min(H1, H2))`
+    6. [Invert Binary Tree](#9-binary-trees-op6) `T(N), S(H)`
+    7. [Binary Tree Symmetry](#9-binary-trees-op7) `T(N), S(H)`
+    8. [Connect Each Node to Its Right Neighbour (Next Pointer)](#9-binary-trees-op8) `T(N^2), S(W)`
+    9. [Flatten a Binary Tree to a Linked List](#9-binary-trees-op9) `T(N), S(1)`
+    10. [Build Binary Tree From Preorder and Inorder Traversals](#9-binary-trees-op10) `T(N), S(N)`
+    11. [Build a Binary Tree From Inorder and Postorder](#9-binary-trees-op11) `T(N^2), S(H)`
+    12. [Serialize and Deserialize a Binary Tree](#9-binary-trees-op12) `T(N), S(N)`
 - **[Binary Search Trees](#10-binary-search-trees)**
-  1. [Search in a Binary Search Tree](#10-binary-search-trees-q1) `T(H), S(H)`
-  2. [Smallest Value](#10-binary-search-trees-q2) `T(H), S(H)`
-  3. [Largest Value](#10-binary-search-trees-q3) `T(H), S(H)`
-  4. [Insert a Value](#10-binary-search-trees-q4) `T(H), S(1)`
-  5. [Delete a Value](#10-binary-search-trees-q5) `T(H), S(H)`
-  6. [Build a Balanced Search Tree From a Sorted Array](#10-binary-search-trees-q6) `T(N), S(log N)`
-  7. [AVL Tree: A Search Tree That Balances Itself](#10-binary-search-trees-q7) `T(log N) per insert, S(log N)`
-  8. [Binary Search Tree Validation](#10-binary-search-trees-q8) `T(N), S(H)`
-  9. [Does Every Node Have Only One Child?](#10-binary-search-trees-q9) `T(N), S(1)`
-  10. [Kth Smallest Number in a Binary Search Tree](#10-binary-search-trees-q10) `T(H + K), S(H)`
-  11. [Recover a Search Tree With Two Swapped Nodes](#10-binary-search-trees-q11) `T(N), S(1)`
+  - Implementation
+    1. [Search in a Binary Search Tree](#10-binary-search-trees-q1) `T(H), S(H)`
+    2. [Smallest Value](#10-binary-search-trees-q2) `T(H), S(H)`
+    3. [Largest Value](#10-binary-search-trees-q3) `T(H), S(H)`
+    4. [Insert a Value](#10-binary-search-trees-q4) `T(H), S(1)`
+    5. [Delete a Value](#10-binary-search-trees-q5) `T(H), S(H)`
+    6. [Build a Balanced Search Tree From a Sorted Array](#10-binary-search-trees-q6) `T(N), S(log N)`
+    7. [AVL Tree: A Search Tree That Balances Itself](#10-binary-search-trees-q7) `T(log N) per insert, S(log N)`
+  - Operations and Transformations
+    1. [Binary Search Tree Validation](#10-binary-search-trees-op1) `T(N), S(H)`
+    2. [Does Every Node Have Only One Child?](#10-binary-search-trees-op2) `T(N), S(1)`
+    3. [Kth Smallest Number in a Binary Search Tree](#10-binary-search-trees-op3) `T(H + K), S(H)`
+    4. [Recover a Search Tree With Two Swapped Nodes](#10-binary-search-trees-op4) `T(N), S(1)`
 - **[Heaps and Priority Queues](#11-heaps-and-priority-queues)**
-  1. [Insert Into a Min-Heap](#11-heaps-and-priority-queues-q1) `T(log N), S(1)`
-  2. [Extract the Minimum](#11-heaps-and-priority-queues-q2) `T(log N), S(1)`
-  3. [Build a Min-Heap From an Array](#11-heaps-and-priority-queues-q3) `T(N), S(1)`
-  4. [Build a Max-Heap From an Array](#11-heaps-and-priority-queues-q4) `T(N), S(1)`
-  5. [Min-Heap Class](#11-heaps-and-priority-queues-q5) `T(log N), S(N)`
-  6. [Max-Heap Class](#11-heaps-and-priority-queues-q6) `T(log N), S(N)`
-  7. [Priority Queue](#11-heaps-and-priority-queues-q7) `T(log N), S(N)`
-  8. [Is This Array a Min-Heap?](#11-heaps-and-priority-queues-q8) `T(N), S(1)`
-  9. [Heap Queries](#11-heaps-and-priority-queues-q9) `T(N log N), S(N)`
-  10. [Heap Sort](#11-heaps-and-priority-queues-q10) `T(N log N), S(1)`
+  - Implementation
+    1. [Insert Into a Min-Heap](#11-heaps-and-priority-queues-q1) `T(log N), S(1)`
+    2. [Extract the Minimum](#11-heaps-and-priority-queues-q2) `T(log N), S(1)`
+    3. [Build a Min-Heap From an Array](#11-heaps-and-priority-queues-q3) `T(N), S(1)`
+    4. [Build a Max-Heap From an Array](#11-heaps-and-priority-queues-q4) `T(N), S(1)`
+    5. [Min-Heap Class](#11-heaps-and-priority-queues-q5) `T(log N), S(N)`
+    6. [Max-Heap Class](#11-heaps-and-priority-queues-q6) `T(log N), S(N)`
+    7. [Priority Queue](#11-heaps-and-priority-queues-q7) `T(log N), S(N)`
+  - Operations and Transformations
+    1. [Is This Array a Min-Heap?](#11-heaps-and-priority-queues-op1) `T(N), S(1)`
+    2. [Heap Queries](#11-heaps-and-priority-queues-op2) `T(N log N), S(N)`
+    3. [Heap Sort](#11-heaps-and-priority-queues-op3) `T(N log N), S(1)`
 - **[Tries](#12-tries)**
-  1. [Design a Trie](#12-tries-q1) `T(K), S(K)`
-  2. [Insert and Search Words with Wildcards](#12-tries-q2) `T(K) or T(26^K), S(K)`
+  - Implementation
+    1. [Design a Trie](#12-tries-q1) `T(K), S(K)`
+  - Operations and Transformations
+    1. [Insert and Search Words with Wildcards](#12-tries-op1) `T(K) or T(26^K), S(K)`
 - **[Graphs](#13-graphs)**
-  1. [Store a Graph](#13-graphs-q1) `T(V + E), S(V + E)`
-  2. [Graph Class](#13-graphs-q2) `T(1) per edge, S(N + E)`
-  3. [Depth-First Traversal of an Undirected Graph](#13-graphs-q3) `T(V + E), S(V)`
-  4. [Breadth-First Traversal](#13-graphs-q4) `T(V^2 + E), S(V)`
-  5. [Is There a Path in a Directed Graph?](#13-graphs-q5) `T(A + M), S(A + M)`
-  6. [Detect a Cycle in a Directed Graph](#13-graphs-q6) `T(V + E), S(V + E)`
-  7. [Bipartite Graph Validation](#13-graphs-q7) `T(N + E), S(N)`
-  8. [Graph Deep Copy](#13-graphs-q8) `T(N + E), S(N)`
+  - Implementation
+    1. [Store a Graph](#13-graphs-q1) `T(V + E), S(V + E)`
+    2. [Graph Class](#13-graphs-q2) `T(1) per edge, S(N + E)`
+    3. [Depth-First Traversal of an Undirected Graph](#13-graphs-q3) `T(V + E), S(V)`
+    4. [Breadth-First Traversal](#13-graphs-q4) `T(V^2 + E), S(V)`
+  - Operations and Transformations
+    1. [Is There a Path in a Directed Graph?](#13-graphs-op1) `T(A + M), S(A + M)`
+    2. [Detect a Cycle in a Directed Graph](#13-graphs-op2) `T(V + E), S(V + E)`
+    3. [Bipartite Graph Validation](#13-graphs-op3) `T(N + E), S(N)`
+    4. [Graph Deep Copy](#13-graphs-op4) `T(N + E), S(N)`
 - **[Union-Find (Disjoint Sets)](#14-union-find-disjoint-sets)**
-  1. [Merging Communities](#14-union-find-disjoint-sets-q1) `T(1) amortised, S(N)`
+  - Implementation
+    1. [Merging Communities](#14-union-find-disjoint-sets-q1) `T(1) amortised, S(N)`
 - **[Fenwick Tree (Binary Indexed Tree)](#15-fenwick-tree-binary-indexed-tree)**
-  1. [Fenwick Tree With Set and Range Sum](#15-fenwick-tree-binary-indexed-tree-q1) `T(N) build, T(log N) per operation, S(N)`
+  - Implementation
+    1. [Fenwick Tree With Set and Range Sum](#15-fenwick-tree-binary-indexed-tree-q1) `T(N) build, T(log N) per operation, S(N)`
 - **[Segment Tree](#16-segment-tree)**
-  1. [Segment Tree: Build, Update, Query](#16-segment-tree-q1) `T(N) build, T(log N) per operation, S(N)`
+  - Implementation
+    1. [Segment Tree: Build, Update, Query](#16-segment-tree-q1) `T(N) build, T(log N) per operation, S(N)`
 - **[Structures Built From Other Structures](#17-structures-built-from-other-structures)**
-  1. [Queue From Two Stacks](#17-structures-built-from-other-structures-q1) `T(1) amortized, S(N)`
-  2. [Min Stack From Two Stacks](#17-structures-built-from-other-structures-q2) `T(1), S(N)`
-  3. [Min Queue From Two Min Stacks](#17-structures-built-from-other-structures-q3) `T(1) amortised, S(N)`
-  4. [Linked Hash Map From a Hash Map and a Doubly Linked List](#17-structures-built-from-other-structures-q4) `T(1) average, S(N)`
-  5. [LRU Cache From a Hash Map and a Doubly Linked List](#17-structures-built-from-other-structures-q5) `T(1), S(N)`
-  6. [LFU Cache From Hash Maps and Ordered Groups](#17-structures-built-from-other-structures-q6) `T(1), S(N)`
-  7. [Random Set From an Array and a Hash Map](#17-structures-built-from-other-structures-q7) `T(1) average, S(N)`
-  8. [Indexed Priority Queue From a Heap and a Hash Map](#17-structures-built-from-other-structures-q8) `T(log N) per change, S(N)`
-  9. [Running Median From Two Heaps](#17-structures-built-from-other-structures-q9) `add T(log N), median T(1), S(N)`
+  - Implementation
+    1. [Queue From Two Stacks](#17-structures-built-from-other-structures-q1) `T(1) amortized, S(N)`
+    2. [Min Stack From Two Stacks](#17-structures-built-from-other-structures-q2) `T(1), S(N)`
+    3. [Min Queue From Two Min Stacks](#17-structures-built-from-other-structures-q3) `T(1) amortised, S(N)`
+    4. [Linked Hash Map From a Hash Map and a Doubly Linked List](#17-structures-built-from-other-structures-q4) `T(1) average, S(N)`
+    5. [LRU Cache From a Hash Map and a Doubly Linked List](#17-structures-built-from-other-structures-q5) `T(1), S(N)`
+    6. [LFU Cache From Hash Maps and Ordered Groups](#17-structures-built-from-other-structures-q6) `T(1), S(N)`
+    7. [Random Set From an Array and a Hash Map](#17-structures-built-from-other-structures-q7) `T(1) average, S(N)`
+    8. [Indexed Priority Queue From a Heap and a Hash Map](#17-structures-built-from-other-structures-q8) `T(log N) per change, S(N)`
+    9. [Running Median From Two Heaps](#17-structures-built-from-other-structures-q9) `add T(log N), median T(1), S(N)`
