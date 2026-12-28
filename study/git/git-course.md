@@ -112,6 +112,8 @@ Translate every daily command into which tree it copies from and to:
 4. `git restore --staged <file>` copies **HEAD → index** (unstages without touching disk).
 5. `git reset` moves the current branch pointer. It then copies **HEAD → index** (`--mixed`, the default), or **HEAD → index and working tree** (`--hard`), or nothing more (`--soft`).
 
+> **Diagram:** `three-trees-copies` — Every daily command copies from one tree to another. Forward: working tree → `git add` → index → `git commit` → HEAD. Backward: HEAD → `git restore --staged` → index → `git restore` → working tree (the edit on disk is gone).
+
 ```bash
 # Inspect all three trees at once
 git status --short
@@ -241,9 +243,13 @@ A commit does not store a diff against the previous commit. It stores the hash o
 >
 > Each commit is a photograph of your entire desk at a point in time, not a list of instructions like "move pen 3 cm left". If a book on your desk did not move between Tuesday and Wednesday, Wednesday's photo simply points to the exact same print of that book instead of storing a second copy.
 
+> **Diagram:** `snapshot-sharing` — Two commits, two full snapshots, and the unchanged file is stored once. commit 1 → tree 1 → blob `11b15b1` (`app.py`) and blob `0805455` (`README.md`); commit 2 → tree 2 → the same blob `0805455` and one new blob `8cde782` (`app.py`).
+
 > **Interactive animation:** `content-addressing` — rendered by the page script in the HTML version.
 
 Because a commit's hash covers its tree, its parent hashes, the timestamps, and the message, changing *anything* in a commit — even a single typo in an old commit message — produces a brand-new hash and forces every descendant commit to get a new hash too. That is why rewriting history creates new commits rather than mutating old ones.
+
+> **Diagram:** `hash-chain-rewrite` — Change one old commit and every later hash changes. Before: `e954914` ← `ee85ed2` ← `6ee98bc`. Reword the message of `ee85ed2` → it gets a new hash → `6ee98bc` has a new parent, so it gets a new hash too; `e954914` stays unchanged.
 
 ```bash
 # Compute the exact Git blob hash of content without even touching the repo
@@ -345,6 +351,8 @@ A branch in Git is not a copy of your project folder and not a container of comm
 > **Interactive animation:** `branch-pointers` — rendered by the page script in the HTML version.
 
 When `HEAD` points directly to a commit hash instead of a branch name (for example after `git checkout 9aa7c2f` or checking out a tag), you are in **detached HEAD** state. You can inspect, run tests, and even commit, but if you switch back to `main` without creating a branch first, those new commits have no branch pointing to them. (In §20 you will see refs, `packed-refs`, and detached HEAD internals in full.)
+
+> **Diagram:** `head-attached-vs-detached` — HEAD names a branch or, when detached, a commit. Attached: HEAD → `main` → commit `c`; a new commit `d` moves `main`, so `d` has a name. Detached: HEAD → commit `c` directly; a new commit `d` moves no branch, so `d` has no name after you switch away.
 
 ```bash
 # See what HEAD and main actually contain on disk
@@ -472,6 +480,8 @@ Config precedence (lowest → highest):
   4. CLI flag (-c key=value)                 this single command only
 ```
 
+> **Diagram:** `config-precedence` — The most specific config file wins. Git reads `user.email` in four layers: system (not set) → global `ada@example.com` → local `ada@work.example` (replaces the global value) → `-c` flag (not used here). Result in this repository: `ada@work.example`.
+
 A clean baseline configuration avoids the most common Git paper cuts: setting `init.defaultBranch = main`, `pull.ff = only` (no accidental merge commits on pull), `fetch.prune = true` (cleans stale remote branches automatically), and `push.autoSetupRemote = true` (no more `--set-upstream` errors on a new branch).
 
 ```ini
@@ -547,6 +557,8 @@ git config list --show-scope --show-origin | grep user.email
 2. **`~/.config/git/ignore`** — things *your* computer produces: `.DS_Store`, `.idea/`, `*.swp`. Do not fill the project's file with them.
 3. **`.git/info/exclude`** — one repository, only for you (§16).
 4. A pattern with a slash at the end (`dist/`) matches a folder. After that, Git does not look inside, so `!dist/README.md` has no effect. Write `dist/*` when you need an exception (§21).
+
+> **Diagram:** `ignore-file-choice` — Three ignore files, chosen by who produces the file. Already tracked? yes → `git rm --cached .env` (ignore files skip tracked files). No → every developer → `.gitignore`; only my computer → `~/.config/git/ignore`; only me, this repo → `.git/info/exclude`.
 
 - **Strength — `git check-ignore -v` removes all guesswork** Instead of staring at three nested `.gitignore` files wondering why a file refuses to show up in `git status`, `check-ignore -v <path>` prints the exact file and line number that matched.
 - **Weakness — `.gitignore` never ignores already-tracked files** If someone accidentally committed `.env` earlier, adding `.env` to `.gitignore` does nothing until you remove it from the index.
@@ -635,6 +647,8 @@ git add .env.example      # allowed by the second line
 >
 > `git add .` scrapes the entire cutting board into one bowl. `git add -p` picks up each ingredient deliberately so every plate (commit) makes sense on its own.
 
+> **Diagram:** `add-p-hunks` — `git add -p` sends one hunk into the commit and leaves the other on disk. `app.py` has 2 hunks → hunk 1 `print("hello world")` → `y` → in the index; hunk 2 `print("DEBUG")` → `n` → not staged, stays on disk.
+
 ```text
 Anatomy of a good commit message:
 
@@ -693,6 +707,8 @@ Many teams use the form `type(scope): summary`. It is a team rule, not a Git fea
 2. `feat:` adds something → minor version (`1.4.2` → `1.5.0`).
 3. `feat!:` or a footer line `BREAKING CHANGE: ...` → major version (`1.4.2` → `2.0.0`).
 4. `docs:`, `refactor:`, `test:`, `chore:` → no release.
+
+> **Diagram:** `commit-type-version` — The commit type chooses the next version. From `1.4.2`: `fix:` → `1.4.3` (patch); `feat:` → `1.5.0` (minor); `feat!:` → `2.0.0` (major); `docs:`, `chore:`, `refactor:`, `test:` → no release.
 
 If the team squash-merges, only the title of the pull request must follow the rule, because that title becomes the commit on `main`.
 
@@ -794,6 +810,8 @@ Remember which two trees each `git diff` invocation compares:
 3. `git diff HEAD` compares **HEAD → working tree** (all uncommitted changes combined).
 4. `git diff main..HEAD` compares **two commits** directly.
 
+> **Diagram:** `diff-three-outputs` — One file, three versions, and what each `git diff` prints. HEAD `port = 8080`, index `port = 9090`, working tree `port = 7070`: `git diff --staged` → `-8080 +9090`; `git diff` → `-9090 +7070`; `git diff HEAD` → `-8080 +7070`.
+
 ```bash
 # Compact, readable branch & file summary
 git status -sb
@@ -832,6 +850,8 @@ git show 6ee98bc                         # one commit: message and diff
 1. Everything after `--` is a path. Without the `--`, Git has to guess whether `tax` is a branch or a file.
 2. The filters combine: `--author=ada --since="2 weeks ago" -- src/` means all three together.
 3. `git log` starts at `HEAD`. Add `--all` to see every branch, tag and remote-tracking branch.
+
+> **Diagram:** `log-walk-from-head` — `git log` starts at HEAD and follows the parents. HEAD → `main` → `6ee98bc` → `ee85ed2` → `e954914`. The commit `9dc5fe9` on `feat/health` is a child of `6ee98bc`, so it is not reachable from HEAD and is shown only with `--all`.
 
 - **Strength — completely offline and instant** Because the full object database lives locally, `diff` and `log` never touch the network and run in milliseconds.
 - **Weakness — bare `git diff` hides staged changes** Running `git diff` after `git add` prints nothing because the working tree now matches the index — a frequent source of confusion for newcomers.
@@ -915,6 +935,8 @@ git diff --stat main origin/main
 1. `git reset --soft HEAD~1` — moves **HEAD** only; your changes stay staged in the index and intact on disk.
 2. `git reset --mixed HEAD~1` (default) — moves **HEAD** and resets the **index**; your changes remain unstaged on disk.
 3. `git reset --hard HEAD~1` — moves **HEAD**, resets the **index**, and overwrites the **working tree** (destructive for uncommitted work).
+
+> **Diagram:** `reset-reach` — Each mode of `git reset` reaches one tree further. `--soft`: branch moved back → index still staged → working tree untouched. `--mixed`: branch moved back → index reset → working tree untouched. `--hard`: branch moved back → index reset → working tree overwritten.
 
 > **Interactive animation:** `revert-flow` — rendered by the page script in the HTML version.
 
@@ -1164,6 +1186,8 @@ A merge conflict is not an error or a broken repository. It is Git pausing mid-m
 >
 > Editor A changed "port = 8080" to "port = 4000"; Editor B changed the same line to "port = 3000". The assistant cannot guess which number is right, so they paste both suggestions side by side on the page and wait for you to pick one and sign off.
 
+> **Diagram:** `conflict-only-when-both` — A three-way merge stops only when both sides changed the line. Base `port = 8080`: only we changed it (`4000`) → takes ours; only they changed it (`3000`) → takes theirs; both changed it (`4000` and `3000`) → CONFLICT, you decide.
+
 > **Interactive animation:** `merge-conflict` — rendered by the page script in the HTML version.
 
 ```bash
@@ -1188,6 +1212,8 @@ git add config.txt
 git commit --no-edit
 # [main 8a2c4f1] Merge branch 'feat/port-a'
 ```
+
+> **Diagram:** `conflict-lifecycle` — A conflict is a paused merge. clean on `main` → `git merge feat/port-a` → MERGING (`UU config.txt`) → edit the file, `git add config.txt` → resolved and staged → `git commit` → merge commit with two parents. From MERGING, `git merge --abort` goes back to the state before the merge.
 
 ### The kinds of conflict
 
@@ -1289,6 +1315,8 @@ If `package.json` still has markers, npm stops with `Merge conflict detected in 
 > **Picture it — unhitching train cars and coupling them to the front**
 >
 > Merge builds a Y-junction to join two tracks. Rebase unhitches your three feature cars from an older milepost and couples fresh copies of them onto the very front of the latest `main` locomotive.
+
+> **Diagram:** `merge-vs-rebase-result` — The same start, two results. Merge: `x` and `y` keep their hashes and one new commit `M` gets two parents (`y` and `c`). Rebase: `a` ← `b` ← `c` ← `x'` ← `y'` in a straight line; `x'` and `y'` are new commits and the old `x`, `y` are left behind.
 
 > **Interactive animation:** `rebase-vs-merge` — rendered by the page script in the HTML version.
 

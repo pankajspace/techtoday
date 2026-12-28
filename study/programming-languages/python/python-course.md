@@ -93,9 +93,13 @@ Python is an **interpreted, bytecode-compiled** language. You never run a separa
 >
 > A compiled language like C translates the entire recipe into machine movements before entering the kitchen. Python translates each recipe into shorthand notes (bytecode) on the fly and executes one step at a time. You can taste and tweak immediately, though a typo on step 9 only shows up when the chef reaches step 9.
 
+> **Diagram:** `py-source-to-bytecode` — python3 app.py: one line becomes bytecode, then the VM runs it. `total = price * 2` → parse → AST `Assign(BinOp *)` → compile → bytecode (`LOAD_NAME price`, `LOAD_CONST 2`, `BINARY_OP *`, `STORE_NAME total`) → CPython VM runs it step by step → `total = 20`.
+
 > **Interactive animation:** `py-exec-pipeline` — rendered by the page script in the HTML version.
 
 Python uses **indentation** (4 spaces by convention, PEP 8) instead of `{ }` braces to define blocks. Comments starting with `#` are discarded by the tokenizer, whereas a triple-quoted string as the first statement of a module, function, or class is stored on its `__doc__` attribute and read by `help()`.
+
+> **Diagram:** `indentation-blocks` — Indentation is the block: step in to enter, step back out to leave. `def greet(name):` at 0 spaces → `if name:` at 4 spaces (inside `greet`) → `return f"Hello, {name}!"` at 8 spaces (inside the `if`) → back to 4 spaces (the `if` is over) → back to 0 spaces (the `def` is over).
 
 ```bash
 python3 --version
@@ -190,6 +194,8 @@ The single most important mental model in Python: **a variable is a name (a stic
 > **Picture it — sticky notes on jars**
 >
 > In C or Java primitives, a variable is a box holding a value. In Python, values are jars on a shelf (the heap) and variables are sticky notes pointing at jars. Moving a sticky note (`x = "hi"`) never changes the old jar; putting two sticky notes on the same mutable jar (`b = a`) means edits through `b` change what `a` sees.
+
+> **Diagram:** `alias-vs-copy` — `b = a` shares one list, `b = a.copy()` makes a second one. Alias: names `a` and `b` → the same list → `b.append(3)` → `a` sees `[1, 2, 3]` too (`a is b` is `True`). Copy: `a` → `[1, 2]` unchanged, `b` → its own `[1, 2, 3]` (`a is b` is `False`).
 
 > **Interactive animation:** `name-binding` — rendered by the page script in the HTML version.
 
@@ -298,6 +304,8 @@ print(nums)   # [1, 2, 99]
 
 Python operators follow mathematical intuition with a few high-leverage twists. `/` always returns a `float` (even `6 / 2` is `3.0`), while `//` performs **floor division** (rounding toward negative infinity, so `-7 // 2 == -4`). Comparisons can be **chained** (`0 <= score <= 100`), which reads like algebra and evaluates `score` only once. Most importantly, `and` and `or` **short-circuit** and return the actual deciding operand — not necessarily `True` or `False`.
 
+> **Diagram:** `floor-division-number-line` — `//` always rounds down the number line: `7 // 2 = 3` but `-7 // 2 = -4`. `7 / 2 = 3.5` → floor → `3`; `-7 / 2 = -3.5` → floor → `-4` (not `-3`: it does not chop toward zero).
+
 > **Analogy** 🎬
 >
 > **Picture it — a relay race with an early whistle**
@@ -346,6 +354,8 @@ When several operators meet, Python applies them in a fixed order. You only need
 2. `*`, `/`, `//` and `%` come before `+` and `-`.
 3. Comparisons come before `not`, then `and`, then `or`.
 4. `x == 1 or 2` does **not** mean "x is 1 or 2". It means `(x == 1) or 2`, which is always truthy. Write `x in (1, 2)`.
+
+> **Diagram:** `or-precedence-tree` — `x == 1 or 2` is read as `(x == 1) or 2`, which is always truthy. With `x = 5`: `x == 1` → `False` → `False or 2` → returns `2` (truthy, so the `if` always runs). What you meant: `x in (1, 2)` → `False`.
 
 ```python
 print(-2 ** 2, (-2) ** 2)        # -4 4
@@ -418,6 +428,8 @@ A Python `str` is an **immutable sequence of Unicode characters**. Because strin
 >
 > You can read any railcar by counting from the engine (`0, 1, 2`) or from the caboose (`-1, -2`), and you can photograph any slice of cars (`[1:4]`). You cannot swap a letter inside a car — to change the message, you assemble a new train.
 
+> **Diagram:** `string-index-slice` — `word[1:4]` takes indexes 1, 2 and 3; the stop index is left out. `"Python"` with indexes `0..5` (or `-6..-1` from the end) → start `1` → `y`, `t`, `h` → stop `4` is not taken → new string `"yth"`.
+
 > **Interactive animation:** `string-slicing` — rendered by the page script in the HTML version.
 
 ```python
@@ -451,6 +463,8 @@ After the colon in an f-string comes a small formatting language. The general sh
 2. `:>8`, `:<8` and `:^8` align right, left and centre in 8 columns.
 3. `:05d` pads with zeros, and `:b` and `:x` show binary and hexadecimal.
 4. `!r` shows the `repr()` of a value, which makes hidden spaces and quotes visible.
+
+> **Diagram:** `fstring-format-spec` — `f"{total:,.2f}"`: each part after the colon does one job. Value `1234567.891` → `,` adds thousands commas → `.2` keeps 2 decimals → `f` formats as a rounded fixed-point number → prints `1,234,567.89`.
 
 ```python
 total = 1234567.891
@@ -530,6 +544,8 @@ Control flow directs which block executes based on conditions. Python evaluates 
 > **Picture it — a railway switchyard**
 >
 > A train approaches a sequence of switches (`if`, `elif`, `else`). The first switch whose signal is green diverts the train onto that track, and it never visits the remaining tracks.
+
+> **Diagram:** `if-elif-first-match` — `classify_http(404)`: the first true test wins, the rest are never checked. `status = 404` → `200 <= status < 300` is `False` → `400 <= status < 500` is `True` → returns `"client_error"` → `status >= 500` and `else` are never tested.
 
 > **Interactive animation:** `control-flow` — rendered by the page script in the HTML version.
 
@@ -648,6 +664,8 @@ Python's `for` loop is a **for-each loop**: it pulls items directly from any ite
 >
 > `for` pulls the next item off the belt automatically. `continue` tosses the current item aside and grabs the next one; `break` hits the emergency stop button. A loop's `else` clause runs only if the belt finished cleanly without anyone hitting the emergency stop.
 
+> **Diagram:** `for-else-break` — `for` / `else`: a `break` skips the `else`, a clean finish runs it. `[2, 4, 6, 8]` → no odd number, no `break` → `else` runs → `"All even"`. `[2, 4, 5, 8]` → `5` is odd → `break` → `"Found odd: 5"`, `8` is not visited and the `else` is skipped.
+
 > **Interactive animation:** `loop-iteration` — rendered by the page script in the HTML version.
 
 ```python
@@ -688,6 +706,8 @@ else:
 1. `range(stop)`, `range(start, stop)` and `range(start, stop, step)` never include `stop`. A `range` stores only those three numbers, so `range(10**9)` uses almost no memory.
 2. `reversed(seq)` walks backwards without making a copy.
 3. Use `while` when you do not know how many rounds you need, for example "repeat until the number is small enough".
+
+> **Diagram:** `range-number-line` — `range(2, 10, 3)` yields 2, 5, 8 and never reaches the stop. Start `2` → `+3` → `5` → `+3` → `8` → `+3 = 11` is past stop `10`, so it ends → `[2, 5, 8]`.
 
 ```python
 print(list(range(2, 10, 3)))         # [2, 5, 8]
@@ -769,6 +789,8 @@ A `list` is a **mutable dynamic array** of object references: fast random access
 >
 > A `list` is a three-ring binder: you can add, remove, or reorder pages freely, though inserting a page at the very front forces you to slide every other page down. A `tuple` is a laminated ID card: compact, tamper-proof, and fixed once printed.
 
+> **Diagram:** `append-vs-insert-front` — `append` touches one slot, `insert(0, x)` shifts every item. `[10, 20, 30]` plus one spare slot → `append(40)` → 40 drops into the spare slot, 1 write. The same list → `insert(0, 5)` → `10`, `20`, `30` each shift one slot right → then `5` fits at the front.
+
 > **Interactive animation:** `list-resize` — rendered by the page script in the HTML version.
 
 ```python
@@ -799,9 +821,13 @@ print(type(single).__name__, type(not_a_tuple).__name__)   # tuple int
 >
 > Never write `grid = [[0] * 3] * 3` to make a 2D matrix — all three rows point to the **exact same** inner list, so `grid[0][0] = 1` changes all three rows. Use a comprehension: `grid = [[0] * 3 for _ in range(3)]`.
 
+> **Diagram:** `shared-rows-trap` — `[[0] * 3] * 3` makes three names for one row. `grid[0]`, `grid[1]`, `grid[2]` → the same inner list → `grid[0][0] = 1` → `[[1, 0, 0], [1, 0, 0], [1, 0, 0]]`. With `[[0] * 3 for _ in range(3)]` each name → its own list → `[[1, 0, 0], [0, 0, 0], [0, 0, 0]]`.
+
 ### Sorting with a key
 
 `sort()` and `sorted()` accept a `key` function. Python calls it once per item and compares the results instead of the items. Return a **tuple** to sort by several fields, and negate a number to reverse only that field.
+
+> **Diagram:** `sort-key-tuple` — `sorted(people, key=...)` compares the keys, then returns the items. `("Ana", 30)`, `("Bob", 25)`, `("Cy", 30)` → keys `(-30, "Ana")`, `(-25, "Bob")`, `(-30, "Cy")` → sort the keys (tie at `-30`: name decides) → `("Ana", 30)`, `("Cy", 30)`, `("Bob", 25)`.
 
 > **Interactive animation:** `python-sorting` — rendered by the page script in the HTML version.
 
@@ -877,6 +903,8 @@ A `dict` maps hashable keys to values using a compact **hash table** (preserving
 >
 > Searching a list is like checking every coat on a rack one by one. A `dict` runs your key through a hash function that immediately tells the attendant which hook number to look at — constant time whether there are 10 coats or 10 million.
 
+> **Diagram:** `dict-hash-to-slot` — `user["role"]` hashes the key and jumps straight to one slot. `"role"` → `hash("role") % 4` = 2 in this run → slot 2 → stored key `"role"` matches → value `"admin"` returned; the other slots are never looked at.
+
 > **Interactive animation:** `dict-hash-lookup` — rendered by the page script in the HTML version.
 
 ```python
@@ -913,6 +941,8 @@ print(sorted(a ^ b))   # [1, 2, 4, 5]
 ### Sets in action
 
 A set answers "is it there?" without scanning, and compares whole groups in one expression.
+
+> **Diagram:** `set-algebra-venn` — Two sets, four questions: `a = {1, 2, 3}` and `b = {3, 4, 5}`. `a | b` → `{1, 2, 3, 4, 5}` (in either) · `a & b` → `{3}` (in both) · `a - b` → `{1, 2}` (only in `a`) · `a ^ b` → `{1, 2, 4, 5}` (in exactly one).
 
 > **Interactive animation:** `set-operations` — rendered by the page script in the HTML version.
 
@@ -1002,6 +1032,8 @@ Comprehensions build a new `list`, `dict`, or `set` by transforming and filterin
 >
 > Raw items enter on the right (`for x in src`), pass through an optional inspection gate (`if cond`), get painted or reshaped on the left (`expr`), and drop neatly into a finished container (`[...]`, `{...}`).
 
+> **Diagram:** `comprehension-anatomy` — `[n * n for n in nums if n % 2 == 0]`: read it as source, filter, then expression. `nums = [1, 2, 3, 4, 5, 6]` → take each item → keep `2`, `4`, `6` (odd ones are dropped) → `n * n` → `[4, 16, 36]`.
+
 > **Interactive animation:** `comprehension-pipeline` — rendered by the page script in the HTML version.
 
 ```python
@@ -1029,6 +1061,8 @@ matrix = [[1, 2], [3, 4]]
 flat = [cell for row in matrix for cell in row]
 print(flat)                                      # [1, 2, 3, 4]
 ```
+
+> **Diagram:** `comprehension-if-position` — `if` after `for` drops items, `if`/`else` before `for` keeps every item. `[1, 2, 3, 4]` → `[n * n for n in nums if n % 2 == 0]` → 4 items in, 2 out: `[4, 16]`. The same list → `["even" if n % 2 == 0 else "odd" for n in nums]` → 4 items in, 4 out: `["odd", "even", "odd", "even"]`.
 
 - **Strength — Concise and faster than `.append()` loops** Expresses *what* collection you want rather than manual accumulator plumbing.
 - **Weakness — Unreadable when over-nested** Three nested loops or complex side effects inside a comprehension hurt clarity; use a normal `for` loop when logic grows beyond two clauses.
@@ -1093,6 +1127,8 @@ Functions bundle reusable logic under a name. In Python, functions are **first-c
 >
 > Calling a function feeds ingredients (arguments) into a fresh workspace (a call frame), runs the steps, and hands back a plate (`return`). Default parameters are preset dial positions — but they are configured once when the appliance is built (`def`), not reset every time you press Start.
 
+> **Diagram:** `mutable-default-shared` — A default list is built once at `def`, and every call shares it. `def add(item, bucket=[])`: `add(1)` → the one default list → `[1]`; `add(2)` → the same list → `[1, 2]`. `def add(item, bucket=None)`: `add(1)` → new list → `[1]`; `add(2)` → new list → `[2]`.
+
 > **Interactive animation:** `call-stack-defaults` — rendered by the page script in the HTML version.
 
 ```python
@@ -1116,6 +1152,8 @@ users = [{"name": "Bob", "age": 30}, {"name": "Ana", "age": 22}]
 by_age = sorted(users, key=lambda u: u["age"])
 print([u["name"] for u in by_age])          # ['Ana', 'Bob']
 ```
+
+> **Diagram:** `call-binds-arguments` — `apply_discount(99.99, round_to=1)`: each parameter gets its value one way. `99.99` → `price` by position · nothing passed → `rate` uses its default `0.10` · `round_to=1` → `round_to` by name → a fresh call frame → `round(89.991, 1)` → returns `90.0`.
 
 - **Strength — Keyword arguments make call sites self-documenting** Passing `connect(timeout=5, retries=3)` prevents positional argument mix-ups.
 - **Weakness — Mutable default argument trap** Writing `def add(item, bucket=[]):` shares the same `bucket` list across every call that omits it.

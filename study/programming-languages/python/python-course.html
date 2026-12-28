@@ -162,9 +162,13 @@
     <div class="analogy-body"><b>Picture it — a chef reading a recipe card line by line</b><p>A compiled language like C translates the entire recipe into machine movements before entering the kitchen. Python translates each recipe into shorthand notes (bytecode) on the fly and executes one step at a time. You can taste and tweak immediately, though a typo on step 9 only shows up when the chef reaches step 9.</p></div>
 </div>
 
+<div class="cs-diagram" data-cs-diagram="py-source-to-bytecode"></div>
+
 <div class="viz" data-viz="py-exec-pipeline"></div>
 
 <p>Python uses <strong>indentation</strong> (4 spaces by convention, PEP 8) instead of <code>{ }</code> braces to define blocks. Comments starting with <code>#</code> are discarded by the tokenizer, whereas a triple-quoted string as the first statement of a module, function, or class is stored on its <code>__doc__</code> attribute and read by <code>help()</code>.</p>
+
+<div class="cs-diagram" data-cs-diagram="indentation-blocks"></div>
 
 <pre><code data-lang="bash">
 python3 --version
@@ -286,6 +290,8 @@ print((3, 9) &gt; (3, 12))              # False
     <span class="analogy-icon">🎬</span>
     <div class="analogy-body"><b>Picture it — sticky notes on jars</b><p>In C or Java primitives, a variable is a box holding a value. In Python, values are jars on a shelf (the heap) and variables are sticky notes pointing at jars. Moving a sticky note (<code>x = &quot;hi&quot;</code>) never changes the old jar; putting two sticky notes on the same mutable jar (<code>b = a</code>) means edits through <code>b</code> change what <code>a</code> sees.</p></div>
 </div>
+
+<div class="cs-diagram" data-cs-diagram="alias-vs-copy"></div>
 
 <div class="viz" data-viz="name-binding"></div>
 
@@ -423,6 +429,8 @@ print(nums)   # [1, 2, 99]
 
 <p>Python operators follow mathematical intuition with a few high-leverage twists. <code>/</code> always returns a <code>float</code> (even <code>6 / 2</code> is <code>3.0</code>), while <code>//</code> performs <strong>floor division</strong> (rounding toward negative infinity, so <code>-7 // 2 == -4</code>). Comparisons can be <strong>chained</strong> (<code>0 &lt;= score &lt;= 100</code>), which reads like algebra and evaluates <code>score</code> only once. Most importantly, <code>and</code> and <code>or</code> <strong>short-circuit</strong> and return the actual deciding operand — not necessarily <code>True</code> or <code>False</code>.</p>
 
+<div class="cs-diagram" data-cs-diagram="floor-division-number-line"></div>
+
 <div class="analogy">
     <span class="analogy-icon">🎬</span>
     <div class="analogy-body"><b>Picture it — a relay race with an early whistle</b><p>In <code>a and b</code>, the referee blows the whistle the instant any runner is falsy and hands you that runner; if all pass, you get the last runner. In <code>a or b</code>, the whistle blows on the very first truthy runner. The remaining runners never even leave the blocks.</p></div>
@@ -472,6 +480,8 @@ if (n := len(data)) &gt; 3:
     <li>Comparisons come before <code>not</code>, then <code>and</code>, then <code>or</code>.</li>
     <li><code>x == 1 or 2</code> does <strong>not</strong> mean &quot;x is 1 or 2&quot;. It means <code>(x == 1) or 2</code>, which is always truthy. Write <code>x in (1, 2)</code>.</li>
 </ol>
+
+<div class="cs-diagram" data-cs-diagram="or-precedence-tree"></div>
 
 <pre><code data-lang="python">
 print(-2 ** 2, (-2) ** 2)        # -4 4
@@ -570,6 +580,8 @@ print(d)        # []
     <div class="analogy-body"><b>Picture it — a sealed train of lettered railcars</b><p>You can read any railcar by counting from the engine (<code>0, 1, 2</code>) or from the caboose (<code>-1, -2</code>), and you can photograph any slice of cars (<code>[1:4]</code>). You cannot swap a letter inside a car — to change the message, you assemble a new train.</p></div>
 </div>
 
+<div class="cs-diagram" data-cs-diagram="string-index-slice"></div>
+
 <div class="viz" data-viz="string-slicing"></div>
 
 <pre><code data-lang="python">
@@ -605,6 +617,8 @@ print(f&quot;{qty=}, {price=}&quot;)             # qty=3, price=19.5
     <li><code>:05d</code> pads with zeros, and <code>:b</code> and <code>:x</code> show binary and hexadecimal.</li>
     <li><code>!r</code> shows the <code>repr()</code> of a value, which makes hidden spaces and quotes visible.</li>
 </ol>
+
+<div class="cs-diagram" data-cs-diagram="fstring-format-spec"></div>
 
 <pre><code data-lang="python">
 total = 1234567.891
@@ -710,6 +724,8 @@ print(text.split(&quot; &quot;))   # [&#x27;&#x27;, &#x27;&#x27;, &#x27;a&#x27;,
     <span class="analogy-icon">🎬</span>
     <div class="analogy-body"><b>Picture it — a railway switchyard</b><p>A train approaches a sequence of switches (<code>if</code>, <code>elif</code>, <code>else</code>). The first switch whose signal is green diverts the train onto that track, and it never visits the remaining tracks.</p></div>
 </div>
+
+<div class="cs-diagram" data-cs-diagram="if-elif-first-match"></div>
 
 <div class="viz" data-viz="control-flow"></div>
 
@@ -854,6 +870,8 @@ calculate(1, &quot;?&quot;, 2)          # ValueError: unknown operator: ?
     <div class="analogy-body"><b>Picture it — a conveyor belt with a stop button</b><p><code>for</code> pulls the next item off the belt automatically. <code>continue</code> tosses the current item aside and grabs the next one; <code>break</code> hits the emergency stop button. A loop&#x27;s <code>else</code> clause runs only if the belt finished cleanly without anyone hitting the emergency stop.</p></div>
 </div>
 
+<div class="cs-diagram" data-cs-diagram="for-else-break"></div>
+
 <div class="viz" data-viz="loop-iteration"></div>
 
 <pre><code data-lang="python">
@@ -896,6 +914,8 @@ else:
     <li><code>reversed(seq)</code> walks backwards without making a copy.</li>
     <li>Use <code>while</code> when you do not know how many rounds you need, for example &quot;repeat until the number is small enough&quot;.</li>
 </ol>
+
+<div class="cs-diagram" data-cs-diagram="range-number-line"></div>
 
 <pre><code data-lang="python">
 print(list(range(2, 10, 3)))         # [2, 5, 8]
@@ -1004,6 +1024,8 @@ list(zip(names, ages, strict=True))     # ValueError: zip() argument 2 is shorte
     <div class="analogy-body"><b>Picture it — a binder vs a laminated card</b><p>A <code>list</code> is a three-ring binder: you can add, remove, or reorder pages freely, though inserting a page at the very front forces you to slide every other page down. A <code>tuple</code> is a laminated ID card: compact, tamper-proof, and fixed once printed.</p></div>
 </div>
 
+<div class="cs-diagram" data-cs-diagram="append-vs-insert-front"></div>
+
 <div class="viz" data-viz="list-resize"></div>
 
 <pre><code data-lang="python">
@@ -1034,9 +1056,13 @@ print(type(single).__name__, type(not_a_tuple).__name__)   # tuple int
 
 <div class="callout callout-warn"><p>Never write <code>grid = [[0] * 3] * 3</code> to make a 2D matrix — all three rows point to the <strong>exact same</strong> inner list, so <code>grid[0][0] = 1</code> changes all three rows. Use a comprehension: <code>grid = [[0] * 3 for _ in range(3)]</code>.</p></div>
 
+<div class="cs-diagram" data-cs-diagram="shared-rows-trap"></div>
+
 <h3 id="7-lists-and-tuples-sorting-with-a-key">Sorting with a key<a class="headerlink" href="#7-lists-and-tuples-sorting-with-a-key" title="Permanent link">#</a></h3>
 
 <p><code>sort()</code> and <code>sorted()</code> accept a <code>key</code> function. Python calls it once per item and compares the results instead of the items. Return a <strong>tuple</strong> to sort by several fields, and negate a number to reverse only that field.</p>
+
+<div class="cs-diagram" data-cs-diagram="sort-key-tuple"></div>
 
 <div class="viz" data-viz="python-sorting"></div>
 
@@ -1138,6 +1164,8 @@ print(merge([[1, 9], [2, 3]]))            # [[1, 9]]
     <div class="analogy-body"><b>Picture it — a coat-check room with numbered hooks</b><p>Searching a list is like checking every coat on a rack one by one. A <code>dict</code> runs your key through a hash function that immediately tells the attendant which hook number to look at — constant time whether there are 10 coats or 10 million.</p></div>
 </div>
 
+<div class="cs-diagram" data-cs-diagram="dict-hash-to-slot"></div>
+
 <div class="viz" data-viz="dict-hash-lookup"></div>
 
 <pre><code data-lang="python">
@@ -1174,6 +1202,8 @@ print(sorted(a ^ b))   # [1, 2, 4, 5]
 <h3 id="8-dicts-and-sets-sets-in-action">Sets in action<a class="headerlink" href="#8-dicts-and-sets-sets-in-action" title="Permanent link">#</a></h3>
 
 <p>A set answers &quot;is it there?&quot; without scanning, and compares whole groups in one expression.</p>
+
+<div class="cs-diagram" data-cs-diagram="set-algebra-venn"></div>
 
 <div class="viz" data-viz="set-operations"></div>
 
@@ -1287,6 +1317,8 @@ seats[[&quot;A&quot;, 2]] = &quot;Bob&quot;    # TypeError: cannot use &#x27;lis
     <div class="analogy-body"><b>Picture it — a factory sorting-and-painting line</b><p>Raw items enter on the right (<code>for x in src</code>), pass through an optional inspection gate (<code>if cond</code>), get painted or reshaped on the left (<code>expr</code>), and drop neatly into a finished container (<code>[...]</code>, <code>{...}</code>).</p></div>
 </div>
 
+<div class="cs-diagram" data-cs-diagram="comprehension-anatomy"></div>
+
 <div class="viz" data-viz="comprehension-pipeline"></div>
 
 <pre><code data-lang="python">
@@ -1314,6 +1346,8 @@ matrix = [[1, 2], [3, 4]]
 flat = [cell for row in matrix for cell in row]
 print(flat)                                      # [1, 2, 3, 4]
 </code></pre>
+
+<div class="cs-diagram" data-cs-diagram="comprehension-if-position"></div>
 
 <ul class="card-grid">
     <li class="is-good"><b>Strength — Concise and faster than <code>.append()</code> loops</b> Expresses <em>what</em> collection you want rather than manual accumulator plumbing.</li>
@@ -1401,6 +1435,8 @@ print([x for x in xs if x &gt; 0])          # [3, 5]
     <div class="analogy-body"><b>Picture it — a kitchen appliance with preset dials</b><p>Calling a function feeds ingredients (arguments) into a fresh workspace (a call frame), runs the steps, and hands back a plate (<code>return</code>). Default parameters are preset dial positions — but they are configured once when the appliance is built (<code>def</code>), not reset every time you press Start.</p></div>
 </div>
 
+<div class="cs-diagram" data-cs-diagram="mutable-default-shared"></div>
+
 <div class="viz" data-viz="call-stack-defaults"></div>
 
 <pre><code data-lang="python">
@@ -1424,6 +1460,8 @@ users = [{&quot;name&quot;: &quot;Bob&quot;, &quot;age&quot;: 30}, {&quot;name&q
 by_age = sorted(users, key=lambda u: u[&quot;age&quot;])
 print([u[&quot;name&quot;] for u in by_age])          # [&#x27;Ana&#x27;, &#x27;Bob&#x27;]
 </code></pre>
+
+<div class="cs-diagram" data-cs-diagram="call-binds-arguments"></div>
 
 <ul class="card-grid">
     <li class="is-good"><b>Strength — Keyword arguments make call sites self-documenting</b> Passing <code>connect(timeout=5, retries=3)</code> prevents positional argument mix-ups.</li>

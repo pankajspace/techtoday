@@ -1190,7 +1190,7 @@ VIZ["array-methods"] = {
                     note: `Element <code>${n}</code> at index <code>${i}</code> → callback returns <code>${n * 2}</code>, which is written to the <em>same index</em> of the output.`,
                 });
             });
-            f.push({ stage: cellsHTML(src, Object.fromEntries(src.map((_, i) => [i, "is-dim"]))) + cellsHTML(out, Object.fromEntries(out.map((_, i) => [i, "is-done"]))), note: "<b>Length in = length out, always.</b> If your callback has no <code>return</code>, you get an array of <code>undefined</code> - the single most common <code>map</code> bug." });
+            f.push({ stage: cellsHTML(src, Object.fromEntries(src.map((_, i) => [i, "is-dim"]))) + cellsHTML(out, Object.fromEntries(out.map((_, i) => [i, "is-done"]))), note: "<b>Conclusion.</b> Length in = length out, always. If your callback has no <code>return</code>, you get an array of <code>undefined</code> - the single most common <code>map</code> bug." });
         }
         if (mode === "filter") {
             f.push({ stage: cellsHTML(src) + `<div class="pane-title">nums.filter(n =&gt; n &gt; 3)</div>`, note: "<code>filter</code> keeps the values as they are and decides only <em>whether</em> each survives - on the truthiness of the callback's return." });
@@ -1207,7 +1207,7 @@ VIZ["array-methods"] = {
                         : `<code>${n} > 3</code> is <b>false</b> → dropped. Indices in the result close up behind it.`,
                 });
             });
-            f.push({ stage: cellsHTML(out, Object.fromEntries(out.map((_, i) => [i, "is-done"]))), note: "<b>Output length ≤ input length</b>, and indices are renumbered. Chain it before <code>map</code> so the transform runs on fewer items." });
+            f.push({ stage: cellsHTML(out, Object.fromEntries(out.map((_, i) => [i, "is-done"]))), note: "<b>Conclusion.</b> Output length ≤ input length, and indices are renumbered. Chain it before <code>map</code> so the transform runs on fewer items." });
         }
         if (mode === "reduce") {
             f.push({ stage: cellsHTML(src) + panesHTML([{ title: "accumulator", items: [{ text: "0  (the seed)", cls: "is-cmp" }] }]), note: "<code>reduce</code> carries an <b>accumulator</b> across the whole array. Always pass the seed - without it the first element becomes the seed and an empty array throws." });
@@ -1222,14 +1222,20 @@ VIZ["array-methods"] = {
                     note: `The callback receives <code>(acc=${before}, value=${n})</code> and <b>returns the next accumulator</b>: <code>${acc}</code>. Forgetting that return is why <code>reduce</code> yields <code>undefined</code>.`,
                 });
             });
-            f.push({ stage: cellsHTML(src, Object.fromEntries(src.map((_, i) => [i, "is-done"]))) + panesHTML([{ title: "result", items: [{ text: String(acc), cls: "is-done" }] }]), note: "<b>reduce is the general case</b> - <code>map</code>, <code>filter</code> and <code>sum</code> are all reduces. Reach for it when the result is not an array of the same shape: a total, a lookup object, a grouping." });
+            f.push({ stage: cellsHTML(src, Object.fromEntries(src.map((_, i) => [i, "is-done"]))) + panesHTML([{ title: "result", items: [{ text: String(acc), cls: "is-done" }] }]), note: "<b>Conclusion.</b> <code>reduce</code> is the general case - <code>map</code>, <code>filter</code> and <code>sum</code> are all reduces. Reach for it when the result is not an array of the same shape: a total, a lookup object, a grouping." });
         }
         if (mode === "find") {
-            f.push({ stage: cellsHTML(src) + `<div class="pane-title">nums.find(n =&gt; n &gt; 5)</div>`, note: "These three stop early. That matters when the callback is expensive or the array is long." });
-            f.push({ stage: cellsHTML(src, { 0: "is-out", 1: "is-dim", 2: "is-dim", 3: "is-dim", 4: "is-dim" }), note: "<code>3 > 5</code> is false - keep looking." });
-            f.push({ stage: cellsHTML(src, { 0: "is-out", 1: "is-done", 2: "is-ghost", 3: "is-ghost", 4: "is-ghost" }), note: "<code>8 > 5</code> is true → <code>find</code> returns <b>8 immediately</b> and never visits indices 2-4. <code>findIndex</code> would return <code>1</code>." });
-            f.push({ stage: cellsHTML(src, { 0: "is-out", 1: "is-done", 2: "is-ghost", 3: "is-ghost", 4: "is-ghost" }) + panesHTML([{ title: "some(n => n > 5)", items: [{ text: "true - stops at the first hit", cls: "is-done" }] }, { title: "every(n => n > 5)", items: [{ text: "false - stops at the first miss", cls: "is-out" }] }]), note: "<code>some</code> stops on the first <em>truthy</em>, <code>every</code> on the first <em>falsy</em>. Both are <code>find</code> with a boolean answer." });
-            f.push({ stage: panesHTML([{ title: "Need the value", items: [{ text: "find", cls: "is-done" }] }, { title: "Need the position", items: [{ text: "findIndex / indexOf", cls: "is-cmp" }] }, { title: "Need yes/no", items: [{ text: "some / every / includes", cls: "is-act" }] }]), note: "<b>Pick by what you will do with the answer.</b> <code>filter(...)[0]</code> works but scans the whole array and allocates - use <code>find</code>." });
+            const call = (text) => `<div class="pane-title">${text}</div>`;
+            const answer = (title, text, cls) => panesHTML([{ title, items: [{ text, cls }] }]);
+            f.push({ stage: cellsHTML(src) + call("nums.find(n =&gt; n &gt; 5)"), note: "<code>find</code>, <code>some</code> and <code>every</code> can <b>stop early</b>. Watch how few elements each one visits in <code>[3, 8, 2, 9, 4]</code>." });
+            f.push({ stage: cellsHTML(src, { 0: "is-active", 1: "is-dim", 2: "is-dim", 3: "is-dim", 4: "is-dim" }) + call("find: is 3 &gt; 5 ?"), note: "<code>find</code> starts at index <code>0</code>. <code>3 > 5</code> is false, so it keeps looking." });
+            f.push({ stage: cellsHTML(src, { 0: "is-out", 1: "is-active", 2: "is-dim", 3: "is-dim", 4: "is-dim" }) + call("find: is 8 &gt; 5 ?"), note: "Index <code>1</code>: <code>8 > 5</code> is true. This is the first match." });
+            f.push({ stage: cellsHTML(src, { 0: "is-out", 1: "is-done", 2: "is-ghost", 3: "is-ghost", 4: "is-ghost" }) + answer("find returns", "8", "is-done"), note: "<code>find</code> returns <b>8 immediately</b> and never visits indices 2-4, even though <code>9</code> would match too. <code>findIndex</code> would return <code>1</code>." });
+            f.push({ stage: cellsHTML(src, { 0: "is-out", 1: "is-done", 2: "is-ghost", 3: "is-ghost", 4: "is-ghost" }) + answer("some(n => n > 5)", "true - after 2 elements", "is-done"), note: "<code>some</code> asks 'is there at least one?'. It walks the same way and stops on the first <em>truthy</em> result: <code>true</code> after two elements." });
+            f.push({ stage: cellsHTML(src, { 0: "is-out", 1: "is-ghost", 2: "is-ghost", 3: "is-ghost", 4: "is-ghost" }) + answer("every(n => n > 5)", "false - after 1 element", "is-out"), note: "<code>every</code> asks 'do all of them pass?'. The very first element, <code>3</code>, fails, so it answers <code>false</code> after <b>one</b> element." });
+            f.push({ stage: cellsHTML(src, Object.fromEntries(src.map((_, i) => [i, "is-out"]))) + answer("find(n => n > 10)", "undefined - nothing matched", "is-out"), note: "No early exit without a match: <code>find(n => n > 10)</code> must check all five elements, then returns <code>undefined</code>. <code>findIndex</code> returns <code>-1</code>." });
+            f.push({ stage: cellsHTML(src, Object.fromEntries(src.map((_, i) => [i, "is-active"]))) + answer("filter(n => n > 5)[0]", "8 - but all 5 were visited", "is-cmp"), note: "The slow way to get the same <code>8</code>: <code>filter(...)[0]</code> always scans the whole array and builds a new array <code>[8, 9]</code> first." });
+            f.push({ stage: panesHTML([{ title: "Need the value", items: [{ text: "find", cls: "is-done" }] }, { title: "Need the position", items: [{ text: "findIndex / indexOf", cls: "is-cmp" }] }, { title: "Need yes/no", items: [{ text: "some / every / includes", cls: "is-act" }] }]), note: "<b>Conclusion.</b> Pick by what you will do with the answer. All three stop as soon as the answer is known, which matters when the array is long or the test is slow." });
         }
         return f;
     },
@@ -1260,21 +1266,31 @@ VIZ["coercion"] = {
             f.push({ stage: row("[]", "==", "Number(false) → 0", "[] == 0"), note: "A boolean is always converted to a number first: <code>false</code> → <code>0</code>." });
             f.push({ stage: row("String([]) → ''", "==", "0", "'' == 0"), note: "An object is converted to a primitive via <code>valueOf</code>/<code>toString</code>. An empty array stringifies to the <b>empty string</b>." });
             f.push({ stage: row("Number('') → 0", "==", "0", "true"), note: "And <code>Number('')</code> is <code>0</code>. So <code>[] == false</code> is <b>true</b> - three conversions deep, which is exactly why nobody can predict it." });
-            f.push({ stage: panesHTML([{ title: "Use ==", items: [{ text: "x == null  (null OR undefined)", cls: "is-done" }] }, { title: "Use === everywhere else", items: [{ text: "no conversions, no surprises", cls: "is-done" }] }, { title: "Never rely on", items: [{ text: "'' == 0, [] == false, '1' == true", cls: "is-out" }] }]), note: "<b>The practical rule:</b> always <code>===</code>, with the single idiomatic exception <code>x == null</code>, which is a deliberate shorthand for 'null or undefined'." });
+            f.push({ stage: panesHTML([{ title: "Use ==", items: [{ text: "x == null  (null OR undefined)", cls: "is-done" }] }, { title: "Use === everywhere else", items: [{ text: "no conversions, no surprises", cls: "is-done" }] }, { title: "Never rely on", items: [{ text: "'' == 0, [] == false, '1' == true", cls: "is-out" }] }]), note: "<b>Conclusion.</b> Always use <code>===</code>, with the single idiomatic exception <code>x == null</code>, which is a deliberate shorthand for 'null or undefined'." });
         }
         if (mode === "strict") {
-            f.push({ stage: row("0 (number)", "===", "'0' (string)", "false"), note: "<code>===</code> asks one question first: <b>are the types identical?</b> No → <code>false</code>, immediately. Nothing is converted." });
-            f.push({ stage: row("2 (number)", "===", "2 (number)", "true"), note: "Same type, same value → <code>true</code>. For primitives that is the entire algorithm." });
-            f.push({ stage: row("{a:1}", "===", "{a:1}", "false"), note: "Two objects are equal only if they are the <b>same object in memory</b>. Identical contents are irrelevant - this is reference equality." });
+            f.push({ stage: row("0", "===", "'0'", "?"), note: "<code>===</code> asks two questions, in this order: <b>same type?</b> then <b>same value?</b> It never converts anything." });
+            f.push({ stage: row("0 (number)", "===", "'0' (string)", "false"), note: "Question 1: are the types identical? No - number vs string. The answer is <code>false</code> at once, and question 2 is never asked." });
+            f.push({ stage: row("2 (number)", "===", "2 (number)", "same type"), note: "Now <code>2 === 2</code>. Question 1: both are numbers, so <code>===</code> goes on to question 2." });
+            f.push({ stage: row("2", "===", "2", "true"), note: "Question 2: same value? Yes → <code>true</code>. For primitives that is the entire algorithm." });
+            f.push({ stage: row("{a:1}", "===", "{a:1}", "false"), note: "Two objects are equal only if they are the <b>same object in memory</b>. These are two separate objects with identical contents, so the answer is <code>false</code>." });
+            f.push({ stage: row("user", "===", "sameUser", "true"), note: "After <code>const sameUser = user</code> both names lead to <em>one</em> object, so <code>user === sameUser</code> is <code>true</code>. This is reference equality." });
             f.push({ stage: row("NaN", "===", "NaN", "false"), note: "The one exception: <code>NaN</code> equals nothing, including itself. Test it with <code>Number.isNaN(x)</code> or <code>Object.is(x, NaN)</code>." });
             f.push({ stage: row("0", "===", "-0", "true"), note: "And the mirror exception: <code>0 === -0</code> is <code>true</code> even though they are distinguishable values. <code>Object.is</code> reports them as different - it is <code>===</code> with those two special cases repaired." });
+            f.push({ stage: panesHTML([{ title: "=== is true when", items: [{ text: "same type and same value", cls: "is-done" }, { text: "or: the very same object", cls: "is-done" }] }, { title: "=== never", items: [{ text: "converts a value", cls: "is-cmp" }, { text: "compares object contents", cls: "is-out" }] }, { title: "Two odd cases", items: [{ text: "NaN === NaN  → false", cls: "is-out" }, { text: "0 === -0  → true", cls: "is-cmp" }] }]), note: "<b>Conclusion.</b> <code>===</code> is two quick checks and no conversion, so its answer is easy to predict. Remember reference equality for objects and the <code>NaN</code> exception." });
         }
         if (mode === "truthy") {
             const falsy = ["false", "0", "-0", "0n", "''", "null", "undefined", "NaN"];
-            f.push({ stage: panesHTML([{ title: "The 8 falsy values - memorise these", items: falsy.map((t) => ({ text: t, cls: "is-out" })) }]), note: "<code>if (x)</code> does not test for existence - it converts <code>x</code> to a boolean. <b>Eight values are falsy; literally everything else is truthy.</b>" });
-            f.push({ stage: panesHTML([{ title: "Surprisingly truthy", items: [{ text: "'0'   (non-empty string)", cls: "is-done" }, { text: "'false'", cls: "is-done" }, { text: "[]    (empty array)", cls: "is-done" }, { text: "{}    (empty object)", cls: "is-done" }, { text: "function () {}", cls: "is-done" }] }]), note: "Every object is truthy, including empty arrays and objects. To test emptiness you must check <code>arr.length</code> or <code>Object.keys(o).length</code> yourself." });
-            f.push({ stage: codeHTML(["if (count) render();      // ⚠ skips a legitimate 0", "if (name) greet();        // ⚠ skips a legitimate ''", "", "if (count !== undefined) render();", "if (name != null) greet();"], { 0: "is-out", 1: "is-out", 3: "is-cmp", 4: "is-cmp" }), note: "<b>The bug this causes:</b> valid values <code>0</code> and <code>''</code> are treated as missing. Test for what you actually mean." });
-            f.push({ stage: codeHTML(["const port = input || 3000;   // 0 becomes 3000  ⚠", "const port = input ?? 3000;   // only null/undefined  ✓", "", "user.address?.city            // undefined instead of throwing"], { 0: "is-out", 1: "is-done", 3: "is-done" }), note: "<code>??</code> falls back only on <code>null</code>/<code>undefined</code>; <code>||</code> falls back on any falsy value. <b>Default with <code>??</code></b> unless you really do mean 'any falsy'." });
+            const ask = (value, answer, cls) => panesHTML([{ title: "x", items: [{ text: value, cls: "is-act" }] }, { title: "Boolean(x)", items: [{ text: answer, cls }] }]);
+            f.push({ stage: codeHTML(["if (x) {", "  run();", "}"], { 0: "is-act" }) + ask("any value", "true or false?", "is-cmp"), note: "<code>if (x)</code> does not test whether <code>x</code> exists. It converts <code>x</code> to a boolean, exactly like <code>Boolean(x)</code>, and tests that." });
+            f.push({ stage: panesHTML([{ title: "The 8 falsy values - memorise these", items: falsy.map((t) => ({ text: t, cls: "is-out" })) }]), note: "<b>Eight values are falsy; literally everything else is truthy.</b> With any of these eight, the <code>if</code> block is skipped." });
+            f.push({ stage: panesHTML([{ title: "Surprisingly truthy", items: [{ text: "'0'   (non-empty string)", cls: "is-done" }, { text: "'false'", cls: "is-done" }, { text: "[]    (empty array)", cls: "is-done" }, { text: "{}    (empty object)", cls: "is-done" }, { text: "function () {}", cls: "is-done" }] }]), note: "Every non-empty string is truthy, even <code>'0'</code> and <code>'false'</code>. Every object is truthy, including empty arrays and empty objects." });
+            f.push({ stage: codeHTML(["const items = [];", "if (items) show();          // runs: [] is truthy", "if (items.length) show();   // skipped: 0 is falsy"], { 1: "is-out", 2: "is-done" }) + ask("items.length → 0", "false", "is-out"), note: "So <code>if (items)</code> cannot tell you whether an array is empty. Check <code>items.length</code> (or <code>Object.keys(o).length</code> for an object) yourself." });
+            f.push({ stage: codeHTML(["const count = 0;            // a real, valid value", "if (count) render();        // skipped!"], { 1: "is-out" }) + ask("count → 0", "false", "is-out"), note: "<b>The bug this causes:</b> <code>count</code> is a legitimate <code>0</code>, but <code>0</code> is falsy, so <code>render()</code> never runs. The same happens with an empty string <code>''</code>." });
+            f.push({ stage: codeHTML(["const count = 0;", "if (count !== undefined) render();   // runs", "if (name != null) greet();           // null or undefined only"], { 1: "is-done", 2: "is-done" }) + ask("count !== undefined", "true", "is-done"), note: "The fix: test for what you actually mean. <code>count !== undefined</code> lets a real <code>0</code> through, and <code>name != null</code> rejects only <code>null</code> and <code>undefined</code>." });
+            f.push({ stage: codeHTML(["const input = 0;", "const port = input || 3000;   // 3000"], { 1: "is-out" }) + panesHTML([{ title: "input", items: [{ text: "0  (falsy)", cls: "is-out" }] }, { title: "|| falls back on", items: [{ text: "any falsy value", cls: "is-cmp" }] }, { title: "port", items: [{ text: "3000  - the 0 is lost", cls: "is-out" }] }]), note: "Defaults have the same trap. <code>||</code> returns its right side whenever the left side is falsy, so a real <code>0</code> is replaced by <code>3000</code>." });
+            f.push({ stage: codeHTML(["const input = 0;", "const port = input ?? 3000;   // 0"], { 1: "is-done" }) + panesHTML([{ title: "input", items: [{ text: "0  (not null, not undefined)", cls: "is-done" }] }, { title: "?? falls back on", items: [{ text: "null and undefined only", cls: "is-cmp" }] }, { title: "port", items: [{ text: "0  - kept", cls: "is-done" }] }]), note: "<code>??</code> falls back only on <code>null</code> and <code>undefined</code>, so the <code>0</code> survives. Use <code>??</code> for defaults unless you really mean 'any falsy value'." });
+            f.push({ stage: panesHTML([{ title: "if (x) asks", items: [{ text: "is Boolean(x) true?", cls: "is-act" }] }, { title: "Falsy (8)", items: [{ text: "false  0  -0  0n", cls: "is-out" }, { text: "''  null  undefined  NaN", cls: "is-out" }] }, { title: "Safe habits", items: [{ text: "check .length for empty", cls: "is-done" }, { text: "default with ??", cls: "is-done" }] }]), note: "<b>Conclusion.</b> Truthiness is a conversion, not an existence check. Learn the eight falsy values, and write the test you really mean when <code>0</code> or <code>''</code> can be valid." });
         }
         return f;
     },
@@ -1878,6 +1894,379 @@ VIZ["stream-backpressure"] = {
             f(c([5], ""), c([3, 4], "is-cmp"), c([1, 2], "is-done"), "The writer finishes chunk 2 and there is room again, so the reader continues.", "reading"),
             f([], [], c([1, 2, 3, 4, 5], "is-done"), "<b>Conclusion.</b> Memory never holds more than a few chunks, whatever the size of the file. The slowest part sets the speed."),
         ];
+    },
+};
+
+/* ---- 26. From source text to machine code (Basic topic 1) ---- */
+VIZ["jit-pipeline"] = {
+    title: "What the engine does with add() before and while it runs",
+    legend: [["lg-act", "happening now"], ["lg-cmp", "bytecode"], ["lg-done", "fast machine code"], ["lg-out", "thrown away"]],
+    build() {
+        const src = [
+            "function add(a, b) {",
+            "  return a + b;",
+            "}",
+            "",
+            "for (let i = 0; i < 10000; i++) add(i, 1);",
+            "add('1', 2);",
+        ];
+        const view = (marks, stage, form, seen) =>
+            codeHTML(src, marks) +
+            panesHTML([
+                { title: "Engine stage", items: [stage] },
+                { title: "add() exists as", items: form, empty: "text only" },
+                { title: "What the engine has seen", items: seen, empty: "nothing yet" },
+            ]);
+        const text = { text: "source text" };
+        const tree = { text: "syntax tree", cls: "is-act" };
+        const byte = (cls = "is-cmp") => ({ text: "bytecode", cls });
+        const f = [];
+        f.push({
+            stage: view({}, { text: "1. file loaded" }, [], []),
+            note: "The engine receives the file as plain <b>text</b>. Not one line has run yet. Four things happen to <code>add</code> before it is fast.",
+        });
+        f.push({
+            stage: view({ 0: "is-act", 1: "is-act", 2: "is-act", 4: "is-act", 5: "is-act" }, { text: "2. parse", cls: "is-act" }, [text, tree], []),
+            note: "<b>Parse:</b> the engine reads the whole file and builds a syntax tree. A syntax error anywhere stops the file here, before line 1 runs.",
+        });
+        f.push({
+            stage: view({ 0: "is-cmp", 1: "is-cmp", 2: "is-cmp" }, { text: "3. compile to bytecode", cls: "is-act" }, [byte("is-act")], []),
+            note: "<b>Compile to bytecode:</b> a compact form that is quick to produce, so the program starts almost at once. It runs correctly, but not at full speed.",
+        });
+        f.push({
+            stage: view({ 4: "is-act", 1: "is-act" }, { text: "4. run and watch", cls: "is-act" }, [byte()], [{ text: "calls: 1", cls: "is-act" }, { text: "types: number + number" }]),
+            note: "<b>Run and watch:</b> the loop calls <code>add(0, 1)</code> from bytecode. The engine counts the call and writes down the types it saw: two numbers.",
+        });
+        f.push({
+            stage: view({ 4: "is-act", 1: "is-act" }, { text: "4. run and watch", cls: "is-act" }, [byte()], [{ text: "calls: about 1,000", cls: "is-act" }, { text: "types: always number + number", cls: "is-cmp" }]),
+            note: "About a thousand calls later the picture is the same: <code>add</code> runs often and has only ever seen numbers. The engine marks it as <b>hot</b>.",
+        });
+        f.push({
+            stage: view({ 0: "is-done", 1: "is-done", 2: "is-done", 4: "is-act" }, { text: "5. JIT compile hot code", cls: "is-act" }, [byte(), { text: "machine code (numbers only)", cls: "is-done" }], [{ text: "assumption: a and b are numbers", cls: "is-done" }]),
+            note: "<b>JIT compile:</b> the engine builds machine code for <code>add</code> that assumes <code>a</code> and <code>b</code> are numbers. The rest of the loop uses this fast version.",
+        });
+        f.push({
+            stage: view({ 4: "is-done", 5: "is-act" }, { text: "run", cls: "is-act" }, [byte(), { text: "machine code (numbers only)", cls: "is-done" }], [{ text: "calls: 10,000", cls: "is-done" }, { text: "now: add('1', 2) - a string!", cls: "is-out" }]),
+            note: "The loop is done. Line 6 calls <code>add('1', 2)</code>. The first argument is a <b>string</b>, so the assumption behind the machine code is no longer true.",
+        });
+        f.push({
+            stage: view({ 5: "is-act", 1: "is-out" }, { text: "6. deoptimise", cls: "is-out" }, [byte("is-act"), { text: "machine code - thrown away", cls: "is-out" }], [{ text: "types: number + number", cls: "is-cmp" }, { text: "types: string + number", cls: "is-out" }]),
+            note: "<b>Deoptimise:</b> the engine throws the fast version away and runs <code>add('1', 2)</code> from bytecode again. The answer is still correct: <code>'12'</code>.",
+        });
+        f.push({
+            stage: view({ 5: "is-done" }, { text: "done", cls: "is-done" }, [byte()], [{ text: "add(9999, 1) → 10000  (fast)", cls: "is-done" }, { text: "add('1', 2) → '12'  (slower)", cls: "is-cmp" }]),
+            note: "<b>Conclusion.</b> Your code always gives the right answer; only the speed changes. Functions that keep getting the same types stay on the fast path.",
+        });
+        return f;
+    },
+};
+
+/* ---- 27. How + decides between adding and joining (Basic topic 2) ---- */
+VIZ["plus-operator"] = {
+    title: "+ has two jobs: add numbers or join text",
+    legend: [["lg-act", "being evaluated"], ["lg-cmp", "converted"], ["lg-done", "result"], ["lg-idle", "not yet"]],
+    build() {
+        const src = [
+            "'5' + 3",
+            "'5' - 3",
+            "1 + 2 + '3'",
+            "Number('42') + 3",
+        ];
+        const view = (marks, left, op, right, rule, result) =>
+            codeHTML(src, marks) +
+            panesHTML([
+                { title: "left", items: [left] },
+                { title: "operator", items: [{ text: op }] },
+                { title: "right", items: [right] },
+                { title: "rule applied", items: rule ? [rule] : [], empty: "-" },
+                { title: "result", items: result ? [result] : [], empty: "?" },
+            ]);
+        const f = [];
+        f.push({
+            stage: view({}, { text: "'5'  (string)" }, "+", { text: "3  (number)" }, null, null),
+            note: "Four small expressions. The question for each one: does the operator <b>join text</b> or <b>do arithmetic</b>? Only <code>+</code> can do both.",
+        });
+        f.push({
+            stage: view({ 0: "is-act" }, { text: "'5'  (string)", cls: "is-act" }, "+", { text: "3  (number)" }, { text: "has a string → join", cls: "is-act" }, null),
+            note: "Line 1: <code>'5' + 3</code>. <code>+</code> first asks: is either side a string? The left side is, so <code>+</code> chooses to <b>join</b>.",
+        });
+        f.push({
+            stage: view({ 0: "is-act" }, { text: "'5'" }, "+", { text: "String(3) → '3'", cls: "is-cmp" }, { text: "join the two strings", cls: "is-act" }, { text: "'53'", cls: "is-done" }),
+            note: "The number is converted to text: <code>String(3)</code> is <code>'3'</code>. Then <code>'5' + '3'</code> gives <code>'53'</code>, not <code>8</code>.",
+        });
+        f.push({
+            stage: view({ 0: "is-done", 1: "is-act" }, { text: "Number('5') → 5", cls: "is-cmp" }, "-", { text: "3" }, { text: "- only works on numbers", cls: "is-act" }, null),
+            note: "Line 2: <code>'5' - 3</code>. <code>-</code> has only one job, arithmetic, so the string is converted: <code>Number('5')</code> is <code>5</code>.",
+        });
+        f.push({
+            stage: view({ 0: "is-done", 1: "is-act" }, { text: "5" }, "-", { text: "3" }, { text: "subtract", cls: "is-act" }, { text: "2", cls: "is-done" }),
+            note: "<code>5 - 3</code> is <code>2</code>. The same two values, <code>'5'</code> and <code>3</code>, gave <code>'53'</code> with <code>+</code> and <code>2</code> with <code>-</code>.",
+        });
+        f.push({
+            stage: view({ 0: "is-done", 1: "is-done", 2: "is-act" }, { text: "1", cls: "is-act" }, "+", { text: "2", cls: "is-act" }, { text: "no string → add", cls: "is-act" }, { text: "3  (then + '3')", cls: "is-cmp" }),
+            note: "Line 3: <code>1 + 2 + '3'</code> runs <b>left to right</b>. The first <code>+</code> sees two numbers, so it adds: <code>1 + 2</code> is <code>3</code>.",
+        });
+        f.push({
+            stage: view({ 0: "is-done", 1: "is-done", 2: "is-act" }, { text: "String(3) → '3'", cls: "is-cmp" }, "+", { text: "'3'  (string)", cls: "is-act" }, { text: "has a string → join", cls: "is-act" }, { text: "'33'", cls: "is-done" }),
+            note: "The second <code>+</code> now has <code>3</code> and <code>'3'</code>. A string is present, so it joins: <code>'33'</code>. The order of the values changed the answer.",
+        });
+        f.push({
+            stage: view({ 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-act" }, { text: "Number('42') → 42", cls: "is-cmp" }, "+", { text: "3" }, { text: "no string → add", cls: "is-act" }, { text: "45", cls: "is-done" }),
+            note: "Line 4 is the fix. Text from a form field arrives as a string, so convert it yourself: <code>Number('42') + 3</code> is <code>45</code>, not <code>'423'</code>.",
+        });
+        f.push({
+            stage: view({ 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-done" }, { text: "any string?" }, "+", { text: "any string?" }, { text: "yes → join, no → add", cls: "is-done" }, { text: "'53'  2  '33'  45", cls: "is-done" }),
+            note: "<b>Conclusion.</b> With a string on either side, <code>+</code> joins; <code>-</code>, <code>*</code> and <code>/</code> always convert to numbers. Convert with <code>Number()</code> or <code>String()</code> so the reader can see it.",
+        });
+        return f;
+    },
+};
+
+/* ---- 28. Why 0.1 + 0.2 is not 0.3 (Basic topic 5) ---- */
+VIZ["float-sum"] = {
+    title: "Why 0.1 + 0.2 === 0.3 is false",
+    legend: [["lg-act", "value being stored"], ["lg-cmp", "nearest slot"], ["lg-done", "exact"], ["lg-out", "not exact"]],
+    build() {
+        const view = (code, marks, panes) => codeHTML(code, marks) + panesHTML(panes);
+        const line = ["console.log(0.1 + 0.2 === 0.3);   // false"];
+        const wrote = (items) => ({ title: "You write", items });
+        const stored = (items) => ({ title: "The 64-bit float really holds", items, empty: "?" });
+        const f = [];
+        f.push({
+            stage: view(line, { 0: "is-act" }, [wrote([{ text: "0.1" }, { text: "0.2" }, { text: "0.3" }]), stored([])]),
+            note: "Every language with floats gives <code>false</code> here. To see why, follow what is really stored for <code>0.1</code>, <code>0.2</code> and <code>0.3</code>.",
+        });
+        f.push({
+            stage: view(line, {}, [{ title: "Fits exactly in binary", items: [{ text: "0.5   = 1/2", cls: "is-done" }, { text: "0.25  = 1/4", cls: "is-done" }, { text: "0.75  = 1/2 + 1/4", cls: "is-done" }] }, { title: "Repeats forever in binary", items: [{ text: "0.1", cls: "is-out" }, { text: "0.2", cls: "is-out" }, { text: "0.3", cls: "is-out" }] }]),
+            note: "A <code>number</code> is stored in 64 bits, in <b>binary</b>. Halves and quarters fit exactly. <code>0.1</code> does not: in binary it repeats forever, like <code>1 / 3</code> in decimal.",
+        });
+        f.push({
+            stage: view(line, { 0: "is-act" }, [wrote([{ text: "0.1", cls: "is-act" }, { text: "0.2" }, { text: "0.3" }]), stored([{ text: "0.1000000000000000055…", cls: "is-cmp" }])]),
+            note: "So <code>0.1</code> is rounded to the nearest value that 64 bits <em>can</em> hold. That value is a tiny bit <b>above</b> <code>0.1</code>.",
+        });
+        f.push({
+            stage: view(line, { 0: "is-act" }, [wrote([{ text: "0.1" }, { text: "0.2", cls: "is-act" }, { text: "0.3" }]), stored([{ text: "0.1000000000000000055…" }, { text: "0.2000000000000000111…", cls: "is-cmp" }])]),
+            note: "<code>0.2</code> is stored the same way, and it is also a tiny bit above the value you wrote.",
+        });
+        f.push({
+            stage: view(line, { 0: "is-act" }, [wrote([{ text: "0.1 + 0.2", cls: "is-act" }, { text: "0.3" }]), { title: "Sum of the two stored values", items: [{ text: "0.3000000000000000166…", cls: "is-act" }] }, { title: "Rounded to the nearest slot", items: [{ text: "0.3000000000000000444…", cls: "is-cmp" }] }]),
+            note: "Adding the two stored values gives a result that again does not fit, so it is rounded to the nearest slot: <code>0.30000000000000004</code>.",
+        });
+        f.push({
+            stage: view(line, { 0: "is-act" }, [wrote([{ text: "0.1 + 0.2" }, { text: "0.3", cls: "is-act" }]), stored([{ text: "0.3000000000000000444…" }, { text: "0.2999999999999999889…", cls: "is-cmp" }])]),
+            note: "The literal <code>0.3</code> is rounded on its own, and its nearest slot is a tiny bit <b>below</b> <code>0.3</code>.",
+        });
+        f.push({
+            stage: view(line, { 0: "is-out" }, [{ title: "0.1 + 0.2", items: [{ text: "0.3000000000000000444…", cls: "is-out" }] }, { title: "0.3", items: [{ text: "0.2999999999999999889…", cls: "is-out" }] }, { title: "===", items: [{ text: "false", cls: "is-out" }] }]),
+            note: "The two sides sit in <b>neighbouring slots</b>, so <code>===</code> says <code>false</code>, and <code>console.log(0.1 + 0.2)</code> prints <code>0.30000000000000004</code>.",
+        });
+        f.push({
+            stage: view(["console.log(Math.round((0.1 + 0.2) * 100) / 100);   // 0.3", "console.log((0.1 + 0.2).toFixed(2));                // '0.30'"], { 0: "is-done", 1: "is-done" }, [{ title: "(0.1 + 0.2) * 100", items: [{ text: "30.000000000000004", cls: "is-out" }] }, { title: "Math.round(…) / 100", items: [{ text: "30 / 100 → 0.3", cls: "is-done" }] }, { title: "toFixed(2)", items: [{ text: "'0.30'  (a string)", cls: "is-cmp" }] }]),
+            note: "Fix 1: round at the moment you <b>display</b> the number. <code>toFixed(2)</code> gives you text, ready for the screen.",
+        });
+        f.push({
+            stage: view(["const cents = 10 + 20;          // 30", "console.log(cents === 30);       // true", "console.log((cents / 100).toFixed(2));   // '0.30'"], { 0: "is-done", 1: "is-done" }, [{ title: "Fix 2 - whole numbers", items: [{ text: "10 + 20 → 30  (exact)", cls: "is-done" }, { text: "30 === 30 → true", cls: "is-done" }] }]),
+            note: "Fix 2, for money: store <b>whole cents</b>. Integers up to <code>2^53 - 1</code> each have their own slot, so <code>10 + 20 === 30</code> is exact.",
+        });
+        f.push({
+            stage: panesHTML([{ title: "Why", items: [{ text: "0.1, 0.2, 0.3 do not fit in binary", cls: "is-out" }] }, { title: "Never", items: [{ text: "compare decimals with ===", cls: "is-out" }] }, { title: "Do", items: [{ text: "round for display", cls: "is-done" }, { text: "keep money in cents", cls: "is-done" }] }]),
+            note: "<b>Conclusion.</b> A float holds the nearest value it can, not always the value you wrote. That is binary arithmetic, not a JavaScript bug: round for display and keep money in whole cents.",
+        });
+        return f;
+    },
+};
+
+/* ---- 29. break and continue inside for...of (Basic topic 6) ---- */
+VIZ["loop-control"] = {
+    title: "for...of with continue and break",
+    legend: [["lg-act", "current item"], ["lg-done", "logged"], ["lg-out", "skipped or stopped"], ["lg-idle", "not visited"]],
+    build() {
+        const scores = [82, 55, 95, -1, 70];
+        const src = [
+            "const scores = [82, 55, 95, -1, 70];",
+            "for (const s of scores) {",
+            "  if (s === -1) break;      // end marker",
+            "  if (s < 60) continue;     // skip a fail",
+            "  console.log(s);",
+            "}",
+            "console.log('done');",
+        ];
+        const view = (code, codeMarks, cellMarks, tags, out) =>
+            cellsHTML(scores, cellMarks, tags) + codeHTML(code, codeMarks) + panesHTML([{ title: "Console", items: out, empty: "no output yet" }]);
+        const log = (...xs) => xs.map((text) => ({ text: String(text), cls: "is-done" }));
+        const rest = (from) => Object.fromEntries(scores.map((_, i) => [i, i >= from ? "is-dim" : ""]).filter(([, c]) => c));
+        const f = [];
+        f.push({
+            stage: view(src, { 1: "is-act" }, {}, {}, []),
+            note: "Five scores. <code>-1</code> marks the end of the real data, and scores under <code>60</code> should not be printed. One <code>for...of</code> loop handles both.",
+        });
+        f.push({
+            stage: view(src, { 2: "is-cmp", 3: "is-cmp" }, { 0: "is-active", ...rest(1) }, { 0: "s" }, []),
+            note: "Round 1: <code>s = 82</code>. It is not <code>-1</code>, so no <code>break</code>. It is not under <code>60</code>, so no <code>continue</code>.",
+        });
+        f.push({
+            stage: view(src, { 4: "is-act" }, { 0: "is-done", ...rest(1) }, { 0: "s" }, log(82)),
+            note: "Both checks passed, so the loop reaches <code>console.log(s)</code> and prints <code>82</code>.",
+        });
+        f.push({
+            stage: view(src, { 3: "is-out" }, { 0: "is-done", 1: "is-out", ...rest(2) }, { 1: "s" }, log(82)),
+            note: "Round 2: <code>s = 55</code>. <code>55 &lt; 60</code> is true → <b><code>continue</code></b>. The rest of this round is skipped, so nothing is printed, and the loop moves on.",
+        });
+        f.push({
+            stage: view(src, { 4: "is-act" }, { 0: "is-done", 1: "is-out", 2: "is-done", ...rest(3) }, { 2: "s" }, log(82, 95)),
+            note: "Round 3: <code>s = 95</code>. Neither check fires, so <code>95</code> is printed. <code>continue</code> ended only one round, not the loop.",
+        });
+        f.push({
+            stage: view(src, { 2: "is-out" }, { 0: "is-done", 1: "is-out", 2: "is-done", 3: "is-out", 4: "is-dim" }, { 3: "s" }, log(82, 95)),
+            note: "Round 4: <code>s = -1</code>. <code>s === -1</code> is true → <b><code>break</code></b>. The whole loop ends right here.",
+        });
+        f.push({
+            stage: view(src, { 6: "is-act" }, { 0: "is-done", 1: "is-out", 2: "is-done", 3: "is-out", 4: "is-ghost" }, { 4: "never" }, log(82, 95, "done")),
+            note: "<code>70</code> is never visited. Execution continues with the first line after the loop and prints <code>done</code>.",
+        });
+        f.push({
+            stage: view(["scores.forEach((s) => {", "  if (s === -1) return;     // ends this ONE call only", "  if (s < 60) return;", "  console.log(s);", "});"], { 1: "is-out" }, { 0: "is-done", 1: "is-out", 2: "is-done", 3: "is-out", 4: "is-done" }, { 4: "s" }, [...log(82, 95), { text: "70   (should not be here)", cls: "is-out" }]),
+            note: "The same idea with <code>forEach</code> goes wrong. <code>return</code> ends only the current callback, so the loop carries on past <code>-1</code> and prints <code>70</code>. <code>forEach</code> has no <code>break</code>.",
+        });
+        f.push({
+            stage: view(src, { 2: "is-done", 3: "is-done" }, { 0: "is-done", 1: "is-out", 2: "is-done", 3: "is-out", 4: "is-ghost" }, {}, log(82, 95, "done")),
+            note: "<b>Conclusion.</b> <code>continue</code> skips the rest of one round; <code>break</code> leaves the loop. Both work in <code>for...of</code>, <code>for</code> and <code>while</code>, but not in <code>forEach</code>.",
+        });
+        return f;
+    },
+};
+
+/* ---- 30. Two names, one object (Basic topic 7) ---- */
+VIZ["object-reference"] = {
+    title: "A variable holds a reference, not the object",
+    legend: [["lg-act", "line running"], ["lg-cmp", "reference"], ["lg-done", "result"], ["lg-out", "changed through another name"]],
+    build() {
+        const src = [
+            "const a = { name: 'Ada' };",
+            "const b = a;",
+            "b.name = 'Grace';",
+            "console.log(a.name);                  // Grace",
+            "console.log(a === b);                 // true",
+            "console.log({ x: 1 } === { x: 1 });   // false",
+            "const c = { ...a };",
+            "c.name = 'Lin';",
+        ];
+        const view = (marks, names, heap, out) =>
+            codeHTML(src, marks) +
+            panesHTML([
+                { title: "Names", items: names, empty: "none yet" },
+                { title: "Heap (the real objects)", items: heap, empty: "empty" },
+                { title: "Console", items: out, empty: "no output yet" },
+            ]);
+        const done = (upto) => Object.fromEntries(Array.from({ length: upto }, (_, i) => [i, "is-done"]));
+        const f = [];
+        f.push({
+            stage: view({}, [], [], []),
+            note: "Eight lines about one idea: a variable never holds an object. It holds a <b>reference</b>, an arrow that leads to the object in heap memory.",
+        });
+        f.push({
+            stage: view({ 0: "is-act" }, [{ text: "a → #1", cls: "is-cmp" }], [{ text: "#1  { name: 'Ada' }", cls: "is-act" }], []),
+            note: "Line 1 creates one object in the heap. Call it <code>#1</code>. The name <code>a</code> stores a reference to <code>#1</code>.",
+        });
+        f.push({
+            stage: view({ ...done(1), 1: "is-act" }, [{ text: "a → #1", cls: "is-cmp" }, { text: "b → #1", cls: "is-act" }], [{ text: "#1  { name: 'Ada' }" }], []),
+            note: "<code>const b = a</code> copies the <b>reference</b>, not the object. Now two names lead to <code>#1</code>, and the heap still holds one object.",
+        });
+        f.push({
+            stage: view({ ...done(2), 2: "is-act" }, [{ text: "a → #1", cls: "is-cmp" }, { text: "b → #1", cls: "is-act" }], [{ text: "#1  { name: 'Grace' }", cls: "is-out" }], []),
+            note: "<code>b.name = 'Grace'</code> follows <code>b</code> to <code>#1</code> and changes that object. No name was changed, only the object they share.",
+        });
+        f.push({
+            stage: view({ ...done(3), 3: "is-act" }, [{ text: "a → #1", cls: "is-act" }, { text: "b → #1", cls: "is-cmp" }], [{ text: "#1  { name: 'Grace' }", cls: "is-out" }], [{ text: "Grace", cls: "is-out" }]),
+            note: "<code>a.name</code> follows <code>a</code> to the same <code>#1</code>, so it prints <code>Grace</code>. The change made through <code>b</code> is visible through <code>a</code>.",
+        });
+        f.push({
+            stage: view({ ...done(4), 4: "is-act" }, [{ text: "a → #1", cls: "is-act" }, { text: "b → #1", cls: "is-act" }], [{ text: "#1  { name: 'Grace' }" }], [{ text: "Grace" }, { text: "true", cls: "is-done" }]),
+            note: "<code>a === b</code> compares the two references: <code>#1</code> and <code>#1</code>. They are the same object, so the answer is <code>true</code>.",
+        });
+        f.push({
+            stage: view({ ...done(5), 5: "is-act" }, [{ text: "a → #1" }, { text: "b → #1" }], [{ text: "#1  { name: 'Grace' }" }, { text: "#2  { x: 1 }", cls: "is-act" }, { text: "#3  { x: 1 }", cls: "is-act" }], [{ text: "Grace" }, { text: "true" }, { text: "false", cls: "is-out" }]),
+            note: "Each <code>{ x: 1 }</code> literal builds a <b>new</b> object: <code>#2</code> and <code>#3</code>. The contents match, but <code>===</code> compares references, so it is <code>false</code>.",
+        });
+        f.push({
+            stage: view({ ...done(6), 6: "is-act" }, [{ text: "a → #1" }, { text: "b → #1" }, { text: "c → #4", cls: "is-act" }], [{ text: "#1  { name: 'Grace' }" }, { text: "#4  { name: 'Grace' }", cls: "is-act" }], [{ text: "Grace" }, { text: "true" }, { text: "false" }]),
+            note: "To get a real copy you must ask for one. <code>{ ...a }</code> builds a new object <code>#4</code> and copies the properties of <code>#1</code> into it.",
+        });
+        f.push({
+            stage: view({ ...done(7), 7: "is-act" }, [{ text: "a → #1" }, { text: "b → #1" }, { text: "c → #4", cls: "is-act" }], [{ text: "#1  { name: 'Grace' }", cls: "is-done" }, { text: "#4  { name: 'Lin' }", cls: "is-act" }], [{ text: "Grace" }, { text: "true" }, { text: "false" }]),
+            note: "<code>c.name = 'Lin'</code> changes <code>#4</code> only. <code>a.name</code> is still <code>'Grace'</code>, because <code>a</code> and <code>c</code> lead to different objects.",
+        });
+        f.push({
+            stage: view(done(8), [{ text: "a → #1", cls: "is-cmp" }, { text: "b → #1", cls: "is-cmp" }, { text: "c → #4", cls: "is-done" }], [{ text: "#1  { name: 'Grace' }", cls: "is-cmp" }, { text: "#4  { name: 'Lin' }", cls: "is-done" }], [{ text: "Grace" }, { text: "true" }, { text: "false" }]),
+            note: "<b>Conclusion.</b> Assigning or passing an object shares it; <code>===</code> asks 'is it the same object?'. Copy first (<code>{ ...a }</code>) when a function must not change the caller's object.",
+        });
+        return f;
+    },
+};
+
+/* ---- 31. A value flowing through pipe() (Basic topic 9) ---- */
+VIZ["pipe-steps"] = {
+    title: "pipe(): one value through three small functions",
+    legend: [["lg-act", "running now"], ["lg-cmp", "remembered"], ["lg-done", "finished"], ["lg-idle", "waiting"]],
+    build() {
+        const src = [
+            "const pipe = (...fns) => (value) =>",
+            "  fns.reduce((acc, fn) => fn(acc), value);",
+            "",
+            "const slugify = pipe(",
+            "  (s) => s.trim(),",
+            "  (s) => s.toLowerCase(),",
+            "  (s) => s.replaceAll(' ', '-')",
+            ");",
+            "slugify('  Hello Big World ');",
+        ];
+        const names = ["1. trim", "2. toLowerCase", "3. replaceAll(' ', '-')"];
+        const fns = (active, cls = "is-cmp") => names.map((text, i) => ({ text, cls: i === active ? "is-act" : i < active ? "is-done" : cls }));
+        const view = (marks, list, acc, out) =>
+            codeHTML(src, marks) +
+            panesHTML([
+                { title: "fns (the three functions)", items: list, empty: "not passed in yet" },
+                { title: "acc (the value so far)", items: acc, empty: "nothing yet" },
+                { title: "slugify returns", items: out, empty: "?" },
+            ]);
+        const f = [];
+        f.push({
+            stage: view({ 0: "is-act", 1: "is-act" }, [], [], []),
+            note: "<code>pipe</code> is a <b>higher-order function</b>: it takes functions in and gives a function back. Defining it runs nothing yet.",
+        });
+        f.push({
+            stage: view({ 3: "is-act", 4: "is-cmp", 5: "is-cmp", 6: "is-cmp", 7: "is-act" }, fns(-1), [], []),
+            note: "<code>pipe(...)</code> is called with three arrow functions. The rest parameter <code>...fns</code> gathers them into one array.",
+        });
+        f.push({
+            stage: view({ 0: "is-cmp", 3: "is-done" }, fns(-1), [], [{ text: "slugify = (value) => …", cls: "is-cmp" }]),
+            note: "<code>pipe</code> returns the inner function <code>(value) =&gt; …</code>, and that becomes <code>slugify</code>. It remembers <code>fns</code>. No text has been touched yet.",
+        });
+        f.push({
+            stage: view({ 8: "is-act", 1: "is-cmp" }, fns(-1), [{ text: "'  Hello Big World '", cls: "is-act" }], []),
+            note: "Line 9 calls <code>slugify('  Hello Big World ')</code>. <code>reduce</code> starts with <code>acc</code> set to that text, spaces and all.",
+        });
+        f.push({
+            stage: view({ 4: "is-act", 1: "is-cmp" }, fns(0), [{ text: "'  Hello Big World '", cls: "is-out" }, { text: "'Hello Big World'", cls: "is-act" }], []),
+            note: "Round 1: <code>fn</code> is the first function. <code>s.trim()</code> removes the spaces at both ends, and its result becomes the new <code>acc</code>.",
+        });
+        f.push({
+            stage: view({ 5: "is-act", 1: "is-cmp" }, fns(1), [{ text: "'Hello Big World'", cls: "is-out" }, { text: "'hello big world'", cls: "is-act" }], []),
+            note: "Round 2: the second function gets the <em>output of the first</em>. <code>toLowerCase()</code> gives <code>'hello big world'</code>.",
+        });
+        f.push({
+            stage: view({ 6: "is-act", 1: "is-cmp" }, fns(2), [{ text: "'hello big world'", cls: "is-out" }, { text: "'hello-big-world'", cls: "is-act" }], []),
+            note: "Round 3: <code>replaceAll(' ', '-')</code> swaps each space for a dash: <code>'hello-big-world'</code>.",
+        });
+        f.push({
+            stage: view({ 8: "is-done", 1: "is-done" }, fns(3), [{ text: "'hello-big-world'", cls: "is-done" }], [{ text: "'hello-big-world'", cls: "is-done" }]),
+            note: "No functions are left, so <code>reduce</code> returns the last <code>acc</code>, and <code>slugify</code> returns it to the caller.",
+        });
+        f.push({
+            stage: view({ 3: "is-done", 8: "is-done" }, fns(3), [{ text: "trim → lower → dashes", cls: "is-done" }], [{ text: "'hello-big-world'", cls: "is-done" }]),
+            note: "<b>Conclusion.</b> Each small function does one job, and <code>pipe</code> writes the 'pass the result on' part once. Functions are values, so you can store them in an array and run them in order.",
+        });
+        return f;
     },
 };
 

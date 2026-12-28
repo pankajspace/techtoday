@@ -99,18 +99,7 @@ JavaScript is a high-level, garbage-collected, dynamically typed language define
 >
 > V8 is the engine on a test stand: it burns fuel (your JS code) and spins a shaft (executes computations), but it has no steering wheel, headlights, or GPS. The browser and Node.js are two different cars built around the same engine — one gives you a windshield and pedals (the DOM and `fetch`), the other gives you a cargo bed and towing hitch (the filesystem and HTTP servers).
 
-```text
-+------------------------------------------------------------+
-|                  Runtime (Browser or Node)                 |
-|  Web APIs / Node APIs: fetch, setTimeout, DOM, fs, crypto  |
-|  Event Loop + Task & Microtask Queues                      |
-|  +------------------------------------------------------+  |
-|  |           JavaScript Engine (e.g. V8)                |  |
-|  |   Parser -> Bytecode -> JIT-compiled machine code    |  |
-|  |   Call Stack  +  Heap (Objects & Garbage Collector)  |  |
-|  +------------------------------------------------------+  |
-+------------------------------------------------------------+
-```
+> **Diagram:** `engine-inside-runtime` — The engine runs your code; the runtime adds fetch, timers and the DOM. Runtime (browser or Node.js) → Web / Node APIs, event loop, task and microtask queues → inside it the engine: parser → bytecode → JIT machine code, plus the call stack and the heap.
 
 *An engine executes ECMAScript; the runtime supplies I/O APIs and the event loop.*
 
@@ -141,6 +130,10 @@ node app.js
 2. **Compile to bytecode:** a compact form that starts quickly.
 3. **Run and watch:** the engine counts which functions run often and which types they see.
 4. **Compile hot code to machine code:** the just-in-time (JIT) compiler assumes the types stay the same. If a function suddenly gets a different type, the engine throws the fast version away and falls back. That is called **deoptimisation**.
+
+> **Diagram:** `source-to-machine-code` — From text to machine code: hot functions get compiled, surprises fall back. `add(1, 2)` source text → parse (syntax tree) → bytecode → run and watch → machine code that assumes numbers; `add("1", 2)` → deoptimise → back to bytecode.
+
+> **Interactive animation:** `jit-pipeline` — rendered by the page script in the HTML version.
 
 ### What each yearly edition added
 
@@ -195,6 +188,8 @@ In JavaScript, **values have types, variables do not**. A variable can hold a nu
 >
 > Primitives are like handing someone a printed sheet of paper: if they scribble on their copy, yours stays untouched. Objects are like sharing a Google Doc link: if they edit the document through their link, you see the change through yours.
 
+> **Diagram:** `primitive-or-object-typeof` — Every value is a primitive or an object, and `typeof` is wrong twice. A value → one of 7 immutable primitives (`"hi"` → `"string"`, `42` → `"number"`, … `null` → `"object"`, wrong) or a mutable object (`{}` → `"object"`, `() => {}` → `"function"`, `[1, 2]` → `"object"`, wrong).
+
 ```javascript
 // The 6 primitives where typeof tells the truth
 console.log(
@@ -239,6 +234,10 @@ console.log(Boolean("0"), Boolean(""), Boolean([]));      // true false true
 // + joins when either side is a string; the other operators convert to numbers
 console.log("5" + 3, "5" - 3, 1 + 2 + "3");               // 53 2 33
 ```
+
+> **Diagram:** `plus-joins-minus-converts` — With a string, `+` joins; every other operator converts to numbers. `"5" + 3` → `String(3)` → `"53"`. `"5" - 3` → `Number("5")` → `2`.
+
+> **Interactive animation:** `plus-operator` — rendered by the page script in the HTML version.
 
 **Interview question**
 
@@ -302,6 +301,10 @@ Modern JavaScript gives you `const` and `let`, both **block-scoped** — they li
 > **Picture it — a reserved restaurant table**
 >
 > With `var`, the host seats you immediately at an empty plate (`undefined`) before the kitchen opens. With `let`/`const`, the table has a "Reserved" sign on it from the moment you enter the room (hoisted), but sitting down before your reservation time gets you kicked out with a `ReferenceError` (TDZ).
+
+> **Diagram:** `var-function-let-block` — `let` and `const` stay inside their block; `var` leaks to the whole function. Inside `if (true) { var a = 1; let b = 2; }` → after the block `console.log(a)` → `1`, `console.log(b)` → `ReferenceError`.
+
+> **Diagram:** `tdz-timeline` — Hoisted but not ready: `let` sits in the dead zone until its line runs. Scope starts → `var nick` is `undefined`, `let age` throws `ReferenceError` → declaration line runs → `'Ada'` and `36`.
 
 > **Interactive animation:** `hoisting` — rendered by the page script in the HTML version.
 
@@ -399,6 +402,8 @@ JavaScript has two equality operators: **strict equality (`===`)** compares type
 >
 > `===` is a strict customs officer: if your passport says `"5"` (string) and the list says `5` (number), you don't match. `==` is an over-eager translator who tries to convert both sides until they look alike — which is how `"" == 0` and `[] == ![]` end up `true`.
 
+> **Diagram:** `strict-vs-loose-steps` — `5 == "5"` is true because `==` converts first; `===` stops at the type check. Strict: `5 === "5"` → same type? no → `false`. Loose: `5 == "5"` → same type? no → `Number("5")` → `5 == 5` → `true`.
+
 > **Interactive animation:** `coercion` — rendered by the page script in the HTML version.
 
 ```javascript
@@ -415,6 +420,8 @@ console.log("" ?? "fallback", undefined ?? "fallback");
 const cfg = { retry: { count: 0 } };
 console.log(cfg.retry?.count, cfg.timeout?.ms);   // 0 undefined
 ```
+
+> **Diagram:** `or-vs-nullish-table` — `||` replaces every falsy value; `??` replaces only `null` and `undefined`. `0` → `||` gives `"fallback"`, `??` keeps `0`. `""` → `||` gives `"fallback"`, `??` keeps `""`. `null` and `undefined` → both give `"fallback"`.
 
 - **Strength — `??` and `?.` eliminate defensive boilerplate** You can safely read deep nested properties and apply defaults without clobbering `0`, `false`, or `""`.
 - **Weakness — `||` silently breaks on `0` and `""`** Using `count || 10` when `count` is legitimately `0` overwrites it with `10`. Always reach for `??` for defaults.
@@ -492,6 +499,10 @@ Strings in JavaScript are immutable sequences of UTF-16 code units, and **templa
 >
 > Just as `1 / 3` becomes `0.3333333` in base-10, `0.1` and `0.2` are repeating fractions in base-2. A 64-bit float rounds them to the nearest binary slot, so `0.1 + 0.2` lands on `0.30000000000000004` — not a JavaScript quirk, just binary arithmetic shared by Python, Java, C, and Go.
 
+> **Diagram:** `float-nearest-slot` — `0.1 + 0.2` lands one slot above `0.3`: a float can hold only certain values. `0.3` → stored at 0.299999999999999989; `0.1 + 0.2` → rounded to 0.300000000000000044 → one slot apart → `0.1 + 0.2 === 0.3` is `false`.
+
+> **Interactive animation:** `float-sum` — rendered by the page script in the HTML version.
+
 ```javascript
 // Template literals & everyday string methods
 const item = "Coffee";
@@ -528,6 +539,8 @@ const words = ["Zoe", "ada", "Élan"];
 console.log(words.toSorted());                                // [ 'Zoe', 'ada', 'Élan' ]
 console.log(words.toSorted((a, b) => a.localeCompare(b)));    // [ 'ada', 'Élan', 'Zoe' ]
 ```
+
+> **Diagram:** `slice-report-pdf` — Slicing `"report-2026.pdf"`: count from the front, or from the end with a minus. Indexes 0 to 14 from the front, -15 to -1 from the end → `slice(0, 6)` → `"report"`; `indexOf("-")` → `6`; `slice(-4)` → `".pdf"`; `at(-1)` → `"f"`.
 
 **Interview question**
 
@@ -583,6 +596,10 @@ Control flow in JavaScript uses familiar C-style `if`/`else`, `switch`, `while`,
 >
 > `for...of` hands you each song directly (`"Track A"`, `"Track B"`). `for...in` hands you every label stuck on the album cover — including inherited labels from the prototype — as strings (`"0"`, `"1"`), which is why you should skip `for...in` for arrays.
 
+> **Diagram:** `for-of-values-for-in-keys` — `for...of` gives the values; `for...in` gives every key, as a string. `songs = ["Track A", "Track B"]` plus `songs.note = "live"` → `for...of` → `"Track A"`, `"Track B"`; `for...in` → `"0"`, `"1"`, `"note"`.
+
+> **Interactive animation:** `loop-control` — rendered by the page script in the HTML version.
+
 ```javascript
 // for...of iterates values and supports break/continue
 const scores = [82, 95, 67];
@@ -614,6 +631,8 @@ for (const [k, v] of Object.entries(obj)) {
 3. **Need the index too:** `for (const [i, item] of items.entries())`.
 4. **Go through an object:** `for (const [key, value] of Object.entries(obj))`.
 5. **Repeat until something changes:** `while`.
+
+> **Diagram:** `which-loop-decision` — Which loop? Ask what you need out of it. Making a new array? → `map` / `filter`. Walking an object? → `for...of` over `Object.entries(obj)`. Repeat until something changes? → `while`. Need the index too? → `for...of` over `items.entries()`. None of these → `for (const item of items)`.
 
 ```javascript
 for (const [i, name] of ["Ana", "Bob"].entries()) {
@@ -705,6 +724,10 @@ An object is a collection of key-value pairs where keys are strings (or Symbols)
 >
 > `const b = a` cuts a duplicate key to the same apartment. If `b` paints the living room wall, `a` walks in and sees the new colour. Comparing `a === b` checks whether both keys open the exact same apartment, not whether two apartments have identical furniture.
 
+> **Diagram:** `two-names-one-object` — `const b = a` copies the reference; both names lead to one object. `a` → the object ← `b`; `b.name = "Grace"` → `a.name` is `"Grace"` and `a === b` is `true`; two separate `{ x: 1 }` objects → `===` is `false`.
+
+> **Interactive animation:** `object-reference` — rendered by the page script in the HTML version.
+
 ```javascript
 // Variables hold references to objects in memory
 const a = { name: "Ada" };
@@ -735,6 +758,8 @@ The order is defined, and it is not always the order you wrote:
 1. Keys that look like whole numbers come first, from small to large.
 2. Then all other string keys, in the order they were added.
 3. Then symbols, in the order they were added.
+
+> **Diagram:** `object-key-order` — `Object.keys` puts number-like keys first, then the rest in the order added. You wrote `b`, `10`, `a`, `2` → `Object.keys` gives `"2"`, `"10"` (small to large) → then `"b"`, `"a"` (order added).
 
 ```javascript
 const scores = { b: 1, 10: "ten", a: 2, 2: "two" };
@@ -815,6 +840,8 @@ In modern JavaScript, declarative array methods replace 90% of manual `for` loop
 >
 > `.filter()` pulls defective parts off the belt, `.map()` paints every remaining part, and `.reduce()` packs all the finished parts into a single shipping crate. The raw materials bin (your original array) is never altered.
 
+> **Diagram:** `map-filter-reduce-shapes` — Same `nums`, three shapes out: `map` keeps the length, `filter` shrinks, `reduce` folds. `[10, 2, 30, 4]` → `map` → `[20, 4, 60, 8]`; `filter` → `[10, 30]`; `reduce` → `46`; `nums` itself is unchanged.
+
 > **Interactive animation:** `array-methods` — rendered by the page script in the HTML version.
 
 ```javascript
@@ -848,6 +875,8 @@ console.log(grouped);
 3. **Return one answer:** `find`, `findLast`, `indexOf`, `includes`, `some`, `every`, `reduce`, `at`.
 
 Adding or removing at the **end** is fast. Doing it at the front (`shift`, `unshift`) moves every other item, which is `O(n)`.
+
+> **Diagram:** `sort-vs-tosorted` — `sort()` rearranges your array; `toSorted()` leaves it alone and returns a copy. `nums.sort(...)` → `nums` becomes `[2, 4, 10, 30]`. `nums.toSorted(...)` → new array `[2, 4, 10, 30]`, `nums` is still `[10, 2, 30, 4]`.
 
 ```javascript
 const nums = [1, 2, 3];
@@ -924,6 +953,8 @@ Functions in JavaScript are **first-class values**: you can store them in variab
 >
 > Because functions are values, you don't just run a recipe — you can pass the recipe card itself to `.map(double)` or `setTimeout(notify, 1000)` and let someone else decide when to cook it.
 
+> **Diagram:** `declaration-vs-arrow-table` — Declaration or arrow? Four differences decide it. Call before its line: declaration yes (hoisted), arrow no (`ReferenceError`). Own `this`: yes / no (uses the outer `this`). `arguments`: yes / no (use `...args`). Works with `new`: yes / no (`TypeError`).
+
 ```javascript
 // Default parameter triggers when argument is omitted or undefined
 const greet = (name = "stranger") => `Hi, ${name}!`;
@@ -958,6 +989,10 @@ const slugify = pipe(
 );
 console.log(slugify("  Hello Big World "));               // hello-big-world
 ```
+
+> **Diagram:** `multiply-by-factory` — `multiplyBy(2)` returns a new function that remembers `factor = 2`. `multiplyBy(factor)` → `double` = `(n) => n * 2` → `double(21)` → `42`; `multiplyBy(10)` → `(n) => n * 10` → `[1, 2, 3].map(…)` → `[10, 20, 30]`.
+
+> **Interactive animation:** `pipe-steps` — rendered by the page script in the HTML version.
 
 **Interview question**
 
@@ -1017,6 +1052,8 @@ Destructuring unpacks values from arrays or properties from objects into distinc
 >
 > Destructuring is reaching into a suitcase and pulling out just `{ passport, charger }` onto the hotel desk. Spread (`{ ...defaults, ...overrides }`) is dumping two suitcases onto the bed to pack a fresh combined suitcase.
 
+> **Diagram:** `destructure-rename-default` — Destructuring matches by key; a missing key gets the default. `name: "Lin"` → `name: userName` → `userName = "Lin"`; no `role` key → `role: userRole = "viewer"` → `userRole = "viewer"`.
+
 > **Interactive animation:** `destructuring` — rendered by the page script in the HTML version.
 
 ```javascript
@@ -1032,6 +1069,8 @@ console.log(first, rest);            // 10 [ 20, 30, 40 ]
 const merged = { ...{ a: 1, b: 2 }, b: 99, c: 3 };
 console.log(merged);                 // { a: 1, b: 99, c: 3 }
 ```
+
+> **Diagram:** `rest-gathers-spread-expands` — Same three dots, opposite jobs: rest gathers, spread expands. Rest: `[10, 20, 30, 40]` → `first = 10`, `rest = [20, 30, 40]`. Spread: `a: 1`, `b: 2`, then `b: 99`, `c: 3` → `{ a: 1, b: 99, c: 3 }` (the later `b` wins).
 
 - **Strength — Self-documenting function options** `function connect({ host = "localhost", port = 5432 } = {})` replaces cryptic positional booleans.
 - **Weakness — Spread is always shallow** Nested objects inside `{ ...original }` still share the same inner references. For deep copies, use `structuredClone(original)`.

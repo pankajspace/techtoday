@@ -1,31 +1,32 @@
 /* ==========================================================================
-   TechToday — Interactive Animated AI Demo Walkthrough Engine
-   Shared stylesheet for all 10 AI Demo project pages (01..10)
+   TechToday — AI demo walkthrough pages
+   Shared stylesheet for the ten AI demo project pages (01..10).
+   The page is drawn by demo-walkthrough.js.
+
+   Design rules of this file:
+     - one demo on screen, few boxes, a lot of breathing room
+     - one colour for "this is active now" (blue), one for "finished" (green),
+       and amber only for "take note"
+     - body text at a comfortable reading size; capitals only in tiny labels
    ========================================================================== */
 
 :root {
     --dw-bg: #0d1015;
     --dw-surface: #151922;
     --dw-surface-2: #1b212d;
-    --dw-surface-3: #222a38;
+    --dw-inset: #0a0d12;
     --dw-border: #283142;
     --dw-border-bright: #37445c;
     --dw-text: #e6edf5;
+    --dw-soft: #c5cfdb;
     --dw-muted: #9aa7b8;
-    --dw-faint: #68768a;
-    --dw-cyan: #38bdf8;
-    --dw-cyan-soft: rgba(56, 189, 248, 0.14);
-    --dw-purple: #c084fc;
-    --dw-purple-soft: rgba(192, 132, 252, 0.14);
-    --dw-emerald: #34d399;
-    --dw-emerald-soft: rgba(52, 211, 153, 0.14);
-    --dw-amber: #fbbf24;
-    --dw-amber-soft: rgba(251, 191, 36, 0.14);
-    --dw-rose: #fb7185;
-    --dw-rose-soft: rgba(251, 113, 133, 0.14);
-    --dw-radius-sm: 8px;
-    --dw-radius-md: 12px;
-    --dw-radius-lg: 16px;
+    --dw-faint: #7a889c;
+    --dw-active: #38bdf8;
+    --dw-active-soft: rgba(56, 189, 248, 0.13);
+    --dw-done: #34d399;
+    --dw-note: #fbbf24;
+    --dw-note-soft: rgba(251, 191, 36, 0.13);
+    --dw-radius: 12px;
     --dw-mono: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
 }
 
@@ -37,7 +38,6 @@
 
 html {
     font-size: 16px;
-    scroll-behavior: smooth;
 }
 
 body.dw-page {
@@ -45,26 +45,62 @@ body.dw-page {
     font-family: Inter, Roboto, system-ui, -apple-system, "Segoe UI", sans-serif;
     background: var(--dw-bg);
     color: var(--dw-text);
-    line-height: 1.6;
+    line-height: 1.65;
     min-height: 100vh;
     display: flex;
     flex-direction: column;
 }
 
 .dw-container {
-    width: min(1440px, 93%);
+    width: min(1320px, 92%);
     margin: 0 auto;
 }
 
+/* Text that only screen readers should get. */
+.dw-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+/* Tiny labels above a block of text ("What happens", "Why it matters"...). */
+.dw-label {
+    margin: 0 0 0.4rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--dw-faint);
+}
+
+.dw-link {
+    color: var(--dw-active);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.dw-link:hover {
+    text-decoration: underline;
+}
+
+:where(.dw-page) :is(a, button, select, summary):focus-visible {
+    outline: 2px solid var(--dw-active);
+    outline-offset: 3px;
+    border-radius: 6px;
+}
+
 /* --------------------------------------------------------------------------
-   1. Sticky Top Site Header
+   1. Top bar
    -------------------------------------------------------------------------- */
 
 .dw-site-header {
     position: sticky;
     top: 0;
     z-index: 40;
-    background: rgba(13, 16, 21, 0.9);
+    background: rgba(13, 16, 21, 0.92);
     backdrop-filter: blur(10px);
     border-bottom: 1px solid var(--dw-border);
 }
@@ -87,689 +123,576 @@ body.dw-page {
     font-weight: 600;
 }
 
-.dw-brand:hover {
-    color: #ffffff;
-}
-
 .dw-brand-logo {
     width: 24px;
     height: 24px;
-    display: inline-block;
     background: url("../../logo.svg") no-repeat center / contain;
     flex-shrink: 0;
-}
-
-.dw-nav-links {
-    display: flex;
-    align-items: center;
-    gap: 1rem;
 }
 
 .dw-back-link {
     color: var(--dw-muted);
     text-decoration: none;
-    font-size: 0.92rem;
+    font-size: 0.95rem;
     font-weight: 500;
-    padding: 0.35rem 0.7rem;
-    border-radius: 6px;
-    border: 1px solid transparent;
-    transition: all 0.15s ease;
 }
 
 .dw-back-link:hover {
-    color: var(--dw-cyan);
-    background: var(--dw-cyan-soft);
-    border-color: rgba(56, 189, 248, 0.3);
+    color: var(--dw-active);
 }
 
 /* --------------------------------------------------------------------------
-   2. Project Hero Banner & Demo Filter Tabs
+   2. Page layout: side column (project + list of demos) and main column
    -------------------------------------------------------------------------- */
 
-.dw-hero {
-    margin: 1.35rem 0 1.1rem;
-    padding: 1.35rem 1.6rem;
-    background: linear-gradient(135deg, rgba(27, 33, 45, 0.95) 0%, rgba(21, 25, 34, 0.98) 100%);
-    border: 1px solid var(--dw-border);
-    border-radius: var(--dw-radius-lg);
+.dw-layout {
+    display: grid;
+    grid-template-columns: 15.5rem minmax(0, 1fr);
+    gap: 4rem;
+    align-items: start;
+    padding: 2.75rem 0 5rem;
+    flex: 1;
+}
+
+.dw-side {
+    position: sticky;
+    top: 5.5rem;
+}
+
+.dw-project {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 1.25rem;
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+    gap: 0.65rem;
 }
 
-.dw-hero-left {
-    display: flex;
-    align-items: center;
-    gap: 1.1rem;
-    min-width: 0;
+.dw-project-icon {
+    font-size: 1.6rem;
+    line-height: 1;
 }
 
-.dw-hero-icon {
-    width: 52px;
-    height: 52px;
-    border-radius: 13px;
-    background: linear-gradient(135deg, rgba(56, 189, 248, 0.16), rgba(192, 132, 252, 0.14));
-    border: 1px solid rgba(56, 189, 248, 0.32);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 1.65rem;
-    flex-shrink: 0;
-}
-
-.dw-hero-badges {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 0.45rem;
-    margin-bottom: 0.25rem;
-}
-
-.dw-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    padding: 0.18rem 0.62rem;
-    border-radius: 999px;
-    font-size: 0.73rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    font-family: var(--dw-mono);
-}
-
-.dw-pill-cyan {
-    background: var(--dw-cyan-soft);
-    color: var(--dw-cyan);
-    border: 1px solid rgba(56, 189, 248, 0.35);
-}
-
-.dw-pill-purple {
-    background: var(--dw-purple-soft);
-    color: var(--dw-purple);
-    border: 1px solid rgba(192, 132, 252, 0.35);
-}
-
-.dw-pill-emerald {
-    background: var(--dw-emerald-soft);
-    color: var(--dw-emerald);
-    border: 1px solid rgba(52, 211, 153, 0.35);
-}
-
-.dw-hero-title {
+.dw-project-title {
     margin: 0;
-    font-size: clamp(1.35rem, 2.5vw, 1.75rem);
+    font-size: 1.35rem;
     font-weight: 800;
-    color: #f8fafc;
+    letter-spacing: -0.01em;
+    line-height: 1.25;
+}
+
+.dw-project-tagline {
+    margin: 0.7rem 0 0;
+    color: var(--dw-muted);
+    font-size: 0.93rem;
+    line-height: 1.55;
+}
+
+.dw-picker {
+    margin-top: 2.25rem;
+}
+
+.dw-picker-list {
+    list-style: none;
+    margin: 0.6rem 0 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+}
+
+.dw-picker-btn {
+    appearance: none;
+    width: 100%;
+    display: flex;
+    align-items: baseline;
+    gap: 0.7rem;
+    padding: 0.5rem 0.7rem;
+    margin-left: -0.7rem;
+    background: none;
+    border: 0;
+    border-radius: 8px;
+    color: var(--dw-muted);
+    font: inherit;
+    font-size: 0.95rem;
+    line-height: 1.4;
+    text-align: left;
+    cursor: pointer;
+}
+
+.dw-picker-btn:hover {
+    color: var(--dw-text);
+    background: var(--dw-surface);
+}
+
+.dw-picker-btn.is-active {
+    color: var(--dw-text);
+    font-weight: 600;
+    background: var(--dw-active-soft);
+}
+
+.dw-picker-num {
+    flex: 0 0 1.1rem;
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--dw-faint);
+    font-variant-numeric: tabular-nums;
+}
+
+.dw-picker-btn.is-active .dw-picker-num {
+    color: var(--dw-active);
+}
+
+.dw-side-link {
+    display: inline-block;
+    margin-top: 2rem;
+    font-size: 0.93rem;
+}
+
+.dw-main {
+    min-width: 0;
+    scroll-margin-top: 5rem;
+}
+
+.dw-empty {
+    color: var(--dw-muted);
+}
+
+/* --------------------------------------------------------------------------
+   3. Introduction of the demo
+   -------------------------------------------------------------------------- */
+
+.dw-eyebrow {
+    margin: 0 0 0.35rem;
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--dw-active);
+}
+
+.dw-demo-title {
+    margin: 0;
+    font-size: clamp(1.6rem, 3vw, 2.1rem);
+    font-weight: 800;
     letter-spacing: -0.02em;
     line-height: 1.2;
 }
 
-.dw-hero-tagline {
-    margin: 0.25rem 0 0;
-    color: var(--dw-muted);
-    font-size: 0.96rem;
+.dw-intro-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    gap: 1.5rem 3.5rem;
+    margin-top: 1.5rem;
 }
 
-.dw-hero-actions {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 0.65rem;
+.dw-intro-grid.is-single {
+    grid-template-columns: minmax(0, 46rem);
 }
 
-.dw-doc-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.45rem;
-    padding: 0.55rem 1rem;
-    border-radius: var(--dw-radius-sm);
-    background: rgba(192, 132, 252, 0.12);
-    border: 1px solid rgba(192, 132, 252, 0.38);
-    color: #e9d5ff;
-    font-size: 0.88rem;
-    font-weight: 600;
-    text-decoration: none;
-    transition: all 0.16s ease;
-}
-
-.dw-doc-btn:hover {
-    background: rgba(192, 132, 252, 0.22);
-    border-color: rgba(192, 132, 252, 0.65);
-    color: #ffffff;
-    transform: translateY(-1px);
-}
-
-/* Demo Selector Bar */
-.dw-demo-nav {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    margin: 0 0 1.35rem;
-    padding: 0.7rem 0.9rem;
-    background: var(--dw-surface);
-    border: 1px solid var(--dw-border);
-    border-radius: var(--dw-radius-md);
-}
-
-.dw-demo-nav-label {
-    font-family: var(--dw-mono);
-    font-size: 0.75rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--dw-faint);
-    margin-right: 0.35rem;
-}
-
-.dw-demo-tab {
-    appearance: none;
-    background: var(--dw-surface-2);
-    border: 1px solid var(--dw-border);
-    color: var(--dw-muted);
-    padding: 0.4rem 0.8rem;
-    border-radius: 7px;
-    font-size: 0.85rem;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.15s ease;
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-}
-
-.dw-demo-tab:hover {
-    color: var(--dw-text);
-    border-color: var(--dw-border-bright);
-}
-
-.dw-demo-tab.is-active {
-    background: var(--dw-cyan-soft);
-    border-color: rgba(56, 189, 248, 0.5);
-    color: var(--dw-cyan);
-    box-shadow: 0 0 16px rgba(56, 189, 248, 0.12);
-}
-
-/* --------------------------------------------------------------------------
-   3. Demo Walkthrough Card
-   -------------------------------------------------------------------------- */
-
-.dw-demos-stack {
-    display: flex;
-    flex-direction: column;
-    gap: 2rem;
-    padding-bottom: 3.5rem;
-}
-
-.dw-card {
-    background: var(--dw-surface);
-    border: 1px solid var(--dw-border);
-    border-radius: var(--dw-radius-lg);
-    overflow: hidden;
-    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.34);
-}
-
-.dw-card.is-hidden {
-    display: none;
-}
-
-.dw-card-head {
-    padding: 1.15rem 1.45rem;
-    background: linear-gradient(90deg, rgba(56, 189, 248, 0.06) 0%, rgba(27, 33, 45, 0.4) 100%);
-    border-bottom: 1px solid var(--dw-border);
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 1rem;
-}
-
-.dw-card-title-row {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 0.65rem;
-}
-
-.dw-card-num {
-    font-family: var(--dw-mono);
-    font-size: 0.76rem;
-    font-weight: 700;
-    padding: 0.18rem 0.52rem;
-    border-radius: 6px;
-    background: var(--dw-cyan-soft);
-    color: var(--dw-cyan);
-    border: 1px solid rgba(56, 189, 248, 0.3);
-}
-
-.dw-card-title {
+.dw-intro-text {
     margin: 0;
-    font-size: 1.25rem;
-    font-weight: 700;
-    color: #f8fafc;
-}
-
-.dw-card-concept {
-    margin: 0.3rem 0 0;
-    font-size: 0.92rem;
-    color: var(--dw-muted);
-}
-
-.dw-explainer-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    padding: 0.42rem 0.85rem;
-    border-radius: 7px;
-    background: var(--dw-surface-2);
-    border: 1px solid var(--dw-border-bright);
-    color: var(--dw-cyan);
-    font-size: 0.83rem;
-    font-weight: 600;
-    text-decoration: none;
-    white-space: nowrap;
-    transition: all 0.15s ease;
-}
-
-.dw-explainer-link:hover {
-    background: var(--dw-cyan-soft);
-    border-color: rgba(56, 189, 248, 0.5);
+    color: var(--dw-soft);
+    font-size: 1.04rem;
 }
 
 /* --------------------------------------------------------------------------
-   4. Top Animation Controls Bar
+   4. The player: buttons, step bar and the two halves
    -------------------------------------------------------------------------- */
 
-.dw-controls-bar {
-    padding: 0.85rem 1.45rem;
-    background: var(--dw-surface-2);
-    border-bottom: 1px solid var(--dw-border);
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
+.dw-player {
+    margin-top: 2.5rem;
+    padding: 1.75rem 2rem 2.25rem;
+    background: var(--dw-surface);
+    border-radius: 18px;
 }
 
-.dw-controls-top {
+.dw-controls {
     display: flex;
     align-items: center;
     justify-content: space-between;
     flex-wrap: wrap;
-    gap: 0.85rem;
+    gap: 0.9rem 2rem;
 }
 
-.dw-scenarios {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 0.45rem;
-}
-
-.dw-scenario-label {
-    font-family: var(--dw-mono);
-    font-size: 0.74rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--dw-faint);
-    margin-right: 0.2rem;
-}
-
-.dw-scenario-btn {
-    appearance: none;
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px solid var(--dw-border);
+.dw-howto {
+    margin: 0;
     color: var(--dw-muted);
-    padding: 0.32rem 0.72rem;
-    border-radius: 999px;
-    font-size: 0.8rem;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.15s ease;
+    font-size: 0.98rem;
 }
 
-.dw-scenario-btn:hover {
+.dw-howto strong {
     color: var(--dw-text);
-    border-color: var(--dw-border-bright);
-}
-
-.dw-scenario-btn.is-active {
-    background: rgba(192, 132, 252, 0.16);
-    border-color: rgba(192, 132, 252, 0.52);
-    color: #e9d5ff;
 }
 
 .dw-transport {
     display: flex;
     align-items: center;
-    flex-wrap: wrap;
-    gap: 0.42rem;
+    gap: 0.5rem;
 }
 
 .dw-btn {
     appearance: none;
-    background: var(--dw-surface-3);
-    border: 1px solid var(--dw-border-bright);
-    color: var(--dw-text);
-    padding: 0.38rem 0.75rem;
-    border-radius: 7px;
-    font-size: 0.82rem;
-    font-weight: 600;
-    cursor: pointer;
     display: inline-flex;
     align-items: center;
-    gap: 0.32rem;
-    transition: all 0.15s ease;
+    justify-content: center;
+    gap: 0.4rem;
+    padding: 0.55rem 1rem;
+    background: var(--dw-surface-2);
+    border: 1px solid var(--dw-border-bright);
+    border-radius: 9px;
+    color: var(--dw-text);
+    font: inherit;
+    font-size: 0.93rem;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
 }
 
 .dw-btn:hover:not(:disabled) {
-    border-color: var(--dw-cyan);
-    color: var(--dw-cyan);
+    border-color: var(--dw-active);
 }
 
 .dw-btn:disabled {
-    opacity: 0.42;
+    opacity: 0.4;
     cursor: not-allowed;
 }
 
-.dw-btn-play {
-    background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(56, 189, 248, 0.1));
-    border-color: rgba(56, 189, 248, 0.55);
-    color: #7dd3fc;
-    min-width: 118px;
-    justify-content: center;
+.dw-btn-primary {
+    min-width: 7.6rem;
+    background: var(--dw-active);
+    border-color: var(--dw-active);
+    color: #06202e;
 }
 
-.dw-btn-play:hover:not(:disabled) {
-    background: rgba(56, 189, 248, 0.28);
-    color: #ffffff;
+.dw-btn-primary:hover:not(:disabled) {
+    background: #7dd3fc;
+    border-color: #7dd3fc;
 }
 
-.dw-btn-play.is-playing {
-    background: rgba(251, 191, 36, 0.18);
-    border-color: rgba(251, 191, 36, 0.55);
-    color: var(--dw-amber);
+.dw-btn-primary.is-playing {
+    background: var(--dw-surface-2);
+    color: var(--dw-active);
 }
 
-.dw-speed-select {
-    background: var(--dw-surface-3);
-    border: 1px solid var(--dw-border-bright);
+.dw-btn-quiet {
+    background: none;
+    border-color: transparent;
     color: var(--dw-muted);
-    padding: 0.35rem 0.5rem;
-    border-radius: 7px;
-    font-size: 0.78rem;
-    font-family: var(--dw-mono);
-    cursor: pointer;
 }
 
-.dw-step-counter {
-    font-family: var(--dw-mono);
-    font-size: 0.78rem;
-    font-weight: 700;
-    color: var(--dw-cyan);
-    padding: 0.28rem 0.6rem;
-    background: rgba(56, 189, 248, 0.1);
-    border: 1px solid rgba(56, 189, 248, 0.25);
-    border-radius: 6px;
+.dw-btn-quiet:hover:not(:disabled) {
+    color: var(--dw-text);
 }
 
-/* Step Scrubbing Timeline */
-.dw-timeline {
-    display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: 1fr;
-    gap: 6px;
-}
-
-.dw-timeline-seg {
-    appearance: none;
-    border: none;
-    height: 7px;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.08);
-    cursor: pointer;
-    padding: 0;
-    transition: all 0.2s ease;
-    position: relative;
-}
-
-.dw-timeline-seg:hover {
-    background: rgba(56, 189, 248, 0.38);
-}
-
-.dw-timeline-seg.is-done {
-    background: rgba(52, 211, 153, 0.6);
-}
-
-.dw-timeline-seg.is-active {
-    background: var(--dw-cyan);
-    box-shadow: 0 0 10px rgba(56, 189, 248, 0.65);
-}
-
-/* --------------------------------------------------------------------------
-   5. Dual-Pane Stage: Simulated UI (Left) + Execution Pipeline (Right)
-   -------------------------------------------------------------------------- */
-
-.dw-stage-grid {
-    display: grid;
-    grid-template-columns: minmax(320px, 5fr) minmax(360px, 7fr);
-    border-bottom: 1px solid var(--dw-border);
-}
-
-@media (max-width: 1024px) {
-    .dw-stage-grid {
-        grid-template-columns: 1fr;
-    }
-}
-
-/* Left: Simulated Application UI */
-.dw-sim-pane {
-    padding: 1.25rem 1.45rem;
-    border-right: 1px solid var(--dw-border);
-    background: #11151d;
-    display: flex;
-    flex-direction: column;
-}
-
-@media (max-width: 1024px) {
-    .dw-sim-pane {
-        border-right: none;
-        border-bottom: 1px solid var(--dw-border);
-    }
-}
-
-.dw-pane-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 0.85rem;
-    gap: 0.5rem;
-}
-
-.dw-pane-label {
-    font-family: var(--dw-mono);
-    font-size: 0.74rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--dw-muted);
+.dw-speed {
     display: inline-flex;
     align-items: center;
     gap: 0.45rem;
+    margin-left: 0.4rem;
+    color: var(--dw-faint);
+    font-size: 0.88rem;
 }
 
-.dw-window-dots {
-    display: inline-flex;
-    gap: 5px;
+.dw-speed select {
+    background: none;
+    border: 1px solid var(--dw-border);
+    border-radius: 7px;
+    padding: 0.35rem 0.4rem;
+    color: var(--dw-muted);
+    font: inherit;
+    cursor: pointer;
 }
 
-.dw-window-dots span {
+/* Numbered step bar: 1 — 2 — 3 ... with a short title under each number. */
+.dw-stepbar {
+    list-style: none;
+    margin: 1.9rem 0 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(var(--dw-steps, 5), minmax(0, 1fr));
+}
+
+.dw-step {
+    position: relative;
+}
+
+/* The line that joins a step to the one before it. */
+.dw-step + .dw-step::before {
+    content: "";
+    position: absolute;
+    top: calc(0.3rem + 1.05rem - 1px);
+    left: -50%;
+    width: 100%;
+    height: 2px;
+    background: var(--dw-border);
+}
+
+.dw-step.is-done + .dw-step::before {
+    background: var(--dw-done);
+    opacity: 0.55;
+}
+
+.dw-step-btn {
+    appearance: none;
+    position: relative;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.3rem 0.6rem;
+    background: none;
+    border: 0;
+    color: var(--dw-muted);
+    font: inherit;
+    font-size: 0.9rem;
+    line-height: 1.35;
+    text-align: center;
+    cursor: pointer;
+}
+
+.dw-step-num {
+    width: 2.1rem;
+    height: 2.1rem;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--dw-surface);
+    border: 2px solid var(--dw-border-bright);
+    color: var(--dw-muted);
+    font-size: 0.92rem;
+    font-weight: 700;
+    transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.dw-step-tick {
+    display: none;
+}
+
+.dw-step-title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+}
+
+.dw-step-btn:hover .dw-step-num {
+    border-color: var(--dw-active);
+}
+
+.dw-step-btn:hover .dw-step-title {
+    color: var(--dw-text);
+}
+
+.dw-step.is-active .dw-step-num {
+    background: var(--dw-active);
+    border-color: var(--dw-active);
+    color: #06202e;
+    box-shadow: 0 0 0 5px var(--dw-active-soft);
+}
+
+.dw-step.is-active .dw-step-title {
+    color: var(--dw-text);
+    font-weight: 600;
+}
+
+.dw-step.is-done .dw-step-num {
+    border-color: var(--dw-done);
+    color: var(--dw-done);
+}
+
+.dw-step.is-done .dw-step-digit {
+    display: none;
+}
+
+.dw-step.is-done .dw-step-tick {
+    display: inline;
+}
+
+/* The two halves. */
+.dw-stage {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: 3.25rem;
+    margin-top: 2.25rem;
+    padding-top: 2.25rem;
+    border-top: 1px solid var(--dw-border);
+}
+
+.dw-half-title {
+    margin: 0 0 1.1rem;
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--dw-text);
+}
+
+.dw-half-count {
+    color: var(--dw-faint);
+    font-weight: 500;
+}
+
+.dw-half-count::before {
+    content: "\2014\00a0";
+}
+
+/* --- Left half: the copy of the app's screen --- */
+
+.dw-examples {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0.5rem 0.75rem;
+    margin-bottom: 1rem;
+}
+
+.dw-examples-label {
+    color: var(--dw-muted);
+    font-size: 0.93rem;
+}
+
+.dw-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+}
+
+.dw-chip {
+    appearance: none;
+    padding: 0.3rem 0.8rem;
+    background: none;
+    border: 1px solid var(--dw-border-bright);
+    border-radius: 999px;
+    color: var(--dw-muted);
+    font: inherit;
+    font-size: 0.88rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+
+.dw-chip:hover {
+    color: var(--dw-text);
+    border-color: var(--dw-active);
+}
+
+.dw-chip.is-active {
+    background: var(--dw-active-soft);
+    border-color: var(--dw-active);
+    color: var(--dw-text);
+}
+
+.dw-app {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    padding: 1rem 1.25rem 1.35rem;
+    background: var(--dw-inset);
+    border: 1px solid var(--dw-border);
+    border-radius: var(--dw-radius);
+}
+
+.dw-app-dots {
+    display: flex;
+    gap: 6px;
+}
+
+.dw-app-dots span {
     width: 9px;
     height: 9px;
     border-radius: 50%;
-    display: inline-block;
+    background: var(--dw-border-bright);
 }
 
-.dw-window-dots span:nth-child(1) { background: #fb7185; }
-.dw-window-dots span:nth-child(2) { background: #fbbf24; }
-.dw-window-dots span:nth-child(3) { background: #34d399; }
-
-.dw-endpoint-tag {
-    font-family: var(--dw-mono);
-    font-size: 0.73rem;
-    color: var(--dw-cyan);
-    background: rgba(56, 189, 248, 0.09);
-    border: 1px solid rgba(56, 189, 248, 0.24);
-    padding: 0.16rem 0.5rem;
-    border-radius: 5px;
-}
-
-.dw-sim-window {
-    background: var(--dw-surface);
-    border: 1px solid var(--dw-border);
-    border-radius: var(--dw-radius-md);
-    padding: 1.05rem 1.15rem;
+.dw-app-fields {
     display: flex;
     flex-direction: column;
-    gap: 0.8rem;
-    flex: 1;
-    transition: border-color 0.25s ease, box-shadow 0.25s ease;
+    gap: 0.85rem;
 }
 
-.dw-sim-window.state-input {
-    border-color: rgba(56, 189, 248, 0.5);
-    box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.18);
+.dw-app-fields:empty {
+    display: none;
 }
 
-.dw-sim-window.state-submitting,
-.dw-sim-window.state-processing {
-    border-color: rgba(192, 132, 252, 0.5);
-}
-
-.dw-sim-window.state-complete {
-    border-color: rgba(52, 211, 153, 0.5);
-}
-
-.dw-field-group {
+.dw-field {
     display: flex;
     flex-direction: column;
-    gap: 0.3rem;
+    gap: 0.35rem;
+    min-width: 0;
 }
 
 .dw-field-row {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-    gap: 0.6rem;
+    grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+    gap: 0.75rem;
 }
 
 .dw-field-label {
-    font-size: 0.76rem;
-    font-weight: 600;
     color: var(--dw-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    font-family: var(--dw-mono);
+    font-size: 0.84rem;
+    font-weight: 600;
 }
 
-.dw-sim-input {
-    background: #0d1016;
+.dw-input {
+    max-height: 9.5rem;
+    overflow-y: auto;
+    padding: 0.6rem 0.8rem;
+    background: var(--dw-surface);
     border: 1px solid var(--dw-border);
-    border-radius: 7px;
-    padding: 0.55rem 0.75rem;
-    color: var(--dw-text);
-    font-size: 0.88rem;
-    line-height: 1.45;
-    font-family: inherit;
-    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    line-height: 1.5;
     white-space: pre-wrap;
-    word-break: break-word;
+    overflow-wrap: anywhere;
+    transition: border-color 0.2s ease;
 }
 
-.dw-sim-window.state-input .dw-sim-input {
-    border-color: var(--dw-cyan);
-    box-shadow: 0 0 12px rgba(56, 189, 248, 0.16);
+/* While the user is still typing, the boxes they fill in are highlighted. */
+.dw-app.state-input .dw-app-fields > .dw-field > .dw-input {
+    border-color: var(--dw-active);
 }
 
-.dw-sim-chips {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 0.38rem;
-}
-
-.dw-sim-chip-label {
-    font-size: 0.75rem;
-    color: var(--dw-faint);
-    margin-right: 0.15rem;
-}
-
-.dw-sim-chip {
-    appearance: none;
-    background: var(--dw-surface-2);
-    border: 1px solid var(--dw-border);
-    color: var(--dw-muted);
-    font-size: 0.75rem;
-    font-weight: 600;
-    padding: 0.22rem 0.58rem;
-    border-radius: 999px;
-    cursor: pointer;
-    transition: all 0.15s ease;
-}
-
-.dw-sim-chip:hover {
-    color: var(--dw-text);
-    border-color: var(--dw-border-bright);
-}
-
-.dw-sim-chip.is-active {
-    background: var(--dw-cyan-soft);
-    border-color: rgba(56, 189, 248, 0.45);
-    color: var(--dw-cyan);
-}
-
-.dw-sim-action-btn {
+.dw-app-btn {
     appearance: none;
     align-self: flex-start;
-    background: #1d4ed8;
-    border: 1px solid #3b82f6;
-    color: #ffffff;
-    font-size: 0.86rem;
-    font-weight: 600;
-    padding: 0.52rem 1.05rem;
-    border-radius: 8px;
-    cursor: pointer;
     display: inline-flex;
     align-items: center;
-    gap: 0.45rem;
-    transition: all 0.16s ease;
+    gap: 0.5rem;
+    padding: 0.55rem 1.1rem;
+    background: #1d4ed8;
+    border: 1px solid #3b82f6;
+    border-radius: 8px;
+    color: #ffffff;
+    font: inherit;
+    font-size: 0.93rem;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
-.dw-sim-action-btn:hover {
+.dw-app-btn:hover {
     background: #2563eb;
 }
 
-.dw-sim-action-btn.is-busy {
-    background: rgba(192, 132, 252, 0.2);
-    border-color: rgba(192, 132, 252, 0.55);
-    color: #e9d5ff;
+.dw-app-btn.is-busy {
+    background: var(--dw-surface-2);
+    border-color: var(--dw-border-bright);
+    color: var(--dw-soft);
 }
 
-.dw-sim-action-btn.is-done {
-    background: rgba(16, 185, 129, 0.2);
-    border-color: rgba(52, 211, 153, 0.55);
-    color: #6ee7b7;
+.dw-app-btn.is-done {
+    background: none;
+    border-color: var(--dw-done);
+    color: var(--dw-done);
 }
 
 .dw-spinner {
+    flex: 0 0 auto;
     width: 13px;
     height: 13px;
     border: 2px solid rgba(255, 255, 255, 0.25);
     border-top-color: currentColor;
     border-radius: 50%;
-    display: inline-block;
     animation: dw-spin 0.75s linear infinite;
 }
 
@@ -777,564 +700,485 @@ body.dw-page {
     to { transform: rotate(360deg); }
 }
 
-.dw-sim-output {
-    background: #0b0e13;
-    border: 1px solid var(--dw-border);
-    border-radius: 8px;
-    padding: 0.75rem 0.9rem;
-    font-size: 0.85rem;
-    line-height: 1.55;
-    min-height: 86px;
-    color: var(--dw-text);
-    white-space: pre-wrap;
-    word-break: break-word;
-    font-family: var(--dw-mono);
-    transition: all 0.25s ease;
-}
-
-.dw-sim-output.is-waiting {
-    color: var(--dw-faint);
-    font-style: italic;
-    font-family: inherit;
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-}
-
-.dw-sim-output.is-ready {
-    border-color: rgba(52, 211, 153, 0.45);
-    background: linear-gradient(180deg, rgba(16, 185, 129, 0.06) 0%, #0b0e13 100%);
-    animation: dw-fade-in 0.28s ease;
-}
-
-@keyframes dw-fade-in {
-    from { opacity: 0.35; transform: translateY(3px); }
-    to { opacity: 1; transform: translateY(0); }
-}
-
-/* Rich Metric Mini-Cards inside Simulated Output */
-.dw-sim-metrics {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
-    gap: 0.5rem;
-    margin-bottom: 0.65rem;
-    font-family: Inter, system-ui, sans-serif;
-}
-
-.dw-sim-metric {
-    background: var(--dw-surface-2);
-    border: 1px solid var(--dw-border);
-    border-radius: 7px;
-    padding: 0.45rem 0.6rem;
-}
-
-.dw-sim-metric-k {
-    font-size: 0.68rem;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: var(--dw-muted);
-    font-family: var(--dw-mono);
-}
-
-.dw-sim-metric-v {
-    font-size: 0.95rem;
-    font-weight: 700;
-    color: var(--dw-cyan);
-    margin-top: 2px;
-}
-
-/* Right: Animated Architecture Pipeline & Wire Inspector */
-.dw-pipe-pane {
-    padding: 1.25rem 1.45rem;
-    background: #121721;
-    display: flex;
-    flex-direction: column;
-    gap: 0.95rem;
-}
-
-.dw-pipeline-track {
-    display: flex;
-    align-items: stretch;
-    flex-wrap: wrap;
-    gap: 0.45rem;
-    padding: 0.9rem;
-    background: #0c1017;
-    border: 1px solid var(--dw-border);
-    border-radius: var(--dw-radius-md);
-}
-
-.dw-node-wrap {
-    display: flex;
-    align-items: center;
-    gap: 0.45rem;
-    flex: 1 1 118px;
-    min-width: 115px;
-}
-
-.dw-node {
-    flex: 1;
+.dw-output {
+    min-height: 5.5rem;
+    padding: 0.8rem 0.95rem;
     background: var(--dw-surface);
     border: 1px solid var(--dw-border);
-    border-radius: 9px;
-    padding: 0.6rem 0.68rem;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.dw-output.is-waiting {
     display: flex;
-    flex-direction: column;
-    gap: 0.2rem;
-    position: relative;
-    transition: all 0.24s ease;
+    align-items: center;
+    gap: 0.6rem;
+    color: var(--dw-muted);
+    white-space: normal;
 }
 
-.dw-node-kind {
-    font-family: var(--dw-mono);
-    font-size: 0.65rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--dw-faint);
+.dw-output.is-waiting strong {
+    color: var(--dw-soft);
 }
 
-.dw-node-name {
-    font-size: 0.82rem;
-    font-weight: 700;
-    color: var(--dw-text);
+.dw-output.is-ready {
+    border-color: var(--dw-done);
+    animation: dw-appear 0.3s ease;
+}
+
+@keyframes dw-appear {
+    from { opacity: 0.3; transform: translateY(4px); }
+    to { opacity: 1; transform: none; }
+}
+
+/* The numbers of the finished run, under the app's screen. */
+.dw-numbers {
+    margin-top: 1.5rem;
+    animation: dw-appear 0.3s ease;
+}
+
+.dw-numbers-list {
+    margin: 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.9rem 1.5rem;
+}
+
+.dw-numbers-list dt {
+    color: var(--dw-muted);
+    font-size: 0.86rem;
+}
+
+.dw-numbers-list dd {
+    margin: 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+/* --- Right half: the explanation of the current step --- */
+
+.dw-behind {
+    min-width: 0;
+}
+
+.dw-explain.is-fresh {
+    animation: dw-appear 0.3s ease;
+}
+
+.dw-step-heading {
+    margin: 0 0 1.25rem;
+    font-size: clamp(1.4rem, 2.4vw, 1.75rem);
+    font-weight: 800;
+    letter-spacing: -0.015em;
     line-height: 1.25;
 }
 
-.dw-node-sub {
-    font-family: var(--dw-mono);
-    font-size: 0.69rem;
-    color: var(--dw-muted);
-    line-height: 1.3;
+.dw-explain-text {
+    margin: 0 0 1.35rem;
+    max-width: 40rem;
+    color: var(--dw-soft);
+    font-size: 1.04rem;
 }
 
-.dw-node.is-active {
-    border-color: var(--dw-cyan);
-    background: linear-gradient(180deg, rgba(56, 189, 248, 0.16), rgba(21, 25, 34, 0.95));
-    box-shadow: 0 0 18px rgba(56, 189, 248, 0.22);
-    transform: translateY(-2px);
-}
-
-.dw-node.is-active .dw-node-kind {
-    color: var(--dw-cyan);
-}
-
-.dw-node.is-tool {
-    border-color: var(--dw-amber);
-    background: linear-gradient(180deg, rgba(251, 191, 36, 0.16), rgba(21, 25, 34, 0.95));
-    box-shadow: 0 0 18px rgba(251, 191, 36, 0.2);
-    transform: translateY(-2px);
-}
-
-.dw-node.is-tool .dw-node-kind {
-    color: var(--dw-amber);
-}
-
-.dw-node.is-warn {
-    border-color: var(--dw-rose);
-    background: linear-gradient(180deg, rgba(251, 113, 133, 0.18), rgba(21, 25, 34, 0.95));
-    box-shadow: 0 0 18px rgba(251, 113, 133, 0.22);
-}
-
-.dw-node.is-warn .dw-node-kind {
-    color: var(--dw-rose);
-}
-
-.dw-node.is-done {
-    border-color: rgba(52, 211, 153, 0.5);
-    background: linear-gradient(180deg, rgba(52, 211, 153, 0.1), rgba(21, 25, 34, 0.95));
-}
-
-.dw-node.is-done .dw-node-kind {
-    color: var(--dw-emerald);
-}
-
-.dw-arrow {
-    color: var(--dw-faint);
-    font-family: var(--dw-mono);
-    font-size: 0.95rem;
-    font-weight: 700;
-    flex-shrink: 0;
-    transition: color 0.2s ease, transform 0.2s ease;
-}
-
-.dw-arrow.is-active {
-    color: var(--dw-cyan);
-    animation: dw-pulse-arrow 0.9s ease-in-out infinite;
-}
-
-.dw-arrow.is-done {
-    color: var(--dw-emerald);
-}
-
-@keyframes dw-pulse-arrow {
-    0%, 100% { transform: translateX(0); opacity: 0.7; }
-    50% { transform: translateX(3px); opacity: 1; }
-}
-
-/* Live Step Banner + Wire Payload Inspector */
-.dw-inspector {
-    background: #0b0e13;
-    border: 1px solid var(--dw-border);
-    border-radius: var(--dw-radius-md);
-    overflow: hidden;
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-}
-
-.dw-inspector-head {
-    padding: 0.55rem 0.9rem;
-    background: rgba(255, 255, 255, 0.03);
-    border-bottom: 1px solid var(--dw-border);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-}
-
-.dw-inspector-title {
-    font-family: var(--dw-mono);
-    font-size: 0.74rem;
-    font-weight: 700;
-    color: var(--dw-purple);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-}
-
-.dw-inspector-meta {
-    font-family: var(--dw-mono);
-    font-size: 0.72rem;
-    color: var(--dw-emerald);
-}
-
-.dw-inspector-narrative {
-    padding: 0.7rem 0.95rem;
-    border-bottom: 1px solid rgba(40, 49, 66, 0.7);
-    font-size: 0.9rem;
+.dw-explain-text strong,
+.dw-remember-list strong {
     color: var(--dw-text);
-    background: rgba(56, 189, 248, 0.04);
 }
 
-.dw-inspector-narrative strong {
-    color: #7dd3fc;
-}
-
-.dw-inspector-narrative code {
-    font-family: var(--dw-mono);
-    font-size: 0.82rem;
-    background: rgba(255, 255, 255, 0.07);
+/* Short pieces of code inside a sentence. */
+.dw-explain-text code,
+.dw-remember-list code,
+.dw-fold-caption code {
     padding: 0.1rem 0.35rem;
-    border-radius: 4px;
-    color: #f8fafc;
-}
-
-.dw-inspector-code {
-    margin: 0;
-    padding: 0.8rem 0.95rem;
+    background: rgba(255, 255, 255, 0.07);
+    border-radius: 5px;
+    color: var(--dw-text);
     font-family: var(--dw-mono);
-    font-size: 0.8rem;
-    line-height: 1.52;
-    color: #cbd5e1;
-    overflow-x: auto;
-    white-space: pre-wrap;
-    word-break: break-word;
-    flex: 1;
+    font-size: 0.88em;
+    overflow-wrap: anywhere;
 }
 
-/* --------------------------------------------------------------------------
-   6. Numbered Explanatory Steps ("How It Works — Step-by-Step")
-   -------------------------------------------------------------------------- */
-
-.dw-steps-section {
-    padding: 1.25rem 1.45rem;
-    background: var(--dw-surface);
-    border-bottom: 1px solid var(--dw-border);
+.dw-where {
+    margin-top: 1.9rem;
 }
 
-.dw-section-heading {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    margin-bottom: 0.9rem;
-}
-
-.dw-section-title {
-    margin: 0;
-    font-size: 0.92rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    font-family: var(--dw-mono);
-    color: var(--dw-amber);
-}
-
-.dw-section-hint {
-    font-size: 0.8rem;
-    color: var(--dw-faint);
-}
-
-.dw-steps-list {
+/* One line of names: the parts of the system, in the order they work. */
+.dw-pipe {
     list-style: none;
     margin: 0;
     padding: 0;
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
-    gap: 0.75rem;
-}
-
-.dw-step-item {
-    background: var(--dw-surface-2);
-    border: 1px solid var(--dw-border);
-    border-radius: 10px;
-    padding: 0.85rem 1rem;
-    cursor: pointer;
-    transition: all 0.18s ease;
     display: flex;
-    flex-direction: column;
-    gap: 0.38rem;
-}
-
-.dw-step-item:hover {
-    border-color: var(--dw-border-bright);
-    transform: translateY(-1px);
-}
-
-.dw-step-item.is-active {
-    background: linear-gradient(135deg, rgba(56, 189, 248, 0.11) 0%, rgba(27, 33, 45, 0.95) 100%);
-    border-color: var(--dw-cyan);
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
-}
-
-.dw-step-item.is-done:not(.is-active) {
-    border-color: rgba(52, 211, 153, 0.32);
-}
-
-.dw-step-top {
-    display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
+    gap: 0.5rem 0;
 }
 
-.dw-step-title-wrap {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-}
-
-.dw-step-num {
-    width: 23px;
-    height: 23px;
-    border-radius: 6px;
-    background: rgba(255, 255, 255, 0.06);
-    color: var(--dw-muted);
-    font-family: var(--dw-mono);
-    font-size: 0.76rem;
-    font-weight: 700;
+.dw-pipe-node {
     display: inline-flex;
     align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-}
-
-.dw-step-item.is-active .dw-step-num {
-    background: var(--dw-cyan);
-    color: #081018;
-}
-
-.dw-step-item.is-done:not(.is-active) .dw-step-num {
-    background: rgba(52, 211, 153, 0.2);
-    color: var(--dw-emerald);
-}
-
-.dw-step-name {
+    color: var(--dw-faint);
     font-size: 0.9rem;
-    font-weight: 700;
-    color: #f1f5f9;
 }
 
-.dw-step-layer {
-    font-family: var(--dw-mono);
-    font-size: 0.68rem;
-    font-weight: 700;
-    padding: 0.12rem 0.45rem;
-    border-radius: 4px;
-    background: rgba(192, 132, 252, 0.12);
-    color: var(--dw-purple);
-    border: 1px solid rgba(192, 132, 252, 0.25);
-    white-space: nowrap;
+.dw-pipe-node + .dw-pipe-node::before {
+    content: "\2192";
+    margin: 0 0.45rem;
+    color: var(--dw-border-bright);
 }
 
-.dw-step-desc {
-    margin: 0;
-    font-size: 0.84rem;
+.dw-pipe-name {
+    padding: 0.22rem 0.7rem;
+    border: 1px solid var(--dw-border);
+    border-radius: 999px;
+    transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.dw-pipe-node.is-done .dw-pipe-name {
     color: var(--dw-muted);
-    line-height: 1.52;
 }
 
-.dw-step-desc code {
-    font-family: var(--dw-mono);
-    font-size: 0.78rem;
-    color: #e2e8f0;
-    background: rgba(255, 255, 255, 0.06);
-    padding: 0.08rem 0.3rem;
-    border-radius: 4px;
+.dw-pipe-node.is-done .dw-pipe-name::before {
+    content: "\2713\00a0";
+    color: var(--dw-done);
+}
+
+.dw-pipe-node.is-active .dw-pipe-name {
+    background: var(--dw-active-soft);
+    border-color: var(--dw-active);
+    color: var(--dw-text);
+    font-weight: 600;
+}
+
+.dw-pipe-node.is-warn .dw-pipe-name {
+    background: var(--dw-note-soft);
+    border-color: var(--dw-note);
+    color: var(--dw-text);
+    font-weight: 600;
+}
+
+.dw-pipe-detail {
+    min-height: 1.65em;
+    margin-top: 0.8rem;
+    color: var(--dw-muted);
+    font-size: 0.95rem;
+}
+
+.dw-pipe-line {
+    margin: 0 0 0.3rem;
+}
+
+.dw-pipe-line strong {
+    color: var(--dw-text);
+}
+
+.dw-pipe-tag {
+    color: var(--dw-faint);
 }
 
 /* --------------------------------------------------------------------------
-   7. Collapsible Core Python Code & Takeaways Drawer
+   5. Things that are folded away until asked for (step data, code)
    -------------------------------------------------------------------------- */
 
-.dw-code-drawer {
-    background: #0f131b;
+.dw-fold {
+    margin-top: 1.5rem;
 }
 
-.dw-code-summary {
-    padding: 0.9rem 1.45rem;
+.dw-fold-summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    list-style: none;
+    color: var(--dw-active);
+    font-size: 0.98rem;
+    font-weight: 600;
     cursor: pointer;
     user-select: none;
-    list-style: none;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    font-size: 0.88rem;
-    font-weight: 600;
-    color: var(--dw-cyan);
-    transition: background 0.15s ease;
 }
 
-.dw-code-summary::-webkit-details-marker {
+.dw-fold-summary::-webkit-details-marker {
     display: none;
 }
 
-.dw-code-summary:hover {
-    background: rgba(56, 189, 248, 0.05);
+.dw-fold-summary:hover {
+    text-decoration: underline;
 }
 
-.dw-code-chevron {
-    font-family: var(--dw-mono);
-    font-size: 0.8rem;
+.dw-fold-arrow {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(-45deg);
+    transition: transform 0.15s ease;
+}
+
+.dw-fold[open] > .dw-fold-summary .dw-fold-arrow {
+    transform: rotate(45deg);
+}
+
+.dw-fold .dw-when-open,
+.dw-fold[open] .dw-when-closed {
+    display: none;
+}
+
+.dw-fold[open] .dw-when-open {
+    display: inline;
+}
+
+.dw-fold-body {
+    margin-top: 0.9rem;
+}
+
+.dw-fold-caption {
+    margin: 0 0 0.75rem;
+    max-width: 46rem;
     color: var(--dw-muted);
-    transition: transform 0.2s ease;
+    font-size: 0.95rem;
 }
 
-.dw-code-drawer[open] .dw-code-chevron {
-    transform: rotate(180deg);
-}
-
-.dw-code-body {
-    padding: 0 1.45rem 1.35rem;
-    display: grid;
-    grid-template-columns: minmax(0, 7fr) minmax(260px, 5fr);
-    gap: 1.2rem;
-    border-top: 1px solid var(--dw-border);
-    padding-top: 1.1rem;
-}
-
-@media (max-width: 960px) {
-    .dw-code-body {
-        grid-template-columns: 1fr;
-    }
-}
-
-.dw-code-block-wrap {
-    background: #090c11;
-    border: 1px solid var(--dw-border);
+.dw-pre {
+    margin: 0;
+    max-height: 26rem;
+    overflow: auto;
+    padding: 1rem 1.15rem;
+    background: var(--dw-inset);
     border-radius: 10px;
-    overflow: hidden;
+    color: #cbd5e1;
+    font-family: var(--dw-mono);
+    font-size: 0.84rem;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
 }
 
-.dw-code-topbar {
-    padding: 0.45rem 0.85rem;
-    background: rgba(255, 255, 255, 0.03);
-    border-bottom: 1px solid var(--dw-border);
+/* --------------------------------------------------------------------------
+   6. After the player: things to remember, the code, the full explanation
+   -------------------------------------------------------------------------- */
+
+.dw-after {
+    margin-top: 3.25rem;
+    max-width: 54rem;
+}
+
+.dw-section-title {
+    margin: 0 0 1rem;
+    font-size: 1.25rem;
+    font-weight: 700;
+}
+
+.dw-remember-list {
+    margin: 0;
+    padding-left: 1.3rem;
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    font-family: var(--dw-mono);
-    font-size: 0.74rem;
-    color: var(--dw-muted);
+    flex-direction: column;
+    gap: 0.75rem;
+    color: var(--dw-soft);
+    font-size: 1.02rem;
+}
+
+.dw-remember-list li::marker {
+    color: var(--dw-faint);
+    font-weight: 700;
+}
+
+.dw-code {
+    margin-top: 2.25rem;
+}
+
+.dw-code-box {
+    position: relative;
+}
+
+/* Code keeps its line breaks; long lines scroll sideways instead of wrapping. */
+.dw-code-box .dw-pre {
+    max-height: none;
+    padding-top: 1.1rem;
+    white-space: pre;
+    overflow-wrap: normal;
 }
 
 .dw-copy-btn {
     appearance: none;
+    position: absolute;
+    top: 0.6rem;
+    right: 0.6rem;
+    padding: 0.25rem 0.7rem;
     background: var(--dw-surface-2);
     border: 1px solid var(--dw-border-bright);
-    color: var(--dw-text);
-    font-size: 0.72rem;
-    font-family: var(--dw-mono);
-    padding: 0.18rem 0.55rem;
-    border-radius: 5px;
+    border-radius: 6px;
+    color: var(--dw-muted);
+    font: inherit;
+    font-size: 0.82rem;
     cursor: pointer;
 }
 
 .dw-copy-btn:hover {
-    border-color: var(--dw-cyan);
-    color: var(--dw-cyan);
-}
-
-.dw-code-pre {
-    margin: 0;
-    padding: 0.85rem 1rem;
-    overflow-x: auto;
-    font-family: var(--dw-mono);
-    font-size: 0.79rem;
-    line-height: 1.55;
-    color: #dbe6f3;
-}
-
-.dw-takeaways-box {
-    background: var(--dw-surface-2);
-    border: 1px solid var(--dw-border);
-    border-radius: 10px;
-    padding: 1rem 1.15rem;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    gap: 0.9rem;
-}
-
-.dw-takeaways-title {
-    margin: 0 0 0.55rem;
-    font-family: var(--dw-mono);
-    font-size: 0.76rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--dw-emerald);
-}
-
-.dw-takeaways-list {
-    margin: 0;
-    padding-left: 1.2rem;
-    font-size: 0.85rem;
-    color: var(--dw-muted);
-    display: flex;
-    flex-direction: column;
-    gap: 0.45rem;
-}
-
-.dw-takeaways-list strong {
     color: var(--dw-text);
+    border-color: var(--dw-active);
 }
 
-/* Syntax Token Colors */
-.tok-kw { color: #c084fc; font-weight: 600; }
-.tok-str { color: #86efac; }
-.tok-num { color: #fbbf24; }
-.tok-com { color: #64748b; font-style: italic; }
-.tok-fn { color: #38bdf8; }
-.tok-key { color: #7dd3fc; }
+.dw-more {
+    margin: 2rem 0 0;
+}
 
-/* Footer */
+/* Colours of code and data. */
+.tok-kw { color: #c4a7f5; }
+.tok-str { color: #9fdfb4; }
+.tok-num { color: #f2cc7a; }
+.tok-com { color: #6b7a90; font-style: italic; }
+.tok-fn { color: #7cc7f2; }
+.tok-key { color: #8fd0f5; }
+
 .dw-footer {
-    margin-top: auto;
     border-top: 1px solid var(--dw-border);
     padding: 1.2rem 0;
     color: var(--dw-faint);
-    font-size: 0.84rem;
+    font-size: 0.86rem;
     text-align: center;
+}
+
+/* --------------------------------------------------------------------------
+   7. Smaller screens
+   -------------------------------------------------------------------------- */
+
+/* Tablet: the side column moves to the top and the demo list scrolls sideways. */
+@media (max-width: 1100px) {
+    .dw-layout {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 2.25rem;
+        padding-top: 1.75rem;
+    }
+
+    .dw-side {
+        position: static;
+        min-width: 0;
+    }
+
+    .dw-picker {
+        margin-top: 1.5rem;
+    }
+
+    .dw-picker-list {
+        flex-direction: row;
+        gap: 0.5rem;
+        overflow-x: auto;
+        padding: 3px 3px 0.6rem;
+        margin-left: -3px;
+        scroll-snap-type: x proximity;
+    }
+
+    .dw-picker-list li {
+        flex: 0 0 auto;
+        scroll-snap-align: start;
+    }
+
+    .dw-picker-btn {
+        margin-left: 0;
+        gap: 0.5rem;
+        padding: 0.45rem 0.9rem;
+        border: 1px solid var(--dw-border);
+        border-radius: 999px;
+        white-space: nowrap;
+    }
+
+    .dw-picker-btn.is-active {
+        border-color: var(--dw-active);
+    }
+
+    .dw-picker-num {
+        flex-basis: auto;
+    }
+
+    .dw-side-link {
+        margin-top: 0.9rem;
+    }
+}
+
+/* Narrow: the two halves stack, one under the other. */
+@media (max-width: 860px) {
+    .dw-stage {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 2.75rem;
+    }
+
+    .dw-intro-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* Phone: the step bar shows numbers only (the title of the current step is
+   printed in large text below), and Play / Back / Next stay within reach at
+   the bottom of the screen. */
+@media (max-width: 640px) {
+    body.dw-page {
+        padding-bottom: 4.5rem;
+    }
+
+    .dw-container {
+        width: 90%;
+    }
+
+    .dw-player {
+        margin: 2rem -5.5% 0;
+        padding: 1.5rem 5.5% 2rem;
+        border-radius: 0;
+    }
+
+    .dw-step-btn {
+        padding: 0.3rem 0;
+    }
+
+    .dw-step-title {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+
+    .dw-transport {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 45;
+        justify-content: center;
+        padding: 0.7rem 5%;
+        background: rgba(13, 16, 21, 0.96);
+        border-top: 1px solid var(--dw-border);
+    }
+
+    .dw-transport .dw-btn {
+        padding: 0.7rem 0.9rem;
+    }
+
+    .dw-transport .dw-btn-primary {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .dw-btn-text,
+    .dw-speed {
+        display: none;
+    }
+
+    .dw-numbers-list {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0.6rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .dw-explain.is-fresh,
+    .dw-output.is-ready,
+    .dw-numbers {
+        animation: none;
+    }
+
+    .dw-spinner {
+        animation-duration: 2.5s;
+    }
 }

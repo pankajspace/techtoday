@@ -173,6 +173,7 @@
 <p>Before anything else you need one idea: <strong>the CPU has two modes, and the boundary between them is the entire operating system</strong>. In <em>user mode</em> your program can do arithmetic, call functions and touch its own memory. It cannot talk to a disk, map memory, or look at another process. In <em>kernel mode</em> everything is permitted. Your program crosses that boundary thousands of times a second, and every crossing is called a <strong>system call</strong>.</p>
 <div class="analogy"><span class="analogy-icon">🏦</span><div class="analogy-body"><b>Picture it — the bank counter</b><p>You cannot walk into the vault. You fill in a slip, slide it under the glass, and a teller who <em>is</em> allowed in does the work and slides the result back. You never touch the money directly, you cannot see anyone else&#x27;s account, and the teller checks every slip before acting on it. Your program is the customer; the kernel is the teller; the syscall is the slip.</p></div></div>
 <p>Two facts follow immediately. First, the kernel is not &quot;always running&quot; — it is a library of handlers that runs <em>on your thread&#x27;s time</em> when you call it, or on an interrupt when hardware demands it. Second, a program cannot choose where it lands inside the kernel: the <code>syscall</code> instruction jumps to an address the kernel registered at boot. That single restriction is the whole security model.</p>
+<div class="cs-diagram" data-cs-diagram="syscall-crossing-layers"></div>
 <div class="viz" data-viz="syscall"></div>
 <p>Look at the latency strip at the top and most performance advice you have ever read becomes obvious. Even a trivial syscall costs as much as a hundred function calls, and one that does real work costs thousands. That is why buffered I/O exists, why <code>io_uring</code> exists, why logging line-by-line to a file is slow, and why a chatty microservice is slower than a monolith doing the same work.</p>
 <pre><code data-lang="python">
@@ -196,6 +197,7 @@ print(&quot;bytes written:&quot;, written)      # bytes written: 19
 <li><strong>The file</strong> — Hides the disk — and the network, the terminal, the mouse. Everything becomes a stream of bytes you can <code>read</code> and <code>write</code>.</li>
 <li><strong>The thread</strong> — Hides waiting. Blocking on I/O stops one thread, not the machine.</li>
 </ol>
+<div class="cs-diagram" data-cs-diagram="four-illusions"></div>
 <ul class="card-grid">
 <li class="is-good"><b>Strength &mdash; total isolation and portability</b> Every program gets a clean virtual machine; a buggy process cannot scribble over another&#x27;s memory or talk directly to the SSD.</li>
 <li class="is-bad"><b>Weakness &mdash; boundary overhead</b> Crossing from user mode to kernel mode stalls the pipeline and costs hundreds of nanoseconds; doing it per byte destroys throughput.</li>
@@ -303,12 +305,14 @@ strace -c echo hello
 <p>A <strong>program</strong> is a file on disk: dead bytes. A <strong>process</strong> is that program in motion — code plus its memory, its open files, its registers, its place in the queue. The same program run twice is two processes that share nothing.</p>
 <div class="analogy"><span class="analogy-icon">🍰</span><div class="analogy-body"><b>Picture it — a recipe and a kitchen</b><p>The recipe is the program. Baking it is the process: you have your own bowl, your own oven shelf, your own half-mixed batter, and your own place in the sequence of steps. Two people baking the same recipe are two processes. Neither can knock over the other&#x27;s bowl, and each must be told where they are up to if they leave the kitchen and come back.</p></div></div>
 <p>The kernel tracks all of that in one structure, the <strong>process control block</strong> (on Linux, <code>task_struct</code>): PID, state, registers, page-table pointer, file descriptor table, parent, credentials, accounting. When people say &quot;the kernel switched processes&quot;, they mean it saved one of these and loaded another.</p>
+<div class="cs-diagram" data-cs-diagram="program-vs-process"></div>
 <h3 id="the-five-states">The five states<a class="headerlink" href="#the-five-states" title="Permanent link">#</a></h3>
 <p>At any instant a process is in exactly one state, and almost all of your intuition about performance comes from knowing which one.</p>
 <div class="viz" data-viz="process-states"></div>
 <div class="callout callout-key"><p>Only two arrows in that diagram are the scheduler&#x27;s <em>choice</em>: dispatch (ready → running) and preempt (running → ready). Every other transition is forced — by the program calling something blocking, or by hardware finishing something. When you tune a system you are almost always tuning how long processes sit in <strong>ready</strong>, or why they are sitting in <strong>waiting</strong>.</p></div>
 <h3 id="how-processes-are-born">How processes are born<a class="headerlink" href="#how-processes-are-born" title="Permanent link">#</a></h3>
 <p>Unix does something that looks bizarre until you see the reason: creating a process and running a program are <em>two separate calls</em>. <code>fork()</code> duplicates the caller. <code>exec()</code> throws the current program away and loads a new one in its place. Every shell command you have ever typed is <code>fork</code>, then <code>exec</code>, then <code>wait</code>.</p>
+<div class="cs-diagram" data-cs-diagram="fork-exec-wait-lanes"></div>
 <div class="viz" data-viz="fork-exec"></div>
 <p>The gap between the two calls is the payoff. In that window the child is still the parent&#x27;s code, so it can rearrange the world its new program will wake up in — redirect <code>stdout</code>, close descriptors, drop privileges, enter a namespace — and the new program needs to know nothing about it. That is how shell redirection, pipes and containers are all built out of the same two calls.</p>
 <ul class="card-grid">
@@ -427,6 +431,7 @@ int main(void) {
 </ul>
 <p>A process bundles two unrelated things: a container of resources, and a thing that executes. Threads split them. Several threads share one address space, one file table, one set of permissions — but each has its own stack, registers and program counter.</p>
 <div class="analogy"><span class="analogy-icon">👩‍🍳</span><div class="analogy-body"><b>Picture it — three cooks, one kitchen</b><p>Same worktop, same fridge, same pans. Each cook has their own hands and their own place in their own recipe. They finish faster than one cook could — right up until two of them reach for the same knife, or one salts a pot the other already salted. Everything good and everything terrifying about threads is in that sentence.</p></div></div>
+<div class="cs-diagram" data-cs-diagram="processes-vs-threads"></div>
 <div class="viz" data-viz="threads"></div>
 <ul class="card-grid">
 <li class="is-good"><b>Strength &mdash; cheap and instant sharing</b> Passing a megabyte between threads costs a pointer. Between processes it costs a copy through the kernel.</li>
@@ -559,6 +564,7 @@ int main(void) {
 </ul>
 <p>There are more runnable things than cores, so somebody must choose. The scheduler runs whenever a process blocks, exits, wakes, or has held the CPU too long, and answers one question: <em>who next?</em></p>
 <div class="analogy"><span class="analogy-icon">☕</span><div class="analogy-body"><b>Picture it — one barista, a queue, and a rule</b><p>Serve strictly in arrival order and the person ordering forty coffees blocks everyone behind them. Serve the quickest order first and the average wait drops — but the big order may never be served at all. Give everyone thirty seconds and pass the rest on, and nobody is stuck, but every switch costs you a moment of fumbling. Those three rules are FCFS, SJF and round robin, and the fumbling is the context switch.</p></div></div>
+<div class="cs-diagram" data-cs-diagram="fcfs-vs-sjf-gantt"></div>
 <p>Change the picker and nothing else, and the same four jobs finish in a completely different order with completely different average waits. Try each policy below.</p>
 <div class="viz" data-viz="scheduling"></div>
 <table>
@@ -683,21 +689,7 @@ vmstat 1 2
 </ul>
 <p>Every process sees the same layout: code at the bottom, then initialised data, then a heap that grows upward, then a huge unmapped gap, then a stack that grows downward from the top. Two processes can both hold a pointer to <code>0x400000</code> and be looking at entirely different bytes.</p>
 <div class="analogy"><span class="analogy-icon">📓</span><div class="analogy-body"><b>Picture it — identical blank notebooks</b><p>Every student gets a notebook numbered from page 1 to page 1,000,000. Everyone writes their table of contents at the front (<code>.text</code>, <code>.data</code>), their growing notes forward from the front (<code>heap</code>), and their scratch work backward from the back (<code>stack</code>). Page 42 in Alice&#x27;s notebook has nothing to do with page 42 in Bob&#x27;s notebook.</p></div></div>
-<div class="ascii">high addresses
-┌────────────────────────┐
-│ kernel (not yours)     │ ← same in every process, unreachable in user mode
-├────────────────────────┤
-│ stack ↓                │ ← locals, return addresses; grows down
-│                        │
-│ (unmapped gap)         │ ← touch this and you get SIGSEGV
-│                        │
-│ heap ↑                 │ ← malloc / new; grows up
-├────────────────────────┤
-│ .bss (zeroed globals)  │
-│ .data (initialised)    │
-│ .text (your code)      │ ← read-only and executable
-└────────────────────────┘
-low addresses (0x0 deliberately unmapped, so *NULL faults)</div>
+<div class="cs-diagram" data-cs-diagram="address-space-layout"></div>
 <p>Why not just hand each process a real, contiguous slab of physical RAM? People tried. The result is <strong>external fragmentation</strong>: free memory exists, but in holes too small for the next request. Instead, the OS chops everything into fixed-size pages so contiguity is never required (we revisit segmentation and fragmentation in detail in <a href="#29-segmentation-and-fragmentation">§29</a>).</p>
 <pre><code data-lang="python">
 # Read our own address space from /proc and check the picture above (Linux)
@@ -786,6 +778,7 @@ head -5 /proc/self/maps
 </ul>
 <p>Every address your program uses is <strong>virtual</strong>. Hardware — the memory management unit (MMU) — translates it on every single access, using a per-process <strong>page table</strong> the kernel maintains. This one indirection buys isolation, relocation, sharing, swapping and lazy allocation all at once.</p>
 <div class="analogy"><span class="analogy-icon">🏨</span><div class="analogy-body"><b>Picture it — hotel room numbers</b><p>Every guest is told they are in room 1, 2, 3. The front desk keeps a private map from each guest&#x27;s numbering to the actual doors, which are scattered across four floors. Guests never collide, the hotel can move you overnight without telling you, and two guests can be shown to the same room deliberately when they are meant to share. The map is the page table.</p></div></div>
+<div class="cs-diagram" data-cs-diagram="vaddr-to-paddr-path"></div>
 <div class="viz" data-viz="page-translation"></div>
 <p>Note what the animation does <em>not</em> translate: the offset. Because a standard page is 4,096 bytes (<code>2¹²</code>), the low 12 bits pass straight through and only the top bits (the virtual page number, VPN) are looked up. That is the entire reason page sizes are powers of two.</p>
 <pre><code data-lang="python">
@@ -804,6 +797,7 @@ print(f&quot;vpn={hex(vpn)} offset={hex(offset)}&quot;)   # vpn=0x12 offset=0x34
 <li><strong>mmap&#x27;d files</strong> — File contents appear as memory. Reads fault the data in; the page cache and your address space are the same pages.</li>
 <li><strong>And the error case</strong> — No mapping at all → <code>SIGSEGV</code>. Same mechanism, different verdict.</li>
 </ol>
+<div class="cs-diagram" data-cs-diagram="page-fault-outcomes"></div>
 <div class="viz" data-viz="copy-on-write"></div>
 <ul class="card-grid">
 <li class="is-good"><b>Strength &mdash; zero external fragmentation and instant <code>fork()</code></b> Any free physical frame fits any virtual page, and Copy-on-Write lets processes share gigabytes until written.</li>
@@ -899,8 +893,10 @@ pidstat -r -p $$ 1 1
 </ul>
 <p>The OS and hardware spend enormous effort keeping your data near the top of a ladder whose rungs are orders of magnitude apart. Once you have internalised the distances, half of systems performance is obvious.</p>
 <div class="analogy"><span class="analogy-icon">📚</span><div class="analogy-body"><b>Picture it — desk, bookshelf, library, warehouse</b><p>Reaching for a note on your desk (L1) takes one second. Standing up to grab a book from your shelf (RAM) takes two minutes. Walking to the campus library (SSD) takes a full day. Ordering from another city (network) takes a month. Good programs keep today&#x27;s notes on the desk.</p></div></div>
+<div class="cs-diagram" data-cs-diagram="memory-ladder"></div>
 <div class="viz" data-viz="memory-hierarchy"></div>
 <div class="callout callout-key"><p>Two properties make caching work at every level, and they are the same two: <strong>temporal locality</strong> (what you touched, you will touch again) and <strong>spatial locality</strong> (what is next to it, you will touch next). Iterating an array row-wise is fast and column-wise is slow for exactly this reason, and it is the same reason the page cache, the TLB, readahead and branch predictors all exist.</p></div>
+<div class="cs-diagram" data-cs-diagram="row-vs-column-traversal"></div>
 <pre><code data-lang="python">
 # Row-major traversal visits contiguous memory (spatial locality)
 n = 100
@@ -988,11 +984,13 @@ lscpu | grep -i cache
 </ul>
 <p>A <strong>race condition</strong> is any situation where the result depends on timing. The cause is almost always the same: an operation that looks atomic in your source is several instructions in the machine, and a thread can be stopped between any two of them.</p>
 <div class="analogy"><span class="analogy-icon">🚻</span><div class="analogy-body"><b>Picture it — the single-occupancy toilet</b><p>One room, one lock, one key. You do not negotiate with the queue and you do not check whether anyone is inside — you try the handle. If it is locked you wait; when the occupant leaves, the next person gets in. A mutex is that lock, the room is the critical section, and the cardinal sin is going in and never coming out.</p></div></div>
+<div class="cs-diagram" data-cs-diagram="lost-update-lanes"></div>
 <div class="viz" data-viz="race-condition"></div>
 <table>
 <thead><tr><th>Primitive</th><th>Answers</th><th>Use when</th></tr></thead>
 <tbody><tr><td><strong>Mutex</strong></td><td>&quot;only one at a time&quot;</td><td>protecting shared mutable state; the default choice</td></tr><tr><td><strong>Semaphore</strong></td><td>&quot;at most N at a time&quot;</td><td>counting a resource — free buffer slots, connection pool</td></tr><tr><td><strong>Condition variable</strong></td><td>&quot;wait until this becomes true&quot;</td><td>a thread must sleep until another changes state</td></tr><tr><td><strong>RW lock</strong></td><td>&quot;many readers or one writer&quot;</td><td>reads vastly outnumber writes <em>and</em> sections are long</td></tr><tr><td><strong>Atomic</strong></td><td>&quot;this one word, indivisibly&quot;</td><td>counters and flags — no kernel involvement at all</td></tr><tr><td><strong>Spinlock</strong></td><td>&quot;busy-wait, do not sleep&quot;</td><td>kernel code holding a lock for nanoseconds on another core</td></tr></tbody>
 </table>
+<div class="cs-diagram" data-cs-diagram="sync-primitive-chooser"></div>
 <div class="callout callout-tip"><p>A mutex that is contended puts the loser to <em>sleep</em>, which costs a syscall and a context switch — perhaps 2 µs. A spinlock burns the CPU instead. Modern Linux mutexes (<code>futex</code>, <a href="#25-locks-internals">§25</a>) stay entirely in user space when uncontended and only enter the kernel on contention.</p></div>
 <pre><code data-lang="python">
 import queue, threading
@@ -1126,7 +1124,9 @@ int main(void) {
 <li><strong>No preemption</strong> — the resource cannot be taken away by force.</li>
 <li><strong>Circular wait</strong> — a cycle of threads each waiting on the next.</li>
 </ol>
+<div class="cs-diagram" data-cs-diagram="deadlock-four-conditions"></div>
 <div class="analogy"><span class="analogy-icon">🚦</span><div class="analogy-body"><b>Picture it — gridlock at a four-way junction</b><p>Four cars each edge into the box and each now blocks the one that would let them out. Nobody has crashed, nobody is at fault, and nobody can move. Only three things resolve it: don&#x27;t enter the box unless your exit is clear (prevent hold-and-wait), agree a fixed order of precedence (prevent circular wait), or someone reverses (preemption).</p></div></div>
+<div class="cs-diagram" data-cs-diagram="lock-order-breaks-cycle"></div>
 <div class="viz" data-viz="deadlock"></div>
 <pre><code data-lang="python">
 import threading
@@ -1224,6 +1224,7 @@ print(acquire_both(a, b))         # acquired both
 </ul>
 <p>Isolation is the point of a process, so any communication has to be deliberate and has to go through the kernel. The mechanisms differ mostly in <em>how many copies</em> the data makes.</p>
 <div class="analogy"><span class="analogy-icon">📮</span><div class="analogy-body"><b>Picture it — passing notes vs sharing a whiteboard</b><p>Pipes and sockets are like slipping a note through a mail slot: the kernel carries it safely from one room to the other, in order, so nobody overwrites anyone else&#x27;s handwriting. Shared memory is knocking a hole in the wall and sharing one whiteboard: instant, zero copying, but now you need a rule for who holds the marker.</p></div></div>
+<div class="cs-diagram" data-cs-diagram="pipe-vs-shared-memory"></div>
 <table>
 <thead><tr><th>Mechanism</th><th>Shape</th><th>Copies</th><th>Reach for it when</th></tr></thead>
 <tbody><tr><td><strong>Pipe</strong></td><td>byte stream, one direction</td><td>2</td><td>parent to child; shell pipelines</td></tr><tr><td><strong>Named pipe (FIFO)</strong></td><td>byte stream, via a path</td><td>2</td><td>unrelated processes on one machine</td></tr><tr><td><strong>Unix domain socket</strong></td><td>stream or datagram, bidirectional</td><td>2</td><td>the default for local IPC — can pass file descriptors</td></tr><tr><td><strong>TCP socket</strong></td><td>stream over a network</td><td>2+</td><td>the processes may be on different machines</td></tr><tr><td><strong>Shared memory</strong></td><td>a shared page mapping</td><td>0</td><td>bulk data, lowest possible latency — you supply the locking</td></tr><tr><td><strong>Signal</strong></td><td>one integer, asynchronous</td><td>—</td><td>notification only; not for data</td></tr></tbody>

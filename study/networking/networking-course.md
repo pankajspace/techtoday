@@ -111,6 +111,8 @@ Everything else in networking is built to make that brutal arrangement feel like
 
 That is the whole model, and it is worth stating the consequence plainly: **the outermost header is always local and temporary; the innermost is end to end**. A router rewrites the mailbag and leaves everything inside untouched. That single rule explains why you can change from Wi-Fi to fibre mid-download, why a firewall can filter on IP addresses but needs extra work to see HTTP, and why encryption at one layer hides everything above it and nothing below it.
 
+> **Diagram:** `frame-rewritten-each-hop` — Every hop rewrites the outer frame, the inside never changes. Hop 1 `aa:07 → ee:01`, hop 2 `ee:02 → f2:01`, hop 3 `f2:02 → 5e:34`: a new Ethernet MAC pair each time, while IP `10.0.0.7 → 93.184.216.34`, TCP `:51514 → :443` and HTTP `GET /index.html` stay identical end to end.
+
 > **Interactive animation:** `encapsulation` — rendered by the page script in the HTML version.
 
 - **Ethernet header** `14 B`
@@ -128,6 +130,8 @@ Textbooks teach seven OSI layers. In practice you need four, and you should be a
 - **Network (IP)** — Moves a packet between any two machines on Earth, hop by hop. Addresses are IP addresses, assigned by location in the topology. Makes no promise of delivery, order, or speed.
 - **Transport (TCP, UDP)** — Moves data between two *programs*. Adds port numbers so one machine can hold thousands of conversations — and, in TCP's case, adds the illusion of a reliable ordered stream.
 - **Application (HTTP, DNS, TLS)** — Gives the bytes meaning. This is where your code lives, and it is the only layer that knows what a "request" or a "web page" is.
+
+> **Diagram:** `four-layers-what-each-adds` — Four layers, each one adds one address and one job. Link: device to device on one segment, MAC `ee:01` → Network: machine to machine, IP `93.184.216.34` → Transport: program to program, port `:443` → Application: gives the bytes a meaning, URL. Debug bottom up: link, IP, port, request.
 
 > **Tip**
 >
@@ -202,6 +206,8 @@ Your network card cannot send anything to an IP address. It can only put a frame
 
 The device that connects machines on a segment is a **switch**, and it is remarkable mostly for how little configuration it needs. It learns the entire topology from ordinary traffic, using one rule: *the source address of an arriving frame tells me which port that machine is on*.
 
+> **Diagram:** `switch-learns-then-forwards` — A switch learns from the source, forwards by the destination. Frame 1 `aa:07 → cc:09` arrives on port 1 → learn `aa:07 → port 1` → `cc:09` unknown → flood ports 2, 3, 4. Frame 2 `cc:09 → aa:07` arrives on port 3 → learn `cc:09 → port 3` → `aa:07` known → port 1 only.
+
 > **Interactive animation:** `switching` — rendered by the page script in the HTML version.
 
 - **Strength — zero configuration** — Plug in a switch and it works. It builds its forwarding table from the traffic itself, and ages entries out when machines move.
@@ -220,6 +226,8 @@ So the machine has an IP address to send to, and a NIC that only understands MAC
 > **Key idea**
 >
 > The decision every host makes before sending *any* packet: **mask the destination with my own subnet mask. Same network → ARP for the destination itself. Different network → ARP for the default gateway.** That is the entire routing logic of an ordinary machine, and it explains why a wrong subnet mask breaks connectivity in one direction only, and why a wrong gateway breaks everything except the local subnet.
+
+> **Diagram:** `arp-local-or-gateway` — Who do I ARP for? Mask the destination first. Host `10.0.0.7/24`: dst `10.0.0.9` AND mask = `10.0.0.0` (same network) → ARP for `10.0.0.9` itself → frame to `cc:09`. dst `93.184.216.34` AND mask = `93.184.216.0` (different) → ARP for gateway `10.0.0.1` → frame to `ee:01`.
 
 **Interview question**
 
@@ -298,11 +306,15 @@ An IPv4 address is 32 bits, and the dots are decoration. What makes it useful is
 
 The notation `10.0.4.0/24` means "the first 24 bits are the network". Everything you need — network address, broadcast address, host range, host count — falls straight out of that one number with an AND and an OR.
 
+> **Diagram:** `cidr-prefix-anatomy` — 10.0.4.57/24: 24 network bits, 8 host bits, and everything else follows. Host bits all 0 → network `10.0.4.0` → host bits all 1 → broadcast `10.0.4.255` → `2^8 - 2 = 254` usable hosts, `.1` to `.254`.
+
 > **Interactive animation:** `subnetting` (option=26) — rendered by the page script in the HTML version.
 
 > **Key idea**
 >
 > Two facts carry almost all subnetting questions. **Every extra prefix bit halves the block**: /24 = 254 usable, /25 = 126, /26 = 62, /27 = 30, /28 = 14, /29 = 6, /30 = 2. And **a longer prefix always wins** in a routing table, regardless of row order — which is how a specific override coexists with a catch-all default route.
+
+> **Diagram:** `prefix-bit-halves-block` — Every extra prefix bit halves the block. Bars drawn to scale: `/24` = 254 usable hosts → `/25` = 126 → `/26` = 62 → `/27` = 30 → `/28` = 14 → `/29` = 6 → `/30` = 2.
 
 - **Private ranges — reusable everywhere** — `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`. Never routed on the internet, which is why every office and every VPC can use them at once.
 - **Loopback — `127.0.0.0/8`** — Never leaves the machine. Binding a server to `127.0.0.1` instead of `0.0.0.0` is the single most common reason a container is unreachable.
@@ -314,6 +326,8 @@ The notation `10.0.4.0/24` means "the first 24 bits are the network". Everything
 ### Getting an address in the first place
 
 A machine joining a network has a chicken-and-egg problem: it needs an address to talk, and it must talk to get one. **DHCP** breaks the cycle with broadcast, and while it is at it hands over the mask, gateway and DNS servers — most of what you think of as "network settings" arrives in one message.
+
+> **Diagram:** `dhcp-dora-lease` — DHCP: four messages turn `0.0.0.0` into a full set of settings. DISCOVER (broadcast from `0.0.0.0`) → OFFER `10.0.0.42` + mask + gateway + DNS → REQUEST (broadcast, "I take `10.0.0.42`") → ACK, lease committed for 24 h → laptop is `10.0.0.42/24`.
 
 > **Interactive animation:** `dhcp` — rendered by the page script in the HTML version.
 
@@ -391,6 +405,8 @@ Yes. A `/22` covers 1,024 addresses, which is four consecutive /24s, and it must
 
 A router does one job, millions of times a second: take a packet, find the longest matching prefix in its table, decrement the TTL, wrap the packet in a fresh link-layer frame for that next hop, and forget it ever existed. **No router knows the full path.** The route is an emergent property of a lot of independent local decisions.
 
+> **Diagram:** `longest-prefix-wins` — Routing `93.184.216.34`: the longest matching prefix wins. Packet → R1 routing table, every row compared → `10.0.0.0/24` no match, `93.184.0.0/16` matches 16 bits (R3), `93.184.216.0/24` matches 24 bits and wins (next hop R2), `0.0.0.0/0` matches 0 bits (default).
+
 > **Analogy** 🚏
 >
 > **Picture it — asking directions in a strange city**
@@ -408,6 +424,8 @@ A router does one job, millions of times a second: take a packet, find the longe
 ### NAT — why your laptop's address is a lie
 
 Your machine almost certainly has a private address that is meaningless on the internet. A NAT device rewrites the source address and port on the way out, remembers the swap, and reverses it on the way back. It was invented to conserve IPv4 addresses, and it accidentally became the firewall most people rely on.
+
+> **Diagram:** `nat-rewrites-source` — NAT swaps the source on the way out and swaps it back on the reply. Laptop `src 10.0.0.7:51514` → NAT router rewrites to `src 203.0.113.5:40001` and stores the pair → web server `93.184.216.34:443` replies to `dst 203.0.113.5:40001` → NAT looks up the table → `dst 10.0.0.7:51514` → laptop.
 
 > **Interactive animation:** `nat` — rendered by the page script in the HTML version.
 
@@ -475,6 +493,8 @@ How two programs hold a reliable conversation over an unreliable network.
 
 IP gets a packet to a machine. It does not get it to *a program* — and a machine runs hundreds. The transport layer adds a 16-bit **port number** at each end, and the kernel uses the resulting four values to decide which socket the bytes belong to.
 
+> **Diagram:** `four-tuple-one-port-many-sockets` — One port, three connections: the four-tuple keeps them apart. `1.2.3.4:51514`, `5.6.7.8:44120` and `1.2.3.4:51520` (client A again, new source port) all connect to `9.9.9.9:443` → the kernel gives each its own socket: fd 4, fd 5, fd 6.
+
 > **Analogy** 🏨
 >
 > **Picture it — a hotel and its room numbers**
@@ -488,6 +508,8 @@ IP gets a packet to a machine. It does not get it to *a program* — and a machi
 > A connection is identified by the **four-tuple** `(src ip, src port, dst ip, dst port)`. Only one of the four must differ for two connections to be distinct. So a server is *not* limited to 65535 connections on port 443 — but a client connecting repeatedly to **the same** destination is limited by its ephemeral port range, which is where "cannot assign requested address" under load comes from.
 
 On top of ports sit exactly two transports worth knowing. They differ in one decision — *who is responsible for loss* — and everything else follows from it.
+
+> **Diagram:** `udp-vs-tcp-one-loss` — Same five messages, same lost packet, two different outcomes. Sent `1 2 3 4 5`, the network drops 4 and swaps 2 and 3 → UDP: the app reads `1 3 2 5`, nobody is told → TCP: 4 is resent, 5 waits for it, the app reads `1 2 3 4 5` after a pause.
 
 > **Interactive animation:** `udp-vs-tcp` (option=udp) — rendered by the page script in the HTML version.
 
@@ -614,6 +636,8 @@ A TCP connection is not a thing in the network. It is **agreed state in two kern
 > - **CLOSE_WAIT** piling up — *your* application received a FIN and never called `close()`. This is a bug in your code, not the network, and it leaks file descriptors until the process dies.
 > - **TIME_WAIT** piling up — you are opening and closing connections at a furious rate. Not an error, but a sign that you should be reusing connections.
 
+> **Diagram:** `tcp-states-both-sides` — TCP states on both sides, and what a pile-up in each one means. Client: `CLOSED` → `SYN_SENT` → `ESTABLISHED` → `FIN_WAIT_1, 2` → `TIME_WAIT` (~60 s) → `CLOSED`. Server: `LISTEN` → `SYN_RCVD` → `ESTABLISHED` → `CLOSE_WAIT` → app calls `close()` → `LAST_ACK` → `CLOSED`. Stuck in `SYN_SENT`: SYNs dropped. Stuck in `CLOSE_WAIT`: missing `close()`. Many in `TIME_WAIT`: reuse connections.
+
 - **Why TIME_WAIT exists** — A delayed duplicate from the old connection could otherwise land inside a brand-new one that happens to reuse the same four-tuple. Sixty seconds of silence guarantees it has expired.
 - **Why it hurts** — Whoever closes first pays it. A client or proxy that opens a fresh connection per request exhausts its ephemeral ports long before the server is stressed.
 - **The real fix — keep-alive** — Reuse the connection. One handshake amortised over a thousand requests removes the handshake latency, the TIME_WAIT, and the slow start.
@@ -682,11 +706,15 @@ IP loses packets — routinely, by design, whenever a queue is full. TCP's relia
 >
 > You fax a 200-page document. The other side calls back: "I have everything up to page 47." That is a cumulative ACK — one short message covering all of it. If they keep repeating "still up to 47" while pages 48 onward keep arriving, you know precisely which page to resend, and you know it without waiting for any clock.
 
+> **Diagram:** `cumulative-ack-hole` — One lost segment pins the ACK, three duplicates trigger the resend. `1000` arrives → `ACK 2000` → `2000` is lost, `3000`, `4000`, `5000` arrive but sit behind the hole → `ACK 2000` three more times → `2000` is resent → the hole is filled → `ACK 6000`.
+
 > **Interactive animation:** `tcp-retransmission` (option=fast) — rendered by the page script in the HTML version.
 
 > **Key idea**
 >
 > The two recovery paths have wildly different costs, and knowing which one you are hitting is most of TCP debugging. **Fast retransmit** is triggered by three duplicate ACKs and costs about one round trip. **An RTO timeout** costs at least 200 ms — often a full second after backoff — and resets the congestion window to one segment. A p50 of 5 ms with a p99 of almost exactly 200 ms or 1 s is a retransmission timeout, not slow code.
+
+> **Diagram:** `fast-retransmit-vs-rto-cost` — A timeout stalls the connection far longer than a fast retransmit. Bars drawn to scale for a 50 ms RTT: 3 duplicate ACKs → resend after about 50 ms (1 RTT), window halves → timer fires (RTO) → 250 ms, window drops to 1 segment → resend lost too → 500 ms → lost again → 1 s.
 
 - **Cumulative ACK** — "I have everything below X." One lost ACK is harmless because the next one covers it — elegant and self-healing.
 - **...but it hides the details** — A cumulative ACK cannot say "I have 5 and 7 but not 6", so a naive sender would resend everything after the gap.
@@ -720,6 +748,8 @@ No. It is a 16-bit sum that catches most line errors, but some corruption gets t
 
 Two completely different things can force a sender to slow down, and confusing them wastes days. **Flow control** protects the *receiver* from being overrun. **Congestion control** protects the *network* from being overrun. They use separate windows, and a sender may keep in flight only the smaller of the two.
 
+> **Diagram:** `two-windows-smaller-wins` — Two windows limit the sender, only the smaller one counts. Receiver → `rwnd = 6` segments (free buffer space, sent in every ACK) → sender. Network → `cwnd = 4` segments (the sender's own guess, learned from loss) → sender. In flight: `min(6, 4) = 4`.
+
 > **Analogy** 🚰
 >
 > **Picture it — filling a bath through a hose**
@@ -733,6 +763,8 @@ Two completely different things can force a sender to slow down, and confusing t
 > **Throughput = window ÷ RTT.** On a 100 ms path a 64 KB window gives about 5 Mbit/s no matter how much bandwidth you paid for. This is the bandwidth-delay product, and it is why a transatlantic copy that stubbornly refuses to go faster is nearly always a *window* problem, not a *bandwidth* problem. Window scaling and larger socket buffers are the lever.
 
 The second window is more interesting, because nothing tells the sender how fast the network can go. It has to **discover** the limit by probing until something breaks, then back off — forever.
+
+> **Diagram:** `cwnd-sawtooth` — cwnd climbs until a packet drops, halves, then climbs again. Slow start `1 → 2 → 4 → 8 → 16 → 32 → 64` → loss at 64 → halve to `32` → `+1` per round trip up to `36` → loss → halve to `18` → climb again: the sawtooth.
 
 > **Interactive animation:** `congestion-control` (option=reno) — rendered by the page script in the HTML version.
 
@@ -817,6 +849,8 @@ The protocols every web request depends on: naming, HTTP, encryption and the box
 
 Nothing on the internet routes on names, so every connection begins with a translation you did not write and cannot see. DNS is a **distributed, cached, delegated database** — and the three adjectives are the whole design.
 
+> **Diagram:** `dns-delegation-tree` — www.example.com: each server knows only the next level down. Browser → recursive resolver → 1 root: "who runs `.com`?" → 2 `com`: "who runs `example.com`?" → 3 `example.com`: "where is `www`?" → `www = 93.184.216.34`, cached for its TTL of 300 s. `org`, `net`, `google.com` and `mail` are never asked.
+
 > **Analogy** 📚
 >
 > **Picture it — a librarian who only knows other librarians**
@@ -828,6 +862,8 @@ Nothing on the internet routes on names, so every connection begins with a trans
 > **Key idea**
 >
 > **TTL is a promise you cannot withdraw.** Once an answer leaves the authoritative server, it lives in caches you do not control for the full TTL — resolvers, operating systems, browsers, and long-running programs that looked the name up once at startup. So the migration procedure is always: lower the TTL to 60 s *at least a full TTL before* the change, make the change, verify, then raise it again.
+
+> **Diagram:** `dns-ttl-lower-first` — Lower the TTL a full TTL before the change, not on the day. Change on the day with TTL 3600 s → the old IP is still served for up to 1 h. Lower the TTL from 3600 s to 60 s first → wait 1 h so old copies expire → change the record → 60 s later everyone sees the new IP.
 
 - **A / AAAA** — Name → IPv4 / IPv6 address. The ordinary case.
 - **CNAME** — Name → another name. Cannot coexist with other records at the same name, which is why the bare apex of a domain needs an ALIAS/ANAME instead.
@@ -887,6 +923,8 @@ for _ in range(3):
 
 HTTP itself is simple: a request line, headers, a blank line, a body. What changed across three versions is not the semantics — a `GET` is still a `GET` — but **how many conversations can share one connection, and what blocks what**.
 
+> **Diagram:** `hol-blocking-moves-down` — Head-of-line blocking moves down the stack, then disappears. HTTP/1.1: one request at a time, blocked in HTTP (so browsers open 6 connections) → HTTP/2: many streams, but one ordered TCP stream, blocked in TCP (1 lost packet stalls all streams) → HTTP/3: many streams over QUIC with order per stream, not blocked.
+
 > **Interactive animation:** `http-versions` (option=h1) — rendered by the page script in the HTML version.
 
 > **Key idea**
@@ -897,6 +935,8 @@ HTTP itself is simple: a request line, headers, a blank line, a body. What chang
 - **HTTP/1.1 workarounds hurt on HTTP/2** — Domain sharding and giant bundles were invented to beat the six-connection limit. On HTTP/2 they split the connection, break priorities and defeat caching.
 - **Status codes are a contract** — `4xx` means do not retry, the request is wrong. `5xx` and `429` mean retry with backoff and jitter. Retrying a `400` forever is how you build an outage.
 - **Idempotency decides retry safety** — `GET`, `PUT` and `DELETE` can be retried; `POST` cannot, unless you send an idempotency key. Networks retry — plan for duplicates.
+
+> **Diagram:** `http-retry-decision` — Retry or not? The status code decides first, the method second. Request failed → `4xx`: do not retry, the request itself is wrong → `5xx` or `429`: is the method safe to repeat? → `GET`, `PUT`, `DELETE`: retry with backoff and jitter → `POST`: retry only with an idempotency key.
 
 > **Tip**
 >

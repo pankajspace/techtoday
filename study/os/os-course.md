@@ -110,6 +110,8 @@ Before anything else you need one idea: **the CPU has two modes, and the boundar
 
 Two facts follow immediately. First, the kernel is not "always running" — it is a library of handlers that runs *on your thread's time* when you call it, or on an interrupt when hardware demands it. Second, a program cannot choose where it lands inside the kernel: the `syscall` instruction jumps to an address the kernel registered at boot. That single restriction is the whole security model.
 
+> **Diagram:** `syscall-crossing-layers` — A write reaches the screen only through the kernel. Your program calls `os.write(1, data)` in user mode → the `syscall` trap (the only door) → `sys_write` checks fd 1 in kernel mode → terminal driver → screen shows `hello from syscall` → the call returns `19` to your code.
+
 > **Interactive animation:** `syscall` — rendered by the page script in the HTML version.
 
 Look at the latency strip at the top and most performance advice you have ever read becomes obvious. Even a trivial syscall costs as much as a hundred function calls, and one that does real work costs thousands. That is why buffered I/O exists, why `io_uring` exists, why logging line-by-line to a file is slow, and why a chatty microservice is slower than a monolith doing the same work.
@@ -138,6 +140,8 @@ Everything in this course is one of four illusions, each hiding one scarce physi
 2. **The address space** — Hides physical memory. Your program believes it owns a private, contiguous range of addresses starting near zero.
 3. **The file** — Hides the disk — and the network, the terminal, the mouse. Everything becomes a stream of bytes you can `read` and `write`.
 4. **The thread** — Hides waiting. Blocking on I/O stops one thread, not the machine.
+
+> **Diagram:** `four-illusions` — Four illusions, each hiding one scarce resource. A handful of CPUs → process → "a CPU all to myself"; scattered physical RAM → address space → "private memory from near 0"; disk, network, terminal → file → "one stream of bytes"; waiting on slow I/O → thread → "only one thread stops".
 
 - **Strength — total isolation and portability** — Every program gets a clean virtual machine; a buggy process cannot scribble over another's memory or talk directly to the SSD.
 - **Weakness — boundary overhead** — Crossing from user mode to kernel mode stalls the pipeline and costs hundreds of nanoseconds; doing it per byte destroys throughput.
@@ -225,6 +229,8 @@ A **program** is a file on disk: dead bytes. A **process** is that program in mo
 
 The kernel tracks all of that in one structure, the **process control block** (on Linux, `task_struct`): PID, state, registers, page-table pointer, file descriptor table, parent, credentials, accounting. When people say "the kernel switched processes", they mean it saved one of these and loaded another.
 
+> **Diagram:** `program-vs-process` — One program on disk, two processes that share nothing. `/usr/bin/python3` (dead bytes) is run twice → process pid 4021 (running, pc `0x4011f0`, page table `0x1a000`, fd 1 → terminal) and process pid 4092 (waiting, pc `0x7f2a08`, page table `0x2c000`, fd 1 → `out.txt`), each with its own PCB.
+
 <a id="the-five-states"></a>
 
 ### The five states
@@ -242,6 +248,8 @@ At any instant a process is in exactly one state, and almost all of your intuiti
 ### How processes are born
 
 Unix does something that looks bizarre until you see the reason: creating a process and running a program are *two separate calls*. `fork()` duplicates the caller. `exec()` throws the current program away and loads a new one in its place. Every shell command you have ever typed is `fork`, then `exec`, then `wait`.
+
+> **Diagram:** `fork-exec-wait-lanes` — The shell runs `ls` with fork, exec, then wait. Shell pid 4021 calls `fork()` → child pid 4092 (a copy of the shell) → shell blocks in `waitpid(4092)` while the child redirects with `dup2(fd, 1)` → `exec("ls")` (same pid, new program) → `exit(0)` → exit status 0 goes back → the shell prints the next prompt.
 
 > **Interactive animation:** `fork-exec` — rendered by the page script in the HTML version.
 
@@ -340,6 +348,8 @@ A process bundles two unrelated things: a container of resources, and a thing th
 > **Picture it — three cooks, one kitchen**
 >
 > Same worktop, same fridge, same pans. Each cook has their own hands and their own place in their own recipe. They finish faster than one cook could — right up until two of them reach for the same knife, or one salts a pot the other already salted. Everything good and everything terrifying about threads is in that sentence.
+
+> **Diagram:** `processes-vs-threads` — Threads share the heap, but each keeps its own stack. Two processes (pid 4021, pid 4092): each has its own code, heap and stack, and sharing data means a copy through the kernel. One process with two threads: code and heap are shared, the T1 and T2 stacks are private, and sharing data means passing a pointer.
 
 > **Interactive animation:** `threads` — rendered by the page script in the HTML version.
 
@@ -449,6 +459,8 @@ There are more runnable things than cores, so somebody must choose. The schedule
 >
 > Serve strictly in arrival order and the person ordering forty coffees blocks everyone behind them. Serve the quickest order first and the average wait drops — but the big order may never be served at all. Give everyone thirty seconds and pass the rest on, and nobody is stuck, but every switch costs you a moment of fumbling. Those three rules are FCFS, SJF and round robin, and the fumbling is the context switch.
 
+> **Diagram:** `fcfs-vs-sjf-gantt` — Same three jobs: FCFS waits 6 on average, SJF waits 2. FCFS runs `A` (needs 8), then `B` (2), then `C` (2): waits 0, 8, 10 → average 6. SJF runs `B`, `C`, then `A`: waits 0, 2, 4 → average 2.
+
 Change the picker and nothing else, and the same four jobs finish in a completely different order with completely different average waits. Try each policy below.
 
 > **Interactive animation:** `scheduling` — rendered by the page script in the HTML version.
@@ -555,23 +567,7 @@ Every process sees the same layout: code at the bottom, then initialised data, t
 >
 > Every student gets a notebook numbered from page 1 to page 1,000,000. Everyone writes their table of contents at the front (`.text`, `.data`), their growing notes forward from the front (`heap`), and their scratch work backward from the back (`stack`). Page 42 in Alice's notebook has nothing to do with page 42 in Bob's notebook.
 
-```text
-high addresses
-┌────────────────────────┐
-│ kernel (not yours)     │ ← same in every process, unreachable in user mode
-├────────────────────────┤
-│ stack ↓                │ ← locals, return addresses; grows down
-│                        │
-│ (unmapped gap)         │ ← touch this and you get SIGSEGV
-│                        │
-│ heap ↑                 │ ← malloc / new; grows up
-├────────────────────────┤
-│ .bss (zeroed globals)  │
-│ .data (initialised)    │
-│ .text (your code)      │ ← read-only and executable
-└────────────────────────┘
-low addresses (0x0 deliberately unmapped, so *NULL faults)
-```
+> **Diagram:** `address-space-layout` — One address space: the stack grows down, the heap grows up. From high addresses to low: kernel (not yours, same in every process) → stack (locals, return addresses; grows down) → unmapped gap (touch it: `SIGSEGV`) → heap (`malloc` / `new`; grows up) → `.bss` (zeroed globals) → `.data` (initialised globals) → `.text` at `0x400000` (your code: read-only) → page 0 at `0x0`, unmapped so `*NULL` faults.
 
 Why not just hand each process a real, contiguous slab of physical RAM? People tried. The result is **external fragmentation**: free memory exists, but in holes too small for the next request. Instead, the OS chops everything into fixed-size pages so contiguity is never required (we revisit segmentation and fragmentation in detail in [§29](#29-segmentation-and-fragmentation)).
 
@@ -636,6 +632,8 @@ Every address your program uses is **virtual**. Hardware — the memory manageme
 >
 > Every guest is told they are in room 1, 2, 3. The front desk keeps a private map from each guest's numbering to the actual doors, which are scattered across four floors. Guests never collide, the hotel can move you overnight without telling you, and two guests can be shown to the same room deliberately when they are meant to share. The map is the page table.
 
+> **Diagram:** `vaddr-to-paddr-path` — Only the page number is translated: `0x3ABC` becomes `0x9ABC`. Virtual address `0x3ABC` → page `3` (`0x3ABC >> 12`) and offset `0xABC` → page table entry `[3]` says frame `0x009`, valid → frame `0x009` plus the unchanged offset `0xABC` → physical address `0x9ABC`. Entry `[2]` is not valid: touching it is a page fault.
+
 > **Interactive animation:** `page-translation` — rendered by the page script in the HTML version.
 
 Note what the animation does *not* translate: the offset. Because a standard page is 4,096 bytes (`2¹²`), the low 12 bits pass straight through and only the top bits (the virtual page number, VPN) are looked up. That is the entire reason page sizes are powers of two.
@@ -659,6 +657,8 @@ When a page table entry says `valid = 0`, the hardware traps to the kernel. Begi
 4. **Swapping** — A cold page is written to disk and its entry invalidated. Touching it brings it back.
 5. **mmap'd files** — File contents appear as memory. Reads fault the data in; the page cache and your address space are the same pages.
 6. **And the error case** — No mapping at all → `SIGSEGV`. Same mechanism, different verdict.
+
+> **Diagram:** `page-fault-outcomes` — One trap, four verdicts: what a page fault can mean. Page fault (`valid = 0`) → first touch after `malloc` → hand out a zeroed frame → resume; page is still on disk → read it in (~100 µs) → resume; write to a shared page → copy 4 KB (copy-on-write) → resume; no mapping at all → nothing to load → `SIGSEGV`.
 
 > **Interactive animation:** `copy-on-write` — rendered by the page script in the HTML version.
 
@@ -730,11 +730,15 @@ The OS and hardware spend enormous effort keeping your data near the top of a la
 >
 > Reaching for a note on your desk (L1) takes one second. Standing up to grab a book from your shelf (RAM) takes two minutes. Walking to the campus library (SSD) takes a full day. Ordering from another city (network) takes a month. Good programs keep today's notes on the desk.
 
+> **Diagram:** `memory-ladder` — The memory ladder: each step down is bigger but far slower. CPU registers (a few hundred bytes, under 1 ns) → L1 cache (about 32 KB per core, about 1 ns) → L2 and L3 cache (about 1 MB to 32 MB, about 4-20 ns) → main memory (about 16 GB, about 100 ns) → NVMe SSD (about 1 TB, about 100 µs). Scaled so an L1 hit takes 1 second, RAM is 1.5 minutes away and the SSD a full day.
+
 > **Interactive animation:** `memory-hierarchy` — rendered by the page script in the HTML version.
 
 > **Key idea**
 >
 > Two properties make caching work at every level, and they are the same two: **temporal locality** (what you touched, you will touch again) and **spatial locality** (what is next to it, you will touch next). Iterating an array row-wise is fast and column-wise is slow for exactly this reason, and it is the same reason the page cache, the TLB, readahead and branch predictors all exist.
+
+> **Diagram:** `row-vs-column-traversal` — Row by row reads neighbours; column by column jumps every step. On a 4×4 grid, row by row visits cells that sit together in memory: 1 miss, then 3 hits per row → 4 misses in 16 reads. Column by column lands in another row on every step → up to 16 misses in 16 reads.
 
 ```python
 # Row-major traversal visits contiguous memory (spatial locality)
@@ -798,6 +802,8 @@ A **race condition** is any situation where the result depends on timing. The ca
 >
 > One room, one lock, one key. You do not negotiate with the queue and you do not check whether anyone is inside — you try the handle. If it is locked you wait; when the occupant leaves, the next person gets in. A mutex is that lock, the room is the critical section, and the cardinal sin is going in and never coming out.
 
+> **Diagram:** `lost-update-lanes` — Two threads run `counter++` and one update is lost. `t1` A loads `0` → `t2` A adds 1 in its register → `t3` B loads the stale `0` → `t4` B adds 1 → `t5` A stores `1` → `t6` B stores `1` on top of it. Final value `1`, expected `2`.
+
 > **Interactive animation:** `race-condition` — rendered by the page script in the HTML version.
 
 | Primitive | Answers | Use when |
@@ -808,6 +814,8 @@ A **race condition** is any situation where the result depends on timing. The ca
 | **RW lock** | "many readers or one writer" | reads vastly outnumber writes *and* sections are long |
 | **Atomic** | "this one word, indivisibly" | counters and flags — no kernel involvement at all |
 | **Spinlock** | "busy-wait, do not sleep" | kernel code holding a lock for nanoseconds on another core |
+
+> **Diagram:** `sync-primitive-chooser` — Pick the primitive by the question you need answered. Only one counter or flag? → atomic. Must sleep until something is true? → condition variable. Up to N may enter at once? → semaphore. Many readers, few writers? → RW lock. None of these → mutex, the default choice.
 
 > **Tip**
 >
@@ -913,11 +921,15 @@ Deadlock occurs when two or more threads wait forever for resources held by each
 3. **No preemption** — the resource cannot be taken away by force.
 4. **Circular wait** — a cycle of threads each waiting on the next.
 
+> **Diagram:** `deadlock-four-conditions` — Deadlock needs all four conditions: break any one. Mutual exclusion + hold and wait + no preemption + circular wait → deadlock. Break them by: making the resource shareable; taking all locks at once; backing off with a `tryLock` timeout; or (the usual fix) one global lock order.
+
 > **Analogy** 🚦
 >
 > **Picture it — gridlock at a four-way junction**
 >
 > Four cars each edge into the box and each now blocks the one that would let them out. Nobody has crashed, nobody is at fault, and nobody can move. Only three things resolve it: don't enter the box unless your exit is clear (prevent hold-and-wait), agree a fixed order of precedence (prevent circular wait), or someone reverses (preemption).
+
+> **Diagram:** `lock-order-breaks-cycle` — A fixed lock order turns the cycle into a queue. No order: T1 holds `lock_a` and wants `lock_b`, T2 holds `lock_b` and wants `lock_a` → each waits for the other, forever. Same order (`lock_a`, then `lock_b`): T1 holds `lock_a` and takes the free `lock_b`; T2 waits for `lock_a` while holding nothing → no cycle.
 
 > **Interactive animation:** `deadlock` — rendered by the page script in the HTML version.
 
@@ -990,6 +1002,8 @@ Isolation is the point of a process, so any communication has to be deliberate a
 > **Picture it — passing notes vs sharing a whiteboard**
 >
 > Pipes and sockets are like slipping a note through a mail slot: the kernel carries it safely from one room to the other, in order, so nobody overwrites anyone else's handwriting. Shared memory is knocking a hole in the wall and sharing one whiteboard: instant, zero copying, but now you need a rule for who holds the marker.
+
+> **Diagram:** `pipe-vs-shared-memory` — A pipe copies the data twice; shared memory copies it zero times. Pipe: `write(w, "ping")` from A's buffer → copy 1 → kernel pipe buffer (64 KB, keeps the order) → copy 2 → `read(r, 64)` into B's buffer. Shared memory: A and B both map one physical page → 0 copies, but no ordering, so you add the lock.
 
 | Mechanism | Shape | Copies | Reach for it when |
 | --- | --- | --- | --- |

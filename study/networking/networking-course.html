@@ -172,6 +172,7 @@
 <p>Everything else in networking is built to make that brutal arrangement feel like a reliable pipe. And the tool used to build it is <strong>layering</strong>: each layer solves exactly one problem, and hands the rest down.</p>
 <div class="analogy"><span class="analogy-icon">📮</span><div class="analogy-body"><b>Picture it — a letter inside an envelope inside a mailbag</b><p>You write a letter (the HTTP request). You put it in an envelope addressed to a person (TCP: which conversation). That envelope goes into a larger one addressed to a building in another city (IP: which machine). That goes into a mailbag addressed to <em>the next depot down the road</em> — and the mailbag is thrown away and rewritten at every single depot (Ethernet: this hop only). The letter itself is never opened until it reaches the person named on the innermost envelope.</p></div></div>
 <p>That is the whole model, and it is worth stating the consequence plainly: <strong>the outermost header is always local and temporary; the innermost is end to end</strong>. A router rewrites the mailbag and leaves everything inside untouched. That single rule explains why you can change from Wi-Fi to fibre mid-download, why a firewall can filter on IP addresses but needs extra work to see HTTP, and why encryption at one layer hides everything above it and nothing below it.</p>
+<div class="cs-diagram" data-cs-diagram="frame-rewritten-each-hop"></div>
 <div class="viz" data-viz="encapsulation"></div>
 <ul class="meta-strip">
 <li><b>Ethernet header</b> <code>14 B</code></li>
@@ -187,6 +188,7 @@
 <li><strong>Transport (TCP, UDP)</strong> — Moves data between two <em>programs</em>. Adds port numbers so one machine can hold thousands of conversations — and, in TCP's case, adds the illusion of a reliable ordered stream.</li>
 <li><strong>Application (HTTP, DNS, TLS)</strong> — Gives the bytes meaning. This is where your code lives, and it is the only layer that knows what a "request" or a "web page" is.</li>
 </ul>
+<div class="cs-diagram" data-cs-diagram="four-layers-what-each-adds"></div>
 <div class="callout callout-tip"><p>When something is broken, debug <strong>bottom up</strong>, because a lower layer failing always looks like a higher layer failing. Do I have a link? Do I have an IP and a gateway? Can I ping the gateway? Can I resolve the name? Can I open the port? Does the request return? Five commands in that order find the fault far faster than staring at application logs.</p></div>
 <div class="callout callout-warn"><p><strong>The most useful number in networking is the round trip time.</strong> Bandwidth you can buy; latency is bounded by physics. Light in fibre covers roughly 200 km per millisecond, and real paths are far from straight — so London to New York is about 70 ms round trip and always will be. Any design that needs ten sequential round trips has a floor of 700 ms no matter how fast the servers are.</p></div>
 <p>---</p>
@@ -280,6 +282,7 @@ with socket.create_connection(("10.0.4.21", 5432), timeout=2) as s:
 <p>Your network card cannot send anything to an IP address. It can only put a frame on the wire addressed to a <strong>MAC address</strong> — 48 bits, assigned by the manufacturer (or invented at random: phones and laptops now use a different one on each Wi-Fi network, so that they cannot be tracked), flat and unstructured. Flat is the important word: a MAC address tells you <em>who</em>, never <em>where</em>. There is no organisation to it, so no router could ever build a table of the world's MAC addresses.</p>
 <div class="analogy"><span class="analogy-icon">🏢</span><div class="analogy-body"><b>Picture it — names versus street addresses</b><p>A MAC address is a person's name: unique, permanent, and completely useless for delivery unless you already know which room they are in. An IP address is a street address: it encodes location, so anybody can narrow it down without knowing the person. Networks need both — the name for the last few metres, the street address for everything else.</p></div></div>
 <p>The device that connects machines on a segment is a <strong>switch</strong>, and it is remarkable mostly for how little configuration it needs. It learns the entire topology from ordinary traffic, using one rule: <em>the source address of an arriving frame tells me which port that machine is on</em>.</p>
+<div class="cs-diagram" data-cs-diagram="switch-learns-then-forwards"></div>
 <div class="viz" data-viz="switching"></div>
 <ul class="card-grid">
 <li class="is-good"><b>Strength &mdash; zero configuration</b> Plug in a switch and it works. It builds its forwarding table from the traffic itself, and ages entries out when machines move.</li>
@@ -291,6 +294,7 @@ with socket.create_connection(("10.0.4.21", 5432), timeout=2) as s:
 <p>So the machine has an IP address to send to, and a NIC that only understands MAC addresses. Something must bridge the two, and that something is <strong>ARP</strong> — a protocol so simple it is almost rude: shout the question at everyone on the segment and wait for the one machine that recognises itself.</p>
 <div class="viz" data-viz="arp"></div>
 <div class="callout callout-key"><p>The decision every host makes before sending <em>any</em> packet: <strong>mask the destination with my own subnet mask. Same network → ARP for the destination itself. Different network → ARP for the default gateway.</strong> That is the entire routing logic of an ordinary machine, and it explains why a wrong subnet mask breaks connectivity in one direction only, and why a wrong gateway breaks everything except the local subnet.</p></div>
+<div class="cs-diagram" data-cs-diagram="arp-local-or-gateway"></div>
 <div class="callout callout-warn"><p><strong>ARP has no authentication whatsoever.</strong> Any machine on the segment can answer "that IP is me", and everyone will believe it — that is ARP spoofing, and it is why being on the same LAN as an attacker is genuinely dangerous, and why TLS matters even on a network you own.</p></div>
                         </div>
                     </div>
@@ -391,8 +395,10 @@ console.log(isLocal("10.0.0.7", "10.0.0.130", 25));    // false -&gt; sent to th
 <p>An IPv4 address is 32 bits, and the dots are decoration. What makes it useful is that it is <strong>hierarchical</strong>: the left-hand bits identify a network, the right-hand bits identify a host inside it, and a router only ever has to care about the left-hand part. That is what lets the entire internet be routed with about a million table entries instead of billions.</p>
 <div class="analogy"><span class="analogy-icon">☎️</span><div class="analogy-body"><b>Picture it — a phone number</b><p><code>+44 20 7946 0123</code>. The exchange in Tokyo does not know that subscriber; it knows only that <code>+44</code> goes to the UK. London's exchange knows <code>20</code> is its own and looks at the rest. Each level strips a prefix it understands and ignores the rest. Subnet masks are the same idea with the boundary made explicit — and made <em>movable</em>.</p></div></div>
 <p>The notation <code>10.0.4.0/24</code> means "the first 24 bits are the network". Everything you need — network address, broadcast address, host range, host count — falls straight out of that one number with an AND and an OR.</p>
+<div class="cs-diagram" data-cs-diagram="cidr-prefix-anatomy"></div>
 <div class="viz" data-viz="subnetting" data-option="26"></div>
 <div class="callout callout-key"><p>Two facts carry almost all subnetting questions. <strong>Every extra prefix bit halves the block</strong>: /24 = 254 usable, /25 = 126, /26 = 62, /27 = 30, /28 = 14, /29 = 6, /30 = 2. And <strong>a longer prefix always wins</strong> in a routing table, regardless of row order — which is how a specific override coexists with a catch-all default route.</p></div>
+<div class="cs-diagram" data-cs-diagram="prefix-bit-halves-block"></div>
 <ul>
 <li><strong>Private ranges — reusable everywhere</strong> — <code>10.0.0.0/8</code>, <code>172.16.0.0/12</code>, <code>192.168.0.0/16</code>. Never routed on the internet, which is why every office and every VPC can use them at once.</li>
 <li><strong>Loopback — <code>127.0.0.0/8</code></strong> — Never leaves the machine. Binding a server to <code>127.0.0.1</code> instead of <code>0.0.0.0</code> is the single most common reason a container is unreachable.</li>
@@ -401,6 +407,7 @@ console.log(isLocal("10.0.0.7", "10.0.0.130", 25));    // false -&gt; sent to th
 </ul>
 <h3 id="getting-an-address">Getting an address in the first place<a class="headerlink" href="#getting-an-address" title="Permanent link">#</a></h3>
 <p>A machine joining a network has a chicken-and-egg problem: it needs an address to talk, and it must talk to get one. <strong>DHCP</strong> breaks the cycle with broadcast, and while it is at it hands over the mask, gateway and DNS servers — most of what you think of as "network settings" arrives in one message.</p>
+<div class="cs-diagram" data-cs-diagram="dhcp-dora-lease"></div>
 <div class="viz" data-viz="dhcp"></div>
 <div class="callout callout-tip"><p>IPv6 removes the arithmetic entirely: subnets are <strong>always /64</strong>, addresses are plentiful, and NAT is unnecessary. The habits that survive are the same — hierarchy, prefixes and longest-prefix match — which is why learning IPv4 subnetting is still worth an afternoon.</p></div>
                         </div>
@@ -506,11 +513,13 @@ console.table(subnets("10.20.0.0/16", 3).slice(0, 6));
 <li><b>Internet routing table</b> <code>~1M prefixes</code></li>
 </ul>
 <p>A router does one job, millions of times a second: take a packet, find the longest matching prefix in its table, decrement the TTL, wrap the packet in a fresh link-layer frame for that next hop, and forget it ever existed. <strong>No router knows the full path.</strong> The route is an emergent property of a lot of independent local decisions.</p>
+<div class="cs-diagram" data-cs-diagram="longest-prefix-wins"></div>
 <div class="analogy"><span class="analogy-icon">🚏</span><div class="analogy-body"><b>Picture it — asking directions in a strange city</b><p>You do not ask for the whole route. You ask one person, who points down a road; at the next junction you ask again. Nobody you meet knows your entire journey, and if a road closes the next person simply points somewhere else. You arrive anyway — and two friends making the same trip may take different streets.</p></div></div>
 <div class="viz" data-viz="routing"></div>
 <div class="callout callout-key"><p><strong>Longest prefix match</strong> is the one rule to memorise. Rows are not tried in order and there is no "first match wins" — the most specific prefix always wins. <code>0.0.0.0/0</code> matches everything, which is why it is the default route and always the loser in any tie.</p></div>
 <h3 id="nat-in-practice">NAT — why your laptop's address is a lie<a class="headerlink" href="#nat-in-practice" title="Permanent link">#</a></h3>
 <p>Your machine almost certainly has a private address that is meaningless on the internet. A NAT device rewrites the source address and port on the way out, remembers the swap, and reverses it on the way back. It was invented to conserve IPv4 addresses, and it accidentally became the firewall most people rely on.</p>
+<div class="cs-diagram" data-cs-diagram="nat-rewrites-source"></div>
 <div class="viz" data-viz="nat"></div>
 <ul class="card-grid">
 <li class="is-good"><b>Strength &mdash; one address for thousands</b> Port translation means a single public IP can serve an entire office. This is the only reason IPv4 survived the 2010s.</li>
@@ -610,10 +619,12 @@ ss -tino state established '( dport = :5432 )'
 <li><b>Demux key</b> <code>4-tuple</code></li>
 </ul>
 <p>IP gets a packet to a machine. It does not get it to <em>a program</em> — and a machine runs hundreds. The transport layer adds a 16-bit <strong>port number</strong> at each end, and the kernel uses the resulting four values to decide which socket the bytes belong to.</p>
+<div class="cs-diagram" data-cs-diagram="four-tuple-one-port-many-sockets"></div>
 <div class="analogy"><span class="analogy-icon">🏨</span><div class="analogy-body"><b>Picture it — a hotel and its room numbers</b><p>The street address gets the post to the building; the room number gets it to the guest. The front desk can hold a thousand simultaneous conversations without confusion because every letter carries both. And two different guests can write to the same room in another hotel at the same time — the reply finds its way back because the <em>pair</em> of rooms is unique.</p></div></div>
 <div class="viz" data-viz="sockets"></div>
 <div class="callout callout-key"><p>A connection is identified by the <strong>four-tuple</strong> <code>(src ip, src port, dst ip, dst port)</code>. Only one of the four must differ for two connections to be distinct. So a server is <em>not</em> limited to 65535 connections on port 443 — but a client connecting repeatedly to <strong>the same</strong> destination is limited by its ephemeral port range, which is where "cannot assign requested address" under load comes from.</p></div>
 <p>On top of ports sit exactly two transports worth knowing. They differ in one decision — <em>who is responsible for loss</em> — and everything else follows from it.</p>
+<div class="cs-diagram" data-cs-diagram="udp-vs-tcp-one-loss"></div>
 <div class="viz" data-viz="udp-vs-tcp" data-option="udp"></div>
 <table>
 <thead><tr><th></th><th>UDP</th><th>TCP</th></tr></thead>
@@ -751,6 +762,7 @@ const server = net.createServer((socket) =&gt; {
 <div class="callout callout-key"><p>Three states you will actually see in <code>ss</code> or <code>netstat</code>, and what each one accuses:</p><p>- <strong>SYN_SENT</strong> piling up — your SYNs are going nowhere. A firewall dropping (not rejecting) packets, or the wrong address entirely.
 - <strong>CLOSE_WAIT</strong> piling up — <em>your</em> application received a FIN and never called <code>close()</code>. This is a bug in your code, not the network, and it leaks file descriptors until the process dies.
 - <strong>TIME_WAIT</strong> piling up — you are opening and closing connections at a furious rate. Not an error, but a sign that you should be reusing connections.</p></div>
+<div class="cs-diagram" data-cs-diagram="tcp-states-both-sides"></div>
 <ul>
 <li><strong>Why TIME_WAIT exists</strong> — A delayed duplicate from the old connection could otherwise land inside a brand-new one that happens to reuse the same four-tuple. Sixty seconds of silence guarantees it has expired.</li>
 <li><strong>Why it hurts</strong> — Whoever closes first pays it. A client or proxy that opens a fresh connection per request exhausts its ephemeral ports long before the server is stressed.</li>
@@ -848,8 +860,10 @@ sysctl -w net.ipv4.ip_local_port_range="10240 65535"
 </ul>
 <p>IP loses packets — routinely, by design, whenever a queue is full. TCP's reliability is built from three cheap ingredients: <strong>number every byte, acknowledge what you have, and resend what was never acknowledged</strong>. Everything else is a refinement of how quickly loss is noticed.</p>
 <div class="analogy"><span class="analogy-icon">📄</span><div class="analogy-body"><b>Picture it — numbered pages by fax</b><p>You fax a 200-page document. The other side calls back: "I have everything up to page 47." That is a cumulative ACK — one short message covering all of it. If they keep repeating "still up to 47" while pages 48 onward keep arriving, you know precisely which page to resend, and you know it without waiting for any clock.</p></div></div>
+<div class="cs-diagram" data-cs-diagram="cumulative-ack-hole"></div>
 <div class="viz" data-viz="tcp-retransmission" data-option="fast"></div>
 <div class="callout callout-key"><p>The two recovery paths have wildly different costs, and knowing which one you are hitting is most of TCP debugging. <strong>Fast retransmit</strong> is triggered by three duplicate ACKs and costs about one round trip. <strong>An RTO timeout</strong> costs at least 200 ms — often a full second after backoff — and resets the congestion window to one segment. A p50 of 5 ms with a p99 of almost exactly 200 ms or 1 s is a retransmission timeout, not slow code.</p></div>
+<div class="cs-diagram" data-cs-diagram="fast-retransmit-vs-rto-cost"></div>
 <ul>
 <li><strong>Cumulative ACK</strong> — "I have everything below X." One lost ACK is harmless because the next one covers it — elegant and self-healing.</li>
 <li><strong>...but it hides the details</strong> — A cumulative ACK cannot say "I have 5 and 7 but not 6", so a naive sender would resend everything after the gap.</li>
@@ -915,10 +929,12 @@ sysctl -w net.ipv4.ip_local_port_range="10240 65535"
 <li><b>Throughput</b> <code>window / RTT</code></li>
 </ul>
 <p>Two completely different things can force a sender to slow down, and confusing them wastes days. <strong>Flow control</strong> protects the <em>receiver</em> from being overrun. <strong>Congestion control</strong> protects the <em>network</em> from being overrun. They use separate windows, and a sender may keep in flight only the smaller of the two.</p>
+<div class="cs-diagram" data-cs-diagram="two-windows-smaller-wins"></div>
 <div class="analogy"><span class="analogy-icon">🚰</span><div class="analogy-body"><b>Picture it — filling a bath through a hose</b><p>Flow control is the bath telling you it is nearly full, so stop pouring. Congestion control is the hose itself: push harder than it can carry and the excess just backs up. Both limit your rate, but the remedy is completely different — a bigger bath solves one, and nothing but patience solves the other.</p></div></div>
 <div class="viz" data-viz="tcp-window"></div>
 <div class="callout callout-key"><p><strong>Throughput = window ÷ RTT.</strong> On a 100 ms path a 64 KB window gives about 5 Mbit/s no matter how much bandwidth you paid for. This is the bandwidth-delay product, and it is why a transatlantic copy that stubbornly refuses to go faster is nearly always a <em>window</em> problem, not a <em>bandwidth</em> problem. Window scaling and larger socket buffers are the lever.</p></div>
 <p>The second window is more interesting, because nothing tells the sender how fast the network can go. It has to <strong>discover</strong> the limit by probing until something breaks, then back off — forever.</p>
+<div class="cs-diagram" data-cs-diagram="cwnd-sawtooth"></div>
 <div class="viz" data-viz="congestion-control" data-option="reno"></div>
 <div class="callout callout-warn"><p><strong>Bufferbloat.</strong> A loss-based sender only stops when a packet is dropped — so if a router has a huge buffer, the sender happily fills it and every flow sharing that link inherits hundreds of milliseconds of pure queueing delay. Symptom: a large download makes video calls unusable while showing zero packet loss. The fix lives in the router (fair queueing, CoDel), not in your application.</p></div>
 <p>---</p>
@@ -1030,9 +1046,11 @@ ss -ti dst 10.20.0.9 | grep -E 'cwnd|rtt|send'
 <li><b>Change latency</b> <code>= TTL</code></li>
 </ul>
 <p>Nothing on the internet routes on names, so every connection begins with a translation you did not write and cannot see. DNS is a <strong>distributed, cached, delegated database</strong> — and the three adjectives are the whole design.</p>
+<div class="cs-diagram" data-cs-diagram="dns-delegation-tree"></div>
 <div class="analogy"><span class="analogy-icon">📚</span><div class="analogy-body"><b>Picture it — a librarian who only knows other librarians</b><p>You ask for a book. The librarian does not have it, but knows which building holds that category; that building's librarian knows which floor; that floor's librarian actually has it. Nobody holds the full catalogue, everybody holds one level of referral, and the answer is remembered on the way back so the next person is served instantly.</p></div></div>
 <div class="viz" data-viz="dns-resolution"></div>
 <div class="callout callout-key"><p><strong>TTL is a promise you cannot withdraw.</strong> Once an answer leaves the authoritative server, it lives in caches you do not control for the full TTL — resolvers, operating systems, browsers, and long-running programs that looked the name up once at startup. So the migration procedure is always: lower the TTL to 60 s <em>at least a full TTL before</em> the change, make the change, verify, then raise it again.</p></div>
+<div class="cs-diagram" data-cs-diagram="dns-ttl-lower-first"></div>
 <ul>
 <li><strong>A / AAAA</strong> — Name → IPv4 / IPv6 address. The ordinary case.</li>
 <li><strong>CNAME</strong> — Name → another name. Cannot coexist with other records at the same name, which is why the bare apex of a domain needs an ALIAS/ANAME instead.</li>
@@ -1125,6 +1143,7 @@ for _ in range(3):
 <li><b>Browser conns per host</b> <code>6</code></li>
 </ul>
 <p>HTTP itself is simple: a request line, headers, a blank line, a body. What changed across three versions is not the semantics — a <code>GET</code> is still a <code>GET</code> — but <strong>how many conversations can share one connection, and what blocks what</strong>.</p>
+<div class="cs-diagram" data-cs-diagram="hol-blocking-moves-down"></div>
 <div class="viz" data-viz="http-versions" data-option="h1"></div>
 <div class="callout callout-key"><p>Follow head-of-line blocking as it moves down the stack, because that is the entire story. <strong>HTTP/1.1</strong> blocks at the HTTP layer — one request per connection, so browsers open six. <strong>HTTP/2</strong> fixes that with binary framing and streams, but all streams share one TCP connection, so a single lost packet stalls every stream — blocking moved into TCP. <strong>HTTP/3</strong> replaces TCP with QUIC, which tracks loss per stream, so it is finally gone.</p></div>
 <ul>
@@ -1133,6 +1152,7 @@ for _ in range(3):
 <li><strong>Status codes are a contract</strong> — <code>4xx</code> means do not retry, the request is wrong. <code>5xx</code> and <code>429</code> mean retry with backoff and jitter. Retrying a <code>400</code> forever is how you build an outage.</li>
 <li><strong>Idempotency decides retry safety</strong> — <code>GET</code>, <code>PUT</code> and <code>DELETE</code> can be retried; <code>POST</code> cannot, unless you send an idempotency key. Networks retry — plan for duplicates.</li>
 </ul>
+<div class="cs-diagram" data-cs-diagram="http-retry-decision"></div>
 <div class="callout callout-tip"><p>The header that solves the most real problems is <code>Cache-Control</code>. <code>no-store</code> for anything private, <code>public, max-age=31536000, immutable</code> for hashed static assets, and <code>stale-while-revalidate</code> to serve instantly while refreshing in the background. Get those three right and you have removed most of your traffic before writing any code.</p></div>
                         </div>
                     </div>

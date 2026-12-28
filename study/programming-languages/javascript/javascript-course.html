@@ -166,16 +166,7 @@
     <div class="analogy-body"><b>Picture it — a car engine on a test stand vs inside a car</b><p>V8 is the engine on a test stand: it burns fuel (your JS code) and spins a shaft (executes computations), but it has no steering wheel, headlights, or GPS. The browser and Node.js are two different cars built around the same engine — one gives you a windshield and pedals (the DOM and <code>fetch</code>), the other gives you a cargo bed and towing hitch (the filesystem and HTTP servers).</p></div>
 </div>
 
-<div class="ascii">+------------------------------------------------------------+
-|                  Runtime (Browser or Node)                 |
-|  Web APIs / Node APIs: fetch, setTimeout, DOM, fs, crypto  |
-|  Event Loop + Task &amp; Microtask Queues                      |
-|  +------------------------------------------------------+  |
-|  |           JavaScript Engine (e.g. V8)                |  |
-|  |   Parser -&gt; Bytecode -&gt; JIT-compiled machine code    |  |
-|  |   Call Stack  +  Heap (Objects &amp; Garbage Collector)  |  |
-|  +------------------------------------------------------+  |
-+------------------------------------------------------------+</div>
+<div class="cs-diagram" data-cs-diagram="engine-inside-runtime"></div>
 
 <p class="viz-caption">An engine executes ECMAScript; the runtime supplies I/O APIs and the event loop.</p>
 
@@ -208,6 +199,10 @@ node app.js
     <li><strong>Run and watch:</strong> the engine counts which functions run often and which types they see.</li>
     <li><strong>Compile hot code to machine code:</strong> the just-in-time (JIT) compiler assumes the types stay the same. If a function suddenly gets a different type, the engine throws the fast version away and falls back. That is called <strong>deoptimisation</strong>.</li>
 </ol>
+
+<div class="cs-diagram" data-cs-diagram="source-to-machine-code"></div>
+
+<div class="viz" data-viz="jit-pipeline"></div>
 
 <h3 id="what-each-yearly-edition-added" class="theory-subheading">What each yearly edition added<a class="headerlink" href="#what-each-yearly-edition-added" title="Permanent link">#</a></h3>
 
@@ -290,6 +285,8 @@ console.log(Date.now() - start &lt; 120);   // true
     <div class="analogy-body"><b>Picture it — photocopies vs shared Google Docs</b><p>Primitives are like handing someone a printed sheet of paper: if they scribble on their copy, yours stays untouched. Objects are like sharing a Google Doc link: if they edit the document through their link, you see the change through yours.</p></div>
 </div>
 
+<div class="cs-diagram" data-cs-diagram="primitive-or-object-typeof"></div>
+
 <pre><code data-lang="javascript">
 // The 6 primitives where typeof tells the truth
 console.log(
@@ -334,6 +331,10 @@ console.log(Boolean(&quot;0&quot;), Boolean(&quot;&quot;), Boolean([]));      //
 // + joins when either side is a string; the other operators convert to numbers
 console.log(&quot;5&quot; + 3, &quot;5&quot; - 3, 1 + 2 + &quot;3&quot;);               // 53 2 33
 </code></pre>
+
+<div class="cs-diagram" data-cs-diagram="plus-joins-minus-converts"></div>
+
+<div class="viz" data-viz="plus-operator"></div>
                         </div>
                     </div>
                     <div class="part-section is-collapsed" id="2-values-and-types-questions">
@@ -423,6 +424,10 @@ console.log(Boolean(new Boolean(false)));             // true
     <span class="analogy-icon">🎬</span>
     <div class="analogy-body"><b>Picture it — a reserved restaurant table</b><p>With <code>var</code>, the host seats you immediately at an empty plate (<code>undefined</code>) before the kitchen opens. With <code>let</code>/<code>const</code>, the table has a &quot;Reserved&quot; sign on it from the moment you enter the room (hoisted), but sitting down before your reservation time gets you kicked out with a <code>ReferenceError</code> (TDZ).</p></div>
 </div>
+
+<div class="cs-diagram" data-cs-diagram="var-function-let-block"></div>
+
+<div class="cs-diagram" data-cs-diagram="tdz-timeline"></div>
 
 <div class="viz" data-viz="hoisting"></div>
 
@@ -548,6 +553,8 @@ try { notDeclared; } catch (err) { console.log(err.message); }   // notDeclared 
     <div class="analogy-body"><b>Picture it — a strict customs officer vs a helpful translator</b><p><code>===</code> is a strict customs officer: if your passport says <code>&quot;5&quot;</code> (string) and the list says <code>5</code> (number), you don&#x27;t match. <code>==</code> is an over-eager translator who tries to convert both sides until they look alike — which is how <code>&quot;&quot; == 0</code> and <code>[] == ![]</code> end up <code>true</code>.</p></div>
 </div>
 
+<div class="cs-diagram" data-cs-diagram="strict-vs-loose-steps"></div>
+
 <div class="viz" data-viz="coercion"></div>
 
 <pre><code data-lang="javascript">
@@ -564,6 +571,8 @@ console.log(&quot;&quot; ?? &quot;fallback&quot;, undefined ?? &quot;fallback&qu
 const cfg = { retry: { count: 0 } };
 console.log(cfg.retry?.count, cfg.timeout?.ms);   // 0 undefined
 </code></pre>
+
+<div class="cs-diagram" data-cs-diagram="or-vs-nullish-table"></div>
 
 <ul class="card-grid">
     <li class="is-good"><b>Strength — <code>??</code> and <code>?.</code> eliminate defensive boilerplate</b> You can safely read deep nested properties and apply defaults without clobbering <code>0</code>, <code>false</code>, or <code>&quot;&quot;</code>.</li>
@@ -665,6 +674,10 @@ console.log(0 &amp;&amp; &quot;shown&quot;, 5 &amp;&amp; &quot;shown&quot;);   /
     <div class="analogy-body"><b>Picture it — a fixed-width calculator display</b><p>Just as <code>1 / 3</code> becomes <code>0.3333333</code> in base-10, <code>0.1</code> and <code>0.2</code> are repeating fractions in base-2. A 64-bit float rounds them to the nearest binary slot, so <code>0.1 + 0.2</code> lands on <code>0.30000000000000004</code> — not a JavaScript quirk, just binary arithmetic shared by Python, Java, C, and Go.</p></div>
 </div>
 
+<div class="cs-diagram" data-cs-diagram="float-nearest-slot"></div>
+
+<div class="viz" data-viz="float-sum"></div>
+
 <pre><code data-lang="javascript">
 // Template literals &amp; everyday string methods
 const item = &quot;Coffee&quot;;
@@ -701,6 +714,8 @@ const words = [&quot;Zoe&quot;, &quot;ada&quot;, &quot;Élan&quot;];
 console.log(words.toSorted());                                // [ &#x27;Zoe&#x27;, &#x27;ada&#x27;, &#x27;Élan&#x27; ]
 console.log(words.toSorted((a, b) =&gt; a.localeCompare(b)));    // [ &#x27;ada&#x27;, &#x27;Élan&#x27;, &#x27;Zoe&#x27; ]
 </code></pre>
+
+<div class="cs-diagram" data-cs-diagram="slice-report-pdf"></div>
                         </div>
                     </div>
                     <div class="part-section is-collapsed" id="5-strings-and-numbers-questions">
@@ -782,6 +797,10 @@ console.log((cents / 100).toFixed(2)); // 59.97
     <div class="analogy-body"><b>Picture it — reading a playlist vs reading track numbers</b><p><code>for...of</code> hands you each song directly (<code>&quot;Track A&quot;</code>, <code>&quot;Track B&quot;</code>). <code>for...in</code> hands you every label stuck on the album cover — including inherited labels from the prototype — as strings (<code>&quot;0&quot;</code>, <code>&quot;1&quot;</code>), which is why you should skip <code>for...in</code> for arrays.</p></div>
 </div>
 
+<div class="cs-diagram" data-cs-diagram="for-of-values-for-in-keys"></div>
+
+<div class="viz" data-viz="loop-control"></div>
+
 <pre><code data-lang="javascript">
 // for...of iterates values and supports break/continue
 const scores = [82, 95, 67];
@@ -815,6 +834,8 @@ for (const [k, v] of Object.entries(obj)) {
     <li><strong>Go through an object:</strong> <code>for (const [key, value] of Object.entries(obj))</code>.</li>
     <li><strong>Repeat until something changes:</strong> <code>while</code>.</li>
 </ol>
+
+<div class="cs-diagram" data-cs-diagram="which-loop-decision"></div>
 
 <pre><code data-lang="javascript">
 for (const [i, name] of [&quot;Ana&quot;, &quot;Bob&quot;].entries()) {
@@ -933,6 +954,10 @@ console.log(area({ type: &quot;square&quot;, size: 3 }), area({ type: &quot;circ
     <div class="analogy-body"><b>Picture it — two house keys to the same apartment</b><p><code>const b = a</code> cuts a duplicate key to the same apartment. If <code>b</code> paints the living room wall, <code>a</code> walks in and sees the new colour. Comparing <code>a === b</code> checks whether both keys open the exact same apartment, not whether two apartments have identical furniture.</p></div>
 </div>
 
+<div class="cs-diagram" data-cs-diagram="two-names-one-object"></div>
+
+<div class="viz" data-viz="object-reference"></div>
+
 <pre><code data-lang="javascript">
 // Variables hold references to objects in memory
 const a = { name: &quot;Ada&quot; };
@@ -965,6 +990,8 @@ console.log(Object.keys(account));     // [ &#x27;name&#x27;, &#x27;role&#x27;, 
     <li>Then all other string keys, in the order they were added.</li>
     <li>Then symbols, in the order they were added.</li>
 </ol>
+
+<div class="cs-diagram" data-cs-diagram="object-key-order"></div>
 
 <pre><code data-lang="javascript">
 const scores = { b: 1, 10: &quot;ten&quot;, a: 2, 2: &quot;two&quot; };
@@ -1069,6 +1096,8 @@ console.log(cache);   // { &#x27;[object Object]&#x27;: &#x27;second&#x27; }
     <div class="analogy-body"><b>Picture it — a factory conveyor belt</b><p><code>.filter()</code> pulls defective parts off the belt, <code>.map()</code> paints every remaining part, and <code>.reduce()</code> packs all the finished parts into a single shipping crate. The raw materials bin (your original array) is never altered.</p></div>
 </div>
 
+<div class="cs-diagram" data-cs-diagram="map-filter-reduce-shapes"></div>
+
 <div class="viz" data-viz="array-methods"></div>
 
 <pre><code data-lang="javascript">
@@ -1104,6 +1133,8 @@ console.log(grouped);
 </ol>
 
 <p>Adding or removing at the <strong>end</strong> is fast. Doing it at the front (<code>shift</code>, <code>unshift</code>) moves every other item, which is <code>O(n)</code>.</p>
+
+<div class="cs-diagram" data-cs-diagram="sort-vs-tosorted"></div>
 
 <pre><code data-lang="javascript">
 const nums = [1, 2, 3];
@@ -1205,6 +1236,8 @@ console.log(unique);   // [ { id: 1, v: &#x27;new&#x27; }, { id: 2, v: &#x27;x&#
     <div class="analogy-body"><b>Picture it — a recipe card you can hand to another chef</b><p>Because functions are values, you don&#x27;t just run a recipe — you can pass the recipe card itself to <code>.map(double)</code> or <code>setTimeout(notify, 1000)</code> and let someone else decide when to cook it.</p></div>
 </div>
 
+<div class="cs-diagram" data-cs-diagram="declaration-vs-arrow-table"></div>
+
 <pre><code data-lang="javascript">
 // Default parameter triggers when argument is omitted or undefined
 const greet = (name = &quot;stranger&quot;) =&gt; `Hi, ${name}!`;
@@ -1239,6 +1272,10 @@ const slugify = pipe(
 );
 console.log(slugify(&quot;  Hello Big World &quot;));               // hello-big-world
 </code></pre>
+
+<div class="cs-diagram" data-cs-diagram="multiply-by-factory"></div>
+
+<div class="viz" data-viz="pipe-steps"></div>
                         </div>
                     </div>
                     <div class="part-section is-collapsed" id="9-functions-and-arrows-questions">
@@ -1327,6 +1364,8 @@ console.log(box(3), box(3, 5), box(3, null));   // 3x3 3x5 3xnull
     <div class="analogy-body"><b>Picture it — unpacking vs repacking a suitcase</b><p>Destructuring is reaching into a suitcase and pulling out just <code>{ passport, charger }</code> onto the hotel desk. Spread (<code>{ ...defaults, ...overrides }</code>) is dumping two suitcases onto the bed to pack a fresh combined suitcase.</p></div>
 </div>
 
+<div class="cs-diagram" data-cs-diagram="destructure-rename-default"></div>
+
 <div class="viz" data-viz="destructuring"></div>
 
 <pre><code data-lang="javascript">
@@ -1342,6 +1381,8 @@ console.log(first, rest);            // 10 [ 20, 30, 40 ]
 const merged = { ...{ a: 1, b: 2 }, b: 99, c: 3 };
 console.log(merged);                 // { a: 1, b: 99, c: 3 }
 </code></pre>
+
+<div class="cs-diagram" data-cs-diagram="rest-gathers-spread-expands"></div>
 
 <ul class="card-grid">
     <li class="is-good"><b>Strength — Self-documenting function options</b> <code>function connect({ host = &quot;localhost&quot;, port = 5432 } = {})</code> replaces cryptic positional booleans.</li>

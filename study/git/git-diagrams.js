@@ -256,6 +256,142 @@
             s += card2(404, 56, 284, 50, "allowed_signers", "ada@example.com  →  her public key", "a") + arr(489, 110, 489, 146, "a");
             return s + arr(558, 174, 588, 174, "g") + card(592, 156, 98, 36, "G  good", "g", 11.4);
         }, "No line for this email in allowed_signers: Git cannot say \"good\"", "a"),
+
+        /* ---- Basic level, topics 1-10 */
+        "three-trees-copies": diagram("Every Daily Command Copies from One Tree to Another", 300, () => {
+            let s = card2(30, 112, 160, 50, "Working tree", "files on disk", "a") + card2(280, 112, 160, 50, "Index", "next commit", "p") + card2(530, 112, 160, 50, "HEAD", "last commit", "b");
+            s += curve("M 120 108 C 120 62, 340 62, 340 108", "g") + curve("M 380 108 C 380 62, 600 62, 600 108", "g");
+            s += mid(230, 44, "git add", "g", 11.6) + mid(230, 60, "stage this version") + mid(490, 44, "git commit", "g", 11.6) + mid(490, 60, "seal the index");
+            s += curve("M 600 166 C 600 212, 380 212, 380 166", "a") + curve("M 340 166 C 340 212, 120 212, 120 166", "r");
+            s += mid(490, 220, "git restore --staged", "a", 11.6) + mid(490, 236, "unstage, the disk stays") + mid(230, 220, "git restore", "r", 11.6) + mid(230, 236, "the edit on disk is gone", "r");
+            return s;
+        }, "For any command, ask: from which tree does it copy, and to which tree?", "p"),
+
+        "snapshot-sharing": diagram("Two Commits, Two Full Snapshots — the Unchanged File Is Stored Once", 304, () => {
+            let s = mid(105, 24, "commits") + mid(305, 24, "trees (folder lists)") + mid(585, 24, "blobs (file contents)");
+            s += card2(30, 36, 150, 46, "commit 1", "adds both files", "b") + card2(30, 186, 150, 46, "commit 2", "edits app.py", "b");
+            s += arr(105, 182, 105, 86, "s") + note(115, 138, "parent");
+            s += card2(240, 36, 130, 46, "tree 1", "2 entries", "p") + card2(240, 186, 130, 46, "tree 2", "2 entries", "p");
+            s += arr(184, 59, 236, 59, "s") + arr(184, 209, 236, 209, "s");
+            s += card2(480, 36, 210, 46, "blob 11b15b1", "print(\"hello\")", "b") + card2(480, 111, 210, 46, "blob 0805455", "README text: stored once", "g") + card2(480, 186, 210, 46, "blob 8cde782", "print(\"hello world\")", "a");
+            s += arr(374, 50, 476, 50, "s") + mid(425, 42, "app.py") + arr(374, 70, 476, 122, "g") + arr(374, 198, 476, 146, "g") + note(384, 138, "README.md", "g");
+            return s + arr(374, 218, 476, 218, "a") + mid(425, 236, "app.py", "a") + mid(585, 250, "the only new content", "a");
+        }, "A commit stores no diff: Git compares two snapshots when you ask for one", "g"),
+
+        "hash-chain-rewrite": diagram("Change One Old Commit and Every Later Hash Changes", 296, () => {
+            const row = (y, list) => list.map(([label, sub, k], i) => card2(24 + i * 156, y, 130, 46, label, sub, k) + (i ? arr(20 + i * 156, y + 23, 2 + i * 156, y + 23, "s") : "")).join("");
+            let s = note(24, 34, "before") + row(44, [["e954914", "init", "b"], ["ee85ed2", "feat: port 9090", "b"], ["6ee98bc", "revert", "b"]]);
+            s += arr(245, 96, 245, 152, "p") + note(259, 118, "reword the message", "p") + note(259, 134, "of ee85ed2", "p");
+            s += note(24, 162, "after") + row(172, [["e954914", "unchanged", "s"], ["new hash", "message changed", "a"], ["new hash", "parent changed", "a"]]);
+            s += panel(490, 12, 212, 228, "A COMMIT HASH COVERS", "p");
+            [["the tree (snapshot)", "s"], ["the parent hashes", "a"], ["author and date", "s"], ["committer and date", "s"], ["the message", "a"]].forEach(([t, k], i) => { s += pill(506, 52 + i * 36, 180, 26, t, k); });
+            return s;
+        }, "A rewrite never edits a commit: it makes new commits and leaves the old ones behind", "a"),
+
+        "head-attached-vs-detached": diagram("HEAD Names a Branch — or, When Detached, a Commit", 312, () => {
+            const side = (x0, title, k) => panel(x0, 12, 336, 240, title, k) + link(x0 + 126, 176, x0 + 56, 176) + link(x0 + 196, 176, x0 + 126, 176) + commits([[x0 + 56, 176, "a"], [x0 + 126, 176, "b"], [x0 + 196, 176, "c"]]);
+            let s = side(14, "ATTACHED   (git switch main)", "g") + card2(125, 48, 170, 44, "HEAD", "ref: refs/heads/main", "a") + arr(210, 96, 210, 108, "a") + pill(176, 112, 68, 24, "main", "g") + arr(210, 140, 210, 155, "g");
+            s += link(290, 176, 210, 176, "g", "4 4") + commits([[290, 176, "d", "g"]]) + curve("M 248 124 C 280 124, 290 136, 290 155", "g", "4 4") + note(262, 112, "moves", "g");
+            s += mid(182, 222, "git commit adds d and moves main") + mid(182, 238, "d has a name: safe", "g");
+            s += side(370, "DETACHED   (git checkout 9aa7c2f)", "r") + card2(481, 48, 170, 44, "HEAD", "9aa7c2f… (a commit id)", "a") + arr(566, 96, 566, 155, "a");
+            s += pill(398, 112, 68, 24, "main", "s") + arr(470, 132, 546, 164, "s") + link(646, 176, 566, 176, "r", "4 4") + commits([[646, 176, "d", "r"]]);
+            return s + mid(538, 222, "git commit adds d, no branch moves") + mid(538, 238, "switch away and d has no name", "r");
+        }, "Keep detached work before you leave: git switch -c rescue", "a"),
+        "config-precedence": diagram("The Most Specific Config File Wins — user.email in Four Layers", 290, () => {
+            const rows = [["1  system", "/etc/gitconfig", "not set", "s"], ["2  global", "~/.gitconfig", "ada@example.com (replaced)", "b"], ["3  local", ".git/config", "ada@work.example ← wins", "g"], ["4  one command", "git -c key=value", "not used here", "s"]];
+            let s = "";
+            rows.forEach(([scope, file, val, k], i) => {
+                const y = 18 + i * 50;
+                s += box(24, y, 440, 40, k, 8) + note(38, y + 17, scope, k === "s" ? "" : "w", "start", 11.2) + note(38, y + 32, file, "", "start", 9.6) + note(450, y + 25, val, k === "s" ? "" : k, "end", 10.8);
+            });
+            s += mid(244, 232, "Git reads from 1 to 4: a later value replaces an earlier one");
+            s += arr(468, 138, 502, 138, "g") + mid(604, 100, "git config get user.email", "p") + card2(506, 112, 196, 52, "ada@work.example", "in this repository", "g");
+            return s + mid(604, 186, "in every other repository:") + mid(604, 202, "ada@example.com", "b");
+        }, "git config --show-origin user.email prints the file that set the value", "p"),
+
+        "ignore-file-choice": diagram("Three Ignore Files — Choose by Who Produces the File", 314, () => {
+            let s = card(250, 16, 220, 40, "is the file already tracked?", "a", 11) + arr(474, 36, 506, 36, "r") + mid(490, 27, "yes", "r") + card2(510, 12, 192, 48, "git rm --cached .env", "ignore files skip tracked files", "r");
+            s += arr(360, 60, 360, 88, "g") + note(368, 78, "no", "g") + card(250, 92, 220, 40, "who produces the file?", "a", 11);
+            s += seg(360, 132, 360, 154, "s") + seg(126, 154, 594, 154, "s") + arr(126, 154, 126, 184, "s") + arr(360, 154, 360, 184, "s") + arr(594, 154, 594, 184, "s");
+            s += note(118, 172, "every developer", "", "end") + note(352, 172, "only my computer", "", "end") + note(586, 172, "only me, this repo", "", "end");
+            s += card2(18, 188, 216, 48, ".gitignore", "node_modules/   dist/   .env", "g") + card2(252, 188, 216, 48, "~/.config/git/ignore", ".DS_Store   .idea/   *.swp", "g") + card2(486, 188, 216, 48, ".git/info/exclude", "your own scratch files", "g");
+            return s + mid(126, 254, "committed and shared") + mid(360, 254, "all your repos, not shared") + mid(594, 254, "one repo, not shared");
+        }, "git check-ignore -v <path> prints the file and the line that ignores a path", "p"),
+
+        "add-p-hunks": diagram("git add -p — One Hunk Goes into the Commit, the Other Stays on Disk", 296, () => {
+            let s = panel(14, 12, 236, 186, "app.py ON DISK: 2 HUNKS", "a") + panel(470, 12, 236, 186, "AFTER git add -p", "g");
+            s += card2(30, 54, 204, 52, "hunk 1", "+ print(\"hello world\")", "b") + card2(30, 126, 204, 52, "hunk 2", "+ print(\"DEBUG\")", "b");
+            s += mid(360, 46, "Stage this hunk?", "p") + seg(254, 80, 336, 80, "g") + pill(340, 66, 40, 28, "y", "g", 12.4) + arr(384, 80, 466, 80, "g");
+            s += seg(254, 152, 336, 152, "s") + pill(340, 138, 40, 28, "n", "r", 12.4) + arr(384, 152, 466, 152, "s");
+            s += card2(486, 54, 204, 52, "in the index", "print(\"hello world\")", "g") + card2(486, 126, 204, 52, "not staged", "print(\"DEBUG\") stays on disk", "s");
+            return s + mid(360, 222, "s splits a big hunk into smaller ones   •   e opens the hunk in your editor") + mid(360, 240, "the next commit contains hunk 1 only", "g");
+        }, "Check before you commit: git diff --staged shows exactly what goes in", "p"),
+
+        "commit-type-version": diagram("Conventional Commits — the Type Chooses the Next Version", 292, () => {
+            const rows = [["fix:", "corrects a bug", "1.4.3", "patch: last number + 1", "g"], ["feat:", "adds something", "1.5.0", "minor: middle number + 1", "g"], ["feat!:", "breaking change", "2.0.0", "major: first number + 1", "a"], ["docs:   chore:", "also refactor:  test:", "no release", "the version stays 1.4.2", "s"]];
+            let s = card2(24, 92, 140, 56, "1.4.2", "version now", "b");
+            rows.forEach(([type, what, ver, how, k], i) => {
+                const y = 16 + i * 56;
+                s += arr(168, 120, 236, y + 23, k === "s" ? "s" : "p") + card2(240, y, 190, 46, type, what, "p") + arr(434, y + 23, 486, y + 23, k) + card2(490, y, 206, 46, ver, how, k);
+            });
+            return s;
+        }, "This is a team rule that tools read: Git itself gives these words no meaning", "p"),
+        "diff-three-outputs": diagram("One File, Three Versions — What Each git diff Prints", 298, () => {
+            let s = card2(30, 16, 160, 50, "HEAD", "port = 8080", "b") + card2(280, 16, 160, 50, "Index", "port = 9090", "p") + card2(530, 16, 160, 50, "Working tree", "port = 7070", "a");
+            const span = (x1, x2, y, cmd, minus, plus) => seg(x1, 70, x1, y, "p") + seg(x1, y, x2, y, "p") + seg(x2, y, x2, 70, "p") + mid((x1 + x2) / 2, y + 19, cmd, "p", 11.4) + mid((x1 + x2) / 2, y + 36, minus, "r") + mid((x1 + x2) / 2, y + 51, plus, "g");
+            s += span(120, 350, 92, "git diff --staged", "- port = 8080", "+ port = 9090") + span(370, 600, 92, "git diff", "- port = 9090", "+ port = 7070");
+            return s + span(60, 660, 166, "git diff HEAD", "- port = 8080", "+ port = 7070") + note(24, 240, "staged, then edited again:") + note(696, 240, "status shows MM config.txt", "", "end");
+        }, "Everything is staged? Then git diff prints nothing: use git diff --staged", "p"),
+
+        "log-walk-from-head": diagram("git log Starts at HEAD and Follows the Parents", 280, () => {
+            let s = pill(346, 22, 108, 24, "HEAD → main", "a") + arr(400, 50, 400, 76, "a") + pill(540, 22, 108, 24, "feat/health", "s") + arr(594, 50, 594, 76, "s");
+            s += card2(24, 80, 128, 46, "e954914", "init", "g") + card2(180, 80, 128, 46, "ee85ed2", "feat: port 9090", "g") + card2(336, 80, 128, 46, "6ee98bc", "revert", "g") + card2(530, 80, 128, 46, "9dc5fe9", "feat: health", "s");
+            s += arr(176, 103, 156, 103, "s") + arr(332, 103, 312, 103, "s") + arr(526, 103, 468, 103, "s");
+            s += arr(400, 152, 68, 152, "a") + mid(400, 146, "1", "a") + mid(244, 146, "2", "a") + mid(88, 146, "3", "a");
+            s += mid(244, 176, "git log prints these three, newest first", "g") + mid(244, 194, "each commit names its parent: Git can only walk back");
+            return s + mid(594, 150, "not reachable from HEAD", "") + mid(594, 168, "shown only with --all", "w") + mid(594, 198, "6ee98bc does not know", "", 9.8) + mid(594, 212, "that it has a child", "", 9.8);
+        }, "git log lists what HEAD can reach  •  git log --all starts at every branch and tag", "a"),
+
+        "reset-reach": diagram("git reset — Each Mode Reaches One Tree Further", 304, () => {
+            let s = card(190, 16, 150, 34, "HEAD + branch", "b", 11) + card(360, 16, 150, 34, "Index", "p", 11) + card(530, 16, 150, 34, "Working tree", "a", 11);
+            const rows = [["--soft", "", 150, "g", ["moved back", "still staged", "untouched"]], ["--mixed", "the default", 320, "a", ["moved back", "reset", "untouched"]], ["--hard", "", 490, "r", ["moved back", "reset", "overwritten"]]];
+            rows.forEach(([mode, sub, w, k, cellsText], i) => {
+                const y = 70 + i * 54;
+                s += note(24, y + (sub ? 19 : 25), mode, "w", "start", 12) + (sub ? note(24, y + 34, sub, "", "start", 9.6) : "") + box(190, y, w, 40, k, 8);
+                cellsText.forEach((t, c) => { s += mid(265 + c * 170, y + 25, t, 190 + c * 170 < 190 + w ? "w" : ""); });
+            });
+            return s + mid(435, 244, "the undone commits stay in the reflog in all three modes");
+        }, "--hard is the only mode that can destroy work that was never committed", "r"),
+
+        "conflict-only-when-both": diagram("Three-Way Merge — Git Stops Only When Both Sides Changed the Line", 276, () => {
+            let s = mid(215, 24, "base") + mid(345, 24, "ours (main)", "g") + mid(475, 24, "theirs (feat)", "a") + mid(634, 24, "result");
+            const rows = [["only we changed it", ["8080", "4000", "8080"], ["s", "g", "s"], "port = 4000", "takes ours", "g"], ["only they changed it", ["8080", "8080", "3000"], ["s", "s", "a"], "port = 3000", "takes theirs", "g"], ["both changed it", ["8080", "4000", "3000"], ["s", "g", "a"], "CONFLICT", "you decide", "r"]];
+            rows.forEach(([cap, vals, ks, res, how, k], i) => {
+                const y = 36 + i * 56;
+                s += note(18, y + 27, cap, k === "r" ? "r" : "", "start", 10.2);
+                vals.forEach((v, c) => { s += card(156 + c * 130, y, 118, 44, "port = " + v, ks[c], 10.8); });
+                s += arr(540, y + 22, 562, y + 22, k) + card2(566, y, 136, 44, res, how, k);
+            });
+            return s + mid(360, 222, "Git compares each side with the base: the side that did not change gives way");
+        }, "Changes in different places merge by themselves  •  The same or neighbouring lines do not", "p"),
+
+        "conflict-lifecycle": diagram("A Conflict Is a Paused Merge — Finish It or Cancel It", 290, () => {
+            let s = card2(18, 96, 132, 54, "clean", "on main", "b") + card2(202, 96, 132, 54, "MERGING", "UU config.txt", "r") + card2(386, 96, 132, 54, "resolved", "staged, no markers", "a") + card2(570, 96, 132, 54, "merge commit", "two parents", "g");
+            s += arr(154, 123, 198, 123, "r") + arr(338, 123, 382, 123, "a") + arr(522, 123, 566, 123, "g");
+            s += mid(176, 66, "git merge", "w") + mid(176, 82, "feat/port-a", "w") + mid(360, 66, "edit the file,", "w") + mid(360, 82, "git add config.txt", "w") + mid(544, 82, "git commit", "w");
+            s += curve("M 268 154 C 268 200, 84 200, 84 154", "s", "5 4") + mid(176, 208, "git merge --abort", "w") + mid(176, 224, "back to the state before the merge");
+            return s + mid(544, 190, "run the tests before git commit:", "a") + mid(544, 206, "a merge without markers") + mid(544, 222, "can still break the build");
+        }, "While the merge is paused, git add means only: this file is resolved", "p"),
+
+        "merge-vs-rebase-result": diagram("Same Start — Merge Keeps Your Commits, Rebase Copies Them", 306, () => {
+            let s = panel(14, 12, 336, 234, "git merge main   (on feat)", "b") + panel(370, 12, 336, 234, "git rebase main   (on feat)", "p");
+            s += link(124, 150, 54, 150) + link(194, 150, 124, 150) + link(124, 80, 54, 150) + link(194, 80, 124, 80) + link(280, 115, 194, 80, "g") + link(280, 115, 194, 150, "g");
+            s += commits([[54, 150, "a"], [124, 150, "b"], [194, 150, "c"], [124, 80, "x"], [194, 80, "y"], [280, 115, "M", "g"]]) + mid(194, 184, "main", "") + note(304, 119, "feat", "g");
+            s += mid(182, 214, "x and y keep their hashes", "w") + mid(182, 232, "one new commit M with two parents");
+            s += link(465, 150, 410, 150) + link(520, 150, 465, 150) + link(590, 150, 520, 150, "g") + link(660, 150, 590, 150, "g") + link(465, 80, 410, 150) + link(520, 80, 465, 80);
+            s += commits([[410, 150, "a"], [465, 150, "b"], [520, 150, "c"], [590, 150, "x'", "g"], [660, 150, "y'", "g"], [465, 80, "x", "s"], [520, 80, "y", "s"]]) + mid(520, 184, "main", "") + mid(660, 184, "feat", "g") + note(546, 84, "old x, y: left behind", "");
+            return s + mid(538, 214, "x' and y' are new commits, new hashes", "w") + mid(538, 232, "a straight line, no merge commit");
+        }, "Rebase only commits that nobody else has  •  Merge is always safe for shared commits", "a"),
     };
 
     /* Node: export for check-diagrams.js. Browser: fill the placeholders. */

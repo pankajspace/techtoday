@@ -121,21 +121,15 @@ Before drawing boxes, learn what a design has to decide, how to pin down require
 4. **There is no best design, only a best fit.** Each choice buys one property by spending another: latency for consistency, cost for availability, simplicity for scale. State both sides out loud.
 5. **Start simple and let the numbers push you.** One application server with one relational database handles more traffic than most people expect. Add parts when a specific limit is reached.
 
+> **Diagram:** `arrows-are-promises` — Read every arrow as a promise: how often, how slow, what if it fails. Browser → `HTTPS 200 rps` → API → `SQL 600 qps` → Primary DB (the user waits); API → `enqueue 5/s` → Queue → Email worker (finishes later). Ask of each arrow: how often? how slow? what if it fails? who retries?
+
 #### HLD vs LLD on the Same Feature
 
 1. **HLD question:** "Should sending the receipt email block checkout?" The answer is a queue and a worker.
 2. **LLD question:** "What interface does the email sender expose, and how do we test it?" The answer is a class design.
 3. **Test for the boundary:** if the decision would still matter after rewriting the service in another language, it is HLD.
 
-```text
-Example 1: Reading a diagram as a set of promises
-
-  Browser --HTTPS 200 rps--> API --SQL 600 qps--> Primary DB
-                              |
-                              +--enqueue 5/s--> Queue --> Email worker
-
-  Ask of each arrow: how often? how slow? what if it fails? who retries?
-```
+> **Diagram:** `hld-vs-lld-same-feature` — One feature, two questions: HLD decides between boxes, LLD inside one. HLD: "should the receipt email block checkout?" → Checkout → Queue → Email worker. LLD: "what interface does the sender expose?" → `EmailSender.send(receipt)` → `SmtpSender` and a `FakeSender` for tests.
 
 > **Analogy** 🎬
 >
@@ -413,6 +407,8 @@ console.log(boxes.filter((b) => !reachable("user", "database", b)));  // [ 'bala
 3. **Ask which quality wins when two conflict.** During a network split, should a bank balance be unavailable or possibly wrong? This one answer often picks the database.
 4. **Find the shape of the traffic.** Read to write ratio, peak to average ratio, and how skewed the popularity is. These three shape the design more than total user count.
 5. **State what you assume.** An assumption written down is a requirement someone can correct. An unspoken one is a bug.
+
+> **Diagram:** `functional-vs-nonfunctional` — Two lists, two jobs: what it does shapes the API, how well shapes the rest. Functional: "users can upload a photo" → `POST /photos` + photos table. Non-functional: `100 reads per write` → cache + replicas; `visible within 5 s` → queue fan-out; `never lose a photo` → ack after replication.
 
 #### The Non-Functional Checklist
 
@@ -703,12 +699,16 @@ A **back-of-the-envelope estimate** is a two-minute calculation that tells you w
 4. **Estimate only what changes a decision.** If 10 GB and 50 GB both fit in one machine's memory, stop calculating.
 5. **Finish with a verdict.** "7 TB per year, so one database works for about two years, then we partition." A number without a "so" is wasted time.
 
+> **Diagram:** `estimation-chain-chat` — The estimation chain: 50M users become 60,000 msg/s and 150 TB a year. `50M users` → x 40 → `2B messages/day` → / 100k s → `20,000 msg/s` → x 3 → `60,000 msg/s peak` (6x one node); `2B` x 200 bytes → `400 GB/day` → x 365 → `~150 TB/year` (15x one node) → verdict: partition from day one.
+
 #### Numbers Worth Remembering
 
 1. **Memory read:** about 100 nanoseconds. **SSD random read:** about 100 microseconds. **Same-zone network round trip:** about 0.5 milliseconds.
 2. **Same-region zone to zone:** 1 to 2 milliseconds. **Across a continent:** about 40 to 70 milliseconds. **Across an ocean:** 70 to 150 milliseconds, and 200 or more between distant continents.
 3. **One modern app server:** roughly 1,000 to 10,000 simple requests per second. **One relational database node:** thousands of writes and tens of thousands of simple indexed reads. **One Redis node:** about 100,000 operations per second.
 4. **Powers of two:** `2^10` is about a thousand, `2^20` a million, `2^30` a billion, `2^40` a trillion.
+
+> **Diagram:** `latency-numbers-log-scale` — Numbers worth remembering on one log scale: memory to an ocean crossing is a million times. Memory read `100 ns` → SSD random read `100 µs` → same-zone round trip `0.5 ms` → zone to zone `1-2 ms` → across a continent `40-70 ms` → across an ocean `70-150 ms`.
 
 ```text
 Example 1: The chain for a chat app
@@ -954,17 +954,23 @@ console.log("the box wins above", (boxDays / transferDays(1, 1)).toFixed(0), "TB
 
 **Latency** is how long one request takes. **Throughput** is how many finish per second. **Availability** is the fraction of requests (or time) that succeed. They are linked: push throughput towards the limit and latency climbs steeply, and requests slower than the client's timeout count as failures.
 
+> **Diagram:** `utilisation-wait-curve` — Near full utilisation the queue explodes: 50% busy takes 2x, 95% takes 20x. With `10 ms` of work per request in a simple queue model: 50% busy → `20 ms` → 80% → `50 ms` → 90% → `100 ms` → 95% → `200 ms`.
+
 1. **Use percentiles, not averages.** p99 = 900 ms means one request in a hundred takes longer than that. An average of 60 ms can hide it completely.
 2. **Tail latency grows with fan-out.** A page that calls 100 backends in parallel is as slow as the slowest one, so a 1-in-100 slow response hits most pages.
 3. **Little's Law links the three:** `requests in flight = throughput x latency`. If latency doubles, you need twice the threads and connections to keep the same rate.
 4. **Serial dependencies multiply.** Three services at 99.9% in a chain give 99.7%.
 5. **Redundant copies multiply their failure rates.** Two independent copies at 99% give `1 - 0.01 x 0.01 = 99.99%`. The word *independent* carries all the weight.
 
+> **Diagram:** `average-hides-tail` — The average says 60 ms, yet one request in 100 waits 900 ms or more. 100 requests sorted: 94 take `20 ms`, 4 take `300 ms`, 2 take `900 ms` and `2,020 ms` → p50 `20 ms` → average `60 ms` (no request took this) → p95 `300 ms` → p99 `900 ms`.
+
 #### Downtime per 30 Days
 
 - **99%:** 7.2 hours. **99.9%:** 43 minutes. **99.95%:** 22 minutes.
 - **99.99%:** 4.3 minutes, too short for a human to be paged and respond, so recovery must be automatic.
 - **99.999%:** 26 seconds, which leaves no room for a slow deploy.
+
+> **Diagram:** `serial-vs-parallel-availability` — Chains multiply availability down, independent copies multiply it up. Chain: `99.9%` → `99.9%` → `99.9%` → `0.999 x 0.999 x 0.999` → `99.7%` (about 130 min per 30 days). Two copies: `99%` or `99%` → `1 - 0.01 x 0.01` → `99.99%` (about 4 min per 30 days).
 
 ```text
 Example 1: Little's Law
@@ -1253,11 +1259,15 @@ The seven parts that appear in almost every design: the request path, stateless 
 
 Every request crosses the same few stops: **DNS** turns the name into an address, a **CDN** answers from a nearby edge if it can, a **load balancer** picks a healthy server, and the **service** does the work. Each stop exists to keep load or distance away from the next one.
 
+> **Diagram:** `request-stops-at-earliest` — Two requests, same path: the logo stops at the edge, the cart goes all the way. `GET /logo.png` → CDN edge HIT, done in ~10 ms (balancer, service and database never reached). `GET /api/cart` → CDN edge MISS → L7 balancer routes `/api/*` (~1 ms) → cart service (~40 ms with the database) → database. Before both: DNS turns `shop.example` into the nearest edge.
+
 1. **Work should stop as early as possible.** A CDN hit costs you nothing further down. Order the path so the cheapest stop that can answer does.
 2. **DNS is a slow switch.** Answers are cached for their time to live (TTL), and some clients ignore it. Use DNS to choose a region, not to dodge a dead server.
 3. **A load balancer spreads traffic and hides failure.** It health-checks servers and stops sending to those that fail. It must be redundant itself, or it is your single point of failure.
 4. **Layer 4 or layer 7.** An L4 balancer forwards connections without reading them: fast, works with any protocol. An L7 balancer reads HTTP, so it can route by path, retry, and end TLS.
 5. **Distance is physics.** An intercontinental round trip costs 70 to 250 ms however fast your code is. Only moving the answer closer fixes it.
+
+> **Diagram:** `l4-vs-l7-balancer` — L4 forwards connections blind, L7 reads the request and routes by path. Layer 4: `TCP to :443` (content not read) → L4 → Server 1 or Server 2, either one. Layer 7: `GET /api/cart` (path is read) → L7 → `/api/*` goes to Cart, `/img/*` would go to Images.
 
 #### Picking a Balancing Algorithm
 
@@ -1293,6 +1303,8 @@ These four words describe jobs. One product often does several of them.
 3. **Service discovery:** servers come and go, so addresses cannot be written into configuration. Each instance registers itself in a registry and is removed when its heartbeat stops. Kubernetes does this for you: a stable service name always leads to the healthy pods.
 4. **Service mesh:** a small proxy next to every service handles timeouts, retries, mutual TLS and metrics for calls *between* services. It pays off with many services in several languages, and not before.
 5. **Keep business rules out of all four.** A gateway that knows about discounts becomes a second monolith that every team must wait for.
+
+> **Diagram:** `service-discovery-registry` — Client-side discovery: ask the registry, then call a live instance directly. Each Payments instance registers and sends heartbeats → Orders asks the registry "where is Payments?" → `[10.0.1.4, 10.0.2.9]` (`10.0.3.7` has no heartbeat and was removed) → Orders calls `10.0.2.9` directly.
 
 ```text
 Example 2: Who finds the server?

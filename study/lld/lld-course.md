@@ -110,14 +110,7 @@ Why software rots, how to decompose a system by hidden design decisions rather t
 1. **Temporal decomposition** splits code by *when* steps run: `OrderReader`, `OrderValidator`, `OrderPricer`, `OrderWriter`. If the order representation changes (for instance, adding tax-exempt line items), all four classes change together.
 2. **Information-hiding decomposition** splits code by *secret knowledge*: `Order` hides line-item storage and invariants; `TaxPolicy` hides regional tax rules; `OrderRepository` hides persistence encoding. Changing tax rules touches only `TaxPolicy`.
 
-```text
-Temporal Decomposition (Change Amplification)
-  [JSON Schema Change] ──► touches OrderReader + OrderValidator + OrderPricer + OrderWriter
-
-Information-Hiding Decomposition (Localized Change)
-  [JSON Schema Change] ──► touches OrderSerializer ONLY
-  [Tax Rule Change]    ──► touches TaxPolicy ONLY
-```
+> **Diagram:** `schema-change-one-module` — One JSON key renamed: 4 modules edited vs 1. Split by time steps: the change `line_items` → `lines` hits `OrderReader`, `OrderValidator`, `OrderPricer` and `OrderWriter` (4 edits). Split by secret: the same change hits `OrderSerializer` only; `Order` and `TaxPolicy` stay untouched (1 edit).
 
 > **Analogy** 🎬
 >
@@ -507,17 +500,7 @@ The single highest-leverage habit in Low Level Design — both in production RFC
 4. **Scale & Contention Hotspots**: Where do multiple callers contend on the same resource (one parking spot, one seat, one account)?
 5. **Explicit Non-Goals**: What is intentionally mocked, abstracted behind a port, or deferred to v2?
 
-```text
-Prompt: "Design an Online Auction System"
-  ├── Actors:      Seller, Bidder, Clock/Scheduler
-  ├── Core Verbs:  createAuction, placeBid, closeAuction, getHighestBid
-  ├── Invariants:
-  │     1. Bid amount > current highest bid (which begins at the start price)
-  │     2. Seller cannot bid on their own auction
-  │     3. No bids accepted once now >= endTime or status != OPEN
-  ├── Contention:  Concurrent bids on the same auction in the final second
-  └── Out of Scope: Payment settlement (behind PaymentGateway port), UI rendering
-```
+> **Diagram:** `auction-prompt-to-spec` — One vague prompt becomes five short lists. "Design an auction" → Actors (Seller, Bidder, Clock) → Core verbs (createAuction, placeBid, closeAuction, getHighestBid) → Invariants (bid > highest, seller cannot bid, no bids once now >= endTime) → Contention (two bids on one auction in the final second) → Out of scope (payment behind a port, UI).
 
 > **Analogy** 🎬
 >
@@ -847,15 +830,7 @@ A common mistake among engineers learning LLD is **classitis** — slicing a sim
 
 #### Visualizing Deep vs Shallow Modules
 
-```text
-  Deep Module (Low Cognitive Load)          Shallow Module / "Classitis"
-  ┌──────────┐  ◄─ small, clean API         ┌──────────────────────────────┐ ◄─ wide API
-  │          │                              │  tiny wrapper / pass-through │
-  │  rich    │                              └──────────────────────────────┘
-  │  hidden  │                              Needs 6 shallow classes stacked together
-  │  logic   │                              to do what 1 deep module hides cleanly.
-  └──────────┘
-```
+> **Diagram:** `deep-vs-shallow-module` — Deep module: four calls on top, all the hard work hidden below. Deep (Unix file I/O): interface `open`, `read`, `write`, `close` → hides disk blocks, page cache, permissions, journaling. Shallow: `Controller.cancel(id, ctx)` → `Service.cancel(id, ctx)` → `Manager.cancel(id, ctx)` → `Repo.cancel(id, ctx)`, the same signature 4 times with nothing hidden.
 
 > **Analogy** 🎬
 >
@@ -1177,14 +1152,7 @@ Beginners often understand OOP syntax (`class`, `extends`, `private`) yet still 
 
 #### Quick GRASP Decision Map
 
-```text
-Need to place a new method or responsibility?
-  1. Does a domain class already hold the data?       ──► Information Expert (put it there)
-  2. Does class B own/contain lifecycle of A?         ──► Creator (B creates A)
-  3. Does behavior vary by type or business policy?   ──► Polymorphism / Protected Variations
-  4. Would adding it pollute domain with I/O or glue? ──► Pure Fabrication (Repository / Service)
-  5. Are two classes too tightly coupled directly?    ──► Indirection (Mediator / Adapter / EventBus)
-```
+> **Diagram:** `grasp-decision-ladder` — Where does this method go? Ask five questions in order. A domain class already holds the data? → Information Expert (`Order.total()`). Else: class B contains or owns A? → Creator (`Order.add_item()` creates `LineItem`). Else: behaviour varies by type or policy? → Polymorphism (`TaxPolicy` interface). Else: would it add SQL or email to the domain? → Pure Fabrication (`OrderRepository`, `EmailNotifier`). Else: two classes too tightly coupled? → Indirection (Mediator, Adapter, EventBus).
 
 > **Analogy** 🎬
 >
@@ -1667,25 +1635,11 @@ UML is often taught as tedious textbook notation with 14 diagram types. In moder
 
 #### The Three Essential LLD Sketches Side by Side
 
-```text
-1. Class Diagram (Ownership & Contracts)
-   ParkingLot *── ParkingFloor *── ParkingSpot
-   ParkingLot ──> SpotAllocationStrategy <|- - NearestSpotStrategy
+> **Diagram:** `parking-lot-class-view` — Class view: who owns what, and who depends on the interface. `ParkingLot` owns 1..* `ParkingFloor` → each floor owns 1..* `ParkingSpot` (composition: the part dies with its owner); `ParkingLot` uses `SpotAllocationStrategy` «interface» ← `NearestSpotStrategy` implements it.
 
-2. Sequence Diagram (Time & Contention)
-   Buyer1        BookingService       SeatLockStore       PaymentGateway
-     |-- hold(S1) ------>|                 |                    |
-     |                   |-- tryLock(S1) ->| (OK, TTL=5m)       |
-     |-- confirm() ----->|------------------------------------->| (charge)
-     |<-- Ticket --------|<-------------------------------------|
+> **Diagram:** `seat-hold-sequence` — Sequence view: the seat is locked before the card is charged. Buyer → BookingService: `hold(S1)` → BookingService → SeatLockStore: `tryLock(S1)` (OK, TTL = 5 min) → Buyer → BookingService: `confirm()` → BookingService → PaymentGateway: charge card → Ticket back to the Buyer.
 
-3. State Diagram (Legal Transitions)
-   [AVAILABLE] --hold()--> [LOCKED] --pay()--> [BOOKED]
-                              |
-                         timeout/release
-                              v
-                          [AVAILABLE]
-```
+> **Diagram:** `seat-state-machine` — State view: a seat can only move along the drawn arrows. `AVAILABLE` → `hold()` → `LOCKED` → `pay()` → `BOOKED` → `cancel()` → `CANCELLED`; `LOCKED` → timeout / release → `AVAILABLE`; `pay()` without `hold()` has no arrow, so it is rejected.
 
 > **Analogy** 🎬
 >
@@ -2005,17 +1959,7 @@ Most real-world LLD failures happen not because someone picked the wrong design 
 
 #### Rich Aggregate vs Anemic Domain Model
 
-```text
-Anemic Model (Broken Invariants)
-  OrderService  ──► order.items.append(x)      (forgot to check status == DRAFT!)
-  RefundService ──► order.status = "REFUNDED"  (forgot to verify order was PAID!)
-
-Rich Aggregate Root (Protected Invariants)
-  Callers ──► Order (Aggregate Root)
-                ├── add_item(sku, money, qty)  ── enforces status == DRAFT & qty > 0
-                ├── mark_paid(receipt)         ── enforces total == receipt.amount
-                └── refund()                   ── enforces status == PAID
-```
+> **Diagram:** `aggregate-root-one-door` — Rich aggregate: every change goes through the root's checks. Anemic: `OrderService` runs `order.items.append(x)` (no `status == DRAFT` check) and `RefundService` sets `order.status = "REFUNDED"` (no check that it was `PAID`) on public fields. Rich: Callers → `Order` (root) → `add_item(sku, money, qty)` checks `status == DRAFT` and `qty > 0`; `mark_paid(receipt)` checks `total == receipt.amount`; `refund()` checks `status == PAID`.
 
 > **Analogy** 🎬
 >
@@ -2436,11 +2380,15 @@ Tagged State Types (4 constructors; 100% legal!)
           | Refunded(amount, receipt_id, refund_id)
 ```
 
+> **Diagram:** `payment-flags-vs-tagged-types` — Tagged types: a failed payment has no slot for a receipt. One record with four loose fields allows `status = FAILED`, `paid_at = 10:02`, `failure_reason = null`, `refund_id = null`. Four types hold only valid fields: `PendingPayment(amount)`, `CapturedPayment(amount, paid_at, receipt_id)`, `FailedPayment(amount, reason)`, `RefundedPayment(amount, receipt_id, refund_id)`.
+
 > **Analogy** 🎬
 >
 > **Picture it — airport security vs checking passports at every boarding gate seat**
 >
 > Parsing at the boundary is airport security: once you pass the checkpoint, you receive a stamped boarding pass (a refined type). Gate agents and flight attendants don't x-ray your luggage again at every row — possessing the boarding pass *is* the proof.
+
+> **Diagram:** `parse-at-the-boundary` — Parse once at the edge: the core only ever sees `EmailAddress`. `" Alice@Example.COM "` → `EmailAddress.parse()` (strip + lower, needs `@`, needs `.` after `@`) → `EmailAddress("alice@example.com")` → `send_receipt()` with no re-check. `"bob"` → `EmailAddress.parse()` → `ValueError: Invalid email: 'bob'` → `send_receipt()` is never called.
 
 > **Interactive animation:** `lld-parse-dont-validate`
 

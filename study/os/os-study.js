@@ -679,9 +679,10 @@ const simulateSchedule = (mode) => {
         } else if (mode === "rr") {
             why = `<code>${queue[0].id}</code> is at the head of the queue and gets one quantum`;
         }
+        const ready = queue.map((j) => j.id);
         const job = queue.splice(idx, 1)[0];
         const run = mode === "rr" ? Math.min(2, job.left) : job.left;
-        slices.push({ id: job.id, from: t, to: t + run, why, left: job.left - run });
+        slices.push({ id: job.id, from: t, to: t + run, why, left: job.left - run, ready });
         job.left -= run;
         t += run;
         admit();
@@ -708,44 +709,107 @@ VIZ["scheduling"] = {
             for (let i = s.from; i < s.to; i++) arr[i] = s.id;
         });
         const frames = [];
-        const jobLine = SCHED_JOBS.map((j) => `${j.id}: arrives ${j.at}, needs ${j.bt}${mode === "priority" ? `, prio ${j.pr}` : ""}`).join("   ·   ");
+        const prio = mode === "priority";
+        const head = ["job", "at", "need"].concat(prio ? ["prio"] : [], ["end", "wait", "turn"]);
+        const endCol = head.length - 3;
+        const stack = (...parts) => `<div style="display:flex;flex-direction:column;gap:18px;min-width:min-content">${parts.join("")}</div>`;
 
-        frames.push({
-            stage: cellsHTML(arr.map(() => "?"), Object.fromEntries(arr.map((_, i) => [i, "is-ghost"]))),
-            note: `Four jobs, one CPU, ${total} time units of work. <code>${esc(jobLine)}</code>. The cells below are <em>time</em>, not jobs — index <code>3</code> means "the fourth millisecond".`,
-        });
-
-        slices.forEach((slice, n) => {
+        /* Job table. t = time reached, show = 0 nothing, 1 the wait column, 2 wait and turnaround, hot = id of the job on the CPU */
+        const table = (t, show, hot) => {
+            const rows = [head].concat(
+                jobs.map((j) =>
+                    [j.id, j.at, j.bt].concat(prio ? [j.pr] : [], [j.done <= t ? j.done : "", show >= 1 ? j.done - j.at - j.bt : "", show >= 2 ? j.done - j.at : ""])
+                )
+            );
             const marks = {};
-            const tags = {};
-            const view = arr.map((v, i) => (i < slice.to ? v : "?"));
-            arr.forEach((_, i) => {
-                if (i >= slice.to) marks[i] = "is-ghost";
-                else if (i >= slice.from) marks[i] = "is-active";
-                else marks[i] = "is-done";
+            head.forEach((_, c) => (marks[`0,${c}`] = "is-head"));
+            jobs.forEach((j, r) => {
+                marks[`${r + 1},0`] = j.id === hot ? "is-act" : j.done <= t ? "is-done" : "is-head";
+                if (show) marks[`${r + 1},${endCol + show}`] = "is-cmp";
             });
-            tags[slice.from] = `t=${slice.from}`;
-            const rest = slice.left > 0 ? ` It still has <code>${slice.left}</code> unit${slice.left === 1 ? "" : "s"} left, so it goes to the back of the queue.` : " It finishes here.";
-            frames.push({
-                stage: cellsHTML(view, marks, tags),
-                note: `Decision ${n + 1}: ${slice.why}. It holds the CPU from <code>${slice.from}</code> to <code>${slice.to}</code>.${slice.id === "--" ? "" : rest}`,
-            });
-        });
+            return gridHTML(rows, marks);
+        };
+        /* Time line. Cells before `from` are done, from..upto are running now, the rest are still unknown */
+        const timeline = (from, upto) => {
+            const marks = {};
+            arr.forEach((_, i) => (marks[i] = i >= upto ? "is-ghost" : i >= from ? "is-active" : "is-done"));
+            return cellsHTML(arr.map((v, i) => (i < upto ? v : "?")), marks, upto > from ? { [from]: `t=${from}` } : {});
+        };
 
-        const wait = jobs.map((j) => j.done - j.at - j.bt);
-        const avgWait = (wait.reduce((a, b) => a + b, 0) / jobs.length).toFixed(2);
-        const avgTurn = (jobs.reduce((a, j) => a + (j.done - j.at), 0) / jobs.length).toFixed(2);
-        const detail = jobs.map((j, i) => `${j.id} waited ${wait[i]}`).join(", ");
-        const verdict = {
-            fcfs: "Simple and starvation-free, but one long job at the front delays everybody — the <em>convoy effect</em>.",
-            sjf: "Provably the best average waiting time of any non-preemptive scheduler, and completely unusable in practice: it needs to know burst lengths in advance, and long jobs can starve forever.",
-            rr: "Nobody waits more than <code>(n-1) × q</code> before their first slice, which is what makes a machine feel responsive. The price is more context switches and a worse average turnaround.",
-            priority: "Responsive for what you care about, but a steady stream of high-priority work starves the low-priority jobs. Real systems fix this with <em>ageing</em>: raise a job's priority the longer it waits.",
+        const rule = {
+            fcfs: "run the jobs in arrival order, each one to completion",
+            sjf: "among the jobs that have arrived, run the one with the shortest burst, to completion",
+            rr: "run the job at the head of the queue for at most <code>2</code> units, then send it to the back",
+            priority: "among the jobs that have arrived, run the one with the best (lowest) priority number, to completion",
         }[mode];
 
         frames.push({
-            stage: cellsHTML(arr, Object.fromEntries(arr.map((_, i) => [i, "is-done"]))),
-            note: `Done. ${detail}. Average waiting time <code>${avgWait}</code>, average turnaround <code>${avgTurn}</code>. ${verdict}`,
+            stage: stack(table(-1, 0), timeline(0, 0)),
+            note: `Four jobs, one CPU, <code>${total}</code> time units of work. The table says when each job arrives (<code>at</code>) and how long it needs${prio ? ", plus its priority" : ""}. The row of cells is <em>time</em>, not jobs: cell <code>3</code> is the fourth time unit. The rule here: ${rule}.`,
+        });
+
+        slices.forEach((slice, n) => {
+            const rest = slice.left > 0 ? ` It still has <code>${slice.left}</code> unit${slice.left === 1 ? "" : "s"} left, so it goes to the back of the queue.` : " It finishes here.";
+            const late = n === 0 ? " <code>P2</code>, <code>P3</code> and <code>P4</code> have not arrived yet, so there is nothing to choose between." : "";
+            frames.push({
+                stage: stack(table(slice.to, 0, slice.id), timeline(slice.from, slice.to)),
+                note: `At <code>t=${slice.from}</code> the ready queue holds <code>${slice.ready.join(", ")}</code>.${late} Decision ${n + 1}: ${slice.why}. It holds the CPU from <code>${slice.from}</code> to <code>${slice.to}</code>.${rest}`,
+            });
+        });
+
+        const stats = (m) => {
+            const run = m === mode ? { jobs, slices } : simulateSchedule(m);
+            const first = run.jobs.map((j) => run.slices.find((s) => s.id === j.id).from - j.at);
+            const avg = (list) => (list.reduce((a, b) => a + b, 0) / list.length).toFixed(2);
+            return {
+                wait: avg(run.jobs.map((j) => j.done - j.at - j.bt)),
+                turn: avg(run.jobs.map((j) => j.done - j.at)),
+                first: avg(first),
+                lastStart: Math.max(...run.jobs.map((j) => run.slices.find((s) => s.id === j.id).from)),
+            };
+        };
+        const all = { fcfs: stats("fcfs"), sjf: stats("sjf"), rr: stats("rr"), priority: stats("priority") };
+        const mine = all[mode];
+
+        frames.push({
+            stage: stack(table(total, 1), timeline(total, total)),
+            note: `All four jobs are done. <strong>Waiting time</strong> is the time a job sat ready but not running: <code>end − at − need</code>. ${jobs
+                .map((j) => `${j.id}: <code>${j.done} − ${j.at} − ${j.bt} = ${j.done - j.at - j.bt}</code>`)
+                .join(", ")}. Average <code>${mine.wait}</code>.`,
+        });
+        frames.push({
+            stage: stack(table(total, 2), timeline(total, total)),
+            note: `<strong>Turnaround</strong> is what the user feels, from arrival to finish: <code>end − at</code>. ${jobs
+                .map((j) => `${j.id}: <code>${j.done} − ${j.at} = ${j.done - j.at}</code>`)
+                .join(", ")}. Average <code>${mine.turn}</code>.`,
+        });
+
+        const names = [["fcfs", "FCFS"], ["sjf", "SJF"], ["rr", "RR"], ["priority", "Prio"]];
+        const cmpMarks = { "0,0": "is-head", "0,1": "is-head", "0,2": "is-head" };
+        names.forEach(([m], r) => {
+            cmpMarks[`${r + 1},0`] = "is-head";
+            if (m === mode) cmpMarks[`${r + 1},0`] = cmpMarks[`${r + 1},1`] = cmpMarks[`${r + 1},2`] = "is-act";
+        });
+        const contrast = {
+            fcfs: `FCFS lands in the middle only because the first job is short. If <code>P1</code> needed <code>40</code> units instead of <code>4</code>, the other three would each wait <code>36</code> longer.`,
+            sjf: `SJF has the lowest average wait, because the 2-unit <code>P4</code> jumps ahead of <code>P2</code> and <code>P3</code>.`,
+            rr: `Round robin has the worst averages, because every job is paused and finishes late. What it buys: every job has started by <code>t=${mine.lastStart}</code> (under FCFS the last one starts at <code>t=${all.fcfs.lastStart}</code>), and the average wait for a <em>first</em> turn is <code>${mine.first}</code> instead of <code>${all.fcfs.first}</code>.`,
+            priority: `Priority looks close to FCFS on average, but look at who paid: <code>P3</code> (priority <code>3</code>) waited <code>7</code>, the longest of all.`,
+        }[mode];
+        frames.push({
+            stage: gridHTML([["", "wait", "turn"]].concat(names.map(([m, label]) => [label, all[m].wait, all[m].turn])), cmpMarks),
+            note: `Now the contrast: the same four jobs under each picker. Average wait is <code>${all.fcfs.wait}</code> for FCFS, <code>${all.sjf.wait}</code> for SJF, <code>${all.rr.wait}</code> for round robin and <code>${all.priority.wait}</code> for priority. ${contrast}`,
+        });
+
+        const verdict = {
+            fcfs: "FCFS is simple and starvation-free, but one long job at the front delays everybody behind it: the <em>convoy effect</em>.",
+            sjf: "SJF gives the best average waiting time of any non-preemptive scheduler, but it needs to know burst lengths in advance, and a steady stream of short jobs can starve a long one forever.",
+            rr: "With round robin nobody waits more than <code>(n-1) × q</code> before their next slice, which is what makes a machine feel responsive. The price is more context switches and a worse average turnaround.",
+            priority: "Priority scheduling is responsive for the work you care about, but a steady stream of high-priority work starves the low-priority jobs. Real systems fix this with <em>ageing</em>: raise a job's priority the longer it waits.",
+        }[mode];
+        frames.push({
+            stage: stack(table(total, 2), timeline(total, total)),
+            note: `<b>Conclusion.</b> ${verdict}`,
         });
         return frames;
     },

@@ -94,6 +94,8 @@ What design patterns actually are, why coupling is the bill every change pays, a
 
 A **design pattern** is a named description of a solution to a design problem that keeps coming back, written so you can apply it in many different contexts. It isn't code you can download. A library is code you call, and a framework is code that calls you, but a pattern is an *idea* that you implement again each time, adapted to the language and the problem in front of you. Two implementations of Observer can share no lines of code and still be the same pattern, because they solve the same problem in the same way: one object announces changes to others without knowing who they are.
 
+> **Diagram:** `pattern-vs-library-framework` — A pattern is an idea you write again, not code you import. Library: your code → calls `requests.get()`. Framework: FastAPI → calls your handler. Pattern: the idea "Observer" → written once in Python and once in TypeScript, with zero shared lines.
+
 The idea came from architecture, not software. In *A Pattern Language* (1977), the architect Christopher Alexander described 253 patterns for towns and buildings, and wrote that each one *"describes a problem which occurs over and over again in our environment, and then describes the core of the solution to that problem, in such a way that you can use this solution a million times over, without ever doing it the same way twice."* In 1994, Erich Gamma, Richard Helm, Ralph Johnson and John Vlissides, soon nicknamed the **Gang of Four** (GoF), published *Design Patterns: Elements of Reusable Object-Oriented Software*. It catalogued 23 patterns from real object-oriented systems, gave each one a name, and organised them by purpose.
 
 > **Analogy** 📐
@@ -127,6 +129,8 @@ The book sorts the patterns two ways. **Purpose** asks what the pattern is *for*
 | Creational | Factory Method | Abstract Factory, Builder, Prototype, Singleton |
 | Structural | Adapter (class form) | Adapter (object form), Bridge, Composite, Decorator, Facade, Flyweight, Proxy |
 | Behavioural | Interpreter, Template Method | Chain of Responsibility, Command, Iterator, Mediator, Memento, Observer, State, Strategy, Visitor |
+
+> **Diagram:** `gof-catalog-by-purpose` — The GoF catalog: 23 patterns, only 4 rely on inheritance. Creational 5 (Factory Method is class-scoped) → Structural 7 (Adapter's class form) → Behavioural 11 (Interpreter, Template Method) → every other pattern is object-scoped.
 
 <a id="1-2-pattern-vs-other-things"></a>
 
@@ -242,6 +246,8 @@ Ask which **change** is painful today. "More patterns" isn't a goal; cheaper cha
 >
 > Your laptop doesn't care which power station made the electricity. It depends on the shape of the socket, which is a standard interface. The power company can replace a coal plant with a wind farm and nobody rewires their house. Wiring the laptop straight into the generator would work fine, right up until the first time anything changed.
 
+> **Diagram:** `change-firewall` — An interface is a firewall for change: moving from Stripe to Adyen. Wired to the vendor: `OrderService`, `RefundService`, `InvoiceJob`, `Renewals` → `StripeClient` becomes `AdyenClient` → 4 files edited. Behind an interface: the same 4 callers → `PaymentGateway.charge()` ← `AdyenGateway` → 1 new file and 1 line in `main()`.
+
 > **Interactive animation:** `change-ripple` — rendered by the page script in the HTML version.
 
 <a id="2-1-kinds-of-coupling"></a>
@@ -259,6 +265,8 @@ Not all coupling is equal. The classic list orders it by how much one module kno
 | Data | passing plain values through parameters | minimal: this is the goal | — |
 | Message | sending messages or events to an interface | the lowest coupling: no shared types beyond the message | Observer, Command, queues |
 
+> **Diagram:** `coupling-ladder` — Six kinds of coupling: the less a caller knows, the safer the change. Worst to best: `cart._items.append(x)` (content) → `CONFIG["tax"] = 0.2` (common) → `save(order, fast=True)` (control) → `ship_cost(order)` (stamp) → `ship_cost(weight, zip)` (data) → `emit("order.paid")` (message).
+
 A finer-grained vocabulary is **connascence**, from Meilir Page-Jones. Two pieces of code are *connascent* if changing one requires changing the other. The weak forms are static and easy to spot: agreeing on a *name*, a *type*, or the *meaning* of a value (is `status = 3` "shipped"?), or the *position* of arguments. The strong forms are dynamic and only show up at runtime: the *order* in which calls must happen, their *timing*, and *identity* (two parts of the code must hold the very same object). The rule of thumb is to turn strong connascence into weaker forms, and to keep any strong connascence inside a single module. Patterns do exactly that. A Builder turns positional arguments into names. A State class turns "call these in the right order" into "only legal calls exist".
 
 <a id="2-2-kinds-of-cohesion"></a>
@@ -266,6 +274,8 @@ A finer-grained vocabulary is **connascence**, from Meilir Page-Jones. Two piece
 ### Cohesion
 
 The worst kind of cohesion is *coincidental*: a `utils.py` whose functions share nothing but a file. Next comes *logical* cohesion, where things are grouped because they're the same kind of thing, such as "all the validators". Then *temporal* cohesion, where things happen at the same time, like everything in `on_startup()`. The best kind is **functional** cohesion: every part of the module contributes to one well-defined job. A practical test is to describe the module in one sentence without using "and". "Calculates shipping cost" passes. "Validates the order and sends the email and updates stock" doesn't.
+
+> **Diagram:** `cohesion-one-job` — High cohesion: each change request lands in one small module. Low cohesion: new tax rule, new email text and new warehouse → all edit `OrderManager`. High cohesion: new tax rule → `OrderValidator`, new email text → `ReceiptMailer`, new warehouse → `StockUpdater`.
 
 - **Strength — change stays local.** Low coupling and high cohesion together put a limit on how far one change can spread. That limit is what makes a large codebase possible to work in.
 - **Strength — modules can be understood alone.** You can read a cohesive module with explicit dependencies without opening five other files.
@@ -460,6 +470,8 @@ Inheritance does two jobs at once, and most of its problems come from mixing the
 >
 > A carved statue of a knight on a horse is one solid piece. If you want the knight on foot, you carve a new statue. A LEGO knight and a LEGO horse clip together, so you can swap the horse for a dragon without touching the knight. Inheritance carves the combination into the type. Composition clips the parts together when the object is built.
 
+> **Diagram:** `inheritance-multiplies-bars` — Two axes of change: inheritance multiplies classes, composition adds them. 2 x 2 → 4 vs 4 · 3 x 3 → 9 vs 6 · 4 x 4 → 16 vs 8 · 5 x 5 → 25 vs 10.
+
 > **Interactive animation:** `class-explosion` (variant `inheritance`) — rendered by the page script in the HTML version.
 
 <a id="3-1-fragile-base-class"></a>
@@ -467,6 +479,8 @@ Inheritance does two jobs at once, and most of its problems come from mixing the
 ### The fragile base class problem
 
 Joshua Bloch made the classic example famous in *Effective Java*: a set that counts how many items were ever added. Override both `add` and `add_all` to count, and the count comes out double. The parent's `add_all` happens to call `add` internally, so each item is counted twice. The subclass is correct only for one particular version of the parent's private implementation. If the parent's author later changes `add_all` to append directly, which is a harmless optimisation from the parent's point of view, the subclass breaks the other way. A base class is **fragile** when you can't safely change its implementation without reading every subclass.
+
+> **Diagram:** `fragile-base-double-count` — Fragile base class: `add_all` of 3 items counts 6 by inheriting, 3 by wrapping. Inheritance: `added += 3` → `super().add_all(items)` → the parent calls `self.add(item)` 3 times → our `add()` runs again → `added = 6`. Composition: `added += 3` → `inner.add_all(items)` → the inner object's own `add()` → `added = 3`.
 
 **The fragile base class, and the composition fix**
 
@@ -874,6 +888,8 @@ The four object-creation tools you meet every week: Singleton, Dependency Inject
 
 The `functools.cache` row is worth a closer look. The Python documentation says the cache stays consistent under concurrent use, but *the wrapped function may be called more than once* if a second thread calls it before the first call has finished and been cached. For a function that opens a connection pool, "more than once" means two pools. When creation must happen exactly once, use an explicit lock.
 
+> **Diagram:** `double-checked-lock` — Double-checked locking: the second check stops Thread B building another `Settings`. Thread A: is None? yes → takes the lock → re-check: still None → creates `Settings #1` → releases the lock. Thread B: is None? yes → waits for the lock → gets the lock → re-check: set, so skip → both threads return `Settings #1`.
+
 **Singleton — thread-safe lazy creation, and the async version**
 
 ```python
@@ -947,6 +963,8 @@ export class Settings {
 > **Tip**
 >
 > **Migrating a codebase off `get_instance()` without a big-bang rewrite (three safe PRs):** **Step 1:** add an optional constructor parameter (`db: Database | None = None`) that defaults to `Database.get_instance()`. Production stays identical while tests can already pass a fake. **Step 2:** construct the single real `Database` once in your composition root (`main()` / `create_app()`) and pass it explicitly down the graph. **Step 3:** once no caller relies on the default, make the parameter required and delete `get_instance()`. There is still one instance — it is just passed explicitly instead of looked up globally.
+
+> **Diagram:** `module-loaded-twice` — One file, two module objects: each gets its own "single" instance. `app/config.py` → `python app/config.py` → module `__main__` → `values #1`. The same file → `import app.config` → module `app.config` → `load_settings()` runs again → `values #2`.
 
 <a id="4-2-structure-and-when-to-use-it"></a>
 
@@ -1107,6 +1125,8 @@ export const settings = { reads: 0 };
 
 There are three forms. **Constructor injection** passes collaborators as constructor parameters. It's the right default, because the object is complete and valid from the moment it exists, and its dependencies are listed in one obvious place. **Setter injection** assigns collaborators after construction. Use it only for optional collaborators, because the object is incomplete until someone remembers to call the setter. **Parameter injection** passes a collaborator to a single method call, such as `render(template, clock=clock)`. It fits when only one method needs the collaborator.
 
+> **Diagram:** `injection-forms-timeline` — Three ways to hand in a collaborator: when is the object ready? Constructor: `OrderService(db)` → ready from the moment it exists. Setter: `OrderService()` → incomplete while `db` is None → ready after `set_db(db)`. Parameter: holds no clock → `render(tpl, clock=clock)` → holds no clock.
+
 <a id="5-1-composition-root"></a>
 
 ### The composition root, and containers
@@ -1114,6 +1134,8 @@ There are three forms. **Constructor injection** passes collaborators as constru
 Every application with DI has a **composition root**: one place, as close to the program's entry point as possible, where the concrete objects are created and wired together. That's the only place that names concrete classes. In a small or medium application, writing the wiring by hand, known as *pure DI*, is perfectly good. It's ordinary code that the type checker can verify. A **DI container** automates the wiring. You register how to build each type and how long each instance should live, and the container resolves whole object graphs on demand. FastAPI's `Depends`, NestJS providers, InversifyJS and .NET's built-in container are all examples.
 
 Containers bring one idea that's genuinely new: **lifetimes**. A *singleton* is created once per application. A *scoped* instance is created once per scope, typically one HTTP request, which is the right lifetime for a database session or unit of work. A *transient* instance is created fresh every time it's requested. Lifetimes are where the classic container bug lives, as the interview question below shows.
+
+> **Diagram:** `di-lifetimes-nested` — Three lifetimes: one per app, one per request, one per `resolve()`. Container → one singleton `Database`. Request 1 scope → `UnitOfWork #1` → shared by transient `OrderService a` and `OrderService b`. Request 2 scope → `UnitOfWork #2` → used by `OrderService c`. Both units of work → the same `Database`.
 
 > **Analogy** 🔑
 >
@@ -1450,16 +1472,7 @@ Start by hand. A `main()` with twenty lines of constructor calls is easy to read
 
 It's the creational twin of Template Method (section 25). The base class's algorithm is a template, and one of its steps happens to be "create the thing". It's one of only four GoF patterns that work through inheritance rather than composition. In Python and TypeScript, the composition version, passing in a factory *function*, is often simpler. The inheritance version is right when you're already subclassing for other reasons, such as framework extension points.
 
-```text
-         «abstract» ReportJob                      «abstract» RowWriter
-  ┌──────────────────────────────────┐          ┌─────────────────────┐
-  │ + run(rows)    calls ↓           │ creates  │ + write(row)        │
-  │ # create_writer()   abstract     │ ───────▶ │ + getvalue()        │
-  └──────────────────────────────────┘          └─────────────────────┘
-          △                   △                       △            △
-  CsvReportJob        JsonLinesReportJob         CsvWriter   JsonLinesWriter
-  create_writer() → CsvWriter()   create_writer() → JsonLinesWriter()
-```
+> **Diagram:** `factory-method-report-job` — Factory Method: `run()` is written once, a subclass picks the writer. `ReportJob.run(rows)`: `writer = create_writer()` → `writer.write(row)` per row → `return writer.getvalue()`. Step 1 is overridden: `CsvReportJob` returns `CsvWriter()` → CSV bytes; `JsonLinesReportJob` returns `JsonLinesWriter()` → JSON Lines bytes.
 
 <a id="6-1-three-things-called-factory"></a>
 
@@ -1470,6 +1483,8 @@ It's the creational twin of Template Method (section 25). The base class's algor
 | Simple factory | a function or registry that returns the right object for an input | `make_sender("sms")` (e.g. a registry dict mapping names to constructors) |
 | Static factory method | a named alternative constructor on the class itself | `datetime.fromisoformat(s)`, `dict.fromkeys(k)`, `Array.from(it)`, `Promise.resolve(v)` |
 | GoF Factory Method | an overridable method that subclasses use to choose the product | `ReportJob.create_writer()` below |
+
+> **Diagram:** `three-kinds-of-factory` — Three things called "factory", only one is the GoF pattern. Simple factory: `make_sender("sms")` → registry lookup → `SmsSender()`. Static factory method: `Money.from_cents(1250)` and `Money.parse("12.50 GBP")` → one `Money` class. GoF Factory Method: `ReportJob.run()` → `create_writer()`, overridden by a subclass → `CsvWriter()`.
 
 Static factory methods are worth using everywhere. They have *names*, so `Money.from_cents(1250)` and `Money.parse("12.50 GBP")` can coexist, which two plain constructors can't. They can return a cached instance or a subclass, and they can validate before anything is built. But they aren't the GoF pattern, because nothing is overridden.
 
@@ -1904,14 +1919,7 @@ console.log(report.total()); // 12
 
 Builder is best known for its everyday job: building a complex object step by step and validating it once in `build()`. The original GoF intent is even broader: *separate the construction of a complex object from its representation, so that the same construction process can create different representations.* The book's example was a document converter. It reads a rich-text file once, and calls the same steps (`convert_paragraph`, `convert_font_change`) on whichever builder it's given: plain text, TeX, or a widget tree. The object that knows the *order of steps* is the **Director**. The objects that know how to *produce one representation* are the **Builders**. Change the builder and the same document comes out in a different format.
 
-```text
- ReportDirector  ── uses ─▶  «interface» ReportBuilder  ◁┄┄ MarkdownBuilder → str
-  build(data):                + title(t)                 ◁┄┄ HtmlBuilder     → str (escaped)
-    title → section            + section(h)
-    → table → note             + table(rows)
-                               + note(t)
-                               + result()
-```
+> **Diagram:** `builder-same-steps-two-outputs` — Builder: one director, the same four steps, two different documents. `ReportDirector` calls `title("Weekly sales")` → `section("By region")` → `table(sales)` → `note("2 regions reported")` → `builder.result()`. `MarkdownBuilder` turns them into `# Weekly sales` … a Markdown string; `HtmlBuilder` turns them into `<h1>Weekly sales</h1>` … an escaped HTML string.
 
 > **Analogy** 🥪
 >
@@ -2329,14 +2337,11 @@ Wrapping, simplifying and layering existing objects without rewriting them: Adap
 
 **Intent:** *convert the interface of a class into another interface clients expect. Adapter lets classes work together that couldn't otherwise because of incompatible interfaces.* There are three roles. The **Target** is the interface your code already uses. The **Adaptee** is the existing class with the wrong shape, often a vendor SDK or legacy module. The **Adapter** implements the Target by calling the Adaptee. Beyond wrapping a single class, this section covers the two structural forms, adapting a whole *style* of API, and the system-scale version.
 
+> **Diagram:** `adapter-translates-charge` — Adapter: `charge(4250, "USD")` becomes `make_payment(42.5, "usd")`, and back. Our side: `charge(4250, "USD")` → `LegacyPayAdapter`: `4250 / 100 = 42.5`, `"USD".lower() = "usd"` → their side: `make_payment(42.5, "usd")` → `{"status": "OK", "ref": "LP-4250"}` → adapter: status dict → `Charge`, `DECLINED` → raise `CardDeclined` → `Charge("LP-4250", 4250)`.
+
 An **object adapter** holds an instance of the adaptee and delegates to it. It works in every language, can adapt any subclass of the adaptee, and is the default choice. A **class adapter** *inherits* from the adaptee and implements the target itself. It saves one object and can override adaptee behaviour, but it is tied to one concrete adaptee class, and it also exposes every method it inherits, so callers can go round the adapter. In TypeScript that is `extends Adaptee implements Target`. At the scale of whole systems, Eric Evans's *Domain-Driven Design* describes an **anti-corruption layer**: a set of adapters and translators around a legacy system or a partner's API, so its model, names and quirks never leak into yours.
 
-```text
-  OrderService ──▶ «interface» PaymentGateway        (Target: our names, our units, our errors)
-                        △
-                        ┆ implements
-                 LegacyPayAdapter ── holds ──▶ LegacyPayClient   (Adaptee: dollars, status strings)
-```
+> **Diagram:** `object-vs-class-adapter` — Object adapter holds the adaptee; class adapter inherits it and leaks its methods. Object adapter: caller → `LegacyPayAdapter.charge()` → holds `LegacyPayClient`, whose `make_payment()` is not exposed. Class adapter: caller → `LegacyPayClassAdapter.charge()`, but the inherited `make_payment()` is also callable, so callers can go round the adapter.
 
 > **Analogy** 🧳
 >
@@ -2616,7 +2621,11 @@ It is too easy. A mock only repeats what you *believe* the vendor does. Test an 
 
 **Intent:** *provide a unified interface to a set of interfaces in a subsystem. Facade defines a higher-level interface that makes the subsystem easier to use.* A subsystem with many parts usually has one or two common paths through it, and every client re-implements them: the right calls, in the right order, with the right clean-up when something fails. A facade writes that path down once. The parts stay public, because a facade is a *convenience*, not a wall, but most callers never need to go beneath it.
 
+> **Diagram:** `facade-publish-video` — Facade: one `publish()` call runs five steps in the right order. controller → `VideoPublishing.publish()` → 1. `ObjectStore.put(original)` → 2. `Transcoder.to_renditions(raw)` → 3. `Thumbnailer.frame_at(raw, 3.0)` → 4. `Cdn.publish(keys)` → 5. `Notifier.followers(url)`, only after steps 1-4 succeed. If a step fails, the stored keys are deleted, newest first, and the error is raised again.
+
 The standard libraries are full of facades. Python's `subprocess.run()` is the documented recommended entry point, and `Popen` sits underneath it for the cases `run()` doesn't cover. `requests.get()` is a facade over connection pools, retries, encoding and redirects. In a layered application, the **application service** or use-case layer is a set of facades over the domain and infrastructure. Two comparisons sharpen the idea. A facade *invents* an interface, while an adapter *conforms to* an existing one. And a facade's subsystem doesn't know the facade exists, so communication is one-way. A **Mediator** (section 28) is different: its colleagues talk *to* the mediator and it talks back, so communication is two-way.
+
+> **Diagram:** `facade-adapter-mediator` — Facade, Adapter, Mediator: which way do the calls go? Facade: caller → Facade → parts A, B, C, one-way, a new simpler interface. Adapter: caller → Adapter (implements Target) → Adaptee, one-way, an interface that already exists. Mediator: colleagues A, B, C ↔ Mediator, two-way.
 
 > **Analogy** 🛎️
 >
@@ -3001,6 +3010,8 @@ Both apply the same idea at different sizes. A **service layer** is a set of fac
 
 You use a real decorator stack every time you open a text file in Python. `open("data.csv")` returns a `TextIOWrapper` (bytes to text), wrapped around a `BufferedReader` (buffering), wrapped around a `FileIO` (raw system calls). Each layer has the same file-like interface, and each adds one responsibility. `gzip.open` adds one more layer, decompression. Java's `java.io` streams were the GoF book's era example. TypeScript 5.0 also supports the standardised ECMAScript `@decorator` syntax for classes and methods. Like Python's `@`, it wraps *definitions* rather than *objects at runtime*.
 
+> **Diagram:** `io-decorator-stack` — `open("data.csv")` is already a decorator stack: three layers, one interface. `f.read()` → `TextIOWrapper` (adds bytes → text) → `BufferedReader` (adds buffering) → `FileIO` (the real work: raw system calls) → back out through the same layers → text as `str`.
+
 > **Analogy** 🎁
 >
 > **Picture it — gift wrap around a box**
@@ -3142,6 +3153,8 @@ sink.write(new TextEncoder().encode("id,total\n1,42.00\n2,13.50\n"));
 sink.close();
 console.log("csv sha256:", sink.sha256.digest("hex"));  // csv sha256: fb4e9b18d1f8abcfb6f5c1fd3be3dec4a199cc590cd430ff9041fd83b2338a12
 ```
+
+> **Diagram:** `decorator-order-checksum` — Same two decorators, different order, a different checksum. `ChecksumSink(GzipSink(FileSink))`: write 25 bytes of CSV → `ChecksumSink` hashes the 25 CSV bytes → `GzipSink` compresses → `FileSink` → `csv sha256: fb4e9b18...`. `GzipSink(ChecksumSink(FileSink))`: write → `GzipSink` compresses → `ChecksumSink` hashes the compressed bytes → `FileSink` → `file sha256: a57373c9...`.
 
 - **Strength — responsibilities combine freely.** Compression, checksums, encryption, metrics and rate limits are each one class, combined per use without a subclass per combination.
 - **Strength — single responsibility per layer.** Each decorator is small, does one thing, and can be tested by wrapping a fake.
