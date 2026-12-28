@@ -35,6 +35,12 @@ Fast-track Scaler DSA curriculum covering 56 topics across 5 units: time complex
 
 [Start learning →](dsa-108-course.html)
 
+### Data Structures Course
+
+Data structures only, collected from the My All and 108 courses: 17 topics and 213 questions — arrays, matrices, strings, linked lists, stacks, queues, hash maps, trees, heaps, tries, graphs, union-find and Fenwick trees, each with theory, implementation and questions, in JavaScript and Python.
+
+[Start learning →](data-structures-course.html)
+
 ### Recursion Course
 
 44 topics (139 questions, 188 animations) — covering call stacks, Leap of Faith, trees, backtracking, N-Queens, graph DFS, Master Theorem, memoization-to-DP, trampolines, and playbooks.

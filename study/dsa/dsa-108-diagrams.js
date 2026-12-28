@@ -2392,6 +2392,7 @@
     }
     document.querySelectorAll(".cs-diagram[data-cs-diagram]").forEach((el) => {
         const spec = DIAGRAMS[el.dataset.csDiagram];
+        if (!spec && el.childElementCount) return undefined; // drawn by another diagram file on the same page
         if (!spec) return console.error(`Unknown diagram: ${el.dataset.csDiagram}`);
         el.innerHTML = `<div class="cs-diagram-title">${esc(spec.title)}</div><div class="cs-diagram-stage">${spec.render()}</div>`;
     });

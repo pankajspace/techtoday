@@ -179,6 +179,10 @@ body.is-patterns .study>h1:first-child::before {
     content: "DSA 108 course";
 }
 
+body.is-structures .study>h1:first-child::before {
+    content: "Data structures course";
+}
+
 /* links from the problem index stop below the sticky header */
 body.is-patterns .worked {
     scroll-margin-top: 72px;
