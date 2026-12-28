@@ -6681,32 +6681,6 @@ console.log(maxSubarraySum([1, 2, 3, 4, 5], 3)); // 12
 <ol class="theory-ordered-list"><li><strong>How it works:</strong> XOR every element of the array into a single accumulator <code>ans = 0</code> (<code>ans ^= A[i]</code>). Because XOR is commutative and associative with <code>x ^ x = 0</code> and <code>x ^ 0 = x</code>, all duplicate pairs cancel out regardless of element order (works on both sorted and unsorted arrays).</li><li><strong>Time Complexity:</strong> <code>O(N)</code> — Single linear scan applying one constant-time XOR operation per element across all <code>N</code> items.</li><li><strong>Space Complexity:</strong> <code>O(1)</code> — Uses only one scalar accumulator variable <code>ans</code>.</li></ol>
                                 <div class="viz" data-viz="my-t16-q04"></div>
                             </div>
-                            <div class="worked">
-                                <b>Q5</b>
-                                <p class="worked-q">Check pair with given sum exists in a sorted array having distinct elements</p>
-<h4 id="16-multiple-approaches-1-using-brute-force-t-n-2-s-1" class="theory-subheading">1. Using Brute Force<a class="headerlink" href="#16-multiple-approaches-1-using-brute-force-t-n-2-s-1" title="Permanent link">#</a></h4>
-<ol class="theory-ordered-list"><li><strong>Time Complexity:</strong> <code>O(N^2)</code> — Two nested loops test up to <code>N(N - 1) / 2</code> pairs <code>(A[i], A[j])</code> with <code>j &gt; i</code>, ignoring the sorted order of the array.</li><li><strong>Space Complexity:</strong> <code>O(1)</code> — Uses only scalar loop indices <code>i</code> and <code>j</code>.</li></ol>
-<h4 id="16-multiple-approaches-2-using-binary-search-t-n-log-n-s-1" class="theory-subheading">2. Using Binary Search<a class="headerlink" href="#16-multiple-approaches-2-using-binary-search-t-n-log-n-s-1" title="Permanent link">#</a></h4>
-<ol class="theory-ordered-list"><li><strong>Time Complexity:</strong> <code>O(N log N)</code> — Fixes each element <code>A[i]</code> (<code>N</code> outer steps) and runs iterative binary search on the sorted suffix <code>A[i + 1 .. N - 1]</code> for the complement <code>target - A[i]</code> in <code>O(log N)</code> per element.</li><li><strong>Space Complexity:</strong> <code>O(1)</code> — Iterative binary search maintains only scalar bounds (<code>lo</code>, <code>hi</code>, <code>mid</code>).</li></ol>
-<h4 id="16-multiple-approaches-3-using-hash-set" class="theory-subheading">3. Using Hash Set<a class="headerlink" href="#16-multiple-approaches-3-using-hash-set" title="Permanent link">#</a></h4>
-<ol class="theory-ordered-list"><li><strong>Time Complexity:</strong> <code>O(N)</code> — Single pass checking whether <code>target - A[i]</code> is already in a <code>seen</code> hash set and inserting <code>A[i]</code> in <code>O(1)</code> average time per element.</li><li><strong>Space Complexity:</strong> <code>O(N)</code> — Stores up to <code>N</code> visited elements in the <code>seen</code> hash set without exploiting sorted order to save space.</li></ol>
-<h4 id="16-multiple-approaches-4-using-two-pointers-t-n-s-1" class="theory-subheading">4. Using Two Pointers<a class="headerlink" href="#16-multiple-approaches-4-using-two-pointers-t-n-s-1" title="Permanent link">#</a></h4>
-<ol class="theory-ordered-list"><li><strong>Time Complexity:</strong> <code>O(N)</code> — Places <code>left = 0</code> and <code>right = N - 1</code> at both ends of the sorted array, advancing <code>left++</code> if <code>A[left] + A[right] &lt; target</code> or moving <code>right--</code> if <code>A[left] + A[right] &gt; target</code>; each comparison eliminates one boundary candidate in at most <code>N - 1</code> steps.</li><li><strong>Space Complexity:</strong> <code>O(1)</code> — Uses only two index pointers (<code>left</code>, <code>right</code>), achieving optimal time and space simultaneously.</li></ol>
-<div class="viz" data-viz="my-t16-q05"></div>
-                            </div>
-                            <div class="worked">
-                                <b>Q6</b>
-                                <p class="worked-q">Check pair with given sum exists in a sorted array having distinct elements (No-Pair Worst Case)</p>
-<h4 id="16-multiple-approaches-1-using-brute-force-t-n-2-s-1" class="theory-subheading">1. Using Brute Force<a class="headerlink" href="#16-multiple-approaches-1-using-brute-force-t-n-2-s-1" title="Permanent link">#</a></h4>
-<ol class="theory-ordered-list"><li><strong>Time Complexity:</strong> <code>O(N^2)</code> — When no valid pair exists, early return never triggers and the nested loops must exhaustively inspect all <code>N(N - 1) / 2</code> pairs before returning <code>False</code>.</li><li><strong>Space Complexity:</strong> <code>O(1)</code> — Uses only scalar loop indices <code>i</code> and <code>j</code>.</li></ol>
-<h4 id="16-multiple-approaches-2-using-binary-search-t-n-log-n-s-1" class="theory-subheading">2. Using Binary Search<a class="headerlink" href="#16-multiple-approaches-2-using-binary-search-t-n-log-n-s-1" title="Permanent link">#</a></h4>
-<ol class="theory-ordered-list"><li><strong>Time Complexity:</strong> <code>O(N log N)</code> — Executes a full unsuccessful <code>O(log(N - 1 - i))</code> binary search for every index <code>i</code> from <code>0</code> to <code>N - 2</code>, totaling <code>Θ(N log N)</code> comparisons.</li><li><strong>Space Complexity:</strong> <code>O(1)</code> — Iterative binary search uses only scalar pointers (<code>lo</code>, <code>hi</code>, <code>mid</code>).</li></ol>
-<h4 id="16-multiple-approaches-3-using-hash-set" class="theory-subheading">3. Using Hash Set<a class="headerlink" href="#16-multiple-approaches-3-using-hash-set" title="Permanent link">#</a></h4>
-<ol class="theory-ordered-list"><li><strong>Time Complexity:</strong> <code>O(N)</code> — Performs <code>N</code> unsuccessful <code>O(1)</code> average-time complement lookups and <code>N</code> insertions before concluding <code>False</code>.</li><li><strong>Space Complexity:</strong> <code>O(N)</code> — All <code>N</code> array elements are inserted and retained in the <code>seen</code> hash set by the end of the scan.</li></ol>
-<h4 id="16-multiple-approaches-4-using-two-pointers-t-n-s-1" class="theory-subheading">4. Using Two Pointers<a class="headerlink" href="#16-multiple-approaches-4-using-two-pointers-t-n-s-1" title="Permanent link">#</a></h4>
-<ol class="theory-ordered-list"><li><strong>Time Complexity:</strong> <code>O(N)</code> — <code>left</code> and <code>right</code> start <code>N - 1</code> positions apart and step inward by one index on every failed comparison until <code>left == right</code> after exactly <code>N - 1</code> steps.</li><li><strong>Space Complexity:</strong> <code>O(1)</code> — Uses only the two scalar pointers <code>left</code> and <code>right</code>.</li></ol>
-<div class="viz" data-viz="my-t16-q06"></div>
-                            </div>
                         </div>
                     </div>
                 </div>
@@ -43794,7 +43768,7 @@ console.log(`Can sum to ${target7}?`, targetSumSpaceOptimized(arr6, target7)); /
     </main>
     <footer class="study-footer">TechToday Study Library &mdash; DSA My Course</footer>
     <button class="back-to-top" type="button" aria-label="Back to top">&uarr;</button>
-    <script src="dsa-my-viz.js?v=20261228" defer></script>
+    <script src="dsa-my-viz.js?v=20261228b" defer></script>
     <script src="dsa-my-diagrams.js?v=20261226b" defer></script>
     <script src="dsa-study.js" defer></script>
     <script>

@@ -4200,54 +4200,6 @@ console.log(maxSubarraySum([1, 2, 3, 4, 5], 3)); // 12
 
 > **Interactive animation:** `my-t16-q04`
 
-5. Check pair with given sum exists in a sorted array having distinct elements | Brute Force **T(N^2), S(1)** | Binary Search **T(N log N), S(1)** | Hash Set **T(N), S(N)** | Two Pointers **T(N), S(1)**
-
-#### 1. Using Brute Force
-
-1. **Time Complexity:** `O(N^2)` — Two nested loops test up to `N(N - 1) / 2` pairs `(A[i], A[j])` with `j > i`, ignoring the sorted order of the array.
-2. **Space Complexity:** `O(1)` — Uses only scalar loop indices `i` and `j`.
-
-#### 2. Using Binary Search
-
-1. **Time Complexity:** `O(N log N)` — Fixes each element `A[i]` (`N` outer steps) and runs iterative binary search on the sorted suffix `A[i + 1 .. N - 1]` for the complement `target - A[i]` in `O(log N)` per element.
-2. **Space Complexity:** `O(1)` — Iterative binary search maintains only scalar bounds (`lo`, `hi`, `mid`).
-
-#### 3. Using Hash Set
-
-1. **Time Complexity:** `O(N)` — Single pass checking whether `target - A[i]` is already in a `seen` hash set and inserting `A[i]` in `O(1)` average time per element.
-2. **Space Complexity:** `O(N)` — Stores up to `N` visited elements in the `seen` hash set without exploiting sorted order to save space.
-
-#### 4. Using Two Pointers
-
-1. **Time Complexity:** `O(N)` — Places `left = 0` and `right = N - 1` at both ends of the sorted array, advancing `left++` if `A[left] + A[right] < target` or moving `right--` if `A[left] + A[right] > target`; each comparison eliminates one boundary candidate in at most `N - 1` steps.
-2. **Space Complexity:** `O(1)` — Uses only two index pointers (`left`, `right`), achieving optimal time and space simultaneously.
-
-> **Interactive animation:** `my-t16-q05`
-
-6. Check pair with given sum exists in a sorted array having distinct elements (No-Pair Worst Case) | Brute Force **T(N^2), S(1)** | Binary Search **T(N log N), S(1)** | Hash Set **T(N), S(N)** | Two Pointers **T(N), S(1)**
-
-#### 1. Using Brute Force
-
-1. **Time Complexity:** `O(N^2)` — When no valid pair exists, early return never triggers and the nested loops must exhaustively inspect all `N(N - 1) / 2` pairs before returning `False`.
-2. **Space Complexity:** `O(1)` — Uses only scalar loop indices `i` and `j`.
-
-#### 2. Using Binary Search
-
-1. **Time Complexity:** `O(N log N)` — Executes a full unsuccessful `O(log(N - 1 - i))` binary search for every index `i` from `0` to `N - 2`, totaling `Θ(N log N)` comparisons.
-2. **Space Complexity:** `O(1)` — Iterative binary search uses only scalar pointers (`lo`, `hi`, `mid`).
-
-#### 3. Using Hash Set
-
-1. **Time Complexity:** `O(N)` — Performs `N` unsuccessful `O(1)` average-time complement lookups and `N` insertions before concluding `False`.
-2. **Space Complexity:** `O(N)` — All `N` array elements are inserted and retained in the `seen` hash set by the end of the scan.
-
-#### 4. Using Two Pointers
-
-1. **Time Complexity:** `O(N)` — `left` and `right` start `N - 1` positions apart and step inward by one index on every failed comparison until `left == right` after exactly `N - 1` steps.
-2. **Space Complexity:** `O(1)` — Uses only the two scalar pointers `left` and `right`.
-
-> **Interactive animation:** `my-t16-q06`
-
 ---
 
 <a id="unit-2"></a>
