@@ -1,7 +1,7 @@
 <!--
 Source: data-structures-course.html
 Title: Data Structures Course | TechToday
-Description: How every core data structure works inside and how to build it: arrays, strings, linked lists, stacks, queues, hash maps, trees, AVL trees, heaps, tries, graphs, union-find, Fenwick and segment trees, and structures built from other structures. 117 implementation questions in JavaScript and Python.
+Description: How every core data structure works inside and how to build it: arrays, strings, linked lists, stacks, queues, hash maps, trees, AVL trees, heaps, tries, graphs, union-find, Fenwick and segment trees, and structures built from other structures. 120 implementation questions in JavaScript and Python.
 Theme-color: #0b0d10
 Stylesheets: dsa-study.css, ../../site-header.css
 Scripts: dsa-a2z-walk.js, dsa-my-viz.js, dsa-my-advanced-viz.js, dsa-my-diagrams.js, dsa-108-diagrams.js, dsa-study.js
@@ -17,7 +17,7 @@ Navigation: [TechToday](../../index.html) · [← DSA Courses](dsa-courses.html)
 
 # Data Structures
 
-This course shows how data structures work inside and how to build them: how each one stores its values, what each operation costs, and how to implement, change and check it. It has 19 topics and 117 questions, all about the structures themselves. Problems that only *use* a structure are in the other courses, such as the [DSA My All Course](dsa-my-advanced-course.md) and the [DSA 108 Course](dsa-108-course.md).
+This course shows how data structures work inside and how to build them: how each one stores its values, what each operation costs, and how to implement, change and check it. It has 19 topics and 120 questions, all about the structures themselves. Problems that only *use* a structure are in the other courses, such as the [DSA My All Course](dsa-my-advanced-course.md) and the [DSA 108 Course](dsa-108-course.md).
 
 <a id="table-of-contents"></a>
 
@@ -1792,7 +1792,7 @@ print(edit_list())  # [2, 5, 9]
 1. Inserting and removing need the node **before** the place. The head has no such node, so it would need special code.
 2. Put an artificial node in front: `dummy.next = head`. Now every real node has a predecessor, and one rule covers all cases.
 3. At the end return `dummy.next`, not `head`: the old head may have been removed.
-4. A doubly linked list often gets two of them, one at each end. Then inserting and removing never have to check for `null` (Q4 of Structures Built From Other Structures does this).
+4. A doubly linked list often gets two of them, one at each end. Then inserting and removing never have to check for `null` (Q5 of Structures Built From Other Structures does this).
 
 > **Diagram:** `ll-dummy` — With a Dummy Node the Head Is a Normal Node. Remove the head 3 from 3 → 6 → 9. Without a dummy nobody points to 3, so you need an extra case. With a dummy, `dummy.next = dummy.next.next` works as for any other node.
 
@@ -7650,6 +7650,77 @@ def sortStack(input):
 ```
 
 > **Interactive animation:** `adv-t32-q10`
+
+<a id="6-stacks-q5"></a>
+
+#### Q5. Stack Using a Queue
+
+Implement a stack with one queue. Only the queue operations may be used: add at the back, remove from the front, and read the size.
+
+**How it works**
+
+1. A queue gives back the oldest value, a stack must give back the newest. So the newest value has to stand at the **front**.
+2. After each `push`, take the older values from the front one by one and add them at the back. The new value moves to the front.
+3. The invariant: the queue always holds the stack from top to bottom. So `pop` and `peek` simply use the front.
+4. This is an exercise in turning one order into the other. It has **no advantage** in practice: a stack on an array or a linked list pushes in `O(1)`.
+
+<a id="6-stacks-q5-rotate-the-queue-after-each-push"></a>
+
+##### 1. Rotate the Queue After Each Push **T(N) push, T(1) pop, S(N)**
+
+```javascript
+class StackWithQueue {
+    constructor() {
+        this.queue = []; // only push (add at the back) and shift (remove from the front)
+    }
+    push(value) {
+        this.queue.push(value);
+        // move all older values behind the new one
+        for (let i = 1; i < this.queue.length; i++) this.queue.push(this.queue.shift());
+    }
+    pop() {
+        return this.queue.length ? this.queue.shift() : null;
+    }
+    peek() {
+        return this.queue.length ? this.queue[0] : null;
+    }
+}
+
+const stack = new StackWithQueue();
+[1, 2, 3].forEach((value) => stack.push(value));
+console.log(stack.peek());  // 3
+console.log(stack.pop(), stack.pop());  // 3 2
+stack.push(4);
+console.log(stack.pop(), stack.pop(), stack.pop());  // 4 1 null
+```
+
+```python
+from collections import deque
+
+class StackWithQueue:
+    def __init__(self):
+        self.queue = deque()  # only append (back) and popleft (front)
+
+    def push(self, value):
+        self.queue.append(value)
+        # move all older values behind the new one
+        for _ in range(len(self.queue) - 1):
+            self.queue.append(self.queue.popleft())
+
+    def pop(self):
+        return self.queue.popleft() if self.queue else None
+
+    def peek(self):
+        return self.queue[0] if self.queue else None
+
+stack = StackWithQueue()
+for value in [1, 2, 3]:
+    stack.push(value)
+print(stack.peek())  # 3
+print(stack.pop(), stack.pop())  # 3 2
+stack.push(4)
+print(stack.pop(), stack.pop(), stack.pop())  # 4 1 None
+```
 
 ---
 
@@ -21103,7 +21174,7 @@ print(total.query(1, 3))  # 11
 
 ## Unit 5 — Combined Structures
 
-One structure built from another, or from two at once, to get an advantage that neither has alone.
+Structures built from other structures, each with a clear advantage that the parts do not have alone.
 
 ---
 
@@ -21113,40 +21184,58 @@ One structure built from another, or from two at once, to get an advantage that 
 
 ### Theory
 
-Every structure is fast at some operations and slow at others. If you need two operations that no single structure offers, build one from another, or let two work together on the same data.
+Every structure is fast at some operations and slow at others. If you need two operations that no single structure offers, build one from another, or let two work together on the same data. This topic contains only combinations that bring a **real advantage**.
 
-<a id="17-structures-built-from-other-structures-why-combine-structures"></a>
+<a id="17-structures-built-from-other-structures-what-you-can-gain"></a>
 
-#### Why combine structures?
+#### What you can gain
 
-1. **Keep one interface, change the inside.** A queue made of two stacks still behaves like a queue. This shows how the two orders, LIFO and FIFO, are related.
-2. **Add an operation.** A second stack of minimums gives a stack the operation "smallest value" in `O(1)`.
-3. **Remove a weakness.** A hash map finds a key fast but knows no order. A linked list keeps an order but finds nothing fast. Together they make a cache.
-4. **Split the work.** Two heaps, one for the smaller half and one for the larger half, keep the middle value ready.
+1. **A new operation.** A second stack of minimums gives a stack the operation "smallest value" in `O(1)`.
+2. **A slow step becomes fast.** A heap needs `O(N)` to find an entry. With a hash map of positions it needs `O(1)`.
+3. **Two strengths together.** A hash map finds a key fast but knows no order. A linked list keeps an order but finds nothing fast. Together they do both.
+4. **The answer is always ready.** Two heaps, one for the smaller half and one for the larger half, keep the middle value on top.
+5. **A simple base is enough.** A fast queue needs nothing but two stacks.
 
-<a id="17-structures-built-from-other-structures-what-each-combination-gains"></a>
+<a id="17-structures-built-from-other-structures-the-combinations-in-this-topic"></a>
 
-#### What each combination gains
+#### The combinations in this topic
 
-1. **Queue from two stacks**: each value is moved once, so a dequeue costs `O(1)` on average.
-2. **Stack from a queue**: works with one queue, but one of the two operations costs `O(N)`.
-3. **Min stack** = stack + stack: the minimum in `O(1)`.
-4. **LRU cache** = hash map + doubly linked list: find by key and reorder, both in `O(1)`.
-5. **LFU cache** = hash map + one ordered group per count: the least used entry in `O(1)`.
-6. **Random set** = array + hash map: insert, remove and random pick in `O(1)`.
-7. **Running median** = max-heap + min-heap: add in `O(log N)`, median in `O(1)`.
-8. **Priority queue** = a heap behind the interface of a queue. See Q7 of Heaps and Priority Queues.
-9. **Hash map** = an array whose cells hold small lists. See Q2 of Hash Maps and Sets.
+1. [Q1](#17-structures-built-from-other-structures-q1): **stack + stack = queue**. Dequeue in `O(1)` on average.
+2. [Q2](#17-structures-built-from-other-structures-q2): **stack + stack = min stack**. Minimum in `O(1)`.
+3. [Q3](#17-structures-built-from-other-structures-q3): **min stack + min stack = min queue**. Minimum of a queue in `O(1)`.
+4. [Q4](#17-structures-built-from-other-structures-q4): **hash map + doubly linked list = linked hash map**. Find by key, and keep the order.
+5. [Q5](#17-structures-built-from-other-structures-q5): **hash map + doubly linked list = LRU cache**. The entry used longest ago in `O(1)`.
+6. [Q6](#17-structures-built-from-other-structures-q6): **hash map + ordered groups = LFU cache**. The least used entry in `O(1)`.
+7. [Q7](#17-structures-built-from-other-structures-q7): **array + hash map = random set**. Insert, remove and random pick in `O(1)`.
+8. [Q8](#17-structures-built-from-other-structures-q8): **heap + hash map = indexed priority queue**. Change any priority in `O(log N)`.
+9. [Q9](#17-structures-built-from-other-structures-q9): **max-heap + min-heap = running median**. Median in `O(1)`.
+
+<a id="17-structures-built-from-other-structures-useful-combinations-in-other-topics"></a>
+
+#### Useful combinations in other topics
+
+1. **Priority queue on a heap** ([Q7 of Heaps and Priority Queues](#11-heaps-and-priority-queues-q7)): add and remove in `O(log N)`. On a sorted array, adding costs `O(N)`.
+2. **Hash map on an array of lists** ([Q2 of Hash Maps and Sets](#8-hash-maps-and-sets-q2)): two keys may share a bucket without losing an entry.
+3. **Stack on a linked list** ([Q3 of Stacks](#6-stacks-q3)): it never has to copy everything into a larger block.
+4. **Deque on a doubly linked list** ([Q3 of Queues and Deques](#7-queues-and-deques-q3)): add and remove at both ends in `O(1)`.
+5. **Graph on a map of sets** ([Q2 of Graphs](#13-graphs-q2)): add, remove and check an edge in `O(1)`.
+
+<a id="17-structures-built-from-other-structures-when-is-it-not-worth-it"></a>
+
+#### When is it not worth it?
+
+1. **Ask for the gain first.** If you cannot name an operation that becomes possible or faster, use the simple structure.
+2. **Example: a stack built from a queue** ([Q5 of Stacks](#6-stacks-q5)). Each push costs `O(N)`, and nothing is gained over a normal stack. It is a good exercise, but not a good design.
 
 > **Warning**
 >
-> Two structures hold the same data twice. Every change must reach **both**, in one method, or they contradict each other. This is the most common bug in these designs.
+> Two structures that hold the same data must change **together**, in one method. If one of them misses a change, they contradict each other. This is the most common bug in these designs.
 
 ### Implementation
 
 <a id="17-structures-built-from-other-structures-q1"></a>
 
-#### Q1. Implement a Queue Using Stacks
+#### Q1. Queue From Two Stacks
 
 Build a queue with these operations, using **only stacks** to store the data:
 
@@ -21159,6 +21248,10 @@ Build a queue with these operations, using **only stacks** to store the data:
 ```text
 enqueue(5), enqueue(8), peek() -> 5, dequeue() -> 5, enqueue(2), dequeue() -> 8
 ```
+
+- **Advantage:** A dequeue costs `O(1)` on average, with nothing but two plain arrays. In JavaScript, `array.shift()` on a single array costs `O(N)`.
+- **Where it helps:** Languages and libraries that only offer a stack, and queues in functional programming, where data is never changed in place.
+- **Price:** One single dequeue can cost `O(N)`, when all values are moved to the outbox.
 
 **How to think about it**
 
@@ -21384,79 +21477,15 @@ print(queue.dequeue(), queue.dequeue())  # 4 4
 
 <a id="17-structures-built-from-other-structures-q2"></a>
 
-#### Q2. Stack Using a Queue
+#### Q2. Min Stack From Two Stacks
 
-Implement a stack with one queue. Only the queue operations may be used: add at the back, remove from the front, and read the size.
+Build a stack with `push`, `pop`, `top` and `getMin`, each in `O(1)`. A second stack holds the minimums: its top is always the smallest value of the whole main stack.
 
-**How it works**
+- **Advantage:** The smallest value is known in `O(1)` at every moment, also after a pop. A single variable for the minimum is not enough, because it cannot go back to the previous minimum.
+- **Where it helps:** Any search that takes steps back and must always know the best value so far. It is also the building block of the min queue in the next question.
+- **Price:** Up to twice the memory.
 
-1. A queue gives back the oldest value, a stack must give back the newest. So the newest value has to stand at the **front**.
-2. After each `push`, take the older values from the front one by one and add them at the back. The new value moves to the front.
-3. The invariant: the queue always holds the stack from top to bottom. So `pop` and `peek` simply use the front.
-
-<a id="17-structures-built-from-other-structures-q2-rotate-the-queue-after-each-push"></a>
-
-##### 1. Rotate the Queue After Each Push **T(N) push, T(1) pop, S(N)**
-
-```javascript
-class StackWithQueue {
-    constructor() {
-        this.queue = []; // only push (add at the back) and shift (remove from the front)
-    }
-    push(value) {
-        this.queue.push(value);
-        // move all older values behind the new one
-        for (let i = 1; i < this.queue.length; i++) this.queue.push(this.queue.shift());
-    }
-    pop() {
-        return this.queue.length ? this.queue.shift() : null;
-    }
-    peek() {
-        return this.queue.length ? this.queue[0] : null;
-    }
-}
-
-const stack = new StackWithQueue();
-[1, 2, 3].forEach((value) => stack.push(value));
-console.log(stack.peek());  // 3
-console.log(stack.pop(), stack.pop());  // 3 2
-stack.push(4);
-console.log(stack.pop(), stack.pop(), stack.pop());  // 4 1 null
-```
-
-```python
-from collections import deque
-
-class StackWithQueue:
-    def __init__(self):
-        self.queue = deque()  # only append (back) and popleft (front)
-
-    def push(self, value):
-        self.queue.append(value)
-        # move all older values behind the new one
-        for _ in range(len(self.queue) - 1):
-            self.queue.append(self.queue.popleft())
-
-    def pop(self):
-        return self.queue.popleft() if self.queue else None
-
-    def peek(self):
-        return self.queue[0] if self.queue else None
-
-stack = StackWithQueue()
-for value in [1, 2, 3]:
-    stack.push(value)
-print(stack.peek())  # 3
-print(stack.pop(), stack.pop())  # 3 2
-stack.push(4)
-print(stack.pop(), stack.pop(), stack.pop())  # 4 1 None
-```
-
-<a id="17-structures-built-from-other-structures-q3"></a>
-
-#### Q3. Min Stack
-
-<a id="17-structures-built-from-other-structures-q3-remember-the-minimum"></a>
+<a id="17-structures-built-from-other-structures-q2-remember-the-minimum"></a>
 
 ##### 1. Remember the Minimum **T(1), S(N)**
 
@@ -21591,9 +21620,221 @@ print(stack.top(), stack.get_min())  # 5 5
 
 > **Interactive animation:** `adv-t31-q05`
 
+<a id="17-structures-built-from-other-structures-q3"></a>
+
+#### Q3. Min Queue From Two Min Stacks
+
+Build a queue that also returns its smallest value in `O(1)`.
+
+- **Advantage:** A queue with its minimum in `O(1)`. A plain queue would have to look at all values after each dequeue.
+- **Where it helps:** The minimum of the last `K` measurements in a stream, however fast new ones arrive.
+- **Price:** Two numbers are stored for each value, and one single dequeue can cost `O(N)`.
+
+**How it works**
+
+1. A stack can store the minimum of everything below next to each value. A queue cannot do this directly, because its **oldest** value leaves first and may take the minimum with it.
+2. Build the queue from two stacks, an inbox and an outbox, and let both store pairs of value and minimum.
+3. When the outbox is empty, move all pairs over. The values turn round, and each minimum is computed again for the new order.
+4. The minimum of the queue is the smaller one of the two minimums on top.
+
+<a id="17-structures-built-from-other-structures-q3-every-stack-entry-remembers-its-minimum"></a>
+
+##### 1. Every Stack Entry Remembers Its Minimum **T(1) amortised, S(N)**
+
+```javascript
+class MinQueue {
+    constructor() {
+        this.inbox = []; // pairs [value, minimum of this value and all below]
+        this.outbox = [];
+    }
+    pushTo(stack, value) {
+        const below = stack.length ? stack.at(-1)[1] : Infinity;
+        stack.push([value, Math.min(value, below)]);
+    }
+    enqueue(value) {
+        this.pushTo(this.inbox, value);
+    }
+    dequeue() {
+        if (this.outbox.length === 0) {
+            while (this.inbox.length) this.pushTo(this.outbox, this.inbox.pop()[0]);
+        }
+        return this.outbox.length ? this.outbox.pop()[0] : null;
+    }
+    min() {
+        const a = this.inbox.length ? this.inbox.at(-1)[1] : Infinity;
+        const b = this.outbox.length ? this.outbox.at(-1)[1] : Infinity;
+        return Math.min(a, b);
+    }
+}
+
+const queue = new MinQueue();
+[4, 2, 7, 5].forEach((value) => queue.enqueue(value));
+console.log(queue.min());  // 2
+console.log(queue.dequeue(), queue.min());  // 4 2
+console.log(queue.dequeue(), queue.min());  // 2 5
+queue.enqueue(1);
+console.log(queue.min());  // 1
+```
+
+```python
+class MinQueue:
+    def __init__(self):
+        self.inbox = []  # pairs (value, minimum of this value and all below)
+        self.outbox = []
+
+    def push_to(self, stack, value):
+        below = stack[-1][1] if stack else float("inf")
+        stack.append((value, min(value, below)))
+
+    def enqueue(self, value):
+        self.push_to(self.inbox, value)
+
+    def dequeue(self):
+        if not self.outbox:
+            while self.inbox:
+                self.push_to(self.outbox, self.inbox.pop()[0])
+        return self.outbox.pop()[0] if self.outbox else None
+
+    def min(self):
+        a = self.inbox[-1][1] if self.inbox else float("inf")
+        b = self.outbox[-1][1] if self.outbox else float("inf")
+        return min(a, b)
+
+queue = MinQueue()
+for value in [4, 2, 7, 5]:
+    queue.enqueue(value)
+print(queue.min())  # 2
+print(queue.dequeue(), queue.min())  # 4 2
+print(queue.dequeue(), queue.min())  # 2 5
+queue.enqueue(1)
+print(queue.min())  # 1
+```
+
 <a id="17-structures-built-from-other-structures-q4"></a>
 
-#### Q4. LRU Cache
+#### Q4. Linked Hash Map From a Hash Map and a Doubly Linked List
+
+Build a map that finds a key in `O(1)` and also returns its keys in the order in which they were added.
+
+- **Advantage:** Two abilities at once: find by key in `O(1)` and read in the order of insertion. A hash map alone gives no order, a list alone needs `O(N)` to find a key.
+- **Where it helps:** Settings and JSON objects whose order must stay the same, and the base of an LRU cache.
+- **Price:** Two more references for each entry.
+
+**How it works**
+
+1. The hash map leads from a key to a **node** of the list. The node holds the key and the value.
+2. The doubly linked list holds the nodes in the order of insertion. New nodes go to the end.
+3. To delete, find the node with the map and connect its two neighbours. No search in the list is needed.
+4. Changing the value of an existing key keeps its place.
+5. JavaScript's `Map` and Python's `dict` already keep this order. Java's `LinkedHashMap` is built in exactly this way.
+
+<a id="17-structures-built-from-other-structures-q4-the-map-points-to-list-nodes"></a>
+
+##### 1. The Map Points to List Nodes **T(1) average, S(N)**
+
+```javascript
+class LinkedHashMap {
+    constructor() {
+        this.nodes = new Map(); // key -> node; its own order is not used
+        this.first = { prev: null, next: null }; // two dummy nodes
+        this.last = { prev: this.first, next: null };
+        this.first.next = this.last;
+    }
+    set(key, value) {
+        if (this.nodes.has(key)) {
+            this.nodes.get(key).value = value; // the place stays the same
+            return;
+        }
+        const node = { key, value, prev: this.last.prev, next: this.last };
+        node.prev.next = node;
+        this.last.prev = node;
+        this.nodes.set(key, node);
+    }
+    get(key) {
+        return this.nodes.has(key) ? this.nodes.get(key).value : null;
+    }
+    delete(key) {
+        const node = this.nodes.get(key);
+        if (!node) return false;
+        node.prev.next = node.next;
+        node.next.prev = node.prev;
+        return this.nodes.delete(key);
+    }
+    keys() {
+        const keys = [];
+        for (let node = this.first.next; node !== this.last; node = node.next) keys.push(node.key);
+        return keys;
+    }
+}
+
+const map = new LinkedHashMap();
+map.set("pear", 3);
+map.set("apple", 5);
+map.set("fig", 1);
+map.set("pear", 9);
+console.log(map.keys().join(" "), map.get("pear"));  // pear apple fig 9
+console.log(map.delete("apple"), map.keys().join(" "));  // true pear fig
+map.set("apple", 2);
+console.log(map.keys().join(" "));  // pear fig apple
+```
+
+```python
+class Node:
+    def __init__(self, key=None, value=None):
+        self.key = key
+        self.value = value
+        self.prev = None
+        self.next = None
+
+class LinkedHashMap:
+    def __init__(self):
+        self.nodes = {}  # key -> node; its own order is not used
+        self.first, self.last = Node(), Node()  # two dummy nodes
+        self.first.next = self.last
+        self.last.prev = self.first
+
+    def set(self, key, value):
+        if key in self.nodes:
+            self.nodes[key].value = value  # the place stays the same
+            return
+        node = Node(key, value)
+        node.prev, node.next = self.last.prev, self.last
+        node.prev.next = node
+        self.last.prev = node
+        self.nodes[key] = node
+
+    def get(self, key):
+        return self.nodes[key].value if key in self.nodes else None
+
+    def delete(self, key):
+        node = self.nodes.pop(key, None)
+        if node is None:
+            return False
+        node.prev.next = node.next
+        node.next.prev = node.prev
+        return True
+
+    def keys(self):
+        keys, node = [], self.first.next
+        while node is not self.last:
+            keys.append(node.key)
+            node = node.next
+        return keys
+
+fruits = LinkedHashMap()
+fruits.set("pear", 3)
+fruits.set("apple", 5)
+fruits.set("fig", 1)
+fruits.set("pear", 9)
+print(*fruits.keys(), fruits.get("pear"))  # pear apple fig 9
+print(fruits.delete("apple"), *fruits.keys())  # True pear fig
+fruits.set("apple", 2)
+print(*fruits.keys())  # pear fig apple
+```
+
+<a id="17-structures-built-from-other-structures-q5"></a>
+
+#### Q5. LRU Cache From a Hash Map and a Doubly Linked List
 
 An LRU cache has a fixed number of places. When it is full, it throws out the entry that was **used least recently**. Design a class with these operations:
 
@@ -21614,6 +21855,10 @@ get(8)   -> -1        3, 5, 9
 put(3, 33)            5, 9, 3        known key: new value, nobody leaves
 get(3)   -> 33        5, 9, 3
 ```
+
+- **Advantage:** `get` and `put` are both `O(1)`, and the entry to remove is always known. A hash map alone would have to search all entries for the oldest one.
+- **Where it helps:** Browser caches, database pages, images in an app.
+- **Price:** The entry is stored in two structures, and both must change together.
 
 **How to think about it**
 
@@ -21637,7 +21882,7 @@ Neither structure is enough alone. The map finds but knows no order. The list kn
 
 > **Diagram:** `ll-lru-ops` — What get and put Do to the Order (Capacity 3). From 5, 8, 3: `get(5)` gives 8, 3, 5. `put(9, 90)` evicts 8 and gives 3, 5, 9. `put(3, 33)` renews 3 and gives 5, 9, 3.
 
-<a id="17-structures-built-from-other-structures-q4-a-plain-array-in-order-of-use"></a>
+<a id="17-structures-built-from-other-structures-q5-a-plain-array-in-order-of-use"></a>
 
 ##### 1. A plain array in order of use **T(N) per operation, S(N)**
 
@@ -21724,7 +21969,7 @@ print(cache.get(8))  # -1
 # Space Complexity: O(N) - one pair for each entry
 ```
 
-<a id="17-structures-built-from-other-structures-q4-a-map-that-remembers-the-order"></a>
+<a id="17-structures-built-from-other-structures-q5-a-map-that-remembers-the-order"></a>
 
 ##### 2. A map that remembers the order **T(1), S(N)**
 
@@ -21806,7 +22051,7 @@ print(cache.get(8))  # -1
 # Space Complexity: O(N) - one entry for each key, N = capacity
 ```
 
-<a id="17-structures-built-from-other-structures-q4-hash-map-and-doubly-linked-list"></a>
+<a id="17-structures-built-from-other-structures-q5-hash-map-and-doubly-linked-list"></a>
 
 ##### 3. Hash map and doubly linked list **T(1), S(N)**
 
@@ -22010,11 +22255,15 @@ print([tiny.get(1), tiny.get(2)])  # [-1, 20]
 
 > **Interactive animation:** `code 04-q4`
 
-<a id="17-structures-built-from-other-structures-q5"></a>
+<a id="17-structures-built-from-other-structures-q6"></a>
 
-#### Q5. LFU Cache
+#### Q6. LFU Cache From Hash Maps and Ordered Groups
 
 Build a cache with a fixed capacity. When it is full, remove the entry that was used **least often**. If several are equal, remove the one that was not used for the longest time.
+
+- **Advantage:** The least used entry is found in `O(1)`, without a scan or a sort. Compared with LRU, one recent use does not protect an entry that is hardly ever needed.
+- **Where it helps:** Caches in which a few entries stay popular for a long time.
+- **Price:** More bookkeeping than LRU, and old favourites leave slowly.
 
 **How it works**
 
@@ -22022,9 +22271,8 @@ Build a cache with a fixed capacity. When it is full, remove the entry that was 
 2. A second map leads from a count to all keys with this count, **in the order of their last use**. JavaScript's `Map` and Python's `dict` keep the order of insertion, so they can play this role. Inside, they connect a hash table with an ordered list.
 3. Every use moves a key from group `c` to the end of group `c + 1`.
 4. `least` stores the smallest count. It grows by 1 when its group becomes empty after a use, and it is 1 again after every new entry.
-5. What you gain over LRU: one single recent use does not protect an entry that is hardly ever needed.
 
-<a id="17-structures-built-from-other-structures-q5-hash-maps-and-one-ordered-group-per-count"></a>
+<a id="17-structures-built-from-other-structures-q6-hash-maps-and-one-ordered-group-per-count"></a>
 
 ##### 1. Hash Maps and One Ordered Group per Count **T(1), S(N)**
 
@@ -22139,20 +22387,23 @@ cache.put("d", 4)  # a and c were used twice, a longer ago: a leaves
 print(cache.get("a"), cache.get("c"), cache.get("d"))  # -1 3 4
 ```
 
-<a id="17-structures-built-from-other-structures-q6"></a>
+<a id="17-structures-built-from-other-structures-q7"></a>
 
-#### Q6. Set With a Random Element in O(1)
+#### Q7. Random Set From an Array and a Hash Map
 
 Build a set with `insert`, `remove` and `getRandom`, each in `O(1)` on average. Every stored value must be equally likely.
+
+- **Advantage:** Insert, remove and a fair random pick, all in `O(1)`. A hash set cannot pick by position, and an array cannot find or remove a value quickly.
+- **Where it helps:** Random players, songs or servers from a group that keeps changing.
+- **Price:** Every value is stored twice, and the order of the values is lost.
 
 **How it works**
 
 1. A hash set alone has no positions, so it cannot pick a random element quickly. An array can, but searching and removing in it costs `O(N)`.
 2. Use both: the array holds the values, and the map stores the **index** of each value in the array.
 3. Removing from the end of an array is `O(1)`. So copy the last value over the removed one, correct its index in the map, and drop the last cell.
-4. What you gain: the speed of a hash set and the random access of an array. The price is that every value is stored twice.
 
-<a id="17-structures-built-from-other-structures-q6-dynamic-array-and-hash-map"></a>
+<a id="17-structures-built-from-other-structures-q7-dynamic-array-and-hash-map"></a>
 
 ##### 1. Dynamic Array and Hash Map **T(1) average, S(N)**
 
@@ -22226,9 +22477,150 @@ print(*numbers.values, "index of 30:", numbers.index_of[30])  # 30 20 index of 3
 print(numbers.get_random() in [20, 30])  # True
 ```
 
-<a id="17-structures-built-from-other-structures-q7"></a>
+<a id="17-structures-built-from-other-structures-q8"></a>
 
-#### Q7. Median of an Integer Stream
+#### Q8. Indexed Priority Queue From a Heap and a Hash Map
+
+Build a priority queue whose entries can be changed after they were added. Each key has a priority, and the smallest priority leaves first.
+
+- **Advantage:** The priority of any entry can change in `O(log N)`. In a plain heap, finding the entry alone costs `O(N)`.
+- **Where it helps:** Task schedulers, and Dijkstra's algorithm, which then keeps only one entry per node.
+- **Price:** A hash map in addition, and every swap must update two positions.
+
+**How it works**
+
+1. A heap only knows its top. To change another entry, it would have to search all `N` cells first.
+2. A hash map stores the **position** of every key in the heap array. Now each entry is found in `O(1)`.
+3. After a change, the entry climbs or sinks as usual, which costs `O(log N)`.
+4. Every swap in the heap must also update the two positions in the map. Do both in one method, `swap`, and nowhere else.
+
+<a id="17-structures-built-from-other-structures-q8-the-map-knows-every-position"></a>
+
+##### 1. The Map Knows Every Position **T(log N) per change, S(N)**
+
+```javascript
+class IndexedPriorityQueue {
+    constructor() {
+        this.heap = []; // pairs [key, priority]
+        this.position = new Map(); // key -> index in the heap
+    }
+    swap(i, j) {
+        [this.heap[i], this.heap[j]] = [this.heap[j], this.heap[i]];
+        this.position.set(this.heap[i][0], i);
+        this.position.set(this.heap[j][0], j);
+    }
+    climb(i) {
+        while (i > 0) {
+            const parent = (i - 1) >> 1;
+            if (this.heap[parent][1] <= this.heap[i][1]) break;
+            this.swap(i, parent);
+            i = parent;
+        }
+    }
+    sink(i) {
+        while (true) {
+            let smallest = i;
+            for (const child of [2 * i + 1, 2 * i + 2]) {
+                if (child < this.heap.length && this.heap[child][1] < this.heap[smallest][1]) smallest = child;
+            }
+            if (smallest === i) return;
+            this.swap(i, smallest);
+            i = smallest;
+        }
+    }
+    // adds a key, or changes its priority
+    set(key, priority) {
+        if (!this.position.has(key)) {
+            this.heap.push([key, priority]);
+            this.position.set(key, this.heap.length - 1);
+        }
+        const i = this.position.get(key);
+        this.heap[i][1] = priority;
+        this.climb(i);
+        this.sink(this.position.get(key));
+    }
+    pop() {
+        if (this.heap.length === 0) return null;
+        this.swap(0, this.heap.length - 1);
+        const [key] = this.heap.pop();
+        this.position.delete(key);
+        this.sink(0);
+        return key;
+    }
+}
+
+const jobs = new IndexedPriorityQueue();
+jobs.set("mail", 5);
+jobs.set("backup", 8);
+jobs.set("report", 3);
+jobs.set("backup", 1); // suddenly urgent
+console.log(jobs.pop());  // backup
+jobs.set("report", 9); // can wait
+console.log(jobs.pop(), jobs.pop(), jobs.pop());  // mail report null
+```
+
+```python
+class IndexedPriorityQueue:
+    def __init__(self):
+        self.heap = []  # pairs [key, priority]
+        self.position = {}  # key -> index in the heap
+
+    def swap(self, i, j):
+        self.heap[i], self.heap[j] = self.heap[j], self.heap[i]
+        self.position[self.heap[i][0]] = i
+        self.position[self.heap[j][0]] = j
+
+    def climb(self, i):
+        while i > 0:
+            parent = (i - 1) // 2
+            if self.heap[parent][1] <= self.heap[i][1]:
+                break
+            self.swap(i, parent)
+            i = parent
+
+    def sink(self, i):
+        while True:
+            smallest = i
+            for child in (2 * i + 1, 2 * i + 2):
+                if child < len(self.heap) and self.heap[child][1] < self.heap[smallest][1]:
+                    smallest = child
+            if smallest == i:
+                return
+            self.swap(i, smallest)
+            i = smallest
+
+    # adds a key, or changes its priority
+    def set(self, key, priority):
+        if key not in self.position:
+            self.heap.append([key, priority])
+            self.position[key] = len(self.heap) - 1
+        i = self.position[key]
+        self.heap[i][1] = priority
+        self.climb(i)
+        self.sink(self.position[key])
+
+    def pop(self):
+        if not self.heap:
+            return None
+        self.swap(0, len(self.heap) - 1)
+        key = self.heap.pop()[0]
+        del self.position[key]
+        self.sink(0)
+        return key
+
+jobs = IndexedPriorityQueue()
+jobs.set("mail", 5)
+jobs.set("backup", 8)
+jobs.set("report", 3)
+jobs.set("backup", 1)  # suddenly urgent
+print(jobs.pop())  # backup
+jobs.set("report", 9)  # can wait
+print(jobs.pop(), jobs.pop(), jobs.pop())  # mail report None
+```
+
+<a id="17-structures-built-from-other-structures-q9"></a>
+
+#### Q9. Running Median From Two Heaps
 
 Integers arrive one after the other. Build a data structure with two operations:
 
@@ -22242,6 +22634,10 @@ add(7), add(2)   sorted: 2 7        getMedian() -> 4.5
 add(9)           sorted: 2 7 9      getMedian() -> 7
 add(4)           sorted: 2 4 7 9    getMedian() -> 5.5
 ```
+
+- **Advantage:** The median is ready in `O(1)`, and a new number costs `O(log N)`. A sorted array gives the median quickly too, but needs `O(N)` for each insertion.
+- **Where it helps:** Live statistics, such as the median response time of a server.
+- **Price:** Only the middle is known. For other ranks you need another structure.
 
 **How to think about it**
 
@@ -22259,7 +22655,7 @@ add(4)           sorted: 2 4 7 9    getMedian() -> 5.5
 
 > **Diagram:** `hp-median-balance` — Too Many on One Side? Move the Top Across. lower 4, 2 and upper 7, 9; add 3 → lower 4, 3, 2 is allowed; add 1 → lower has two more, so 4 moves and upper becomes 4, 7, 9.
 
-<a id="17-structures-built-from-other-structures-q7-keep-a-sorted-array"></a>
+<a id="17-structures-built-from-other-structures-q9-keep-a-sorted-array"></a>
 
 ##### 1. Keep a sorted array **add T(N), median T(1), S(N)**
 
@@ -22339,7 +22735,7 @@ print(stream.get_median())  # 5.5
 # Space Complexity: O(N) - all numbers
 ```
 
-<a id="17-structures-built-from-other-structures-q7-two-heaps-that-meet-in-the-middle"></a>
+<a id="17-structures-built-from-other-structures-q9-two-heaps-that-meet-in-the-middle"></a>
 
 ##### 2. Two heaps that meet in the middle **add T(log N), median T(1), S(N)**
 
@@ -22725,6 +23121,7 @@ The cost is that of the last approach shown in each question. Open the link to s
   2. [Stack on a Dynamic Array](#6-stacks-q2) `T(1), S(N)`
   3. [Stack on a Linked List](#6-stacks-q3) `T(1), S(N)`
   4. [Sort a Stack With Another Stack](#6-stacks-q4) `T(N^2), S(N)`
+  5. [Stack Using a Queue](#6-stacks-q5) `T(N) push, T(1) pop, S(N)`
 - **[Queues and Deques](#7-queues-and-deques)**
   1. [Queue Implementation](#7-queues-and-deques-q1) `T(1), S(N)`
   2. [Circular Queue (Ring Buffer)](#7-queues-and-deques-q2) `T(1) per operation, S(K)`
@@ -22795,10 +23192,12 @@ The cost is that of the last approach shown in each question. Open the link to s
 - **[Segment Tree](#16-segment-tree)**
   1. [Segment Tree: Build, Update, Query](#16-segment-tree-q1) `T(N) build, T(log N) per operation, S(N)`
 - **[Structures Built From Other Structures](#17-structures-built-from-other-structures)**
-  1. [Implement a Queue Using Stacks](#17-structures-built-from-other-structures-q1) `T(1) amortized, S(N)`
-  2. [Stack Using a Queue](#17-structures-built-from-other-structures-q2) `T(N) push, T(1) pop, S(N)`
-  3. [Min Stack](#17-structures-built-from-other-structures-q3) `T(1), S(N)`
-  4. [LRU Cache](#17-structures-built-from-other-structures-q4) `T(1), S(N)`
-  5. [LFU Cache](#17-structures-built-from-other-structures-q5) `T(1), S(N)`
-  6. [Set With a Random Element in O(1)](#17-structures-built-from-other-structures-q6) `T(1) average, S(N)`
-  7. [Median of an Integer Stream](#17-structures-built-from-other-structures-q7) `add T(log N), median T(1), S(N)`
+  1. [Queue From Two Stacks](#17-structures-built-from-other-structures-q1) `T(1) amortized, S(N)`
+  2. [Min Stack From Two Stacks](#17-structures-built-from-other-structures-q2) `T(1), S(N)`
+  3. [Min Queue From Two Min Stacks](#17-structures-built-from-other-structures-q3) `T(1) amortised, S(N)`
+  4. [Linked Hash Map From a Hash Map and a Doubly Linked List](#17-structures-built-from-other-structures-q4) `T(1) average, S(N)`
+  5. [LRU Cache From a Hash Map and a Doubly Linked List](#17-structures-built-from-other-structures-q5) `T(1), S(N)`
+  6. [LFU Cache From Hash Maps and Ordered Groups](#17-structures-built-from-other-structures-q6) `T(1), S(N)`
+  7. [Random Set From an Array and a Hash Map](#17-structures-built-from-other-structures-q7) `T(1) average, S(N)`
+  8. [Indexed Priority Queue From a Heap and a Hash Map](#17-structures-built-from-other-structures-q8) `T(log N) per change, S(N)`
+  9. [Running Median From Two Heaps](#17-structures-built-from-other-structures-q9) `add T(log N), median T(1), S(N)`

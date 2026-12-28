@@ -183,6 +183,16 @@ body.is-structures .study>h1:first-child::before {
     content: "Data structures course";
 }
 
+/* advantage and price of a combined structure */
+body.is-structures .worked .card-grid {
+    margin: 8px 0 12px;
+    padding-left: 0;
+}
+
+body.is-structures .worked .card-grid>li {
+    margin: 0;
+}
+
 /* links from the problem index stop below the sticky header */
 body.is-patterns .worked {
     scroll-margin-top: 72px;

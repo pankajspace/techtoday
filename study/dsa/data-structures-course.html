@@ -7,9 +7,9 @@
     <meta name="theme-color" content="#0b0d10" />
     <title>Data Structures Course | TechToday</title>
     <meta name="description"
-        content="How every core data structure works inside and how to build it: arrays, strings, linked lists, stacks, queues, hash maps, trees, AVL trees, heaps, tries, graphs, union-find, Fenwick and segment trees, and structures built from other structures. 117 implementation questions in JavaScript and Python." />
+        content="How every core data structure works inside and how to build it: arrays, strings, linked lists, stacks, queues, hash maps, trees, AVL trees, heaps, tries, graphs, union-find, Fenwick and segment trees, and structures built from other structures. 120 implementation questions in JavaScript and Python." />
     <link rel="icon" href="../../logo.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="dsa-study.css?v=20261228" />
+    <link rel="stylesheet" href="dsa-study.css?v=20261230" />
     <link rel="stylesheet" href="../../site-header.css" />
 </head>
 
@@ -60,13 +60,13 @@
         <script>if (window.matchMedia("(min-width: 961px)").matches) document.querySelector(".topic-menu .topic-menu-panel").open = true;</script>
         <article class="study">
             <h1 id="data-structures-course">Data Structures<a class="headerlink" href="#data-structures-course" title="Permanent link">#</a></h1>
-            <p class="lede">This course shows how data structures work inside and how to build them: how each one stores its values, what each operation costs, and how to implement, change and check it. It has 19 topics and 117 questions, all about the structures themselves. Problems that only <em>use</em> a structure are in the other courses, such as the <a href="dsa-my-advanced-course.html">DSA My All Course</a> and the <a href="dsa-108-course.html">DSA 108 Course</a>.</p>
+            <p class="lede">This course shows how data structures work inside and how to build them: how each one stores its values, what each operation costs, and how to implement, change and check it. It has 19 topics and 120 questions, all about the structures themselves. Problems that only <em>use</em> a structure are in the other courses, such as the <a href="dsa-my-advanced-course.html">DSA My All Course</a> and the <a href="dsa-108-course.html">DSA 108 Course</a>.</p>
 
             <div class="course-toolbar">
                 <div class="course-toolbar-info">
                     <span>19 Topics</span>
                     <span class="dot">&bull;</span>
-                    <span>117 Implementation Questions in JavaScript and Python</span>
+                    <span>120 Implementation Questions in JavaScript and Python</span>
                 </div>
             </div>
             <div class="course-toolbar-actions">
@@ -1770,7 +1770,7 @@ print(edit_list())  # [2, 5, 9]
 <li>Inserting and removing need the node <strong>before</strong> the place. The head has no such node, so it would need special code.</li>
 <li>Put an artificial node in front: <code>dummy.next = head</code>. Now every real node has a predecessor, and one rule covers all cases.</li>
 <li>At the end return <code>dummy.next</code>, not <code>head</code>: the old head may have been removed.</li>
-<li>A doubly linked list often gets two of them, one at each end. Then inserting and removing never have to check for <code>null</code> (Q4 of Structures Built From Other Structures does this).</li>
+<li>A doubly linked list often gets two of them, one at each end. Then inserting and removing never have to check for <code>null</code> (Q5 of Structures Built From Other Structures does this).</li>
 </ol>
 <div class="cs-diagram" data-cs-diagram="ll-dummy"></div>
 <div class="analogy"><span class="analogy-icon">🗺️</span><div class="analogy-body"><b>Picture it — a treasure hunt through a town</b><p>Each hiding place holds a small gift and a note with the address of the next place. You know only the first address. You cannot jump to the fifth gift; you must follow the notes. To add a stop, you write one new note and correct one old one. No gift has to move. But if you throw away a note before copying the address on it, the rest of the hunt is gone for good.</p><p>On paper, draw circles for the nodes and arrows between them. Draw each variable (<code>curr</code>, <code>prev</code>, <code>dummy</code>) as a small label with its own arrow to a node. For each line of code, erase exactly one arrow and draw one. If a circle has no arrow and no label pointing to it any more, you have lost it.</p></div></div>
@@ -7232,7 +7232,7 @@ print(stack.size())  # 1
 <div class="part-section is-collapsed" id="6-stacks-questions">
 <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-6-stacks-questions">
 <div class="part-header-left"><span class="part-indicator ind-questions"></span><h3 class="part-heading">Operations and Transformations<a class="headerlink" href="#6-stacks-questions" title="Permanent link">#</a></h3></div>
-<div class="part-header-right"><span class="part-counter">1</span><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+<div class="part-header-right"><span class="part-counter">2</span><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
 </div>
 <div class="part-body" id="body-6-stacks-questions">
 <div class="worked" id="6-stacks-q4">
@@ -7341,6 +7341,73 @@ def sortStack(input):
 </code></pre></div>
 </div>
 <div class="viz" data-viz="adv-t32-q10"></div>
+</div>
+<div class="worked" id="6-stacks-q5">
+<b>Q5</b>
+<p class="worked-q">Stack Using a Queue</p>
+<p>Implement a stack with one queue. Only the queue operations may be used: add at the back, remove from the front, and read the size.</p>
+<p><strong>How it works</strong></p>
+<ol class="theory-ordered-list">
+<li>A queue gives back the oldest value, a stack must give back the newest. So the newest value has to stand at the <strong>front</strong>.</li>
+<li>After each <code>push</code>, take the older values from the front one by one and add them at the back. The new value moves to the front.</li>
+<li>The invariant: the queue always holds the stack from top to bottom. So <code>pop</code> and <code>peek</code> simply use the front.</li>
+<li>This is an exercise in turning one order into the other. It has <strong>no advantage</strong> in practice: a stack on an array or a linked list pushes in <code>O(1)</code>.</li>
+</ol>
+<h4 id="6-stacks-q5-rotate-the-queue-after-each-push" class="theory-subheading">1. Rotate the Queue After Each Push <span class="sol-complexity">T(N) push, T(1) pop, S(N)</span><a class="headerlink" href="#6-stacks-q5-rotate-the-queue-after-each-push" title="Permanent link">#</a></h4>
+<div class="code-tabs">
+<div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
+class StackWithQueue {
+    constructor() {
+        this.queue = []; // only push (add at the back) and shift (remove from the front)
+    }
+    push(value) {
+        this.queue.push(value);
+        // move all older values behind the new one
+        for (let i = 1; i &lt; this.queue.length; i++) this.queue.push(this.queue.shift());
+    }
+    pop() {
+        return this.queue.length ? this.queue.shift() : null;
+    }
+    peek() {
+        return this.queue.length ? this.queue[0] : null;
+    }
+}
+
+const stack = new StackWithQueue();
+[1, 2, 3].forEach((value) =&gt; stack.push(value));
+console.log(stack.peek());  // 3
+console.log(stack.pop(), stack.pop());  // 3 2
+stack.push(4);
+console.log(stack.pop(), stack.pop(), stack.pop());  // 4 1 null
+</code></pre></div>
+<div class="tab-pane" data-lang="python"><pre><code data-lang="python">
+from collections import deque
+
+class StackWithQueue:
+    def __init__(self):
+        self.queue = deque()  # only append (back) and popleft (front)
+
+    def push(self, value):
+        self.queue.append(value)
+        # move all older values behind the new one
+        for _ in range(len(self.queue) - 1):
+            self.queue.append(self.queue.popleft())
+
+    def pop(self):
+        return self.queue.popleft() if self.queue else None
+
+    def peek(self):
+        return self.queue[0] if self.queue else None
+
+stack = StackWithQueue()
+for value in [1, 2, 3]:
+    stack.push(value)
+print(stack.peek())  # 3
+print(stack.pop(), stack.pop())  # 3 2
+stack.push(4)
+print(stack.pop(), stack.pop(), stack.pop())  # 4 1 None
+</code></pre></div>
+</div>
 </div>
 </div>
 </div>
@@ -20226,7 +20293,7 @@ print(total.query(1, 3))  # 11
 <div class="unit-divider-badge">Unit 5 &middot; Topic 17</div>
 <div class="unit-divider-text">
 <h2 class="unit-divider-title">Combined Structures<a class="headerlink" href="#unit-5" title="Permanent link">#</a></h2>
-<p class="unit-divider-desc">One structure built from another, or from two at once, to get an advantage that neither has alone.</p>
+<p class="unit-divider-desc">Structures built from other structures, each with a clear advantage that the parts do not have alone.</p>
 </div>
 </div>
 
@@ -20243,38 +20310,52 @@ print(total.query(1, 3))  # 11
 <div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
 </div>
 <div class="part-body" id="body-17-structures-built-from-other-structures-theory">
-<p>Every structure is fast at some operations and slow at others. If you need two operations that no single structure offers, build one from another, or let two work together on the same data.</p>
-<h4 id="17-structures-built-from-other-structures-why-combine-structures" class="theory-subheading">Why combine structures?<a class="headerlink" href="#17-structures-built-from-other-structures-why-combine-structures" title="Permanent link">#</a></h4>
+<p>Every structure is fast at some operations and slow at others. If you need two operations that no single structure offers, build one from another, or let two work together on the same data. This topic contains only combinations that bring a <strong>real advantage</strong>.</p>
+<h4 id="17-structures-built-from-other-structures-what-you-can-gain" class="theory-subheading">What you can gain<a class="headerlink" href="#17-structures-built-from-other-structures-what-you-can-gain" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list">
-<li><strong>Keep one interface, change the inside.</strong> A queue made of two stacks still behaves like a queue. This shows how the two orders, LIFO and FIFO, are related.</li>
-<li><strong>Add an operation.</strong> A second stack of minimums gives a stack the operation "smallest value" in <code>O(1)</code>.</li>
-<li><strong>Remove a weakness.</strong> A hash map finds a key fast but knows no order. A linked list keeps an order but finds nothing fast. Together they make a cache.</li>
-<li><strong>Split the work.</strong> Two heaps, one for the smaller half and one for the larger half, keep the middle value ready.</li>
+<li><strong>A new operation.</strong> A second stack of minimums gives a stack the operation "smallest value" in <code>O(1)</code>.</li>
+<li><strong>A slow step becomes fast.</strong> A heap needs <code>O(N)</code> to find an entry. With a hash map of positions it needs <code>O(1)</code>.</li>
+<li><strong>Two strengths together.</strong> A hash map finds a key fast but knows no order. A linked list keeps an order but finds nothing fast. Together they do both.</li>
+<li><strong>The answer is always ready.</strong> Two heaps, one for the smaller half and one for the larger half, keep the middle value on top.</li>
+<li><strong>A simple base is enough.</strong> A fast queue needs nothing but two stacks.</li>
 </ol>
-<h4 id="17-structures-built-from-other-structures-what-each-combination-gains" class="theory-subheading">What each combination gains<a class="headerlink" href="#17-structures-built-from-other-structures-what-each-combination-gains" title="Permanent link">#</a></h4>
+<h4 id="17-structures-built-from-other-structures-the-combinations-in-this-topic" class="theory-subheading">The combinations in this topic<a class="headerlink" href="#17-structures-built-from-other-structures-the-combinations-in-this-topic" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list">
-<li><strong>Queue from two stacks</strong>: each value is moved once, so a dequeue costs <code>O(1)</code> on average.</li>
-<li><strong>Stack from a queue</strong>: works with one queue, but one of the two operations costs <code>O(N)</code>.</li>
-<li><strong>Min stack</strong> = stack + stack: the minimum in <code>O(1)</code>.</li>
-<li><strong>LRU cache</strong> = hash map + doubly linked list: find by key and reorder, both in <code>O(1)</code>.</li>
-<li><strong>LFU cache</strong> = hash map + one ordered group per count: the least used entry in <code>O(1)</code>.</li>
-<li><strong>Random set</strong> = array + hash map: insert, remove and random pick in <code>O(1)</code>.</li>
-<li><strong>Running median</strong> = max-heap + min-heap: add in <code>O(log N)</code>, median in <code>O(1)</code>.</li>
-<li><strong>Priority queue</strong> = a heap behind the interface of a queue. See Q7 of Heaps and Priority Queues.</li>
-<li><strong>Hash map</strong> = an array whose cells hold small lists. See Q2 of Hash Maps and Sets.</li>
+<li><a href="#17-structures-built-from-other-structures-q1">Q1</a>: <strong>stack + stack = queue</strong>. Dequeue in <code>O(1)</code> on average.</li>
+<li><a href="#17-structures-built-from-other-structures-q2">Q2</a>: <strong>stack + stack = min stack</strong>. Minimum in <code>O(1)</code>.</li>
+<li><a href="#17-structures-built-from-other-structures-q3">Q3</a>: <strong>min stack + min stack = min queue</strong>. Minimum of a queue in <code>O(1)</code>.</li>
+<li><a href="#17-structures-built-from-other-structures-q4">Q4</a>: <strong>hash map + doubly linked list = linked hash map</strong>. Find by key, and keep the order.</li>
+<li><a href="#17-structures-built-from-other-structures-q5">Q5</a>: <strong>hash map + doubly linked list = LRU cache</strong>. The entry used longest ago in <code>O(1)</code>.</li>
+<li><a href="#17-structures-built-from-other-structures-q6">Q6</a>: <strong>hash map + ordered groups = LFU cache</strong>. The least used entry in <code>O(1)</code>.</li>
+<li><a href="#17-structures-built-from-other-structures-q7">Q7</a>: <strong>array + hash map = random set</strong>. Insert, remove and random pick in <code>O(1)</code>.</li>
+<li><a href="#17-structures-built-from-other-structures-q8">Q8</a>: <strong>heap + hash map = indexed priority queue</strong>. Change any priority in <code>O(log N)</code>.</li>
+<li><a href="#17-structures-built-from-other-structures-q9">Q9</a>: <strong>max-heap + min-heap = running median</strong>. Median in <code>O(1)</code>.</li>
 </ol>
-<div class="callout callout-warn"><p>Two structures hold the same data twice. Every change must reach <strong>both</strong>, in one method, or they contradict each other. This is the most common bug in these designs.</p></div>
+<h4 id="17-structures-built-from-other-structures-useful-combinations-in-other-topics" class="theory-subheading">Useful combinations in other topics<a class="headerlink" href="#17-structures-built-from-other-structures-useful-combinations-in-other-topics" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Priority queue on a heap</strong> (<a href="#11-heaps-and-priority-queues-q7">Q7 of Heaps and Priority Queues</a>): add and remove in <code>O(log N)</code>. On a sorted array, adding costs <code>O(N)</code>.</li>
+<li><strong>Hash map on an array of lists</strong> (<a href="#8-hash-maps-and-sets-q2">Q2 of Hash Maps and Sets</a>): two keys may share a bucket without losing an entry.</li>
+<li><strong>Stack on a linked list</strong> (<a href="#6-stacks-q3">Q3 of Stacks</a>): it never has to copy everything into a larger block.</li>
+<li><strong>Deque on a doubly linked list</strong> (<a href="#7-queues-and-deques-q3">Q3 of Queues and Deques</a>): add and remove at both ends in <code>O(1)</code>.</li>
+<li><strong>Graph on a map of sets</strong> (<a href="#13-graphs-q2">Q2 of Graphs</a>): add, remove and check an edge in <code>O(1)</code>.</li>
+</ol>
+<h4 id="17-structures-built-from-other-structures-when-is-it-not-worth-it" class="theory-subheading">When is it not worth it?<a class="headerlink" href="#17-structures-built-from-other-structures-when-is-it-not-worth-it" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Ask for the gain first.</strong> If you cannot name an operation that becomes possible or faster, use the simple structure.</li>
+<li><strong>Example: a stack built from a queue</strong> (<a href="#6-stacks-q5">Q5 of Stacks</a>). Each push costs <code>O(N)</code>, and nothing is gained over a normal stack. It is a good exercise, but not a good design.</li>
+</ol>
+<div class="callout callout-warn"><p>Two structures that hold the same data must change <strong>together</strong>, in one method. If one of them misses a change, they contradict each other. This is the most common bug in these designs.</p></div>
 </div>
 </div>
 <div class="part-section is-collapsed" id="17-structures-built-from-other-structures-implementation">
 <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-17-structures-built-from-other-structures-implementation">
 <div class="part-header-left"><span class="part-indicator ind-assignments"></span><h3 class="part-heading">Implementation<a class="headerlink" href="#17-structures-built-from-other-structures-implementation" title="Permanent link">#</a></h3></div>
-<div class="part-header-right"><span class="part-counter">7</span><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+<div class="part-header-right"><span class="part-counter">9</span><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
 </div>
 <div class="part-body" id="body-17-structures-built-from-other-structures-implementation">
 <div class="worked" id="17-structures-built-from-other-structures-q1">
 <b>Q1</b>
-<p class="worked-q">Implement a Queue Using Stacks</p>
+<p class="worked-q">Queue From Two Stacks</p>
 <p>Build a queue with these operations, using <strong>only stacks</strong> to store the data:</p>
 <ol class="theory-ordered-list">
 <li><code>enqueue(x)</code>: add the integer <code>x</code> at the end of the queue.</li>
@@ -20283,6 +20364,11 @@ print(total.query(1, 3))  # 11
 </ol>
 <p><code>dequeue</code> and <code>peek</code> are only called when the queue is not empty.</p>
 <div class="ascii">enqueue(5), enqueue(8), peek() -&gt; 5, dequeue() -&gt; 5, enqueue(2), dequeue() -&gt; 8</div>
+<ul class="card-grid">
+<li class="is-good"><b>Advantage</b> A dequeue costs <code>O(1)</code> on average, with nothing but two plain arrays. In JavaScript, <code>array.shift()</code> on a single array costs <code>O(N)</code>.</li>
+<li class="is-good"><b>Where it helps</b> Languages and libraries that only offer a stack, and queues in functional programming, where data is never changed in place.</li>
+<li class="is-bad"><b>Price</b> One single dequeue can cost <code>O(N)</code>, when all values are moved to the outbox.</li>
+</ul>
 <p><strong>How to think about it</strong></p>
 <ol class="theory-ordered-list">
 <li>The two structures differ in <strong>who leaves first</strong>. A queue is first in, first out. A stack is last in, first out.</li>
@@ -20491,74 +20577,14 @@ print(queue.dequeue(), queue.dequeue())  # 4 4
 </div>
 <div class="worked" id="17-structures-built-from-other-structures-q2">
 <b>Q2</b>
-<p class="worked-q">Stack Using a Queue</p>
-<p>Implement a stack with one queue. Only the queue operations may be used: add at the back, remove from the front, and read the size.</p>
-<p><strong>How it works</strong></p>
-<ol class="theory-ordered-list">
-<li>A queue gives back the oldest value, a stack must give back the newest. So the newest value has to stand at the <strong>front</strong>.</li>
-<li>After each <code>push</code>, take the older values from the front one by one and add them at the back. The new value moves to the front.</li>
-<li>The invariant: the queue always holds the stack from top to bottom. So <code>pop</code> and <code>peek</code> simply use the front.</li>
-</ol>
-<h4 id="17-structures-built-from-other-structures-q2-rotate-the-queue-after-each-push" class="theory-subheading">1. Rotate the Queue After Each Push <span class="sol-complexity">T(N) push, T(1) pop, S(N)</span><a class="headerlink" href="#17-structures-built-from-other-structures-q2-rotate-the-queue-after-each-push" title="Permanent link">#</a></h4>
-<div class="code-tabs">
-<div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
-class StackWithQueue {
-    constructor() {
-        this.queue = []; // only push (add at the back) and shift (remove from the front)
-    }
-    push(value) {
-        this.queue.push(value);
-        // move all older values behind the new one
-        for (let i = 1; i &lt; this.queue.length; i++) this.queue.push(this.queue.shift());
-    }
-    pop() {
-        return this.queue.length ? this.queue.shift() : null;
-    }
-    peek() {
-        return this.queue.length ? this.queue[0] : null;
-    }
-}
-
-const stack = new StackWithQueue();
-[1, 2, 3].forEach((value) =&gt; stack.push(value));
-console.log(stack.peek());  // 3
-console.log(stack.pop(), stack.pop());  // 3 2
-stack.push(4);
-console.log(stack.pop(), stack.pop(), stack.pop());  // 4 1 null
-</code></pre></div>
-<div class="tab-pane" data-lang="python"><pre><code data-lang="python">
-from collections import deque
-
-class StackWithQueue:
-    def __init__(self):
-        self.queue = deque()  # only append (back) and popleft (front)
-
-    def push(self, value):
-        self.queue.append(value)
-        # move all older values behind the new one
-        for _ in range(len(self.queue) - 1):
-            self.queue.append(self.queue.popleft())
-
-    def pop(self):
-        return self.queue.popleft() if self.queue else None
-
-    def peek(self):
-        return self.queue[0] if self.queue else None
-
-stack = StackWithQueue()
-for value in [1, 2, 3]:
-    stack.push(value)
-print(stack.peek())  # 3
-print(stack.pop(), stack.pop())  # 3 2
-stack.push(4)
-print(stack.pop(), stack.pop(), stack.pop())  # 4 1 None
-</code></pre></div>
-</div>
-</div>
-<div class="worked" id="17-structures-built-from-other-structures-q3">
-<b>Q3</b>
-<p class="worked-q">Min Stack</p>
-<h4 id="17-structures-built-from-other-structures-q3-remember-the-minimum" class="theory-subheading">1. Remember the Minimum <span class="sol-complexity">T(1), S(N)</span><a class="headerlink" href="#17-structures-built-from-other-structures-q3-remember-the-minimum" title="Permanent link">#</a></h4>
+<p class="worked-q">Min Stack From Two Stacks</p>
+<p>Build a stack with <code>push</code>, <code>pop</code>, <code>top</code> and <code>getMin</code>, each in <code>O(1)</code>. A second stack holds the minimums: its top is always the smallest value of the whole main stack.</p>
+<ul class="card-grid">
+<li class="is-good"><b>Advantage</b> The smallest value is known in <code>O(1)</code> at every moment, also after a pop. A single variable for the minimum is not enough, because it cannot go back to the previous minimum.</li>
+<li class="is-good"><b>Where it helps</b> Any search that takes steps back and must always know the best value so far. It is also the building block of the min queue in the next question.</li>
+<li class="is-bad"><b>Price</b> Up to twice the memory.</li>
+</ul>
+<h4 id="17-structures-built-from-other-structures-q2-remember-the-minimum" class="theory-subheading">1. Remember the Minimum <span class="sol-complexity">T(1), S(N)</span><a class="headerlink" href="#17-structures-built-from-other-structures-q2-remember-the-minimum" title="Permanent link">#</a></h4>
 <div class="code-tabs">
 <div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
 // Input 1 : push(1)
@@ -20690,9 +20716,215 @@ print(stack.top(), stack.get_min())  # 5 5
 </div>
 <div class="viz" data-viz="adv-t31-q05"></div>
 </div>
+<div class="worked" id="17-structures-built-from-other-structures-q3">
+<b>Q3</b>
+<p class="worked-q">Min Queue From Two Min Stacks</p>
+<p>Build a queue that also returns its smallest value in <code>O(1)</code>.</p>
+<ul class="card-grid">
+<li class="is-good"><b>Advantage</b> A queue with its minimum in <code>O(1)</code>. A plain queue would have to look at all values after each dequeue.</li>
+<li class="is-good"><b>Where it helps</b> The minimum of the last <code>K</code> measurements in a stream, however fast new ones arrive.</li>
+<li class="is-bad"><b>Price</b> Two numbers are stored for each value, and one single dequeue can cost <code>O(N)</code>.</li>
+</ul>
+<p><strong>How it works</strong></p>
+<ol class="theory-ordered-list">
+<li>A stack can store the minimum of everything below next to each value. A queue cannot do this directly, because its <strong>oldest</strong> value leaves first and may take the minimum with it.</li>
+<li>Build the queue from two stacks, an inbox and an outbox, and let both store pairs of value and minimum.</li>
+<li>When the outbox is empty, move all pairs over. The values turn round, and each minimum is computed again for the new order.</li>
+<li>The minimum of the queue is the smaller one of the two minimums on top.</li>
+</ol>
+<h4 id="17-structures-built-from-other-structures-q3-every-stack-entry-remembers-its-minimum" class="theory-subheading">1. Every Stack Entry Remembers Its Minimum <span class="sol-complexity">T(1) amortised, S(N)</span><a class="headerlink" href="#17-structures-built-from-other-structures-q3-every-stack-entry-remembers-its-minimum" title="Permanent link">#</a></h4>
+<div class="code-tabs">
+<div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
+class MinQueue {
+    constructor() {
+        this.inbox = []; // pairs [value, minimum of this value and all below]
+        this.outbox = [];
+    }
+    pushTo(stack, value) {
+        const below = stack.length ? stack.at(-1)[1] : Infinity;
+        stack.push([value, Math.min(value, below)]);
+    }
+    enqueue(value) {
+        this.pushTo(this.inbox, value);
+    }
+    dequeue() {
+        if (this.outbox.length === 0) {
+            while (this.inbox.length) this.pushTo(this.outbox, this.inbox.pop()[0]);
+        }
+        return this.outbox.length ? this.outbox.pop()[0] : null;
+    }
+    min() {
+        const a = this.inbox.length ? this.inbox.at(-1)[1] : Infinity;
+        const b = this.outbox.length ? this.outbox.at(-1)[1] : Infinity;
+        return Math.min(a, b);
+    }
+}
+
+const queue = new MinQueue();
+[4, 2, 7, 5].forEach((value) =&gt; queue.enqueue(value));
+console.log(queue.min());  // 2
+console.log(queue.dequeue(), queue.min());  // 4 2
+console.log(queue.dequeue(), queue.min());  // 2 5
+queue.enqueue(1);
+console.log(queue.min());  // 1
+</code></pre></div>
+<div class="tab-pane" data-lang="python"><pre><code data-lang="python">
+class MinQueue:
+    def __init__(self):
+        self.inbox = []  # pairs (value, minimum of this value and all below)
+        self.outbox = []
+
+    def push_to(self, stack, value):
+        below = stack[-1][1] if stack else float("inf")
+        stack.append((value, min(value, below)))
+
+    def enqueue(self, value):
+        self.push_to(self.inbox, value)
+
+    def dequeue(self):
+        if not self.outbox:
+            while self.inbox:
+                self.push_to(self.outbox, self.inbox.pop()[0])
+        return self.outbox.pop()[0] if self.outbox else None
+
+    def min(self):
+        a = self.inbox[-1][1] if self.inbox else float("inf")
+        b = self.outbox[-1][1] if self.outbox else float("inf")
+        return min(a, b)
+
+queue = MinQueue()
+for value in [4, 2, 7, 5]:
+    queue.enqueue(value)
+print(queue.min())  # 2
+print(queue.dequeue(), queue.min())  # 4 2
+print(queue.dequeue(), queue.min())  # 2 5
+queue.enqueue(1)
+print(queue.min())  # 1
+</code></pre></div>
+</div>
+</div>
 <div class="worked" id="17-structures-built-from-other-structures-q4">
 <b>Q4</b>
-<p class="worked-q">LRU Cache</p>
+<p class="worked-q">Linked Hash Map From a Hash Map and a Doubly Linked List</p>
+<p>Build a map that finds a key in <code>O(1)</code> and also returns its keys in the order in which they were added.</p>
+<ul class="card-grid">
+<li class="is-good"><b>Advantage</b> Two abilities at once: find by key in <code>O(1)</code> and read in the order of insertion. A hash map alone gives no order, a list alone needs <code>O(N)</code> to find a key.</li>
+<li class="is-good"><b>Where it helps</b> Settings and JSON objects whose order must stay the same, and the base of an LRU cache.</li>
+<li class="is-bad"><b>Price</b> Two more references for each entry.</li>
+</ul>
+<p><strong>How it works</strong></p>
+<ol class="theory-ordered-list">
+<li>The hash map leads from a key to a <strong>node</strong> of the list. The node holds the key and the value.</li>
+<li>The doubly linked list holds the nodes in the order of insertion. New nodes go to the end.</li>
+<li>To delete, find the node with the map and connect its two neighbours. No search in the list is needed.</li>
+<li>Changing the value of an existing key keeps its place.</li>
+<li>JavaScript's <code>Map</code> and Python's <code>dict</code> already keep this order. Java's <code>LinkedHashMap</code> is built in exactly this way.</li>
+</ol>
+<h4 id="17-structures-built-from-other-structures-q4-the-map-points-to-list-nodes" class="theory-subheading">1. The Map Points to List Nodes <span class="sol-complexity">T(1) average, S(N)</span><a class="headerlink" href="#17-structures-built-from-other-structures-q4-the-map-points-to-list-nodes" title="Permanent link">#</a></h4>
+<div class="code-tabs">
+<div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
+class LinkedHashMap {
+    constructor() {
+        this.nodes = new Map(); // key -&gt; node; its own order is not used
+        this.first = { prev: null, next: null }; // two dummy nodes
+        this.last = { prev: this.first, next: null };
+        this.first.next = this.last;
+    }
+    set(key, value) {
+        if (this.nodes.has(key)) {
+            this.nodes.get(key).value = value; // the place stays the same
+            return;
+        }
+        const node = { key, value, prev: this.last.prev, next: this.last };
+        node.prev.next = node;
+        this.last.prev = node;
+        this.nodes.set(key, node);
+    }
+    get(key) {
+        return this.nodes.has(key) ? this.nodes.get(key).value : null;
+    }
+    delete(key) {
+        const node = this.nodes.get(key);
+        if (!node) return false;
+        node.prev.next = node.next;
+        node.next.prev = node.prev;
+        return this.nodes.delete(key);
+    }
+    keys() {
+        const keys = [];
+        for (let node = this.first.next; node !== this.last; node = node.next) keys.push(node.key);
+        return keys;
+    }
+}
+
+const map = new LinkedHashMap();
+map.set("pear", 3);
+map.set("apple", 5);
+map.set("fig", 1);
+map.set("pear", 9);
+console.log(map.keys().join(" "), map.get("pear"));  // pear apple fig 9
+console.log(map.delete("apple"), map.keys().join(" "));  // true pear fig
+map.set("apple", 2);
+console.log(map.keys().join(" "));  // pear fig apple
+</code></pre></div>
+<div class="tab-pane" data-lang="python"><pre><code data-lang="python">
+class Node:
+    def __init__(self, key=None, value=None):
+        self.key = key
+        self.value = value
+        self.prev = None
+        self.next = None
+
+class LinkedHashMap:
+    def __init__(self):
+        self.nodes = {}  # key -&gt; node; its own order is not used
+        self.first, self.last = Node(), Node()  # two dummy nodes
+        self.first.next = self.last
+        self.last.prev = self.first
+
+    def set(self, key, value):
+        if key in self.nodes:
+            self.nodes[key].value = value  # the place stays the same
+            return
+        node = Node(key, value)
+        node.prev, node.next = self.last.prev, self.last
+        node.prev.next = node
+        self.last.prev = node
+        self.nodes[key] = node
+
+    def get(self, key):
+        return self.nodes[key].value if key in self.nodes else None
+
+    def delete(self, key):
+        node = self.nodes.pop(key, None)
+        if node is None:
+            return False
+        node.prev.next = node.next
+        node.next.prev = node.prev
+        return True
+
+    def keys(self):
+        keys, node = [], self.first.next
+        while node is not self.last:
+            keys.append(node.key)
+            node = node.next
+        return keys
+
+fruits = LinkedHashMap()
+fruits.set("pear", 3)
+fruits.set("apple", 5)
+fruits.set("fig", 1)
+fruits.set("pear", 9)
+print(*fruits.keys(), fruits.get("pear"))  # pear apple fig 9
+print(fruits.delete("apple"), *fruits.keys())  # True pear fig
+fruits.set("apple", 2)
+print(*fruits.keys())  # pear fig apple
+</code></pre></div>
+</div>
+</div>
+<div class="worked" id="17-structures-built-from-other-structures-q5">
+<b>Q5</b>
+<p class="worked-q">LRU Cache From a Hash Map and a Doubly Linked List</p>
 <p>An LRU cache has a fixed number of places. When it is full, it throws out the entry that was <strong>used least recently</strong>. Design a class with these operations:</p>
 <ol class="theory-ordered-list">
 <li><code>LRUCache(capacity)</code> creates an empty cache with room for <code>capacity</code> entries.</li>
@@ -20709,6 +20941,11 @@ put(9, 90)            3, 5, 9        full: 8 is the oldest and leaves
 get(8)   -&gt; -1        3, 5, 9
 put(3, 33)            5, 9, 3        known key: new value, nobody leaves
 get(3)   -&gt; 33        5, 9, 3</div>
+<ul class="card-grid">
+<li class="is-good"><b>Advantage</b> <code>get</code> and <code>put</code> are both <code>O(1)</code>, and the entry to remove is always known. A hash map alone would have to search all entries for the oldest one.</li>
+<li class="is-good"><b>Where it helps</b> Browser caches, database pages, images in an app.</li>
+<li class="is-bad"><b>Price</b> The entry is stored in two structures, and both must change together.</li>
+</ul>
 <p><strong>How to think about it</strong></p>
 <p>In a design question, first collect the actions that the data must support. Then choose the structures. Keep the entries in a row, oldest on the left and newest on the right, and look at what happens there:</p>
 <ol class="theory-ordered-list">
@@ -20727,7 +20964,7 @@ get(3)   -&gt; 33        5, 9, 3</div>
 <p>Neither structure is enough alone. The map finds but knows no order. The list knows the order but cannot find. Together they do everything in <code>O(1)</code>.</p>
 <div class="cs-diagram" data-cs-diagram="ll-lru"></div>
 <div class="cs-diagram" data-cs-diagram="ll-lru-ops"></div>
-<h4 id="17-structures-built-from-other-structures-q4-a-plain-array-in-order-of-use" class="theory-subheading">1. A plain array in order of use <span class="sol-complexity">T(N) per operation, S(N)</span><a class="headerlink" href="#17-structures-built-from-other-structures-q4-a-plain-array-in-order-of-use" title="Permanent link">#</a></h4>
+<h4 id="17-structures-built-from-other-structures-q5-a-plain-array-in-order-of-use" class="theory-subheading">1. A plain array in order of use <span class="sol-complexity">T(N) per operation, S(N)</span><a class="headerlink" href="#17-structures-built-from-other-structures-q5-a-plain-array-in-order-of-use" title="Permanent link">#</a></h4>
 <p>Store the pairs in an array, oldest first. Every operation has to search for the key, and removing from the middle shifts the rest. It is correct and easy to test, and it shows which two actions are slow.</p>
 <div class="code-tabs">
 <div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
@@ -20810,7 +21047,7 @@ print(cache.get(8))  # -1
 # Space Complexity: O(N) - one pair for each entry
 </code></pre></div>
 </div>
-<h4 id="17-structures-built-from-other-structures-q4-a-map-that-remembers-the-order" class="theory-subheading">2. A map that remembers the order <span class="sol-complexity">T(1), S(N)</span><a class="headerlink" href="#17-structures-built-from-other-structures-q4-a-map-that-remembers-the-order" title="Permanent link">#</a></h4>
+<h4 id="17-structures-built-from-other-structures-q5-a-map-that-remembers-the-order" class="theory-subheading">2. A map that remembers the order <span class="sol-complexity">T(1), S(N)</span><a class="headerlink" href="#17-structures-built-from-other-structures-q5-a-map-that-remembers-the-order" title="Permanent link">#</a></h4>
 <p>Both languages have a map that keeps the order of insertion. Delete a key and insert it again, and it moves to the newest end. The first key of the map is always the oldest one. Python's <code>OrderedDict</code> has methods for exactly this.</p>
 <p>This is what you would use in daily work. In an interview, mention it, and expect to be asked for the version without it, because the built-in structure hides the interesting part: inside <code>OrderedDict</code> there is a hash map and a doubly linked list.</p>
 <div class="code-tabs">
@@ -20887,7 +21124,7 @@ print(cache.get(8))  # -1
 # Space Complexity: O(N) - one entry for each key, N = capacity
 </code></pre></div>
 </div>
-<h4 id="17-structures-built-from-other-structures-q4-hash-map-and-doubly-linked-list" class="theory-subheading">3. Hash map and doubly linked list <span class="sol-complexity">T(1), S(N)</span><a class="headerlink" href="#17-structures-built-from-other-structures-q4-hash-map-and-doubly-linked-list" title="Permanent link">#</a></h4>
+<h4 id="17-structures-built-from-other-structures-q5-hash-map-and-doubly-linked-list" class="theory-subheading">3. Hash map and doubly linked list <span class="sol-complexity">T(1), S(N)</span><a class="headerlink" href="#17-structures-built-from-other-structures-q5-hash-map-and-doubly-linked-list" title="Permanent link">#</a></h4>
 <p>Two dummy nodes, <code>head</code> and <code>tail</code>, stay in the list forever. The real nodes stand between them. So every real node always has a neighbour on both sides, and the helpers need no checks for <code>null</code>. The <strong>oldest</strong> entry is <code>head.next</code>, the <strong>newest</strong> is <code>tail.prev</code>.</p>
 <p>Two small helpers do all the arrow work:</p>
 <ol class="theory-ordered-list">
@@ -21075,19 +21312,23 @@ print([tiny.get(1), tiny.get(2)])  # [-1, 20]
 <div class="callout callout-interview"><p>Sometimes no single data structure can do everything you need. Then list the operations, write next to each one the structure that makes it fast, and ask whether two structures can <strong>share the same objects</strong>. Here the map points into the list. A map with an array (random element in <code>O(1)</code>) or a map with a heap (a priority that changes) are other examples of the same idea.</p></div>
 <div class="viz" data-walk="04-q4" data-title="LRU Cache: step by step"></div>
 </div>
-<div class="worked" id="17-structures-built-from-other-structures-q5">
-<b>Q5</b>
-<p class="worked-q">LFU Cache</p>
+<div class="worked" id="17-structures-built-from-other-structures-q6">
+<b>Q6</b>
+<p class="worked-q">LFU Cache From Hash Maps and Ordered Groups</p>
 <p>Build a cache with a fixed capacity. When it is full, remove the entry that was used <strong>least often</strong>. If several are equal, remove the one that was not used for the longest time.</p>
+<ul class="card-grid">
+<li class="is-good"><b>Advantage</b> The least used entry is found in <code>O(1)</code>, without a scan or a sort. Compared with LRU, one recent use does not protect an entry that is hardly ever needed.</li>
+<li class="is-good"><b>Where it helps</b> Caches in which a few entries stay popular for a long time.</li>
+<li class="is-bad"><b>Price</b> More bookkeeping than LRU, and old favourites leave slowly.</li>
+</ul>
 <p><strong>How it works</strong></p>
 <ol class="theory-ordered-list">
 <li>One map finds an entry by its key: value and number of uses.</li>
 <li>A second map leads from a count to all keys with this count, <strong>in the order of their last use</strong>. JavaScript's <code>Map</code> and Python's <code>dict</code> keep the order of insertion, so they can play this role. Inside, they connect a hash table with an ordered list.</li>
 <li>Every use moves a key from group <code>c</code> to the end of group <code>c + 1</code>.</li>
 <li><code>least</code> stores the smallest count. It grows by 1 when its group becomes empty after a use, and it is 1 again after every new entry.</li>
-<li>What you gain over LRU: one single recent use does not protect an entry that is hardly ever needed.</li>
 </ol>
-<h4 id="17-structures-built-from-other-structures-q5-hash-maps-and-one-ordered-group-per-count" class="theory-subheading">1. Hash Maps and One Ordered Group per Count <span class="sol-complexity">T(1), S(N)</span><a class="headerlink" href="#17-structures-built-from-other-structures-q5-hash-maps-and-one-ordered-group-per-count" title="Permanent link">#</a></h4>
+<h4 id="17-structures-built-from-other-structures-q6-hash-maps-and-one-ordered-group-per-count" class="theory-subheading">1. Hash Maps and One Ordered Group per Count <span class="sol-complexity">T(1), S(N)</span><a class="headerlink" href="#17-structures-built-from-other-structures-q6-hash-maps-and-one-ordered-group-per-count" title="Permanent link">#</a></h4>
 <div class="code-tabs">
 <div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
 class LFUCache {
@@ -21200,18 +21441,22 @@ print(cache.get("a"), cache.get("c"), cache.get("d"))  # -1 3 4
 </code></pre></div>
 </div>
 </div>
-<div class="worked" id="17-structures-built-from-other-structures-q6">
-<b>Q6</b>
-<p class="worked-q">Set With a Random Element in O(1)</p>
+<div class="worked" id="17-structures-built-from-other-structures-q7">
+<b>Q7</b>
+<p class="worked-q">Random Set From an Array and a Hash Map</p>
 <p>Build a set with <code>insert</code>, <code>remove</code> and <code>getRandom</code>, each in <code>O(1)</code> on average. Every stored value must be equally likely.</p>
+<ul class="card-grid">
+<li class="is-good"><b>Advantage</b> Insert, remove and a fair random pick, all in <code>O(1)</code>. A hash set cannot pick by position, and an array cannot find or remove a value quickly.</li>
+<li class="is-good"><b>Where it helps</b> Random players, songs or servers from a group that keeps changing.</li>
+<li class="is-bad"><b>Price</b> Every value is stored twice, and the order of the values is lost.</li>
+</ul>
 <p><strong>How it works</strong></p>
 <ol class="theory-ordered-list">
 <li>A hash set alone has no positions, so it cannot pick a random element quickly. An array can, but searching and removing in it costs <code>O(N)</code>.</li>
 <li>Use both: the array holds the values, and the map stores the <strong>index</strong> of each value in the array.</li>
 <li>Removing from the end of an array is <code>O(1)</code>. So copy the last value over the removed one, correct its index in the map, and drop the last cell.</li>
-<li>What you gain: the speed of a hash set and the random access of an array. The price is that every value is stored twice.</li>
 </ol>
-<h4 id="17-structures-built-from-other-structures-q6-dynamic-array-and-hash-map" class="theory-subheading">1. Dynamic Array and Hash Map <span class="sol-complexity">T(1) average, S(N)</span><a class="headerlink" href="#17-structures-built-from-other-structures-q6-dynamic-array-and-hash-map" title="Permanent link">#</a></h4>
+<h4 id="17-structures-built-from-other-structures-q7-dynamic-array-and-hash-map" class="theory-subheading">1. Dynamic Array and Hash Map <span class="sol-complexity">T(1) average, S(N)</span><a class="headerlink" href="#17-structures-built-from-other-structures-q7-dynamic-array-and-hash-map" title="Permanent link">#</a></h4>
 <div class="code-tabs">
 <div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
 class RandomSet {
@@ -21283,9 +21528,147 @@ print(numbers.get_random() in [20, 30])  # True
 </code></pre></div>
 </div>
 </div>
-<div class="worked" id="17-structures-built-from-other-structures-q7">
-<b>Q7</b>
-<p class="worked-q">Median of an Integer Stream</p>
+<div class="worked" id="17-structures-built-from-other-structures-q8">
+<b>Q8</b>
+<p class="worked-q">Indexed Priority Queue From a Heap and a Hash Map</p>
+<p>Build a priority queue whose entries can be changed after they were added. Each key has a priority, and the smallest priority leaves first.</p>
+<ul class="card-grid">
+<li class="is-good"><b>Advantage</b> The priority of any entry can change in <code>O(log N)</code>. In a plain heap, finding the entry alone costs <code>O(N)</code>.</li>
+<li class="is-good"><b>Where it helps</b> Task schedulers, and Dijkstra's algorithm, which then keeps only one entry per node.</li>
+<li class="is-bad"><b>Price</b> A hash map in addition, and every swap must update two positions.</li>
+</ul>
+<p><strong>How it works</strong></p>
+<ol class="theory-ordered-list">
+<li>A heap only knows its top. To change another entry, it would have to search all <code>N</code> cells first.</li>
+<li>A hash map stores the <strong>position</strong> of every key in the heap array. Now each entry is found in <code>O(1)</code>.</li>
+<li>After a change, the entry climbs or sinks as usual, which costs <code>O(log N)</code>.</li>
+<li>Every swap in the heap must also update the two positions in the map. Do both in one method, <code>swap</code>, and nowhere else.</li>
+</ol>
+<h4 id="17-structures-built-from-other-structures-q8-the-map-knows-every-position" class="theory-subheading">1. The Map Knows Every Position <span class="sol-complexity">T(log N) per change, S(N)</span><a class="headerlink" href="#17-structures-built-from-other-structures-q8-the-map-knows-every-position" title="Permanent link">#</a></h4>
+<div class="code-tabs">
+<div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
+class IndexedPriorityQueue {
+    constructor() {
+        this.heap = []; // pairs [key, priority]
+        this.position = new Map(); // key -&gt; index in the heap
+    }
+    swap(i, j) {
+        [this.heap[i], this.heap[j]] = [this.heap[j], this.heap[i]];
+        this.position.set(this.heap[i][0], i);
+        this.position.set(this.heap[j][0], j);
+    }
+    climb(i) {
+        while (i &gt; 0) {
+            const parent = (i - 1) &gt;&gt; 1;
+            if (this.heap[parent][1] &lt;= this.heap[i][1]) break;
+            this.swap(i, parent);
+            i = parent;
+        }
+    }
+    sink(i) {
+        while (true) {
+            let smallest = i;
+            for (const child of [2 * i + 1, 2 * i + 2]) {
+                if (child &lt; this.heap.length &amp;&amp; this.heap[child][1] &lt; this.heap[smallest][1]) smallest = child;
+            }
+            if (smallest === i) return;
+            this.swap(i, smallest);
+            i = smallest;
+        }
+    }
+    // adds a key, or changes its priority
+    set(key, priority) {
+        if (!this.position.has(key)) {
+            this.heap.push([key, priority]);
+            this.position.set(key, this.heap.length - 1);
+        }
+        const i = this.position.get(key);
+        this.heap[i][1] = priority;
+        this.climb(i);
+        this.sink(this.position.get(key));
+    }
+    pop() {
+        if (this.heap.length === 0) return null;
+        this.swap(0, this.heap.length - 1);
+        const [key] = this.heap.pop();
+        this.position.delete(key);
+        this.sink(0);
+        return key;
+    }
+}
+
+const jobs = new IndexedPriorityQueue();
+jobs.set("mail", 5);
+jobs.set("backup", 8);
+jobs.set("report", 3);
+jobs.set("backup", 1); // suddenly urgent
+console.log(jobs.pop());  // backup
+jobs.set("report", 9); // can wait
+console.log(jobs.pop(), jobs.pop(), jobs.pop());  // mail report null
+</code></pre></div>
+<div class="tab-pane" data-lang="python"><pre><code data-lang="python">
+class IndexedPriorityQueue:
+    def __init__(self):
+        self.heap = []  # pairs [key, priority]
+        self.position = {}  # key -&gt; index in the heap
+
+    def swap(self, i, j):
+        self.heap[i], self.heap[j] = self.heap[j], self.heap[i]
+        self.position[self.heap[i][0]] = i
+        self.position[self.heap[j][0]] = j
+
+    def climb(self, i):
+        while i &gt; 0:
+            parent = (i - 1) // 2
+            if self.heap[parent][1] &lt;= self.heap[i][1]:
+                break
+            self.swap(i, parent)
+            i = parent
+
+    def sink(self, i):
+        while True:
+            smallest = i
+            for child in (2 * i + 1, 2 * i + 2):
+                if child &lt; len(self.heap) and self.heap[child][1] &lt; self.heap[smallest][1]:
+                    smallest = child
+            if smallest == i:
+                return
+            self.swap(i, smallest)
+            i = smallest
+
+    # adds a key, or changes its priority
+    def set(self, key, priority):
+        if key not in self.position:
+            self.heap.append([key, priority])
+            self.position[key] = len(self.heap) - 1
+        i = self.position[key]
+        self.heap[i][1] = priority
+        self.climb(i)
+        self.sink(self.position[key])
+
+    def pop(self):
+        if not self.heap:
+            return None
+        self.swap(0, len(self.heap) - 1)
+        key = self.heap.pop()[0]
+        del self.position[key]
+        self.sink(0)
+        return key
+
+jobs = IndexedPriorityQueue()
+jobs.set("mail", 5)
+jobs.set("backup", 8)
+jobs.set("report", 3)
+jobs.set("backup", 1)  # suddenly urgent
+print(jobs.pop())  # backup
+jobs.set("report", 9)  # can wait
+print(jobs.pop(), jobs.pop(), jobs.pop())  # mail report None
+</code></pre></div>
+</div>
+</div>
+<div class="worked" id="17-structures-built-from-other-structures-q9">
+<b>Q9</b>
+<p class="worked-q">Running Median From Two Heaps</p>
 <p>Integers arrive one after the other. Build a data structure with two operations:</p>
 <ol class="theory-ordered-list">
 <li><code>add(num)</code>: take in the next integer.</li>
@@ -21295,6 +21678,11 @@ print(numbers.get_random() in [20, 30])  # True
 <div class="ascii">add(7), add(2)   sorted: 2 7        getMedian() -&gt; 4.5
 add(9)           sorted: 2 7 9      getMedian() -&gt; 7
 add(4)           sorted: 2 4 7 9    getMedian() -&gt; 5.5</div>
+<ul class="card-grid">
+<li class="is-good"><b>Advantage</b> The median is ready in <code>O(1)</code>, and a new number costs <code>O(log N)</code>. A sorted array gives the median quickly too, but needs <code>O(N)</code> for each insertion.</li>
+<li class="is-good"><b>Where it helps</b> Live statistics, such as the median response time of a server.</li>
+<li class="is-bad"><b>Price</b> Only the middle is known. For other ranks you need another structure.</li>
+</ul>
 <p><strong>How to think about it</strong></p>
 <ol class="theory-ordered-list">
 <li>The median belongs to the <strong>sorted</strong> order, but the numbers come in any order. Sorting again for every question is expensive.</li>
@@ -21310,7 +21698,7 @@ add(4)           sorted: 2 4 7 9    getMedian() -&gt; 5.5</div>
 </ol>
 <div class="cs-diagram" data-cs-diagram="hp-median"></div>
 <div class="cs-diagram" data-cs-diagram="hp-median-balance"></div>
-<h4 id="17-structures-built-from-other-structures-q7-keep-a-sorted-array" class="theory-subheading">1. Keep a sorted array <span class="sol-complexity">add T(N), median T(1), S(N)</span><a class="headerlink" href="#17-structures-built-from-other-structures-q7-keep-a-sorted-array" title="Permanent link">#</a></h4>
+<h4 id="17-structures-built-from-other-structures-q9-keep-a-sorted-array" class="theory-subheading">1. Keep a sorted array <span class="sol-complexity">add T(N), median T(1), S(N)</span><a class="headerlink" href="#17-structures-built-from-other-structures-q9-keep-a-sorted-array" title="Permanent link">#</a></h4>
 <p>Find the place with binary search and insert the number there. The median can be read directly, but each insertion shifts up to <code>N</code> elements.</p>
 <div class="code-tabs">
 <div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
@@ -21386,7 +21774,7 @@ print(stream.get_median())  # 5.5
 # Space Complexity: O(N) - all numbers
 </code></pre></div>
 </div>
-<h4 id="17-structures-built-from-other-structures-q7-two-heaps-that-meet-in-the-middle" class="theory-subheading">2. Two heaps that meet in the middle <span class="sol-complexity">add T(log N), median T(1), S(N)</span><a class="headerlink" href="#17-structures-built-from-other-structures-q7-two-heaps-that-meet-in-the-middle" title="Permanent link">#</a></h4>
+<h4 id="17-structures-built-from-other-structures-q9-two-heaps-that-meet-in-the-middle" class="theory-subheading">2. Two heaps that meet in the middle <span class="sol-complexity">add T(log N), median T(1), S(N)</span><a class="headerlink" href="#17-structures-built-from-other-structures-q9-two-heaps-that-meet-in-the-middle" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list">
 <li><strong>Choose the side.</strong> <code>lower</code> is empty, or <code>num</code> is at most its top → <code>lower</code>. Otherwise → <code>upper</code>.</li>
 <li><strong>Balance.</strong> If <code>lower</code> has two more elements than <code>upper</code>, move its top to <code>upper</code>. If <code>upper</code> has more elements than <code>lower</code>, move its top to <code>lower</code>.</li>
@@ -21747,6 +22135,7 @@ print(medians([-5, 3, -2]))  # [-5, -1.0, -2]
 <li><a href="#6-stacks-q2">Stack on a Dynamic Array</a> <code>T(1), S(N)</code></li>
 <li><a href="#6-stacks-q3">Stack on a Linked List</a> <code>T(1), S(N)</code></li>
 <li><a href="#6-stacks-q4">Sort a Stack With Another Stack</a> <code>T(N^2), S(N)</code></li>
+<li><a href="#6-stacks-q5">Stack Using a Queue</a> <code>T(N) push, T(1) pop, S(N)</code></li>
 </ol></li>
 <li><strong><a href="#7-queues-and-deques">Queues and Deques</a></strong><ol class="theory-ordered-list">
 <li><a href="#7-queues-and-deques-q1">Queue Implementation</a> <code>T(1), S(N)</code></li>
@@ -21828,13 +22217,15 @@ print(medians([-5, 3, -2]))  # [-5, -1.0, -2]
 <li><a href="#16-segment-tree-q1">Segment Tree: Build, Update, Query</a> <code>T(N) build, T(log N) per operation, S(N)</code></li>
 </ol></li>
 <li><strong><a href="#17-structures-built-from-other-structures">Structures Built From Other Structures</a></strong><ol class="theory-ordered-list">
-<li><a href="#17-structures-built-from-other-structures-q1">Implement a Queue Using Stacks</a> <code>T(1) amortized, S(N)</code></li>
-<li><a href="#17-structures-built-from-other-structures-q2">Stack Using a Queue</a> <code>T(N) push, T(1) pop, S(N)</code></li>
-<li><a href="#17-structures-built-from-other-structures-q3">Min Stack</a> <code>T(1), S(N)</code></li>
-<li><a href="#17-structures-built-from-other-structures-q4">LRU Cache</a> <code>T(1), S(N)</code></li>
-<li><a href="#17-structures-built-from-other-structures-q5">LFU Cache</a> <code>T(1), S(N)</code></li>
-<li><a href="#17-structures-built-from-other-structures-q6">Set With a Random Element in O(1)</a> <code>T(1) average, S(N)</code></li>
-<li><a href="#17-structures-built-from-other-structures-q7">Median of an Integer Stream</a> <code>add T(log N), median T(1), S(N)</code></li>
+<li><a href="#17-structures-built-from-other-structures-q1">Queue From Two Stacks</a> <code>T(1) amortized, S(N)</code></li>
+<li><a href="#17-structures-built-from-other-structures-q2">Min Stack From Two Stacks</a> <code>T(1), S(N)</code></li>
+<li><a href="#17-structures-built-from-other-structures-q3">Min Queue From Two Min Stacks</a> <code>T(1) amortised, S(N)</code></li>
+<li><a href="#17-structures-built-from-other-structures-q4">Linked Hash Map From a Hash Map and a Doubly Linked List</a> <code>T(1) average, S(N)</code></li>
+<li><a href="#17-structures-built-from-other-structures-q5">LRU Cache From a Hash Map and a Doubly Linked List</a> <code>T(1), S(N)</code></li>
+<li><a href="#17-structures-built-from-other-structures-q6">LFU Cache From Hash Maps and Ordered Groups</a> <code>T(1), S(N)</code></li>
+<li><a href="#17-structures-built-from-other-structures-q7">Random Set From an Array and a Hash Map</a> <code>T(1) average, S(N)</code></li>
+<li><a href="#17-structures-built-from-other-structures-q8">Indexed Priority Queue From a Heap and a Hash Map</a> <code>T(log N) per change, S(N)</code></li>
+<li><a href="#17-structures-built-from-other-structures-q9">Running Median From Two Heaps</a> <code>add T(log N), median T(1), S(N)</code></li>
 </ol></li>
 </ul>
 </div>
@@ -21850,7 +22241,7 @@ print(medians([-5, 3, -2]))  # [-5, -1.0, -2]
     <script src="dsa-my-viz.js" defer></script>
     <script src="dsa-my-advanced-viz.js" defer></script>
     <script src="dsa-my-diagrams.js?v=20261226b" defer></script>
-    <script src="dsa-108-diagrams.js?v=20261228" defer></script>
+    <script src="dsa-108-diagrams.js?v=20261230" defer></script>
     <script src="dsa-study.js" defer></script>
 </body>
 
