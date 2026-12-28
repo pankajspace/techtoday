@@ -1,7 +1,7 @@
 <!--
 Source: lld-course.html
 Title: Low Level Design Course | TechToday
-Description: A complete Low Level Design (LLD) course from Basic foundations (Parnas information hiding, Ousterhout deep modules, GRASP, UML, DDD aggregates, type-driven design, Design by Contract, SOLID, API design, hexagonal boundaries, Vending Machine, Parking Lot, Board Game Engine) to Advanced depth (concurrency primitives, lock striping, CAS, idempotency, backpressure, resilience, Cache, Rate Limiter, Logging, Scheduler, Pub/Sub, Rules Engine, Elevator, Movie Booking, Interval Reservations, Ride-Hailing, Food Delivery, Splitwise, Double-Entry Ledger, Chess, File System, testability, refactoring, playbooks and cheat sheet) with interactive animations and runnable Python and JavaScript code.
+Description: A complete Low Level Design (LLD) course from Basic foundations (Parnas information hiding, Ousterhout deep modules, GRASP, UML, DDD aggregates, type-driven design, Design by Contract, SOLID, API design, hexagonal boundaries, Vending Machine, Parking Lot, Board Game Engine) to Advanced depth (concurrency primitives, lock striping, CAS, idempotency, backpressure, resilience, Cache, Rate Limiter, Logging, Scheduler, Pub/Sub, Rules Engine, Elevator, Movie Booking, Interval Reservations, Ride-Hailing, Food Delivery, Splitwise, Double-Entry Ledger, Chess, File System, testability, refactoring, playbooks and cheat sheet) with 111 worked questions, class diagrams, interactive animations and runnable Python and JavaScript code.
 Theme-color: #0b0d10
 Stylesheets: lld-study.css, ../../site-header.css
 Scripts: lld-viz.js, lld-study.js
@@ -16,7 +16,7 @@ Navigation: [TechToday](../../index.html) · [← Low Level Design Courses](lld-
 
 # Low Level Design
 
-Low Level Design (LLD) is the discipline of turning ambiguous product requirements into clean, modular, bug-resistant code whose invariants hold under real traffic and shifting business rules. Start with **Basic** (15 topics) for first-principles modularity, domain modeling, contracts, API ergonomics and starter systems, then continue to **Advanced** (27 topics) for concurrency design, resilience, infrastructure libraries, contention-heavy case studies, refactoring and a complete problem-solving toolkit. Expand any topic, solution or animation to explore step by step.
+Low Level Design (LLD) is the discipline of turning ambiguous product requirements into clean, modular, bug-resistant code whose invariants hold under real traffic and shifting business rules. Start with **Basic** (15 topics) for first-principles modularity, domain modeling, contracts, API ergonomics and starter systems, then continue to **Advanced** (27 topics) for concurrency design, resilience, infrastructure libraries, contention-heavy case studies, refactoring and a complete problem-solving toolkit. Every teaching topic has three worked questions, and Topic 39 lists 42 common design prompts to practise on. Expand any topic, solution or animation to explore step by step.
 
 <a id="table-of-contents"></a>
 
@@ -156,6 +156,24 @@ class FlatTaxPolicy:
 inv = Invoice([("Book", 1500, 2), ("Pen", 250, 3)])
 tax = FlatTaxPolicy(0.10)
 print(inv.subtotal_cents(), tax.tax_cents(inv.subtotal_cents()))  # 3750 375
+```
+
+```javascript
+// Comparing temporal decomposition (leaked format) vs information hiding (localized secret)
+class Invoice {
+    #items; // [name, unitCents, qty] - hidden behind one boundary
+    constructor(items) { this.#items = [...items]; }
+    subtotalCents() { return this.#items.reduce((sum, [, price, qty]) => sum + price * qty, 0); }
+}
+
+class FlatTaxPolicy {
+    constructor(rate) { this.rate = rate; }
+    taxCents(subtotalCents) { return Math.round(subtotalCents * this.rate); }
+}
+
+const inv = new Invoice([["Book", 1500, 2], ["Pen", 250, 3]]);
+const tax = new FlatTaxPolicy(0.10);
+console.log(inv.subtotalCents(), tax.taxCents(inv.subtotalCents()));  // 3750 375
 ```
 
 - **Strength — Predictable change cost.** Each requirement tweak maps to one obvious owner instead of a codebase-wide grep.
@@ -327,7 +345,7 @@ console.log(shouldSendLeaky(rawPrefs, "u1", "billing", "email"));    // true
 
 #### 2. Deep Preference Object (Information Hiding) **Narrow API · Safe Evolution**
 
-Pull default rules, precedence (billing always overrides global mute), and storage structure *downward* inside `NotificationPreferences`. Callers ask one semantic question: `can_notify(category, channel)`.
+Pull default rules, precedence (mandatory security alerts always override the global mute), and storage structure *downward* inside `NotificationPreferences`. Callers ask one semantic question: `can_notify(category, channel)`.
 
 ```python
 # Approach 2: Deep module hiding precedence rules and storage layout
@@ -398,6 +416,68 @@ console.log(prefs.canNotify("security", "email"));   // true
 // Trade-off: Small surface area; business invariant (security alerts unmutable) is enforced centrally.
 ```
 
+3. Which Split Survives Next Quarter's Changes? **Counting Change Amplification**
+
+```text
+A report tool reads sales rows, groups them, and prints a table. Two teammates propose:
+  Split A (by step):    RowReader, RowGrouper, RowPrinter   (all pass around raw arrays)
+  Split B (by secret):  SalesTable (owns the row layout), Grouping (a rule), Renderer (a format)
+Expected changes: (1) a new column at the front, (2) group by week, (3) HTML output.
+Count how many modules each change touches, then pick a split.
+```
+
+#### Answer: Count edits per change, not classes **Split A: 5 edits · Split B: 3 edits**
+
+1. **New column at the front.** In Split A every step uses positions such as `row[2]`, so all 3 modules change. In Split B only `SalesTable` knows the positions, so 1 module changes.
+2. **Group by week.** One module changes in both splits (`RowGrouper` or `Grouping`).
+3. **HTML output.** One module changes in both splits (`RowPrinter` or `Renderer`).
+4. **Verdict.** Split B wins because the row layout is a *secret* that only one module knows. Both splits have three classes, so class count tells you nothing.
+
+The code shows the first change landing on Split B. Moving every column means editing one line.
+
+```python
+class SalesTable:
+    """The only place that knows where each value sits in a raw row."""
+    REGION, AMOUNT = 1, 2  # a new first column moved these from 0, 1: the only edit needed
+
+    def __init__(self, rows):
+        self._rows = rows
+
+    def sales(self):
+        return [(r[self.REGION], r[self.AMOUNT]) for r in self._rows]
+
+
+def total_by(sales, key):
+    totals = {}
+    for region, amount in sales:
+        totals[key(region)] = totals.get(key(region), 0) + amount
+    return totals
+
+
+table = SalesTable([("2026-01-05", "EU", 30), ("2026-01-06", "US", 50), ("2026-01-09", "EU", 20)])
+print(total_by(table.sales(), key=lambda region: region))  # {'EU': 50, 'US': 50}
+```
+
+```javascript
+class SalesTable { // The only place that knows where each value sits in a raw row
+    static REGION = 1; // a new first column moved these from 0 and 1: the only edit needed
+    static AMOUNT = 2;
+    constructor(rows) { this.rows = rows; }
+    sales() {
+        return this.rows.map((r) => ({ region: r[SalesTable.REGION], amount: r[SalesTable.AMOUNT] }));
+    }
+}
+
+function totalBy(sales, key) {
+    const totals = {};
+    for (const s of sales) totals[key(s)] = (totals[key(s)] ?? 0) + s.amount;
+    return totals;
+}
+
+const table = new SalesTable([["2026-01-05", "EU", 30], ["2026-01-06", "US", 50], ["2026-01-09", "EU", 20]]);
+console.log(totalBy(table.sales(), (s) => s.region));  // { EU: 50, US: 50 }
+```
+
 ---
 
 <a id="2-requirements-and-invariants"></a>
@@ -432,7 +512,7 @@ Prompt: "Design an Online Auction System"
   ├── Actors:      Seller, Bidder, Clock/Scheduler
   ├── Core Verbs:  createAuction, placeBid, closeAuction, getHighestBid
   ├── Invariants:
-  │     1. Bid amount > current highest bid (and >= reserve/start price)
+  │     1. Bid amount > current highest bid (which begins at the start price)
   │     2. Seller cannot bid on their own auction
   │     3. No bids accepted once now >= endTime or status != OPEN
   ├── Contention:  Concurrent bids on the same auction in the final second
@@ -480,6 +560,31 @@ class Auction:
 a = Auction("AUC-1", "seller-1", 1000, end_ts=100)
 a.place_bid("buyer-1", 1200, now_ts=50)
 print(a.highest_bidder, a.highest_bid)  # buyer-1 1200
+```
+
+```javascript
+// Encoding explicit invariants directly in a minimal Auction aggregate
+class Auction {
+    constructor(auctionId, sellerId, startPriceCents, endTs) {
+        if (startPriceCents <= 0) throw new Error("Start price must be positive");
+        Object.assign(this, { auctionId, sellerId, endTs });
+        this.highestBid = startPriceCents;
+        this.highestBidder = null;
+        this.closed = false;
+    }
+
+    placeBid(bidderId, amountCents, nowTs) {
+        if (this.closed || nowTs >= this.endTs) throw new Error("Auction is closed");
+        if (bidderId === this.sellerId) throw new Error("Seller cannot bid on own auction");
+        if (amountCents <= this.highestBid) throw new Error("Bid must exceed current highest bid");
+        this.highestBid = amountCents;
+        this.highestBidder = bidderId;
+    }
+}
+
+const a = new Auction("AUC-1", "seller-1", 1000, 100);
+a.placeBid("buyer-1", 1200, 50);
+console.log(a.highestBidder, a.highestBid);  // buyer-1 1200
 ```
 
 - **Strength — Prevents architectural rework.** Catching one concurrency or expiry invariant early avoids rewriting half your classes later.
@@ -635,6 +740,90 @@ try {
 
 > **Interactive animation:** `q-auction-invariants`
 
+2. Turning "Design a Library" into a Mini-Spec **Scoping Practice**
+
+```text
+The interviewer says only: "Design a library management system."
+Write the questions you would ask, then a mini-spec you could start coding from.
+```
+
+#### Answer: Ask six questions, then write one page **5 Minutes**
+
+1. **Questions to ask first:**
+   - Can the library own several copies of one book?
+   - How many books may a member borrow, and for how long?
+   - Is there a late fine? Does an unpaid fine block borrowing?
+   - Can members reserve a book that is out?
+   - Do we need search? By title, author, or both?
+   - One process or many? Do we store data for real, or behind an interface?
+2. **Actors:** Member, Librarian, and the Clock (loans become overdue without anyone acting).
+3. **Verbs for version 1:** `borrow(member, isbn)`, `return_copy(copy)`, `reserve(member, isbn)`, `search(text)`.
+4. **Invariants:**
+   - A copy has at most one open loan.
+   - A member never has more than 5 open loans.
+   - A returned copy goes to the first person in the queue, not to whoever asks next.
+5. **Things that will change:** the fine rule, the loan length per member type, and how people are notified. Give each its own small interface.
+6. **Out of scope, said aloud:** login, payments, user interface, real database.
+
+The question people forget is the first one. "Book" hides two ideas: the **title** (an ISBN, an author) and the **copy** (a barcode on a shelf). You search titles, but you lend copies. Mixing them up breaks the whole design.
+
+3. Limit Each Customer in a Flash Sale **Two Invariants, One Check**
+
+```text
+A flash sale has 3 phones and allows at most 1 per customer. Write reserve(customer).
+Two invariants must hold after every call:
+  (1) reserved phones never exceed stock     (2) no customer holds more than the limit
+```
+
+#### Answer: Check every rule first, change state last **O(1) per Call**
+
+Put both rules in the one class that owns both numbers. Check everything, and only then change anything, so a refusal leaves no trace.
+
+```python
+class FlashSale:
+    def __init__(self, stock, per_customer):
+        self._left = stock
+        self._limit = per_customer
+        self._held = {}  # customer -> count
+
+    def reserve(self, customer):
+        if self._held.get(customer, 0) >= self._limit:
+            return "LIMIT_REACHED"
+        if self._left == 0:
+            return "SOLD_OUT"
+        self._left -= 1  # both checks passed, so both changes happen
+        self._held[customer] = self._held.get(customer, 0) + 1
+        return "RESERVED"
+
+
+sale = FlashSale(stock=3, per_customer=1)
+print([sale.reserve(c) for c in ("ana", "ana", "ben", "cy", "dee")])
+# ['RESERVED', 'LIMIT_REACHED', 'RESERVED', 'RESERVED', 'SOLD_OUT']
+```
+
+```javascript
+class FlashSale {
+    #left;
+    #held = new Map(); // customer -> count
+    constructor(stock, perCustomer) { this.#left = stock; this.limit = perCustomer; }
+
+    reserve(customer) {
+        const held = this.#held.get(customer) ?? 0;
+        if (held >= this.limit) return "LIMIT_REACHED";
+        if (this.#left === 0) return "SOLD_OUT";
+        this.#left -= 1; // both checks passed, so both changes happen
+        this.#held.set(customer, held + 1);
+        return "RESERVED";
+    }
+}
+
+const sale = new FlashSale(3, 1);
+console.log(["ana", "ana", "ben", "cy", "dee"].map((c) => sale.reserve(c)).join(" "));
+// RESERVED LIMIT_REACHED RESERVED RESERVED SOLD_OUT
+```
+
+**Follow-up: what if two servers run this?** The check and the change must then be one step in the shared store, such as `UPDATE sale SET left = left - 1 WHERE id = 1 AND left > 0`, plus a unique row per customer (Topic 28).
+
 ---
 
 <a id="3-deep-modules-and-information-hiding"></a>
@@ -702,6 +891,29 @@ class ConfigStore:
 
 cfg = ConfigStore(["port = 8080 # web", "workers = 4"], overrides={"workers": "8"})
 print(cfg.get_int("port", 3000), cfg.get_int("workers", 1), cfg.get_int("timeout", 30))  # 8080 8 30
+```
+
+```javascript
+// Deep module: one method hides parsing, comment stripping, env overrides & type coercion
+class ConfigStore {
+    #data = new Map();
+
+    constructor(rawLines, overrides = {}) {
+        for (const line of rawLines) {
+            const clean = line.split("#")[0].trim();
+            const eq = clean.indexOf("=");
+            if (eq !== -1) this.#data.set(clean.slice(0, eq).trim(), clean.slice(eq + 1).trim());
+        }
+        for (const [k, v] of Object.entries(overrides)) this.#data.set(k, v);
+    }
+
+    getInt(key, fallback) {
+        return this.#data.has(key) ? Number.parseInt(this.#data.get(key), 10) : fallback;
+    }
+}
+
+const cfg = new ConfigStore(["port = 8080 # web", "workers = 4"], { workers: "8" });
+console.log(cfg.getInt("port", 3000), cfg.getInt("workers", 1), cfg.getInt("timeout", 30));  // 8080 8 30
 ```
 
 - **Strength — Drastically lower cognitive load.** Readers learn 3 deep interfaces instead of chasing call chains across 18 shallow wrappers.
@@ -849,6 +1061,98 @@ console.log(cache.get("user", "42", "MISS"));  // MISS
 
 > **Interactive animation:** `q-deep-cache-refactor`
 
+2. Shrinking a Download Client from Seven Settings to One Call **Pull Complexity Down**
+
+```text
+Callers of a download client must pass: retries, base delay, max delay, which status codes to
+retry, a sleep function, a timeout, and a "raise on 404" flag. Most of the 40 callers copy the
+same values, and three copied them wrongly. Redesign the interface.
+```
+
+#### Answer: Good defaults inside, one optional override **7 Settings → 1 Call**
+
+The module's author knows which status codes are worth retrying. A caller usually does not. So the module should decide, and expose only what callers truly vary.
+
+```python
+class Downloader:
+    """get(url) either returns the body or raises. Retrying is the module's own business."""
+    _RETRYABLE = {429, 502, 503, 504}
+
+    def __init__(self, fetch, sleep, attempts=4):  # fetch and sleep are injected for tests
+        self._fetch, self._sleep, self._attempts = fetch, sleep, attempts
+
+    def get(self, url):
+        for attempt in range(1, self._attempts + 1):
+            status, body = self._fetch(url)
+            if status == 200:
+                return body
+            if status not in self._RETRYABLE or attempt == self._attempts:
+                raise RuntimeError(f"GET {url} failed: {status} after {attempt} attempt(s)")
+            self._sleep(2 ** (attempt - 1))
+
+
+replies = {"/a": [(503, ""), (503, ""), (200, "hello")], "/b": [(404, "")]}
+waits = []
+client = Downloader(fetch=lambda url: replies[url].pop(0), sleep=waits.append)
+print(client.get("/a"), waits)  # hello [1, 2]
+try:
+    client.get("/b")
+except RuntimeError as err:
+    print(err)  # GET /b failed: 404 after 1 attempt(s)
+```
+
+```javascript
+class Downloader {
+    static RETRYABLE = new Set([429, 502, 503, 504]);
+    constructor(fetchFn, sleep, attempts = 4) { Object.assign(this, { fetchFn, sleep, attempts }); }
+
+    async get(url) { // returns the body or throws; retrying is the module's own business
+        for (let attempt = 1; ; attempt++) {
+            const { status, body } = await this.fetchFn(url);
+            if (status === 200) return body;
+            if (!Downloader.RETRYABLE.has(status) || attempt === this.attempts) {
+                throw new Error(`GET ${url} failed: ${status} after ${attempt} attempt(s)`);
+            }
+            await this.sleep(2 ** (attempt - 1));
+        }
+    }
+}
+
+const replies = { "/a": [{ status: 503 }, { status: 503 }, { status: 200, body: "hello" }], "/b": [{ status: 404 }] };
+const waits = [];
+const client = new Downloader(async (url) => replies[url].shift(), async (s) => { waits.push(s); });
+
+(async () => {
+    console.log(await client.get("/a"), waits);  // hello [ 1, 2 ]
+    await client.get("/b").catch((err) => console.log(err.message));  // GET /b failed: 404 after 1 attempt(s)
+})();
+```
+
+The error message still says what happened and how often it tried. Hiding a decision is fine. Hiding a failure is not.
+
+3. Keep, Merge or Delete? Reviewing Six Small Classes **Module Depth in Code Review**
+
+```text
+A pull request adds these classes. Which would you keep, merge or delete?
+  1. Money            (cents + currency, checks currency on add)
+  2. OrderManager     (every method calls the same method on OrderService)
+  3. EmailValidator   (one method, used only by EmailAddress.parse)
+  4. Clock            (one method: now())
+  5. OrderIdHelper    (joins "ORD-" and a number; three other files split it apart again)
+  6. RetryPolicy      (decides whether and when to try again)
+```
+
+#### Answer: Ask what each class hides **Small Is Fine, Shallow Is Not**
+
+1. **Money: keep.** It is small, but it hides a rule that callers would otherwise forget.
+2. **OrderManager: delete.** It adds an interface and hides nothing. Call `OrderService` directly.
+3. **EmailValidator: merge** into `EmailAddress`. The two only make sense together.
+4. **Clock: keep.** One method, but it is a real boundary: tests replace it.
+5. **OrderIdHelper: merge** into an `OrderId` value object with both `format` and `parse`. Right now the ID layout leaks into four files.
+6. **RetryPolicy: keep.** It hides a decision that changes on its own schedule.
+
+A class earns its place by what it **hides**, not by its size. A five-line class can be deep and a 300-line class can be shallow.
+
 ---
 
 <a id="4-oop-and-grasp"></a>
@@ -889,6 +1193,14 @@ Need to place a new method or responsibility?
 > A waiter does not walk behind the stove, grab ingredients from the chef's pantry, and check oven temperatures ("Ask"). The waiter hands over an order ticket ("Tell"), the chef (Information Expert) prepares the dish using their own station, and the expediter (Indirection) coordinates plating without waiter and grill cook blocking each other.
 
 > **Interactive animation:** `lld-grasp-assignment`
+
+#### Cohesion and Coupling: Two Quick Tests
+
+1. **Cohesion: do the methods use the same fields?** If half the methods use `email` and `phone` and the other half use `items` and `total`, you have two classes sharing one name. Split it.
+2. **Coupling: what must I know to call this?** Weakest and best is a plain value (`charge(cents)`). Worse is a flag that steers the inside (`charge(cents, true)`). Worst is reaching into another object's fields.
+3. **They pull together.** When things that change together live together (high cohesion), fewer facts cross the boundary (low coupling). If a split makes two classes call each other all the time, it was one class.
+
+> **Structure diagram:** `cart-grasp` — Cart creates and owns its line items, but receives its shipping policy from outside. The part with the green outline is the one you swap.
 
 #### When to Use It & How to Approach Problems with It
 
@@ -935,6 +1247,32 @@ cart.add_item("BOOK-1", 2000, 2)
 print(cart.grand_total_cents())  # 4500
 cart.add_item("MUG-1", 1500, 1)
 print(cart.grand_total_cents())  # 5500
+```
+
+```javascript
+// GRASP in action: Information Expert + Creator + Composition (Protected Variations)
+class LineItem {
+    constructor(sku, unitCents, qty) { Object.assign(this, { sku, unitCents, qty }); }
+    subtotalCents() { return this.unitCents * this.qty; } // Information Expert
+}
+
+class Cart {
+    #items = [];
+    constructor(shippingPolicy) { this.shippingPolicy = shippingPolicy; } // Protected Variations
+    addItem(sku, unitCents, qty) { this.#items.push(new LineItem(sku, unitCents, qty)); } // Creator
+    grandTotalCents() {
+        const subtotal = this.#items.reduce((sum, item) => sum + item.subtotalCents(), 0);
+        return subtotal + this.shippingPolicy.feeCents(subtotal);
+    }
+}
+
+const freeOver = (threshold, flatFee) => ({ feeCents: (subtotal) => (subtotal >= threshold ? 0 : flatFee) });
+
+const cart = new Cart(freeOver(5000, 500));
+cart.addItem("BOOK-1", 2000, 2);
+console.log(cart.grandTotalCents());  // 4500
+cart.addItem("MUG-1", 1500, 1);
+console.log(cart.grandTotalCents());  // 5500
 ```
 
 - **Strength — Objective method placement.** GRASP replaces guesswork with repeatable reasoning during code reviews and interviews.
@@ -1067,6 +1405,241 @@ console.log(calc.calculate(10));  // 2000
 
 > **Interactive animation:** `q-composition-vs-inheritance`
 
+2. Library System: Who Calculates the Fine? **Information Expert**
+
+```text
+Classes: Library, Member, Book (a title), Copy (one physical item), Loan (who, which copy, due day).
+Place these jobs: is a loan overdue? how much is the fine? may this member borrow? which copy is free?
+A member may hold 2 loans at most. A late book costs 20 cents a day.
+```
+
+#### Answer: Follow the data **One Owner per Question**
+
+1. **Is it overdue, and by how many days?** `Loan`. It has the due day.
+2. **How much is the fine?** A separate `fine_policy`. The rule changes often, and it needs only the days late.
+3. **May this member borrow?** `Member`. It holds the open loans.
+4. **Which copy is free?** `Library`. No single copy can see the others.
+5. **Who creates a Loan?** `Library.borrow`, because it has all the parts (the *Creator* rule).
+
+```python
+class Loan:
+    def __init__(self, copy_id, member, due_day):
+        self.copy_id, self.member, self.due_day = copy_id, member, due_day
+
+    def days_late(self, today):
+        return max(0, today - self.due_day)
+
+
+class Member:
+    MAX_LOANS = 2
+
+    def __init__(self, name):
+        self.name, self.loans = name, []
+
+    def can_borrow(self):
+        return len(self.loans) < self.MAX_LOANS
+
+
+class Library:
+    def __init__(self, copies, fine_policy, loan_days=14):
+        self._free = {isbn: list(ids) for isbn, ids in copies.items()}
+        self._isbn_of = {c: isbn for isbn, ids in copies.items() for c in ids}
+        self._open = {}  # copy_id -> Loan, so a copy can never have two open loans
+        self._fine, self._loan_days = fine_policy, loan_days
+
+    def borrow(self, member, isbn, today):
+        if not member.can_borrow():
+            return "LIMIT_REACHED"
+        if not self._free[isbn]:
+            return "NO_COPY_FREE"
+        loan = Loan(self._free[isbn].pop(0), member, today + self._loan_days)
+        self._open[loan.copy_id] = loan
+        member.loans.append(loan)
+        return loan.copy_id
+
+    def give_back(self, copy_id, today):
+        loan = self._open.pop(copy_id)
+        loan.member.loans.remove(loan)
+        self._free[self._isbn_of[copy_id]].append(copy_id)
+        return self._fine(loan.days_late(today))
+
+
+lib = Library({"DDD": ["c1", "c2"], "APoSD": ["c3"]}, fine_policy=lambda days: days * 20)
+ana, ben = Member("Ana"), Member("Ben")
+print(lib.borrow(ana, "DDD", 0), lib.borrow(ana, "APoSD", 0), lib.borrow(ana, "DDD", 1))  # c1 c3 LIMIT_REACHED
+print(lib.borrow(ben, "APoSD", 1), lib.give_back("c3", 17), lib.borrow(ben, "APoSD", 17))  # NO_COPY_FREE 60 c3
+```
+
+```javascript
+class Loan {
+    constructor(copyId, member, dueDay) { Object.assign(this, { copyId, member, dueDay }); }
+    daysLate(today) { return Math.max(0, today - this.dueDay); }
+}
+
+class Member {
+    static MAX_LOANS = 2;
+    loans = new Set();
+    constructor(name) { this.name = name; }
+    canBorrow() { return this.loans.size < Member.MAX_LOANS; }
+}
+
+class Library {
+    #free = new Map();   // isbn -> free copy IDs
+    #isbnOf = new Map(); // copy ID -> isbn
+    #open = new Map();   // copy ID -> Loan, so a copy can never have two open loans
+
+    constructor(copies, finePolicy, loanDays = 14) {
+        for (const [isbn, ids] of Object.entries(copies)) {
+            this.#free.set(isbn, [...ids]);
+            for (const id of ids) this.#isbnOf.set(id, isbn);
+        }
+        this.finePolicy = finePolicy;
+        this.loanDays = loanDays;
+    }
+
+    borrow(member, isbn, today) {
+        if (!member.canBorrow()) return "LIMIT_REACHED";
+        const copyId = this.#free.get(isbn).shift();
+        if (!copyId) return "NO_COPY_FREE";
+        const loan = new Loan(copyId, member, today + this.loanDays);
+        this.#open.set(copyId, loan);
+        member.loans.add(loan);
+        return copyId;
+    }
+
+    giveBack(copyId, today) {
+        const loan = this.#open.get(copyId);
+        this.#open.delete(copyId);
+        loan.member.loans.delete(loan);
+        this.#free.get(this.#isbnOf.get(copyId)).push(copyId);
+        return this.finePolicy(loan.daysLate(today));
+    }
+}
+
+const lib = new Library({ DDD: ["c1", "c2"], APoSD: ["c3"] }, (days) => days * 20);
+const ana = new Member("Ana"), ben = new Member("Ben");
+console.log(lib.borrow(ana, "DDD", 0), lib.borrow(ana, "APoSD", 0), lib.borrow(ana, "DDD", 1));  // c1 c3 LIMIT_REACHED
+console.log(lib.borrow(ben, "APoSD", 1), lib.giveBack("c3", 17), lib.borrow(ben, "APoSD", 17));  // NO_COPY_FREE 60 c3
+```
+
+**Follow-up: add reservations.** Keep a queue per ISBN in `Library`. On return, hand the copy to the first person waiting instead of putting it back on the shelf.
+
+3. The Counter That Counts Twice: Fragile Base Class **Inheritance vs Composition**
+
+```text
+You extend a list class to count how many items were ever added. You override add() and add_all().
+Adding 3 items at once reports 6. Why? Fix it without reading the parent's source.
+```
+
+#### 1. Inheritance (Broken) **Depends on the Parent's Private Habits**
+
+The parent's `add_all` calls `self.add` for each item. That is an internal detail nobody promised. The subclass counts 3 in `add_all`, then 1 more in each of the 3 `add` calls.
+
+```python
+class Bag:
+    def __init__(self):
+        self.items = []
+
+    def add(self, x):
+        self.items.append(x)
+
+    def add_all(self, xs):
+        for x in xs:
+            self.add(x)  # an internal shortcut the subclass knows nothing about
+
+
+class CountingBag(Bag):
+    added = 0
+
+    def add(self, x):
+        self.added += 1
+        super().add(x)
+
+    def add_all(self, xs):
+        self.added += len(xs)
+        super().add_all(xs)
+
+
+bag = CountingBag()
+bag.add_all(["a", "b", "c"])
+print(bag.added)  # 6
+```
+
+```javascript
+class Bag {
+    items = [];
+    add(x) { this.items.push(x); }
+    addAll(xs) { for (const x of xs) this.add(x); } // an internal shortcut the subclass knows nothing about
+}
+
+class CountingBag extends Bag {
+    added = 0;
+    add(x) { this.added += 1; super.add(x); }
+    addAll(xs) { this.added += xs.length; super.addAll(xs); }
+}
+
+const bag = new CountingBag();
+bag.addAll(["a", "b", "c"]);
+console.log(bag.added);  // 6
+```
+
+#### 2. Composition (Correct) **Depends Only on the Public Contract**
+
+Hold a `Bag` instead of being one. Now the inner object's calls to itself never come back through your code. (Never fix this by deleting the count in `add_all`: it works only until the parent changes its shortcut.)
+
+```python
+class Bag:
+    def __init__(self):
+        self.items = []
+
+    def add(self, x):
+        self.items.append(x)
+
+    def add_all(self, xs):
+        for x in xs:
+            self.add(x)
+
+
+class CountingBag:
+    def __init__(self, inner):
+        self._inner = inner
+        self.added = 0
+
+    def add(self, x):
+        self.added += 1
+        self._inner.add(x)
+
+    def add_all(self, xs):
+        self.added += len(xs)
+        self._inner.add_all(xs)
+
+
+bag = CountingBag(Bag())
+bag.add_all(["a", "b", "c"])
+bag.add("d")
+print(bag.added)  # 4
+```
+
+```javascript
+class Bag {
+    items = [];
+    add(x) { this.items.push(x); }
+    addAll(xs) { for (const x of xs) this.add(x); }
+}
+
+class CountingBag {
+    added = 0;
+    constructor(inner) { this.inner = inner; }
+    add(x) { this.added += 1; this.inner.add(x); }
+    addAll(xs) { this.added += xs.length; this.inner.addAll(xs); }
+}
+
+const bag = new CountingBag(new Bag());
+bag.addAll(["a", "b", "c"]);
+bag.add("d");
+console.log(bag.added);  // 4
+```
+
 ---
 
 <a id="5-uml-in-practice"></a>
@@ -1122,6 +1695,16 @@ UML is often taught as tedious textbook notation with 14 diagram types. In moder
 
 > **Interactive animation:** `lld-uml-three-views`
 
+#### From Arrow to Code
+
+1. **Composition** (`Order *── OrderLine`): the owner creates the part inside itself and never hands it out for others to keep.
+2. **Aggregation** (`Team o── Player`): the part is created elsewhere and passed in. The owner keeps a reference.
+3. **Association** (`Ticket ──> Spot`): a field. Across aggregates, store the ID instead of the object.
+4. **Dependency** (`Report - - > Printer`): only a parameter or a local variable.
+5. **Realization** (`StripeGateway - - |> PaymentGateway`): `implements` in typed languages. In Python and JavaScript, the same method names plus a shared contract test.
+
+> **Structure diagram:** `uml-arrows` — The five arrows in one picture. The solid diamond owns its part, the hollow one borrows it, and the dashed triangle means "implements".
+
 #### When to Use It & How to Approach Problems with It
 
 1. **Draw a State Diagram first** for lifecycle-heavy systems (Vending Machine, Order Fulfillment, Ride Trip, Circuit Breaker).
@@ -1153,6 +1736,31 @@ seat = Seat("A1")
 seat.transition("LOCKED")
 seat.transition("BOOKED")
 print(seat.seat_id, seat.state)  # A1 BOOKED
+```
+
+```javascript
+// Translating a State Diagram directly into an explicit transition table
+const ALLOWED_TRANSITIONS = {
+    AVAILABLE: ["LOCKED"],
+    LOCKED: ["BOOKED", "AVAILABLE"],
+    BOOKED: ["CANCELLED"],
+    CANCELLED: [],
+};
+
+class Seat {
+    constructor(seatId) { this.seatId = seatId; this.state = "AVAILABLE"; }
+    transition(nextState) {
+        if (!ALLOWED_TRANSITIONS[this.state].includes(nextState)) {
+            throw new Error(`Illegal transition: ${this.state} -> ${nextState}`);
+        }
+        this.state = nextState;
+    }
+}
+
+const seat = new Seat("A1");
+seat.transition("LOCKED");
+seat.transition("BOOKED");
+console.log(seat.seatId, seat.state);  // A1 BOOKED
 ```
 
 - **Strength — Catches design flaws in 2 minutes on paper.** Spot circular dependencies, missing lock releases, and illegal state transitions before writing 300 lines of code.
@@ -1277,6 +1885,97 @@ console.log(seat.state, seat.holder);  // BOOKED Alice
 
 > **Interactive animation:** `q-seat-sequence-race`
 
+2. Choosing the Right Arrow for Seven Relationships **Class Diagram Practice**
+
+```text
+Pick composition, aggregation, association, dependency, inheritance or realization:
+  1. House and Room              5. StripeGateway and the PaymentGateway interface
+  2. Playlist and Song           6. SavingsAccount and Account
+  3. Order and Customer          7. Invoice and one of its InvoiceLines
+  4. ReportService and a PdfWriter that is passed to one method
+```
+
+#### Answer: Ask three short questions **Lifetime · Field · Kind**
+
+1. **House and Room: composition.** Demolish the house and its rooms are gone.
+2. **Playlist and Song: aggregation.** Delete the playlist and the songs stay.
+3. **Order and Customer: association.** An order remembers its customer, but neither is a part of the other.
+4. **ReportService and PdfWriter: dependency.** It is only a parameter. No field keeps it.
+5. **StripeGateway and PaymentGateway: realization.** A class implements an interface.
+6. **SavingsAccount and Account: inheritance.** It extends a class that has code in it.
+7. **Invoice and InvoiceLine: composition.** A line has no meaning outside its invoice.
+
+The three questions, in order:
+
+1. Is one a *kind of* the other? Use inheritance or realization.
+2. Is there a field that keeps it? If not, it is a dependency.
+3. If the owner dies, does the part die too? Yes means composition. No means aggregation, or plain association when "part of" sounds wrong.
+
+If you hesitate between aggregation and association in an interview, draw the plain arrow and say who owns the lifetime. That sentence matters more than the diamond.
+
+3. Finding Bugs in a State Diagram Before Coding **Graph Check**
+
+```text
+A teammate sends this order lifecycle as a table:
+  NEW -> PAID, CANCELLED      PAID -> SHIPPED        SHIPPED -> DELIVERED
+  ON_HOLD -> PAID             DELIVERED -> (end)     CANCELLED -> (end)
+Find states nobody can reach, and states with no way out that are not meant to be final.
+```
+
+#### Answer: A state diagram is a graph, so search it **O(States + Arrows)**
+
+Walk from the start state. Anything you never visit is unreachable. Anything with no outgoing arrow must be on the list of final states.
+
+```python
+def check_lifecycle(arrows, start, finals):
+    seen, todo = {start}, [start]
+    while todo:
+        for nxt in arrows[todo.pop()]:
+            if nxt not in seen:
+                seen.add(nxt)
+                todo.append(nxt)
+    unreachable = sorted(set(arrows) - seen)
+    stuck = sorted(s for s, out in arrows.items() if not out and s not in finals)
+    return unreachable, stuck
+
+
+arrows = {
+    "NEW": ["PAID", "CANCELLED"], "PAID": ["SHIPPED"], "SHIPPED": ["DELIVERED"],
+    "ON_HOLD": ["PAID"], "DELIVERED": [], "CANCELLED": [],
+}
+print(check_lifecycle(arrows, "NEW", {"DELIVERED", "CANCELLED"}))  # (['ON_HOLD'], [])
+arrows["PAID"] = ["SHIPPED", "ON_HOLD", "REFUND_PENDING"]
+arrows["REFUND_PENDING"] = []  # someone forgot the arrow to REFUNDED
+print(check_lifecycle(arrows, "NEW", {"DELIVERED", "CANCELLED"}))  # ([], ['REFUND_PENDING'])
+```
+
+```javascript
+function checkLifecycle(arrows, start, finals) {
+    const seen = new Set([start]), todo = [start];
+    while (todo.length) {
+        for (const next of arrows[todo.pop()]) {
+            if (!seen.has(next)) { seen.add(next); todo.push(next); }
+        }
+    }
+    const states = Object.keys(arrows);
+    return {
+        unreachable: states.filter((s) => !seen.has(s)),
+        stuck: states.filter((s) => arrows[s].length === 0 && !finals.includes(s)),
+    };
+}
+
+const arrows = {
+    NEW: ["PAID", "CANCELLED"], PAID: ["SHIPPED"], SHIPPED: ["DELIVERED"],
+    ON_HOLD: ["PAID"], DELIVERED: [], CANCELLED: [],
+};
+console.log(checkLifecycle(arrows, "NEW", ["DELIVERED", "CANCELLED"]));  // { unreachable: [ 'ON_HOLD' ], stuck: [] }
+arrows.PAID = ["SHIPPED", "ON_HOLD", "REFUND_PENDING"];
+arrows.REFUND_PENDING = []; // someone forgot the arrow to REFUNDED
+console.log(checkLifecycle(arrows, "NEW", ["DELIVERED", "CANCELLED"]));  // { unreachable: [], stuck: [ 'REFUND_PENDING' ] }
+```
+
+Keep this as a unit test next to your transition table. It costs ten lines and catches every forgotten arrow.
+
 <a id="unit-2"></a>
 
 ## Unit 2 — Domain Modeling, Contracts & Clean Boundaries
@@ -1325,6 +2024,15 @@ Rich Aggregate Root (Protected Invariants)
 > An Anemic Model is an open cash drawer in the lobby: every clerk grabs bills directly and is merely *hoped* to write a receipt. An Aggregate Root is a vault with one teller window: every deposit and withdrawal passes through the same guarded counter so the ledger can never go out of balance.
 
 > **Interactive animation:** `lld-ddd-aggregate`
+
+#### Which Building Block Is This?
+
+1. **Does it have a life of its own?** You track it over time by an ID → **Entity** (`Order`, `Member`).
+2. **Is it only a value?** Two equal ones can replace each other → **Value Object** (`Money`, `DateRange`).
+3. **Is it an action on several aggregates that belongs to none of them?** → **Domain Service** (`transfer(from, to, amount)`). It keeps no state.
+4. **Does it load and save whole aggregates?** → **Repository** (`orders.get(id)`, `orders.save(order)`). One per aggregate root, not one per table.
+5. **Is building it complicated, or are there several valid ways?** → **Factory** (`Order.from_cart(cart)`). It never returns a half-built object.
+6. **Did something happen that others care about?** → **Domain Event** (`OrderPlaced`). Name it in the past tense and never change it.
 
 #### When to Use It & How to Approach Problems with It
 
@@ -1382,6 +2090,50 @@ order = Order("O-1", "USD")
 order.add_line("KB-1", Money(5000, "USD"), 2)
 order.submit()
 print(order.total().cents, order.total().currency, order._status)  # 10000 USD SUBMITTED
+```
+
+```javascript
+// Immutable Value Object (Money) + Rich Aggregate Root (Order)
+class Money {
+    constructor(cents, currency) {
+        if (!Number.isInteger(cents) || cents < 0) throw new Error("Money must be whole, non-negative cents");
+        this.cents = cents;
+        this.currency = currency;
+        Object.freeze(this);
+    }
+    add(other) {
+        if (this.currency !== other.currency) throw new Error(`Currency mismatch: ${this.currency} vs ${other.currency}`);
+        return new Money(this.cents + other.cents, this.currency);
+    }
+}
+
+class Order {
+    #lines = [];
+    #status = "DRAFT";
+    constructor(orderId, currency = "USD") { this.orderId = orderId; this.currency = currency; }
+    get status() { return this.#status; }
+
+    addLine(sku, unitPrice, qty) {
+        if (this.#status !== "DRAFT") throw new Error("Cannot modify a submitted order");
+        if (qty <= 0) throw new Error("Quantity must be positive");
+        this.#lines.push({ sku, unitPrice, qty });
+    }
+    total() {
+        return this.#lines.reduce(
+            (sum, l) => sum.add(new Money(l.unitPrice.cents * l.qty, l.unitPrice.currency)),
+            new Money(0, this.currency),
+        );
+    }
+    submit() {
+        if (this.#lines.length === 0) throw new Error("Cannot submit an empty order");
+        this.#status = "SUBMITTED";
+    }
+}
+
+const order = new Order("O-1", "USD");
+order.addLine("KB-1", new Money(5000, "USD"), 2);
+order.submit();
+console.log(order.total().cents, order.total().currency, order.status);  // 10000 USD SUBMITTED
 ```
 
 - **Strength — Impossible to bypass invariants.** Every mutation enters through the Aggregate Root, eliminating duplicate checks across services.
@@ -1534,6 +2286,118 @@ console.log(order.status, order.itemsSnapshot().length, order.netTotalCents()); 
 
 > **Interactive animation:** `q-aggregate-vs-anemic`
 
+2. The Same Invoice, One Cent Apart in Two Services **Rounding Is a Business Rule**
+
+```text
+A Python service and a Node service both charge 5% tax on 250 cents (exactly 12.5 cents).
+One returns 12 and the other returns 13. Explain the difference and fix it for good.
+```
+
+#### Answer: Put rounding inside Money and do it in whole numbers **1 Rule, 1 Place**
+
+Python's `round()` rounds a half to the nearest **even** number, so 12.5 becomes 12. JavaScript's `Math.round()` rounds a half **up**, so 12.5 becomes 13. Neither is wrong. They are different rules, and nobody chose one.
+
+Store the rate in basis points (5% = 500) and use integer math, so no float is involved. Then both languages must agree.
+
+```python
+def percent_half_up(cents, basis_points):
+    """Half-up rounding with whole numbers only. For non-negative amounts."""
+    return (cents * basis_points + 5000) // 10000
+
+
+print(round(250 * 0.05), percent_half_up(250, 500))  # 12 13
+print(percent_half_up(1999, 825))                    # 165
+```
+
+```javascript
+// Half-up rounding with whole numbers only. For non-negative amounts.
+function percentHalfUp(cents, basisPoints) {
+    return Math.floor((cents * basisPoints + 5000) / 10000);
+}
+
+console.log(Math.round(250 * 0.05), percentHalfUp(250, 500));  // 13 13
+console.log(percentHalfUp(1999, 825));                         // 165
+```
+
+1. Ask the business (or the tax office) which rule applies. Write it down once, inside `Money`.
+2. Decide *where* to round: once per line, or once on the total. The two can differ by a few cents.
+3. JavaScript integers are exact only up to `Number.MAX_SAFE_INTEGER` (about 9 quadrillion). Use `BigInt` beyond that.
+
+3. Where Does a Transfer Between Two Accounts Belong? **Domain Service**
+
+```text
+Account is an aggregate: it protects "balance never drops below zero".
+A transfer changes two accounts. Should it be Account.transfer(other), or something else?
+```
+
+#### Answer: A small domain service that uses both aggregates **Neither Account Is the Expert**
+
+Neither account knows the other's rules, so `a.transfer_to(b)` would make one aggregate change another. Put the action in its own verb. The rules stay in the accounts, and the service only decides the order: take first, because that is the step that can fail.
+
+```python
+class Account:
+    def __init__(self, account_id, cents):
+        self.account_id, self._cents = account_id, cents
+
+    @property
+    def cents(self):
+        return self._cents
+
+    def withdraw(self, cents):
+        if cents <= 0 or cents > self._cents:
+            raise ValueError(f"{self.account_id}: cannot withdraw {cents}")
+        self._cents -= cents
+
+    def deposit(self, cents):
+        if cents <= 0:
+            raise ValueError("deposit must be positive")
+        self._cents += cents
+
+
+def transfer(source, target, cents):  # the domain service: no state of its own
+    source.withdraw(cents)  # the only step that can refuse, so it goes first
+    target.deposit(cents)
+
+
+a, b = Account("A", 500), Account("B", 0)
+transfer(a, b, 200)
+try:
+    transfer(a, b, 900)
+except ValueError as err:
+    print(err, "|", a.cents, b.cents)  # A: cannot withdraw 900 | 300 200
+```
+
+```javascript
+class Account {
+    #cents;
+    constructor(accountId, cents) { this.accountId = accountId; this.#cents = cents; }
+    get cents() { return this.#cents; }
+    withdraw(cents) {
+        if (cents <= 0 || cents > this.#cents) throw new Error(`${this.accountId}: cannot withdraw ${cents}`);
+        this.#cents -= cents;
+    }
+    deposit(cents) {
+        if (cents <= 0) throw new Error("deposit must be positive");
+        this.#cents += cents;
+    }
+}
+
+function transfer(source, target, cents) { // the domain service: no state of its own
+    source.withdraw(cents); // the only step that can refuse, so it goes first
+    target.deposit(cents);
+}
+
+const a = new Account("A", 500), b = new Account("B", 0);
+transfer(a, b, 200);
+try {
+    transfer(a, b, 900);
+} catch (err) {
+    console.log(err.message, "|", a.cents, b.cents);  // A: cannot withdraw 900 | 300 200
+}
+```
+
+In a real system both saves go in one database transaction, or you record the transfer as one ledger entry (Topic 33).
+
 ---
 
 <a id="7-type-driven-design"></a>
@@ -1622,6 +2486,30 @@ def send_receipt(user):  # Only VerifiedUser even HAS an email attribute
 
 u = VerifiedUser("u1", EmailAddress.parse("  Alice@Example.COM "))
 print(send_receipt(GuestUser("s9")), send_receipt(u))  # skip:s9 sent:alice@example.com
+```
+
+```javascript
+// Parse once at the boundary into refined Value Objects + Tagged States
+class EmailAddress {
+    constructor(value) { this.value = value; Object.freeze(this); }
+    static parse(raw) {
+        const cleaned = String(raw).trim().toLowerCase();
+        if (!cleaned.includes("@") || !cleaned.split("@").at(-1).includes(".")) {
+            throw new Error(`Invalid email: ${raw}`);
+        }
+        return new EmailAddress(cleaned);
+    }
+}
+
+const guest = (sessionId) => Object.freeze({ kind: "GUEST", sessionId });
+const verified = (userId, email) => Object.freeze({ kind: "VERIFIED", userId, email });
+
+function sendReceipt(user) { // Only a verified user even HAS an email
+    return user.kind === "GUEST" ? `skip:${user.sessionId}` : `sent:${user.email.value}`;
+}
+
+const u = verified("u1", EmailAddress.parse("  Alice@Example.COM "));
+console.log(sendReceipt(guest("s9")), sendReceipt(u));  // skip:s9 sent:alice@example.com
 ```
 
 - **Strength — Eliminates entire categories of null-pointer and impossible-state bugs.** Reviewers and compilers verify completeness automatically.
@@ -1739,6 +2627,161 @@ console.log(states.map(describe).join(", "));  // ready, running#1, ok:RX-77, er
 
 > **Interactive animation:** `q-illegal-states-adt`
 
+2. Make the Compiler or the Test Find the Missing Case **Exhaustive Matching**
+
+```text
+Payment has three variants: CARD, UPI, CASH. Someone adds WALLET. Five places switch on the
+variant, and only four are updated. How do you make sure the fifth cannot go unnoticed?
+```
+
+#### Answer: No default that hides the gap **Fail on the Unknown Case**
+
+A `default: return 0` turns a forgotten case into a silent wrong answer. Do one of these instead:
+
+1. **Typed languages:** let the type checker prove that every case is handled. TypeScript uses the `never` type, and Python uses `assert_never`, which mypy and pyright check.
+2. **Plain JavaScript or Python:** keep the variants in one list, throw on an unknown one, and add one test that loops over the list.
+
+```python
+from enum import Enum
+
+
+class Method(Enum):
+    CARD = "card"
+    UPI = "upi"
+    CASH = "cash"
+    WALLET = "wallet"  # newly added
+
+
+def fee_cents(method, cents):
+    match method:
+        case Method.CARD:
+            return cents * 2 // 100
+        case Method.UPI | Method.CASH:
+            return 0
+        case _:
+            raise NotImplementedError(f"No fee rule for {method.name}")
+
+
+missing = []
+for m in Method:  # one loop tests every variant, including ones added later
+    try:
+        fee_cents(m, 1000)
+    except NotImplementedError as err:
+        missing.append(str(err))
+print(missing)  # ['No fee rule for WALLET']
+```
+
+```javascript
+const METHODS = Object.freeze(["CARD", "UPI", "CASH", "WALLET"]); // WALLET is newly added
+
+function feeCents(method, cents) {
+    switch (method) {
+        case "CARD": return Math.floor((cents * 2) / 100);
+        case "UPI":
+        case "CASH": return 0;
+        default: throw new Error(`No fee rule for ${method}`);
+    }
+}
+
+const missing = [];
+for (const m of METHODS) { // one loop tests every variant, including ones added later
+    try { feeCents(m, 1000); } catch (err) { missing.push(err.message); }
+}
+console.log(missing);  // [ 'No fee rule for WALLET' ]
+```
+
+3. Parse a Sign-Up Form and Report Every Problem at Once **Collect Errors at the Edge**
+
+```text
+Raw input: {"email": "bob", "age": "17", "country": "in"}. Rules: valid email, age 18 or more,
+country is one of IN, US, DE. Return either a fully valid SignUp or the list of ALL problems.
+```
+
+#### Answer: One parser per field, one place that combines them **All Errors or a Valid Object**
+
+Stopping at the first error makes the user fix the form three times. Run every field parser, collect the failures, and build the object only when there are none. Nothing half-valid ever leaves this function.
+
+```python
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class SignUp:
+    email: str
+    age: int
+    country: str
+
+
+def parse_email(raw):
+    value = str(raw or "").strip().lower()
+    if value.count("@") != 1 or "." not in value.split("@")[1]:
+        raise ValueError("must be a valid address")
+    return value
+
+
+def parse_age(raw):
+    if not str(raw).isdigit() or int(raw) < 18:
+        raise ValueError("must be a whole number, 18 or more")
+    return int(raw)
+
+
+def parse_country(raw):
+    value = str(raw or "").upper()
+    if value not in ("IN", "US", "DE"):
+        raise ValueError("is not supported")
+    return value
+
+
+PARSERS = {"email": parse_email, "age": parse_age, "country": parse_country}
+
+
+def parse_sign_up(raw):
+    values, errors = {}, []
+    for field, parse in PARSERS.items():
+        try:
+            values[field] = parse(raw.get(field))
+        except ValueError as err:
+            errors.append(f"{field} {err}")
+    return (None, errors) if errors else (SignUp(**values), [])
+
+
+print(parse_sign_up({"email": "bob", "age": "17", "country": "in"}))
+# (None, ['email must be a valid address', 'age must be a whole number, 18 or more'])
+print(parse_sign_up({"email": " Bob@Mail.com", "age": "30", "country": "in"})[0])
+# SignUp(email='bob@mail.com', age=30, country='IN')
+```
+
+```javascript
+const fail = (message) => { throw new Error(message); };
+
+const PARSERS = {
+    email(raw) {
+        const value = String(raw ?? "").trim().toLowerCase();
+        return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value) ? value : fail("must be a valid address");
+    },
+    age(raw) {
+        return /^\d+$/.test(String(raw)) && Number(raw) >= 18 ? Number(raw) : fail("must be a whole number, 18 or more");
+    },
+    country(raw) {
+        const value = String(raw ?? "").toUpperCase();
+        return ["IN", "US", "DE"].includes(value) ? value : fail("is not supported");
+    },
+};
+
+function parseSignUp(raw) {
+    const values = {}, errors = [];
+    for (const [field, parse] of Object.entries(PARSERS)) {
+        try { values[field] = parse(raw[field]); } catch (err) { errors.push(`${field} ${err.message}`); }
+    }
+    return errors.length ? { errors } : { value: Object.freeze(values) };
+}
+
+console.log(parseSignUp({ email: "bob", age: "17", country: "in" }).errors.join("; "));
+// email must be a valid address; age must be a whole number, 18 or more
+console.log(JSON.stringify(parseSignUp({ email: " Bob@Mail.com", age: "30", country: "in" }).value));
+// {"email":"bob@mail.com","age":30,"country":"IN"}
+```
+
 ---
 
 <a id="8-contracts-and-solid"></a>
@@ -1793,8 +2836,8 @@ SOLID principles are often recited as vague slogans. Pairing Robert Martin's **S
 3. **Respect YAGNI:** do NOT create `IUserService` + `UserServiceImpl` when there is only one implementation and zero axis of variation. Introduce interfaces at *real* boundaries (I/O ports, swappable policies, external providers).
 
 ```python
-# LSP violation fix: separate ReadOnlyStorage from MutableStorage (ISP + LSP)
-class ReadOnlyStore:
+# LSP violation fix: separate the read contract from the write contract (ISP + LSP)
+class ReadableStore:
     def __init__(self, initial):
         self._data = dict(initial)
 
@@ -1802,19 +2845,38 @@ class ReadOnlyStore:
         return self._data.get(key)
 
 
-class WritableStore(ReadOnlyStore):
+class WritableStore(ReadableStore):
     def put(self, key, value):
         self._data[key] = value
 
 
-def read_setting(store, key):  # Depends only on the minimal ReadOnlyStore contract
+def read_setting(store, key):  # Needs only the read contract
     return store.get(key)
 
 
-ro = ReadOnlyStore({"theme": "dark"})
+ro = ReadableStore({"theme": "dark"})
 rw = WritableStore({"theme": "light"})
 rw.put("theme", "midnight")
 print(read_setting(ro, "theme"), read_setting(rw, "theme"))  # dark midnight
+```
+
+```javascript
+// LSP violation fix: separate the read contract from the write contract (ISP + LSP)
+class ReadableStore {
+    constructor(initial) { this.data = new Map(Object.entries(initial)); }
+    get(key) { return this.data.get(key); }
+}
+
+class WritableStore extends ReadableStore {
+    put(key, value) { this.data.set(key, value); }
+}
+
+const readSetting = (store, key) => store.get(key); // Needs only the read contract
+
+const ro = new ReadableStore({ theme: "dark" });
+const rw = new WritableStore({ theme: "light" });
+rw.put("theme", "midnight");
+console.log(readSetting(ro, "theme"), readSetting(rw, "theme"));  // dark midnight
 ```
 
 - **Strength — Prevents brittle hierarchies and cascading edits.** Contracts make substitution safe without reading every subclass implementation.
@@ -1953,6 +3015,114 @@ console.log(isRefundable(cc), isRefundable(gc), cc.refund("TX-1"));  // true fal
 
 > **Interactive animation:** `q-lsp-payment-segregation`
 
+2. Prove That a Square Is Not a Rectangle (Here) **Testing Substitution**
+
+```text
+A Square is a rectangle in geometry. Why is "class Square extends Rectangle" still a bug when both
+can be resized? Write one test that every Rectangle must pass, then fix the design.
+```
+
+#### Answer: Write the parent's promise as a test **LSP Is About Behaviour**
+
+`Rectangle` promises that `set_width` leaves the height alone. `Square` cannot keep that promise. The problem is not the word "square". It is *mutation*: once the shapes cannot change, the broken promise disappears.
+
+```python
+class Rectangle:
+    def __init__(self, w, h):
+        self.w, self.h = w, h
+
+    def set_width(self, w):
+        self.w = w
+
+
+class Square(Rectangle):
+    def __init__(self, side):
+        super().__init__(side, side)
+
+    def set_width(self, w):  # must change both sides to stay a square
+        self.w = self.h = w
+
+
+def keeps_promise(rect):  # the contract test: changing width leaves height alone
+    before = rect.h
+    rect.set_width(rect.w + 5)
+    return rect.h == before
+
+
+print(keeps_promise(Rectangle(2, 3)), keeps_promise(Square(2)))  # True False
+
+
+# Fix: immutable shapes. "Changing" a square's width honestly returns a Rectangle.
+class FixedRectangle:
+    def __init__(self, w, h):
+        self.w, self.h = w, h
+
+    def with_width(self, w):
+        return FixedRectangle(w, self.h)
+
+
+class FixedSquare(FixedRectangle):
+    def __init__(self, side):
+        super().__init__(side, side)
+
+
+wider = FixedSquare(2).with_width(7)
+print(type(wider).__name__, wider.w, wider.h)  # FixedRectangle 7 2
+```
+
+```javascript
+class Rectangle {
+    constructor(w, h) { this.w = w; this.h = h; }
+    setWidth(w) { this.w = w; }
+}
+
+class Square extends Rectangle {
+    constructor(side) { super(side, side); }
+    setWidth(w) { this.w = w; this.h = w; } // must change both sides to stay a square
+}
+
+function keepsPromise(rect) { // the contract test: changing width leaves height alone
+    const before = rect.h;
+    rect.setWidth(rect.w + 5);
+    return rect.h === before;
+}
+
+console.log(keepsPromise(new Rectangle(2, 3)), keepsPromise(new Square(2)));  // true false
+
+// Fix: immutable shapes. "Changing" a square's width honestly returns a Rectangle.
+class FixedRectangle {
+    constructor(w, h) { this.w = w; this.h = h; Object.freeze(this); }
+    withWidth(w) { return new FixedRectangle(w, this.h); }
+}
+class FixedSquare extends FixedRectangle {
+    constructor(side) { super(side, side); }
+}
+
+const wider = new FixedSquare(2).withWidth(7);
+console.log(wider.constructor.name, wider.w, wider.h);  // FixedRectangle 7 2
+```
+
+3. Five Pull Requests, Five SOLID Questions **Name the Rule, Then the Fix**
+
+```text
+For each change, name the principle at stake (if any) and what you would ask for:
+  1. OrderService now builds the PDF invoice too.
+  2. A new "elif kind == 'crypto'" is added to a payment switch that already has 6 branches.
+  3. ReadOnlyWallet extends Wallet and throws on withdraw().
+  4. The domain package imports the Stripe SDK.
+  5. IUserFormatter is added for the only UserFormatter, "in case we need another one".
+```
+
+#### Answer: Four problems and one over-reaction **Rule → Fix**
+
+1. **Single Responsibility.** Invoice layout and order rules change for different people. Move the PDF to its own `InvoiceRenderer`.
+2. **Open/Closed.** Six branches prove that the list keeps growing. Use a registry of payment handlers (Topic 11).
+3. **Liskov.** Code that accepts a `Wallet` will crash. Split it: `Wallet` can be read, `SpendableWallet` can also withdraw.
+4. **Dependency Inversion.** Declare a `PaymentGateway` interface in the domain and put the Stripe code in an adapter that implements it. The *domain* owns the interface, so it speaks the domain's language, not Stripe's.
+5. **No SOLID problem, but YAGNI.** One class with no second version on the way needs no interface. Add it the day the second one arrives.
+
+SOLID explains *why* a change will hurt. If you cannot name the future change that would hurt, leave the code alone.
+
 ---
 
 <a id="9-api-and-error-design"></a>
@@ -2003,6 +3173,15 @@ Every class, interface and package you design *is* an API for your teammates and
 
 > **Interactive animation:** `lld-api-error-design`
 
+#### Naming That Tells the Caller What to Expect
+
+1. `find_user(id)` may return nothing. `get_user(id)` must return a user or raise.
+2. `list_orders(user)` returns a list, and possibly an empty one.
+3. `try_acquire()` returns true or false at once. `acquire()` may wait.
+4. `is_…` and `has_…` answer a question and change nothing.
+5. `ensure_folder(path)` may be called twice. `create_folder(path)` complains the second time.
+6. Put units in names: `timeout_ms`, `price_cents`, `weight_kg`. A bare `timeout=30` has caused real outages.
+
 #### When to Use It & How to Approach Problems with It
 
 1. **Name lookup methods consistently to signal null/error behavior:** `find_by_id(id) -> Optional[T]` (absence is normal), `get_by_id(id) -> T` (raises `NotFoundError`), `list_by_user(uid) -> list[T]` (always returns a list, possibly `[]`).
@@ -2044,6 +3223,32 @@ reg = TagRegistry()
 print(reg.add_tag("i1", "  Urgent ").ok, reg.add_tag("i1", "   ").error)  # True EMPTY_TAG
 reg.remove_tag("i1", "nonexistent")  # no exception
 print(reg.list_tags("i1"), reg.list_tags("unknown"))  # ['urgent'] []
+```
+
+```javascript
+// Clean API: idempotent delete (error defined out of existence) + structured result for domain rejection
+class TagRegistry {
+    #tags = new Map(); // itemId -> Set of tags
+
+    addTag(itemId, tag) {
+        const clean = tag.trim().toLowerCase();
+        if (!clean) return { ok: false, error: "EMPTY_TAG" };
+        if (!this.#tags.has(itemId)) this.#tags.set(itemId, new Set());
+        this.#tags.get(itemId).add(clean);
+        return { ok: true, value: clean };
+    }
+
+    // Removing a missing tag is fine: "the tag is absent" already holds
+    removeTag(itemId, tag) { this.#tags.get(itemId)?.delete(tag.trim().toLowerCase()); }
+
+    // Always a sorted array, never null and never in arbitrary order
+    listTags(itemId) { return [...(this.#tags.get(itemId) ?? [])].sort(); }
+}
+
+const reg = new TagRegistry();
+console.log(reg.addTag("i1", "  Urgent ").ok, reg.addTag("i1", "   ").error);  // true EMPTY_TAG
+reg.removeTag("i1", "nonexistent"); // no exception
+console.log(reg.listTags("i1"), reg.listTags("unknown"));  // [ 'urgent' ] []
 ```
 
 - **Strength — Callers write linear, bug-free code with minimal boilerplate.** Deterministic return ordering also prevents Hyrum's Law surprises.
@@ -2104,7 +3309,7 @@ console.log(transferLegacy(bals, "alice", "bob", -10, false));  // null
 
 #### 2. Named Request Object + Fail-Fast Preconditions + Typed Result (Optimal) **Self-Documenting**
 
-Use an explicit `TransferRequest` with named fields, fail fast on programmer errors (negative amount / self-transfer), and return a structured `TransferResult` for expected domain rejections (`INSUFFICIENT_FUNDS`).
+Use an explicit `TransferRequest` with named fields, fail fast on programmer errors (a zero or negative amount), treat a self-transfer as a harmless no-op, and return a structured `TransferResult` for expected domain rejections (`INSUFFICIENT_FUNDS`).
 
 ```python
 # Approach 2: Explicit request contract, fail-fast bugs, typed Result for business rejections
@@ -2180,6 +3385,99 @@ console.log(`${r1.ok} ${r1.errorCode} | ${r2.ok} ${r2.newSenderBalance}`);  // f
 
 > **Interactive animation:** `q-api-transfer-redesign`
 
+2. Paging Through a List That Keeps Changing **Cursor Pagination**
+
+```text
+list_orders(page=2, size=2) returns newest orders first. While a client reads page 1, a new order
+arrives. Page 2 now repeats an order the client already saw. Design an API without this bug.
+```
+
+#### 1. Page Numbers (Broken) **Positions Shift**
+
+A page number means "skip N items". When an item arrives at the top, everything moves down one place.
+
+```python
+orders = [5, 4, 3, 2, 1]  # newest first
+
+
+def page(items, number, size):
+    return items[(number - 1) * size : number * size]
+
+
+first = page(orders, 1, 2)
+orders.insert(0, 6)  # a new order arrives between the two calls
+print(first, page(orders, 2, 2))  # [5, 4] [4, 3]
+```
+
+```javascript
+const orders = [5, 4, 3, 2, 1]; // newest first
+const page = (items, number, size) => items.slice((number - 1) * size, number * size);
+
+const first = page(orders, 1, 2);
+orders.unshift(6); // a new order arrives between the two calls
+console.log(first, page(orders, 2, 2));  // [ 5, 4 ] [ 4, 3 ]
+```
+
+#### 2. Cursor (Correct) **"After This Item" Never Shifts**
+
+Return a `next` cursor that means "continue after order 4". New items cannot change what comes after order 4. A `null` cursor means the end, so clients never have to guess.
+
+```python
+def list_orders(items, size, after=None):
+    rest = [o for o in items if after is None or o < after]
+    chunk = rest[:size]
+    more = len(rest) > size
+    return {"items": chunk, "next": chunk[-1] if more else None}
+
+
+orders = [5, 4, 3, 2, 1]
+first = list_orders(orders, 2)
+orders.insert(0, 6)
+second = list_orders(orders, 2, after=first["next"])
+print(first, second)  # {'items': [5, 4], 'next': 4} {'items': [3, 2], 'next': 2}
+print(list_orders(orders, 2, after=second["next"]))  # {'items': [1], 'next': None}
+```
+
+```javascript
+function listOrders(items, size, after = null) {
+    const rest = items.filter((o) => after === null || o < after);
+    const chunk = rest.slice(0, size);
+    return { items: chunk, next: rest.length > size ? chunk.at(-1) : null };
+}
+
+const orders = [5, 4, 3, 2, 1];
+const first = listOrders(orders, 2);
+orders.unshift(6);
+const second = listOrders(orders, 2, first.next);
+console.log(first, second);  // { items: [ 5, 4 ], next: 4 } { items: [ 3, 2 ], next: 2 }
+console.log(listOrders(orders, 2, second.next));  // { items: [ 1 ], next: null }
+```
+
+Two details matter in practice. Sort by something **unique**, such as `(created_at, id)`, or items with the same time get lost. And send the cursor as an opaque string, so clients cannot depend on its contents (Hyrum's Law).
+
+3. Null, Result, Exception or Nothing? Eight Quick Decisions **Error Contract Practice**
+
+```text
+Choose how each call should report its unusual case:
+  1. find a user by email: no such user        5. withdraw(500) with a balance of 300
+  2. list a user's orders: there are none      6. withdraw(-5)
+  3. delete a file that is already gone        7. the database is down
+  4. set.add(x) when x is already there        8. parse "abc" as an amount typed by a user
+```
+
+#### Answer: Who can do something about it? **Expected · Bug · Outage**
+
+1. **Return null (or an Optional).** Not finding a user is a normal answer to "find". Name it `find_…`, and keep `get_…` for "must exist".
+2. **Return an empty list.** Callers can loop over it without a check.
+3. **Nothing.** The caller wanted it gone, and it is gone.
+4. **Nothing.** For the same reason.
+5. **A typed result or a specific exception,** with the available amount in it. The caller will show it to the user.
+6. **Throw at once.** This is a bug in the calling code. Do not return a polite result that someone may ignore.
+7. **Throw an infrastructure error** and let one outer layer log it, retry or answer 503. Business code cannot fix it.
+8. **A result listing the problem.** Bad user input is expected at the edge (Topic 7).
+
+The rule underneath: *expected* outcomes go in the return value, *bugs* fail loudly, and *outages* travel up to the one layer that can deal with them.
+
 ---
 
 <a id="10-boundaries-and-storage"></a>
@@ -2232,6 +3530,14 @@ Even a brilliant set of domain classes rots quickly if SQL queries, HTTP status 
 
 > **Interactive animation:** `lld-hexagonal-core-shell`
 
+#### Dependency Injection in Three Sentences
+
+1. A class **receives** its collaborators (repository, gateway, clock) instead of creating them.
+2. One start-up function, the **composition root**, builds the real objects and passes them in. Tests build fakes and do the same.
+3. You need no framework for this: constructor parameters are enough until wiring by hand becomes a chore.
+
+> **Structure diagram:** `hexagonal-ports` — The service depends only on the interface that the domain owns. The database code points inwards, never the other way round.
+
 #### When to Use It & How to Approach Problems with It
 
 1. **Always put storage behind a Repository interface** (`save`, `find_by_id`, `find_by_...`) even in single-file machine coding — it cleanly isolates secondary indexes from domain rules.
@@ -2251,7 +3557,9 @@ class RefundDecision:
 
 
 # Functional Core: 100% pure, zero I/O, instant to test
-def evaluate_refund(paid_cents, hours_since_purchase):
+def evaluate_refund(paid_cents, already_refunded, hours_since_purchase):
+    if already_refunded:
+        return RefundDecision(False, 0, "ALREADY_REFUNDED")
     if hours_since_purchase <= 24:
         return RefundDecision(True, paid_cents, "FULL_24H_WINDOW")
     if hours_since_purchase <= 72:
@@ -2268,7 +3576,8 @@ class RefundApplicationService:
 
     def request_refund(self, order_id):
         order = self._repo.get(order_id)
-        decision = evaluate_refund(order["paid_cents"], self._clock() - order["purchased_hr"])
+        age_hours = self._clock() - order["purchased_hr"]
+        decision = evaluate_refund(order["paid_cents"], order["refunded"], age_hours)
         if decision.approved:
             self._gateway.refund(order_id, decision.refund_cents)
             order["refunded"] = decision.refund_cents
@@ -2287,6 +3596,41 @@ class FakeGateway:
 svc = RefundApplicationService(InMemoryRepo(), FakeGateway(), clock=lambda: 40)
 dec = svc.request_refund("O1")
 print(dec.approved, dec.refund_cents, dec.reason, sent)  # True 2000 PARTIAL_72H_WINDOW [('O1', 2000)]
+print(svc.request_refund("O1").reason, sent)             # ALREADY_REFUNDED [('O1', 2000)]
+```
+
+```javascript
+// Functional Core (pure policy) + Imperative Shell (orchestrates Repository & Gateway ports)
+const decision = (approved, refundCents, reason) => Object.freeze({ approved, refundCents, reason });
+
+// Functional Core: no I/O, instant to test
+function evaluateRefund(paidCents, alreadyRefunded, ageHours) {
+    if (alreadyRefunded) return decision(false, 0, "ALREADY_REFUNDED");
+    if (ageHours <= 24) return decision(true, paidCents, "FULL_24H_WINDOW");
+    if (ageHours <= 72) return decision(true, Math.floor(paidCents / 2), "PARTIAL_72H_WINDOW");
+    return decision(false, 0, "WINDOW_EXPIRED");
+}
+
+// Imperative Shell: loads, asks the core, then performs the side effects
+class RefundApplicationService {
+    constructor(repo, gateway, clock) { Object.assign(this, { repo, gateway, clock }); }
+    requestRefund(orderId) {
+        const order = this.repo.get(orderId);
+        const result = evaluateRefund(order.paidCents, order.refunded, this.clock() - order.purchasedHr);
+        if (result.approved) {
+            this.gateway.refund(orderId, result.refundCents);
+            this.repo.set(orderId, { ...order, refunded: result.refundCents });
+        }
+        return result;
+    }
+}
+
+const sent = [];
+const repo = new Map([["O1", { paidCents: 4000, purchasedHr: 10, refunded: 0 }]]); // a Map works as the fake repo
+const svc = new RefundApplicationService(repo, { refund: (id, cents) => sent.push([id, cents]) }, () => 40);
+const first = svc.requestRefund("O1");
+console.log(first.approved, first.refundCents, first.reason);           // true 2000 PARTIAL_72H_WINDOW
+console.log(svc.requestRefund("O1").reason, JSON.stringify(sent));      // ALREADY_REFUNDED [["O1",2000]]
 ```
 
 - **Strength — Instantaneous tests and painless infrastructure swaps.** Replacing in-memory dicts with SQL or switching payment vendors touches only outer adapters.
@@ -2301,7 +3645,7 @@ print(dec.approved, dec.refund_cents, dec.reason, sent)  # True 2000 PARTIAL_72H
 1. Decoupling a Tightly Coupled In-Memory Repository & Secondary Index **Ports & Adapters**
 
 ```text
-Scenario: A `LibraryService` directly embeds three dicts (`books`, `by_author`, `by_isbn`)
+Scenario: A `LibraryService` directly embeds its storage dicts (`books`, `by_author`)
 inside its business logic methods, making it impossible to swap storage or test queries cleanly.
 Compare embedded storage maps against a `BookRepository` port encapsulating secondary indexes.
 ```
@@ -2467,6 +3811,142 @@ console.log(svc.checkoutBook("111"), repo.findByAuthor("Kleppmann").length);  //
 
 > **Interactive animation:** `q-hexagonal-library-repo`
 
+2. Save the Order and the Stock Together **Unit of Work**
+
+```text
+place_order changes two repositories: it saves an Order and lowers the Stock. If the second save
+fails, the first must not remain. Business code must not know about SQL transactions.
+```
+
+#### Answer: Collect the changes, then commit once **All or Nothing**
+
+A **Unit of Work** hands out repositories, remembers every change, and applies them in one `commit()`. If the block fails, nothing is applied. The in-memory version below lets you test exactly this behaviour. The SQL version would call `BEGIN` and `COMMIT`.
+
+```python
+class InMemoryUnitOfWork:
+    def __init__(self, tables):
+        self._tables = tables  # the shared "database"
+
+    def __enter__(self):
+        self.orders = dict(self._tables["orders"])  # work on copies
+        self.stock = dict(self._tables["stock"])
+        return self
+
+    def commit(self):
+        self._tables["orders"], self._tables["stock"] = self.orders, self.stock
+
+    def __exit__(self, *exc):
+        return False  # leaving without commit() simply drops the copies
+
+
+def place_order(uow, order_id, sku, qty):
+    with uow:
+        uow.orders[order_id] = (sku, qty)
+        if uow.stock[sku] < qty:
+            raise ValueError("not enough stock")
+        uow.stock[sku] -= qty
+        uow.commit()
+
+
+db = {"orders": {}, "stock": {"PEN": 5}}
+place_order(InMemoryUnitOfWork(db), "O1", "PEN", 2)
+try:
+    place_order(InMemoryUnitOfWork(db), "O2", "PEN", 9)
+except ValueError as err:
+    print(err, "|", db)  # not enough stock | {'orders': {'O1': ('PEN', 2)}, 'stock': {'PEN': 3}}
+```
+
+```javascript
+class InMemoryUnitOfWork {
+    constructor(tables) { this.tables = tables; } // the shared "database"
+
+    run(work) { // run the block on copies; publish them only if it finishes
+        const tx = { orders: new Map(this.tables.orders), stock: new Map(this.tables.stock) };
+        const result = work(tx);
+        this.tables.orders = tx.orders;
+        this.tables.stock = tx.stock;
+        return result;
+    }
+}
+
+function placeOrder(uow, orderId, sku, qty) {
+    return uow.run(({ orders, stock }) => {
+        orders.set(orderId, { sku, qty });
+        if (stock.get(sku) < qty) throw new Error("not enough stock");
+        stock.set(sku, stock.get(sku) - qty);
+    });
+}
+
+const db = { orders: new Map(), stock: new Map([["PEN", 5]]) };
+const uow = new InMemoryUnitOfWork(db);
+placeOrder(uow, "O1", "PEN", 2);
+try {
+    placeOrder(uow, "O2", "PEN", 9);
+} catch (err) {
+    console.log(err.message, "|", [...db.orders.keys()], db.stock.get("PEN"));  // not enough stock | [ 'O1' ] 3
+}
+```
+
+3. Where Do All the Objects Get Created? **Composition Root**
+
+```text
+SignUpService needs a user repository, a mailer and a clock. A teammate writes
+"this.mailer = new SmtpMailer()" inside the constructor. What is wrong, and where should "new" live?
+```
+
+#### Answer: One start-up function wires everything **`new` for Services Lives in One File**
+
+When a class builds its own mailer, every test sends real mail and nothing can swap it. Pass collaborators in, and build the whole object graph in **one** place that runs at start-up. That place is the *composition root*. You do not need a framework for it.
+
+```python
+class SignUpService:
+    def __init__(self, users, mailer, clock):
+        self._users, self._mailer, self._clock = users, mailer, clock
+
+    def sign_up(self, email):
+        if email in self._users:
+            return "ALREADY_REGISTERED"
+        self._users[email] = self._clock()
+        self._mailer(email, "Welcome!")
+        return "OK"
+
+
+def build_app(overrides=None):  # the composition root: the only place that knows the real parts
+    def smtp_mailer(to, text):
+        raise RuntimeError("would send a real mail")
+
+    parts = {"users": {}, "mailer": smtp_mailer, "clock": lambda: 0, **(overrides or {})}
+    return SignUpService(**parts)
+
+
+outbox = []
+app = build_app({"mailer": lambda to, text: outbox.append((to, text)), "clock": lambda: 1700})
+print(app.sign_up("a@x.io"), app.sign_up("a@x.io"), outbox)  # OK ALREADY_REGISTERED [('a@x.io', 'Welcome!')]
+```
+
+```javascript
+class SignUpService {
+    constructor({ users, mailer, clock }) { Object.assign(this, { users, mailer, clock }); }
+    signUp(email) {
+        if (this.users.has(email)) return "ALREADY_REGISTERED";
+        this.users.set(email, this.clock());
+        this.mailer(email, "Welcome!");
+        return "OK";
+    }
+}
+
+function buildApp(overrides = {}) { // the composition root: the only place that knows the real parts
+    const smtpMailer = () => { throw new Error("would send a real mail"); };
+    return new SignUpService({ users: new Map(), mailer: smtpMailer, clock: Date.now, ...overrides });
+}
+
+const outbox = [];
+const app = buildApp({ mailer: (to, text) => outbox.push([to, text]), clock: () => 1700 });
+console.log(app.signUp("a@x.io"), app.signUp("a@x.io"), outbox);  // OK ALREADY_REGISTERED [ [ 'a@x.io', 'Welcome!' ] ]
+```
+
+Value objects and entities are different. Creating a `Money` or an `Order` inside business code is fine, because nobody needs to swap those.
+
 <a id="unit-3"></a>
 
 ## Unit 3 — Pragmatic Patterns, Starter Systems & Basic Recap
@@ -2520,6 +4000,17 @@ Design patterns are **not** a checklist to cram into every problem. In real LLD,
 
 > **Interactive animation:** `lld-pattern-selection`
 
+#### Six More Patterns You Will Meet
+
+1. **Adapter:** wraps a foreign interface so that it fits yours. Every payment SDK behind a `PaymentGateway` port is one.
+2. **Facade:** one simple entry to a complicated subsystem. A good deep module is often a facade.
+3. **Builder:** helps when an object has many optional parts. In Python and JavaScript, named arguments or an options object usually do the job.
+4. **Template Method:** the parent fixes the steps and the child fills in one. Passing a function (Strategy) is more flexible and does not need inheritance.
+5. **Chain of Responsibility:** a request passes through handlers until one deals with it. Web middleware and approval levels work this way.
+6. **Singleton:** one shared instance. Create one object at start-up and pass it in, instead of a global `getInstance()` that hides the dependency.
+
+For all 23 classic patterns with diagrams, see the [Design Patterns course](../design-patterns/design-patterns-course.html).
+
 #### When to Use It & How to Approach Problems with It
 
 1. **Start simple, then extract at the real seam.** If a policy has only one implementation today, keep it as a method or single collaborator; extract a Strategy interface as soon as a second concrete rule arrives (or is explicitly required).
@@ -2543,6 +4034,16 @@ def with_daily_cap(policy, cap_cents):
 
 capped_standard = with_daily_cap(standard_fee, cap_cents=2000)
 print(capped_standard(3), capped_standard(6), weekend_fee(4))  # 1500 2000 1200
+```
+
+```javascript
+// Lightweight Strategy + Decorator without boilerplate class hierarchies
+const standardFee = (hours) => hours * 500;
+const weekendFee = (hours) => hours * 300;
+const withDailyCap = (policy, capCents) => (hours) => Math.min(policy(hours), capCents);
+
+const cappedStandard = withDailyCap(standardFee, 2000);
+console.log(cappedStandard(3), cappedStandard(6), weekendFee(4));  // 1500 2000 1200
 ```
 
 - **Strength — High leverage when matched to true variation.** Six core patterns solve ~90% of real LLD extensibility requirements.
@@ -2647,6 +4148,158 @@ console.log(dispatcher.send("push", "dev-1", "Arriving now"));           // PUSH
 
 > **Interactive animation:** `q-strategy-registry`
 
+2. Does the Order of Decorators Matter? **Cache, Retry and Count**
+
+```text
+You wrap a price lookup with retry(2 tries) and count(calls made). Compare count(retry(lookup))
+with retry(count(lookup)) when the first try fails. Which number do you want on a dashboard?
+```
+
+#### Answer: Each wrapper sees only what is inside it **Outside In**
+
+The outer decorator sees one request. The inner one sees every attempt. Both numbers are useful, but they answer different questions.
+
+```python
+def flaky_lookup():
+    state = {"calls": 0}
+
+    def lookup(sku):
+        state["calls"] += 1
+        if state["calls"] == 1:
+            raise TimeoutError("slow")
+        return 499
+    return lookup
+
+
+def retry(fn, tries=2):
+    def wrapped(sku):
+        for attempt in range(1, tries + 1):
+            try:
+                return fn(sku)
+            except TimeoutError:
+                if attempt == tries:
+                    raise
+    return wrapped
+
+
+def count(fn, log):
+    def wrapped(sku):
+        log.append(sku)
+        return fn(sku)
+    return wrapped
+
+
+outer, inner = [], []
+print(count(retry(flaky_lookup()), outer)("PEN"), len(outer))  # 499 1
+print(retry(count(flaky_lookup(), inner))("PEN"), len(inner))  # 499 2
+```
+
+```javascript
+function flakyLookup() {
+    let calls = 0;
+    return () => {
+        calls += 1;
+        if (calls === 1) throw new Error("slow");
+        return 499;
+    };
+}
+
+const retry = (fn, tries = 2) => (sku) => {
+    for (let attempt = 1; ; attempt++) {
+        try { return fn(sku); } catch (err) { if (attempt === tries) throw err; }
+    }
+};
+const count = (fn, log) => (sku) => { log.push(sku); return fn(sku); };
+
+const outer = [], inner = [];
+console.log(count(retry(flakyLookup()), outer)("PEN"), outer.length);  // 499 1
+console.log(retry(count(flakyLookup(), inner))("PEN"), inner.length);  // 499 2
+```
+
+1. **Count outside retry** tells you how many requests your users made.
+2. **Count inside retry** tells you how much load the supplier received.
+3. The same thinking puts a **cache outside** everything, so a hit skips the retries and the network.
+
+3. Coffee Shop: Decorator Classes or Plain Data? **Spotting Over-Engineering**
+
+```text
+Drinks have a base price, and add-ons have a price: milk 50, shot 80, syrup 60. Textbooks solve
+this with one decorator class per add-on. When is a list of add-ons the better design?
+```
+
+#### 1. One Class per Add-On **3 Classes for 3 Numbers**
+
+It works, but each class differs only by a name and a number. Asking "does this drink contain milk?" means unwrapping layers.
+
+```python
+class Espresso:
+    def cents(self): return 200
+    def label(self): return "espresso"
+
+
+class AddOn:
+    name, price = "", 0
+
+    def __init__(self, inner): self._inner = inner
+    def cents(self): return self._inner.cents() + self.price
+    def label(self): return f"{self._inner.label()}+{self.name}"
+
+
+class Milk(AddOn): name, price = "milk", 50
+class Shot(AddOn): name, price = "shot", 80
+
+
+drink = Shot(Milk(Espresso()))
+print(drink.label(), drink.cents())  # espresso+milk+shot 330
+```
+
+```javascript
+class Espresso { cents() { return 200; } label() { return "espresso"; } }
+class AddOn {
+    constructor(inner, name, price) { Object.assign(this, { inner, name, price }); }
+    cents() { return this.inner.cents() + this.price; }
+    label() { return `${this.inner.label()}+${this.name}`; }
+}
+class Milk extends AddOn { constructor(inner) { super(inner, "milk", 50); } }
+class Shot extends AddOn { constructor(inner) { super(inner, "shot", 80); } }
+
+const drink = new Shot(new Milk(new Espresso()));
+console.log(drink.label(), drink.cents());  // espresso+milk+shot 330
+```
+
+#### 2. Add-Ons as Data **New Add-On = New Row**
+
+The add-ons vary in *values*, not in *behaviour*, so they are data. New ones can come from a database, and rules such as "at most two shots" become one line.
+
+```python
+ADD_ONS = {"milk": 50, "shot": 80, "syrup": 60}
+
+
+def make_drink(base_cents, add_ons):
+    unknown = [a for a in add_ons if a not in ADD_ONS]
+    if unknown or add_ons.count("shot") > 2:
+        raise ValueError(f"invalid add-ons: {unknown or 'too many shots'}")
+    return base_cents + sum(ADD_ONS[a] for a in add_ons)
+
+
+print(make_drink(200, ["milk", "shot"]))  # 330
+```
+
+```javascript
+const ADD_ONS = { milk: 50, shot: 80, syrup: 60 };
+
+function makeDrink(baseCents, addOns) {
+    const unknown = addOns.filter((a) => !(a in ADD_ONS));
+    if (unknown.length) throw new Error(`unknown add-ons: ${unknown}`);
+    if (addOns.filter((a) => a === "shot").length > 2) throw new Error("too many shots");
+    return addOns.reduce((sum, a) => sum + ADD_ONS[a], baseCents);
+}
+
+console.log(makeDrink(200, ["milk", "shot"]));  // 330
+```
+
+Choose decorators when each layer **does** something different (retry, cache, log). Choose data when each layer only **is** something different.
+
 ---
 
 <a id="12-vending-machine"></a>
@@ -2670,7 +4323,7 @@ A **Vending Machine** is the canonical LLD benchmark for **lifecycle-driven syst
 2. **Model the Finite State Machine explicitly:**
    - `IDLE`: waits for `select_item(code)` (checks stock > 0) → transitions to `ACCEPTING_MONEY`.
    - `ACCEPTING_MONEY`: accumulates `insert_coin(denom)`, allows `cancel()` (full refund → `IDLE`), allows `dispense()` when `balance >= price` → verifies change, decrements stock, updates coin bank, returns `(item, change)` → `IDLE`.
-3. **Separate `Inventory` and `CoinBank` as cohesive Information Experts.** `Inventory` owns slot codes, prices and quantities; `CoinBank` owns coin denominations and exact-change calculation (greedy for canonical US/EUR coins, or DP fallback for arbitrary coin sets). `VendingMachine` coordinates state transitions without mixing coin math into item stock.
+3. **Separate `Inventory` and `CoinBank` as cohesive Information Experts.** `Inventory` owns slot codes, prices and quantities; `CoinBank` owns coin denominations and exact-change calculation (greedy only works while every coin is well stocked; once counts are limited, even US coins need the exact search in Question 2). `VendingMachine` coordinates state transitions without mixing coin math into item stock.
 
 #### Vending Machine State Graph & Architecture
 
@@ -2687,9 +4340,13 @@ A **Vending Machine** is the canonical LLD benchmark for **lifecycle-driven syst
 >
 > **Picture it — an airlock chamber**
 >
-> An airlock never opens the outer hatch while the inner hatch is unsealed. Each vending state acts like an interlock: `ACCEPTING_MONEY` accepts coins and refunds, `DISPENSING` commits stock and change atomically, and `IDLE` resets cleanly for the next buyer.
+> An airlock never opens the outer hatch while the inner hatch is unsealed. Each vending state acts like an interlock: `ACCEPTING_MONEY` accepts coins and refunds, the `dispense()` transition commits stock and change together, and `IDLE` resets cleanly for the next buyer.
 
 > **Interactive animation:** `lld-vending-fsm`
+
+#### Class Diagram of the Machine
+
+> **Structure diagram:** `vending-machine` — The machine passes every button press to its current state object. Stock and coins each have one owner. The green outline marks what you add for a new state.
 
 #### When to Use It & How to Approach Problems with It
 
@@ -2724,6 +4381,29 @@ class CoinBank:
 
 bank = CoinBank({25: 1, 10: 2, 5: 1})
 print(bank.make_change(35), bank.make_change(40))  # [25, 10] None
+```
+
+```javascript
+// CoinBank Information Expert: checks & dispenses exact change atomically (greedy)
+class CoinBank {
+    constructor(counts) { this.counts = new Map(counts); } // denomCents -> count
+
+    makeChange(amount) {
+        const plan = [];
+        let rem = amount;
+        for (const denom of [...this.counts.keys()].sort((x, y) => y - x)) {
+            const take = Math.min(Math.floor(rem / denom), this.counts.get(denom));
+            plan.push(...Array(take).fill(denom));
+            rem -= denom * take;
+        }
+        if (rem !== 0) return null; // Cannot make exact change; nothing mutated!
+        for (const c of plan) this.counts.set(c, this.counts.get(c) - 1);
+        return plan;
+    }
+}
+
+const bank = new CoinBank([[25, 1], [10, 2], [5, 1]]);
+console.log(bank.makeChange(35), bank.makeChange(40));  // [ 25, 10 ] null
 ```
 
 - **Strength — Explicit states make invalid user flows impossible.** Adding a new `OUT_OF_SERVICE` or `CARD_AUTH` state is localized and clean.
@@ -2819,7 +4499,7 @@ console.log(vm.dispense());  // [ 65, 10 ]
 
 #### 2. State Pattern + Cohesive `Inventory` & `CoinBank` Experts (Optimal) **Atomic · Extensible**
 
-Each state class (`IdleState`, `AcceptingMoneyState`) explicitly defines legal commands and rejects illegal ones. `CoinBank` guarantees exact change using coins already in the bank *plus* the buyer's inserted coins, committing atomically or rolling back completely.
+Each state class (`IdleState`, `AcceptingMoneyState`) explicitly defines legal commands and rejects illegal ones. `CoinBank` makes change from coins already in the bank *plus* the buyer's inserted coins, committing atomically or rolling back completely. It uses a short greedy search here; Question 2 replaces it with an exact one.
 
 ```python
 # Approach 2: State Pattern + atomic Inventory & CoinBank experts
@@ -2979,7 +4659,10 @@ const IdleState = {
 
 const AcceptingMoneyState = {
     selectItem() { throw new Error("Finish or cancel current selection first"); },
-    insertCoin(vm, coin) { vm.insertedCoins.push(coin); },
+    insertCoin(vm, coin) {
+        if (coin <= 0) throw new Error("Invalid coin");
+        vm.insertedCoins.push(coin);
+    },
     cancel(vm) { const r = [...vm.insertedCoins]; vm.reset(); return r; },
     dispense(vm) {
         const price = vm.inventory.priceOf(vm.selectedCode);
@@ -3016,6 +4699,129 @@ console.log(JSON.stringify(vm.dispense()));  // [null,[100],"NO_EXACT_CHANGE"]
 
 > **Interactive animation:** `q-vending-machine-flow`
 
+2. Exact Change When Coins Are Limited **Greedy vs Dynamic Programming**
+
+```text
+The machine holds one 25, three 10s and one 5... or sometimes no 5 at all. A buyer is owed 30.
+Show where the greedy method fails with ordinary US coins, then always give the fewest coins.
+```
+
+#### Answer: Try every amount up to the change due **O(Amount × Coins in the Bank)**
+
+With coins `{25: 1, 10: 3}` greedy takes the 25, is left with 5, and gives up. Three 10s would have worked. Greedy is only safe when no coin can run out.
+
+Build a table instead. `best[a]` is the shortest list of coins that makes amount `a`. Add the real coins one at a time, going from high amounts to low, so that each coin is used at most once.
+
+```python
+def exact_change(counts, amount):
+    best = [None] * (amount + 1)
+    best[0] = []
+    for denom, n in counts.items():
+        for _ in range(n):  # one pass per physical coin
+            for a in range(amount, denom - 1, -1):  # high to low: each coin used once
+                prev = best[a - denom]
+                if prev is not None and (best[a] is None or len(prev) + 1 < len(best[a])):
+                    best[a] = prev + [denom]
+    return best[amount]
+
+
+print(exact_change({25: 1, 10: 3}, 30))        # [10, 10, 10]
+print(exact_change({25: 1, 10: 3, 5: 1}, 30))  # [25, 5]
+print(exact_change({25: 1, 10: 1}, 30))        # None
+```
+
+```javascript
+function exactChange(counts, amount) {
+    const best = Array(amount + 1).fill(null);
+    best[0] = [];
+    for (const [denom, n] of counts) {
+        for (let coin = 0; coin < n; coin++) { // one pass per physical coin
+            for (let a = amount; a >= denom; a--) { // high to low: each coin used once
+                const prev = best[a - denom];
+                if (prev && (!best[a] || prev.length + 1 < best[a].length)) best[a] = [...prev, denom];
+            }
+        }
+    }
+    return best[amount];
+}
+
+console.log(exactChange([[25, 1], [10, 3]], 30));          // [ 10, 10, 10 ]
+console.log(exactChange([[25, 1], [10, 3], [5, 1]], 30));  // [ 25, 5 ]
+console.log(exactChange([[25, 1], [10, 1]], 30));          // null
+```
+
+Swap this into `CoinBank` and nothing else in the machine changes. That is the payoff of giving coin math its own class.
+
+3. Traffic Light with an Emergency Override **Timed State Machine**
+
+```text
+A crossing cycles GREEN 30s, YELLOW 5s, RED 20s. An ambulance forces RED at once. When it has
+passed, the light must not jump back to where it was: it starts a fresh RED, then continues.
+Rule that must never break: GREEN is never followed directly by RED in the normal cycle.
+```
+
+#### Answer: A table for the cycle, one flag-free override state **State = Name + When It Ends**
+
+Put the timing in a table. Store *when the state ends*, not a countdown, so late ticks still land in the right place. Treat the emergency as its own state, not as a boolean beside the others.
+
+```python
+class TrafficLight:
+    CYCLE = {"GREEN": ("YELLOW", 5), "YELLOW": ("RED", 20), "RED": ("GREEN", 30)}
+
+    def __init__(self, now=0):
+        self.state, self._ends = "GREEN", now + 30
+
+    def tick(self, now):
+        while self.state != "EMERGENCY_RED" and now >= self._ends:  # while: catches up after a late tick
+            self.state, seconds = self.CYCLE[self.state]
+            self._ends += seconds
+        return self.state
+
+    def emergency(self):
+        self.state = "EMERGENCY_RED"  # no end time: it lasts until cleared
+
+    def clear(self, now):
+        if self.state == "EMERGENCY_RED":
+            self.state, self._ends = "RED", now + 20
+
+
+light = TrafficLight()
+print([light.tick(t) for t in (0, 30, 35, 55)])  # ['GREEN', 'YELLOW', 'RED', 'GREEN']
+light.emergency()
+print(light.tick(500))                           # EMERGENCY_RED
+light.clear(500)
+print([light.tick(t) for t in (519, 520)])       # ['RED', 'GREEN']
+```
+
+```javascript
+class TrafficLight {
+    static CYCLE = { GREEN: ["YELLOW", 5], YELLOW: ["RED", 20], RED: ["GREEN", 30] };
+    constructor(now = 0) { this.state = "GREEN"; this.ends = now + 30; }
+
+    tick(now) {
+        while (this.state !== "EMERGENCY_RED" && now >= this.ends) { // while: catches up after a late tick
+            const [next, seconds] = TrafficLight.CYCLE[this.state];
+            this.state = next;
+            this.ends += seconds;
+        }
+        return this.state;
+    }
+    emergency() { this.state = "EMERGENCY_RED"; } // no end time: it lasts until cleared
+    clear(now) {
+        if (this.state === "EMERGENCY_RED") { this.state = "RED"; this.ends = now + 20; }
+    }
+}
+
+const light = new TrafficLight();
+console.log([0, 30, 35, 55].map((t) => light.tick(t)));  // [ 'GREEN', 'YELLOW', 'RED', 'GREEN' ]
+light.emergency();
+console.log(light.tick(500));  // EMERGENCY_RED
+light.clear(500);
+console.log([519, 520].map((t) => light.tick(t)));  // [ 'RED', 'GREEN' ]
+```
+
+**Follow-up: a full crossing.** Two roads must never both be green. Make one controller own both lights and store the *phase* (`NORTH_GREEN`, `ALL_RED`, `EAST_GREEN`), so "both green" has no name and cannot happen.
+
 ---
 
 <a id="13-parking-lot"></a>
@@ -3032,8 +4838,8 @@ console.log(JSON.stringify(vm.dispense()));  // [null,[100],"NO_EXACT_CHANGE"]
 The **Parking Lot** is the quintessential LLD resource-allocation problem. Its design tests whether you can separate **physical topology** (`ParkingLot *── Floor *── Spot`), **lifecycle entities** (`Ticket`), and **pluggable policies** (`SpotAllocationStrategy`, `PricingStrategy`) without turning the lot into a giant scanning loop.
 
 1. **Core requirements & invariants:**
-   - Multi-floor lot with typed spots (`MOTORCYCLE`, `COMPACT`, `LARGE`, `EV`) and typed vehicles (`BIKE`, `CAR`, `TRUCK`).
-   - **Invariant 1:** A spot holds at most one vehicle at a time, and only a size-compatible vehicle (`BIKE` fits in `MOTORCYCLE`/`COMPACT`/`LARGE`; `CAR` fits in `COMPACT`/`LARGE`; `TRUCK` fits only in `LARGE`).
+   - Multi-floor lot with typed spots (`SMALL`, `MEDIUM`, `LARGE`, with `EV` as a common extension) and typed vehicles (`BIKE`, `CAR`, `TRUCK`).
+   - **Invariant 1:** A spot holds at most one vehicle at a time, and only a size-compatible vehicle (`BIKE` fits in `SMALL`/`MEDIUM`/`LARGE`; `CAR` fits in `MEDIUM`/`LARGE`; `TRUCK` fits only in `LARGE`).
    - **Invariant 2:** Every active vehicle has exactly one open `Ticket`; closing a ticket frees its spot and calculates fee atomically (preventing double-exit or leaked spots).
 2. **Identify the two independent axes of change (Parnas):**
    - **Spot Allocation Policy** (nearest to entrance gate, lowest floor first, spread load across floors, smallest-fit first so bikes don't waste `LARGE` spots!).
@@ -3050,8 +4856,8 @@ The **Parking Lot** is the quintessential LLD resource-allocation problem. Its d
    └── PricingStrategy (HourlyRate / TieredRate)
 
   Size Compatibility (Smallest-Fit Priority):
-    BIKE  ──► [MOTORCYCLE, COMPACT, LARGE]
-    CAR   ──► [COMPACT, LARGE]
+    BIKE  ──► [SMALL, MEDIUM, LARGE]
+    CAR   ──► [MEDIUM, LARGE]
     TRUCK ──► [LARGE]
 ```
 
@@ -3062,6 +4868,10 @@ The **Parking Lot** is the quintessential LLD resource-allocation problem. Its d
 > A smart host never seats a solo diner at an 8-person booth while 2-tops are empty (smallest-fit allocation), tracks open tables by size on a board (`O(1)` lookup instead of walking the dining room every minute), and leaves the bill calculation to the kitchen/POS policy (PricingStrategy).
 
 > **Interactive animation:** `lld-parking-lot-alloc`
+
+#### Class Diagram of the Parking Lot
+
+> **Structure diagram:** `parking-lot` — The lot creates tickets, but receives its allocation and pricing rules. Each green box can be replaced without touching the lot.
 
 #### When to Use It & How to Approach Problems with It
 
@@ -3086,6 +4896,19 @@ def allocate(vehicle_type):
 
 
 print(allocate("CAR"), allocate("CAR"), allocate("TRUCK"))  # ('MEDIUM', 'F1-M1') ('LARGE', 'F1-L1') None
+```
+
+```javascript
+// Smallest-fit spot compatibility preview (each pool is kept in nearest-first order)
+const COMPAT = { BIKE: ["SMALL", "MEDIUM", "LARGE"], CAR: ["MEDIUM", "LARGE"], TRUCK: ["LARGE"] };
+const pools = { SMALL: ["F1-S1"], MEDIUM: ["F1-M1"], LARGE: ["F1-L1"] };
+
+function allocate(vehicleType) {
+    const spotType = COMPAT[vehicleType].find((type) => pools[type].length > 0);
+    return spotType ? `${spotType}:${pools[spotType].shift()}` : null;
+}
+
+console.log(allocate("CAR"), allocate("CAR"), allocate("TRUCK"));  // MEDIUM:F1-M1 LARGE:F1-L1 null
 ```
 
 - **Strength — Clean separation of topology, allocation, and billing.** Swapping pricing or adding `EV_CHARGING` spots touches zero core lot logic.
@@ -3119,13 +4942,15 @@ class LinearParkingLot:
         # spots: list of [spot_id, spot_type, occupied]
         self.spots = [list(s) for s in spots]
         self.tickets = {}
+        self.seq = 0
 
     def park(self, plate, vtype, now_sec):
         allowed = {"CAR": ("MEDIUM", "LARGE"), "TRUCK": ("LARGE",)}[vtype]
         for s in self.spots:
             if not s[2] and s[1] in allowed:
                 s[2] = True
-                tid = f"T-{len(self.tickets) + 1}"
+                self.seq += 1  # a counter, not len(tickets): closed tickets must not free their ID
+                tid = f"T-{self.seq}"
                 self.tickets[tid] = (plate, s, now_sec)
                 return tid
         return None
@@ -3148,13 +4973,13 @@ print(t1, t2, lot.unpark(t1, 3700))  # T-1 None ('L1', 1000)
 ```javascript
 // Approach 1: Linear scan over flat spot list (wastes LARGE spots on smaller cars)
 class LinearParkingLot {
-    constructor(spots) { this.spots = spots.map((s) => ({ ...s, taken: false })); this.tickets = new Map(); }
+    constructor(spots) { this.spots = spots.map((s) => ({ ...s, taken: false })); this.tickets = new Map(); this.seq = 0; }
     park(plate, vtype, nowSec) {
         const allowed = { CAR: ["MEDIUM", "LARGE"], TRUCK: ["LARGE"] }[vtype];
         const spot = this.spots.find((s) => !s.taken && allowed.includes(s.type));
         if (!spot) return null;
         spot.taken = true;
-        const tid = `T-${this.tickets.size + 1}`;
+        const tid = `T-${++this.seq}`;
         this.tickets.set(tid, { plate, spot, start: nowSec });
         return tid;
     }
@@ -3235,6 +5060,8 @@ class ParkingLot:
         self._seq = 0
 
     def park(self, plate, vehicle_type):
+        if any(t.plate == plate for t in self._active.values()):
+            raise ValueError(f"{plate} is already parked")  # one open ticket per vehicle
         spot = self._allocator.allocate(vehicle_type)
         if spot is None:
             return None
@@ -3264,6 +5091,7 @@ print(t1.spot.spot_id, t2.spot.spot_id, lot.unpark(t1.ticket_id))  # M1 L1 ('M1'
 
 ```javascript
 // Approach 2: Indexed smallest-fit allocation + pluggable pricing strategy + injected clock
+// JavaScript has no built-in heap, so short sorted arrays stand in for one here (Topic 24 has a real MinHeap).
 class SmallestFitAllocator {
     static COMPAT = { BIKE: ["SMALL", "MEDIUM", "LARGE"], CAR: ["MEDIUM", "LARGE"], TRUCK: ["LARGE"] };
     constructor(spots) {
@@ -3300,6 +5128,7 @@ class ParkingLot {
         this.active = new Map(); this.seq = 0;
     }
     park(plate, vtype) {
+        if ([...this.active.values()].some((t) => t.plate === plate)) throw new Error(`${plate} is already parked`);
         const spot = this.allocator.allocate(vtype);
         if (!spot) return null;
         const ticket = { ticketId: `T-${++this.seq}`, plate, vtype, spot, entryTs: this.clock() };
@@ -3326,6 +5155,186 @@ console.log(t1.spot.spotId, t2.spot.spotId, JSON.stringify(lot.unpark(t1.ticketI
 ```
 
 > **Interactive animation:** `q-parking-lot-smallest-fit`
+
+2. Amazon Locker: Store a Parcel, Collect It with a Code **Smallest Fit + Expiring Lease**
+
+```text
+Lockers come in S, M and L. A courier stores a parcel and gets a 6-digit code. The customer opens
+the locker with the code within 3 days. After that the parcel goes back and the locker is free.
+```
+
+#### Answer: A parking lot with a secret and a deadline **O(1) Collect**
+
+It is the same problem as the parking lot: match a size, hand out a receipt. Two rules are new. The receipt is a **secret** (so use a secure random generator), and it **expires**. Look parcels up by code, and delete the code when it is used, so it works only once.
+
+```python
+class LockerBank:
+    FITS = {"S": ("S", "M", "L"), "M": ("M", "L"), "L": ("L",)}
+
+    def __init__(self, lockers, new_code, clock, days=3):
+        self._free = {size: list(ids) for size, ids in lockers.items()}
+        self._by_code = {}  # code -> (size, locker_id, expires_at)
+        self._new_code, self._clock, self._ttl = new_code, clock, days
+
+    def store(self, parcel_size):
+        for size in self.FITS[parcel_size]:
+            if self._free[size]:
+                locker = self._free[size].pop(0)
+                code = self._new_code()
+                self._by_code[code] = (size, locker, self._clock() + self._ttl)
+                return locker, code
+        return None
+
+    def collect(self, code):
+        entry = self._by_code.get(code)
+        if entry is None or self._clock() >= entry[2]:
+            return "INVALID_OR_EXPIRED"  # do not tell a guesser which one it was
+        del self._by_code[code]
+        self._free[entry[0]].append(entry[1])
+        return entry[1]
+
+    def sweep_expired(self):  # the courier's daily round
+        late = [c for c, e in self._by_code.items() if self._clock() >= e[2]]
+        for code in late:
+            size, locker, _ = self._by_code.pop(code)
+            self._free[size].append(locker)
+        return len(late)
+
+
+day, codes = [0], iter(["111111", "222222", "333333"])
+bank = LockerBank({"S": ["S1"], "M": ["M1"], "L": []}, new_code=lambda: next(codes), clock=lambda: day[0])
+print(bank.store("S"), bank.store("S"), bank.store("M"))  # ('S1', '111111') ('M1', '222222') None
+print(bank.collect("111111"), bank.collect("111111"))     # S1 INVALID_OR_EXPIRED
+day[0] = 3
+print(bank.collect("222222"), bank.sweep_expired(), bank.store("M"))  # INVALID_OR_EXPIRED 1 ('M1', '333333')
+```
+
+```javascript
+class LockerBank {
+    static FITS = { S: ["S", "M", "L"], M: ["M", "L"], L: ["L"] };
+    #free;
+    #byCode = new Map(); // code -> { size, locker, expiresAt }
+
+    constructor(lockers, newCode, clock, days = 3) {
+        this.#free = structuredClone(lockers);
+        Object.assign(this, { newCode, clock, days });
+    }
+    store(parcelSize) {
+        const size = LockerBank.FITS[parcelSize].find((s) => this.#free[s].length > 0);
+        if (!size) return null;
+        const locker = this.#free[size].shift();
+        const code = this.newCode();
+        this.#byCode.set(code, { size, locker, expiresAt: this.clock() + this.days });
+        return [locker, code];
+    }
+    collect(code) {
+        const entry = this.#byCode.get(code);
+        if (!entry || this.clock() >= entry.expiresAt) return "INVALID_OR_EXPIRED"; // do not say which
+        return this.#release(code);
+    }
+    sweepExpired() { // the courier's daily round
+        const late = [...this.#byCode].filter(([, e]) => this.clock() >= e.expiresAt);
+        for (const [code] of late) this.#release(code);
+        return late.length;
+    }
+    #release(code) {
+        const { size, locker } = this.#byCode.get(code);
+        this.#byCode.delete(code); // a code works only once
+        this.#free[size].push(locker);
+        return locker;
+    }
+}
+
+let day = 0;
+const codes = ["111111", "222222", "333333"]; // in production: crypto.randomInt(0, 1e6), padded to 6 digits
+const bank = new LockerBank({ S: ["S1"], M: ["M1"], L: [] }, () => codes.shift(), () => day);
+console.log(bank.store("S"), bank.store("S"), bank.store("M"));  // [ 'S1', '111111' ] [ 'M1', '222222' ] null
+console.log(bank.collect("111111"), bank.collect("111111"));     // S1 INVALID_OR_EXPIRED
+day = 3;
+console.log(bank.collect("222222"), bank.sweepExpired(), bank.store("M"));  // INVALID_OR_EXPIRED 1 [ 'M1', '333333' ]
+```
+
+**Say this too:** limit wrong attempts, because a 6-digit code has only a million values. And check that a new code is not already in use.
+
+3. Four Gates, Each Wants Its Own Nearest Spot **One Heap per Gate**
+
+```text
+A lot has several gates. Each gate should assign the free spot nearest to THAT gate. One heap
+sorted by a single distance no longer works. Support park(gate) and leave(spot) in O(G log S).
+```
+
+#### Answer: Every spot sits in every gate's heap, stale entries are skipped **Lazy Deletion**
+
+Keep one heap per gate and one shared set of free spots. When gate A takes a spot, the other heaps still list it. Do not search for it there. Just check the set when an entry reaches the top, and throw it away if the spot is taken.
+
+Freeing a spot adds it to every heap again. A stale copy may still be waiting, which leaves two entries. That is harmless: the first one to come out marks the spot as taken, and the second is then skipped.
+
+```python
+import heapq
+
+
+class MultiGateLot:
+    def __init__(self, distances):  # gate -> {spot: distance}
+        self._dist = distances
+        self._free = {s for d in distances.values() for s in d}
+        self._heaps = {g: [(d, s) for s, d in spots.items()] for g, spots in distances.items()}
+        for h in self._heaps.values():
+            heapq.heapify(h)
+
+    def park(self, gate):
+        heap = self._heaps[gate]
+        while heap:
+            _, spot = heapq.heappop(heap)
+            if spot in self._free:  # otherwise a stale entry: another gate took it
+                self._free.remove(spot)
+                return spot
+        return None
+
+    def leave(self, spot):
+        self._free.add(spot)
+        for gate, heap in self._heaps.items():
+            heapq.heappush(heap, (self._dist[gate][spot], spot))
+
+
+lot = MultiGateLot({"NORTH": {"A": 1, "B": 5, "C": 9}, "SOUTH": {"A": 8, "B": 2, "C": 3}})
+print(lot.park("NORTH"), lot.park("SOUTH"), lot.park("SOUTH"), lot.park("NORTH"))  # A B C None
+lot.leave("B")
+print(lot.park("NORTH"), lot.park("SOUTH"))  # B None
+```
+
+```javascript
+class MultiGateLot {
+    constructor(distances) { // gate -> { spot: distance }
+        this.dist = distances;
+        this.free = new Set(Object.values(distances).flatMap(Object.keys));
+        // Sorted arrays (nearest last, so pop() is O(1)) stand in for heaps
+        this.queues = {};
+        for (const [gate, spots] of Object.entries(distances)) {
+            this.queues[gate] = Object.keys(spots).sort((a, b) => spots[b] - spots[a]);
+        }
+    }
+    park(gate) {
+        const queue = this.queues[gate];
+        while (queue.length) {
+            const spot = queue.pop();
+            if (this.free.delete(spot)) return spot; // false means stale: another gate took it
+        }
+        return null;
+    }
+    leave(spot) {
+        this.free.add(spot);
+        for (const [gate, queue] of Object.entries(this.queues)) {
+            queue.push(spot);
+            queue.sort((a, b) => this.dist[gate][b] - this.dist[gate][a]);
+        }
+    }
+}
+
+const lot = new MultiGateLot({ NORTH: { A: 1, B: 5, C: 9 }, SOUTH: { A: 8, B: 2, C: 3 } });
+console.log(lot.park("NORTH"), lot.park("SOUTH"), lot.park("SOUTH"), lot.park("NORTH"));  // A B C null
+lot.leave("B");
+console.log(lot.park("NORTH"), lot.park("SOUTH"));  // B null
+```
 
 ---
 
@@ -3367,6 +5376,10 @@ Designing **Tic-Tac-Toe** looks deceptively simple — until the interviewer ask
 
 > **Interactive animation:** `lld-board-engine-o1`
 
+#### Class Diagram of the Game Engine
+
+> **Structure diagram:** `board-game` — The engine owns the board and the move history. Players and win rules are plugged in.
+
 #### When to Use It & How to Approach Problems with It
 
 1. **Always pass a read-only snapshot (or query methods) to Bot players** so a buggy bot cannot illegally overwrite opponent pieces on the board.
@@ -3397,6 +5410,28 @@ class FastWinEvaluator:
 
 ev = FastWinEvaluator(3)
 print(ev.record("X", 0, 0), ev.record("X", 1, 1), ev.record("X", 2, 2))  # False False True
+```
+
+```javascript
+// O(1) incremental win evaluator for N×N Tic-Tac-Toe with undo support
+class FastWinEvaluator {
+    constructor(n) { this.n = n; this.stats = new Map(); } // symbol -> counters
+
+    record(sym, r, c, delta = 1) {
+        if (!this.stats.has(sym)) {
+            this.stats.set(sym, { rows: Array(this.n).fill(0), cols: Array(this.n).fill(0), diag: 0, anti: 0 });
+        }
+        const b = this.stats.get(sym);
+        b.rows[r] += delta;
+        b.cols[c] += delta;
+        if (r === c) b.diag += delta;
+        if (r + c === this.n - 1) b.anti += delta;
+        return [b.rows[r], b.cols[c], b.diag, b.anti].includes(this.n);
+    }
+}
+
+const ev = new FastWinEvaluator(3);
+console.log(ev.record("X", 0, 0), ev.record("X", 1, 1), ev.record("X", 2, 2));  // false false true
 ```
 
 - **Strength — Adding undo, bots, or Connect-K touches only one collaborator.**
@@ -3593,6 +5628,173 @@ console.log(ev.isWinner(board, 3, 3, "X"), ev.isWinner(board, 0, 0, "X"));  // t
 
 > **Interactive animation:** `q-board-win-strategies`
 
+2. Snake and Ladder: Rules as Data **Injected Dice**
+
+```text
+Design Snake and Ladder for N players. A roll that would pass the last square is wasted. Landing on
+a ladder's foot moves you up, and on a snake's head moves you down. A 6 gives another turn, but
+three 6s in a row lose the turn. Tests must not depend on luck.
+```
+
+#### Answer: One `jumps` map, one loop, and a dice you pass in **O(1) per Roll**
+
+Snakes and ladders are the same thing: "from here, go there". One map covers both, and no `Snake` or `Ladder` class is needed. Pass the dice in as a function, and a test can play a whole game from a fixed list.
+
+```python
+class SnakeAndLadder:
+    def __init__(self, size, jumps, players, roll):
+        if any(start in (1, size) or end in jumps for start, end in jumps.items()):
+            raise ValueError("bad board: a jump may not start at an end or lead into another jump")
+        self._size, self._jumps, self._roll = size, jumps, roll
+        self.at = {p: 0 for p in players}
+        self._order, self._turn = list(players), 0
+        self.winner = None
+
+    def take_turn(self):
+        player, sixes = self._order[self._turn], 0
+        start = self.at[player]
+        while self.winner is None:
+            n = self._roll()
+            sixes = sixes + 1 if n == 6 else 0
+            if sixes == 3:
+                self.at[player] = start  # three 6s: the whole turn is lost
+                break
+            target = self.at[player] + n
+            if target <= self._size:  # a roll that passes the end is wasted
+                self.at[player] = self._jumps.get(target, target)
+            if self.at[player] == self._size:
+                self.winner = player
+            if n != 6:
+                break
+        self._turn = (self._turn + 1) % len(self._order)
+        return player, self.at[player]
+
+
+rolls = iter([4, 6, 1, 6, 6, 6, 5, 3])
+game = SnakeAndLadder(30, {4: 14, 17: 7}, ["Ana", "Ben"], roll=lambda: next(rolls))
+print([game.take_turn() for _ in range(4)])  # [('Ana', 14), ('Ben', 7), ('Ana', 14), ('Ben', 12)]
+print(game.take_turn(), game.winner)         # ('Ana', 7) None
+```
+
+```javascript
+class SnakeAndLadder {
+    constructor(size, jumps, players, roll) {
+        for (const [start, end] of Object.entries(jumps)) {
+            if (+start === 1 || +start === size || end in jumps) throw new Error("bad board");
+        }
+        Object.assign(this, { size, jumps, players, roll, turn: 0, winner: null });
+        this.at = Object.fromEntries(players.map((p) => [p, 0]));
+    }
+
+    takeTurn() {
+        const player = this.players[this.turn];
+        const start = this.at[player];
+        for (let sixes = 0; this.winner === null; ) {
+            const n = this.roll();
+            sixes = n === 6 ? sixes + 1 : 0;
+            if (sixes === 3) { this.at[player] = start; break; } // three 6s: the whole turn is lost
+            const target = this.at[player] + n;
+            if (target <= this.size) this.at[player] = this.jumps[target] ?? target; // else: wasted roll
+            if (this.at[player] === this.size) this.winner = player;
+            if (n !== 6) break;
+        }
+        this.turn = (this.turn + 1) % this.players.length;
+        return `${player}:${this.at[player]}`;
+    }
+}
+
+const rolls = [4, 6, 1, 6, 6, 6, 5, 3];
+const game = new SnakeAndLadder(30, { 4: 14, 17: 7 }, ["Ana", "Ben"], () => rolls.shift());
+console.log([1, 2, 3, 4].map(() => game.takeTurn()));  // [ 'Ana:14', 'Ben:7', 'Ana:14', 'Ben:12' ]
+console.log(game.takeTurn(), game.winner);  // Ana:7 null
+```
+
+Ana lands on 4 and climbs to 14. Later she rolls three 6s and stays at 14. Then a 3 takes her to 17, where a snake drops her to 7.
+
+3. A Bot That Never Loses at Tic-Tac-Toe **Player as a Strategy**
+
+```text
+Add a computer player. The engine must not care whether a move comes from a person or a bot, and
+the bot must not be able to change the board. Make the bot unbeatable on 3×3.
+```
+
+#### Answer: A player is "board in, move out" **Minimax**
+
+A player is one function: `choose(board, me) -> cell`. A person's version reads the keyboard. The bot gets a **copy** of the board, so it can try moves freely.
+
+The bot uses *minimax*: try each move, assume the opponent answers as well as possible, and keep the move with the best guaranteed result (+1 win, 0 draw, −1 loss). On 3×3 it can look all the way to the end.
+
+```python
+LINES = [(0, 1, 2), (3, 4, 5), (6, 7, 8), (0, 3, 6), (1, 4, 7), (2, 5, 8), (0, 4, 8), (2, 4, 6)]
+
+
+def winner(b):
+    return next((b[i] for i, j, k in LINES if b[i] != " " and b[i] == b[j] == b[k]), None)
+
+
+def best(b, me, turn):
+    """Returns (score for me, cell) with both sides playing perfectly."""
+    won = winner(b)
+    if won or " " not in b:
+        return (0 if not won else 1 if won == me else -1), None
+    other = "O" if turn == "X" else "X"
+    options = []
+    for i in [i for i, c in enumerate(b) if c == " "]:
+        options.append((best(b[:i] + [turn] + b[i + 1:], me, other)[0], i))  # always a new list
+    pick = max if turn == me else min
+    return pick(options, key=lambda o: o[0])
+
+
+def play(players):  # the engine: it only knows "ask the next player"
+    b, turn = [" "] * 9, "X"
+    while not winner(b) and " " in b:
+        b[players[turn](list(b), turn)] = turn
+        turn = "O" if turn == "X" else "X"
+    return winner(b) or "DRAW"
+
+
+bot = lambda board, me: best(board, me, me)[1]
+first_free = lambda board, me: board.index(" ")
+print(best(list("XX  O    "), "O", "O"))  # (0, 2)
+print(play({"X": first_free, "O": bot}), play({"X": bot, "O": bot}))  # O DRAW
+```
+
+```javascript
+const LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
+const winner = (b) => {
+    const line = LINES.find(([i, j, k]) => b[i] !== " " && b[i] === b[j] && b[j] === b[k]);
+    return line ? b[line[0]] : null;
+};
+const other = (p) => (p === "X" ? "O" : "X");
+
+function best(b, me, turn) { // [score for me, cell] with both sides playing perfectly
+    const won = winner(b);
+    if (won || !b.includes(" ")) return [won ? (won === me ? 1 : -1) : 0, null];
+    let result = null;
+    b.forEach((cell, i) => {
+        if (cell !== " ") return;
+        const [score] = best(b.with(i, turn), me, other(turn)); // with() returns a new array
+        if (!result || (turn === me ? score > result[0] : score < result[0])) result = [score, i];
+    });
+    return result;
+}
+
+function play(players) { // the engine: it only knows "ask the next player"
+    const b = Array(9).fill(" ");
+    for (let turn = "X"; !winner(b) && b.includes(" "); turn = other(turn)) b[players[turn]([...b], turn)] = turn;
+    return winner(b) ?? "DRAW";
+}
+
+const bot = (board, me) => best(board, me, me)[1];
+const firstFree = (board) => board.indexOf(" ");
+console.log(best([..."XX  O    "], "O", "O"));  // [ 0, 2 ]
+console.log(play({ X: firstFree, O: bot }), play({ X: bot, O: bot }));  // O DRAW
+```
+
+The first line of output shows the bot blocking square 2, where X was about to win.
+
+For a bigger board the full search is too slow. Stop after a few moves and score the position by rule of thumb, or remember positions you have already solved.
+
 ---
 
 <a id="15-basic-recap"></a>
@@ -3627,6 +5829,19 @@ You now own the complete single-process Low Level Design foundation. Everything 
 > **Key idea**
 >
 > Ready for **Advanced**? Real production LLD gets hard the moment **multiple threads contend on the same aggregate**, **locks deadlock**, **network calls fail halfway**, or **in-memory structures must stay `O(1)` under high throughput**. Let's dive into Unit 4!
+
+#### Practise: Six Small Designs from Memory
+
+Give each one 20 minutes with a blank page: requirements, three invariants, a class sketch, then code. After that, compare with the topic.
+
+1. **Parking lot for one floor** with two sizes and an hourly price (Topic 13).
+2. **Library** with several copies per book and late fines (Topic 4, Question 2).
+3. **Vending machine** that refuses a sale when it cannot give change (Topic 12).
+4. **Amazon Locker** with codes that expire (Topic 13, Question 2).
+5. **Snake and Ladder** with dice you pass in (Topic 14, Question 2).
+6. **Traffic light** with an emergency override (Topic 12, Question 3).
+
+Check yourself with four questions. Can a caller break a rule from outside? Does time come in from outside? If the price rule changes, how many files change? Can you test it without waiting or sleeping?
 
 ---
 
@@ -3664,9 +5879,10 @@ Most engineers treat concurrency as "slap a `Lock` on every method." As Brian Go
 2. **Climb the Concurrency Safety Ladder from safest to hardest:**
    - **Tier 1 — Immutability:** Immutable objects (`frozen` dataclasses, `Object.freeze` snapshots) are *automatically* thread-safe with zero locks, zero contention, and zero defensive-copy bugs.
    - **Tier 2 — Thread Confinement:** If mutable state lives solely on one thread's stack or inside one dedicated actor/event-loop worker (like Node.js single-threaded event loop or an actor mailbox), no locks are needed.
-   - **Tier 3 — Safe Publication:** Never let a partially constructed object or internal mutable collection escape (e.g., returning `self._items` directly lets another thread mutate it outside your lock — return an immutable snapshot `tuple(self._items)`!).
-   - **Tier 4 — Guarded Shared Mutable State:** Protect compound operations atomically under an explicit guard lock.
-3. **Beware "thread-safe components don't compose into thread-safe compounds."** Two individually thread-safe methods `get_balance()` and `set_balance()` still race when called back-to-back (`bal = get(); set(bal - 50)`). The *entire* check-then-act invariant must execute atomically inside one guarded method.
+   - **Tier 3 — Guarded Shared Mutable State:** Protect compound operations atomically under an explicit guard lock.
+   - **Tier 4 — Lock-Free Atomics (CAS):** Fast under light contention, but hard to get right. Reach for a proven library first.
+3. **Publish safely at every tier.** Never let a partly built object or an internal mutable collection escape. Returning `self._items` directly lets another thread change it outside your lock, so return a snapshot such as `tuple(self._items)`.
+4. **Beware "thread-safe components don't compose into thread-safe compounds."** Two individually thread-safe methods `get_balance()` and `set_balance()` still race when called back-to-back (`bal = get(); set(bal - 50)`). The *entire* check-then-act invariant must execute atomically inside one guarded method.
 
 #### Goetz's Concurrency Safety Ladder
 
@@ -3684,6 +5900,82 @@ Most engineers treat concurrency as "slap a `Lock` on every method." As Brian Go
 > Handing 20 diners printed laminated menus (Immutability) requires zero traffic control — everyone reads safely at once. Letting 20 people erase and rewrite one shared chalkboard (Shared Mutable State) demands a single chalk-holder rule so two people don't write half a price on top of each other.
 
 > **Interactive animation:** `lld-goetz-safety-ladder`
+
+#### Concurrency in JavaScript: What Can and Cannot Go Wrong
+
+1. **Between two `await`s, your code runs alone.** One thread runs one function at a time, so `if (left > 0) left -= 1;` is safe.
+2. **Every `await` is a door.** Anything you checked before it may be false after it. Check again, or claim the resource *before* you wait.
+3. **Worker threads have separate memory.** Messages are copied, so ordinary objects cannot be raced. The exception is `SharedArrayBuffer`, which needs `Atomics`.
+4. **Several server processes are several threads again.** An in-memory lock protects one process only. Across processes the database has to decide (Topic 28).
+
+> **Interactive animation:** `lld-await-gap`
+
+```python
+# The same rule in asyncio: a check made before an await may be stale after it
+import asyncio
+
+
+async def buy_broken(shop):
+    if shop["left"] > 0:
+        await asyncio.sleep(0)  # payment: other buyers run here
+        shop["left"] -= 1
+
+
+async def buy_safe(shop):
+    if shop["left"] > 0:
+        shop["left"] -= 1  # claim first
+        try:
+            await asyncio.sleep(0)  # then pay
+        except Exception:
+            shop["left"] += 1  # payment failed: give it back
+            raise
+
+
+async def main():
+    for buy in (buy_broken, buy_safe):
+        shop = {"left": 1}
+        await asyncio.gather(*(buy(shop) for _ in range(3)))
+        print(buy.__name__, shop["left"])
+
+
+asyncio.run(main())
+# buy_broken -2
+# buy_safe 0
+```
+
+```javascript
+// A check made before an await may be stale after it
+const pay = async () => {}; // other buyers run during this await
+
+async function buyBroken(shop) {
+    if (shop.left > 0) {
+        await pay();
+        shop.left -= 1;
+    }
+}
+
+async function buySafe(shop) {
+    if (shop.left > 0) {
+        shop.left -= 1; // claim first
+        try {
+            await pay(); // then pay
+        } catch (err) {
+            shop.left += 1; // payment failed: give it back
+            throw err;
+        }
+    }
+}
+
+(async () => {
+    for (const buy of [buyBroken, buySafe]) {
+        const shop = { left: 1 };
+        await Promise.all([buy(shop), buy(shop), buy(shop)]);
+        console.log(buy.name, shop.left);
+    }
+})();
+// buyBroken -2
+// buySafe 0
+```
 
 #### When to Use It & How to Approach Problems with It
 
@@ -3727,12 +6019,36 @@ snap = holder.snapshot()
 print(snap.low, snap.high)  # 20 40
 ```
 
+```javascript
+// Replace one immutable object instead of changing two fields: no reader can see a half-updated pair
+class Bounds {
+    constructor(low, high) {
+        if (low > high) throw new Error("Invariant violated: low > high");
+        this.low = low;
+        this.high = high;
+        Object.freeze(this);
+    }
+}
+
+class BoundsHolder {
+    #bounds;
+    constructor(low, high) { this.#bounds = new Bounds(low, high); }
+    update(low, high) { this.#bounds = new Bounds(low, high); } // validates first, then swaps one reference
+    snapshot() { return this.#bounds; }
+}
+
+const holder = new BoundsHolder(10, 50);
+const before = holder.snapshot();
+holder.update(20, 40);
+console.log(before.low, before.high, "->", holder.snapshot().low, holder.snapshot().high);  // 10 50 -> 20 40
+```
+
 - **Strength — Eliminates entire classes of torn reads and stale-reference bugs.**
 - **Weakness — Copying large collections on every mutation costs `O(N)`.** Use copy-on-write for small/read-heavy state; use explicit locks for large write-heavy structures.
 
 > **Warning**
 >
-> Even in Python (with the GIL) or JS (with `async/await`), check-then-act races happen constantly: Python threads switch between bytecode instructions (and across I/O), and JS `async` functions interleave at every `await` point!
+> Check-then-act races happen even in Python and JavaScript. Python's GIL only protects single bytecode steps, so threads still switch in the middle of a method, and the free-threaded builds (3.13 onwards) have no GIL at all. JavaScript `async` functions interleave at every `await`.
 
 ### Questions
 
@@ -3859,6 +6175,169 @@ console.log(r.setLow(8), r.setHigh(4), JSON.stringify(r.snapshot()));  // true f
 
 > **Interactive animation:** `q-range-compound-race`
 
+2. Two Callers, One Expensive Object: Lazy Creation Done Safely **Check-Then-Create Race**
+
+```text
+getConnection() creates a connection the first time it is called. Under load, two callers arrive
+together and two connections are opened. Show the race and fix it in Python and in JavaScript.
+```
+
+#### 1. Check, Then Create (Broken) **Two Objects**
+
+Both callers see "nothing there yet", and both create one. In JavaScript the gap is the `await`. In Python the gap can be anywhere, because threads may switch at any time.
+
+```python
+import threading
+
+created = []
+barrier = threading.Barrier(2)  # makes the unlucky timing happen every time
+
+
+class Lazy:
+    value = None
+
+    def get(self):
+        if self.value is None:
+            barrier.wait()  # both threads are now past the check
+            created.append(1)
+            self.value = object()
+        return self.value
+
+
+lazy = Lazy()
+threads = [threading.Thread(target=lazy.get) for _ in range(2)]
+for t in threads: t.start()
+for t in threads: t.join()
+print("created:", len(created))  # created: 2
+```
+
+```javascript
+let created = 0;
+let connection = null;
+const connect = async () => { created += 1; return { id: created }; };
+
+async function getConnection() {
+    if (connection === null) {
+        connection = await connect(); // the second caller runs the check during this await
+    }
+    return connection;
+}
+
+Promise.all([getConnection(), getConnection()]).then(() => console.log("created:", created));  // created: 2
+```
+
+#### 2. Make "Check and Claim" One Step (Correct) **One Object**
+
+Python: hold a lock around the check **and** the creation. JavaScript: store the *promise* at once, before any `await`, so the second caller waits for the same promise. If creation fails, clear the slot, or every later call gets the old error forever.
+
+```python
+import threading
+
+
+class Lazy:
+    def __init__(self, create):
+        self._create, self._lock, self._value = create, threading.Lock(), None
+
+    def get(self):
+        with self._lock:  # the check and the creation are now one step
+            if self._value is None:
+                self._value = self._create()
+            return self._value
+
+
+created = []
+lazy = Lazy(lambda: created.append(1) or "conn")
+threads = [threading.Thread(target=lazy.get) for _ in range(20)]
+for t in threads: t.start()
+for t in threads: t.join()
+print("created:", len(created), lazy.get())  # created: 1 conn
+```
+
+```javascript
+function lazy(create) {
+    let pending = null;
+    return () => {
+        pending ??= create().catch((err) => { pending = null; throw err; }); // stored before any await
+        return pending;
+    };
+}
+
+let created = 0;
+const getConnection = lazy(async () => {
+    created += 1;
+    if (created === 1) throw new Error("network down");
+    return "conn";
+});
+
+(async () => {
+    const first = await Promise.allSettled([getConnection(), getConnection()]);
+    console.log(first.map((r) => r.status), "attempts:", created);  // [ 'rejected', 'rejected' ] attempts: 1
+    console.log(await getConnection(), "attempts:", created);       // conn attempts: 2
+})();
+```
+
+3. The Frozen Object That Still Changed **Shallow vs Deep Immutability**
+
+```text
+A settings object is "frozen" and shared between threads (or between async tasks). One of them
+still manages to change the list inside it. Why, and what do you do about it?
+```
+
+#### Answer: Freezing stops at the first level **Freeze What You Hold, Too**
+
+`Object.freeze` and `@dataclass(frozen=True)` only stop you from replacing the fields. A list inside is a separate object, and it is still open to change. Use immutable parts all the way down (tuples, frozen sets, frozen objects), and **copy** what you receive, because the caller still holds the original.
+
+```python
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Shallow:
+    hosts: list
+
+
+@dataclass(frozen=True)
+class Deep:
+    hosts: tuple
+
+    @classmethod
+    def of(cls, hosts):
+        return cls(tuple(hosts))  # copies, so the caller's list no longer matters
+
+    def with_host(self, host):  # a "change" is a new object
+        return Deep(self.hosts + (host,))
+
+
+mine = ["db1"]
+s, d = Shallow(mine), Deep.of(mine)
+mine.append("evil")
+print(s.hosts, d.hosts)             # ['db1', 'evil'] ('db1',)
+print(d.with_host("db2").hosts, d.hosts)  # ('db1', 'db2') ('db1',)
+```
+
+```javascript
+const mine = ["db1"];
+const shallow = Object.freeze({ hosts: mine });
+mine.push("evil");
+console.log(shallow.hosts);  // [ 'db1', 'evil' ]
+
+function deepFreeze(value) {
+    if (value !== null && typeof value === "object" && !Object.isFrozen(value)) {
+        Object.freeze(value);
+        Object.values(value).forEach(deepFreeze);
+    }
+    return value;
+}
+
+const source = { hosts: ["db1"] };
+const deep = deepFreeze(structuredClone(source)); // copy first, then freeze every level
+source.hosts.push("evil");
+const next = deepFreeze({ ...deep, hosts: [...deep.hosts, "db2"] }); // a "change" is a new object
+console.log(deep.hosts, next.hosts);  // [ 'db1' ] [ 'db1', 'db2' ]
+```
+
+Outside strict mode, writing to a frozen object in JavaScript fails **silently**. ES modules and classes are always strict, so there it throws a `TypeError`.
+
 ---
 
 <a id="17-synchronization-primitives"></a>
@@ -3942,6 +6421,27 @@ class StripedCounterMap:
 
 m = StripedCounterMap(stripes=4)
 print(m.increment("hits", 2), m.increment("misses", 1), m.total_all())  # 2 1 3
+```
+
+```javascript
+// Real shared-memory threads in Node: 16 lock-free counters, one Atomics slot per stripe
+const { Worker } = require("node:worker_threads");
+
+const STRIPES = 16;
+const shared = new Int32Array(new SharedArrayBuffer(STRIPES * 4)); // memory that every worker can see
+const workerCode = `
+    const { workerData } = require("node:worker_threads");
+    for (let i = 0; i < 10000; i++) Atomics.add(workerData.shared, i % ${STRIPES}, 1);
+`;
+
+const run = () => new Promise((resolve, reject) => {
+    new Worker(workerCode, { eval: true, workerData: { shared } }).on("exit", resolve).on("error", reject);
+});
+
+Promise.all([run(), run(), run(), run()]).then(() => {
+    console.log(shared.reduce((sum, v) => sum + v, 0));  // 40000
+});
+// `shared[i]++` instead of Atomics.add would lose updates, because read-add-write is three steps.
 ```
 
 - **Strength — Scales linearly across CPU cores up to stripe count with `O(M)` lock memory.**
@@ -4086,6 +6586,212 @@ class AsyncBoundedQueue {
 
 > **Interactive animation:** `q-bounded-blocking-queue`
 
+2. Database Connection Pool **Semaphore + Timeout + Safe Return**
+
+```text
+Build a pool of at most N connections. acquire() waits when all are busy, but not forever: it fails
+after a timeout. A connection must go back even when the caller's work throws.
+```
+
+#### Answer: Count the permits, and return them in one place **O(1) Acquire and Release**
+
+A semaphore counts free permits. Waiting has a limit, so a leak shows up as a clear error instead of a frozen server. Offer a `with` block (Python) or a `use(fn)` method (JavaScript), so callers cannot forget to give the connection back.
+
+```python
+import threading
+from collections import deque
+from contextlib import contextmanager
+
+
+class ConnectionPool:
+    def __init__(self, connect, size, timeout):
+        self._idle, self._connect, self._timeout = deque(), connect, timeout
+        self._permits = threading.BoundedSemaphore(size)
+        self._lock = threading.Lock()
+
+    @contextmanager
+    def connection(self):
+        if not self._permits.acquire(timeout=self._timeout):
+            raise TimeoutError("no free connection")
+        try:
+            with self._lock:
+                conn = self._idle.popleft() if self._idle else None
+            conn = conn or self._connect()  # slow work happens outside the lock
+            yield conn
+            with self._lock:
+                self._idle.append(conn)  # only healthy connections are reused
+        finally:
+            self._permits.release()  # always, even if connecting or the caller's work failed
+
+
+made = []
+pool = ConnectionPool(lambda: made.append(1) or f"conn-{len(made)}", size=1, timeout=0.01)
+with pool.connection() as c:
+    print(c)  # conn-1
+    try:
+        with pool.connection():
+            pass
+    except TimeoutError as err:
+        print(err)  # no free connection
+with pool.connection() as c:
+    print(c, "opened:", len(made))  # conn-1 opened: 1
+```
+
+```javascript
+class ConnectionPool {
+    #idle = [];
+    #waiters = [];
+    #open = 0;
+    constructor(connect, size, timeoutMs) { Object.assign(this, { connect, size, timeoutMs }); }
+
+    async use(work) { // the only public method, so nobody can forget to release
+        await this.#permit();
+        try {
+            const conn = this.#idle.pop() ?? (await this.connect());
+            const result = await work(conn);
+            this.#idle.push(conn); // only healthy connections are reused
+            return result;
+        } finally {
+            const next = this.#waiters.shift();
+            if (next) next(); // hand the permit straight to the next in line
+            else this.#open -= 1;
+        }
+    }
+
+    #permit() {
+        if (this.#open < this.size) { this.#open += 1; return Promise.resolve(); }
+        return new Promise((resolve, reject) => {
+            const timer = setTimeout(() => {
+                this.#waiters.splice(this.#waiters.indexOf(grant), 1);
+                reject(new Error("no free connection"));
+            }, this.timeoutMs);
+            const grant = () => { clearTimeout(timer); resolve(); };
+            this.#waiters.push(grant);
+        });
+    }
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let made = 0;
+const pool = new ConnectionPool(async () => `conn-${++made}`, 1, 20);
+(async () => {
+    const slow = pool.use(async (c) => { await sleep(60); return c; });
+    await pool.use(async () => {}).catch((err) => console.log(err.message));  // no free connection
+    console.log(await slow, await pool.use(async (c) => c), "opened:", made);  // conn-1 conn-1 opened: 1
+})();
+```
+
+**Follow-ups:** check a connection that has been idle for long before reusing it, replace connections after a maximum age, and report how long callers wait. A growing wait time is the first sign of a leak.
+
+3. Read-Write Lock That Cannot Starve Writers **Condition Variable Practice**
+
+```text
+Many threads read a routing table and one updates it now and then. Readers may run together, a
+writer must be alone, and a steady stream of readers must not keep the writer waiting forever.
+```
+
+#### Answer: New readers queue behind a waiting writer **Writer Preference**
+
+Track three numbers: active readers, whether a writer is active, and how many writers wait. A reader may enter only when no writer is active **or waiting**. That last word is the whole fix for starvation.
+
+```python
+import threading
+
+
+class ReadWriteLock:
+    def __init__(self):
+        self._cond = threading.Condition()
+        self._readers = 0
+        self._writing = False
+        self._writers_waiting = 0
+
+    def acquire_read(self):
+        with self._cond:
+            while self._writing or self._writers_waiting:  # let a waiting writer go first
+                self._cond.wait()
+            self._readers += 1
+
+    def release_read(self):
+        with self._cond:
+            self._readers -= 1
+            if self._readers == 0:
+                self._cond.notify_all()
+
+    def acquire_write(self):
+        with self._cond:
+            self._writers_waiting += 1
+            while self._writing or self._readers:
+                self._cond.wait()
+            self._writers_waiting -= 1
+            self._writing = True
+
+    def release_write(self):
+        with self._cond:
+            self._writing = False
+            self._cond.notify_all()
+
+
+table, lock, bad_reads = {"a": 0, "b": 0}, ReadWriteLock(), []
+
+
+def writer():
+    for _ in range(200):
+        lock.acquire_write()
+        table["a"] += 1
+        table["b"] += 1  # a and b must always be equal
+        lock.release_write()
+
+
+def reader():
+    for _ in range(200):
+        lock.acquire_read()
+        if table["a"] != table["b"]:
+            bad_reads.append(dict(table))
+        lock.release_read()
+
+
+threads = [threading.Thread(target=f) for f in (writer, reader, reader, writer)]
+for t in threads: t.start()
+for t in threads: t.join()
+print(table, "bad reads:", len(bad_reads))  # {'a': 400, 'b': 400} bad reads: 0
+```
+
+```javascript
+// The same rules for async tasks. Waiters are served in order, so nobody starves.
+class AsyncReadWriteLock {
+    #readers = 0;
+    #writing = false;
+    #queue = []; // { kind, start }
+
+    #pump() {
+        while (this.#queue.length) {
+            const { kind, start } = this.#queue[0];
+            if (this.#writing || (kind === "write" && this.#readers > 0)) return;
+            this.#queue.shift();
+            if (kind === "write") this.#writing = true; else this.#readers += 1;
+            start();
+        }
+    }
+    async #run(kind, work) {
+        await new Promise((start) => { this.#queue.push({ kind, start }); this.#pump(); });
+        try { return await work(); } finally {
+            if (kind === "write") this.#writing = false; else this.#readers -= 1;
+            this.#pump();
+        }
+    }
+    read(work) { return this.#run("read", work); }
+    write(work) { return this.#run("write", work); }
+}
+
+const lock = new AsyncReadWriteLock();
+const log = [];
+const task = (name) => async () => { log.push(`${name}+`); await null; await null; log.push(`${name}-`); };
+Promise.all([lock.read(task("r1")), lock.read(task("r2")), lock.write(task("w")), lock.read(task("r3"))])
+    .then(() => console.log(log.join(" ")));  // r1+ r2+ r1- r2- w+ w- r3+ r3-
+```
+
+The output shows both rules at once: `r1` and `r2` overlap, and `r3` waits for the writer that arrived before it. Measure before you use one of these. For very short reads a plain mutex is often faster, because the read-write lock has more bookkeeping.
+
 ---
 
 <a id="18-optimistic-pessimistic-idempotency"></a>
@@ -4130,6 +6836,15 @@ Idempotency Store
 
 > **Interactive animation:** `lld-occ-vs-pessimistic`
 
+#### The Same Ideas in a Database
+
+1. **Optimistic:** `UPDATE page SET text = ?, version = version + 1 WHERE id = ? AND version = ?`. Zero changed rows means that someone was faster.
+2. **Pessimistic:** `SELECT … FOR UPDATE` locks the row until the transaction ends. Keep that transaction short.
+3. **Atomic change:** `UPDATE stock SET left = left - 1 WHERE sku = ? AND left > 0`. No separate read, so no gap.
+4. **Unique constraint:** `UNIQUE (idempotency_key)` lets exactly one of two racing inserts succeed. It protects you even from your own bugs.
+5. **Work queue:** `SELECT … FOR UPDATE SKIP LOCKED LIMIT 1` hands each worker a different job (PostgreSQL, MySQL 8 and later).
+6. **Isolation levels help, but read the small print.** `READ COMMITTED`, the default in PostgreSQL, does not stop lost updates in read-then-write code. `SERIALIZABLE` does, but some transactions will fail and must be retried.
+
 #### When to Use It & How to Approach Problems with It
 
 1. **Add an integer `version` field to every Aggregate Root** that can be updated concurrently from multiple sessions.
@@ -4137,26 +6852,32 @@ Idempotency Store
 
 ```python
 # Optimistic Versioned Inventory Store (compare-and-swap commit)
+import threading
+
+
 class VersionConflictError(Exception):
     pass
 
 
 class OptimisticInventory:
     def __init__(self, stock):
+        self._lock = threading.Lock()  # held only for the tiny compare-and-write step
         self._stock = stock
         self._version = 1
 
     def read(self):
-        return (self._stock, self._version)
+        with self._lock:
+            return (self._stock, self._version)
 
     def commit_deduct(self, qty, expected_version):
-        if self._version != expected_version:
-            raise VersionConflictError(f"Expected v{expected_version}, found v{self._version}")
-        if self._stock < qty:
-            raise ValueError("Out of stock")
-        self._stock -= qty
-        self._version += 1
-        return (self._stock, self._version)
+        with self._lock:  # comparing and writing must be one atomic step
+            if self._version != expected_version:
+                raise VersionConflictError(f"Expected v{expected_version}, found v{self._version}")
+            if self._stock < qty:
+                raise ValueError("Out of stock")
+            self._stock -= qty
+            self._version += 1
+            return (self._stock, self._version)
 
 
 inv = OptimisticInventory(5)
@@ -4169,19 +6890,50 @@ except VersionConflictError as err:
     print(err)  # Expected v1, found v2
 ```
 
+```javascript
+// Optimistic Versioned Inventory Store (compare-and-swap commit)
+class VersionConflictError extends Error {}
+
+class OptimisticInventory {
+    #stock;
+    #version = 1;
+    constructor(stock) { this.#stock = stock; }
+    read() { return { stock: this.#stock, version: this.#version }; }
+
+    commitDeduct(qty, expectedVersion) { // no await inside, so the check and the write are one step
+        if (this.#version !== expectedVersion) {
+            throw new VersionConflictError(`Expected v${expectedVersion}, found v${this.#version}`);
+        }
+        if (this.#stock < qty) throw new Error("Out of stock");
+        this.#stock -= qty;
+        this.#version += 1;
+        return this.read();
+    }
+}
+
+const inv = new OptimisticInventory(5);
+const a = inv.read(), b = inv.read();
+console.log(inv.commitDeduct(2, a.version));  // { stock: 3, version: 2 }
+try {
+    inv.commitDeduct(2, b.version);
+} catch (err) {
+    console.log(err.message);  // Expected v1, found v2
+}
+```
+
 - **Strength — High concurrency without holding locks across think-time or I/O.**
 - **Weakness — Under extreme hot-key contention, OCC causes retry storms.** Fall back to pessimistic queuing or per-key locks when conflict rates exceed ~20–30%.
 
 ### Questions
 
-1. Idempotent Payment Processor with Optimistic Balance Check **Idempotency + OCC**
+1. Idempotent Payment Processor with an Atomic Balance Check **Idempotency Key + One Critical Section**
 
 ```text
 Design a PaymentService supporting charge(idem_key, account_id, amount_cents).
 Guarantees: (1) retrying the exact same idem_key returns the original receipt without double-charging,
 (2) reusing idem_key with a different amount raises a conflict error,
 (3) concurrent balance updates never lose an update.
-Compare (1) non-idempotent charging vs (2) atomic idempotency + versioned balance commit.
+Compare (1) non-idempotent charging vs (2) saving the key and the new balance in one critical section.
 ```
 
 #### 1. Non-Idempotent Charge (Double-Charge Bug) **Unsafe on Retries**
@@ -4300,6 +7052,174 @@ try {
 
 > **Interactive animation:** `q-idempotent-charge`
 
+2. Two Editors Save the Same Page **Optimistic Retry Loop**
+
+```text
+save(page_id, change) must never lose an update. Use a version number instead of holding a lock.
+Retry when someone else saved first, but give up after a few tries.
+```
+
+#### Answer: Read, compute, compare-and-swap, repeat **Retry Only the Pure Part**
+
+Put the change in a **function**, not in a finished value. After a conflict you must recompute from the *new* text. Saving your old result again would wipe out the other person's work.
+
+```python
+class Conflict(Exception):
+    pass
+
+
+class PageStore:
+    def __init__(self):
+        self._pages = {}  # page_id -> (version, text)
+
+    def read(self, page_id):
+        return self._pages.get(page_id, (0, ""))
+
+    def write(self, page_id, text, expected_version):  # one atomic step in a real store
+        version, _ = self.read(page_id)
+        if version != expected_version:
+            raise Conflict(f"expected v{expected_version}, found v{version}")
+        self._pages[page_id] = (version + 1, text)
+
+
+def save(store, page_id, change, tries=3, before_write=lambda: None):
+    for attempt in range(1, tries + 1):
+        version, text = store.read(page_id)
+        new_text = change(text)  # recomputed on every try
+        before_write()
+        try:
+            store.write(page_id, new_text, version)
+            return attempt
+        except Conflict:
+            if attempt == tries:
+                raise
+
+
+store = PageStore()
+save(store, "home", lambda text: text + "Hello.")
+rival = iter([lambda: save(store, "home", lambda text: text + " Ben was here.")])
+attempts = save(store, "home", lambda text: text + " Ana was here.", before_write=lambda: next(rival, lambda: None)())
+print(attempts, store.read("home"))  # 2 (3, 'Hello. Ben was here. Ana was here.')
+```
+
+```javascript
+class PageStore {
+    #pages = new Map(); // pageId -> { version, text }
+    async read(id) { return this.#pages.get(id) ?? { version: 0, text: "" }; }
+    async write(id, text, expectedVersion) {
+        const { version } = this.#pages.get(id) ?? { version: 0 };
+        if (version !== expectedVersion) return false; // someone saved first
+        this.#pages.set(id, { version: version + 1, text });
+        return true;
+    }
+}
+
+async function save(store, id, change, tries = 5) {
+    for (let attempt = 1; attempt <= tries; attempt++) {
+        const { version, text } = await store.read(id);
+        if (await store.write(id, change(text), version)) return attempt; // recomputed on every try
+    }
+    throw new Error(`gave up after ${tries} conflicts`);
+}
+
+const store = new PageStore();
+(async () => {
+    await save(store, "home", (text) => `${text}Hello.`);
+    const tries = await Promise.all(["Ana", "Ben", "Cy"].map((name) => save(store, "home", (t) => `${t} ${name}.`)));
+    console.log(tries, await store.read("home"));  // [ 1, 2, 3 ] { version: 4, text: 'Hello. Ana. Ben. Cy.' }
+})();
+```
+
+Keep emails and payments out of the retried function, because it may run several times. For a hot record, wait a short random time between tries.
+
+3. The Retry That Arrives While the First Request Is Still Running **Idempotency Has Three States**
+
+```text
+A client sends "pay" with key K1 and hits its timeout. It retries at once, while the server is
+still talking to the bank. The key has no saved result yet, so the server charges again. Fix it.
+```
+
+#### Answer: Record IN PROGRESS before the slow call **Claim · Work · Save**
+
+Checking for a *finished* result is not enough. The key must be claimed in the same step that checks it. A second request then finds "in progress". It can either wait for the same result (easy inside one process) or get `409 Conflict` with "try again soon" (usual across servers).
+
+```python
+import threading
+
+
+class IdempotentRunner:
+    """Runs work once per key. Callers that arrive during the run get the same outcome."""
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._slots = {}  # key -> {"done": Event, "result": ...}
+
+    def run(self, key, work):
+        with self._lock:
+            slot = self._slots.get(key)
+            owner = slot is None
+            if owner:
+                slot = self._slots[key] = {"done": threading.Event(), "result": None}
+        if not owner:
+            slot["done"].wait()
+            return slot["result"]
+        try:
+            slot["result"] = work()  # slow, so never under the lock
+            return slot["result"]
+        except Exception:
+            with self._lock:
+                del self._slots[key]  # failed: a later retry may try again
+            raise
+        finally:
+            slot["done"].set()
+
+
+charges, runner, results = [], IdempotentRunner(), []
+bank_is_slow = threading.Event()
+
+
+def charge():
+    bank_is_slow.wait()
+    charges.append(500)
+    return f"TX-{len(charges)}"
+
+
+threads = [threading.Thread(target=lambda: results.append(runner.run("K1", charge))) for _ in range(3)]
+for t in threads: t.start()
+bank_is_slow.set()
+for t in threads: t.join()
+print(results, "charges:", len(charges))  # ['TX-1', 'TX-1', 'TX-1'] charges: 1
+```
+
+```javascript
+class IdempotentRunner {
+    #slots = new Map(); // key -> promise of the result (in progress or finished)
+
+    run(key, work) {
+        if (!this.#slots.has(key)) { // no await between the check and the set: one atomic step
+            const promise = work();
+            this.#slots.set(key, promise);
+            promise.catch(() => this.#slots.delete(key)); // failed: a later retry may try again
+        }
+        return this.#slots.get(key);
+    }
+}
+
+let charges = 0;
+const charge = async () => {
+    await new Promise((r) => setTimeout(r, 10)); // the bank is slow
+    return `TX-${++charges}`;
+};
+
+const runner = new IdempotentRunner();
+Promise.all([runner.run("K1", charge), runner.run("K1", charge), runner.run("K1", charge)])
+    .then((results) => console.log(results, "charges:", charges));  // [ 'TX-1', 'TX-1', 'TX-1' ] charges: 1
+```
+
+1. **Across servers,** the claim is an `INSERT` into a table with a unique key. The one insert that succeeds does the work.
+2. **If the owner crashes,** the row says "in progress" forever. Store a start time, and before taking over ask the bank whether the payment went through.
+3. **"Failed" is not always failed.** After a timeout from the bank you do not know. Keep the claim and check, instead of charging again.
+
 ---
 
 <a id="19-deadlocks-and-backpressure"></a>
@@ -4381,6 +7301,38 @@ t1.start(); t2.start(); t1.join(); t2.join()
 print(a.balance, b.balance, a.balance + b.balance)  # 500 500 1000
 ```
 
+```javascript
+// Async locks can deadlock too: each await gives another task a chance to run
+class AsyncLock {
+    #tail = Promise.resolve();
+    async run(fn) {
+        const previous = this.#tail;
+        let release;
+        this.#tail = new Promise((resolve) => { release = resolve; });
+        await previous;
+        try { return await fn(); } finally { release(); }
+    }
+}
+
+const account = (id, balance) => ({ id, balance, lock: new AsyncLock() });
+
+async function safeTransfer(src, dst, amount) {
+    if (src === dst) return true;
+    const [first, second] = src.id < dst.id ? [src, dst] : [dst, src]; // one global order
+    return first.lock.run(() => second.lock.run(async () => {
+        if (src.balance < amount) return false;
+        await null; // stands in for a real database call
+        src.balance -= amount;
+        dst.balance += amount;
+        return true;
+    }));
+}
+
+const a = account("A", 500), b = account("B", 500);
+const jobs = Array.from({ length: 50 }, (_, i) => (i % 2 ? safeTransfer(a, b, 10) : safeTransfer(b, a, 10)));
+Promise.all(jobs).then(() => console.log(a.balance, b.balance, a.balance + b.balance));  // 500 500 1000
+```
+
 - **Strength — Zero deadlock with zero global serialization bottleneck.** Transfers on `(A, B)` and `(C, D)` run completely in parallel!
 - **Weakness — Requires a strict, immutable ordering key** (e.g., `account_id` or `seat_id`).
 
@@ -4401,7 +7353,7 @@ multi-lock acquisition + bounded semaphore load-shedding.
 
 #### 1. Unsorted Multi-Lock Acquisition (Deadlock Risk) **Circular Wait Possible**
 
-Locking seats in caller-supplied order (`["A1", "B2"]` vs `["B2", "A1"]`) creates an instant deadlock cycle under concurrent buyers.
+Locking seats in caller-supplied order (`["A1", "B2"]` vs `["B2", "A1"]`) lets two concurrent buyers each hold one seat and wait forever for the other.
 
 ```python
 # Approach 1: Showing the lock order conflict when callers pass seats in different orders
@@ -4413,7 +7365,7 @@ u1_order = acquire_order_unsorted(["A1", "B2"])
 u2_order = acquire_order_unsorted(["B2", "A1"])
 # Conflict: u1 acquires A1 then waits for B2; u2 acquires B2 then waits for A1!
 print(u1_order, "vs", u2_order, "cycle=", u1_order[0] == u2_order[1] and u2_order[0] == u1_order[1])  # ['A1', 'B2'] vs ['B2', 'A1'] cycle= True
-# Trade-off: Unsorted acquisition guarantees eventual deadlock under overlapping multi-seat requests.
+# Trade-off: Unsorted acquisition can deadlock whenever two overlapping multi-seat requests interleave.
 ```
 
 ```javascript
@@ -4421,7 +7373,7 @@ print(u1_order, "vs", u2_order, "cycle=", u1_order[0] == u2_order[1] and u2_orde
 const u1 = ["A1", "B2"];
 const u2 = ["B2", "A1"];
 console.log(u1.join(">"), "vs", u2.join(">"), "cycle=", u1[0] === u2[1] && u2[0] === u1[1]);  // A1>B2 vs B2>A1 cycle= true
-// Trade-off: Opposite acquisition orders deadlock immediately under concurrent buyers.
+// Trade-off: Opposite acquisition orders can deadlock as soon as two buyers interleave.
 ```
 
 #### 2. Canonical Sorted Multi-Lock + Bounded Admission Shedding (Optimal) **Deadlock-Free · Overload-Safe**
@@ -4501,6 +7453,133 @@ console.log(JSON.stringify(mgr.tryHoldGroup("Carol", ["B1", "A2"])));  // [true,
 
 > **Interactive animation:** `q-seat-canonical-lock`
 
+2. Find the Deadlock from a Lock Report **Wait-For Graph**
+
+```text
+A stuck server prints who holds what and who waits for what:
+  T1 holds A, waits for B     T2 holds B, waits for C     T3 holds C, waits for A     T4 waits for A
+Which threads are deadlocked, and which are just waiting?
+```
+
+#### Answer: Draw "waits for" arrows and look for a cycle **O(Threads)**
+
+Turn locks into arrows between threads: T1 → T2 means "T1 waits for a lock that T2 holds". Each thread waits for at most one lock, so just follow the arrows. If you come back to where you started, those threads are deadlocked.
+
+```python
+def find_deadlock(holds, waits):  # holds: lock -> thread, waits: thread -> lock
+    for start in sorted(waits):
+        path, t = [], start
+        while t is not None and t not in path:
+            path.append(t)
+            t = holds.get(waits.get(t))  # the thread that t is waiting for
+        if t == start:
+            return path
+    return None
+
+
+holds = {"A": "T1", "B": "T2", "C": "T3"}
+waits = {"T1": "B", "T2": "C", "T3": "A", "T4": "A"}
+print(find_deadlock(holds, waits))                       # ['T1', 'T2', 'T3']
+print(find_deadlock({"A": "T1", "B": "T2"}, {"T1": "B"}))  # None
+```
+
+```javascript
+function findDeadlock(holds, waits) { // holds: lock -> thread, waits: thread -> lock
+    for (const start of Object.keys(waits).sort()) {
+        const path = [];
+        let t = start;
+        while (t !== undefined && !path.includes(t)) {
+            path.push(t);
+            t = holds[waits[t]]; // the thread that t is waiting for
+        }
+        if (t === start) return path;
+    }
+    return null;
+}
+
+const holds = { A: "T1", B: "T2", C: "T3" };
+const waits = { T1: "B", T2: "C", T3: "A", T4: "A" };
+console.log(findDeadlock(holds, waits));                             // [ 'T1', 'T2', 'T3' ]
+console.log(findDeadlock({ A: "T1", B: "T2" }, { T1: "B" }));  // null
+```
+
+T4 is only waiting, but it will wait forever because T1 never finishes. Databases run this same check, pick one transaction as the *victim* and roll it back. That is why database code must be ready to retry a transaction after a "deadlock detected" error. In your own code, prevention by lock ordering is simpler than detection.
+
+3. The Queue Is Full: Block, Reject or Drop? **Choosing an Overload Policy**
+
+```text
+A producer is faster than its consumer. Build a bounded buffer with a policy you can swap, then
+choose a policy for: payment requests, a live temperature feed, and a log-file import job.
+```
+
+#### Answer: Decide what may be lost and who may wait **3 Policies**
+
+1. **Payment requests: reject.** The caller is waiting and can retry later. Losing one silently is not acceptable, and a long queue only means that they time out anyway.
+2. **Live temperature feed: drop the oldest.** Only the newest reading matters.
+3. **Log-file import: block the producer.** Nobody is waiting, and nothing may be lost. The file will still be there in a second.
+
+```python
+from collections import deque
+
+
+class BoundedBuffer:
+    def __init__(self, size, when_full):
+        self._items, self._size, self._when_full = deque(), size, when_full
+        self.dropped = 0
+
+    def offer(self, item):
+        if len(self._items) == self._size:
+            if self._when_full == "reject":
+                return False
+            self._items.popleft()  # "drop_oldest"
+            self.dropped += 1
+        self._items.append(item)
+        return True
+
+    def drain(self):
+        out = list(self._items)
+        self._items.clear()
+        return out
+
+
+payments, temps = BoundedBuffer(2, "reject"), BoundedBuffer(2, "drop_oldest")
+print([payments.offer(p) for p in ("p1", "p2", "p3")], payments.drain())  # [True, True, False] ['p1', 'p2']
+print([temps.offer(t) for t in (20.1, 20.4, 20.9)], temps.drain(), temps.dropped)  # [True, True, True] [20.4, 20.9] 1
+```
+
+```javascript
+// "Block" in async code: offer() returns a promise that resolves once there is room
+class BlockingBuffer {
+    #items = [];
+    #waiting = [];
+    constructor(size) { this.size = size; }
+
+    offer(item) {
+        if (this.#items.length < this.size) { this.#items.push(item); return Promise.resolve(); }
+        return new Promise((resolve) => this.#waiting.push({ item, resolve }));
+    }
+    take() {
+        const item = this.#items.shift();
+        const next = this.#waiting.shift();
+        if (next) { this.#items.push(next.item); next.resolve(); } // room again: let one producer go on
+        return item;
+    }
+}
+
+(async () => {
+    const buffer = new BlockingBuffer(2), log = [];
+    const producer = (async () => {
+        for (const line of ["l1", "l2", "l3"]) { await buffer.offer(line); log.push(`stored ${line}`); }
+    })();
+    await new Promise((r) => setTimeout(r));
+    log.push(`took ${buffer.take()}`);
+    await producer;
+    console.log(log);  // [ 'stored l1', 'stored l2', 'took l1', 'stored l3' ]
+})();
+```
+
+Whatever you choose, **count** it. A dropped or rejected item that nobody counts looks exactly like a system that works.
+
 ---
 
 <a id="20-events-and-resilience"></a>
@@ -4543,9 +7622,16 @@ When `Order.confirm()` finishes, five downstream subsystems care: email receipts
 
 > **Interactive animation:** `lld-circuit-breaker-fsm`
 
+#### Outbox and Saga: Keeping Two Systems in Step
+
+1. **The problem:** you cannot save to your database *and* send a message in one transaction. A crash between the two leaves them out of step.
+2. **Transactional outbox:** save the event in your own database together with the change. A relay sends it later. It may arrive twice, so receivers ignore IDs they have already seen (Question 3).
+3. **Saga:** a business action across several services becomes a row of local steps. Each step has a **compensation** that makes up for it: reserve seat ↔ release seat, charge card ↔ refund card.
+4. **Order the steps by risk.** Put the step that cannot be undone, such as handing over cash, at the very end.
+
 #### When to Use It & How to Approach Problems with It
 
-1. **Keep resilience policies as Decorators around outbound Ports** (`CircuitBreaker(RetryPolicy(StripeGateway))`) — never pollute domain logic with retry loops or sleep timers!
+1. **Keep resilience policies as Decorators around outbound Ports** — never pollute domain logic with retry loops or sleep timers. The usual order, from the outside in, is `Retry(CircuitBreaker(Timeout(StripeGateway)))`: every attempt is counted by the breaker, and the retry must give up at once on `CircuitOpenError`.
 2. **Always inject a `Clock`** into Circuit Breakers and Backoff calculators so cooldown transitions test in milliseconds.
 
 ```python
@@ -4577,6 +7663,32 @@ bus.subscribe("OrderConfirmed", flaky_analytics)
 bus.subscribe("OrderConfirmed", award_points)
 errs = bus.publish("OrderConfirmed", {"id": "O-7"})
 print(log, errs)  # ['email:O-7', 'pts:O-7'] [('flaky_analytics', 'timeout')]
+```
+
+```javascript
+// In-process Domain Event Bus with isolated subscriber failures
+class EventBus {
+    #subs = new Map();
+    subscribe(type, handler) {
+        if (!this.#subs.has(type)) this.#subs.set(type, []);
+        this.#subs.get(type).push(handler);
+    }
+    publish(type, payload) {
+        const errors = [];
+        for (const handler of this.#subs.get(type) ?? []) {
+            try { handler(payload); } catch (err) { errors.push(`${handler.name}: ${err.message}`); }
+        }
+        return errors;
+    }
+}
+
+const log = [];
+const bus = new EventBus();
+bus.subscribe("OrderConfirmed", function sendEmail(e) { log.push(`email:${e.id}`); });
+bus.subscribe("OrderConfirmed", function flakyAnalytics() { throw new Error("timeout"); });
+bus.subscribe("OrderConfirmed", function awardPoints(e) { log.push(`pts:${e.id}`); });
+const errs = bus.publish("OrderConfirmed", { id: "O-7" });
+console.log(log, errs);  // [ 'email:O-7', 'pts:O-7' ] [ 'flakyAnalytics: timeout' ]
 ```
 
 - **Strength — Isolates blast radius and keeps core aggregates clean and fast.**
@@ -4684,7 +7796,9 @@ try: cb.call(ok)
 except CircuitOpenError as e: print("during cooldown:", e)  # during cooldown: Circuit is OPEN
 now[0] = 35
 print("after cooldown:", cb.call(ok), cb.state)  # after cooldown: 200 OK CLOSED
-# Trade-off: Protects downstream during outage and heals automatically once cooldown passes.
+# Trade-off: Protects downstream during an outage and heals by itself once the cooldown passes.
+# In production: guard the state with a lock, let only one probe through, and count only
+# dependency faults (timeouts, 5xx), not the caller's own 4xx errors.
 ```
 
 ```javascript
@@ -4734,9 +7848,190 @@ try { cb.call(ok); } catch (e) { console.log("during cooldown:", e.message); }  
 now = 35;
 console.log("after cooldown:", cb.call(ok), cb.state);  // after cooldown: 200 OK CLOSED
 // Trade-off: Zero wasted downstream calls while OPEN; deterministic recovery test via clock.
+// For an async port, make call() async and write `await fn()`, or rejected promises will never be counted.
 ```
 
 > **Interactive animation:** `q-circuit-breaker-flow`
+
+2. Retry with Backoff and Jitter **Three Decisions in One Helper**
+
+```text
+Write retry(fn) for calls to another service. Decide: which errors are worth another try, how long
+to wait between tries, and when to stop. 1,000 clients may fail at the same moment.
+```
+
+#### Answer: Doubling limit, random wait inside it, few tries **Full Jitter**
+
+1. **Which errors?** Timeouts, 429 and 5xx. Never 400 or 404, because the same request will fail the same way.
+2. **How long?** Double an upper limit each time (100, 200, 400 ms) up to a cap, then wait a **random** time between 0 and that limit. Without randomness all 1,000 clients come back at the same instant and knock the service over again.
+3. **When to stop?** After a few tries, or when the caller's own deadline has passed.
+
+```python
+class ServiceError(Exception):
+    def __init__(self, status):
+        super().__init__(f"HTTP {status}")
+        self.status = status
+
+
+def retry(fn, sleep, rand, tries=4, base_ms=100, cap_ms=1000):
+    for attempt in range(tries):
+        try:
+            return fn()
+        except ServiceError as err:
+            worth_it = err.status == 429 or err.status >= 500
+            if not worth_it or attempt == tries - 1:
+                raise
+            limit = min(cap_ms, base_ms * 2 ** attempt)
+            sleep(round(rand() * limit))  # "full jitter": anywhere from 0 to the limit
+
+
+def scripted(*outcomes):
+    steps = iter(outcomes)
+
+    def fn():
+        step = next(steps)
+        if isinstance(step, int):
+            raise ServiceError(step)
+        return step
+    return fn
+
+
+waits = []
+print(retry(scripted(503, 503, "ok"), waits.append, rand=lambda: 0.5), waits)  # ok [50, 100]
+try:
+    retry(scripted(404, "never reached"), waits.append, rand=lambda: 0.5)
+except ServiceError as err:
+    print(err, waits)  # HTTP 404 [50, 100]
+```
+
+```javascript
+class ServiceError extends Error {
+    constructor(status) { super(`HTTP ${status}`); this.status = status; }
+}
+
+async function retry(fn, { sleep, rand = Math.random, tries = 4, baseMs = 100, capMs = 1000 }) {
+    for (let attempt = 0; ; attempt++) {
+        try {
+            return await fn();
+        } catch (err) {
+            const worthIt = err.status === 429 || err.status >= 500;
+            if (!worthIt || attempt === tries - 1) throw err;
+            const limit = Math.min(capMs, baseMs * 2 ** attempt);
+            await sleep(Math.round(rand() * limit)); // "full jitter": anywhere from 0 to the limit
+        }
+    }
+}
+
+const scripted = (...steps) => async () => {
+    const step = steps.shift();
+    if (typeof step === "number") throw new ServiceError(step);
+    return step;
+};
+
+(async () => {
+    const waits = [];
+    const options = { sleep: async (ms) => { waits.push(ms); }, rand: () => 0.5 };
+    console.log(await retry(scripted(503, 503, "ok"), options), waits);  // ok [ 50, 100 ]
+    await retry(scripted(404, "never reached"), options).catch((err) => console.log(err.message, waits));  // HTTP 404 [ 50, 100 ]
+})();
+```
+
+Retry in **one** layer only. If three layers each try 4 times, one click can become 64 calls. And if the server sends `Retry-After`, wait at least that long.
+
+3. The Order Was Saved but the Email Never Went Out **Transactional Outbox**
+
+```text
+place_order saves an order, then publishes OrderPlaced. The process crashes between the two steps,
+so the warehouse never hears about the order. Swapping the steps announces orders that were never
+saved. Fix it without a distributed transaction.
+```
+
+#### Answer: Save the event in the same transaction, send it later **At-Least-Once Delivery**
+
+Write the event to an `outbox` table in the **same** database transaction as the order. Now both exist or neither does. A separate relay reads unsent rows, publishes them, and marks them as sent. If the relay crashes after publishing but before marking, the event goes out twice, so receivers must ignore event IDs they have already handled.
+
+```python
+class Shop:
+    def __init__(self):
+        self.orders, self.outbox = {}, []  # imagine two tables in one database
+
+    def place_order(self, order_id):
+        event = {"id": f"evt-{order_id}", "type": "OrderPlaced", "order": order_id, "sent": False}
+        self.orders[order_id] = "PLACED"  # these two lines share one transaction
+        self.outbox.append(event)
+
+
+def relay(shop, publish, crash_before_mark=False):
+    for event in shop.outbox:
+        if not event["sent"]:
+            publish(event)
+            if crash_before_mark:
+                return  # simulated crash: published, but not marked
+            event["sent"] = True
+
+
+class Warehouse:
+    def __init__(self):
+        self.seen, self.packed = set(), []
+
+    def handle(self, event):
+        if event["id"] in self.seen:  # the "inbox" check makes duplicates harmless
+            return
+        self.seen.add(event["id"])
+        self.packed.append(event["order"])
+
+
+shop, warehouse, wire = Shop(), Warehouse(), []
+
+
+def publish(event):
+    wire.append(event["id"])
+    warehouse.handle(event)
+
+
+shop.place_order("O1")
+relay(shop, publish, crash_before_mark=True)
+relay(shop, publish)  # after the restart
+print(wire, warehouse.packed)  # ['evt-O1', 'evt-O1'] ['O1']
+```
+
+```javascript
+class Shop {
+    orders = new Map();
+    outbox = []; // imagine two tables in one database
+    placeOrder(orderId) {
+        this.orders.set(orderId, "PLACED"); // these two lines share one transaction
+        this.outbox.push({ id: `evt-${orderId}`, type: "OrderPlaced", order: orderId, sent: false });
+    }
+}
+
+function relay(shop, publish, { crashBeforeMark = false } = {}) {
+    for (const event of shop.outbox.filter((e) => !e.sent)) {
+        publish(event);
+        if (crashBeforeMark) return; // simulated crash: published, but not marked
+        event.sent = true;
+    }
+}
+
+class Warehouse {
+    #seen = new Set();
+    packed = [];
+    handle(event) {
+        if (this.#seen.has(event.id)) return; // the "inbox" check makes duplicates harmless
+        this.#seen.add(event.id);
+        this.packed.push(event.order);
+    }
+}
+
+const shop = new Shop(), warehouse = new Warehouse(), wire = [];
+const publish = (event) => { wire.push(event.id); warehouse.handle(event); };
+shop.placeOrder("O1");
+relay(shop, publish, { crashBeforeMark: true });
+relay(shop, publish); // after the restart
+console.log(wire, warehouse.packed);  // [ 'evt-O1', 'evt-O1' ] [ 'O1' ]
+```
+
+> **Interactive animation:** `q-outbox-relay`
 
 <a id="unit-5"></a>
 
@@ -4791,6 +8086,16 @@ Designing an **In-Memory Cache** tests whether you can combine clean LLD seams (
 
 > **Interactive animation:** `lld-cache-lru-lfu`
 
+#### Class Diagram and Write Policies
+
+> **Structure diagram:** `cache-engine` — The cache asks its policy which key to drop. The policy never sees the values, so a new rule needs no change in the cache.
+
+1. **Cache-aside** (the most common): read the cache; on a miss read the database and fill the cache. On a write, update the database and **delete** the cached entry.
+2. **Write-through:** write to both at once. Reads are always fresh, but every write is slower.
+3. **Write-behind:** write to the cache and save later in batches. Very fast, but a crash loses recent writes.
+4. **Why delete instead of update on a write?** Two writers can finish in a different order in the cache than in the database, and then a stale value stays. Deleting is safe to repeat.
+5. **Cache "not found" too,** for a short time. Otherwise requests for missing items hit the database every time.
+
 #### When to Use It & How to Approach Problems with It
 
 1. **Always check whether `get()` mutates eviction metadata.** Because LRU/LFU `get()` mutates pointers, sharding (`N` independent shards) scales far better than an RWLock.
@@ -4838,8 +8143,46 @@ now[0] = 12
 print(c.get("a"))  # None
 ```
 
+```javascript
+// O(1) LRU + Lazy TTL Cache with injected Clock (a Map remembers insertion order)
+class LruTtlCache {
+    #data = new Map(); // key -> { value, exp }
+    constructor(capacity, clock) {
+        if (capacity <= 0) throw new Error("capacity must be positive");
+        this.capacity = capacity;
+        this.clock = clock;
+    }
+
+    get(key) {
+        const entry = this.#data.get(key);
+        if (!entry) return null;
+        this.#data.delete(key);
+        if (this.clock() >= entry.exp) return null; // expired: stay deleted
+        this.#data.set(key, entry); // re-insert at the end = most recently used
+        return entry.value;
+    }
+
+    put(key, value, ttl = Infinity) {
+        if (!this.#data.delete(key) && this.#data.size >= this.capacity) {
+            this.#data.delete(this.#data.keys().next().value); // first key = least recently used
+        }
+        this.#data.set(key, { value, exp: this.clock() + ttl });
+    }
+}
+
+let now = 0;
+const c = new LruTtlCache(2, () => now);
+c.put("a", 1, 10); c.put("b", 2);
+c.get("a");     // "a" becomes most recently used
+c.put("c", 3);  // evicts "b"
+console.log(c.get("a"), c.get("b"), c.get("c"));  // 1 null 3
+now = 12;
+console.log(c.get("a"));  // null
+```
+
 - **Strength — `O(1)` lookup, update, and eviction with pluggable policies.**
 - **Weakness — Sharding makes eviction approximate globally** (one hot shard can evict slightly earlier than another cold shard — an intentional scalability trade-off).
+- **Weakness — Plain LFU never forgets.** A key that was popular last week keeps its high count and blocks newer keys. Real caches age the counts; W-TinyLFU (used by Caffeine) does this.
 
 ### Questions
 
@@ -5052,6 +8395,187 @@ console.log(c.get("hot"), c.get("cold"), c.get("new"));  // 1 null 3
 
 > **Interactive animation:** `q-cache-lru-vs-lfu`
 
+2. Build an LRU Cache Without a Ready-Made Ordered Map **Hash Map + Doubly Linked List**
+
+```text
+Interviewers often forbid OrderedDict and Map ordering. Implement get and put in O(1) with your own
+linked list. Name the two tricks that remove almost every null check.
+```
+
+#### Answer: Two dummy ends and two tiny helpers **T(1), S(Capacity)**
+
+1. **Dummy nodes at both ends.** Every real node then always has a neighbour on each side, so no special case for "first" or "last" is needed.
+2. **Only two list operations:** `unlink(node)` and `push_front(node)`. Everything else is built from them.
+
+The node stores its **key** as well as its value. Without it you could not delete the evicted entry from the map.
+
+```python
+class Node:
+    __slots__ = ("key", "value", "prev", "next")
+
+    def __init__(self, key=None, value=None):
+        self.key, self.value = key, value
+
+
+class LRUCache:
+    def __init__(self, capacity):
+        self._cap, self._map = capacity, {}
+        self._head, self._tail = Node(), Node()  # dummies: head side = newest
+        self._head.next, self._tail.prev = self._tail, self._head
+
+    def _unlink(self, node):
+        node.prev.next, node.next.prev = node.next, node.prev
+
+    def _push_front(self, node):
+        node.prev, node.next = self._head, self._head.next
+        self._head.next.prev = node
+        self._head.next = node
+
+    def get(self, key):
+        node = self._map.get(key)
+        if node is None:
+            return None
+        self._unlink(node)
+        self._push_front(node)
+        return node.value
+
+    def put(self, key, value):
+        if key in self._map:
+            self._unlink(self._map[key])
+        elif len(self._map) == self._cap:
+            oldest = self._tail.prev
+            self._unlink(oldest)
+            del self._map[oldest.key]  # this is why a node stores its key
+        node = self._map[key] = Node(key, value)
+        self._push_front(node)
+
+
+c = LRUCache(2)
+c.put("a", 1); c.put("b", 2)
+c.get("a")
+c.put("c", 3)   # evicts b
+c.put("a", 10)  # an update must not evict anything
+print(c.get("a"), c.get("b"), c.get("c"))  # 10 None 3
+```
+
+```javascript
+class LRUCache {
+    #map = new Map();
+    #head = {}; // dummies: head side = newest
+    #tail = {};
+    constructor(capacity) {
+        this.capacity = capacity;
+        this.#head.next = this.#tail;
+        this.#tail.prev = this.#head;
+    }
+    #unlink(node) { node.prev.next = node.next; node.next.prev = node.prev; }
+    #pushFront(node) {
+        node.prev = this.#head;
+        node.next = this.#head.next;
+        this.#head.next.prev = node;
+        this.#head.next = node;
+    }
+    get(key) {
+        const node = this.#map.get(key);
+        if (!node) return null;
+        this.#unlink(node);
+        this.#pushFront(node);
+        return node.value;
+    }
+    put(key, value) {
+        if (this.#map.has(key)) {
+            this.#unlink(this.#map.get(key));
+        } else if (this.#map.size === this.capacity) {
+            const oldest = this.#tail.prev;
+            this.#unlink(oldest);
+            this.#map.delete(oldest.key); // this is why a node stores its key
+        }
+        const node = { key, value };
+        this.#map.set(key, node);
+        this.#pushFront(node);
+    }
+}
+
+const c = new LRUCache(2);
+c.put("a", 1); c.put("b", 2);
+c.get("a");
+c.put("c", 3);  // evicts b
+c.put("a", 10); // an update must not evict anything
+console.log(c.get("a"), c.get("b"), c.get("c"));  // 10 null 3
+```
+
+> **Interactive animation:** `q-lru-linked-list`
+
+3. A Popular Key Expires and 500 Requests Hit the Database **Cache Stampede**
+
+```text
+The home page is cached for 60 seconds. When it expires, every request misses at the same moment and
+runs the same 2-second query. Fix it inside the cache, so that callers do not change.
+```
+
+#### Answer: One loads, the rest wait for that load **Single Flight**
+
+Offer `get_or_load(key, load)` instead of separate `get` and `put`. The cache can then see that a load for this key is already running and share its result.
+
+```python
+import threading
+
+
+class LoadingCache:
+    def __init__(self, load):
+        self._load, self._values = load, {}
+        self._guard, self._key_locks = threading.Lock(), {}
+
+    def get(self, key):
+        if key in self._values:
+            return self._values[key]
+        with self._guard:  # short: only finds or creates the lock for this key
+            key_lock = self._key_locks.setdefault(key, threading.Lock())
+        with key_lock:  # one loader per key; other keys are not held up
+            if key not in self._values:  # check again: the previous holder may have loaded it
+                self._values[key] = self._load(key)
+            return self._values[key]
+
+
+queries = []
+cache = LoadingCache(lambda key: queries.append(key) or f"<{key}>")
+threads = [threading.Thread(target=cache.get, args=("home",)) for _ in range(50)]
+for t in threads: t.start()
+for t in threads: t.join()
+print(cache.get("home"), "queries:", len(queries))  # <home> queries: 1
+```
+
+```javascript
+class LoadingCache {
+    #entries = new Map(); // key -> { promise, exp }
+    constructor(load, ttl, clock) { Object.assign(this, { load, ttl, clock }); }
+
+    get(key) {
+        const hit = this.#entries.get(key);
+        if (hit && this.clock() < hit.exp) return hit.promise;
+        const promise = this.load(key);
+        this.#entries.set(key, { promise, exp: this.clock() + this.ttl }); // stored before it resolves
+        promise.catch(() => { // never cache a failure
+            if (this.#entries.get(key)?.promise === promise) this.#entries.delete(key);
+        });
+        return promise;
+    }
+}
+
+let queries = 0, now = 0;
+const cache = new LoadingCache(async (key) => { queries += 1; return `<${key}>`; }, 60, () => now);
+(async () => {
+    await Promise.all(Array.from({ length: 500 }, () => cache.get("home")));
+    now = 60; // the entry has expired
+    await Promise.all(Array.from({ length: 500 }, () => cache.get("home")));
+    console.log("requests: 1000 queries:", queries);  // requests: 1000 queries: 2
+})();
+```
+
+1. **Spread out expiry times.** Add a few random seconds to each TTL, or keys that were cached together all expire together.
+2. **Serve the old value while refreshing.** The first request after expiry starts a reload, and everyone gets the slightly old page at once.
+3. **Several servers:** each one sends one query. That is usually fine: 20 queries instead of 10,000.
+
 ---
 
 <a id="22-rate-limiter"></a>
@@ -5094,9 +8618,18 @@ Sliding Window Counter: prev_count * (1 - elapsed/W) + curr_count ──► O(1)
 
 > **Interactive animation:** `lld-rate-limiter-algos`
 
+#### Class Diagram, and Moving from One Server to Many
+
+> **Structure diagram:** `rate-limiter` — The limiter finds the right bucket for a key. The algorithm behind it can change without the callers noticing.
+
+1. **One server:** a map in memory, with one lock per group of keys.
+2. **Many servers, exact:** keep the counters in Redis and run read-compute-write as one Lua script, so that two servers cannot interleave.
+3. **Many servers, cheap:** give each of N servers a limit of `limit / N`. It is good enough when traffic is spread evenly.
+4. **If Redis is down,** decide in advance. Letting requests through (fail open) keeps the site up. Refusing them (fail closed) protects a login or payment endpoint.
+
 #### When to Use It & How to Approach Problems with It
 
-1. **Return rich `RateLimitDecision(allowed, remaining, retry_after_sec)`** — never just a bare boolean — so HTTP middleware can emit standard `Retry-After` and `X-RateLimit-Remaining` headers.
+1. **Return rich `RateLimitDecision(allowed, remaining, retry_after_sec)`** — never just a bare boolean — so HTTP middleware can emit the standard `Retry-After` header (whole seconds, so round up) and the common `X-RateLimit-Remaining` one.
 2. **Guard per-key state with striped locks** and periodically evict idle keys (TTL) so millions of one-time IPs don't leak memory.
 
 ```python
@@ -5120,6 +8653,8 @@ class TokenBucket:
         self._last = clock()
 
     def allow(self, cost=1):
+        if cost > self._cap:
+            raise ValueError("cost can never exceed capacity")  # would wait forever
         now = self._clock()
         elapsed = max(0.0, now - self._last)
         self._tokens = min(self._cap, self._tokens + elapsed * self._rate)
@@ -5136,6 +8671,32 @@ tb = TokenBucket(capacity=2, refill_per_sec=0.5, clock=lambda: t[0])
 print(tb.allow().allowed, tb.allow().allowed, tb.allow().retry_after)  # True True 2.0
 t[0] = 2.0
 print(tb.allow().allowed)  # True
+```
+
+```javascript
+// O(1) Lazy Token Bucket returning a rich decision
+class TokenBucket {
+    constructor(capacity, refillPerSec, clock) {
+        Object.assign(this, { capacity, refillPerSec, clock, tokens: capacity, last: clock() });
+    }
+    allow(cost = 1) {
+        if (cost > this.capacity) throw new Error("cost can never exceed capacity");
+        const now = this.clock();
+        this.tokens = Math.min(this.capacity, this.tokens + Math.max(0, now - this.last) * this.refillPerSec);
+        this.last = now;
+        if (this.tokens >= cost) {
+            this.tokens -= cost;
+            return { allowed: true, remaining: Math.floor(this.tokens), retryAfter: 0 };
+        }
+        return { allowed: false, remaining: 0, retryAfter: (cost - this.tokens) / this.refillPerSec };
+    }
+}
+
+let t = 0; // seconds; in production use performance.now() / 1000, which never jumps backwards
+const tb = new TokenBucket(2, 0.5, () => t);
+console.log(tb.allow().allowed, tb.allow().allowed, tb.allow().retryAfter);  // true true 2
+t = 2;
+console.log(tb.allow().allowed);  // true
 ```
 
 - **Strength — Lazy refill needs zero background threads and runs in `O(1)` time & memory.**
@@ -5278,6 +8839,171 @@ console.log(JSON.stringify(out));  // [true,true,false,true]
 
 > **Interactive animation:** `q-rate-limiter-compare`
 
+2. The Double Burst at the Edge of a Window **Fixed Window vs Sliding Counter**
+
+```text
+Limit: 10 requests per 60 seconds. With a fixed window, a client sends 10 at second 59 and 10 more at
+second 61. Both batches pass. Show it, then fix it while storing only two numbers per key.
+```
+
+#### Answer: Count part of the previous window too **O(1) Memory, Close to Exact**
+
+Keep the current count and the previous count. Suppose we are 1 second into the new window. Then 59/60 of the previous window still lies inside the last 60 seconds, so count 59/60 of its requests.
+
+```python
+class FixedWindow:
+    def __init__(self, limit, window):
+        self._limit, self._window, self._id, self._count = limit, window, None, 0
+
+    def allow(self, now):
+        window_id = now // self._window
+        if window_id != self._id:
+            self._id, self._count = window_id, 0
+        if self._count >= self._limit:
+            return False
+        self._count += 1
+        return True
+
+
+class SlidingCounter:
+    def __init__(self, limit, window):
+        self._limit, self._window = limit, window
+        self._id, self._now_count, self._prev_count = 0, 0, 0
+
+    def allow(self, now):
+        window_id = now // self._window
+        if window_id != self._id:
+            self._prev_count = self._now_count if window_id == self._id + 1 else 0
+            self._id, self._now_count = window_id, 0
+        overlap = 1 - (now % self._window) / self._window
+        if self._prev_count * overlap + self._now_count >= self._limit:
+            return False
+        self._now_count += 1
+        return True
+
+
+for limiter in (FixedWindow(10, 60), SlidingCounter(10, 60)):
+    passed = [sum(limiter.allow(t) for _ in range(10)) for t in (59, 61, 90)]
+    print(type(limiter).__name__, passed)
+# FixedWindow [10, 10, 0]
+# SlidingCounter [10, 1, 4]
+```
+
+```javascript
+class FixedWindow {
+    #id = null;
+    #count = 0;
+    constructor(limit, window) { this.limit = limit; this.window = window; }
+    allow(now) {
+        const id = Math.floor(now / this.window);
+        if (id !== this.#id) { this.#id = id; this.#count = 0; }
+        return this.#count < this.limit && ++this.#count > 0;
+    }
+}
+
+class SlidingCounter {
+    #id = 0;
+    #current = 0;
+    #previous = 0;
+    constructor(limit, window) { this.limit = limit; this.window = window; }
+    allow(now) {
+        const id = Math.floor(now / this.window);
+        if (id !== this.#id) {
+            this.#previous = id === this.#id + 1 ? this.#current : 0;
+            this.#id = id;
+            this.#current = 0;
+        }
+        const overlap = 1 - (now % this.window) / this.window;
+        if (this.#previous * overlap + this.#current >= this.limit) return false;
+        this.#current += 1;
+        return true;
+    }
+}
+
+for (const limiter of [new FixedWindow(10, 60), new SlidingCounter(10, 60)]) {
+    const passed = [59, 61, 90].map((t) => Array.from({ length: 10 }, () => limiter.allow(t)).filter(Boolean).length);
+    console.log(limiter.constructor.name, passed);
+}
+// FixedWindow [ 10, 10, 0 ]
+// SlidingCounter [ 10, 1, 4 ]
+```
+
+The fixed window lets 20 requests through in 2 seconds. The sliding counter lets 11 through. It is an estimate, because it assumes that the earlier requests were spread evenly. In practice the small error rarely matters.
+
+3. Two Limits at Once: 2 per Second and 5 per Minute **No Partial Charges**
+
+```text
+A plan allows 2 requests per second AND 5 per minute. A simple version asks the first limiter, then the
+second. When the second one refuses, the first has already used up a token. Fix this unfair charge.
+```
+
+#### Answer: Ask all of them first, then charge all of them **Peek, Then Take**
+
+Split `allow` into two steps: `can_take` changes nothing, and `take` commits. It is the same "check everything, then change" rule as the vending machine. With threads, run both steps under one lock per key.
+
+```python
+from collections import deque
+
+
+class WindowLog:
+    def __init__(self, limit, window):
+        self._limit, self._window, self._times = limit, window, deque()
+
+    def wait_time(self, now):  # 0 means there is room; changes nothing that matters
+        while self._times and self._times[0] <= now - self._window:
+            self._times.popleft()
+        return 0 if len(self._times) < self._limit else self._times[0] + self._window - now
+
+    def take(self, now):
+        self._times.append(now)
+
+
+class AllOf:
+    def __init__(self, *limits):
+        self._limits = limits
+
+    def allow(self, now):
+        wait = max(limit.wait_time(now) for limit in self._limits)
+        if wait > 0:
+            return f"wait {wait}s"  # nobody was charged
+        for limit in self._limits:
+            limit.take(now)
+        return "ok"
+
+
+plan = AllOf(WindowLog(2, 1), WindowLog(5, 60))
+print([plan.allow(t) for t in (0, 0, 0, 1, 1, 2, 3, 60)])
+# ['ok', 'ok', 'wait 1s', 'ok', 'ok', 'ok', 'wait 57s', 'ok']
+```
+
+```javascript
+class WindowLog {
+    #times = [];
+    constructor(limit, window) { this.limit = limit; this.window = window; }
+    waitTime(now) { // 0 means there is room; changes nothing that matters
+        this.#times = this.#times.filter((t) => t > now - this.window);
+        return this.#times.length < this.limit ? 0 : this.#times[0] + this.window - now;
+    }
+    take(now) { this.#times.push(now); }
+}
+
+class AllOf {
+    constructor(...limits) { this.limits = limits; }
+    allow(now) {
+        const wait = Math.max(...this.limits.map((l) => l.waitTime(now)));
+        if (wait > 0) return `wait ${wait}s`; // nobody was charged
+        for (const limit of this.limits) limit.take(now);
+        return "ok";
+    }
+}
+
+const plan = new AllOf(new WindowLog(2, 1), new WindowLog(5, 60));
+console.log([0, 0, 0, 1, 1, 2, 3, 60].map((t) => plan.allow(t)).join(", "));
+// ok, ok, wait 1s, ok, ok, ok, wait 57s, ok
+```
+
+Returning the *longest* wait is the honest answer. A client that waits only for the shorter limit would be refused again.
+
 ---
 
 <a id="23-logging-framework"></a>
@@ -5325,6 +9051,10 @@ A production **Logging Framework** (like Log4j2, Zap, or Python `logging` + `Que
 > Servers don't hand-carve tickets into stone tablets while tables wait — they tap an order into a fast buffer and walk right back to guests, while the kitchen printer and receipt archive print asynchronously from the queue.
 
 > **Interactive animation:** `lld-async-logger-pipeline`
+
+#### Class Diagram of the Logger
+
+> **Structure diagram:** `logger` — One logger, many sinks. Each sink combines its own minimum level with a formatter.
 
 #### When to Use It & How to Approach Problems with It
 
@@ -5380,6 +9110,33 @@ lg.log("ERROR", "disk full", pct=99)
 print(len(all_sink.lines), err_sink.lines)  # 2 ['ALERT:disk full']
 ```
 
+```javascript
+// Structured Logger with per-sink level threshold + pluggable Formatter
+const LEVELS = { DEBUG: 10, INFO: 20, WARN: 30, ERROR: 40 };
+
+class MemorySink {
+    constructor(minLevel, format) { this.min = LEVELS[minLevel]; this.format = format; this.lines = []; }
+    emit(rec) { if (LEVELS[rec.level] >= this.min) this.lines.push(this.format(rec)); }
+}
+
+class Logger {
+    constructor(minLevel, sinks, clock) { this.min = LEVELS[minLevel]; this.sinks = sinks; this.clock = clock; }
+    log(level, msg, fields = {}) {
+        if (LEVELS[level] < this.min) return; // drop early, before any formatting work
+        const rec = Object.freeze({ ts: this.clock(), level, msg, fields });
+        for (const sink of this.sinks) sink.emit(rec);
+    }
+}
+
+const all = new MemorySink("INFO", (r) => `[${r.level}] ${r.msg} ${JSON.stringify(r.fields)}`);
+const alerts = new MemorySink("ERROR", (r) => `ALERT:${r.msg}`);
+const lg = new Logger("INFO", [all, alerts], () => 100);
+lg.log("DEBUG", "trace");
+lg.log("INFO", "started", { port: 8080 });
+lg.log("ERROR", "disk full", { pct: 99 });
+console.log(all.lines.length, alerts.lines);  // 2 [ 'ALERT:disk full' ]
+```
+
 - **Strength — Decouples hot-path latency from slow I/O sinks and isolates failing appenders.**
 - **Weakness — Buffered async logs can be lost on abrupt `SIGKILL`** unless flushed explicitly on graceful shutdown.
 
@@ -5390,7 +9147,7 @@ print(len(all_sink.lines), err_sink.lines)  # 2 ['ALERT:disk full']
 ```text
 Design an AsyncLogger with a bounded buffer of size `cap`. When the buffer is full,
 drop DEBUG/INFO records (incrementing `dropped`), while still evicting a queued INFO
-record if needed so an ERROR record is never lost.
+record if needed, so an ERROR is lost only when the buffer holds nothing but ERRORs.
 Compare (1) synchronous direct sink dispatch vs (2) bounded async buffer + background flush.
 ```
 
@@ -5527,6 +9284,154 @@ console.log(JSON.stringify(written), "dropped=", logger.dropped);  // ["INFO:req
 
 > **Interactive animation:** `q-async-logger-drop`
 
+2. Follow One Request Through a Busy Log **Context and Child Loggers**
+
+```text
+Hundreds of requests write to one log at the same time, so the lines are mixed. Add a request ID to
+every line without passing it as a parameter to forty functions.
+```
+
+#### Answer: Keep the context beside the call, not in the call **Contextvars / AsyncLocalStorage**
+
+Both languages have storage that follows one request through its `await`s: `contextvars` in Python and `AsyncLocalStorage` in Node. Set the ID once at the edge, and the logger reads it. A normal global variable would mix up requests, because they take turns on the same thread.
+
+```python
+import asyncio
+import contextvars
+
+request_id = contextvars.ContextVar("request_id", default="-")
+lines = []
+
+
+def log(msg):
+    lines.append(f"[{request_id.get()}] {msg}")
+
+
+async def load_cart():
+    await asyncio.sleep(0)  # other requests run here
+    log("cart loaded")      # no ID was passed in
+
+
+async def handle(rid):
+    request_id.set(rid)  # once, at the edge
+    log("start")
+    await load_cart()
+
+
+async def main():
+    await asyncio.gather(handle("req-1"), handle("req-2"))
+    print(lines)
+
+
+asyncio.run(main())  # ['[req-1] start', '[req-2] start', '[req-1] cart loaded', '[req-2] cart loaded']
+```
+
+```javascript
+const { AsyncLocalStorage } = require("node:async_hooks");
+
+const context = new AsyncLocalStorage();
+const lines = [];
+const log = (msg) => lines.push(`[${context.getStore()?.requestId ?? "-"}] ${msg}`);
+
+async function loadCart() {
+    await null;          // other requests run here
+    log("cart loaded");  // no ID was passed in
+}
+
+const handle = (requestId) => context.run({ requestId }, async () => { // once, at the edge
+    log("start");
+    await loadCart();
+});
+
+Promise.all([handle("req-1"), handle("req-2")]).then(() => console.log(lines.join(" | ")));
+// [req-1] start | [req-2] start | [req-1] cart loaded | [req-2] cart loaded
+```
+
+Send the same ID to the services you call (the standard header is `traceparent`), so that one search finds the whole story. And never put passwords, tokens or card numbers in the context.
+
+3. Flush by Size or by Time? Both **Batching Writer**
+
+```text
+Sending each log line in its own HTTP call is slow. Batching 100 lines is fast, but on a quiet night one
+line may wait for hours. Also, nothing may be lost when the process stops normally.
+```
+
+#### Answer: Flush when the batch is full OR its oldest line is too old **Two Triggers + close()**
+
+Start the clock when the **first** line enters an empty batch. Then every line waits at most `max_age`, however quiet it is. `close()` sends whatever is left.
+
+```python
+class BatchWriter:
+    def __init__(self, send, clock, max_items=3, max_age=5):
+        self._send, self._clock = send, clock
+        self._max_items, self._max_age = max_items, max_age
+        self._batch, self._opened_at = [], None
+
+    def write(self, line):
+        if not self._batch:
+            self._opened_at = self._clock()  # the age of a batch is the age of its oldest line
+        self._batch.append(line)
+        if len(self._batch) >= self._max_items:
+            self.flush()
+
+    def tick(self):  # called by a timer
+        if self._batch and self._clock() - self._opened_at >= self._max_age:
+            self.flush()
+
+    def flush(self):
+        batch, self._batch = self._batch, []  # swap first, so new lines go to a new batch
+        if batch:
+            self._send(batch)
+
+    close = flush
+
+
+now, sent = [0], []
+w = BatchWriter(sent.append, clock=lambda: now[0])
+for line in ("a", "b", "c", "d"):
+    w.write(line)
+now[0] = 4; w.tick()
+print(sent)  # [['a', 'b', 'c']]
+now[0] = 5; w.tick()
+w.write("e"); w.close()
+print(sent)  # [['a', 'b', 'c'], ['d'], ['e']]
+```
+
+```javascript
+class BatchWriter {
+    #batch = [];
+    #openedAt = null;
+    constructor(send, clock, { maxItems = 3, maxAge = 5 } = {}) { Object.assign(this, { send, clock, maxItems, maxAge }); }
+
+    write(line) {
+        if (this.#batch.length === 0) this.#openedAt = this.clock(); // age of the oldest line
+        this.#batch.push(line);
+        if (this.#batch.length >= this.maxItems) this.flush();
+    }
+    tick() { // called by a timer
+        if (this.#batch.length && this.clock() - this.#openedAt >= this.maxAge) this.flush();
+    }
+    flush() {
+        const batch = this.#batch;
+        this.#batch = []; // swap first, so new lines go to a new batch
+        if (batch.length) this.send(batch);
+    }
+    close() { this.flush(); } // call it on SIGTERM
+}
+
+let now = 0;
+const sent = [];
+const w = new BatchWriter((batch) => sent.push(batch.join("")), () => now);
+for (const line of ["a", "b", "c", "d"]) w.write(line);
+now = 4; w.tick();
+console.log(sent);  // [ 'abc' ]
+now = 5; w.tick();
+w.write("e"); w.close();
+console.log(sent);  // [ 'abc', 'd', 'e' ]
+```
+
+A sudden kill (`SIGKILL`, power loss) still loses the last batch. If that is not acceptable, as with an audit log, write to local disk first and send from there.
+
 ---
 
 <a id="24-task-scheduler"></a>
@@ -5568,13 +9473,17 @@ A **Task Scheduler / Delayed Job Queue** (like Java's `ScheduledThreadPoolExecut
 
 > **Interactive animation:** `lld-task-scheduler-heap`
 
+#### Class Diagram of the Scheduler
+
+> **Structure diagram:** `scheduler` — The scheduler only decides *when*. The worker pool runs the task, so a slow task never delays the clock.
+
 #### When to Use It & How to Approach Problems with It
 
 1. **Always include a monotonic tie-breaker `seq`** in heap tuples `(run_at, seq, task)` so equal timestamps never try to compare two `Task` objects (which raises `TypeError` in Python!).
 2. **Wrap task execution in `try/except`** so one crashing user callback never kills a worker thread or stops a recurring schedule unexpectedly.
 
 ```python
-# Deterministic Min-Heap Task Scheduler with O(1) lazy cancel & fixed-delay recurrence
+# Deterministic Min-Heap Task Scheduler with O(1) lazy cancel & fixed-rate recurrence
 import heapq
 
 
@@ -5596,6 +9505,8 @@ class InMemoryScheduler:
         self._seq = 0
 
     def schedule(self, delay, fn, interval=None):
+        if interval is not None and interval <= 0:
+            raise ValueError("interval must be positive")  # 0 would loop forever in tick()
         self._seq += 1
         handle = TaskHandle(self._seq, fn, interval)
         heapq.heappush(self._heap, (self._clock() + delay, self._seq, handle))
@@ -5622,6 +9533,44 @@ h2 = sched.schedule(8, lambda: "cancel-me")
 h2.cancel()
 now[0] = 16
 print(sched.tick())  # ['ping', 'ping']
+```
+
+```javascript
+// Task scheduler with O(1) lazy cancel & fixed-rate recurrence
+// A sorted array keeps this short; the question below builds a real binary heap.
+class InMemoryScheduler {
+    #queue = []; // [runAt, seq, handle], earliest first
+    #seq = 0;
+    constructor(clock) { this.clock = clock; }
+
+    #push(runAt, handle) {
+        this.#queue.push([runAt, ++this.#seq, handle]);
+        this.#queue.sort((x, y) => x[0] - y[0] || x[1] - y[1]);
+    }
+    schedule(delay, fn, interval = null) {
+        if (interval !== null && interval <= 0) throw new Error("interval must be positive");
+        const handle = { fn, interval, cancelled: false, cancel() { this.cancelled = true; } };
+        this.#push(this.clock() + delay, handle);
+        return handle;
+    }
+    tick() {
+        const ran = [];
+        while (this.#queue.length && this.#queue[0][0] <= this.clock()) {
+            const [runAt, , handle] = this.#queue.shift();
+            if (handle.cancelled) continue;
+            ran.push(handle.fn());
+            if (handle.interval !== null && !handle.cancelled) this.#push(runAt + handle.interval, handle);
+        }
+        return ran;
+    }
+}
+
+let now = 0;
+const sched = new InMemoryScheduler(() => now);
+sched.schedule(5, () => "ping", 10);
+sched.schedule(8, () => "cancel-me").cancel();
+now = 16;
+console.log(sched.tick());  // [ 'ping', 'ping' ]
 ```
 
 - **Strength — `O(log N)` scheduling, `O(1)` cancellation, zero busy-waiting.**
@@ -5656,8 +9605,8 @@ class LinearScheduler:
         for t in self.tasks:
             if not t[2] and t[0] <= now:
                 t[2] = True
-                due.append(t[1])
-        return sorted(due)
+                due.append((t[0], t[1]))
+        return [name for _, name in sorted(due)]  # earliest run_at first
 
 
 s = LinearScheduler()
@@ -5674,9 +9623,9 @@ class LinearScheduler {
     runDue(now) {
         const due = [];
         for (const t of this.tasks) {
-            if (!t.done && t.runAt <= now) { t.done = true; due.push(t.name); }
+            if (!t.done && t.runAt <= now) { t.done = true; due.push(t); }
         }
-        return due.sort();
+        return due.sort((a, b) => a.runAt - b.runAt).map((t) => t.name);  // earliest runAt first
     }
 }
 const s = new LinearScheduler();
@@ -5797,6 +9746,172 @@ console.log(JSON.stringify(sched.runUntil(20)));  // [[0,"rate"],[0,"delay"],[10
 
 > **Interactive animation:** `q-scheduler-heap-recurrence`
 
+2. Build a Thread Pool from Scratch **Workers + Queue + Shutdown**
+
+```text
+Implement a pool with N workers: submit(fn) returns a handle whose result() waits for the answer (or
+re-raises the error), and shutdown() finishes queued work. In JavaScript, build the async twin:
+run at most N tasks at a time.
+```
+
+#### Answer: N loops that share one queue **Queue + Future + Stop Signal**
+
+1. Each worker loops: take a job, run it, store the result **or the error**.
+2. A job that throws must not kill its worker, or the pool slowly shrinks to nothing.
+3. To stop, put one stop signal per worker at the end of the queue, so all earlier work finishes first.
+
+```python
+import queue
+import threading
+
+
+class Future:
+    def __init__(self):
+        self._done, self._value, self._error = threading.Event(), None, None
+
+    def run(self, fn):
+        try:
+            self._value = fn()
+        except Exception as err:  # keep the error for the caller; the worker lives on
+            self._error = err
+        self._done.set()
+
+    def result(self):
+        self._done.wait()
+        if self._error:
+            raise self._error
+        return self._value
+
+
+class ThreadPool:
+    _STOP = object()
+
+    def __init__(self, size):
+        self._jobs, self._open = queue.Queue(), True
+        self._workers = [threading.Thread(target=self._work) for _ in range(size)]
+        for w in self._workers:
+            w.start()
+
+    def _work(self):
+        while (job := self._jobs.get()) is not self._STOP:
+            future, fn = job
+            future.run(fn)
+
+    def submit(self, fn):
+        if not self._open:
+            raise RuntimeError("pool is shut down")
+        future = Future()
+        self._jobs.put((future, fn))
+        return future
+
+    def shutdown(self):
+        self._open = False
+        for _ in self._workers:
+            self._jobs.put(self._STOP)  # behind all queued work
+        for w in self._workers:
+            w.join()
+
+
+pool = ThreadPool(2)
+squares = [pool.submit(lambda n=n: n * n) for n in range(5)]
+broken = pool.submit(lambda: 1 / 0)
+pool.shutdown()
+print([f.result() for f in squares])  # [0, 1, 4, 9, 16]
+try:
+    broken.result()
+except ZeroDivisionError as err:
+    print("error:", err)  # error: division by zero
+```
+
+```javascript
+class TaskPool { // at most `size` tasks run at the same time
+    #queue = [];
+    #running = 0;
+    constructor(size) { this.size = size; }
+
+    submit(task) {
+        return new Promise((resolve, reject) => {
+            this.#queue.push({ task, resolve, reject });
+            this.#next();
+        });
+    }
+    async #next() {
+        if (this.#running >= this.size || this.#queue.length === 0) return;
+        const { task, resolve, reject } = this.#queue.shift();
+        this.#running += 1;
+        try { resolve(await task()); } catch (err) { reject(err); }
+        this.#running -= 1; // also after an error, or the pool would shrink
+        this.#next();
+    }
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let active = 0, peak = 0;
+const square = (n) => async () => {
+    peak = Math.max(peak, ++active);
+    await sleep(5);
+    active -= 1;
+    return n * n;
+};
+
+const pool = new TaskPool(2);
+(async () => {
+    const broken = pool.submit(async () => { throw new Error("boom"); }).catch((err) => err.message);
+    const squares = await Promise.all([0, 1, 2, 3, 4].map((n) => pool.submit(square(n))));
+    console.log(squares, "peak:", peak, "|", await broken);  // [ 0, 1, 4, 9, 16 ] peak: 2 | boom
+})();
+```
+
+**How many workers?** For work that keeps the CPU busy, about one per core. For work that mostly waits (network, disk), more: roughly `cores × (1 + wait time / compute time)`. In Python, use processes instead of threads for heavy computing, unless you run a free-threaded build.
+
+3. The Laptop Slept Through Three Runs **Missed Schedules**
+
+```text
+A job runs every 10 minutes. The machine sleeps from 09:05 to 09:42, so the runs at 09:10, 09:20, 09:30
+and 09:40 are missed. What should happen at 09:42? Give two policies and say when each is right.
+```
+
+#### Answer: Catch up, or skip to the newest **Decide per Job**
+
+1. **Run every missed time (catch up).** Right when each run handles its *own* period, such as "build the report for 09:10–09:20".
+2. **Run once, then continue on schedule (coalesce).** Right when a run means "bring things up to date", such as refreshing a cache or polling a mailbox. Four refreshes in a row help nobody.
+
+Compute the next time from the **schedule**, not from "now". Otherwise the job drifts to 09:52, 10:02 and so on.
+
+```python
+def due_runs(next_run, period, now, policy):
+    """Returns (run times to execute now, the next planned time)."""
+    missed = []
+    while next_run <= now:
+        missed.append(next_run)
+        next_run += period
+    if policy == "coalesce":
+        missed = missed[-1:]  # only the newest one
+    return missed, next_run
+
+
+# Minutes after 09:00
+print(due_runs(10, 10, now=42, policy="catch_up"))  # ([10, 20, 30, 40], 50)
+print(due_runs(10, 10, now=42, policy="coalesce"))  # ([40], 50)
+print(due_runs(50, 10, now=42, policy="coalesce"))  # ([], 50)
+```
+
+```javascript
+function dueRuns(nextRun, period, now, policy) {
+    let missed = [];
+    for (; nextRun <= now; nextRun += period) missed.push(nextRun);
+    if (policy === "coalesce") missed = missed.slice(-1); // only the newest one
+    return { missed, nextRun };
+}
+
+// Minutes after 09:00
+console.log(dueRuns(10, 10, 42, "catch_up"));  // { missed: [ 10, 20, 30, 40 ], nextRun: 50 }
+console.log(dueRuns(10, 10, 42, "coalesce"));  // { missed: [ 40 ], nextRun: 50 }
+console.log(dueRuns(50, 10, 42, "coalesce"));  // { missed: [], nextRun: 50 }
+```
+
+Two more questions show experience. *May a run start while the last one is still going?* Usually not, so skip it and log it. *What does "every day at 02:30" mean when the clocks change?* That time can happen twice or not at all, so store the time zone and pick a rule.
+
 ---
 
 <a id="25-pubsub-broker"></a>
@@ -5815,9 +9930,9 @@ A naive Observer list (`for cb in listeners: cb(msg)`) breaks down fast: slow su
 1. **Topics own an immutable append-only message log (`messages[0..N-1]`).** Publishing simply appends `Message(offset, key, payload)` in `O(1)` and never mutates prior entries.
 2. **Subscribers / Consumer Groups track their own `next_offset` independently:**
    - **Pub/Sub Fan-Out (different groups):** Group `"email"` and Group `"analytics"` each keep their own offset, so *every* group receives every message independently.
-   - **Competing Consumers (workers inside ONE group):** Multiple workers share one group offset so each message is processed by **one** worker in that group (work scaling).
+   - **Competing Consumers (workers inside ONE group):** Multiple workers share one group's progress so each message is processed by **one** worker in that group. Kafka does this by splitting the topic into partitions and giving each partition to one worker (Question 2).
 3. **Replay & Slow-Consumer Isolation:** Because messages remain in the append-only log (up to retention limit), a slow or restarted consumer reads at its own pace without blocking publishers or faster groups — and can rewind `reset_offset(0)` to replay history!
-4. **Retries + Dead-Letter Queue (DLQ):** When a consumer fails to process message `offset`, retry up to `max_retries` and then route the poison pill to a dedicated `DLQ` instead of infinitely blocking the partition offset.
+4. **Retries + Dead-Letter Queue (DLQ):** When a consumer fails to process message `offset`, try it up to `max_attempts` times and then route the poison pill to a dedicated `DLQ` instead of infinitely blocking the partition offset.
 
 #### Append-Only Topic Log + Independent Offsets
 
@@ -5836,13 +9951,19 @@ A naive Observer list (`for cb in listeners: cb(msg)`) breaks down fast: slow su
 
 > **Interactive animation:** `lld-pubsub-offsets`
 
+#### Class Diagram of the Broker
+
+> **Structure diagram:** `pubsub-broker` — Messages live in the topic. Each consumer group keeps only its own position, so groups never disturb each other.
+
 #### When to Use It & How to Approach Problems with It
 
 1. **Never invoke subscriber callbacks inside the topic's publish lock.** Append under lock, release, and let consumer loops poll/drain asynchronously.
 2. **Always support `ack(offset)` and `reset_offset(offset)`** cleanly so consumers achieve at-least-once delivery with idempotent handlers.
 
 ```python
-# Append-only Topic Log with independent consumer-group offsets and replay
+# Append-only Topic Log with independent consumer-group offsets and replay.
+# poll() moves the offset at once, so a crash after poll() skips messages (at-most-once).
+# Question 3 shows how to commit after the work instead.
 class Topic:
     def __init__(self, name):
         self.name = name
@@ -5871,6 +9992,29 @@ t.reset_offset("email", 0)
 print(t.poll("email", 1))  # [(0, 'O1')]
 ```
 
+```javascript
+// Append-only Topic Log with independent consumer-group offsets and replay.
+// poll() moves the offset at once, so a crash after poll() skips messages (at-most-once).
+class Topic {
+    #log = [];
+    #offsets = new Map(); // group -> next offset
+    publish(payload) { return this.#log.push(payload) - 1; }
+    poll(group, maxItems = 1) {
+        const pos = this.#offsets.get(group) ?? 0;
+        const batch = this.#log.slice(pos, pos + maxItems);
+        this.#offsets.set(group, pos + batch.length);
+        return batch;
+    }
+    resetOffset(group, offset = 0) { this.#offsets.set(group, Math.max(0, Math.min(offset, this.#log.length))); }
+}
+
+const t = new Topic();
+for (const order of ["O1", "O2", "O3"]) t.publish(order);
+console.log(t.poll("email", 2), t.poll("billing", 1));  // [ 'O1', 'O2' ] [ 'O1' ]
+t.resetOffset("email", 0);
+console.log(t.poll("email", 1));  // [ 'O1' ]
+```
+
 - **Strength — Decouples publisher speed from consumer speed; trivial replay and fan-out.**
 - **Weakness — Unbounded retention grows RAM forever** unless capped by ring-buffer/retention window.
 
@@ -5880,7 +10024,7 @@ print(t.poll("email", 1))  # [(0, 'O1')]
 
 ```text
 Build a Broker supporting create_topic, publish, subscribe(topic, group, handler),
-poll_group(topic, group) with max_retries -> DLQ, and reset_offset for replay.
+poll_group(topic, group) with max_attempts -> DLQ, and reset_offset for replay.
 Compare (1) direct push Observer list vs (2) offset-tracked log + DLQ poison-pill isolation.
 ```
 
@@ -5932,15 +10076,15 @@ console.log(JSON.stringify(seen));  // ["live-msg"]
 
 #### 2. Offset-Tracked Broker with Retries, Replay & DLQ (Optimal) **Fault-Isolated · Replayable**
 
-Each consumer group maintains its own offset cursor. Failed messages retry `max_retries` times before moving to the group's DLQ so subsequent valid messages keep flowing without stalling.
+Each consumer group maintains its own offset cursor. A failing message gets `max_attempts` tries before moving to the group's DLQ so subsequent valid messages keep flowing without stalling.
 
 ```python
 # Approach 2: Offset-tracked Pub/Sub Broker with retry budget, DLQ & offset replay
 class OffsetBroker:
-    def __init__(self, max_retries=2):
+    def __init__(self, max_attempts=2):
         self._topics = {}   # topic -> list[msg]
         self._offsets = {}  # (topic, group) -> int
-        self._max_retries = max_retries
+        self._max_attempts = max_attempts
         self.dlq = []       # list[(topic, group, offset, msg, err)]
 
     def publish(self, topic, msg):
@@ -5958,7 +10102,7 @@ class OffsetBroker:
         while pos < len(log):
             msg = log[pos]
             ok, last_err = False, ""
-            for _ in range(self._max_retries):
+            for _ in range(self._max_attempts):
                 try:
                     handler(msg)
                     ok = True
@@ -5974,7 +10118,7 @@ class OffsetBroker:
         return delivered
 
 
-broker = OffsetBroker(max_retries=2)
+broker = OffsetBroker(max_attempts=2)
 broker.publish("pay", "OK-1"); broker.publish("pay", "POISON"); broker.publish("pay", "OK-2")
 def handle(m):
     if m == "POISON":
@@ -5987,10 +10131,10 @@ print(out, "dlq=", [(x[2], x[3]) for x in broker.dlq])  # ['OK-1', 'OK-2'] dlq= 
 ```javascript
 // Approach 2: Offset-tracked Pub/Sub Broker with retries, DLQ & replay
 class OffsetBroker {
-    constructor(maxRetries = 2) {
+    constructor(maxAttempts = 2) {
         this.topics = new Map();
         this.offsets = new Map();
-        this.maxRetries = maxRetries;
+        this.maxAttempts = maxAttempts;
         this.dlq = [];
     }
     publish(topic, msg) {
@@ -6008,7 +10152,7 @@ class OffsetBroker {
         while (pos < log.length) {
             const msg = log[pos];
             let ok = false, errMsg = "";
-            for (let attempt = 0; attempt < this.maxRetries; attempt++) {
+            for (let attempt = 0; attempt < this.maxAttempts; attempt++) {
                 try { handler(msg); ok = true; break; } catch (e) { errMsg = e.message; }
             }
             if (ok) delivered.push(msg);
@@ -6028,6 +10172,148 @@ console.log(JSON.stringify(out), "dlq=", JSON.stringify(broker.dlq.map(([o, m]) 
 ```
 
 > **Interactive animation:** `q-pubsub-dlq-offsets`
+
+2. Keep Each Customer's Messages in Order with Three Workers **Partitions**
+
+```text
+Messages for one customer must be handled in order: "created", then "paid". With one queue and three
+workers, "paid" can overtake "created". Add parallel workers without losing the order per customer.
+```
+
+#### Answer: Same key, same partition, one worker per partition **Order per Key, Not Overall**
+
+Split the topic into partitions and choose one with `hash(key) % partitions`. All messages of one customer land in the same partition, and each partition belongs to exactly one worker. Order between *different* customers is lost, and nobody needs it.
+
+```python
+import zlib
+
+
+class PartitionedTopic:
+    def __init__(self, partitions):
+        self.partitions = [[] for _ in range(partitions)]
+
+    def publish(self, key, value):
+        p = zlib.crc32(key.encode()) % len(self.partitions)  # stable: hash() changes per process
+        self.partitions[p].append((key, value))
+
+
+def assign(partition_count, workers):
+    owners = {w: [] for w in workers}
+    for p in range(partition_count):
+        owners[workers[p % len(workers)]].append(p)
+    return owners
+
+
+topic = PartitionedTopic(4)
+for step in ("created", "paid"):
+    for customer in ("ana", "ben", "cy"):
+        topic.publish(customer, step)
+print([[v for k, v in p if k == "ana"] for p in topic.partitions if any(k == "ana" for k, _ in p)])  # [['created', 'paid']]
+print(assign(4, ["w1", "w2", "w3"]))  # {'w1': [0, 3], 'w2': [1], 'w3': [2]}
+print(assign(4, ["w1", "w2", "w3", "w4", "w5"])["w5"])  # []
+```
+
+```javascript
+function stableHash(key) { // FNV-1a: the same key always gives the same number
+    let h = 2166136261;
+    for (const ch of key) h = Math.imul(h ^ ch.codePointAt(0), 16777619);
+    return h >>> 0;
+}
+
+class PartitionedTopic {
+    constructor(count) { this.partitions = Array.from({ length: count }, () => []); }
+    publish(key, value) { this.partitions[stableHash(key) % this.partitions.length].push([key, value]); }
+}
+
+function assign(partitionCount, workers) {
+    const owners = Object.fromEntries(workers.map((w) => [w, []]));
+    for (let p = 0; p < partitionCount; p++) owners[workers[p % workers.length]].push(p);
+    return owners;
+}
+
+const topic = new PartitionedTopic(4);
+for (const step of ["created", "paid"]) for (const customer of ["ana", "ben", "cy"]) topic.publish(customer, step);
+const homes = topic.partitions.filter((p) => p.some(([k]) => k === "ana"));
+console.log(homes.map((p) => p.filter(([k]) => k === "ana").map(([, v]) => v)));  // [ [ 'created', 'paid' ] ]
+console.log(assign(4, ["w1", "w2", "w3"]));  // { w1: [ 0, 3 ], w2: [ 1 ], w3: [ 2 ] }
+console.log(assign(4, ["w1", "w2", "w3", "w4", "w5"]).w5);  // []
+```
+
+1. **More workers than partitions is wasted money.** The last line shows a fifth worker with nothing to do. The partition count is your limit on parallel work.
+2. **Adding partitions later moves keys,** which can break the order for a while. Start with more than you need.
+3. **One very busy customer** still fills one partition. Splitting that key means giving up its order.
+
+3. The Worker Crashed: Lost Message or Double Message? **When to Commit the Offset**
+
+```text
+A worker reads message M2, crashes in the middle, and restarts. Show what happens when the offset is
+saved BEFORE the work and when it is saved AFTER. Which one do you want for sending invoices?
+```
+
+#### Answer: Before = may lose, after = may repeat **Pick "After" and Make Work Repeatable**
+
+No order of these two steps is perfect, because the crash can come between them. Losing an invoice is worse than handling it twice, so save the offset **after** the work, and make the work safe to repeat.
+
+```python
+def consume(log, state, commit_first, crash_on=None):
+    while state["offset"] < len(log):
+        msg = log[state["offset"]]
+        if commit_first:
+            state["offset"] += 1
+            if msg == crash_on:
+                return  # crash: the offset moved on, but the work was never done
+            state["sent"].append(msg)
+        else:
+            state["sent"].append(msg)
+            if msg == crash_on:
+                return  # crash: the work was done, but the offset did not move
+            state["offset"] += 1
+
+
+log = ["M1", "M2", "M3"]
+for commit_first in (True, False):
+    state = {"offset": 0, "sent": []}
+    consume(log, state, commit_first, crash_on="M2")
+    consume(log, state, commit_first)  # restart
+    print("before" if commit_first else "after ", state["sent"])
+# before ['M1', 'M3']
+# after  ['M1', 'M2', 'M2', 'M3']
+
+
+sent = {}  # idempotent handler: the message ID is the key, so a repeat changes nothing
+for msg in ["M1", "M2", "M2", "M3"]:
+    sent.setdefault(msg, f"invoice for {msg}")
+print(len(sent))  # 3
+```
+
+```javascript
+function consume(log, state, { commitFirst, crashOn = null }) {
+    while (state.offset < log.length) {
+        const msg = log[state.offset];
+        if (commitFirst) {
+            state.offset += 1;
+            if (msg === crashOn) return; // crash: the offset moved on, but the work was never done
+            state.sent.push(msg);
+        } else {
+            state.sent.push(msg);
+            if (msg === crashOn) return; // crash: the work was done, but the offset did not move
+            state.offset += 1;
+        }
+    }
+}
+
+const log = ["M1", "M2", "M3"];
+for (const commitFirst of [true, false]) {
+    const state = { offset: 0, sent: [] };
+    consume(log, state, { commitFirst, crashOn: "M2" });
+    consume(log, state, { commitFirst }); // restart
+    console.log(commitFirst ? "before" : "after ", state.sent);
+}
+// before [ 'M1', 'M3' ]
+// after  [ 'M1', 'M2', 'M2', 'M3' ]
+```
+
+"Exactly once" in a product's marketing usually means the second choice plus a check for repeats. If both the offset and the result live in the same database, you can save them in one transaction, and then the effect really happens once.
 
 ---
 
@@ -6074,6 +10360,10 @@ Real-world commerce and platform LLD constantly revolves around **dynamic busine
 
 > **Interactive animation:** `lld-rules-spec-pipeline`
 
+#### Class Diagram of the Rule Engine
+
+> **Structure diagram:** `rule-engine` — A rule joins a condition with an action. `AndSpec` is itself a condition, so conditions can be nested as deep as you like.
+
 #### When to Use It & How to Approach Problems with It
 
 1. **Keep `PricingContext` immutable** during rule evaluation (pass current running subtotal cleanly) so rule order bugs are easy to trace and reproduce.
@@ -6113,6 +10403,22 @@ eligible = FnSpec(lambda c: c["subtotal"] >= 5000) & (
 ) & ~FnSpec(lambda c: c["clearance"])
 print(eligible.check({"subtotal": 6000, "vip": True, "first_order": False, "clearance": False}))  # True
 print(eligible.check({"subtotal": 6000, "vip": True, "first_order": False, "clearance": True}))   # False
+```
+
+```javascript
+// Composable Specification combinators: plain functions are enough in JavaScript
+const and = (...specs) => (ctx) => specs.every((s) => s(ctx));
+const or = (...specs) => (ctx) => specs.some((s) => s(ctx));
+const not = (spec) => (ctx) => !spec(ctx);
+
+const minCart = (cents) => (c) => c.subtotal >= cents;
+const isVip = (c) => c.vip;
+const isFirstOrder = (c) => c.firstOrder;
+const hasClearance = (c) => c.clearance;
+
+const eligible = and(minCart(5000), or(isVip, isFirstOrder), not(hasClearance));
+console.log(eligible({ subtotal: 6000, vip: true, firstOrder: false, clearance: false }));  // true
+console.log(eligible({ subtotal: 6000, vip: true, firstOrder: false, clearance: true }));   // false
 ```
 
 - **Strength — Infinite rule combinations from a tiny library of atomic specs, with full explainability.**
@@ -6232,6 +10538,161 @@ console.log(JSON.stringify(evaluatePromoPipeline({ subtotal: 5000, vip: true }, 
 
 > **Interactive animation:** `q-promo-rules-pipeline`
 
+2. Notification Service: Preferences, Quiet Hours, Fallback **Pipeline of Small Decisions**
+
+```text
+send(user, message): respect opted-out categories, stay silent from 22:00 to 08:00 unless the message is
+urgent, try the user's channels in order until one works, and say what happened and why.
+```
+
+#### Answer: Filter first, then try channels **Decision Is Data**
+
+Keep the *decision* (pure, easy to test) apart from the *sending* (slow, can fail). Return a reason every time. "Why didn't I get this?" is the question your support team will ask most.
+
+```python
+def is_quiet(hour, start=22, end=8):
+    return hour >= start or hour < end  # the range crosses midnight, hence "or"
+
+
+def decide(prefs, message, hour):
+    if message["category"] in prefs["muted"] and message["category"] != "security":
+        return "SKIP", "muted by user"
+    if is_quiet(hour) and not message["urgent"]:
+        return "DELAY", "quiet hours until 08:00"
+    return "SEND", ""
+
+
+def notify(prefs, message, hour, channels):
+    action, reason = decide(prefs, message, hour)
+    if action != "SEND":
+        return f"{action}: {reason}"
+    failed = []
+    for name in prefs["channels"]:
+        try:
+            channels[name](message["text"])
+            return f"SENT by {name}" + (f" after {', '.join(failed)} failed" if failed else "")
+        except ConnectionError:
+            failed.append(name)
+    return "FAILED: " + ", ".join(failed)
+
+
+def push_down(text):
+    raise ConnectionError
+
+
+channels = {"push": push_down, "sms": lambda text: None}
+prefs = {"muted": {"marketing"}, "channels": ["push", "sms"]}
+offer = {"category": "marketing", "text": "Sale!", "urgent": False}
+login = {"category": "security", "text": "New login", "urgent": True}
+parcel = {"category": "orders", "text": "Shipped", "urgent": False}
+for msg, hour in ((offer, 12), (parcel, 23), (parcel, 7), (login, 3)):
+    print(notify(prefs, msg, hour, channels))
+# SKIP: muted by user
+# DELAY: quiet hours until 08:00
+# DELAY: quiet hours until 08:00
+# SENT by sms after push failed
+```
+
+```javascript
+const isQuiet = (hour, start = 22, end = 8) => hour >= start || hour < end; // crosses midnight, hence ||
+
+function decide(prefs, message, hour) {
+    if (prefs.muted.has(message.category) && message.category !== "security") return ["SKIP", "muted by user"];
+    if (isQuiet(hour) && !message.urgent) return ["DELAY", "quiet hours until 08:00"];
+    return ["SEND", ""];
+}
+
+async function notify(prefs, message, hour, channels) {
+    const [action, reason] = decide(prefs, message, hour);
+    if (action !== "SEND") return `${action}: ${reason}`;
+    const failed = [];
+    for (const name of prefs.channels) {
+        try {
+            await channels[name](message.text);
+            return `SENT by ${name}${failed.length ? ` after ${failed.join(", ")} failed` : ""}`;
+        } catch { failed.push(name); }
+    }
+    return `FAILED: ${failed.join(", ")}`;
+}
+
+const channels = { push: async () => { throw new Error("down"); }, sms: async () => {} };
+const prefs = { muted: new Set(["marketing"]), channels: ["push", "sms"] };
+const offer = { category: "marketing", text: "Sale!", urgent: false };
+const login = { category: "security", text: "New login", urgent: true };
+const parcel = { category: "orders", text: "Shipped", urgent: false };
+(async () => {
+    for (const [msg, hour] of [[offer, 12], [parcel, 23], [parcel, 7], [login, 3]]) {
+        console.log(await notify(prefs, msg, hour, channels));
+    }
+})();
+// SKIP: muted by user
+// DELAY: quiet hours until 08:00
+// DELAY: quiet hours until 08:00
+// SENT by sms after push failed
+```
+
+Use the user's **own** time zone for quiet hours. And give every message an ID, so that a retry after a crash does not text the user twice.
+
+3. Feature Flags with a 20% Rollout **Stable Bucketing**
+
+```text
+is_enabled(flag, user): off for everyone, on for listed users, or on for a percentage of users. The same
+user must always get the same answer, and going from 20% to 50% must not switch anyone off.
+```
+
+#### Answer: Hash the user into a fixed bucket from 0 to 99 **O(1), Nothing Stored per User**
+
+A random number gives a new answer on every request. A hash of `flag + user` gives each user a fixed bucket. "20%" means buckets 0–19, so raising it to 50% only **adds** buckets.
+
+Put the flag name in the hash. Otherwise the same unlucky 20% of users would get every experiment.
+
+```python
+import hashlib
+
+
+def bucket(flag, user):
+    digest = hashlib.sha256(f"{flag}:{user}".encode()).digest()
+    return int.from_bytes(digest[:4], "big") % 100
+
+
+def is_enabled(flags, flag, user):
+    rule = flags.get(flag)
+    if rule is None or not rule["on"]:  # unknown flag: off, never an exception
+        return False
+    return user in rule.get("users", ()) or bucket(flag, user) < rule.get("percent", 0)
+
+
+flags = {"new_cart": {"on": True, "users": {"tester"}, "percent": 20}}
+users = [f"user-{i}" for i in range(10_000)]
+at20 = {u for u in users if is_enabled(flags, "new_cart", u)}
+flags["new_cart"]["percent"] = 50
+at50 = {u for u in users if is_enabled(flags, "new_cart", u)}
+print(len(at20), len(at50), at20 <= at50)  # 2040 5005 True
+print(is_enabled(flags, "new_cart", "tester"), is_enabled(flags, "missing", "tester"))  # True False
+```
+
+```javascript
+const { createHash } = require("node:crypto");
+
+const bucket = (flag, user) => createHash("sha256").update(`${flag}:${user}`).digest().readUInt32BE(0) % 100;
+
+function isEnabled(flags, flag, user) {
+    const rule = flags[flag];
+    if (!rule?.on) return false; // unknown flag: off, never an exception
+    return (rule.users ?? []).includes(user) || bucket(flag, user) < (rule.percent ?? 0);
+}
+
+const flags = { new_cart: { on: true, users: ["tester"], percent: 20 } };
+const users = Array.from({ length: 10_000 }, (_, i) => `user-${i}`);
+const at20 = users.filter((u) => isEnabled(flags, "new_cart", u));
+flags.new_cart.percent = 50;
+const at50 = new Set(users.filter((u) => isEnabled(flags, "new_cart", u)));
+console.log(at20.length, at50.size, at20.every((u) => at50.has(u)));  // 2040 5005 true
+console.log(isEnabled(flags, "new_cart", "tester"), isEnabled(flags, "missing", "tester"));  // true false
+```
+
+Both languages give the same numbers, so a Python service and a Node service agree about every user. Delete a flag once it reaches 100%. Old flags are the quickest way to code that nobody dares to touch.
+
 <a id="unit-6"></a>
 
 ## Unit 6 — Contention-Heavy Booking, Inventory & Dispatch Systems
@@ -6285,6 +10746,10 @@ An **Elevator Control System** is a classic two-layer LLD problem: a **Building 
 > FCFS behaves like one taxi ping-ponging across town for every passenger. LOOK behaves like a smart shuttle that picks up everyone heading North along the avenue, then turns around at the last North rider's stop to serve everyone heading South.
 
 > **Interactive animation:** `lld-elevator-look`
+
+#### Class Diagram of the Lift System
+
+> **Structure diagram:** `elevator` — The dispatcher picks a car, and the car plans its own stops. The two change for different reasons, so they are separate.
 
 #### When to Use It & How to Approach Problems with It
 
@@ -6340,6 +10805,36 @@ for f in (7, 2, 5, 9, 1):
 print(car.run_all())  # [5, 7, 9, 2, 1]
 ```
 
+```javascript
+// LOOK sweep on one car: finish the current direction, then turn around
+class LookElevatorCar {
+    #stops = new Set(); // a Set ignores repeated button presses
+    constructor(floor = 1) { this.floor = floor; this.direction = "UP"; }
+    addStop(target) { if (target !== this.floor) this.#stops.add(target); }
+
+    nextStop() {
+        const above = [...this.#stops].filter((f) => f > this.floor);
+        const below = [...this.#stops].filter((f) => f < this.floor);
+        if (this.direction === "UP" && !above.length) this.direction = "DOWN";
+        else if (this.direction === "DOWN" && !below.length) this.direction = "UP";
+        const next = this.direction === "UP" ? Math.min(...above) : Math.max(...below);
+        this.#stops.delete(next);
+        this.floor = next;
+        return next;
+    }
+    runAll() {
+        const visited = [];
+        while (this.#stops.size) visited.push(this.nextStop());
+        return visited;
+    }
+}
+
+const car = new LookElevatorCar(4);
+for (const f of [7, 2, 5, 9, 1]) car.addStop(f);
+console.log(car.runAll());  // [ 5, 7, 9, 2, 1 ]
+// O(F) per stop here, which is fine for one building. Two heaps make it O(log F).
+```
+
 - **Strength — Dramatically cuts total floor travel vs FCFS and prevents starvation on both ends.**
 - **Weakness — Extreme traffic on one direction can delay opposite-direction waiting calls** unless bounded by max-wait aging in the dispatcher.
 
@@ -6348,8 +10843,9 @@ print(car.run_all())  # [5, 7, 9, 2, 1]
 1. Multi-Elevator Dispatch: FCFS Ping-Pong vs Direction-Aware LOOK Dispatcher **Travel Distance + Dispatch Strategy**
 
 ```text
-Given 2 elevators (E1 at floor 2 moving UP toward 8; E2 at floor 9 IDLE) and hall calls,
-compare (1) naive nearest-floor ignoring direction vs (2) direction-aware cost scoring
+A passenger at floor 5 wants to go DOWN. E1 is at floor 6 moving UP to 10; E2 is IDLE at
+floor 8; E3 is at floor 5 but in MAINTENANCE.
+Compare (1) naive nearest-floor ignoring direction vs (2) direction-aware cost scoring
 dispatcher.
 ```
 
@@ -6400,7 +10896,8 @@ def estimated_cost(car, call_floor, call_dir):
     if d == call_dir:
         if (d == "UP" and cur <= call_floor) or (d == "DOWN" and cur >= call_floor):
             return abs(cur - call_floor)  # On the way!
-    # Must finish current sweep to `end` before turning around to reach call_floor
+    # Must finish the current sweep to `end` before turning around to reach call_floor.
+    # (A same-direction call the car has already passed really needs two turnarounds; add that leg for accuracy.)
     return abs(end - cur) + abs(end - call_floor)
 
 
@@ -6445,6 +10942,182 @@ console.log(best.id, estimatedCost(cars[0], 5, "DOWN"), estimatedCost(cars[1], 5
 
 > **Interactive animation:** `q-elevator-dispatch-cost`
 
+2. Simulate One Lift with Doors, Step by Step **Tick-Based State Machine**
+
+```text
+Model one car that moves one floor per tick. It must stop with doors open for one tick at each requested
+floor, never move with open doors, and refuse to leave while overloaded.
+```
+
+#### Answer: One `tick()` that does exactly one thing **State: IDLE · MOVING · DOORS_OPEN**
+
+A tick-based model is easy to test, because no real time passes. Check in this order: doors open? then close them (or wait if overloaded). Stop wanted here? then open. Otherwise move one floor towards the next stop. A single `state` field makes "moving with doors open" impossible to write down.
+
+```python
+class Lift:
+    MAX_KG = 600
+
+    def __init__(self, floor=0):
+        self.floor, self.state, self.load_kg = floor, "IDLE", 0
+        self._stops, self._direction = set(), 1
+
+    def request(self, floor):
+        self._stops.add(floor)
+
+    def tick(self):
+        if self.state == "DOORS_OPEN" and self.load_kg > self.MAX_KG:
+            return "OVERLOAD"  # doors stay open until someone steps out
+        if self.floor in self._stops:
+            self._stops.remove(self.floor)
+            self.state = "DOORS_OPEN"
+        elif not self._stops:
+            self.state = "IDLE"
+        else:
+            if not any((s - self.floor) * self._direction > 0 for s in self._stops):
+                self._direction *= -1  # nothing ahead: turn around (LOOK)
+            self.floor += self._direction
+            self.state = "MOVING"
+        return f"{self.state}@{self.floor}"
+
+
+lift = Lift()
+lift.request(2)
+print([lift.tick() for _ in range(3)])  # ['MOVING@1', 'MOVING@2', 'DOORS_OPEN@2']
+lift.load_kg = 700
+lift.request(1)
+print(lift.tick(), lift.floor)          # OVERLOAD 2
+lift.load_kg = 500
+print([lift.tick() for _ in range(3)])  # ['MOVING@1', 'DOORS_OPEN@1', 'IDLE@1']
+```
+
+```javascript
+class Lift {
+    static MAX_KG = 600;
+    #stops = new Set();
+    #direction = 1;
+    loadKg = 0;
+    state = "IDLE";
+    constructor(floor = 0) { this.floor = floor; }
+    request(floor) { this.#stops.add(floor); }
+
+    tick() {
+        if (this.state === "DOORS_OPEN" && this.loadKg > Lift.MAX_KG) return "OVERLOAD"; // doors stay open
+        if (this.#stops.delete(this.floor)) {
+            this.state = "DOORS_OPEN";
+        } else if (this.#stops.size === 0) {
+            this.state = "IDLE";
+        } else {
+            const ahead = [...this.#stops].some((s) => (s - this.floor) * this.#direction > 0);
+            if (!ahead) this.#direction *= -1; // nothing ahead: turn around (LOOK)
+            this.floor += this.#direction;
+            this.state = "MOVING";
+        }
+        return `${this.state}@${this.floor}`;
+    }
+}
+
+const lift = new Lift();
+const ticks = (n) => Array.from({ length: n }, () => lift.tick());
+lift.request(2);
+console.log(ticks(3));  // [ 'MOVING@1', 'MOVING@2', 'DOORS_OPEN@2' ]
+lift.loadKg = 700;
+lift.request(1);
+console.log(lift.tick(), lift.floor);  // OVERLOAD 2
+lift.loadKg = 500;
+console.log(ticks(3));  // [ 'MOVING@1', 'DOORS_OPEN@1', 'IDLE@1' ]
+```
+
+3. FCFS, Nearest-First or LOOK? Measure It **Total Travel vs Longest Wait**
+
+```text
+A car at floor 5 has requests 6, 1, 7, 2, 8 (in that order). Compare three orders of service by total
+floors travelled, and by how far the car travels before the request for floor 1 is served.
+```
+
+#### Answer: LOOK is close to the best on both numbers **Compare with Numbers, Not Opinions**
+
+1. **First come, first served** is fair by arrival, but it zigzags.
+2. **Nearest first** travels little, but while people keep pressing buttons near the car, someone far away may never be served.
+3. **LOOK** finishes one direction, then turns around. Nobody waits longer than about two sweeps.
+
+```python
+def fcfs(start, stops):
+    return list(stops)
+
+
+def nearest_first(start, stops):
+    order, at, left = [], start, list(stops)
+    while left:
+        at = min(left, key=lambda f: (abs(f - at), f))
+        left.remove(at)
+        order.append(at)
+    return order
+
+
+def look_up_first(start, stops):
+    return sorted(f for f in stops if f >= start) + sorted((f for f in stops if f < start), reverse=True)
+
+
+def measure(start, order, target):
+    total, at, until_target = 0, start, None
+    for f in order:
+        total, at = total + abs(f - at), f
+        if f == target:
+            until_target = total
+    return total, until_target
+
+
+for policy in (fcfs, nearest_first, look_up_first):
+    order = policy(5, [6, 1, 7, 2, 8])
+    print(policy.__name__, order, measure(5, order, target=1))
+# fcfs [6, 1, 7, 2, 8] (23, 6)
+# nearest_first [6, 7, 8, 2, 1] (10, 10)
+# look_up_first [6, 7, 8, 2, 1] (10, 10)
+print(nearest_first(5, [1, 6, 5, 6, 5, 6])[-1])  # 1
+```
+
+```javascript
+const fcfs = (start, stops) => [...stops];
+
+function nearestFirst(start, stops) {
+    const order = [], left = [...stops];
+    for (let at = start; left.length; ) {
+        left.sort((a, b) => Math.abs(a - at) - Math.abs(b - at) || a - b);
+        at = left.shift();
+        order.push(at);
+    }
+    return order;
+}
+
+const lookUpFirst = (start, stops) => [
+    ...stops.filter((f) => f >= start).sort((a, b) => a - b),
+    ...stops.filter((f) => f < start).sort((a, b) => b - a),
+];
+
+function measure(start, order, target) {
+    let total = 0, at = start, untilTarget = null;
+    for (const f of order) {
+        total += Math.abs(f - at);
+        at = f;
+        if (f === target) untilTarget = total;
+    }
+    return [total, untilTarget];
+}
+
+for (const policy of [fcfs, nearestFirst, lookUpFirst]) {
+    const order = policy(5, [6, 1, 7, 2, 8]);
+    console.log(policy.name, order.join(","), measure(5, order, 1));
+}
+// fcfs 6,1,7,2,8 [ 23, 6 ]
+// nearestFirst 6,7,8,2,1 [ 10, 10 ]
+// lookUpFirst 6,7,8,2,1 [ 10, 10 ]
+console.log(nearestFirst(5, [1, 6, 5, 6, 5, 6]).at(-1));  // 1
+```
+
+> **Interactive animation:** `q-elevator-policies`
+
+On this small example nearest-first and LOOK agree. The last line shows the difference: floor 1 was pressed first, but with constant traffic around floors 5 and 6 nearest-first serves it last. If that traffic never stops, "last" becomes "never".
+
 ---
 
 <a id="28-movie-ticket-booking"></a>
@@ -6453,7 +11126,7 @@ console.log(best.id, estimatedCost(cars[0], 5, "DOWN"), estimatedCost(cars[1], 5
 
 ### Theory
 
-- **Archetype** `Temporary Lease + Two-Phase Commit` <!-- great -->
+- **Archetype** `Temporary Lease + Hold-Then-Confirm` <!-- great -->
 - **Core Invariant** `Zero Double-Booking Across ShowSeats` <!-- great -->
 - **Key Mechanism** `Monotonic TTL Seat Lock` <!-- great -->
 - **Critical Trap** `Stale Payment After Hold Expired` <!-- bad -->
@@ -6463,7 +11136,7 @@ A **Movie Ticket Booking System** (BookMyShow / Fandango) is the gold-standard L
 1. **Separate static catalog from per-show seat inventory:**
    - `Theater *── Screen *── Seat` (physical layout: row/col/tier — immutable per screen).
    - `Show(show_id, movie, screen, start_ts)` creates independent `ShowSeat(show_id, seat_id)` records for *that* specific screening. Never mutate `Seat` directly, or booking the 7 PM show blocks the 10 PM show!
-2. **Two-phase booking flow with TTL Seat Holds:**
+2. **Two-step booking flow with TTL Seat Holds** (this is hold-then-confirm, not the distributed "two-phase commit" protocol)**:**
    - **Phase 1 — `hold_seats(show_id, seat_ids, user_id, ttl_sec)`:** Atomically checks that every requested seat is neither `BOOKED` nor actively `HELD` (`now < lock.expires_at`), then creates a `SeatHold(hold_id, user_id, seat_ids, expires_at)`. All-or-nothing (if 1 of 3 seats is taken, release all and fail cleanly!).
    - **Phase 2 — `confirm_booking(hold_id, user_id, payment_id)`:** Inside the lock, **re-verify `now < hold.expires_at`** and `hold.user_id == user_id` *before* marking seats `BOOKED`.
 3. **Handling the classic race: payment succeeds 1 second *after* hold expired!**
@@ -6489,10 +11162,14 @@ A **Movie Ticket Booking System** (BookMyShow / Fandango) is the gold-standard L
 
 > **Interactive animation:** `lld-movie-seat-ttl`
 
+#### Class Diagram of the Booking System
+
+> **Structure diagram:** `movie-booking` — A Seat belongs to the hall and never changes. A ShowSeat belongs to one screening and carries the status.
+
 #### When to Use It & How to Approach Problems with It
 
 1. **Always check expiry lazily (`now >= lock.expires_at`) inside every `hold` and `confirm` check** — never rely solely on a background cleanup thread (a 1-second sweep lag would let expired holds block real buyers or confirm stale holds!).
-2. **Make `confirm_booking` idempotent by `hold_id`** so retried payment webhooks return the confirmed `Booking` cleanly.
+2. **Make `confirm_booking` idempotent by `hold_id`** so a retried payment webhook returns the confirmed `Booking`. If the retry carries a *different* payment ID, the buyer paid twice, so refund the second payment.
 
 ```python
 # Lazy-expiry SeatHold verification preventing stale confirmation
@@ -6507,6 +11184,17 @@ class SeatLock:
 
 lock = SeatLock("Alice", expires_at=300)
 print(lock.is_active(299), lock.is_active(300))  # True False
+```
+
+```javascript
+// Lazy-expiry SeatHold verification preventing stale confirmation
+class SeatLock {
+    constructor(userId, expiresAt) { this.userId = userId; this.expiresAt = expiresAt; }
+    isActive(now) { return now < this.expiresAt; }
+}
+
+const lock = new SeatLock("Alice", 300);
+console.log(lock.isActive(299), lock.isActive(300));  // true false
 ```
 
 - **Strength — Zero double-booking even when buyers abandon carts or payments lag past TTL.**
@@ -6561,14 +11249,18 @@ Checks availability with lazy TTL evaluation, holds all seats atomically, re-val
 
 ```python
 # Approach 2: Atomic multi-seat TTL holds + confirm expiry guard + compensating refund
+import threading
+
+
 class ShowBookingEngine:
     def __init__(self, seat_ids, clock, refund_fn):
+        self._lock = threading.Lock()
         self._seats = set(seat_ids)
         self._clock = clock
         self._refund = refund_fn
         self._booked = {}     # seat_id -> booking_id
         self._seat_hold = {}  # seat_id -> hold_id
-        self._holds = {}      # hold_id -> {user, seats, exp, confirmed}
+        self._holds = {}      # hold_id -> {user, seats, exp, paid_by}
         self._seq = 0
 
     def _is_seat_taken(self, seat_id, now):
@@ -6584,44 +11276,51 @@ class ShowBookingEngine:
         return True
 
     def hold_seats(self, user, seat_ids, ttl_sec):
-        now = self._clock()
         ordered = sorted(set(seat_ids))
-        if any(s not in self._seats or self._is_seat_taken(s, now) for s in ordered):
-            return None  # All-or-nothing rejection
-        self._seq += 1
-        hid = f"H-{self._seq}"
-        self._holds[hid] = {"user": user, "seats": ordered, "exp": now + ttl_sec, "confirmed": False}
-        for s in ordered:
-            self._seat_hold[s] = hid
-        return hid
+        with self._lock:
+            now = self._clock()
+            if not ordered or any(s not in self._seats or self._is_seat_taken(s, now) for s in ordered):
+                return None  # All-or-nothing rejection
+            self._seq += 1
+            hid = f"H-{self._seq}"
+            self._holds[hid] = {"user": user, "seats": ordered, "exp": now + ttl_sec, "paid_by": None}
+            for s in ordered:
+                self._seat_hold[s] = hid
+            return hid
 
     def confirm(self, hold_id, user, payment_tx):
-        now = self._clock()
+        with self._lock:
+            result, refund_reason = self._decide(hold_id, user, payment_tx)
+        if refund_reason:  # Call the payment gateway only after releasing the lock
+            self._refund(payment_tx, refund_reason)
+        return result
+
+    def _decide(self, hold_id, user, payment_tx):
         h = self._holds.get(hold_id)
         if not h or h["user"] != user:
-            self._refund(payment_tx, "INVALID_HOLD")
-            return (False, "INVALID_HOLD")
-        if h["confirmed"]:
-            return (True, f"B-{hold_id}")  # Idempotent replay
-        if now >= h["exp"] or any(self._seat_hold.get(s) != hold_id or s in self._booked for s in h["seats"]):
-            self._refund(payment_tx, "HOLD_EXPIRED")
-            return (False, "HOLD_EXPIRED_REFUNDED")
-        h["confirmed"] = True
+            return (False, "INVALID_HOLD"), "INVALID_HOLD"
+        if h["paid_by"]:  # Same payment again = safe replay; a second payment = refund it
+            return (True, f"B-{hold_id}"), None if h["paid_by"] == payment_tx else "DUPLICATE_PAYMENT"
+        if self._clock() >= h["exp"]:
+            return (False, "HOLD_EXPIRED_REFUNDED"), "HOLD_EXPIRED"
+        h["paid_by"] = payment_tx
         for s in h["seats"]:
             self._booked[s] = f"B-{hold_id}"
             self._seat_hold.pop(s, None)
-        return (True, f"B-{hold_id}")
+        return (True, f"B-{hold_id}"), None
 
 
 now = [0]
 refunds = []
 eng = ShowBookingEngine(["A1", "A2"], clock=lambda: now[0], refund_fn=lambda tx, r: refunds.append((tx, r)))
 h_alice = eng.hold_seats("Alice", ["A1", "A2"], ttl_sec=60)
+now[0] = 30
 print("bob_at_30:", eng.hold_seats("Bob", ["A1"], ttl_sec=60))  # bob_at_30: None
 now[0] = 65  # Alice's hold expired!
 h_bob = eng.hold_seats("Bob", ["A1"], ttl_sec=60)
 print("alice_late:", eng.confirm(h_alice, "Alice", "PAY-1"), "refunds:", refunds)  # alice_late: (False, 'HOLD_EXPIRED_REFUNDED') refunds: [('PAY-1', 'HOLD_EXPIRED')]
 print("bob_ok:", eng.confirm(h_bob, "Bob", "PAY-2"))  # bob_ok: (True, 'B-H-2')
+print("bob_paid_twice:", eng.confirm(h_bob, "Bob", "PAY-3"), refunds[-1])  # bob_paid_twice: (True, 'B-H-2') ('PAY-3', 'DUPLICATE_PAYMENT')
 # Trade-off: Guarantees zero double-bookings and safe automatic refunds on late payments.
 ```
 
@@ -6650,9 +11349,9 @@ class ShowBookingEngine {
     holdSeats(user, seatIds, ttlSec) {
         const now = this.clock();
         const ordered = [...new Set(seatIds)].sort();
-        if (ordered.some((s) => !this.seats.has(s) || this.isTaken(s, now))) return null;
+        if (!ordered.length || ordered.some((s) => !this.seats.has(s) || this.isTaken(s, now))) return null;
         const hid = `H-${++this.seq}`;
-        this.holds.set(hid, { user, seats: ordered, exp: now + ttlSec, confirmed: false });
+        this.holds.set(hid, { user, seats: ordered, exp: now + ttlSec, paidBy: null });
         for (const s of ordered) this.seatHold.set(s, hid);
         return hid;
     }
@@ -6661,12 +11360,15 @@ class ShowBookingEngine {
         const now = this.clock();
         const h = this.holds.get(holdId);
         if (!h || h.user !== user) { this.refundFn(paymentTx, "INVALID_HOLD"); return [false, "INVALID_HOLD"]; }
-        if (h.confirmed) return [true, `B-${holdId}`];
-        if (now >= h.exp || h.seats.some((s) => this.seatHold.get(s) !== holdId || this.booked.has(s))) {
+        if (h.paidBy) { // Same payment again = safe replay; a second payment = refund it
+            if (h.paidBy !== paymentTx) this.refundFn(paymentTx, "DUPLICATE_PAYMENT");
+            return [true, `B-${holdId}`];
+        }
+        if (now >= h.exp) {
             this.refundFn(paymentTx, "HOLD_EXPIRED");
             return [false, "HOLD_EXPIRED_REFUNDED"];
         }
-        h.confirmed = true;
+        h.paidBy = paymentTx;
         for (const s of h.seats) { this.booked.set(s, `B-${holdId}`); this.seatHold.delete(s); }
         return [true, `B-${holdId}`];
     }
@@ -6676,15 +11378,137 @@ let now = 0;
 const refunds = [];
 const eng = new ShowBookingEngine(["A1", "A2"], () => now, (tx, r) => refunds.push([tx, r]));
 const hAlice = eng.holdSeats("Alice", ["A1", "A2"], 60);
+now = 30;
 console.log("bob_at_30:", eng.holdSeats("Bob", ["A1"], 60));  // bob_at_30: null
 now = 65;
 const hBob = eng.holdSeats("Bob", ["A1"], 60);
 console.log("alice_late:", JSON.stringify(eng.confirm(hAlice, "Alice", "PAY-1")), "refunds:", JSON.stringify(refunds));  // alice_late: [false,"HOLD_EXPIRED_REFUNDED"] refunds: [["PAY-1","HOLD_EXPIRED"]]
 console.log("bob_ok:", JSON.stringify(eng.confirm(hBob, "Bob", "PAY-2")));  // bob_ok: [true,"B-H-2"]
+console.log("bob_paid_twice:", JSON.stringify(eng.confirm(hBob, "Bob", "PAY-3")), JSON.stringify(refunds.at(-1)));  // bob_paid_twice: [true,"B-H-2"] ["PAY-3","DUPLICATE_PAYMENT"]
 // Trade-off: All-or-nothing holds, lazy TTL eviction, and compensating refunds on late payment.
 ```
 
 > **Interactive animation:** `q-movie-booking-ttl-race`
+
+2. Which SQL Statement Really Prevents Double Booking? **Move the Rule into the Database**
+
+```text
+The in-memory lock stops working once you run two servers. Two servers send these statements for the
+same seat. Find the version that is safe, and explain why the first is not.
+```
+
+#### 1. SELECT, Then UPDATE (Broken) **The Gap Is Still There**
+
+Both servers run the `SELECT`, both see `FREE`, and both run the `UPDATE`. The second one silently takes the seat. This is the same check-then-act race as in Topic 5, only now it runs across a network.
+
+```sql
+-- Server 1 and server 2 both run:
+SELECT status FROM show_seat WHERE show_id = 7 AND seat = 'A1';   -- both see FREE
+UPDATE show_seat SET status = 'HELD', held_by = 'ben' WHERE show_id = 7 AND seat = 'A1';
+```
+
+#### 2. One Conditional UPDATE (Safe) **Check + Change in One Statement**
+
+The condition moves into the `WHERE`. The database locks the row while it updates it, so the second statement runs against the new state and changes 0 rows. Your code only has to look at the row count. An expired hold counts as free.
+
+```python
+import sqlite3
+
+db = sqlite3.connect(":memory:")
+db.execute("""CREATE TABLE show_seat (show_id INT, seat TEXT, held_by TEXT, held_until INT, booking INT,
+              PRIMARY KEY (show_id, seat))""")
+db.execute("INSERT INTO show_seat VALUES (7, 'A1', NULL, 0, NULL)")
+
+
+def hold(user, seat, now, ttl=300):
+    cur = db.execute(
+        "UPDATE show_seat SET held_by = ?, held_until = ? "
+        "WHERE show_id = 7 AND seat = ? AND booking IS NULL AND held_until <= ?",
+        (user, now + ttl, seat, now))
+    return cur.rowcount == 1
+
+
+print(hold("ana", "A1", now=0), hold("ben", "A1", now=10), hold("ben", "A1", now=300))  # True False True
+```
+
+```javascript
+// The same rule against a stand-in for the database: one synchronous step = one SQL statement
+const row = { showId: 7, seat: "A1", heldBy: null, heldUntil: 0, booking: null };
+
+function updateHold(user, now, ttl = 300) { // returns the number of changed rows, like a real driver
+    if (row.booking !== null || row.heldUntil > now) return 0;
+    Object.assign(row, { heldBy: user, heldUntil: now + ttl });
+    return 1;
+}
+
+const hold = (user, now) => updateHold(user, now) === 1;
+console.log(hold("ana", 0), hold("ben", 10), hold("ben", 300));  // true false true
+```
+
+1. **Several seats:** update them all in one transaction, always in seat order. If fewer rows changed than you asked for, roll back.
+2. **Safety net:** add `UNIQUE (show_id, seat)` to the `booking_seat` table. Even a bug cannot sell a seat twice then.
+3. **`SELECT … FOR UPDATE`** also works, but it holds the lock until the transaction ends. Never keep such a transaction open while the user pays.
+
+3. Find the Best Seats Together **Sliding Window over a Row**
+
+```text
+A group wants k seats next to each other. Among all free runs, choose the one closest to the middle of
+the hall. Prefer rows further back when two choices are equally central.
+```
+
+#### Answer: Score every window of k free seats **O(Rows × Seats)**
+
+Slide a window of `k` seats along each row. Skip windows with a taken seat. Score the rest by the distance from the window's centre to the row's centre. The scoring is one small function, so "best" can mean something else in another cinema.
+
+```python
+def best_together(rows, k):
+    """rows: strings, front row first. '.' = free, 'x' = taken."""
+    best = None
+    for r, row in enumerate(rows):
+        centre = (len(row) - 1) / 2
+        for start in range(len(row) - k + 1):
+            if "x" in row[start : start + k]:
+                continue
+            off_centre = abs(start + (k - 1) / 2 - centre)
+            score = (off_centre, -r)  # central first, then further back
+            if best is None or score < best[0]:
+                best = (score, r, start)
+    return None if best is None else [f"{chr(65 + best[1])}{best[2] + i + 1}" for i in range(k)]
+
+
+hall = ["........",
+        "...xx...",
+        "x......."]
+print(best_together(hall, 2))  # ['C4', 'C5']
+print(best_together(hall, 3))  # ['C3', 'C4', 'C5']
+print(best_together(["x.x."], 2))  # None
+```
+
+```javascript
+function bestTogether(rows, k) { // rows: strings, front row first. "." = free, "x" = taken
+    let best = null;
+    rows.forEach((row, r) => {
+        const centre = (row.length - 1) / 2;
+        for (let start = 0; start + k <= row.length; start++) {
+            if (row.slice(start, start + k).includes("x")) continue;
+            const offCentre = Math.abs(start + (k - 1) / 2 - centre);
+            if (!best || offCentre < best.offCentre || (offCentre === best.offCentre && r > best.r)) {
+                best = { offCentre, r, start }; // central first, then further back
+            }
+        }
+    });
+    return best && Array.from({ length: k }, (_, i) => `${String.fromCharCode(65 + best.r)}${best.start + i + 1}`);
+}
+
+const hall = ["........",
+              "...xx...",
+              "x......."];
+console.log(bestTogether(hall, 2));  // [ 'C4', 'C5' ]
+console.log(bestTogether(hall, 3));  // [ 'C3', 'C4', 'C5' ]
+console.log(bestTogether(["x.x."], 2));  // null
+```
+
+This only *suggests* seats. Another buyer can take them a moment later, so the group still needs the atomic hold. If the hold fails, search again.
 
 ---
 
@@ -6726,10 +11550,14 @@ Unlike a movie seat (booked for one discrete showtime), **Hotels, Car Rentals, a
 
 > **Interactive animation:** `lld-interval-booking`
 
+#### Class Diagram of the Reservation System
+
+> **Structure diagram:** `reservation` — The schedule protects the "no overlap" rule. Prices and refunds are separate policies.
+
 #### When to Use It & How to Approach Problems with It
 
 1. **Validate `start < end` inside the `DateRange` Value Object constructor** (Parse, Don't Validate) so negative or zero-length bookings are impossible anywhere in the system.
-2. **Prefer Category-Pool booking for hotels/rental fleets** so two short bookings `[1,3)` on Room 1 and `[3,5)` on Room 2 don't falsely block a `[1,5)` request when swapping rooms would fit both!
+2. **Prefer Category-Pool booking for hotels/rental fleets** so you never strand a room. With two rooms, putting `[1,3)` in Room 1 and `[3,5)` in Room 2 blocks a later `[1,5)` guest, although both short stays would fit in Room 1.
 
 ```python
 # Immutable DateRange Value Object with half-open [start, end) overlap check
@@ -6758,6 +11586,23 @@ c = DateRange(3, 5)
 print(a.overlaps(b), a.overlaps(c), a.nights())  # False True 3
 ```
 
+```javascript
+// Immutable DateRange Value Object with half-open [start, end) overlap check
+class DateRange {
+    constructor(start, end) {
+        if (start >= end) throw new Error(`Invalid half-open range: [${start}, ${end})`);
+        this.start = start;
+        this.end = end;
+        Object.freeze(this);
+    }
+    overlaps(other) { return this.start < other.end && other.start < this.end; }
+    nights() { return this.end - this.start; }
+}
+
+const a = new DateRange(1, 4), b = new DateRange(4, 6), c = new DateRange(3, 5);
+console.log(a.overlaps(b), a.overlaps(c), a.nights());  // false true 3
+```
+
 - **Strength — Half-open intervals eliminate checkout/checkin boundary bugs completely.**
 - **Weakness — Pool booking defers physical room assignment until check-in** (if a guest specifically requests "Room 305 Ocean View," treat that as unit-specific).
 
@@ -6766,7 +11611,7 @@ print(a.overlaps(b), a.overlaps(c), a.nights())  # False True 3
 1. Interval Conflict Detection: Linear Scan vs Sorted Binary-Search Schedule **T(log N) vs T(N)**
 
 ```text
-Design a RoomSchedule supporting book(start, end, guest) and cancel(start, end) using
+Design a RoomSchedule supporting book(start, end) -> booking_id and cancel(booking_id) using
 half-open [start, end) intervals.
 Compare (1) unsorted linear scan over all bookings vs (2) sorted interval list with
 binary search (`bisect`) checking only the immediate left and right neighbors.
@@ -6904,6 +11749,134 @@ console.log(r1, r2, r3, r4);  // R-1 R-2 null R-3
 
 > **Interactive animation:** `q-interval-bisect-booking`
 
+2. How Many Meeting Rooms Do We Need, and Who Goes Where? **Min-Heap of End Times**
+
+```text
+Given meetings as [start, end), find the smallest number of rooms and give each meeting a room.
+A meeting that ends at 10 and one that starts at 10 can share a room.
+```
+
+#### Answer: Always reuse the room that frees up first **T(N log N), S(N)**
+
+Go through the meetings by start time. Keep the busy rooms in a min-heap ordered by end time. If the room at the top is free by the time the meeting starts, reuse it. If even that one is still busy, all of them are, so open a new room.
+
+```python
+import heapq
+
+
+def assign_rooms(meetings):
+    busy, plan, rooms = [], {}, 0  # busy: (end, room)
+    for start, end, name in sorted(meetings):
+        if busy and busy[0][0] <= start:  # <= because [9,10) and [10,11) do not overlap
+            _, room = heapq.heappop(busy)
+        else:
+            rooms += 1
+            room = rooms
+        plan[name] = room
+        heapq.heappush(busy, (end, room))
+    return rooms, plan
+
+
+print(assign_rooms([(9, 10, "standup"), (9, 12, "design"), (10, 11, "1:1"), (11, 13, "review")]))
+# (2, {'standup': 1, 'design': 2, '1:1': 1, 'review': 1})
+```
+
+```javascript
+function assignRooms(meetings) {
+    const busy = [], plan = {}; // busy: [end, room], kept sorted by end (use a heap for large inputs)
+    let rooms = 0;
+    for (const [start, end, name] of [...meetings].sort((a, b) => a[0] - b[0] || a[1] - b[1])) {
+        const room = busy.length && busy[0][0] <= start ? busy.shift()[1] : ++rooms;
+        plan[name] = room;
+        busy.push([end, room]);
+        busy.sort((a, b) => a[0] - b[0]);
+    }
+    return { rooms, plan };
+}
+
+const { rooms, plan } = assignRooms([[9, 10, "standup"], [9, 12, "design"], [10, 11, "1:1"], [11, 13, "review"]]);
+console.log(rooms, JSON.stringify(plan));  // 2 {"standup":1,"design":2,"1:1":1,"review":1}
+```
+
+> **Interactive animation:** `q-meeting-rooms`
+
+**Follow-up: "find a time when all five people are free for 30 minutes."** Merge everyone's busy intervals into one sorted list, then look for the first gap that is long enough.
+
+3. Hotel Rooms by Type: Count Nights, Not Rooms **Pool Inventory**
+
+```text
+A hotel has 2 deluxe rooms. Guests book a type, not a room number. Accept a booking only if a room is left
+on every night of the stay, and support cancelling.
+```
+
+#### Answer: One counter per night **O(Nights) per Booking**
+
+Keep a counter per `(type, night)`. A stay `[3, 6)` uses nights 3, 4 and 5. Check **all** the nights first, then add one to each. A physical room is chosen at check-in, so the hotel can shuffle rooms freely until then.
+
+```python
+class RoomPool:
+    def __init__(self, capacity):
+        self._capacity = capacity  # type -> number of rooms
+        self._booked = {}          # (type, night) -> count
+
+    def _left(self, kind, night):
+        return self._capacity[kind] - self._booked.get((kind, night), 0)
+
+    def book(self, kind, check_in, check_out):
+        if check_in >= check_out:
+            raise ValueError("stay must be at least one night")
+        full = [n for n in range(check_in, check_out) if self._left(kind, n) == 0]
+        if full:
+            return f"FULL on night {full[0]}"
+        self._change(kind, check_in, check_out, +1)
+        return "BOOKED"
+
+    def cancel(self, kind, check_in, check_out):
+        self._change(kind, check_in, check_out, -1)
+
+    def _change(self, kind, check_in, check_out, by):
+        for n in range(check_in, check_out):
+            self._booked[(kind, n)] = self._booked.get((kind, n), 0) + by
+
+
+pool = RoomPool({"deluxe": 2})
+print(pool.book("deluxe", 1, 3), pool.book("deluxe", 3, 5), pool.book("deluxe", 1, 5))  # BOOKED BOOKED BOOKED
+print(pool.book("deluxe", 4, 6), pool.book("deluxe", 5, 6))  # FULL on night 4 BOOKED
+pool.cancel("deluxe", 3, 5)
+print(pool.book("deluxe", 4, 5))  # BOOKED
+```
+
+```javascript
+class RoomPool {
+    #booked = new Map(); // "type:night" -> count
+    constructor(capacity) { this.capacity = capacity; } // type -> number of rooms
+
+    #left(kind, night) { return this.capacity[kind] - (this.#booked.get(`${kind}:${night}`) ?? 0); }
+    #change(kind, checkIn, checkOut, by) {
+        for (let n = checkIn; n < checkOut; n++) {
+            this.#booked.set(`${kind}:${n}`, (this.#booked.get(`${kind}:${n}`) ?? 0) + by);
+        }
+    }
+    book(kind, checkIn, checkOut) {
+        if (checkIn >= checkOut) throw new Error("stay must be at least one night");
+        for (let n = checkIn; n < checkOut; n++) {
+            if (this.#left(kind, n) === 0) return `FULL on night ${n}`;
+        }
+        this.#change(kind, checkIn, checkOut, +1);
+        return "BOOKED";
+    }
+    cancel(kind, checkIn, checkOut) { this.#change(kind, checkIn, checkOut, -1); }
+}
+
+const pool = new RoomPool({ deluxe: 2 });
+console.log(pool.book("deluxe", 1, 3), pool.book("deluxe", 3, 5), pool.book("deluxe", 1, 5));  // BOOKED BOOKED BOOKED
+console.log(pool.book("deluxe", 4, 6), pool.book("deluxe", 5, 6));  // FULL on night 4 BOOKED
+pool.cancel("deluxe", 3, 5);
+console.log(pool.book("deluxe", 4, 5));  // BOOKED
+```
+
+The first line shows why pools win. The third guest stays nights 1–4, which fits because the two short stays can share one physical room. In production, `cancel` should take a booking ID, so that nobody can cancel a stay twice. Hotels also oversell a little on purpose. That is one number: raise the capacity above the real room count.
+
 ---
 
 <a id="30-ride-hailing-dispatch"></a>
@@ -6946,6 +11919,10 @@ A **Ride-Hailing Dispatch System** (Uber / Lyft LLD) blends **spatial proximity 
 > Rather than calling every taxi in the country to ask where they are, the dispatcher looks only at the map square around the caller (plus adjacent squares), grabs the closest green magnet (atomic claim), and flips it to red until the ride finishes.
 
 > **Interactive animation:** `lld-ride-hailing-grid`
+
+#### Class Diagram of the Dispatch System
+
+> **Structure diagram:** `ride-hailing` — The grid answers "who is near?", the strategy answers "who is best?", and the trip guards its own life cycle.
 
 #### When to Use It & How to Approach Problems with It
 
@@ -6994,16 +11971,57 @@ grid.update("D1", 2, 3); grid.update("D2", 50, 50); grid.update("D3", 8, 9)
 print([(round(dist, 1), did) for dist, did in grid.nearby(5, 5)])  # [(3.6, 'D1'), (5.0, 'D3')]
 ```
 
+```javascript
+// Grid-cell SpatialIndex for O(1) driver updates and local neighborhood queries
+class SpatialGrid {
+    #cells = new Map(); // "gx,gy" -> Set of driver IDs
+    #pos = new Map();   // driver ID -> [x, y]
+    constructor(cellSize = 10) { this.cellSize = cellSize; }
+    #cell(x, y) { return [Math.floor(x / this.cellSize), Math.floor(y / this.cellSize)]; }
+
+    update(id, x, y) {
+        this.remove(id);
+        this.#pos.set(id, [x, y]);
+        const key = this.#cell(x, y).join();
+        if (!this.#cells.has(key)) this.#cells.set(key, new Set());
+        this.#cells.get(key).add(id);
+    }
+    remove(id) {
+        const at = this.#pos.get(id);
+        if (at) this.#cells.get(this.#cell(...at).join()).delete(id);
+        this.#pos.delete(id);
+    }
+    nearby(x, y, ring = 1) {
+        const [cx, cy] = this.#cell(x, y);
+        const found = [];
+        for (let dx = -ring; dx <= ring; dx++) {
+            for (let dy = -ring; dy <= ring; dy++) {
+                for (const id of this.#cells.get(`${cx + dx},${cy + dy}`) ?? []) {
+                    const [px, py] = this.#pos.get(id);
+                    found.push([id, Math.hypot(px - x, py - y)]);
+                }
+            }
+        }
+        return found.sort((p, q) => p[1] - q[1]);
+    }
+}
+
+const grid = new SpatialGrid(10);
+grid.update("D1", 2, 3); grid.update("D2", 50, 50); grid.update("D3", 8, 9);
+console.log(grid.nearby(5, 5).map(([id, d]) => `${id}:${d.toFixed(1)}`));  // [ 'D1:3.6', 'D3:5.0' ]
+```
+
 - **Strength — Local cell search avoids `O(D)` global scans and naturally computes cell-level surge ratios.**
 - **Weakness — Sparse rural regions may need expanding ring radii (`ring = 1, 2, 3`)** until a driver is found.
+- **Weakness — The first match is not always the nearest.** A 3×3 search only guarantees the closest driver when that driver is within one `cell_size`. If the best match is farther, search one more ring before deciding.
 
 ### Questions
 
 1. Ride Dispatch Engine with Spatial Grid, Atomic Driver Claim & Trip FSM **Spatial Index + Surge Pricing**
 
 ```text
-Design a RideDispatcher supporting register_driver, request_ride(rider, pickup, dropoff),
-complete_trip(trip_id), and cancel_trip(trip_id).
+Design a RideDispatcher supporting set_driver_available, request_ride(rider, pickup, dropoff),
+start_trip(trip_id), complete_trip(trip_id), and cancel_trip(trip_id).
 Compare (1) brute-force O(D) driver scan vs (2) SpatialGrid cell lookup + atomic
 AVAILABLE->ON_TRIP claim + surge fare calculation.
 ```
@@ -7071,6 +12089,8 @@ class RideDispatchEngine:
     def set_driver_available(self, did, x, y):
         if did in self._drivers:
             old = self._drivers[did]
+            if old["state"] == "ON_TRIP":
+                raise ValueError(f"{did} is on a trip")
             self._cells.get(self._cell(old["x"], old["y"]), set()).discard(did)
         self._drivers[did] = {"x": x, "y": y, "state": "AVAILABLE"}
         self._cells.setdefault(self._cell(x, y), set()).add(did)
@@ -7098,12 +12118,29 @@ class RideDispatchEngine:
         return (tid, chosen, fare)
 
     def complete_trip(self, tid):
-        t = self._trips[tid]
-        if t["state"] != "ASSIGNED":
-            raise ValueError("Trip not active")
-        t["state"] = "COMPLETED"
-        self.set_driver_available(t["driver"], *t["dropoff"])
+        t = self._move(tid, "IN_PROGRESS", "COMPLETED")
+        self._release(t["driver"], *t["dropoff"])
         return (t["state"], t["fare"])
+
+    def start_trip(self, tid):
+        return self._move(tid, "ASSIGNED", "IN_PROGRESS")["state"]
+
+    def cancel_trip(self, tid):  # Allowed only before pickup; the driver goes back into the grid
+        t = self._move(tid, "ASSIGNED", "CANCELLED")
+        d = self._drivers[t["driver"]]
+        self._release(t["driver"], d["x"], d["y"])
+        return t["state"]
+
+    def _move(self, tid, expected, new_state):
+        t = self._trips[tid]
+        if t["state"] != expected:
+            raise ValueError(f"Trip is {t['state']}, expected {expected}")
+        t["state"] = new_state
+        return t
+
+    def _release(self, did, x, y):
+        self._drivers[did]["state"] = "AVAILABLE"
+        self.set_driver_available(did, x, y)
 
 
 eng = RideDispatchEngine(cell_size=10)
@@ -7111,7 +12148,11 @@ eng.set_driver_available("D1", 2, 2)
 eng.set_driver_available("D2", 80, 80)
 r1 = eng.request_ride("Alice", (0, 0), (3, 4), surge=1.5)
 r2 = eng.request_ride("Bob", (1, 1), (4, 5))  # D1 busy, D2 outside local ring!
-print(r1, r2, eng.complete_trip(r1[0]))  # ('TRIP-1', 'D1', 1575) None ('COMPLETED', 1575)
+print(r1, r2)  # ('TRIP-1', 'D1', 1575) None
+eng.start_trip("TRIP-1")
+print(eng.complete_trip("TRIP-1"))  # ('COMPLETED', 1575)
+r3 = eng.request_ride("Bob", (1, 1), (4, 5))  # D1 is free again at (3, 4)
+print(r3[1], eng.cancel_trip(r3[0]), eng.request_ride("Cara", (0, 0), (0, 9))[1])  # D1 CANCELLED D1
 # Trade-off: Local grid search + atomic driver removal guarantees 1 driver <= 1 active trip.
 ```
 
@@ -7126,6 +12167,7 @@ class RideDispatchEngine {
     setDriverAvailable(did, x, y) {
         if (this.drivers.has(did)) {
             const old = this.drivers.get(did);
+            if (old.state === "ON_TRIP") throw new Error(`${did} is on a trip`);
             this.cells.get(this._key(old.x, old.y))?.delete(did);
         }
         this.drivers.set(did, { x, y, state: "AVAILABLE" });
@@ -7158,11 +12200,30 @@ class RideDispatchEngine {
     }
 
     completeTrip(tid) {
-        const t = this.trips.get(tid);
-        if (t.state !== "ASSIGNED") throw new Error("Trip not active");
-        t.state = "COMPLETED";
-        this.setDriverAvailable(t.driver, t.dropoff[0], t.dropoff[1]);
+        const t = this._move(tid, "IN_PROGRESS", "COMPLETED");
+        this._release(t.driver, ...t.dropoff);
         return [t.state, t.fare];
+    }
+
+    startTrip(tid) { return this._move(tid, "ASSIGNED", "IN_PROGRESS").state; }
+
+    cancelTrip(tid) { // Allowed only before pickup; the driver goes back into the grid
+        const t = this._move(tid, "ASSIGNED", "CANCELLED");
+        const d = this.drivers.get(t.driver);
+        this._release(t.driver, d.x, d.y);
+        return t.state;
+    }
+
+    _move(tid, expected, newState) {
+        const t = this.trips.get(tid);
+        if (t.state !== expected) throw new Error(`Trip is ${t.state}, expected ${expected}`);
+        t.state = newState;
+        return t;
+    }
+
+    _release(did, x, y) {
+        this.drivers.get(did).state = "AVAILABLE";
+        this.setDriverAvailable(did, x, y);
     }
 }
 
@@ -7171,11 +12232,187 @@ eng.setDriverAvailable("D1", 2, 2);
 eng.setDriverAvailable("D2", 80, 80);
 const r1 = eng.requestRide("Alice", [0, 0], [3, 4], 1.5);
 const r2 = eng.requestRide("Bob", [1, 1], [4, 5]);
-console.log(JSON.stringify(r1), r2, JSON.stringify(eng.completeTrip(r1[0])));  // ["TRIP-1","D1",1575] null ["COMPLETED",1575]
+console.log(JSON.stringify(r1), r2);  // ["TRIP-1","D1",1575] null
+eng.startTrip("TRIP-1");
+console.log(JSON.stringify(eng.completeTrip("TRIP-1")));  // ["COMPLETED",1575]
+const r3 = eng.requestRide("Bob", [1, 1], [4, 5]); // D1 is free again at (3, 4)
+console.log(r3[1], eng.cancelTrip(r3[0]), eng.requestRide("Cara", [0, 0], [0, 9])[1]);  // D1 CANCELLED D1
 // Trade-off: O(local) spatial matching, atomic driver lock, and clean dropoff re-indexing.
 ```
 
 > **Interactive animation:** `q-ride-dispatch-grid`
+
+2. The Driver Says No, or Says Nothing **Offers with a Deadline**
+
+```text
+An offered ride can be accepted, declined, or ignored for 15 seconds. After a decline or a timeout, offer
+it to the next nearest driver, never to the same one twice. An answer that arrives late must not count.
+```
+
+#### Answer: One open offer per trip, with an ID and a deadline **State: OFFERED → ASSIGNED**
+
+A late "accept" is the dangerous case: driver 1 answers at second 16, after driver 2 was already asked. So compare the answer with the **current** offer. Anything else is stale and is refused. A driver with an open offer is reserved, so two riders cannot be offered the same car.
+
+```python
+class Dispatcher:
+    OFFER_SECONDS = 15
+
+    def __init__(self, ranked_drivers, clock):
+        self._ranked, self._clock = ranked_drivers, clock  # nearest first
+        self._reserved = set()
+
+    def request(self):
+        trip = {"state": "SEARCHING", "driver": None, "asked": set(), "deadline": None}
+        self._offer_next(trip)
+        return trip
+
+    def _offer_next(self, trip):
+        self._reserved.discard(trip["driver"])
+        free = [d for d in self._ranked if d not in trip["asked"] and d not in self._reserved]
+        if not free:
+            trip.update(state="NO_DRIVER", driver=None)
+            return
+        trip["asked"].add(free[0])
+        self._reserved.add(free[0])
+        trip.update(state="OFFERED", driver=free[0], deadline=self._clock() + self.OFFER_SECONDS)
+
+    def tick(self, trip):  # a timer calls this
+        if trip["state"] == "OFFERED" and self._clock() >= trip["deadline"]:
+            self._offer_next(trip)
+
+    def answer(self, trip, driver, accept):
+        self.tick(trip)  # expire first, so a late answer always sees the truth
+        if trip["state"] != "OFFERED" or trip["driver"] != driver:
+            return "TOO_LATE"
+        if accept:
+            trip["state"] = "ASSIGNED"  # the driver stays reserved
+        else:
+            self._offer_next(trip)
+        return "OK"
+
+
+now = [0]
+dispatcher = Dispatcher(["D1", "D2", "D3"], clock=lambda: now[0])
+trip = dispatcher.request()
+print(trip["driver"])  # D1
+now[0] = 16
+print(dispatcher.answer(trip, "D1", accept=True), trip["driver"])   # TOO_LATE D2
+print(dispatcher.answer(trip, "D2", accept=False), trip["driver"])  # OK D3
+print(dispatcher.answer(trip, "D3", accept=True), trip["state"])    # OK ASSIGNED
+```
+
+```javascript
+class Dispatcher {
+    static OFFER_SECONDS = 15;
+    #reserved = new Set();
+    constructor(rankedDrivers, clock) { this.ranked = rankedDrivers; this.clock = clock; } // nearest first
+
+    request() {
+        const trip = { state: "SEARCHING", driver: null, asked: new Set(), deadline: null };
+        this.#offerNext(trip);
+        return trip;
+    }
+    #offerNext(trip) {
+        this.#reserved.delete(trip.driver);
+        const next = this.ranked.find((d) => !trip.asked.has(d) && !this.#reserved.has(d));
+        if (!next) { Object.assign(trip, { state: "NO_DRIVER", driver: null }); return; }
+        trip.asked.add(next);
+        this.#reserved.add(next);
+        Object.assign(trip, { state: "OFFERED", driver: next, deadline: this.clock() + Dispatcher.OFFER_SECONDS });
+    }
+    tick(trip) { // a timer calls this
+        if (trip.state === "OFFERED" && this.clock() >= trip.deadline) this.#offerNext(trip);
+    }
+    answer(trip, driver, accept) {
+        this.tick(trip); // expire first, so a late answer always sees the truth
+        if (trip.state !== "OFFERED" || trip.driver !== driver) return "TOO_LATE";
+        if (accept) trip.state = "ASSIGNED"; // the driver stays reserved
+        else this.#offerNext(trip);
+        return "OK";
+    }
+}
+
+let now = 0;
+const dispatcher = new Dispatcher(["D1", "D2", "D3"], () => now);
+const trip = dispatcher.request();
+console.log(trip.driver);  // D1
+now = 16;
+console.log(dispatcher.answer(trip, "D1", true), trip.driver);   // TOO_LATE D2
+console.log(dispatcher.answer(trip, "D2", false), trip.driver);  // OK D3
+console.log(dispatcher.answer(trip, "D3", true), trip.state);    // OK ASSIGNED
+```
+
+3. Quote a Fare the Rider Can Trust **Pricing Pipeline + Locked Quote**
+
+```text
+Fare = base 300 + 120 per km + 25 per minute, times surge, with a minimum of 700. Surge depends on
+requests and free drivers nearby, moves in steps of 0.1 and never passes 3.0. The rider must pay the
+price shown, even if surge rises a minute later.
+```
+
+#### Answer: Compute once, store the quote, charge the quote **Integer Tenths, No Floats**
+
+Keep surge as whole tenths (15 means 1.5×), so all the money math stays in integers. The quote is an immutable object with an expiry time. `charge` uses the quote and never recalculates.
+
+```python
+from dataclasses import dataclass
+
+
+def surge_tenths(requests, free_drivers):
+    ratio = requests * 10 // max(1, free_drivers)  # demand divided by supply, in tenths
+    return min(30, max(10, ratio))
+
+
+def fare_cents(km, minutes, tenths):
+    return max(700, (300 + 120 * km + 25 * minutes) * tenths // 10)
+
+
+@dataclass(frozen=True)
+class Quote:
+    cents: int
+    tenths: int
+    expires_at: int
+
+
+def make_quote(km, minutes, requests, free_drivers, now, ttl=120):
+    tenths = surge_tenths(requests, free_drivers)
+    return Quote(fare_cents(km, minutes, tenths), tenths, now + ttl)
+
+
+def charge(quote, now):
+    if now >= quote.expires_at:
+        raise ValueError("quote expired: show a new price first")
+    return quote.cents  # never recalculated
+
+
+print([surge_tenths(r, d) for r, d in ((5, 10), (15, 10), (90, 10), (4, 0))])  # [10, 15, 30, 30]
+quote = make_quote(km=5, minutes=12, requests=15, free_drivers=10, now=0)
+print(quote, charge(quote, now=60))  # Quote(cents=1800, tenths=15, expires_at=120) 1800
+print(fare_cents(1, 2, 10))          # 700
+```
+
+```javascript
+const surgeTenths = (requests, freeDrivers) => // demand divided by supply, in tenths
+    Math.min(30, Math.max(10, Math.floor((requests * 10) / Math.max(1, freeDrivers))));
+
+const fareCents = (km, minutes, tenths) =>
+    Math.max(700, Math.floor(((300 + 120 * km + 25 * minutes) * tenths) / 10));
+
+function makeQuote({ km, minutes, requests, freeDrivers, now, ttl = 120 }) {
+    const tenths = surgeTenths(requests, freeDrivers);
+    return Object.freeze({ cents: fareCents(km, minutes, tenths), tenths, expiresAt: now + ttl });
+}
+
+function charge(quote, now) {
+    if (now >= quote.expiresAt) throw new Error("quote expired: show a new price first");
+    return quote.cents; // never recalculated
+}
+
+console.log([[5, 10], [15, 10], [90, 10], [4, 0]].map(([r, d]) => surgeTenths(r, d)));  // [ 10, 15, 30, 30 ]
+const quote = makeQuote({ km: 5, minutes: 12, requests: 15, freeDrivers: 10, now: 0 });
+console.log(quote, charge(quote, 60));  // { cents: 1800, tenths: 15, expiresAt: 120 } 1800
+console.log(fareCents(1, 2, 10));  // 700
+```
 
 ---
 
@@ -7198,8 +12435,8 @@ A **Food Delivery System** (DoorDash / Swiggy / UberEats) tests whether you can 
    - `Order` (immutable line-item snapshot!): **snapshot item prices and names at checkout time!** If the restaurant raises Pizza from \$12 to \$15 five minutes later, already-placed orders MUST keep their original \$12 price.
    - `DeliveryAssignment`: matches an available courier once the kitchen accepts (`PREPARING`) and tracks pickup/drop-off.
 2. **Multi-Actor Order Lifecycle & Compensation:**
-   - `CREATED` → `PAID` → `RESTAURANT_ACCEPTED` → `PREPARING` → `PICKED_UP` → `DELIVERED`.
-   - **Failure/Compensation paths:** If the restaurant rejects (`RESTAURANT_REJECTED`) or times out after payment, transition to `CANCELLED_REFUNDED` and invoke a compensating refund automatically; once `PREPARING` begins, disallow free customer cancellation (or apply cancellation fee policy).
+   - `CREATED` → `PAID` → `PREPARING` (the kitchen accepted) → `PICKED_UP` → `DELIVERED`.
+   - **Failure/Compensation paths:** If the restaurant rejects or times out after payment, move to `REFUNDED` and invoke a compensating refund automatically; once `PREPARING` begins, disallow free customer cancellation (or apply cancellation fee policy).
 3. **Decouple cross-actor notifications via Domain Events:** `OrderAccepted` notifies the customer and wakes the `CourierMatcher`; `OrderPickedUp` updates live ETA without `Order` knowing SMS/Push details.
 
 #### Multi-Actor Order Fulfillment & Compensation Flow
@@ -7217,6 +12454,10 @@ A **Food Delivery System** (DoorDash / Swiggy / UberEats) tests whether you can 
 > The moment you pay, the register prints a fixed receipt (immutable price snapshot). Even if the restaurant chalks a new price on the wall board two minutes later, your printed order ticket stays locked at what you paid.
 
 > **Interactive animation:** `lld-food-delivery-fsm`
+
+#### Class Diagram of Food Delivery
+
+> **Structure diagram:** `food-delivery` — The order copies the price into its own lines at checkout. That is why no arrow leads from the order back to the menu.
 
 #### When to Use It & How to Approach Problems with It
 
@@ -7242,6 +12483,18 @@ order_total = sum(l.unit_cents * l.qty for l in order_lines)
 print("order_total=", order_total, "new_menu_price=", menu_prices["PIZZA"])  # order_total= 2400 new_menu_price= 1500
 ```
 
+```javascript
+// Immutable Order price snapshot vs live menu changes
+const menuPrices = { PIZZA: 1200 };
+const orderLines = Object.freeze([
+    Object.freeze({ itemId: "PIZZA", unitCents: menuPrices.PIZZA, qty: 2 }), // copied, not referenced
+]);
+menuPrices.PIZZA = 1500; // Menu changes 1 minute later
+
+const orderTotal = orderLines.reduce((sum, l) => sum + l.unitCents * l.qty, 0);
+console.log("order_total=", orderTotal, "new_menu_price=", menuPrices.PIZZA);  // order_total= 2400 new_menu_price= 1500
+```
+
 - **Strength — Clean bounded contexts keep Cart, Menu, Order and Delivery independently evolvable.**
 - **Weakness — Multi-actor flows have many failure transitions** (kitchen rejects, courier cancels mid-way); an explicit transition table prevents dangling states.
 
@@ -7250,8 +12503,8 @@ print("order_total=", order_total, "new_menu_price=", menu_prices["PIZZA"])  # o
 1. Food Order Aggregate with Price Snapshotting, Restaurant Rejection Refund & Courier Assignment **Bounded Contexts + Compensation**
 
 ```text
-Design an OrderFulfillmentService supporting place_order, restaurant_accept, restaurant_reject
-(auto-refunds customer), assign_courier, and mark_delivered.
+Design a FulfillmentService supporting place_order, restaurant_accept (which also assigns a
+courier), restaurant_reject (auto-refunds the customer), mark_picked_up, and mark_delivered.
 Compare (1) live menu reference + ad-hoc status flags vs (2) immutable price snapshot +
 guarded FSM + automatic refund compensation & event emission.
 ```
@@ -7310,21 +12563,27 @@ class FulfillmentService:
         self._events.append(f"OrderPaid:{order_id}:{order.total_cents}")
         return order
 
-    def restaurant_reject(self, order_id, reason):
+    def _move(self, order_id, expected, new_state):  # One guard for every transition
         o = self._orders[order_id]
-        if o.state != "PAID":
-            raise ValueError("Can only reject PAID orders")
-        o.state = "REFUNDED"
+        if o.state != expected:
+            raise ValueError(f"{order_id} is {o.state}, expected {expected}")
+        o.state = new_state
+        return o
+
+    def restaurant_reject(self, order_id, reason):
+        o = self._move(order_id, "PAID", "REFUNDED")
         self._refund.append((order_id, o.total_cents, reason))
         self._events.append(f"OrderRefunded:{order_id}")
 
     def restaurant_accept(self, order_id, courier_id):
-        o = self._orders[order_id]
-        if o.state != "PAID":
-            raise ValueError("Order must be PAID")
-        o.state = "PREPARING"
-        o.courier_id = courier_id
+        self._move(order_id, "PAID", "PREPARING").courier_id = courier_id
         self._events.append(f"CourierAssigned:{order_id}:{courier_id}")
+
+    def mark_picked_up(self, order_id):
+        self._move(order_id, "PREPARING", "PICKED_UP")
+
+    def mark_delivered(self, order_id):
+        self._move(order_id, "PICKED_UP", "DELIVERED")
 
 
 menu = {"BURGER": 800}
@@ -7336,6 +12595,11 @@ menu["BURGER"] = 1000  # Price rises; o1 and o2 totals stay locked!
 svc.restaurant_accept("O1", "C-9")
 svc.restaurant_reject("O2", "OUT_OF_BUNS")
 print(o1.total_cents, o1.state, refunds, events)  # 1600 PREPARING [('O2', 800, 'OUT_OF_BUNS')] ['OrderPaid:O1:1600', 'OrderPaid:O2:800', 'CourierAssigned:O1:C-9', 'OrderRefunded:O2']
+svc.mark_picked_up("O1"); svc.mark_delivered("O1")
+try:
+    svc.mark_delivered("O2")
+except ValueError as err:
+    print(o1.state, "|", err)  # DELIVERED | O2 is REFUNDED, expected PICKED_UP
 # Trade-off: Price snapshots stay immutable; rejection triggers compensating refund cleanly.
 ```
 
@@ -7353,16 +12617,20 @@ class FulfillmentService {
         this.events.push(`OrderPaid:${orderId}:${totalCents}`);
         return order;
     }
-    restaurantAccept(orderId, courierId) {
+    _move(orderId, expected, newState) { // One guard for every transition
         const o = this.orders.get(orderId);
-        if (o.state !== "PAID") throw new Error("Order must be PAID");
-        o.state = "PREPARING"; o.courierId = courierId;
+        if (o.state !== expected) throw new Error(`${orderId} is ${o.state}, expected ${expected}`);
+        o.state = newState;
+        return o;
+    }
+    markPickedUp(orderId) { this._move(orderId, "PREPARING", "PICKED_UP"); }
+    markDelivered(orderId) { this._move(orderId, "PICKED_UP", "DELIVERED"); }
+    restaurantAccept(orderId, courierId) {
+        this._move(orderId, "PAID", "PREPARING").courierId = courierId;
         this.events.push(`CourierAssigned:${orderId}:${courierId}`);
     }
     restaurantReject(orderId, reason) {
-        const o = this.orders.get(orderId);
-        if (o.state !== "PAID") throw new Error("Can only reject PAID orders");
-        o.state = "REFUNDED";
+        const o = this._move(orderId, "PAID", "REFUNDED");
         this.refunds.push([orderId, o.totalCents, reason]);
         this.events.push(`OrderRefunded:${orderId}`);
     }
@@ -7376,10 +12644,155 @@ menu.BURGER = 1000;
 svc.restaurantAccept("O1", "C-9");
 svc.restaurantReject("O2", "OUT_OF_BUNS");
 console.log(o1.totalCents, o1.state, JSON.stringify(refunds), events.length);  // 1600 PREPARING [["O2",800,"OUT_OF_BUNS"]] 4
+svc.markPickedUp("O1"); svc.markDelivered("O1");
+try { svc.markDelivered("O2"); } catch (err) { console.log(o1.state, "|", err.message); }  // DELIVERED | O2 is REFUNDED, expected PICKED_UP
 // Trade-off: Locked order snapshots + automatic compensation on restaurant rejection.
 ```
 
 > **Interactive animation:** `q-food-delivery-compensation`
+
+2. A Cart with Two Rules: One Restaurant, Honest Prices **Draft vs Placed Order**
+
+```text
+A cart may hold items from one restaurant only. Prices can change while the cart is open. At checkout the
+customer must not be charged a price they have not seen. Design add_item and checkout.
+```
+
+#### Answer: Remember the price the customer saw, compare at checkout **Tell, Then Charge**
+
+The cart stores the price **as shown**. At checkout, compare it with today's menu. If anything changed, refuse with the list of changes and update the cart, so the customer can look and confirm. Never swallow the difference silently, in either direction.
+
+```python
+class Cart:
+    def __init__(self):
+        self.restaurant, self._lines = None, {}  # sku -> [seen_price, qty]
+
+    def add_item(self, restaurant, sku, price, qty=1):
+        if self.restaurant not in (None, restaurant):
+            return f"CART_HAS_ITEMS_FROM {self.restaurant}"  # let the screen ask: "start a new cart?"
+        self.restaurant = restaurant
+        line = self._lines.setdefault(sku, [price, 0])
+        line[1] += qty
+        return "ADDED"
+
+    def checkout(self, menu):
+        changes = {}
+        for sku, line in self._lines.items():
+            now = menu.get(sku)  # None means it is no longer sold
+            if now != line[0]:
+                changes[sku] = (line[0], now)
+                line[0] = now
+        self._lines = {sku: line for sku, line in self._lines.items() if line[0] is not None}
+        if changes:
+            return {"ok": False, "changes": changes}
+        return {"ok": True, "total": sum(p * q for p, q in self._lines.values())}
+
+
+cart = Cart()
+print(cart.add_item("Roma", "PIZZA", 1200), cart.add_item("Wok", "RICE", 500))  # ADDED CART_HAS_ITEMS_FROM Roma
+cart.add_item("Roma", "COLA", 200, qty=2)
+menu = {"PIZZA": 1300, "COLA": 200}
+print(cart.checkout(menu))  # {'ok': False, 'changes': {'PIZZA': (1200, 1300)}}
+print(cart.checkout(menu))  # {'ok': True, 'total': 1700}
+```
+
+```javascript
+class Cart {
+    restaurant = null;
+    #lines = new Map(); // sku -> { price: as seen by the customer, qty }
+
+    addItem(restaurant, sku, price, qty = 1) {
+        if (this.restaurant !== null && this.restaurant !== restaurant) {
+            return `CART_HAS_ITEMS_FROM ${this.restaurant}`; // let the screen ask: "start a new cart?"
+        }
+        this.restaurant = restaurant;
+        const line = this.#lines.get(sku) ?? { price, qty: 0 };
+        line.qty += qty;
+        this.#lines.set(sku, line);
+        return "ADDED";
+    }
+
+    checkout(menu) {
+        const changes = {};
+        for (const [sku, line] of this.#lines) {
+            const now = menu[sku] ?? null; // null means it is no longer sold
+            if (now === line.price) continue;
+            changes[sku] = [line.price, now];
+            if (now === null) this.#lines.delete(sku);
+            else line.price = now;
+        }
+        if (Object.keys(changes).length) return { ok: false, changes };
+        return { ok: true, total: [...this.#lines.values()].reduce((sum, l) => sum + l.price * l.qty, 0) };
+    }
+}
+
+const cart = new Cart();
+console.log(cart.addItem("Roma", "PIZZA", 1200), cart.addItem("Wok", "RICE", 500));  // ADDED CART_HAS_ITEMS_FROM Roma
+cart.addItem("Roma", "COLA", 200, 2);
+const menu = { PIZZA: 1300, COLA: 200 };
+console.log(JSON.stringify(cart.checkout(menu)));  // {"ok":false,"changes":{"PIZZA":[1200,1300]}}
+console.log(JSON.stringify(cart.checkout(menu)));  // {"ok":true,"total":1700}
+```
+
+3. Who May Cancel, and What Does It Cost? **Policy Table: State × Actor**
+
+```text
+Customers cancel free before cooking starts and pay 50% while it cooks. They cannot cancel after pickup.
+Restaurants may cancel any time before pickup, with a full refund. Avoid nested ifs.
+```
+
+#### Answer: Put the rule in a table, keep the code generic **Data Instead of Branches**
+
+The answer depends on two things, state and actor. That is a table. Anything missing from the table is not allowed, so a new state is safe until someone decides otherwise.
+
+```python
+REFUND_PERCENT = {  # (state, actor) -> refund; a missing pair means "not allowed"
+    ("PAID", "customer"): 100,
+    ("PREPARING", "customer"): 50,
+    ("PAID", "restaurant"): 100,
+    ("PREPARING", "restaurant"): 100,
+}
+
+
+def cancel(order, actor):
+    percent = REFUND_PERCENT.get((order["state"], actor))
+    if percent is None:
+        return f"{actor} cannot cancel a {order['state']} order"
+    order["state"] = "CANCELLED"
+    return f"refund {order['cents'] * percent // 100}"
+
+
+for state, actor in (("PAID", "customer"), ("PREPARING", "customer"), ("PREPARING", "restaurant"), ("PICKED_UP", "customer")):
+    print(cancel({"state": state, "cents": 1700}, actor))
+# refund 1700
+# refund 850
+# refund 1700
+# customer cannot cancel a PICKED_UP order
+```
+
+```javascript
+const REFUND_PERCENT = { // state -> actor -> refund; a missing entry means "not allowed"
+    PAID: { customer: 100, restaurant: 100 },
+    PREPARING: { customer: 50, restaurant: 100 },
+};
+
+function cancel(order, actor) {
+    const percent = REFUND_PERCENT[order.state]?.[actor];
+    if (percent === undefined) return `${actor} cannot cancel a ${order.state} order`;
+    order.state = "CANCELLED";
+    return `refund ${Math.floor((order.cents * percent) / 100)}`;
+}
+
+for (const [state, actor] of [["PAID", "customer"], ["PREPARING", "customer"], ["PREPARING", "restaurant"], ["PICKED_UP", "customer"]]) {
+    console.log(cancel({ state, cents: 1700 }, actor));
+}
+// refund 1700
+// refund 850
+// refund 1700
+// customer cannot cancel a PICKED_UP order
+```
+
+A product manager can read this table and correct it. That is a good test for any business rule in code.
 
 <a id="unit-7"></a>
 
@@ -7415,7 +12828,7 @@ Systems where penny-exact accounting invariants, immutable double-entry ledgers,
 4. **Debt Simplification (Minimizing Settlements):**
    - Partition non-zero users into **Creditors (`net > 0`)** and **Debtors (`net < 0`)**.
    - **Greedy Max-Match (`O(U log U)`):** Repeatedly match the largest creditor with the largest debtor via two max-heaps, settling `min(cred, debt)` in at most `U - 1` transactions.
-   - **Exact Minimum Transactions (Subset-Sum Backtracking):** Optimal when small subgroups cancel out to zero (NP-complete in general, fast for group sizes `U <= 12`).
+   - **Exact Minimum Transactions (Subset-Sum Backtracking):** Optimal when small subgroups cancel out to zero (NP-hard in general, fast for group sizes up to about 12).
 
 #### Penny-Exact Split + Net-Balance Graph Simplification
 
@@ -7436,6 +12849,10 @@ Systems where penny-exact accounting invariants, immutable double-entry ledgers,
 
 > **Interactive animation:** `lld-splitwise-simplify`
 
+#### Class Diagram of the Expense Splitter
+
+> **Structure diagram:** `splitwise` — An expense uses a split rule to create its shares. Balances are calculated from the expenses and never stored as the truth.
+
 #### When to Use It & How to Approach Problems with It
 
 1. **Store immutable `Expense` events as the source of truth** and derive/cache `net_balances` from them so editing or deleting an expense recalculates cleanly without drift.
@@ -7453,8 +12870,21 @@ shares = equal_split_cents(1000, ["Alice", "Bob", "Carol"])
 print(shares, "sum=", sum(shares.values()))  # {'Alice': 334, 'Bob': 333, 'Carol': 333} sum= 1000
 ```
 
+```javascript
+// Penny-exact EqualSplit: the first `rem` people pay one extra cent
+function equalSplitCents(totalCents, users) {
+    const base = Math.floor(totalCents / users.length);
+    const rem = totalCents % users.length;
+    return Object.fromEntries(users.map((u, i) => [u, base + (i < rem ? 1 : 0)]));
+}
+
+const shares = equalSplitCents(1000, ["Alice", "Bob", "Carol"]);
+console.log(shares);  // { Alice: 334, Bob: 333, Carol: 333 }
+console.log(Object.values(shares).reduce((x, y) => x + y));  // 1000
+```
+
 - **Strength — Zero penny drift, extensible split types, and clean separation of ledger vs settlement optimization.**
-- **Weakness — Greedy max-heap simplification isn't always minimal when disjoint subsets sum to zero** (for instance, `[-5, +5, -3, +3]` can match greedily if sorted well, while `[-7, -3, +5, +5]` vs `[-6, -4, +6, +4]` shows exact subset cancellation).
+- **Weakness — Greedy is not always minimal.** With debts `200, 200, 300` and credits `400, 300`, greedy needs 4 transfers, while the exact answer is 3 (the two 200s pay the 400, and the 300 pays the 300).
 
 ### Questions
 
@@ -7494,9 +12924,10 @@ def simplify_greedy(net_balances):
     return txs
 
 
-# Example where two exact pairs (-400/+400 and -300/+300) exist alongside another user:
 nets = {"A": -700, "B": -300, "C": 600, "D": 400}
 print(simplify_greedy(nets))  # [('A', 'C', 600), ('B', 'D', 300), ('A', 'D', 100)]
+# Greedy can miss exact matches: here 3 transfers are enough, but it uses 4.
+print(len(simplify_greedy({"A": -200, "B": -200, "C": -300, "D": 400, "E": 300})))  # 4
 # Time Complexity: O(U log U); Space Complexity: O(U).
 ```
 
@@ -7520,12 +12951,14 @@ function simplifyGreedy(netBalances) {
 }
 
 console.log(JSON.stringify(simplifyGreedy({ A: -700, B: -300, C: 600, D: 400 })));  // [["A","C",600],["B","D",300],["A","D",100]]
+// Greedy can miss exact matches: here 3 transfers are enough, but it uses 4.
+console.log(simplifyGreedy({ A: -200, B: -200, C: -300, D: 400, E: 300 }).length);  // 4
 // Time Complexity: O(U^2 log U) with sort (O(U log U) with binary heaps).
 ```
 
 #### 2. Exact Minimum-Transaction Backtracking Solver **Optimal Transfers for Small Groups**
 
-Searches opposite-sign settlements recursively with pruning (skipping duplicate balance values), finding the true minimum transaction count when subgroups cancel cleanly (`[-6, -4, +6, +4]` → 2 transfers instead of 3!).
+Searches opposite-sign settlements recursively with pruning (skipping duplicate balance values). It finds the true minimum when a subgroup cancels out by itself: debts `200, 200, 300` against credits `400, 300` need 3 transfers, where greedy used 4.
 
 ```python
 # Approach 2: Exact minimum-transaction count via pruned backtracking (for small groups)
@@ -7553,7 +12986,7 @@ def min_transfers_exact(net_balances):
 
 
 print(min_transfers_exact({"A": -700, "B": -300, "C": 600, "D": 400}))  # 3
-print(min_transfers_exact({"A": -600, "B": -400, "C": 600, "D": 400}))  # 2
+print(min_transfers_exact({"A": -200, "B": -200, "C": -300, "D": 400, "E": 300}))  # 3
 # Time Complexity: Exponential worst-case (practical for U <= 12); finds true minimum.
 ```
 
@@ -7581,11 +13014,142 @@ function minTransfersExact(netBalances) {
 }
 
 console.log(minTransfersExact({ A: -700, B: -300, C: 600, D: 400 }));  // 3
-console.log(minTransfersExact({ A: -600, B: -400, C: 600, D: 400 }));  // 2
+console.log(minTransfersExact({ A: -200, B: -200, C: -300, D: 400, E: 300 }));  // 3
 // Trade-off: Finds exact minimum count; use Greedy when group size U > 12.
 ```
 
 > **Interactive animation:** `q-splitwise-greedy-vs-exact`
+
+2. Split by Percent and by Shares Without Losing a Cent **Largest Remainder**
+
+```text
+Split 1000 cents as 33% / 33% / 34%, and split 100 cents by shares 1 : 1 : 1 and 2 : 1. The parts must
+always add up to the total, whatever the weights are.
+```
+
+#### Answer: Percentages and shares are both weights **One Function for Every Split**
+
+Give everyone the rounded-down amount. A few cents are left over, always fewer than there are people. Hand them out one by one to those who lost the most in rounding. Equal, percent and share splits all become a call to the same function.
+
+```python
+def split_by_weight(total_cents, weights):
+    whole = sum(weights.values())
+    if whole <= 0 or min(weights.values()) < 0:
+        raise ValueError("weights must be non-negative and not all zero")
+    shares = {u: total_cents * w // whole for u, w in weights.items()}
+    lost = {u: total_cents * w % whole for u, w in weights.items()}  # what rounding down cut off
+    left_over = total_cents - sum(shares.values())
+    for u in sorted(weights, key=lambda u: -lost[u])[:left_over]:
+        shares[u] += 1
+    return shares
+
+
+print(split_by_weight(1000, {"ana": 33, "ben": 33, "cy": 34}))  # {'ana': 330, 'ben': 330, 'cy': 340}
+print(split_by_weight(100, {"ana": 1, "ben": 1, "cy": 1}))      # {'ana': 34, 'ben': 33, 'cy': 33}
+print(split_by_weight(100, {"ana": 2, "ben": 1}))               # {'ana': 67, 'ben': 33}
+```
+
+```javascript
+function splitByWeight(totalCents, weights) {
+    const people = Object.entries(weights);
+    const whole = people.reduce((sum, [, w]) => sum + w, 0);
+    if (whole <= 0 || people.some(([, w]) => w < 0)) throw new Error("weights must be non-negative and not all zero");
+    const parts = people.map(([user, w]) => ({
+        user,
+        cents: Math.floor((totalCents * w) / whole),
+        lost: (totalCents * w) % whole, // what rounding down cut off
+    }));
+    let leftOver = totalCents - parts.reduce((sum, p) => sum + p.cents, 0);
+    for (const p of [...parts].sort((a, b) => b.lost - a.lost)) {
+        if (leftOver-- <= 0) break;
+        p.cents += 1;
+    }
+    return Object.fromEntries(parts.map((p) => [p.user, p.cents]));
+}
+
+console.log(splitByWeight(1000, { ana: 33, ben: 33, cy: 34 }));  // { ana: 330, ben: 330, cy: 340 }
+console.log(splitByWeight(100, { ana: 1, ben: 1, cy: 1 }));      // { ana: 34, ben: 33, cy: 33 }
+console.log(splitByWeight(100, { ana: 2, ben: 1 }));             // { ana: 67, ben: 33 }
+```
+
+With equal shares the first person always pays the extra cent. If your users notice, start from a different person each time, for example from `expense_id % people`.
+
+3. Someone Edits an Expense from Last Week **Derived Balances**
+
+```text
+Balances are stored as running totals. A user corrects an old expense from 900 to 600 cents, and another
+deletes one. How do you keep the balances right, and show who changed what?
+```
+
+#### Answer: Keep every version, derive the balances **Never Patch a Total**
+
+If you patch totals by hand, one missed case leaves them wrong forever, and you cannot tell when it happened. Store each change as an event and calculate the balances from the latest version of each expense. If that gets slow, cache the result. A cache can be rebuilt; a wrong total cannot.
+
+```python
+class Group:
+    def __init__(self):
+        self._events = []  # append-only: (expense_id, who, payer, shares or None)
+
+    def save(self, expense_id, by, payer, shares):
+        self._events.append((expense_id, by, payer, dict(shares)))  # new or edited
+
+    def delete(self, expense_id, by):
+        self._events.append((expense_id, by, None, None))
+
+    def balances(self):
+        latest = {e[0]: e for e in self._events}  # a later event replaces an earlier one
+        net = {}
+        for _, _, payer, shares in latest.values():
+            for user, cents in (shares or {}).items():
+                net[payer] = net.get(payer, 0) + cents
+                net[user] = net.get(user, 0) - cents
+        return net
+
+    def history(self, expense_id):
+        return [f"{by}: {'deleted' if s is None else sum(s.values())}" for i, by, _, s in self._events if i == expense_id]
+
+
+g = Group()
+g.save("E1", "ana", "ana", {"ana": 300, "ben": 300, "cy": 300})
+g.save("E2", "ben", "ben", {"ana": 100, "ben": 100})
+print(g.balances())  # {'ana': 500, 'ben': -200, 'cy': -300}
+g.save("E1", "ben", "ana", {"ana": 200, "ben": 200, "cy": 200})
+g.delete("E2", "ben")
+print(g.balances(), g.history("E1"))  # {'ana': 400, 'ben': -200, 'cy': -200} ['ana: 900', 'ben: 600']
+```
+
+```javascript
+class Group {
+    #events = []; // append-only
+    save(expenseId, by, payer, shares) { this.#events.push({ expenseId, by, payer, shares: { ...shares } }); }
+    delete(expenseId, by) { this.#events.push({ expenseId, by, payer: null, shares: null }); }
+
+    balances() {
+        const latest = new Map(this.#events.map((e) => [e.expenseId, e])); // later events replace earlier ones
+        const net = {};
+        for (const { payer, shares } of latest.values()) {
+            for (const [user, cents] of Object.entries(shares ?? {})) {
+                net[payer] = (net[payer] ?? 0) + cents;
+                net[user] = (net[user] ?? 0) - cents;
+            }
+        }
+        return net;
+    }
+    history(expenseId) {
+        const total = (shares) => Object.values(shares).reduce((a, b) => a + b, 0);
+        return this.#events.filter((e) => e.expenseId === expenseId)
+            .map((e) => `${e.by}: ${e.shares ? total(e.shares) : "deleted"}`);
+    }
+}
+
+const g = new Group();
+g.save("E1", "ana", "ana", { ana: 300, ben: 300, cy: 300 });
+g.save("E2", "ben", "ben", { ana: 100, ben: 100 });
+console.log(g.balances());  // { ana: 500, ben: -200, cy: -300 }
+g.save("E1", "ben", "ana", { ana: 200, ben: 200, cy: 200 });
+g.delete("E2", "ben");
+console.log(g.balances(), g.history("E1"));  // { ana: 400, ben: -200, cy: -200 } [ 'ana: 900', 'ben: 600' ]
+```
 
 ---
 
@@ -7626,6 +13190,10 @@ If you build a Digital Wallet by storing a single mutable column `balance = 500`
 
 > **Interactive animation:** `lld-double-entry-ledger`
 
+#### Class Diagram of the Ledger
+
+> **Structure diagram:** `ledger` — An entry owns two or more legs that add up to zero. Accounts are only referred to by ID.
+
 #### When to Use It & How to Approach Problems with It
 
 1. **Always check `sum(leg.delta for leg in legs) == 0` inside `Ledger.post()`** — fail fast if any transfer isn't balanced.
@@ -7654,14 +13222,16 @@ class DoubleEntryLedger:
         if sum(l.delta_cents for l in legs) != 0:
             raise ValueError("Unbalanced journal entry: deltas must sum to 0")
         # Enforce non-negative balance for customer accounts (not SYSTEM_FUNDING)
+        change = {}  # Add up legs first: one entry may touch the same account twice
         for l in legs:
-            if not l.account_id.startswith("SYS_"):
-                if self._balances.get(l.account_id, 0) + l.delta_cents < 0:
-                    raise ValueError(f"Insufficient funds in {l.account_id}")
+            change[l.account_id] = change.get(l.account_id, 0) + l.delta_cents
+        for acct, delta in change.items():
+            if not acct.startswith("SYS_") and self._balances.get(acct, 0) + delta < 0:
+                raise ValueError(f"Insufficient funds in {acct}")
         entry_id = f"JE-{len(self._entries) + 1}"
         self._entries.append((entry_id, tuple(legs)))
-        for l in legs:
-            self._balances[l.account_id] = self._balances.get(l.account_id, 0) + l.delta_cents
+        for acct, delta in change.items():
+            self._balances[acct] = self._balances.get(acct, 0) + delta
         self._seen_idem[idem_key] = entry_id
         return entry_id
 
@@ -7676,12 +13246,43 @@ led.post("tx-1", [Leg("Alice", -350), Leg("Bob", 350)])  # idempotent retry!
 print(led.balance("Alice"), led.balance("Bob"), sum(led._balances.values()))  # 650 350 0
 ```
 
+```javascript
+// Immutable Double-Entry Ledger enforcing zero-sum journal entries & auditability
+class DoubleEntryLedger {
+    #entries = [];
+    #balances = new Map();
+    #seen = new Map(); // idempotency key -> entry ID
+    balance(acct) { return this.#balances.get(acct) ?? 0; }
+
+    post(idemKey, legs) { // legs: [accountId, deltaCents]
+        if (this.#seen.has(idemKey)) return this.#seen.get(idemKey);
+        if (legs.reduce((sum, [, d]) => sum + d, 0) !== 0) throw new Error("Unbalanced entry: deltas must sum to 0");
+        const change = new Map(); // add up legs first: one entry may touch an account twice
+        for (const [acct, d] of legs) change.set(acct, (change.get(acct) ?? 0) + d);
+        for (const [acct, d] of change) {
+            if (!acct.startsWith("SYS_") && this.balance(acct) + d < 0) throw new Error(`Insufficient funds in ${acct}`);
+        }
+        const entryId = `JE-${this.#entries.length + 1}`;
+        this.#entries.push(Object.freeze({ entryId, legs }));
+        for (const [acct, d] of change) this.#balances.set(acct, this.balance(acct) + d);
+        this.#seen.set(idemKey, entryId);
+        return entryId;
+    }
+}
+
+const led = new DoubleEntryLedger();
+led.post("dep-1", [["SYS_BANK", -1000], ["Alice", 1000]]);
+led.post("tx-1", [["Alice", -350], ["Bob", 350]]);
+led.post("tx-1", [["Alice", -350], ["Bob", 350]]); // idempotent retry!
+console.log(led.balance("Alice"), led.balance("Bob"), led.balance("SYS_BANK"));  // 650 350 -1000
+```
+
 - **Strength — Complete audit trail, mathematically verifiable conservation of money (`sum == 0`), effortless reconciliation.**
 - **Weakness — Slightly more write volume (2+ rows per transfer)**, which is negligible compared to the cost of silent balance corruption.
 
 ### Questions
 
-1. ATM Cash Dispenser: Greedy Chain of Responsibility vs Exact Bounded-Cassette Solver **Greedy Failure vs Exact DP**
+1. ATM Cash Dispenser: Greedy Chain of Responsibility vs Exact Bounded-Cassette Solver **Greedy Failure vs Exact Search**
 
 ```text
 Scenario: An ATM holds cassettes `{50: 1, 20: 3}` and a customer withdraws `$60`.
@@ -7726,10 +13327,10 @@ console.log(dispenseGreedy({ 50: 1, 20: 3 }, 60));  // null
 
 #### 2. Exact Bounded-Cassette Backtracking Dispenser (Optimal) **100% Exact · Atomic Commit**
 
-Searches largest-bill-first (so it prefers fewest bills like greedy) but backtracks when a remainder cannot be made, committing cassette decrements *only* after finding an exact plan.
+Searches largest-bill-first (like greedy, so plans usually stay short, though not always the shortest) but backtracks when a remainder cannot be made, committing cassette decrements *only* after finding an exact plan.
 
 ```python
-# Approach 2: Exact bounded-cassette solver (prefers fewest bills, never false-rejects)
+# Approach 2: Exact bounded-cassette solver (tries large bills first, never false-rejects)
 class AtmDispenser:
     def __init__(self, cassettes):
         self._cassettes = dict(cassettes)
@@ -7802,6 +13403,189 @@ console.log(JSON.stringify(atm.dispense(60)), JSON.stringify(atm.cassettes));  /
 
 > **Interactive animation:** `q-atm-greedy-vs-exact`
 
+2. A Hotel Blocks 200 on Your Card **Authorize, Capture, Release**
+
+```text
+At check-in a hotel reserves 200. At check-out it takes 150 and the rest is freed. A guest must not spend
+reserved money twice. Model this in a wallet without moving any money at check-in.
+```
+
+#### Answer: Two numbers, balance and available **available = balance − open holds**
+
+The **balance** changes only when money really moves. A **hold** only lowers what is *available*. Capturing takes money (at most the held amount) and closes the hold. Releasing just closes it. A closed hold can never be captured again.
+
+```python
+class Wallet:
+    def __init__(self, cents):
+        self.balance, self._holds, self._seq = cents, {}, 0
+
+    @property
+    def available(self):
+        return self.balance - sum(self._holds.values())
+
+    def authorize(self, cents):
+        if cents <= 0 or cents > self.available:
+            raise ValueError(f"only {self.available} available")
+        self._seq += 1
+        self._holds[f"H{self._seq}"] = cents
+        return f"H{self._seq}"
+
+    def capture(self, hold_id, cents):
+        if not 0 < cents <= self._holds.get(hold_id, 0):
+            raise ValueError("hold is closed or too small")
+        del self._holds[hold_id]  # the rest is freed at the same moment
+        self.balance -= cents
+
+    def release(self, hold_id):
+        self._holds.pop(hold_id, None)  # releasing twice is harmless
+
+
+w = Wallet(300)
+hold = w.authorize(200)
+print(w.balance, w.available)  # 300 100
+try:
+    w.authorize(150)
+except ValueError as err:
+    print(err)  # only 100 available
+w.capture(hold, 150)
+print(w.balance, w.available)  # 150 150
+```
+
+```javascript
+class Wallet {
+    #holds = new Map();
+    #seq = 0;
+    constructor(cents) { this.balance = cents; }
+    get available() { return this.balance - [...this.#holds.values()].reduce((a, b) => a + b, 0); }
+
+    authorize(cents) {
+        if (cents <= 0 || cents > this.available) throw new Error(`only ${this.available} available`);
+        const id = `H${++this.#seq}`;
+        this.#holds.set(id, cents);
+        return id;
+    }
+    capture(holdId, cents) {
+        if (!(cents > 0 && cents <= (this.#holds.get(holdId) ?? 0))) throw new Error("hold is closed or too small");
+        this.#holds.delete(holdId); // the rest is freed at the same moment
+        this.balance -= cents;
+    }
+    release(holdId) { this.#holds.delete(holdId); } // releasing twice is harmless
+}
+
+const w = new Wallet(300);
+const hold = w.authorize(200);
+console.log(w.balance, w.available);  // 300 100
+try { w.authorize(150); } catch (err) { console.log(err.message); }  // only 100 available
+w.capture(hold, 150);
+console.log(w.balance, w.available);  // 150 150
+```
+
+Holds need an expiry date too, or a hotel that forgets to release one blocks the money forever. This is the seat hold from Topic 28 again, with money instead of seats.
+
+3. Match Buyers and Sellers: A Stock Order Book **Price-Time Priority**
+
+```text
+Limit orders arrive one at a time. Match each new order against the best price on the other side. At the
+same price, the older order goes first. The trade happens at the resting order's price. Orders can fill
+partly, and can be cancelled.
+```
+
+#### Answer: One heap per side, ordered by price and then by arrival **T(log N) per Match**
+
+Python and JavaScript heaps are min-heaps, so store bids with a negative price: the highest bid then comes out first. The arrival number breaks ties and gives time priority for free. A cancelled order is only marked, and it is skipped when it reaches the top.
+
+```python
+import heapq
+
+
+class OrderBook:
+    def __init__(self):
+        self._heaps = {"BUY": [], "SELL": []}
+        self._live, self._seq = {}, 0  # order_id -> quantity left
+
+    def submit(self, order_id, side, price, qty):
+        other = "SELL" if side == "BUY" else "BUY"
+        trades = []
+        while qty > 0 and (best := self._best(other)):
+            best_price, maker = best
+            if (price < best_price) if side == "BUY" else (price > best_price):
+                break  # prices do not cross
+            traded = min(qty, self._live[maker])
+            trades.append((maker, traded, best_price))  # the resting order sets the price
+            qty -= traded
+            self._live[maker] -= traded
+        if qty > 0:
+            self._seq += 1
+            self._live[order_id] = qty
+            heapq.heappush(self._heaps[side], (-price if side == "BUY" else price, self._seq, order_id))
+        return trades
+
+    def cancel(self, order_id):
+        return self._live.pop(order_id, 0) > 0
+
+    def _best(self, side):
+        heap = self._heaps[side]
+        while heap and self._live.get(heap[0][2], 0) == 0:  # filled or cancelled
+            self._live.pop(heapq.heappop(heap)[2], None)
+        return (abs(heap[0][0]), heap[0][2]) if heap else None
+
+
+book = OrderBook()
+book.submit("S1", "SELL", 101, 5)
+book.submit("S2", "SELL", 100, 5)
+book.submit("S3", "SELL", 100, 5)
+print(book.submit("B1", "BUY", 100, 7))  # [('S2', 5, 100), ('S3', 2, 100)]
+print(book.cancel("S3"), book.submit("B2", "BUY", 102, 6))  # True [('S1', 5, 101)]
+print(book.submit("S4", "SELL", 90, 3))  # [('B2', 1, 102)]
+```
+
+```javascript
+class OrderBook {
+    // Sorted arrays keep this readable; a real engine uses a heap or a tree of price levels
+    #books = { BUY: [], SELL: [] };
+    #seq = 0;
+    #better = { BUY: (a, b) => b.price - a.price || a.seq - b.seq, SELL: (a, b) => a.price - b.price || a.seq - b.seq };
+
+    submit(id, side, price, qty) {
+        const other = this.#books[side === "BUY" ? "SELL" : "BUY"];
+        const crosses = (best) => (side === "BUY" ? price >= best.price : price <= best.price);
+        const trades = [];
+        while (qty > 0 && other.length && crosses(other[0])) {
+            const maker = other[0];
+            const traded = Math.min(qty, maker.qty);
+            trades.push(`${maker.id}:${traded}@${maker.price}`); // the resting order sets the price
+            qty -= traded;
+            maker.qty -= traded;
+            if (maker.qty === 0) other.shift();
+        }
+        if (qty > 0) {
+            this.#books[side].push({ id, price, qty, seq: ++this.#seq });
+            this.#books[side].sort(this.#better[side]);
+        }
+        return trades;
+    }
+    cancel(id) {
+        for (const book of Object.values(this.#books)) {
+            const i = book.findIndex((o) => o.id === id);
+            if (i !== -1) { book.splice(i, 1); return true; }
+        }
+        return false;
+    }
+}
+
+const book = new OrderBook();
+book.submit("S1", "SELL", 101, 5);
+book.submit("S2", "SELL", 100, 5);
+book.submit("S3", "SELL", 100, 5);
+console.log(book.submit("B1", "BUY", 100, 7));  // [ 'S2:5@100', 'S3:2@100' ]
+console.log(book.cancel("S3"), book.submit("B2", "BUY", 102, 6));  // true [ 'S1:5@101' ]
+console.log(book.submit("S4", "SELL", 90, 3));  // [ 'B2:1@102' ]
+```
+
+> **Interactive animation:** `q-order-book-match`
+
+**Why no locks?** Real exchanges run each stock on **one thread**. Orders arrive through a queue, so matching is simple, repeatable and very fast. That is thread confinement from Topic 16.
+
 ---
 
 <a id="34-chess-engine"></a>
@@ -7847,6 +13631,10 @@ console.log(JSON.stringify(atm.dispense(60)), JSON.stringify(atm.cassettes));  /
 
 > **Interactive animation:** `lld-chess-two-stage`
 
+#### Class Diagram of the Chess Engine
+
+> **Structure diagram:** `chess` — Pieces know how they walk. The position knows whether the king is safe. The move record makes undo exact.
+
 #### When to Use It & How to Approach Problems with It
 
 1. **Reuse one sliding-ray helper** for Rook (`orthogonal`), Bishop (`diagonal`), and Queen (`orthogonal + diagonal`) — zero duplicated loop logic.
@@ -7874,6 +13662,29 @@ def sliding_moves(grid, r, c, color, dirs):
 g = [[None] * 8 for _ in range(8)]
 g[0][0] = ("W", "R"); g[0][2] = ("B", "P"); g[2][0] = ("W", "P")
 print(sliding_moves(g, 0, 0, "W", [(0, 1), (0, -1), (1, 0), (-1, 0)]))  # [(0, 1), (0, 2), (1, 0)]
+```
+
+```javascript
+// Shared ray generator reused cleanly by Rook, Bishop & Queen strategies
+function slidingMoves(grid, r, c, color, dirs) {
+    const moves = [];
+    for (const [dr, dc] of dirs) {
+        for (let nr = r + dr, nc = c + dc; nr >= 0 && nr < 8 && nc >= 0 && nc < 8; nr += dr, nc += dc) {
+            const target = grid[nr][nc];
+            if (target === null) { moves.push([nr, nc]); continue; }
+            if (target.color !== color) moves.push([nr, nc]); // capture enemy
+            break; // blocked by any piece
+        }
+    }
+    return moves;
+}
+
+const g = Array.from({ length: 8 }, () => Array(8).fill(null));
+g[0][0] = { color: "W", kind: "R" };
+g[0][2] = { color: "B", kind: "P" };
+g[2][0] = { color: "W", kind: "P" };
+const ORTHOGONAL = [[0, 1], [0, -1], [1, 0], [-1, 0]];
+console.log(JSON.stringify(slidingMoves(g, 0, 0, "W", ORTHOGONAL)));  // [[0,1],[0,2],[1,0]]
 ```
 
 - **Strength — Keeps every Piece class tiny and guarantees 100% accurate pin, check, checkmate & stalemate handling.**
@@ -8054,6 +13865,139 @@ console.log("pinned_rook_legal:", JSON.stringify(b.legalMoves("0,1")));  // pinn
 
 > **Interactive animation:** `q-chess-pin-filter`
 
+2. Checkmate, Stalemate or Just Check? **Reusing the Legality Filter**
+
+```text
+Extend the engine with a queen, and write status(color). Black's king is on a8. Check three positions:
+white queen on b7 protected by its king, white queen on b6, and white queen on a1.
+```
+
+#### Answer: Two questions give four answers **In Check? × Any Legal Move?**
+
+No legal move and in check: **checkmate**. No legal move and not in check: **stalemate**, which is a draw. A legal move and in check: **check**. Otherwise, play on. There is no special code for "mate".
+
+```python
+LINES = ((0, 1), (0, -1), (1, 0), (-1, 0))
+DIAGONALS = ((1, 1), (1, -1), (-1, 1), (-1, -1))
+MOVES = {"R": LINES, "B": DIAGONALS, "Q": LINES + DIAGONALS, "K": LINES + DIAGONALS}
+
+
+def attacks(pieces, sq):
+    color, kind = pieces[sq]
+    for dr, dc in MOVES[kind]:
+        r, c = sq[0] + dr, sq[1] + dc
+        while 0 <= r < 8 and 0 <= c < 8:
+            target = pieces.get((r, c))
+            if target is None or target[0] != color:
+                yield (r, c)
+            if target is not None or kind == "K":
+                break
+            r, c = r + dr, c + dc
+
+
+def in_check(pieces, color):
+    king = next(sq for sq, p in pieces.items() if p == (color, "K"))
+    return any(king in attacks(pieces, sq) for sq, p in pieces.items() if p[0] != color)
+
+
+def has_legal_move(pieces, color):
+    for sq in [s for s, p in pieces.items() if p[0] == color]:
+        for dst in attacks(pieces, sq):
+            after = {s: p for s, p in pieces.items() if s != sq}  # try the move on a copy
+            after[dst] = pieces[sq]
+            if not in_check(after, color):
+                return True
+    return False
+
+
+def status(pieces, color):
+    check, can_move = in_check(pieces, color), has_legal_move(pieces, color)
+    return {(True, False): "CHECKMATE", (False, False): "STALEMATE", (True, True): "CHECK"}.get((check, can_move), "PLAY")
+
+
+def square(name):  # "a8" -> (0, 0), "h1" -> (7, 7)
+    return 8 - int(name[1]), ord(name[0]) - 97
+
+
+for queen, king in (("b7", "b6"), ("b6", "e1"), ("a1", "e1")):
+    pieces = {square("a8"): ("B", "K"), square(queen): ("W", "Q"), square(king): ("W", "K")}
+    print(queen, status(pieces, "B"))
+# b7 CHECKMATE
+# b6 STALEMATE
+# a1 CHECK
+```
+
+```javascript
+const LINES = [[0, 1], [0, -1], [1, 0], [-1, 0]];
+const DIAGONALS = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
+const MOVES = { R: LINES, B: DIAGONALS, Q: [...LINES, ...DIAGONALS], K: [...LINES, ...DIAGONALS] };
+
+// pieces: Map of square index (0 = a8 ... 63 = h1) -> "WQ", "BK", ...
+function attacks(pieces, sq) {
+    const [color, kind] = pieces.get(sq), out = [];
+    for (const [dr, dc] of MOVES[kind]) {
+        for (let r = Math.floor(sq / 8) + dr, c = (sq % 8) + dc; r >= 0 && r < 8 && c >= 0 && c < 8; r += dr, c += dc) {
+            const target = pieces.get(r * 8 + c);
+            if (!target || target[0] !== color) out.push(r * 8 + c);
+            if (target || kind === "K") break;
+        }
+    }
+    return out;
+}
+
+function inCheck(pieces, color) {
+    const [king] = [...pieces].find(([, p]) => p === `${color}K`);
+    return [...pieces].some(([sq, p]) => p[0] !== color && attacks(pieces, sq).includes(king));
+}
+
+function hasLegalMove(pieces, color) {
+    return [...pieces].some(([sq, p]) => p[0] === color && attacks(pieces, sq).some((dst) => {
+        const after = new Map(pieces); // try the move on a copy
+        after.delete(sq);
+        after.set(dst, p);
+        return !inCheck(after, color);
+    }));
+}
+
+function status(pieces, color) {
+    const check = inCheck(pieces, color);
+    if (hasLegalMove(pieces, color)) return check ? "CHECK" : "PLAY";
+    return check ? "CHECKMATE" : "STALEMATE";
+}
+
+const square = (name) => (8 - Number(name[1])) * 8 + name.charCodeAt(0) - 97;
+for (const [queen, king] of [["b7", "b6"], ["b6", "e1"], ["a1", "e1"]]) {
+    console.log(queen, status(new Map([[square("a8"), "BK"], [square(queen), "WQ"], [square(king), "WK"]]), "B"));
+}
+// b7 CHECKMATE
+// b6 STALEMATE
+// a1 CHECK
+```
+
+3. Castling, En Passant, Promotion: Where Does Each Rule Live? **Placing Awkward Rules**
+
+```text
+Three special moves do not fit "each piece knows how it walks". For each, say what extra state is needed,
+who checks it, and what undo must restore.
+```
+
+#### Answer: The position holds the memory, the move holds the undo data **State · Generator · Undo**
+
+1. **Castling** (king and rook move together).
+   - State: four flags for who may still castle where. A flag is lost when that king or rook moves, **or when the rook is captured**.
+   - Check: the king's generator offers it only if the flag is set, the squares between are empty, and the king is not in check and does not cross or land on an attacked square.
+   - Undo: both pieces and the old flags.
+2. **En passant** (a pawn captures a pawn that has just moved two squares).
+   - State: one optional square, set by a two-square pawn move and cleared by the very next move.
+   - Check: the pawn's generator treats that square as capturable.
+   - Undo: the captured pawn, which stood on a **different** square than the target, and the old en-passant square.
+3. **Promotion** (a pawn reaches the last row).
+   - State: none.
+   - Check: the generator creates four moves, one each for queen, rook, bishop and knight. The choice is part of the move.
+   - Undo: put a **pawn** back, not the new piece.
+
+The pattern: whatever a rule must *remember* belongs to the position. Whatever undo must *restore* belongs to the move record. Then the two-stage filter from this topic works for all three without any change.
+
 ---
 
 <a id="35-in-memory-file-system"></a>
@@ -8073,7 +14017,7 @@ Designing an **In-Memory File System** (plus Unix `find`-style search) is a favo
    - Both `File` and `Directory` share common metadata (`name`, `created_at`, `owner`, `permissions`) and a uniform `size_bytes()` method (`File` returns `len(content)`; `Directory` sums children recursively or reads a maintained size counter).
    - Keep `Directory`-only operations (`add_child`, `list_children`) off `File` (ISP!) so `File` never throws `NotImplementedError` on `add_child()`.
 2. **Path Normalization & Traversal Safety:**
-   - Parse `/a/b/../c/` at the boundary into clean segments `["a", "c"]` (rejecting path traversal above root or empty/illegal segment names cleanly).
+   - Parse `/a/b/../c/` at the boundary into clean segments `["a", "c"]`. Going above the root stays at the root, as Unix does (`/../x` is `/x`), so a caller can never escape the tree.
    - `mkdir_p(path)` creates missing parent directories along the path, failing cleanly if an intermediate segment is a `File`!
 3. **Composable `find(root, spec)` Search Engine:**
    - Instead of writing `find_by_ext()`, `find_by_size()`, `find_by_ext_and_size()`, pass any **Specification** predicate (`ExtSpec(".log") & MinSizeSpec(1024)`) into one DFS/BFS traversal!
@@ -8096,6 +14040,10 @@ Designing an **In-Memory File System** (plus Unix `find`-style search) is a favo
 
 > **Interactive animation:** `lld-fs-composite-search`
 
+#### Class Diagram of the File System
+
+> **Structure diagram:** `file-system` — The Composite pattern: a directory is a node that holds nodes, so `size()` works the same on a file and on a whole tree.
+
 #### When to Use It & How to Approach Problems with It
 
 1. **Always check intermediate path conflicts:** creating `/a/b` when `/a` is already a `File` must fail fast with a clear `NotADirectoryError`.
@@ -8117,6 +14065,21 @@ def normalize_path(raw_path):
 
 
 print(normalize_path("/var/log/../tmp//app.log"))  # ['var', 'tmp', 'app.log']
+```
+
+```javascript
+// Clean path normalization handling repeated slashes and '..' segments safely
+function normalizePath(rawPath) {
+    const parts = [];
+    for (const seg of rawPath.split("/")) {
+        if (seg === "" || seg === ".") continue;
+        if (seg === "..") parts.pop(); // pop() on an empty array is a no-op, so we stay at /
+        else parts.push(seg);
+    }
+    return parts;
+}
+
+console.log(normalizePath("/var/log/../tmp//app.log"), normalizePath("/../x"));  // [ 'var', 'tmp', 'app.log' ] [ 'x' ]
 ```
 
 - **Strength — Infinite search combinations via tiny Specification objects; zero `if/elif` bloat.**
@@ -8168,7 +14131,7 @@ class FileNode:
         self.content = content
 
     def size_bytes(self):
-        return len(self.content)
+        return len(self.content.encode("utf-8"))  # bytes, not characters: "é" is 2 bytes
 
 
 class DirNode:
@@ -8205,16 +14168,34 @@ class InMemoryFS:
 
     def write_file(self, path, content):
         segs = self._segs(path)
+        if not segs:
+            raise ValueError("Cannot write to /")
         parent = self._mkdir_node(segs[:-1])
+        if isinstance(parent.children.get(segs[-1]), DirNode):
+            raise ValueError(f"{path} is a directory")  # never overwrite a whole folder
         parent.children[segs[-1]] = FileNode(segs[-1], content)
 
-    def find(self, start_path, predicate):
-        segs = self._segs(start_path)
+    def mkdir(self, path):
+        self._mkdir_node(self._segs(path))
+
+    def _node(self, path):
         cur = self.root
-        for s in segs:
+        for s in self._segs(path):
+            if not isinstance(cur, DirNode) or s not in cur.children:
+                raise KeyError(f"No such path: {path}")
             cur = cur.children[s]
+        return cur
+
+    def read_file(self, path):
+        return self._node(path).content
+
+    def ls(self, path):
+        node = self._node(path)
+        return sorted(node.children) if isinstance(node, DirNode) else [node.name]
+
+    def find(self, start_path, predicate):
         matches = []
-        stack = [("/" + "/".join(segs), cur)]
+        stack = [("/" + "/".join(self._segs(start_path)), self._node(start_path))]
         while stack:
             prefix, node = stack.pop()
             if isinstance(node, FileNode):
@@ -8235,6 +14216,7 @@ and_spec = lambda *fns: (lambda f: all(fn(f) for fn in fns))
 ext = lambda suffix: (lambda f: f.name.endswith(suffix))
 min_size = lambda n: (lambda f: f.size_bytes() >= n)
 print(fs.find("/", and_spec(ext(".log"), min_size(1000))), fs.root.size_bytes())  # ['/logs/app.log'] 3502
+print(fs.ls("/logs"), fs.read_file("/logs/tiny.log"))  # ['app.log', 'tiny.log'] hi
 # Trade-off: Single find() method supports unlimited filter compositions with iterative traversal.
 ```
 
@@ -8242,7 +14224,7 @@ print(fs.find("/", and_spec(ext(".log"), min_size(1000))), fs.root.size_bytes())
 // Approach 2: Composite FileSystem + Composable Specification search filters
 class FileNode {
     constructor(name, content = "") { this.name = name; this.content = content; this.isDir = false; }
-    sizeBytes() { return this.content.length; }
+    sizeBytes() { return new TextEncoder().encode(this.content).length; } // bytes, not characters
 }
 class DirNode {
     constructor(name) { this.name = name; this.children = new Map(); this.isDir = true; }
@@ -8270,16 +14252,26 @@ class InMemoryFS {
     }
     writeFile(path, content) {
         const segs = this._segs(path);
+        if (!segs.length) throw new Error("Cannot write to /");
         const parent = this._mkdirNode(segs.slice(0, -1));
-        const name = segs[segs.length - 1];
+        const name = segs.at(-1);
+        if (parent.children.get(name)?.isDir) throw new Error(`${path} is a directory`); // never overwrite a folder
         parent.children.set(name, new FileNode(name, content));
     }
-    find(startPath, pred) {
-        const segs = this._segs(startPath);
+    mkdir(path) { this._mkdirNode(this._segs(path)); }
+    _node(path) {
         let cur = this.root;
-        for (const s of segs) cur = cur.children.get(s);
+        for (const s of this._segs(path)) {
+            cur = cur.isDir ? cur.children.get(s) : undefined;
+            if (!cur) throw new Error(`No such path: ${path}`);
+        }
+        return cur;
+    }
+    readFile(path) { return this._node(path).content; }
+    ls(path) { const n = this._node(path); return n.isDir ? [...n.children.keys()].sort() : [n.name]; }
+    find(startPath, pred) {
         const matches = [];
-        const stack = [["/" + segs.join("/"), cur]];
+        const stack = [["/" + this._segs(startPath).join("/"), this._node(startPath)]];
         while (stack.length) {
             const [prefix, node] = stack.pop();
             if (!node.isDir) { if (pred(node)) matches.push(prefix); }
@@ -8301,10 +14293,194 @@ const andSpec = (...fns) => (f) => fns.every((fn) => fn(f));
 const ext = (suf) => (f) => f.name.endsWith(suf);
 const minSize = (n) => (f) => f.sizeBytes() >= n;
 console.log(JSON.stringify(fs.find("/", andSpec(ext(".log"), minSize(1000)))), fs.root.sizeBytes());  // ["/logs/app.log"] 3502
+console.log(JSON.stringify(fs.ls("/logs")), fs.readFile("/logs/tiny.log"));  // ["app.log","tiny.log"] hi
 // Trade-off: Clean Composite size aggregation + infinite composable search filters.
 ```
 
 > **Interactive animation:** `q-fs-composite-find`
+
+2. Folder Sizes in O(1) Instead of Walking the Tree **Cached Aggregates**
+
+```text
+size("/") walks every file and is too slow for a large tree. Make reading a folder's size O(1), and keep it
+correct when files are written, overwritten and deleted.
+```
+
+#### Answer: Push the difference up to the parents **Read O(1), Write O(Depth)**
+
+Store a running total in every folder. On a write, compute `new size − old size` once and add it to each parent. Working with the **difference** covers create, overwrite and delete with the same line.
+
+```python
+class Dir:
+    def __init__(self, parent=None):
+        self.parent, self.children, self.size = parent, {}, 0
+
+
+class SizedFS:
+    def __init__(self):
+        self._root = Dir()
+
+    def _folder(self, segments):
+        node = self._root
+        for s in segments:
+            node = node.children.setdefault(s, Dir(node))
+        return node
+
+    def _set(self, path, new_size):
+        *folders, name = path.strip("/").split("/")
+        folder = self._folder(folders)
+        delta = (new_size or 0) - folder.children.pop(name, 0)
+        if new_size is not None:
+            folder.children[name] = new_size  # a file is just its size in this sketch
+        while folder is not None:  # every parent gets the same difference
+            folder.size += delta
+            folder = folder.parent
+
+    def write(self, path, size): self._set(path, size)
+    def delete(self, path): self._set(path, None)
+    def size(self, path): return self._folder([s for s in path.split("/") if s]).size
+
+
+fs = SizedFS()
+fs.write("/logs/app.log", 2000); fs.write("/logs/old/a.log", 500); fs.write("/readme", 100)
+print(fs.size("/"), fs.size("/logs"), fs.size("/logs/old"))  # 2600 2500 500
+fs.write("/logs/app.log", 300)
+fs.delete("/logs/old/a.log")
+print(fs.size("/"), fs.size("/logs"), fs.size("/logs/old"))  # 400 300 0
+```
+
+```javascript
+class Dir {
+    children = new Map();
+    size = 0;
+    constructor(parent = null) { this.parent = parent; }
+}
+
+class SizedFS {
+    #root = new Dir();
+
+    #folder(segments) {
+        let node = this.#root;
+        for (const s of segments) {
+            if (!node.children.has(s)) node.children.set(s, new Dir(node));
+            node = node.children.get(s);
+        }
+        return node;
+    }
+    #set(path, newSize) {
+        const segments = path.split("/").filter(Boolean), name = segments.pop();
+        const folder = this.#folder(segments);
+        const delta = (newSize ?? 0) - (folder.children.get(name) ?? 0);
+        if (newSize === null) folder.children.delete(name);
+        else folder.children.set(name, newSize); // a file is just its size in this sketch
+        for (let f = folder; f; f = f.parent) f.size += delta; // every parent gets the same difference
+    }
+    write(path, size) { this.#set(path, size); }
+    delete(path) { this.#set(path, null); }
+    size(path) { return this.#folder(path.split("/").filter(Boolean)).size; }
+}
+
+const fs = new SizedFS();
+fs.write("/logs/app.log", 2000); fs.write("/logs/old/a.log", 500); fs.write("/readme", 100);
+console.log(fs.size("/"), fs.size("/logs"), fs.size("/logs/old"));  // 2600 2500 500
+fs.write("/logs/app.log", 300);
+fs.delete("/logs/old/a.log");
+console.log(fs.size("/"), fs.size("/logs"), fs.size("/logs/old"));  // 400 300 0
+```
+
+Test it by comparing the cached total with a full walk after a few hundred random writes. If the two ever differ, the cache has a bug.
+
+3. Move a Folder Without Breaking the Tree **Preconditions of `mv`**
+
+```text
+Implement mv(source, target_folder). List what can go wrong before writing code. Which mistake would make
+part of the tree disappear?
+```
+
+#### Answer: Moving a folder into itself cuts it off **Check the Target's Parents**
+
+What can go wrong: the source does not exist, the target is not a folder, the name is already taken, you try to move the root, or you move a folder **into its own child**. The last one is the nasty one. The two folders then point only at each other, and nothing under the root leads to them any more.
+
+To check it, start at the target and walk up through the parents. If you meet the source, refuse.
+
+```python
+class Node:
+    def __init__(self, name, is_dir=True):
+        self.name, self.parent, self.children = name, None, {} if is_dir else None
+
+    def add(self, child):
+        self.children[child.name] = child
+        child.parent = self
+        return child
+
+    def path(self):
+        return "/" if self.parent is None else self.parent.path().rstrip("/") + "/" + self.name
+
+
+def mv(source, target):
+    if source.parent is None:
+        raise ValueError("cannot move the root")
+    if target.children is None:
+        raise ValueError("target is not a folder")
+    if source.name in target.children:
+        raise ValueError(f"{source.name} already exists there")
+    node = target
+    while node is not None:
+        if node is source:
+            raise ValueError("cannot move a folder into itself")
+        node = node.parent
+    del source.parent.children[source.name]
+    target.add(source)
+
+
+root = Node("")
+docs, pics = root.add(Node("docs")), root.add(Node("pics"))
+drafts = docs.add(Node("drafts"))
+note = drafts.add(Node("note.txt", is_dir=False))
+mv(drafts, pics)
+print(note.path())  # /pics/drafts/note.txt
+for source, target in ((pics, drafts), (docs, note)):
+    try:
+        mv(source, target)
+    except ValueError as err:
+        print(err)
+# cannot move a folder into itself
+# target is not a folder
+```
+
+```javascript
+class Node {
+    parent = null;
+    constructor(name, isDir = true) { this.name = name; this.children = isDir ? new Map() : null; }
+    add(child) { this.children.set(child.name, child); child.parent = this; return child; }
+    path() { return this.parent === null ? "/" : `${this.parent.path().replace(/\/$/, "")}/${this.name}`; }
+}
+
+function mv(source, target) {
+    if (source.parent === null) throw new Error("cannot move the root");
+    if (target.children === null) throw new Error("target is not a folder");
+    if (target.children.has(source.name)) throw new Error(`${source.name} already exists there`);
+    for (let node = target; node !== null; node = node.parent) {
+        if (node === source) throw new Error("cannot move a folder into itself");
+    }
+    source.parent.children.delete(source.name);
+    target.add(source);
+}
+
+const root = new Node("");
+const docs = root.add(new Node("docs")), pics = root.add(new Node("pics"));
+const drafts = docs.add(new Node("drafts"));
+const note = drafts.add(new Node("note.txt", false));
+mv(drafts, pics);
+console.log(note.path());  // /pics/drafts/note.txt
+for (const [source, target] of [[pics, drafts], [docs, note]]) {
+    try { mv(source, target); } catch (err) { console.log(err.message); }
+}
+// cannot move a folder into itself
+// target is not a folder
+```
+
+The same check protects org charts, category trees and comment threads. Any tree whose nodes can be moved needs it.
 
 ---
 
@@ -8348,6 +14524,10 @@ Two distinct real-world interactive domains round out Unit 7: **Document Editors
 
 > **Interactive animation:** `lld-editor-undo-redo`
 
+#### Class Diagram of the Editor
+
+> **Structure diagram:** `text-editor` — The editor keeps commands, not copies of the text. Each command knows how to undo itself.
+
 #### When to Use It & How to Approach Problems with It
 
 1. **Always clear `redo_stack` on any new forward edit** — forgetting this lets `redo()` apply stale edits from an abandoned timeline and corrupts document offsets!
@@ -8377,6 +14557,28 @@ class PostVotes:
 
 pv = PostVotes("author-1")
 print(pv.vote("u1", 1), pv.vote("u1", -1), pv.vote("u1", -1))  # (1, 1) (-1, -2) (0, 1)
+```
+
+```javascript
+// Unified Q&A Vote Toggle & Flip Math (prevents double-voting and self-voting)
+class PostVotes {
+    #votes = new Map(); // userId -> +1 or -1
+    score = 0;
+    constructor(authorId) { this.authorId = authorId; }
+
+    vote(userId, value) {
+        if (userId === this.authorId) throw new Error("Cannot vote on own post");
+        const old = this.#votes.get(userId) ?? 0;
+        const next = old === value ? 0 : value; // same button again = take the vote back
+        if (next === 0) this.#votes.delete(userId);
+        else this.#votes.set(userId, next);
+        this.score += next - old;
+        return [this.score, next - old];
+    }
+}
+
+const pv = new PostVotes("author-1");
+console.log(pv.vote("u1", 1), pv.vote("u1", -1), pv.vote("u1", -1));  // [ 1, 1 ] [ -1, -2 ] [ 0, 1 ]
 ```
 
 - **Strength — Reversible Commands scale to huge documents; delta vote math makes reputation updates exact.**
@@ -8548,6 +14750,155 @@ console.log("after_branch:", ed.text);  // after_branch: Hello World!
 
 > **Interactive animation:** `q-editor-command-undo`
 
+2. Two People Type at the Same Time **Operational Transformation**
+
+```text
+The document is "abc". Ana inserts "X" at position 1. At the same moment Ben inserts "Y" at position 2.
+Each sees their own edit first, then receives the other's. Both screens must end up the same.
+```
+
+#### Answer: Shift the other edit past your own **Transform, Then Apply**
+
+If each side applies the other's edit as sent, the positions are wrong. Before you apply a remote insert, move it right by the length of any local insert that sits before it. When both use the **same** position, someone must go first, so break the tie with a fixed rule such as the lower user ID.
+
+```python
+def apply(text, op):
+    return text[: op["pos"]] + op["text"] + text[op["pos"] :]
+
+
+def transform(op, applied):
+    """Rewrite op so that it still means the same thing after `applied` has happened."""
+    before = applied["pos"] < op["pos"] or (applied["pos"] == op["pos"] and applied["user"] < op["user"])
+    return {**op, "pos": op["pos"] + len(applied["text"])} if before else op
+
+
+ana = {"user": "ana", "pos": 1, "text": "X"}
+ben = {"user": "ben", "pos": 2, "text": "Y"}
+print(apply(apply("abc", ana), ben), apply(apply("abc", ben), ana))  # aXYbc aXbYc
+print(apply(apply("abc", ana), transform(ben, ana)), apply(apply("abc", ben), transform(ana, ben)))  # aXbYc aXbYc
+same = {**ben, "pos": 1}
+print(apply(apply("abc", ana), transform(same, ana)), apply(apply("abc", same), transform(ana, same)))  # aXYbc aXYbc
+```
+
+```javascript
+const apply = (text, op) => text.slice(0, op.pos) + op.text + text.slice(op.pos);
+
+function transform(op, applied) { // rewrite op so that it still means the same after `applied`
+    const before = applied.pos < op.pos || (applied.pos === op.pos && applied.user < op.user);
+    return before ? { ...op, pos: op.pos + applied.text.length } : op;
+}
+
+const ana = { user: "ana", pos: 1, text: "X" };
+const ben = { user: "ben", pos: 2, text: "Y" };
+console.log(apply(apply("abc", ana), ben), apply(apply("abc", ben), ana));  // aXYbc aXbYc
+console.log(apply(apply("abc", ana), transform(ben, ana)), apply(apply("abc", ben), transform(ana, ben)));  // aXbYc aXbYc
+const same = { ...ben, pos: 1 };
+console.log(apply(apply("abc", ana), transform(same, ana)), apply(apply("abc", same), transform(ana, same)));  // aXYbc aXYbc
+```
+
+> **Interactive animation:** `q-ot-transform`
+
+Deletes need more cases, for example two overlapping deletes, and three or more users need a server that fixes one order. That is where the real difficulty is. CRDTs avoid transforming altogether by giving every character a permanent ID. Use a library such as Yjs or Automerge in real products.
+
+3. A Tiny Spreadsheet with Formulas **Dependency Graph**
+
+```text
+Cells hold a number or a formula such as "=A1+B1". Changing A1 must update everything that depends on it.
+A formula that depends on itself, even through other cells, must be refused.
+```
+
+#### Answer: Store who needs whom, and refuse a cycle before saving **Depth-First Search**
+
+Two maps are enough: the raw input of each cell, and the cells it refers to. Before saving a formula, follow the references from the new formula. If you can get back to the cell you are editing, it is a cycle. Values are computed on read here, which can never be out of date. A real spreadsheet caches them and recalculates only the cells that depend on the change.
+
+```python
+import re
+
+
+class Sheet:
+    def __init__(self):
+        self._raw = {}  # cell -> number or "=A1+B1"
+
+    def _refs(self, raw):
+        return re.findall(r"[A-Z]+\d+", raw) if isinstance(raw, str) else []
+
+    def _reaches(self, start_refs, goal):
+        todo, seen = list(start_refs), set()
+        while todo:
+            cell = todo.pop()
+            if cell == goal:
+                return True
+            if cell not in seen:
+                seen.add(cell)
+                todo.extend(self._refs(self._raw.get(cell, 0)))
+        return False
+
+    def set(self, cell, raw):
+        if self._reaches(self._refs(raw), cell):
+            raise ValueError(f"{cell} would depend on itself")
+        self._raw[cell] = raw  # checked first, so a refused edit changes nothing
+
+    def get(self, cell):
+        raw = self._raw.get(cell, 0)  # an empty cell counts as 0
+        if not isinstance(raw, str):
+            return raw
+        return sum(int(t) if t.isdigit() else self.get(t) for t in raw[1:].split("+"))
+
+
+s = Sheet()
+s.set("A1", 2); s.set("B1", "=A1+10"); s.set("C1", "=A1+B1")
+print(s.get("C1"))  # 14
+s.set("A1", 5)
+print(s.get("C1"))  # 20
+try:
+    s.set("A1", "=C1+1")
+except ValueError as err:
+    print(err, "|", s.get("C1"))  # A1 would depend on itself | 20
+```
+
+```javascript
+class Sheet {
+    #raw = new Map(); // cell -> number or "=A1+B1"
+    #refs(raw) { return typeof raw === "string" ? raw.match(/[A-Z]+\d+/g) ?? [] : []; }
+
+    #reaches(startRefs, goal) {
+        const todo = [...startRefs], seen = new Set();
+        while (todo.length) {
+            const cell = todo.pop();
+            if (cell === goal) return true;
+            if (seen.has(cell)) continue;
+            seen.add(cell);
+            todo.push(...this.#refs(this.#raw.get(cell)));
+        }
+        return false;
+    }
+    set(cell, raw) {
+        if (this.#reaches(this.#refs(raw), cell)) throw new Error(`${cell} would depend on itself`);
+        this.#raw.set(cell, raw); // checked first, so a refused edit changes nothing
+    }
+    get(cell) {
+        const raw = this.#raw.get(cell) ?? 0; // an empty cell counts as 0
+        if (typeof raw !== "string") return raw;
+        return raw.slice(1).split("+").reduce((sum, t) => sum + (/^\d+$/.test(t) ? Number(t) : this.get(t)), 0);
+    }
+}
+
+const s = new Sheet();
+s.set("A1", 2); s.set("B1", "=A1+10"); s.set("C1", "=A1+B1");
+console.log(s.get("C1"));  // 14
+s.set("A1", 5);
+console.log(s.get("C1"));  // 20
+try {
+    s.set("A1", "=C1+1");
+} catch (err) {
+    console.log(err.message, "|", s.get("C1"));  // A1 would depend on itself | 20
+}
+```
+
+> **Interactive animation:** `q-spreadsheet-recalc`
+
+Build systems, package managers and course prerequisites are the same graph with other names.
+
 <a id="unit-8"></a>
 
 ## Unit 8 — API Evolution, Refactoring & LLD Problem-Solving Toolkit
@@ -8620,6 +14971,32 @@ def verify_cache_contract(make_cache):
 
 
 print(verify_cache_contract(DictCache))  # CONTRACT_PASSED
+```
+
+```javascript
+// Shared LSP Contract Test: run the same checks against every Cache implementation
+const assert = require("node:assert/strict");
+
+class MapCache {
+    #data = new Map();
+    constructor(capacity) { this.capacity = capacity; }
+    put(k, v) {
+        if (!this.#data.has(k) && this.#data.size >= this.capacity) this.#data.delete(this.#data.keys().next().value);
+        this.#data.set(k, v);
+    }
+    get(k) { return this.#data.get(k) ?? null; }
+}
+
+function verifyCacheContract(makeCache) {
+    const c = makeCache(2);
+    c.put("a", 1); c.put("b", 2);
+    assert.deepEqual([c.get("a"), c.get("b")], [1, 2]);
+    c.put("a", 99); // Overwriting an existing key must NOT evict "b"!
+    assert.deepEqual([c.get("a"), c.get("b")], [99, 2]);
+    return "CONTRACT_PASSED";
+}
+
+console.log(verifyCacheContract((cap) => new MapCache(cap)));  // CONTRACT_PASSED
 ```
 
 - **Strength — Fast (<10 ms), flake-free tests that survive aggressive internal refactoring.**
@@ -8750,6 +15127,100 @@ console.log(JSON.stringify([svc.redeem("SAVE10"), svc.redeem("SAVE10"), svc.rede
 
 > **Interactive animation:** `q-di-deterministic-test`
 
+2. Let Random Tests Find the Bug You Did Not Think Of **Property-Based Testing**
+
+```text
+This sorted-interval calendar passed its three hand-written tests. Write a test that finds the bug without
+knowing where it is: overlaps are missed when a new booking completely covers an old one.
+```
+
+#### Answer: Compare with a slow version that is obviously right **Fixed Seed, Many Small Cases**
+
+Write a second version so simple that it cannot be wrong, and feed both the same random bookings. When they disagree, print the input. Use a **fixed seed**, so the failure repeats, and **small numbers**, so that collisions are common and the example is easy to read.
+
+```python
+import random
+
+
+def buggy_overlaps(a, b):  # forgets the case where b covers a completely
+    return b[0] <= a[0] < b[1] and a[1] > b[1] or a[0] <= b[0] < a[1]
+
+
+def fixed_overlaps(a, b):
+    return a[0] < b[1] and b[0] < a[1]
+
+
+def obviously_right(a, b):  # slow but simple: do the two share a single day?
+    return bool(set(range(*a)) & set(range(*b)))
+
+
+def find_counterexample(overlaps, seed=7, tries=500):
+    rng = random.Random(seed)
+    for n in range(1, tries + 1):
+        a, b = (tuple(sorted(rng.sample(range(6), 2))) for _ in range(2))
+        if overlaps(a, b) != obviously_right(a, b):
+            return f"wrong for {a} {b}"
+    return f"{n} cases passed"
+
+
+print(find_counterexample(buggy_overlaps).startswith("wrong for"))      # True
+print(buggy_overlaps((2, 3), (1, 5)), obviously_right((2, 3), (1, 5)))  # False True
+print(find_counterexample(fixed_overlaps))  # 500 cases passed
+```
+
+```javascript
+function seededRandom(seed) { // a small repeatable generator (mulberry32)
+    return () => {
+        seed = (seed + 0x6d2b79f5) | 0;
+        let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+}
+
+// The buggy version forgets the case where b covers a completely
+const buggyOverlaps = (a, b) => (b[0] <= a[0] && a[0] < b[1] && a[1] > b[1]) || (a[0] <= b[0] && b[0] < a[1]);
+const fixedOverlaps = (a, b) => a[0] < b[1] && b[0] < a[1];
+const days = ([s, e]) => Array.from({ length: e - s }, (_, i) => s + i);
+const obviouslyRight = (a, b) => days(a).some((d) => days(b).includes(d)); // slow but simple
+
+function findCounterexample(overlaps, seed = 7, tries = 500) {
+    const rand = seededRandom(seed);
+    const range = () => { const s = Math.floor(rand() * 5); return [s, s + 1 + Math.floor(rand() * (5 - s))]; };
+    for (let n = 0; n < tries; n++) {
+        const a = range(), b = range();
+        if (overlaps(a, b) !== obviouslyRight(a, b)) return "found a wrong answer";
+    }
+    return `${tries} cases passed`;
+}
+
+console.log(findCounterexample(buggyOverlaps));  // found a wrong answer
+console.log(buggyOverlaps([2, 3], [1, 5]), obviouslyRight([2, 3], [1, 5]));  // false true
+console.log(findCounterexample(fixedOverlaps));  // 500 cases passed
+```
+
+If you have no simple second version, test a **property** instead: *undo after do gives the original*, *the total never changes*, *sorting twice equals sorting once*. Libraries such as Hypothesis (Python) and fast-check (JavaScript) also shrink the failing input to the smallest one.
+
+3. This Test Fails Once a Week **Diagnosing Flaky Tests**
+
+```text
+Name the likely cause of each flaky test, and the design change that removes it:
+  1. Fails only around midnight.                 4. Passes alone, fails in the full run.
+  2. Fails when the build machine is busy.       5. Fails when tests run in parallel.
+  3. Compares a list read from a set.            6. Fails when a partner's test server is down.
+```
+
+#### Answer: Each cause is a hidden input **Make the Input Explicit**
+
+1. **The real clock.** "Today" changes between two lines. Inject a clock and set it.
+2. **Sleeping for a guess.** `sleep(100)` hopes the work is done by then. Wait for the event itself (a promise, a `join`, a condition), or use fake time.
+3. **Unordered data.** A set promises no order. Compare as sets, or sort first. If callers see that order too, sort in the *product*.
+4. **Left-over state.** An earlier test changed a global or a database row. Build fresh objects for each test instead of cleaning up afterwards.
+5. **Shared outside things.** Two tests use the same port, file or user name. Give each test its own: port 0, a temporary folder, a random name.
+6. **A real network call.** Put the partner behind an interface and use a fake. Keep one separate contract test against the real server, which does not block every build.
+
+Do not just re-run until it is green. A flaky test often shows a real race that your users will meet as well. Fix it, or remove it and write down why.
+
 ---
 
 <a id="38-refactoring-and-api-evolution"></a>
@@ -8826,6 +15297,26 @@ class PaymentClient:
 
 client = PaymentClient()
 print(client.charge(500), client.charge_money(Money(500, "EUR")), "legacy_calls=", client.deprecations)  # CHARGED:500:USD CHARGED:500:EUR legacy_calls= 1
+```
+
+```javascript
+// Expand-Contract API evolution: the old API delegates cleanly to the new Money API
+class PaymentClient {
+    deprecations = 0;
+
+    // New v2 API (Expand)
+    chargeMoney({ cents, currency }) { return `CHARGED:${cents}:${currency}`; }
+
+    // Legacy v1 API delegates to v2 -> no duplicated logic, no breaking change
+    charge(cents) {
+        this.deprecations += 1;
+        return this.chargeMoney({ cents, currency: "USD" });
+    }
+}
+
+const client = new PaymentClient();
+console.log(client.charge(500), client.chargeMoney({ cents: 500, currency: "EUR" }));  // CHARGED:500:USD CHARGED:500:EUR
+console.log("legacy_calls=", client.deprecations);  // legacy_calls= 1
 ```
 
 - **Strength — Zero-downtime refactoring with continuous rollback safety.**
@@ -8925,6 +15416,106 @@ console.log(`${order.subtotalCents + policy.feeFor(order)} | sub=${order.subtota
 
 > **Interactive animation:** `q-refactor-feature-envy`
 
+2. Clean Up a Function That Nobody Dares to Touch **Characterization Tests First**
+
+```text
+def ship(w, c, x): ... has nested ifs, magic numbers and no tests. Product wants a new country. How do you
+change it safely?
+```
+
+#### Answer: Record what it does today, then change its shape **Tests → Table → New Row**
+
+1. **Record.** Run the old function over a grid of inputs and save the results. You are not judging whether they are right, only what they *are*.
+2. **Restructure.** Write the new version and compare it with the old one over the same grid. Any difference shows up at once.
+3. **Extend.** Only now add the new country. It is one row.
+
+```python
+def ship_old(w, c, x):
+    if c == "US":
+        if w > 10:
+            r = 500 + (w - 10) * 40
+        else:
+            r = 500
+    else:
+        if w > 10:
+            r = 2000 + (w - 10) * 90
+        else:
+            r = 2000
+    if x:
+        r = r * 2
+    return r
+
+
+RATES = {"US": (500, 40)}  # country -> (base, extra per kg above 10)
+DEFAULT_RATE = (2000, 90)
+FREE_KG = 10
+
+
+def shipping_cents(weight_kg, country, express):
+    base, per_extra_kg = RATES.get(country, DEFAULT_RATE)
+    cents = base + max(0, weight_kg - FREE_KG) * per_extra_kg
+    return cents * 2 if express else cents
+
+
+grid = [(w, c, x) for w in (0, 1, 10, 11, 50) for c in ("US", "FR", "") for x in (True, False)]
+print(len(grid), all(ship_old(*case) == shipping_cents(*case) for case in grid))  # 30 True
+RATES["IN"] = (900, 25)
+print(shipping_cents(12, "IN", express=False), shipping_cents(12, "FR", express=False))  # 950 2180
+```
+
+```javascript
+function shipOld(w, c, x) {
+    let r;
+    if (c === "US") {
+        if (w > 10) r = 500 + (w - 10) * 40; else r = 500;
+    } else {
+        if (w > 10) r = 2000 + (w - 10) * 90; else r = 2000;
+    }
+    if (x) r = r * 2;
+    return r;
+}
+
+const RATES = { US: { base: 500, perExtraKg: 40 } };
+const DEFAULT_RATE = { base: 2000, perExtraKg: 90 };
+const FREE_KG = 10;
+
+function shippingCents(weightKg, country, { express = false } = {}) {
+    const { base, perExtraKg } = RATES[country] ?? DEFAULT_RATE;
+    const cents = base + Math.max(0, weightKg - FREE_KG) * perExtraKg;
+    return express ? cents * 2 : cents;
+}
+
+const grid = [0, 1, 10, 11, 50].flatMap((w) => ["US", "FR", ""].flatMap((c) => [true, false].map((x) => [w, c, x])));
+console.log(grid.length, grid.every(([w, c, x]) => shipOld(w, c, x) === shippingCents(w, c, { express: x })));  // 30 true
+RATES.IN = { base: 900, perExtraKg: 25 };
+console.log(shippingCents(12, "IN"), shippingCents(12, "FR"));  // 950 2180
+```
+
+Commit the restructuring and the new country **separately**. If something breaks, you know at once which kind of change caused it. And if the old function has a bug, keep it in step 2 and fix it in its own commit, because somebody may depend on it.
+
+3. Is This Change Breaking? Eight Quick Calls **API Compatibility**
+
+```text
+A library or HTTP API is used by teams you do not know. Which changes can break them?
+  1. add an optional parameter            5. return results in a different order
+  2. add a field to a JSON response       6. make a rule stricter (max length 50 instead of 100)
+  3. add a value to an enum in a reply    7. throw a more specific subclass of the same error
+  4. rename a field, keeping the old one  8. make a call twice as slow
+```
+
+#### Answer: Loosen what you accept, never what you promise **5 Can Hurt**
+
+1. **Safe,** if it goes last or is named, and its default keeps the old behaviour.
+2. **Usually safe.** Clients should ignore fields they do not know. Say so in the docs, because a strict parser would break.
+3. **Can break.** A client's `switch` has no case for it. Tell clients from day one to handle unknown values.
+4. **Safe.** This is the *expand* step. Removing the old field later is the breaking part.
+5. **Can break.** You never promised an order, but someone relies on it (Hyrum's Law).
+6. **Breaking.** Input that worked yesterday now fails.
+7. **Safe.** Code that catches the parent still works.
+8. **Can break.** Timeouts are part of the contract too.
+
+The rule is the Liskov principle again. A new version must accept **at least** what the old one accepted, and promise **at least** what the old one promised. When you must break that, add a new version beside the old one, watch who still uses the old one, and only then remove it.
+
 ---
 
 <a id="39-problem-solving-playbook"></a>
@@ -8986,6 +15577,20 @@ Prompt arrives ──► Identify Archetype(s) (1..7)
 > **Key idea**
 >
 > When your first design hits a wall (for example, `O(N)` scan becomes too slow, or two threads deadlock on a multi-seat hold), **pivot along the exact bottleneck**: slow lookup → add an encapsulated index inside the Repository; hot-lock contention → stripe locks or split Aggregates; cross-field race → merge into one Aggregate or wrap in an immutable Value Object.
+
+#### Practice Bank: 42 Common Design Prompts
+
+The number in brackets is the topic that teaches the main idea. "Q" means that a worked question covers it.
+
+1. **State machines:** Vending Machine (12), Traffic Light (12, Q3), ATM (33), Coffee Machine (11, Q3), Order Tracking (31), Circuit Breaker (20), Elevator (27, Q2).
+2. **Handing out resources:** Parking Lot (13), Amazon Locker (13, Q2), Connection Pool (17, Q2), Thread Pool (24, Q2), Library (4, Q2), Car Rental (29).
+3. **Booking and time:** Movie Tickets (28), Meeting Rooms (29, Q2), Hotel (29, Q3), Flash Sale (2, Q3), Online Auction (2), Doctor Appointments (29).
+4. **Matching and dispatch:** Ride Hailing (30), Food Delivery (31), Courier Assignment (30, Q2), Stock Exchange (33, Q3).
+5. **Money:** Splitwise (32), Digital Wallet (33), Card Holds (33, Q2), Shopping Cart (31, Q2), Coupons (26).
+6. **Building blocks:** LRU Cache (21, Q2), Rate Limiter (22), Logger (23), Task Scheduler (24), Message Queue (25), Feature Flags (26, Q3), Notification Service (26, Q2).
+7. **Rules, trees and history:** Tic-Tac-Toe (14), Snake and Ladder (14, Q2), Chess (34), File System (35), Text Editor (36), Spreadsheet (36, Q3), Stack Overflow (36).
+
+**How to use it:** pick one from a different group each day. For a prompt that is not on the list, find its group first. A *cinema snack counter* is a cart plus a state machine. A *gym class booking* is a movie booking with a waiting list.
 
 ---
 
@@ -9120,6 +15725,36 @@ Whether you are leading a production design review or facing a 60-minute machine
 >
 > Communicate trade-offs proactively as you build: *"I'm using a single lock per `Show` right now for simplicity; if one mega-concert show gets 10k req/s, I'd switch to canonical sorted per-seat locks or striped locks."* Naming the exact scaling upgrade path signals senior/staff-level judgment immediately.
 
+#### A 45-Minute Session, Start to Finish
+
+The prompt: *"Design Amazon Locker."* This is what a strong candidate says and does.
+
+1. **0–5 min, ask and decide.** "Do lockers have sizes? How long may a parcel stay? One parcel per locker? I will leave payments and the courier app out. Agreed?"
+2. **5–8 min, say the rules that must hold.** "A locker holds at most one parcel. A code opens exactly one locker, once. After three days the code stops working."
+3. **8–12 min, sketch and name what will change.** "`LockerBank` owns the lockers and codes. The clock and the code generator come in from outside. *Which locker to choose* may change, so I keep it in one method for now."
+4. **12–30 min, write the main path first.** `store`, then `collect`, and run them. Only then add expiry. The code always runs.
+5. **30–38 min, attack your own design.** "Two couriers at once? One lock around `store`, because the work inside is tiny. Guessing codes? Limit the attempts. Two parcels with the same code? Check before handing it out."
+6. **38–45 min, take the twist.** "*Customers want to pick a location.* Then a `LockerNetwork` holds many `LockerBank`s and chooses one. Nothing inside `LockerBank` changes."
+
+The full code is in Topic 13, Question 2.
+
+#### What Interviewers Look For
+
+1. **Do you ask before you build?** Silent coding for ten minutes is the most common way to fail.
+2. **Does it run?** A small working design beats a big unfinished one.
+3. **Are the rules protected?** Can a caller put your object into a broken state?
+4. **Is change cheap?** When they add a requirement, how much do you rewrite?
+5. **Do you know the weak spots?** Name one before they do, and say how you would fix it.
+6. **Can you say no?** "I would not add an interface here yet, and this is why" shows more judgement than a fifth pattern.
+
+#### Answers to Common Follow-Up Questions
+
+1. *"What if it must survive a restart?"* Put the repository on a database. The domain classes stay the same.
+2. *"What if there are ten servers?"* In-memory locks stop working. Use a conditional update or a unique constraint, and an idempotency key for retries.
+3. *"What if the payment service is slow?"* Hold first, pay outside the lock, confirm afterwards, and let holds expire.
+4. *"How would you test this?"* Fake clock, fake gateway, and one test that throws random commands at it and checks the invariants after each.
+5. *"How would you monitor it?"* Count refusals, expired holds, queue length and waiting time. Each one is an invariant under pressure.
+
 ---
 
 <a id="42-cheat-sheet"></a>
@@ -9145,89 +15780,175 @@ Whether you are leading a production design review or facing a 60-minute machine
 10. **Money & balances** → Integer minor units (`cents`) + **Immutable Double-Entry Ledger (`sum(legs) == 0`)** + **Idempotency Keys**.
 11. **Multi-resource atomic updates (transfers, multi-seat holds)** → **Canonical sorted lock ordering (`sorted(set(ids))`)**.
 12. **High-contention key-value map / cache** → **Lock Striping (`hash(key) % M`)** + **Immutability** for snapshots.
-13. **Slow / flaky outbound dependency** → **Decorator stack:** `Timeout` + `CircuitBreaker FSM` + `Retry(exp backoff + jitter)` (idempotent calls only) + `Bulkhead Semaphore`.
+13. **Slow / flaky outbound dependency** → **Decorator stack**, outside in: `Retry(exp backoff + jitter)` → `CircuitBreaker` → `Bulkhead` → `Timeout`. Retry only idempotent calls.
 14. **Breaking public API change under Hyrum's Law** → **Expand-Contract (Parallel Change)**: add new API → delegate legacy API to new + log deprecation → remove only when callers hit 0.
 
 #### Reusable Starter Blueprints (Copy-Ready Skeletons)
 
+**1. Lease store:** temporary holds on several things at once, with expiry. Use it for seats, lockers, stock and drivers.
+
 ```python
-# Blueprint 1: Minimal Immutable Value Object + Rich Aggregate + Deterministic Clock + Result
-from dataclasses import dataclass
 import threading
 
 
-@dataclass(frozen=True)
-class Result:
-    ok: bool
-    value: object = None
-    error: str = ""
-
-
-@dataclass(frozen=True)
-class Money:
-    cents: int
-    currency: str = "USD"
-
-    def __post_init__(self):
-        if self.cents < 0:
-            raise ValueError("Negative money")
-
-
-class ThreadSafeLeaseStore:
-    """Reusable TTL lease template with lazy expiry, canonical multi-lock & injected clock."""
-
+class LeaseStore:
     def __init__(self, clock):
-        self._clock = clock
-        self._lock = threading.Lock()
+        self._clock, self._lock = clock, threading.Lock()
         self._leases = {}  # resource_id -> (owner, expires_at)
 
     def acquire_all(self, owner, resource_ids, ttl_sec):
-        now = self._clock()
         ids = sorted(set(resource_ids))
         with self._lock:
-            for rid in ids:
-                cur = self._leases.get(rid)
-                if cur is not None and now < cur[1] and cur[0] != owner:
-                    return Result(False, error=f"CONFLICT:{rid}")
-            for rid in ids:
+            now = self._clock()
+            for rid in ids:  # check everything first...
+                holder, expires_at = self._leases.get(rid, (owner, 0))
+                if holder != owner and now < expires_at:
+                    return f"CONFLICT:{rid}"
+            for rid in ids:  # ...then change everything
                 self._leases[rid] = (owner, now + ttl_sec)
-            return Result(True, value=ids)
+            return "OK"
 
 
 now = [100]
-store = ThreadSafeLeaseStore(clock=lambda: now[0])
-print(store.acquire_all("u1", ["S2", "S1"], 30))  # Result(ok=True, value=['S1', 'S2'], error='')
-print(store.acquire_all("u2", ["S1"], 30))        # Result(ok=False, value=None, error='CONFLICT:S1')
-now[0] = 135
-print(store.acquire_all("u2", ["S1"], 30).ok)     # True
+store = LeaseStore(clock=lambda: now[0])
+print(store.acquire_all("u1", ["S2", "S1"], 30), store.acquire_all("u2", ["S1", "S3"], 30))  # OK CONFLICT:S1
+now[0] = 130
+print(store.acquire_all("u2", ["S1", "S3"], 30))  # OK
 ```
 
 ```javascript
-// Blueprint 2: Reusable Clock-Injected Result + TTL Lease Store + Specification Combinators
-const ok = (value) => Object.freeze({ ok: true, value, error: "" });
-const fail = (error) => Object.freeze({ ok: false, value: null, error });
-
 class LeaseStore {
-    constructor(clock) { this.clock = clock; this.leases = new Map(); }
+    #leases = new Map(); // resourceId -> { owner, expiresAt }
+    constructor(clock) { this.clock = clock; }
+
     acquireAll(owner, resourceIds, ttlSec) {
         const now = this.clock();
         const ids = [...new Set(resourceIds)].sort();
-        for (const rid of ids) {
-            const cur = this.leases.get(rid);
-            if (cur && now < cur.exp && cur.owner !== owner) return fail(`CONFLICT:${rid}`);
-        }
-        for (const rid of ids) this.leases.set(rid, { owner, exp: now + ttlSec });
-        return ok(ids);
+        const taken = ids.find((id) => { // check everything first...
+            const lease = this.#leases.get(id);
+            return lease && lease.owner !== owner && now < lease.expiresAt;
+        });
+        if (taken) return `CONFLICT:${taken}`;
+        for (const id of ids) this.#leases.set(id, { owner, expiresAt: now + ttlSec }); // ...then change everything
+        return "OK";
     }
 }
 
 let now = 100;
 const store = new LeaseStore(() => now);
-console.log(store.acquireAll("u1", ["S2", "S1"], 30).ok);   // true
-console.log(store.acquireAll("u2", ["S1"], 30).error);      // CONFLICT:S1
-now = 135;
-console.log(store.acquireAll("u2", ["S1"], 30).ok);         // true
+console.log(store.acquireAll("u1", ["S2", "S1"], 30), store.acquireAll("u2", ["S1", "S3"], 30));  // OK CONFLICT:S1
+now = 130;
+console.log(store.acquireAll("u2", ["S1", "S3"], 30));  // OK
 ```
+
+**2. State machine from a table:** every missing entry is refused. Use it for orders, trips, bookings and payments.
+
+```python
+class Lifecycle:
+    def __init__(self, table, start):
+        self._table, self.state, self.history = table, start, [start]
+
+    def fire(self, event):
+        target = self._table.get((self.state, event))
+        if target is None:
+            raise ValueError(f"cannot {event} while {self.state}")
+        self.state = target
+        self.history.append(target)
+
+
+ORDER = {("NEW", "pay"): "PAID", ("NEW", "cancel"): "CANCELLED", ("PAID", "ship"): "SHIPPED", ("PAID", "cancel"): "REFUNDED"}
+order = Lifecycle(ORDER, "NEW")
+order.fire("pay"); order.fire("ship")
+try:
+    order.fire("cancel")
+except ValueError as err:
+    print(order.history, err)  # ['NEW', 'PAID', 'SHIPPED'] cannot cancel while SHIPPED
+```
+
+```javascript
+class Lifecycle {
+    constructor(table, start) { this.table = table; this.state = start; this.history = [start]; }
+    fire(event) {
+        const target = this.table[this.state]?.[event];
+        if (!target) throw new Error(`cannot ${event} while ${this.state}`);
+        this.state = target;
+        this.history.push(target);
+    }
+}
+
+const ORDER = { NEW: { pay: "PAID", cancel: "CANCELLED" }, PAID: { ship: "SHIPPED", cancel: "REFUNDED" } };
+const order = new Lifecycle(ORDER, "NEW");
+order.fire("pay"); order.fire("ship");
+try {
+    order.fire("cancel");
+} catch (err) {
+    console.log(order.history, err.message);  // [ 'NEW', 'PAID', 'SHIPPED' ] cannot cancel while SHIPPED
+}
+```
+
+**3. Repository with a second index:** both maps change in one method, so they cannot drift apart. Use it wherever you search by something other than the ID.
+
+```python
+class InMemoryRepo:
+    def __init__(self, index_by):
+        self._index_by, self._rows, self._index = index_by, {}, {}
+
+    def save(self, row):
+        self.delete(row["id"])  # drops the old index entry if the row has changed
+        self._rows[row["id"]] = dict(row)
+        self._index.setdefault(row[self._index_by], set()).add(row["id"])
+
+    def delete(self, row_id):
+        old = self._rows.pop(row_id, None)
+        if old:
+            self._index[old[self._index_by]].discard(row_id)
+
+    def find_by_index(self, value):
+        return [dict(self._rows[i]) for i in sorted(self._index.get(value, ()))]
+
+
+repo = InMemoryRepo(index_by="user")
+repo.save({"id": 1, "user": "ana"}); repo.save({"id": 2, "user": "ana"})
+repo.save({"id": 1, "user": "ben"})  # the row moves to another user
+print(repo.find_by_index("ana"), repo.find_by_index("ben"))  # [{'id': 2, 'user': 'ana'}] [{'id': 1, 'user': 'ben'}]
+```
+
+```javascript
+class InMemoryRepo {
+    #rows = new Map();
+    #index = new Map();
+    constructor(indexBy) { this.indexBy = indexBy; }
+
+    save(row) {
+        this.delete(row.id); // drops the old index entry if the row has changed
+        this.#rows.set(row.id, { ...row });
+        const key = row[this.indexBy];
+        if (!this.#index.has(key)) this.#index.set(key, new Set());
+        this.#index.get(key).add(row.id);
+    }
+    delete(id) {
+        const old = this.#rows.get(id);
+        if (old) this.#index.get(old[this.indexBy]).delete(id);
+        this.#rows.delete(id);
+    }
+    findByIndex(value) { return [...(this.#index.get(value) ?? [])].sort((a, b) => (a < b ? -1 : 1)).map((id) => ({ ...this.#rows.get(id) })); }
+}
+
+const repo = new InMemoryRepo("user");
+repo.save({ id: 1, user: "ana" }); repo.save({ id: 2, user: "ana" });
+repo.save({ id: 1, user: "ben" }); // the row moves to another user
+console.log(repo.findByIndex("ana"), repo.findByIndex("ben"));  // [ { id: 2, user: 'ana' } ] [ { id: 1, user: 'ben' } ]
+```
+
+#### Cost of the Structures You Will Reach For
+
+1. **Hash map:** get, put and delete in `O(1)` on average. No order.
+2. **Binary heap:** see the smallest in `O(1)`, add and remove it in `O(log N)`. Finding any other item is `O(N)`, so cancel lazily.
+3. **Sorted array:** search in `O(log N)`, but insert in `O(N)`. Fine up to a few thousand items.
+4. **Balanced tree** (Java `TreeMap`; not built into Python or JavaScript): search, insert and neighbours in `O(log N)`.
+5. **Hash map + doubly linked list:** everything an LRU cache needs in `O(1)`.
+6. **Double-ended queue:** add and remove at both ends in `O(1)`. In JavaScript, `array.shift()` is `O(N)` on large arrays.
+7. **Grid of cells:** move a point in `O(1)` and look at the 9 nearest cells. Good for "who is close to me?"
 
 #### Final Pre-Submission & PR Edge-Case Checklist
 

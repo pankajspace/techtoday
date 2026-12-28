@@ -701,6 +701,393 @@ const rectSVG = (x, y, w, h, cls = "", rx = 4) =>
     `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" class="vz-rect ${cls}"/>`;
 const textSVG = (x, y, t, cls = "") => `<text x="${x}" y="${y}" class="vz-text ${cls}">${esc(t)}</text>`;
 
+/* ==========================================================================
+   Structure diagrams: small UML class diagrams
+   ==========================================================================
+   n: { id: [x, y, w, name, { k: "i" | "a", eg, m: [members], v: 1 }] }
+      k "i" = interface, "a" = abstract class; v marks the part you add or swap.
+   e: [from, to, kind, label, shift, "hv" to leave sideways and arrive from below]
+      is = inherits, impl = implements, has = holds a reference,
+      agg = holds (passed in), own = holds (creates it), uses = creates or calls. */
+
+const UML = {
+    "cart-grasp": {
+        n: {
+            L: [20, 30, 190, "LineItem", { m: ["- unit_cents, qty", "+ subtotal_cents()"] }],
+            C: [290, 24, 190, "Cart", { m: ["+ add_item(...)", "+ grand_total_cents()"] }],
+            P: [570, 30, 170, "ShippingPolicy", { k: "i", m: ["+ fee_cents(sum)"] }],
+            F: [555, 200, 200, "FreeOverThreshold", { v: 1 }],
+        },
+        e: [["C", "L", "own", "creates"], ["C", "P", "agg", "asks"], ["F", "P", "impl"]],
+    },
+    "uml-arrows": {
+        n: {
+            L: [20, 24, 170, "OrderLine", { eg: "dies with the order" }],
+            O: [295, 20, 170, "Order", { m: ["+ total()"] }],
+            C: [570, 24, 170, "Customer", { eg: "lives on its own" }],
+            R: [20, 220, 170, "Printer", { eg: "only a parameter" }],
+            G: [295, 210, 190, "PaymentGateway", { k: "i", m: ["+ charge(cents)"] }],
+            S: [570, 226, 170, "StripeGateway", { v: 1 }],
+        },
+        e: [["O", "L", "own", "owns"], ["O", "C", "has", "knows"], ["O", "R", "uses", "", -50], ["O", "G", "agg", "given"], ["S", "G", "impl"]],
+    },
+    "hexagonal-ports": {
+        n: {
+            H: [20, 40, 170, "HttpController", { eg: "driving adapter" }],
+            S: [285, 24, 190, "RefundService", { eg: "imperative shell", m: ["+ request_refund()"] }],
+            D: [570, 40, 170, "RefundRules", { eg: "pure core" }],
+            R: [270, 190, 220, "OrderRepository", { k: "i", m: ["+ get(id)", "+ save(order)"] }],
+            M: [40, 330, 200, "InMemoryOrders", { eg: "for tests", v: 1 }],
+            Q: [520, 330, 200, "PostgresOrders", { eg: "for production", v: 1 }],
+        },
+        e: [["H", "S", "uses", "calls"], ["S", "D", "uses", "asks"], ["S", "R", "agg"], ["M", "R", "impl"], ["Q", "R", "impl"]],
+    },
+    "vending-machine": {
+        n: {
+            I: [20, 34, 170, "Inventory", { m: ["+ has_stock(code)", "+ deduct(code)"] }],
+            V: [285, 24, 190, "VendingMachine", { m: ["+ select_item(code)", "+ insert_coin(c)", "+ dispense()"] }],
+            C: [570, 34, 170, "CoinBank", { m: ["+ make_change(c)"] }],
+            S: [285, 200, 190, "State", { k: "i", m: ["+ dispense(vm)", "+ cancel(vm)"] }],
+            A: [20, 350, 170, "IdleState"],
+            B: [270, 350, 220, "AcceptingMoneyState"],
+            O: [570, 350, 170, "OutOfService", { v: 1 }],
+        },
+        e: [["V", "I", "own", "stock"], ["V", "C", "own", "change"], ["V", "S", "has", "current state"], ["A", "S", "impl"], ["B", "S", "impl"], ["O", "S", "impl"]],
+    },
+    "parking-lot": {
+        n: {
+            F: [20, 30, 170, "Floor", { eg: "1..n per lot" }],
+            L: [285, 20, 190, "ParkingLot", { m: ["+ park(plate, type)", "+ unpark(ticket)"] }],
+            T: [570, 24, 170, "Ticket", { m: ["plate, spot", "entry_ts"] }],
+            P: [20, 180, 170, "Spot", { m: ["id, size"] }],
+            A: [270, 180, 180, "SpotAllocator", { k: "i", m: ["+ allocate(type)"] }],
+            R: [540, 180, 200, "PricingPolicy", { k: "i", m: ["+ fee(type, time)"] }],
+            S: [260, 330, 200, "SmallestFit", { v: 1 }],
+            H: [540, 330, 200, "TieredHourly", { v: 1 }],
+        },
+        e: [["L", "F", "own", "has"], ["F", "P", "own"], ["L", "T", "uses", "creates"], ["L", "A", "agg"], ["L", "R", "agg", "", 50], ["S", "A", "impl"], ["H", "R", "impl"]],
+    },
+    "board-game": {
+        n: {
+            B: [20, 30, 170, "Board", { m: ["+ place(r, c, sym)", "+ clear(r, c)"] }],
+            G: [285, 20, 190, "GameEngine", { m: ["+ play(r, c)", "+ undo()"] }],
+            M: [570, 30, 170, "Move", { m: ["player, r, c"] }],
+            P: [100, 190, 200, "Player", { k: "i", m: ["+ choose(board)"] }],
+            W: [460, 190, 200, "WinRule", { k: "i", m: ["+ is_win(move)"] }],
+            H: [20, 340, 150, "Human"],
+            A: [220, 340, 150, "Bot", { v: 1 }],
+            C: [400, 340, 150, "FullLine"],
+            K: [600, 340, 150, "ConnectK", { v: 1 }],
+        },
+        e: [["G", "B", "own", "owns"], ["G", "M", "own", "history"], ["G", "P", "agg"], ["G", "W", "agg"], ["H", "P", "impl"], ["A", "P", "impl"], ["C", "W", "impl"], ["K", "W", "impl"]],
+    },
+    "cache-engine": {
+        n: {
+            S: [20, 34, 180, "ShardedCache", { m: ["+ get(key)", "+ put(key, value)"] }],
+            C: [290, 34, 180, "Cache", { m: ["- store: Map", "- capacity"] }],
+            P: [560, 24, 180, "EvictionPolicy", { k: "i", m: ["+ on_access(key)", "+ evict()"] }],
+            L: [330, 200, 180, "LruPolicy", { v: 1 }],
+            F: [570, 200, 170, "LfuPolicy", { v: 1 }],
+        },
+        e: [["S", "C", "own", "1..n"], ["C", "P", "agg", "asks"], ["L", "P", "impl"], ["F", "P", "impl"]],
+    },
+    "rate-limiter": {
+        n: {
+            M: [20, 40, 170, "Middleware", { eg: "sends 429" }],
+            R: [285, 34, 190, "RateLimiter", { m: ["+ allow(key)"] }],
+            A: [580, 24, 170, "Algorithm", { k: "i", m: ["+ allow(now)"] }],
+            D: [285, 190, 190, "Decision", { m: ["allowed", "retry_after"] }],
+            T: [510, 190, 110, "TokenBucket", { v: 1 }],
+            W: [640, 190, 110, "SlidingLog", { v: 1 }],
+        },
+        e: [["M", "R", "uses", "asks"], ["R", "A", "own", "1 per key"], ["R", "D", "uses", "returns"], ["T", "A", "impl"], ["W", "A", "impl"]],
+    },
+    logger: {
+        n: {
+            L: [20, 30, 190, "Logger", { m: ["+ log(level, msg)", "- min_level"] }],
+            S: [300, 24, 180, "Sink", { k: "i", m: ["+ emit(record)"] }],
+            F: [570, 24, 170, "Formatter", { k: "i", m: ["+ format(rec)"] }],
+            R: [20, 200, 190, "LogRecord", { eg: "immutable" }],
+            C: [250, 200, 140, "ConsoleSink"],
+            A: [420, 200, 130, "FileSink", { v: 1 }],
+            J: [585, 200, 140, "JsonFormat", { v: 1 }],
+        },
+        e: [["L", "S", "agg", "1..n"], ["S", "F", "agg", "uses"], ["L", "R", "uses", "creates"], ["C", "S", "impl"], ["A", "S", "impl"], ["J", "F", "impl"]],
+    },
+    scheduler: {
+        n: {
+            H: [20, 34, 180, "MinHeap", { eg: "earliest first" }],
+            S: [290, 24, 190, "Scheduler", { m: ["+ schedule(fn, delay)", "+ tick()"] }],
+            C: [580, 34, 160, "Clock", { k: "i", m: ["+ now()"] }],
+            T: [20, 190, 180, "TaskHandle", { m: ["run_at, seq", "+ cancel()"] }],
+            W: [290, 194, 190, "WorkerPool", { m: ["+ submit(fn)"] }],
+            F: [580, 194, 160, "FakeClock", { eg: "for tests", v: 1 }],
+        },
+        e: [["S", "H", "own", "owns"], ["S", "C", "agg", "asks"], ["H", "T", "agg"], ["S", "W", "agg", "hands over"], ["F", "C", "impl"]],
+    },
+    "pubsub-broker": {
+        n: {
+            T: [20, 24, 190, "Topic", { m: ["+ append(msg)", "+ read(offset)"] }],
+            B: [290, 24, 190, "Broker", { m: ["+ publish(topic, m)", "+ poll(topic, group)"] }],
+            G: [560, 24, 190, "ConsumerGroup", { m: ["- next_offset", "+ commit(offset)"] }],
+            M: [20, 190, 190, "Message", { eg: "immutable", m: ["offset, key, body"] }],
+            D: [290, 194, 190, "DeadLetterQueue", { eg: "after max attempts" }],
+            H: [560, 190, 190, "Handler", { k: "i", m: ["+ handle(msg)"], v: 1 }],
+        },
+        e: [["B", "T", "own", "1..n"], ["B", "G", "own", "1..n"], ["T", "M", "own"], ["B", "D", "own"], ["G", "H", "agg"]],
+    },
+    "rule-engine": {
+        n: {
+            E: [20, 34, 180, "RuleEngine", { m: ["+ evaluate(cart)"] }],
+            R: [290, 24, 180, "Rule", { m: ["priority", "stackable"] }],
+            A: [560, 34, 180, "Action", { k: "i", m: ["+ discount(sum)"] }],
+            S: [290, 180, 180, "Spec", { k: "i", m: ["+ is_met(cart)"] }],
+            N: [60, 330, 180, "AndSpec", { eg: "holds other Specs" }],
+            M: [310, 330, 150, "MinCart"],
+            V: [540, 330, 150, "IsVip", { v: 1 }],
+        },
+        e: [["E", "R", "agg", "1..n"], ["R", "A", "agg", "then"], ["R", "S", "agg", "if"], ["N", "S", "impl"], ["M", "S", "impl"], ["V", "S", "impl"]],
+    },
+    elevator: {
+        n: {
+            D: [20, 30, 190, "Dispatcher", { m: ["+ hall_call(floor, dir)"] }],
+            C: [300, 24, 180, "ElevatorCar", { m: ["+ add_stop(floor)", "+ tick()"] }],
+            Q: [570, 30, 170, "StopQueue", { eg: "LOOK order" }],
+            S: [20, 190, 190, "DispatchRule", { k: "i", m: ["+ cost(car, call)"] }],
+            T: [300, 190, 180, "CarState", { eg: "IDLE, MOVING, DOORS" }],
+            N: [20, 330, 190, "TurnaroundCost", { v: 1 }],
+        },
+        e: [["D", "C", "agg", "1..n"], ["C", "Q", "own", "owns"], ["D", "S", "agg"], ["C", "T", "has"], ["N", "S", "impl"]],
+    },
+    "movie-booking": {
+        n: {
+            S: [20, 24, 170, "Screen", { m: ["+ seats"] }],
+            H: [290, 24, 180, "Show", { m: ["movie, start_ts", "+ hold(seats, user)"] }],
+            B: [570, 24, 170, "Booking", { m: ["seats, payment"] }],
+            T: [20, 180, 170, "Seat", { eg: "row A, number 1" }],
+            W: [290, 180, 180, "ShowSeat", { m: ["free | held | booked", "hold_expires_at"] }],
+            P: [560, 180, 190, "PaymentGateway", { k: "i", m: ["+ charge()", "+ refund()"], v: 1 }],
+        },
+        e: [["H", "S", "has", "plays in"], ["S", "T", "own"], ["H", "W", "own"], ["W", "T", "has", "for"], ["H", "B", "uses", "creates"], ["B", "P", "uses"]],
+    },
+    reservation: {
+        n: {
+            S: [20, 30, 200, "ReservationService", { m: ["+ book(room, range)"] }],
+            R: [300, 24, 180, "RoomSchedule", { m: ["+ book(range)", "+ cancel(id)"] }],
+            D: [570, 24, 170, "DateRange", { eg: "[start, end)", m: ["+ overlaps(other)"] }],
+            P: [20, 190, 200, "PricingPolicy", { k: "i", m: ["+ quote(range)"] }],
+            C: [300, 190, 200, "CancellationPolicy", { k: "i", m: ["+ refund(days)"] }],
+            W: [20, 330, 200, "WeekendRates", { v: 1 }],
+            F: [300, 330, 200, "FreeUntil48h", { v: 1 }],
+        },
+        e: [["S", "R", "agg", "1..n"], ["R", "D", "own", "sorted"], ["S", "P", "agg"], ["S", "C", "agg", "", 50], ["W", "P", "impl"], ["F", "C", "impl"]],
+    },
+    "ride-hailing": {
+        n: {
+            G: [20, 24, 180, "SpatialGrid", { m: ["+ update(driver, xy)", "+ nearby(xy)"] }],
+            D: [290, 24, 180, "RideDispatcher", { m: ["+ request_ride()", "+ cancel_trip()"] }],
+            T: [570, 24, 170, "Trip", { m: ["state, fare", "+ start(), end()"] }],
+            M: [40, 190, 200, "MatchingStrategy", { k: "i", m: ["+ pick(drivers)"] }],
+            P: [330, 190, 180, "FarePolicy", { k: "i", m: ["+ quote(km, min)"] }],
+            V: [590, 200, 150, "Driver", { eg: "free or on a trip" }],
+            N: [40, 330, 200, "NearestDriver", { v: 1 }],
+            U: [330, 330, 180, "SurgeFare", { v: 1 }],
+        },
+        e: [["D", "G", "own", "nearby"], ["D", "T", "own", "creates"], ["D", "M", "agg", "", -50], ["D", "P", "agg"], ["T", "V", "has"], ["N", "M", "impl"], ["U", "P", "impl"]],
+    },
+    "food-delivery": {
+        n: {
+            M: [20, 30, 170, "Menu", { m: ["+ price_of(sku)"] }],
+            C: [290, 24, 180, "Cart", { m: ["+ add_item()", "+ checkout()"] }],
+            O: [570, 20, 170, "Order", { m: ["state", "+ accept(), reject()"] }],
+            E: [20, 200, 170, "Courier", { eg: "one order at a time" }],
+            D: [290, 194, 180, "Delivery", { m: ["+ pick_up()", "+ deliver()"] }],
+            L: [570, 194, 170, "OrderLine", { eg: "price copied", m: ["sku, cents, qty"] }],
+        },
+        e: [["C", "M", "uses", "reads price"], ["C", "O", "uses", "creates"], ["O", "L", "own"], ["D", "O", "has"], ["D", "E", "has", "assigned"]],
+    },
+    splitwise: {
+        n: {
+            G: [20, 24, 180, "Group", { m: ["+ add(expense)", "+ balances()"] }],
+            E: [290, 24, 180, "Expense", { m: ["payer, total", "shares"] }],
+            S: [560, 24, 180, "SplitRule", { k: "i", m: ["+ split(total)"] }],
+            D: [20, 190, 180, "DebtSimplifier", { m: ["+ settle(balances)"] }],
+            Q: [392, 194, 112, "EqualSplit"],
+            P: [514, 194, 112, "PercentSplit"],
+            X: [636, 194, 112, "ExactSplit", { v: 1 }],
+        },
+        e: [["G", "E", "own", "1..n"], ["E", "S", "uses", "made by"], ["G", "D", "uses", "settles"], ["Q", "S", "impl"], ["P", "S", "impl"], ["X", "S", "impl"]],
+    },
+    ledger: {
+        n: {
+            W: [20, 30, 190, "TransferService", { m: ["+ transfer(a, b, c)"] }],
+            L: [300, 24, 180, "Ledger", { m: ["+ post(key, legs)", "+ balance(id)"] }],
+            E: [570, 24, 180, "JournalEntry", { eg: "never edited", m: ["legs sum to 0"] }],
+            A: [300, 190, 180, "Account", { m: ["id, owner"] }],
+            G: [570, 194, 180, "Leg", { m: ["account_id", "delta_cents"] }],
+        },
+        e: [["W", "L", "agg", "posts to"], ["L", "E", "own", "1..n"], ["E", "G", "own", "2..n"], ["G", "A", "has", "by ID"]],
+    },
+    chess: {
+        n: {
+            G: [20, 24, 190, "Game", { m: ["+ play(move)", "+ undo()"] }],
+            P: [300, 24, 180, "Position", { m: ["+ legal_moves()", "+ in_check(color)"] }],
+            K: [570, 30, 170, "Piece", { k: "i", m: ["+ attacks(sq)"] }],
+            M: [20, 190, 190, "MoveRecord", { m: ["from, to, captured", "old castling flags"] }],
+            R: [415, 200, 100, "Rook"],
+            N: [525, 200, 90, "Knight"],
+            Q: [625, 200, 126, "Queen", { eg: "Rook + Bishop" }],
+        },
+        e: [["G", "P", "own", "current"], ["P", "K", "agg", "asks"], ["G", "M", "own", "history"], ["R", "K", "impl"], ["N", "K", "impl"], ["Q", "K", "impl"]],
+    },
+    "file-system": {
+        n: {
+            F: [20, 24, 190, "FileSystem", { m: ["+ write(path, text)", "+ find(path, spec)"] }],
+            N: [320, 24, 180, "Node", { k: "a", m: ["name", "+ size()"] }],
+            S: [20, 200, 190, "Spec", { k: "i", m: ["+ matches(file)"], v: 1 }],
+            I: [260, 206, 140, "File", { m: ["content"] }],
+            D: [450, 206, 170, "Directory", { m: ["children: Node[]"] }],
+        },
+        e: [["F", "N", "own", "root"], ["F", "S", "uses", "filters by"], ["I", "N", "is"], ["D", "N", "is"], ["D", "D", "loop", "holds Nodes"]],
+    },
+    "text-editor": {
+        n: {
+            E: [20, 24, 190, "Editor", { m: ["+ execute(cmd)", "+ undo(), redo()"] }],
+            C: [320, 24, 190, "Command", { k: "i", m: ["+ apply(text)", "+ revert(text)"] }],
+            I: [220, 200, 160, "InsertCmd", { m: ["pos, text"] }],
+            D: [440, 200, 160, "DeleteCmd", { m: ["pos, deleted"], v: 1 }],
+        },
+        e: [["E", "C", "own", "undo + redo"], ["I", "C", "impl"], ["D", "C", "impl"]],
+    },
+};
+
+const umlSize = (n) => {
+    const [x, y, w, name, o = {}] = n;
+    const members = o.m || [];
+    const head = 14 + (o.k === "i" ? 13 : 0) + 12 + (o.eg ? 14 : 0);
+    return { x, y, w, name, ...o, m: members, head, h: head + (members.length ? 10 + members.length * 16 : 2) + 2 };
+};
+
+const umlBoxHTML = (b) => {
+    const cx = b.x + b.w / 2;
+    let s = `<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="7" class="uml-box${b.v ? " is-vary" : ""}"/>`;
+    let y = b.y + 14;
+    if (b.k === "i") {
+        s += `<text x="${cx}" y="${y}" class="uml-kind">\u00abinterface\u00bb</text>`;
+        y += 14;
+    }
+    s += `<text x="${cx}" y="${y + 1}" class="uml-name${b.k === "a" ? " is-abstract" : ""}">${esc(b.name)}</text>`;
+    if (b.eg) s += `<text x="${cx}" y="${y + 16}" class="uml-eg">${esc(b.eg)}</text>`;
+    if (b.m.length) {
+        const top = b.y + b.head + 2;
+        s += `<line x1="${b.x}" y1="${top}" x2="${b.x + b.w}" y2="${top}" class="uml-rule"/>`;
+        b.m.forEach((t, i) => (s += `<text x="${b.x + 10}" y="${top + 14 + i * 16}" class="uml-member">${esc(t)}</text>`));
+    }
+    return s;
+};
+
+/* A straight line when the boxes face each other, otherwise an elbow. */
+const umlRoute = (A, B, shift = 0, hv = "") => {
+    if (hv) {
+        const y = A.y + A.h / 2;
+        const x = B.x + B.w / 2;
+        return [[A.x + A.w, y], [x, y], [x, B.y + B.h]];
+    }
+    const midOf = (a1, a2, b1, b2) => (Math.max(a1, b1) + Math.min(a2, b2)) / 2;
+    const over = (a1, a2, b1, b2) => Math.min(a2, b2) - Math.max(a1, b1);
+    if (over(A.y, A.y + A.h, B.y, B.y + B.h) > 14) {
+        const y = midOf(A.y, A.y + A.h, B.y, B.y + B.h) + shift;
+        const right = B.x > A.x;
+        return [[right ? A.x + A.w : A.x, y], [right ? B.x : B.x + B.w, y]];
+    }
+    const gapX = Math.max(B.x - A.x - A.w, A.x - B.x - B.w);
+    const gapY = Math.max(B.y - A.y - A.h, A.y - B.y - B.h);
+    if (gapX > 60 && gapX > gapY) {
+        const right = B.x > A.x;
+        const x1 = right ? A.x + A.w : A.x;
+        const x2 = right ? B.x : B.x + B.w;
+        const midX = (x1 + x2) / 2;
+        const yb = B.y + B.h / 2;
+        const ya = A.y + A.h / 2 + (yb > A.y ? 1 : -1) * Math.min(22, A.h / 2 - 8);
+        return [[x1, ya], [midX, ya], [midX, yb], [x2, yb]];
+    }
+    const down = B.y > A.y;
+    const y1 = down ? A.y + A.h : A.y;
+    const y2 = down ? B.y : B.y + B.h;
+    if (over(A.x, A.x + A.w, B.x, B.x + B.w) > 40) {
+        const x = midOf(A.x, A.x + A.w, B.x, B.x + B.w) + shift;
+        return [[x, y1], [x, y2]];
+    }
+    const ax = A.x + A.w / 2 + shift;
+    const side = B.x > A.x ? B.x + B.w * 0.18 : B.x + B.w * 0.82;
+    const mid = (y1 + y2) / 2;
+    return [[ax, y1], [ax, mid], [side, mid], [side, y2]];
+};
+
+const umlEdgeHTML = (boxes, [a, b, kind, label = "", shift = 0, hv = ""]) => {
+    const A = boxes[a];
+    const B = boxes[b];
+    if (kind === "loop") {
+        const x = A.x + A.w;
+        const y = A.y + A.h / 2;
+        return (
+            `<path d="M${x} ${y - 14} H${x + 34} V${y + 14} H${x + 10}" class="uml-line"/>` +
+            `<path d="M${x + 11} ${y + 8} L${x} ${y + 14} L${x + 11} ${y + 20}" class="uml-line"/>` +
+            `<text x="${x + 42}" y="${y}" class="uml-label" style="text-anchor:start">${esc(label)}</text>`
+        );
+    }
+    const pts = umlRoute(A, B, shift, hv);
+    const unit = (p, q) => {
+        const d = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+        return [(q[0] - p[0]) / d, (q[1] - p[1]) / d];
+    };
+    const tip = pts[pts.length - 1];
+    const [ex, ey] = unit(pts[pts.length - 2], tip);
+    const [sx, sy] = unit(pts[0], pts[1]);
+    const dash = kind === "impl" || kind === "uses" ? " is-dashed" : "";
+    const at = (p, ux, uy, along, across) => `${(p[0] + ux * along - uy * across).toFixed(1)} ${(p[1] + uy * along + ux * across).toFixed(1)}`;
+    const line = pts.map((p) => p.slice());
+    let marks = "";
+    if (kind === "is" || kind === "impl") {
+        marks += `<path d="M${at(tip, ex, ey, -13, 8)} L${at(tip, ex, ey, 0, 0)} L${at(tip, ex, ey, -13, -8)} Z" class="uml-line"/>`;
+        line[line.length - 1] = [tip[0] - ex * 13, tip[1] - ey * 13];
+    } else {
+        marks += `<path d="M${at(tip, ex, ey, -10, 6)} L${at(tip, ex, ey, 0, 0)} L${at(tip, ex, ey, -10, -6)}" class="uml-line"/>`;
+    }
+    if (kind === "both") marks += `<path d="M${at(pts[0], sx, sy, 10, 6)} L${at(pts[0], sx, sy, 0, 0)} L${at(pts[0], sx, sy, 10, -6)}" class="uml-line"/>`;
+    if (kind === "agg" || kind === "own") {
+        marks += `<path d="M${at(pts[0], sx, sy, 0, 0)} L${at(pts[0], sx, sy, 9, 6)} L${at(pts[0], sx, sy, 18, 0)} L${at(pts[0], sx, sy, 9, -6)} Z" class="uml-line${kind === "own" ? " is-solid" : ""}"/>`;
+        line[0] = [pts[0][0] + sx * 18, pts[0][1] + sy * 18];
+    }
+    let text = "";
+    if (label) {
+        const k = hv ? 0 : Math.floor((pts.length - 1) / 2);
+        const [p, q] = [pts[k], pts[k + 1]];
+        const flat = Math.abs(q[0] - p[0]) > Math.abs(q[1] - p[1]);
+        text = flat
+            ? `<text x="${(p[0] + q[0]) / 2}" y="${p[1] - 9}" class="uml-label">${esc(label)}</text>`
+            : `<text x="${p[0] + 9}" y="${(p[1] + q[1]) / 2}" class="uml-label" style="text-anchor:start">${esc(label)}</text>`;
+    }
+    return `<path d="M${line.map((p) => p.map((v) => v.toFixed(1)).join(" ")).join(" L")}" class="uml-line${dash}"/>${marks}${text}`;
+};
+
+document.querySelectorAll("[data-uml]").forEach((figure) => {
+    const spec = UML[figure.dataset.uml];
+    if (!spec) return;
+    const boxes = Object.fromEntries(Object.entries(spec.n).map(([id, n]) => [id, umlSize(n)]));
+    const height = Math.max(...Object.values(boxes).map((b) => b.y + b.h)) + 16;
+    const label = `Class diagram: ${Object.values(boxes).map((b) => b.name).join(", ")}`;
+    const wrap = document.createElement("div");
+    wrap.className = "uml-scroll";
+    wrap.tabIndex = 0;
+    wrap.innerHTML =
+        `<svg viewBox="0 0 760 ${height}" width="760" role="img" aria-label="${esc(label)}">` +
+        spec.e.map((e) => umlEdgeHTML(boxes, e)).join("") +
+        Object.values(boxes).map(umlBoxHTML).join("") +
+        "</svg>";
+    figure.prepend(wrap);
+});
+
 /* ------------------------------------------------------------ viz player */
 
 const mountViz = (root) => {
