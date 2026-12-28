@@ -98,7 +98,7 @@ print(f"user_active: {type(user_active)}")    # user_active: <class 'bool'>
 print(f"user_session: {type(user_session)}")  # user_session: <class 'NoneType'>
 
 # Type Conversion
-print(str(user_age), type(str(user_age)))          # "30" <class 'str'>
+print(str(user_age), type(str(user_age)))          # 30 <class 'str'>
 print(int(user_height), type(int(user_height)))    # 5 <class 'int'>
 print(float(user_age), type(float(user_age)))      # 30.0 <class 'float'>
 print(bool(user_session), type(bool(user_session))) # False <class 'bool'>
@@ -949,12 +949,12 @@ print(json.dumps(["rag", "evals"]))            # ["rag", "evals"]
 
 **Interview question**
 
-*Write a function that normalizes a full name by removing extra spaces and capitalizing each word.*
+*Write a function that normalizes a full name by removing extra spaces and capitalizing each word. Safely handle None input.*
 
 <details>
 <summary><strong>Answer — Normalize Name</strong></summary>
 
-<small>Use `s.split()` to automatically split words by any amount of consecutive whitespace, title-case each word with `.capitalize()`, and re-join with a single space.</small>
+<small>Check if the input `is None`, use `s.split()` to automatically split words by any amount of consecutive whitespace, title-case each word with `.capitalize()`, and re-join with a single space.</small>
 
 ```python
 def normalize_name(raw_name: str) -> str:
@@ -1311,7 +1311,7 @@ print(a, b)  # 10 5
 # Sets for unique elements
 raw_roles = ["admin", "editor", "admin", "viewer", "editor"]
 unique_roles = set(raw_roles)
-print(unique_roles)  # {'admin', 'editor', 'viewer'}
+print(unique_roles)  # {'admin', 'editor', 'viewer'} (order may vary)
 
 # Adding to a set
 unique_roles.add("manager")
@@ -1325,7 +1325,7 @@ if "admin" in unique_roles:
 dev_team = {"alice", "bob", "charlie"}
 ops_team = {"bob", "david"}
 print(dev_team & ops_team)  # {'bob'}
-print(dev_team | ops_team)  # {'alice', 'bob', 'charlie', 'david'}
+print(dev_team | ops_team)  # {'alice', 'bob', 'charlie', 'david'} (order may vary)
 ```
 
 - **Strength — Automatic Deduplication & Speed** Converting a list to a set strips duplicates instantly, and `val in set` is much faster than `val in list`.

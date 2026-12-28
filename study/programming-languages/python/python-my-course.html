@@ -199,7 +199,7 @@ print(f"user_active: {type(user_active)}")    # user_active: &lt;class 'bool'&gt
 print(f"user_session: {type(user_session)}")  # user_session: &lt;class 'NoneType'&gt;
 
 # Type Conversion
-print(str(user_age), type(str(user_age)))          # "30" &lt;class 'str'&gt;
+print(str(user_age), type(str(user_age)))          # 30 &lt;class 'str'&gt;
 print(int(user_height), type(int(user_height)))    # 5 &lt;class 'int'&gt;
 print(float(user_age), type(float(user_age)))      # 30.0 &lt;class 'float'&gt;
 print(bool(user_session), type(bool(user_session))) # False &lt;class 'bool'&gt;
@@ -2075,7 +2075,7 @@ print(a, b)  # 10 5
 # Sets for unique elements
 raw_roles = ["admin", "editor", "admin", "viewer", "editor"]
 unique_roles = set(raw_roles)
-print(unique_roles)  # {'admin', 'editor', 'viewer'}
+print(unique_roles)  # {'admin', 'editor', 'viewer'} (order may vary)
 
 # Adding to a set
 unique_roles.add("manager")
@@ -2089,7 +2089,7 @@ if "admin" in unique_roles:
 dev_team = {"alice", "bob", "charlie"}
 ops_team = {"bob", "david"}
 print(dev_team &amp; ops_team)  # {'bob'}
-print(dev_team | ops_team)  # {'alice', 'bob', 'charlie', 'david'}
+print(dev_team | ops_team)  # {'alice', 'bob', 'charlie', 'david'} (order may vary)
 </code></pre>
                             <ul class="card-grid">
                                 <li class="is-good"><b>Strength — Automatic Deduplication &amp; Speed:</b> Converting a
