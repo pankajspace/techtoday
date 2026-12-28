@@ -671,7 +671,7 @@ VIZ["iam-evaluation"] = {
                     '    "StringNotEquals": { "aws:SourceVpce": "vpce-0abc123" }',
                     "  } }",
                 ], { 0: "is-out", 4: "is-act" }),
-                note: "<b>The debugging lesson.</b> When an <code>AccessDenied</code> survives adding <code>AdministratorAccess</code>, you are fighting an explicit Deny \u2014 look at SCPs, the resource policy, and permissions boundaries, in that order. Adding permissions can never help.",
+                note: "<b>Conclusion.</b> When an <code>AccessDenied</code> survives adding <code>AdministratorAccess</code>, the block is outside the role\u2019s own policy: an explicit Deny in an SCP, RCP or resource policy, a permissions boundary, or a KMS key policy. Adding permissions to the role cannot help.",
             });
             return f;
         }
@@ -691,14 +691,14 @@ VIZ["iam-evaluation"] = {
                     { title: "What an SCP can do", items: [{ text: "shrink the maximum", cls: "is-cmp" }, { text: "fence off Regions", cls: "is-cmp" }, { text: "block root actions", cls: "is-cmp" }] },
                     { title: "What it cannot do", items: [{ text: "grant a permission", cls: "is-out" }, { text: "affect the management account", cls: "is-out" }, { text: "apply to service-linked roles", cls: "is-out" }] },
                 ]),
-                note: "<b>Remember the shape.</b> SCPs are a filter, not a faucet. The effective permission is always the <em>intersection</em> of the SCP, the identity policy and the boundary.",
+                note: "<b>Conclusion.</b> SCPs are a filter, not a faucet. The effective permission is always the <em>intersection</em> of the SCP, the identity policy and the boundary.",
             });
             return f;
         }
 
         f.push({
             stage: draw([...pass(3), "n-act"]),
-            note: "<b>Resource policy.</b> Some resources carry their own policy \u2014 S3 buckets, KMS keys, SQS queues, Lambda functions. A resource policy can grant access to a principal in <em>another account</em> all by itself, which identity policies cannot do.",
+            note: "<b>Resource policy.</b> Some resources carry their own policy \u2014 S3 buckets, KMS keys, SQS queues, Lambda functions. Access from <em>another account</em> needs an Allow here <em>and</em> in the caller\u2019s own account. Inside one account, an Allow here is usually enough by itself.",
         });
         f.push({
             stage: draw([...pass(4), "n-act"]),
@@ -715,7 +715,7 @@ VIZ["iam-evaluation"] = {
                     '"Resource": "arn:aws:s3:::reports"        # the bucket',
                     '"Resource": "arn:aws:s3:::reports/*"      # the objects',
                 ], { 0: "is-out", 1: "is-done" }),
-                note: "<b>The classic near-miss.</b> Bucket-level actions (<code>ListBucket</code>) need the bucket ARN; object-level actions (<code>GetObject</code>) need the <code>/*</code> ARN. Grant one and forget the other and you get an implicit deny that looks like a bug.",
+                note: "<b>Conclusion.</b> Look for the missing statement first. <b>The classic near-miss:</b> Bucket-level actions (<code>ListBucket</code>) need the bucket ARN; object-level actions (<code>GetObject</code>) need the <code>/*</code> ARN. Grant one and forget the other and you get an implicit deny that looks like a bug.",
             });
             return f;
         }
@@ -726,7 +726,7 @@ VIZ["iam-evaluation"] = {
         });
         f.push({
             stage: draw(pass(6), { text: "ALLOWED", state: "n-done" }),
-            note: "Six gates, all passed, and only now does S3 return the bytes. <b>The whole model in one line: deny by default, one explicit Deny beats every Allow, and the answer is the intersection of every policy in the path.</b>",
+            note: "<b>Conclusion.</b> Six gates, all passed, and only now does S3 return the bytes. <b>The whole model in one line: deny by default, one explicit Deny beats every Allow, and the answer is the intersection of every policy in the path.</b>",
         });
         return f;
     },
@@ -788,7 +788,7 @@ VIZ["assume-role"] = {
                 { title: "Never do this", items: [{ text: "IAM user + access key", cls: "is-out" }, { text: "key in .env or CI secret", cls: "is-out" }, { text: "key committed to git", cls: "is-out" }] },
                 { title: "Do this instead", items: [{ text: "EC2 \u2192 instance profile", cls: "is-done" }, { text: "Lambda \u2192 execution role", cls: "is-done" }, { text: "EKS \u2192 IRSA / Pod Identity", cls: "is-done" }, { text: "CI \u2192 OIDC federation", cls: "is-done" }, { text: "humans \u2192 IAM Identity Center", cls: "is-done" }] },
             ]),
-            note: "<b>The takeaway.</b> Every runtime on AWS has a way to receive a role automatically. If you are handling a static access key, there is nearly always a role-based option you have not found yet.",
+            note: "<b>Conclusion.</b> Temporary credentials replace stored keys. Every runtime on AWS has a way to receive a role automatically. If you are handling a static access key, there is nearly always a role-based option you have not found yet.",
         });
         return f;
     },
@@ -874,7 +874,7 @@ VIZ["vpc-anatomy"] = {
                 { title: "NAT Gateway costs", items: [{ text: "~$0.045 / hour, per AZ", cls: "is-out" }, { text: "~$0.045 / GB processed", cls: "is-out" }, { text: "billed even when idle", cls: "is-out" }] },
                 { title: "Gateway endpoint (S3, DynamoDB)", items: [{ text: "free", cls: "is-done" }, { text: "traffic never leaves AWS", cls: "is-done" }, { text: "just a route-table entry", cls: "is-done" }] },
             ]),
-            note: "<b>The bill nobody predicts.</b> A NAT Gateway in three AZs pushing terabytes to S3 is a four-figure monthly line item, and a free gateway endpoint removes it entirely. Check this before anything else on a surprising VPC bill.",
+            note: "<b>Conclusion.</b> A route decides what is public, and a NAT gives private subnets a way out. <b>The bill nobody predicts:</b> a NAT Gateway in three AZs pushing terabytes to S3 is a four-figure monthly line item, and a free gateway endpoint removes it entirely. Check this before anything else on a surprising VPC bill.",
         });
         return f;
     },
@@ -923,7 +923,7 @@ VIZ["sg-vs-nacl"] = {
                     { title: "Security group rule", items: [{ text: "allow 443 from 0.0.0.0/0", cls: "is-done" }, { text: "allow 5432 from sg-app", cls: "is-done" }, { text: "no deny rules exist", cls: "is-ghost" }] },
                     { title: "Why sg-app, not a CIDR", items: [{ text: "instances change IP", cls: "is-act" }, { text: "autoscaling adds hosts", cls: "is-act" }, { text: "the reference follows them", cls: "is-done" }] },
                 ]),
-                note: "<b>The idiom to copy.</b> Point one security group at another (<code>allow 5432 from sg-app</code>) instead of at an IP range. It keeps working through scaling, replacement and re-IPing, and it documents the architecture as it goes.",
+                note: "<b>Conclusion.</b> A security group remembers, so one inbound rule per connection is enough. <b>The idiom to copy:</b> point one security group at another (<code>allow 5432 from sg-app</code>) instead of at an IP range. It keeps working through scaling, replacement and re-IPing, and it documents the architecture as it goes.",
             });
             return f;
         }
@@ -939,7 +939,7 @@ VIZ["sg-vs-nacl"] = {
         });
         f.push({
             stage: draw({ gate, gateState: "n-out", inst: "n-done", arrows: [[465, 134, 365, 134, "e-done"], [355, 134, 300, 134, "e-idle", "outbound: no match \u2192 DROP"]], cap: "the reply is a brand-new packet to the NACL" }),
-            note: "<b>And here is the difference.</b> The NACL has no memory of the inbound packet. The response is evaluated fresh against the <em>outbound</em> rules \u2014 and there is no rule for it, so it dies. The client sees a timeout, the instance sees a completed request, and nobody sees an error.",
+            note: "<b>And here is the difference.</b> The NACL has no memory of the inbound packet. The response is evaluated fresh against the <em>outbound</em> rules \u2014 and there is no rule for it, so it dies. The client sees a timeout, the instance saw the request and answered it, and nobody sees an error.",
         });
         f.push({
             stage: dataGridHTML([
@@ -955,7 +955,7 @@ VIZ["sg-vs-nacl"] = {
                 { title: "Security group", items: [{ text: "on the instance ENI", cls: "is-done" }, { text: "stateful", cls: "is-done" }, { text: "allow only", cls: "is-done" }, { text: "all rules evaluated", cls: "is-done" }, { text: "your everyday tool", cls: "is-cmp" }] },
                 { title: "Network ACL", items: [{ text: "on the subnet", cls: "is-act" }, { text: "stateless", cls: "is-out" }, { text: "allow and deny", cls: "is-act" }, { text: "first match by number", cls: "is-act" }, { text: "coarse, rarely needed", cls: "is-ghost" }] },
             ]),
-            note: "<b>Practical advice:</b> do your work in security groups and leave the default \u201callow all\u201d NACL alone. Reach for a NACL only when you need a blunt subnet-wide deny \u2014 blocking an IP range, or quarantining a subnet during an incident.",
+            note: "<b>Conclusion.</b> A NACL forgets, so every connection needs rules in both directions. Do your work in security groups and leave the default \u201callow all\u201d NACL alone. Reach for a NACL only when you need a blunt subnet-wide deny \u2014 blocking an IP range, or quarantining a subnet during an incident.",
         });
         return f;
     },
@@ -1000,7 +1000,7 @@ VIZ["s3-durability"] = {
                 { title: "Availability \u2014 can you read it now?", items: [{ text: "99.99% (Standard)", cls: "is-act" }, { text: "~52 min / year", cls: "is-act" }] },
                 { title: "Neither protects you from", items: [{ text: "you deleting it", cls: "is-out" }, { text: "a bad deploy overwriting it", cls: "is-out" }, { text: "ransomware", cls: "is-out" }] },
             ]),
-            note: "<b>The distinction that matters in an interview and in an incident.</b> Durability is about loss, availability is about reach, and <em>neither is a backup</em>. Versioning plus MFA delete plus Object Lock is what protects you from yourself.",
+            note: "<b>Conclusion.</b>  Durability is about loss, availability is about reach, and <em>neither is a backup</em>. Versioning plus MFA delete plus Object Lock is what protects you from yourself.",
         });
         return f;
     },
@@ -1053,7 +1053,7 @@ VIZ["s3-lifecycle"] = {
                 { title: "Where lifecycle bites", items: [{ text: "IA minimum is 30 days", cls: "is-out" }, { text: "objects < 128 KB cost more in IA", cls: "is-out" }, { text: "transitions are billed per object", cls: "is-out" }] },
                 { title: "Do not forget", items: [{ text: "expire old versions too", cls: "is-act" }, { text: "abort incomplete uploads", cls: "is-act" }, { text: "rules apply to prefixes and tags", cls: "is-done" }] },
             ]),
-            note: "<b>The rule everyone should add on day one:</b> <code>AbortIncompleteMultipartUpload</code> after 7 days. Failed multipart uploads leave parts that you pay for and cannot see in the console object list. Plenty of mysterious S3 bills are exactly this.",
+            note: "<b>Conclusion.</b> Storage gets cheaper with age, reading gets dearer, and rules do the moving. <b>Add this one on day one:</b> <code>AbortIncompleteMultipartUpload</code> after 7 days. Failed multipart uploads leave parts that you pay for and cannot see in the console object list. Plenty of mysterious S3 bills are exactly this.",
         });
         return f;
     },
@@ -1136,7 +1136,7 @@ VIZ["alb-routing"] = {
         });
         f.push({
             stage: draw({ tg: ["n-idle", "n-done", "n-idle"], tgt: { "10": "n-out", "11": "n-done" }, arrows: [[490, 132, 530, 126, "e-idle", "2 failed checks"]] }),
-            note: "<b>Health checks are the real control loop.</b> The ALB polls a path on every target every 30 seconds. Two failures and the target is drained out of rotation; two successes and it comes back. No human involved.",
+            note: "<b>Health checks are the real control loop.</b> The ALB polls a path on every target every 30 seconds. By default two failures take the target out of rotation, and five successes in a row bring it back. No human involved.",
         });
         f.push({
             stage: draw({ client: "n-act", alb: "n-act", tg: ["n-idle", "n-done", "n-idle"], tgt: { "10": "n-out", "11": "n-act" }, arrows: [[112, 150, 155, 150, "e-act"], [290, 150, 355, 150, "e-act"], [490, 150, 530, 152, "e-act", "all traffic to api-2"]] }),
@@ -1151,7 +1151,7 @@ VIZ["alb-routing"] = {
                 ["Static IP", "no (DNS name)", "yes, per AZ", "no"],
                 ["Reach for it when", "web and API traffic", "TCP, extreme scale", "global users, caching"],
             ], { "0,0": "is-head", "0,1": "is-head", "0,2": "is-head", "0,3": "is-head", "5,1": "is-done", "5,2": "is-act", "5,3": "is-cmp" }),
-            note: "<b>Choosing between them takes one question:</b> do you need to make decisions based on the contents of the HTTP request? Yes \u2192 ALB. No, and you need raw throughput or a static IP \u2192 NLB. Users are far away and content is cacheable \u2192 CloudFront in front of either.",
+            note: "<b>Conclusion.</b> An ALB routes by reading HTTP and removes broken targets by itself. <b>One question decides which balancer you need:</b> do you need to make decisions based on the contents of the HTTP request? Yes \u2192 ALB. No, and you need raw throughput or a static IP \u2192 NLB. Users are far away and content is cacheable \u2192 CloudFront in front of either.",
         });
         return f;
     },
@@ -1187,7 +1187,7 @@ VIZ["lambda-lifecycle"] = {
                 { at: 0.14, width: 0.16, label: "download", state: "n-done" },
                 { at: 0.3, width: 0.4, label: "init: imports, SDK clients, DB pool", state: "n-cmp" },
             ])], TICKS, 0.7),
-            note: "<b>The init phase \u2014 everything outside your handler function.</b> Imports, SDK client construction, secrets fetched at module scope, a database pool. This is nearly always the biggest slice, and it is the slice you control.",
+            note: "<b>The init phase \u2014 everything outside your handler function.</b> Imports, SDK client construction, secrets fetched at module scope, a database pool. This is nearly always the biggest slice, and it is the slice you control. Since August 2025 it is also billed.",
         });
         f.push({
             stage: timelineHTML(660, [lane("invoke #1", [
@@ -1219,7 +1219,7 @@ VIZ["lambda-lifecycle"] = {
                 { title: "Remove it", items: [{ text: "provisioned concurrency", cls: "is-cmp" }, { text: "costs money while idle", cls: "is-out" }] },
                 { title: "Do not bother", items: [{ text: "\u201cwarming\u201d pings", cls: "is-ghost" }, { text: "one ping warms one sandbox", cls: "is-ghost" }] },
             ]),
-            note: "<b>The counter-intuitive lever is memory.</b> Lambda allocates CPU proportionally to memory, so raising 512 MB to 1024 MB can halve the duration \u2014 and cost you nothing, because you are billed for GB-seconds. Always measure before assuming the smallest setting is the cheapest.",
+            note: "<b>Conclusion.</b> Reuse is fast, first use is slow, and INIT is the part you control. <b>The surprising lever is memory.</b> Lambda allocates CPU proportionally to memory, so raising 512 MB to 1024 MB can halve the duration \u2014 and cost you nothing, because you are billed for GB-seconds. Always measure before assuming the smallest setting is the cheapest.",
         });
         return f;
     },
@@ -1279,7 +1279,7 @@ VIZ["dynamodb-partition"] = {
                 { title: "Model around", items: [{ text: "your access patterns", cls: "is-done" }, { text: "written down first", cls: "is-done" }, { text: "then design the keys", cls: "is-done" }] },
                 { title: "Not around", items: [{ text: "entities and relations", cls: "is-out" }, { text: "\u201cwe will query it later\u201d", cls: "is-out" }, { text: "normal forms", cls: "is-out" }] },
             ]),
-            note: "<b>The whole discipline in one sentence:</b> in SQL you model the data and derive the queries; in DynamoDB you list the queries and derive the keys. If you cannot list your access patterns, you are not ready to create the table.",
+            note: "<b>Conclusion.</b> In SQL you model the data and derive the queries; in DynamoDB you list the queries and derive the keys. If you cannot list your access patterns, you are not ready to create the table.",
         });
         return f;
     },
@@ -1313,7 +1313,7 @@ VIZ["sqs-visibility"] = {
                 { title: "FIFO queue", items: [{ text: "exactly-once processing", cls: "is-done" }, { text: "strict order per group", cls: "is-done" }, { text: "300\u20133,000 msg/s", cls: "is-out" }] },
                 { title: "Set the timeout to", items: [{ text: "\u2265 6\u00d7 handler timeout", cls: "is-cmp" }, { text: "too short \u2192 duplicates", cls: "is-out" }, { text: "too long \u2192 slow retries", cls: "is-out" }] },
             ]),
-            note: "<b>The setting people get wrong:</b> a visibility timeout shorter than the processing time guarantees duplicate work. If a Lambda consumes the queue, AWS recommends the queue timeout be at least six times the function timeout.",
+            note: "<b>Conclusion.</b> Deleting is the acknowledgement; everything else comes back. <b>The setting people get wrong:</b> a visibility timeout shorter than the processing time guarantees duplicate work. If a Lambda consumes the queue, AWS recommends the queue timeout be at least six times the function timeout.",
         });
         return f;
     },
@@ -1380,7 +1380,7 @@ VIZ["eventbridge-fanout"] = {
                 ["Latency", "ms", "ms", "~0.5s typical"],
                 ["Reach for it", "smooth a spike, decouple work", "cheap high-volume fan-out", "route by event content, SaaS and AWS events"],
             ], { "0,0": "is-head", "0,1": "is-head", "0,2": "is-head", "0,3": "is-head", "5,1": "is-done", "5,2": "is-act", "5,3": "is-cmp" }),
-            note: "<b>The decision rule.</b> Do you need work to survive a slow consumer? SQS. Do you need one message copied to many places as cheaply as possible? SNS. Do you need to route on the <em>content</em> of the event, or consume AWS service events? EventBridge. The three compose \u2014 EventBridge target \u2192 SQS queue \u2192 Lambda is a very common shape.",
+            note: "<b>Conclusion.</b> The publisher sends once and never learns who listens. <b>The decision rule:</b> do you need work to survive a slow consumer? SQS. Do you need one message copied to many places as cheaply as possible? SNS. Do you need to route on the <em>content</em> of the event, or consume AWS service events? EventBridge. The three compose \u2014 EventBridge target \u2192 SQS queue \u2192 Lambda is a very common shape.",
         });
         return f;
     },
@@ -1396,7 +1396,7 @@ VIZ["cloudfront-cache"] = {
         const H = 220;
         const draw = (o) => {
             let s = boxHTML(16, 84, 110, 44, "user in Delhi", o.user || "n-idle");
-            s += boxHTML(210, 84, 150, 44, "edge \u2014 Mumbai", o.edge || "n-idle", o.edgeSub || "600+ points of presence");
+            s += boxHTML(210, 84, 150, 44, "edge \u2014 Mumbai", o.edge || "n-idle", o.edgeSub || "750+ points of presence");
             s += boxHTML(500, 84, 160, 44, "origin \u2014 S3 / ALB", o.origin || "n-idle", "us-east-1");
             (o.arrows || []).forEach((a) => s += arrowHTML(a[0], a[1], a[2], a[3], a[4], a[5] || ""));
             if (o.cap) s += capHTML(340, 196, o.cap);
@@ -1422,7 +1422,7 @@ VIZ["cloudfront-cache"] = {
         });
         f.push({
             stage: draw({ edge: "n-out", origin: "n-act", edgeSub: "invalidation \u2014 /logo.png", arrows: [[495, 100, 360, 100, "e-act", "purge"]] }),
-            note: "You deploy a new logo. An <b>invalidation</b> purges the path from every edge \u2014 but it takes minutes, costs money past the free tier, and is a manual step that will eventually be forgotten.",
+            note: "You deploy a new logo. An <b>invalidation</b> purges the path from every edge \u2014 but it costs money past the free 1,000 paths a month, does nothing about browser caches, and is a manual step that will eventually be forgotten.",
         });
         f.push({
             stage: panesHTML([
@@ -1439,7 +1439,7 @@ VIZ["cloudfront-cache"] = {
                 ["OAC", "only CloudFront may read the bucket", "the S3 bucket is public"],
                 ["Compression", "gzip/brotli at the edge", "you ship 4\u00d7 the bytes"],
             ], { "0,0": "is-head", "0,1": "is-head", "0,2": "is-head", "1,2": "is-out", "3,2": "is-out" }),
-            note: "<b>The single biggest CloudFront mistake is over-forwarding.</b> Every header, cookie or query string you include in the cache key multiplies the number of cached variants. Forward the minimum the origin genuinely needs and the hit ratio takes care of itself.",
+            note: "<b>Conclusion.</b> The cheapest request is the one your origin never sees. <b>The biggest mistake is a cache key that is too large.</b> Every header, cookie or query string you include in the cache key multiplies the number of cached variants. Forward the minimum the origin genuinely needs and the hit ratio takes care of itself.",
         });
         return f;
     },
@@ -1480,7 +1480,7 @@ VIZ["route53-routing"] = {
                     { title: "Why DNS canaries are coarse", items: [{ text: "resolvers cache for the TTL", cls: "is-out" }, { text: "rollback is not instant", cls: "is-out" }, { text: "no per-request control", cls: "is-out" }] },
                     { title: "Use instead when you can", items: [{ text: "ALB weighted target groups", cls: "is-done" }, { text: "CodeDeploy canary", cls: "is-done" }, { text: "keep TTL 60s for DNS shifts", cls: "is-act" }] },
                 ]),
-                note: "<b>The gotcha.</b> A resolver that cached your record for an hour will keep sending users to the old fleet for an hour. Lower the TTL <em>before</em> you plan to move traffic, not when you start.",
+                note: "<b>Conclusion.</b> Weights turn DNS into a simple canary release. <b>The gotcha:</b> a resolver that cached your record for an hour will keep sending users to the old fleet for an hour. Lower the TTL <em>before</em> you plan to move traffic, not when you start.",
             });
             return f;
         }
@@ -1496,7 +1496,7 @@ VIZ["route53-routing"] = {
                     { title: "Geolocation", items: [{ text: "based on user location", cls: "is-act" }, { text: "fixed rules", cls: "is-act" }, { text: "best for compliance", cls: "is-act" }] },
                     { title: "Geoproximity", items: [{ text: "location + a bias dial", cls: "is-cmp" }, { text: "shift load between Regions", cls: "is-cmp" }] },
                 ]),
-                note: "<b>Do not confuse latency with geography.</b> Latency-based optimises speed and will happily route across a border; geolocation enforces where a user's traffic must go, which is what you want when the requirement is legal rather than technical.",
+                note: "<b>Conclusion.</b> Latency routing picks the fastest healthy Region. <b>Do not confuse it with geography.</b> Latency-based optimises speed and will happily route across a border; geolocation enforces where a user's traffic must go, which is what you want when the requirement is legal rather than technical.",
             });
             return f;
         }
@@ -1514,7 +1514,7 @@ VIZ["route53-routing"] = {
                     ["Record TTL", "60 s", "cached answers keep going to the dead endpoint"],
                     ["Total", "\u2014", "\u2248 90\u2013150 s realistically"],
                 ], { "0,0": "is-head", "0,1": "is-head", "0,2": "is-head", "4,2": "is-act" }),
-                note: "<b>DNS failover is measured in minutes, not seconds.</b> If your RTO is tighter than that, you need a load balancer or a global accelerator making the decision in the data path, not a resolver making it in the control plane.",
+                note: "<b>Conclusion.</b> <b>DNS failover is measured in minutes, not seconds.</b> If your RTO is tighter than that, you need a load balancer or a global accelerator making the decision in the data path, not a resolver making it in the control plane.",
             });
             return f;
         }
@@ -1522,7 +1522,7 @@ VIZ["route53-routing"] = {
         f.push({ stage: draw({ client: "user in Munich", ends }), note: "<b>Geolocation routing</b> answers according to where the user is, full stop \u2014 continent, country, or US state. It is a compliance tool first and a performance tool second." });
         f.push({ stage: draw({ client: "user in Munich", clientState: "n-act", dns: "n-act", ends, arrows: [[126, 118, 192, 118, "e-act", "A?"]] }), note: "Route 53 maps the resolver's IP to a location. That is a guess about the <em>resolver</em>, not the user \u2014 which is why a corporate VPN or a public DNS service can land someone in the wrong bucket." });
         f.push({ stage: draw({ client: "user in Munich", dns: "n-done", ends: [{ ...ends[0], state: "n-act" }, ends[1], ends[2]], arrows: [[346, 110, 452, 60, "e-act", "EU \u2192 Frankfurt"]] }), note: "Germany matches the EU record, so the data stays in <code>eu-central-1</code>. Records can be as specific as a country and as broad as a continent, with the most specific match winning." });
-        f.push({ stage: draw({ client: "user in Chile", clientState: "n-act", dns: "n-done", ends: [ends[0], { ...ends[1], state: "n-act" }, ends[2]], arrows: [[126, 118, 192, 118, "e-act"], [346, 118, 452, 130, "e-act", "default record"]] }), note: "<b>Always create a default record.</b> A location with no matching record gets <code>NXDOMAIN</code> \u2014 not a fallback, not an error page, just a name that does not resolve for an entire country." });
+        f.push({ stage: draw({ client: "user in Chile", clientState: "n-act", dns: "n-done", ends: [ends[0], { ...ends[1], state: "n-act" }, ends[2]], arrows: [[126, 118, 192, 118, "e-act"], [346, 118, 452, 130, "e-act", "default record"]] }), note: "<b>Conclusion.</b> Geolocation is for rules about <em>where</em>, not for speed. <b>Always create a default record.</b> A location with no matching record gets an empty answer \u2014 not a fallback, not an error page, just a name that does not resolve for an entire country." });
         return f;
     },
 };
@@ -1555,7 +1555,7 @@ VIZ["kms-envelope"] = {
                 { title: "AWS managed key", items: [{ text: "aws/s3, aws/rds", cls: "is-act" }, { text: "free", cls: "is-done" }, { text: "no key policy control", cls: "is-out" }, { text: "cannot share cross-account", cls: "is-out" }] },
                 { title: "Customer managed key", items: [{ text: "$1/month + per-request", cls: "is-act" }, { text: "your key policy", cls: "is-done" }, { text: "rotation, grants, aliases", cls: "is-done" }, { text: "can be disabled/deleted", cls: "is-done" }] },
             ]),
-            note: "<b>When it matters, use a customer managed key.</b> The ability to write a key policy \u2014 and to disable the key, instantly revoking access to every object it protects \u2014 is the reason. That kill switch does not exist with an AWS managed key.",
+            note: "<b>Conclusion.</b> KMS protects a small key, and that key protects the data. <b>When it matters, use a customer managed key.</b> The ability to write a key policy \u2014 and to disable the key, cutting off access within minutes to every object it protects \u2014 is the reason. That kill switch does not exist with an AWS managed key.",
         });
         return f;
     },
@@ -1609,7 +1609,7 @@ VIZ["cfn-deploy"] = {
                 { title: "Failure modes to know", items: [{ text: "drift: someone edited by hand", cls: "is-out" }, { text: "UPDATE_ROLLBACK_FAILED", cls: "is-out" }, { text: "replacement on a property change", cls: "is-out" }] },
                 { title: "Layer your stacks", items: [{ text: "network (rarely changes)", cls: "is-act" }, { text: "data (rarely changes)", cls: "is-act" }, { text: "app (changes hourly)", cls: "is-act" }] },
             ]),
-            note: "<b>The habit that prevents the worst day:</b> split stacks by rate of change and put a <code>DeletionPolicy: Retain</code> on anything holding data. A stack that can delete your production database on a failed deploy is a loaded gun, however good the rollback is.",
+            note: "<b>Conclusion.</b> You declare, CloudFormation compares, and a failure rolls everything back. <b>The habit that prevents the worst day:</b> split stacks by rate of change and put <code>DeletionPolicy: Retain</code> and <code>UpdateReplacePolicy: Retain</code> on anything holding data. A stack that can delete your production database on a failed deploy is a loaded gun, however good the rollback is.",
         });
         return f;
     },
@@ -1647,7 +1647,7 @@ VIZ["rds-failover"] = {
                 ["Data loss on failover", "none", "possible (replica lag)"],
                 ["Cross-Region", "no (Multi-AZ cluster: 3 AZs)", "yes"],
             ], { "0,0": "is-head", "0,1": "is-head", "0,2": "is-head", "3,1": "is-done", "3,2": "is-act", "5,2": "is-out" }),
-            note: "<b>They solve different problems and you often need both.</b> Multi-AZ keeps you up when a datacentre fails; read replicas keep you fast when reads outgrow one instance. Neither one is a backup \u2014 a <code>DELETE</code> with no <code>WHERE</code> replicates perfectly to all of them.",
+            note: "<b>Conclusion.</b> <b>They solve different problems and you often need both.</b> Multi-AZ keeps you up when a datacentre fails; read replicas keep you fast when reads outgrow one instance. Neither one is a backup \u2014 a <code>DELETE</code> with no <code>WHERE</code> replicates perfectly to all of them.",
         });
         return f;
     },
@@ -1676,7 +1676,7 @@ VIZ["retry-backoff"] = {
                     { label: "client B", marks: [0, 0.05, 0.1, 0.15, 0.2].map((at) => ({ at, label: "", state: "n-out" })) },
                     { label: "client C", marks: [0, 0.05, 0.1, 0.15, 0.2].map((at) => ({ at, label: "", state: "n-out" })) },
                 ]), TICKS, 0.2),
-                note: "<b>A retry storm.</b> Every client does the same thing at the same time, so the service never gets the quiet moment it needs to recover. This is how a brief blip becomes a sustained outage \u2014 the retries <em>are</em> the outage.",
+                note: "<b>Conclusion.</b> Never retry immediately. <b>This is a retry storm.</b> Every client does the same thing at the same time, so the service never gets the quiet moment it needs to recover. This is how a brief blip becomes a sustained outage \u2014 the retries <em>are</em> the outage.",
             });
             return f;
         }
@@ -1690,7 +1690,7 @@ VIZ["retry-backoff"] = {
                     { label: "client B", marks: [{ at: 0, state: "n-out" }, { at: 0.05, state: "n-out" }, { at: 0.15, state: "n-out" }, { at: 0.35, state: "n-out" }] },
                     { label: "client C", marks: [{ at: 0, state: "n-out" }, { at: 0.05, state: "n-out" }, { at: 0.15, state: "n-out" }, { at: 0.35, state: "n-out" }] },
                 ]), TICKS, 0.35),
-                note: "<b>But look at what three clients do.</b> They all failed at the same instant, so they all back off by the same amount and retry <em>in perfect lockstep</em>. The total load is lower, but it still arrives in synchronised spikes.",
+                note: "<b>Conclusion.</b> Backoff lowers the load, but it does not spread it. <b>Look at what three clients do.</b> They all failed at the same instant, so they all back off by the same amount and retry <em>in perfect lockstep</em>. The total load is lower, but it still arrives in synchronised spikes.",
             });
             return f;
         }
@@ -1709,7 +1709,7 @@ VIZ["retry-backoff"] = {
                 "# full jitter - the AWS Architecture Blog's recommendation",
                 "# and what every AWS SDK does for you by default",
             ], { 0: "is-done" }),
-            note: "That one line is the entire technique. <b>Every AWS SDK already implements it</b> \u2014 <code>retry_mode=\"adaptive\"</code> in boto3, the standard retry strategy in the JavaScript SDK. The reason to know it is so you write it correctly in the code that calls <em>your own</em> services.",
+            note: "That one line is the entire technique. <b>Every AWS SDK already implements it</b> \u2014 <code>retries={\"mode\": \"standard\"}</code> in boto3, the standard retry strategy in the JavaScript SDK. The reason to know it is so you write it correctly in the code that calls <em>your own</em> services.",
         });
         f.push({
             stage: panesHTML([
@@ -1717,7 +1717,7 @@ VIZ["retry-backoff"] = {
                 { title: "Never retry these", items: [{ text: "400 malformed request", cls: "is-out" }, { text: "403 AccessDenied", cls: "is-out" }, { text: "404 not found", cls: "is-out" }, { text: "409 conditional check failed", cls: "is-out" }] },
                 { title: "Add on top", items: [{ text: "a circuit breaker", cls: "is-act" }, { text: "a total time budget", cls: "is-act" }, { text: "idempotency keys", cls: "is-act" }] },
             ]),
-            note: "<b>The judgement call is which errors deserve a retry.</b> Retrying a <code>403</code> will never succeed and just burns your budget; retrying a <code>500</code> usually will. Get this wrong in the generous direction and you have built a denial-of-service tool aimed at yourself.",
+            note: "<b>Conclusion.</b> Backoff plus jitter is the right default. <b>The judgement call is which errors deserve a retry.</b> Retrying a <code>403</code> will never succeed and just burns your budget; retrying a <code>500</code> usually will. Get this wrong in the generous direction and you have built a denial-of-service tool aimed at yourself.",
         });
         return f;
     },
@@ -1766,7 +1766,7 @@ VIZ["pricing-models"] = {
                 { title: "Where the surprise bills come from", items: [{ text: "NAT Gateway data processing", cls: "is-out" }, { text: "cross-AZ traffic, $0.01/GB each way", cls: "is-out" }, { text: "data transfer out to the internet", cls: "is-out" }, { text: "unattached EBS volumes and EIPs", cls: "is-out" }, { text: "CloudWatch Logs ingestion", cls: "is-out" }] },
                 { title: "Free or nearly free", items: [{ text: "data in", cls: "is-done" }, { text: "same-AZ traffic by private IP", cls: "is-done" }, { text: "S3/DynamoDB gateway endpoints", cls: "is-done" }, { text: "CloudFront \u2192 internet (cheaper)", cls: "is-done" }] },
             ]),
-            note: "<b>Compute is the number people optimise; data transfer is the number that surprises them.</b> Before tuning instance sizes, open Cost Explorer grouped by <em>usage type</em> and look for <code>DataTransfer</code> and <code>NatGateway-Bytes</code>. That is where the unexplained thousand dollars usually lives.",
+            note: "<b>Conclusion.</b> Buy the baseline with a commitment, the interruptible part as Spot, and switch the rest off. <b>Then look at data transfer, the number that surprises people.</b> Before tuning instance sizes, open Cost Explorer grouped by <em>usage type</em> and look for <code>DataTransfer</code> and <code>NatGateway-Bytes</code>. That is where the unexplained thousand dollars usually lives.",
         });
         return f;
     },
@@ -1798,10 +1798,10 @@ VIZ["ecs-deploy"] = {
                 ["You manage", "nothing", "the container", "the container + the instances"],
                 ["Billing", "per ms of execution", "per second of vCPU/GB", "per second of instance"],
                 ["Start-up", "cold start ms", "~30\u201360 s", "instance already warm"],
-                ["Max duration", "15 min", "unlimited", "unlimited"],
+                ["Max duration", "30 min", "unlimited", "unlimited"],
                 ["Good for", "events, glue, spiky APIs", "steady services", "cost at scale, GPUs, daemons"],
             ], { "0,0": "is-head", "0,1": "is-head", "0,2": "is-head", "0,3": "is-head" }),
-            note: "<b>The compute ladder.</b> Move down it only when something forces you: a 15-minute limit, a runtime Lambda does not support, a need for GPUs, or a bill where always-on containers are genuinely cheaper than per-request pricing. Starting at the bottom because it feels more \u201creal\u201d is how teams acquire an ops burden they never needed.",
+            note: "<b>Conclusion.</b> A rolling deployment needs a good health check and a circuit breaker, nothing more. <b>The compute ladder:</b> move down it only when something forces you: a 30-minute limit, a runtime Lambda does not support, a need for GPUs, or a bill where always-on containers are genuinely cheaper than per-request pricing. Starting at the bottom because it feels more \u201creal\u201d is how teams acquire an ops burden they never needed.",
         });
         return f;
     },
@@ -1838,7 +1838,7 @@ VIZ["cloudwatch-alarm"] = {
                 ["API audit", "CloudTrail", "who called what, when, from where"],
                 ["Config history", "AWS Config", "what changed, and did it drift"],
             ], { "0,0": "is-head", "0,1": "is-head", "0,2": "is-head", "4,2": "is-act" }),
-            note: "<b>Five different questions, five different tools</b> \u2014 and the one people forget is CloudTrail. \u201cWhy did this break at 14:03?\u201d is almost always answerable by looking at what changed at 14:02, and CloudTrail is the only place that knows.",
+            note: "<b>Conclusion.</b> <b>Five different questions, five different tools</b> \u2014 and the one people forget is CloudTrail. \u201cWhy did this break at 14:03?\u201d is almost always answerable by looking at what changed at 14:02, and CloudTrail is the only place that knows.",
         });
         return f;
     },
@@ -1915,7 +1915,7 @@ VIZ["shared-responsibility"] = {
                 { title: "AWS: security OF the cloud", items: [{ text: "datacentres", cls: "is-done" }, { text: "hardware", cls: "is-done" }, { text: "hypervisor", cls: "is-done" }, { text: "managed service internals", cls: "is-done" }] },
                 { title: "You: security IN the cloud", items: [{ text: "IAM policies", cls: "is-act" }, { text: "network config", cls: "is-act" }, { text: "encryption choices", cls: "is-act" }, { text: "your code and data", cls: "is-act" }] },
             ]),
-            note: "<b>The sentence to remember:</b> AWS is responsible for the security <em>of</em> the cloud; you are responsible for security <em>in</em> the cloud. And the more managed the service, the higher the line sits \u2014 which is a security argument for managed services, not just an operational one.",
+            note: "<b>Conclusion.</b> AWS is responsible for the security <em>of</em> the cloud; you are responsible for security <em>in</em> the cloud. And the more managed the service, the higher the line sits \u2014 which is a security argument for managed services, not just an operational one.",
         });
         return frames;
     },
@@ -1927,7 +1927,7 @@ VIZ["compute-choice"] = {
     title: "Choosing compute by elimination",
     legend: [["lg-act", "current question"], ["lg-done", "chosen"], ["lg-out", "ruled out"], ["lg-idle", "still possible"]],
     build() {
-        const OPTS = ["S3 + CloudFront", "Lambda", "App Runner", "ECS Fargate", "EKS", "EC2"];
+        const OPTS = ["S3 + CloudFront", "Lambda", "ECS Express Mode", "ECS Fargate", "EKS", "EC2"];
         const draw = (states, question) =>
             panesHTML([
                 { title: "candidates", items: OPTS.map((o, i) => ({ text: o, cls: states[i] || "is-ghost" })) },
@@ -1936,10 +1936,10 @@ VIZ["compute-choice"] = {
         const f = [];
         f.push({ stage: draw([a, a, a, a, a, a], "Everything is on the table"), note: "Six ways to run code on AWS. Rather than comparing all six, eliminate: each question below removes options, and the last one standing is your answer." });
         f.push({ stage: draw([d, o, o, o, o, o], "Is it a static site or a single-page app?"), note: "<b>If there is no server-side work, stop here.</b> S3 plus CloudFront serves a React or Astro build for pennies, scales globally, and has nothing to patch. An enormous number of \u201cwe need a cluster\u201d conversations end at this line." });
-        f.push({ stage: draw([o, a, a, a, a, a], "Is the work event-driven and under 15 minutes?"), note: "Not static, so we continue. The next question is about <em>shape</em>: is this reacting to events \u2014 an upload, a queue message, an HTTP request \u2014 rather than running continuously?" });
-        f.push({ stage: draw([o, d, g, g, g, g], "Yes \u2192 Lambda"), note: "<b>Lambda wins on operational cost, not compute cost.</b> No servers, no scaling policy, no patching, and you pay nothing when idle. The limits that push you off it are real but specific: 15 minutes, 10 GB memory, no GPU, cold starts you cannot tolerate." });
+        f.push({ stage: draw([o, a, a, a, a, a], "Is the work event-driven and under 30 minutes?"), note: "Not static, so we continue. The next question is about <em>shape</em>: is this reacting to events \u2014 an upload, a queue message, an HTTP request \u2014 rather than running continuously?" });
+        f.push({ stage: draw([o, d, g, g, g, g], "Yes \u2192 Lambda"), note: "<b>Lambda wins on operational cost, not compute cost.</b> No servers, no scaling policy, no patching, and you pay nothing when idle. The limits that push you off it are real but specific: 30 minutes, 10 GB memory, no GPU on the standard kind, cold starts you cannot tolerate." });
         f.push({ stage: draw([o, o, a, a, a, a], "Long-running service. Do you already have a container?"), note: "Suppose it is a long-lived HTTP service. Now the question is packaging \u2014 and if the answer is \u201cjust a Dockerfile and a port\u201d, you have simpler options than a cluster." });
-        f.push({ stage: draw([o, o, d, a, g, g], "Simple container, no custom networking \u2192 App Runner"), note: "<b>App Runner</b> takes a container or a repo and gives you a scaled HTTPS service with a URL. It is the option almost nobody evaluates, and it is right more often than people expect for internal tools and small services." });
+        f.push({ stage: draw([o, o, d, a, g, g], "One container that needs a URL \u2192 ECS Express Mode"), note: "<b>ECS Express Mode</b> takes an image and gives you a scaled HTTPS service with a URL. Underneath it is a normal ECS service in your account, so you can grow out of it without a rebuild. (It took the place of App Runner, which no longer accepts new customers.)" });
         f.push({ stage: draw([o, o, o, d, a, g], "Need VPC control, sidecars, real orchestration \u2192 ECS Fargate"), note: "For most production services the answer is <b>ECS on Fargate</b>: full VPC control, IAM per task, rolling deploys, no instances to manage. It is the default that a team of any size can operate." });
         f.push({ stage: draw([o, o, o, o, d, g], "Do you genuinely need Kubernetes?"), note: "<b>EKS is worth it for a specific reason, not a general one</b> \u2014 an existing Kubernetes investment, portability across clouds, an operator ecosystem you depend on, or a platform team that already runs it. \u201cIt is the industry standard\u201d is not a reason; it is a headcount commitment." });
         f.push({ stage: draw([o, o, o, o, o, d], "Anything left \u2192 EC2"), note: "EC2 remains the answer for the awkward cases: licensed software, GPU training, a daemon that must own the host, a lift-and-shift you have not refactored yet. <b>Choosing it deliberately is fine; choosing it by default is how you acquire a decade of patching.</b>" });
@@ -1947,13 +1947,13 @@ VIZ["compute-choice"] = {
             stage: dataGridHTML([
                 ["Question", "If yes"],
                 ["No server-side code?", "S3 + CloudFront"],
-                ["Event-driven, < 15 min?", "Lambda"],
-                ["Container, just needs a URL?", "App Runner"],
+                ["Event-driven, < 30 min?", "Lambda"],
+                ["Container, just needs a URL?", "ECS Express Mode"],
                 ["Long-running service?", "ECS Fargate"],
                 ["Kubernetes ecosystem needed?", "EKS"],
                 ["Licences, GPUs, full host control?", "EC2"],
             ], { "0,0": "is-head", "0,1": "is-head", "2,1": "is-done", "4,1": "is-done" }),
-            note: "<b>Work down the list and take the first yes.</b> The ordering is deliberate: it puts the least operational burden first, and every step down costs you something ongoing. Move down only when a concrete constraint makes you.",
+            note: "<b>Conclusion.</b> <b>Work down the list and take the first yes.</b> The ordering is deliberate: it puts the least operational burden first, and every step down costs you something ongoing. Move down only when a concrete constraint makes you.",
         });
         return f;
     },
@@ -2050,7 +2050,7 @@ VIZ["dr-strategies"] = {
         }
         if (mode === "active") {
             f.push({ stage: draw({ pBox: "n-done", pSub: "50% live traffic + Global DB", dBox: "n-done", dSub: "50% live traffic + Global DB", rep: "bi-directional" }, { ep: "e-done", ed: "e-done", er: "e-done" }, "Normal: both Regions serve traffic · RPO: near-0 · RTO: seconds"), note: "<b>Multi-Site Active-Active:</b> Both Regions run at full capacity behind Route 53 latency routing, backed by DynamoDB Global Tables or Aurora Global." });
-            f.push({ stage: draw({ dns: "n-act", pBox: "n-out", pSub: "us-east-1 unavailable", dBox: "n-done", dSub: "Absorbing 100% traffic", rep: "paused" }, { ep: "e-idle", ed: "e-done" }, "Route 53 health check removes failed Region automatically"), note: "When <code>us-east-1</code> fails, Route 53 (or Global Accelerator) stops sending traffic there within seconds. <code>us-west-2</code> handles the full load." });
+            f.push({ stage: draw({ dns: "n-act", pBox: "n-out", pSub: "us-east-1 unavailable", dBox: "n-done", dSub: "Absorbing 100% traffic", rep: "paused" }, { ep: "e-idle", ed: "e-done" }, "Route 53 health check removes failed Region automatically"), note: "When <code>us-east-1</code> fails, Global Accelerator moves traffic away within about 30 seconds, and health-checked Route 53 records within a minute or two. <code>us-west-2</code> handles the full load." });
             f.push({ stage: draw({ dns: "n-done", pBox: "n-out", pSub: "unavailable", dBox: "n-done", dSub: "Serving 100% traffic · no promotion wait", rep: "standalone" }, { ed: "e-done" }, "Zero manual failover · highest cost & conflict complexity"), note: "<b>Conclusion.</b> Active-Active delivers near-zero RTO/RPO, but doubles baseline compute cost and forces you to design for multi-Region write conflicts." });
             return f;
         }
@@ -2058,7 +2058,7 @@ VIZ["dr-strategies"] = {
         f.push({ stage: draw({ pBox: "n-done", dBox: "n-cmp", dSub: "DB replica LIVE · App compute OFF", rep: "continuous async" }, { ep: "e-done", er: "e-done" }, "Normal: data hot, compute cold · RPO: secs-mins · RTO: 10s of mins"), note: "<b>Pilot Light:</b> Core data replicates continuously to <code>us-west-2</code> (the flame stays lit), while stateless app servers remain turned off to save money." });
         f.push({ stage: draw({ pBox: "n-out", pSub: "us-east-1 unavailable", dBox: "n-cmp", dSub: "DB replica intact · App compute OFF", rep: "broken" }, { ep: "e-idle" }, "Primary Region fails — data is already in DR"), note: "Primary goes down. Your data is already in <code>us-west-2</code> with minimal lag, so you skip the slow snapshot-restore phase." });
         f.push({ stage: draw({ dns: "n-act", pBox: "n-out", pSub: "unavailable", dBox: "n-act", dSub: "Promote DB + Launch ASG/ECS tasks", rep: "promoted" }, { ed: "e-act" }, "Promote DB replica & boot stateless app tier"), note: "You promote the read replica to writable primary, scale the Auto Scaling Group / ECS service from 0 to N, and shift Route 53 DNS." });
-        f.push({ stage: draw({ dns: "n-done", pBox: "n-out", pSub: "unavailable", dBox: "n-done", dSub: "Serving 100% traffic", rep: "new primary" }, { ed: "e-done" }, "Recovered in ~10-15 min · much cheaper than Warm Standby"), note: "<b>Conclusion.</b> Pilot Light is the sweet spot for many production teams: near-zero data loss without paying 24/7 for idle DR compute." });
+        f.push({ stage: draw({ dns: "n-done", pBox: "n-out", pSub: "unavailable", dBox: "n-done", dSub: "Serving 100% traffic", rep: "new primary" }, { ed: "e-done" }, "Recovered in tens of minutes · cheaper than Warm Standby"), note: "<b>Conclusion.</b> Pilot Light is the sweet spot for many production teams: near-zero data loss without paying 24/7 for idle DR compute." });
         return f;
     },
 };
