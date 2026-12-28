@@ -629,7 +629,7 @@ VIZ["sync-vs-async"] = {
         const script = [
             { from: 0, to: 1, y: 110, text: "POST /orders", note: "The client sends the request and <b>blocks</b>. A socket, a thread and a spinner are now hostage to everything that happens to the right of this line." },
             { from: 1, to: 2, y: 150, text: "POST /charge", note: "The Order API calls Payments inline. The client's clock is still running, even though the client has never heard of Payments." },
-            { from: 2, to: 1, y: 190, text: "200 OK \u00b7 180 ms", note: "Payments answers in <code>180 ms</code>. Fine in isolation \u2014 but latencies <b>add</b>, and the caller's p99 is the sum of the chain's p99s, not the average of its averages." },
+            { from: 2, to: 1, y: 190, text: "200 OK \u00b7 180 ms", note: "Payments answers in <code>180 ms</code>. Fine in isolation \u2014 but latencies <b>add</b>, and one slow hop is enough to make the whole request slow. The longer the chain, the more often that happens." },
             { from: 1, to: 3, y: 230, text: "POST /email", note: "Now the receipt email. It is not needed to accept the order, yet it sits in the request path \u2014 so it is in the <b>critical path</b>." },
             { from: 3, to: 1, y: 270, text: "\u2026 3 s, no reply", note: "Email is wedged: no response, no error, nothing to act on. <b>Availability multiplies</b> \u2014 four dependencies at 99.9% each leave you at 99.6%." },
             { from: 1, to: 0, y: 310, text: "504 \u2014 order failed", note: "The client sees a <code>504</code> and cannot tell what happened. <b>The card was charged.</b> One slow non-essential dependency turned into a lost order and an inconsistent ledger." },
@@ -760,7 +760,7 @@ VIZ["wire-formats"] = {
         const frames = [];
         frames.push({
             stage: dataGridHTML(rows, HEAD),
-            note: "One order \u2014 an id, a customer, an amount, a currency, a timestamp and three line items \u2014 encoded five ways. The interesting column is not <em>Bytes</em>.",
+            note: "One order \u2014 an id, a customer, an amount, a currency, a timestamp and three line items \u2014 encoded five ways. The sizes are typical for one such order; measure your own. The interesting column is not <em>Bytes</em>.",
         });
         frames.push({
             stage: dataGridHTML(rows, at(row(1, "is-act"))),
@@ -780,7 +780,7 @@ VIZ["wire-formats"] = {
         });
         frames.push({
             stage: dataGridHTML(rows, at(row(4, "is-cmp"), row(5, "is-act"))),
-            note: "<b>Avro, 82 bytes.</b> Avro writes no field tags at all \u2014 just values in schema order, with the schema id carried once per <em>file or topic</em> rather than per message. Unbeatable for a billion identical records; useless for a one-off request.",
+            note: "<b>Avro, 82 bytes.</b> Avro writes no field tags at all \u2014 just values in schema order, so the reader must have the writer's schema. A file stores that schema once at the top; a Kafka message carries a 5-byte prefix with the schema id. Hard to beat for a billion records of one shape, awkward for a one-off request.",
         });
         frames.push({
             stage: dataGridHTML(rows, at(row(1, "is-done"), row(4, "is-done"))),
@@ -810,14 +810,14 @@ VIZ["schema-evolution"] = {
                 pane("Producer \u2014 v2", ["1 orderId: string", "2 amount: int64", "3 currency: string", { text: "4 couponCode: string", cls: "is-act" }]),
                 pane("Consumer \u2014 v1", ["reads 1, 2, 3", { text: "skips unknown tag 4", cls: "is-done" }]),
             ]),
-            note: "<b>Adding an optional field is safe.</b> The old consumer meets tag <code>4</code>, does not recognise it, and skips it using the length prefix. That is <b>backward compatibility</b>: new data, old reader.",
+            note: "<b>Adding an optional field is safe.</b> The old consumer meets tag <code>4</code>, does not recognise it, and skips it using the length prefix. That is <b>forward compatibility</b>: an old reader copes with new data.",
         });
         frames.push({
             stage: panesHTML([
                 pane("Producer \u2014 v1", ["1 orderId", "2 amount", "3 currency"]),
                 pane("Consumer \u2014 v2", ["reads 1, 2, 3", { text: "4 couponCode \u2192 default \"\"", cls: "is-done" }]),
             ]),
-            note: "The mirror case: a <b>new consumer reading old data</b> fills the missing field with its default. That is <b>forward compatibility</b> \u2014 and precisely why the new field must have a sensible default and must not be required.",
+            note: "The mirror case: a <b>new consumer reading old data</b> fills the missing field with its default. That is <b>backward compatibility</b> \u2014 and precisely why the new field must have a sensible default and must not be required.",
         });
         frames.push({
             stage: panesHTML([
@@ -836,9 +836,9 @@ VIZ["schema-evolution"] = {
         frames.push({
             stage: panesHTML([
                 pane("Producer \u2014 v5", ["1 orderId", "2 amountMinor", { text: "3 currency: string \u2192 enum", cls: "is-out" }]),
-                pane("Consumer \u2014 v1", [{ text: "tag 3: expected string, got varint", cls: "is-out" }, "\u2717 parse error"]),
+                pane("Consumer \u2014 v1", [{ text: "got varint, want string", cls: "is-out" }, { text: "\u2717 skipped, currency = \"\"", cls: "is-out" }]),
             ]),
-            note: "<b>Changing a field's type on the same tag is the one thing you can never do.</b> The reader decodes by wire type; a string became a varint and the entire message is garbage. Add a new tag and migrate readers across.",
+            note: "<b>Changing a field's type on the same tag is the one thing you can never do.</b> The reader checks the wire type; a string became a varint, so most parsers treat the field as unknown and leave the default. Nothing throws, and the currency is gone. Add a new tag and migrate readers across.",
         });
         frames.push({
             stage: panesHTML([
@@ -851,7 +851,8 @@ VIZ["schema-evolution"] = {
                 pane("How you enforce it", [
                     "a schema registry rejects bad versions",
                     "buf breaking / avro compat check in CI",
-                    "producers deploy first, consumers second",
+                    "backward: upgrade consumers first",
+                    "forward: upgrade producers first",
                 ]),
             ]),
             note: "<b>Conclusion.</b> You never get to upgrade both sides at once \u2014 during any rollout v1 and v2 are both live and talking to each other. Compatibility is a property you <b>enforce in CI with a registry</b>, not a convention you hope people remember.",
@@ -1027,7 +1028,7 @@ VIZ["load-balancing"] = {
 /* ---- 8. API gateway ---- */
 
 VIZ["api-gateway"] = {
-    title: "Six round trips, or one",
+    title: "Five calls over mobile, or one",
     legend: [["lg-act", "in flight"], ["lg-done", "settled"], ["lg-idle", "idle"]],
     options: [
         { value: "direct", label: "Client calls each service" },
@@ -1047,7 +1048,7 @@ VIZ["api-gateway"] = {
                 { from: 0, to: 1, y: 110, text: "GET /home", note: "<b>One</b> request over the slow, lossy link. The gateway now owns the fan-out, and it is sitting in the same datacentre as the services \u2014 sub-millisecond hops." },
                 { from: 1, to: 2, y: 150, text: "auth: verify JWT", note: "Authentication, rate limiting and request logging happen <em>once</em>, at the edge, rather than being re-implemented in five services with five subtly different bugs." },
                 { from: 1, to: 2, y: 190, text: "orders + user (parallel)", note: "The gateway fans out <b>in parallel</b>. The client could not do this reliably: mobile runtimes cap concurrent connections and 4G punishes each new TLS handshake." },
-                { from: 1, to: 3, y: 230, text: "reviews + stock (parallel)", note: "Four internal calls, all concurrent. Total internal time is the <em>slowest</em> call, not the sum." },
+                { from: 1, to: 3, y: 230, text: "reviews + stock (parallel)", note: "The internal calls run at the same time. Total internal time is the <em>slowest</em> call, not the sum." },
                 { from: 3, to: 1, y: 270, text: "reviews timed out \u2014 skip", note: "Reviews is slow, so the gateway drops it and returns the page without that section. <b>Partial responses are a product decision the gateway is well placed to make.</b>" },
                 { from: 1, to: 0, y: 310, text: "one JSON page \u00b7 240 ms", note: "The client gets exactly the shape its screen needs \u2014 that tailoring is what makes it a <b>BFF</b> (backend for frontend) rather than a generic proxy." },
             ];
@@ -1074,7 +1075,7 @@ VIZ["api-gateway"] = {
         return seqFrames(
             W, H, lanes, script,
             "A mobile client talking to five services directly. Watch the round trips add up \u2014 and watch what leaks.",
-            "<b>Conclusion.</b> Direct calls are fine between servers in the same datacentre. Across a phone network they are expensive and brittle: <b>six round trips, five auth integrations, and your service boundaries baked into an app store binary</b>."
+            "<b>Conclusion.</b> Direct calls are fine between servers in the same datacentre. Across a phone network they are expensive and brittle: <b>five calls, five auth integrations, and your service boundaries baked into an app store binary</b>."
         );
     },
 };
@@ -1136,7 +1137,7 @@ VIZ["timeout-deadline"] = {
             ];
             frames.push({
                 stage: draw(base, t(0)),
-                note: "Same 3-second budget \u2014 but this time the client sends it. One header travels with the request: <code>grpc-timeout: 3S</code>, or in HTTP land <code>X-Request-Deadline: &lt;absolute time&gt;</code>.",
+                note: "Same 3-second budget \u2014 but this time the client sends it. One header travels with the request: <code>grpc-timeout: 3S</code>, or over plain HTTP a header of your own such as <code>X-Request-Timeout-Ms: 3000</code>.",
             });
             frames.push({
                 stage: draw([
@@ -1144,7 +1145,7 @@ VIZ["timeout-deadline"] = {
                     { label: "gateway", marks: [{ at: t(0.1), width: t(2.9), label: "remaining 2.9 s", state: "n-cmp" }] },
                     base[2], base[3],
                 ], t(0.4)),
-                note: "The gateway does not invent its own timeout. It reads the deadline, <b>subtracts the time it has already used</b>, and passes the remainder down. Note it passes an <em>absolute</em> deadline, not a duration \u2014 durations quietly reset at every hop.",
+                note: "The gateway does not invent its own timeout. It reads the budget, <b>subtracts the time it has already used</b>, and passes down only what is left. Forwarding the original <code>3S</code> unchanged would be the bug: the clock would quietly restart at every hop.",
             });
             frames.push({
                 stage: draw([
@@ -1220,7 +1221,7 @@ VIZ["timeout-deadline"] = {
                 { label: "orders", marks: [{ at: t(0.2), width: t(5.6), label: "returns to nobody", state: "n-out" }] },
                 { label: "pricing", marks: [{ at: t(0.3), width: t(5.2), label: "finished at 5.5 s", state: "n-out" }] },
             ], t(5.9)),
-            note: "The answer arrives at <code>5.9 s</code> and is written to a closed socket. <b>Every bar after the 3 s line is capacity burned for nothing</b> \u2014 and it burns hardest exactly when you are overloaded, which is what turns a slowdown into an outage.",
+            note: "The answer arrives at <code>5.9 s</code> and is written to a closed socket. <b>Conclusion.</b> Every bar after the 3 s line is capacity burned for nothing \u2014 and it burns hardest exactly when you are overloaded, which is what turns a slowdown into an outage. Switch to the second variant to see the fix.",
         });
         return frames;
     },
@@ -1253,7 +1254,7 @@ VIZ["retry-backoff"] = {
                 steps: [
                     "All three clients fail together. So far, so ordinary.",
                     "All three retry after <code>100 ms</code> \u2014 <b>at the same moment</b>, because they all failed at the same moment.",
-                    "Attempt three. The struggling service is now receiving <b>three times its normal load</b> precisely while it is trying to recover.",
+                    "Attempt three. The struggling service gets <b>the same three calls a third time</b>, precisely while it is trying to recover.",
                     "Attempt four. Every retry consumes a connection, a thread and a little more of the database's remaining headroom.",
                     "Attempt five, then all three give up. The dependency never got a quiet moment in which to recover.",
                 ],
@@ -1271,7 +1272,7 @@ VIZ["retry-backoff"] = {
                 outro: "<b>Conclusion.</b> Exponential backoff fixes the <em>volume</em> problem and leaves the <em>synchronisation</em> problem. With three clients the spikes are harmless; with thirty thousand, every wave is a self-inflicted DDoS.",
             },
             jitter: {
-                intro: "Same doubling schedule, but each wait is randomised: <code>sleep(random(0, base * 2**attempt))</code>.",
+                intro: "Same doubling schedule, but each wait is randomised: <code>sleep(random(0, base \u00d7 2^attempt))</code>.",
                 steps: [
                     "The same simultaneous failure \u2014 this part you cannot change.",
                     "The three retries are already scattered across the first second instead of landing together.",
@@ -1306,7 +1307,7 @@ VIZ["retry-backoff"] = {
 /* ---- 12. Retry amplification ---- */
 
 VIZ["retry-storm"] = {
-    title: "How three retries become twenty-seven",
+    title: "How three attempts become twenty-seven",
     legend: [["lg-cmp", "normal load"], ["lg-out", "amplified"], ["lg-done", "with a budget"]],
     build() {
         const W = 760;
@@ -1328,23 +1329,23 @@ VIZ["retry-storm"] = {
         const frames = [];
         frames.push({
             stage: draw([100, 100, 100, 100], ["n-cmp", "n-cmp", "n-cmp", "n-cmp"], "steady state"),
-            note: "Four tiers, each calling the next. <code>100 rps</code> enters at the edge and <code>100 rps</code> reaches the database. Every tier is configured to retry <b>up to 3 times</b> \u2014 a setting nobody has thought about since it was copied from a tutorial.",
+            note: "Four tiers, each calling the next. <code>100 rps</code> enters at the edge and <code>100 rps</code> reaches the database. The edge, the gateway and orders each make <b>up to 3 attempts</b> per call \u2014 a setting nobody has thought about since it was copied from a tutorial. Each bar shows the requests that tier <em>receives</em>.",
         });
         frames.push({
             stage: draw([100, 100, 100, 100], ["n-cmp", "n-cmp", "n-cmp", "n-out"], "the database slows down"),
             note: "The database hits a lock contention problem and starts timing out. Nothing has crashed \u2014 it is merely <b>slow</b>, which is the dangerous kind of broken.",
         });
         frames.push({
-            stage: draw([100, 100, 300, 300], ["n-cmp", "n-cmp", "n-out", "n-out"], "orders retries \u00d73"),
-            note: "Orders retries each failed call three times. The database now receives <code>300 rps</code> while it is already struggling. <b>Load went up because the system got slower</b> \u2014 that is the wrong direction.",
+            stage: draw([100, 100, 100, 300], ["n-cmp", "n-cmp", "n-cmp", "n-out"], "orders makes 3 attempts per call"),
+            note: "Orders tries each failed call three times. The database now receives <code>300 rps</code> while it is already struggling. <b>Load went up because the system got slower</b> \u2014 that is the wrong direction.",
         });
         frames.push({
-            stage: draw([100, 300, 900, 900], ["n-cmp", "n-out", "n-out", "n-out"], "the gateway retries the retries"),
-            note: "Orders is now failing too, so the gateway retries <em>it</em>. Each of those retries triggers three more from orders: <code>900 rps</code>.",
+            stage: draw([100, 100, 300, 900], ["n-cmp", "n-cmp", "n-out", "n-out"], "the gateway retries the retries"),
+            note: "Orders is now failing too, so the gateway retries <em>it</em>. Each of its three attempts makes orders try the database three times: <code>900 rps</code>.",
         });
         frames.push({
-            stage: draw([100, 900, 2700, 2700], ["n-out", "n-out", "n-out", "n-out"], "27\u00d7 amplification"),
-            note: "Add the edge's retries and it is <code>3\u00d73\u00d73 = 27\u00d7</code>. <b>The users are still only sending 100 rps.</b> Your own infrastructure is now generating 96% of its own traffic, and no amount of database tuning will dig it out.",
+            stage: draw([100, 300, 900, 2700], ["n-cmp", "n-out", "n-out", "n-out"], "27\u00d7 amplification"),
+            note: "Add the edge's retries and it is <code>3\u00d73\u00d73 = 27\u00d7</code>. <b>The users are still only sending 100 rps.</b> Your own infrastructure now generates 96% of the traffic itself, and no amount of database tuning will dig it out.",
         });
         frames.push({
             stage: draw([100, 110, 110, 110], ["n-done", "n-done", "n-done", "n-done"], "retries only at one layer, under a budget"),
@@ -1510,7 +1511,7 @@ VIZ["bulkhead"] = {
         });
         frames.push({
             stage: slots(["rec", "rec", "rec", "rec", "rec", "rec", "rec", "rec", "rec", "rec"], mark(10, "is-out"), { 0: "health check also queued \u2192 killed" }),
-            note: "The final indignity: the health-check endpoint needs a worker too. It times out, the orchestrator declares the process unhealthy and restarts it \u2014 <b>spreading the load to the remaining replicas, which now fail the same way</b>.",
+            note: "The final indignity: the health-check endpoint needs a worker too. It times out, the orchestrator declares the process unhealthy and restarts it \u2014 <b>spreading the load to the remaining replicas, which now fail the same way</b>. <b>Conclusion.</b> One shared pool makes every dependency as important as checkout: the slowest one decides whether anything works.",
         });
         return frames;
     },
@@ -1552,7 +1553,7 @@ VIZ["rate-limit"] = {
         });
         frames.push({
             stage: cells(0, "request rejected \u2192 429", { 0: "is-out" }),
-            note: "The next request finds no token and gets <code>429 Too Many Requests</code>. <b>Always send <code>Retry-After</code> and <code>RateLimit-Remaining</code></b> \u2014 a limiter that does not say when to come back just converts one bad client into a retry storm.",
+            note: "The next request finds no token and gets <code>429 Too Many Requests</code>. <b>Always send <code>Retry-After</code></b> (and, if you can, how much quota is left) \u2014 a limiter that does not say when to come back just converts one bad client into a retry storm.",
         });
         frames.push({
             stage: cells(2, "+2 tokens after 1 second", { 0: "is-act", 1: "is-act" }),
@@ -1831,12 +1832,12 @@ VIZ["ordering-keys"] = {
         }
         frames.push({
             stage: cellsHTML(events, { 0: "is-cmp", 1: "is-cmp", 2: "is-cmp", 3: "is-cmp", 4: "is-cmp" }, { 0: "producer \u00b7 published in this order" }),
-            note: "Five events about two orders, published in a sensible order. The producer uses the default partitioner: spread them round-robin for maximum throughput.",
+            note: "Five events about two orders, published in a sensible order. The producer sets no key, so the client is free to spread the records over the partitions for maximum throughput.",
         });
         frames.push({
             stage: cellsHTML(["A:created", "A:shipped", "B:paid"], { 0: "is-cmp", 1: "is-cmp", 2: "is-cmp" }, { 0: "partition 0" }) +
                 cellsHTML(["A:paid", "B:created"], { 0: "is-cmp", 1: "is-cmp" }, { 0: "partition 1" }),
-            note: "Round robin scatters A's three events across two partitions. <b>Ordering is guaranteed within a partition and nowhere else</b> \u2014 and A's events are now in two different places.",
+            note: "The spread scatters A's three events across two partitions. <b>Ordering is guaranteed within a partition and nowhere else</b> \u2014 and A's events are now in two different places.",
         });
         frames.push({
             stage: cellsHTML(["A:created", "A:shipped", "B:paid"], { 0: "is-done", 1: "is-act", 2: "is-cmp" }, { 0: "consumer 1 \u00b7 fast" }) +
@@ -1851,7 +1852,7 @@ VIZ["ordering-keys"] = {
         frames.push({
             stage: cellsHTML(["A:created", "A:shipped", "B:paid"], { 0: "is-done", 1: "is-out", 2: "is-out" }, { 0: "state machine now invalid" }) +
                 cellsHTML(["A:paid", "B:created"], { 0: "is-out", 1: "is-out" }, { 0: "arrives too late to help" }),
-            note: "<b>Conclusion.</b> The default partitioner optimises throughput and silently discards the only ordering guarantee you had. If any two events must not overtake each other, they must share a partition \u2014 which means they must share a <b>key</b>.",
+            note: "<b>Conclusion.</b> Records without a key are spread for throughput, and the only ordering guarantee you had is silently gone. If any two events must not overtake each other, they must share a partition \u2014 which means they must share a <b>key</b>.",
         });
         return frames;
     },
@@ -2080,7 +2081,7 @@ VIZ["cdc"] = {
         });
         frames.push({
             stage: draw({ ...base, conn: "n-cmp", topic: "n-act", e4: "e-act" }, "before/after images published"),
-            note: "Each change becomes an event carrying <b>before and after images</b> plus the transaction id. That before-image is genuinely valuable \u2014 downstream consumers can see <em>what changed</em>, not just the new state.",
+            note: "Each change becomes an event carrying <b>before and after images</b> plus the transaction id. The before-image is genuinely valuable, because consumers can see <em>what changed</em>. Postgres writes the full old row to its log only if the table is set to <code>REPLICA IDENTITY FULL</code>; by default you get the old primary key at most.",
         });
         frames.push({
             stage: draw({ ...base, app: "n-done", db: "n-done", wal: "n-done", conn: "n-done", topic: "n-done", e1: "e-done", e2: "e-done", e3: "e-done", e4: "e-done" }, "no dual write anywhere in this picture"),
@@ -2302,11 +2303,11 @@ VIZ["push-channels"] = {
             sse: {
                 intro: "<b>Server-sent events</b>: one HTTP response that never ends, carrying a stream of text events.",
                 steps: [
-                    { from: 0, to: 1, y: 110, text: "GET /stream  Accept: text/event-stream", note: "An ordinary <code>GET</code>. It carries your cookies and auth headers automatically \u2014 no separate handshake to secure." },
+                    { from: 0, to: 1, y: 110, text: "GET /stream  Accept: text/event-stream", note: "An ordinary <code>GET</code>. It carries your cookies automatically \u2014 no separate handshake to secure. (The browser's <code>EventSource</code> cannot add custom headers such as <code>Authorization</code>.)" },
                     { from: 1, to: 0, y: 150, text: "200 \u00b7 content-type: text/event-stream", note: "The server responds and <b>keeps the body open</b>. This is one long HTTP response, not a new protocol." },
                     { from: 1, to: 0, y: 190, text: "data: {\"price\": 214.02}\\n\\n", note: "Each event is a couple of lines of text ending in a blank line. Simple enough to produce from any language with a loop and a flush." },
                     { from: 1, to: 0, y: 230, text: "id: 4172", note: "Events carry ids. On reconnect the browser automatically sends <code>Last-Event-ID</code>, so <b>resumption is built into the protocol</b> rather than into your code." },
-                    { from: 1, to: 0, y: 270, text: "connection drops \u2192 auto-reconnect", note: "<code>EventSource</code> reconnects on its own with backoff. This is the single biggest practical advantage over WebSockets, where reconnection is entirely your problem." },
+                    { from: 1, to: 0, y: 270, text: "connection drops \u2192 auto-reconnect", note: "<code>EventSource</code> reconnects on its own, after the delay the server sent in <code>retry:</code>. This is the single biggest practical advantage over WebSockets, where reconnection is entirely your problem." },
                     { from: 1, to: 0, y: 310, text: "data: {\"price\": 214.10}", note: "Text only \u2014 no binary frames \u2014 and strictly <b>one direction</b>. The client still uses ordinary POSTs to send anything." },
                 ],
                 outro: "<b>Conclusion.</b> SSE is the best fit for the common case: server-to-client updates, text payloads, existing auth. Two gotchas: over HTTP/1.1 browsers cap you at <b>6 connections per origin</b> (HTTP/2 removes this), and any buffering proxy will hold your stream hostage until you disable it.",
@@ -2406,6 +2407,53 @@ VIZ["long-poll-cursor"] = {
             W, H, lanes, script,
             "The same protocol with one extra number: the client sends the id of the last event it has seen.",
             "<b>Conclusion.</b> The cursor makes long polling correct: answer &ldquo;everything after N&rdquo; from a durable log, park only when there is nothing, and return empty before any proxy gives up. The price is a <b>per-user ordered backlog</b> \u2014 the same backlog SSE resumes from in section 37."
+        );
+    },
+};
+
+/* ---- Cursor on an auto-increment id: the commit-order gap ---- */
+
+VIZ["cursor-gap"] = {
+    title: "A cursor on an auto-increment id",
+    legend: [["lg-act", "current step"], ["lg-done", "done"], ["lg-idle", "lost or empty"]],
+    options: [
+        { value: "naive", label: "WHERE id > cursor" },
+        { value: "safe", label: "Stop before open transactions" },
+    ],
+    build(option = "naive") {
+        const W = 860;
+        const H = 350;
+        const safe = option === "safe";
+        const lanes = [
+            { x: 110, label: "Transaction A", sub: "slow" },
+            { x: 320, label: "Transaction B", sub: "fast" },
+            { x: 540, label: "events table", sub: "" },
+            { x: 750, label: "Poller", sub: "cursor = 6" },
+        ];
+        const start = [
+            { from: 0, to: 2, y: 110, text: "INSERT \u2192 id 7", note: "Transaction A inserts a row. The database gives it <code>id 7</code> at once, but nobody else can see the row until A commits. A now does something slow." },
+            { from: 1, to: 2, y: 150, text: "INSERT \u2192 id 8", note: "Transaction B starts later and gets <code>id 8</code>." },
+            { from: 1, to: 2, y: 190, text: "COMMIT", note: "B is quick and commits first. The table now shows row 8 but not row 7. <b>Id order and commit order are different.</b>" },
+        ];
+        const rest = safe
+            ? [
+                { from: 2, to: 3, y: 230, text: "A is open \u2192 []", after: "e-idle", note: "The poller asks for rows after 6, but only up to the oldest open transaction. A is still open, so the answer is <b>empty</b>. Row 8 has to wait a moment." },
+                { from: 0, to: 2, y: 270, text: "COMMIT", note: "A commits. Row 7 becomes visible, and nothing older is open any more." },
+                { from: 2, to: 3, y: 310, text: "rows 7 and 8", note: "The next poll returns both rows, in a stable order. The cursor moves past both." },
+            ]
+            : [
+                { from: 2, to: 3, y: 230, text: "id > 6 \u2192 row 8", note: "The poller asks for <code>id &gt; 6</code> and gets row 8. It stores <code>cursor = 8</code>." },
+                { from: 0, to: 2, y: 270, text: "COMMIT", note: "Now A commits. Row 7 appears <b>behind</b> the cursor." },
+                { from: 2, to: 3, y: 310, text: "id > 8 \u2192 []", after: "e-idle", note: "The next poll asks for <code>id &gt; 8</code>. Row 7 will never be returned to this client. No error, no gap warning, nothing in the logs." },
+            ];
+        return seqFrames(
+            W, H, lanes, start.concat(rest),
+            safe
+                ? "The same two transactions. This time the endpoint returns only rows that can no longer be overtaken."
+                : "Two transactions write to one table while a poller reads it with a cursor. The last id it has seen is 6.",
+            safe
+                ? "<b>Conclusion.</b> A cursor is safe when everything before it is final. Read up to the oldest open transaction, or read from a log that is written in commit order (Kafka, CDC). The price is a short delay while a slow transaction is open."
+                : "<b>Conclusion.</b> A growing id is not enough. The cursor needs <b>commit order</b>, and an auto-increment id only has <b>insert order</b>. You will not see it in tests, but a busy system hits it regularly."
         );
     },
 };
@@ -2682,7 +2730,7 @@ VIZ["raft-election"] = {
         });
         frames.push({
             stage: draw([n("A", "n-cmp", "follower"), n("B", "n-done", "leader"), n("C", "n-cmp"), n("D", "n-cmp"), n("E", "n-cmp")], 5, "converged"),
-            note: "<b>Conclusion.</b> Leader election is <b>majority voting plus randomised timeouts plus a monotonic term</b>. A 5-node cluster tolerates 2 failures; a 4-node cluster also tolerates only 1, which is why cluster sizes are odd. And you almost never implement this \u2014 you use etcd, ZooKeeper or Consul, because the interesting part is not the happy path, it is the zombie leader.",
+            note: "<b>Conclusion.</b> Leader election is <b>majority voting plus randomised timeouts plus a monotonic term</b>. A 5-node cluster tolerates 2 failures. A 4-node cluster tolerates only 1, the same as 3 nodes, which is why cluster sizes are odd. And you almost never implement this \u2014 you use etcd, ZooKeeper or Consul, because the interesting part is not the happy path, it is the zombie leader.",
         });
         return frames;
     },
@@ -2726,6 +2774,45 @@ VIZ["quorum"] = {
             note: "<b>Conclusion.</b> <code>W</code> and <code>R</code> are a dial, not a setting: push <code>W</code> up for read-heavy data, push <code>R</code> up for write-heavy data, and keep <code>W + R &gt; N</code> whenever you need the read to see the write. Even then it is not linearizability \u2014 concurrent writes still produce conflicts that need version vectors or last-write-wins to resolve.",
         });
         return frames;
+    },
+};
+
+/* ---- Fencing tokens ---- */
+
+VIZ["fencing-token"] = {
+    title: "A paused lock holder wakes up",
+    legend: [["lg-act", "current step"], ["lg-done", "done"], ["lg-idle", "refused"]],
+    options: [
+        { value: "none", label: "Lock with a TTL only" },
+        { value: "fenced", label: "Lock with a fencing token" },
+    ],
+    build(option = "none") {
+        const W = 860;
+        const H = 440;
+        const fenced = option === "fenced";
+        const lanes = [
+            { x: 110, label: "Worker A", sub: "" },
+            { x: 320, label: "Worker B", sub: "" },
+            { x: 540, label: "Lock service", sub: "lease 10 s" },
+            { x: 750, label: "Storage", sub: fenced ? "remembers the token" : "" },
+        ];
+        const script = [
+            { from: 0, to: 2, y: 110, text: fenced ? "lock \u2192 token 33" : "lock \u2192 ok", note: "Worker A gets the lock for 10 seconds." + (fenced ? " With it comes a number that only ever grows: <code>33</code>." : "") },
+            { from: 0, to: 0, y: 150, text: "15 s pause", after: "e-idle", note: "A stops for 15 seconds: garbage collection, a paused VM, a full disk. A does not know that time has passed." },
+            { from: 1, to: 2, y: 190, text: fenced ? "lock \u2192 token 34" : "lock \u2192 ok", note: "The lease has ended, so the lock service gives the lock to B. That is correct: it must not wait for a worker that may be dead." + (fenced ? " B gets the next number, <code>34</code>." : "") },
+            { from: 1, to: 3, y: 230, text: fenced ? "write, token 34" : "write balance 80", note: fenced ? "B writes. The storage accepts and remembers <code>34</code> as the highest token it has seen." : "B writes its result. Everything is fine so far." },
+            { from: 0, to: 3, y: 290, text: fenced ? "write, token 33 \u2192 refused" : "write balance 95", after: fenced ? "e-idle" : "e-done", note: fenced ? "A wakes up and continues with its next line, the write. The storage compares <code>33 &lt; 34</code> and <b>refuses</b>." : "A wakes up and continues with its next line, the write. <b>B's value is overwritten</b>, and nobody notices." },
+            fenced
+                ? { from: 3, to: 0, y: 340, text: "stale token \u2192 give up", note: "A learns that it lost the lock and stops. The data still holds B's value." }
+                : { from: 0, to: 2, y: 340, text: "unlock", note: "A may even release the lock that B holds now, and let a third worker in." },
+        ];
+        return seqFrames(
+            W, H, lanes, script,
+            "Two workers must not write at the same time, so they use a lock with a time limit. Watch what a long pause does.",
+            fenced
+                ? "<b>Conclusion.</b> The lock service cannot stop a sleeping worker, but the storage can refuse it. A lock protects data only if the <b>storage checks the token</b>. If your storage cannot do that, use a conditional write on a version column instead."
+                : "<b>Conclusion.</b> A lock with a time limit does not guarantee that only one worker is active. Checking the clock before the write does not help either, because the pause can come between the check and the write. Switch to the second variant for the fix."
+        );
     },
 };
 
@@ -2824,15 +2911,15 @@ VIZ["cache-stampede"] = {
             });
             frames.push({
                 stage: draw({ label: "hit \u00b7 age 55 s", state: "n-done" }, "1 refresh", { state: "n-act", sub: "recomputing" }, "probabilistic early expiry"),
-                note: "<b>Fix one: refresh early, at random.</b> As the entry ages, each request has a small and growing chance of triggering a refresh \u2014 <code>if rand() &lt; (age / ttl)**4</code>. Someone refreshes it <em>before</em> it expires, while everyone else is still being served the cached value.",
+                note: "<b>Fix one: refresh early, at random.</b> As the entry ages, each request has a small and growing chance of triggering a refresh \u2014 <code>if rand() &lt; (age / ttl)^4</code>. Someone refreshes it <em>before</em> it expires, while everyone else is still being served the cached value.",
             });
             frames.push({
                 stage: draw({ label: "hit \u00b7 fresh", state: "n-done" }, "", { state: "n-idle", sub: "idle" }, "value replaced with no gap"),
                 note: "The refreshed value lands before expiry, so <b>the gap where there is nothing to serve never opens</b>. Randomising also desynchronises keys that were all populated at the same moment \u2014 which is what a cold start does to you.",
             });
             frames.push({
-                stage: draw({ label: "miss \u00b7 999 waiting", state: "n-cmp" }, "1 call only", { state: "n-act", sub: "1 query" }, "single-flight lock"),
-                note: "<b>Fix two: single-flight.</b> When there genuinely is a miss, the first request takes a short lock, and the other 999 <em>wait for its result</em> instead of each querying. <code>1</code> database call, not <code>1000</code>.",
+                stage: draw({ label: "miss \u00b7 rest waiting", state: "n-cmp" }, "1 call only", { state: "n-act", sub: "1 query" }, "single-flight lock"),
+                note: "<b>Fix two: single-flight.</b> When there genuinely is a miss, the first request takes a short lock, and the hundreds that arrive during the next 800 ms <em>wait for its result</em> instead of each querying. <code>1</code> database call, not <code>800</code>.",
             });
             frames.push({
                 stage: draw({ label: "hit \u00b7 all served", state: "n-done" }, "", { state: "n-done", sub: "1 query total" }, "stale-while-revalidate as the safety net"),
@@ -2841,7 +2928,7 @@ VIZ["cache-stampede"] = {
             return frames;
         }
         frames.push({
-            stage: draw({ label: "hit \u00b7 age 0 s", state: "n-done" }, "", { state: "n-idle", sub: "idle" }, "99.9% hit rate \u00b7 1000 rps"),
+            stage: draw({ label: "hit \u00b7 age 0 s", state: "n-done" }, "", { state: "n-idle", sub: "idle" }, "almost every request is a hit \u00b7 1000 rps"),
             note: "An expensive query \u2014 800 ms \u2014 cached for 60 seconds and requested 1,000 times a second. The cache absorbs essentially everything and the database is bored.",
         });
         frames.push({
@@ -2849,16 +2936,16 @@ VIZ["cache-stampede"] = {
             note: "The entry ages. Nothing is wrong yet. This is the state your dashboards show, and it looks perfect.",
         });
         frames.push({
-            stage: draw({ label: "EXPIRED", state: "n-out" }, "1000 misses", { state: "n-out", sub: "1000 queries" }, "the TTL elapses"),
-            note: "The TTL elapses. In the next millisecond <b>every one of the 1,000 concurrent requests misses</b>, and every one of them independently decides to recompute. The database receives 1,000 copies of an 800 ms query.",
+            stage: draw({ label: "EXPIRED", state: "n-out" }, "all miss", { state: "n-out", sub: "1 new query per ms" }, "the TTL elapses"),
+            note: "The TTL elapses. From now on <b>every request misses</b>, one per millisecond, and every one of them independently decides to recompute the same value.",
         });
         frames.push({
-            stage: draw({ label: "still empty", state: "n-out" }, "queries pile up", { state: "n-out", sub: "connection pool full" }, "800 ms of stampede"),
-            note: "The recomputations take 800 ms, so for 800 ms <b>nothing repopulates the cache and new arrivals keep missing too</b>. The connection pool saturates. The cache is now amplifying load rather than absorbing it.",
+            stage: draw({ label: "still empty", state: "n-out" }, "800 misses", { state: "n-out", sub: "800 copies running" }, "800 ms of stampede"),
+            note: "The recomputations take 800 ms, so for 800 ms <b>nothing repopulates the cache and new arrivals keep missing too</b>: about 800 copies of one query run at once. The connection pool saturates. The cache is now amplifying load rather than absorbing it.",
         });
         frames.push({
             stage: draw({ label: "empty \u00b7 clients timing out", state: "n-out" }, "retries", { state: "n-out", sub: "overloaded" }, "clients time out and retry"),
-            note: "Clients time out and retry, adding more load. <b>A 99.9% hit rate became 0% in one millisecond</b>, and your database was provisioned for the 0.1%. This is the classic cache stampede, also called dog-piling.",
+            note: "Clients time out and retry, adding more load. <b>Conclusion.</b> A hit rate near 100% became 0% in one moment, and your database was sized for the few misses. This is the classic cache stampede, also called dog-piling.",
         });
         return frames;
     },
@@ -2941,7 +3028,7 @@ VIZ["event-flavours"] = {
         frames.push({
             stage: panesHTML([
                 pane("Event notification", ["good: minimal, no stale data", "good: no schema of consequence"]),
-                pane("Bad", [{ text: "N consumers \u2192 N callbacks per event", cls: "is-out" }, { text: "producer down \u2192 consumers stuck", cls: "is-out" }, { text: "&ldquo;what did it look like then?&rdquo; \u2014 unanswerable", cls: "is-out" }]),
+                pane("Bad", [{ text: "N consumers \u2192 N callbacks per event", cls: "is-out" }, { text: "producer down \u2192 consumers stuck", cls: "is-out" }, { text: "\u201cwhat did it look like then?\u201d \u2014 unanswerable", cls: "is-out" }]),
             ]),
             note: "It also cannot answer questions about the past: by the time a consumer calls back, the order may have changed again. For auditing or analytics that is fatal.",
         });
@@ -2968,7 +3055,7 @@ VIZ["event-flavours"] = {
         });
         frames.push({
             stage: panesHTML([
-                pane("Use it when", [{ text: "history is the product (ledgers, audit)", cls: "is-done" }, { text: "&ldquo;why is it in this state?&rdquo; is asked often", cls: "is-done" }]),
+                pane("Use it when", [{ text: "history is the product (ledgers, audit)", cls: "is-done" }, { text: "\u201cwhy is it in this state?\u201d is asked often", cls: "is-done" }]),
                 pane("Avoid when", [{ text: "you just want a queue", cls: "is-out" }, { text: "you cannot version events forever", cls: "is-out" }, { text: "GDPR erasure applies to the data", cls: "is-out" }]),
             ]),
             note: "<b>Conclusion.</b> Default to <b>event-carried state transfer</b> at team boundaries \u2014 autonomy is worth the bytes. Use <b>notification</b> when payloads are sensitive or huge (&ldquo;fetch, don't trust&rdquo;). Reach for <b>event sourcing</b> only where the history genuinely is the product; it is a data-model commitment, not a messaging style, and deleting a customer's data from an immutable log is a problem you inherit on day one.",

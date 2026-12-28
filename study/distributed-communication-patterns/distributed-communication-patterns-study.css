@@ -4175,3 +4175,137 @@ details.extra[open] {
     white-space: pre-wrap;
     overflow-wrap: break-word;
 }
+
+/* Whiteboard SVG diagram cards */
+.cs-diagram {
+    margin: 18px 0;
+    padding: 14px 16px 16px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+}
+
+.cs-diagram-title {
+    margin: 0 0 10px;
+    color: var(--accent-bright);
+    font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.cs-diagram-stage {
+    padding: 12px 6px;
+    overflow-x: auto;
+    background: var(--code);
+    border: 1px solid var(--line-soft);
+    border-radius: 8px;
+}
+
+.cs-diagram-stage svg {
+    display: block;
+    margin: 0 auto;
+    max-width: 100%;
+    height: auto;
+}
+
+/* Phones: keep diagrams at full size so labels stay readable, and swipe inside the box */
+@media (max-width: 700px) {
+    .cs-diagram {
+        padding: 12px 10px;
+    }
+
+    .cs-diagram-title::after {
+        content: "Swipe to see it all \2192";
+        display: block;
+        margin-top: 4px;
+        color: var(--muted);
+        font-size: 11px;
+        font-weight: 400;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .cs-diagram-stage {
+        overscroll-behavior-x: contain;
+    }
+
+    .cs-diagram-stage svg {
+        max-width: none;
+    }
+}
+
+/* Theory lists: numbered badges for ordered lists, accented rows for bullets.
+   The built-in list-item counter is used, so <ol start="3"> keeps its number. */
+.part-body[id$="-theory"] ol.theory-ordered-list,
+.part-body[id$="-theory"] ul.theory-list {
+    display: flex;
+    flex-direction: column;
+    padding-left: 0;
+    list-style: none;
+}
+
+.part-body[id$="-theory"] ol.theory-ordered-list > li,
+.part-body[id$="-theory"] ul.theory-list > li {
+    position: relative;
+    margin: 0;
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid rgba(255, 255, 255, 0.055);
+}
+
+.part-body[id$="-theory"] ol.theory-ordered-list > li::before {
+    content: counter(list-item);
+    position: absolute;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    background: rgba(167, 139, 250, 0.12);
+    border: 1px solid rgba(167, 139, 250, 0.28);
+    color: #c4b5fd;
+    font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.part-body[id$="-theory"] ul.theory-list > li {
+    border-left: 2px solid rgba(56, 189, 248, 0.38);
+    border-radius: 0 6px 6px 0;
+}
+
+/* Question row: number, title and arrow side by side, so long titles never run under the arrow */
+.worked.is-collapsible {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) 22px;
+    column-gap: 8px;
+}
+
+.worked.is-collapsible > b:first-child {
+    align-self: start;
+    margin: 4px 0 0;
+}
+
+.worked.is-collapsible > .worked-q {
+    display: block;
+    margin-inline-start: 0;
+    padding-right: 0;
+}
+
+.worked.is-collapsible > .worked-arrow {
+    position: static;
+    margin-top: 1px;
+}
+
+.worked.is-collapsible > .worked-body {
+    grid-column: 1 / -1;
+    min-width: 0;
+}
+
+/* Panel lines in animations wrap instead of losing their end */
+.viz .pane-item {
+    overflow-wrap: anywhere;
+    text-overflow: clip;
+    white-space: normal;
+}
