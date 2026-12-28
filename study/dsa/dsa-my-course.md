@@ -38164,13 +38164,130 @@ console.log(`Can sum to ${target7}?`, targetSumSpaceOptimized(arr6, target7)); /
 
 ### Questions
 
-1. Minimum Meeting Rooms (Max Overlap of Meetings) | Two Pointers + Sorting **T(N log N), S(N)**
+1. Minimum Meeting Rooms (Max Overlap of Meetings) / Meeting Rooms II | Min-Heap **T(N log N), S(N)** | Two Pointers + Sorting **T(N log N), S(N)**
 
 ```text
 Given the start and end times of N meetings as [start, end], find the minimum number of rooms needed so that no two meetings in the same room overlap. A meeting that starts exactly when another one ends can reuse that room.
 ```
 
-#### 1. Two Pointers + Sorting
+#### 1. Min-Heap
+
+```python
+import heapq
+
+
+# Idea: give each meeting the room that becomes free first.
+# 1. Sort the meetings by start time.
+# 2. Keep a min-heap with the end time of each room; heap[0] is the room that frees up first.
+# 3. If that room is free by the time the meeting starts, reuse it. Otherwise open a new room.
+def min_rooms_heap(intervals):
+    ordered = sorted(intervals, key=lambda x: x[0])
+    end_times = []
+
+    for start, end in ordered:
+        if end_times and end_times[0] <= start:
+            # Reuse the room: replace its old end time with the new one.
+            heapq.heapreplace(end_times, end)
+        else:
+            # Every room is busy: open a new one.
+            heapq.heappush(end_times, end)
+
+    # Rooms are never removed, only reused, so the heap size is the number of rooms opened.
+    return len(end_times)
+
+
+# [0, 30]  -> open room        heap = [30]
+# [5, 10]  -> 30 > 5, open     heap = [10, 30]
+# [15, 20] -> 10 <= 15, reuse  heap = [20, 30]
+# [18, 25] -> 20 > 18, open    heap = [20, 25, 30]
+print(min_rooms_heap([[0, 30], [5, 10], [15, 20], [18, 25]]))  # 3
+print(min_rooms_heap([[7, 10], [2, 4]]))  # 1
+
+# Time Complexity: O(N log N) - Sorting takes O(N log N), and each meeting does one O(log N) heap operation.
+# Space Complexity: O(N) - The sorted copy and the heap can hold N entries when all meetings overlap.
+```
+
+```javascript
+// JavaScript has no built-in heap, so we write a small min-heap.
+class MinHeap {
+    // compare(a, b) < 0 means a comes out before b.
+    constructor(compare = (a, b) => a - b) {
+        this.items = [];
+        this.compare = compare;
+    }
+
+    size() {
+        return this.items.length;
+    }
+
+    peek() {
+        return this.items[0];
+    }
+
+    push(value) {
+        const a = this.items;
+        a.push(value);
+
+        // Move the new value up while it is smaller than its parent.
+        let i = a.length - 1;
+        while (i > 0) {
+            const parent = Math.floor((i - 1) / 2);
+            if (this.compare(a[i], a[parent]) >= 0) break;
+            [a[i], a[parent]] = [a[parent], a[i]];
+            i = parent;
+        }
+    }
+
+    pop() {
+        const a = this.items;
+        const top = a[0];
+        const last = a.pop();
+        if (a.length === 0) return top;
+
+        // Put the last value at the root, then move it down below its smaller children.
+        a[0] = last;
+        let i = 0;
+        while (true) {
+            let smallest = i;
+            const left = 2 * i + 1;
+            const right = 2 * i + 2;
+            if (left < a.length && this.compare(a[left], a[smallest]) < 0) smallest = left;
+            if (right < a.length && this.compare(a[right], a[smallest]) < 0) smallest = right;
+            if (smallest === i) return top;
+            [a[i], a[smallest]] = [a[smallest], a[i]];
+            i = smallest;
+        }
+    }
+}
+
+// Idea: sort by start time and always give the next meeting the room that becomes free first.
+function minRoomsHeap(intervals) {
+    const ordered = [...intervals].sort((a, b) => a[0] - b[0]);
+    const endTimes = new MinHeap(); // end time of the meeting in each room
+
+    for (const [start, end] of ordered) {
+        // The room that frees up first is already free: reuse it by removing its old end time.
+        if (endTimes.size() > 0 && endTimes.peek() <= start) {
+            endTimes.pop();
+        }
+
+        // Add the end time for the reused room or for a new room.
+        endTimes.push(end);
+    }
+
+    // Rooms are only reused, never closed, so the heap size is the number of rooms opened.
+    return endTimes.size();
+}
+
+// [0, 30] opens, [5, 10] opens, [15, 20] reuses the room that ended at 10, [18, 25] opens
+console.log(minRoomsHeap([[0, 30], [5, 10], [15, 20], [18, 25]])); // 3
+console.log(minRoomsHeap([[7, 10], [2, 4]])); // 1
+
+// Time Complexity: O(N log N) - Sorting takes O(N log N), and each meeting does O(log N) heap work.
+// Space Complexity: O(N) - The sorted copy and the heap can hold N entries when all meetings overlap.
+```
+
+#### 2. Two Pointers + Sorting
 
 ```python
 # Idea: we only need to know how many meetings run at the same time, not which meeting is in which room.
@@ -38203,15 +38320,13 @@ def min_meeting_rooms(meetings):
     return max_rooms
 
 
-# starts = [0, 5, 12, 15, 22], ends = [10, 20, 25, 30, 35]
-# 0 < 10  -> rooms = 1
-# 5 < 10  -> rooms = 2
-# 12 >= 10 -> rooms = 1 (meeting [5, 10] ended)
-# 12 < 20 -> rooms = 2
-# 15 < 20 -> rooms = 3 (peak)
-# 22 >= 20 -> rooms = 2
-# 22 < 25 -> rooms = 3
-print(min_meeting_rooms([[0, 30], [5, 10], [12, 25], [15, 20], [22, 35]]))  # 3
+# starts = [0, 5, 15, 18], ends = [10, 20, 25, 30]
+# 0 < 10   -> rooms = 1
+# 5 < 10   -> rooms = 2
+# 15 >= 10 -> rooms = 1 (meeting [5, 10] ended)
+# 15 < 20  -> rooms = 2
+# 18 < 20  -> rooms = 3 (peak)
+print(min_meeting_rooms([[0, 30], [5, 10], [15, 20], [18, 25]]))  # 3
 print(min_meeting_rooms([[1, 5], [5, 9]]))  # 1
 print(min_meeting_rooms([]))  # 0
 
@@ -38248,8 +38363,8 @@ function minMeetingRooms(meetings) {
     return maxRooms;
 }
 
-// The peak is at time 15, when [0, 30], [12, 25] and [15, 20] are all running.
-console.log(minMeetingRooms([[0, 30], [5, 10], [12, 25], [15, 20], [22, 35]])); // 3
+// The peak is at time 18, when [0, 30], [15, 20] and [18, 25] are all running.
+console.log(minMeetingRooms([[0, 30], [5, 10], [15, 20], [18, 25]])); // 3
 // The second meeting starts exactly when the first one ends, so one room is enough.
 console.log(minMeetingRooms([[1, 5], [5, 9]])); // 1
 console.log(minMeetingRooms([])); // 0
@@ -38258,12 +38373,12 @@ console.log(minMeetingRooms([])); // 0
 // Space Complexity: O(N) - The sorted starts and ends arrays hold N values each.
 ```
 
-> **Interactive animation:** `my-t56-q01`
+> **Interactive animation:** `my-t56-q07`
 
-2. Sort a K-Sorted (Nearly Sorted) Array | Min-Heap (Priority Queue) **T(N log K), S(K)**
+2. Sort a K-Sorted (Nearly Sorted) Array / K Places Apart | Min-Heap (Priority Queue) **T(N log K), S(K)**
 
 ```text
-Given an array where every element is at most K positions away from its place in the sorted order, sort the array.
+Given an array where every element is at most K positions away from its place in the sorted order, sort the array. (Also asked as "K Places Apart": people stand in a queue, each at most K places away from their sorted position. Return the sorted queue.)
 ```
 
 #### 1. Min-Heap (Priority Queue)
@@ -38392,10 +38507,10 @@ console.log(sortKSorted([1, 2, 3], 0)); // [1, 2, 3]
 
 > **Interactive animation:** `my-t56-q02`
 
-3. Minimum Distance Between Equal Elements | Hash Map (Last-Seen Index) **T(N), S(N)**
+3. Minimum Distance Between Equal Elements / Shaggy and distances | Hash Map (Last-Seen Index) **T(N), S(N)**
 
 ```text
-Given an array, find the minimum distance |i - j| between two different indices that hold equal elements. Return -1 if no element repeats.
+Given an array, find the minimum distance |i - j| between two different indices that hold equal elements. Return -1 if no element repeats. (Also asked as "Shaggy and distances", where a pair of equal elements is called a special pair.)
 ```
 
 #### 1. Hash Map (Last-Seen Index)
@@ -38458,7 +38573,7 @@ console.log(minDistanceEqual([1, 2, 3])); // -1
 
 > **Interactive animation:** `my-t56-q03`
 
-4. Minimum Window Substring | Sliding Window + Frequency Maps **T(N + M), S(K)** (where K is distinct characters; O(1) for fixed ASCII)
+4. Minimum Window Substring | Sliding Window + Frequency Maps **T(N + M), S(K)** | Sliding Window + Frequency Counts (128-ASCII Array) **T(N + M), S(1)**
 
 ```text
 Given strings S and T, find the smallest substring of S that contains every character of T, including duplicates. Return an empty string if there is no such substring.
@@ -38570,400 +38685,10 @@ console.log(minWindow("a", "aa")); // (empty)
 // Space Complexity: O(K) - Both maps store at most K distinct characters of T.
 ```
 
-> **Interactive animation:** `my-t56-q04`
-
-5. Shaggy and distances | Hash Map (last-seen index) + Single Pass **T(N), S(N)**
-
-```text
-Shaggy has an array A. A pair of indices (i, j) is special if i != j and A[i] == A[j]. The distance of a pair is |i - j|. Find the minimum distance over all special pairs, or return -1 if there are none.
-```
-
-#### 1. Hash Map (Last-Seen Index) + Single Pass
+#### 2. Sliding Window + Frequency Counts (128-ASCII Array)
 
 ```python
-# Idea: this is "minimum distance between equal elements" (Q3) told as a story.
-# While scanning left to right, the closest partner of A[i] is the last index where the same value appeared.
-def shaggy_min_distance(A):
-    last_seen = {}
-    best = len(A)  # a real distance is at most len(A) - 1, so len(A) means "not found"
-
-    for i, num in enumerate(A):
-        if num in last_seen:
-            best = min(best, i - last_seen[num])
-
-            # Neighbours are the closest possible pair, so we can stop early.
-            if best == 1:
-                return 1
-
-        last_seen[num] = i
-
-    return -1 if best == len(A) else best
-
-
-# i = 4: 1 was last seen at 1 -> distance 3 (best)
-# i = 5: 7 was last seen at 0 -> distance 5
-print(shaggy_min_distance([7, 1, 3, 4, 1, 7]))  # 3
-print(shaggy_min_distance([1, 1]))  # 1
-print(shaggy_min_distance([4, 5, 6]))  # -1
-
-# Time Complexity: O(N) - One pass with O(1) average map lookups and updates.
-# Space Complexity: O(N) - The map stores up to N distinct values.
-```
-
-```javascript
-// Idea: this is "minimum distance between equal elements" (Q3) told as a story.
-// The closest partner of A[i] is the last index where the same value appeared.
-function shaggyMinDistance(A) {
-    const lastSeen = new Map();
-    let best = A.length; // a real distance is at most A.length - 1, so A.length means "not found"
-
-    for (let i = 0; i < A.length; i++) {
-        if (lastSeen.has(A[i])) {
-            best = Math.min(best, i - lastSeen.get(A[i]));
-
-            // Neighbours are the closest possible pair, so we can stop early.
-            if (best === 1) return 1;
-        }
-
-        lastSeen.set(A[i], i);
-    }
-
-    return best === A.length ? -1 : best;
-}
-
-// 1 is at indices 1 and 4 (distance 3); 7 is at indices 0 and 5 (distance 5).
-console.log(shaggyMinDistance([7, 1, 3, 4, 1, 7])); // 3
-console.log(shaggyMinDistance([1, 1])); // 1
-console.log(shaggyMinDistance([4, 5, 6])); // -1
-
-// Time Complexity: O(N) - One pass with O(1) average map lookups and updates.
-// Space Complexity: O(N) - The map stores up to N distinct values.
-```
-
-> **Interactive animation:** `my-t56-q05`
-
-6. K Places Apart | Min-Heap of size (B+1) **T(N log B), S(B)**
-
-```text
-N people stand in a queue. Each person is at most B places away from where they should be if the queue were sorted by priority (smallest first). Return the sorted queue.
-```
-
-#### 1. Min-Heap of Size B + 1
-
-```python
-import heapq
-
-
-# Idea: the person for position 0 is one of the first B + 1 people, so a heap of B + 1 people is enough.
-# 1. Put the first B + 1 people in a min-heap.
-# 2. For each next person, take out the smallest and put the new person in.
-# 3. At the end, empty the heap.
-def k_places_apart(A, B):
-    # Slicing is safe even when B + 1 is larger than the queue.
-    heap = A[:B + 1]
-    heapq.heapify(heap)
-    result = []
-
-    for num in A[B + 1:]:
-        # Push the new person and pop the smallest one in a single step.
-        result.append(heapq.heappushpop(heap, num))
-
-    while heap:
-        result.append(heapq.heappop(heap))
-
-    return result
-
-
-# heap = {3, 1, 2}
-# next 6 -> pop 1; next 4 -> pop 2; next 5 -> pop 3; empty the heap -> 4, 5, 6
-print(k_places_apart([3, 1, 2, 6, 4, 5], 2))  # [1, 2, 3, 4, 5, 6]
-print(k_places_apart([2, 1], 5))  # [1, 2]
-
-# Time Complexity: O(N log B) - Each person enters and leaves a heap of at most B + 1 people once.
-# Space Complexity: O(B) - The heap holds at most B + 1 people (slices and the output array are not counted).
-```
-
-```javascript
-// JavaScript has no built-in heap, so we write a small min-heap.
-class MinHeap {
-    // compare(a, b) < 0 means a comes out before b.
-    constructor(compare = (a, b) => a - b) {
-        this.items = [];
-        this.compare = compare;
-    }
-
-    size() {
-        return this.items.length;
-    }
-
-    peek() {
-        return this.items[0];
-    }
-
-    push(value) {
-        const a = this.items;
-        a.push(value);
-
-        // Move the new value up while it is smaller than its parent.
-        let i = a.length - 1;
-        while (i > 0) {
-            const parent = Math.floor((i - 1) / 2);
-            if (this.compare(a[i], a[parent]) >= 0) break;
-            [a[i], a[parent]] = [a[parent], a[i]];
-            i = parent;
-        }
-    }
-
-    pop() {
-        const a = this.items;
-        const top = a[0];
-        const last = a.pop();
-        if (a.length === 0) return top;
-
-        // Put the last value at the root, then move it down below its smaller children.
-        a[0] = last;
-        let i = 0;
-        while (true) {
-            let smallest = i;
-            const left = 2 * i + 1;
-            const right = 2 * i + 2;
-            if (left < a.length && this.compare(a[left], a[smallest]) < 0) smallest = left;
-            if (right < a.length && this.compare(a[right], a[smallest]) < 0) smallest = right;
-            if (smallest === i) return top;
-            [a[i], a[smallest]] = [a[smallest], a[i]];
-            i = smallest;
-        }
-    }
-}
-
-// Idea: the person for position 0 is one of the first B + 1 people, so a heap of B + 1 people is enough.
-function kPlacesApart(A, B) {
-    const heap = new MinHeap();
-    const result = [];
-
-    // Put the first B + 1 people in the heap (or everyone, if the queue is shorter).
-    const firstCount = Math.min(B + 1, A.length);
-    for (let i = 0; i < firstCount; i++) {
-        heap.push(A[i]);
-    }
-
-    // For each next person: add them, then take out the smallest.
-    for (let i = firstCount; i < A.length; i++) {
-        heap.push(A[i]);
-        result.push(heap.pop());
-    }
-
-    // Nobody is left to add: empty the heap in increasing order.
-    while (heap.size() > 0) {
-        result.push(heap.pop());
-    }
-
-    return result;
-}
-
-// heap = {3, 1, 2}; next 6 -> pop 1; next 4 -> pop 2; next 5 -> pop 3; then 4, 5, 6
-console.log(kPlacesApart([3, 1, 2, 6, 4, 5], 2)); // [1, 2, 3, 4, 5, 6]
-console.log(kPlacesApart([2, 1], 5)); // [1, 2]
-
-// Time Complexity: O(N log B) - Each person enters and leaves a heap of about B + 1 people once.
-// Space Complexity: O(B) - The heap never holds more than B + 2 people (the O(N) output array is not counted).
-```
-
-> **Interactive animation:** `my-t56-q06`
-
-7. Meeting Rooms II | Min-Heap | Two-Pointer Sweep over Sorted Start/End Times **T(N log N), S(N)**
-
-```text
-Given an array of meeting intervals [start, end], return the minimum number of conference rooms required. A room is free again at the moment its meeting ends.
-```
-
-#### 1. Min-Heap
-
-```python
-import heapq
-
-
-# Idea: give each meeting the room that becomes free first.
-# 1. Sort the meetings by start time.
-# 2. Keep a min-heap with the end time of each room; heap[0] is the room that frees up first.
-# 3. If that room is free by the time the meeting starts, reuse it. Otherwise open a new room.
-def min_rooms_heap(intervals):
-    ordered = sorted(intervals, key=lambda x: x[0])
-    end_times = []
-
-    for start, end in ordered:
-        if end_times and end_times[0] <= start:
-            # Reuse the room: replace its old end time with the new one.
-            heapq.heapreplace(end_times, end)
-        else:
-            # Every room is busy: open a new one.
-            heapq.heappush(end_times, end)
-
-    # Rooms are never removed, only reused, so the heap size is the number of rooms opened.
-    return len(end_times)
-
-
-# [0, 30]  -> open room        heap = [30]
-# [5, 10]  -> 30 > 5, open     heap = [10, 30]
-# [15, 20] -> 10 <= 15, reuse  heap = [20, 30]
-# [18, 25] -> 20 > 18, open    heap = [20, 25, 30]
-print(min_rooms_heap([[0, 30], [5, 10], [15, 20], [18, 25]]))  # 3
-print(min_rooms_heap([[7, 10], [2, 4]]))  # 1
-
-# Time Complexity: O(N log N) - Sorting takes O(N log N), and each meeting does one O(log N) heap operation.
-# Space Complexity: O(N) - The sorted copy and the heap can hold N entries when all meetings overlap.
-```
-
-```javascript
-// JavaScript has no built-in heap, so we write a small min-heap.
-class MinHeap {
-    // compare(a, b) < 0 means a comes out before b.
-    constructor(compare = (a, b) => a - b) {
-        this.items = [];
-        this.compare = compare;
-    }
-
-    size() {
-        return this.items.length;
-    }
-
-    peek() {
-        return this.items[0];
-    }
-
-    push(value) {
-        const a = this.items;
-        a.push(value);
-
-        // Move the new value up while it is smaller than its parent.
-        let i = a.length - 1;
-        while (i > 0) {
-            const parent = Math.floor((i - 1) / 2);
-            if (this.compare(a[i], a[parent]) >= 0) break;
-            [a[i], a[parent]] = [a[parent], a[i]];
-            i = parent;
-        }
-    }
-
-    pop() {
-        const a = this.items;
-        const top = a[0];
-        const last = a.pop();
-        if (a.length === 0) return top;
-
-        // Put the last value at the root, then move it down below its smaller children.
-        a[0] = last;
-        let i = 0;
-        while (true) {
-            let smallest = i;
-            const left = 2 * i + 1;
-            const right = 2 * i + 2;
-            if (left < a.length && this.compare(a[left], a[smallest]) < 0) smallest = left;
-            if (right < a.length && this.compare(a[right], a[smallest]) < 0) smallest = right;
-            if (smallest === i) return top;
-            [a[i], a[smallest]] = [a[smallest], a[i]];
-            i = smallest;
-        }
-    }
-}
-
-// Idea: sort by start time and always give the next meeting the room that becomes free first.
-function minRoomsHeap(intervals) {
-    const ordered = [...intervals].sort((a, b) => a[0] - b[0]);
-    const endTimes = new MinHeap(); // end time of the meeting in each room
-
-    for (const [start, end] of ordered) {
-        // The room that frees up first is already free: reuse it by removing its old end time.
-        if (endTimes.size() > 0 && endTimes.peek() <= start) {
-            endTimes.pop();
-        }
-
-        // Add the end time for the reused room or for a new room.
-        endTimes.push(end);
-    }
-
-    // Rooms are only reused, never closed, so the heap size is the number of rooms opened.
-    return endTimes.size();
-}
-
-// [0, 30] opens, [5, 10] opens, [15, 20] reuses the room that ended at 10, [18, 25] opens
-console.log(minRoomsHeap([[0, 30], [5, 10], [15, 20], [18, 25]])); // 3
-console.log(minRoomsHeap([[7, 10], [2, 4]])); // 1
-
-// Time Complexity: O(N log N) - Sorting takes O(N log N), and each meeting does O(log N) heap work.
-// Space Complexity: O(N) - The sorted copy and the heap can hold N entries when all meetings overlap.
-```
-
-#### 2. Two-Pointer Sweep over Sorted Start/End Times
-
-```python
-# Idea: every start needs a room. If the earliest unfinished meeting has already ended, reuse its room.
-# e points at the earliest end time whose room has not been reused yet.
-def min_rooms_sweep(intervals):
-    starts = sorted(x[0] for x in intervals)
-    ends = sorted(x[1] for x in intervals)
-
-    rooms = 0
-    e = 0
-
-    for start in starts:
-        if start < ends[e]:
-            rooms += 1  # nothing has ended yet: open a new room
-        else:
-            e += 1      # a room is free: reuse it, so the total does not change
-
-    return rooms
-
-
-# starts = [0, 5, 15, 18], ends = [10, 20, 25, 30]
-# 0 < 10 -> 1 room; 5 < 10 -> 2 rooms; 15 >= 10 -> reuse; 18 < 20 -> 3 rooms
-print(min_rooms_sweep([[0, 30], [5, 10], [15, 20], [18, 25]]))  # 3
-print(min_rooms_sweep([[7, 10], [2, 4]]))  # 1
-
-# Time Complexity: O(N log N) - Two sorts, then one O(N) pass over the start times.
-# Space Complexity: O(N) - The starts and ends arrays hold N values each.
-```
-
-```javascript
-// Idea: every start needs a room. If the earliest unfinished meeting has already ended, reuse its room.
-function minRoomsSweep(intervals) {
-    const starts = intervals.map((x) => x[0]).sort((a, b) => a - b);
-    const ends = intervals.map((x) => x[1]).sort((a, b) => a - b);
-
-    let rooms = 0;
-    let e = 0; // earliest end time whose room has not been reused yet
-
-    for (const start of starts) {
-        if (start < ends[e]) {
-            rooms++; // nothing has ended yet: open a new room
-        } else {
-            e++; // a room is free: reuse it, so the total does not change
-        }
-    }
-
-    return rooms;
-}
-
-// 0 < 10 -> 1 room; 5 < 10 -> 2 rooms; 15 >= 10 -> reuse; 18 < 20 -> 3 rooms
-console.log(minRoomsSweep([[0, 30], [5, 10], [15, 20], [18, 25]])); // 3
-console.log(minRoomsSweep([[7, 10], [2, 4]])); // 1
-
-// Time Complexity: O(N log N) - Two sorts, then one O(N) pass over the start times.
-// Space Complexity: O(N) - The starts and ends arrays hold N values each.
-```
-
-> **Interactive animation:** `my-t56-q07`
-
-8. Minimum Window Substring | Sliding Window + Frequency Counts (128-ASCII Array) **T(N + M), S(1)**
-
-```text
-Given strings S and T made of ASCII characters, find the smallest substring of S that contains every character of T, including duplicates. Return an empty string if there is no such substring.
-```
-
-#### 1. Sliding Window + Frequency Counts (128-ASCII Array)
-
-```python
-# Idea: same window as Q4, but with one count array and one counter instead of two maps.
+# Idea: same window as approach 1, but with one count array and one counter instead of two maps.
 # need[c] > 0  -> the window still needs that many copies of c
 # need[c] < 0  -> the window has extra copies of c
 # missing      -> total number of characters still needed; the window is valid when missing == 0
@@ -39013,7 +38738,7 @@ print(min_window_counts("AABBC", "ABB"))  # ABB
 ```
 
 ```javascript
-// Idea: same window as Q4, but with one count array and one counter instead of two maps.
+// Idea: same window as approach 1, but with one count array and one counter instead of two maps.
 function minWindowCounts(S, T) {
     if (!S || !T) return "";
 
@@ -39061,15 +38786,106 @@ console.log(minWindowCounts("AABBC", "ABB")); // ABB
 // Space Complexity: O(1) - The need array always has 128 entries.
 ```
 
+> **Interactive animation:** `my-t56-q04`
+
 > **Interactive animation:** `my-t56-q08`
 
-9. Number of Islands | In-Place DFS **T(N * M), S(N * M)** | In-Place BFS **T(N * M), S(min(N, M))**
+5. Number of Islands (In-Place Sinking) | Recursive DFS **T(N * M), S(N * M)** | Iterative DFS (Stack) **T(N * M), S(N * M)** | BFS **T(N * M), S(min(N, M))**
 
 ```text
-Given a grid of "1" (land) and "0" (water), count the islands. An island is a group of land cells connected up, down, left or right.
+Given a grid of "1" (land) and "0" (water), count the islands. An island is a group of land cells connected up, down, left or right. Cells that touch only at a corner belong to different islands.
 ```
 
-#### 1. In-Place DFS
+#### 1. Recursive DFS
+
+```python
+# Idea: when we find land, count one island and let a recursive function turn the whole island into water.
+def count_islands_dfs(grid):
+    if not grid or not grid[0]:
+        return 0
+
+    rows, cols = len(grid), len(grid[0])
+
+    def sink(r, c):
+        # Outside the grid, or water (including land we already sank): nothing to do.
+        if r < 0 or r >= rows or c < 0 or c >= cols or grid[r][c] == "0":
+            return
+
+        grid[r][c] = "0"
+        sink(r - 1, c)
+        sink(r + 1, c)
+        sink(r, c - 1)
+        sink(r, c + 1)
+
+    islands = 0
+    for r in range(rows):
+        for c in range(cols):
+            if grid[r][c] == "1":
+                islands += 1
+                sink(r, c)
+
+    return islands
+
+
+# Island 1: the 3 x 2 block on the left. Island 2: (0,3), (1,3). Island 3: (3,3), (3,4).
+print(count_islands_dfs([
+    ["1", "1", "0", "1", "0"],
+    ["1", "1", "0", "1", "0"],
+    ["1", "1", "0", "0", "0"],
+    ["0", "0", "0", "1", "1"],
+]))  # 3
+
+# Time Complexity: O(N * M) - Each cell is sunk at most once and checked by at most 4 neighbours.
+# Space Complexity: O(N * M) - The recursion can go as deep as the number of cells in one island. For very large
+#                   islands use the stack version below, because Python limits recursion depth.
+```
+
+```javascript
+// Idea: when we find land, count one island and let a recursive function turn the whole island into water.
+function countIslandsDFS(grid) {
+    if (!grid.length || !grid[0].length) return 0;
+
+    const rows = grid.length;
+    const cols = grid[0].length;
+
+    function sink(r, c) {
+        // Outside the grid, or water (including land we already sank): nothing to do.
+        if (r < 0 || r >= rows || c < 0 || c >= cols || grid[r][c] === "0") return;
+
+        grid[r][c] = "0";
+        sink(r - 1, c);
+        sink(r + 1, c);
+        sink(r, c - 1);
+        sink(r, c + 1);
+    }
+
+    let islands = 0;
+    for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+            if (grid[r][c] === "1") {
+                islands++;
+                sink(r, c);
+            }
+        }
+    }
+
+    return islands;
+}
+
+// Island 1: the 3 x 2 block on the left. Island 2: (0,3), (1,3). Island 3: (3,3), (3,4).
+console.log(countIslandsDFS([
+    ["1", "1", "0", "1", "0"],
+    ["1", "1", "0", "1", "0"],
+    ["1", "1", "0", "0", "0"],
+    ["0", "0", "0", "1", "1"],
+])); // 3
+
+// Time Complexity: O(N * M) - Each cell is sunk at most once and checked by at most 4 neighbours.
+// Space Complexity: O(N * M) - The recursion can go as deep as the number of cells in one island. For very large
+//                   islands use the stack version below to avoid a call stack overflow.
+```
+
+#### 2. Iterative DFS (Stack)
 
 ```python
 # Idea: when we find land, count one island and turn all of its land into water so it is never counted again.
@@ -39166,7 +38982,7 @@ console.log(numIslandsDFS([
 // Space Complexity: O(N * M) - The stack can hold a number of cells proportional to the grid. The input grid is changed.
 ```
 
-#### 2. In-Place BFS
+#### 3. BFS
 
 ```python
 from collections import deque
@@ -39266,7 +39082,7 @@ console.log(numIslandsBFS([
 
 > **Interactive animation:** `my-t56-q09`
 
-10. Shortest Distance in a Maze (Rolling Ball) | BFS Relaxation **T(N * M * max(N, M)), S(N * M)**
+6. Shortest Distance in a Maze (Rolling Ball) | BFS Relaxation **T(N * M * max(N, M)), S(N * M)** | Dijkstra's Algorithm **T(N * M * (max(N, M) + log(N * M))), S(N * M)**
 
 ```text
 A ball is in a maze of 0 (empty) and 1 (wall). It can roll up, down, left or right, but it keeps rolling until it hits a wall or the border, and only then can it change direction. Find the shortest distance (number of cells rolled) for the ball to stop at the destination, or -1 if it cannot stop there.
@@ -39324,7 +39140,7 @@ print(shortest_distance_bfs(maze, [0, 4], [4, 4]))  # 12
 print(shortest_distance_bfs(maze, [0, 4], [3, 2]))  # -1
 
 # Time Complexity: O(N * M * max(N, M)) - Each stop tries 4 rolls of up to max(N, M) cells. This assumes each stop is
-#                  queued only a few times; mazes that improve the same stop many times cost more (Q18 avoids that).
+#                  queued only a few times; mazes that improve the same stop many times cost more (Dijkstra avoids that).
 # Space Complexity: O(N * M) - The dist table and the queue of stops.
 ```
 
@@ -39389,662 +39205,11 @@ console.log(shortestDistanceBFS(maze, [0, 4], [4, 4])); // 12
 console.log(shortestDistanceBFS(maze, [0, 4], [3, 2])); // -1
 
 // Time Complexity: O(N * M * max(N, M)) - Each stop tries 4 rolls of up to max(N, M) cells. This assumes each stop is
-//                  queued only a few times; mazes that improve the same stop many times cost more (Q18 avoids that).
+//                  queued only a few times; mazes that improve the same stop many times cost more (Dijkstra avoids that).
 // Space Complexity: O(N * M) - The dist table and the lists of stops.
 ```
 
-> **Interactive animation:** `my-t56-q10`
-
-11. Minimum Jumps to Reach End | Dynamic Programming **T(N^2), S(N)** | Greedy (Optimized) **T(N), S(1)**
-
-```text
-You start at index 0 of an array A. From index i you can jump forward by at most A[i] steps. Find the minimum number of jumps to reach the last index, or return -1 if it cannot be reached.
-```
-
-#### 1. Dynamic Programming
-
-```python
-# Idea: dp[i] = minimum jumps needed to reach index i.
-# From each index i, update every index it can jump to: dp[j] = min(dp[j], dp[i] + 1).
-def min_jumps_dp(A):
-    n = len(A)
-    dp = [float("inf")] * n
-    dp[0] = 0  # we start here
-
-    for i in range(n):
-        # Index i cannot be reached, so we cannot jump from it.
-        if dp[i] == float("inf"):
-            continue
-
-        for j in range(i + 1, min(i + A[i], n - 1) + 1):
-            dp[j] = min(dp[j], dp[i] + 1)
-
-    return -1 if dp[n - 1] == float("inf") else dp[n - 1]
-
-
-# dp = [0, 1, 1, 2, 2, 3, 3] -> path 0 -> 1 -> 4 -> 6
-print(min_jumps_dp([2, 3, 1, 1, 4, 2, 1]))  # 3
-print(min_jumps_dp([1, 0, 2]))  # -1
-
-# Time Complexity: O(N^2) - Each index may update up to N later indices.
-# Space Complexity: O(N) - The dp array stores one value per index.
-```
-
-```javascript
-// Idea: dp[i] = minimum jumps needed to reach index i. From i, update every index it can jump to.
-function minJumpsDP(A) {
-    const n = A.length;
-    const dp = new Array(n).fill(Infinity);
-    dp[0] = 0; // we start here
-
-    for (let i = 0; i < n; i++) {
-        // Index i cannot be reached, so we cannot jump from it.
-        if (dp[i] === Infinity) continue;
-
-        const last = Math.min(i + A[i], n - 1);
-        for (let j = i + 1; j <= last; j++) {
-            dp[j] = Math.min(dp[j], dp[i] + 1);
-        }
-    }
-
-    return dp[n - 1] === Infinity ? -1 : dp[n - 1];
-}
-
-// dp = [0, 1, 1, 2, 2, 3, 3] -> path 0 -> 1 -> 4 -> 6
-console.log(minJumpsDP([2, 3, 1, 1, 4, 2, 1])); // 3
-console.log(minJumpsDP([1, 0, 2])); // -1
-
-// Time Complexity: O(N^2) - Each index may update up to N later indices.
-// Space Complexity: O(N) - The dp array stores one value per index.
-```
-
-#### 2. Greedy (Optimized)
-
-```python
-# Idea: think in ranges. With 1 jump we can reach a range of indices, with 2 jumps a bigger range, and so on.
-# cur_end  = last index reachable with the jumps taken so far
-# farthest = last index reachable with one more jump
-# When i arrives at cur_end, we must jump, and the new range ends at farthest.
-def min_jumps_greedy(A):
-    n = len(A)
-    jumps = 0
-    cur_end = 0
-    farthest = 0
-
-    # The last index is the goal, so we never need to jump from it.
-    for i in range(n - 1):
-        farthest = max(farthest, i + A[i])
-
-        if i == cur_end:
-            # Even the best jump does not move us forward: we are stuck.
-            if farthest == i:
-                return -1
-            jumps += 1
-            cur_end = farthest
-
-    return jumps
-
-
-# i = 0: jump 1, range ends at 2
-# i = 2: jump 2, range ends at 4 (from index 1)
-# i = 4: jump 3, range ends at 8 (past the last index)
-print(min_jumps_greedy([2, 3, 1, 1, 4, 2, 1]))  # 3
-print(min_jumps_greedy([1, 0, 2]))  # -1
-
-# Time Complexity: O(N) - One pass over the array.
-# Space Complexity: O(1) - Only three variables.
-```
-
-```javascript
-// Idea: think in ranges. With 1 jump we can reach a range of indices, with 2 jumps a bigger range, and so on.
-function minJumpsGreedy(A) {
-    let jumps = 0;
-    let curEnd = 0; // last index reachable with the jumps taken so far
-    let farthest = 0; // last index reachable with one more jump
-
-    // The last index is the goal, so we never need to jump from it.
-    for (let i = 0; i < A.length - 1; i++) {
-        farthest = Math.max(farthest, i + A[i]);
-
-        // End of the current range: we must jump.
-        if (i === curEnd) {
-            // Even the best jump does not move us forward: we are stuck.
-            if (farthest === i) return -1;
-            jumps++;
-            curEnd = farthest;
-        }
-    }
-
-    return jumps;
-}
-
-// Ranges end at 2, then 4, then past the last index -> 3 jumps
-console.log(minJumpsGreedy([2, 3, 1, 1, 4, 2, 1])); // 3
-console.log(minJumpsGreedy([1, 0, 2])); // -1
-
-// Time Complexity: O(N) - One pass over the array.
-// Space Complexity: O(1) - Only three variables.
-```
-
-> **Interactive animation:** `my-t56-q11`
-
-12. Maximum Profit from Stock Prices | Peak Valley Approach | Single One Pass **T(N), S(1)**
-
-```text
-prices[i] is the price of a stock on day i. You may buy and sell as many times as you like, but you can hold only one share at a time. Find the maximum total profit.
-```
-
-#### 1. Peak Valley Approach
-
-```python
-# Idea: buy at every valley (low point) and sell at the next peak (high point).
-def max_profit_peak_valley(prices):
-    n = len(prices)
-    profit = 0
-    i = 0
-
-    while i < n - 1:
-        # Walk down to the valley.
-        while i < n - 1 and prices[i] >= prices[i + 1]:
-            i += 1
-        valley = prices[i]
-
-        # Walk up to the peak.
-        while i < n - 1 and prices[i] <= prices[i + 1]:
-            i += 1
-        peak = prices[i]
-
-        profit += peak - valley
-
-    return profit
-
-
-# valley 1 -> peak 5 = +4; valley 3 -> peak 6 = +3
-print(max_profit_peak_valley([7, 1, 5, 3, 6, 4]))  # 7
-print(max_profit_peak_valley([5, 4, 3]))  # 0
-
-# Time Complexity: O(N) - i only moves forward, so each day is visited once.
-# Space Complexity: O(1) - Only a few variables.
-```
-
-```javascript
-// Idea: buy at every valley (low point) and sell at the next peak (high point).
-function maxProfitPeakValley(prices) {
-    const n = prices.length;
-    let profit = 0;
-    let i = 0;
-
-    while (i < n - 1) {
-        // Walk down to the valley.
-        while (i < n - 1 && prices[i] >= prices[i + 1]) i++;
-        const valley = prices[i];
-
-        // Walk up to the peak.
-        while (i < n - 1 && prices[i] <= prices[i + 1]) i++;
-        const peak = prices[i];
-
-        profit += peak - valley;
-    }
-
-    return profit;
-}
-
-// valley 1 -> peak 5 = +4; valley 3 -> peak 6 = +3
-console.log(maxProfitPeakValley([7, 1, 5, 3, 6, 4])); // 7
-console.log(maxProfitPeakValley([5, 4, 3])); // 0
-
-// Time Complexity: O(N) - i only moves forward, so each day is visited once.
-// Space Complexity: O(1) - Only a few variables.
-```
-
-#### 2. Single One Pass
-
-```python
-# Idea: a climb from valley to peak is the sum of its daily rises, so just add every rise.
-# Example: 1 -> 3 -> 5 gives 5 - 1 = 4, which is the same as (3 - 1) + (5 - 3).
-def max_profit_one_pass(prices):
-    profit = 0
-
-    for i in range(1, len(prices)):
-        # The price went up since yesterday: collect that gain.
-        if prices[i] > prices[i - 1]:
-            profit += prices[i] - prices[i - 1]
-
-    return profit
-
-
-# daily changes: -6, +4, -2, +3, -2 -> 4 + 3
-print(max_profit_one_pass([7, 1, 5, 3, 6, 4]))  # 7
-print(max_profit_one_pass([5, 4, 3]))  # 0
-
-# Time Complexity: O(N) - One pass over the prices.
-# Space Complexity: O(1) - Only the profit variable.
-```
-
-```javascript
-// Idea: a climb from valley to peak is the sum of its daily rises, so just add every rise.
-function maxProfitOnePass(prices) {
-    let profit = 0;
-
-    for (let i = 1; i < prices.length; i++) {
-        // The price went up since yesterday: collect that gain.
-        if (prices[i] > prices[i - 1]) {
-            profit += prices[i] - prices[i - 1];
-        }
-    }
-
-    return profit;
-}
-
-// daily changes: -6, +4, -2, +3, -2 -> 4 + 3
-console.log(maxProfitOnePass([7, 1, 5, 3, 6, 4])); // 7
-console.log(maxProfitOnePass([5, 4, 3])); // 0
-
-// Time Complexity: O(N) - One pass over the prices.
-// Space Complexity: O(1) - Only the profit variable.
-```
-
-> **Interactive animation:** `my-t56-q12`
-
-13. Stock Buy Sell-I (One Transaction) **T(N), S(1)**
-
-```text
-prices[i] is the price of a stock on day i. You may buy once and sell once on a later day. Find the maximum profit, or 0 if no profit is possible.
-```
-
-#### 1. Carry Forward the Minimum Price
-
-```python
-# Idea: if we sell today, the best day to have bought is the cheapest day so far.
-# Carry that minimum price forward and check the profit of selling on each day.
-def max_profit_one(prices):
-    min_price = float("inf")
-    best = 0
-
-    for price in prices:
-        # Cheapest price up to today.
-        min_price = min(min_price, price)
-        # Profit if we sell today.
-        best = max(best, price - min_price)
-
-    return best
-
-
-# Buy at 1 (day 1) and sell at 6 (day 4). We cannot use 7 because it comes before 1.
-print(max_profit_one([7, 1, 5, 3, 6, 4]))  # 5
-print(max_profit_one([7, 6, 4, 3, 1]))  # 0
-
-# Time Complexity: O(N) - One pass over the prices.
-# Space Complexity: O(1) - Only two variables.
-```
-
-```javascript
-// Idea: if we sell today, the best day to have bought is the cheapest day so far.
-function maxProfitOne(prices) {
-    let minPrice = Infinity;
-    let best = 0;
-
-    for (const price of prices) {
-        // Cheapest price up to today.
-        minPrice = Math.min(minPrice, price);
-        // Profit if we sell today.
-        best = Math.max(best, price - minPrice);
-    }
-
-    return best;
-}
-
-// Buy at 1 (day 1) and sell at 6 (day 4). We cannot use 7 because it comes before 1.
-console.log(maxProfitOne([7, 1, 5, 3, 6, 4])); // 5
-console.log(maxProfitOne([7, 6, 4, 3, 1])); // 0
-
-// Time Complexity: O(N) - One pass over the prices.
-// Space Complexity: O(1) - Only two variables.
-```
-
-> **Interactive animation:** `my-t56-q13`
-
-14. Stock Buy Sell-II (Multiple Transactions) **T(N), S(1)**
-
-```text
-prices[i] is the price of a stock on day i. You may complete any number of buy-sell transactions, but you must sell before you buy again. Find the maximum profit.
-```
-
-#### 1. Greedy (Sum of All Rises)
-
-```python
-# Idea: with unlimited transactions, every rise from one day to the next can be earned and every fall avoided.
-def max_profit_unlimited(prices):
-    profit = 0
-
-    for i in range(1, len(prices)):
-        # Add the change only when it is positive.
-        profit += max(0, prices[i] - prices[i - 1])
-
-    return profit
-
-
-# changes: -6, +2, +2, -3, +4 -> 2 + 2 + 4
-# +2 and +2 together are one trade: buy at 1, sell at 5.
-print(max_profit_unlimited([7, 1, 3, 5, 2, 6]))  # 8
-print(max_profit_unlimited([1, 2, 3, 4, 5]))  # 4
-
-# Time Complexity: O(N) - One pass over the prices.
-# Space Complexity: O(1) - Only the profit variable.
-```
-
-```javascript
-// Idea: with unlimited transactions, every rise from one day to the next can be earned and every fall avoided.
-function maxProfitUnlimited(prices) {
-    let profit = 0;
-
-    for (let i = 1; i < prices.length; i++) {
-        // Add the change only when it is positive.
-        profit += Math.max(0, prices[i] - prices[i - 1]);
-    }
-
-    return profit;
-}
-
-// changes: -6, +2, +2, -3, +4 -> 2 + 2 + 4 (buy 1 sell 5, buy 2 sell 6)
-console.log(maxProfitUnlimited([7, 1, 3, 5, 2, 6])); // 8
-console.log(maxProfitUnlimited([1, 2, 3, 4, 5])); // 4
-
-// Time Complexity: O(N) - One pass over the prices.
-// Space Complexity: O(1) - Only the profit variable.
-```
-
-> **Interactive animation:** `my-t56-q14`
-
-15. Stock Buy Sell-III (At Most Two Transactions) **T(N), S(1)**
-
-```text
-prices[i] is the price of a stock on day i. You may complete at most two buy-sell transactions, and you must sell before you buy again. Find the maximum profit.
-```
-
-#### 1. 4-State Dynamic Programming
-
-```python
-# Idea: track the most money we can have after each of the 4 possible steps.
-# buy1  = after the first buy     sell1 = after the first sell
-# buy2  = after the second buy    sell2 = after the second sell
-# Money goes down when we buy and up when we sell. The second buy uses the money left after the first sell.
-def max_profit_two(prices):
-    buy1 = buy2 = float("-inf")
-    sell1 = sell2 = 0
-
-    for price in prices:
-        # In each line: keep the old value, or do this step today.
-        buy1 = max(buy1, -price)
-        sell1 = max(sell1, buy1 + price)
-        buy2 = max(buy2, sell1 - price)
-        sell2 = max(sell2, buy2 + price)
-
-    # sell2 also covers using one transaction or none, because buying and selling on the same day adds 0.
-    return sell2
-
-
-# Buy at 0, sell at 3 (+3). Buy at 1, sell at 4 (+3).
-print(max_profit_two([3, 3, 5, 0, 0, 3, 1, 4]))  # 6
-print(max_profit_two([1, 2, 3, 4, 5]))  # 4
-print(max_profit_two([5, 4, 3]))  # 0
-
-# Time Complexity: O(N) - Four constant-time updates per day.
-# Space Complexity: O(1) - Only four variables.
-```
-
-```javascript
-// Idea: track the most money we can have after each of the 4 possible steps.
-function maxProfitTwo(prices) {
-    let buy1 = -Infinity; // after the first buy
-    let sell1 = 0; // after the first sell
-    let buy2 = -Infinity; // after the second buy (uses the money left after the first sell)
-    let sell2 = 0; // after the second sell
-
-    for (const price of prices) {
-        // In each line: keep the old value, or do this step today.
-        buy1 = Math.max(buy1, -price);
-        sell1 = Math.max(sell1, buy1 + price);
-        buy2 = Math.max(buy2, sell1 - price);
-        sell2 = Math.max(sell2, buy2 + price);
-    }
-
-    // sell2 also covers using one transaction or none, because buying and selling on the same day adds 0.
-    return sell2;
-}
-
-// Buy at 0, sell at 3 (+3). Buy at 1, sell at 4 (+3).
-console.log(maxProfitTwo([3, 3, 5, 0, 0, 3, 1, 4])); // 6
-console.log(maxProfitTwo([1, 2, 3, 4, 5])); // 4
-console.log(maxProfitTwo([5, 4, 3])); // 0
-
-// Time Complexity: O(N) - Four constant-time updates per day.
-// Space Complexity: O(1) - Only four variables.
-```
-
-> **Interactive animation:** `my-t56-q15`
-
-16. Stock Buy Sell-IV (At Most K Transactions) **T(N * K), S(K)**
-
-```text
-prices[i] is the price of a stock on day i. You may complete at most K buy-sell transactions, and you must sell before you buy again. Find the maximum profit.
-```
-
-#### 1. Dynamic Programming with Buy/Sell Arrays
-
-```python
-# Idea: the same states as Stock III, but with arrays for K transactions instead of 4 variables.
-# buy[t]  = most money while holding the share of transaction t
-# sell[t] = most money after finishing at most t transactions
-def max_profit_k(k, prices):
-    n = len(prices)
-    if n < 2 or k == 0:
-        return 0
-
-    # A transaction needs 2 days, so more than n // 2 transactions can never help.
-    # The limit does not matter then: add every rise, as in Stock II.
-    if k >= n // 2:
-        return sum(max(0, prices[i] - prices[i - 1]) for i in range(1, n))
-
-    buy = [float("-inf")] * (k + 1)
-    sell = [0] * (k + 1)
-
-    for price in prices:
-        for t in range(1, k + 1):
-            # Start transaction t with the money left after t - 1 transactions.
-            buy[t] = max(buy[t], sell[t - 1] - price)
-            # Finish transaction t.
-            sell[t] = max(sell[t], buy[t] + price)
-
-    return sell[k]
-
-
-# Buy at 2, sell at 6 (+4). Buy at 0, sell at 3 (+3).
-print(max_profit_k(2, [3, 2, 6, 5, 0, 3]))  # 7
-print(max_profit_k(1, [3, 2, 6, 5, 0, 3]))  # 4
-print(max_profit_k(100, [1, 5, 2, 8]))  # 10
-
-# Time Complexity: O(N * K) - K updates per day (only O(N) when K >= N / 2).
-# Space Complexity: O(K) - The buy and sell arrays have K + 1 entries each.
-```
-
-```javascript
-// Idea: the same states as Stock III, but with arrays for K transactions instead of 4 variables.
-function maxProfitK(k, prices) {
-    const n = prices.length;
-    if (n < 2 || k === 0) return 0;
-
-    // A transaction needs 2 days, so more than n / 2 transactions can never help.
-    // The limit does not matter then: add every rise, as in Stock II.
-    if (k >= Math.floor(n / 2)) {
-        let profit = 0;
-        for (let i = 1; i < n; i++) {
-            profit += Math.max(0, prices[i] - prices[i - 1]);
-        }
-        return profit;
-    }
-
-    const buy = new Array(k + 1).fill(-Infinity); // most money while holding the share of transaction t
-    const sell = new Array(k + 1).fill(0); // most money after finishing at most t transactions
-
-    for (const price of prices) {
-        for (let t = 1; t <= k; t++) {
-            // Start transaction t with the money left after t - 1 transactions.
-            buy[t] = Math.max(buy[t], sell[t - 1] - price);
-            // Finish transaction t.
-            sell[t] = Math.max(sell[t], buy[t] + price);
-        }
-    }
-
-    return sell[k];
-}
-
-// Buy at 2, sell at 6 (+4). Buy at 0, sell at 3 (+3).
-console.log(maxProfitK(2, [3, 2, 6, 5, 0, 3])); // 7
-console.log(maxProfitK(1, [3, 2, 6, 5, 0, 3])); // 4
-console.log(maxProfitK(100, [1, 5, 2, 8])); // 10
-
-// Time Complexity: O(N * K) - K updates per day (only O(N) when K >= N / 2).
-// Space Complexity: O(K) - The buy and sell arrays have K + 1 entries each.
-```
-
-> **Interactive animation:** `my-t56-q16`
-
-17. Best Time to Buy and Sell Stock | Greedy Approach (Peak Valley) | Dynamic Programming **T(N), S(1)**
-
-```text
-prices[i] is the price of a stock on day i. You may make as many transactions as you like while holding at most one share at a time. Find the maximum profit using a greedy approach and a DP approach.
-```
-
-#### 1. Greedy Approach (Peak Valley)
-
-```python
-# Idea: remember the price we bought at (the valley) and sell as soon as the price is about to fall (the peak).
-def max_profit_greedy(prices):
-    if not prices:
-        return 0
-
-    profit = 0
-    valley = prices[0]
-
-    for i in range(1, len(prices)):
-        if prices[i] < prices[i - 1]:
-            # Yesterday was a peak: sell there, then start again from today's lower price.
-            profit += prices[i - 1] - valley
-            valley = prices[i]
-
-    # Sell at the end if the last climb is still open (adds 0 when there was no climb).
-    return profit + prices[-1] - valley
-
-
-# 2 -> 10 = +8, 4 -> 9 = +5
-print(max_profit_greedy([5, 2, 10, 4, 9]))  # 13
-print(max_profit_greedy([3, 2, 1]))  # 0
-
-# Time Complexity: O(N) - One pass over the prices.
-# Space Complexity: O(1) - Only two variables.
-```
-
-```javascript
-// Idea: remember the price we bought at (the valley) and sell as soon as the price is about to fall (the peak).
-function maxProfitGreedy(prices) {
-    if (prices.length === 0) return 0;
-
-    let profit = 0;
-    let valley = prices[0];
-
-    for (let i = 1; i < prices.length; i++) {
-        if (prices[i] < prices[i - 1]) {
-            // Yesterday was a peak: sell there, then start again from today's lower price.
-            profit += prices[i - 1] - valley;
-            valley = prices[i];
-        }
-    }
-
-    // Sell at the end if the last climb is still open (adds 0 when there was no climb).
-    return profit + prices[prices.length - 1] - valley;
-}
-
-// 2 -> 10 = +8, 4 -> 9 = +5
-console.log(maxProfitGreedy([5, 2, 10, 4, 9])); // 13
-console.log(maxProfitGreedy([3, 2, 1])); // 0
-
-// Time Complexity: O(N) - One pass over the prices.
-// Space Complexity: O(1) - Only two variables.
-```
-
-#### 2. Dynamic Programming
-
-```python
-# Idea: at the end of each day we are in one of two states.
-# cash = most money while NOT holding a share
-# hold = most money while holding a share
-# This version is easy to extend, for example with a transaction fee or a cooldown day.
-def max_profit_dp(prices):
-    if not prices:
-        return 0
-
-    cash = 0
-    hold = -prices[0]
-
-    for price in prices[1:]:
-        # Both new values use yesterday's values.
-        # cash: do nothing, or sell today. hold: do nothing, or buy today.
-        cash, hold = max(cash, hold + price), max(hold, cash - price)
-
-    # Ending without a share is always at least as good as still holding one.
-    return cash
-
-
-# price 2:  cash = 0,  hold = -2
-# price 10: cash = 8,  hold = -2
-# price 4:  cash = 8,  hold = 4
-# price 9:  cash = 13, hold = 4
-print(max_profit_dp([5, 2, 10, 4, 9]))  # 13
-print(max_profit_dp([3, 2, 1]))  # 0
-
-# Time Complexity: O(N) - Two constant-time updates per day.
-# Space Complexity: O(1) - Only yesterday's two states are kept (the prices[1:] copy can be avoided with an index loop).
-```
-
-```javascript
-// Idea: at the end of each day we either hold a share or we do not. Track the most money in both cases.
-// This version is easy to extend, for example with a transaction fee or a cooldown day.
-function maxProfitDP(prices) {
-    if (prices.length === 0) return 0;
-
-    let cash = 0; // most money while NOT holding a share
-    let hold = -prices[0]; // most money while holding a share
-
-    for (let i = 1; i < prices.length; i++) {
-        // Both new values use yesterday's values.
-        const newCash = Math.max(cash, hold + prices[i]); // do nothing, or sell today
-        const newHold = Math.max(hold, cash - prices[i]); // do nothing, or buy today
-        cash = newCash;
-        hold = newHold;
-    }
-
-    // Ending without a share is always at least as good as still holding one.
-    return cash;
-}
-
-// price 2: cash 0, hold -2 | price 10: cash 8, hold -2 | price 4: cash 8, hold 4 | price 9: cash 13, hold 4
-console.log(maxProfitDP([5, 2, 10, 4, 9])); // 13
-console.log(maxProfitDP([3, 2, 1])); // 0
-
-// Time Complexity: O(N) - Two constant-time updates per day.
-// Space Complexity: O(1) - Only yesterday's two states are kept.
-```
-
-> **Interactive animation:** `my-t56-q17`
-
-18. Shortest Distance in a Maze (Rolling Ball) | Dijkstra's Algorithm **T(N * M * (max(N, M) + log(N * M))), S(N * M)**
-
-```text
-A ball is in a maze of 0 (empty) and 1 (wall). It keeps rolling in one direction until it hits a wall or the border, and only then can it turn. Find the shortest distance for the ball to stop at the destination, or -1 if it cannot stop there. (Same problem as Q10, solved with Dijkstra.)
-```
-
-#### 1. Dijkstra's Algorithm
+#### 2. Dijkstra's Algorithm
 
 ```python
 import heapq
@@ -40220,348 +39385,539 @@ console.log(shortestDistanceDijkstra(maze, [0, 0], [2, 1])); // -1
 // Space Complexity: O(N * M) - The dist table and the heap.
 ```
 
+> **Interactive animation:** `my-t56-q10`
+
 > **Interactive animation:** `my-t56-q18`
 
-19. Number of Islands (In-Place Sinking) | DFS **T(N * M), S(N * M)** | BFS **T(N * M), S(min(N, M))**
+7. Minimum Jumps to Reach End / Jump Game 2 | Dynamic Programming **T(N^2), S(N)** | Greedy (Optimized) **T(N), S(1)**
 
 ```text
-Given a grid of "1" (land) and "0" (water), count the islands by sinking each one in place. Cells connect up, down, left and right. Cells that touch only at a corner belong to different islands.
-```
-
-#### 1. DFS (Recursive Sinking)
-
-```python
-# Idea: when we find land, count one island and let a recursive function turn the whole island into water.
-def count_islands_dfs(grid):
-    if not grid or not grid[0]:
-        return 0
-
-    rows, cols = len(grid), len(grid[0])
-
-    def sink(r, c):
-        # Outside the grid, or water (including land we already sank): nothing to do.
-        if r < 0 or r >= rows or c < 0 or c >= cols or grid[r][c] == "0":
-            return
-
-        grid[r][c] = "0"
-        sink(r - 1, c)
-        sink(r + 1, c)
-        sink(r, c - 1)
-        sink(r, c + 1)
-
-    islands = 0
-    for r in range(rows):
-        for c in range(cols):
-            if grid[r][c] == "1":
-                islands += 1
-                sink(r, c)
-
-    return islands
-
-
-# Islands: {(0,0), (1,0), (1,1)}, {(0,2), (0,3), (1,3)}, {(2,2)}, {(3,1)}, {(3,4)}
-print(count_islands_dfs([
-    ["1", "0", "1", "1", "0"],
-    ["1", "1", "0", "1", "0"],
-    ["0", "0", "1", "0", "0"],
-    ["0", "1", "0", "0", "1"],
-]))  # 5
-
-# Time Complexity: O(N * M) - Each cell is sunk at most once and checked by at most 4 neighbours.
-# Space Complexity: O(N * M) - The recursion can go as deep as the number of cells in one island. For very large
-#                   islands use the stack version in Q9, because Python limits recursion depth.
-```
-
-```javascript
-// Idea: when we find land, count one island and let a recursive function turn the whole island into water.
-function countIslandsDFS(grid) {
-    if (!grid.length || !grid[0].length) return 0;
-
-    const rows = grid.length;
-    const cols = grid[0].length;
-
-    function sink(r, c) {
-        // Outside the grid, or water (including land we already sank): nothing to do.
-        if (r < 0 || r >= rows || c < 0 || c >= cols || grid[r][c] === "0") return;
-
-        grid[r][c] = "0";
-        sink(r - 1, c);
-        sink(r + 1, c);
-        sink(r, c - 1);
-        sink(r, c + 1);
-    }
-
-    let islands = 0;
-    for (let r = 0; r < rows; r++) {
-        for (let c = 0; c < cols; c++) {
-            if (grid[r][c] === "1") {
-                islands++;
-                sink(r, c);
-            }
-        }
-    }
-
-    return islands;
-}
-
-// Islands: {(0,0), (1,0), (1,1)}, {(0,2), (0,3), (1,3)}, {(2,2)}, {(3,1)}, {(3,4)}
-console.log(countIslandsDFS([
-    ["1", "0", "1", "1", "0"],
-    ["1", "1", "0", "1", "0"],
-    ["0", "0", "1", "0", "0"],
-    ["0", "1", "0", "0", "1"],
-])); // 5
-
-// Time Complexity: O(N * M) - Each cell is sunk at most once and checked by at most 4 neighbours.
-// Space Complexity: O(N * M) - The recursion can go as deep as the number of cells in one island. For very large
-//                   islands use the stack version in Q9 to avoid a call stack overflow.
-```
-
-#### 2. BFS
-
-```python
-from collections import deque
-
-
-# Idea: put the sinking in a helper that uses a queue, so there is no recursion.
-def count_islands_bfs(grid):
-    if not grid or not grid[0]:
-        return 0
-
-    rows, cols = len(grid), len(grid[0])
-
-    def sink(r, c):
-        grid[r][c] = "0"
-        queue = deque([(r, c)])
-
-        while queue:
-            cr, cc = queue.popleft()
-            for nr, nc in [(cr - 1, cc), (cr + 1, cc), (cr, cc - 1), (cr, cc + 1)]:
-                if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == "1":
-                    # Sink before adding to the queue, so no cell is added twice.
-                    grid[nr][nc] = "0"
-                    queue.append((nr, nc))
-
-    islands = 0
-    for r in range(rows):
-        for c in range(cols):
-            if grid[r][c] == "1":
-                islands += 1
-                sink(r, c)
-
-    return islands
-
-
-print(count_islands_bfs([
-    ["1", "0", "1", "1", "0"],
-    ["1", "1", "0", "1", "0"],
-    ["0", "0", "1", "0", "0"],
-    ["0", "1", "0", "0", "1"],
-]))  # 5
-
-# Time Complexity: O(N * M) - Each cell is sunk at most once and checked by at most 4 neighbours.
-# Space Complexity: O(min(N, M)) - On solid land the queue holds only one diagonal ring at a time. Islands with many
-#                   long branches can need more.
-```
-
-```javascript
-// Idea: put the sinking in a helper that works ring by ring, so there is no recursion.
-function countIslandsBFS(grid) {
-    if (!grid.length || !grid[0].length) return 0;
-
-    const rows = grid.length;
-    const cols = grid[0].length;
-
-    function sink(r, c) {
-        grid[r][c] = "0";
-        let ring = [[r, c]];
-
-        while (ring.length > 0) {
-            const nextRing = [];
-            for (const [cr, cc] of ring) {
-                for (const [nr, nc] of [[cr - 1, cc], [cr + 1, cc], [cr, cc - 1], [cr, cc + 1]]) {
-                    if (nr >= 0 && nr < rows && nc >= 0 && nc < cols && grid[nr][nc] === "1") {
-                        // Sink before adding to the next ring, so no cell is added twice.
-                        grid[nr][nc] = "0";
-                        nextRing.push([nr, nc]);
-                    }
-                }
-            }
-            ring = nextRing;
-        }
-    }
-
-    let islands = 0;
-    for (let r = 0; r < rows; r++) {
-        for (let c = 0; c < cols; c++) {
-            if (grid[r][c] === "1") {
-                islands++;
-                sink(r, c);
-            }
-        }
-    }
-
-    return islands;
-}
-
-console.log(countIslandsBFS([
-    ["1", "0", "1", "1", "0"],
-    ["1", "1", "0", "1", "0"],
-    ["0", "0", "1", "0", "0"],
-    ["0", "1", "0", "0", "1"],
-])); // 5
-
-// Time Complexity: O(N * M) - Each cell is sunk at most once and checked by at most 4 neighbours.
-// Space Complexity: O(min(N, M)) - On solid land only one or two diagonal rings are stored. Islands with many
-//                   long branches can need more.
-```
-
-> **Interactive animation:** `my-t56-q19`
-
-20. Jump Game 2 | Dynamic Programming **T(N^2), S(N)** | Greedy Approach **T(N), S(1)**
-
-```text
-You start at index 0 of an array A, where A[i] is the longest jump you can make from index i. Return the minimum number of jumps to reach the last index, or -1 if it cannot be reached.
+You start at index 0 of an array A. From index i you can jump forward by at most A[i] steps. Find the minimum number of jumps to reach the last index, or return -1 if it cannot be reached.
 ```
 
 #### 1. Dynamic Programming
 
 ```python
-# Idea: dp[i] = minimum jumps to reach index i.
-# To find dp[i], look back at every earlier index j that can jump to i and take the best one.
-def jump_game_dp(A):
+# Idea: dp[i] = minimum jumps needed to reach index i.
+# From each index i, update every index it can jump to: dp[j] = min(dp[j], dp[i] + 1).
+def min_jumps_dp(A):
     n = len(A)
     dp = [float("inf")] * n
-    dp[0] = 0
+    dp[0] = 0  # we start here
 
-    for i in range(1, n):
-        for j in range(i):
-            # j can reach i when its longest jump covers the distance.
-            if j + A[j] >= i:
-                dp[i] = min(dp[i], dp[j] + 1)
+    for i in range(n):
+        # Index i cannot be reached, so we cannot jump from it.
+        if dp[i] == float("inf"):
+            continue
+
+        for j in range(i + 1, min(i + A[i], n - 1) + 1):
+            dp[j] = min(dp[j], dp[i] + 1)
 
     return -1 if dp[n - 1] == float("inf") else dp[n - 1]
 
 
-# dp = [0, 1, 1, 2, 2] -> path 0 -> 1 -> 4
-print(jump_game_dp([2, 3, 1, 1, 4]))  # 2
-print(jump_game_dp([3, 2, 1, 0, 4]))  # -1
+# dp = [0, 1, 1, 2, 2, 3, 3] -> path 0 -> 1 -> 4 -> 6
+print(min_jumps_dp([2, 3, 1, 1, 4, 2, 1]))  # 3
+print(min_jumps_dp([1, 0, 2]))  # -1
 
-# Time Complexity: O(N^2) - Each index looks back at all earlier indices.
+# Time Complexity: O(N^2) - Each index may update up to N later indices.
 # Space Complexity: O(N) - The dp array stores one value per index.
 ```
 
 ```javascript
-// Idea: dp[i] = minimum jumps to reach index i. Look back at every earlier index j that can jump to i.
-function jumpGameDP(A) {
+// Idea: dp[i] = minimum jumps needed to reach index i. From i, update every index it can jump to.
+function minJumpsDP(A) {
     const n = A.length;
     const dp = new Array(n).fill(Infinity);
-    dp[0] = 0;
+    dp[0] = 0; // we start here
 
-    for (let i = 1; i < n; i++) {
-        for (let j = 0; j < i; j++) {
-            // j can reach i when its longest jump covers the distance.
-            if (j + A[j] >= i) {
-                dp[i] = Math.min(dp[i], dp[j] + 1);
-            }
+    for (let i = 0; i < n; i++) {
+        // Index i cannot be reached, so we cannot jump from it.
+        if (dp[i] === Infinity) continue;
+
+        const last = Math.min(i + A[i], n - 1);
+        for (let j = i + 1; j <= last; j++) {
+            dp[j] = Math.min(dp[j], dp[i] + 1);
         }
     }
 
     return dp[n - 1] === Infinity ? -1 : dp[n - 1];
 }
 
-// dp = [0, 1, 1, 2, 2] -> path 0 -> 1 -> 4
-console.log(jumpGameDP([2, 3, 1, 1, 4])); // 2
-console.log(jumpGameDP([3, 2, 1, 0, 4])); // -1
+// dp = [0, 1, 1, 2, 2, 3, 3] -> path 0 -> 1 -> 4 -> 6
+console.log(minJumpsDP([2, 3, 1, 1, 4, 2, 1])); // 3
+console.log(minJumpsDP([1, 0, 2])); // -1
 
-// Time Complexity: O(N^2) - Each index looks back at all earlier indices.
+// Time Complexity: O(N^2) - Each index may update up to N later indices.
 // Space Complexity: O(N) - The dp array stores one value per index.
 ```
 
-#### 2. Greedy Approach
+#### 2. Greedy (Optimized)
 
 ```python
-# Idea: a jump gives us some steps to use. While using them, remember the farthest index we could reach.
-# steps_left = steps left in the current jump
-# max_reach  = farthest index reachable from any index seen so far
-# When the steps run out, take a new jump that carries us up to max_reach.
-def jump_game_greedy(A):
+# Idea: think in ranges. With 1 jump we can reach a range of indices, with 2 jumps a bigger range, and so on.
+# cur_end  = last index reachable with the jumps taken so far
+# farthest = last index reachable with one more jump
+# When i arrives at cur_end, we must jump, and the new range ends at farthest.
+def min_jumps_greedy(A):
     n = len(A)
-    if n <= 1:
-        return 0      # already at the last index
-    if A[0] == 0:
-        return -1     # cannot move at all
+    jumps = 0
+    cur_end = 0
+    farthest = 0
 
-    jumps = 1
-    steps_left = A[0]
-    max_reach = A[0]
+    # The last index is the goal, so we never need to jump from it.
+    for i in range(n - 1):
+        farthest = max(farthest, i + A[i])
 
-    for i in range(1, n):
-        if i == n - 1:
-            return jumps
-
-        max_reach = max(max_reach, i + A[i])
-        steps_left -= 1  # we used one step to come to i
-
-        if steps_left == 0:
-            # No index so far can take us past i: we are stuck.
-            if max_reach <= i:
+        if i == cur_end:
+            # Even the best jump does not move us forward: we are stuck.
+            if farthest == i:
                 return -1
             jumps += 1
-            steps_left = max_reach - i
+            cur_end = farthest
+
+    return jumps
 
 
-# start: jumps = 1, steps_left = 2, max_reach = 2
-# i = 1: max_reach = 4, steps_left = 1
-# i = 2: steps_left = 0 -> jumps = 2, steps_left = 4 - 2 = 2
-# i = 3: steps_left = 1
-# i = 4: last index -> return 2
-print(jump_game_greedy([2, 3, 1, 1, 4]))  # 2
-print(jump_game_greedy([3, 2, 1, 0, 4]))  # -1
+# i = 0: jump 1, range ends at 2
+# i = 2: jump 2, range ends at 4 (from index 1)
+# i = 4: jump 3, range ends at 8 (past the last index)
+print(min_jumps_greedy([2, 3, 1, 1, 4, 2, 1]))  # 3
+print(min_jumps_greedy([1, 0, 2]))  # -1
 
 # Time Complexity: O(N) - One pass over the array.
 # Space Complexity: O(1) - Only three variables.
 ```
 
 ```javascript
-// Idea: a jump gives us some steps to use. While using them, remember the farthest index we could reach.
-// When the steps run out, take a new jump that carries us up to that index.
-function jumpGameGreedy(A) {
-    const n = A.length;
-    if (n <= 1) return 0; // already at the last index
-    if (A[0] === 0) return -1; // cannot move at all
+// Idea: think in ranges. With 1 jump we can reach a range of indices, with 2 jumps a bigger range, and so on.
+function minJumpsGreedy(A) {
+    let jumps = 0;
+    let curEnd = 0; // last index reachable with the jumps taken so far
+    let farthest = 0; // last index reachable with one more jump
 
-    let jumps = 1;
-    let stepsLeft = A[0]; // steps left in the current jump
-    let maxReach = A[0]; // farthest index reachable from any index seen so far
+    // The last index is the goal, so we never need to jump from it.
+    for (let i = 0; i < A.length - 1; i++) {
+        farthest = Math.max(farthest, i + A[i]);
 
-    for (let i = 1; i < n - 1; i++) {
-        maxReach = Math.max(maxReach, i + A[i]);
-        stepsLeft--; // we used one step to come to i
-
-        if (stepsLeft === 0) {
-            // No index so far can take us past i: we are stuck.
-            if (maxReach <= i) return -1;
+        // End of the current range: we must jump.
+        if (i === curEnd) {
+            // Even the best jump does not move us forward: we are stuck.
+            if (farthest === i) return -1;
             jumps++;
-            stepsLeft = maxReach - i;
+            curEnd = farthest;
         }
     }
 
-    // We still had steps left to walk to the last index.
     return jumps;
 }
 
-// i = 1: maxReach = 4, stepsLeft = 1 | i = 2: stepsLeft = 0 -> jump 2 | then walk to index 4
-console.log(jumpGameGreedy([2, 3, 1, 1, 4])); // 2
-console.log(jumpGameGreedy([3, 2, 1, 0, 4])); // -1
+// Ranges end at 2, then 4, then past the last index -> 3 jumps
+console.log(minJumpsGreedy([2, 3, 1, 1, 4, 2, 1])); // 3
+console.log(minJumpsGreedy([1, 0, 2])); // -1
 
 // Time Complexity: O(N) - One pass over the array.
 // Space Complexity: O(1) - Only three variables.
 ```
 
-> **Interactive animation:** `my-t56-q20`
+> **Interactive animation:** `my-t56-q11`
 
-21. Valid Path | BFS with On-the-Fly Check | BFS with Pre-computed Obstacle Grid **T(X * Y * N), S(X * Y)**
+8. Stock Buy Sell-I (One Transaction) | Carry Forward the Minimum Price **T(N), S(1)**
+
+```text
+prices[i] is the price of a stock on day i. You may buy once and sell once on a later day. Find the maximum profit, or 0 if no profit is possible.
+```
+
+#### 1. Carry Forward the Minimum Price
+
+```python
+# Idea: if we sell today, the best day to have bought is the cheapest day so far.
+# Carry that minimum price forward and check the profit of selling on each day.
+def max_profit_one(prices):
+    min_price = float("inf")
+    best = 0
+
+    for price in prices:
+        # Cheapest price up to today.
+        min_price = min(min_price, price)
+        # Profit if we sell today.
+        best = max(best, price - min_price)
+
+    return best
+
+
+# Buy at 1 (day 1) and sell at 6 (day 4). We cannot use 7 because it comes before 1.
+print(max_profit_one([7, 1, 5, 3, 6, 4]))  # 5
+print(max_profit_one([7, 6, 4, 3, 1]))  # 0
+
+# Time Complexity: O(N) - One pass over the prices.
+# Space Complexity: O(1) - Only two variables.
+```
+
+```javascript
+// Idea: if we sell today, the best day to have bought is the cheapest day so far.
+function maxProfitOne(prices) {
+    let minPrice = Infinity;
+    let best = 0;
+
+    for (const price of prices) {
+        // Cheapest price up to today.
+        minPrice = Math.min(minPrice, price);
+        // Profit if we sell today.
+        best = Math.max(best, price - minPrice);
+    }
+
+    return best;
+}
+
+// Buy at 1 (day 1) and sell at 6 (day 4). We cannot use 7 because it comes before 1.
+console.log(maxProfitOne([7, 1, 5, 3, 6, 4])); // 5
+console.log(maxProfitOne([7, 6, 4, 3, 1])); // 0
+
+// Time Complexity: O(N) - One pass over the prices.
+// Space Complexity: O(1) - Only two variables.
+```
+
+> **Interactive animation:** `my-t56-q13`
+
+9. Stock Buy Sell-II (Multiple Transactions) / Maximum Profit from Stock Prices | Peak Valley Approach **T(N), S(1)** | Single One Pass **T(N), S(1)** | Dynamic Programming **T(N), S(1)**
+
+```text
+prices[i] is the price of a stock on day i. You may buy and sell as many times as you like, but you can hold only one share at a time. Find the maximum total profit.
+```
+
+#### 1. Peak Valley Approach
+
+```python
+# Idea: buy at every valley (low point) and sell at the next peak (high point).
+def max_profit_peak_valley(prices):
+    n = len(prices)
+    profit = 0
+    i = 0
+
+    while i < n - 1:
+        # Walk down to the valley.
+        while i < n - 1 and prices[i] >= prices[i + 1]:
+            i += 1
+        valley = prices[i]
+
+        # Walk up to the peak.
+        while i < n - 1 and prices[i] <= prices[i + 1]:
+            i += 1
+        peak = prices[i]
+
+        profit += peak - valley
+
+    return profit
+
+
+# valley 1 -> peak 5 = +4; valley 3 -> peak 6 = +3
+print(max_profit_peak_valley([7, 1, 5, 3, 6, 4]))  # 7
+print(max_profit_peak_valley([5, 4, 3]))  # 0
+
+# Time Complexity: O(N) - i only moves forward, so each day is visited once.
+# Space Complexity: O(1) - Only a few variables.
+```
+
+```javascript
+// Idea: buy at every valley (low point) and sell at the next peak (high point).
+function maxProfitPeakValley(prices) {
+    const n = prices.length;
+    let profit = 0;
+    let i = 0;
+
+    while (i < n - 1) {
+        // Walk down to the valley.
+        while (i < n - 1 && prices[i] >= prices[i + 1]) i++;
+        const valley = prices[i];
+
+        // Walk up to the peak.
+        while (i < n - 1 && prices[i] <= prices[i + 1]) i++;
+        const peak = prices[i];
+
+        profit += peak - valley;
+    }
+
+    return profit;
+}
+
+// valley 1 -> peak 5 = +4; valley 3 -> peak 6 = +3
+console.log(maxProfitPeakValley([7, 1, 5, 3, 6, 4])); // 7
+console.log(maxProfitPeakValley([5, 4, 3])); // 0
+
+// Time Complexity: O(N) - i only moves forward, so each day is visited once.
+// Space Complexity: O(1) - Only a few variables.
+```
+
+#### 2. Single One Pass
+
+```python
+# Idea: a climb from valley to peak is the sum of its daily rises, so just add every rise.
+# Example: 1 -> 3 -> 5 gives 5 - 1 = 4, which is the same as (3 - 1) + (5 - 3).
+def max_profit_one_pass(prices):
+    profit = 0
+
+    for i in range(1, len(prices)):
+        # The price went up since yesterday: collect that gain.
+        if prices[i] > prices[i - 1]:
+            profit += prices[i] - prices[i - 1]
+
+    return profit
+
+
+# daily changes: -6, +4, -2, +3, -2 -> 4 + 3
+print(max_profit_one_pass([7, 1, 5, 3, 6, 4]))  # 7
+print(max_profit_one_pass([5, 4, 3]))  # 0
+
+# Time Complexity: O(N) - One pass over the prices.
+# Space Complexity: O(1) - Only the profit variable.
+```
+
+```javascript
+// Idea: a climb from valley to peak is the sum of its daily rises, so just add every rise.
+function maxProfitOnePass(prices) {
+    let profit = 0;
+
+    for (let i = 1; i < prices.length; i++) {
+        // The price went up since yesterday: collect that gain.
+        if (prices[i] > prices[i - 1]) {
+            profit += prices[i] - prices[i - 1];
+        }
+    }
+
+    return profit;
+}
+
+// daily changes: -6, +4, -2, +3, -2 -> 4 + 3
+console.log(maxProfitOnePass([7, 1, 5, 3, 6, 4])); // 7
+console.log(maxProfitOnePass([5, 4, 3])); // 0
+
+// Time Complexity: O(N) - One pass over the prices.
+// Space Complexity: O(1) - Only the profit variable.
+```
+
+#### 3. Dynamic Programming
+
+```python
+# Idea: at the end of each day we are in one of two states.
+# cash = most money while NOT holding a share
+# hold = most money while holding a share
+# This version is easy to extend, for example with a transaction fee or a cooldown day.
+def max_profit_dp(prices):
+    if not prices:
+        return 0
+
+    cash = 0
+    hold = -prices[0]
+
+    for price in prices[1:]:
+        # Both new values use yesterday's values.
+        # cash: do nothing, or sell today. hold: do nothing, or buy today.
+        cash, hold = max(cash, hold + price), max(hold, cash - price)
+
+    # Ending without a share is always at least as good as still holding one.
+    return cash
+
+
+# price 2:  cash = 0,  hold = -2
+# price 10: cash = 8,  hold = -2
+# price 4:  cash = 8,  hold = 4
+# price 9:  cash = 13, hold = 4
+print(max_profit_dp([5, 2, 10, 4, 9]))  # 13
+print(max_profit_dp([3, 2, 1]))  # 0
+
+# Time Complexity: O(N) - Two constant-time updates per day.
+# Space Complexity: O(1) - Only yesterday's two states are kept (the prices[1:] copy can be avoided with an index loop).
+```
+
+```javascript
+// Idea: at the end of each day we either hold a share or we do not. Track the most money in both cases.
+// This version is easy to extend, for example with a transaction fee or a cooldown day.
+function maxProfitDP(prices) {
+    if (prices.length === 0) return 0;
+
+    let cash = 0; // most money while NOT holding a share
+    let hold = -prices[0]; // most money while holding a share
+
+    for (let i = 1; i < prices.length; i++) {
+        // Both new values use yesterday's values.
+        const newCash = Math.max(cash, hold + prices[i]); // do nothing, or sell today
+        const newHold = Math.max(hold, cash - prices[i]); // do nothing, or buy today
+        cash = newCash;
+        hold = newHold;
+    }
+
+    // Ending without a share is always at least as good as still holding one.
+    return cash;
+}
+
+// price 2: cash 0, hold -2 | price 10: cash 8, hold -2 | price 4: cash 8, hold 4 | price 9: cash 13, hold 4
+console.log(maxProfitDP([5, 2, 10, 4, 9])); // 13
+console.log(maxProfitDP([3, 2, 1])); // 0
+
+// Time Complexity: O(N) - Two constant-time updates per day.
+// Space Complexity: O(1) - Only yesterday's two states are kept.
+```
+
+> **Interactive animation:** `my-t56-q12`
+
+> **Interactive animation:** `my-t56-q17`
+
+10. Stock Buy Sell-III (At Most Two Transactions) | 4-State Dynamic Programming **T(N), S(1)**
+
+```text
+prices[i] is the price of a stock on day i. You may complete at most two buy-sell transactions, and you must sell before you buy again. Find the maximum profit.
+```
+
+#### 1. 4-State Dynamic Programming
+
+```python
+# Idea: track the most money we can have after each of the 4 possible steps.
+# buy1  = after the first buy     sell1 = after the first sell
+# buy2  = after the second buy    sell2 = after the second sell
+# Money goes down when we buy and up when we sell. The second buy uses the money left after the first sell.
+def max_profit_two(prices):
+    buy1 = buy2 = float("-inf")
+    sell1 = sell2 = 0
+
+    for price in prices:
+        # In each line: keep the old value, or do this step today.
+        buy1 = max(buy1, -price)
+        sell1 = max(sell1, buy1 + price)
+        buy2 = max(buy2, sell1 - price)
+        sell2 = max(sell2, buy2 + price)
+
+    # sell2 also covers using one transaction or none, because buying and selling on the same day adds 0.
+    return sell2
+
+
+# Buy at 0, sell at 3 (+3). Buy at 1, sell at 4 (+3).
+print(max_profit_two([3, 3, 5, 0, 0, 3, 1, 4]))  # 6
+print(max_profit_two([1, 2, 3, 4, 5]))  # 4
+print(max_profit_two([5, 4, 3]))  # 0
+
+# Time Complexity: O(N) - Four constant-time updates per day.
+# Space Complexity: O(1) - Only four variables.
+```
+
+```javascript
+// Idea: track the most money we can have after each of the 4 possible steps.
+function maxProfitTwo(prices) {
+    let buy1 = -Infinity; // after the first buy
+    let sell1 = 0; // after the first sell
+    let buy2 = -Infinity; // after the second buy (uses the money left after the first sell)
+    let sell2 = 0; // after the second sell
+
+    for (const price of prices) {
+        // In each line: keep the old value, or do this step today.
+        buy1 = Math.max(buy1, -price);
+        sell1 = Math.max(sell1, buy1 + price);
+        buy2 = Math.max(buy2, sell1 - price);
+        sell2 = Math.max(sell2, buy2 + price);
+    }
+
+    // sell2 also covers using one transaction or none, because buying and selling on the same day adds 0.
+    return sell2;
+}
+
+// Buy at 0, sell at 3 (+3). Buy at 1, sell at 4 (+3).
+console.log(maxProfitTwo([3, 3, 5, 0, 0, 3, 1, 4])); // 6
+console.log(maxProfitTwo([1, 2, 3, 4, 5])); // 4
+console.log(maxProfitTwo([5, 4, 3])); // 0
+
+// Time Complexity: O(N) - Four constant-time updates per day.
+// Space Complexity: O(1) - Only four variables.
+```
+
+> **Interactive animation:** `my-t56-q15`
+
+11. Stock Buy Sell-IV (At Most K Transactions) | Dynamic Programming with Buy/Sell Arrays **T(N * K), S(K)**
+
+```text
+prices[i] is the price of a stock on day i. You may complete at most K buy-sell transactions, and you must sell before you buy again. Find the maximum profit.
+```
+
+#### 1. Dynamic Programming with Buy/Sell Arrays
+
+```python
+# Idea: the same states as Stock III, but with arrays for K transactions instead of 4 variables.
+# buy[t]  = most money while holding the share of transaction t
+# sell[t] = most money after finishing at most t transactions
+def max_profit_k(k, prices):
+    n = len(prices)
+    if n < 2 or k == 0:
+        return 0
+
+    # A transaction needs 2 days, so more than n // 2 transactions can never help.
+    # The limit does not matter then: add every rise, as in Stock II.
+    if k >= n // 2:
+        return sum(max(0, prices[i] - prices[i - 1]) for i in range(1, n))
+
+    buy = [float("-inf")] * (k + 1)
+    sell = [0] * (k + 1)
+
+    for price in prices:
+        for t in range(1, k + 1):
+            # Start transaction t with the money left after t - 1 transactions.
+            buy[t] = max(buy[t], sell[t - 1] - price)
+            # Finish transaction t.
+            sell[t] = max(sell[t], buy[t] + price)
+
+    return sell[k]
+
+
+# Buy at 2, sell at 6 (+4). Buy at 0, sell at 3 (+3).
+print(max_profit_k(2, [3, 2, 6, 5, 0, 3]))  # 7
+print(max_profit_k(1, [3, 2, 6, 5, 0, 3]))  # 4
+print(max_profit_k(100, [1, 5, 2, 8]))  # 10
+
+# Time Complexity: O(N * K) - K updates per day (only O(N) when K >= N / 2).
+# Space Complexity: O(K) - The buy and sell arrays have K + 1 entries each.
+```
+
+```javascript
+// Idea: the same states as Stock III, but with arrays for K transactions instead of 4 variables.
+function maxProfitK(k, prices) {
+    const n = prices.length;
+    if (n < 2 || k === 0) return 0;
+
+    // A transaction needs 2 days, so more than n / 2 transactions can never help.
+    // The limit does not matter then: add every rise, as in Stock II.
+    if (k >= Math.floor(n / 2)) {
+        let profit = 0;
+        for (let i = 1; i < n; i++) {
+            profit += Math.max(0, prices[i] - prices[i - 1]);
+        }
+        return profit;
+    }
+
+    const buy = new Array(k + 1).fill(-Infinity); // most money while holding the share of transaction t
+    const sell = new Array(k + 1).fill(0); // most money after finishing at most t transactions
+
+    for (const price of prices) {
+        for (let t = 1; t <= k; t++) {
+            // Start transaction t with the money left after t - 1 transactions.
+            buy[t] = Math.max(buy[t], sell[t - 1] - price);
+            // Finish transaction t.
+            sell[t] = Math.max(sell[t], buy[t] + price);
+        }
+    }
+
+    return sell[k];
+}
+
+// Buy at 2, sell at 6 (+4). Buy at 0, sell at 3 (+3).
+console.log(maxProfitK(2, [3, 2, 6, 5, 0, 3])); // 7
+console.log(maxProfitK(1, [3, 2, 6, 5, 0, 3])); // 4
+console.log(maxProfitK(100, [1, 5, 2, 8])); // 10
+
+// Time Complexity: O(N * K) - K updates per day (only O(N) when K >= N / 2).
+// Space Complexity: O(K) - The buy and sell arrays have K + 1 entries each.
+```
+
+> **Interactive animation:** `my-t56-q16`
+
+12. Valid Path | BFS with On-the-Fly Check **T(X * Y * N), S(X * Y)** | BFS with Pre-computed Obstacle Grid **T(X * Y * N), S(X * Y)**
 
 ```text
 You are at (0, 0) and want to reach (X, Y), moving one step at a time in any of 8 directions through whole-number points inside the rectangle. There are N circles of radius R with centres (E[i], F[i]). You cannot stand on a point inside or on the edge of a circle. Return "YES" if a path exists, otherwise "NO".

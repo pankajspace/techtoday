@@ -33843,130 +33843,10 @@ window.DSA_VIZ_PLUGINS.push((api) => {
     };
 
     /* ======================================================================
-       TOPIC 56: Interview Problems (Q1 – Q10)
+       TOPIC 56: Interview Problems (part 1)
        ====================================================================== */
 
-    /* ---- T56 Q1: Minimum Meeting Rooms (Max Overlap) | Two Pointers + Sorting ---- */
-    VIZ["my-t56-q01"] = {
-        title: "Minimum meeting rooms via sorted start/end two-pointer sweep",
-        legend: [
-            ["lg-act", "current event (start / end)"],
-            ["lg-cmp", "next event pointer"],
-            ["lg-done", "peak rooms needed"],
-        ],
-        build() {
-            const meetings = [
-                [0, 30],
-                [5, 10],
-                [12, 25],
-                [15, 20],
-                [22, 35],
-            ];
-            const starts = meetings.map((m) => m[0]).sort((a, b) => a - b);
-            const ends = meetings.map((m) => m[1]).sort((a, b) => a - b);
-            const n = meetings.length;
-            const frames = [];
-
-            const timelineSVG = (curTime, peakMode = false) => {
-                const W = 500;
-                const H = 132;
-                const xOf = (t) => 46 + Math.round((t / 35) * 430);
-                let body = "";
-                meetings.forEach(([s, e], idx) => {
-                    const x1 = xOf(s);
-                    const x2 = xOf(e);
-                    const y = 12 + idx * 22;
-                    const activeNow = curTime !== null && s <= curTime && curTime < e;
-                    const st = peakMode && [0, 2, 3].includes(idx) ? "n-done" : activeNow ? "n-act" : "n-idle";
-                    body += boxHTML(x1, y, Math.max(28, x2 - x1), 17, `[${s},${e}]`, st);
-                });
-                if (curTime !== null) {
-                    const cx = xOf(curTime);
-                    body += edgeHTML(cx, 6, cx, H - 14, "e-act");
-                    body += capHTML(cx, H - 2, `t = ${curTime}`);
-                }
-                return svgHTML(W, H, body);
-            };
-
-            frames.push({
-                stage: stackHTML(
-                    timelineSVG(null),
-                    rowHTML("intervals", chipsHTML(meetings.map(([s, e]) => `[${s}, ${e}]`), { 0: "is-cmp" }))
-                ),
-                note: "Given <code>5</code> meetings <code>[[0,30], [5,10], [12,25], [15,20], [22,35]]</code>, find the minimum conference rooms needed (= maximum simultaneous overlap).",
-            });
-
-            frames.push({
-                stage: stackHTML(
-                    timelineSVG(null),
-                    rowHTML("starts", cellsHTML(starts, { 0: "is-active" }, { 0: "i=0" })),
-                    rowHTML("ends", cellsHTML(ends, { 0: "is-cmp" }, { 0: "j=0" })),
-                    rowHTML("counters", chipsHTML(["rooms = 0", "maxRooms = 0"], { 1: "is-done" }))
-                ),
-                note: "Decouple and sort <code>starts = [0, 5, 12, 15, 22]</code> and <code>ends = [10, 20, 25, 30, 35]</code> in <code>O(N log N)</code>. Sweep chronologically with pointers <code>i</code> and <code>j</code>.",
-            });
-
-            let i = 0;
-            let j = 0;
-            let rooms = 0;
-            let maxRooms = 0;
-
-            while (i < n) {
-                const sMarks = {};
-                const eMarks = {};
-                const sTags = { [i]: `i=${i}` };
-                const eTags = { [j]: `j=${j}` };
-                for (let k = 0; k < i; k += 1) sMarks[k] = "is-dim";
-                for (let k = 0; k < j; k += 1) eMarks[k] = "is-dim";
-
-                if (starts[i] < ends[j]) {
-                    const t = starts[i];
-                    rooms += 1;
-                    if (rooms > maxRooms) maxRooms = rooms;
-                    sMarks[i] = "is-active";
-                    eMarks[j] = "is-cmp";
-                    frames.push({
-                        stage: stackHTML(
-                            timelineSVG(t),
-                            rowHTML("starts", cellsHTML(starts, sMarks, sTags)),
-                            rowHTML("ends", cellsHTML(ends, eMarks, eTags)),
-                            rowHTML("counters", chipsHTML([`rooms = ${rooms}`, `maxRooms = ${maxRooms}`], { 0: "is-act", 1: "is-done" }))
-                        ),
-                        note: `<code>starts[${i}] (${t}) &lt; ends[${j}] (${ends[j]})</code>: a meeting starts before the earliest ongoing meeting finishes → allocate room (<code>rooms = ${rooms}</code>, <code>maxRooms = ${maxRooms}</code>) and advance <code>i</code>.`,
-                    });
-                    i += 1;
-                } else {
-                    const t = ends[j];
-                    rooms -= 1;
-                    sMarks[i] = "is-cmp";
-                    eMarks[j] = "is-active";
-                    frames.push({
-                        stage: stackHTML(
-                            timelineSVG(t),
-                            rowHTML("starts", cellsHTML(starts, sMarks, sTags)),
-                            rowHTML("ends", cellsHTML(ends, eMarks, eTags)),
-                            rowHTML("counters", chipsHTML([`rooms = ${rooms}`, `maxRooms = ${maxRooms}`], { 0: "is-cmp", 1: "is-done" }))
-                        ),
-                        note: `<code>starts[${i}] (${starts[i]}) ≥ ends[${j}] (${t})</code>: a meeting ends at <code>t = ${t}</code>, freeing a room for reuse → decrement <code>rooms = ${rooms}</code> and advance <code>j</code>.`,
-                    });
-                    j += 1;
-                }
-            }
-
-            frames.push({
-                stage: stackHTML(
-                    timelineSVG(16, true),
-                    rowHTML("starts", cellsHTML(starts, Object.fromEntries(starts.map((_, idx) => [idx, "is-done"])))),
-                    rowHTML("ends", cellsHTML(ends, Object.fromEntries(ends.map((_, idx) => [idx, idx < j ? "is-done" : "is-dim"])))),
-                    rowHTML("answer", chipsHTML([`min rooms required = ${maxRooms}`], { 0: "is-done" }))
-                ),
-                note: `<b>Conclusion.</b> All start events are processed; peak overlap is <code>maxRooms = ${maxRooms}</code> (e.g., at <code>t = 16</code> when <code>[0,30]</code>, <code>[12,25]</code>, and <code>[15,20]</code> overlap). Sorting + two-pointer sweep runs in <code>O(N log N)</code> time and <code>O(N)</code> space.`,
-            });
-            return frames;
-        },
-    };
-
-    /* ---- T56 Q2: Sort a K-Sorted (Nearly Sorted) Array | Min-Heap ---- */
+    /* ---- my-t56-q02: Sort a K-Sorted (Nearly Sorted) Array | Min-Heap ---- */
     VIZ["my-t56-q02"] = {
         title: "Sort K-sorted array [6, 5, 3, 2, 8, 10, 9] (K = 3) with a Min-Heap of size K+1",
         legend: [
@@ -34097,7 +33977,7 @@ window.DSA_VIZ_PLUGINS.push((api) => {
         },
     };
 
-    /* ---- T56 Q3: Minimum Distance Between Equal Elements | Hash Map ---- */
+    /* ---- my-t56-q03: Minimum Distance Between Equal Elements | Hash Map ---- */
     VIZ["my-t56-q03"] = {
         title: "Minimum distance between equal elements via Last-Seen Index Map",
         legend: [
@@ -34203,7 +34083,7 @@ window.DSA_VIZ_PLUGINS.push((api) => {
         },
     };
 
-    /* ---- T56 Q4: Minimum Window Substring | Sliding Window + Frequency Maps ---- */
+    /* ---- my-t56-q04: Minimum Window Substring | Sliding Window + Frequency Maps ---- */
     VIZ["my-t56-q04"] = {
         title: "Minimum Window Substring: S = \"ABAACBAB\", T = \"ABC\"",
         legend: [
@@ -34317,245 +34197,7 @@ window.DSA_VIZ_PLUGINS.push((api) => {
         },
     };
 
-    /* ---- T56 Q5: Shaggy and distances | Hash Map + Single Pass ---- */
-    VIZ["my-t56-q05"] = {
-        title: "Shaggy and distances on A = [7, 1, 3, 4, 1, 7]",
-        legend: [
-            ["lg-act", "current index i"],
-            ["lg-cmp", "matching last-seen index"],
-            ["lg-done", "closest equal pair"],
-        ],
-        build() {
-            const A = [7, 1, 3, 4, 1, 7];
-            const lastSeen = {};
-            let ans = Infinity;
-            let best = null;
-            const frames = [];
-
-            const pairSVG = (j, i, dist, isBest) => {
-                const W = 440;
-                const H = 64;
-                let body = "";
-                A.forEach((v, idx) => {
-                    const x = 32 + idx * 64;
-                    const st = idx === i ? "n-act" : idx === j ? "n-cmp" : best && (idx === best[0] || idx === best[1]) && isBest ? "n-done" : "n-idle";
-                    body += boxHTML(x, 24, 46, 28, String(v), st);
-                });
-                if (j !== null && i !== null) {
-                    const x1 = 32 + j * 64 + 23;
-                    const x2 = 32 + i * 64 + 23;
-                    body += `<path d="M${x1} 22 Q${(x1 + x2) / 2} 2 ${x2} 22" class="${isBest ? "e-done" : "e-act"}" fill="none"/>`;
-                    body += capHTML((x1 + x2) / 2, 12, `|${i} - ${j}| = ${dist}`);
-                }
-                return svgHTML(W, H, body);
-            };
-
-            frames.push({
-                stage: stackHTML(
-                    rowHTML("A", cellsHTML(A)),
-                    rowHTML("state", chipsHTML(["last_seen = {}", "ans = ∞"], { 1: "is-ghost" }))
-                ),
-                note: "Shaggy wants the minimum <code>|i - j|</code> (<code>i != j</code>) where <code>A[i] == A[j]</code> in <code>A = [7, 1, 3, 4, 1, 7]</code> (or <code>-1</code> if no duplicate exists).",
-            });
-
-            for (let i = 0; i < A.length; i += 1) {
-                const x = A[i];
-                const prev = Object.prototype.hasOwnProperty.call(lastSeen, x) ? lastSeen[x] : null;
-                let note = "";
-                if (prev !== null) {
-                    const d = i - prev;
-                    const better = d < ans;
-                    if (better) {
-                        ans = d;
-                        best = [prev, i];
-                    }
-                    lastSeen[x] = i;
-                    note = `<code>i = ${i}</code> (<code>A[${i}] = ${x}</code>): found <code>${x}</code> in <code>last_seen</code> at index <code>${prev}</code>! Distance <code>${i} - ${prev} = ${d}</code> → ${
-                        better ? `update <code>ans = ${ans}</code>!` : `keep <code>ans = ${ans}</code> (since ${d} &gt; ${ans}).`
-                    } Update <code>last_seen[${x}] = ${i}</code>.`;
-                    const marks = { [prev]: "is-cmp", [i]: "is-active" };
-                    frames.push({
-                        stage: stackHTML(
-                            pairSVG(prev, i, d, better),
-                            rowHTML("A", cellsHTML(A, marks, { [prev]: "prev", [i]: `i=${i}` })),
-                            panesHTML([
-                                {
-                                    title: "last_seen Map",
-                                    items: Object.entries(lastSeen).map(([k, v]) => ({
-                                        text: `${k} : idx ${v}`,
-                                        cls: Number(k) === x ? "is-act" : "",
-                                    })),
-                                },
-                                {
-                                    title: "Minimum Distance",
-                                    items: [{ text: `ans = ${ans}`, cls: "is-done" }],
-                                },
-                            ])
-                        ),
-                        note,
-                    });
-                } else {
-                    lastSeen[x] = i;
-                    frames.push({
-                        stage: stackHTML(
-                            rowHTML("A", cellsHTML(A, { [i]: "is-active" }, { [i]: `i=${i}` })),
-                            panesHTML([
-                                {
-                                    title: "last_seen Map",
-                                    items: Object.entries(lastSeen).map(([k, v]) => ({
-                                        text: `${k} : idx ${v}`,
-                                        cls: Number(k) === x ? "is-act" : "",
-                                    })),
-                                },
-                                {
-                                    title: "Minimum Distance",
-                                    items: [{ text: ans === Infinity ? "ans = ∞" : `ans = ${ans}`, cls: ans === Infinity ? "is-ghost" : "is-done" }],
-                                },
-                            ])
-                        ),
-                        note: `<code>i = ${i}</code> (<code>A[${i}] = ${x}</code>): not in <code>last_seen</code> yet; record <code>last_seen[${x}] = ${i}</code>.`,
-                    });
-                }
-            }
-
-            frames.push({
-                stage: stackHTML(
-                    pairSVG(best[0], best[1], ans, true),
-                    rowHTML("A", cellsHTML(A, { [best[0]]: "is-done", [best[1]]: "is-done" }, { [best[0]]: "idx 1", [best[1]]: "idx 4" })),
-                    rowHTML("result", chipsHTML([`return ${ans}`], { 0: "is-done" }))
-                ),
-                note: `<b>Conclusion.</b> Closest equal elements are <code>A[1] = 1</code> and <code>A[4] = 1</code> with distance <code>4 - 1 = 3</code> (closer than <code>A[0] = A[5] = 7</code> at distance <code>5</code>). Single pass + hash map runs in <code>O(N)</code> time and <code>O(N)</code> space.`,
-            });
-            return frames;
-        },
-    };
-
-    /* ---- T56 Q6: K Places Apart | Min-Heap of size (B+1) ---- */
-    VIZ["my-t56-q06"] = {
-        title: "K Places Apart: sort queue [3, 1, 2, 6, 4, 5] with B = 2 (Heap size B+1 = 3)",
-        legend: [
-            ["lg-act", "popped min / incoming person"],
-            ["lg-cmp", "candidates in min-heap (size ≤ 3)"],
-            ["lg-done", "seated in final order"],
-        ],
-        build() {
-            const A = [3, 1, 2, 6, 4, 5];
-            const B = 2;
-            const heap = [];
-            const res = [];
-            const frames = [];
-
-            const pushH = (x) => {
-                heap.push(x);
-                let i = heap.length - 1;
-                while (i > 0) {
-                    const p = (i - 1) >> 1;
-                    if (heap[p] <= heap[i]) break;
-                    [heap[p], heap[i]] = [heap[i], heap[p]];
-                    i = p;
-                }
-            };
-            const popH = () => {
-                const top = heap[0];
-                const last = heap.pop();
-                if (heap.length > 0) {
-                    heap[0] = last;
-                    let i = 0;
-                    while (true) {
-                        let best = i;
-                        const l = 2 * i + 1;
-                        const r = 2 * i + 2;
-                        if (l < heap.length && heap[l] < heap[best]) best = l;
-                        if (r < heap.length && heap[r] < heap[best]) best = r;
-                        if (best === i) break;
-                        [heap[i], heap[best]] = [heap[best], heap[i]];
-                        i = best;
-                    }
-                }
-                return top;
-            };
-
-            frames.push({
-                stage: stackHTML(
-                    rowHTML("A (B = 2)", cellsHTML(A, { 0: "is-window", 1: "is-window", 2: "is-window" }, { 0: "0", 2: "B=2" })),
-                    rowHTML("output", cellsHTML(A.map(() => "·"), Object.fromEntries(A.map((_, i) => [i, "is-ghost"]))))
-                ),
-                note: "Each person is at most <code>B = 2</code> places away from their true sorted spot. Thus index <code>0</code>'s true owner must sit within <code>A[0..B] = A[0..2]</code> — a min-heap of size <code>B + 1 = 3</code> suffices!",
-            });
-
-            for (let i = 0; i <= B; i += 1) pushH(A[i]);
-
-            frames.push({
-                stage: heapStage(
-                    clone(heap),
-                    { 0: "n-act", 1: "n-cmp", 2: "n-cmp" },
-                    { 0: "min" },
-                    [
-                        rowHTML("A", cellsHTML(A, { 0: "is-cmp", 1: "is-cmp", 2: "is-cmp" })),
-                        rowHTML("output", cellsHTML(A.map(() => "·"), Object.fromEntries(A.map((_, i) => [i, "is-ghost"])))),
-                    ]
-                ),
-                note: "Insert first <code>B + 1 = 3</code> elements <code>[3, 1, 2]</code> into the min-heap → <code>[1, 3, 2]</code>.",
-            });
-
-            for (let i = B + 1; i < A.length; i += 1) {
-                const mn = popH();
-                res.push(mn);
-                pushH(A[i]);
-                const aMarks = {};
-                for (let k = 0; k <= i; k += 1) aMarks[k] = k === i ? "is-active" : "is-dim";
-                const oArr = A.map((_, idx) => (idx < res.length ? res[idx] : "·"));
-                const oMarks = {};
-                oArr.forEach((_, idx) => {
-                    oMarks[idx] = idx === res.length - 1 ? "is-active" : idx < res.length ? "is-done" : "is-ghost";
-                });
-                frames.push({
-                    stage: heapStage(
-                        clone(heap),
-                        { 0: "n-act" },
-                        { 0: "min" },
-                        [
-                            rowHTML("A", cellsHTML(A, aMarks, { [i]: `+${A[i]}` })),
-                            rowHTML("output", cellsHTML(oArr, oMarks)),
-                        ]
-                    ),
-                    note: `Pop min <code>${mn}</code> to <code>output[${res.length - 1}]</code>, then push <code>A[${i}] = ${A[i]}</code> into the size-3 min-heap.`,
-                });
-            }
-
-            while (heap.length > 0) {
-                const mn = popH();
-                res.push(mn);
-                if (heap.length > 0) {
-                    const oArr = A.map((_, idx) => (idx < res.length ? res[idx] : "·"));
-                    const oMarks = {};
-                    oArr.forEach((_, idx) => {
-                        oMarks[idx] = idx === res.length - 1 ? "is-active" : idx < res.length ? "is-done" : "is-ghost";
-                    });
-                    frames.push({
-                        stage: heapStage(
-                            clone(heap),
-                            { 0: "n-act" },
-                            { 0: "min" },
-                            [rowHTML("output", cellsHTML(oArr, oMarks))]
-                        ),
-                        note: `Pop remaining <code>${mn}</code> from min-heap → <code>output[${res.length - 1}]</code>.`,
-                    });
-                }
-            }
-
-            frames.push({
-                stage: stackHTML(
-                    rowHTML("input", cellsHTML(A, Object.fromEntries(A.map((_, i) => [i, "is-dim"])))),
-                    rowHTML("output", cellsHTML(res, Object.fromEntries(res.map((_, i) => [i, "is-done"]))))
-                ),
-                note: `<b>Conclusion.</b> Sorted queue order is <code>[${res.join(", ")}]</code>. Bounding the min-heap to <code>B + 1</code> elements achieves <code>O(N log B)</code> time and <code>O(B)</code> space.`,
-            });
-            return frames;
-        },
-    };
-
-    /* ---- T56 Q7: Meeting Rooms II | Two-Pointer Sweep vs Min-Heap ---- */
+    /* ---- my-t56-q07: Meeting Rooms II | Two-Pointer Sweep vs Min-Heap ---- */
     VIZ["my-t56-q07"] = {
         title: "Meeting Rooms II on [[0,30], [5,10], [15,20], [18,25]]",
         legend: [
@@ -34692,7 +34334,7 @@ window.DSA_VIZ_PLUGINS.push((api) => {
         },
     };
 
-    /* ---- T56 Q8: Minimum Window Substring | Sliding Window + Frequency Counts ---- */
+    /* ---- my-t56-q08: Minimum Window Substring | Sliding Window + Frequency Counts ---- */
     VIZ["my-t56-q08"] = {
         title: "Minimum Window Substring via Frequency Counts: \"ADOBECODEBANC\", T = \"ABC\"",
         legend: [
@@ -34874,7 +34516,7 @@ window.DSA_VIZ_PLUGINS.push((api) => {
         },
     };
 
-    /* ---- T56 Q9: Number of Islands | DFS | BFS ---- */
+    /* ---- my-t56-q09: Number of Islands | DFS | BFS ---- */
     VIZ["my-t56-q09"] = {
         title: "Number of Islands on a 4×5 grid (4-directional Flood-Fill)",
         legend: [
@@ -35010,7 +34652,7 @@ window.DSA_VIZ_PLUGINS.push((api) => {
         },
     };
 
-    /* ---- T56 Q10: Shortest Distance in a Maze | BFS (Rolling Ball) ---- */
+    /* ---- my-t56-q10: Shortest Distance in a Maze | BFS (Rolling Ball) ---- */
     VIZ["my-t56-q10"] = {
         title: "Rolling Ball Shortest Distance in a 5×5 Maze (BFS Relaxation)",
         legend: [
@@ -35109,7 +34751,7 @@ window.DSA_VIZ_PLUGINS.push((api) => {
             snap(
                 null,
                 [],
-                `<b>Conclusion.</b> Queue exhausted; shortest rolling distance to <code>(4, 4)</code> is <code>${dist[4][4]}</code> via stops <code>(0,4) → (0,3) → (1,3) → (1,0) → (2,0) → (2,2) → (4,2) → (4,4)</code> (<code>1+1+3+1+2+2+2 = 12</code>). Notice <code>(0,4) → (2,4)</code> stopped dead because <code>(3,4)</code> is a wall! Worst-case time <code>O((R · C)² · max(R, C))</code> (cells can re-relax under variable roll lengths; Dijkstra improves this in Q18), Space <code>O(R · C)</code>.`,
+                `<b>Conclusion.</b> Queue exhausted; shortest rolling distance to <code>(4, 4)</code> is <code>${dist[4][4]}</code> via stops <code>(0,4) → (0,3) → (1,3) → (1,0) → (2,0) → (2,2) → (4,2) → (4,4)</code> (<code>1+1+3+1+2+2+2 = 12</code>). Notice <code>(0,4) → (2,4)</code> stopped dead because <code>(3,4)</code> is a wall! Worst-case time <code>O((R · C)² · max(R, C))</code> (cells can re-relax under variable roll lengths; Dijkstra avoids this), Space <code>O(R · C)</code>.`,
                 true
             );
             return frames;
@@ -35117,10 +34759,10 @@ window.DSA_VIZ_PLUGINS.push((api) => {
     };
 
     /* ======================================================================
-       TOPIC 56: Interview Problems (Q11 – Q21)
+       TOPIC 56: Interview Problems (part 2)
        ====================================================================== */
 
-    /* ---- T56 Q11: Minimum Jumps to Reach End | DP vs Greedy ---- */
+    /* ---- my-t56-q11: Minimum Jumps to Reach End | DP vs Greedy ---- */
     VIZ["my-t56-q11"] = {
         title: "Minimum Jumps to Reach End on A = [2, 3, 1, 1, 4, 2, 1]",
         legend: [
@@ -35272,7 +34914,7 @@ window.DSA_VIZ_PLUGINS.push((api) => {
         },
     };
 
-    /* ---- T56 Q12: Maximum Profit from Stock Prices | Peak Valley vs One Pass ---- */
+    /* ---- my-t56-q12: Maximum Profit from Stock Prices | Peak Valley vs One Pass ---- */
     VIZ["my-t56-q12"] = {
         title: "Maximum Profit from Stock Prices [7, 1, 5, 3, 6, 4]",
         legend: [
@@ -35373,7 +35015,7 @@ window.DSA_VIZ_PLUGINS.push((api) => {
         },
     };
 
-    /* ---- T56 Q13: Stock Buy Sell-I (One Transaction) ---- */
+    /* ---- my-t56-q13: Stock Buy Sell-I (One Transaction) ---- */
     VIZ["my-t56-q13"] = {
         title: "Stock Buy Sell-I (At Most One Transaction) on [7, 1, 5, 3, 6, 4]",
         legend: [
@@ -35443,7 +35085,7 @@ window.DSA_VIZ_PLUGINS.push((api) => {
         },
     };
 
-    /* ---- T56 Q14: Stock Buy Sell-II (Multiple Transactions) ---- */
+    /* ---- my-t56-q14: Stock Buy Sell-II (Multiple Transactions) ---- */
     VIZ["my-t56-q14"] = {
         title: "Stock Buy Sell-II (Unlimited Transactions & Telescoping Gains)",
         legend: [
@@ -35506,7 +35148,7 @@ window.DSA_VIZ_PLUGINS.push((api) => {
         },
     };
 
-    /* ---- T56 Q15: Stock Buy Sell-III (At Most Two Transactions) ---- */
+    /* ---- my-t56-q15: Stock Buy Sell-III (At Most Two Transactions) ---- */
     VIZ["my-t56-q15"] = {
         title: "Stock Buy Sell-III (At Most 2 Transactions) via 4-State DP",
         legend: [
@@ -35573,7 +35215,7 @@ window.DSA_VIZ_PLUGINS.push((api) => {
         },
     };
 
-    /* ---- T56 Q16: Stock Buy Sell-IV (At Most K Transactions) ---- */
+    /* ---- my-t56-q16: Stock Buy Sell-IV (At Most K Transactions) ---- */
     VIZ["my-t56-q16"] = {
         title: "Stock Buy Sell-IV (At Most K = 2 Transactions) on [3, 2, 6, 5, 0, 3]",
         legend: [
@@ -35659,7 +35301,7 @@ window.DSA_VIZ_PLUGINS.push((api) => {
         },
     };
 
-    /* ---- T56 Q17: Best Time to Buy and Sell Stock | Greedy vs DP ---- */
+    /* ---- my-t56-q17: Best Time to Buy and Sell Stock | Greedy vs DP ---- */
     VIZ["my-t56-q17"] = {
         title: "Best Time to Buy and Sell Stock on [5, 2, 10, 4, 9]: DP vs Greedy",
         legend: [
@@ -35757,7 +35399,7 @@ window.DSA_VIZ_PLUGINS.push((api) => {
         },
     };
 
-    /* ---- T56 Q18: Shortest Distance in a Maze | Dijkstra's Algorithm ---- */
+    /* ---- my-t56-q18: Shortest Distance in a Maze | Dijkstra's Algorithm ---- */
     VIZ["my-t56-q18"] = {
         title: "Rolling Ball Maze via Dijkstra's Algorithm (Min-Heap Early Exit)",
         legend: [
@@ -35873,240 +35515,7 @@ window.DSA_VIZ_PLUGINS.push((api) => {
         },
     };
 
-    /* ---- T56 Q19: Number of Islands | DFS | BFS (In-Place Sink & Diagonals) ---- */
-    VIZ["my-t56-q19"] = {
-        title: "Number of Islands: In-Place Sinking on a 4×5 Archipelago",
-        legend: [
-            ["lg-act", "current cell being sunk"],
-            ["lg-cmp", "queued / stacked land"],
-            ["lg-done", "sunk island cell ('0')"],
-        ],
-        options: [
-            { value: "bfs", label: "BFS In-Place Sink" },
-            { value: "dfs", label: "DFS Recursive Sink" },
-        ],
-        build(opt = "bfs") {
-            const raw = [
-                ["1", "0", "1", "1", "0"],
-                ["1", "1", "0", "1", "0"],
-                ["0", "0", "1", "0", "0"],
-                ["0", "1", "0", "0", "1"],
-            ];
-            const R = 4;
-            const C = 5;
-            const grid = raw.map((r) => r.slice());
-            const owner = Array.from({ length: R }, () => Array(C).fill(0));
-            const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
-            let count = 0;
-            const frames = [];
-
-            const snap = (act, bag, note) => {
-                const marks = {};
-                const disp = Array.from({ length: R }, (_, r) =>
-                    Array.from({ length: C }, (__, c) => {
-                        if (act && act[0] === r && act[1] === c) marks[`${r},${c}`] = "is-act";
-                        else if (bag.some(([br, bc]) => br === r && bc === c)) marks[`${r},${c}`] = "is-cmp";
-                        else if (owner[r][c] > 0) marks[`${r},${c}`] = "is-done";
-                        else if (grid[r][c] === "0") marks[`${r},${c}`] = "is-empty";
-                        return owner[r][c] > 0 ? `#${owner[r][c]}` : grid[r][c];
-                    })
-                );
-                frames.push({
-                    stage: stackHTML(
-                        matrixHTML(disp, marks),
-                        rowHTML(opt === "bfs" ? "queue" : "DFS stack", chipsHTML(bag.map(([r, c]) => `(${r},${c})`), bag.length ? { 0: "is-cmp" } : {})),
-                        rowHTML("islands", chipsHTML([`islandCount = ${count}`], { 0: "is-done" }))
-                    ),
-                    note,
-                });
-            };
-
-            snap(
-                null,
-                [],
-                "In-place sinking trick: overwrite visited land <code>'1' → '0'</code> immediately on enqueue/visit so we need <b>no separate visited matrix</b>! Notice <code>(2,2)</code> only touches other land diagonally."
-            );
-
-            for (let r = 0; r < R; r += 1) {
-                for (let c = 0; c < C; c += 1) {
-                    if (grid[r][c] === "1") {
-                        count += 1;
-                        grid[r][c] = "0";
-                        owner[r][c] = count;
-                        const bag = [[r, c]];
-                        const cellsInIsland = [`(${r},${c})`];
-                        while (bag.length > 0) {
-                            const [cr, cc] = opt === "bfs" ? bag.shift() : bag.pop();
-                            for (const [dr, dc] of dirs) {
-                                const nr = cr + dr;
-                                const nc = cc + dc;
-                                if (nr >= 0 && nr < R && nc >= 0 && nc < C && grid[nr][nc] === "1") {
-                                    grid[nr][nc] = "0";
-                                    owner[nr][nc] = count;
-                                    bag.push([nr, nc]);
-                                    cellsInIsland.push(`(${nr},${nc})`);
-                                }
-                            }
-                        }
-                        snap(
-                            [r, c],
-                            [],
-                            `Start at <code>(${r},${c})</code> → <code>islandCount = ${count}</code>; ${opt.toUpperCase()} sinks 4-connected component <code>[${cellsInIsland.join(", ")}]</code>.`
-                        );
-                    }
-                }
-            }
-
-            snap(
-                null,
-                [],
-                `<b>Conclusion.</b> Found <code>islandCount = ${count}</code> distinct islands (diagonal cells like <code>(1,1)</code>, <code>(2,2)</code>, and <code>(3,1)</code> are separate islands under 4-connectivity). Time <code>O(M · N)</code>, Space <code>O(${opt === "bfs" ? "min(M, N)" : "M · N"})</code>.`
-            );
-            return frames;
-        },
-    };
-
-    /* ---- T56 Q20: Jump Game 2 | Dynamic Programming vs Greedy (stepsLeft & maxReach) ---- */
-    VIZ["my-t56-q20"] = {
-        title: "Jump Game 2 on A = [2, 3, 1, 1, 4]: stepsLeft / maxReach Greedy vs DP",
-        legend: [
-            ["lg-act", "current index i"],
-            ["lg-cmp", "maxReach frontier"],
-            ["lg-done", "minimum jumps to n - 1"],
-        ],
-        options: [
-            { value: "greedy", label: "Greedy (stepsLeft & maxReach)" },
-            { value: "dp", label: "Dynamic Programming O(N²)" },
-        ],
-        build(opt = "greedy") {
-            const A = [2, 3, 1, 1, 4];
-            const n = A.length;
-            const frames = [];
-
-            if (opt === "dp") {
-                const dp = [0, Infinity, Infinity, Infinity, Infinity];
-                const fmt = (x) => (x === Infinity ? "∞" : String(x));
-
-                frames.push({
-                    stage: stackHTML(
-                        rowHTML("A", cellsHTML(A)),
-                        rowHTML("dp", cellsHTML(dp.map(fmt), { 0: "is-done" }))
-                    ),
-                    note: "DP approach on <code>A = [2, 3, 1, 1, 4]</code>: set <code>dp[0] = 0</code>, and for each <code>i</code> relax <code>dp[j] = min(dp[j], dp[i] + 1)</code> for <code>j ≤ i + A[i]</code>.",
-                });
-
-                for (let i = 0; i < n - 1; i += 1) {
-                    const hi = Math.min(n - 1, i + A[i]);
-                    const dMarks = {};
-                    for (let j = i + 1; j <= hi; j += 1) {
-                        if (dp[i] + 1 < dp[j]) {
-                            dp[j] = dp[i] + 1;
-                            dMarks[j] = "is-active";
-                        } else {
-                            dMarks[j] = "is-cmp";
-                        }
-                    }
-                    frames.push({
-                        stage: stackHTML(
-                            rowHTML("A", cellsHTML(A, { [i]: "is-active" }, { [i]: `i=${i}` })),
-                            rowHTML("dp", cellsHTML(dp.map(fmt), dMarks))
-                        ),
-                        note: `<code>i = ${i}</code> (<code>A[${i}] = ${A[i]}</code>): reach indices <code>[${i + 1}..${hi}]</code> with <code>dp[${i}] + 1 = ${dp[i] + 1}</code> jumps → <code>dp = [${dp.map(fmt).join(", ")}]</code>.`,
-                    });
-                }
-
-                frames.push({
-                    stage: stackHTML(
-                        rowHTML("A", cellsHTML(A, { 0: "is-done", 1: "is-done", 4: "is-done" }, { 0: "start", 1: "jump 1", 4: "jump 2" })),
-                        rowHTML("dp", cellsHTML(dp.map(fmt), { 4: "is-done" }))
-                    ),
-                    note: "<b>Conclusion.</b> Minimum jumps is <code>dp[4] = 2</code> (<code>0 → 1 → 4</code>). DP takes <code>O(N²)</code> time and <code>O(N)</code> space; Greedy optimizes this to <code>O(N)</code> time and <code>O(1)</code> space.",
-                });
-                return frames;
-            }
-
-            // Default: Greedy with jumps, maxReach, stepsLeft (exact course code!)
-            let jumps = 1;
-            let maxReach = A[0];
-            let stepsLeft = A[0];
-
-            const snapG = (i, jumped, note, done = false) => {
-                const marks = {};
-                const tags = {};
-                if (done) {
-                    marks[0] = "is-done";
-                    marks[1] = "is-done";
-                    marks[4] = "is-done";
-                    tags[0] = "j0";
-                    tags[1] = "j1 (+3)";
-                    tags[4] = "end";
-                } else {
-                    for (let k = 0; k <= Math.min(n - 1, maxReach); k += 1) marks[k] = "is-cmp";
-                    if (i !== null) {
-                        marks[i] = "is-active";
-                        tags[i] = `i=${i}`;
-                    }
-                }
-                frames.push({
-                    stage: stackHTML(
-                        rowHTML("A", cellsHTML(A, marks, tags)),
-                        rowHTML(
-                            "state",
-                            chipsHTML(
-                                [`jumps = ${jumps}`, `maxReach = ${maxReach}`, `stepsLeft = ${stepsLeft}`],
-                                { 0: jumped ? "is-act" : "is-done", 1: "is-cmp", 2: stepsLeft === 0 ? "is-out" : "is-cmp" }
-                            )
-                        )
-                    ),
-                    note,
-                });
-            };
-
-            snapG(
-                0,
-                false,
-                "Since <code>n = 5 &gt; 1</code> and <code>A[0] = 2 != 0</code>, start first jump: <code>jumps = 1</code>, <code>maxReach = 2</code>, <code>stepsLeft = 2</code>."
-            );
-
-            for (let i = 1; i < n; i += 1) {
-                if (i === n - 1) {
-                    snapG(
-                        i,
-                        false,
-                        `<code>i = ${i} == n - 1</code>: reached the last index with <code>jumps = ${jumps}</code> — return immediately!`
-                    );
-                    break;
-                }
-                maxReach = Math.max(maxReach, i + A[i]);
-                stepsLeft -= 1;
-                if (stepsLeft === 0) {
-                    jumps += 1;
-                    stepsLeft = maxReach - i;
-                    snapG(
-                        i,
-                        true,
-                        `<code>i = ${i}</code>: <code>maxReach = ${maxReach}</code>, <code>stepsLeft</code> hits <code>0</code>! Must take jump #<code>${jumps}</code>; since <code>i (${i}) &lt; maxReach (${maxReach})</code>, refill <code>stepsLeft = ${maxReach} - ${i} = ${stepsLeft}</code>.`
-                    );
-                } else {
-                    snapG(
-                        i,
-                        false,
-                        `<code>i = ${i}</code> (<code>A[${i}] = ${A[i]}</code>): update <code>maxReach = max(2, ${i} + ${A[i]}) = ${maxReach}</code>, decrement <code>stepsLeft = ${stepsLeft}</code>.`
-                    );
-                }
-            }
-
-            snapG(
-                null,
-                false,
-                "<b>Conclusion.</b> Minimum jumps is <code>2</code> (<code>0 → 1 → 4</code>; if <code>i ≥ maxReach</code> ever holds when <code>stepsLeft == 0</code>, return <code>-1</code> for unreachable). Runs in <code>O(N)</code> time and <code>O(1)</code> space.",
-                true
-            );
-            return frames;
-        },
-    };
-
-    /* ---- T56 Q21: Valid Path | BFS On-the-Fly vs Pre-computed Obstacle Grid ---- */
+    /* ---- my-t56-q21: Valid Path | BFS On-the-Fly vs Pre-computed Obstacle Grid ---- */
     VIZ["my-t56-q21"] = {
         title: "Valid Path (0,0) → (3,3) with Circular Obstacle at (1,2), R = 1 (8-Dir BFS)",
         legend: [
