@@ -4224,35 +4224,7 @@ console.log(maxSubarraySum([1, 2, 3, 4, 5], 3)); // 12
 
 > **Interactive animation:** `my-t16-q05`
 
-6. Print Valid Parenthesis | Backtracking **T(4^N / sqrt(N)), S(N)** auxiliary | Explicit Stack **T(4^N / sqrt(N)), S(N^2)** auxiliary | Dynamic Programming **T(4^N / sqrt(N)), S(4^N / sqrt(N))**
-
-#### 1. Recursive Proactive Approach
-
-1. **How it works:** Branches to append `'('` only when `open < N` and `')'` only when `close < open`, pruning invalid states before making recursive calls so every explored prefix is guaranteed valid.
-2. **Time Complexity:** `O(4^N / sqrt(N))` — Generates the `N`-th Catalan number `C_N = Θ(4^N / N^(3/2))` of valid strings, spending `O(N)` work per string of length `2N` (`O(N * C_N) = O(4^N / sqrt(N))`).
-3. **Space Complexity:** `O(N)` auxiliary (or `O(4^N / sqrt(N))` including output list) — Recursion call stack depth reaches `2N` along with a mutable `2N`-character path buffer (`O(N^2)` auxiliary if passing new immutable prefix copies per frame).
-
-#### 2. Recursive Reactive Approach
-
-1. **How it works:** Unconditionally recurses on both `+'('` and `+')'` branches and rejects invalid states (`open > N` or `close > open`) immediately in the callee's base-case guard.
-2. **Time Complexity:** `O(4^N / sqrt(N))` — Visits the same valid internal prefix nodes plus at most two immediately rejected child calls per node, keeping asymptotic work `O(4^N / sqrt(N))` (unlike unpruned full-length generation, which takes `O(N * 4^N)`).
-3. **Space Complexity:** `O(N)` auxiliary (or `O(4^N / sqrt(N))` including output list) — Call-stack depth reaches at most `2N + 1` frames with a shared mutable buffer (`O(N^2)` auxiliary if creating new string slices per call).
-
-#### 3. Iterative Approach using Stack
-
-1. **How it works:** Simulates proactive DFS explicitly by pushing state tuples `(currString, openCount, closeCount)` onto a LIFO stack and emitting `currString` whenever its length reaches `2N`.
-2. **Time Complexity:** `O(4^N / sqrt(N))` — Explores the exact same pruned Catalan state tree as proactive recursion, building `C_N` strings of length `2N`.
-3. **Space Complexity:** `O(N^2)` auxiliary (or `O(4^N / sqrt(N))` including output list) — At most `O(N)` pending sibling tuples reside on the DFS stack along a depth-`2N` path, and each tuple stores a prefix string of length up to `2N`.
-
-#### 4. Dynamic Programming
-
-1. **How it works:** Builds `dp[0..N]` bottom-up via the Catalan decomposition `"(" + left + ")" + right` for every `i` from `0` to `k - 1`, `left` in `dp[i]`, and `right` in `dp[k - 1 - i]`.
-2. **Time Complexity:** `O(4^N / sqrt(N))` — Constructs every valid string in `dp[1..N]` once without exploring invalid branches (`sum_{k=1..N} 2k * C_k = O(4^N / sqrt(N))`).
-3. **Space Complexity:** `O(4^N / sqrt(N))` — Unlike streaming backtracking, bottom-up DP must retain all intermediate and final tables `dp[0..N]` in memory, storing `Θ(N * C_N) = O(4^N / sqrt(N))` characters.
-
-> **Interactive animation:** `my-t16-q06`
-
-7. Check pair with given sum exists in a sorted array having distinct elements (No-Pair Worst Case) | Brute Force **T(N^2), S(1)** | Binary Search **T(N log N), S(1)** | Hash Set **T(N), S(N)** | Two Pointers **T(N), S(1)**
+6. Check pair with given sum exists in a sorted array having distinct elements (No-Pair Worst Case) | Brute Force **T(N^2), S(1)** | Binary Search **T(N log N), S(1)** | Hash Set **T(N), S(N)** | Two Pointers **T(N), S(1)**
 
 #### 1. Using Brute Force
 
@@ -4274,7 +4246,7 @@ console.log(maxSubarraySum([1, 2, 3, 4, 5], 3)); // 12
 1. **Time Complexity:** `O(N)` — `left` and `right` start `N - 1` positions apart and step inward by one index on every failed comparison until `left == right` after exactly `N - 1` steps.
 2. **Space Complexity:** `O(1)` — Uses only the two scalar pointers `left` and `right`.
 
-> **Interactive animation:** `my-t16-q07`
+> **Interactive animation:** `my-t16-q06`
 
 ---
 

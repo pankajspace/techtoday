@@ -6696,19 +6696,6 @@ console.log(maxSubarraySum([1, 2, 3, 4, 5], 3)); // 12
                             </div>
                             <div class="worked">
                                 <b>Q6</b>
-                                <p class="worked-q">Print Valid Parenthesis</p>
-<h4 id="16-multiple-approaches-1-recursive-proactive-approach" class="theory-subheading">1. Recursive Proactive Approach<a class="headerlink" href="#16-multiple-approaches-1-recursive-proactive-approach" title="Permanent link">#</a></h4>
-<ol class="theory-ordered-list"><li><strong>How it works:</strong> Branches to append <code>'('</code> only when <code>open &lt; N</code> and <code>')'</code> only when <code>close &lt; open</code>, pruning invalid states before making recursive calls so every explored prefix is guaranteed valid.</li><li><strong>Time Complexity:</strong> <code>O(4^N / sqrt(N))</code> — Generates the <code>N</code>-th Catalan number <code>C_N = Θ(4^N / N^(3/2))</code> of valid strings, spending <code>O(N)</code> work per string of length <code>2N</code> (<code>O(N * C_N) = O(4^N / sqrt(N))</code>).</li><li><strong>Space Complexity:</strong> <code>O(N)</code> auxiliary (or <code>O(4^N / sqrt(N))</code> including output list) — Recursion call stack depth reaches <code>2N</code> along with a mutable <code>2N</code>-character path buffer (<code>O(N^2)</code> auxiliary if passing new immutable prefix copies per frame).</li></ol>
-<h4 id="16-multiple-approaches-2-recursive-reactive-approach" class="theory-subheading">2. Recursive Reactive Approach<a class="headerlink" href="#16-multiple-approaches-2-recursive-reactive-approach" title="Permanent link">#</a></h4>
-<ol class="theory-ordered-list"><li><strong>How it works:</strong> Unconditionally recurses on both <code>+'('</code> and <code>+')'</code> branches and rejects invalid states (<code>open &gt; N</code> or <code>close &gt; open</code>) immediately in the callee's base-case guard.</li><li><strong>Time Complexity:</strong> <code>O(4^N / sqrt(N))</code> — Visits the same valid internal prefix nodes plus at most two immediately rejected child calls per node, keeping asymptotic work <code>O(4^N / sqrt(N))</code> (unlike unpruned full-length generation, which takes <code>O(N * 4^N)</code>).</li><li><strong>Space Complexity:</strong> <code>O(N)</code> auxiliary (or <code>O(4^N / sqrt(N))</code> including output list) — Call-stack depth reaches at most <code>2N + 1</code> frames with a shared mutable buffer (<code>O(N^2)</code> auxiliary if creating new string slices per call).</li></ol>
-<h4 id="16-multiple-approaches-3-iterative-approach-using-stack" class="theory-subheading">3. Iterative Approach using Stack<a class="headerlink" href="#16-multiple-approaches-3-iterative-approach-using-stack" title="Permanent link">#</a></h4>
-<ol class="theory-ordered-list"><li><strong>How it works:</strong> Simulates proactive DFS explicitly by pushing state tuples <code>(currString, openCount, closeCount)</code> onto a LIFO stack and emitting <code>currString</code> whenever its length reaches <code>2N</code>.</li><li><strong>Time Complexity:</strong> <code>O(4^N / sqrt(N))</code> — Explores the exact same pruned Catalan state tree as proactive recursion, building <code>C_N</code> strings of length <code>2N</code>.</li><li><strong>Space Complexity:</strong> <code>O(N^2)</code> auxiliary (or <code>O(4^N / sqrt(N))</code> including output list) — At most <code>O(N)</code> pending sibling tuples reside on the DFS stack along a depth-<code>2N</code> path, and each tuple stores a prefix string of length up to <code>2N</code>.</li></ol>
-<h4 id="16-multiple-approaches-4-dynamic-programming" class="theory-subheading">4. Dynamic Programming<a class="headerlink" href="#16-multiple-approaches-4-dynamic-programming" title="Permanent link">#</a></h4>
-<ol class="theory-ordered-list"><li><strong>How it works:</strong> Builds <code>dp[0..N]</code> bottom-up via the Catalan decomposition <code>"(" + left + ")" + right</code> for every <code>i</code> from <code>0</code> to <code>k - 1</code>, <code>left</code> in <code>dp[i]</code>, and <code>right</code> in <code>dp[k - 1 - i]</code>.</li><li><strong>Time Complexity:</strong> <code>O(4^N / sqrt(N))</code> — Constructs every valid string in <code>dp[1..N]</code> once without exploring invalid branches (<code>sum_{k=1..N} 2k * C_k = O(4^N / sqrt(N))</code>).</li><li><strong>Space Complexity:</strong> <code>O(4^N / sqrt(N))</code> — Unlike streaming backtracking, bottom-up DP must retain all intermediate and final tables <code>dp[0..N]</code> in memory, storing <code>Θ(N * C_N) = O(4^N / sqrt(N))</code> characters.</li></ol>
-                                <div class="viz" data-viz="my-t16-q06"></div>
-                            </div>
-                            <div class="worked">
-                                <b>Q7</b>
                                 <p class="worked-q">Check pair with given sum exists in a sorted array having distinct elements (No-Pair Worst Case)</p>
 <h4 id="16-multiple-approaches-1-using-brute-force-t-n-2-s-1" class="theory-subheading">1. Using Brute Force<a class="headerlink" href="#16-multiple-approaches-1-using-brute-force-t-n-2-s-1" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li><strong>Time Complexity:</strong> <code>O(N^2)</code> — When no valid pair exists, early return never triggers and the nested loops must exhaustively inspect all <code>N(N - 1) / 2</code> pairs before returning <code>False</code>.</li><li><strong>Space Complexity:</strong> <code>O(1)</code> — Uses only scalar loop indices <code>i</code> and <code>j</code>.</li></ol>
@@ -6718,7 +6705,7 @@ console.log(maxSubarraySum([1, 2, 3, 4, 5], 3)); // 12
 <ol class="theory-ordered-list"><li><strong>Time Complexity:</strong> <code>O(N)</code> — Performs <code>N</code> unsuccessful <code>O(1)</code> average-time complement lookups and <code>N</code> insertions before concluding <code>False</code>.</li><li><strong>Space Complexity:</strong> <code>O(N)</code> — All <code>N</code> array elements are inserted and retained in the <code>seen</code> hash set by the end of the scan.</li></ol>
 <h4 id="16-multiple-approaches-4-using-two-pointers-t-n-s-1" class="theory-subheading">4. Using Two Pointers<a class="headerlink" href="#16-multiple-approaches-4-using-two-pointers-t-n-s-1" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li><strong>Time Complexity:</strong> <code>O(N)</code> — <code>left</code> and <code>right</code> start <code>N - 1</code> positions apart and step inward by one index on every failed comparison until <code>left == right</code> after exactly <code>N - 1</code> steps.</li><li><strong>Space Complexity:</strong> <code>O(1)</code> — Uses only the two scalar pointers <code>left</code> and <code>right</code>.</li></ol>
-<div class="viz" data-viz="my-t16-q07"></div>
+<div class="viz" data-viz="my-t16-q06"></div>
                             </div>
                         </div>
                     </div>
@@ -43807,7 +43794,7 @@ console.log(`Can sum to ${target7}?`, targetSumSpaceOptimized(arr6, target7)); /
     </main>
     <footer class="study-footer">TechToday Study Library &mdash; DSA My Course</footer>
     <button class="back-to-top" type="button" aria-label="Back to top">&uarr;</button>
-    <script src="dsa-my-viz.js?v=20261226" defer></script>
+    <script src="dsa-my-viz.js?v=20261228" defer></script>
     <script src="dsa-my-diagrams.js?v=20261226b" defer></script>
     <script src="dsa-study.js" defer></script>
     <script>
