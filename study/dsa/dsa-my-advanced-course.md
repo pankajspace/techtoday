@@ -78311,8 +78311,8 @@ const target7 = 30;
 
 ```python
 # Input 1 : Budget = 200
-# Output 1 : Maximum Happiness = 96 (Item 1 + Item 4: Cost=230 > 200. Item 2 + Item 3: Cost=230 > 200. Hmm, the example in the PDF seems to have a typo adding costs. Item 1 + Item 3: 110+50=160, Hap=39+13=52. Item 1 + Item 5: 110+100=210 > 200. Item 3 + Item 4: 50+120=170, Hap=13+44=57. Let's re-read the PDF example... It adds item 1 and 2 getting cost 290, which is wrong. It adds item 2 and 4 getting 300. Let's assume the happiness values were different. The core problem is clear, however. Example: Item 1 (110, 39) + Item 3 (50, 13) + Item 5 (100, 24) = Cost 260. The correct combination for Budget=200 would be Item 3 (50, 13) + Item 4 (120, 44) = Cost 170, Happiness 57. Or Item 1 (110, 39) + Item 3 (50, 13) = Cost 160, Happiness 52. Let's use a standard example. Budget = 7 Costs = [1, 3, 4, 5] Values = [1, 4, 5, 7] Output = 9 (Items with cost 3 and 4)
-# Explanation 1 : For input Budget = 200, the expected output is Maximum Happiness = 96 (Item 1 + Item 4: Cost=230 > 200. Item 2 + Item 3: Cost=230 > 200. Hmm, the example in the PDF seems to have a typo adding costs. Item 1 + Item 3: 110+50=160, Hap=39+13=52. Item 1 + Item 5: 110+100=210 > 200. Item 3 + Item 4: 50+120=170, Hap=13+44=57. Let's re-read the PDF example... It adds item 1 and 2 getting cost 290, which is wrong. It adds item 2 and 4 getting 300. Let's assume the happiness values were different. The core problem is clear, however. Example: Item 1 (110, 39) + Item 3 (50, 13) + Item 5 (100, 24) = Cost 260. The correct combination for Budget=200 would be Item 3 (50, 13) + Item 4 (120, 44) = Cost 170, Happiness 57. Or Item 1 (110, 39) + Item 3 (50, 13) = Cost 160, Happiness 52. Let's use a standard example. Budget = 7 Costs = [1, 3, 4, 5] Values = [1, 4, 5, 7] Output = 9 (Items with cost 3 and 4).
+# Output 1 : Maximum Happiness = 57
+# Explanation 1 : Items 3 and 4 cost 50 + 120 = 170 and give 13 + 44 = 57. Item 2 alone (cost 180) also gives 57.
 
 # Constraints
 # 1 <= N <= 10^5
@@ -78350,8 +78350,8 @@ budget3 = 200
 ```javascript
 
 // Input 1 : Budget = 200
-// Output 1 : Maximum Happiness = 96 (Item 1 + Item 4: Cost=230 > 200. Item 2 + Item 3: Cost=230 > 200. Hmm, the example in the PDF seems to have a typo adding costs. Item 1 + Item 3: 110+50=160, Hap=39+13=52. Item 1 + Item 5: 110+100=210 > 200. Item 3 + Item 4: 50+120=170, Hap=13+44=57. Let's re-read the PDF example... It adds item 1 and 2 getting cost 290, which is wrong. It adds item 2 and 4 getting 300. Let's assume the happiness values were different. The core problem is clear, however. Example: Item 1 (110, 39) + Item 3 (50, 13) + Item 5 (100, 24) = Cost 260. The correct combination for Budget=200 would be Item 3 (50, 13) + Item 4 (120, 44) = Cost 170, Happiness 57. Or Item 1 (110, 39) + Item 3 (50, 13) = Cost 160, Happiness 52. Let's use a standard example. Budget = 7 Costs = [1, 3, 4, 5] Values = [1, 4, 5, 7] Output = 9 (Items with cost 3 and 4)
-// Explanation 1 : For input Budget = 200, the expected output is Maximum Happiness = 96 (Item 1 + Item 4: Cost=230 > 200. Item 2 + Item 3: Cost=230 > 200. Hmm, the example in the PDF seems to have a typo adding costs. Item 1 + Item 3: 110+50=160, Hap=39+13=52. Item 1 + Item 5: 110+100=210 > 200. Item 3 + Item 4: 50+120=170, Hap=13+44=57. Let's re-read the PDF example... It adds item 1 and 2 getting cost 290, which is wrong. It adds item 2 and 4 getting 300. Let's assume the happiness values were different. The core problem is clear, however. Example: Item 1 (110, 39) + Item 3 (50, 13) + Item 5 (100, 24) = Cost 260. The correct combination for Budget=200 would be Item 3 (50, 13) + Item 4 (120, 44) = Cost 170, Happiness 57. Or Item 1 (110, 39) + Item 3 (50, 13) = Cost 160, Happiness 52. Let's use a standard example. Budget = 7 Costs = [1, 3, 4, 5] Values = [1, 4, 5, 7] Output = 9 (Items with cost 3 and 4).
+// Output 1 : Maximum Happiness = 57
+// Explanation 1 : Items 3 and 4 cost 50 + 120 = 170 and give 13 + 44 = 57. Item 2 alone (cost 180) also gives 57.
 
 // Constraints
 // 1 <= N <= 10^5
@@ -78527,11 +78527,9 @@ const capacity = 70;
 /* Ratios:
 Seafood: 100/5 = 20
 Chicken: 150/10 = 15
-Onion: 250/50 = 5  <-- PDF has a typo, 250/50 is not 12.5. Assuming onion weight is 20, ratio is 12.5. Let's use the PDF's numbers. Let's recalculate based on PDF's implied order.
-PDF Sorted Order (by ppk): Seafood(20), Chicken(15), Onion(12.5), Apples(12), Mango(11), Tomato(10), Potato(8)
-Let's assume Onion weight is 20kg to get ratio 12.5. Let's use the text's data.
+Onion: 250/50 = 5
 
-Correct ratios: Seafood(20), Chicken(15), Apples(12), Mango(11), Tomato(10), Potato(8), Onion(5)
+Sorted by ratio: Seafood(20), Chicken(15), Apples(12), Mango(11), Tomato(10), Potato(8), Onion(5)
 
 1. Take Seafood (5kg). Capacity left: 65. Value: 100.
 
@@ -78544,7 +78542,6 @@ Correct ratios: Seafood(20), Chicken(15), Apples(12), Mango(11), Tomato(10), Pot
 5. Take Tomato (20kg). Capacity left: 8. Value: 562+200=762.
 
 6. Take 8kg of Potato (ratio 8). Value: 762 + (8 * 8) = 762 + 64 = 826.
-The calculation in the PDF seems to arrive at the same result.
 */
 
 // Test Case 1 : console.log("Max Value (Fractional Knapsack):", fractionalKnapsack(weights, values, capacity)); // Expected: 826
@@ -78562,8 +78559,8 @@ The calculation in the PDF seems to arrive at the same result.
 
 ```python
 # Input 1 : Budget = 200
-# Output 1 : Maximum Happiness = 96 (Item 1 + Item 4: Cost=230 > 200. Item 2 + Item 3: Cost=230 > 200. Hmm, the example in the PDF seems to have a typo adding costs. Item 1 + Item 3: 110+50=160, Hap=39+13=52. Item 1 + Item 5: 110+100=210 > 200. Item 3 + Item 4: 50+120=170, Hap=13+44=57. Let's re-read the PDF example... It adds item 1 and 2 getting cost 290, which is wrong. It adds item 2 and 4 getting 300. Let's assume the happiness values were different. The core problem is clear, however. Example: Item 1 (110, 39) + Item 3 (50, 13) + Item 5 (100, 24) = Cost 260. The correct combination for Budget=200 would be Item 3 (50, 13) + Item 4 (120, 44) = Cost 170, Happiness 57. Or Item 1 (110, 39) + Item 3 (50, 13) = Cost 160, Happiness 52. Let's use a standard example. Budget = 7 Costs = [1, 3, 4, 5] Values = [1, 4, 5, 7] Output = 9 (Items with cost 3 and 4)
-# Explanation 1 : For input Budget = 200, the expected output is Maximum Happiness = 96 (Item 1 + Item 4: Cost=230 > 200. Item 2 + Item 3: Cost=230 > 200. Hmm, the example in the PDF seems to have a typo adding costs. Item 1 + Item 3: 110+50=160, Hap=39+13=52. Item 1 + Item 5: 110+100=210 > 200. Item 3 + Item 4: 50+120=170, Hap=13+44=57. Let's re-read the PDF example... It adds item 1 and 2 getting cost 290, which is wrong. It adds item 2 and 4 getting 300. Let's assume the happiness values were different. The core problem is clear, however. Example: Item 1 (110, 39) + Item 3 (50, 13) + Item 5 (100, 24) = Cost 260. The correct combination for Budget=200 would be Item 3 (50, 13) + Item 4 (120, 44) = Cost 170, Happiness 57. Or Item 1 (110, 39) + Item 3 (50, 13) = Cost 160, Happiness 52. Let's use a standard example. Budget = 7 Costs = [1, 3, 4, 5] Values = [1, 4, 5, 7] Output = 9 (Items with cost 3 and 4).
+# Output 1 : Maximum Happiness = 57
+# Explanation 1 : Items 3 and 4 cost 50 + 120 = 170 and give 13 + 44 = 57. Item 2 alone (cost 180) also gives 57.
 
 # Constraints
 # 1 <= N <= 10^5
@@ -78601,8 +78598,8 @@ budget3 = 200
 ```javascript
 
 // Input 1 : Budget = 200
-// Output 1 : Maximum Happiness = 96 (Item 1 + Item 4: Cost=230 > 200. Item 2 + Item 3: Cost=230 > 200. Hmm, the example in the PDF seems to have a typo adding costs. Item 1 + Item 3: 110+50=160, Hap=39+13=52. Item 1 + Item 5: 110+100=210 > 200. Item 3 + Item 4: 50+120=170, Hap=13+44=57. Let's re-read the PDF example... It adds item 1 and 2 getting cost 290, which is wrong. It adds item 2 and 4 getting 300. Let's assume the happiness values were different. The core problem is clear, however. Example: Item 1 (110, 39) + Item 3 (50, 13) + Item 5 (100, 24) = Cost 260. The correct combination for Budget=200 would be Item 3 (50, 13) + Item 4 (120, 44) = Cost 170, Happiness 57. Or Item 1 (110, 39) + Item 3 (50, 13) = Cost 160, Happiness 52. Let's use a standard example. Budget = 7 Costs = [1, 3, 4, 5] Values = [1, 4, 5, 7] Output = 9 (Items with cost 3 and 4)
-// Explanation 1 : For input Budget = 200, the expected output is Maximum Happiness = 96 (Item 1 + Item 4: Cost=230 > 200. Item 2 + Item 3: Cost=230 > 200. Hmm, the example in the PDF seems to have a typo adding costs. Item 1 + Item 3: 110+50=160, Hap=39+13=52. Item 1 + Item 5: 110+100=210 > 200. Item 3 + Item 4: 50+120=170, Hap=13+44=57. Let's re-read the PDF example... It adds item 1 and 2 getting cost 290, which is wrong. It adds item 2 and 4 getting 300. Let's assume the happiness values were different. The core problem is clear, however. Example: Item 1 (110, 39) + Item 3 (50, 13) + Item 5 (100, 24) = Cost 260. The correct combination for Budget=200 would be Item 3 (50, 13) + Item 4 (120, 44) = Cost 170, Happiness 57. Or Item 1 (110, 39) + Item 3 (50, 13) = Cost 160, Happiness 52. Let's use a standard example. Budget = 7 Costs = [1, 3, 4, 5] Values = [1, 4, 5, 7] Output = 9 (Items with cost 3 and 4).
+// Output 1 : Maximum Happiness = 57
+// Explanation 1 : Items 3 and 4 cost 50 + 120 = 170 and give 13 + 44 = 57. Item 2 alone (cost 180) also gives 57.
 
 // Constraints
 // 1 <= N <= 10^5
@@ -78778,11 +78775,9 @@ const capacity = 70;
 /* Ratios:
 Seafood: 100/5 = 20
 Chicken: 150/10 = 15
-Onion: 250/50 = 5  <-- PDF has a typo, 250/50 is not 12.5. Assuming onion weight is 20, ratio is 12.5. Let's use the PDF's numbers. Let's recalculate based on PDF's implied order.
-PDF Sorted Order (by ppk): Seafood(20), Chicken(15), Onion(12.5), Apples(12), Mango(11), Tomato(10), Potato(8)
-Let's assume Onion weight is 20kg to get ratio 12.5. Let's use the text's data.
+Onion: 250/50 = 5
 
-Correct ratios: Seafood(20), Chicken(15), Apples(12), Mango(11), Tomato(10), Potato(8), Onion(5)
+Sorted by ratio: Seafood(20), Chicken(15), Apples(12), Mango(11), Tomato(10), Potato(8), Onion(5)
 
 1. Take Seafood (5kg). Capacity left: 65. Value: 100.
 
@@ -78795,7 +78790,6 @@ Correct ratios: Seafood(20), Chicken(15), Apples(12), Mango(11), Tomato(10), Pot
 5. Take Tomato (20kg). Capacity left: 8. Value: 562+200=762.
 
 6. Take 8kg of Potato (ratio 8). Value: 762 + (8 * 8) = 762 + 64 = 826.
-The calculation in the PDF seems to arrive at the same result.
 */
 
 // Test Case 1 : console.log("Max Value (Fractional Knapsack):", fractionalKnapsack(weights, values, capacity)); // Expected: 826
@@ -78813,8 +78807,8 @@ The calculation in the PDF seems to arrive at the same result.
 
 ```python
 # Input 1 : Capacity = 8 kg
-# Output 1 : Maximum value = 6 (Two of item I1: weight=4+4=8, value=5+5=10. Ah, wait. Example in PDF says 4+4=8, profit = 5+3=8? Typo. Let's re-run. - I0+I0 = w:6, v:4 - I1+I1 = w:8, v:10 - I0+I1 = w:7, v:7 The max value is 10. Let's use the other example from the PDF.)
-# Explanation 1 : For input Capacity = 8 kg, the expected output is Maximum value = 6 (Two of item I1: weight=4+4=8, value=5+5=10. Ah, wait. Example in PDF says 4+4=8, profit = 5+3=8? Typo. Let's re-run. - I0+I0 = w:6, v:4 - I1+I1 = w:8, v:10 - I0+I1 = w:7, v:7 The max value is 10. Let's use the other example from the PDF.).
+# Output 1 : Maximum value = 10
+# Explanation 1 : Two of item I1 weigh 4 + 4 = 8 and give 5 + 5 = 10.
 #
 # Input 2 : Capacity (k) = 100
 # Output 2 : Maximum value = 100 (by taking the item with weight 1 and value 1, one hundred times).
@@ -78863,8 +78857,8 @@ capacity4 = 8
 ```javascript
 
 // Input 1 : Capacity = 8 kg
-// Output 1 : Maximum value = 6 (Two of item I1: weight=4+4=8, value=5+5=10. Ah, wait. Example in PDF says 4+4=8, profit = 5+3=8? Typo. Let's re-run. - I0+I0 = w:6, v:4 - I1+I1 = w:8, v:10 - I0+I1 = w:7, v:7 The max value is 10. Let's use the other example from the PDF.)
-// Explanation 1 : For input Capacity = 8 kg, the expected output is Maximum value = 6 (Two of item I1: weight=4+4=8, value=5+5=10. Ah, wait. Example in PDF says 4+4=8, profit = 5+3=8? Typo. Let's re-run. - I0+I0 = w:6, v:4 - I1+I1 = w:8, v:10 - I0+I1 = w:7, v:7 The max value is 10. Let's use the other example from the PDF.).
+// Output 1 : Maximum value = 10
+// Explanation 1 : Two of item I1 weigh 4 + 4 = 8 and give 5 + 5 = 10.
 //
 // Input 2 : Capacity (k) = 100
 // Output 2 : Maximum value = 100 (by taking the item with weight 1 and value 1, one hundred times).
