@@ -7,7 +7,7 @@
     <meta name="theme-color" content="#0b0d10" />
     <title>Data Structures Course | TechToday</title>
     <meta name="description"
-        content="How every core data structure works inside and how to build it: arrays, strings, linked lists, stacks, queues, hash maps, trees, AVL trees, heaps, tries, graphs, union-find, Fenwick and segment trees, and structures built from other structures. 120 implementation questions in JavaScript and Python." />
+        content="How every core data structure works inside and how to build it: arrays, strings, linked lists, stacks, queues, hash maps, trees, AVL trees, heaps, tries, graphs, union-find, Fenwick and segment trees, and structures built from other structures. 119 implementation questions in JavaScript and Python." />
     <link rel="icon" href="../../logo.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="dsa-study.css?v=20261230" />
     <link rel="stylesheet" href="../../site-header.css" />
@@ -60,13 +60,13 @@
         <script>if (window.matchMedia("(min-width: 961px)").matches) document.querySelector(".topic-menu .topic-menu-panel").open = true;</script>
         <article class="study">
             <h1 id="data-structures-course">Data Structures<a class="headerlink" href="#data-structures-course" title="Permanent link">#</a></h1>
-            <p class="lede">This course shows how data structures work inside and how to build them: how each one stores its values, what each operation costs, and how to implement, change and check it. It has 19 topics and 120 questions, all about the structures themselves. Problems that only <em>use</em> a structure are in the other courses, such as the <a href="dsa-my-advanced-course.html">DSA My All Course</a> and the <a href="dsa-108-course.html">DSA 108 Course</a>.</p>
+            <p class="lede">This course shows how data structures work inside and how to build them: how each one stores its values, what each operation costs, and how to implement, change and check it. It has 19 topics and 119 questions, all about the structures themselves. Problems that only <em>use</em> a structure are in the other courses, such as the <a href="dsa-my-advanced-course.html">DSA My All Course</a> and the <a href="dsa-108-course.html">DSA 108 Course</a>.</p>
 
             <div class="course-toolbar">
                 <div class="course-toolbar-info">
                     <span>19 Topics</span>
                     <span class="dot">&bull;</span>
-                    <span>120 Implementation Questions in JavaScript and Python</span>
+                    <span>119 Implementation Questions in JavaScript and Python</span>
                 </div>
             </div>
             <div class="course-toolbar-actions">
@@ -7232,7 +7232,7 @@ print(stack.size())  # 1
 <div class="part-section is-collapsed" id="6-stacks-questions">
 <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-6-stacks-questions">
 <div class="part-header-left"><span class="part-indicator ind-questions"></span><h3 class="part-heading">Operations and Transformations<a class="headerlink" href="#6-stacks-questions" title="Permanent link">#</a></h3></div>
-<div class="part-header-right"><span class="part-counter">2</span><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+<div class="part-header-right"><span class="part-counter">1</span><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
 </div>
 <div class="part-body" id="body-6-stacks-questions">
 <div class="worked" id="6-stacks-q4">
@@ -7341,73 +7341,6 @@ def sortStack(input):
 </code></pre></div>
 </div>
 <div class="viz" data-viz="adv-t32-q10"></div>
-</div>
-<div class="worked" id="6-stacks-q5">
-<b>Q5</b>
-<p class="worked-q">Stack Using a Queue</p>
-<p>Implement a stack with one queue. Only the queue operations may be used: add at the back, remove from the front, and read the size.</p>
-<p><strong>How it works</strong></p>
-<ol class="theory-ordered-list">
-<li>A queue gives back the oldest value, a stack must give back the newest. So the newest value has to stand at the <strong>front</strong>.</li>
-<li>After each <code>push</code>, take the older values from the front one by one and add them at the back. The new value moves to the front.</li>
-<li>The invariant: the queue always holds the stack from top to bottom. So <code>pop</code> and <code>peek</code> simply use the front.</li>
-<li>This is an exercise in turning one order into the other. It has <strong>no advantage</strong> in practice: a stack on an array or a linked list pushes in <code>O(1)</code>.</li>
-</ol>
-<h4 id="6-stacks-q5-rotate-the-queue-after-each-push" class="theory-subheading">1. Rotate the Queue After Each Push <span class="sol-complexity">T(N) push, T(1) pop, S(N)</span><a class="headerlink" href="#6-stacks-q5-rotate-the-queue-after-each-push" title="Permanent link">#</a></h4>
-<div class="code-tabs">
-<div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
-class StackWithQueue {
-    constructor() {
-        this.queue = []; // only push (add at the back) and shift (remove from the front)
-    }
-    push(value) {
-        this.queue.push(value);
-        // move all older values behind the new one
-        for (let i = 1; i &lt; this.queue.length; i++) this.queue.push(this.queue.shift());
-    }
-    pop() {
-        return this.queue.length ? this.queue.shift() : null;
-    }
-    peek() {
-        return this.queue.length ? this.queue[0] : null;
-    }
-}
-
-const stack = new StackWithQueue();
-[1, 2, 3].forEach((value) =&gt; stack.push(value));
-console.log(stack.peek());  // 3
-console.log(stack.pop(), stack.pop());  // 3 2
-stack.push(4);
-console.log(stack.pop(), stack.pop(), stack.pop());  // 4 1 null
-</code></pre></div>
-<div class="tab-pane" data-lang="python"><pre><code data-lang="python">
-from collections import deque
-
-class StackWithQueue:
-    def __init__(self):
-        self.queue = deque()  # only append (back) and popleft (front)
-
-    def push(self, value):
-        self.queue.append(value)
-        # move all older values behind the new one
-        for _ in range(len(self.queue) - 1):
-            self.queue.append(self.queue.popleft())
-
-    def pop(self):
-        return self.queue.popleft() if self.queue else None
-
-    def peek(self):
-        return self.queue[0] if self.queue else None
-
-stack = StackWithQueue()
-for value in [1, 2, 3]:
-    stack.push(value)
-print(stack.peek())  # 3
-print(stack.pop(), stack.pop())  # 3 2
-stack.push(4)
-print(stack.pop(), stack.pop(), stack.pop())  # 4 1 None
-</code></pre></div>
-</div>
 </div>
 </div>
 </div>
@@ -20342,7 +20275,7 @@ print(total.query(1, 3))  # 11
 <h4 id="17-structures-built-from-other-structures-when-is-it-not-worth-it" class="theory-subheading">When is it not worth it?<a class="headerlink" href="#17-structures-built-from-other-structures-when-is-it-not-worth-it" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list">
 <li><strong>Ask for the gain first.</strong> If you cannot name an operation that becomes possible or faster, use the simple structure.</li>
-<li><strong>Example: a stack built from a queue</strong> (<a href="#6-stacks-q5">Q5 of Stacks</a>). Each push costs <code>O(N)</code>, and nothing is gained over a normal stack. It is a good exercise, but not a good design.</li>
+<li><strong>Compare the gain with the price.</strong> A second structure costs memory, and every change has to be made twice. For small data, a simple scan is often fast enough.</li>
 </ol>
 <div class="callout callout-warn"><p>Two structures that hold the same data must change <strong>together</strong>, in one method. If one of them misses a change, they contradict each other. This is the most common bug in these designs.</p></div>
 </div>
@@ -22135,7 +22068,6 @@ print(medians([-5, 3, -2]))  # [-5, -1.0, -2]
 <li><a href="#6-stacks-q2">Stack on a Dynamic Array</a> <code>T(1), S(N)</code></li>
 <li><a href="#6-stacks-q3">Stack on a Linked List</a> <code>T(1), S(N)</code></li>
 <li><a href="#6-stacks-q4">Sort a Stack With Another Stack</a> <code>T(N^2), S(N)</code></li>
-<li><a href="#6-stacks-q5">Stack Using a Queue</a> <code>T(N) push, T(1) pop, S(N)</code></li>
 </ol></li>
 <li><strong><a href="#7-queues-and-deques">Queues and Deques</a></strong><ol class="theory-ordered-list">
 <li><a href="#7-queues-and-deques-q1">Queue Implementation</a> <code>T(1), S(N)</code></li>

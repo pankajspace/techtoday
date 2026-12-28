@@ -1,7 +1,7 @@
 <!--
 Source: data-structures-course.html
 Title: Data Structures Course | TechToday
-Description: How every core data structure works inside and how to build it: arrays, strings, linked lists, stacks, queues, hash maps, trees, AVL trees, heaps, tries, graphs, union-find, Fenwick and segment trees, and structures built from other structures. 120 implementation questions in JavaScript and Python.
+Description: How every core data structure works inside and how to build it: arrays, strings, linked lists, stacks, queues, hash maps, trees, AVL trees, heaps, tries, graphs, union-find, Fenwick and segment trees, and structures built from other structures. 119 implementation questions in JavaScript and Python.
 Theme-color: #0b0d10
 Stylesheets: dsa-study.css, ../../site-header.css
 Scripts: dsa-a2z-walk.js, dsa-my-viz.js, dsa-my-advanced-viz.js, dsa-my-diagrams.js, dsa-108-diagrams.js, dsa-study.js
@@ -17,7 +17,7 @@ Navigation: [TechToday](../../index.html) · [← DSA Courses](dsa-courses.html)
 
 # Data Structures
 
-This course shows how data structures work inside and how to build them: how each one stores its values, what each operation costs, and how to implement, change and check it. It has 19 topics and 120 questions, all about the structures themselves. Problems that only *use* a structure are in the other courses, such as the [DSA My All Course](dsa-my-advanced-course.md) and the [DSA 108 Course](dsa-108-course.md).
+This course shows how data structures work inside and how to build them: how each one stores its values, what each operation costs, and how to implement, change and check it. It has 19 topics and 119 questions, all about the structures themselves. Problems that only *use* a structure are in the other courses, such as the [DSA My All Course](dsa-my-advanced-course.md) and the [DSA 108 Course](dsa-108-course.md).
 
 <a id="table-of-contents"></a>
 
@@ -7650,77 +7650,6 @@ def sortStack(input):
 ```
 
 > **Interactive animation:** `adv-t32-q10`
-
-<a id="6-stacks-q5"></a>
-
-#### Q5. Stack Using a Queue
-
-Implement a stack with one queue. Only the queue operations may be used: add at the back, remove from the front, and read the size.
-
-**How it works**
-
-1. A queue gives back the oldest value, a stack must give back the newest. So the newest value has to stand at the **front**.
-2. After each `push`, take the older values from the front one by one and add them at the back. The new value moves to the front.
-3. The invariant: the queue always holds the stack from top to bottom. So `pop` and `peek` simply use the front.
-4. This is an exercise in turning one order into the other. It has **no advantage** in practice: a stack on an array or a linked list pushes in `O(1)`.
-
-<a id="6-stacks-q5-rotate-the-queue-after-each-push"></a>
-
-##### 1. Rotate the Queue After Each Push **T(N) push, T(1) pop, S(N)**
-
-```javascript
-class StackWithQueue {
-    constructor() {
-        this.queue = []; // only push (add at the back) and shift (remove from the front)
-    }
-    push(value) {
-        this.queue.push(value);
-        // move all older values behind the new one
-        for (let i = 1; i < this.queue.length; i++) this.queue.push(this.queue.shift());
-    }
-    pop() {
-        return this.queue.length ? this.queue.shift() : null;
-    }
-    peek() {
-        return this.queue.length ? this.queue[0] : null;
-    }
-}
-
-const stack = new StackWithQueue();
-[1, 2, 3].forEach((value) => stack.push(value));
-console.log(stack.peek());  // 3
-console.log(stack.pop(), stack.pop());  // 3 2
-stack.push(4);
-console.log(stack.pop(), stack.pop(), stack.pop());  // 4 1 null
-```
-
-```python
-from collections import deque
-
-class StackWithQueue:
-    def __init__(self):
-        self.queue = deque()  # only append (back) and popleft (front)
-
-    def push(self, value):
-        self.queue.append(value)
-        # move all older values behind the new one
-        for _ in range(len(self.queue) - 1):
-            self.queue.append(self.queue.popleft())
-
-    def pop(self):
-        return self.queue.popleft() if self.queue else None
-
-    def peek(self):
-        return self.queue[0] if self.queue else None
-
-stack = StackWithQueue()
-for value in [1, 2, 3]:
-    stack.push(value)
-print(stack.peek())  # 3
-print(stack.pop(), stack.pop())  # 3 2
-stack.push(4)
-print(stack.pop(), stack.pop(), stack.pop())  # 4 1 None
-```
 
 ---
 
@@ -21225,7 +21154,7 @@ Every structure is fast at some operations and slow at others. If you need two o
 #### When is it not worth it?
 
 1. **Ask for the gain first.** If you cannot name an operation that becomes possible or faster, use the simple structure.
-2. **Example: a stack built from a queue** ([Q5 of Stacks](#6-stacks-q5)). Each push costs `O(N)`, and nothing is gained over a normal stack. It is a good exercise, but not a good design.
+2. **Compare the gain with the price.** A second structure costs memory, and every change has to be made twice. For small data, a simple scan is often fast enough.
 
 > **Warning**
 >
@@ -23121,7 +23050,6 @@ The cost is that of the last approach shown in each question. Open the link to s
   2. [Stack on a Dynamic Array](#6-stacks-q2) `T(1), S(N)`
   3. [Stack on a Linked List](#6-stacks-q3) `T(1), S(N)`
   4. [Sort a Stack With Another Stack](#6-stacks-q4) `T(N^2), S(N)`
-  5. [Stack Using a Queue](#6-stacks-q5) `T(N) push, T(1) pop, S(N)`
 - **[Queues and Deques](#7-queues-and-deques)**
   1. [Queue Implementation](#7-queues-and-deques-q1) `T(1), S(N)`
   2. [Circular Queue (Ring Buffer)](#7-queues-and-deques-q2) `T(1) per operation, S(K)`
