@@ -1282,6 +1282,14 @@ document.querySelectorAll(".code-tabs").forEach((wrap) => {
 
         if (titleEl) {
             titleEl.classList.add("solution-title-toggle");
+            // The title is a flex row: keep its words and inline code together as one item
+            const titleText = document.createElement("span");
+            titleText.className = "sol-title-text";
+            [...titleEl.childNodes].forEach((node) => {
+                if (node.nodeType === 1 && node.matches(".sol-complexity, .headerlink")) return;
+                titleText.append(node);
+            });
+            titleEl.prepend(titleText);
             titleEl.append(btn);
             wrap.classList.add("has-solution-title");
 

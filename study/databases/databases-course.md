@@ -4,7 +4,7 @@ Title: Database Systems Course | TechToday
 Description: One complete Database Systems course — Basic covers engine architecture, the relational model, keys & constraints, core SQL execution order, joins, window functions, normalization, B-Tree indexes, EXPLAIN plans, ACID transactions, row locks, keyset pagination, connection pooling, migrations, and polyglot store selection; Advanced covers slotted pages, buffer pools, B+Tree & LSM-Tree internals, GIN/GiST/BRIN/columnar/vector indexes, cost-based query optimization, physical join algorithms, WAL & ARIES crash recovery, 2PL & MVCC internals, SSI, replication, quorums, CRDTs, sharding, 2PC/Sagas, Raft consensus, Distributed SQL, lakehouses, RLS security, zero-downtime DDL, and production incident debugging.
 Theme-color: #0b0d10
 Stylesheets: databases-study.css, ../../site-header.css
-Scripts: databases-viz.js, databases-study.js
+Scripts: databases-diagrams.js, databases-viz.js, databases-study.js
 Back-href: databases-courses.html
 Back-label: Database Systems Courses
 Footer: Database Systems Course
@@ -117,6 +117,8 @@ Beginners often picture a database as a fancy spreadsheet file sitting on disk. 
 4. **Stage 3 — Query Executor:** The executor runs the chosen tree of physical operators (`IndexScan`, `Filter`, `HashJoin`, `Sort`), pulling pages solely from the in-memory Buffer Pool.
 5. **Stage 4 — Buffer Pool & Storage Manager:** If a requested `8 KB` page is already in RAM (**buffer hit**), access takes ~`100 ns`. On a **buffer miss**, the manager evicts a cold unpinned frame and fetches the page from SSD (~`80 µs` — nearly **1,000× slower**).
 6. **Stage 5 — Transaction Manager & Write-Ahead Log (WAL):** When a row changes, the engine modifies the page in RAM (marking it **dirty**) and appends a compact redo record to the sequential WAL on disk. At `COMMIT`, only the sequential WAL tail must be `fsync`-ed; dirty data pages flush asynchronously later in the background.
+
+> **Diagram:** `engine-write-path` — A COMMIT waits for the log, not for the data page. `UPDATE balance` → change page 19 in RAM (dirty) → append the change to the WAL → `fsync` → COMMIT OK. The data file is written later by the checkpointer.
 
 #### Read Path vs Write Path Latency
 
@@ -403,7 +405,48 @@ SELECT id, email FROM customers WHERE coupon_code IS NOT 'VIP';
 
 > **Warning**
 >
-> In SQLite, `PRAGMA foreign_keys` defaults to `OFF` on every new connection for legacy backwards compatibility, and in PostgreSQL/MySQL, foreign-key columns do **not** automatically get an index on the child table in Postgres! Unindexed child foreign keys turn a single parent `DELETE` into a full sequential scan of the child table while holding locks.
+> In SQLite, `PRAGMA foreign_keys` defaults to `OFF` on every new connection for legacy backwards compatibility, so every new connection must turn it on. In PostgreSQL, foreign keys are always checked, but the child column does **not** get an index automatically (MySQL InnoDB does create one). An unindexed child foreign key turns a single parent `DELETE` into a full sequential scan of the child table while holding locks.
+
+#### `NULL` Inside `CHECK` and `UNIQUE`
+
+`WHERE` keeps a row only when the condition is `TRUE`. Constraints work the other way round, and this surprises many people:
+
+1. **`CHECK` rejects a row only when the condition is `FALSE`.** `UNKNOWN` passes. So `CHECK (price > 0)` accepts `NULL`. If a price is required, write `NOT NULL` as well.
+2. **`UNIQUE` treats every `NULL` as different.** The table can hold `(1, NULL)` twice, even with `UNIQUE (user_id, coupon)`.
+3. **PostgreSQL 15+ can change rule 2** with `UNIQUE NULLS NOT DISTINCT (user_id, coupon)`. Then two `NULL`s count as equal.
+
+```sql
+-- PostgreSQL
+CREATE TABLE p (price int CHECK (price > 0));
+INSERT INTO p VALUES (NULL);                    -- accepted: NULL > 0 is UNKNOWN, not FALSE
+SELECT count(*) FROM p;
+-- 1
+
+CREATE TABLE uses (user_id int, coupon text, UNIQUE NULLS NOT DISTINCT (user_id, coupon));
+INSERT INTO uses VALUES (1, NULL);
+INSERT INTO uses VALUES (1, NULL);
+-- ERROR:  duplicate key value violates unique constraint "uses_user_id_coupon_key"
+```
+
+#### Column Types That Do Not Cause Trouble Later
+
+1. **Time: use `timestamptz`, not `timestamp`.** `timestamptz` stores one exact moment and shows it in the reader's time zone. Plain `timestamp` stores only the digits, so nobody knows which time zone they meant.
+2. **Text: use `text` in PostgreSQL.** `varchar(255)` is not faster. If a limit is a real rule, write `CHECK (length(name) <= 80)`, which is easier to change.
+3. **IDs: use `bigint GENERATED ALWAYS AS IDENTITY` or `uuidv7()`.** A 4-byte `int` runs out at `2,147,483,647` rows. Changing the type later rewrites the whole table.
+4. **Fixed lists of values: use `text` + `CHECK`, or a small lookup table.** A PostgreSQL `ENUM` can get new values, but removing one means building a new type.
+5. **UUIDs: use the native `uuid` type (16 bytes),** never a 36-character string.
+
+```sql
+-- PostgreSQL: the same text, inserted by a session in New York
+SET timezone = 'America/New_York';
+CREATE TABLE meeting (plain timestamp, tz timestamptz);
+INSERT INTO meeting VALUES ('2026-07-01 09:00', '2026-07-01 09:00');
+
+SET timezone = 'Asia/Kolkata';
+SELECT * FROM meeting;
+-- 2026-07-01 09:00:00|2026-07-01 18:30:00+05:30
+-- `plain` still says 09:00, which is wrong for a reader in India. `tz` is the correct moment.
+```
 
 ### Questions
 
@@ -550,7 +593,7 @@ print(con.execute("SELECT email FROM customers WHERE coupon_code != 'VIP'").fetc
 
 #### 2. Optimal: NULL-Aware Distinctness (`IS NOT` / `IS DISTINCT FROM`) **Preserves NULLs Cleanly**
 
-Use `coupon_code IS NOT 'VIP'` (SQLite) / `coupon_code IS DISTINCT FROM 'VIP'` (PostgreSQL/SQL:1999) or an explicit `(coupon_code IS NULL OR coupon_code != 'VIP')` predicate.
+Use `coupon_code IS DISTINCT FROM 'VIP'` (standard SQL, PostgreSQL, and SQLite 3.39+), the older SQLite spelling `coupon_code IS NOT 'VIP'`, MySQL's `NOT (coupon_code <=> 'VIP')`, or an explicit `(coupon_code IS NULL OR coupon_code != 'VIP')` predicate.
 
 ```sql
 -- NULL-safe distinctness treats NULL as distinct from 'VIP' -> returns TRUE
@@ -600,7 +643,7 @@ SQL reads like English prose starting with `SELECT`, which tricks developers int
 6. **Step 6 — `DISTINCT`:** Eliminate duplicate projected rows.
 7. **Step 7 — `ORDER BY`:** Sort the projected rows (`SELECT` aliases *are* visible here because Step 5 already ran!). Without `ORDER BY`, row order in a relation is undefined and can change after `VACUUM` or parallel scans.
 8. **Step 8 — `LIMIT` / `OFFSET` (`FETCH FIRST`):** Slice the final sorted stream.
-9. **Modern Single-Trip DML (`ON CONFLICT` & `RETURNING`):** Standard `INSERT ... ON CONFLICT (key) DO UPDATE SET ... RETURNING ...` performs an atomic **Upsert** and streams back the mutated row in **one** network round-trip without application race conditions.
+9. **Modern Single-Trip DML (`ON CONFLICT` & `RETURNING`):** `INSERT ... ON CONFLICT (key) DO UPDATE SET ... RETURNING ...` performs an atomic **Upsert** and sends back the changed row in **one** network round-trip, with no race in the application. This syntax comes from PostgreSQL and SQLite; it is not standard SQL. MySQL writes it as `INSERT ... ON DUPLICATE KEY UPDATE` and has no `RETURNING`. The standard statement is `MERGE` (covered below).
 
 ```text
 Example 1: Logical Evaluation Pipeline of a Revenue Query
@@ -651,6 +694,39 @@ RETURNING sku, qty;
 > **Warning**
 >
 > Never paginate or test against `LIMIT` without a **unique, deterministic `ORDER BY`** (for example, `ORDER BY created_at DESC, id DESC`). If 50 rows share the same `created_at` second, tie-breaking without `, id DESC` causes rows to duplicate or vanish across pages.
+
+#### `MERGE` and the Newer `RETURNING` Forms (PostgreSQL)
+
+1. **`MERGE`** compares a source with a target table and runs a different action for each case: `UPDATE`, `DELETE`, or `INSERT`. It is standard SQL, and it is a good fit for syncing a batch file into a table.
+2. **`MERGE` is not a safe upsert under concurrency.** Two sessions can both see "not matched" and both insert; one then fails with a unique violation. For single-row upserts under load, stay with `ON CONFLICT`.
+3. **`RETURNING old.*, new.*` (PostgreSQL 18+)** gives the values before and after the change in one statement. This is useful for audit logs, and `old.sku IS NULL` tells you that the row was inserted, not updated.
+4. **`ON CONFLICT DO SELECT` (PostgreSQL 19+)** returns the row that is already there without changing it (see question 3).
+
+```sql
+-- PostgreSQL 18+
+CREATE TABLE inventory (sku text PRIMARY KEY, qty int NOT NULL CHECK (qty >= 0));
+INSERT INTO inventory VALUES ('SSD-1TB', 10);
+
+UPDATE inventory SET qty = qty - 3 WHERE sku = 'SSD-1TB'
+RETURNING old.qty AS before, new.qty AS after;
+-- 10|7
+
+INSERT INTO inventory VALUES ('SSD-1TB', 5), ('RAM-32G', 8)
+ON CONFLICT (sku) DO UPDATE SET qty = inventory.qty + excluded.qty
+RETURNING sku, old.qty, new.qty, old.sku IS NULL AS inserted;
+-- SSD-1TB|7|12|f
+-- RAM-32G||8|t
+
+-- Sync a delivery list: sell out 12 SSDs, add a new GPU
+MERGE INTO inventory t
+USING (VALUES ('SSD-1TB', -12), ('GPU-24G', 2)) AS s(sku, delta) ON t.sku = s.sku
+WHEN MATCHED AND t.qty + s.delta = 0 THEN DELETE
+WHEN MATCHED THEN UPDATE SET qty = t.qty + s.delta
+WHEN NOT MATCHED THEN INSERT VALUES (s.sku, s.delta)
+RETURNING merge_action(), t.sku;
+-- DELETE|SSD-1TB
+-- INSERT|GPU-24G
+```
 
 ### Questions
 
@@ -824,6 +900,58 @@ SELECT name, margin_pct FROM Margins WHERE margin_pct >= 40.0 ORDER BY margin_pc
 print(rows)  # [('Monitor', 50.0), ('Keyboard', 48.0)]
 ```
 
+3. Get-or-Create a Tag: Why Does `ON CONFLICT DO NOTHING RETURNING` Return No Row?
+
+```text
+Scenario: Your API creates tags on demand and needs the tag id. The code runs
+  INSERT INTO tags (name) VALUES (?) ON CONFLICT (name) DO NOTHING RETURNING id
+The first request works. Every later request for the same tag crashes with
+  "Cannot read properties of undefined (reading 'id')".
+Explain why, and return the id in every case.
+```
+
+#### 1. Baseline: `DO NOTHING RETURNING id` **Second Caller Gets 0 Rows**
+
+`RETURNING` lists only the rows that this statement inserted or updated. `DO NOTHING` touched no row, so there is nothing to return. The tag exists, but the caller does not get its id.
+
+```javascript
+const { DatabaseSync } = require("node:sqlite");
+const db = new DatabaseSync(":memory:");
+db.exec("CREATE TABLE tags (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE)");
+
+const insert = db.prepare(
+    "INSERT INTO tags (name) VALUES (?) ON CONFLICT (name) DO NOTHING RETURNING id"
+);
+console.log(insert.get("sql")?.id); // 1
+console.log(insert.get("sql")?.id); // undefined  <-- the row exists, but this statement did not touch it
+```
+
+#### 2. Optimal: Fall Back to `SELECT` (or `DO SELECT` in PostgreSQL 19) **Always Returns the Id**
+
+Try the insert first, and read the row only when the insert returned nothing. Do not do it the other way round: `SELECT` first and `INSERT` second is the race from question 1. A no-op `DO UPDATE SET name = excluded.name` also returns the id, but it writes a new row version and takes a lock on every read.
+
+```javascript
+const { DatabaseSync } = require("node:sqlite");
+const db = new DatabaseSync(":memory:");
+db.exec("CREATE TABLE tags (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE)");
+
+const insert = db.prepare("INSERT INTO tags (name) VALUES (?) ON CONFLICT (name) DO NOTHING RETURNING id");
+const select = db.prepare("SELECT id FROM tags WHERE name = ?");
+
+function getOrCreateTag(name) {
+    // Insert first. Only the caller that lost pays for a second query.
+    return (insert.get(name) ?? select.get(name)).id;
+}
+
+console.log(getOrCreateTag("sql"), getOrCreateTag("sql"), getOrCreateTag("raft")); // 1 1 2
+```
+
+```sql
+-- PostgreSQL 19+: one statement, no extra row version
+INSERT INTO inventory VALUES ('SSD-1TB', 0) ON CONFLICT (sku) DO SELECT RETURNING sku, qty;
+-- SSD-1TB|12
+```
+
 ---
 
 <a id="4-joins-subqueries-and-set-operations"></a>
@@ -844,6 +972,8 @@ Normalized schemas store each fact in one table; **joins** reassemble related fa
 3. **`ON` vs `WHERE` Placement Rule on Outer Joins:** Putting a right-table filter like `WHERE p.created_date >= '2026-04-01'` *after* a `LEFT JOIN` destroys the outer join! Unmatched left rows have `p.created_date = NULL`, so `WHERE` evaluates `UNKNOWN` and discards them — silently turning your `LEFT JOIN` into an `INNER JOIN`. Right-side filters that should preserve unmatched left rows belong inside `ON`.
 4. **Semi-Join (`EXISTS`) & Anti-Join (`NOT EXISTS`):** Unlike `INNER JOIN`, `EXISTS` never duplicates left rows even if 1,000 right rows match, and stops probing the inner index on the **first** match. Unlike `NOT IN`, `NOT EXISTS` uses boolean existence (`TRUE` / `FALSE`) and is completely immune to `NULL` values in the subquery.
 5. **Set Operations (`UNION ALL` vs `UNION`, `INTERSECT`, `EXCEPT`):** `UNION` sorts or hashes the entire combined result to remove duplicates (`O(N log N)` or `O(N)` memory). Reach for **`UNION ALL`** by default (`O(N)` streaming concatenation with zero sort overhead) unless you specifically require cross-branch deduplication.
+
+> **Diagram:** `join-fan-out` — Joining two child tables multiplies the rows. Ada has 2 orders (`100`, `50`) and 3 tickets → the join has 2 × 3 = 6 rows → `SUM(orders)` says 450. Aggregate each child first → 150.
 
 ```text
 Example 1: Why `WHERE id NOT IN (1, NULL)` Always Returns ZERO Rows
@@ -894,6 +1024,33 @@ ORDER BY u.id;
 > **Warning**
 >
 > In a `LEFT JOIN` summary query, always write **`COUNT(right_table.pk)`**, never `COUNT(*)`. Because an unmatched left row still emits one NULL-padded tuple, `COUNT(*)` reports `1` order for a customer who actually placed **`0`** orders!
+
+#### `LATERAL`: A Subquery That Can See the Row Beside It
+
+1. A normal subquery in `FROM` cannot use columns of the tables next to it. With **`LATERAL`** it can. Read it as a `for` loop: "for each left row, run this subquery".
+2. It is the fastest way to get **the newest N rows per group** when there are few groups and an index on `(group, sort column)`. The engine reads only N index entries for each group.
+3. A window function (`ROW_NUMBER()`) must read and number **all** rows of all groups first. With 300,000 tickets and 3 regions, that is 300,000 rows against 6.
+4. PostgreSQL, MySQL 8, and Oracle support `LATERAL`. SQL Server calls it `CROSS APPLY`. SQLite does not have it.
+
+```sql
+-- PostgreSQL, table `tickets` with 300,000 rows and an index on (region, created_at)
+EXPLAIN (ANALYZE, COSTS OFF, TIMING OFF, SUMMARY OFF, BUFFERS OFF)
+SELECT r.region, t.id, t.created_at
+FROM (VALUES ('ap'), ('eu'), ('us')) AS r(region)
+CROSS JOIN LATERAL (
+    SELECT id, created_at FROM tickets
+    WHERE region = r.region
+    ORDER BY created_at DESC LIMIT 2
+) t;
+-- Nested Loop (actual rows=6.00 loops=1)
+--   ->  Values Scan on "*VALUES*" (actual rows=3.00 loops=1)
+--   ->  Limit (actual rows=2.00 loops=3)
+--         ->  Index Scan Backward using idx_region_created on tickets (actual rows=2.00 loops=3)
+```
+
+> **Warning**
+>
+> PostgreSQL 19 can finally run `NOT IN (subquery)` as a fast anti-join, but only when it can prove that no `NULL` is possible, for example because both columns are `NOT NULL`. The wrong result with `NULL` values stays the same, because the SQL standard requires it. Keep writing `NOT EXISTS`.
 
 ### Questions
 
@@ -1085,8 +1242,8 @@ INSERT INTO archived_events VALUES (101, 'signup');
 INSERT INTO active_events VALUES (102, 'login'), (103, 'checkout');
 """)
 plan = con.execute("EXPLAIN QUERY PLAN SELECT id, kind FROM archived_events UNION SELECT id, kind FROM active_events").fetchall()
-print([row[3] for row in plan])
-# ['COMPOUND QUERY', 'LEFT-MOST SUBQUERY', 'SCAN archived_events', 'UNION USING TEMP B-TREE', 'SCAN active_events']
+# Exact plan text differs between SQLite versions, but the extra temp B-Tree is always there
+print(any("TEMP B-TREE" in row[3] for row in plan))  # True
 ```
 
 #### 2. Optimal: `UNION ALL` **O(N) Zero-Temp-Tree Streaming**
@@ -1113,8 +1270,69 @@ INSERT INTO archived_events VALUES (101, 'signup');
 INSERT INTO active_events VALUES (102, 'login'), (103, 'checkout');
 """)
 plan = con.execute("EXPLAIN QUERY PLAN SELECT id, kind FROM archived_events UNION ALL SELECT id, kind FROM active_events").fetchall()
-print([row[3] for row in plan])
-# ['COMPOUND QUERY', 'LEFT-MOST SUBQUERY', 'SCAN archived_events', 'UNION ALL', 'SCAN active_events']
+print(any("TEMP B-TREE" in row[3] for row in plan))  # False  <-- both scans simply stream
+```
+
+4. Why Did Revenue Triple After Someone Added a Second `JOIN`?
+
+```text
+Scenario: A customer report joined `users` to `orders` and was correct for a year. Then a developer added
+  LEFT JOIN tickets t ON t.user_id = u.id
+to show the number of support tickets. Now Ada's revenue is 450 instead of 150.
+Ada has 2 orders (100 and 50) and 3 tickets. Find the cause and fix it.
+```
+
+#### 1. Baseline: Join Both Child Tables, Then `SUM` **`450` Instead of `150`**
+
+`orders` and `tickets` are not related to each other, so the join builds every combination: `2 × 3 = 6` rows. Each order appears 3 times in the sum. `COUNT(DISTINCT t.id)` can repair the count, but `SUM(DISTINCT cents)` is wrong too: it would merge two different orders with the same amount.
+
+```javascript
+const { DatabaseSync } = require("node:sqlite");
+const db = new DatabaseSync(":memory:");
+db.exec(`
+CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT);
+CREATE TABLE orders (id INTEGER PRIMARY KEY, user_id INTEGER, cents INTEGER);
+CREATE TABLE tickets (id INTEGER PRIMARY KEY, user_id INTEGER);
+INSERT INTO users VALUES (1, 'Ada'), (2, 'Bob');
+INSERT INTO orders VALUES (10, 1, 100), (11, 1, 50);
+INSERT INTO tickets VALUES (20, 1), (21, 1), (22, 1);
+`);
+
+console.log(JSON.stringify(db.prepare(`
+SELECT u.name, SUM(o.cents) AS revenue, COUNT(t.id) AS tickets
+FROM users u
+LEFT JOIN orders o ON o.user_id = u.id
+LEFT JOIN tickets t ON t.user_id = u.id
+GROUP BY u.id ORDER BY u.id`).all()));
+// [{"name":"Ada","revenue":450,"tickets":6},{"name":"Bob","revenue":null,"tickets":0}]
+```
+
+#### 2. Optimal: Aggregate Each Child Table Before Joining **One Row per User on Both Sides**
+
+After `GROUP BY user_id`, each side has at most one row per user, so the join cannot multiply anything.
+
+```javascript
+const { DatabaseSync } = require("node:sqlite");
+const db = new DatabaseSync(":memory:");
+db.exec(`
+CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT);
+CREATE TABLE orders (id INTEGER PRIMARY KEY, user_id INTEGER, cents INTEGER);
+CREATE TABLE tickets (id INTEGER PRIMARY KEY, user_id INTEGER);
+INSERT INTO users VALUES (1, 'Ada'), (2, 'Bob');
+INSERT INTO orders VALUES (10, 1, 100), (11, 1, 50);
+INSERT INTO tickets VALUES (20, 1), (21, 1), (22, 1);
+`);
+
+console.log(JSON.stringify(db.prepare(`
+WITH o AS (SELECT user_id, SUM(cents) AS revenue FROM orders GROUP BY user_id),
+     t AS (SELECT user_id, COUNT(*) AS tickets FROM tickets GROUP BY user_id)
+SELECT u.name, COALESCE(o.revenue, 0) AS revenue, COALESCE(t.tickets, 0) AS tickets
+FROM users u
+LEFT JOIN o ON o.user_id = u.id
+LEFT JOIN t ON t.user_id = u.id
+ORDER BY u.id`).all()));
+// [{"name":"Ada","revenue":150,"tickets":3},{"name":"Bob","revenue":0,"tickets":0}]
+// Quick test for this bug: run the query without GROUP BY and check whether any order id appears twice.
 ```
 
 ---
@@ -1187,7 +1405,48 @@ ORDER BY dept, salary DESC, name;
 
 > **Warning**
 >
-> `LAST_VALUE(col) OVER (ORDER BY ts)` almost never returns the partition's last value! Because the default frame stops at `CURRENT ROW`, `LAST_VALUE` simply returns the **current row itself** unless you specify `ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING`.
+> `LAST_VALUE(col) OVER (ORDER BY ts)` almost never returns the partition's last value! Because the default frame stops at `CURRENT ROW`, `LAST_VALUE` returns the **current row** (or its last tied peer) unless you specify `ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING`.
+
+#### Walking a Tree With `WITH RECURSIVE`
+
+1. **Anchor query:** the starting rows, for example the person without a boss.
+2. **Recursive query:** joins the table to the rows found in the last round. It runs again and again until a round finds nothing new.
+3. **Carry extra columns along:** `depth + 1` gives the level, and `path || ' > ' || name` gives a readable path and a natural sort order.
+4. **Protect against cycles.** If the data can contain a loop (`1 → 2 → 3 → 1`), the query never ends. PostgreSQL 14+ has a `CYCLE a SET is_cycle USING path` clause. In other engines, stop with `WHERE depth < 50` or check the path.
+5. **Index the parent column** (`boss_id`), because every round searches it.
+
+```sql
+CREATE TABLE staff (id INTEGER PRIMARY KEY, name TEXT, boss_id INTEGER);
+INSERT INTO staff VALUES (1, 'Ada', NULL), (2, 'Bob', 1), (3, 'Cleo', 1), (4, 'Dan', 2);
+
+WITH RECURSIVE tree AS (
+    SELECT id, name, 0 AS depth, name AS path FROM staff WHERE boss_id IS NULL
+    UNION ALL
+    SELECT s.id, s.name, t.depth + 1, t.path || ' > ' || s.name
+    FROM staff s JOIN tree t ON s.boss_id = t.id
+)
+SELECT depth, path FROM tree ORDER BY path;
+-- 0|Ada
+-- 1|Ada > Bob
+-- 2|Ada > Bob > Dan
+-- 1|Ada > Cleo
+```
+
+#### Filling Gaps: Repeat the Last Known Value
+
+Sensors often send `NULL` when nothing changed, and a chart needs the last real value. PostgreSQL 19 supports the standard clause `IGNORE NULLS` for `LAG`, `LEAD`, `FIRST_VALUE`, `LAST_VALUE`, and `NTH_VALUE`:
+
+```sql
+-- PostgreSQL 19+
+SELECT ts, temp, last_value(temp) IGNORE NULLS OVER (ORDER BY ts) AS filled
+FROM (VALUES (1, 20), (2, NULL), (3, NULL), (4, 23)) AS v(ts, temp);
+-- 1|20|20
+-- 2||20
+-- 3||20
+-- 4|23|23
+```
+
+In older versions, first count the real values so far (`COUNT(temp) OVER (ORDER BY ts)`) to get a group number, then take `MAX(temp)` inside each group.
 
 ### Questions
 
@@ -1455,8 +1714,8 @@ Example 1: Decomposing a Denormalized Table Into `3NF`
 
 Bad Mega-Table:
   orders_mega(order_id PK, customer_id, customer_email, tier_code, tier_discount_pct)
-              ├── partial/repeated fact: customer_id -> customer_email, tier_code
-              └── transitive dependency: tier_code -> tier_discount_pct
+              ├── transitive dependency: order_id -> customer_id -> customer_email, tier_code
+              └── transitive dependency: customer_id -> tier_code -> tier_discount_pct
 
 Clean `3NF` Schema:
   tiers(tier_code PK, discount_pct)
@@ -1500,6 +1759,32 @@ WHERE pt.tag = 'sql';
 > **Warning**
 >
 > Do not confuse **normalization** with **Entity-Attribute-Value (EAV)** (`entity_id, attr_name, attr_value_text`). EAV destroys SQL types, prevents `FOREIGN KEY` and `CHECK` constraints, and requires five self-joins to reconstruct one row. Use relational columns for core attributes and a typed `JSONB` column (covered in Advanced) for sparse user-defined metadata.
+
+#### Views, Materialized Views, and Generated Columns
+
+1. **View:** a saved query with a name. It stores no data and is always up to date. Use it to hide a complex join or to give other teams a stable interface.
+2. **Materialized view:** a saved query **with its result stored** on disk. Reads are fast, but the data is as old as the last `REFRESH`.
+3. **`REFRESH MATERIALIZED VIEW CONCURRENTLY`** lets readers continue during the refresh. It needs a unique index on the view. It still runs the whole query again, so it suits reports that refresh every few minutes, not live data.
+4. **Generated column:** a value computed from other columns of the same row. `STORED` computes on write and uses disk space. `VIRTUAL` computes on read. PostgreSQL 18+ supports both and uses `VIRTUAL` when you write neither word. PostgreSQL cannot index a virtual column yet; use an expression index instead.
+
+```sql
+-- PostgreSQL
+CREATE MATERIALIZED VIEW tickets_by_region AS
+    SELECT region, count(*) AS n FROM tickets GROUP BY region;
+CREATE UNIQUE INDEX ON tickets_by_region (region);          -- required for CONCURRENTLY
+
+INSERT INTO tickets (region, created_at, title) VALUES ('eu', now(), 'new');
+SELECT n FROM tickets_by_region WHERE region = 'eu';
+-- 100000      <-- old result until the next refresh
+REFRESH MATERIALIZED VIEW CONCURRENTLY tickets_by_region;
+SELECT n FROM tickets_by_region WHERE region = 'eu';
+-- 100001
+
+CREATE TABLE line_items (id int, net int, vat int GENERATED ALWAYS AS (net * 20 / 100));
+INSERT INTO line_items VALUES (1, 500);
+SELECT * FROM line_items;
+-- 1|500|100
+```
 
 ### Questions
 
@@ -1687,6 +1972,52 @@ JOIN order_items oi ON oi.order_id = 900 JOIN products p ON p.id = oi.product_id
 """).fetchone())  # ('Ada', 15, 20000, 12900)
 ```
 
+3. Soft Delete: A User Deletes the Account and Cannot Sign Up Again
+
+```text
+Scenario: `members(id, email UNIQUE, deleted_at)`. "Delete account" only sets `deleted_at`.
+Ada deletes her account. A week later she signs up again with the same email and gets
+  "UNIQUE constraint failed: members.email".
+Allow this, but still make sure that two LIVE accounts can never share an email.
+```
+
+#### 1. Baseline: `UNIQUE (email)` or `UNIQUE (email, deleted_at)` **Too Strict, or No Protection at All**
+
+`UNIQUE (email)` also counts the deleted row. Many teams then try `UNIQUE (email, deleted_at)`, which is worse: live rows have `deleted_at = NULL`, and `NULL`s are never equal, so two live accounts with the same email are accepted.
+
+```javascript
+const { DatabaseSync } = require("node:sqlite");
+const db = new DatabaseSync(":memory:");
+db.exec("CREATE TABLE members (id INTEGER PRIMARY KEY, email TEXT NOT NULL, deleted_at TEXT, UNIQUE (email, deleted_at))");
+db.exec("INSERT INTO members (email) VALUES ('ada@db.io')");
+db.exec("INSERT INTO members (email) VALUES ('ada@db.io')"); // accepted: (email, NULL) is never a duplicate
+console.log(db.prepare("SELECT COUNT(*) AS n FROM members WHERE deleted_at IS NULL").get().n); // 2
+```
+
+#### 2. Optimal: Partial Unique Index on Live Rows **Exactly One Live Account per Email**
+
+The index contains only live rows, so deleted rows cannot conflict. PostgreSQL and SQLite support this. MySQL has no partial indexes; there, put a unique index on a generated column that is `NULL` for deleted rows.
+
+```javascript
+const { DatabaseSync } = require("node:sqlite");
+const db = new DatabaseSync(":memory:");
+db.exec(`
+CREATE TABLE members (id INTEGER PRIMARY KEY, email TEXT NOT NULL, deleted_at TEXT);
+CREATE UNIQUE INDEX members_email_live ON members (email) WHERE deleted_at IS NULL;
+INSERT INTO members (email) VALUES ('ada@db.io');
+UPDATE members SET deleted_at = '2026-05-01' WHERE id = 1;
+INSERT INTO members (email) VALUES ('ada@db.io');
+`);
+try {
+    db.exec("INSERT INTO members (email) VALUES ('ada@db.io')");
+} catch (err) {
+    console.log(err.message); // UNIQUE constraint failed: members.email
+}
+console.log(db.prepare("SELECT COUNT(*) AS n FROM members WHERE deleted_at IS NULL").get().n); // 1
+// Cost of soft delete: every query must remember `deleted_at IS NULL` (put it in a view),
+// foreign keys still point to deleted rows, and privacy laws may require a real DELETE later.
+```
+
 ---
 
 <a id="unit-2"></a>
@@ -1711,11 +2042,13 @@ How B-Tree indexes shrink billion-row searches to four page hops, how to diagnos
 Without an index, rows sit unsorted inside a **heap file**, forcing the executor to read every `8 KB` page from start to finish (`O(N)`). A **B-Tree** (specifically a **B+Tree** in modern relational engines) organizes sorted keys into high-fanout `8 KB` nodes (`B ≈ 200–500` child pointers per page) where all leaf pages form a doubly-linked sorted chain pointing to heap `(page_id, slot_id)` TIDs.
 
 1. **Why Fanout `B ≈ 300` Beats Binary Trees on Storage:** A binary tree over `100,000,000` rows is `27` pointer-chasing levels deep (27 potential SSD cache misses). A B+Tree with branching factor `300` reaches `300^4 = 8.1 billion` rows in **just 4 page levels** — and the top 2–3 internal levels stay permanently pinned in the RAM Buffer Pool!
-2. **The Leftmost-Prefix Rule on Composite Indexes:** An index on `(A, B, C)` sorts primarily by `A`, breaks ties by `B`, and breaks `(A, B)` ties by `C` (exactly like a phonebook sorted by `(last_name, first_name, middle_name)`). Therefore it accelerates `WHERE A = ?`, `WHERE A = ? AND B = ?`, and `WHERE A = ? AND B = ? AND C >= ?` — **not** `WHERE B = ?` alone!
+2. **The Leftmost-Prefix Rule on Composite Indexes:** An index on `(A, B, C)` sorts primarily by `A`, breaks ties by `B`, and breaks `(A, B)` ties by `C` (exactly like a phonebook sorted by `(last_name, first_name, middle_name)`). Therefore it accelerates `WHERE A = ?`, `WHERE A = ? AND B = ?`, and `WHERE A = ? AND B = ? AND C >= ?` — but **not** `WHERE B = ?` alone (PostgreSQL 18+ can sometimes help with a **skip scan**, explained below).
 3. **Equality Columns First, Range/Sort Column Last (`ESR` Rule):** Once a query uses a range inequality (`>`, `<`, `BETWEEN`) on column `K`, no trailing column after `K` in that index can be used for direct B-Tree range narrowing or pre-sorted ordering. Place **E**quality predicates first, **S**ort/`ORDER BY` or **R**ange column after them: `(tenant_id, status, created_at)`.
 4. **Covering Indexes (`INCLUDE`):** If every column touched by `SELECT`, `WHERE`, and `ORDER BY` already sits inside the index leaf entry (`CREATE INDEX ... ON orders(tenant_id, status) INCLUDE (total_cents)`), the engine answers the query purely from the index (**Index-Only / Covering Scan**) with **zero** random trips back to the heap table.
 5. **Partial (Filtered) Indexes:** `CREATE INDEX ... ON jobs(created_at) WHERE status = 'pending'` indexes only the tiny `1%` active working queue instead of the `99%` archived history, shrinking index size and write overhead 100×.
 6. **The Write-Amplification Trade-off:** Indexes are never free. Every `INSERT`, `DELETE`, and indexed-column `UPDATE` must locate and mutate every affected index B-Tree plus emit WAL records. Five unused indexes multiply write I/O up to 6×.
+
+> **Diagram:** `composite-index-order` — An index on (tenant, status, day) keeps matching rows together. Sorted entries: `7 open 02`, `42 closed 01`, `42 open 01`, `42 open 03`, `42 open 05`, `99 open 02`. The query `tenant = 42 AND status = 'open'` reads one block of 3 neighbours. A search on `day` alone finds matches in different places.
 
 ```text
 Example 1: Composite Index `(tenant_id, status, created_at)` Sorted Leaf Order
@@ -1759,13 +2092,49 @@ ORDER BY created_at DESC;
 -- SEARCH events USING COVERING INDEX idx_events_tenant_status_created (tenant_id=? AND status=? AND created_at>?)
 ```
 
-- **Strength — Logarithmic point lookups AND linear range scans.** Unlike hash indexes, B+Tree leaves handle `<`, `<=`, `BETWEEN`, `ORDER BY`, `MIN()`, `MAX()`, and `LIKE 'prefix%'`.
+- **Strength — Logarithmic point lookups AND linear range scans.** Unlike hash indexes, B+Tree leaves handle `<`, `<=`, `BETWEEN`, `ORDER BY`, `MIN()`, `MAX()`, and `LIKE 'prefix%'` (in PostgreSQL the prefix `LIKE` needs the `C` collation or an index with `text_pattern_ops`).
 - **Strength — Pre-sorted `ORDER BY ... LIMIT K`.** Walking an index backwards for `ORDER BY created_at DESC LIMIT 20` stops after reading 20 leaf entries without sorting a million rows!
 - **Weakness — Low-selectivity trap.** Fetching `60%` of a table via random B-Tree -> heap jumps is *slower* than reading sequential heap pages linearly; a smart cost-based optimizer deliberately ignores the index when selectivity is poor.
 
 > **Warning**
 >
 > Adding two separate single-column indexes `idx_tenant(tenant_id)` and `idx_created(created_at)` is **far weaker** than one composite index `(tenant_id, created_at)` for `WHERE tenant_id = 42 ORDER BY created_at DESC LIMIT 20`. Single-column indexes force the engine either to scan all 500,000 rows for tenant 42 and sort them, or bitmap-intersect both indexes in memory.
+
+#### Skip Scan: When the First Column Is Missing (PostgreSQL 18+)
+
+1. The index is on `(region, created_at)`, but the query filters only on `created_at`. The leftmost-prefix rule says this index is useless.
+2. If the first column has **few distinct values**, the engine can still use it: for each region, it seeks to `(region, wanted date)`. Three regions mean a handful of small seeks instead of a full scan. This is a **skip scan**.
+3. `EXPLAIN ANALYZE` shows the number of seeks as `Index Searches`.
+4. It does not replace a good index. With 100,000 different values in the first column, 100,000 seeks are slower than a table scan, and the planner will not choose it. MySQL 8 and SQLite (after `ANALYZE`) have their own versions of skip scan.
+
+```sql
+-- PostgreSQL 19, 300,000 rows, 3 regions, index on (region, created_at)
+EXPLAIN (ANALYZE, COSTS OFF, TIMING OFF, SUMMARY OFF)
+SELECT id FROM tickets WHERE created_at = '2026-03-01 00:00+00';
+-- Index Scan using idx_region_created on tickets (actual rows=1.00 loops=1)
+--   Index Cond: (created_at = '2026-03-01 00:00:00+00'::timestamp with time zone)
+--   Index Searches: 7
+--   Buffers: shared hit=10 read=14          <-- 24 pages; the full table scan reads 2,500
+```
+
+#### Index Housekeeping
+
+1. **Find indexes that nobody uses:** `idx_scan = 0` in `pg_stat_user_indexes`. Check the replicas too (each server has its own counters), and keep indexes that enforce `UNIQUE` or `PRIMARY KEY`.
+2. **Remove indexes that another index covers.** An index on `(a)` is not needed when `(a, b)` exists.
+3. **Rebuild a bloated index** with `REINDEX INDEX CONCURRENTLY`, which does not block writes.
+4. **Test a new index before you drop an old one.** MySQL can hide an index from the planner (`ALTER INDEX ... INVISIBLE`). In PostgreSQL, drop it inside a transaction on a test copy, look at `EXPLAIN`, and roll back.
+
+```sql
+-- PostgreSQL: the largest indexes that were never used since the last statistics reset
+SELECT relname, indexrelname, idx_scan, pg_size_pretty(pg_relation_size(indexrelid)) AS size
+FROM pg_stat_user_indexes
+WHERE idx_scan = 0
+ORDER BY pg_relation_size(indexrelid) DESC
+LIMIT 3;
+-- pages|pages_bt|0|69 MB
+-- t4|t4_pkey|0|40 MB        <-- a primary key: keep it, it guards uniqueness
+-- t7|t7_pkey|0|30 MB
+```
 
 ### Questions
 
@@ -1989,15 +2358,16 @@ Guessing why a query is slow wastes days; **`EXPLAIN`** shows the exact operator
 Example 1: Reading a Plan Node & Spotting the Red Flag
 
 PostgreSQL `EXPLAIN (ANALYZE, BUFFERS)` snippet:
-  -> Seq Scan on audit_logs  (cost=0.00..18420.00 rows=500 width=64) (actual time=0.04..92.40 rows=3 loops=1)
-       Filter: (date_part('year', created_at) = 2026)
-       Rows Removed by Filter: 999997
-       Buffers: shared hit=1200 read=7140
+  Seq Scan on audit_logs  (cost=0.00..26259.04 rows=5000 width=53) (actual time=92.40..92.41 rows=3.00 loops=1)
+    Filter: (EXTRACT(year FROM created_at) = '2026'::numeric)
+    Rows Removed by Filter: 1000000
+    Buffers: shared hit=1200 read=10059
 
 Diagnosis in 5 seconds:
-  1. `Seq Scan` + `Rows Removed by Filter: 999997` to return `rows=3` ==> 99.9997% wasted work!
-  2. Why was `idx_audit_created` ignored? Non-SARGable `date_part('year', created_at)` wrapped the column.
-  3. `read=7140` (57 MB pulled from SSD) vanishes once rewritten to `created_at >= '2026-01-01' AND created_at < '2027-01-01'`.
+  1. `Seq Scan` + `Rows Removed by Filter: 1000000` to return `rows=3` ==> 99.9997% wasted work!
+  2. Why was `idx_audit_created` ignored? Non-SARGable `EXTRACT(year FROM created_at)` wrapped the column.
+  3. `rows=5000` estimated vs 3 actual: the planner has no statistics for an expression, so it guessed 0.5%.
+  4. `read=10059` (79 MiB pulled from SSD) drops to 4 buffer hits once rewritten to `created_at >= '2026-01-01' AND created_at < '2027-01-01'`.
 ```
 
 > **Analogy** 🗺️
@@ -2038,6 +2408,34 @@ WHERE created_at >= '2026-01-01' AND created_at < '2027-01-01';
 >
 > Never write `WHERE created_at BETWEEN '2026-01-01' AND '2026-12-31'` on timestamp columns! `'2026-12-31'` expands to `'2026-12-31 00:00:00'`, silently dropping **every event recorded after midnight on December 31st**. Always use half-open intervals: `created_at >= '2026-01-01' AND created_at < '2027-01-01'`.
 
+#### Before and After on PostgreSQL 19
+
+This is the query from Example 1 on a table with 1,000,003 rows, measured before and after the rewrite. Read a plan **from the inside out**, and compare three things: estimated rows, actual rows, and buffers.
+
+```sql
+EXPLAIN ANALYZE SELECT * FROM audit_logs WHERE extract(year FROM created_at) = 2026;
+-- Seq Scan on audit_logs  (cost=0.00..26259.04 rows=5000 width=53) (actual time=239.299..239.301 rows=3.00 loops=1)
+--   Filter: (EXTRACT(year FROM created_at) = '2026'::numeric)
+--   Rows Removed by Filter: 1000000
+--   Buffers: shared hit=11259
+-- Execution Time: 239.322 ms
+
+EXPLAIN ANALYZE SELECT * FROM audit_logs
+WHERE created_at >= '2026-01-01' AND created_at < '2027-01-01';
+-- Index Scan using idx_audit_created on audit_logs  (cost=0.42..133.11 rows=2984 width=53) (actual time=0.006..0.007 rows=3.00 loops=1)
+--   Index Cond: ((created_at >= '2026-01-01 00:00:00+00'::timestamp with time zone) AND (created_at < '2027-01-01 00:00:00+00'::timestamp with time zone))
+--   Index Searches: 1
+--   Buffers: shared hit=4
+-- Execution Time: 0.025 ms
+```
+
+What changed in recent versions, so that old blog posts do not confuse you:
+
+1. **PostgreSQL 18:** `EXPLAIN ANALYZE` shows `Buffers` without asking, row counts have decimals (`rows=3.00`, the average per loop), and index scans show `Index Searches`.
+2. **PostgreSQL 19:** `EXPLAIN (ANALYZE, IO)` also shows the asynchronous reads.
+3. **`loops=N` multiplies.** `actual rows=2.00 loops=3` means 6 rows in total. The time is per loop as well.
+4. **Turn off timing when it disturbs the result:** `EXPLAIN (ANALYZE, TIMING OFF)`. Reading the clock for every row can make a fast plan look slow.
+
 ### Questions
 
 1. Rewriting Non-SARGable Date & Case-Insensitive Filters for `O(log N)` B-Tree Seeks
@@ -2064,7 +2462,7 @@ SELECT id FROM audit_logs WHERE SUBSTR(created_at, 1, 4) = '2026';
 
 EXPLAIN QUERY PLAN
 SELECT id FROM audit_logs WHERE LOWER(email) = 'ada@db.io';
--- SCAN audit_logs
+-- SCAN audit_logs USING COVERING INDEX idx_audit_raw_email   (still reads every entry!)
 ```
 
 ```python
@@ -2079,7 +2477,7 @@ CREATE INDEX idx_audit_raw_email ON audit_logs(email);
 p1 = con.execute("EXPLAIN QUERY PLAN SELECT id FROM audit_logs WHERE SUBSTR(created_at, 1, 4) = '2026'").fetchall()
 p2 = con.execute("EXPLAIN QUERY PLAN SELECT id FROM audit_logs WHERE LOWER(email) = 'ada@db.io'").fetchall()
 print(p1[0][3])  # SCAN audit_logs USING COVERING INDEX idx_audit_created
-print(p2[0][3])  # SCAN audit_logs
+print(p2[0][3])  # SCAN audit_logs USING COVERING INDEX idx_audit_raw_email  <-- full scan of the smaller structure
 ```
 
 #### 2. Optimal: Half-Open Range Interval + `LOWER(email)` Expression Index **Both Become `O(log N) SEARCH`**
@@ -2254,6 +2652,18 @@ SELECT id, cents FROM accounts ORDER BY id;
 >
 > **Never make external network/HTTP calls (Stripe, email APIs, LLMs, S3 uploads) inside `BEGIN ... COMMIT`!** A 400 ms third-party API call stretches a 1 ms database lock by **400×**, capping single-row throughput at `2.5 req/s` and starving your entire connection pool when the external API slows down.
 
+#### Idempotency Keys: Retries Without a Second Charge
+
+A client sends `POST /payments`, the network drops, and the client tries again. The server cannot know whether the first request worked. An **idempotency key** solves this:
+
+1. The client creates a random key **once per payment** and sends the same key with every retry.
+2. The server inserts the key into a table with a `UNIQUE` constraint, **in the same transaction** as the payment.
+3. If the key is new, do the work and save the response next to the key.
+4. If the key exists, do nothing and return the saved response.
+5. Save a hash of the request body as well. The same key with a different body is a client bug: answer `422`.
+
+Question 3 shows the full code. Keep keys for about 24 hours to a few days, then delete them in batches.
+
 ### Questions
 
 1. Atomic Funds Transfer With Non-Fatal Optional Bonus Logging (`SAVEPOINT`)
@@ -2360,8 +2770,8 @@ def max_row_tps(lock_hold_ms):
     return int(1000 // lock_hold_ms)
 
 
-print(max_row_tps(400))  # 2
-# Disaster: 2 checkouts/sec ceiling + connection pool exhaustion during gateway latency spikes!
+print(max_row_tps(400))  # 2  (2.5 rounded down)
+# Disaster: about 2 checkouts/sec ceiling + connection pool exhaustion during gateway latency spikes!
 ```
 
 ```javascript
@@ -2394,6 +2804,93 @@ function maxRowTps(lockHoldMs) {
 console.log(maxRowTps(2)); // 500
 ```
 
+3. Make `POST /payments` Safe to Retry With an Idempotency Key
+
+```text
+Scenario: A mobile app times out after 5 seconds and retries. Two identical requests now run at the
+same moment on two servers. The customer must be charged exactly once, and both requests must get
+the same answer. Use PostgreSQL and the `pg` driver.
+```
+
+#### 1. Baseline: `SELECT` the Key, Then `INSERT` **Both Requests Pass the Check**
+
+Both servers look for the key before either has written it. Both find nothing, and both charge the card. This is the same check-then-act race as in the inventory question (topic 3).
+
+```javascript
+// Simulated with two interleaved requests: both read before either writes
+const keys = new Map();
+const payments = [];
+
+const seenA = keys.has("k-1");
+const seenB = keys.has("k-1");
+if (!seenA) { payments.push("charge by A"); keys.set("k-1", "A"); }
+if (!seenB) { payments.push("charge by B"); keys.set("k-1", "B"); }
+console.log(payments); // [ 'charge by A', 'charge by B' ]
+```
+
+#### 2. Optimal: Insert the Key First, in the Same Transaction **One Charge, Two Equal Answers**
+
+`INSERT ... ON CONFLICT DO NOTHING` makes the second request **wait** until the first transaction ends. After the first `COMMIT`, the second one sees the key and returns the saved response. If the first one fails and rolls back, its key disappears, and the second one does the work.
+
+```javascript
+// npm install pg     (tested with PostgreSQL 19)
+const { Pool } = require("pg");
+const { createHash } = require("node:crypto");
+const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+
+// CREATE TABLE payments (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, order_id int, cents int);
+// CREATE TABLE idempotency_keys (key text PRIMARY KEY, request_hash text NOT NULL, response jsonb);
+
+async function pay(key, body) {
+    const hash = createHash("sha256").update(JSON.stringify(body)).digest("hex");
+    const client = await pool.connect();
+    try {
+        await client.query("BEGIN");
+        const claimed = await client.query(
+            "INSERT INTO idempotency_keys (key, request_hash) VALUES ($1, $2) ON CONFLICT (key) DO NOTHING",
+            [key, hash]
+        );
+        if (claimed.rowCount === 0) {
+            const { rows: [saved] } = await client.query(
+                "SELECT request_hash, response FROM idempotency_keys WHERE key = $1", [key]
+            );
+            await client.query("COMMIT");
+            if (saved.request_hash !== hash) return { status: 422, error: "key reused with another body" };
+            return { ...saved.response, replayed: true };
+        }
+        const { rows: [p] } = await client.query(
+            "INSERT INTO payments (order_id, cents) VALUES ($1, $2) RETURNING id::int", [body.order, body.cents]
+        );
+        const response = { status: 201, payment: p.id };
+        await client.query("UPDATE idempotency_keys SET response = $2 WHERE key = $1", [key, response]);
+        await client.query("COMMIT");
+        return response;
+    } catch (err) {
+        await client.query("ROLLBACK");
+        throw err;
+    } finally {
+        client.release();
+    }
+}
+
+async function main() {
+    const body = { order: 501, cents: 4900 };
+    console.log(await Promise.all([pay("k-1", body), pay("k-1", body)]));
+    // [
+    //   { status: 201, payment: 1 },
+    //   { status: 201, payment: 1, replayed: true }
+    // ]      (which of the two is the replay depends on who was faster)
+    console.log(await pay("k-1", { order: 501, cents: 1 }));
+    // { status: 422, error: 'key reused with another body' }
+    await pool.end();
+}
+main();
+// If the charge happens at an external provider, do NOT call it inside this transaction (see question 2):
+// save the payment as 'pending', commit, call the provider with the same key, then save the result.
+```
+
+> **Interactive animation:** `q09-idempotency-key`
+
 ---
 
 <a id="10-concurrency-locks-and-isolation-basics"></a>
@@ -2413,9 +2910,11 @@ Modern databases use **Multi-Version Concurrency Control (MVCC)** so ordinary `S
    1. **`Read Committed` (PostgreSQL, Oracle, SQL Server default):** Every statement sees only data committed before *that statement* began. Prevents dirty reads, **does not** prevent non-repeatable reads or lost updates in read-then-write application code!
    2. **`Repeatable Read` (MySQL InnoDB default):** Every statement in a transaction sees a consistent snapshot from the *first* read of the transaction. (PostgreSQL also automatically aborts concurrent conflicting updates to the same row here with a serialization error.)
 2. **Pessimistic Locking (`SELECT ... FOR UPDATE`):** Acquires an exclusive row lock **at read time** so rival writers wait until you `COMMIT`. Best when contention is high and retrying work is expensive.
-3. **Optimistic Concurrency Control (Compare-And-Swap / `version` column):** Read without locking, then execute an atomic conditional write: `UPDATE seats SET status = 'booked', holder = ? WHERE seat_no = 'A1' AND status = 'free' RETURNING *` (or `WHERE id = ? AND version = ?`). If `0` rows return, another buyer won first — zero lock waiting!
+3. **Optimistic Concurrency Control (Compare-And-Swap / `version` column):** Read without locking, then execute an atomic conditional write: `UPDATE seats SET status = 'booked', holder = ? WHERE seat_no = 'A1' AND status = 'free' RETURNING *` (or `WHERE id = ? AND version = ?`). If `0` rows return, another buyer won first. No lock is held while the user thinks; a rival `UPDATE` waits only for the few milliseconds until the first one commits.
 4. **Preventing Two-Row Deadlocks (`ORDER BY id ASC`):** When Transaction 1 locks Account A then Account B while Transaction 2 locks Account B then Account A, neither can proceed (**Deadlock**). Sorting target IDs into a deterministic global order (`min(A, B)` before `max(A, B)`) makes cycles mathematically impossible.
 5. **Lock-Free Worker Queues (`FOR UPDATE SKIP LOCKED`):** When 20 background workers poll a `jobs` table, `SELECT ... WHERE state = 'ready' ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED` lets each worker grab the next *unlocked* ready job instantaneously instead of queuing behind Worker #1.
+
+> **Diagram:** `skip-locked-queue` — Each worker takes the first job that nobody holds. Jobs 1 to 5: worker 1 locks job 1, worker 2 skips it and locks job 2, worker 3 skips both and locks job 3. No worker waits.
 
 ```text
 Example 1: Double-Booking Bug vs Atomic Compare-And-Swap (`UPDATE ... WHERE status = 'free'`)
@@ -2437,7 +2936,7 @@ Atomic Conditional UPDATE (Compare-And-Swap):
 >
 > **Picture it — reserving a café table**
 >
-> Looking through the café window from across the street (`SELECT`) and then walking over two minutes later (`UPDATE`) guarantees someone else will sit down first (**Read-Then-Write race**). **Pessimistic locking** (`FOR UPDATE`) calls the host ahead to Rope Off the table while you decide. **Optimistic CAS** walks up and sits down *only if the chair is still empty right now* — if occupied, you immediately pivot without holding up a line.
+> Looking through the café window from across the street (`SELECT`) and then walking over two minutes later (`UPDATE`) guarantees someone else will sit down first (**Read-Then-Write race**). **Pessimistic locking** (`FOR UPDATE`) phones ahead and asks the host to rope off the table while you decide. **Optimistic CAS** walks up and sits down *only if the chair is still empty right now* — if occupied, you immediately pivot without holding up a line.
 
 > **Interactive animation:** `t10-pessimistic-vs-optimistic`
 
@@ -2471,7 +2970,56 @@ RETURNING seat_no, holder;
 
 > **Warning**
 >
-> ORMs like Django (`model.save()`), Rails/ActiveRecord, and SQLAlchemy often emit `UPDATE table SET col1 = ..., col2 = ... WHERE id = ?` overwriting *every* column from an in-memory object fetched 50 ms ago! Use database-side atomic expressions (`F('stock') - 1`) or optimistic `version` columns on shared mutable entities.
+> Some ORMs write back *every* column of an in-memory object fetched 50 ms ago: Django's `model.save()` (without `update_fields`) and Hibernate's default entity update do this. ActiveRecord and SQLAlchemy send only the changed columns, but `stock = stock_i_read - 1` is still a lost update on that one column. Use database-side atomic expressions (`F('stock') - 1`) or optimistic `version` columns on shared mutable entities.
+
+#### Proof: Two Workers, One Job (PostgreSQL)
+
+We ran the queue query from question 3 on PostgreSQL 19 with two connections. Worker 1 stays in its transaction while worker 2 starts. Only the end of the inner `SELECT` differs:
+
+```sql
+UPDATE job_queue SET state = 'running', worker = $1
+WHERE id = (
+    SELECT id FROM job_queue WHERE state = 'ready' ORDER BY id LIMIT 1
+    FOR UPDATE SKIP LOCKED        -- <-- try it without this line
+)
+RETURNING id, worker;
+-- no lock clause:           w1 gets job 1, w2 waits, then ALSO gets job 1   (the email is sent twice!)
+-- FOR UPDATE:               w1 gets job 1, w2 waits, then gets job 2        (correct, but one at a time)
+-- FOR UPDATE SKIP LOCKED:   w1 gets job 1, w2 gets job 2 at once            (correct and parallel)
+```
+
+1. **Why the first version fails:** worker 2 chose `id = 1` before it had to wait. After worker 1 commits, PostgreSQL checks the outer condition again. That condition is only `id = 1`, which is still true.
+2. **Plan for crashed workers.** Save `locked_at`, and let a cleanup job return rows that have been `running` for too long. Every job must therefore be safe to run twice.
+3. **Keep the queue table small.** Delete finished jobs or move them away. A queue with millions of dead rows makes every claim slower.
+
+#### SQLite: One Writer at a Time
+
+SQLite is an excellent database for a single server, a desktop app, or tests, but it locks differently:
+
+1. **Turn on WAL mode** (`PRAGMA journal_mode = WAL`). Then readers and one writer can work at the same time. In the default mode, a writer blocks readers.
+2. **Only one connection can write at any moment.** Set `PRAGMA busy_timeout = 5000`, so that the others wait instead of failing at once.
+3. **Start writing transactions with `BEGIN IMMEDIATE`.** Plain `BEGIN` takes the write lock late, at the first `UPDATE`. If another connection has committed since your first `SELECT`, that `UPDATE` fails with `database is locked` (`SQLITE_BUSY_SNAPSHOT`), and `busy_timeout` cannot help.
+
+```javascript
+const { DatabaseSync } = require("node:sqlite");
+const { mkdtempSync } = require("node:fs");
+const { join } = require("node:path");
+const file = join(mkdtempSync(join(require("node:os").tmpdir(), "db-")), "app.db");
+
+const a = new DatabaseSync(file), b = new DatabaseSync(file);
+a.exec("PRAGMA journal_mode = WAL; CREATE TABLE t (id INTEGER PRIMARY KEY, n INTEGER); INSERT INTO t VALUES (1, 10)");
+
+// Both transactions read first and write later
+a.exec("BEGIN"); b.exec("BEGIN");
+a.prepare("SELECT n FROM t").get(); b.prepare("SELECT n FROM t").get();
+a.exec("UPDATE t SET n = n + 1"); a.exec("COMMIT");
+try { b.exec("UPDATE t SET n = n + 1"); } catch (err) { console.log(err.message, err.errcode); } // database is locked 517
+b.exec("ROLLBACK");
+
+// Fix: ask for the write lock at the start, then read and write safely
+b.exec("BEGIN IMMEDIATE; UPDATE t SET n = n + 1; COMMIT");
+console.log(b.prepare("SELECT n FROM t").get().n); // 12
+```
 
 ### Questions
 
@@ -2632,13 +3180,13 @@ print(len(set(duplicate_reads)) == len(duplicate_reads))  # False
 
 #### 2. Optimal: Atomic `UPDATE ... RETURNING` (With `FOR UPDATE SKIP LOCKED` in Postgres) **Disjoint Claims**
 
-Claim and transition `state = 'running'` in a single atomic statement (in PostgreSQL, add `FOR UPDATE SKIP LOCKED` inside the inner `SELECT` for parallel lock-free throughput).
+Claim and transition `state = 'running'` in a single statement. SQLite allows one writer at a time, so the statement below is safe as written. **In PostgreSQL it is not safe without a row lock:** two workers can both pick job `1` in the inner `SELECT`; the second `UPDATE` waits, then rechecks only `id = 1` (still true) and claims the same job again. `FOR UPDATE` fixes that, and `SKIP LOCKED` also removes the waiting.
 
 ```sql
 CREATE TABLE job_queue (id INTEGER PRIMARY KEY, payload TEXT, state TEXT, worker TEXT);
 INSERT INTO job_queue VALUES (1, 'email-1', 'ready', NULL), (2, 'email-2', 'ready', NULL);
 
--- Worker w1 claims job 1 atomically (Postgres inner subquery adds `FOR UPDATE SKIP LOCKED`)
+-- Worker w1 claims job 1 (PostgreSQL: the inner SELECT MUST end with `FOR UPDATE SKIP LOCKED`)
 UPDATE job_queue
 SET state = 'running', worker = 'w1'
 WHERE id = (SELECT id FROM job_queue WHERE state = 'ready' ORDER BY id LIMIT 1)
@@ -2756,6 +3304,30 @@ LIMIT 2;
 > **Warning**
 >
 > Never delete or backfill 5,000,000 rows in **one** giant `DELETE FROM logs WHERE created_at < ...` statement on a live primary! One mega-transaction locks millions of rows for minutes, bloats WAL/undo space, and stalls replication. Delete in bounded batches of `5,000` rows per short transaction (`WHERE id IN (SELECT id ... LIMIT 5000)`).
+
+#### Cursor Details That Matter in Real APIs
+
+1. **Make the cursor opaque.** Send the client one encoded string, not raw columns. You can then change the sort later without breaking clients. Validate it on the way in, because users can edit it.
+2. **Fetch one extra row.** Ask for `LIMIT 21` to show 20. If you get 21, there is a next page. No `COUNT(*)` is needed.
+3. **"Previous page"** is the same query with `>` and `ORDER BY ... ASC`; then reverse the rows in the application.
+4. **Nullable sort columns break cursors,** because a comparison with `NULL` is `UNKNOWN`. Sort by a `NOT NULL` column, or by `COALESCE(...)` with a matching expression index.
+5. **MySQL: write the comparison out.** For `(created_at, id) < (?, ?)`, the MySQL manual warns that the optimizer is less likely to use the index. Write `created_at < ? OR (created_at = ? AND id < ?)`, and add `created_at <= ?` as a simple range that the index can use.
+6. **Total counts are expensive.** Show "more than 1,000 results", or an estimate, instead of an exact count of a huge table.
+
+```javascript
+const encodeCursor = (row) => Buffer.from(JSON.stringify([row.created_at, row.id])).toString("base64url");
+
+function decodeCursor(text) {
+    // Never trust it: check the shape before the values go into a query (still as bound parameters!)
+    const value = JSON.parse(Buffer.from(text, "base64url").toString("utf8"));
+    if (!Array.isArray(value) || value.length !== 2 || !Number.isInteger(value[1])) throw new Error("bad cursor");
+    return value;
+}
+
+const cursor = encodeCursor({ created_at: "2026-04-03", id: 4 });
+console.log(cursor);               // WyIyMDI2LTA0LTAzIiw0XQ
+console.log(decodeCursor(cursor)); // [ '2026-04-03', 4 ]
+```
 
 ### Questions
 
@@ -2989,7 +3561,7 @@ How applications connect safely at scale through connection pools and parameteri
 - **Optimal Active DB Pool** `~(2 * CPU Cores) + Disks` <!-- great -->
 - **Bound Parameters (`?` / `$1`)** `0% SQL Injection Surface` <!-- great -->
 
-Every database query enters through a **driver** speaking a binary wire protocol (like PostgreSQL `libpq` v3 or MySQL binary protocol). Two driver disciplines separate resilient production services from outages and breaches: **connection pooling** and **parameterized prepared statements**.
+Every database query enters through a **driver** speaking a wire protocol (PostgreSQL's frontend/backend protocol 3.x or the MySQL protocol). Two driver disciplines separate resilient production services from outages and breaches: **connection pooling** and **parameterized prepared statements**.
 
 1. **Why Opening a Connection Per Request Melts the Server:** Establishing a fresh PostgreSQL connection performs a TCP 3-way handshake, a TLS 1.3 handshake, SCRAM-SHA-256 authentication, and `fork()`s a dedicated OS backend process consuming `~5–10 MB` of private catalog/work memory. At 500 req/s, connection churn burns more CPU and RAM than the SQL queries themselves!
 2. **Connection Pool Sizing Math (`connections ≈ (2 × cores) + spindle_count`):** More database connections do **not** mean higher throughput. A 16-core database server can only execute 16 CPU threads simultaneously; giving it `800` active connections forces the OS kernel and buffer-pool spinlocks into fierce context-switch thrashing. Keep total active database connections tightly bounded (~`32–64` on a 16-core primary), and queue bursts briefly in the application pool (or an external multiplexer like **PgBouncer**).
@@ -3032,7 +3604,7 @@ SELECT id, email FROM users WHERE email = ''' OR ''1''=''1';
 
 > **Warning**
 >
-> Always configure **three timeouts** on every production pool and session: `connection_timeout` (fail fast in ~`2 s` if the pool is full), `statement_timeout` (abort runaway queries at ~`5–15 s`), and `idle_in_transaction_session_timeout` (kill leaked open transactions after ~`10–30 s`).
+> Always configure **timeouts** on every production pool and session: a pool checkout timeout (fail fast in ~`2 s` if the pool is full; `connectionTimeoutMillis` in `node-postgres`, where the default is to wait forever), `statement_timeout` (abort runaway queries at ~`5–15 s`), and `idle_in_transaction_session_timeout` (kill leaked open transactions after ~`10–30 s`). PostgreSQL 17+ adds `transaction_timeout`, a limit for the whole transaction.
 
 ### Questions
 
@@ -3154,6 +3726,77 @@ function perPodPoolSize(dbMaxConns, reservedAdminConns, maxAppPods) {
 console.log(perPodPoolSize(200, 20, 30)); // 6
 ```
 
+3. The `ROLLBACK` Did Nothing: Transactions Through `pool.query()`
+
+```text
+Scenario: This transfer code passes every test, but in production money sometimes disappears after an error:
+  await pool.query("BEGIN");
+  await pool.query("UPDATE acc SET cents = cents - 3000 WHERE id = 'ada'");
+  ...error...
+  await pool.query("ROLLBACK");
+Explain what goes wrong with `node-postgres` and fix it.
+```
+
+#### 1. Baseline: `pool.query("BEGIN")` **Each Statement May Use a Different Connection**
+
+A transaction belongs to **one connection**. `pool.query()` borrows any free connection, runs one statement, and gives it back. In tests there is no other traffic, so you get the same connection every time. In production another request takes it in between. Then the `UPDATE` runs on a second connection **without** a transaction and commits at once. The first connection stays `idle in transaction`.
+
+```javascript
+// npm install pg     (tested with PostgreSQL 19)
+const { Pool } = require("pg");
+const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 5 });
+
+async function main() {
+    // acc: ('ada', 10000), ('bob', 2000)
+    await pool.query("BEGIN");                              // connection 1, then back to the pool
+    const other = pool.query("SELECT pg_sleep(0.1)");       // another request takes connection 1
+    await pool.query("UPDATE acc SET cents = cents - 3000 WHERE id = 'ada'"); // connection 2: autocommit!
+    await pool.query("ROLLBACK");                           // connection 2: there is nothing to roll back
+    await other;
+    console.log((await pool.query("SELECT cents FROM acc WHERE id = 'ada'")).rows[0].cents); // 7000
+    await pool.end();
+}
+main();
+```
+
+#### 2. Optimal: One `client` From `pool.connect()` for the Whole Transaction **`ROLLBACK` Works**
+
+Put this helper in one place and never write `BEGIN` anywhere else. `finally { client.release() }` is important: a connection that is not released is lost, and after `max` such errors the whole application hangs.
+
+```javascript
+// npm install pg     (tested with PostgreSQL 19)
+const { Pool } = require("pg");
+const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 5, connectionTimeoutMillis: 2000 });
+
+async function withTransaction(fn) {
+    const client = await pool.connect();
+    try {
+        await client.query("BEGIN");
+        const result = await fn(client);     // fn must use `client`, never `pool`
+        await client.query("COMMIT");
+        return result;
+    } catch (err) {
+        await client.query("ROLLBACK");
+        throw err;
+    } finally {
+        client.release();
+    }
+}
+
+async function main() {
+    // acc: ('ada', 10000), ('bob', 2000)
+    await withTransaction(async (client) => {
+        await client.query("UPDATE acc SET cents = cents - 3000 WHERE id = 'ada'");
+        throw new Error("crash before crediting bob");
+    }).catch((err) => console.log(err.message)); // crash before crediting bob
+    console.log((await pool.query("SELECT cents FROM acc WHERE id = 'ada'")).rows[0].cents); // 10000
+    await pool.end();
+}
+main();
+```
+
+> **Interactive animation:** `q12-pool-transaction-trap`
+
 ---
 
 <a id="13-schema-migrations-and-backups-basics"></a>
@@ -3171,13 +3814,13 @@ Application code is stateless and rolls back in ten seconds; database state is s
 
 1. **Versioned Forward-Only Migrations:** Every DDL change (`001_create_users.sql`, `002_add_coupon_idx.sql`) lives in version control alongside application code and is recorded in a `schema_migrations(version, name, checksum, applied_at)` table. Once merged, **never edit an already-applied migration file** — always write a new forward migration!
 2. **Rolling Deployments Run Two App Versions Simultaneously:** During a Kubernetes or blue-green rollout, `v1` pods and `v2` pods share the **exact same database** for several minutes. If `v2` immediately renames or drops a column that live `v1` pods still `SELECT`, `v1` crashes mid-deploy! Make every schema change backwards-compatible with `v1` first (**Expand**), roll out `v2` code, and drop old columns in a later deploy (**Contract**).
-3. **Why Naive `ALTER TABLE` Locks Production:** Adding a column with a volatile expression or rewriting column types can acquire an `ACCESS EXCLUSIVE` table lock — blocking **both reads and writes** behind it in a lock queue! Always set a short `lock_timeout` (e.g. `2s`) on migration sessions so a blocked DDL fails safely instead of stalling live traffic.
+3. **Why Naive `ALTER TABLE` Locks Production:** Almost every `ALTER TABLE` needs an `ACCESS EXCLUSIVE` lock, which blocks **both reads and writes**. For a metadata-only change the lock lasts about a millisecond. Adding a column with a volatile default or changing a column type rewrites the whole table and holds the lock all that time. Even the fast change must first wait for running queries, and new queries wait behind it in the lock queue! Always set a short `lock_timeout` (e.g. `2s`) on migration sessions so a blocked DDL fails safely instead of stalling live traffic.
 4. **Replication Is High Availability, NOT a Backup:** If an engineer or buggy script runs `DELETE FROM orders;` without a `WHERE` clause, streaming replication faithfully copies that deletion to every read replica in milliseconds. You need immutable, off-cluster backups following the **3-2-1 Rule** (3 copies, 2 storage tiers, 1 off-site/immutable bucket).
 5. **Logical vs Physical Backups (`RPO` and `RTO`):**
    1. **Recovery Point Objective (`RPO`):** Maximum tolerable data-loss time window (e.g. `<= 5 seconds`).
    2. **Recovery Time Objective (`RTO`):** Maximum tolerable downtime to restore service (e.g. `<= 10 minutes`).
    3. **Logical Backup (`pg_dump` / `mysqldump`):** Exports SQL/custom-archive snapshots; great for small DBs or single-table restores, slow to rebuild multi-hundred-GB indexes (`high RTO`) and loses data since the last dump (`high RPO`).
-   4. **Physical Base Backup + Continuous WAL Archiving (`pgBackRest` / `WAL-G` / RDS Automated Backups):** Copies raw data pages plus streams every WAL segment to S3, enabling **Point-in-Time Recovery (PITR)** to `14:02:59 UTC` — one second *before* an accidental `DROP TABLE`!
+   4. **Physical Base Backup + Continuous WAL Archiving (`pgBackRest` / `WAL-G` / RDS Automated Backups):** Copies raw data pages plus streams every WAL segment to S3, enabling **Point-in-Time Recovery (PITR)** to `14:02:58 UTC` — one second *before* an accidental `DROP TABLE`!
 
 ```text
 Example 1: Rolling Deploy Crash vs Backwards-Compatible Migration
@@ -3222,7 +3865,25 @@ SELECT version, name, checksum FROM schema_migrations;
 
 > **Warning**
 >
-> In MySQL and Oracle, most `ALTER TABLE` / `CREATE TABLE` DDL statements issue an **implicit `COMMIT`** before and after running — they cannot be rolled back mid-migration! PostgreSQL and SQLite uniquely support **transactional DDL** (except `CREATE INDEX CONCURRENTLY`), allowing an entire multi-statement migration script to roll back cleanly if step 3 fails.
+> In MySQL and Oracle, most `ALTER TABLE` / `CREATE TABLE` DDL statements issue an **implicit `COMMIT`** before and after running — they cannot be rolled back mid-migration! PostgreSQL, SQLite, and SQL Server support **transactional DDL** (with exceptions such as PostgreSQL's `CREATE INDEX CONCURRENTLY`), allowing an entire multi-statement migration script to roll back cleanly if step 3 fails.
+
+#### When Two Deploys Run Migrations at the Same Time
+
+1. Many applications run migrations when they start. If Kubernetes starts 5 pods together, 5 migration runners start together. All of them see "version 7 is missing" and all of them run it.
+2. **Take a lock first.** In PostgreSQL, an **advisory lock** is a lock on a number that you choose; it does not belong to any table. The first runner gets it, and the others wait.
+3. After getting the lock, **read the ledger again**. The runner before you may have applied version 7 while you were waiting.
+4. Better: run migrations as one separate step of the deploy (a Kubernetes `Job` or a CI step), not inside every pod.
+
+```sql
+-- PostgreSQL: safe with any number of parallel runners
+BEGIN;
+SET LOCAL lock_timeout = '30s';
+SELECT pg_advisory_xact_lock(727272);          -- same number in every runner; released at COMMIT or ROLLBACK
+-- now read schema_migrations, apply what is missing, insert the ledger rows
+COMMIT;
+```
+
+PgBouncer in transaction mode breaks the session version, `pg_advisory_lock()`, because the next statement may use another connection. The `xact` version above is safe.
 
 ### Questions
 
@@ -3290,6 +3951,9 @@ def apply_migration(con, version, name, ddl):
             raise ValueError(f"Checksum drift on migration {version}")
         return f"v{version}:skipped"
     with con:
+        # Python's sqlite3 does NOT open a transaction before DDL, so without this explicit
+        # BEGIN the CREATE TABLE would commit on its own and a crash could lose the ledger row.
+        con.execute("BEGIN IMMEDIATE")
         con.execute(ddl)
         con.execute("INSERT INTO schema_migrations VALUES (?, ?, ?)", (version, name, digest))
     return f"v{version}:applied"
@@ -3298,6 +3962,10 @@ def apply_migration(con, version, name, ddl):
 ddl1 = "CREATE TABLE invoices (id INTEGER PRIMARY KEY, cents INTEGER NOT NULL)"
 print(apply_migration(con, 1, "init_invoices", ddl1))  # v1:applied
 print(apply_migration(con, 1, "init_invoices", ddl1))  # v1:skipped
+try:
+    apply_migration(con, 1, "init_invoices", ddl1 + " STRICT")  # someone edited the old file
+except ValueError as err:
+    print(err)  # Checksum drift on migration 1
 ```
 
 > **Interactive animation:** `q13-migration-ledger`
@@ -3372,11 +4040,13 @@ Non-relational data stores trade ad-hoc multi-table joins for specialized physic
 1. **Cache-Aside (Lazy Loading) + Write Invalidation:**
    1. **Read Path:** Check Redis (`GET user:42`). On hit, return immediately. On miss, query the primary database, populate Redis with a bounded **TTL** (`SET user:42 ... EX 3600`), and return.
    2. **Write Path — Invalidate (`DEL`), Don't Overwrite (`SET`):** When two concurrent writers update the database (`200` then `300`) and both `SET` the cache directly, a slightly delayed network packet from Writer A can overwrite Redis with `200` *after* Writer B wrote `300` — leaving Redis permanently out of sync with the database! Deleting the cache key (`DEL user:42`) after committing the DB write forces the next reader to pull the authoritative latest value cleanly.
-2. **Defeating Cache Stampedes (Thundering Herd):** If 10,000 hot keys share `TTL = 3600` from a startup warm-up script, all 10,000 expire at the exact same second — slamming the database with 50,000 concurrent cache-miss queries! Always add **TTL jitter** (`3600 + random(0..600)`) and single-flight request coalescing on hot keys.
+2. **Defeating Cache Stampedes (Thundering Herd):** If 10,000 hot keys share `TTL = 3600` from a startup warm-up script, all 10,000 expire at the exact same second — and every request for them becomes a database query at once! Always add **TTL jitter** (`3600 + random(0..600)`) and single-flight request coalescing on hot keys.
 3. **Document Modelling Rules (Embed vs Reference):**
    1. **Embed** bounded `1:1` or `1:few` child objects that are always read and updated together with the parent (shipping address on an order, 3 OAuth provider badges on a user profile).
    2. **Reference** (separate collection/table) unbounded `1:many` or `M:N` items (comments on a viral post, IoT readings) so documents never bloat or hit document size limits (`16 MB` in MongoDB, `400 KB` in DynamoDB).
 4. **Hybrid Relational + JSON (`JSONB` + Expression Indexes):** Modern relational databases (PostgreSQL `JSONB`, SQLite `JSON` / `JSONB`, MySQL `JSON`) let you keep strict relational columns for core keys (`id`, `tenant_id`, `created_at`) plus a JSON column for custom attributes — and even create **B-Tree expression indexes** or **GIN indexes** directly on JSON paths!
+
+> **Diagram:** `cache-delete-race` — Even "commit, then delete the key" has one small race. The reader misses the cache and reads 100 → the writer commits 200 and deletes the key → the slow reader stores 100. The cache now holds an old value until the TTL ends.
 
 ```text
 Example 1: Why Dual-Writing `cache.set()` Corrupts Cache vs `cache.delete()` Self-Heals
@@ -3428,6 +4098,33 @@ WHERE json_extract(doc, '$.plan') = 'pro';
 >
 > Never store complex multi-entity relational graphs in a pure Key-Value or Document database if your product frequently queries *across* relationships (`"find all orders containing products supplied by vendors in Berlin"`). Fighting missing joins in application memory recreates a slow, buggy, non-transactional query executor in Python/Node.
 
+#### What Redis and Valkey Keep, and What They Forget
+
+1. **Everything lives in RAM, so a restart can lose data.** An RDB snapshot is written every few minutes. The AOF log (`appendonly yes`, `appendfsync everysec`) loses at most about one second. AOF is **off** by default.
+2. **Set `maxmemory` and an eviction policy.** The default policy is `noeviction`: when memory is full, writes fail with an error. For a cache, use `allkeys-lfu` or `allkeys-lru`. Never evict from an instance that stores sessions or queues; use a second instance.
+3. **Replication is asynchronous.** After a failover, the last writes can be missing. A lock in Redis is therefore good for avoiding double work, not for protecting money. For that, use a database transaction or a fencing token (topic 36).
+4. **One command at a time.** Commands run on one main thread, so a slow command (`KEYS *`, a huge `DEL`) blocks everybody. Use `SCAN` and `UNLINK`.
+5. **Licences:** Redis up to `7.2` was BSD. Redis `7.4` left open source, and the community started **Valkey** (BSD, Linux Foundation). Since Redis `8.0` you can choose AGPLv3, RSALv2, or SSPLv1. The basic commands are the same in both; newer features, such as vector sets in Redis, are not.
+
+#### DynamoDB: Write Down the Queries First
+
+A relational design starts with the data. A key-value design starts with the **list of queries**, because there are no joins and every read must name a key.
+
+1. The **partition key** (`PK`) chooses the partition. The **sort key** (`SK`) orders items inside it, so you can read a range.
+2. Put items that are read together under the same `PK`. One query then returns a customer and the last orders.
+3. A second way to search needs a **global secondary index**, which is a copy of the data with another key. It is updated a moment later (eventually consistent) and costs extra writes.
+4. One partition takes about `1,000` write units and `3,000` read units per second (small items: about one unit each). A key that gets more must be split (topic 39).
+5. If you do not know your queries yet, start with a relational database.
+
+```text
+Query list                              PK                 SK
+-------------------------------------   ----------------   ------------------------
+1. Load customer 42                     CUST#42            PROFILE
+2. Newest 20 orders of customer 42      CUST#42            ORDER#2026-05-01#901     (read backwards, limit 20)
+3. Items of order 901                   ORDER#901          ITEM#1, ITEM#2, ...
+4. All open orders of today             GSI1PK=OPEN#2026-05-01    GSI1SK=ORDER#901
+```
+
 ### Questions
 
 1. Cache-Aside Write Invalidation vs Out-of-Order Dual-Write Race
@@ -3474,7 +4171,7 @@ console.log(buggyDualWriteRace()); // [ 300, 200 ]
 
 #### 2. Optimal: Commit DB First, Then Invalidate (`DEL key`) **Self-Healing `(300, 300)`**
 
-Deleting the key on every DB commit is idempotent regardless of packet arrival order; the next read miss repopulates `300` from the authoritative DB.
+Deleting the key on every DB commit is idempotent, so the arrival order of the two deletes does not matter; the next read miss loads `300` from the database. One small race remains (a slow reader that puts an old value back), which is why the key also needs a TTL.
 
 ```python
 def safe_write_invalidate():
@@ -3623,6 +4320,77 @@ function jitteredTtl(key, baseSec = 3600, spreadSec = 600) {
 console.log(["feed:1", "feed:2", "feed:99"].map((k) => jitteredTtl(k))); // [ 4111, 4112, 4176 ]
 ```
 
+4. One Hot Key Expires and 100 Requests Hit the Database Together
+
+```text
+Scenario: `feed:1` is read 2,000 times per second and takes 50 ms to compute. TTL jitter is already in place,
+but jitter spreads DIFFERENT keys. When this ONE key expires, all requests of the next 50 ms miss the cache.
+Reproduce it with 100 parallel requests and make sure the database gets only one query.
+```
+
+#### 1. Baseline: Plain Cache-Aside **`100` Database Queries for One Key**
+
+Every request checks the cache before the first one has finished computing the value. This is a **cache stampede**.
+
+```javascript
+// npm install redis     (tested with a local Redis server)
+const { createClient } = require("redis");
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function main() {
+    const cache = await createClient({ url: process.env.REDIS_URL }).connect();
+    let dbReads = 0;
+    const loadFromDb = async () => { dbReads++; await sleep(50); return "feed-v1"; };
+
+    async function getFeed(key) {
+        const hit = await cache.get(key);
+        if (hit !== null) return hit;
+        const value = await loadFromDb();
+        await cache.set(key, value, { EX: 60 });
+        return value;
+    }
+
+    await cache.del("feed:1");
+    await Promise.all(Array.from({ length: 100 }, () => getFeed("feed:1")));
+    console.log(dbReads); // 100
+    await cache.close();
+}
+main();
+```
+
+#### 2. Optimal: Single-Flight per Process **`1` Query, 99 Requests Share the Result**
+
+Keep a map of the loads that are running now. A second request for the same key waits for the same promise. With 20 servers, the database gets at most 20 queries instead of thousands, and usually that is enough.
+
+```javascript
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const cache = new Map(); // stands in for Redis; the logic is the same
+let dbReads = 0;
+const loadFromDb = async () => { dbReads++; await sleep(50); return "feed-v1"; };
+
+const inFlight = new Map(); // key -> promise of the load that is running now
+
+async function loadAndStore(key) {
+    const value = await loadFromDb();
+    cache.set(key, value);
+    return value;
+}
+
+async function getFeed(key) {
+    if (cache.has(key)) return cache.get(key);
+    if (!inFlight.has(key)) {
+        // finally(): remove the entry on errors too, or a failed load would be remembered forever
+        inFlight.set(key, loadAndStore(key).finally(() => inFlight.delete(key)));
+    }
+    return inFlight.get(key);
+}
+
+Promise.all(Array.from({ length: 100 }, () => getFeed("feed:1"))).then((all) => {
+    console.log(dbReads, all.length, inFlight.size); // 1 100 0
+});
+// Next step for very hot keys: refresh BEFORE the TTL ends (serve the old value while one request reloads it).
+```
+
 ---
 
 <a id="15-choosing-the-right-database-workload"></a>
@@ -3674,6 +4442,8 @@ def rows_cached_per_gib(row_bytes):
 
 print(rows_cached_per_gib(5 * 1024 * 1024))  # 204
 print(rows_cached_per_gib(128))              # 8388608
+# PostgreSQL stores big values out of line (TOAST), so queries that skip the BLOB column stay cheap there;
+# the 204 applies as soon as the PDFs themselves are read through the database.
 # Offloading blobs to S3 lets 1 GiB of RAM cache 8.38 MILLION rows instead of 204!
 ```
 
@@ -3684,6 +4454,24 @@ print(rows_cached_per_gib(128))              # 8388608
 > **Warning**
 >
 > Never connect BI analytics tools (Metabase, Tableau, ad-hoc data-science notebooks) directly to your **production OLTP primary**! One analyst running an unindexed `GROUP BY` across 200M rows saturates disk I/O and evicts hot transactional pages; route analytics to a dedicated read replica or an OLAP warehouse.
+
+#### Where SQLite and DuckDB Fit
+
+Both run **inside your process**. There is no server to install, and a query is a function call, not a network round trip.
+
+1. **SQLite** is a row store for application data: mobile apps, desktop apps, tests, small web servers, and one-file-per-customer designs. It allows many readers and one writer (topic 10). Use `STRICT` tables, WAL mode, and `foreign_keys = ON`.
+2. **DuckDB** is a column store for analysis: it can query Parquet and CSV files directly, on a laptop or in a CI job. It is not made for many small concurrent writes.
+3. **When to move to PostgreSQL:** several servers must write to the same database, you need roles and row-level security, or you need automatic failover.
+
+#### MySQL or PostgreSQL?
+
+Both are safe choices. The differences that matter in daily work:
+
+1. **Table layout:** InnoDB stores rows inside the primary-key tree, so primary-key ranges are very fast and a wide primary key makes every secondary index bigger. PostgreSQL stores rows in a heap, and all indexes are equal.
+2. **Old row versions:** InnoDB keeps them in a separate undo log. PostgreSQL keeps them in the table and needs `VACUUM` (topic 34).
+3. **Default isolation:** `REPEATABLE READ` in MySQL, `READ COMMITTED` in PostgreSQL. The same name does not mean the same behaviour (topic 32).
+4. **Features:** PostgreSQL has transactional DDL, `RETURNING`, partial indexes, more index types, exclusion constraints, row-level security, and extensions. MySQL has very mature replication and Vitess for sharding.
+5. **Versions at the end of 2026:** PostgreSQL 19 (a new major version every autumn, 5 years of fixes). MySQL 8.4 and 9.7 are the long-term (LTS) lines; MySQL 8.0 reached its end of life in April 2026.
 
 ### Questions
 
@@ -3869,11 +4657,13 @@ Secondary indexes cannot store raw byte offsets like `(page 42, byte 3180)` beca
    1. **Page Header (`24 bytes` in Postgres):** Stores `pd_lsn` (8-byte WAL Log Sequence Number of the latest mutation — essential for ARIES recovery!), a 16-bit data checksum, `pd_lower` (end of slot array), and `pd_upper` (start of tuple payloads).
    2. **Line Pointer / Slot Array (`4 bytes` per slot, growing downward →):** Entry `slot_id` stores `(tuple_byte_offset, tuple_byte_length, flags)`. External B+Tree indexes point strictly to **`(page_id, slot_id)`**.
    3. **Tuple Payload Arena (growing upward ← from byte `8192`):** Actual row headers + null bitmaps + column bytes pack from the bottom of the page upward. The gap `[pd_lower, pd_upper)` in the middle is contiguous free space!
-2. **Deletion & In-Page Defragmentation Without Breaking Indexes:** Deleting tuple `slot_id = 1` simply marks slot `1` dead (`None` / `LP_UNUSED`). When free space becomes fragmented, the engine slides surviving tuples back to the bottom of the page and updates their internal byte offsets inside `slots[]` — **`slot_id = 2` never changes its slot number**, so zero external B+Trees need updating!
+2. **Deletion & In-Page Defragmentation Without Breaking Indexes:** Deleting tuple `slot_id = 1` simply marks slot `1` dead (`None` in the model; `LP_DEAD`, later `LP_UNUSED`, in PostgreSQL). When free space becomes fragmented, the engine slides surviving tuples back to the bottom of the page and updates their internal byte offsets inside `slots[]` — **`slot_id = 2` never changes its slot number**, so zero external B+Trees need updating!
 3. **Tuple Header & CPU Alignment Padding ("Column Tetris"):** Each tuple begins with metadata (`23 bytes` + optional `NULL` bitmap in PostgreSQL: `t_xmin`, `t_xmax`, `t_ctid`, `t_infomask`), followed by columns aligned to hardware word boundaries (`BIGINT`/`FLOAT8`/`TIMESTAMPTZ` align on `8-byte` boundaries; `INT4` on `4-byte`; `BOOL` on `1-byte`). Interleaving `(BOOL, BIGINT, BOOL, BIGINT)` wastes `14 bytes` of invisible alignment padding per row!
 4. **Free Space Map (`FSM`) & TOAST / Overflow Pages:**
    1. Every heap file maintains a compact auxiliary **Free Space Map** binary tree recording free bytes per page so `INSERT` finds a roomy page in `O(1)` hops.
-   2. **TOAST (The Oversized-Attribute Storage Technique):** Because a tuple must fit inside one `8 KB` page, values exceeding `~2 KB` are transparently LZ4/pglz-compressed and, if still large, sliced into `~2 KB` chunks in a hidden side TOAST table, leaving only an **`18-byte` pointer** in the hot main heap tuple!
+   2. **TOAST (The Oversized-Attribute Storage Technique):** Because a tuple must fit inside one `8 KB` page, PostgreSQL acts when a **whole row** exceeds `~2 KB`: it compresses the largest values (`lz4` by default since PostgreSQL 19, `pglz` before) and, if the row is still too large, slices them into `~2 KB` chunks in a hidden side TOAST table, leaving only an **`18-byte` pointer** in the hot main heap tuple!
+
+> **Diagram:** `slotted-page` — Indexes point to a slot number, not to a byte position. Slot 0 → `ada`, slot 1 is dead, slot 2 → `grace`. Compaction moves `grace` from byte 102 to byte 120 and changes only slot 2 inside the page. The index entry `(page 7, slot 2)` stays the same.
 
 ```text
 Example 1: Inside an 8,192-Byte Slotted Page (`pd_lower` Grows Down, `pd_upper` Grows Up)
@@ -3925,6 +4715,31 @@ print(s0, s1, page.slots)  # 0 1 [(125, 3), (120, 5)]
 > **Warning**
 >
 > In PostgreSQL, `NULL` columns occupy **zero payload bytes** (only `1 bit` in the tuple header's null bitmap once at least one column in the row is `NULL`) — *unlike* empty strings `''`, which consume a 1-byte `varlena` header!
+
+#### Look Inside a Real Page With `pageinspect`
+
+PostgreSQL ships an extension that shows the raw content of a page. Insert two rows, update one, delete the other, and look:
+
+```sql
+CREATE EXTENSION pageinspect;
+CREATE TABLE t (id int, note text);
+INSERT INTO t VALUES (1, 'ada'), (2, 'bob');
+UPDATE t SET note = 'bobby' WHERE id = 2;
+DELETE FROM t WHERE id = 1;
+
+SELECT lp, lp_off, lp_len, t_xmin, t_xmax, t_ctid FROM heap_page_items(get_raw_page('t', 0));
+-- 1|8160|32|863|865|(0,1)      <-- ada: deleted by transaction 865, but still on the page
+-- 2|8128|32|863|864|(0,3)      <-- old bob: replaced by 864, points to the new version in slot 3
+-- 3|8088|34|864|0|(0,3)        <-- bobby: the live version
+
+VACUUM t;
+SELECT lp, lp_off, lp_flags, lp_len FROM heap_page_items(get_raw_page('t', 0));
+-- 1|0|0|0                      <-- slot 1 is free for reuse
+-- 2|3|2|0                      <-- slot 2 is now a redirect to slot 3, so old index entries still work
+-- 3|8152|1|34                  <-- bobby moved from byte 8088 to 8152 (compaction); the slot number did not change
+```
+
+Column order, measured with 100,000 rows: `(bool, bigint, bool, bigint)` needs `6.0 MB`, and `(bigint, bigint, bool, bool)` needs `5.2 MB`. The saving is 13%, less than the model below suggests, because every row also has a header of about 24 bytes and a 4-byte slot.
 
 ### Questions
 
@@ -4203,8 +5018,8 @@ Why don't database engines just `mmap()` files and let the OS kernel's page cach
    3. **Read/Write Page Latch:** Lightweight `µs`-duration reader-writer mutex protecting in-memory bytes during concurrent thread access (distinct from logical transaction **Locks**!).
 2. **Sequential Flooding (Why Naive `LRU` Fails in Databases):** Suppose 3 hot B+Tree root/internal pages are hit 10,000 times/sec, and an analyst runs `SELECT COUNT(*) FROM archive` scanning 1,000,000 cold pages once each. Under plain **Least Recently Used (`LRU`)**, those cold scan pages look "most recently used" and **evict 100% of your hot B+Tree pages**!
 3. **Production Scan-Resistant Policies:**
-   1. **Clock-Sweep (PostgreSQL):** Frames sit on a circular wheel with a saturating `usage_count` (`0..5`). The clock hand skips pinned frames, decrements `usage_count` on unpinned frames, and evicts the first frame with `usage_count == 0` — avoiding global LRU linked-list mutex contention! PostgreSQL also confines large sequential scans and `VACUUM` to a tiny **`256 KB` private Ring Buffer** so scans recycle their own 32 frames.
-   2. **`LRU-K` (`K = 2`, CMU / SQL Server inspiration):** Ranks pages by the timestamp of their **`K`-th most recent access** (`backward K-distance`). A scan page touched only once has `K-distance = ∞` and is evicted immediately ahead of any page touched `>= 2` times!
+   1. **Clock-Sweep (PostgreSQL):** Frames sit on a circular wheel with a saturating `usage_count` (`0..5`). The clock hand skips pinned frames, decrements `usage_count` on unpinned frames, and evicts the first frame with `usage_count == 0` — avoiding global LRU linked-list mutex contention! PostgreSQL also confines large sequential scans to a tiny **`256 KB` ring buffer**, so a scan recycles its own 32 frames (`VACUUM` has its own ring, `2 MB` by default since PostgreSQL 17).
+   2. **`LRU-K` (`K = 2`, O'Neil, O'Neil & Weikum 1993; SQL Server uses a variant):** Ranks pages by the timestamp of their **`K`-th most recent access** (`backward K-distance`). A scan page touched only once has `K-distance = ∞` and is evicted immediately ahead of any page touched `>= 2` times!
    3. **Midpoint Insertion (MySQL InnoDB):** Splits the LRU list into a `5/8` **Young (Hot)** sublist and `3/8` **Old** sublist; newly read pages enter at the **midpoint** head of Old and only promote to Young if re-accessed after `innodb_old_blocks_time` (`1,000 ms`), letting sequential scans pass harmlessly through the Old tail.
 
 ```text
@@ -4251,6 +5066,14 @@ print(clock_sweep_victim(pool, 0))  # (30, 0)
 > **Warning**
 >
 > Forgetting to call `unpin_page()` on an error return path inside a storage engine leaks `pin_count > 0` forever — eventually every buffer frame becomes permanently pinned and the entire database halts with `"no unpinned buffers available"`!
+
+#### Asynchronous I/O in PostgreSQL 18 and 19
+
+1. **The old way:** a sequential scan asked the operating system for one block, waited, then asked for the next one. On cloud disks with `0.5–1 ms` per read, the scan mostly waits.
+2. **The new way:** the scan starts many reads at once and works on the pages as they arrive. PostgreSQL 18 uses this for sequential scans, bitmap heap scans, and `VACUUM`.
+3. **`io_method`** chooses how: `worker` (default, background processes do the reads), `io_uring` (Linux only, fewer system calls), or `sync` (the old behaviour).
+4. **What to tune:** `effective_io_concurrency` is the number of parallel reads per query (default `16` since version 18; use more on fast NVMe or network storage). PostgreSQL 19 starts and stops I/O workers by itself between `io_min_workers` and `io_max_workers`.
+5. **What it does not change:** writes, WAL flushes, and pages that are already in shared buffers. Look at running reads in the view `pg_aios`, and at per-query numbers with `EXPLAIN (ANALYZE, IO)` in version 19.
 
 ### Questions
 
@@ -4416,7 +5239,7 @@ console.log(prepareDirtyEviction(880, true, 900)); // [ false, 900 ]
 - **Internal Node Contents** `Separator Keys + Child Page IDs Only` <!-- great -->
 - **Leaf Node Contents** `All (Key, TID/Row) + Sibling Links` <!-- great -->
 - **Safe Split Latch Rule** `Release Ancestors When keys < max` <!-- great -->
-- **Random `UUIDv4` PK** `8,950 Cold Pages vs 40 (`UUIDv7`)` <!-- bad -->
+- **Random UUIDv4 PK** `8,950 Cold Pages vs 40 (UUIDv7)` <!-- bad -->
 
 Every major relational index is a **B+Tree** (not a classic 1970 B-Tree). Whereas a classic B-Tree stores payload pointers inside internal nodes too, a **B+Tree strips internal nodes down to pure `(separator_key, child_page_id)` routers** — maximizing fanout `B ≈ 300–500` — and stores 100% of data pointers in a doubly-linked sorted leaf layer.
 
@@ -4427,8 +5250,10 @@ Every major relational index is a **B+Tree** (not a classic 1970 B-Tree). Wherea
 3. **Concurrent B+Tree Access — Latch Crabbing (Latch Coupling):**
    1. **Readers:** Acquire Shared (`S`) latch on parent → acquire `S` latch on child → immediately **release** parent `S` latch.
    2. **Pessimistic Writers:** Acquire Exclusive (`X`) latch on parent → acquire `X` latch on child. If the child is **safe** (not full on `INSERT`, `len(keys) < max_keys`, so it *cannot* split upward!), **immediately release all held ancestor `X` latches**!
-   3. **Optimistic Writers (Production Fast Path):** Since `99.7%` of leaf inserts do not trigger a split, descend taking cheap `S` latches all the way to the leaf and take an `X` latch **only on the leaf**; if the leaf happens to be full, release and retry top-down pessimistically! (PostgreSQL's **Lehman-Yao B-Link Tree** goes even further by adding a `high_key` and `right_link` pointer on every node so readers never even hold two latches simultaneously during a concurrent split!)
+   3. **Optimistic Writers (Production Fast Path):** Since `99.7%` of leaf inserts do not trigger a split, descend taking cheap `S` latches all the way to the leaf and take an `X` latch **only on the leaf**; if the leaf happens to be full, release and retry top-down pessimistically! (PostgreSQL's **Lehman-Yao B-Link Tree** goes further: every node has a `high_key` and a `right_link` pointer, so a reader holds only one latch at a time and simply moves right if a split happened under it.)
 4. **Why Random `UUIDv4` Primary Keys Destroy B+Tree Write Throughput:** Monotonic keys (`BIGINT IDENTITY` or timestamp-prefixed **`UUIDv7`**) always append to the **single rightmost hot leaf page** already sitting in L1/RAM cache (`~90–100%` page fill factor). Random 128-bit `UUIDv4` scatters every insert into a different cold leaf page across disk, causing mid-page splits (`~50–65%` fill factor), 10×–50× higher WAL full-page-image volume, and catastrophic Buffer Pool thrashing!
+
+> **Diagram:** `leaf-split` — A full leaf splits, and key 30 is copied up. Before: leaf `10 20 40 50` is full. Insert `30` → left leaf `10 20`, right leaf `30 40 50`, and a copy of `30` goes into the parent.
 
 ```text
 Example 1: B+Tree Leaf Split (`Copy-Up` of Separator Key `30`)
@@ -4473,6 +5298,31 @@ print(split_bplus_leaf([10, 20, 40, 50], 30, 4))  # ([10, 20], [30, 40, 50], 30)
 > **Warning**
 >
 > In MySQL **InnoDB**, every table is **clustered directly inside its Primary Key B+Tree**, and **every secondary index stores the full Primary Key value** (not a 6-byte physical `TID`) as its leaf pointer! Choosing a bloated 36-byte ASCII `CHAR(36)` UUID primary key in InnoDB silently bloats **every single secondary index** on that table by 30+ bytes per row! Always store UUIDs as `16-byte` binary (`UUID` / `BINARY(16)`) and prefer `UUIDv7`.
+
+#### Merges: What Happens When Pages Become Empty
+
+1. **In the textbook,** a leaf that is less than half full takes keys from a neighbour or merges with it, and the separator in the parent is removed. Merging can continue up to the root, and the tree gets one level shorter.
+2. **Real engines do less.** Merging needs latches on several pages, and most tables grow again anyway. PostgreSQL removes a page only when it is **completely empty**, and `VACUUM` does the work. InnoDB tries to merge when a page falls below `MERGE_THRESHOLD` (50% by default).
+3. **The result is index bloat.** Delete 90% of the rows at random, and every PostgreSQL leaf page is about 10% full. The index keeps its size, and range scans read many nearly empty pages.
+4. **The fix** is a rebuild: `REINDEX INDEX CONCURRENTLY`. Measure first with `pgstatindex('index_name')` from the `pgstattuple` extension; its column `avg_leaf_density` is about 90% for a fresh index.
+5. **Fewer new pages (PostgreSQL 13–14+):** the engine stores duplicate keys once (deduplication) and removes dead entries before it splits a page (bottom-up deletion).
+
+#### Measured: `uuidv4()` and `uuidv7()` Side by Side
+
+PostgreSQL 18+ has both functions built in. One million rows each, then 10,000 more rows directly after a checkpoint:
+
+```sql
+CREATE TABLE t4 (id uuid PRIMARY KEY DEFAULT uuidv4(), n int);
+CREATE TABLE t7 (id uuid PRIMARY KEY DEFAULT uuidv7(), n int);
+-- after 1,000,000 inserts into each table (pgstatindex):
+--   t4_pkey: 40 MB, leaf pages 68% full
+--   t7_pkey: 30 MB, leaf pages 90% full
+-- WAL written by the next 10,000 inserts after a CHECKPOINT:
+--   t4: 25 MB        <-- almost every insert touches a new page, and each first touch logs a full page image
+--   t7: 1.5 MB
+```
+
+A `UUIDv7` shows its creation time to everybody who sees it (`uuid_extract_timestamp(id)`). If that is a privacy problem, use a separate random public id.
 
 ### Questions
 
@@ -4636,7 +5486,9 @@ A B+Tree updates pages **in place** (100-byte row update → read + rewrite an `
    3. **Bloom Filters:** An `m`-bit array per SSTable with `k` independent hash functions (`~10 bits/key` gives `<1%` false-positive rate). If *any* of the `k` bits for `key` is `0`, the key is **100% guaranteed absent** from that SSTable — skipping `99%` of wasted disk seeks!
 3. **Background Compaction (Merge-Sorting SSTables & Purging Tombstones):**
    1. **Size-Tiered Compaction (`STCS` — Scylla/Cassandra write-heavy option):** Merges `4` similarly-sized SSTables into `1` 4× larger SSTable. Low write amplification, **high temporary space amplification** (needs up to **`2×` disk capacity** free while writing the merged giant SSTable!) and higher read amplification.
-   2. **Leveled Compaction (`LCS` — RocksDB default):** Organizes `L1` (`10 MB`), `L2` (`100 MB`), `L3` (`1 GB`), ... such that **within every level `>= L1`, SSTables partition the keyspace into strictly non-overlapping sorted ranges**! Point reads inspect at most **1** SSTable per level `>= L1` and space amplification stays tiny (`~1.1×`), at the cost of higher background write amplification (`~10×–30×`).
+   2. **Leveled Compaction (`LCS` — RocksDB default):** Each level is about 10× larger than the one above (RocksDB default: `L1` = `256 MB`, `L2` = `2.5 GB`, `L3` = `25 GB`; LevelDB starts at `10 MB`), and **within every level `>= L1`, SSTables cover strictly non-overlapping key ranges**! Point reads inspect at most **1** SSTable per level `>= L1` and space amplification stays tiny (`~1.1×`), at the cost of higher background write amplification (`~10×–30×`).
+
+> **Diagram:** `lsm-read-path` — A read goes from new to old and stops at the first answer. `GET u1`: not in the MemTable → L0 file 9 has a tombstone → stop, "not found". The old value in L1 is never read. For `u3`, the Bloom filter of the L0 file says "no", so that file is skipped.
 
 ```text
 Example 1: LSM-Tree Read Path With Bloom Filters & Tombstone Short-Circuit (`GET u1`, `GET u3`)
@@ -4681,7 +5533,17 @@ print(lsm_get("u1", {"u2": "v3"}, [{"u1": TOMBSTONE}, {"u1": "stale_v1"}]))  # N
 
 > **Warning**
 >
-> Tombstones cannot be discarded during minor `L0 → L1` compaction if an older value of the same key might still sit down in `L3` — discarding the tombstone early would **resurrect deleted customer data ("Zombie Rows")**! Tombstones are only garbage-collected once compaction reaches the bottommost level containing that key range (which is why scanning across millions of recently deleted keys in Cassandra/RocksDB — a **tombstone scan storm** — can time out queries!).
+> Tombstones cannot be discarded during minor `L0 → L1` compaction if an older value of the same key might still sit down in `L3` — discarding the tombstone early would **resurrect deleted customer data ("Zombie Rows")**! Tombstones are only garbage-collected once compaction reaches the bottommost level containing that key range; Cassandra also waits `gc_grace_seconds` (10 days by default) so that a replica that was down cannot bring the row back (this is why scanning across millions of recently deleted keys in Cassandra/RocksDB — a **tombstone scan storm** — can time out queries).
+
+#### Which Compaction Strategy?
+
+Three costs pull in different directions: **write amplification** (how often the same byte is rewritten), **read amplification** (how many files a read must check), and **space amplification** (extra disk space).
+
+1. **Leveled:** few files per read and little extra space, but many rewrites. Good for reads, updates, and small disks. It is the default in RocksDB.
+2. **Size-tiered:** few rewrites, but more files per read and up to `2×` disk space during a big merge. Good for heavy inserts.
+3. **Time-window:** one bucket per hour or day. When all data in a bucket is older than its TTL, the whole file is deleted without any merging. Good for logs and metrics that expire. Do not update old rows.
+4. **Unified (UCS, Cassandra 5):** one strategy with a setting that moves between leveled and tiered behaviour, and it can be changed later without a full rewrite.
+5. **Watch these numbers:** pending compactions, L0 file count, and free disk space. RocksDB slows writes down at 20 L0 files and stops them at 36 (defaults).
 
 ### Questions
 
@@ -4914,17 +5776,17 @@ console.log(compactionPeakGb(500, "leveled")); // 550
 - **Hash Index** `O(1) 32-Bit Bucket Equality Only` <!-- good -->
 - **`GIN` (Inverted Index)** `Token / JSONB / Array Containment` <!-- great -->
 - **`GiST` (Bounding Tree)** `2D Spatial / Range Overlap (&&)` <!-- great -->
-- **`BRIN` (Block Range)** `~50 KB vs 22 GB B+Tree (400,000x Smaller!)` <!-- great -->
+- **`BRIN` (Block Range)** `32 KB vs 214 MB B+Tree (10M Rows)` <!-- great -->
 
 A B+Tree requires a **single total scalar sort order** (`a < b`). The moment a column holds **many tokens inside one row** (`JSONB`, arrays, full-text documents), **2D/interval regions** (PostGIS coordinates, calendar `[start, end)` bookings), or **append-only petabyte time logs**, specialized index access methods outperform B+Trees by orders of magnitude.
 
-1. **Hash Indexes (`USING HASH`):** Stores only a `32-bit` hash code + `TID` bucketed across overflow pages (`O(1)` equality `=` only; cannot serve `<`, `>`, or `ORDER BY`). Useful when indexing `300-byte` raw URLs where a B+Tree leaf would fit only ~20 keys per `8 KB` page while a Hash index packs ~1,000 `4-byte` hashes per page!
+1. **Hash Indexes (`USING HASH`):** Stores only a `32-bit` hash code + `TID` bucketed across overflow pages (`O(1)` equality `=` only; cannot serve `<`, `>`, or `ORDER BY`). Useful when indexing `300-byte` raw URLs where a B+Tree leaf would fit only ~20 keys per `8 KB` page while a Hash index stores a small fixed-size entry whatever the key length (measured on 200,000 URLs of ~275 bytes: about `22` entries per page and `69 MB` for the B+Tree, `243` per page and `6.4 MB` for the Hash index)!
 2. **`GIN` (Generalized Inverted Index — Full-Text, `JSONB @>`, Arrays, Trigrams):**
    1. Splits each composite document/array into atomic **keys/tokens** and maps every distinct token in an entry B+Tree to a **sorted compressed Posting List (or Posting B+Tree) of `TID`s**.
    2. Answering `WHERE doc @> '{"role":"admin","mfa":true}'` or `MATCH 'wal AND recovery'` simply fetches the two sorted posting lists and runs a linear two-pointer / bitmap intersection!
    3. Because inserting 1 document containing 80 words would otherwise touch 80 separate GIN posting lists synchronously, PostgreSQL buffers new entries in an append-only **`fastupdate` pending list** and merges them into posting trees in background batches.
 3. **`GiST` (Generalized Search Tree — Spatial R-Trees & Exclusion Constraints):** Balanced tree where internal nodes hold **lossy bounding predicates** (e.g. 2D Minimum Bounding Rectangles or time-interval unions). Powers PostGIS `ST_Intersects` and PostgreSQL **`EXCLUDE USING GIST (room_id WITH =, during WITH &&)`** — enforcing at the engine level that no two reservations on the same room can ever overlap in time!
-4. **`BRIN` (Block Range Index — Correlated Append-Only Logs):** Stores **only `(min_value, max_value)` per `128` contiguous heap pages (`1 MB` range)** — zero per-row entries! If heap rows arrive in chronological order, `WHERE created_at BETWEEN '14:00' AND '14:05'` skips `99.9%` of `1 MB` ranges using an index under **`100 KB`**!
+4. **`BRIN` (Block Range Index — Correlated Append-Only Logs):** Stores **only `(min_value, max_value)` per `128` contiguous heap pages (`1 MB` range)** — zero per-row entries! If heap rows arrive in chronological order, `WHERE created_at BETWEEN '14:00' AND '14:05'` skips `99.9%` of the `1 MB` ranges. Measured on PostgreSQL 19 with 10 million log rows (`498 MB` table): the B+Tree takes `214 MB`, the BRIN index **`32 KB`**!
 
 ```text
 Example 1: `GIN` Inverted Posting Lists vs `BRIN` Block-Range Summaries
@@ -4968,7 +5830,16 @@ SELECT rowid, title FROM docs_fts WHERE docs_fts MATCH 'wal AND recovery';
 
 > **Warning**
 >
-> If PostgreSQL `GIN` `fastupdate` pending list grows to several megabytes under bursty writes, the unlucky foreground `INSERT` that triggers pending-list flush experiences a sudden **200–500 ms latency spike**! Move pending-list cleanup to aggressive `autovacuum` or disable `fastupdate = off` on latency-sensitive OLTP tables.
+> If PostgreSQL `GIN` `fastupdate` pending list grows to several megabytes under bursty writes, the unlucky foreground `INSERT` that triggers pending-list flush experiences a sudden **200–500 ms latency spike**! Move pending-list cleanup to aggressive `autovacuum` or set `fastupdate = off` on latency-sensitive OLTP tables.
+
+#### Temporal Constraints: "No Overlap" as a Primary Key (PostgreSQL 18+)
+
+1. An exclusion constraint already prevents overlapping bookings. PostgreSQL 18 adds the shorter, standard syntax **`WITHOUT OVERLAPS`** inside `PRIMARY KEY` and `UNIQUE`.
+2. It works on a **range** column, which must be the last column of the key. `[14:00, 15:00)` includes the start but not the end, so the next meeting can begin at 15:00.
+3. A foreign key can use `PERIOD`: "the room must exist during the whole booking".
+4. The index behind it is GiST. For a normal column such as `room_id`, install the `btree_gist` extension first.
+
+Question 3 compares it with a check in the application.
 
 ### Questions
 
@@ -5099,6 +5970,54 @@ function brinRangesScanned(ranges, qMin, qMax) {
 console.log(brinRangesScanned([[1, 100], [101, 200], [201, 300], [301, 400]], 220, 260)); // 1
 ```
 
+3. Two People Book the Same Room at Overlapping Times
+
+```text
+Scenario: Room 7 is booked from 14:00 to 15:00. Two requests for 14:30-15:30 arrive together.
+The application runs SELECT ... to look for overlaps and then INSERT. Sometimes both succeed.
+A normal UNIQUE constraint cannot help, because the two time ranges are not equal, only overlapping.
+```
+
+#### 1. Baseline: Overlap Check in the Application **Both Requests Find the Room Free**
+
+The check itself is right: two half-open ranges overlap when `startA < endB AND startB < endA`. But nothing stops another transaction from inserting between the check and the insert. `REPEATABLE READ` does not help either (write skew, topic 32).
+
+```javascript
+const bookings = [{ room: 7, start: 14.0, end: 15.0 }];
+const overlaps = (a, b) => a.room === b.room && a.start < b.end && b.start < a.end;
+const isFree = (wish) => !bookings.some((b) => overlaps(b, wish));
+
+console.log(isFree({ room: 7, start: 14.5, end: 15.5 })); // false
+console.log(isFree({ room: 7, start: 15.0, end: 16.0 })); // true   <-- touching ranges do not overlap
+
+// The race: both requests check first, then both insert
+const wish = { room: 7, start: 16.0, end: 17.0 };
+const okA = isFree(wish), okB = isFree(wish);
+if (okA) bookings.push({ ...wish, guest: "bob" });
+if (okB) bookings.push({ ...wish, guest: "cat" });
+console.log(bookings.filter((b) => b.start === 16).length); // 2   <-- double booking
+```
+
+#### 2. Optimal: `WITHOUT OVERLAPS` in the Primary Key **The Index Rejects the Second One**
+
+The database checks the GiST index and the insert in one step. Before version 18, write the same rule as `EXCLUDE USING gist (room_id WITH =, during WITH &&)`.
+
+```sql
+-- PostgreSQL 18+
+CREATE EXTENSION btree_gist;
+CREATE TABLE bookings (
+    room_id int,
+    during  tstzrange,
+    guest   text,
+    PRIMARY KEY (room_id, during WITHOUT OVERLAPS)
+);
+INSERT INTO bookings VALUES (7, '[2026-05-01 14:00+00, 2026-05-01 15:00+00)', 'ada');
+INSERT INTO bookings VALUES (7, '[2026-05-01 15:00+00, 2026-05-01 16:00+00)', 'bob');   -- starts when ada ends: fine
+INSERT INTO bookings VALUES (7, '[2026-05-01 14:30+00, 2026-05-01 15:30+00)', 'cat');
+-- ERROR:  conflicting key value violates exclusion constraint "bookings_pkey"
+-- The application catches SQLSTATE 23P01 and answers "this time is no longer free".
+```
+
 ---
 
 <a id="22-columnar-storage-encodings-and-zone-maps"></a>
@@ -5121,6 +6040,8 @@ Row stores (**NSM — N-ary Storage Model**) store all attributes of Tuple 1 con
 2. **Zone Maps (Min/Max/Null Row-Group Pruning):** Every Parquet Row Group and Column Page header stores `(min, max, null_count)` (plus optional Bloom filters). If Row Group #7 has `event_date` `[2025-01-01 .. 2025-01-31]`, a query for `2026-04` skips the entire `128 MB` Row Group from footer metadata alone!
 3. **Late Materialization:** Instead of stitching all projected columns back into wide row structs at scan start, a columnar executor passes tight **selection vectors (bitmasks / row-index arrays)** from filter column A (`0.5%` match) to column B, fetching `user_name` strings **only for the surviving `0.5%` row offsets**!
 
+> **Diagram:** `row-vs-column` — `SUM(cents)` reads one column, not four. Row store: the page holds `id, user, region, cents` for each row, so all 16 cells are read. Column store: only the `cents` chunk with 4 cells is read.
+
 ```text
 Example 1: Parquet File Structure + Direct Execution on Dictionary-RLE Column
 
@@ -5135,7 +6056,7 @@ Parquet File:
 >
 > **Picture it — mixed gift baskets vs factory Egg/Milk/Apple crates**
 >
-> A **row store** packs one egg, one milk carton, and one apple into a百萬 separate gift baskets — counting sour apples means unwrapping every single basket. A **columnar store** puts all apples in one crate sorted by variety with a label `"Granny Smith × 1,200"` (**Dictionary + RLE**) so you tally thousands in a single glance without ever opening the milk crate.
+> A **row store** packs one egg, one milk carton, and one apple into a million separate gift baskets — counting sour apples means unwrapping every single basket. A **columnar store** puts all apples in one crate sorted by variety with a label `"Granny Smith × 1,200"` (**Dictionary + RLE**) so you tally thousands in a single glance without ever opening the milk crate.
 
 > **Interactive animation:** `t22-columnar-dictionary-rle`
 
@@ -5240,7 +6161,7 @@ Compare packed byte size against raw `int64` storage (`8,000 bytes`).
 
 #### 1. Baseline: Unencoded `64-Bit` Integer Array **`8,000` Bytes (`60 Bits` Leading Zeroes Per Value)**
 
-Storing narrow numbers in wide `8-byte` integers wastes `93.6%` of cache and disk capacity.
+Storing narrow numbers in wide `8-byte` integers wastes `93.75%` of cache and disk capacity.
 
 ```python
 vals = [1000 + (i % 15) for i in range(1000)]
@@ -5348,7 +6269,28 @@ print(vector_ram_gib(10_000_000, 1536, "pq96"))  # 0.89
 
 > **Warning**
 >
-> In PostgreSQL `pgvector`, if a planner chooses an un-iterative HNSW index scan with a selective `WHERE` filter and `ef_search = 40`, fewer than `LIMIT K` rows can come back even when hundreds of matching rows exist in the table! Enable **`SET hnsw.iterative_scan = 'relaxed_order'`** (pgvector 0.8+) or partition vector indexes by `tenant_id` for multi-tenant SaaS workloads.
+> In PostgreSQL `pgvector` before 1.0, an HNSW index scan reads only `ef_search = 40` candidates and filters afterwards, so a selective `WHERE` can return fewer than `LIMIT K` rows even when many matching rows exist! On 0.8.x, set **`hnsw.iterative_scan = 'strict_order'`** (or the faster `'relaxed_order'`). pgvector 1.0 (December 2026) turns `strict_order` on by default. For multi-tenant SaaS workloads with a few very large tenants, also consider partitioning by `tenant_id`.
+
+#### `pgvector` in Daily Work
+
+1. **Dimension limits for an HNSW index:** `vector` up to `2,000` dimensions, `halfvec` (16-bit floats) up to `4,000`. For a 3,072-dimension model, index `(embedding::halfvec(3072))`, or ask the model for shorter vectors.
+2. **Use the operator that matches the index.** `<=>` is cosine distance (`vector_cosine_ops`), `<->` is L2, and `<#>` is negative inner product. With another operator, the index is not used.
+3. **The query needs `ORDER BY distance LIMIT k`.** The index cannot help `WHERE distance < 0.3` alone.
+4. **Load the data first, then build the index,** with a large `maintenance_work_mem`. If the graph does not fit in that memory, the build becomes much slower.
+5. **Measure recall.** Run 100 real queries with the index and again as an exact scan (`SET LOCAL enable_indexscan = off`), and compare the ids. Then raise `hnsw.ef_search` until the recall is good enough.
+
+The filter problem from Example 1, measured with pgvector 1.0 on 20,000 random vectors. Tenant 42 owns 40 of them, and the query asks for its 5 nearest:
+
+```sql
+SELECT id FROM docs WHERE tenant_id = 42 ORDER BY embedding <-> '[0.5,0.5,0.5]' LIMIT 5;
+
+-- SET hnsw.iterative_scan = 'off';          (the default before pgvector 1.0)
+--   returned 0 rows     Rows Removed by Filter: 40       <-- looked at ef_search = 40 candidates, then gave up
+-- SET hnsw.iterative_scan = 'strict_order';  (the default since pgvector 1.0)
+--   returned 5 rows     Rows Removed by Filter: 2244     <-- kept searching until 5 rows passed the filter
+```
+
+With 40 matching rows, a normal B-Tree index on `tenant_id` plus an exact sort would be faster still. Iterative scans help when the filter keeps a few percent of the rows.
 
 ### Questions
 
@@ -5407,6 +6349,15 @@ console.log(postFilterTopk(docs, [1.0, 0.0], 42, 2)); // []
 Evaluating the tenant predicate *during* candidate generation (via B+Tree pre-filter for small tenants or iterative filtered HNSW for large tenants) guarantees `k` valid results.
 
 ```python
+docs = [
+    {"id": 1, "tenant": 1, "vec": [0.99, 0.01]},
+    {"id": 2, "tenant": 1, "vec": [0.98, 0.02]},
+    {"id": 3, "tenant": 1, "vec": [0.95, 0.05]},
+    {"id": 4, "tenant": 42, "vec": [0.91, 0.09]},
+    {"id": 5, "tenant": 42, "vec": [0.85, 0.15]},
+]
+
+
 def filtered_topk(docs, qvec, tenant_id, k=2):
     scoped = (d for d in docs if d["tenant"] == tenant_id)
     ranked = sorted(scoped, key=lambda d: sum(x * y for x, y in zip(d["vec"], qvec)), reverse=True)
@@ -5417,6 +6368,15 @@ print(filtered_topk(docs, [1.0, 0.0], 42, 2))  # [4, 5]
 ```
 
 ```javascript
+const dot = (a, b) => a.reduce((s, x, i) => s + x * b[i], 0);
+const docs = [
+    { id: 1, tenant: 1, vec: [0.99, 0.01] },
+    { id: 2, tenant: 1, vec: [0.98, 0.02] },
+    { id: 3, tenant: 1, vec: [0.95, 0.05] },
+    { id: 4, tenant: 42, vec: [0.91, 0.09] },
+    { id: 5, tenant: 42, vec: [0.85, 0.15] },
+];
+
 function filteredTopk(docs, qvec, tenantId, k = 2) {
     return docs
         .filter((d) => d.tenant === tenantId)
@@ -5558,6 +6518,26 @@ print(pushed_bytes(10000, 0.02, 1, 0.5, 16, 8))      # 2400
 >
 > Prior to PostgreSQL 12, `WITH cte AS (...)` acted as a rigid **optimization fence** that materialized the entire CTE before applying outer `WHERE` filters! PostgreSQL 12+ automatically inlines non-recursive, side-effect-free CTEs referenced once (use `WITH cte AS MATERIALIZED (...)` only when you *intentionally* want an optimization fence, or `NOT MATERIALIZED` to force pushdown).
 
+#### Rewrites That Became Automatic Recently
+
+You do not need to do these by hand any more. Look at the plan before you "optimize" the SQL text:
+
+1. **Useless self-join (PostgreSQL 18):** `emp a JOIN emp b ON a.id = b.id` becomes one scan. ORMs create such queries often.
+2. **`OR` to an array (PostgreSQL 18):** `id = 1 OR id = 5 OR id = 9` becomes one index condition.
+3. **`NOT IN` to an anti-join (PostgreSQL 19),** when no `NULL` is possible.
+4. **Aggregation before the join (PostgreSQL 19):** the planner can group a large table first and join the small result.
+
+```sql
+-- PostgreSQL 19
+EXPLAIN (COSTS OFF) SELECT a.name, b.salary FROM emp a JOIN emp b ON a.id = b.id WHERE a.salary > 900;
+-- Seq Scan on emp b
+--   Filter: (salary > 900)
+
+EXPLAIN (COSTS OFF) SELECT * FROM emp WHERE id = 1 OR id = 5 OR id = 9;
+-- Index Scan using emp_pkey on emp
+--   Index Cond: (id = ANY ('{1,5,9}'::integer[]))
+```
+
 ### Questions
 
 1. Calculating Intermediate Join Memory Saved by Selection & Projection Pushdown
@@ -5679,11 +6659,13 @@ How does a cost-based optimizer decide between a **Sequential Scan**, an **Index
 1. **Why PostgreSQL Needs a Visibility Map (`VM`) for Index-Only Scans:**
    1. Updating every secondary B+Tree whenever a transaction commits or deletes a row would multiply write amplification across all indexes. Therefore, PostgreSQL stores MVCC transaction visibility (`t_xmin`, `t_xmax`) **only on the heap tuple**, leaving B+Tree leaf entries completely unaware of whether their pointed-to tuple is committed, uncommitted, or deleted!
    2. To avoid jumping to the heap on every covering-index read, PostgreSQL maintains a tiny **`2-bit-per-page` Visibility Map (`VM`)** (`1 byte` summarizes `4` heap pages = `32 KB`, so a **`1 GB` table's entire `VM` takes just `32 KB` in L1 cache**!).
-   3. Bit 0 (`all_visible`) is set by `VACUUM` once every live tuple on that `8 KB` page is visible to *all* active and future transactions, and cleared the instant any write touches that page. When `VM[page_id] == 1`, `Index Only Scan` trusts the index leaf directly (**`0` Heap Fetches!**); when `0`, it must visit heap `page_id` to verify `xmin`/`xmax`!
+   3. Bit 0 (`all_visible`) is set by `VACUUM` (since PostgreSQL 19 also by ordinary table scans that clean a page) once every live tuple on that `8 KB` page is visible to *all* active and future transactions, and cleared the instant any write touches that page. When `VM[page_id] == 1`, `Index Only Scan` trusts the index leaf directly (**`0` Heap Fetches!**); when `0`, it must visit heap `page_id` to verify `xmin`/`xmax`!
 2. **Bitmap Index Scan + Bitmap Heap Scan (Bridging `1%` and `20%` Selectivity):**
    1. At `5%` selectivity on a 10M-row table (`500,000` rows), a standard `Index Scan` chases `500,000` random heap pointers out of physical page order — visiting the same `8 KB` heap page 12 separate times and thrashing random SSD I/O!
    2. **Bitmap Scan** solves both problems: `Bitmap Index Scan` sweeps the B+Tree once, setting bits inside an in-memory `(page_id, slot_id)` bitmap (and can combine **multiple separate single-column indexes** via bitwise **`BitmapAnd`** / **`BitmapOr`**!). Then **`Bitmap Heap Scan`** reads matching `page_id`s in **strictly ascending sequential disk order**, visiting each heap page **at most once** with OS read-ahead prefetch!
    3. **Lossy Page Mode Fallback:** If the tuple bitmap exceeds `work_mem`, Postgres degrades affected chunks gracefully from per-tuple bits to **1 bit per `8 KB` page** (`Recheck Cond` filters tuples inside the page in CPU), guaranteeing bounded memory!
+
+> **Diagram:** `visibility-map` — The bit decides whether the heap is read. The index gives three entries: two on page 10 (`all_visible = 1`) → answered from the index; one on page 12 (`all_visible = 0`) → PostgreSQL must read heap page 12.
 
 ```text
 Example 1: Index-Only Scan Consulting the 2-Bit-Per-Page Visibility Map (`VM`)
@@ -5722,6 +6704,29 @@ print(index_only_heap_fetches(tids, {10: True, 11: True, 12: False}))    # 2
 > **Warning**
 >
 > Always inspect **`Heap Fetches:`** under `Index Only Scan` in `EXPLAIN (ANALYZE, BUFFERS)`! If `Heap Fetches` is close to `actual rows`, your covering index isn't saving heap I/O at all — lower that hot table's `autovacuum_vacuum_scale_factor` (e.g. `0.01`) so `VACUUM` refreshes the Visibility Map frequently.
+
+#### Measured: The Same Query Twice (PostgreSQL 19)
+
+Before version 19, only `VACUUM` could set the visibility bits. Now an ordinary table scan sets them too. The table below was just loaded and never vacuumed:
+
+```sql
+CREATE TABLE sales (id int, tenant int, cents int);
+INSERT INTO sales SELECT g, g % 100, g FROM generate_series(1, 200000) g;
+CREATE INDEX sales_cov ON sales (tenant) INCLUDE (cents);
+SET enable_bitmapscan = off;         -- only for this demo: force the index-only scan
+SET enable_seqscan = off;
+
+EXPLAIN (ANALYZE, COSTS OFF, TIMING OFF, SUMMARY OFF, BUFFERS OFF) SELECT sum(cents) FROM sales WHERE tenant = 42;
+--   ->  Index Only Scan using sales_cov on sales (actual rows=2000.00 loops=1)
+--         Heap Fetches: 1081        <-- many pages do not have the bit yet
+
+SELECT count(*) FROM sales;          -- a normal read of the whole table sets the bits as it goes
+
+EXPLAIN (ANALYZE, COSTS OFF, TIMING OFF, SUMMARY OFF, BUFFERS OFF) SELECT sum(cents) FROM sales WHERE tenant = 42;
+--         Heap Fetches: 0
+```
+
+This helps tables that are loaded once and read often. A table with constant updates still needs frequent autovacuum, because each `UPDATE` clears the bit of its page again.
 
 ### Questions
 
@@ -5788,9 +6793,9 @@ Scenario: `idx_city` yields TIDs `[(40, 2), (12, 1), (40, 5), (7, 3)]` and `idx_
 Return the deduplicated, ascending heap `page_id` read schedule produced by `BitmapAnd -> Bitmap Heap Scan`.
 ```
 
-#### 1. Baseline: Unsorted Per-TID Index Chasing **Reads `[40, 7, 40]` Out-of-Order & Re-Visits Page 40**
+#### 1. Baseline: Unsorted Per-TID Index Chasing **Visits `[40, 40, 7]`: Page 40 Twice, Then Backwards**
 
-Following raw index order seeks backwards (`40 → 7 → 40`) and pins page `40` twice.
+Following raw index order pins page `40` twice and then jumps backwards to page `7`.
 
 ```python
 a = [(40, 2), (12, 1), (40, 5), (7, 3)]
@@ -5899,7 +6904,7 @@ print(best_join_plan(2500, 200000, 50000))  # ('HashJoin', 602500, 52500)
 
 > **Warning**
 >
-> `Hash Join` in `EXPLAIN (ANALYZE, BUFFERS)` prints **`Batches: 1`** when the build table fit cleanly in `work_mem`. Whenever you see **`Batches: 16`** or **`Batches: 64`**, the hash table spilled to temp disk files! Raising `SET LOCAL work_mem = '128MB'` for that reporting session collapses `Batches` back to `1` and often speeds the query up 5×–10×.
+> `Hash Join` in `EXPLAIN (ANALYZE, BUFFERS)` prints **`Batches: 1`** when the build table fit cleanly in `work_mem`. Whenever you see **`Batches: 16`** or **`Batches: 64`**, the hash table spilled to temp disk files! Raising `SET LOCAL work_mem = '128MB'` for that reporting transaction (a hash table may use `work_mem × hash_mem_multiplier`, and the multiplier is `2.0` by default) collapses `Batches` back to `1` and often speeds the query up 5×–10×.
 
 ### Questions
 
@@ -6129,6 +7134,26 @@ print(external_sort_cost(100000, 512))  # (2, 400000)    <-- 511-way merge (8.5x
 >
 > Never set global `work_mem = '2GB'` in `postgresql.conf` on a server with `200` connections (`200 × 4 ops × 2 GB = 1.6 TB` potential OOM crash!). Keep global `work_mem` modest (`16–64 MB`) and boost it selectively inside heavy analytical transactions using **`SET LOCAL work_mem = '256MB';`**!
 
+#### See It in a Plan: Spill or No Spill
+
+The same three queries on a table with 500,000 rows. Look for `Disk:` and for `Batches:` greater than 1:
+
+```sql
+-- PostgreSQL, work_mem = '1MB'
+EXPLAIN (ANALYZE, COSTS OFF, TIMING OFF, SUMMARY OFF, BUFFERS OFF) SELECT * FROM f ORDER BY pad, k DESC;
+--   Sort Method: external merge  Disk: 56288kB          <-- spilled
+
+EXPLAIN (ANALYZE, COSTS OFF, TIMING OFF, SUMMARY OFF, BUFFERS OFF) SELECT * FROM f ORDER BY pad, k DESC LIMIT 10;
+--   Sort Method: top-N heapsort  Memory: 27kB           <-- LIMIT: only the best 10 rows are kept
+
+EXPLAIN (ANALYZE, COSTS OFF, TIMING OFF, SUMMARY OFF, BUFFERS OFF) SELECT count(*) FROM f a JOIN f b USING (k);
+--   Buckets: 32768  Batches: 32  Memory Usage: 809kB    <-- hash table spilled in 32 parts (hash_mem_multiplier = 1)
+-- with work_mem = '128MB':
+--   Buckets: 524288  Batches: 1  Memory Usage: 21675kB  <-- fits in memory
+```
+
+To find spills in production, sort `pg_stat_statements` by `temp_blks_written`, or set `log_temp_files = '10MB'` to log every query that writes more than 10 MB of temporary files.
+
 ### Questions
 
 1. Comparing `2`-Way (`B = 3`) vs `511`-Way (`B = 512`) External Merge-Sort Disk I/O
@@ -6269,7 +7294,7 @@ console.log(topKStreaming([42, 99, 17, 88, 99, 63, 105, 5], 3)); // [ [ 105, 99,
 - **Cost Formula** `seq_page * N_seq + rand_page * N_rand + cpu * rows` <!-- good -->
 - **Skewed Values** `Most Common Values (MCV) List` <!-- good -->
 - **Range Selectivity** `Equi-Depth Histogram Buckets` <!-- good -->
-- ** #1 Bad-Plan Cause** `Correlated Columns -> 100x Row Underestimate!` <!-- bad -->
+- **#1 Bad-Plan Cause** `Correlated Columns -> 100x Row Underestimate!` <!-- bad -->
 
 A Cost-Based Optimizer (`CBO`, pioneered by **IBM System R / Patricia Selinger**) is only as smart as its **cardinality estimates** (predicted row counts entering each operator). When row estimates are accurate within `2×`, plans are fast; when row estimates are off by `100×–1,000×`, the optimizer disastrously picks an `Index Nested Loop` over half a million rows!
 
@@ -6326,6 +7351,34 @@ print(est_dependent(1_000_000, 0.10, 0.98))    # 98000  (exact!)
 > **Warning**
 >
 > Multi-table expressions (`WHERE a.x + b.y = 100`) and UDFs (`WHERE my_filter(col)`) have **zero** histogram visibility — the optimizer falls back to magic hardcoded constants (e.g. `0.5%` or `33.3%` selectivity!). Whenever `EXPLAIN ANALYZE` shows `rows=12` vs `actual rows=185400`, check for correlated columns, stale `ANALYZE`, or opaque expressions first!
+
+#### Measured: One `CREATE STATISTICS` Command
+
+100,000 orders. 10% are from `DE`, and all of those use `EUR`:
+
+```sql
+EXPLAIN ANALYZE SELECT * FROM orders_s WHERE country = 'DE' AND currency = 'EUR';
+-- Seq Scan on orders_s  (cost=0.00..2041.00 rows=991 width=10) (actual time=0.112..12.074 rows=10000.00 loops=1)
+--                                       ^^^^^^^^ 10 times too low: 100,000 x 0.1 x 0.1
+
+CREATE STATISTICS st_geo (dependencies, mcv) ON country, currency FROM orders_s;
+ANALYZE orders_s;                     -- the statistics object is empty until ANALYZE runs
+
+EXPLAIN ANALYZE SELECT * FROM orders_s WHERE country = 'DE' AND currency = 'EUR';
+-- Seq Scan on orders_s  (cost=0.00..2041.00 rows=9980 width=10) (actual time=0.012..7.342 rows=10000.00 loops=1)
+```
+
+#### When the Planner Is Still Wrong
+
+Try these in order. Each step is more invasive than the one before:
+
+1. **Fresh statistics:** `ANALYZE`, and for a column with a very uneven distribution, `ALTER TABLE ... ALTER COLUMN ... SET STATISTICS 1000`.
+2. **Extended statistics** for columns that belong together, or statistics on an expression (PostgreSQL 14+: `CREATE STATISTICS st_mail ON (lower(email)) FROM users`).
+3. **A better index.** Often the planner has no good choice at all.
+4. **Settings for one transaction:** `SET LOCAL enable_nestloop = off` shows what the planner thinks of the other plan. Use it to investigate, not as a permanent fix.
+5. **Prepared statements:** `SET plan_cache_mode = force_custom_plan` when one plan cannot fit all parameter values.
+6. **Fix the plan itself.** MySQL has optimizer hints in the SQL text. PostgreSQL has the extension `pg_hint_plan`, and version 19 includes `pg_plan_advice`, which can record a good plan and ask for it again.
+7. **After a major upgrade,** older versions lose all planner statistics, so run `ANALYZE` at once. `pg_upgrade` to version 18 or later keeps the normal statistics.
 
 ### Questions
 
@@ -6448,9 +7501,10 @@ When disk is cached in `128 GB` of RAM or fast NVMe arrays, **CPU instruction ef
 2. **Vectorized Execution (Batch-at-a-Time — MonetDB/X100, DuckDB, ClickHouse, Velox, Snowflake):**
    1. `next()` returns a **Columnar Vector Batch of `1,024–2,048` rows** (`2048 × 8B = 16 KB`, fitting inside a core's **`32–64 KB` L1 data cache**!).
    2. Every operator runs a tight type-specialized inner loop (`for (int i = 0; i < 2048; i++) out[i] = price[i] * qty[i];`) that C++/Rust compilers auto-vectorize into **AVX2 / AVX-512 / NEON SIMD** instructions (processing `4–16` rows per CPU clock cycle!) while cutting virtual dispatch overhead by **`2,048×`**!
-3. **Data-Centric Query Compilation / LLVM `JIT` (Thomas Neumann's HyPer; Umbra; PostgreSQL `jit`):**
+3. **Data-Centric Query Compilation (Thomas Neumann's HyPer; Umbra):**
    1. Instead of pulling rows *down* through `next()`, **push** each tuple from the scan upward through a **single generated LLVM machine-code loop** that fuses `Scan → Filter → Expression → HashProbe → Aggregate` without ever writing intermediate tuples back to L1 memory — fields stay inside **CPU registers** until a pipeline breaker (like building a hash table or sorting)!
-   2. Because running the LLVM optimizer + codegen takes `~25–80 ms`, JIT is **only profitable on CPU-heavy analytical queries** (`cost > jit_above_cost`), never on `1 ms` OLTP point lookups!
+   2. **PostgreSQL's `jit` is a smaller version of this idea:** it still runs the Volcano tree and compiles only expressions (`WHERE`, `SELECT` lists, aggregates) and tuple unpacking. PostgreSQL 19 turned it **off by default**, because the cost estimate that triggered it was unreliable.
+   3. Because running the LLVM optimizer + codegen takes `~25–80 ms`, JIT is **only profitable on CPU-heavy analytical queries** (`cost > jit_above_cost`), never on `1 ms` OLTP point lookups!
 
 ```text
 Example 1: Volcano Tuple Pull vs `2,048`-Row Vectorized Batch vs Fused JIT Loop (`10M` Rows, `4` Ops)
@@ -6487,7 +7541,7 @@ print(dispatch_calls(10_000_000, 4, 2048))  # 19532     (Vectorized 2048-row bat
 
 > **Warning**
 >
-> On high-QPS OLTP PostgreSQL clusters (thousands of `< 5 ms` queries/sec) that experience unexplained CPU spikes in `llvm::*` symbols under `perf top`, check `EXPLAIN ANALYZE` for **`JIT: Functions: ... Time: 48.2 ms`** — raising `jit_above_cost` (or setting `jit = off` on pure OLTP primaries) eliminates those spikes immediately!
+> On high-QPS OLTP PostgreSQL clusters (thousands of `< 5 ms` queries/sec) that experience unexplained CPU spikes in `llvm::*` symbols under `perf top`, check the end of `EXPLAIN ANALYZE` for a **`JIT:`** block with `Timing: ... Total 48.2 ms`. Raising `jit_above_cost`, or setting `jit = off` on pure OLTP primaries, removes those spikes. JIT was on by default from PostgreSQL 12 to 18 and is off by default since PostgreSQL 19.
 
 ### Questions
 
@@ -6634,6 +7688,8 @@ Every disk-backed database engine must pick two buffer-management policies defin
    1. To avoid replaying `6` months of WAL on reboot, a background **Fuzzy Checkpointer** periodically records active transactions (`ATT`) and currently dirty RAM pages + their earliest unflushed mutation `LSN` (`Dirty Page Table` **`recLSN`**) without freezing foreground writes! Crash redo must start at **`min(checkpoint_lsn, min(DPT.recLSN))`**, *not* at `checkpoint_lsn` alone!
    2. Because Linux/NVMe atomicity is often `4 KB` while DB pages are `8 KB` or `16 KB`, a power outage mid-flush leaves a **torn page** (`4 KB` new + `4 KB` old) where byte-offset WAL deltas would corrupt data! PostgreSQL logs a **Full-Page Image (`FPW`)** on the *first* touch to any page after a checkpoint; MySQL InnoDB writes pages sequentially to a **`Doublewrite Buffer`** before scattering them to tablespaces.
 
+> **Diagram:** `wal-two-rules` — Two rules make crashes safe. Rule 1: before a dirty page goes to the data file, its log record must be on disk. Rule 2: before COMMIT is confirmed, the commit record must be on disk. Data pages may be written before or after the commit.
+
 ```text
 Example 1: Why Fuzzy Checkpoint Redo Must Start at `min(DPT.recLSN)` (`420`), NOT `checkpoint_lsn` (`500`)
 
@@ -6675,7 +7731,24 @@ print(redo_start_lsn(500, [420, 480, 510]))               # 420
 
 > **Warning**
 >
-> Setting `synchronous_commit = off` (PostgreSQL) or `innodb_flush_log_at_trx_commit = 2` (MySQL) skips waiting for `fsync` on `COMMIT` — trading strict ACID Durability (up to `~200–1000 ms` of recent committed transactions can vanish on OS/power crash, **without** corrupting pages!) for ultra-low latency on non-financial telemetry tables. Never disable `fsync = off`, which risks unrecoverable database corruption!
+> Setting `synchronous_commit = off` (PostgreSQL) or `innodb_flush_log_at_trx_commit = 2` (MySQL) skips waiting for `fsync` on `COMMIT` — trading strict ACID Durability (up to `~200–1000 ms` of recent committed transactions can vanish on OS/power crash, **without** corrupting pages!) for ultra-low latency on non-financial telemetry tables. Never set `fsync = off`, which risks unrecoverable database corruption!
+
+#### How PostgreSQL Differs From the Textbook
+
+1. **No undo log.** PostgreSQL never overwrites a row, so there is nothing to restore. After a crash it only redoes the WAL. The rows of unfinished transactions stay in the table, but nobody can see them, and `VACUUM` removes them later.
+2. **A checkpoint writes the dirty pages.** It notes the start position (the redo pointer), writes all pages that were dirty at that time, spread over `checkpoint_completion_target` (90% of the interval), and then records that it is finished. Recovery starts at the redo pointer. There is no dirty page table in the checkpoint.
+3. **InnoDB is closer to the textbook:** it has undo logs, a redo log with a fixed total size, and fuzzy checkpoints.
+4. **Choose the durability per transaction.** `SET LOCAL synchronous_commit = off` for a click counter, and the default `on` for a payment, in the same database.
+
+What `synchronous_commit` waits for:
+
+```text
+off            nothing: the last commits (up to about 3 x wal_writer_delay = 0.6 s) can be lost in a crash
+local          fsync on the primary
+remote_write   + the standby's operating system has it (lost only if that machine also crashes)
+on (default)   + fsync on the synchronous standby, if one is configured
+remote_apply   + the standby has replayed it, so a read there sees the change
+```
 
 ### Questions
 
@@ -6801,6 +7874,8 @@ When power returns after a hard crash on a `STEAL + NO-FORCE` engine, disk conta
    1. Uses a max-priority queue of loser `lastLSN`s so the engine sweeps **backwards through the WAL in one sequential pass** (never jumping back and forth per transaction!).
    2. For every undone update, ARIES appends a redo-only **Compensation Log Record (`CLR`)** setting `CLR.undoNextLSN = undone_record.prevLSN`. If the server crashes *again* halfway through Undo, the next reboot's Redo repeats the `CLR`s and Undo follows `CLR.undoNextLSN` directly past already-undone steps — **zero infinite undo loops**!
 
+> **Diagram:** `aries-phases` — Three passes over the same log. Records: 10 `T1 P1`, 20 `T2 P2`, 30 `T1 COMMIT`, then the crash. Analysis reads forward and finds the loser T2. Redo repeats every missing change (10). Undo goes backwards and removes the changes of T2 (20).
+
 ```text
 Example 1: ARIES Recovering `NO-FORCE` Winner `T1` and `STEAL` Loser `T2`
 
@@ -6859,7 +7934,7 @@ print(aries_recover(wal, {"P1": (0, 100), "P2": (20, 999)}))  # (['T2'], {'P1': 
 
 > **Warning**
 >
-> Never delete or reset WAL files (`pg_resetwal` / deleting `ib_logfile*`) to "fix" a database that refuses to start after a disk outage! Resetting the WAL throws away ARIES Redo/Undo state, leaving half-split B+Trees and uncommitted stolen pages permanently corrupted on disk.
+> Never delete or reset WAL files (`pg_resetwal`, or deleting InnoDB's `ib_logfile*` / `#innodb_redo` files) to "fix" a database that refuses to start after a disk outage! Resetting the WAL throws away ARIES Redo/Undo state, leaving half-split B+Trees and uncommitted stolen pages permanently corrupted on disk.
 
 ### Questions
 
@@ -7005,6 +8080,14 @@ console.log(rawPrevWalk(logMap, 40)); // [ 30, 20, 10 ]
 `CLR` `40` teleports the Undo cursor straight to `10`, finishing recovery in 1 step with zero double-undo.
 
 ```python
+log_map = {
+    10: {"kind": "UPD", "prev": None, "undo_next": None},
+    20: {"kind": "UPD", "prev": 10, "undo_next": None},
+    30: {"kind": "UPD", "prev": 20, "undo_next": None},
+    40: {"kind": "CLR", "prev": 30, "undo_next": 10},
+}
+
+
 def aries_undo_walk(records, start_lsn):
     undone, cur = [], start_lsn
     while cur is not None:
@@ -7021,6 +8104,13 @@ print(aries_undo_walk(log_map, 30), aries_undo_walk(log_map, 40))  # [30, 20, 10
 ```
 
 ```javascript
+const logMap = {
+    10: { kind: "UPD", prev: null, undoNext: null },
+    20: { kind: "UPD", prev: 10, undoNext: null },
+    30: { kind: "UPD", prev: 20, undoNext: null },
+    40: { kind: "CLR", prev: 30, undoNext: 10 },
+};
+
 function ariesUndoWalk(records, startLsn) {
     const undone = [];
     let cur = startLsn;
@@ -7056,13 +8146,15 @@ Developers routinely assume `REPEATABLE READ` (which PostgreSQL implements as **
 1. **Dirty Write (`P0`) & Dirty Read (`P1`):** Overwriting or reading another transaction's *uncommitted* changes. Blocked even at `Read Committed`.
 2. **Non-Repeatable / Fuzzy Read (`P2`):** Reading row `x` twice in `T1` returns `100` then `150` because `T2` committed in between. Allowed in `Read Committed`; prevented by `Repeatable Read / Snapshot Isolation`.
 3. **Read Skew (`A5A` — Cross-Row Inconsistency):** `T1` audits `Account A` (`$100`), then `T2` transfers `$50` from `A → B` (`A=$50, B=$150`) and commits, then `T1` audits `Account B` (`$150`) — `T1` sees `$100 + $150 = $250` that **never existed at any instant**! Allowed in `Read Committed`; prevented by `Snapshot Isolation`.
-4. **Lost Update (`P4`):** `T1` and `T2` both read `counter = 10` and write `11`. Allowed in `Read Committed` (and allowed on plain non-locking `SELECT` + `UPDATE` in **MySQL InnoDB `Repeatable Read`**! PostgreSQL `Repeatable Read` automatically aborts the second writer on same-row conflict via First-Committer-Wins!).
+4. **Lost Update (`P4`):** `T1` and `T2` both read `counter = 10` and write `11`. Allowed in `Read Committed` (and allowed on plain non-locking `SELECT` + `UPDATE` in **MySQL InnoDB `Repeatable Read`**! PostgreSQL `Repeatable Read` automatically aborts the second writer of the same row with `40001`; the rule is called First-Updater-Wins, a variant of First-Committer-Wins!).
 5. **Phantom Read (`P3`):** Re-running a `WHERE` range query sees newly inserted rows. Prevented by Snapshot Isolation for read-only queries, *except* when disjoint predicate writes cause **Write Skew**!
 6. **Write Skew (`A5B` — Snapshot Isolation's Blind Spot!):**
    1. Hospital rule: *"At least 1 doctor must remain on call (`COUNT(*) WHERE on_call = true >= 1`)."*
    2. Currently **both** `Ada` and `Bob` are `on_call = true` (`count = 2`).
    3. `T1` (Ada) and `T2` (Bob) start under **Snapshot Isolation**: both query `COUNT(*) = 2 >= 2`, conclude it is safe to sign off, and update **their own disjoint row** (`T1` updates `Ada = false`; `T2` updates `Bob = false`).
    4. Because `WriteSet(T1) = {Ada}` and `WriteSet(T2) = {Bob}` have **zero overlapping rows**, Snapshot Isolation's First-Committer-Wins check passes **both** transactions — leaving **`0` doctors on call**!
+
+> **Diagram:** `write-skew` — Both checks are true, and the result is still wrong. Ada and Bob each count 2 doctors on call → Ada switches off her row, Bob switches off his row → both commit, because they changed different rows → 0 doctors on call.
 
 ```text
 Example 1: The On-Call Doctors Write Skew Under Snapshot Isolation (`Repeatable Read` in Postgres!)
@@ -7107,6 +8199,34 @@ print(serializable_detects_conflict(r, ["doc_ada"], r, ["doc_bob"]))  # True   (
 > **Warning**
 >
 > Uniqueness-like business rules enforced purely by `SELECT COUNT(*) ...` before `INSERT` (such as *"a user can hold at most 3 active API keys"* or *"no double-booked meeting room 2:00–3:00 PM"*) are **textbook Write-Skew targets** under both `Read Committed` and `Repeatable Read`! Enforce them with `SERIALIZABLE`, a GiST exclusion constraint, or locking the parent `users` / `rooms` row (`FOR UPDATE`).
+
+#### Run It Yourself: Same Steps, Two Isolation Levels (PostgreSQL)
+
+Open two `psql` windows, A and B, and run the lines in this order:
+
+```sql
+A: BEGIN ISOLATION LEVEL REPEATABLE READ;
+B: BEGIN ISOLATION LEVEL REPEATABLE READ;
+A: SELECT count(*) FROM doctors WHERE on_call;                    -- 2
+B: SELECT count(*) FROM doctors WHERE on_call;                    -- 2
+A: UPDATE doctors SET on_call = false WHERE name = 'ada';
+B: UPDATE doctors SET on_call = false WHERE name = 'bob';
+A: COMMIT;
+B: COMMIT;
+-- REPEATABLE READ:  both commit. SELECT count(*) ... gives 0. The rule is broken, and nobody got an error.
+-- SERIALIZABLE:     B gets  ERROR:  could not serialize access due to read/write dependencies among transactions
+--                   (SQLSTATE 40001). One doctor stays on call.
+```
+
+If both windows update the **same** row instead, `REPEATABLE READ` also reports `40001` ("due to concurrent update"). `READ COMMITTED` waits, continues with the new row version, and gives no error.
+
+#### Isolation Names Are Not the Same Everywhere
+
+1. **PostgreSQL:** `REPEATABLE READ` is snapshot isolation. `READ UNCOMMITTED` behaves like `READ COMMITTED`.
+2. **MySQL InnoDB:** plain `SELECT` reads a snapshot, but `UPDATE` and `SELECT ... FOR UPDATE` read the **newest** row. One transaction can therefore see two different states, and lost updates are possible. MariaDB has a setting for stricter behaviour, `innodb_snapshot_isolation`.
+3. **Oracle:** `SERIALIZABLE` is really snapshot isolation, so write skew is possible.
+4. **SQL Server:** the default `READ COMMITTED` uses locks, so readers can block writers, unless `READ_COMMITTED_SNAPSHOT` is on.
+5. **Rule:** do not trust the name. Write a small test like the one above for the engine that you use.
 
 ### Questions
 
@@ -7234,10 +8354,10 @@ Pessimistic concurrency control coordinates conflicting operations via **Strong 
    2. `IX` conflicts with table-wide `S` (`CREATE INDEX`) and `X` (`ALTER TABLE`), **never** with another transaction's `IX` on Row `#99`! Thus `ALTER TABLE` discovers active row writers in **`O(1)`** at the table node instead of inspecting 100 million row locks!
 2. **Sealing Phantom Inserts — Record, Gap & Next-Key Locks (MySQL InnoDB):**
    1. Row locks on existing keys `[10, 20, 30]` alone cannot block a concurrent `INSERT` of phantom key `15` during `SELECT * FROM t WHERE k BETWEEN 12 AND 25 FOR UPDATE`!
-   2. InnoDB locks **both** the index records **and** the open gaps between B+Tree entries using **Next-Key Locks** covering half-open intervals **`(10, 20]`** and **`(20, 30]`** (plus gap `(30, +∞)` if scanning past `25`!). Any rival `INSERT` of `15` tests whether `15 ∈ (10, 20]` using an **Insert Intention Lock**, sees the gap locked, and waits cleanly!
+   2. InnoDB locks **both** the index records **and** the open gaps between B+Tree entries using **Next-Key Locks** covering half-open intervals **`(10, 20]`** and **`(20, 30]`** (and the open end `(30, +∞)` when the searched range goes past the last key). Any rival `INSERT` of `15` tests whether `15 ∈ (10, 20]` using an **Insert Intention Lock**, sees the gap locked, and waits cleanly!
 3. **Wait-For Graph (`WFG`) Deadlock Detection & Victim Selection:**
    1. Whenever `T_1` blocks waiting for a lock held by `T_2`, the lock manager records directed edge `T_1 → T_2`.
-   2. After `deadlock_timeout` (`1s` in PostgreSQL; instant in InnoDB), a **`DFS` cycle detector** checks for cycles (`T_1 → T_2 → T_3 → T_1`). When found, it aborts the transaction with the **lowest undo/log weight** so the heavily invested elder transaction finishes!
+   2. After `deadlock_timeout` (`1s` in PostgreSQL; instant in InnoDB), a **`DFS` cycle detector** checks for cycles (`T_1 → T_2 → T_3 → T_1`). When found, InnoDB aborts the transaction that changed the **fewest rows**, so the one with the most work finishes. PostgreSQL does not compare costs: it aborts the session whose own `deadlock_timeout` check found the cycle (error `40P01`).
 
 ```text
 Example 1: InnoDB Next-Key Locks Sealing Gaps on Index Keys `[10, 20, 30, 40]`
@@ -7297,6 +8417,19 @@ print(pick_deadlock_victim([("T1", "T2"), ("T2", "T3"), ("T3", "T1")], {"T1": 50
 > **Warning**
 >
 > Running `SELECT ... WHERE unindexed_col = 'foo' FOR UPDATE` in MySQL InnoDB forces a full clustered-index scan and places **Next-Key Locks on EVERY SINGLE ROW AND GAP IN THE ENTIRE TABLE** — freezing all concurrent `INSERT`s across the whole table! Always verify `FOR UPDATE` predicates hit an index!
+
+#### PostgreSQL Row Locks: Four Strengths, and Why the Weakest Matter
+
+PostgreSQL has no gap locks; it uses `SERIALIZABLE` or constraints against phantoms. But it has four row-lock modes, from strong to weak:
+
+1. **`FOR UPDATE`:** the row may be deleted or its key may change. It blocks everything below.
+2. **`FOR NO KEY UPDATE`:** the row changes, but not its key columns. A normal `UPDATE` of other columns takes this lock.
+3. **`FOR SHARE`:** nobody may change the row.
+4. **`FOR KEY SHARE`:** nobody may delete the row or change its key. **Every insert of a child row with a foreign key takes this lock on the parent row.**
+
+Only one pair is surprising: `FOR NO KEY UPDATE` and `FOR KEY SHARE` do **not** block each other. That is why an update of `customers.credit` does not stop new orders, but `SELECT ... FOR UPDATE` on the customer does (question 3).
+
+Two options for all modes: **`NOWAIT`** fails at once when the row is locked, and **`SKIP LOCKED`** leaves the row out of the result.
 
 ### Questions
 
@@ -7448,6 +8581,63 @@ console.log(blockedByNextKey([[10, 20], [20, 30]], 15)); // true
 console.log(blockedByNextKey([[10, 20], [20, 30]], 35)); // false
 ```
 
+3. New Orders Hang While a Credit Check Runs: A Foreign-Key Surprise
+
+```text
+Scenario (PostgreSQL): `orders.customer_id` references `customers(id)`. A credit check runs
+  BEGIN; SELECT credit FROM customers WHERE id = 1 FOR UPDATE; ...300 ms of work...; COMMIT;
+During that time, INSERT INTO orders for customer 1 hangs, although the insert never touches `customers`.
+Explain the wait and remove it without losing the protection of the credit value.
+```
+
+#### 1. Baseline: `FOR UPDATE` on the Parent Row **Blocks Every New Child Row**
+
+The insert must make sure that customer 1 is not deleted in the meantime, so the foreign-key check takes `FOR KEY SHARE` on the customer row. `FOR UPDATE` means "I might delete this row or change its key", so the two locks conflict.
+
+```sql
+-- session A
+BEGIN;
+SELECT credit FROM customers WHERE id = 1 FOR UPDATE;
+-- session B
+INSERT INTO orders (id, customer_id) VALUES (1, 1);
+-- waits until session A commits
+```
+
+```javascript
+// Which row locks conflict in PostgreSQL (from the manual)
+const conflicts = {
+    "FOR KEY SHARE": ["FOR UPDATE"],
+    "FOR SHARE": ["FOR NO KEY UPDATE", "FOR UPDATE"],
+    "FOR NO KEY UPDATE": ["FOR SHARE", "FOR NO KEY UPDATE", "FOR UPDATE"],
+    "FOR UPDATE": ["FOR KEY SHARE", "FOR SHARE", "FOR NO KEY UPDATE", "FOR UPDATE"],
+};
+const blocks = (held, wanted) => conflicts[wanted].includes(held);
+console.log(blocks("FOR UPDATE", "FOR KEY SHARE"));        // true   <-- the insert waits
+```
+
+#### 2. Optimal: `FOR NO KEY UPDATE` **Inserts Continue, Other Credit Changes Still Wait**
+
+The credit check does not change the primary key, so say exactly that. Two credit checks still wait for each other, but new orders do not. In our test, the insert waited for the full transaction with `FOR UPDATE` and did not wait at all with `FOR NO KEY UPDATE`.
+
+```sql
+-- session A
+BEGIN;
+SELECT credit FROM customers WHERE id = 1 FOR NO KEY UPDATE;
+-- session B
+INSERT INTO orders (id, customer_id) VALUES (1, 1);
+-- INSERT 0 1      (no wait)
+```
+
+```javascript
+const conflicts = {
+    "FOR KEY SHARE": ["FOR UPDATE"],
+    "FOR NO KEY UPDATE": ["FOR SHARE", "FOR NO KEY UPDATE", "FOR UPDATE"],
+};
+const blocks = (held, wanted) => conflicts[wanted].includes(held);
+console.log(blocks("FOR NO KEY UPDATE", "FOR KEY SHARE"));     // false  <-- new orders are not blocked
+console.log(blocks("FOR NO KEY UPDATE", "FOR NO KEY UPDATE")); // true   <-- a second credit check still waits
+```
+
 ---
 
 <a id="34-mvcc-internals-snapshots-visibility-and-vacuum"></a>
@@ -7472,6 +8662,8 @@ console.log(blockedByNextKey([[10, 20], [20, 30]], 35)); // false
    1. Clustered B+Tree leaf holds **only the latest version** in place (`DB_TRX_ID`, `DB_ROLL_PTR`), pointing backwards into a separate **Undo Tablespace** delta chain.
    2. **Trade-off:** Non-indexed `UPDATE`s never modify secondary indexes and tables don't need `VACUUM` passes (a background Purge thread drops old undo segments), **at the cost of** slow active undo replay on large `ROLLBACK`s and slower historical pointer-chasing for very old read snapshots.
 3. **Exact Snapshot Tuple Visibility Rule:** At snapshot creation (`my_xid`), the engine records **`(xmin_horizon, xmax_horizon, active_xids)`** (`xmin_horizon` = lowest running XID; `xmax_horizon` = next unassigned XID; `active_xids` = XIDs currently in flight). An `xid` is **visible in snapshot** iff `xid == my_xid`, OR `(xid < xmax_horizon and xid not in active_xids and xid in committed_xids)`. A tuple `(t_xmin, t_xmax)` is visible iff **`visible(t_xmin) and not visible(t_xmax)`**!
+
+> **Diagram:** `mvcc-versions` — An UPDATE adds a new row version, and each reader picks one. Version 1 (`100`, xmin 90, xmax 105) points to version 2 (`150`, xmin 105). A snapshot from before 105 reads 100. A snapshot from after the commit of 105 reads 150. `VACUUM` may remove version 1 when no old snapshot is left.
 
 ```text
 Example 1: Snapshot Visibility at `my_xid = 105` (`xmax_horizon = 105`, `active_xids = {102}`, `committed = {100,101,103,104,106}`)
@@ -7515,6 +8707,38 @@ print(mvcc_is_visible(101, 0, *snap), mvcc_is_visible(102, 0, *snap), mvcc_is_vi
 > **Warning**
 >
 > **One leaked transaction** (`idle in transaction` from a developer laptop psql console, or a stuck logical replication slot!) pins `oldest_active_xmin` across the **entire PostgreSQL database** — preventing `autovacuum` from reclaiming dead tuples on *every* hot table until bloat explodes 10×! Monitor `age(datfrozenxid)` and `pg_stat_activity` `backend_xmin` continuously.
+
+#### Measured: HOT Updates
+
+10,000 accounts, 500 of them updated, once before and once after creating an index on the changed column:
+
+```sql
+CREATE TABLE acct (id int PRIMARY KEY, email text, seen_at int) WITH (fillfactor = 80);
+UPDATE acct SET seen_at = seen_at + 1 WHERE id % 20 = 0;
+SELECT n_tup_upd, n_tup_hot_upd FROM pg_stat_user_tables WHERE relname = 'acct';
+-- 500|500      <-- all HOT: no index was touched
+
+CREATE INDEX acct_seen ON acct (seen_at);
+UPDATE acct SET seen_at = seen_at + 1 WHERE id % 20 = 1;
+-- 1000|500     <-- the next 500 updates: none was HOT
+```
+
+One index on a column such as `last_seen_at` or `updated_at` makes every update more expensive for **all** indexes of the table. Check `n_tup_hot_upd / n_tup_upd` on your busiest tables.
+
+#### Giving Disk Space Back
+
+1. **`VACUUM`** makes space reusable inside the table. The file does not get smaller, except when the last pages are empty.
+2. **`REPACK (CONCURRENTLY)` (PostgreSQL 19)** writes a new, compact copy of the table while reads and writes continue. It needs an exclusive lock only for a short moment at the end, and free disk space for the copy.
+3. **`pg_repack`** is the extension that does the same job in older versions.
+4. **`VACUUM FULL`** (now the same as plain `REPACK`) blocks everything during the whole rewrite.
+
+```sql
+-- PostgreSQL 19: 200,000 rows, 90% of them deleted
+VACUUM bloat;
+SELECT pg_size_pretty(pg_relation_size('bloat'));   -- 46 MB
+REPACK (CONCURRENTLY) bloat;
+SELECT pg_size_pretty(pg_relation_size('bloat'));   -- 5120 kB
+```
 
 ### Questions
 
@@ -7803,9 +9027,12 @@ try { flakyTx(1); } catch (err) { console.log(err.sqlstate); } // 40001
 
 #### 2. Optimal: Bounded Whole-Closure Retry Loop (`40001` / `40P01` Deadlock) **Succeeds Cleanly (`ok_on_try_3`)**
 
-Re-executing the entire pure DB closure from `BEGIN` reads fresh committed state and completes transparently.
+Re-executing the entire pure DB closure from `BEGIN` reads fresh committed state and completes transparently. A deadlock victim (`40P01`) is safe to retry in the same way. Production code also waits a short random time between tries (see the real driver version in the next question).
 
 ```python
+RETRYABLE = {"40001", "40P01"}  # serialization failure, deadlock detected
+
+
 class SerializationError(Exception):
     sqlstate = "40001"
 
@@ -7814,8 +9041,8 @@ def run_serializable_tx(tx_fn, max_retries=4):
     for attempt in range(1, max_retries + 1):
         try:
             return tx_fn(attempt)
-        except SerializationError:
-            if attempt == max_retries:
+        except Exception as err:
+            if getattr(err, "sqlstate", None) not in RETRYABLE or attempt == max_retries:
                 raise
     return None
 
@@ -7834,12 +9061,14 @@ class SerializationError extends Error {
     constructor(msg) { super(msg); this.sqlstate = "40001"; }
 }
 
+const RETRYABLE = new Set(["40001", "40P01"]); // serialization failure, deadlock detected
+
 function runSerializableTx(txFn, maxRetries = 4) {
     for (let attempt = 1; attempt <= maxRetries; attempt++) {
         try {
             return txFn(attempt);
         } catch (err) {
-            if (err.sqlstate !== "40001" || attempt === maxRetries) throw err;
+            if (!RETRYABLE.has(err.sqlstate) || attempt === maxRetries) throw err;
         }
     }
     return null;
@@ -7847,6 +9076,74 @@ function runSerializableTx(txFn, maxRetries = 4) {
 
 console.log(runSerializableTx((a) => { if (a < 3) throw new SerializationError("40001"); return `ok_on_try_${a}`; }));
 // ok_on_try_3
+```
+
+3. A Real Retry Wrapper: `SERIALIZABLE` With `node-postgres`
+
+```text
+Scenario: Ada and Bob press "leave on-call duty" at the same moment. The rule "at least one doctor stays"
+must hold. Use SERIALIZABLE, and write a helper that retries with a fresh transaction, waits a random time
+between tries, and never retries errors that will not go away (such as a CHECK violation).
+```
+
+#### 1. Baseline: `SERIALIZABLE` Without Retry **Bob Gets a `500` Error**
+
+The database does its job: it stops one of the two transactions with `40001`. The application must treat this as "please try again", not as a crash.
+
+```sql
+-- session B, after session A has committed
+UPDATE doctors SET on_call = false WHERE name = 'bob';
+-- ERROR:  could not serialize access due to read/write dependencies among transactions
+-- HINT:  The transaction might succeed if retried.
+```
+
+#### 2. Optimal: Retry the Whole Function With a New Snapshot **`ada left`, `bob must stay`**
+
+On the second try, Bob's transaction reads the new state, sees only one doctor, and takes the other branch. This is why the **whole function** must run again, not only the failed `UPDATE`.
+
+```javascript
+// npm install pg     (tested with PostgreSQL 19)
+const { Pool } = require("pg");
+const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function withSerializable(fn, maxTries = 5) {
+    for (let attempt = 1; ; attempt++) {
+        const client = await pool.connect();
+        try {
+            await client.query("BEGIN ISOLATION LEVEL SERIALIZABLE");
+            const result = await fn(client);
+            await client.query("COMMIT");          // 40001 can also appear here, so it is inside the try
+            return { result, attempt };
+        } catch (err) {
+            await client.query("ROLLBACK").catch(() => {});
+            const transient = err.code === "40001" || err.code === "40P01";
+            if (!transient || attempt >= maxTries) throw err;
+        } finally {
+            client.release();
+        }
+        await sleep(Math.random() * 20 * 2 ** attempt); // random wait, so the same two do not collide again
+    }
+}
+
+const leaveDuty = (name) => withSerializable(async (client) => {
+    const { rows } = await client.query("SELECT count(*)::int AS n FROM doctors WHERE on_call");
+    await sleep(50); // makes the overlap certain in this demo
+    if (rows[0].n < 2) return `${name} must stay`;
+    await client.query("UPDATE doctors SET on_call = false WHERE name = $1", [name]);
+    return `${name} left`;
+});
+
+async function main() {
+    // doctors: ('ada', true), ('bob', true)
+    console.log(await Promise.all([leaveDuty("ada"), leaveDuty("bob")]));
+    // [
+    //   { result: 'ada left', attempt: 1 },
+    //   { result: 'bob must stay', attempt: 2 }
+    // ]      (sometimes Bob wins and Ada must stay)
+    await pool.end();
+}
+main();
 ```
 
 ---
@@ -7874,14 +9171,16 @@ In **Single-Leader (Primary-Replica) Replication**, every write (`INSERT`, `UPDA
 
 1. **Physical Streaming vs Logical Replication:**
    1. **Physical WAL Streaming:** Ships exact `8 KB` byte-offset page deltas and B+Tree splits. Ultra-fast and exact for High-Availability (`HA`) standbys, **but** requires identical CPU endianness and major DB version, and cannot replicate a subset of tables.
-   2. **Logical Replication (`Publication / Subscription`, MySQL `ROW` binlog):** Decodes WAL into logical row tuples `(table, op, old_row, new_row)`. Enables **zero-downtime major-version upgrades** (e.g. Postgres 15 → 17!), selective table replication, and Change Data Capture (`CDC`).
+   2. **Logical Replication (`Publication / Subscription`, MySQL `ROW` binlog):** Decodes WAL into logical row tuples `(table, op, old_row, new_row)`. Enables **zero-downtime major-version upgrades** (e.g. PostgreSQL 16 → 19!), selective table replication, and Change Data Capture (`CDC`).
 2. **Synchronous vs Semi-Synchronous vs Asynchronous Commit:**
    1. **Pure Async (Default):** Primary returns `COMMIT OK` as soon as *local* WAL `fsync`s (`~1 ms`). Fast and resilient if all replicas go down, **but** if the Primary's NVMe catches fire before shipping the last `200 ms` of WAL, promoted standby loses committed transactions!
-   2. **Semi-Synchronous (`synchronous_standby_names = 'FIRST 1 (s1, s2)'`):** Primary waits until **at least `1` standby** confirms WAL flush (`remote_write` / `on`) while remaining standbys stream asynchronously — **zero data loss on single-node crash** without halting if one standby reboots!
+   2. **Semi-Synchronous (`synchronous_standby_names = 'FIRST 1 (s1, s2)'`):** Primary waits until **at least `1` standby** has flushed the WAL (`synchronous_commit = on`; the weaker `remote_write` waits only until the standby's OS has it) while remaining standbys stream asynchronously — **zero data loss on single-node crash** without halting if one standby reboots!
 3. **Async Replica Read Anomalies & `LSN` Causal Routing:**
    1. **Read-Your-Writes Violation:** User saves a new bio on Primary (`commit_lsn = 920`), refreshes page `10 ms` later, and hits lagging Replica #1 (`replay_lsn = 890`) — seeing their old bio and thinking save failed! **Fix:** Stamp `last_write_lsn = 920` in the user's session cookie/JWT and route reads only to replicas with `replay_lsn >= 920` (falling back to Primary otherwise!).
    2. **Monotonic Reads Violation:** Refreshing twice hits `rep_2` (`lsn 925`) then lagging `rep_1` (`lsn 890`), making comments appear to **travel backward in time**! Fix by pinning a user session to sticky replica affinity or tracking `max_seen_lsn`.
 4. **Failover Split-Brain & Monotonic Fencing Tokens:** When a Primary freezes for 15 seconds (network partition or GC/kernel stall) and an orchestrator (**Patroni / etcd / Consul**) promotes Standby #2 as the new Primary (**Epoch `2`**), the old Primary (**Epoch `1`**) eventually wakes up still believing it is Leader (**Split-Brain**!). Every shared resource / storage node must enforce **monotonic fencing tokens (`epoch >= max_seen_epoch`)**, rejecting zombie writes from Epoch `1`!
+
+> **Diagram:** `replica-lsn-routing` — Send the read to a replica that has seen your write. The write returns LSN 920 → replica 1 is at 890 (too old, skipped) → replica 2 is at 925 (used) → if no replica is ready, read from the primary.
 
 ```text
 Example 1: Session `last_write_lsn` Routing Eliminating Read-Your-Writes Lag
@@ -7919,6 +9218,36 @@ print(pick_read_target(950, replicas))  # primary
 > **Warning**
 >
 > Long analytical queries running on a PostgreSQL physical Hot Standby can **conflict with incoming WAL replay of `VACUUM` dead-tuple cleanup** on the Primary — causing Postgres either to pause replication replay or **cancel the replica query (`ERROR: canceling statement due to conflict with recovery`)**! Tune `max_standby_streaming_delay` or enable `hot_standby_feedback = on` (with strict bloat monitoring!).
+
+#### `WAIT FOR LSN`: Read-Your-Writes Built Into PostgreSQL 19
+
+Until version 18, the application had to compare LSNs itself, as in Example 1. Version 19 adds a command that lets the **replica wait** until it has replayed your write:
+
+```sql
+-- on the primary, directly after your COMMIT
+SELECT pg_current_wal_lsn();
+-- 0/48CE20A8
+
+-- on the replica, before the read
+WAIT FOR LSN '0/48CE20A8' WITH (TIMEOUT '500ms', NO_THROW);
+-- success      <-- the change is visible here now
+-- timeout      <-- still behind: read from the primary instead
+SELECT bio FROM profiles WHERE id = 1;
+```
+
+1. Without `NO_THROW`, a timeout is an error (`timed out while waiting for target LSN ... to be replayed`).
+2. Keep the LSN in the user's session or cookie, and only for a few seconds after a write. Most reads then need no waiting.
+3. Run it before the read. In a `REPEATABLE READ` transaction it must come before the first query, because the first query fixes the snapshot.
+
+#### Logical Replication: What It Does Not Copy
+
+People plan a major upgrade with logical replication and find these gaps in the last hour:
+
+1. **Table definitions (DDL).** Create the schema on the target first, and stop schema changes during the move.
+2. **Sequences.** Before PostgreSQL 19 they stay at their old value, so the first insert after the switch fails with a duplicate key. Set them by hand (`setval`), or publish them with `ALL SEQUENCES` in version 19.
+3. **Tables without a primary key.** `UPDATE` and `DELETE` need a replica identity. `REPLICA IDENTITY FULL` works, but it is slow on big tables.
+4. **Slots after a failover.** Before version 17, a logical slot existed only on the primary, and a failover broke every CDC consumer. Version 17+ can copy slots to a standby (`failover = true` on the slot and `sync_replication_slots = on`).
+5. **Forgotten slots.** Set `max_slot_wal_keep_size`. PostgreSQL 18 can also end inactive slots by itself with `idle_replication_slot_timeout`.
 
 ### Questions
 
@@ -8069,6 +9398,8 @@ What if *any* replica can accept writes without waiting for a single Primary? Tw
    1. **Read Repair (Foreground):** When a `R = 2` read receives `(n1: v4='paid')` and `(n2: v3='pending')`, the coordinator returns `'paid'` to the caller and immediately sends an async repair write `(v4='paid')` to stale `n2`!
    2. **Anti-Entropy Merkle Trees (Background):** What about cold keys nobody reads for months? Each replica maintains a **Merkle hash tree** over key-range buckets: if two replicas share identical root hashes, `100%` of keys match in `1` message; if roots differ, descending `O(log B)` mismatched branch hashes pinpoints the exact divergent key bucket without transferring gigabytes!
    3. **Sloppy Quorums & Hinted Handoff:** During a network partition where < `W` home replicas are reachable, Dynamo stores writes temporarily on healthy neighbor nodes with a `"deliver to n3 when back"` hint — maximizing write availability (`AP`) while temporarily forfeiting strict `W + R > N` read visibility until hints replay!
+
+> **Diagram:** `quorum-overlap` — Two circles that must share a node. Three nodes: the write reached nodes 1 and 3 (W = 2), the read asks nodes 1 and 2 (R = 2). Node 1 is in both groups, so the read sees version 4. Node 2 returns version 3 and is repaired.
 
 ```text
 Example 1: Strict Quorum Overlap (`N = 3, W = 2, R = 2` => `2 + 2 = 4 > 3`)
@@ -8401,7 +9732,7 @@ Scenario: Replica 1 holds `(P = {"A": 10, "B": 3}, N = {"A": 2})` and Replica 2 
 and verify merging a second duplicate gossip packet keeps the exact total `14`.
 ```
 
-#### 1. Baseline: Naive Delta Addition on At-Least-Once Gossip **Double-Counts Retries (`14 -> 26`)!**
+#### 1. Baseline: Naive Delta Addition on At-Least-Once Gossip **Double-Counts Retries (`14 -> 20`)!**
 
 Adding incoming counts rather than taking per-origin `max()` inflates totals whenever a gossip packet delivers twice.
 
@@ -8457,6 +9788,90 @@ const [, , val2] = mergePnState(p, n, { A: 8, B: 7 }, { A: 2, B: 1 });
 console.log(val1, val2); // 14 14
 ```
 
+3. Build an `OR-Set`: A Shopping Cart That Survives Offline Edits
+
+```text
+Scenario: A phone and a laptop hold the same cart with one book. Both go offline.
+The phone removes the book. The laptop adds the book again (a second copy, on purpose).
+After syncing, the book must still be in the cart, because the phone could not know about the new add.
+```
+
+#### 1. Baseline: Merge Two Plain Sets **Removed Items Come Back, or New Items Vanish**
+
+With plain sets, you cannot see the difference between "the other side never had it" and "the other side removed it". A union brings every removed item back. An intersection loses every item that was added on one side only.
+
+```javascript
+const phone = new Set();                 // removed "book"
+const laptop = new Set(["book", "pen"]); // still has the old "book", and added "pen"
+console.log([...phone.union(laptop)]);        // [ 'book', 'pen' ]   <-- the removed book is back
+console.log([...phone.intersection(laptop)]); // []                  <-- the new pen is lost
+```
+
+#### 2. Optimal: Tag Every Add, Remove Only the Tags You Have Seen **Concurrent Add Wins**
+
+Each `add` creates a unique tag. A `remove` marks only the tags that this device knows. Merging is a union of both lists, so the order and repeated messages do not matter.
+
+```javascript
+class ORSet {
+    constructor(node) { this.node = node; this.seq = 0; this.adds = new Map(); this.removed = new Set(); }
+    add(item) { this.adds.set(`${this.node}:${++this.seq}`, item); }
+    remove(item) {
+        for (const [tag, value] of this.adds) if (value === item) this.removed.add(tag);
+    }
+    merge(other) {
+        for (const [tag, value] of other.adds) this.adds.set(tag, value);
+        for (const tag of other.removed) this.removed.add(tag);
+    }
+    values() {
+        return [...new Set([...this.adds].filter(([tag]) => !this.removed.has(tag)).map(([, v]) => v))].sort();
+    }
+}
+
+const phone = new ORSet("phone"), laptop = new ORSet("laptop");
+phone.add("book");      // tag phone:1
+laptop.merge(phone);    // both devices are in sync, then go offline
+
+phone.remove("book");   // knows only phone:1
+laptop.add("book");     // new tag laptop:1
+
+phone.merge(laptop); laptop.merge(phone); laptop.merge(phone); // a repeated sync changes nothing
+console.log(phone.values(), laptop.values()); // [ 'book' ] [ 'book' ]
+phone.remove("book");   // now it has seen both tags
+laptop.merge(phone);
+console.log(laptop.values()); // []
+// Cost: removed tags must be kept until every device has seen them. Real libraries (Yjs, Automerge) compress this.
+```
+
+```python
+class ORSet:
+    def __init__(self, node):
+        self.node, self.seq, self.adds, self.removed = node, 0, {}, set()
+
+    def add(self, item):
+        self.seq += 1
+        self.adds[f"{self.node}:{self.seq}"] = item
+
+    def remove(self, item):
+        self.removed |= {tag for tag, value in self.adds.items() if value == item}
+
+    def merge(self, other):
+        self.adds.update(other.adds)
+        self.removed |= other.removed
+
+    def values(self):
+        return sorted({value for tag, value in self.adds.items() if tag not in self.removed})
+
+
+phone, laptop = ORSet("phone"), ORSet("laptop")
+phone.add("book")
+laptop.merge(phone)
+phone.remove("book")
+laptop.add("book")
+phone.merge(laptop)
+laptop.merge(phone)
+print(phone.values(), laptop.values())  # ['book'] ['book']
+```
+
 ---
 
 <a id="39-partitioning-sharding-consistent-hashing-and-rebalancing"></a>
@@ -8474,12 +9889,14 @@ Read replicas scale **reads**; when **write throughput or total storage** outgro
 
 1. **Declarative Single-Node Partitioning First (`PARTITION BY RANGE / HASH / LIST`):** Before jumping to multi-node network sharding, partition huge tables locally by month (`events_2026_03`, `events_2026_04`). Purging 90-day-old data becomes an **instant metadata `DROP TABLE events_2026_01`** (`1 ms`, zero dead-tuple bloat!) instead of a 6-hour `DELETE` + `VACUUM` storm, and the current month's hot B+Tree fits 100% in RAM!
 2. **Range Sharding vs Consistent Hashing With Virtual Nodes (`vnodes`):**
-   1. **Dynamic Range Sharding (Spanner, CockroachDB, TiDB, MongoDB, HBase):** Splits sorted keyspace into contiguous `64 MB` **Ranges / Tablets** (`[A..D), [D..K), ...`), splitting hot ranges in half automatically! Supports efficient range scans, **provided you never use a raw monotonic timestamp/auto-increment as the leading range key** (which funnels `100%` of live writes onto the single last range!).
-   2. **Consistent Hashing + Virtual Nodes (Cassandra, ScyllaDB, DynamoDB):** Naive `hash(key) % N` remaps `(N - 1) / N` (`80%` for `4 → 5` nodes!) of all data when adding 1 node. Mapping each physical node to `V` (`64–256`) hashed **virtual tokens** around a `32/64-bit` ring and assigning `key` clockwise to the next token moves **only the theoretical minimum `~1 / N` (`~20%`) of keys**, drawn evenly from all existing nodes!
+   1. **Dynamic Range Sharding (Spanner, CockroachDB, TiDB, MongoDB, HBase):** Splits sorted keyspace into contiguous **Ranges / Tablets / Regions** of a few hundred MB (default maximum `512 MB` in CockroachDB, `256 MB` in TiKV) (`[A..D), [D..K), ...`), splitting hot ranges in half automatically! Supports efficient range scans, **provided you never use a raw monotonic timestamp/auto-increment as the leading range key** (which funnels `100%` of live writes onto the single last range!).
+   2. **Consistent Hashing + Virtual Nodes (Cassandra, ScyllaDB, DynamoDB):** Naive `hash(key) % N` remaps `N / (N + 1)` of all data when you go from `N` to `N + 1` nodes (`4/5 = 80%` for `4 → 5`!). Mapping each physical node to `V` hashed **virtual tokens** (Cassandra 4+ uses `16`, older versions `256`) around a `32/64-bit` ring and assigning `key` clockwise to the next token moves **only about `1 / (N + 1)` (`~20%`) of the keys, close to the theoretical minimum**, drawn evenly from all existing nodes!
 3. **Secondary Indexes on Sharded Clusters:**
    1. **Local (Document-Partitioned) Index:** Each shard indexes only its own rows. Writes touch **1 shard**, but non-partition-key queries must **Scatter-Gather across all `S` shards** (tail latency = **slowest** of all `S` shards!).
    2. **Global (Term-Partitioned) Index:** The index itself is sharded by `index_key`. Reads hit **1 shard**, while writes update data shard + index shard asynchronously or via distributed `2PC`.
 4. **Defeating Single-Key Celebrity Hotspots ("Key Salting"):** No hash function can split `100,000` likes/sec targeting the **exact same partition key** `'viral_post'`. Appending a deterministic/random salt `'viral_post#0' .. 'viral_post#15'` distributes writes across `16` shards while reads fan-in across those `16` sub-keys!
+
+> **Diagram:** `hash-ring` — A new node takes over only its own piece of the ring. Before: `n0`, `n1`, `n2`, `n3`. Node `n4` joins between `n1` and `n2`: only the keys between `n1` and `n4` move, from `n2` to `n4`. All other keys stay.
 
 ```text
 Example 1: Scaling `4 -> 5` Nodes (`2,000` Keys): `hash(k) % N` vs `64`-vnode Consistent Hashing Ring
@@ -8533,6 +9950,46 @@ print(round(sum(r4.owner(k) != r5.owner(k) for k in keys) * 100 / 2000, 1))  # 2
 >
 > Choosing an **immutable, high-cardinality, co-locating Shard Key** (`tenant_id` for B2B, `user_id` for B2C) is the hardest decision to reverse in distributed systems — changing a row's shard key requires deleting it on Shard A and inserting it on Shard B across a distributed transaction!
 
+#### Partitioning One PostgreSQL Table: Rules and Traps
+
+1. **Partition for deletion, not for speed.** The clearest win is removing a month of old data in milliseconds. A good index usually makes queries just as fast without partitions.
+2. **The partition key must be part of every `PRIMARY KEY` and `UNIQUE` constraint.** So you cannot have a globally unique `email` on a table that is partitioned by date.
+3. **Queries must filter on the partition key.** Otherwise the planner visits every partition.
+4. **Create future partitions early** (a daily job, or the extension `pg_partman`). A row without a partition is an error. A `DEFAULT` partition catches such rows, but then adding the right partition later must scan it.
+5. **Remove old data with `DETACH PARTITION ... CONCURRENTLY`, then `DROP TABLE`.** A direct `DROP` takes an `ACCESS EXCLUSIVE` lock on the parent table. (`CONCURRENTLY` is not possible while the table has a `DEFAULT` partition.)
+6. **Keep the number moderate:** tens or a few hundred partitions, not many thousands.
+
+```sql
+CREATE TABLE events (
+    id bigint GENERATED ALWAYS AS IDENTITY, created_at timestamptz NOT NULL, kind text,
+    PRIMARY KEY (id, created_at)                       -- (id) alone is not allowed
+) PARTITION BY RANGE (created_at);
+CREATE TABLE events_2026_03 PARTITION OF events FOR VALUES FROM ('2026-03-01') TO ('2026-04-01');
+CREATE TABLE events_2026_04 PARTITION OF events FOR VALUES FROM ('2026-04-01') TO ('2026-05-01');
+
+EXPLAIN (COSTS OFF) SELECT count(*) FROM events WHERE created_at >= '2026-04-10' AND created_at < '2026-04-11';
+-- Aggregate
+--   ->  Seq Scan on events_2026_04 events             <-- March is not even mentioned (partition pruning)
+EXPLAIN (COSTS OFF) SELECT * FROM events WHERE id = 5;
+-- Append
+--   ->  Index Scan using events_2026_03_pkey on events_2026_03 events_1
+--   ->  Index Scan using events_2026_04_pkey on events_2026_04 events_2      <-- every partition is searched
+
+INSERT INTO events (created_at) VALUES ('2026-06-01');
+-- ERROR:  no partition of relation "events" found for row
+ALTER TABLE events DETACH PARTITION events_2026_03 CONCURRENTLY;
+DROP TABLE events_2026_03;
+```
+
+#### Moving a Live Shard, Step by Step
+
+1. **Many small logical shards from the first day.** Create, for example, 1,024 logical shards on 4 servers and keep a map `shard → server`. Later you move whole shards and never compute new hashes for keys.
+2. **Copy** the shard to the new server while the old one still takes all traffic.
+3. **Catch up:** replay the changes made during the copy (logical replication or CDC) until the lag is under a second.
+4. **Switch:** block writes for this one shard, wait until the lag is zero, change the map, and allow writes again. The pause is short and hits only `1/1024` of the customers.
+5. **Verify, then delete** the old copy after a few days. Compare row counts and checksums.
+6. **Give very large customers their own shard.** Hashing spreads customers evenly, but not their size.
+
 ### Questions
 
 1. Comparing Rebalance Key Churn (`4 → 5` Nodes): Modulo Hashing vs Consistent Hashing Ring
@@ -8582,6 +10039,13 @@ Only the slices directly counter-clockwise of `n4`'s `64` new ring tokens transf
 import bisect
 
 
+def fnv1a_32(s: str) -> int:
+    h = 0x811C9DC5
+    for ch in s:
+        h = ((h ^ ord(ch)) * 0x01000193) & 0xFFFFFFFF
+    return h
+
+
 class ConsistentRing:
     def __init__(self, nodes, vnodes=64):
         self.ring = sorted((fnv1a_32(f"{n}#{v}"), n) for n in nodes for v in range(vnodes))
@@ -8592,6 +10056,7 @@ class ConsistentRing:
         return self.ring[idx % len(self.ring)][1]
 
 
+keys = [f"user:{i}" for i in range(2000)]
 r4 = ConsistentRing(["n0", "n1", "n2", "n3"], 64)
 r5 = ConsistentRing(["n0", "n1", "n2", "n3", "n4"], 64)
 ring_moved = sum(1 for k in keys if r4.owner(k) != r5.owner(k))
@@ -8599,6 +10064,15 @@ print(round(ring_moved * 100 / len(keys), 1))  # 21.6
 ```
 
 ```javascript
+function fnv1a32(s) {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < s.length; i++) {
+        h ^= s.charCodeAt(i);
+        h = Math.imul(h, 0x01000193) >>> 0;
+    }
+    return h >>> 0;
+}
+
 class ConsistentRing {
     constructor(nodes, vnodes = 64) {
         this.ring = [];
@@ -8617,6 +10091,7 @@ class ConsistentRing {
     }
 }
 
+const keys = Array.from({ length: 2000 }, (_, i) => `user:${i}`);
 const r4 = new ConsistentRing(["n0", "n1", "n2", "n3"], 64);
 const r5 = new ConsistentRing(["n0", "n1", "n2", "n3", "n4"], 64);
 const ringMoved = keys.filter((k) => r4.owner(k) !== r5.owner(k)).length;
@@ -8703,10 +10178,12 @@ How do you keep state consistent when one business operation spans **two databas
 2. **Sagas (Long-Running Workflows Across Independent Services):**
    1. Execute a sequence of fast **local** ACID transactions `T_1 → T_2 → ... → T_k`, each holding local locks for `< 2 ms`.
    2. Pair every forward step `T_i` with an **idempotent semantic compensation `C_i`** (`reserve_stock ↔ release_stock`, `charge_card ↔ refund_card`). If `T_3` (`ship_label`) fails, the Saga orchestrator runs compensations in **reverse `LIFO` order (`C_2` then `C_1`)**!
-   3. Because `T_1`'s commit is visible to the world before `T_3` finishes (**lack of `ACD`'s `I` — Isolation!**), mark intermediate states explicitly (`status = 'PENDING_APPROVAL'`) to prevent dirty business decisions.
+   3. Because `T_1`'s commit is visible to the world before `T_3` finishes (**a Saga gives you `A`, `C`, and `D`, but not the `I` — Isolation!**), mark intermediate states explicitly (`status = 'PENDING_APPROVAL'`) to prevent dirty business decisions.
 3. **Transactional Outbox + Idempotent Consumer (Solving the Dual-Write Problem):**
    1. **Never** run `db.commit()` followed by `kafka.publish()` in app memory — an OOM/crash between those two lines drops the event forever, and publishing *before* `db.commit()` emits phantom events if `COMMIT` fails!
    2. Instead, `INSERT` both the `orders` row **and** an `outbox(event_id, payload)` row inside **one single local ACID database transaction**. A background relay (or **Debezium WAL CDC**) publishes outbox rows **at-least-once** to Kafka, and downstream consumers deduplicate `event_id` inside a `consumer_seen(event_id PRIMARY KEY)` table!
+
+> **Diagram:** `outbox-flow` — One commit holds the order and its event. In one transaction: insert into `orders` and `outbox` → a relay reads the outbox → the broker → the consumer inserts the event id into `seen` in its own transaction. A repeated event is found in `seen` and ignored.
 
 ```text
 Example 1: Dual-Write Race vs Atomic Transactional Outbox + Idempotent Consumer
@@ -8918,6 +10395,91 @@ print(consume_idempotent("evt_501"), consume_idempotent("evt_501"))
 # processed duplicate_ignored
 ```
 
+3. The Outbox Relay Loses One Event per Day: Sequence Gaps
+
+```text
+Scenario: Your relay polls   SELECT ... FROM outbox WHERE id > $last ORDER BY id   and remembers the last id.
+It works in tests. In production, about one order per day is never published, although its row IS in the
+outbox table. There is no error in any log. Explain it, reproduce it, and fix it (PostgreSQL).
+```
+
+#### 1. Baseline: Cursor on the `id` Sequence **A Late Commit Hides Below the Cursor**
+
+An `IDENTITY` or sequence value is given out at `INSERT` time, not at `COMMIT` time. Transaction A takes id 1 and is slow. Transaction B takes id 2 and commits. The relay sees only id 2 and moves its cursor to 2. Then A commits id 1, but the relay never looks below 2 again.
+
+```javascript
+// npm install pg     (tested with PostgreSQL 19)
+const { Client } = require("pg");
+async function open() {
+    const c = new Client({ connectionString: process.env.DATABASE_URL });
+    await c.connect();
+    return c;
+}
+
+async function main() {
+    const [a, b, relay] = [await open(), await open(), await open()];
+    // outbox: (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, payload text)
+    let last = 0;
+    const poll = async () => {
+        const { rows } = await relay.query("SELECT id::int, payload FROM outbox WHERE id > $1 ORDER BY id", [last]);
+        if (rows.length) last = rows.at(-1).id;
+        return rows.map((r) => r.payload);
+    };
+
+    await a.query("BEGIN");
+    await a.query("INSERT INTO outbox (payload) VALUES ('order-A')"); // takes id 1, not committed yet
+    await b.query("INSERT INTO outbox (payload) VALUES ('order-B')"); // takes id 2, committed at once
+    console.log(await poll()); // [ 'order-B' ]
+    await a.query("COMMIT");
+    console.log(await poll()); // []   <-- order-A is committed, but its id 1 is below the cursor
+    for (const c of [a, b, relay]) await c.end();
+}
+main();
+```
+
+#### 2. Optimal: Read Only Rows Older Than Every Running Transaction **Nothing Is Skipped**
+
+Store the transaction id in each row, and let the relay read only rows whose transaction is older than the oldest one still running: `tx < pg_snapshot_xmin(pg_current_snapshot())`. While A is open, the relay waits. The price: one long transaction delays all events.
+
+```javascript
+// npm install pg     (tested with PostgreSQL 19)
+const { Client } = require("pg");
+async function open() {
+    const c = new Client({ connectionString: process.env.DATABASE_URL });
+    await c.connect();
+    return c;
+}
+
+async function main() {
+    const [a, b, relay] = [await open(), await open(), await open()];
+    // outbox: (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    //          tx xid8 NOT NULL DEFAULT pg_current_xact_id(), payload text)
+    let cursor = ["0", "0"];
+    const poll = async () => {
+        const { rows } = await relay.query(`
+            SELECT tx::text, id::text, payload FROM outbox
+            WHERE tx < pg_snapshot_xmin(pg_current_snapshot())
+              AND (tx, id) > ($1::text::xid8, $2::bigint)
+            ORDER BY tx, id`, cursor);
+        if (rows.length) cursor = [rows.at(-1).tx, rows.at(-1).id];
+        return rows.map((r) => r.payload);
+    };
+
+    await a.query("BEGIN");
+    await a.query("INSERT INTO outbox (payload) VALUES ('order-A')");
+    await b.query("INSERT INTO outbox (payload) VALUES ('order-B')");
+    console.log(await poll()); // []                          <-- A is still running, so wait
+    await a.query("COMMIT");
+    console.log(await poll()); // [ 'order-A', 'order-B' ]
+    for (const c of [a, b, relay]) await c.end();
+}
+main();
+// Two simpler fixes: (1) no cursor at all: claim rows with FOR UPDATE SKIP LOCKED and delete them after sending;
+// (2) read the WAL with Debezium, because the WAL is already in commit order.
+```
+
+> **Interactive animation:** `q40-outbox-sequence-gap`
+
 ---
 
 <a id="41-consensus-raft-leases-and-linearizability"></a>
@@ -8939,9 +10501,11 @@ Two distributed-systems properties with similar-sounding names solve completely 
    3. **Strict Serializability (`External Consistency` — Spanner):** Combines **both** — multi-row transactions appear atomic *and* respect real-time happens-before order!
 2. **`CAP` & `PACELC` Reality Check:** When a network **P**artition splits a cluster into a `2`-node minority and `3`-node majority, **CP** stores reject writes/linearizable reads on the `2`-node minority to prevent divergence, whereas **AP** stores accept divergent writes on both sides. **`PACELC`** reminds us that **E**lse (during the `99.99%` of time with zero partition!), **PC/EC** systems still pay WAN quorum **L**atency for **C**onsistency, whereas **PA/EL** systems serve `1`-ms local reads at eventual **C**onsistency.
 3. **Raft Consensus Internals (Ongaro & Ousterhout 2014; CockroachDB, TiKV, YugabyteDB, etcd):**
-   1. **Monotonic Terms & Election Safety:** Time divides into numbered **`term`s**. To win election in `term T`, a candidate needs votes from a strict majority **`floor(N / 2) + 1`**, **AND voters only grant their vote if `(cand.lastLogTerm, cand.lastLogIndex) >= (voter.lastLogTerm, voter.lastLogIndex)`**! Because any two majorities overlap in `>= 1` node, a candidate missing a majority-committed entry can **never** win election (**Leader Completeness**)!
+   1. **Monotonic Terms & Election Safety:** Time divides into numbered **`term`s**. To win election in `term T`, a candidate needs votes from a strict majority **`floor(N / 2) + 1`**, **AND each voter votes at most once per term, and only if `(cand.lastLogTerm, cand.lastLogIndex) >= (voter.lastLogTerm, voter.lastLogIndex)`**! Because any two majorities overlap in `>= 1` node, a candidate missing a majority-committed entry can **never** win election (**Leader Completeness**)!
    2. **Commit Rule:** Leader appends entry `(term, index, cmd)`, replicates via `AppendEntries`, and commits once `>= majority` in the *current term* `fsync` it to their Raft logs.
    3. **Linearizable Reads (`ReadIndex` vs `Leader Leases`):** Reading directly from a leader's RAM without checking leadership risks **stale split-brain reads** if that leader was silently network-partitioned 3 seconds ago while the majority elected a new leader! **`ReadIndex`** records `commitIndex` and sends a tiny log-free heartbeat round to confirm majority leadership (`1` WAN RTT, zero disk write, zero clock assumptions!), while **Leader Leases** grant a time-bounded lease (`0` RTT local reads assuming bounded clock drift!).
+
+> **Diagram:** `raft-commit` — An entry is committed when 3 of 5 nodes have it on disk. The leader writes entry 7 and sends it to four followers. Two followers confirm → with the leader that makes 3 of 5 → committed. The slow node and the unreachable node get the entry later.
 
 ```text
 Example 1: Why Raft Vote Comparison Uses `(lastLogTerm, lastLogIndex)` — NEVER Log Length Alone!
@@ -8962,7 +10526,8 @@ Example 1: Why Raft Vote Comparison Uses `(lastLogTerm, lastLogIndex)` — NEVER
 > **Interactive animation:** `t41-raft-log-and-readindex`
 
 ```python
-# Exact Raft RequestVote log up-to-dateness rule + ReadIndex majority leadership guard
+# Raft RequestVote: term check + log up-to-dateness rule
+# (a real voter also refuses if it already voted for another candidate in the same term)
 def raft_grant_vote(c_term, c_log_term, c_log_idx, v_term, v_log_term, v_log_idx):
     if c_term < v_term:
         return False
@@ -8974,12 +10539,21 @@ print(raft_grant_vote(4, 3, 6, 3, 3, 6))  # True
 ```
 
 - **Strength — Odd cluster sizes (`3` or `5`) optimize fault tolerance.** Notice `N = 4` (majority `3`, tolerates `1` failure) tolerates the **exact same `1` failure** as `N = 3` (majority `2`, tolerates `1` failure) while requiring *more* write acks — always deploy `3` or `5` Raft voting nodes!
-- **Strength — Multi-Raft scales horizontally.** Databases like CockroachDB and TiKV run thousands of independent Raft groups (one per `64 MB` key range) so leaders spread across every node!
+- **Strength — Multi-Raft scales horizontally.** Databases like CockroachDB and TiKV run thousands of independent Raft groups (one per key range of a few hundred MB) so leaders spread across every node!
 - **Weakness — Cross-continent WAN RTT floor.** A 3-continent Raft group (`US-East`, `EU-West`, `AP-Northeast`) pays `~70–150 ms` speed-of-light RTT on every consensus write commit.
 
 > **Warning**
 >
 > If a partitioned minority node keeps timing out and incrementing its `term` (`term 5 → 6 → 7 ... 900`), when the partition heals its high `term 900` forces the healthy majority leader to step down and trigger an unnecessary disruptive election! Always enable Raft **`Pre-Vote`** (a candidate checks if a majority *would* vote for it before incrementing `term`).
+
+#### Using Consensus Without Writing It
+
+1. **You will almost never write Raft yourself.** You use it through etcd, Consul, ZooKeeper, a distributed SQL database, or a queue such as Kafka (KRaft).
+2. **Keep the data small.** A consensus store is for leader names, locks, and settings, not for user data. Every write needs a majority of disks.
+3. **A lock from such a store is a lease with a time limit.** A process can pause (garbage collection, a frozen VM) and wake up after its lease has ended, still believing that it holds the lock.
+4. **So use a fencing token:** the store gives a number that only grows, and the protected resource rejects smaller numbers (topic 36). Without this check, no lock service can be fully safe.
+5. **Spread the voters over 3 zones.** Three voters in 2 zones do not survive the loss of the zone with two of them.
+6. **An even number of voters does not help:** 4 voters survive one failure, the same as 3, and every write needs one more answer.
 
 ### Questions
 
@@ -9102,7 +10676,7 @@ console.log(raftReadIndex(true, 3, 5, "fresh_balance")); // fresh_balance
 
 ### Theory
 
-- **Spanner (`TrueTime` + Paxos)** `Atomic/GPS Clock ~7ms Commit Wait` <!-- great -->
+- **Spanner (`TrueTime` + Paxos)** `Atomic/GPS Clock, Commit Wait of a Few ms` <!-- great -->
 - **CockroachDB (`HLC` + Raft)** `Commodity NTP + Uncertainty Restart` <!-- great -->
 - **Aurora / Neon Disaggregation** `"The Log IS the Database" (WAL Only)` <!-- great -->
 - **Aurora Write Quorum** `4 of 6 Storage Copies Across 3 AZs` <!-- great -->
@@ -9110,22 +10684,22 @@ console.log(raftReadIndex(true, 3, 5, "fresh_balance")); // fresh_balance
 Modern cloud databases shattered two classic bottlenecks — manual application sharding and monolithic local-disk network amplification — via two landmark architectures:
 
 1. **Shared-Nothing Distributed SQL (`Google Spanner`, `CockroachDB`, `TiDB`, `YugabyteDB`):**
-   1. Presents a single PostgreSQL/SQL endpoint backed by auto-splitting `64 MB` sorted key-value ranges, each replicated via **Multi-Raft / Multi-Paxos**, executing distributed SQL transactions via **`MVCC` + `2PC`-over-Consensus**.
+   1. Presents a single PostgreSQL/SQL endpoint backed by auto-splitting sorted key-value ranges (a few hundred MB each), each replicated via **Multi-Raft / Multi-Paxos**, executing distributed SQL transactions via **`MVCC` + `2PC`-over-Consensus**.
    2. **Ordering Global Snapshots Across Machines (`TrueTime` vs `HLC`):**
-      - **Google Spanner (`TrueTime`):** Installs GPS receivers + rubidium atomic clocks in every datacenter so `TT.now()` returns guaranteed bounds `[earliest, latest]` with tiny uncertainty `ε ≈ 1–7 ms`. By **waiting `2ε` before releasing commit locks (`Commit Wait`)**, Spanner guarantees `T1 < T2` in real time implies `ts(T1) < ts(T2)` globally — allowing **lock-free consistent multi-shard read-only queries across the entire planet**!
-      - **CockroachDB / YugabyteDB (`Hybrid Logical Clocks — HLC`):** Runs on standard cloud VMs without atomic hardware clocks (`max_offset ≈ 100–500 ms`). Combines physical NTP time with Lamport logical counters; if a reader at `read_ts` encounters a value written inside its clock-uncertainty window `(read_ts, read_ts + max_offset]`, it simply **bumps `read_ts` and restarts the read (`Read Restart`)**!
+      - **Google Spanner (`TrueTime`):** Installs GPS receivers + rubidium atomic clocks in every datacenter so `TT.now()` returns guaranteed bounds `[earliest, latest]` with a small uncertainty `ε` (`1–7 ms` in the 2012 paper). By **waiting about `2ε` before releasing commit locks (`Commit Wait`)**, Spanner guarantees `T1 < T2` in real time implies `ts(T1) < ts(T2)` globally — allowing **lock-free consistent multi-shard read-only queries across the entire planet**!
+      - **CockroachDB / YugabyteDB (`Hybrid Logical Clocks — HLC`):** Runs on standard cloud VMs without atomic hardware clocks (configured maximum clock offset `250–500 ms`). Combines physical NTP time with Lamport logical counters; if a reader at `read_ts` encounters a value written inside its clock-uncertainty window `(read_ts, read_ts + max_offset]`, it simply **bumps `read_ts` and restarts the read (`Read Restart`)**!
 2. **Cloud-Native Compute-Storage Disaggregation (`Amazon Aurora`, `Neon`, `Google AlloyDB`):**
    1. Running traditional PostgreSQL over mirrored network block storage (`EBS`) writes **every mutation 3–4 times across the network**: WAL redo record (`200 B`), `8 KB` Full-Page Write (`FPW`) after checkpoint, and `8 KB` dirty data-page flush — replicated across network mirrors (`> 33 KB` of network traffic for a `200 B` update!).
-   2. **"The Log Is the Database" (Verbitski et al., SIGMOD 2017):** Strip checkpointing, background page flushing, and `full_page_writes` out of the SQL compute node completely! Compute sends **ONLY `200 B` WAL redo records** to `6` smart storage nodes across `3` Availability Zones (committing as soon as **`4` of `6`** ack!). The storage tier coalesces WAL records into `8 KB` data pages asynchronously on demand!
-   3. **Payoff:** `10×–25×` less network I/O, **zero torn-page `FPW` tax**, **instant `< 3 s` crash recovery** (no ARIES Redo scan on startup!), up to `15` zero-copy read replicas sharing the exact same storage fleet, and **instant 1-second Copy-on-Write database branches** for CI/PR previews (Neon)!
+   2. **"The Log Is the Database" (Verbitski et al., SIGMOD 2017):** Strip checkpointing, background page flushing, and `full_page_writes` out of the SQL compute node completely! Aurora's compute sends **ONLY `200 B` WAL redo records** to `6` storage nodes across `3` Availability Zones and commits as soon as **`4` of `6`** ack. Neon uses the same idea with other parts: WAL goes to a Paxos quorum of `3` *safekeepers*, and *pageservers* build pages from it. The storage tier coalesces WAL records into `8 KB` data pages asynchronously on demand!
+   3. **Payoff:** far less network traffic (`27.6×` in the simple model below), **zero torn-page `FPW` tax**, **fast crash recovery** (no long ARIES Redo scan at startup, because storage applies redo all the time), up to `15` zero-copy read replicas sharing the exact same storage fleet, and **instant 1-second Copy-on-Write database branches** for CI/PR previews (Neon)!
 
 ```text
-Example 1: Traditional Postgres on Network Block Storage vs Aurora / Neon Disaggregated WAL Storage
+Example 1: Traditional Postgres on Network Block Storage vs Aurora Disaggregated WAL Storage
 
 Traditional Compute + Mirrored EBS (`1` 200-Byte Row Update):
   [Postgres Compute] ──(200B WAL + 8192B FPW + 8192B Dirty Page) x 2 Mirrors──► 33,168 Bytes on Network!
 
-Aurora / Neon Compute-Storage Disaggregation (`1` 200-Byte Row Update):
+Aurora Compute-Storage Disaggregation (`1` 200-Byte Row Update):
   [Stateless SQL Compute + RAM Cache] ──(ONLY 200B WAL x 6 AZ Storage Nodes)──►  1,200 Bytes on Network! (27.6x Less!)
                                                │ (4/6 Quorum Commit!)
                                                ▼
@@ -9141,7 +10715,7 @@ Aurora / Neon Compute-Storage Disaggregation (`1` 200-Byte Row Update):
 > **Interactive animation:** `t42-aurora-disaggregation-vs-spanner`
 
 ```python
-# Compare network bytes shipped for one 200-byte update: Traditional EBS vs Aurora/Neon WAL-only storage
+# Compare network bytes shipped for one 200-byte update: Traditional EBS vs Aurora WAL-only storage
 def traditional_ebs_network_bytes(wal_b=200, fpw_b=8192, page_b=8192, mirrors=2):
     return (wal_b + fpw_b + page_b) * mirrors
 
@@ -9154,12 +10728,22 @@ print(traditional_ebs_network_bytes(), disaggregated_wal_network_bytes())  # 331
 ```
 
 - **Strength — Scale-to-zero & instant PR branching (Neon) vs multi-region active writes (Spanner/CockroachDB).** Disaggregated single-writer Postgres wins on zero-latency single-region compatibility & cost; Distributed SQL wins when single-writer CPU saturates or global active-active multi-region SQL is required.
-- **Strength — `4/6` AZ quorum survives an entire Availability Zone outage + 1 extra disk failure (`3` AZs × `2` copies)** without losing write availability!
+- **Strength — Aurora's `4/6` write and `3/6` read quorum (`3` AZs × `2` copies).** Losing a whole Availability Zone leaves `4` copies, so writes continue. Losing an AZ **plus one more** node leaves `3`: writes stop until a copy is rebuilt, but no data is lost.
 - **Weakness — Cold storage-tier page fetch RTT.** A Buffer Pool miss on disaggregated storage fetches over internal datacenter RPC (`~0.3–1 ms` vs `0.08 ms` local NVMe), making generous local L1/L2 NVMe/RAM caching (AlloyDB / Neon Local File Cache) essential.
 
 > **Warning**
 >
 > Lifting-and-shifting an app built for `< 0.2 ms` local single-node Postgres (`50` sequential SQL round-trips per HTTP request!) directly onto a **multi-region Distributed SQL cluster** (`40 ms` cross-region consensus per write!) turns a `10 ms` API endpoint into a **`2,000 ms` disaster**! Batch statements (`CTE`s / multi-row `UPSERT`s), co-locate regional data via geo-partitioning, and eliminate chatty `N + 1` loops before going multi-region.
+
+#### Which Kind of "Distributed Postgres"?
+
+Many products promise "PostgreSQL, but it scales". They solve different problems:
+
+1. **One writer, shared storage** (Aurora, AlloyDB, Neon): full PostgreSQL behaviour, quick replicas and clones. The write limit is still one machine.
+2. **Sharded PostgreSQL** (Citus; Vitess does this for MySQL): many normal servers behind a router. Very good when almost every query contains the tenant id. Queries across shards are slower and more limited.
+3. **Distributed SQL** (Spanner, CockroachDB, YugabyteDB, TiDB): every node accepts writes, and transactions work across nodes. Each write pays for consensus, and hot rows need more care.
+4. **Aurora DSQL** (generally available since May 2025): a serverless distributed SQL service that speaks the PostgreSQL protocol. It takes no locks while a transaction runs and checks for conflicts at `COMMIT`, so your code **must** retry `40001` (topic 35).
+5. **Ask before you choose:** What is the largest single tenant? Can we shard by tenant? Do we need writes in several regions, or only fast reads there? Most teams need number 1 for many years.
 
 ### Questions
 
@@ -9191,7 +10775,7 @@ function traditionalNetBytes(walB = 200, fpwB = 8192, pageB = 8192, mirrors = 2)
 console.log(traditionalNetBytes()); // 33168
 ```
 
-#### 2. Optimal: Aurora / Neon Log-Only Storage Disaggregation (`6` Replicas) **`1,200` Bytes (`27.6x` Reduction!)**
+#### 2. Optimal: Aurora Log-Only Storage Disaggregation (`6` Replicas) **`1,200` Bytes (`27.6x` Reduction!)**
 
 Eliminating `FPW` and dirty-page network flushes cuts network bandwidth `27.6×` while tripling replica durability (`6` copies vs `2`).
 
@@ -9334,6 +10918,15 @@ print(sync_cdc([("u", 1, "paid"), ("d", 2, None)], {1: "open", 2: "cancelled"}))
 >
 > Always configure **`max_slot_wal_keep_size`** (PostgreSQL 13+) and alert on replication-slot lag whenever connecting Debezium / Flink / Airbyte CDC to an OLTP primary! An unmonitored paused CDC connector is one of the most frequent causes of primary PostgreSQL disk-exhaustion outages.
 
+#### Iceberg Version 3: Cheaper Deletes and Row History
+
+1. **Version 1** could only add and replace whole files. **Version 2** added delete files: a small file says "row 17 of file A is deleted". Many small delete files make reads slow.
+2. **Version 3** adds **deletion vectors**: at most one compact bitmap per data file, stored in a Puffin file. The reader loads one bitmap and skips the deleted rows.
+3. **Row lineage:** every row gets a stable `_row_id` and the number of its last change. A consumer can ask "what changed since snapshot 200?" without comparing whole tables.
+4. **New types** include `VARIANT` for semi-structured data and geometry types.
+5. **Check support first.** Every engine that writes or reads the table must understand version 3. AWS added deletion vectors and row lineage in late 2025, and Snowflake's version 3 support became generally available in May 2026.
+6. **Maintenance stays your job:** combine small files, expire old snapshots, and remove orphan files. Managed tables (for example S3 Tables) do this for you.
+
 ### Questions
 
 1. Eliminating Ghost Deleted Rows in Analytical Mirrors: `updated_at` Polling vs WAL `CDC`
@@ -9456,6 +11049,59 @@ console.log(icebergFilesAsOf(snaps, 250), icebergFilesAsOf(snaps, 300));
 // [ 'p1.parquet', 'p2.parquet' ] [ 'p3_compacted.parquet' ]
 ```
 
+3. The CDC Consumer Restarted and Now the Warehouse Is Wrong
+
+```text
+Scenario: A CDC consumer applies change events to a mirror table and saves its position every 100 events.
+It crashed after event 3 but had saved only position 1, so events 2 and 3 are delivered again. In another
+case, a snapshot reader sent an OLD copy of row 7 after the live stream had already sent a newer one.
+Make the consumer correct for repeated and late events.
+```
+
+#### 1. Baseline: Apply Every Event as It Comes **Old Data Overwrites New Data**
+
+At-least-once delivery means repeats are normal. A repeated upsert is harmless only if nothing newer was applied in between.
+
+```javascript
+const events = [
+    { lsn: 100, op: "u", id: 7, status: "pending" },
+    { lsn: 110, op: "u", id: 7, status: "paid" },
+    { lsn: 120, op: "d", id: 8 },
+    { lsn: 100, op: "u", id: 7, status: "pending" }, // delivered again after the restart
+    { lsn: 90, op: "u", id: 8, status: "open" },     // late snapshot copy of a row that is already deleted
+];
+
+const mirror = new Map([[8, "open"]]);
+for (const e of events) e.op === "d" ? mirror.delete(e.id) : mirror.set(e.id, e.status);
+console.log([...mirror]); // [ [ 7, 'pending' ], [ 8, 'open' ] ]   <-- both rows are wrong
+```
+
+#### 2. Optimal: Store the Log Position per Row and Ignore Older Events **Same Result Every Time**
+
+Keep the position (LSN) of the last change with each row. Apply an event only if it is newer. Keep deleted rows as markers for a while; otherwise a late event brings them back, exactly like the tombstones in an LSM tree (topic 20).
+
+```javascript
+const events = [
+    { lsn: 100, op: "u", id: 7, status: "pending" },
+    { lsn: 110, op: "u", id: 7, status: "paid" },
+    { lsn: 120, op: "d", id: 8 },
+    { lsn: 100, op: "u", id: 7, status: "pending" },
+    { lsn: 90, op: "u", id: 8, status: "open" },
+];
+
+const mirror = new Map([[8, { lsn: 80, status: "open" }]]);
+function apply(e) {
+    const current = mirror.get(e.id);
+    if (current && e.lsn <= current.lsn) return;                       // repeated or late: ignore
+    mirror.set(e.id, { lsn: e.lsn, status: e.op === "d" ? null : e.status }); // null = deleted marker
+}
+
+for (const e of events) apply(e);
+for (const e of events) apply(e); // applying everything a second time changes nothing
+console.log([...mirror].map(([id, row]) => [id, row.status])); // [ [ 8, null ], [ 7, 'paid' ] ]
+// In SQL: MERGE ... WHEN MATCHED AND s.lsn > t.lsn THEN UPDATE ...
+```
+
 ---
 
 <a id="unit-8"></a>
@@ -9485,7 +11131,7 @@ Defense-in-depth database security assumes an application endpoint **will** even
    3. **`analytics_ro` (BI / Replica Readers):** Granted `SELECT` only on PII-masked views or a dedicated replica with a strict `statement_timeout`.
 2. **Multi-Tenant Row-Level Security (`RLS` in PostgreSQL):**
    1. In a shared-schema B2B SaaS database, a single developer forgetting `AND tenant_id = $1` on a new export endpoint leaks every customer's rows!
-   2. Enabling **`ALTER TABLE invoices ENABLE ROW LEVEL SECURITY; ALTER TABLE invoices FORCE ROW LEVEL SECURITY;`** with `CREATE POLICY tenant_iso ON invoices USING (tenant_id = current_setting('app.tenant_id')::int)` makes the **database engine itself** rewrite *every* `SELECT`, `UPDATE`, and `DELETE` to filter by the transaction's `SET LOCAL app.tenant_id = '42'`! Even `SELECT * FROM invoices;` returns **only Tenant 42's rows**!
+   2. Enabling **`ALTER TABLE invoices ENABLE ROW LEVEL SECURITY; ALTER TABLE invoices FORCE ROW LEVEL SECURITY;`** with `CREATE POLICY tenant_iso ON invoices USING (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::int)` makes the **database engine itself** rewrite *every* `SELECT`, `UPDATE`, and `DELETE` to filter by the transaction's `SET LOCAL app.tenant_id = '42'`! Even `SELECT * FROM invoices;` returns **only Tenant 42's rows**!
 3. **Layered Encryption (`Transit → Rest → Field-Level Blind Index`):**
    1. **In Transit:** Enforce TLS 1.3 with **`sslmode=verify-full`** (`sslmode=require` encrypts packets without checking the server certificate's hostname, remaining vulnerable to active MITM spoofing!).
    2. **At Rest & Backups:** AES-256 disk/snapshot encryption + KMS key rotation protects against stolen drives/S3 buckets, **not** against compromised SQL credentials or DBA `SELECT`s.
@@ -9499,7 +11145,7 @@ Example 1: How PostgreSQL `RLS` + `SET LOCAL` Neutralizes a Forgotten `WHERE ten
                                     │
                                     ▼
   Postgres RLS Policy Engine automatically injects:
-                             WHERE tenant_id = current_setting('app.tenant_id')::int  (42)
+                             WHERE tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::int  (42)
                                     │
                                     ▼
   Result: Returns ONLY Tenant 42's rows [(1, 5000), (3, 1200)] — Tenant 99's row (2, 88000) is invisible!
@@ -9518,8 +11164,8 @@ Example 1: How PostgreSQL `RLS` + `SET LOCAL` Neutralizes a Forgotten `WHERE ten
 -- ALTER TABLE invoices ENABLE ROW LEVEL SECURITY;
 -- ALTER TABLE invoices FORCE ROW LEVEL SECURITY;
 -- CREATE POLICY tenant_iso ON invoices
---     USING (tenant_id = current_setting('app.tenant_id', true)::integer)
---     WITH CHECK (tenant_id = current_setting('app.tenant_id', true)::integer);
+--     USING (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::integer)
+--     WITH CHECK (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::integer);
 
 -- Runnable SQLite security-barrier view equivalent demonstrating automatic session scoping:
 CREATE TABLE session_ctx (tenant_id INTEGER NOT NULL);
@@ -9544,7 +11190,35 @@ SELECT id, cents FROM invoices;
 
 > **Warning**
 >
-> Never use unsalted `SHA-256(ssn)` as a searchable blind index! Because US SSNs have only `10^9` possible values, an attacker who steals a backup precomputes all `10^9` unsalted SHA-256 hashes on a single GPU in **under 1 second**! Always use **`HMAC-SHA256` (or Argon2/HKDF) keyed with a high-entropy secret pepper stored in KMS/Vault outside the database**.
+> Never use unsalted `SHA-256(ssn)` as a searchable blind index! Because US SSNs have only `10^9` possible values, an attacker who steals a backup precomputes all `10^9` unsalted SHA-256 hashes on a single GPU in **under 1 second**! Always use **`HMAC-SHA256` keyed with a high-entropy secret pepper stored in KMS/Vault outside the database**.
+
+#### Row-Level Security: Details That Cause Real Bugs
+
+1. **`SET LOCAL` cannot take a bound parameter.** `SET LOCAL app.tenant_id = $1` is a syntax error, and building the string yourself opens SQL injection. Use the function: `SELECT set_config('app.tenant_id', $1, true)`. The `true` means "only for this transaction".
+2. **After the transaction, the setting is an empty string, not `NULL`.** On a pooled connection, `current_setting('app.tenant_id', true)::int` then fails with `invalid input syntax for type integer: ""`. Wrap it: `NULLIF(current_setting('app.tenant_id', true), '')::int`. Now a missing tenant means "no rows".
+3. **Views run with the rights of their owner.** A view that is owned by a superuser or the table owner can show all tenants. Create it `WITH (security_invoker = true)` (PostgreSQL 15+).
+4. **Index the tenant column first** in every index, because every query now contains `tenant_id = ...`.
+5. **Unique constraints and foreign keys ignore RLS.** An "already exists" error can tell a user that another tenant has this value. Make it `UNIQUE (tenant_id, email)`.
+6. **Test it as the application role,** not as `postgres`. Superusers and `BYPASSRLS` roles never see the policy.
+
+```sql
+-- PostgreSQL, as role app_runtime. invoices: (1, tenant 42), (2, tenant 99), (3, tenant 42)
+BEGIN;
+SELECT set_config('app.tenant_id', '42', true);
+SELECT id, cents FROM invoices;            -- 1|5000 and 3|1200
+SELECT count(*) FROM v_all;                -- 3   <-- normal view owned by a superuser: leaks tenant 99
+SELECT count(*) FROM v_safe;               -- 2   <-- WITH (security_invoker = true)
+INSERT INTO invoices VALUES (4, 99, 1);
+-- ERROR:  new row violates row-level security policy for table "invoices"
+ROLLBACK;
+```
+
+#### Passwords, Roles, and Newer Login Methods
+
+1. **Use SCRAM, not MD5.** `scram-sha-256` has been the default since PostgreSQL 14. MD5 passwords are deprecated since version 18, and version 19 prints a warning at login. Find old ones: `SELECT rolname FROM pg_authid WHERE rolpassword LIKE 'md5%'`.
+2. **Better: no long-lived passwords.** Cloud databases accept short-lived tokens (IAM login), and PostgreSQL 18+ supports OAuth.
+3. **Since PostgreSQL 15,** normal users cannot create tables in the `public` schema of a new database. In an older or upgraded database, run `REVOKE CREATE ON SCHEMA public FROM PUBLIC`.
+4. **Use ready-made roles** for tools: `pg_read_all_data` for a reporting user and `pg_monitor` for monitoring, instead of superuser.
 
 ### Questions
 
@@ -9662,6 +11336,52 @@ const t2 = blindIndexToken("kms-pepper-v1", "123456789");
 console.log(t1, t1 === t2); // 50f5773d7fb1e725 true
 ```
 
+3. "It Works on My Machine": RLS Fails Only on the Connection Pool
+
+```text
+Scenario: The policy is USING (tenant_id = current_setting('app.tenant_id', true)::int).
+On a new connection without a tenant, SELECT returns 0 rows, as planned. In production a health check
+  SELECT count(*) FROM invoices
+sometimes fails with   ERROR:  invalid input syntax for type integer: ""
+Why only sometimes, and what is the correct policy?
+```
+
+#### 1. Baseline: Cast the Setting Directly **Works on a New Connection, Fails on a Used One**
+
+On a new connection, the setting has never existed, so `current_setting(..., true)` returns `NULL`, and `NULL::int` is fine. As soon as one transaction has used `SET LOCAL`, PostgreSQL knows the name. After `COMMIT` it goes back to the empty string, and `''::int` is an error. The pool decides which connection the health check gets.
+
+```sql
+-- PostgreSQL, one connection
+SELECT current_setting('app.tenant_id', true) IS NULL;            -- t      (never set: NULL)
+BEGIN; SELECT set_config('app.tenant_id', '42', true); COMMIT;
+SELECT current_setting('app.tenant_id', true) = '';               -- t      (now an empty string)
+SELECT current_setting('app.tenant_id', true)::int;
+-- ERROR:  invalid input syntax for type integer: ""
+```
+
+#### 2. Optimal: `NULLIF(..., '')::int` **No Tenant Means No Rows, on Every Connection**
+
+`NULLIF(x, '')` turns the empty string into `NULL`. Then `tenant_id = NULL` is `UNKNOWN`, and no row is visible. The failure is safe in both versions (no data leaks), but this one does not break innocent queries.
+
+```sql
+CREATE POLICY tenant_iso ON invoices
+    USING      (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::int)
+    WITH CHECK (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::int);
+```
+
+```javascript
+// The rule that the policy follows, for the three states of a pooled connection
+const nullIf = (a, b) => (a === b ? null : a);
+const visible = (setting, rowTenant) => {
+    const tenant = nullIf(setting, "");
+    return tenant !== null && Number(tenant) === rowTenant;
+};
+for (const setting of [null, "", "42"]) console.log(JSON.stringify(setting), visible(setting, 42), visible(setting, 99));
+// null false false
+// "" false false
+// "42" true false
+```
+
 ---
 
 <a id="45-zero-downtime-migrations-expand-contract-and-online-ddl"></a>
@@ -9678,10 +11398,10 @@ console.log(t1, t1 === t2); // 50f5773d7fb1e725 true
 Why does a `1`-millisecond metadata `ALTER TABLE` sometimes take a high-traffic website **completely offline for 15 seconds**? Because of **FIFO Lock-Queue Starvation**:
 
 1. **Anatomy of the Lock-Queue Death Spiral:**
-   1. At `t = 0s`, an internal dashboard runs a `12-second` `SELECT` holding a weak `ACCESS SHARE` lock on `orders`.
-   2. At `t = 1s`, your deploy script runs `ALTER TABLE orders ADD COLUMN ...` requesting an `ACCESS EXCLUSIVE` lock — which conflicts with `ACCESS SHARE`, so **`ALTER TABLE` enters the wait queue**.
-   3. **The Trap:** To prevent writer starvation, **every new `SELECT` and `INSERT` arriving after `t = 1s` queues BEHIND the waiting `ALTER TABLE`**! At `500 QPS`, **`6,000` live customer requests pile up frozen** before `t = 12s`!
-   4. **The Cure:** Always run **`SET lock_timeout = '2s';`** before every DDL statement! If the lock isn't acquired within `2s`, the migration aborts harmlessly (instantly unblocking the queue!) and retries 5 seconds later.
+   1. At `t = 0s`, an internal dashboard starts a `12-second` `SELECT` holding a weak `ACCESS SHARE` lock on `orders`.
+   2. A moment later, your deploy script runs `ALTER TABLE orders ADD COLUMN ...` requesting an `ACCESS EXCLUSIVE` lock — which conflicts with `ACCESS SHARE`, so **`ALTER TABLE` enters the wait queue**.
+   3. **The Trap:** To prevent writer starvation, **every new `SELECT` and `INSERT` on `orders` now queues BEHIND the waiting `ALTER TABLE`**! At `500 QPS`, about **`6,000` live customer requests pile up** before `t = 12s`!
+   4. **The Cure:** Always run **`SET lock_timeout = '2s';`** before every DDL statement! If the lock isn't acquired within `2s`, the migration aborts and the queue behind it drains at once (about `1,000` requests waited, none longer than `2 s`). The script then retries 5 seconds later. On a very busy table use a shorter limit, such as `200ms`.
 2. **Zero-Lock Online DDL Idioms (PostgreSQL / MySQL `ALGORITHM=INPLACE, LOCK=NONE`):**
    1. **Adding a Nullable or Constant-Default Column:** Instant metadata-only catalog update in PostgreSQL 11+ (`O(1)`, zero table rewrite — *provided the `DEFAULT` is non-volatile*, e.g. `'free'`, not `clock_timestamp()` or random!).
    2. **Building Indexes Online:** Always use **`CREATE INDEX CONCURRENTLY`** (and `DROP INDEX CONCURRENTLY`), which allows concurrent reads and writes across two background heap scans.
@@ -9692,6 +11412,8 @@ Why does a `1`-millisecond metadata `ALTER TABLE` sometimes take a high-traffic 
    3. **Deploy 3 (Switch Reads + `NOT VALID`/`VALIDATE`):** Switch app reads to the new column and validate constraints online.
    4. **Deploy 4 (Contract):** Stop writing old column, verify zero readers remain, and drop old column.
 
+> **Diagram:** `lock-queue` — One waiting ALTER TABLE blocks everybody behind it. A report holds a light lock for 12 s → ALTER TABLE wants the strongest lock and waits → every new SELECT waits behind the ALTER. With `lock_timeout = 2s` the ALTER gives up and the queue drains.
+
 ```text
 Example 1: The FIFO Lock-Queue Death Spiral vs `SET lock_timeout = '2s'`
 
@@ -9700,7 +11422,7 @@ Without `lock_timeout`:
 
 With `SET lock_timeout = '2s'`:
   At 2.0s: `ALTER TABLE` aborts itself (`canceling statement due to lock timeout`)
-           ==> Queue drains instantaneously! Script sleeps 5s and succeeds in 1 ms after report finishes!
+           ==> Queue drains (nobody waited more than 2s). Script sleeps 5s and succeeds in 1 ms after the report finishes!
 ```
 
 > **Analogy** 🛃
@@ -9746,6 +11468,28 @@ print(batches, con.execute("SELECT COUNT(*) FROM users WHERE tier = 'free'").fet
 >
 > Adding a `NOT NULL` constraint directly via `ALTER TABLE big_table ALTER COLUMN col SET NOT NULL;` acquires an `ACCESS EXCLUSIVE` lock and **scans all 100M rows while freezing the entire table** — *unless* PostgreSQL already sees a `VALID` **`CHECK (col IS NOT NULL)`** constraint on that column! Add `CHECK (col IS NOT NULL) NOT VALID`, `VALIDATE` it online, and *then* `SET NOT NULL` finishes in `1 ms`!
 
+#### Newer Shortcuts and Cleanup Steps (PostgreSQL)
+
+1. **`NOT NULL` without a long lock (PostgreSQL 18+):** `ADD CONSTRAINT ... NOT NULL col NOT VALID`, then `VALIDATE CONSTRAINT`. The detour with a `CHECK` constraint is no longer needed.
+2. **A failed `CREATE INDEX CONCURRENTLY` leaves an invalid index.** It is not used for reads, but every write still updates it once it is marked ready. Find it and drop it before you try again.
+3. **`NOT ENFORCED` (PostgreSQL 18+)** documents a foreign key without checking it, for example during a large import. Version 18 can switch a foreign key to `ENFORCED` later, and that step checks all rows.
+4. **Type changes:** `int` to `bigint` rewrites the table. Use expand and contract with a new column. `varchar(50)` to `varchar(100)` or to `text` is instant.
+5. **MySQL:** ask for the method that you expect, `ALTER TABLE ... , ALGORITHM=INSTANT`. If MySQL cannot do it that way, it fails at once instead of rebuilding the table. For big rebuilds, teams use `gh-ost` or `pt-online-schema-change`.
+
+```sql
+-- PostgreSQL 18+
+ALTER TABLE big ADD CONSTRAINT big_tier_nn NOT NULL tier NOT VALID;    -- fast; new rows are checked from now on
+INSERT INTO big VALUES (3, NULL);
+-- ERROR:  null value in column "tier" of relation "big" violates not-null constraint
+-- ...backfill the old rows in batches...
+ALTER TABLE big VALIDATE CONSTRAINT big_tier_nn;                       -- reads all rows, does not block writes
+
+-- After a failed CREATE UNIQUE INDEX CONCURRENTLY (duplicate values in the column):
+SELECT indexrelid::regclass, indisvalid FROM pg_index WHERE NOT indisvalid;
+-- d_email|f
+DROP INDEX CONCURRENTLY d_email;
+```
+
 ### Questions
 
 1. Preventing API Outages From DDL Lock-Queue Starvation With `lock_timeout`
@@ -9760,49 +11504,53 @@ Compare requests stalled behind `ALTER TABLE` with `lock_timeout = None` vs `loc
 Every incoming API query queues behind the blocked `ACCESS EXCLUSIVE` waiter for the full `12` seconds, exhausting app connection pools.
 
 ```python
+# Returns (requests that had to wait, longest wait in seconds, result)
 def ddl_queue_impact(blocker_sec, lock_timeout_sec, qps=500):
     if lock_timeout_sec is None or lock_timeout_sec >= blocker_sec:
-        return blocker_sec * qps, "OUTAGE_QUEUED"
-    return 0, "ABORTED_DDL_SAFELY_FOR_RETRY"
+        return blocker_sec * qps, blocker_sec, "OUTAGE_QUEUED"
+    return lock_timeout_sec * qps, lock_timeout_sec, "DDL_ABORTED_WILL_RETRY"
 
 
-print(ddl_queue_impact(12, None, 500))  # (6000, 'OUTAGE_QUEUED')
+print(ddl_queue_impact(12, None, 500))  # (6000, 12, 'OUTAGE_QUEUED')
 ```
 
 ```javascript
+// Returns [requests that had to wait, longest wait in seconds, result]
 function ddlQueueImpact(blockerSec, lockTimeoutSec, qps = 500) {
     if (lockTimeoutSec === null || lockTimeoutSec >= blockerSec) {
-        return [blockerSec * qps, "OUTAGE_QUEUED"];
+        return [blockerSec * qps, blockerSec, "OUTAGE_QUEUED"];
     }
-    return [0, "ABORTED_DDL_SAFELY_FOR_RETRY"];
+    return [lockTimeoutSec * qps, lockTimeoutSec, "DDL_ABORTED_WILL_RETRY"];
 }
 
-console.log(ddlQueueImpact(12, null, 500)); // [ 6000, 'OUTAGE_QUEUED' ]
+console.log(ddlQueueImpact(12, null, 500)); // [ 6000, 12, 'OUTAGE_QUEUED' ]
 ```
 
 #### 2. Optimal: Fail-Fast `SET lock_timeout = '2s'` + Retry Loop **Aborts DDL Safely Before Pool Exhaustion**
 
-Aborting the migration attempt at `2s` releases queued readers immediately and retries cleanly once the report ends.
+Aborting the migration attempt at `2s` releases the queued requests: `1,000` of them waited, none longer than `2 s`. The script retries once the report ends.
 
 ```python
+# Returns (requests that had to wait, longest wait in seconds, result)
 def ddl_queue_impact(blocker_sec, lock_timeout_sec, qps=500):
     if lock_timeout_sec is None or lock_timeout_sec >= blocker_sec:
-        return blocker_sec * qps, "OUTAGE_QUEUED"
-    return 0, "ABORTED_DDL_SAFELY_FOR_RETRY"
+        return blocker_sec * qps, blocker_sec, "OUTAGE_QUEUED"
+    return lock_timeout_sec * qps, lock_timeout_sec, "DDL_ABORTED_WILL_RETRY"
 
 
-print(ddl_queue_impact(12, 2, 500))  # (0, 'ABORTED_DDL_SAFELY_FOR_RETRY')
+print(ddl_queue_impact(12, 2, 500))  # (1000, 2, 'DDL_ABORTED_WILL_RETRY')
 ```
 
 ```javascript
+// Returns [requests that had to wait, longest wait in seconds, result]
 function ddlQueueImpact(blockerSec, lockTimeoutSec, qps = 500) {
     if (lockTimeoutSec === null || lockTimeoutSec >= blockerSec) {
-        return [blockerSec * qps, "OUTAGE_QUEUED"];
+        return [blockerSec * qps, blockerSec, "OUTAGE_QUEUED"];
     }
-    return [0, "ABORTED_DDL_SAFELY_FOR_RETRY"];
+    return [lockTimeoutSec * qps, lockTimeoutSec, "DDL_ABORTED_WILL_RETRY"];
 }
 
-console.log(ddlQueueImpact(12, 2, 500)); // [ 0, 'ABORTED_DDL_SAFELY_FOR_RETRY' ]
+console.log(ddlQueueImpact(12, 2, 500)); // [ 1000, 2, 'DDL_ABORTED_WILL_RETRY' ]
 ```
 
 > **Interactive animation:** `q45-ddl-lock-queue`
@@ -9887,7 +11635,7 @@ print(batches, con.execute("SELECT COUNT(*) FROM users WHERE tier = 'free'").fet
 
 Scaling an OLTP cluster to thousands of serverless functions or Kubernetes pods with `99.99%` uptime requires three operational layers in front of and beneath the database engine:
 
-1. **Connection Multiplexing (`PgBouncer`, `PgCat`, `ProxySQL`):**
+1. **Connection Multiplexing (`PgBouncer`, `PgDog`, AWS RDS Proxy; `ProxySQL` for MySQL):**
    1. **`Session` Pooling:** Holds 1 dedicated Postgres backend process for the client's entire socket lifetime (`2,000` idle app sockets = `2,000` Postgres processes = OOM!).
    2. **`Transaction` Pooling (Production Standard):** Attaches a Postgres backend process **only from `BEGIN` until `COMMIT`/`ROLLBACK`**, returning it to the shared pool during the `98%` of wall-clock time the app spends serializing JSON, waiting on HTTP I/O, or idling! `2,000` app clients easily multiplex over **`40–60` active Postgres connections**!
    3. **Transaction-Mode Rules:** Never rely on session-level state persisting between transactions (`SET` without `LOCAL`, session-level `pg_advisory_lock()`, `LISTEN/NOTIFY`, or `TEMP TABLE` without `ON COMMIT DROP`)! Always use **`SET LOCAL`** and `pg_advisory_xact_lock()`, and enable PgBouncer `1.21+` **`max_prepared_statements`** if your driver uses protocol-level prepared statements!
@@ -9937,6 +11685,23 @@ query_wait_timeout = 5
 > **Warning**
 >
 > Using **`SET app.tenant_id = '42'`** (session-scoped!) instead of **`SET LOCAL app.tenant_id = '42'`** (transaction-scoped!) on a `pool_mode = transaction` multiplexer is a **critical cross-tenant security vulnerability**: after Tenant 42 commits, their dirty session variable stays attached to that backend connection and is inherited by the next unauthenticated or un-set request!
+
+#### A Restore Drill You Can Run Every Month
+
+A backup is only a hope until somebody has restored it. Automate these steps on a temporary machine:
+
+1. **Restore** the newest base backup to an empty server, with a recovery target of 10 minutes ago.
+2. **Measure** the time from the start until the first successful query. This is your real RTO. Write it down every month and watch how it grows with the data.
+3. **Check the content,** not only that the server starts: compare row counts of the 10 largest tables with production, find the newest `created_at`, and run `pg_amcheck` to look for corruption.
+4. **Check the keys.** The drill must use the same access rights and encryption keys as a real emergency, and at least two people must be able to get them.
+5. **Delete** the machine and send the result to the team. Raise an alarm when the drill did **not** run.
+
+#### Failover From the Application's Side
+
+1. **Existing connections break.** The driver reports an error such as `57P01` (terminated by administrator) or a closed socket. The pool must throw these connections away.
+2. **DNS can be stale.** Keep the TTL low, or use a proxy (HAProxy, PgBouncer, RDS Proxy). Many drivers accept several hosts: `postgresql://a,b/app?target_session_attrs=read-write` finds the current primary.
+3. **The last `COMMIT` can be unclear.** If the connection dies while you wait for the answer, the transaction may or may not be saved. Only an idempotency key makes a retry safe (topic 9).
+4. **Set a connect timeout and retry with a random wait,** or all application servers reconnect in the same second and overload the new primary.
 
 ### Questions
 
@@ -10075,13 +11840,13 @@ When a production database alert fires (`CPU = 99%`, `active connections = max`,
    1. `wait_event_type = 'Lock'` across 150 backends → **Lock Pile-Up!** Walk **`pg_blocking_pids(pid)`** to the unblocked **root blocker** (almost always an `idle in transaction` session or an unbounded `ALTER TABLE`) and `SELECT pg_terminate_backend(root_pid);` — the entire 150-connection jam drains in `50 ms`!
    2. `wait_event_type IS NULL` (on CPU) or `'IO'` → **Bad Query Plan / Missing Index / Cache Thrash!**
 2. **Check 2 — Find the True Cluster CPU Hog (`pg_stat_statements`):**
-   1. Engineers often hunt for `1,500 ms` queries (`mean_exec_time`), missing the `8 ms` session-check query called **`25,000` times/minute (`200,000 ms/min` = `85%` of total cluster CPU!)**.
-   2. Always rank **`ORDER BY total_exec_time DESC`** first, inspect `shared_blks_read` (SSD misses) and `temp_blks_written` (hash/sort disk spills), and run `EXPLAIN (ANALYZE, BUFFERS)` on the #1 offender.
+   1. Engineers often hunt for `1,500 ms` queries (`mean_exec_time`), missing the `8 ms` session-check query called **`25,000` times/minute (`200,000 ms/min` = `96%` of the total query time in the example below!)**.
+   2. Always rank **`ORDER BY total_exec_time DESC`** first (this is elapsed time, so it also contains I/O and lock waits, not only CPU), inspect `shared_blks_read` (SSD misses) and `temp_blks_written` (hash/sort disk spills), and run `EXPLAIN (ANALYZE, BUFFERS)` on the #1 offender.
 3. **Check 3 — Table & Index Bloat + Autovacuum Tuning (`pg_stat_user_tables`):**
-   1. PostgreSQL's default `autovacuum_vacuum_scale_factor = 0.20` (`20%`) was designed for small tables: on a **`100,000,000`-row `orders` table, `20%` waits until `20,000,000` dead rows accumulate** before even starting `autovacuum`!
+   1. PostgreSQL's default `autovacuum_vacuum_scale_factor = 0.20` (`20%`) was designed for small tables: on a **`100,000,000`-row `orders` table, `20%` waits until `20,000,000` dead rows accumulate** before even starting `autovacuum`! (PostgreSQL 18 added a cap, `autovacuum_vacuum_max_threshold`, but its default is `100,000,000` dead rows, so it helps only tables above about 500 million rows.)
    2. On large hot tables, override per-table storage parameters: `ALTER TABLE orders SET (autovacuum_vacuum_scale_factor = 0.005, autovacuum_vacuum_cost_limit = 2000);`.
 4. **Check 4 — `XID` Wraparound Age (`SELECT datname, age(datfrozenxid) FROM pg_database`):** If `age` climbs past `500M–1B`, find what is pinning `oldest_xmin` (`idle in transaction`, abandoned `pg_prepared_xacts` `2PC`, or inactive `pg_replication_slots`) and clear it immediately so `VACUUM FREEZE` can advance!
-5. **Check 5 — I/O & Checkpoint Spikes (`pg_stat_bgwriter` / `pg_stat_checkpointer`):** If `checkpoints_req >> checkpoints_timed`, `max_wal_size` is too small — forced back-to-back checkpoints are hammering disk with Full-Page Writes!
+5. **Check 5 — I/O & Checkpoint Spikes (`pg_stat_checkpointer`; before PostgreSQL 17 `pg_stat_bgwriter`):** If `num_requested` is much larger than `num_timed`, `max_wal_size` is too small — forced back-to-back checkpoints are hammering disk with Full-Page Writes!
 6. **Check 6 — Replication Lag & Slot Retention (`pg_stat_replication`, `pg_replication_slots`):** Check `pg_wal_lsn_diff(pg_current_wal_lsn(), restart_lsn)` on every slot so dead CDC consumers never fill `/var/lib/postgresql/data/pg_wal`.
 
 ```text
@@ -10121,6 +11886,45 @@ print(find_root_blockers(edges))  # [88]
 > **Warning**
 >
 > Use **`pg_cancel_backend(pid)`** (`SIGINT` — cancels current query while keeping connection alive) first for accidental slow `SELECT`s, and escalate to **`pg_terminate_backend(pid)`** (`SIGTERM` — aborts transaction and closes backend session) for stuck `idle in transaction` blockers. **Never run OS `kill -9` (`SIGKILL`) on a PostgreSQL backend PID** — `SIGKILL` forces the postmaster to panic-abort **all** connections in shared memory and run full crash recovery!
+
+#### Queries to Keep Ready Before the Next Incident
+
+Save these in the team's runbook. This is real output from PostgreSQL 19 for a small jam: a forgotten `psql` window, an update behind it, a migration behind that, and a read behind the migration.
+
+```sql
+-- 1. Who blocks whom? The root blocker has blocked_by = 0.
+SELECT a.application_name AS app, a.state, a.wait_event_type AS waits_on,
+       cardinality(pg_blocking_pids(a.pid)) AS blocked_by, left(a.query, 40) AS query
+FROM pg_stat_activity a
+WHERE a.backend_type = 'client backend' AND a.pid <> pg_backend_pid()
+  AND (cardinality(pg_blocking_pids(a.pid)) > 0
+       OR a.pid IN (SELECT unnest(pg_blocking_pids(pid)) FROM pg_stat_activity))
+ORDER BY blocked_by, a.query_start;
+-- psql-laptop|idle in transaction|Client|0|UPDATE cust SET credit=1 WHERE id=1     <-- end this one
+-- api|active|Lock|1|UPDATE cust SET credit=2 WHERE id=1
+-- web|active|Lock|1|SELECT * FROM cust
+-- migrator|active|Lock|2|ALTER TABLE cust ADD COLUMN x int
+
+-- 2. What are the sessions doing right now? Many rows with the same wait_event show the bottleneck.
+SELECT wait_event_type, wait_event, count(*)
+FROM pg_stat_activity WHERE state = 'active' GROUP BY 1, 2 ORDER BY 3 DESC;
+
+-- 3. The oldest open transactions (they stop VACUUM)
+SELECT pid, usename, state, now() - xact_start AS open_for, left(query, 60)
+FROM pg_stat_activity WHERE xact_start IS NOT NULL ORDER BY xact_start LIMIT 5;
+
+-- 4. The queries that cost the most time in total
+SELECT calls, round(total_exec_time) AS total_ms, round(mean_exec_time::numeric, 2) AS mean_ms, left(query, 60)
+FROM pg_stat_statements ORDER BY total_exec_time DESC LIMIT 10;
+```
+
+**What the most common waits mean:**
+
+1. **`Lock`** (`transactionid`, `relation`, `tuple`): waiting for another transaction. Use query 1.
+2. **`LWLock: WALWrite`** or **`IO: WalSync`:** commits wait for the log disk. Make batches of small transactions, or get a faster disk.
+3. **`IO: DataFileRead`:** pages are not in RAM. Look for a missing index or a working set that has outgrown the memory.
+4. **`Client: ClientRead`** with state `idle in transaction`: the application opened a transaction and is doing something else.
+5. **Nothing (`NULL`):** the session is using the CPU.
 
 ### Questions
 
@@ -10308,7 +12112,7 @@ console.log(vacuumTriggerRows(100_000_000, 0.005)); // 500050
    1. **B+Tree:** Scalar `=`, `<`, `<=`, `BETWEEN`, `ORDER BY`, `LIKE 'prefix%'` (prefer `BIGINT` or `UUIDv7`, never random `UUIDv4` PKs!).
    2. **`GIN` (Inverted):** Multi-valued `JSONB @>`, arrays, `tsvector` full-text, `pg_trgm` substring `LIKE '%mid%'`.
    3. **`GiST` (Bounding Tree):** PostGIS 2D spatial `ST_Intersects`, range overlap `&&`, temporal exclusion constraints.
-   4. **`BRIN` (Block Range):** `~50 KB` min/max summaries on monotonic append-only timestamp logs.
+   4. **`BRIN` (Block Range):** tiny min/max summaries (tens of KB per 10M rows) on append-only timestamp logs.
    5. **`HNSW` / `IVF-PQ`:** High-dimensional float/quantized embeddings (always use iterative/pre-filtered scans with multi-tenant `WHERE` clauses!).
 
 #### Storage, Transactions, Concurrency & Distributed Rules
@@ -10323,6 +12127,23 @@ console.log(vacuumTriggerRows(100_000_000, 0.005)); // 500050
    1. **Dynamo Quorum:** `W + R > N` guarantees read/write node overlap (`W = 2, R = 2` on `N = 3`).
    2. **Raft Majority (`2f + 1`):** `3` nodes tolerate `1` failure; `5` nodes tolerate `2` failures; vote granted iff `(cand.lastTerm, cand.lastIdx) >= (voter.lastTerm, voter.lastIdx)`.
    3. **Cross-System Atomicity:** Never dual-write `DB + Kafka` in memory; commit `(business_row + outbox_row)` in 1 local ACID transaction + CDC relay + idempotent consumer deduplication!
+
+#### What Each Recent PostgreSQL Version Added
+
+1. **PostgreSQL 19 (November 2026):** `REPACK (CONCURRENTLY)`, `WAIT FOR LSN`, `ON CONFLICT DO SELECT`, `IGNORE NULLS`, parallel autovacuum, logical replication of sequences, JIT off by default, `lz4` as the default compression for large values.
+2. **PostgreSQL 18 (September 2025):** asynchronous I/O, skip scan, `uuidv7()`, `RETURNING old/new`, virtual generated columns, `WITHOUT OVERLAPS`, `NOT NULL ... NOT VALID`, OAuth login, `pg_upgrade` keeps planner statistics, checksums on by default for new clusters.
+3. **PostgreSQL 17 (September 2024):** incremental backups, failover of logical slots, `JSON_TABLE`, `MERGE ... RETURNING`, `transaction_timeout`, less memory for `VACUUM`.
+4. **PostgreSQL 16 and 15:** logical decoding on standbys and `pg_stat_io` (16); `MERGE`, `NULLS NOT DISTINCT`, and `security_invoker` views (15).
+
+#### Error Codes Your Application Should Handle
+
+1. **`23505`** unique violation: someone was faster, or the request is a repeat. Load the existing row or answer `409`.
+2. **`23503`** foreign-key violation, **`23514`** check violation, **`23P01`** exclusion violation (overlap): answer `409` or `422`, do not retry.
+3. **`40001`** serialization failure, **`40P01`** deadlock: retry the whole transaction.
+4. **`55P03`** lock not available (`lock_timeout` or `NOWAIT`): try again later.
+5. **`57014`** query cancelled (`statement_timeout`): do not retry blindly; the next try will also be slow.
+6. **`53300`** too many connections: reduce the pool sizes.
+7. **`57P01`** connection ended by an administrator (often a failover): reconnect, and retry only idempotent work.
 
 ---
 
@@ -10365,12 +12186,33 @@ Example 1: The Production Database Scaling Ladder (Exhaust Lower Rungs Before Cl
 
   Rung 1: SARGable SQL + Composite/Covering/Partial B+Tree Indexes + Extended Stats   (10x–1,000x speedup, $0)
   Rung 2: PgBouncer Transaction Pooling + Short Transactions + Keyset Pagination      (5x–20x concurrency)
-  Rung 3: Redis Cache-Aside + S3 Blob Offload + Async Read Replicas + OLAP Warehouse  (10x–50x read offload)
-  Rung 4: Vertical NVMe/RAM Scale-Up + Local Declarative Table Partitioning + BRIN    (Handles 5–20 TB cleanly!)
+  Rung 3: Redis Cache-Aside + S3 Blob Offload + Async Read Replicas                   (10x–50x read offload)
+  Rung 4: Bigger NVMe/RAM + Local Table Partitioning + BRIN + CDC to an OLAP Store    (Handles 5–20 TB cleanly!)
   Rung 5: Horizontal Sharding (Tenant Co-Location / Consistent Hashing / DistSQL)     (Only when 1 writer saturates!)
 ```
 
 > **Interactive animation:** `t49-architecture-decision-flow`
+
+#### Practice Tasks
+
+Do these on your own machine. Each one takes 30 to 90 minutes, and each one is a story you can tell in an interview.
+
+1. **Make a query 100× faster.** Create a table with 5 million rows, write a slow filter with a function on the column, save the plan, fix it, and save the new plan. Explain every line that changed.
+2. **Cause a deadlock on purpose** with two `psql` windows. Read the message in the server log. Then fix it with ordered locking.
+3. **Break an invariant with write skew** under `REPEATABLE READ`, and repair it in three ways: `SERIALIZABLE`, a locked parent row, and a constraint.
+4. **Build a job queue** with `SKIP LOCKED`, 5 workers, retries, and a dead-letter state. Kill one worker with `kill -9` in the middle of a job. Is any job lost or stuck?
+5. **Do a zero-downtime rename.** Run a script that reads and writes the table 50 times per second. Rename a column with expand and contract, and show that not a single request failed.
+6. **Restore to a point in time.** Take a base backup, archive the WAL, delete a table by accident, and get it back to one second before.
+7. **Cause bloat and remove it.** Update every row 10 times while an old transaction is open, measure the size, close the transaction, and measure again after `VACUUM` and `REPACK`.
+8. **Write a tiny storage engine** in JavaScript: an append-only log, an in-memory index, and compaction. Then add a crash test that cuts the log file at a random byte.
+
+#### Design Prompts, With the Points a Good Answer Contains
+
+1. **"Design the database for a ticket shop with 50,000 people waiting for one concert."** One row per seat or a counter per block; short reservation with an expiry time; conditional `UPDATE`; no payment call inside the transaction; a waiting room in front, because one hot table cannot serve everybody at once.
+2. **"Our main table has 2 billion rows and deletes take all night."** Partition by date and drop partitions; move old data to Parquet; until then, delete in small batches by primary key and watch replication lag.
+3. **"Reports slow down the shop every morning."** First check the plans and indexes; then a read replica with its own `statement_timeout`; then CDC into a column store. Say what each step costs.
+4. **"We want to split one database into services."** First separate schemas and stop joins across them; then an outbox for events; move one service at a time; accept eventual consistency only where the business agrees.
+5. **"p99 latency jumps every 5 minutes."** Compare with checkpoints (`num_requested`, full-page writes), autovacuum, cron jobs, and cache keys that expire together. Show how you would prove each idea with one query.
 
 ---
 
@@ -10380,7 +12222,7 @@ Example 1: The Production Database Scaling Ladder (Exhaust Lower Rungs Before Cl
 
 ### Theory
 
-- **Practice Engine** `PostgreSQL 17 + SQLite 3 + DuckDB` <!-- great -->
+- **Practice Engine** `PostgreSQL 19 + SQLite 3 + DuckDB` <!-- great -->
 - **Systems Trio** `OS + Networking + Distributed Comm` <!-- great -->
 
 You now have the full stack of mental models from `8 KB` slotted pages, buffer pools, B+Tree latch crabbing, LSM compaction, and cost-based query plans up through ARIES crash recovery, MVCC/SSI concurrency, Raft consensus, Distributed SQL, Lakehouses, and 3 AM lock-tree triage. Keep sharpening these skills with hands-on labs and primary sources:
@@ -10395,6 +12237,6 @@ You now have the full stack of mental models from `8 KB` slotted pages, buffer p
 #### Primary Engineering References & University Curricula
 
 1. [PostgreSQL Official Documentation — Internals & Concurrency Control](https://www.postgresql.org/docs/current/internals.html) — authoritative chapters on MVCC snapshot visibility, heap page layout, WAL, `EXPLAIN`, and index access methods.
-2. [CMU 15-445 / 15-645 Intro & Advanced Database Systems (Andy Pavlo)](https://15445.courses.cs.cmu.edu/) — complete lecture notes and BusTub C++ storage-engine / buffer-pool / B+Tree / concurrency labs.
+2. [CMU 15-445 / 15-645 Intro to Database Systems (Andy Pavlo)](https://15445.courses.cs.cmu.edu/) — complete lecture notes, videos, and BusTub C++ storage-engine / buffer-pool / B+Tree / concurrency labs.
 3. [SQLite File Format & Query Planner Architecture](https://www.sqlite.org/arch.html) — crystal-clear specification of B-Tree pages, rollback journals vs WAL mode, and the VDBE bytecode virtual machine.
-4. **Books Worth Reading Cover-to-Cover:** Martin Kleppmann's *Designing Data-Intensive Applications* (replication, partitioning, transactions, consensus) and Alex Petrov's *Database Internals* (B+Trees, LSM-Trees, storage engines, and distributed consensus protocols).
+4. **Books Worth Reading Cover-to-Cover:** Martin Kleppmann and Chris Riccomini's *Designing Data-Intensive Applications*, 2nd edition, 2026 (replication, partitioning, transactions, consensus) and Alex Petrov's *Database Internals* (B+Trees, LSM-Trees, storage engines, and distributed consensus protocols).

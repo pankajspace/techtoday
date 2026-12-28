@@ -13,7 +13,7 @@ Relational & SQL fundamentals, storage engine internals, cost-based query optimi
 
 ### Database Systems Course
 
-50 topics (16 Basic, 34 Advanced) with animations and runnable SQL — covering relational modeling, joins, window functions, B+Trees, LSM-Trees, EXPLAIN, ACID, MVCC, WAL, Raft, sharding, and operations.
+50 topics (16 Basic, 34 Advanced) with 114 worked questions, 97 animations, 20 diagrams, and runnable SQL, JavaScript, and Python — covering relational modeling, joins, window functions, B+Trees, LSM-Trees, EXPLAIN, ACID, MVCC, WAL, Raft, sharding, and operations. Updated for PostgreSQL 19.
 
 [Start learning →](databases-course.html)
 

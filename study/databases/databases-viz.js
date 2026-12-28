@@ -1,6 +1,6 @@
 /* ==========================================================================
    TechToday - Database Systems Course Interactive Animations
-   94 deterministic step-by-step visualisations for Basic & Advanced Theory
+   97 deterministic step-by-step visualisations for Basic & Advanced Theory
    mechanisms and multi-approach Question walkthroughs.
    ========================================================================== */
 
@@ -91,7 +91,12 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         return svgHTML(W, H, s);
     };
 
-    const framesFrom = (arr) => arr.map((f) => ({ stage: f.stage, note: f.note }));
+    /* Notes may use `code` and **bold**; turn both into HTML */
+    const formatNote = (note) =>
+        note
+            .replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")
+            .replace(/`([^`]+)`/g, (_, code) => `<code>${code.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</code>`);
+    const framesFrom = (arr) => arr.map((f) => ({ stage: f.stage, note: formatNote(f.note) }));
 
     /* ======================================================================
        BASIC: UNIT 1 — RELATIONAL FOUNDATIONS & CORE SQL (Topics 1–6)
@@ -310,7 +315,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
                 ]);
             }
             return framesFrom([
-                { stage: tableHTML(["dept", "name", "salary"], [["Core", "Ada", "190"], ["Core", "Bob", "175"], ["Core", "Cleo", "175"], ["Core", "Dan", "140"], ["Infra", "Eve", "185"], ["Finn", "Infra", "160"]]), note: "Step 1: Single partition sort orders rows by <code>(dept, salary DESC, name ASC)</code>." },
+                { stage: tableHTML(["dept", "name", "salary"], [["Core", "Ada", "190"], ["Core", "Bob", "175"], ["Core", "Cleo", "175"], ["Core", "Dan", "140"], ["Infra", "Eve", "185"], ["Infra", "Finn", "160"]]), note: "Step 1: Single partition sort orders rows by <code>(dept, salary DESC, name ASC)</code>." },
                 { stage: tableHTML(["dept", "name", "salary", "rn"], [["Core", "Ada", "190", "1"], ["Core", "Bob", "175", "2"], ["Core", "Cleo", "175", "3"], ["Core", "Dan", "140", "4"]], { 0: "is-act", 1: "is-act" }), note: "Step 2: <code>ROW_NUMBER()</code> numbers <code>Core</code> linearly <code>1..4</code> (tie-broken alphabetically: Bob=2, Cleo=3)." },
                 { stage: tableHTML(["dept", "name", "salary", "rn"], [["Infra", "Eve", "185", "1"], ["Infra", "Finn", "160", "2"]], { 0: "is-act", 1: "is-act" }), note: "Step 3: Counter resets to <code>1</code> at the <code>Infra</code> partition boundary." },
                 { stage: tableHTML(["dept", "name", "salary", "rn"], [["Core", "Ada", "190", "1"], ["Core", "Bob", "175", "2"], ["Infra", "Eve", "185", "1"], ["Infra", "Finn", "160", "2"]], { 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-done" }), note: "<b>Conclusion.</b> Outer CTE filter <code>WHERE rn &lt;= 2</code> extracts Top-N per category in a single <code>O(N log N)</code> pass." },
@@ -695,10 +700,10 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
                 ]);
             }
             return framesFrom([
-                { stage: rowHTML("Hash Migration", [{ t: "SHA-256('CREATE TABLE invoices...')[:12] -> 'a94f1c2e8b10'", c: "is-act" }]), note: "Step 1: Runner computes deterministic SHA-256 digest of <code>001_init.sql</code>." },
-                { stage: tableHTML(["version", "name", "checksum"], [["1", "init_invoices", "a94f1c2e8b10 (v1:applied)"]], { 0: "is-done" }), note: "Step 2: Applies DDL and records <code>(1, 'init_invoices', 'a94f1c2e8b10')</code> inside one transaction." },
-                { stage: rowHTML("Deploy #2 Re-Run", [{ t: "Row v1 exists & digest == 'a94f1c2e8b10' -> v1:skipped!", c: "is-done" }]), note: "Step 3: Subsequent deploys verify matching digest and skip cleanly." },
-                { stage: rowHTML("Tamper Guard", [{ t: "Edited 001_init.sql digest != 'a94f1c2e8b10' -> ValueError: Checksum drift!", c: "is-out" }]), note: "<b>Conclusion.</b> Atomic checksum ledgers guarantee idempotent rollouts and block history edits in CI." },
+                { stage: rowHTML("Hash Migration", [{ t: "SHA-256('CREATE TABLE invoices...')[:12] -> '683fe436b0a1'", c: "is-act" }]), note: "Step 1: Runner computes deterministic SHA-256 digest of <code>001_init.sql</code>." },
+                { stage: tableHTML(["version", "name", "checksum"], [["1", "init_invoices", "683fe436b0a1 (v1:applied)"]], { 0: "is-done" }), note: "Step 2: Applies DDL and records <code>(1, 'init_invoices', '683fe436b0a1')</code> inside one transaction." },
+                { stage: rowHTML("Deploy #2 Re-Run", [{ t: "Row v1 exists & digest == '683fe436b0a1' -> v1:skipped!", c: "is-done" }]), note: "Step 3: Subsequent deploys verify matching digest and skip cleanly." },
+                { stage: rowHTML("Tamper Guard", [{ t: "Edited 001_init.sql digest != '683fe436b0a1' -> ValueError: Checksum drift!", c: "is-out" }]), note: "<b>Conclusion.</b> Atomic checksum ledgers guarantee idempotent rollouts and block history edits in CI." },
             ]);
         },
     };
@@ -878,9 +883,9 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         legend: [["lg-act", "splitting / X-latched"], ["lg-done", "unlatched safe ancestor"]],
         build() {
             return framesFrom([
-                { stage: btreeSVG("Root: [ 60 ] (X-Latch)", "n-act", [{ label: "Int_7: [20 | 55] (2<4 SAFE!)", state: "n-idle" }, { label: "Int_8: [80]", state: "n-idle" }], [{ label: "[10, 20, 40, 50] FULL", parent: 0 }, { label: "[60, 70]", parent: 1 }]), note: "Step 1: <code>INSERT 30</code> descends from Root taking an <code>X</code> latch." },
-                { stage: btreeSVG("Root: [ 60 ] (UNLATCHED!)", "n-done", [{ label: "Int_7: [20 | 55] (X-Latch)", state: "n-act" }, { label: "Int_8: [80]", state: "n-idle" }], [{ label: "[10, 20, 40, 50] (X-Latch)", state: "n-act", parent: 0 }, { label: "[60, 70]", parent: 1 }], { "r>0": "e-done", "m0>l0": "e-act" }), note: "Step 2 (Latch Crabbing): Because <code>Int_7</code> has <code>2 &lt; 4</code> keys (cannot split!), Root's <code>X</code> latch is released immediately!" },
-                { stage: btreeSVG("Root: [ 60 ] (Free for all!)", "n-done", [{ label: "Int_7: [20 | 30 | 55]", state: "n-act" }, { label: "Int_8: [80]", state: "n-idle" }], [{ label: "[10, 20]", state: "n-done", parent: 0 }, { label: "[30, 40, 50] NEW!", state: "n-act", parent: 0 }, { label: "[60, 70]", parent: 1 }], { "m0>l0": "e-done", "m0>l1": "e-act", sib0: "e-act" }), note: "Step 3 (Leaf Split Copy-Up): Leaf splits into <code>[10, 20]</code> and <code>[30, 40, 50]</code>; middle key <code>30</code> is <b>COPIED up</b> into <code>Int_7</code> while staying in the right leaf!" },
+                { stage: btreeSVG("Root: [ 60 ] (X-Latch)", "n-act", [{ label: "Int_7: [5 | 55] (2<4 SAFE!)", state: "n-idle" }, { label: "Int_8: [80]", state: "n-idle" }], [{ label: "[10, 20, 40, 50] FULL", parent: 0 }, { label: "[60, 70]", parent: 1 }]), note: "Step 1: <code>INSERT 30</code> descends from Root taking an <code>X</code> latch." },
+                { stage: btreeSVG("Root: [ 60 ] (UNLATCHED!)", "n-done", [{ label: "Int_7: [5 | 55] (X-Latch)", state: "n-act" }, { label: "Int_8: [80]", state: "n-idle" }], [{ label: "[10, 20, 40, 50] (X-Latch)", state: "n-act", parent: 0 }, { label: "[60, 70]", parent: 1 }], { "r>0": "e-done", "m0>l0": "e-act" }), note: "Step 2 (Latch Crabbing): Because <code>Int_7</code> has <code>2 &lt; 4</code> keys (cannot split!), Root's <code>X</code> latch is released immediately!" },
+                { stage: btreeSVG("Root: [ 60 ] (Free for all!)", "n-done", [{ label: "Int_7: [5 | 30 | 55]", state: "n-act" }, { label: "Int_8: [80]", state: "n-idle" }], [{ label: "[10, 20]", state: "n-done", parent: 0 }, { label: "[30, 40, 50] NEW!", state: "n-act", parent: 0 }, { label: "[60, 70]", parent: 1 }], { "m0>l0": "e-done", "m0>l1": "e-act", sib0: "e-act" }), note: "Step 3 (Leaf Split Copy-Up): Leaf splits into <code>[10, 20]</code> and <code>[30, 40, 50]</code>; middle key <code>30</code> is <b>COPIED up</b> into <code>Int_7</code> while staying in the right leaf!" },
                 { stage: rowHTML("Concurrency Win", [{ t: "Root stayed unlatched throughout the split; sibling pointer links [10,20] -> [30,40,50]", c: "is-done" }]), note: "<b>Conclusion.</b> B+Tree Copy-Up keeps 100% of keys in linked leaves while safe-node latch crabbing prevents root bottlenecks." },
             ]);
         },
@@ -954,7 +959,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         legend: [["lg-done", "matched / scanned"], ["lg-out", "pruned 1 MB range"], ["lg-act", "intersecting"]],
         options: [
             { value: "gin", label: "GIN Inverted Index: Token Posting-List Intersection" },
-            { value: "brin", label: "BRIN Index: ~50 KB Min/Max Block-Range Pruning" },
+            { value: "brin", label: "BRIN Index: Tiny Min/Max Block-Range Pruning" },
         ],
         build(opt = "gin") {
             if (opt === "brin") {
@@ -962,7 +967,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
                     { stage: cellsHTML(["P0..99 [1..100]", "P100..199 [101..200]", "P200..299 [201..300]", "P300..399 [301..400]"]), note: "Step 1: Tiny BRIN index stores only <code>(min_ts, max_ts)</code> per 100-page block range." },
                     { stage: cellsHTML(["P0..99 (max 100 < 220)", "P100..199 (max 200 < 220)", "P200..299 [201..300]", "P300..399 [301..400]"], { 0: "is-out", 1: "is-out" }), note: "Step 2: Query <code>WHERE ts BETWEEN 220 AND 260</code> skips Ranges 0 and 1 immediately." },
                     { stage: cellsHTML(["Skipped", "Skipped", "SCAN P200..299!", "P300..399 (min 301 > 260)"], { 0: "is-out", 1: "is-out", 2: "is-done", 3: "is-out" }), note: "Step 3: Range 3 is also skipped (<code>301 &gt; 260</code>); only Range 2 is read from disk!" },
-                    { stage: rowHTML("Footprint Win", [{ t: "75%+ I/O pruned using ~50 KB metadata instead of a 22 GB B+Tree!", c: "is-done" }]), note: "<b>Conclusion.</b> BRIN excels on naturally correlated append-only time-series tables." },
+                    { stage: rowHTML("Footprint Win", [{ t: "75% of ranges pruned. On 10M rows: 32 KB BRIN index vs 214 MB B+Tree!", c: "is-done" }]), note: "<b>Conclusion.</b> BRIN excels on naturally correlated append-only time-series tables." },
                 ]);
             }
             return framesFrom([
@@ -1188,7 +1193,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
                 return framesFrom([
                     { stage: stackHTML(cellsHTML(["1:A1", "1:A2", "3:A3"], { 0: "is-active" }, { 0: "L" }), cellsHTML(["1:B1", "1:B2", "2:B3"], { 0: "is-active" }, { 0: "R" })), note: "Step 1: Both inputs stream already sorted on join key (e.g. straight from B+Tree indexes!)." },
                     { stage: stackHTML(cellsHTML(["1:A1", "1:A2", "3:A3"], { 0: "is-done", 1: "is-done" }), cellsHTML(["1:B1", "1:B2", "2:B3"], { 0: "is-done", 1: "is-done" })), note: "Step 2: Equal-key peer group <code>key = 1</code> cross-products <code>{A1,A2} x {B1,B2}</code> -> 4 pairs!" },
-                    { stage: stackHTML(cellsHTML(["1:A1", "1:A2", "3:A3"], { 2: "is-active" }, { 2: "3>2" }), cellsHTML(["1:B1", "1:B2", "2:B3"], { 2: "is-out" }, { 2: "adv R" })), note: "Step 3: <code>R</code> key <code>2 &lt; 3</code> advances past <code>2:B3</code>, reaching EOF." },
+                    { stage: stackHTML(cellsHTML(["1:A1", "1:A2", "3:A3"], { 2: "is-active" }, { 2: "3>2" }), cellsHTML(["1:B1", "1:B2", "2:B3"], { 2: "is-out" }, { 2: "adv R" })), note: "Step 3: The right key <code>2</code> is smaller than the left key <code>3</code>, so the right cursor moves past <code>2:B3</code> and reaches the end." },
                     { stage: rowHTML("Emitted", [{ t: "(1,A1,B1), (1,A1,B2), (1,A2,B1), (1,A2,B2) — pre-sorted output!", c: "is-done" }]), note: "<b>Conclusion.</b> Sort-Merge Join runs in linear memory with zero hash-collision skew and preserves sort order for upstream operators." },
                 ]);
             }
@@ -1822,9 +1827,9 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         build() {
             return framesFrom([
                 { stage: panesHTML([{ title: "Traditional Compute + Mirrored EBS", items: [{ text: "200B WAL + 8192B FPW + 8192B Dirty Page x 2 = 33,168 B!", cls: "is-out" }] }]), note: "Step 1: Traditional cloud block volumes ship full 8 KB pages and torn-page FPWs across the network." },
-                { stage: panesHTML([{ title: "Stateless SQL Compute (Aurora / Neon)", items: [{ text: "Ships ONLY 200-Byte WAL records (0 FPW, 0 checkpoints!)", cls: "is-act" }] }, { title: "6 Storage Nodes Across 3 AZs", items: ["AZ1: s1, s2", "AZ2: s3, s4", "AZ3: s5, s6"] }]), note: "Step 2: Disaggregated compute strips out background page flushing and streams only compact redo records." },
+                { stage: panesHTML([{ title: "Stateless SQL Compute (Aurora)", items: [{ text: "Ships ONLY 200-Byte WAL records (0 FPW, 0 checkpoints!)", cls: "is-act" }] }, { title: "6 Storage Nodes Across 3 AZs", items: ["AZ1: s1, s2", "AZ2: s3, s4", "AZ3: s5, s6"] }]), note: "Step 2: Disaggregated compute strips out background page flushing and streams only compact redo records." },
                 { stage: cellsHTML(["AZ1-s1 ACK", "AZ1-s2 ACK", "AZ2-s3 ACK", "AZ2-s4 ACK", "AZ3-s5 (async)", "AZ3-s6 (async)"], { 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-done" }), note: "Step 3: Commits as soon as **4 of 6** storage nodes acknowledge (`1,200 B` total — `27.6x` less network traffic!)." },
-                { stage: rowHTML("Cloud Superpowers", [{ t: "Instant <3s crash recovery + 15 zero-copy read replicas + 1-sec CoW DB branching!", c: "is-done" }]), note: "<b>Conclusion.</b> Offloading page materialization to a multi-AZ WAL storage fleet eliminates network page amplification and checkpoint stalls." },
+                { stage: rowHTML("Cloud Superpowers", [{ t: "Fast crash recovery + up to 15 read replicas on the same storage + quick copy-on-write clones!", c: "is-done" }]), note: "<b>Conclusion.</b> Offloading page materialization to a multi-AZ WAL storage fleet eliminates network page amplification and checkpoint stalls." },
             ]);
         },
     };
@@ -1847,7 +1852,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             }
             return framesFrom([
                 { stage: rowHTML("1. Compute Node", [{ t: "Mutates page in RAM; emits ONLY 200-byte logical/physiological WAL record", c: "is-act" }]), note: "Step 1: No Full-Page Images or dirty data-page flushes ever leave compute." },
-                { stage: rowHTML("2. Fan-Out to 6 AZ Nodes", [{ t: "6 * 200 B = 1,200 bytes total across 3 Availability Zones!", c: "is-done" }]), note: "Step 2: `4 / 6` write quorum tolerates an entire AZ outage + 1 extra disk failure." },
+                { stage: rowHTML("2. Fan-Out to 6 AZ Nodes", [{ t: "6 * 200 B = 1,200 bytes total across 3 Availability Zones!", c: "is-done" }]), note: "Step 2: Losing a whole AZ leaves 4 copies, so the `4 / 6` write quorum still works. Losing an AZ plus one more node leaves 3: writes pause, but the `3 / 6` read quorum keeps the data safe." },
                 { stage: rowHTML("3. Smart Storage Materialization", [{ t: "Storage nodes apply WAL onto 8 KB pages locally in background", c: "is-done" }]), note: "Step 3: Cold buffer misses read ready-made 8 KB pages straight from storage." },
                 { stage: barsHTML([33168, 1200], { 0: "is-dim", 1: "is-done" }), note: "<b>Conclusion.</b> Shipping redo logs instead of 8 KB blocks cuts network write bandwidth 27.6x while tripling durability copies." },
             ]);
@@ -1903,7 +1908,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             return framesFrom([
                 { stage: rowHTML("1. Auth Middleware", [{ t: "BEGIN; SET LOCAL app.tenant_id = '42';", c: "is-act" }]), note: "Step 1: Middleware binds authenticated `tenant_id = 42` for the duration of this transaction only." },
                 { stage: rowHTML("2. Buggy App Query", [{ t: "SELECT id, cents FROM invoices; (Developer forgot WHERE tenant_id = 42!)", c: "is-out" }]), note: "Step 2: New endpoint runs an unscoped `SELECT *` with zero `WHERE` filter!" },
-                { stage: tableHTML(["id", "tenant_id", "cents", "RLS Policy Check (tenant_id == 42)"], [["1", "42", "5000", "ALLOW"], ["2", "99", "88000", "BLOCKED BY KERNEL RLS!"], ["3", "42", "1200", "ALLOW"]], { 0: "is-done", 1: "is-act", 2: "is-done" }), note: "Step 3: PostgreSQL `RLS` automatically injects `WHERE tenant_id = current_setting('app.tenant_id')::int` before scanning!" },
+                { stage: tableHTML(["id", "tenant_id", "cents", "RLS Policy Check (tenant_id == 42)"], [["1", "42", "5000", "ALLOW"], ["2", "99", "88000", "BLOCKED BY KERNEL RLS!"], ["3", "42", "1200", "ALLOW"]], { 0: "is-done", 1: "is-act", 2: "is-done" }), note: "Step 3: PostgreSQL `RLS` automatically injects `WHERE tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::int` before scanning!" },
                 { stage: rowHTML("3. COMMIT Cleanup", [{ t: "Returns [(1, 5000), (3, 1200)] & SET LOCAL auto-clears for PgBouncer reuse!", c: "is-done" }]), note: "<b>Conclusion.</b> Non-owner `NOBYPASSRLS` roles + `FORCE ROW LEVEL SECURITY` + `SET LOCAL` stop cross-tenant leaks even when app code omits `WHERE`." },
             ]);
         },
@@ -1958,16 +1963,16 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             if (opt === "unbounded") {
                 return framesFrom([
                     { stage: rowHTML("t = 0s", [{ t: "Analyst query holds ACCESS SHARE on orders for 12s", c: "is-act" }]), note: "Step 1: Long read query is completely harmless on its own." },
-                    { stage: rowHTML("t = 1s", [{ t: "Deploy runs ALTER TABLE (no lock_timeout) -> enters FIFO wait queue", c: "is-out" }]), note: "Step 2: `ACCESS EXCLUSIVE` request blocks behind the analyst query." },
-                    { stage: rowHTML("t = 1s..12s", [{ t: "500 QPS * 12s = 6,000 live customer SELECT/INSERTs freeze behind ALTER TABLE!", c: "is-out" }]), note: "Step 3: Entire production API flatlines with connection-pool timeouts!" },
-                    { stage: rowHTML("Outage", [{ t: "(6000, 'OUTAGE_QUEUED')", c: "is-out" }]), note: "<b>Conclusion.</b> An unguarded 1-line `ALTER TABLE` turns one slow `SELECT` into a total site outage." },
+                    { stage: rowHTML("t = 0s (a moment later)", [{ t: "Deploy runs ALTER TABLE (no lock_timeout) -> enters FIFO wait queue", c: "is-out" }]), note: "Step 2: `ACCESS EXCLUSIVE` request blocks behind the analyst query." },
+                    { stage: rowHTML("t = 0s..12s", [{ t: "500 QPS * 12s = 6,000 live customer SELECT/INSERTs freeze behind ALTER TABLE!", c: "is-out" }]), note: "Step 3: Entire production API flatlines with connection-pool timeouts!" },
+                    { stage: rowHTML("Outage", [{ t: "(6000, 12, 'OUTAGE_QUEUED')", c: "is-out" }]), note: "<b>Conclusion.</b> An unguarded 1-line `ALTER TABLE` turns one slow `SELECT` into a total site outage." },
                 ]);
             }
             return framesFrom([
                 { stage: rowHTML("t = 0s", [{ t: "Migration session runs SET lock_timeout = '2s'; ALTER TABLE ...", c: "is-act" }]), note: "Step 1: Migration caps its maximum queue wait to 2 seconds." },
-                { stage: rowHTML("t = 2.0s", [{ t: "Lock not acquired -> DDL aborts ('lock timeout') & steps out of queue!", c: "is-done" }]), note: "Step 2: Waiting requests immediately bypass the cancelled DDL with zero outage." },
+                { stage: rowHTML("t = 2.0s", [{ t: "Lock not acquired -> DDL aborts ('lock timeout') & steps out of queue!", c: "is-done" }]), note: "Step 2: The queue drains at once. About 1,000 requests waited, none longer than 2 seconds." },
                 { stage: rowHTML("t = 13s (Retry #2)", [{ t: "12s report finished -> ALTER TABLE acquires lock & finishes in 1 ms!", c: "is-done" }]), note: "Step 3: Retry loop lands in a clean gap and completes metadata update instantaneously." },
-                { stage: rowHTML("Zero Outage", [{ t: "(0, 'ABORTED_DDL_SAFELY_FOR_RETRY')", c: "is-done" }]), note: "<b>Conclusion.</b> `SET lock_timeout = '2s'` is mandatory insurance on every production DDL deploy." },
+                { stage: rowHTML("Short Delay Only", [{ t: "(1000, 2, 'DDL_ABORTED_WILL_RETRY')", c: "is-done" }]), note: "<b>Conclusion.</b> `SET lock_timeout = '2s'` is mandatory insurance on every production DDL deploy." },
             ]);
         },
     };
@@ -2044,6 +2049,83 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
                 { stage: rowHTML("Set Difference", [{ t: "Holders {88, 105, 201} - Waiters {105, 201, 202, 203} = [88]!", c: "is-act" }]), note: "Step 2: `PID 88` holds locks while waiting on nobody — it is the sole root blocker!" },
                 { stage: rowHTML("Surgical Action", [{ t: "SELECT pg_terminate_backend(88);", c: "is-done" }]), note: "Step 3: Aborting `PID 88` unblocks `105`, which finishes in 1 ms and unblocks `201, 202, 203` in a cascade!" },
                 { stage: rowHTML("Drained", [{ t: "All 4 waiting customer transactions succeed in <10 ms!", c: "is-done" }]), note: "<b>Conclusion.</b> `Holders - Waiters` isolates root blockers in `O(E)` across arbitrarily deep lock trees." },
+            ]);
+        },
+    };
+
+    VIZ["q09-idempotency-key"] = {
+        title: "Two Identical Payment Requests at the Same Moment: Check-Then-Act vs Idempotency Key",
+        legend: [["lg-act", "running"], ["lg-cmp", "waiting"], ["lg-done", "correct result"], ["lg-out", "charged twice"]],
+        options: [
+            { value: "key", label: "Optimal: INSERT the key first, in the same transaction" },
+            { value: "check", label: "Baseline: SELECT the key, then INSERT" },
+        ],
+        build(opt = "key") {
+            if (opt === "check") {
+                return framesFrom([
+                    { stage: panesHTML([{ title: "Request A", items: [{ text: "SELECT key k-1 -> no row", cls: "is-act" }] }, { title: "Request B (retry)", items: [{ text: "SELECT key k-1 -> no row", cls: "is-act" }] }]), note: "Step 1: Both requests look for the key before either of them has written it." },
+                    { stage: panesHTML([{ title: "Request A", items: [{ text: "INSERT payment 4900", cls: "is-act" }] }, { title: "Request B (retry)", items: [{ text: "INSERT payment 4900", cls: "is-act" }] }]), note: "Step 2: Both believe that they are first, so both create a payment." },
+                    { stage: tableHTML(["payment", "order_id", "cents"], [["1", "501", "4900"], ["2", "501", "4900"]], { 0: "is-done", 1: "is-out" }), note: "<b>Conclusion.</b> A check before the write is not enough: the customer paid twice for order 501." },
+                ]);
+            }
+            return framesFrom([
+                { stage: panesHTML([{ title: "Request A", items: [{ text: "BEGIN; INSERT key k-1 -> 1 row", cls: "is-act" }] }, { title: "Request B (retry)", items: ["not started"] }]), note: "Step 1: A inserts the key `k-1` and is now the owner of this payment. The row is not committed yet." },
+                { stage: panesHTML([{ title: "Request A", items: [{ text: "INSERT payment 1 (4900)", cls: "is-act" }] }, { title: "Request B (retry)", items: [{ text: "INSERT key k-1 ... waits for A", cls: "is-cmp" }] }]), note: "Step 2: B tries to insert the same key. The `UNIQUE` index makes B wait until A has finished." },
+                { stage: panesHTML([{ title: "Request A", items: [{ text: "save response, COMMIT -> 201", cls: "is-done" }] }, { title: "Request B (retry)", items: [{ text: "INSERT key -> 0 rows (conflict)", cls: "is-act" }] }]), note: "Step 3: A commits the key, the payment, and the response together. B wakes up and learns that the key exists." },
+                { stage: panesHTML([{ title: "Request A", items: [{ text: "201, payment 1", cls: "is-done" }] }, { title: "Request B (retry)", items: [{ text: "reads the saved response: 201, payment 1", cls: "is-done" }] }]), note: "<b>Conclusion.</b> One payment, two equal answers. If A had failed, its key would be rolled back too, and B would do the work." },
+            ]);
+        },
+    };
+
+    VIZ["q12-pool-transaction-trap"] = {
+        title: "BEGIN Through pool.query(): The Statements Land on Different Connections",
+        legend: [["lg-act", "current statement"], ["lg-cmp", "open transaction"], ["lg-done", "correct"], ["lg-out", "money lost"]],
+        options: [
+            { value: "client", label: "Optimal: one client from pool.connect()" },
+            { value: "pool", label: "Baseline: pool.query() for every statement" },
+        ],
+        build(opt = "client") {
+            const conns = (one, two, c1 = "", c2 = "") => panesHTML([{ title: "Connection 1", items: one.map((t, i) => ({ text: t, cls: i === one.length - 1 ? c1 : "" })) }, { title: "Connection 2", items: two.map((t, i) => ({ text: t, cls: i === two.length - 1 ? c2 : "" })), empty: "idle" }]);
+            if (opt === "pool") {
+                return framesFrom([
+                    { stage: conns(["BEGIN"], [], "is-cmp"), note: "Step 1: `pool.query('BEGIN')` runs on connection 1. Then connection 1 goes back to the pool, with an open transaction." },
+                    { stage: conns(["BEGIN", "SELECT of another request"], [], "is-act"), note: "Step 2: Another request borrows connection 1. It now runs inside our transaction by accident." },
+                    { stage: conns(["BEGIN", "SELECT of another request"], ["UPDATE ada - 3000 (autocommit!)"], "is-cmp", "is-act"), note: "Step 3: Our `UPDATE` gets connection 2. There is no transaction there, so it is saved at once." },
+                    { stage: conns(["BEGIN (still open)"], ["UPDATE ada - 3000 (committed)", "ROLLBACK: nothing to undo"], "is-cmp", "is-out"), note: "Step 4: After the error, `ROLLBACK` also goes to connection 2. PostgreSQL answers with a warning and changes nothing." },
+                    { stage: rowHTML("Result", [{ t: "ada = 7000, bob = 2000: 3000 cents are gone", c: "is-out" }, { t: "connection 1: idle in transaction", c: "is-cmp" }]), note: "<b>Conclusion.</b> A transaction belongs to one connection. Never start it with `pool.query()`." },
+                ]);
+            }
+            return framesFrom([
+                { stage: conns(["reserved by pool.connect()", "BEGIN"], [], "is-cmp"), note: "Step 1: `pool.connect()` reserves connection 1 for us until we release it." },
+                { stage: conns(["BEGIN", "UPDATE ada - 3000"], ["SELECT of another request"], "is-cmp", "is-done"), note: "Step 2: Other requests get connection 2. Our `UPDATE` stays on connection 1, inside the transaction." },
+                { stage: conns(["BEGIN", "UPDATE ada - 3000", "ROLLBACK"], ["SELECT of another request"], "is-act", "is-done"), note: "Step 3: An error happens. `ROLLBACK` runs on the same connection and really undoes the `UPDATE`." },
+                { stage: rowHTML("Result", [{ t: "ada = 10000, bob = 2000", c: "is-done" }, { t: "client.release() in finally", c: "is-done" }]), note: "<b>Conclusion.</b> One client for the whole transaction, and `release()` in `finally`, so that no connection is lost." },
+            ]);
+        },
+    };
+
+    VIZ["q40-outbox-sequence-gap"] = {
+        title: "Outbox Relay: Why a Cursor on the id Skips a Late Commit",
+        legend: [["lg-act", "current step"], ["lg-cmp", "not committed yet"], ["lg-done", "sent"], ["lg-out", "never sent"]],
+        options: [
+            { value: "safe", label: "Optimal: read only rows older than every open transaction" },
+            { value: "id", label: "Baseline: WHERE id > last" },
+        ],
+        build(opt = "safe") {
+            const hdr = ["id", "event", "transaction", "relay"];
+            if (opt === "id") {
+                return framesFrom([
+                    { stage: tableHTML(hdr, [["1", "order-A", "open", "cannot see it"]], { 0: "is-cmp" }), note: "Step 1: Transaction A inserts its event and gets id 1. A is slow and has not committed." },
+                    { stage: tableHTML(hdr, [["1", "order-A", "open", "cannot see it"], ["2", "order-B", "committed", "waiting"]], { 0: "is-cmp", 1: "is-act" }), note: "Step 2: Transaction B gets id 2 and commits at once." },
+                    { stage: stackHTML(tableHTML(hdr, [["1", "order-A", "open", "cannot see it"], ["2", "order-B", "committed", "sent"]], { 0: "is-cmp", 1: "is-done" }), rowHTML("Cursor", [{ t: "last = 2", c: "is-act" }])), note: "Step 3: The relay runs `WHERE id > 0`. It sees only id 2, sends it, and moves the cursor to 2." },
+                    { stage: stackHTML(tableHTML(hdr, [["1", "order-A", "committed", "1 > 2 is false"], ["2", "order-B", "committed", "sent"]], { 0: "is-out", 1: "is-done" }), rowHTML("Next poll", [{ t: "WHERE id > 2 -> 0 rows", c: "is-out" }])), note: "<b>Conclusion.</b> Now A commits, but id 1 is below the cursor. The event is never sent, and no error appears anywhere." },
+                ]);
+            }
+            return framesFrom([
+                { stage: tableHTML(hdr, [["1", "order-A", "tx 900, open", "hidden"], ["2", "order-B", "tx 901, committed", "visible"]], { 0: "is-cmp", 1: "is-act" }), note: "Step 1: Each row also stores its transaction id. A is transaction 900, B is transaction 901." },
+                { stage: stackHTML(tableHTML(hdr, [["1", "order-A", "tx 900, open", "hidden"], ["2", "order-B", "tx 901, committed", "901 < 900 is false: wait"]], { 0: "is-cmp", 1: "is-cmp" }), rowHTML("Oldest open transaction", [{ t: "900", c: "is-act" }])), note: "Step 2: The relay reads only rows with `tx < 900`, the oldest open transaction. So it waits, even though B has committed." },
+                { stage: stackHTML(tableHTML(hdr, [["1", "order-A", "tx 900, committed", "sent"], ["2", "order-B", "tx 901, committed", "sent"]], { 0: "is-done", 1: "is-done" }), rowHTML("Oldest open transaction", [{ t: "902 or later", c: "is-act" }])), note: "Step 3: A commits. Now both rows are older than every open transaction, and the relay sends them in order." },
+                { stage: rowHTML("Sent", [{ t: "order-A", c: "is-done" }, { t: "order-B", c: "is-done" }]), note: "<b>Conclusion.</b> Nothing is skipped. The price is a delay: one long transaction holds back all events." },
             ]);
         },
     };
