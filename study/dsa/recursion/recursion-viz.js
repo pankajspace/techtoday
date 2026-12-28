@@ -3790,7 +3790,7 @@
     };
 
     /* Hydrate static whiteboard-style Diagrams for Topic 2 Theory & IBH questions (Q8-Q9) */
-    const hydrateStaticCallStackDiagrams = () => {
+    const hydrateStaticCallStackDiagrams = (root = document) => {
         const map = {
             "t2-lens1-call-stack": {
                 title: "Lens 1 Example — Call Stack Boxes for sum_odds(5) = 5 + 3 + 1",
@@ -3848,7 +3848,7 @@
                 }),
             },
         };
-        document.querySelectorAll(".cs-diagram[data-cs-diagram]").forEach((el) => {
+        root.querySelectorAll(".cs-diagram[data-cs-diagram]").forEach((el) => {
             const spec = map[el.dataset.csDiagram];
             if (!spec) return;
             let stageHTML = "";
@@ -3864,8 +3864,11 @@
                 `<div class="cs-diagram-stage">${stageHTML}</div>`;
         });
     };
-    if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", hydrateStaticCallStackDiagrams);
+    if (document.body?.dataset.lazy === "topics") {
+        /* on the DSA Course page, dsa-study.js draws the diagrams of a topic when it is opened */
+        (window.DSA_DIAGRAM_HYDRATORS ||= []).push(hydrateStaticCallStackDiagrams);
+    } else if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", () => hydrateStaticCallStackDiagrams());
     } else {
         hydrateStaticCallStackDiagrams();
     }

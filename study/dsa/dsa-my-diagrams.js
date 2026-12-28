@@ -3081,8 +3081,8 @@
         }, "Skip spaces, collect one word, repeat: the letters inside a word stay as they are"),
     });
 
-    const hydrateDsaMyDiagrams = () => {
-        document.querySelectorAll(".cs-diagram[data-cs-diagram]").forEach((el) => {
+    const hydrateDsaMyDiagrams = (root = document) => {
+        root.querySelectorAll(".cs-diagram[data-cs-diagram]").forEach((el) => {
             const spec = DIAGRAMS[el.dataset.csDiagram];
             if (!spec || !spec.render) return;
             const stageHTML = spec.render();
@@ -3093,8 +3093,11 @@
         });
     };
 
-    if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", hydrateDsaMyDiagrams);
+    if (document.body?.dataset.lazy === "topics") {
+        /* dsa-study.js draws the diagrams of a topic when the topic is opened */
+        (window.DSA_DIAGRAM_HYDRATORS ||= []).push(hydrateDsaMyDiagrams);
+    } else if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", () => hydrateDsaMyDiagrams());
     } else {
         hydrateDsaMyDiagrams();
     }

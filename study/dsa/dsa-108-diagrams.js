@@ -2390,10 +2390,14 @@
         module.exports = DIAGRAMS;
         return;
     }
-    document.querySelectorAll(".cs-diagram[data-cs-diagram]").forEach((el) => {
+    const lazy = document.body.dataset.lazy === "topics";
+    const draw = (root) => root.querySelectorAll(".cs-diagram[data-cs-diagram]").forEach((el) => {
         const spec = DIAGRAMS[el.dataset.csDiagram];
-        if (!spec && el.childElementCount) return undefined; // drawn by another diagram file on the same page
+        if (!spec && (el.childElementCount || lazy)) return undefined; // drawn by another diagram file on the same page
         if (!spec) return console.error(`Unknown diagram: ${el.dataset.csDiagram}`);
         el.innerHTML = `<div class="cs-diagram-title">${esc(spec.title)}</div><div class="cs-diagram-stage">${spec.render()}</div>`;
     });
+    /* dsa-study.js draws the diagrams of a topic when the topic is opened */
+    if (lazy) (window.DSA_DIAGRAM_HYDRATORS ||= []).push(draw);
+    else draw(document);
 })();

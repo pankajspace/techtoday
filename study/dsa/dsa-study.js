@@ -3,6 +3,39 @@
    Page chrome, syntax highlighting, language tabs and the animation engine.
    ========================================================================== */
 
+/* -------------------------------------------------- lazy topics on large pages */
+
+/* Every pass below prepares a part of the page: highlighting, tabs, animations and
+   accordions. A normal page runs each pass once for the whole document. A page with
+   <body data-lazy="topics"> runs all passes for one topic, when that topic is opened. */
+const lazyTopics = document.body.dataset.lazy === "topics";
+const hydrators = [];
+const onHydrate = (pass) => {
+    hydrators.push(pass);
+    if (!lazyTopics) pass(document);
+};
+const hydratedTopics = new WeakSet();
+const hydrateTopic = (section) => {
+    if (!lazyTopics || !section || hydratedTopics.has(section)) return;
+    hydratedTopics.add(section);
+    const content = section.querySelector(".topic-content") || section;
+    (window.DSA_DIAGRAM_HYDRATORS || []).forEach((draw) => draw(content));
+    hydrators.forEach((pass) => pass(content));
+};
+/* a link to something inside a topic: prepare that topic before it is opened */
+const hydrateHashTarget = () => {
+    const id = decodeURIComponent(window.location.hash.slice(1));
+    if (id) hydrateTopic(document.getElementById(id)?.closest(".topic-section"));
+};
+if (lazyTopics) {
+    window.addEventListener("hashchange", hydrateHashTarget);
+    /* "Expand All" needs every topic; the capture phase runs before the accordion listeners */
+    document.addEventListener("click", (e) => {
+        if (!e.target.closest('[data-course-action="expand-all"]')) return;
+        document.querySelectorAll(".topic-section").forEach(hydrateTopic);
+    }, true);
+}
+
 /* ------------------------------------------------------------------ chrome */
 
 const progress = document.querySelector(".progress");
@@ -92,12 +125,12 @@ const copyText = async (text) => {
     if (!copied) throw new Error("Copy failed");
 };
 
-document.querySelectorAll("table").forEach((table) => {
+onHydrate((root) => root.querySelectorAll("table").forEach((table) => {
     const wrapper = document.createElement("div");
     wrapper.className = "table-wrap";
     table.before(wrapper);
     wrapper.append(table);
-});
+}));
 
 const updateScroll = () => {
     const scrollable = document.documentElement.scrollHeight - window.innerHeight;
@@ -569,23 +602,25 @@ const renderMermaid = (source, uid) => {
     return `<svg viewBox="${vbX} ${vbY} ${width} ${height}" width="${width}" class="mm-svg" role="img" aria-label="Diagram">${body}</svg>`;
 };
 
-document.querySelectorAll("pre.mermaid").forEach((block, i) => {
-    const svg = renderMermaid(block.textContent, i);
+let mermaidCount = 0;
+onHydrate((root) => root.querySelectorAll("pre.mermaid").forEach((block) => {
+    const svg = renderMermaid(block.textContent, mermaidCount);
+    mermaidCount += 1;
     if (!svg) return;
     const wrap = document.createElement("div");
     wrap.className = "mm-wrap";
     wrap.innerHTML = svg;
     block.replaceWith(wrap);
-});
+}));
 
-document.querySelectorAll("pre > code").forEach((block) => {
+onHydrate((root) => root.querySelectorAll("pre > code").forEach((block) => {
     const lang = LANG_ALIAS[block.dataset.lang] || block.dataset.lang || "text";
     const source = dedent(block.textContent);
     block.dataset.source = source;
     block.innerHTML = LANG_SPEC[lang] ? highlight(source, lang) : esc(source);
-});
+}));
 
-document.querySelectorAll("pre").forEach((block) => {
+onHydrate((root) => root.querySelectorAll("pre").forEach((block) => {
     const button = document.createElement("button");
     button.className = "copy-code";
     button.type = "button";
@@ -604,15 +639,17 @@ document.querySelectorAll("pre").forEach((block) => {
         }, 1400);
     });
     block.append(button);
-});
+}));
 
 /* -------------------------------------------------------------- code tabs */
 
 const LANG_LABEL = { python: "Python", javascript: "JavaScript", java: "Java", cpp: "C++", text: "Output" };
 const LANG_KEY = "tt-dsa-lang";
 const tabGroups = [];
+let currentLang = "python";
 
 const selectLang = (lang, persist = true) => {
+    currentLang = lang;
     tabGroups.forEach((group) => group(lang));
     if (persist) {
         try {
@@ -623,7 +660,7 @@ const selectLang = (lang, persist = true) => {
     }
 };
 
-document.querySelectorAll(".code-tabs").forEach((wrap) => {
+onHydrate((root) => root.querySelectorAll(".code-tabs").forEach((wrap) => {
     const panes = [...wrap.querySelectorAll(".tab-pane")];
     if (panes.length < 2) return;
 
@@ -662,8 +699,8 @@ document.querySelectorAll(".code-tabs").forEach((wrap) => {
     };
 
     tabGroups.push(apply);
-    apply("python");
-});
+    apply(currentLang);
+}));
 
 /* a page can choose which language opens first: <body data-default-lang="javascript"> */
 let storedLang = document.body.dataset.defaultLang || "python";
@@ -3983,13 +4020,14 @@ const VIZ_API = {
     chipsHTML,
     rectSVG,
     textSVG,
+    onHydrate,
 };
 
 if (Array.isArray(window.DSA_VIZ_PLUGINS)) {
     window.DSA_VIZ_PLUGINS.forEach((register) => register(VIZ_API));
 }
 
-document.querySelectorAll("[data-viz]").forEach(mountViz);
+onHydrate((root) => root.querySelectorAll("[data-viz]").forEach(mountViz));
 
 /* ------------------------------------------------ collapsible questions */
 
@@ -4006,7 +4044,7 @@ document.querySelectorAll("[data-viz]").forEach(mountViz);
         else body.setAttribute("hidden", "until-found");
     };
 
-    document.querySelectorAll(".worked").forEach((card, i) => {
+    onHydrate((root) => root.querySelectorAll(".worked").forEach((card) => {
         const question = card.querySelector(":scope > .worked-q");
         if (!question) return;
         const label = card.querySelector(":scope > b:first-child");
@@ -4015,7 +4053,7 @@ document.querySelectorAll("[data-viz]").forEach(mountViz);
 
         const body = document.createElement("div");
         body.className = "worked-body";
-        body.id = `worked-body-${i}`;
+        body.id = `worked-body-${cards.length}`;
         body.append(...rest);
         body.addEventListener("beforematch", () => setOpen(card, true));
 
@@ -4032,7 +4070,7 @@ document.querySelectorAll("[data-viz]").forEach(mountViz);
         card.append(arrow, body);
         setOpen(card, false);
         cards.push(card);
-    });
+    }));
 
     document.addEventListener("click", (e) => {
         const trigger = e.target.closest(TRIGGER);
@@ -4106,7 +4144,7 @@ document.querySelectorAll("[data-viz]").forEach(mountViz);
 (() => {
     if (document.body.dataset.accordion !== "managed") return;
 
-    document.querySelectorAll(".code-tabs").forEach((wrap) => {
+    onHydrate((root) => root.querySelectorAll(".code-tabs").forEach((wrap) => {
         let label = wrap.querySelector(".tab-bar .tab-label");
         if (!label && wrap.dataset.label) {
             label = document.createElement("span");
@@ -4116,12 +4154,13 @@ document.querySelectorAll("[data-viz]").forEach(mountViz);
             label.className = "code-tab-label";
             wrap.parentNode.insertBefore(label, wrap);
         }
-    });
+    }));
 
     const toggleCard = (card, headerSelector, forceOpen = null) => {
         if (!card) return;
         const header = card.querySelector(headerSelector);
         const willOpen = forceOpen !== null ? forceOpen : card.classList.contains("is-collapsed");
+        if (willOpen && card.classList.contains("topic-section")) hydrateTopic(card);
         card.classList.toggle("is-collapsed", !willOpen);
         if (header) {
             header.setAttribute("aria-expanded", String(willOpen));
@@ -4297,7 +4336,7 @@ document.querySelectorAll("[data-viz]").forEach(mountViz);
     };
 
     // 1. All .code-tabs blocks (named solutions inside .worked, or plain .code-tabs)
-    document.querySelectorAll(".code-tabs").forEach((wrap) => {
+    onHydrate((root) => root.querySelectorAll(".code-tabs").forEach((wrap) => {
         let bar = wrap.querySelector(":scope > .tab-bar");
         const panes = [...wrap.querySelectorAll(":scope > .tab-pane")];
         if (!panes.length) return;
@@ -4397,10 +4436,10 @@ document.querySelectorAll("[data-viz]").forEach(mountViz);
                 setCodeOpen(entry, wrap.classList.contains("is-code-collapsed"));
             });
         }
-    });
+    }));
 
     // 2. Wrap question description elements that appear before the first solution/code
-    document.querySelectorAll(".worked").forEach((card) => {
+    onHydrate((root) => root.querySelectorAll(".worked").forEach((card) => {
         const container = card.querySelector(":scope > .worked-body") || card;
         const firstSol = container.querySelector(":scope > .solution-title-toggle, :scope > .code-tabs");
         if (!firstSol) return;
@@ -4426,10 +4465,10 @@ document.querySelectorAll("[data-viz]").forEach(mountViz);
             firstSol.before(descWrap);
             descWrap.append(...descNodes);
         }
-    });
+    }));
 
     // 3. Standalone <pre><code data-lang="..."> outside .code-tabs and .mermaid-fig
-    document.querySelectorAll("pre").forEach((pre) => {
+    onHydrate((root) => root.querySelectorAll("pre").forEach((pre) => {
         if (pre.closest(".code-tabs") || pre.closest(".mermaid-fig")) return;
         const code = pre.querySelector(":scope > code");
         if (!code) return;
@@ -4459,7 +4498,7 @@ document.querySelectorAll("[data-viz]").forEach(mountViz);
             if (e.target.closest(".code-toggle")) return;
             setCodeOpen(entry, true);
         });
-    });
+    }));
 
     // 4. Collapsible animations (.viz)
     const vizBlocks = [];
@@ -4481,7 +4520,7 @@ document.querySelectorAll("[data-viz]").forEach(mountViz);
         }
     };
 
-    document.querySelectorAll(".viz").forEach((viz) => {
+    onHydrate((root) => root.querySelectorAll(".viz").forEach((viz) => {
         const head = viz.querySelector(":scope > .viz-head");
         if (!head) return;
         const rest = [...viz.children].filter((child) => child !== head);
@@ -4516,7 +4555,7 @@ document.querySelectorAll("[data-viz]").forEach(mountViz);
             if (e.target.closest(".viz-toggle") || e.target.closest("select")) return;
             setVizOpen(entry, viz.classList.contains("is-viz-collapsed"));
         });
-    });
+    }));
 
     // 4b. Group Theory subheadings (h3/h4) into sleek collapsible .theory-block concept cards
     const theoryBlocks = [];
@@ -4535,12 +4574,7 @@ document.querySelectorAll("[data-viz]").forEach(mountViz);
         }
     };
 
-    const theoryBodies = new Set([
-        ...document.querySelectorAll('.part-section:has(.ind-theory) > .part-body'),
-        ...document.querySelectorAll('.part-body[id$="-theory"]'),
-    ]);
-
-    theoryBodies.forEach((partBody) => {
+    const groupTheory = (partBody) => {
         const hasH3 = Boolean(partBody.querySelector(":scope > h3"));
         const hasH4 = Boolean(partBody.querySelector(":scope > h4"));
         const headingTag = hasH3 ? "H3" : hasH4 ? "H4" : null;
@@ -4619,7 +4653,12 @@ document.querySelectorAll("[data-viz]").forEach(mountViz);
 
             i = j;
         }
-    });
+    };
+
+    onHydrate((root) => new Set([
+        ...root.querySelectorAll('.part-section:has(.ind-theory) > .part-body'),
+        ...root.querySelectorAll('.part-body[id$="-theory"]'),
+    ]).forEach(groupTheory));
 
     // 5. Sync with toolbar Expand All / Collapse All and #hash deep links
     document.addEventListener("click", (e) => {
@@ -4731,3 +4770,6 @@ document.querySelectorAll("[data-viz]").forEach(mountViz);
     syncActiveUnit();
 })();
 /* === UNIT TOC SYNC END === */
+
+/* a lazy page that was opened with a link into a topic: all passes are known now */
+if (lazyTopics && window.location.hash) window.dispatchEvent(new HashChangeEvent("hashchange"));

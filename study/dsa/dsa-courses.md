@@ -13,7 +13,7 @@ Visual explanations, real-world mental models, algorithmic paradigms & complexit
 
 ### DSA Course
 
-51 topics across Basic & Advanced with animations — covering arrays, linked lists, stacks, queues, trees, graphs, sorting, DP, union-find, segment trees, and interview patterns.
+The complete course: 87 topics and 957 questions across Basic & Advanced, with everything from the other DSA courses in one place. Each problem appears once with all its different solutions, and Blind 75, Grind 75 and Striver’s sheets are listed in their original order. With 1,376 animations, in JavaScript and Python.
 
 [Start learning →](dsa-course.html)
 

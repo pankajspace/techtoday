@@ -422,16 +422,23 @@ window.DSA_VIZ_PLUGINS.push((api) => {
         return { l, stack: rec.K[st], depth: rec.K[st].join(">"), v, h, n, it: it || {} };
     });
 
+    /* recordings are cached per folder: two folders may use the same topic number */
     const loading = {};
-    const load = (topic, folder) => (loading[topic] ??= new Promise((res, rej) => {
-        if (window.A2Z_STEPS?.[topic]) return res(window.A2Z_STEPS[topic]);
-        const s = document.createElement("script");
-        s.src = `${folder || document.body.dataset.walkSteps || "dsa-a2z-steps"}/${String(topic).padStart(2, "0")}.js${document.body.dataset.walkVersion ? `?v=${document.body.dataset.walkVersion}` : ""}`;
-        s.onload = () => res(window.A2Z_STEPS[topic]);
-        s.onerror = () => { delete loading[topic]; rej(new Error("not loaded")); };
-        document.head.append(s);
-        return undefined;
-    }));
+    const load = (topic, folder) => {
+        const dir = folder || document.body.dataset.walkSteps || "dsa-a2z-steps";
+        const key = `${dir}/${String(topic).padStart(2, "0")}`;
+        return (loading[key] ??= new Promise((res, rej) => {
+            const s = document.createElement("script");
+            s.src = `${key}.js${document.body.dataset.walkVersion ? `?v=${document.body.dataset.walkVersion}` : ""}`;
+            s.onload = () => {
+                const data = window.A2Z_STEPS[topic];
+                delete window.A2Z_STEPS[topic];
+                res(data);
+            };
+            s.onerror = () => { delete loading[key]; rej(new Error("not loaded")); };
+            document.head.append(s);
+        }));
+    };
 
     const lineHTML = (line, lang) => {
         const L = { py: "python", js: "javascript" }[lang];
@@ -561,5 +568,7 @@ window.DSA_VIZ_PLUGINS.push((api) => {
         new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting && !data) start(); else if (!e.isIntersecting && timer) stop(); })).observe(stageBox);
     };
 
-    document.querySelectorAll("[data-walk]").forEach(mount);
+    /* a browser may still have an older dsa-study.js in its cache, without onHydrate */
+    const onHydrate = api.onHydrate || ((pass) => pass(document));
+    onHydrate((root) => root.querySelectorAll("[data-walk]").forEach(mount));
 });

@@ -1446,8 +1446,8 @@
         },
     };
 
-    const hydrateCourseDiagrams = () => {
-        document.querySelectorAll(".cs-diagram[data-cs-diagram]").forEach((el) => {
+    const hydrateCourseDiagrams = (root = document) => {
+        root.querySelectorAll(".cs-diagram[data-cs-diagram]").forEach((el) => {
             const spec = DIAGRAMS[el.dataset.csDiagram];
             if (!spec || !spec.render) return;
             const stageHTML = spec.render();
@@ -1458,8 +1458,11 @@
         });
     };
 
-    if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", hydrateCourseDiagrams);
+    if (document.body?.dataset.lazy === "topics") {
+        /* on the DSA Course page, dsa-study.js draws the diagrams of a topic when it is opened */
+        (window.DSA_DIAGRAM_HYDRATORS ||= []).push(hydrateCourseDiagrams);
+    } else if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", () => hydrateCourseDiagrams());
     } else {
         hydrateCourseDiagrams();
     }

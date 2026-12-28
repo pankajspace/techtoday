@@ -30497,15 +30497,15 @@ You now have 20 patterns. This last page shows what the course does **not** cove
 
 These are asked less often, but they do appear, mostly in senior interviews:
 
-1. **Complexity analysis from zero**: how to count steps and read logarithms. See [Complexity Analysis](dsa-course.html#15-complexity-analysis).
+1. **Complexity analysis from zero**: how to count steps and read logarithms. See [Complexity Analysis](dsa-course.html#19-complexity-analysis).
 2. **Array classics**: majority vote, trapping rain water, in-place cyclic sort. See [Array questions](dsa-a2z-course.html#16-faqs-medium) and [harder ones](dsa-a2z-course.html#17-faqs-hard).
 3. **Monotonic stack, second part**: largest rectangle in a histogram, sum of subarray minimums. See [Monotonic Stack](dsa-a2z-course.html#51-monotonic-stack).
 4. **DP families**: longest increasing subsequence, edit distance, stock trading, matrix chain. See [LIS](dsa-a2z-course.html#77-lis), [strings](dsa-a2z-course.html#78-dp-on-strings), [stocks](dsa-a2z-course.html#75-dp-on-stocks) and [MCM](dsa-a2z-course.html#79-mcm-dp).
 5. **More graph algorithms**: strongly connected components, bridges, A* search. See [Shortest Paths](dsa-a2z-course.html#67-shortest-path-algorithms) and [Additional Algorithms](dsa-a2z-course.html#70-additional-algorithms).
-6. **Range queries with updates**: segment trees and Fenwick trees. See [Range Query Structures](dsa-course.html#46-range-query-structures).
-7. **String matching**: KMP, Z-function, rolling hash. See [String Algorithms](dsa-course.html#47-string-algorithms).
-8. **Trees in constant space** (Morris traversal) and **self-balancing trees**. See [Traversal in Constant Space](dsa-a2z-course.html#57-traversal-in-constant-space) and [Balanced Trees](dsa-course.html#31-balanced-trees-and-b-trees).
-9. **Number theory**: sieve of Eratosthenes, prime factors, modular powers. See [Sieve](dsa-a2z-course.html#84-sieve-of-eratosthenes) and [Math and Number Theory](dsa-course.html#45-math-and-number-theory).
+6. **Range queries with updates**: segment trees and Fenwick trees. See [Range Query Structures](dsa-course.html#80-range-query-structures).
+7. **String matching**: KMP, Z-function, rolling hash. See [String Algorithms](dsa-course.html#81-string-algorithms).
+8. **Trees in constant space** (Morris traversal) and **self-balancing trees**. See [Traversal in Constant Space](dsa-a2z-course.html#57-traversal-in-constant-space) and [Balanced Trees](dsa-course.html#52-balanced-trees-and-b-trees).
+9. **Number theory**: sieve of Eratosthenes, prime factors, modular powers. See [Sieve](dsa-a2z-course.html#84-sieve-of-eratosthenes) and [Math and Number Theory](dsa-course.html#77-math-and-number-theory).
 10. **Recursion in full depth**: mutual recursion, trampolines, the Master Theorem, game trees. See the [Recursion Course](recursion/recursion-course.html).
 
 <a id="26-where-to-go-next-a-practice-plan-that-works"></a>

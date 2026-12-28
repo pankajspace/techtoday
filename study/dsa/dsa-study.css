@@ -191,6 +191,11 @@ body.is-grind75 .study>h1:first-child::before {
     content: "Grind 75 course";
 }
 
+/* the DSA Course uses the styles of all courses, under its own name */
+body.is-complete .study>h1:first-child::before {
+    content: "Data structures & algorithms";
+}
+
 /* links from the problem index stop below the sticky header */
 body.is-patterns .worked {
     scroll-margin-top: 72px;
