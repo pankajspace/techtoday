@@ -175,6 +175,12 @@ with socket.create_connection(("10.0.4.21", 5432), timeout=2) as s:
 >
 > **The most useful number in networking is the round trip time.** Bandwidth you can buy; latency is bounded by physics. Light in fibre covers roughly 200 km per millisecond, and real paths are far from straight — so London to New York is about 70 ms round trip and always will be. Any design that needs ten sequential round trips has a floor of 700 ms no matter how fast the servers are.
 
+**Interview question**
+
+*A router and a switch both forward traffic. What is the real difference?*
+
+What they look at, and what they change. A **switch** reads the MAC address, works inside one network, and passes the frame on unmodified. A **router** reads the IP address, joins *different* networks, and builds a completely new frame for the next hop while lowering the TTL. The box from your internet provider confuses people because it is five devices in one: a router, a switch, a Wi-Fi access point, a NAT and a DHCP server.
+
 ---
 
 <a id="2-the-link-layer"></a>
@@ -186,7 +192,7 @@ with socket.create_connection(("10.0.4.21", 5432), timeout=2) as s:
 - **Switch lookup** `O(1)`
 - **ARP cache life** `~minutes`
 
-Your network card cannot send anything to an IP address. It can only put a frame on the wire addressed to a **MAC address** — 48 bits, assigned by the manufacturer, flat and unstructured. Flat is the important word: a MAC address tells you *who*, never *where*. There is no organisation to it, so no router could ever build a table of the world's MAC addresses.
+Your network card cannot send anything to an IP address. It can only put a frame on the wire addressed to a **MAC address** — 48 bits, assigned by the manufacturer (or invented at random: phones and laptops now use a different one on each Wi-Fi network, so that they cannot be tracked), flat and unstructured. Flat is the important word: a MAC address tells you *who*, never *where*. There is no organisation to it, so no router could ever build a table of the world's MAC addresses.
 
 > **Analogy** 🏢
 >
@@ -250,9 +256,28 @@ print(is_local("10.0.0.7", "10.0.0.9", 24))    # True
 print(is_local("10.0.0.7", "10.0.0.130", 25))  # False -> sent to the gateway
 ```
 
+```javascript
+const toInt = (ip) => ip.split(".").reduce((a, o) => a * 256 + Number(o), 0);
+
+// The exact test every host performs before sending a packet.
+function isLocal(src, dst, prefix) {
+    const size = 2 ** (32 - prefix);                    // addresses per block
+    return Math.floor(toInt(src) / size) === Math.floor(toInt(dst) / size);
+}
+
+console.log(isLocal("10.0.0.7", "10.0.0.9", 24));      // true
+console.log(isLocal("10.0.0.7", "10.0.0.130", 25));    // false -> sent to the gateway
+```
+
 > **Warning**
 >
 > **ARP has no authentication whatsoever.** Any machine on the segment can answer "that IP is me", and everyone will believe it — that is ARP spoofing, and it is why being on the same LAN as an attacker is genuinely dangerous, and why TLS matters even on a network you own.
+
+**Interview question**
+
+*Your laptop loads a page from a server in another country. Whose MAC address is in the destination field when the frame leaves your laptop?*
+
+Your **router's**. A MAC address is only meaningful on the local segment, so the frame is addressed to the next device that must handle it. The server's *IP* address is inside, in the IP header. Every router on the way discards the frame it received and writes a new one with the next MAC. The server therefore never sees your MAC address at all, which is also why websites cannot use it to track you.
 
 <a id="3-ip-addresses-and-subnets"></a>
 
@@ -263,7 +288,7 @@ print(is_local("10.0.0.7", "10.0.0.130", 25))  # False -> sent to the gateway
 - **/24 usable hosts** `254`
 - **Router lookup** `longest prefix`
 
-An IPv4 address is 32 bits, and the dots are decoration. What makes it useful is that it is **hierarchical**: the left-hand bits identify a network, the right-hand bits identify a host inside it, and a router only ever has to care about the left-hand part. That is what lets the entire internet be routed with under a million table entries instead of billions.
+An IPv4 address is 32 bits, and the dots are decoration. What makes it useful is that it is **hierarchical**: the left-hand bits identify a network, the right-hand bits identify a host inside it, and a router only ever has to care about the left-hand part. That is what lets the entire internet be routed with about a million table entries instead of billions.
 
 > **Analogy** ☎️
 >
@@ -279,7 +304,7 @@ The notation `10.0.4.0/24` means "the first 24 bits are the network". Everything
 >
 > Two facts carry almost all subnetting questions. **Every extra prefix bit halves the block**: /24 = 254 usable, /25 = 126, /26 = 62, /27 = 30, /28 = 14, /29 = 6, /30 = 2. And **a longer prefix always wins** in a routing table, regardless of row order — which is how a specific override coexists with a catch-all default route.
 
-- **Private ranges — reusable everywhere**`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`. Never routed on the internet, which is why every office and every VPC can use them at once.
+- **Private ranges — reusable everywhere** — `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`. Never routed on the internet, which is why every office and every VPC can use them at once.
 - **Loopback — `127.0.0.0/8`** — Never leaves the machine. Binding a server to `127.0.0.1` instead of `0.0.0.0` is the single most common reason a container is unreachable.
 - **Link-local — `169.254.0.0/16`** — Self-assigned when DHCP fails. Seeing it means "nobody answered my DHCP request", not "my network is fine".
 - **Overlapping ranges** — Two sites that both chose `10.0.0.0/16` can never be joined by a VPN without NAT. Pick your private ranges as if you will merge companies one day.
@@ -349,6 +374,12 @@ console.table(subnets("10.20.0.0/16", 3).slice(0, 6));
 >
 > IPv6 removes the arithmetic entirely: subnets are **always /64**, addresses are plentiful, and NAT is unnecessary. The habits that survive are the same — hierarchy, prefixes and longest-prefix match — which is why learning IPv4 subnetting is still worth an afternoon.
 
+**Interview question**
+
+*Is `10.0.5.200` in the same subnet as `10.0.4.7/22`?*
+
+Yes. A `/22` covers 1,024 addresses, which is four consecutive /24s, and it must start at a multiple of four in the third octet: `10.0.4.0` to `10.0.7.255`. The quick method is to find the block size in the interesting octet (`256 − mask`, here `256 − 252 = 4`), round the octet down to a multiple of it, and check whether the other address falls inside. The common mistake is to treat every subnet as a /24 and compare only the first three numbers.
+
 <a id="4-routing-and-nat"></a>
 
 ## 4. Routing & NAT
@@ -356,7 +387,7 @@ console.table(subnets("10.20.0.0/16", 3).slice(0, 6));
 - **Router's memory of you** `none`
 - **Decision per packet** `next hop only`
 - **TTL start** `64`
-- **Internet routing table** `~950k prefixes`
+- **Internet routing table** `~1M prefixes`
 
 A router does one job, millions of times a second: take a packet, find the longest matching prefix in its table, decrement the TTL, wrap the packet in a fresh link-layer frame for that next hop, and forget it ever existed. **No router knows the full path.** The route is an emergent property of a lot of independent local decisions.
 
@@ -418,6 +449,12 @@ sysctl -w net.ipv4.tcp_keepalive_probes=4
 # is the connection really still there? Send-Q stuck and growing = nobody is listening
 ss -tino state established '( dport = :5432 )'
 ```
+
+**Interview question**
+
+*Your home address shows as `192.168.1.20`, but a website says you are `203.0.113.5`. Which is right?*
+
+Both. The first is your private address, valid only inside your home. The second belongs to your router, which replaces the source address on everything that leaves. If the router's *own* outside address is also private, or starts with `100.64`, your provider is running a second NAT for many customers at once. Then port forwarding on your router cannot work, because the packets never get as far as your router.
 
 ---
 
@@ -522,6 +559,34 @@ const socket = net.createConnection({ host: "127.0.0.1", port: 9000 });
 readMessages(socket, (msg) => console.log("message:", msg.toString()));
 ```
 
+**Interview question**
+
+*Three `write()` calls send "one", "two" and "three" over TCP. What does the receiver read?*
+
+The right bytes, in the right order, in unpredictable pieces. It may be one chunk of `onetwothree`, or three chunks, or `onet` and `wothree`. TCP carries a *stream*, and the edges of your writes are not part of it. Compare the UDP version of the same test: there, each send arrives as exactly one message, or not at all.
+
+**Watching the boundaries vanish**
+
+```javascript
+const net = require("node:net");
+
+const server = net.createServer((socket) => {
+    const chunks = [];
+    socket.on("data", (d) => chunks.push(d.toString()));
+    socket.on("end", () => {
+        console.log("messages sent: 3, chunks received:", chunks.length);
+        console.log(JSON.stringify(chunks.join("")));
+        server.close();
+    });
+}).listen(0, () => {
+    const client = net.connect(server.address().port);
+    client.write("one"); client.write("two"); client.write("three");
+    client.end();
+});
+// messages sent: 3, chunks received: 1      (it can also be 2 or 3)
+// "onetwothree"
+```
+
 <a id="6-the-tcp-connection"></a>
 
 ## 6. The TCP Connection
@@ -552,7 +617,7 @@ A TCP connection is not a thing in the network. It is **agreed state in two kern
 - **Why TIME_WAIT exists** — A delayed duplicate from the old connection could otherwise land inside a brand-new one that happens to reuse the same four-tuple. Sixty seconds of silence guarantees it has expired.
 - **Why it hurts** — Whoever closes first pays it. A client or proxy that opens a fresh connection per request exhausts its ephemeral ports long before the server is stressed.
 - **The real fix — keep-alive** — Reuse the connection. One handshake amortised over a thousand requests removes the handshake latency, the TIME_WAIT, and the slow start.
-- **The wrong fix**`SO_REUSEADDR` on the client, or aggressively recycling TIME_WAIT, papers over the problem and can resurrect exactly the bug the state prevents.
+- **The wrong fix** — `SO_REUSEADDR` on the client, or aggressively recycling TIME_WAIT, papers over the problem and can resurrect exactly the bug the state prevents.
 
 **Interview question**
 
@@ -594,6 +659,12 @@ sysctl net.ipv4.ip_local_port_range        # 32768 60999 -> ~28k
 sysctl -w net.ipv4.ip_local_port_range="10240 65535"
 ```
 
+**Interview question**
+
+*A server process crashes while a client is connected. What does the client see? And if the whole server loses power?*
+
+When the **process** dies, its kernel is still alive and closes the socket: the client gets a FIN or a RST, and finds out immediately. When the **machine** loses power, nobody is left to send anything. The client's connection stays `ESTABLISHED`, and if it is only waiting to read, it may wait forever. That second case is why reads need timeouts and idle connections need keep-alives: silence is not a message.
+
 <a id="7-reliability"></a>
 
 ## 7. Reliability — Loss & Retransmission
@@ -617,7 +688,7 @@ IP loses packets — routinely, by design, whenever a queue is full. TCP's relia
 >
 > The two recovery paths have wildly different costs, and knowing which one you are hitting is most of TCP debugging. **Fast retransmit** is triggered by three duplicate ACKs and costs about one round trip. **An RTO timeout** costs at least 200 ms — often a full second after backoff — and resets the congestion window to one segment. A p50 of 5 ms with a p99 of almost exactly 200 ms or 1 s is a retransmission timeout, not slow code.
 
-- **Cumulative ACK**"I have everything below X." One lost ACK is harmless because the next one covers it — elegant and self-healing.
+- **Cumulative ACK** — "I have everything below X." One lost ACK is harmless because the next one covers it — elegant and self-healing.
 - **...but it hides the details** — A cumulative ACK cannot say "I have 5 and 7 but not 6", so a naive sender would resend everything after the gap.
 - **SACK fixes that** — Selective acknowledgement lists the blocks actually received, so only the true gap is retransmitted. On by default everywhere; worth confirming it survived your middleboxes.
 - **Loss ≠ congestion** — TCP assumes every loss means the network is full. On a wireless link, loss is often just interference — and backing off makes throughput worse for no reason.
@@ -625,6 +696,18 @@ IP loses packets — routinely, by design, whenever a queue is full. TCP's relia
 > **Tip**
 >
 > Retransmissions are measurable, not mysterious. `ss -ti` prints `retrans:` counters, RTT and its variance per connection; `nstat -az TcpRetransSegs` gives the machine-wide count. A retransmission rate above roughly **0.5%** on a wired path means something in the middle is dropping, and no amount of application tuning will help.
+
+**Interview question**
+
+*Losing a packet in the middle of a large download is barely noticeable, but losing the last packet of a small reply causes a visible pause. Why?*
+
+In the middle of a download, later packets keep arriving, and each triggers a duplicate ACK. Three of them tell the sender what is missing within about one round trip. After the *last* packet there is nothing more to arrive, so there are no duplicates and no hint. The sender has to wait for its timer, at least 200 ms on Linux. Small replies are nearly all "last packet", which is why APIs feel loss much more than downloads do.
+
+**Interview question**
+
+*Does the TCP checksum guarantee that a file arrived intact?*
+
+No. It is a 16-bit sum that catches most line errors, but some corruption gets through, and it says nothing about damage *before* sending or *after* receiving, such as a faulty disk or bad memory in a proxy. TLS adds strong integrity checking to the journey. For the file itself, compare a cryptographic hash from end to end: this is what package managers, Git and container registries do.
 
 <a id="8-flow-and-congestion-control"></a>
 
@@ -657,7 +740,7 @@ The second window is more interesting, because nothing tells the sender how fast
 
 *Two data centres are connected by a 1 Gbit/s link with 80 ms RTT. A single `scp` transfer only reaches 6 Mbit/s. The link is not busy. Why?*
 
-Compute the bandwidth-delay product: 1 Gbit/s × 0.08 s = 10 MB. To keep that pipe full a sender must have **10 MB in flight**. A default 64 KB window gives 64 KB ÷ 0.08 s ≈ 6.5 Mbit/s — which matches the observed number exactly. Nothing is broken; the window is the bottleneck. Fix it by enabling window scaling and raising the socket buffer limits, or sidestep it with parallel streams. Note also that a *single* lost packet on such a path is brutal: recovering a large window one segment per 80 ms RTT takes minutes.
+Compute the bandwidth-delay product: 1 Gbit/s × 0.08 s = 10 MB. To keep that pipe full a sender must have **10 MB in flight**. A 64 KB window gives 64 KB ÷ 0.08 s ≈ 6.5 Mbit/s — which matches the observed number. That is the largest window TCP can use *without scaling*, so scaling is switched off, stripped by a middlebox, or the socket buffer is fixed at a small size. Nothing is broken; the window is the bottleneck. Fix it by enabling window scaling and raising the socket buffer limits, or sidestep it with parallel streams. Note also that a *single* lost packet on such a path is brutal: recovering a large window one segment per 80 ms RTT takes minutes (CUBIC, the Linux default, is much quicker, but still pays seconds).
 
 **Answer — size the window to the pipe**
 
@@ -677,6 +760,22 @@ for window_kb in (64, 1024, 16384):
 #  16384 KB window -> 1677.7 Mbit/s
 ```
 
+```javascript
+const bandwidth = 1_000_000_000;          // 1 Gbit/s
+const rtt = 0.080;                        // 80 ms
+
+console.log("in flight to fill the pipe:", bandwidth / 8 * rtt / 1e6, "MB");
+// in flight to fill the pipe: 10 MB
+
+for (const kb of [64, 1024, 16384]) {
+    const mbps = kb * 1024 * 8 / rtt / 1e6;
+    console.log(`${kb} KB window -> ${Math.min(mbps, bandwidth / 1e6).toFixed(1)} Mbit/s`);
+}
+// 64 KB window -> 6.6 Mbit/s
+// 1024 KB window -> 104.9 Mbit/s
+// 16384 KB window -> 1000.0 Mbit/s      <- now the LINK is the limit
+```
+
 ```bash
 # is window scaling even on? (it must be, for windows above 64 KB)
 sysctl net.ipv4.tcp_window_scaling
@@ -692,6 +791,12 @@ ss -ti dst 10.20.0.9 | grep -E 'cwnd|rtt|send'
 > **Warning**
 >
 > **Bufferbloat.** A loss-based sender only stops when a packet is dropped — so if a router has a huge buffer, the sender happily fills it and every flow sharing that link inherits hundreds of milliseconds of pure queueing delay. Symptom: a large download makes video calls unusable while showing zero packet loss. The fix lives in the router (fair queueing, CoDel), not in your application.
+
+**Interview question**
+
+*A phone on a slow connection downloads from a fast server. Which window limits the transfer, and how would you tell?*
+
+Usually **cwnd**, the network's limit: the slow radio link is the bottleneck, so the sender discovers its capacity through loss or rising delay. It would be **rwnd** if the app stopped reading, for example because it is writing to slow storage. Look at the sender with `ss -ti`. A small `cwnd` with retransmissions points to the network; output containing `rwnd_limited` points to the receiver, and that is an application problem, not a network one.
 
 ---
 
@@ -722,7 +827,7 @@ Nothing on the internet routes on names, so every connection begins with a trans
 
 > **Key idea**
 >
-> **TTL is a promise you cannot withdraw.** Once an answer leaves the authoritative server, it lives in caches you do not control for the full TTL — resolvers, operating systems, browsers, and JVMs that famously cache forever. So the migration procedure is always: lower the TTL to 60 s *at least a full TTL before* the change, make the change, verify, then raise it again.
+> **TTL is a promise you cannot withdraw.** Once an answer leaves the authoritative server, it lives in caches you do not control for the full TTL — resolvers, operating systems, browsers, and long-running programs that looked the name up once at startup. So the migration procedure is always: lower the TTL to 60 s *at least a full TTL before* the change, make the change, verify, then raise it again.
 
 - **A / AAAA** — Name → IPv4 / IPv6 address. The ordinary case.
 - **CNAME** — Name → another name. Cannot coexist with other records at the same name, which is why the bare apex of a domain needs an ALIAS/ANAME instead.
@@ -733,7 +838,7 @@ Nothing on the internet routes on names, so every connection begins with a trans
 
 *You point a domain at a new server. Some users reach it immediately, others get the old one for hours. Nothing is wrong with either server. Explain.*
 
-Caching, at several independent levels. Each resolver holds the old record until *its* copy's TTL expires, and its countdown started whenever *it* asked — so different users expire at different moments. Some clients are worse: an old JVM caches successful lookups forever by default, and browsers keep their own cache. This is why "DNS propagation" is a misleading phrase; nothing propagates, records simply expire at different times. The fix is planning, not force: lower the TTL in advance and **keep the old server running until the longest TTL has passed**.
+Caching, at several independent levels. Each resolver holds the old record until *its* copy's TTL expires, and its countdown started whenever *it* asked — so different users expire at different moments. Some clients are worse: connection pools keep using the address they first resolved, older JVMs running with a security manager cached lookups forever, and browsers keep their own cache. This is why "DNS propagation" is a misleading phrase; nothing propagates, records simply expire at different times. The fix is planning, not force: lower the TTL in advance and **keep the old server running until the longest TTL has passed**.
 
 **Answer — see exactly what each layer believes**
 
@@ -761,9 +866,15 @@ for _ in range(3):
     print(sorted({info[4][0] for info in infos}))
     time.sleep(1)
 
-# in the JVM the equivalent trap is networkaddress.cache.ttl, which historically
-# defaulted to "cache forever" - always set it explicitly in long-lived services
+# in the JVM the equivalent setting is networkaddress.cache.ttl: 30 s by default,
+# but "forever" on older versions with a security manager - set it explicitly
 ```
+
+**Interview question**
+
+*You type a name that does not exist, then create the record a minute later. Why does it still fail?*
+
+"No such name" is an answer too, and it is cached: this is **negative caching**. How long it lasts comes from the domain's SOA record, often between five minutes and an hour. So create the DNS record *before* anything tries to use it. In automated deployments, a health check that polls a new name too early can poison the resolver's cache and make a perfectly good release look broken.
 
 <a id="10-http"></a>
 
@@ -784,19 +895,31 @@ HTTP itself is simple: a request line, headers, a blank line, a body. What chang
 
 - **Keep-alive is free money** — Reusing a connection removes a TCP handshake, a TLS handshake and a slow start per request. It is almost always the largest single client-side win.
 - **HTTP/1.1 workarounds hurt on HTTP/2** — Domain sharding and giant bundles were invented to beat the six-connection limit. On HTTP/2 they split the connection, break priorities and defeat caching.
-- **Status codes are a contract**`4xx` means do not retry, the request is wrong. `5xx` and `429` mean retry with backoff and jitter. Retrying a `400` forever is how you build an outage.
-- **Idempotency decides retry safety**`GET`, `PUT` and `DELETE` can be retried; `POST` cannot, unless you send an idempotency key. Networks retry — plan for duplicates.
+- **Status codes are a contract** — `4xx` means do not retry, the request is wrong. `5xx` and `429` mean retry with backoff and jitter. Retrying a `400` forever is how you build an outage.
+- **Idempotency decides retry safety** — `GET`, `PUT` and `DELETE` can be retried; `POST` cannot, unless you send an idempotency key. Networks retry — plan for duplicates.
 
 > **Tip**
 >
 > The header that solves the most real problems is `Cache-Control`. `no-store` for anything private, `public, max-age=31536000, immutable` for hashed static assets, and `stale-while-revalidate` to serve instantly while refreshing in the background. Get those three right and you have removed most of your traffic before writing any code.
+
+**Interview question**
+
+*Which of these can a client safely retry after a timeout: `GET /order/7`, `PUT /order/7`, `DELETE /order/7`, `POST /orders`?*
+
+The first three. After a timeout you do not know whether the server did the work, so the question is whether doing it *twice* is harmful. Reading twice, setting the same value twice or deleting twice all leave the same result: they are **idempotent**. `POST /orders` may create two orders. Make it safe with an idempotency key: the client sends a unique ID, and the server remembers it and returns the first result again.
+
+**Interview question**
+
+*You switched to HTTP/2 and the site is no faster. What do you check?*
+
+First, whether it is really in use: `curl -sI --http2` or the protocol column in the browser's network tab. A proxy in front may still be speaking HTTP/1.1. Second, whether old workarounds remain: assets spread over several domains need several connections, which defeats multiplexing. Third, whether the protocol was ever the bottleneck. If the page waits 800 ms for the server, no version of HTTP will help.
 
 <a id="11-tls-and-https"></a>
 
 ## 11. TLS & HTTPS
 
 - **TLS 1.3 handshake** `1 RTT`
-- **Resumed** `0 RTT`
+- **Resumed, with early data** `0 RTT`
 - **TLS 1.2 handshake** `2 RTT`
 - **Gives you** `privacy + integrity + identity`
 
@@ -818,7 +941,7 @@ TLS provides three things, and people remember only the first. **Confidentiality
 
 *A certificate works in your browser but your service rejects it with "unable to get local issuer certificate". Both machines trust the same CA. What is different?*
 
-The server is not sending the full chain. Browsers hide this: when an intermediate is missing they quietly fetch it using the AIA extension, so the page loads. Most libraries do not — they check the chain exactly as presented and fail. So the certificate is fine and the trust store is fine; the **server's bundle is incomplete**. Fix it on the server by concatenating the leaf and every intermediate (never the root) into the chain file, and verify with a client that does not do you any favours.
+The server is not sending the full chain. Browsers hide this: when an intermediate is missing they quietly fetch it using the AIA extension, or already have it cached, so the page loads. Most libraries do not — they check the chain exactly as presented and fail. So the certificate is fine and the trust store is fine; the **server's bundle is incomplete**. Fix it on the server by concatenating the leaf and every intermediate (never the root) into the chain file, and verify with a client that does not do you any favours.
 
 **Answer — inspect the chain as presented**
 
@@ -851,6 +974,12 @@ with socket.create_connection(("example.com", 443), timeout=3) as raw:
 # means the SERVER omitted an intermediate - not that you should disable verification
 ```
 
+**Interview question**
+
+*Can your employer or a café read your HTTPS traffic?*
+
+Not the content. They can see which IP you contact, how much data flows and when, and usually the site's *name*, from the DNS query and from the SNI field at the start of the connection. The exception is a work computer on which the company has installed its own root certificate. A proxy can then impersonate every site, decrypt everything and encrypt it again. Check who issued the certificate: if it is your employer rather than a public authority, you are being inspected.
+
 <a id="12-proxies-and-cdns"></a>
 
 ## 12. Proxies, Load Balancers & CDNs
@@ -880,6 +1009,36 @@ The other machine in the middle is a cache close to the user. Its main product i
 > **Warning**
 >
 > **A padlock in the browser says nothing about your internal network.** If TLS terminates at the load balancer, the traffic behind it is plaintext unless you re-encrypt. Decide that deliberately — and if the answer is "the internal network is trusted", make sure you can defend why.
+
+**Interview question**
+
+*Your app logs show every request coming from `10.0.0.5`. What is that, and how do you get the real client?*
+
+It is your load balancer. It ended the client's connection and opened a new one, so its address is the only one your socket can see. The proxy records the original in `X-Forwarded-For`. The trap is that a client can send that header too. So read it from the **right**, skipping only the addresses of proxies you operate, and take the first one you do not recognise.
+
+**Reading the header safely**
+
+```javascript
+const TRUSTED = new Set(["10.0.0.5", "10.0.0.6"]);        // our own proxies
+
+// Walk from the RIGHT: each trusted proxy vouches for the entry before it.
+function clientIp(peer, xff = "") {
+    const chain = [...xff.split(",").map((s) => s.trim()).filter(Boolean), peer];
+    while (chain.length > 1 && TRUSTED.has(chain.at(-1))) chain.pop();
+    return chain.at(-1);
+}
+
+// The attacker sent "X-Forwarded-For: 1.2.3.4"; our proxy appended the truth.
+console.log(clientIp("10.0.0.5", "1.2.3.4, 203.0.113.9"));   // 203.0.113.9
+// Straight to the app, bypassing the proxy: the header is ignored.
+console.log(clientIp("203.0.113.9", "1.2.3.4"));             // 203.0.113.9
+```
+
+**Interview question**
+
+*A CDN cannot cache a personalised API. Is there any reason to put one in front of it?*
+
+Yes: distance. A new HTTPS connection to an origin 100 ms away costs about 300 ms before the first byte (TCP, TLS, then the request). With an edge 5 ms away, the handshakes finish in 10 ms, and the edge forwards the request over a connection that is *already open*. The total falls to roughly 115 ms with nothing cached. You also gain protection against attacks and a second chance to retry on a better route.
 
 ---
 
@@ -970,6 +1129,12 @@ print(f"server {t_first - t_tls:.3f}s")  # slow here -> and only here is it your
 >
 > Learn to read `tcpdump` even a little — it is the only tool that shows what actually happened rather than what a library reported. `sudo tcpdump -ni any port 443 and host 10.0.4.21` answers "did my packet even leave?", which is the question that ends most arguments between two teams.
 
+**Interview question**
+
+*`curl` to a service works from your laptop but times out from a container on the same machine. Where do you look?*
+
+A timeout means silence, so think "dropped" or "sent to the wrong place", not "nothing listening". Compare the two environments one layer at a time. Does the name resolve to the same address in both? Inside a container, `localhost` is the *container*, not your machine. Which route does each use (`ip route get`)? Docker's `172.17.0.0/16` may overlap with the network you are trying to reach, in which case the packets never leave the host. Finally, is a firewall or VPN admitting your laptop's address but not the container's?
+
 <a id="14-basic-recap"></a>
 
 ## 14. Basic Recap: The Whole Thing on One Page
@@ -1047,9 +1212,9 @@ You could solve all five at once, in one enormous protocol. People tried. The re
 >
 > A container's dimensions and lifting points are standardised; what is inside is nobody's business. That one interface let ships, cranes, trucks and trains all be redesigned independently over sixty years. The container is the layer boundary, and it is worth remembering that the standard is *deliberately unambitious*: it says nothing about cargo, insurance, or routes.
 
-<a id="1-1-what-a-layer-boundary-guarantees"></a>
+<a id="15-1-what-a-layer-boundary-guarantees"></a>
 
-### 1.1 What a layer boundary actually guarantees
+### 15.1 What a layer boundary actually guarantees
 
 The rule that makes layering work is narrower than people assume: **layer N on one machine communicates only with layer N on the other machine, using services provided by layer N−1**. It does not know how N−1 works, and it must not care.
 
@@ -1058,6 +1223,12 @@ The consequence is the one worth internalising: **each layer assumes the layer b
 > **Warning**
 >
 > **Layering is a model, not a law.** Real systems violate it constantly and usefully: NAT rewrites transport ports inside a network device, load balancers read HTTP at layer 7, QUIC puts a transport inside UDP inside IP. When a violation surprises you, that is usually where the bug is — a "transparent" middlebox that is not transparent at all.
+
+**Interview question**
+
+*TCP already retransmits lost data. Why does Wi-Fi also retransmit at its own layer? Is that not duplicated work?*
+
+It is, and it is worth it. This is the **end-to-end argument**: only the endpoints can guarantee correct delivery, so TCP must do it whatever the lower layers do. But a lower layer may *also* repair errors as an optimisation when that is much cheaper. Wi-Fi loses many frames and can resend within a millisecond, while TCP would need a full round trip and would slow down as well. Wired Ethernet loses almost nothing, so it does not bother. Reliability belongs at the ends; performance shortcuts may live in the middle.
 
 <a id="16-osi-and-tcp-ip"></a>
 
@@ -1068,18 +1239,24 @@ Two models are in circulation. **OSI** has seven layers and is the vocabulary ev
 | OSI | TCP/IP | Unit | Address | Examples |
 | --- | --- | --- | --- | --- |
 | 7 Application | Application | message | URL, hostname | HTTP, DNS, SMTP, gRPC |
-| 6 Presentation | — | — | TLS, JSON, gzip |   |
-| 5 Session | — | — | (largely fictional in practice) |   |
+| 6 Presentation | Application | — | — | TLS, JSON, gzip |
+| 5 Session | Application | — | — | largely fictional in practice |
 | 4 Transport | Transport | segment / datagram | port | TCP, UDP, QUIC |
 | 3 Network | Internet | packet | IP address | IP, ICMP, routing protocols |
 | 2 Data link | Link | frame | MAC address | Ethernet, Wi-Fi, ARP |
-| 1 Physical | bit / symbol | — | copper, fibre, radio |   |
+| 1 Physical | Link | bit / symbol | — | copper, fibre, radio |
 
 Layers 5 and 6 are the weakest part of OSI and the reason practitioners quietly ignore it. TLS is the classic embarrassment: it is usually called layer 6, but it runs over TCP and carries HTTP, so by the model's own rules it is simultaneously above and below itself. The TCP/IP model shrugs and calls it application-layer, which is closer to how it is implemented.
 
 > **Tip**
 >
 > The layer numbers earn their keep in exactly one place: describing middleboxes. A **layer 4** load balancer forwards by four-tuple without reading the payload — fast, protocol agnostic, and it cannot route by URL. A **layer 7** load balancer terminates the connection, parses HTTP, and can route by path, header or cookie — and therefore must hold your TLS keys. That single distinction decides most architecture arguments about proxies.
+
+**Interview question**
+
+*"Is TLS layer 6 or layer 7? Is QUIC layer 4?" How should you answer?*
+
+Say what the protocol *does*, then admit that the label is loose. TLS sits between a transport and an application and offers a byte stream to whatever is above: OSI would call it presentation, while the TCP/IP model puts it in the application layer. QUIC is a transport by function, with streams, ordering and congestion control, although it travels inside UDP and is implemented in a library. The model is a vocabulary for conversation, not a filing system that every protocol must fit.
 
 <a id="17-encapsulation"></a>
 
@@ -1089,9 +1266,9 @@ Layering is an idea; encapsulation is the mechanism. Each layer takes the unit h
 
 > **Interactive animation:** `encapsulation` — rendered by the page script in the HTML version.
 
-<a id="3-1-headers-and-overhead"></a>
+<a id="17-1-headers-and-overhead"></a>
 
-### 3.1 The cost of all those headers
+### 17.1 The cost of all those headers
 
 Overhead is fixed per packet, so it matters enormously for small packets and hardly at all for large ones:
 
@@ -1107,7 +1284,54 @@ A one-byte keystroke over SSH costs 54 bytes of headers to deliver — 98% overh
 
 > **Warning**
 >
-> Encapsulation nests further than the table suggests. A VXLAN-encapsulated packet inside a cloud network carries Ethernet-in-UDP-in-IP-in-Ethernet, and a VPN adds more. Each wrapper steals bytes from the payload, which is why **tunnels are where MTU problems live** — see section 11.
+> Encapsulation nests further than the table suggests. A VXLAN-encapsulated packet inside a cloud network carries Ethernet-in-UDP-in-IP-in-Ethernet, and a VPN adds more. Each wrapper steals bytes from the payload, which is why **tunnels are where MTU problems live** — see [§25](#25-the-ip-header).
+
+<a id="17-2-reading-the-bytes-yourself"></a>
+
+### 17.2 Reading the bytes yourself
+
+A header is not an abstraction. It is a fixed layout of bytes, and twenty lines of code can read one. Do this once and Wireshark stops looking like magic: it does the same thing for several thousand protocols.
+
+**Decoding a real SYN packet**
+
+```javascript
+// One captured frame: a TCP SYN to port 443, exactly as it crossed the wire.
+const frame = Buffer.from(
+    "eeaa00000001" + "aa0000000007" + "0800" +               // Ethernet
+    "4500002c1c4640004006dea40a0000075db8d822" +             // IPv4
+    "c93a01bb1a2b3c4d000000006002faf000000000020405b4",      // TCP + MSS option
+    "hex");
+
+const ip = frame.subarray(14);                    // Ethernet header: always 14 bytes
+const tcp = ip.subarray((ip[0] & 0x0f) * 4);      // IP header length, in 4-byte words
+const dots = (b) => [...b].join(".");
+
+console.log("ethertype", "0x" + frame.readUInt16BE(12).toString(16).padStart(4, "0"));
+console.log("ttl", ip[8], " protocol", ip[9]);
+console.log(dots(ip.subarray(12, 16)), "->", dots(ip.subarray(16, 20)));
+console.log("ports", tcp.readUInt16BE(0), "->", tcp.readUInt16BE(2));
+console.log("SYN", Boolean(tcp[13] & 0x02), " ACK", Boolean(tcp[13] & 0x10));
+
+// The IP checksum: add every 16-bit word, fold the carries. Valid = 0xffff.
+let sum = 0;
+for (let i = 0; i < 20; i += 2) sum += ip.readUInt16BE(i);
+while (sum >> 16) sum = (sum & 0xffff) + (sum >> 16);
+console.log("checksum ok", sum === 0xffff);
+// ethertype 0x0800
+// ttl 64  protocol 6
+// 10.0.0.7 -> 93.184.216.34
+// ports 51514 -> 443
+// SYN true  ACK false
+// checksum ok true
+```
+
+Notice how each layer tells you how to read the next: the *ethertype* says "IPv4 follows", the IP *protocol* field says "TCP follows", and the IP *header length* says where TCP begins. Without those three fields the frame would be a meaningless row of bytes.
+
+**Interview question**
+
+*You open an SSH session over a VPN and copy a file. How many headers wrap each piece of data, and what is the largest payload?*
+
+With WireGuard: Ethernet (14), outer IP (20), UDP (8), WireGuard (32), inner IP (20), inner TCP (20, or 32 with timestamps). The outer packet must still fit in 1,500 bytes, so the tunnel's MTU is `1500 − 60 = 1440`, or 1,420 to leave room for an IPv6 outer header, which is the default. That leaves about 1,380 bytes for TCP. The 5–8% you lose is small. The *danger* is a machine that does not know about it and keeps sending 1,500-byte packets.
 
 <a id="18-latency-and-bandwidth"></a>
 
@@ -1119,9 +1343,9 @@ Before any protocol, get the physics straight, because most performance mistakes
 >
 > **Picture it — a lorry full of hard drives**
 >
-> A van carrying 1,000 disks across a country in six hours has staggering bandwidth — petabits per second — and appalling latency. A fibre link has modest bandwidth and millisecond latency. For bulk migration the van wins; for a database query it is useless. Ask which one your workload actually needs before optimising either.
+> A van carrying 1,000 disks of 20 TB across a country in six hours has staggering bandwidth — about 7 terabits per second — and appalling latency. A fibre link has a fraction of that bandwidth and millisecond latency. For bulk migration the van wins; for a database query it is useless. Ask which one your workload actually needs before optimising either.
 
-Latency has four components, and only one of them is under anyone's control:
+Latency has four components, and the first is the one you can never improve:
 
 - **Propagation delay** — Distance ÷ speed of light in the medium — about 200 km per millisecond in fibre. Physics. Unimprovable except by moving the data closer, which is exactly what a CDN does.
 - **Transmission delay** — Packet size ÷ link rate. Real on slow links: 1500 bytes on a 1 Mbit/s uplink is 12 ms.
@@ -1137,9 +1361,9 @@ Latency has four components, and only one of them is under anyone's control:
 | Transatlantic | 70–90 ms | Every extra round trip is visible to a human |
 | Antipodal | 250–300 ms | Only round-trip count matters; bandwidth is irrelevant |
 
-<a id="4-1-bandwidth-delay-product"></a>
+<a id="18-1-bandwidth-delay-product"></a>
 
-### 4.1 The bandwidth-delay product
+### 18.1 The bandwidth-delay product
 
 The two numbers combine into the single most useful quantity in transport performance: **BDP = bandwidth × round-trip time**. It is the amount of data that must be *in flight* — sent but not yet acknowledged — to keep the pipe full. Send less and the link idles while you wait for acknowledgements.
 
@@ -1202,26 +1426,25 @@ The link layer moves a frame between two devices that share a medium. Its scope 
 An **Ethernet frame** is: destination MAC (6 bytes), source MAC (6), ethertype (2), payload (46–1500), frame check sequence (4). The ethertype says what is inside — `0x0800` for IPv4, `0x86DD` for IPv6, `0x0806` for ARP — which is how the receiver knows which upstairs protocol to hand it to.
 
 ```text
- 0 6 12 14 n
-                +-------------------+------------------+-----+---------------------------+-----+
-                | destination MAC | source MAC | typ | payload | FCS |
-                | 6 bytes | 6 bytes | 2 | 46 - 1500 bytes | 4 |
-                +-------------------+------------------+-----+---------------------------+-----+
-                who gets it who sent it what's the IP packet lives here CRC-32
-                (this hop) (this hop) inside detect only
-
+0                 6                 12    14                          n     n+4
++-----------------+-----------------+-----+---------------------------+-----+
+| destination MAC |   source MAC    | typ |          payload          | FCS |
+|     6 bytes     |     6 bytes     |  2  |      46 - 1500 bytes      |  4  |
++-----------------+-----------------+-----+---------------------------+-----+
+  who gets it       who sent it      what   the IP packet lives here    CRC-32
+  (this hop)        (this hop)       inside                             detects only
 ```
 
-Three details of that structure are worth dwelling on:
+Four details of that structure are worth dwelling on:
 
 - **MAC addresses are flat** — 48 bits, first 24 identifying the manufacturer. No hierarchy at all, so no aggregation is possible — which is precisely why a global network cannot be built from MAC addresses alone.
 - **The FCS detects, it does not correct** — A corrupted frame is silently discarded. Repair is somebody else's problem, and that somebody is TCP.
 - **Minimum payload of 46 bytes** — A leftover from collision detection on shared coax. Small packets are padded, which is one more reason tiny messages are inefficient.
-- **The broadcast address**`ff:ff:ff:ff:ff:ff` reaches every device on the segment — the escape hatch that makes ARP and DHCP possible.
+- **The broadcast address** — `ff:ff:ff:ff:ff:ff` reaches every device on the segment — the escape hatch that makes ARP and DHCP possible.
 
-<a id="5-1-collision-and-broadcast-domains"></a>
+<a id="19-1-collision-and-broadcast-domains"></a>
 
-### 5.1 Collision domains and broadcast domains
+### 19.1 Collision domains and broadcast domains
 
 Original Ethernet was a shared cable: only one device could transmit at a time, and simultaneous transmissions collided. CSMA/CD — listen, transmit, detect the collision, back off randomly, retry — managed the chaos, and it worked until utilisation rose, at which point throughput collapsed.
 
@@ -1230,6 +1453,27 @@ Switches killed collisions by giving every port its own segment, so modern full-
 > **Tip**
 >
 > Wi-Fi reintroduces every problem switches solved. It is half duplex, it is a shared medium with hidden nodes, it uses collision *avoidance* plus link-layer retransmission, and the rate adapts constantly with signal quality. So on Wi-Fi, packet loss is often **not** congestion — which quietly breaks TCP's central assumption and is a major reason BBR exists.
+
+<a id="19-2-wi-fi-the-same-idea-on-a-hostile-medium"></a>
+
+### 19.2 Wi-Fi: the same idea on a hostile medium
+
+Radio breaks two assumptions that a cable gives you for free. A sender cannot listen while it transmits, so it cannot *detect* a collision, and two devices that both hear the access point may not hear each other.
+
+1. **Listen, wait, then send** — a station waits until the channel is quiet, then waits a further random time. This is collision *avoidance* (CSMA/CA).
+2. **Every frame is acknowledged** — with no way to see a collision, the only proof of delivery is a reply. A missing acknowledgement means "send it again", so Wi-Fi hides much of its loss as *delay*.
+3. **Everyone shares the air** — one distant laptop at a low rate takes far longer per frame, and slows the whole room.
+4. **Wi-Fi 6 and later** — the access point schedules several devices into one transmission instead of letting them compete. The gain is less in peak speed than in crowded rooms.
+
+> **Tip**
+>
+> When someone reports "the network is slow", ask first whether they are on Wi-Fi, and repeat the test on a cable. It is the cheapest experiment in networking, and it removes a whole layer from the investigation.
+
+**Interview question**
+
+*Two hosts show heavy packet loss, but only when transferring in bulk. `ethtool` reports one side at half duplex. What is going on?*
+
+A **duplex mismatch**. One side was fixed at "100 Mbit/s full duplex" by hand; the other tried to negotiate, got no answer, and fell back to half duplex. The half-duplex side still believes in collisions: when it hears incoming data while sending, it stops and retries. Light traffic survives, because the two rarely talk at the same moment. Bulk transfers collapse. Leave both ends on auto-negotiation, and look for a rising count of late collisions or CRC errors in `ethtool -S`.
 
 <a id="20-switching-and-vlans"></a>
 
@@ -1241,9 +1485,9 @@ A switch performs one algorithm, and it is short enough to state in full: on rec
 
 That is all. There is no configuration, no protocol between switches for learning, and no memory beyond a table with an ageing timer of a few minutes. The elegance is real, and so are the two failure modes it creates.
 
-<a id="6-1-loops-and-spanning-tree"></a>
+<a id="20-1-loops-and-spanning-tree"></a>
 
-### 6.1 Loops and spanning tree
+### 20.1 Loops and spanning tree
 
 Connect two switches with two cables and a broadcast will circulate between them forever. Nothing in the algorithm stops it — **there is no TTL at layer 2**. Worse, each lap re-triggers flooding, so a single broadcast becomes an exponential storm that saturates every link within seconds and takes the segment down completely.
 
@@ -1251,19 +1495,25 @@ Connect two switches with two cables and a broadcast will circulate between them
 
 > **Warning**
 >
-> Classic STP takes **30–50 seconds** to reconverge; RSTP cuts that to a few seconds. Either way it is slow enough to be visible as an outage, which is why data-centre fabrics have largely abandoned spanning tree in favour of routed (layer 3) designs with ECMP, where loops are prevented by TTL and multiple paths can be used *simultaneously* rather than blocked.
+> Classic STP takes **30–50 seconds** to reconverge; RSTP cuts that to a few seconds, and often less than one. Either way it is slow enough to be visible as an outage, which is why data-centre fabrics have largely abandoned spanning tree in favour of routed (layer 3) designs with ECMP, where loops are prevented by TTL and multiple paths can be used *simultaneously* rather than blocked.
 
-<a id="6-2-vlans"></a>
+<a id="20-2-vlans"></a>
 
-### 6.2 VLANs
+### 20.2 VLANs
 
 A **VLAN** splits one physical switch into several independent virtual switches. Each port is assigned a VLAN ID, and the switch will not forward a frame between VLANs at all — they are separate broadcast domains that happen to share hardware. Traffic between them must be routed, which means it can be filtered and counted.
 
-Frames crossing between switches carry an **802.1Q tag** — 4 extra bytes holding the VLAN ID — on a link configured as a *trunk*. Two consequences follow immediately: those 4 bytes eat into the MTU (hence 1504-byte "baby giant" frames), and a misconfigured trunk is a security hole, because VLAN separation is enforced entirely by configuration.
+Frames crossing between switches carry an **802.1Q tag** — 4 extra bytes holding the VLAN ID — on a link configured as a *trunk*. Two consequences follow immediately: the largest frame grows from 1,518 to 1,522 bytes, which very old equipment drops as oversized, and a misconfigured trunk is a security hole, because VLAN separation is enforced entirely by configuration.
 
 > **Tip**
 >
 > The mapping to remember: **one VLAN ≈ one subnet ≈ one broadcast domain**. When someone says "put the printers on their own VLAN", they mean: give them their own broadcast domain and their own IP prefix, so their noise stays local and a firewall rule can be written about them.
+
+**Interview question**
+
+*Two servers are in the same VLAN but on different switches, and cannot reach each other. Machines on the same switch work. What is the likely cause?*
+
+The link between the switches does not carry that VLAN. A trunk forwards only the VLANs on its allowed list, and a new VLAN is easily added to both switches' ports and forgotten on the trunk between them. A close relative is a **native VLAN mismatch**, where untagged frames change VLAN as they cross. Confirm it by checking whether each switch has learned the *other* server's MAC address: if ARP requests never arrive on the far side, the frame is dying on the trunk.
 
 <a id="21-arp-and-ndp"></a>
 
@@ -1275,29 +1525,27 @@ Two addressing systems now exist: MAC addresses that identify machines and IP ad
 
 ARP is deliberately primitive. There is no server, no configuration, and no state beyond a cache: a request is broadcast to the whole segment, and the machine that owns the address answers. Note what it is *not* — it is not a layer 3 protocol, since ARP frames carry ethertype `0x0806` and are never routed. ARP works only within one broadcast domain, which is exactly the scope where a MAC address is meaningful.
 
-<a id="7-1-the-decision-before-every-packet"></a>
+<a id="21-1-the-decision-before-every-packet"></a>
 
-### 7.1 The decision made before every packet
+### 21.1 The decision made before every packet
 
 Before a host transmits anything it performs one test, and the entire behaviour of the stack follows from the answer:
 
 ```text
- destination AND my_mask == my_network ?
-                | |
-                yes no
-                | |
-                ARP for the DESTINATION ARP for the DEFAULT GATEWAY
-                frame goes straight to it frame goes to the router,
-                whose MAC replaces the destination's
-                - the IP header is untouched
-
+        destination AND my_mask  ==  my_network ?
+                 |                        |
+                yes                       no
+                 |                        |
+    ARP for the DESTINATION     ARP for the DEFAULT GATEWAY
+    frame goes straight to it   frame goes to the router: ITS MAC is the
+                                destination MAC, the IP header is untouched
 ```
 
 This explains two otherwise baffling symptoms. A host with the **wrong mask** may reach some addresses and not others, because it misclassifies part of its own subnet as remote. A host with the **wrong gateway** reaches everything local and nothing else — the local case never consults the gateway at all.
 
-<a id="7-2-gratuitous-arp-and-failover"></a>
+<a id="21-2-gratuitous-arp-and-failover"></a>
 
-### 7.2 Gratuitous ARP, proxy ARP, and how failover works
+### 21.2 Gratuitous ARP, proxy ARP, and how failover works
 
 A **gratuitous ARP** is an unsolicited announcement: "this IP is at this MAC". It looks like an oddity until you realise it is the mechanism behind almost every layer-2 failover. A virtual IP moves to a standby machine, the standby broadcasts a gratuitous ARP, every host and switch updates its cache, and traffic follows within a second — no routing protocol involved.
 
@@ -1346,6 +1594,12 @@ def next_hop(dst: str, my_ip: str, prefix: int, gateway: str) -> str:
     return dst if ipaddress.ip_address(dst) in local else gateway
 ```
 
+**Interview question**
+
+*After a failover, the virtual IP answers ping from the same subnet but not from other networks for several minutes. Why?*
+
+Everyone has an old mapping from the IP to the *failed* machine's MAC. The new owner sends a gratuitous ARP to correct it, and the hosts nearby updated. The **router** did not: some ignore unsolicited ARP for security, or the packet was lost, since it is sent once and never acknowledged. Traffic from other networks enters through that router, so it goes to the dead MAC until the entry expires. Send the announcement several times, or keep a *virtual MAC* that moves together with the IP, as VRRP does.
+
 <a id="unit-7"></a>
 
 ## Unit 7 — The Network Layer & Internet Routing
@@ -1358,7 +1612,7 @@ Addressing and routing packets across networks, all the way up to the shape of t
 
 An IPv4 address is 32 bits — about 4.3 billion values, of which a large fraction is reserved. Written as four decimal octets purely for human convenience; every operation on it is a bitwise operation.
 
-The crucial property is **hierarchy**. Addresses are allocated by position in the network, so a router can summarise millions of hosts as one prefix. Without that the global routing table would need billions of entries instead of roughly 950,000, and no hardware could hold it.
+The crucial property is **hierarchy**. Addresses are allocated by position in the network, so a router can summarise millions of hosts as one prefix. Without that the global routing table would need billions of entries instead of about a million, and no hardware could hold it.
 
 | Range | Name | Why you meet it |
 | --- | --- | --- |
@@ -1377,6 +1631,12 @@ The crucial property is **hierarchy**. Addresses are allocated by position in th
 
 Historical note worth knowing because the vocabulary persists: addresses were originally divided into fixed **classes** (A = /8, B = /16, C = /24). The scheme was catastrophically wasteful — an organisation needing 300 addresses was given 65,534 — and was replaced in 1993 by **CIDR**, which made the prefix length arbitrary. When someone says "a class C", they mean a /24, and they are using a term that has been obsolete for three decades.
 
+**Interview question**
+
+*Your Docker containers cannot reach one particular office server, though everything else works. The server is at `172.17.8.20`. Why?*
+
+Docker's default bridge uses `172.17.0.0/16`. The host therefore has a directly connected route for that whole range, and longest prefix match prefers it to the default route. The packet goes to the local bridge, where nobody has that address, instead of to the office. `ip route get 172.17.8.20` shows `dev docker0` and ends the argument. Move Docker's networks with `default-address-pools` in `/etc/docker/daemon.json`, to a range that your organisation has reserved for it.
+
 <a id="23-subnetting"></a>
 
 ## 23. Subnetting and CIDR Arithmetic
@@ -1385,18 +1645,18 @@ A subnet mask marks the boundary between the network part and the host part. In 
 
 > **Interactive animation:** `subnetting` — rendered by the page script in the HTML version.
 
-<a id="9-1-the-four-operations"></a>
+<a id="23-1-the-four-operations"></a>
 
-### 9.1 The four operations
+### 23.1 The four operations
 
-- **Network address**`address AND mask`. Zero every host bit. This is the single test a router performs.
-- **Broadcast address**`network OR NOT mask`. Set every host bit. Cannot be assigned to a machine.
+- **Network address** — `address AND mask`. Zero every host bit. This is the single test a router performs.
+- **Broadcast address** — `network OR NOT mask`. Set every host bit. Cannot be assigned to a machine.
 - **Usable range** — network + 1 through broadcast − 1. Two addresses lost per subnet, which is why a /31 is useless for hosts (and why /31 is specially permitted for point-to-point links).
-- **Host count**`2^(32 − prefix) − 2`. Memorise the ladder: /24 = 254, /25 = 126, /26 = 62, /27 = 30, /28 = 14, /29 = 6, /30 = 2.
+- **Host count** — `2^(32 − prefix) − 2`. Memorise the ladder: /24 = 254, /25 = 126, /26 = 62, /27 = 30, /28 = 14, /29 = 6, /30 = 2.
 
-<a id="9-2-vlsm-and-supernetting"></a>
+<a id="23-2-vlsm-and-supernetting"></a>
 
-### 9.2 Variable-length subnetting and aggregation
+### 23.2 Variable-length subnetting and aggregation
 
 Prefixes nest, so a block can be split unevenly — a /24 into one /25, one /26 and two /27s — sized to actual need. That is **VLSM**, and it is how any real allocation plan is built.
 
@@ -1406,7 +1666,7 @@ The same nesting runs in reverse. Four adjacent /24s that share the first 22 bit
 
 *Plan addressing for a VPC in three availability zones, each needing a public subnet (~500 hosts) and a private subnet (~4000 hosts), with room to double.*
 
-Take `10.42.0.0/16` — deliberately not `10.0.0.0/16`, to survive a future merger. Private subnets need 4000 usable, so a /20 (4094) is the smallest fit; double that need means /19 (8190) is the safer choice. Public subnets need 500, so /23 (510) fits but /22 gives headroom. Allocate the three /19s from the bottom of the range and the three /22s from a separate region of it, so each group can be summarised in a single firewall or route-table rule. Leave the upper half of the /16 entirely unallocated: **the most common addressing mistake is packing subnets tightly**, since a subnet cannot be resized once resources live in it.
+Take `10.42.0.0/16` — deliberately not `10.0.0.0/16`, to survive a future merger. Private subnets need 4000 usable, so a /20 (4094) is the smallest fit; double that need means /19 (8190) is the safer choice. Public subnets need 500, so /23 (510) fits but /22 gives headroom. Allocate the three /19s from the bottom of the range and the three /22s from a separate region of it, so each group can be summarised in a single firewall or route-table rule. Leave everything above `10.42.144.0` unallocated: **the most common addressing mistake is packing subnets tightly**, since a subnet cannot be resized once resources live in it.
 
 **Generate and validate the plan**
 
@@ -1414,13 +1674,14 @@ Take `10.42.0.0/16` — deliberately not `10.0.0.0/16`, to survive a future merg
 import ipaddress
 
 vpc = ipaddress.ip_network("10.42.0.0/16")
-private = list(ipaddress.ip_network("10.42.0.0/18").subnets(new_prefix=19))[:3]
+private = list(ipaddress.ip_network("10.42.0.0/17").subnets(new_prefix=19))[:3]
 public = list(ipaddress.ip_network("10.42.128.0/20").subnets(new_prefix=22))[:3]
 
 for zone, net in zip("abc", private):
     print(f"private-{zone}  {net}  {net.num_addresses - 2:>5} usable")
 # private-a  10.42.0.0/19   8190 usable
 # private-b  10.42.32.0/19   8190 usable
+# private-c  10.42.64.0/19   8190 usable
 for zone, net in zip("abc", public):
     print(f"public-{zone}   {net}  {net.num_addresses - 2:>5} usable")
 # public-a   10.42.128.0/22   1022 usable
@@ -1434,8 +1695,9 @@ for a, b in ((x, y) for x in allocated for y in allocated if x != y):
 
 # and confirm everything still fits inside the VPC
 assert all(net.subnet_of(vpc) for net in allocated)
-print("free space:", list(vpc.address_exclude(ipaddress.ip_network('10.42.0.0/17'))))
-# free space: [IPv4Network('10.42.128.0/17')]
+used = sum(net.num_addresses for net in allocated)
+print(f"used {used} of {vpc.num_addresses} addresses ({used / vpc.num_addresses:.0%})")
+# used 27648 of 65536 addresses (42%)
 ```
 
 ```javascript
@@ -1471,7 +1733,7 @@ console.log(overlaps("10.42.0.0/19", "10.42.16.0/20"));   // true
 
 ## 24. IPv6
 
-IPv6 addresses are 128 bits — 3.4 × 10³⁸ of them, enough to abandon scarcity as a design constraint entirely. Written as eight groups of four hex digits, with one run of zeros collapsible to `::`, so `2001:0db8:0000:0000` `:0000:0000:0000:0001` becomes `2001:db8::1`.
+IPv6 addresses are 128 bits — 3.4 × 10³⁸ of them, enough to abandon scarcity as a design constraint entirely. Written as eight groups of four hex digits, with one run of zeros collapsible to `::`, so `2001:0db8:0000:0000:0000:0000:0000:0001` becomes `2001:db8::1`.
 
 | Difference | What changes in practice |
 | --- | --- |
@@ -1487,6 +1749,45 @@ Addresses you will actually meet: `::1` is loopback; `fe80::/10` is link-local a
 > **Warning**
 >
 > The practical trap in dual-stack environments is **silent preference**. Most resolvers and clients try AAAA before A. If IPv6 is configured but broken — a common state — every connection stalls until it falls back. Happy Eyeballs (RFC 8305) races both families and picks the winner after a short head start, which is why browsers hide the problem and your backend service does not. In code, **always iterate over every result from `getaddrinfo`** rather than taking the first.
+
+<a id="24-1-living-with-both-how-ipv4-and-ipv6-coexist"></a>
+
+### 24.1 Living with both: how IPv4 and IPv6 coexist
+
+The two protocols cannot talk to each other directly, so the internet has spent twenty years building bridges. Close to half of the people using Google now connect over IPv6.
+
+1. **Dual stack** — every machine has both kinds of address. Simple, and you now operate and secure two networks.
+2. **NAT64 + DNS64** — an IPv6-only client asks for a name that has only an IPv4 address. DNS64 invents an IPv6 address with the IPv4 one embedded in it (`64:ff9b::/96`), and a NAT64 gateway translates the packets. Most mobile networks work this way.
+3. **464XLAT** — covers old apps that use a literal IPv4 address and never ask DNS at all.
+4. **IPv6 at the edge only** — the load balancer or CDN accepts IPv6 and speaks IPv4 to your servers. The cheapest way to support IPv6 users.
+
+> **Warning**
+>
+> **A firewall rule written for IPv4 does not cover IPv6.** A server locked down with careful `iptables` rules can be wide open through `ip6tables`. Check both, or use `nftables` with an `inet` table, which filters the two together.
+
+**Interview question**
+
+*Why is a /64 the normal size for one IPv6 subnet, when it holds as many addresses as the whole IPv4 internet, squared?*
+
+Because the size was chosen for *simplicity*, not for how many machines fit. With 64 bits for the host part, a device can build its own address and be practically certain that nobody else has it, with no server involved. Old systems derived those bits from the MAC address, which made a laptop recognisable on every network it joined. Modern ones use random **privacy addresses** that change daily. The side benefit: scanning a /64 is hopeless.
+
+**Building an address from a MAC**
+
+```javascript
+// The host part of a SLAAC address, built from a MAC (EUI-64):
+// flip bit 1 of the first byte and insert ff:fe in the middle.
+function eui64(mac) {
+    const b = mac.split(":").map((h) => parseInt(h, 16));
+    b[0] ^= 0x02;
+    b.splice(3, 0, 0xff, 0xfe);
+    return Array.from({ length: 4 }, (_, i) => ((b[2 * i] << 8) | b[2 * i + 1]).toString(16)).join(":");
+}
+
+console.log("fe80::" + eui64("52:54:00:12:34:56"));
+console.log("addresses in one /64:", (2n ** 64n).toLocaleString("en-US"));
+// fe80::5054:ff:fe12:3456
+// addresses in one /64: 18,446,744,073,709,551,616
+```
 
 <a id="25-the-ip-header"></a>
 
@@ -1504,9 +1805,9 @@ Every link imposes a **maximum transmission unit**: 1500 bytes on standard Ether
 
 > **Interactive animation:** `ip-fragmentation` — rendered by the page script in the HTML version.
 
-<a id="11-1-why-fragmentation-is-avoided"></a>
+<a id="25-1-why-fragmentation-is-avoided"></a>
 
-### 11.1 Why fragmentation is avoided
+### 25.1 Why fragmentation is avoided
 
 1. **Loss is amplified.** Reassembly is all-or-nothing, so losing one fragment discards the whole datagram. Three fragments turn 1% packet loss into ~3% datagram loss.
 2. **Reassembly costs memory** at the destination, and only there — fragments are never reassembled in transit.
@@ -1543,19 +1844,26 @@ import socket
 
 def path_mtu(host: str, port: int = 443) -> int:
     """Ask the kernel what MTU it discovered for this destination."""
-    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    # refuse to fragment, so the kernel performs path MTU discovery
-    s.setsockopt(socket.IPPROTO_IP, socket.IP_MTU_DISCOVER, socket.IP_PMTUDISC_DO)
-    s.connect((host, port))
-    mtu = s.getsockopt(socket.IPPROTO_IP, socket.IP_MTU)
-    s.close()
-    return mtu
+    # Python's socket module lacks these names; the values are from <linux/in.h>
+    IP_MTU_DISCOVER, IP_PMTUDISC_DO, IP_MTU = 10, 2, 14
+
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        # refuse to fragment, so the kernel performs path MTU discovery
+        s.setsockopt(socket.IPPROTO_IP, IP_MTU_DISCOVER, IP_PMTUDISC_DO)
+        s.connect((host, port))
+        return s.getsockopt(socket.IPPROTO_IP, IP_MTU)
 
 print(path_mtu("example.com"))   # 1500 normally; 1400-ish through a VPN
 
 # a black hole looks like: handshake fine (small packets), then the first
 # large response never arrives and the socket eventually times out
 ```
+
+**Interview question**
+
+*HTTPS to one partner hangs right after the ClientHello, but only from the office VPN. Small `curl` requests to other sites work. Diagnose it.*
+
+A path MTU black hole, and post-quantum TLS is making it more common. The TCP handshake is tiny and succeeds. Then the ClientHello, now close to 2 KB with the hybrid key exchange, fills a complete packet for the first time. The tunnel cannot carry 1,500 bytes, a firewall eats the ICMP reply, and the sender resends the same oversized packet for ever. Prove it with `ping -M do -s 1372` and larger. Fix it by allowing ICMP type 3 code 4, or by clamping the MSS on the VPN gateway.
 
 <a id="26-icmp"></a>
 
@@ -1576,6 +1884,12 @@ print(path_mtu("example.com"))   # 1500 normally; 1400-ish through a VPN
 >
 > Three ways people misread traceroute. **`* * *` is usually not loss** — most routers rate-limit or suppress ICMP while forwarding traffic perfectly. **A high RTT at one hop is not a slow hop** — it means that router deprioritised your ICMP reply; only a rise that *persists to the final hop* is real. And **the path is not one path** — ECMP hashes each probe onto a different parallel link, so consecutive lines may describe different routes. Use `mtr` for a statistical view, and `traceroute -T -p 443` to follow the port your application actually uses.
 
+**Interview question**
+
+*`traceroute` shows `* * *` from hop 6 onwards, yet the website loads. Is the network broken?*
+
+No. The probes are being ignored, not the traffic. Some device from hop 6 on discards the UDP packets traceroute sends by default, or does not send ICMP replies. The site works because your browser uses TCP 443, which is allowed. Repeat it with `traceroute -T -p 443`, which sends the kind of packet that the firewall must accept. Only when the *destination* stops answering on the port you actually need do you have evidence of a fault.
+
 <a id="27-routing"></a>
 
 ## 27. Routing Fundamentals
@@ -1584,26 +1898,26 @@ Routing is the process by which a packet crosses networks it has no relationship
 
 > **Interactive animation:** `routing` — rendered by the page script in the HTML version.
 
-<a id="13-1-the-forwarding-algorithm"></a>
+<a id="27-1-the-forwarding-algorithm"></a>
 
-### 13.1 The forwarding algorithm
+### 27.1 The forwarding algorithm
 
 1. Receive a frame; discard the link-layer header.
 2. Verify the IP header checksum; drop the packet if it fails.
 3. Decrement TTL. If it reaches zero, drop it and send ICMP time exceeded.
 4. Find the **longest matching prefix** for the destination in the forwarding table.
-5. If the next hop is on a directly connected network, resolve its MAC with ARP; otherwise use the next-hop router's MAC.
+5. If the destination is on a directly connected network, ARP for the destination itself; otherwise ARP for the next-hop router.
 6. Build a fresh link-layer frame and transmit. Forget everything.
 
 Step 4 is the interesting one. Prefixes are stored in a structure — historically a trie, today usually TCAM in hardware — that returns the most specific match in constant time, regardless of table size. Order in a configuration file is irrelevant; specificity decides.
 
 > **Key idea**
 >
-> **Longest prefix match** is why a default route and a specific override can coexist, why a `/32` host route always wins, and why announcing a more specific prefix than somebody else steals their traffic (section 15). It is the single rule that carries the most weight in the whole subject.
+> **Longest prefix match** is why a default route and a specific override can coexist, why a `/32` host route always wins, and why announcing a more specific prefix than somebody else steals their traffic ([§29](#29-bgp)). It is the single rule that carries the most weight in the whole subject.
 
-<a id="13-2-reading-a-routing-table"></a>
+<a id="27-2-reading-a-routing-table"></a>
 
-### 13.2 Reading a real routing table
+### 27.2 Reading a real routing table
 
 **The routing table, and how to interrogate it**
 
@@ -1653,13 +1967,47 @@ print(longest_prefix_match("93.184.9.1"))      # /16 wins over /0
 print(longest_prefix_match("8.8.8.8"))         # only the default matches
 ```
 
-<a id="13-3-static-versus-dynamic"></a>
+```javascript
+const toInt = (ip) => ip.split(".").reduce((a, o) => a * 256 + Number(o), 0);
 
-### 13.3 Static versus dynamic routing
+const table = [
+    ["0.0.0.0/0", "10.0.0.1"],            // deliberately first: order must not matter
+    ["93.184.0.0/16", "10.0.0.3"],
+    ["93.184.216.0/24", "10.0.0.2"],
+].map(([cidr, via]) => {
+    const [base, bits] = cidr.split("/");
+    return { cidr, via, bits: Number(bits), base: toInt(base) };
+});
+
+function lookup(ip) {
+    const address = toInt(ip);
+    return table
+        .filter((r) => Math.floor(address / 2 ** (32 - r.bits)) === Math.floor(r.base / 2 ** (32 - r.bits)))
+        .reduce((best, r) => (r.bits > best.bits ? r : best));
+}
+
+for (const ip of ["93.184.216.34", "93.184.9.1", "8.8.8.8"]) {
+    const { cidr, via } = lookup(ip);
+    console.log(ip, "->", via, `(${cidr})`);
+}
+// 93.184.216.34 -> 10.0.0.2 (93.184.216.0/24)
+// 93.184.9.1 -> 10.0.0.3 (93.184.0.0/16)
+// 8.8.8.8 -> 10.0.0.1 (0.0.0.0/0)
+```
+
+<a id="27-3-static-versus-dynamic"></a>
+
+### 27.3 Static versus dynamic routing
 
 Static routes are typed in by a human: predictable, auditable, and completely unable to react to a failure. Dynamic routing protocols exchange reachability information so that routers recompute paths automatically when a link dies. Almost every real network uses static routes at the edges and a dynamic protocol in the core.
 
 Dynamic protocols split into two families, and the distinction is worth holding onto: **distance vector** protocols tell their neighbours what they know ("I can reach X in 4 hops"), while **link state** protocols tell everyone what they see ("these are my links"), and each router computes the whole map itself.
+
+**Interview question**
+
+*Traffic to a server arrives, but the replies never come back. The server's logs look fine. What do you suspect?*
+
+**Asymmetric routing.** The request and the reply choose their paths independently, and the reply is following the server's own table, perhaps out of a second interface. If a stateful firewall sits on only one of the paths, it sees a reply to a connection it never saw begin, and drops it. Linux may do the same through reverse path filtering (`rp_filter`). Run `ip route get <client-ip>` *on the server* to see where replies really go, and capture on every interface at once with `tcpdump -ni any`.
 
 <a id="28-interior-routing"></a>
 
@@ -1667,17 +2015,17 @@ Dynamic protocols split into two families, and the distinction is worth holding 
 
 Inside one organisation — an **autonomous system** — the goal is simply to find good paths quickly. Nobody is negotiating money or policy, so the protocols optimise for convergence speed.
 
-<a id="14-1-rip"></a>
+<a id="28-1-rip"></a>
 
-### 14.1 RIP, and why simple is not enough
+### 28.1 RIP, and why simple is not enough
 
-**RIP** is distance vector: every 30 seconds each router broadcasts its table, neighbours add one to each metric and keep the best. It is trivially simple, and it fails in an instructive way.
+**RIP** is distance vector: every 30 seconds each router sends its whole table to its neighbours, neighbours add one to each metric and keep the best. It is trivially simple, and it fails in an instructive way.
 
 When a network disappears, the news travels slowly while stale information circulates — **count-to-infinity**. Router A hears from B that X is reachable in 2 hops, not realising B's route *goes through A*. The metric climbs one hop at a time until it reaches 16, which RIP defines as unreachable. That cap is also RIP's diameter limit: no network more than 15 hops across. Split horizon and poison reverse mitigate it; they do not cure it.
 
-<a id="14-2-ospf"></a>
+<a id="28-2-ospf"></a>
 
-### 14.2 OSPF
+### 28.2 OSPF
 
 **OSPF** takes the opposite approach. Each router floods a description of its own links to every other router, so all of them build an identical map of the topology — the link-state database. Each then runs **Dijkstra's shortest path algorithm** locally to compute its own tree.
 
@@ -1690,6 +2038,33 @@ When a network disappears, the news travels slowly while stale information circu
 >
 > If you know Dijkstra from an algorithms course, you already know the core of OSPF: nodes are routers, edges are links, weights are costs, and the output is a shortest-path tree rooted at yourself. The [DSA course](../dsa/dsa-course.html) has the algorithm animated; the only addition here is the flooding protocol that keeps every router's copy of the graph identical.
 
+**Interview question**
+
+*Demonstrate why RIP takes minutes to accept that a network has gone.*
+
+This is **count-to-infinity**. B loses its link to X, but A is still advertising "I can reach X in 2 hops", and B does not know that A's route runs through B itself. B adopts it at 3, A corrects itself to 4, and they climb in turn until 16, which RIP defines as unreachable. During that time packets bounce between them until their TTL runs out. OSPF cannot do this, because every router holds the map itself rather than a neighbour's opinion of it.
+
+**Counting to infinity**
+
+```javascript
+// B reached network X through a link that has just died. A still advertises its
+// own route to X - which goes through B. Nobody notices the circle.
+let a = 2, b = 1;                      // hops to X, as each router believes
+const INFINITY = 16;
+let rounds = 0;
+
+b = INFINITY;                          // the link B-X fails
+while (a < INFINITY || b < INFINITY) {
+    b = Math.min(INFINITY, a + 1);     // B: "A says it can reach X, so I go via A"
+    a = Math.min(INFINITY, b + 1);     // A: "B's cost went up, so mine does too"
+    rounds++;
+}
+console.log("exchanges before both give up:", rounds);
+console.log("at 30 s per update:", rounds * 30 / 60, "minutes of looping");
+// exchanges before both give up: 8
+// at 30 s per update: 4 minutes of looping
+```
+
 <a id="29-bgp"></a>
 
 ## 29. BGP and the Shape of the Internet
@@ -1698,9 +2073,9 @@ Between organisations everything changes. Roughly 75,000 autonomous systems must
 
 > **Interactive animation:** `bgp` — rendered by the page script in the HTML version.
 
-<a id="15-1-how-a-route-is-chosen"></a>
+<a id="29-1-how-a-route-is-chosen"></a>
 
-### 15.1 How a route is chosen
+### 29.1 How a route is chosen
 
 An announcement carries the prefix plus the list of autonomous systems it has traversed. Each AS prepends itself before passing it on, which prevents loops (an AS seeing its own number discards the route) and gives a crude length metric. Selection then runs down a fixed list:
 
@@ -1712,13 +2087,32 @@ An announcement carries the prefix plus the list of autonomous systems it has tr
 >
 > **BGP optimises for money and policy, not speed.** This is why a packet from London to Paris can travel via New York, and why "the internet routes around damage" is only true on a scale of minutes. Convergence after a withdrawal is measured in tens of seconds — during which packets are dropped or loop.
 
-<a id="15-2-hijacks-and-leaks"></a>
+<a id="29-2-hijacks-and-leaks"></a>
 
-### 15.2 Hijacks and route leaks
+### 29.2 Hijacks and route leaks
 
 BGP was designed among people who knew each other, and it shows: an announcement is believed because it was made. Two failure classes follow. A **hijack** announces someone else's prefix — usually a more specific one, which wins by longest prefix match and silently attracts their traffic. A **route leak** re-advertises routes learned from one provider to another, turning a small network into an accidental transit for traffic it cannot carry.
 
-Both have taken large services offline. The mitigations — RPKI origin validation, IRR filtering, maximum prefix limits — are deployed unevenly, so the honest summary is that **the global routing system still rests substantially on trust**.
+Both have taken large services offline. The mitigations — RPKI origin validation, IRR filtering, maximum prefix limits — are deployed unevenly (more than half of all prefixes now have a signed origin, but not every network checks it), so the honest summary is that **the global routing system still rests substantially on trust**.
+
+<a id="29-3-who-pays-whom-transit-peering-and-exchanges"></a>
+
+### 29.3 Who pays whom: transit, peering and exchanges
+
+The path your packets take follows money more closely than geography.
+
+1. **Transit** — you pay a bigger network to carry your traffic to *everywhere*.
+2. **Peering** — two networks exchange traffic for *their own customers only*, usually for free, because both save on transit.
+3. **Internet exchange (IXP)** — a building with a very large switch, where hundreds of networks connect once and peer with many others.
+4. **The rule that follows** — a network passes on its customers' routes to everybody, but its peers' and providers' routes only to its customers. Breaking that rule is exactly what a *route leak* is.
+
+This is why a CDN places servers inside ISPs, and why two users in the same city can see very different latency to the same site: their providers may only meet in another country.
+
+**Interview question**
+
+*A provider you have never heard of announces `203.0.113.0/25`, and half of your traffic disappears. You announce `203.0.113.0/24`. What happened, and what can you do in the next ten minutes?*
+
+A hijack, or an accident with the same effect. The /25 is more specific, so longest prefix match sends the lower half of your addresses to them, however good your own route is. The IPv4 internet generally ignores anything longer than a /24, so normally a /25 would not spread, and you cannot win by announcing /26s. Call your transit providers to have it filtered, and contact the network concerned. The lasting protection is a signed **ROA** in RPKI with the maximum length set to /24, so that networks that validate reject the bogus route automatically.
 
 <a id="30-nat"></a>
 
@@ -1737,9 +2131,9 @@ What is almost always meant by "NAT" is **NAPT** — network address *and port* 
 | Full NAT / 1:1 | maps one private address to one public | elastic IPs on cloud instances |
 | Carrier-grade NAT | ISP NATs many customers together | mobile networks; `100.64.0.0/10` addresses |
 
-<a id="16-1-what-nat-breaks"></a>
+<a id="30-1-what-nat-breaks"></a>
 
-### 16.1 What NAT breaks
+### 30.1 What NAT breaks
 
 - **Inbound connections** — No table entry means the packet is dropped. Servers behind NAT need explicit port forwarding; peer-to-peer needs STUN to learn its public mapping, hole punching to create one, and TURN to relay when that fails.
 - **Long-idle connections** — Mappings are soft state with idle timeouts — often 350 s on cloud NAT gateways. Neither endpoint is told, so the connection simply stops working.
@@ -1749,6 +2143,28 @@ What is almost always meant by "NAT" is **NAPT** — network address *and port* 
 > **Warning**
 >
 > **The port exhaustion trap.** A NAT gateway allocates ports per *destination* tuple. Thousands of instances all connecting to one popular destination — an S3 endpoint, an external API — share a single public address and can exhaust its ~64k ports. The symptom is intermittent connection failures under load that no single instance can reproduce. Fixes: more NAT addresses, a VPC endpoint that bypasses NAT entirely, or connection reuse so fewer ports are needed.
+
+**Interview question**
+
+*500 instances behind one NAT gateway call the same external API. Failures begin at about 55,000 simultaneous connections. Explain, and give three fixes.*
+
+The gateway tells flows apart by its own source port, and for a *single* destination address and port it has about 55,000 to offer per public IP. Every instance shares them, so each has an average of only 110. The API is healthy and so are the instances, which is what makes this hard to find. **Reuse connections** so that far fewer are open. **Add public IPs** to the gateway, each bringing another 55,000. Or **avoid NAT** with a private endpoint. Watch the gateway's `ErrorPortAllocation` metric.
+
+**The arithmetic of running out**
+
+```javascript
+const ports = 60999 - 32768 + 1;                 // Linux ephemeral range
+const timeWait = 60;                             // seconds each closed tuple is held
+
+console.log("ephemeral ports:", ports);
+console.log("max new connections/s to ONE destination:", Math.floor(ports / timeWait));
+
+// NAT gateway: ~55,000 ports per (destination, public IP), shared by everyone.
+console.log("per instance, 500 instances:", 55_000 / 500, "connections each");
+// ephemeral ports: 28232
+// max new connections/s to ONE destination: 470
+// per instance, 500 instances: 110 connections each
+```
 
 <a id="31-dhcp"></a>
 
@@ -1772,6 +2188,12 @@ Because DHCP is broadcast-based, it does not cross routers. Networks that centra
 >
 > DHCP is unauthenticated, so a **rogue DHCP server** — a misconfigured home router plugged into an office port is the classic case — can hand out its own address as the gateway and intercept everything. The switch feature that prevents it is DHCP snooping, which only accepts offers from designated ports.
 
+**Interview question**
+
+*New laptops in one office get `169.254` addresses, while existing ones work. What is your first guess?*
+
+The address pool is **exhausted**. Existing machines renew addresses they already hold; new ones find nothing left. A pool of 200 with a lease of eight days fills up quickly when visitors and phones each take one for an hour and keep it for a week. Check the server's lease table, then shorten the lease or enlarge the pool. If the pool has room, capture the traffic: a DISCOVER with no OFFER points to the relay or the VLAN, and an OFFER from an unknown server points to a rogue one.
+
 <a id="unit-8"></a>
 
 ## Unit 8 — The Transport Layer Internals
@@ -1786,9 +2208,9 @@ IP delivers to a machine; the transport layer delivers to a *program*. The mecha
 
 > **Interactive animation:** `sockets` — rendered by the page script in the HTML version.
 
-<a id="18-1-the-four-tuple"></a>
+<a id="32-1-the-four-tuple"></a>
 
-### 18.1 The four-tuple
+### 32.1 The four-tuple
 
 The kernel demultiplexes arriving segments using `(source IP, source port, destination IP, destination port)`. Only one field must differ for two connections to be distinct, which leads to a result that surprises people: **a server is not limited to 65,535 connections on port 443**. Its limit is memory and file descriptors. The *client* is the constrained side, because for a fixed destination its only free field is the ephemeral source port — roughly 28,000 of them by default on Linux.
 
@@ -1798,9 +2220,9 @@ The kernel demultiplexes arriving segments using `(source IP, source port, desti
 | 1024–49151 | registered | 3306 MySQL, 5432 Postgres, 6379 Redis, 8080 HTTP alt |
 | 32768–60999 | ephemeral (Linux default) | Chosen automatically for outbound connections |
 
-<a id="18-2-the-two-queues"></a>
+<a id="32-2-the-two-queues"></a>
 
-### 18.2 The two queues behind `listen()`
+### 32.2 The two queues behind `listen()`
 
 A listening socket has two kernel queues, and knowing the difference explains a whole family of production incidents. The **SYN queue** holds half-open connections whose handshake is incomplete. The **accept queue** holds fully established connections waiting for your application to call `accept()`.
 
@@ -1830,6 +2252,20 @@ while True:
         conn.sendall(b"hello\n")
 ```
 
+```javascript
+const net = require("node:net");
+
+const server = net.createServer((conn) => {      // a NEW socket per connection
+    console.log("connection from", conn.remoteAddress, conn.remotePort);
+    conn.on("error", () => {});                  // a reset peer must not crash us
+    conn.end("hello\n");
+});
+
+// "0.0.0.0" = every interface; "127.0.0.1" would hide it from other hosts.
+// backlog is the ACCEPT queue depth, not a connection limit.
+server.listen({ port: 9000, host: "0.0.0.0", backlog: 512 });
+```
+
 ```bash
 # Recv-Q on a LISTEN socket = connections waiting to be accepted
 # Send-Q on a LISTEN socket = the configured backlog
@@ -1844,6 +2280,14 @@ nstat -az | grep -E 'ListenOverflows|ListenDrops'
 # the kernel ceiling that silently truncates your listen() backlog
 sysctl net.core.somaxconn
 ```
+
+**Interview question**
+
+*Clients report random connection timeouts. The server shows 5% CPU and no errors in its log. What do you check?*
+
+The accept queue. The kernel completes handshakes on its own and parks the finished connections until your program calls `accept()`. If the program is blocked, or its event loop is busy, the queue fills and new connections are dropped *before your code ever sees them*, so nothing can be logged. `ss -lnt` shows `Recv-Q` equal to `Send-Q`, and `ListenOverflows` rises. Fix whatever is blocking the loop first. A larger backlog only buys time, and it is capped by `net.core.somaxconn`.
+
+> **Interactive animation:** `accept-queue` — rendered by the page script in the HTML version.
 
 <a id="33-udp"></a>
 
@@ -1862,7 +2306,7 @@ The right question is never "UDP or TCP?" but **"is late data still valuable?"**
 
 > **Tip**
 >
-> Keep UDP payloads under about **1200 bytes**. Larger datagrams get fragmented at the IP layer, and a single lost fragment destroys the whole message. This is exactly why DNS responses above 512 bytes historically fell back to TCP, and why EDNS0 negotiates a larger size explicitly rather than assuming one. QUIC follows the same rule.
+> Keep UDP payloads under about **1200 bytes**. Larger datagrams get fragmented at the IP layer, and a single lost fragment destroys the whole message. This is exactly why DNS responses above 512 bytes historically fell back to TCP, and why EDNS0 negotiates a larger size explicitly rather than assuming one — in practice 1,232 bytes, chosen to fit any IPv6 path. QUIC follows the same rule.
 
 **UDP: the whole API, and the reliability you must add**
 
@@ -1881,7 +2325,7 @@ def request(payload: bytes, addr, attempts: int = 3) -> bytes | None:
             data, _ = sock.recvfrom(1200)   # keep under the fragmentation threshold
             if struct.unpack("!H", data[:2])[0] == seq:
                 return data[2:]             # matching sequence - a genuine reply
-            # otherwise it is a late reply to an earlier attempt: ignore and keep waiting
+            # otherwise it is a late reply to an earlier attempt: ignore it and resend
         except socket.timeout:
             time.sleep(0.1 * 2 ** attempt)  # exponential backoff, as TCP would do
     return None
@@ -1898,21 +2342,51 @@ function request(payload, port, host, { attempts = 3, timeout = 500 } = {}) {
         const seq = Math.floor(Math.random() * 65536);
         const packet = Buffer.concat([Buffer.from([seq >> 8, seq & 255]), payload]);
 
+        let timer;
+
+        const finish = (settle, value) => {
+            clearTimeout(timer);
+            socket.off("message", onMessage);          // or every call leaks a listener
+            settle(value);
+        };
+        const onMessage = (msg) => {
+            if (msg.length < 2 || msg.readUInt16BE(0) !== seq) return;   // not our reply
+            finish(resolve, msg.subarray(2));
+        };
         const send = () => {
-            if (tries++ >= attempts) return reject(new Error("no reply after retries"));
+            if (tries++ >= attempts) return finish(reject, new Error("no reply after retries"));
             socket.send(packet, port, host);
             timer = setTimeout(send, timeout * 2 ** (tries - 1));   // backoff
         };
 
-        let timer;
-        socket.on("message", (msg) => {
-            if (msg.readUInt16BE(0) !== seq) return;   // stale reply from an old attempt
-            clearTimeout(timer);
-            resolve(msg.subarray(2));
-        });
+        socket.on("message", onMessage);
         send();
     });
 }
+```
+
+**Interview question**
+
+*A game sends the player's position 30 times a second. Why not TCP? And what must you build yourself on UDP?*
+
+If one position is lost, the next one, 33 ms later, replaces it. TCP would hold back every newer position until the old one had been resent, so a single loss becomes a visible freeze. On UDP you add only what the game needs: a **sequence number**, so that late packets can be ignored, and a **send rate** that drops when loss rises. For the few events that must arrive, such as a purchase or a goal, add acknowledgements or use a separate TCP connection.
+
+**Message boundaries survive**
+
+```javascript
+const dgram = require("node:dgram");
+
+const receiver = dgram.createSocket("udp4");
+receiver.on("message", (m) => console.log("datagram:", m.toString()));
+receiver.bind(0, "127.0.0.1", () => {
+    const sender = dgram.createSocket("udp4");
+    const { port } = receiver.address();
+    sender.send("one", port); sender.send("two", port);
+    sender.send("three", port, () => setTimeout(() => { sender.close(); receiver.close(); }, 50));
+});
+// datagram: one
+// datagram: two
+// datagram: three
 ```
 
 <a id="34-tcp-connections"></a>
@@ -1923,17 +2397,17 @@ TCP turns an unreliable packet service into a reliable, ordered, full-duplex byt
 
 > **Interactive animation:** `tcp-handshake` — rendered by the page script in the HTML version.
 
-<a id="20-1-the-handshake"></a>
+<a id="34-1-the-handshake"></a>
 
-### 20.1 Why three messages, not two
+### 34.1 Why three messages, not two
 
 Each direction is an independent byte stream, and each needs its initial sequence number acknowledged. That is four messages in principle, but the server's ACK and its own SYN travel together, giving three.
 
 The initial sequence number is **random**, not zero, and this is a security property rather than an aesthetic one: predictable sequence numbers let an off-path attacker inject data into a connection they cannot see. Randomising them makes blind injection impractical.
 
-<a id="20-2-the-state-machine"></a>
+<a id="34-2-the-state-machine"></a>
 
-### 20.2 The states you will actually see
+### 34.2 The states you will actually see
 
 | State | Meaning | Accumulating means |
 | --- | --- | --- |
@@ -1945,21 +2419,27 @@ The initial sequence number is **random**, not zero, and this is a security prop
 | `FIN_WAIT_2` | we closed, peer has not | the bug is on the other side |
 | `TIME_WAIT` | waiting out stray duplicates | churning connections — pool them instead |
 
-<a id="20-3-time-wait"></a>
+<a id="34-3-time-wait"></a>
 
-### 20.3 TIME_WAIT, defended
+### 34.3 TIME_WAIT, defended
 
 The side that closes first waits roughly 60 seconds (2 × maximum segment lifetime) before releasing the four-tuple. Two reasons, both real. A delayed duplicate from the old connection could otherwise arrive inside a new connection reusing the same ports and corrupt its stream. And if the final ACK is lost, the peer will retransmit its FIN — someone must still be there to answer.
 
 > **Warning**
 >
-> The tempting "fixes" are traps. `tcp_tw_recycle` was removed from Linux because it broke NATed clients outright. `tcp_tw_reuse` is safe only for outbound connections with timestamps enabled. **The real fix is to stop creating so many connections** — keep- alive and connection pooling remove the problem instead of hiding it. And if a server is accumulating TIME_WAIT, ask why the *server* is closing first; usually a missing keep-alive or an aggressively low `Connection: close` policy.
+> The tempting "fixes" are traps. `tcp_tw_recycle` was removed from Linux because it broke NATed clients outright. `tcp_tw_reuse` is safe only for outbound connections with timestamps enabled. **The real fix is to stop creating so many connections** — keep-alive and connection pooling remove the problem instead of hiding it. And if a server is accumulating TIME_WAIT, ask why the *server* is closing first; usually a very short keep-alive timeout, or a `Connection: close` header sent on every response.
 
-<a id="20-4-reset"></a>
+<a id="34-4-reset"></a>
 
-### 20.4 RST — the abrupt close
+### 34.4 RST — the abrupt close
 
 A **RST** tears a connection down immediately with no four-way exchange. You get one when connecting to a port with nothing listening (that is "connection refused"), when sending on a connection the peer has already forgotten, or when a firewall rejects rather than drops. In application code it surfaces as `ECONNRESET` — "connection reset by peer" — which almost always means the other side crashed, timed out, or closed while data was still in flight.
+
+**Interview question**
+
+*Thousands of sockets on your service are in `CLOSE_WAIT`. Will a kernel setting fix it?*
+
+No. `CLOSE_WAIT` has no timeout, because the kernel is waiting for *you*. The other side has finished and sent its FIN; your program has not called `close()`. The usual causes are an HTTP response whose body is never read or closed, an exception that skips the cleanup, or a pool that never checks its idle connections. Each one keeps a file descriptor until the process fails with "too many open files". Find the owner with `ss -tnp state close-wait`, then look at the code path that talks to that address.
 
 <a id="35-tcp-reliability"></a>
 
@@ -1969,43 +2449,82 @@ Reliability is built from three ideas: number every byte, acknowledge cumulative
 
 > **Interactive animation:** `tcp-retransmission` (option=fast) — rendered by the page script in the HTML version.
 
-<a id="21-1-sequence-numbers"></a>
+<a id="35-1-sequence-numbers"></a>
 
-### 21.1 Sequence numbers count bytes
+### 35.1 Sequence numbers count bytes
 
 A segment's sequence number is the position of its first byte in the stream, and an ACK number is the next byte expected. Counting bytes rather than packets is what allows a retransmission to be re-segmented differently from the original — the receiver reassembles by position, not by packet identity.
 
-<a id="21-2-two-detection-mechanisms"></a>
+<a id="35-2-two-detection-mechanisms"></a>
 
-### 21.2 Fast retransmit versus timeout
+### 35.2 Fast retransmit versus timeout
 
 **Duplicate ACKs** are the fast path. When a segment is missing but later ones arrive, the receiver keeps repeating the same ACK number. Three duplicates are treated as evidence of loss — one or two are more likely to be reordering — and the sender retransmits immediately, costing about one round trip.
 
 The **retransmission timeout** is the slow path, used when nothing else is in flight to generate duplicate ACKs. It is derived from measurement, not a constant:
 
 ```text
- SRTT = (1 - a) * SRTT + a * sample a = 1/8
-                RTTVAR = (1 - b) * RTTVAR + b * |SRTT - sample| b = 1/4
-                RTO = SRTT + 4 * RTTVAR (Linux floor: 200 ms)
+SRTT   = (1 - a) * SRTT   + a * sample            a = 1/8
+RTTVAR = (1 - b) * RTTVAR + b * |SRTT - sample|   b = 1/4
+RTO    = SRTT + 4 * RTTVAR                        (Linux: at least SRTT + 200 ms)
 
-                a stable path -> small RTTVAR -> tight RTO, fast recovery
-                a jittery path -> large RTTVAR -> patient RTO, avoids spurious resends
-
+a stable path   -> small RTTVAR -> tight RTO, fast recovery
+a jittery path  -> large RTTVAR -> patient RTO, avoids spurious resends
 ```
 
 When the timer fires the reaction is severe: retransmit, collapse the congestion window to one segment, and **double the timer** for the next attempt. Exponential backoff protects a network in trouble, but it is why a two-second glitch can leave a connection frozen for far longer.
 
 > **Key idea**
 >
-> A p50 of 5 ms with a p99 of almost exactly **200 ms, 1 s or 3 s** is not slow code — it is the retransmission timer and its backoff. Confirm with `ss -ti` (per-connection `retrans` counters) or `nstat -az TcpRetransSegs`. On a wired path anything above roughly **0.5% retransmissions** means the network is dropping and no application change will help.
+> A p50 of 5 ms with a p99 of almost exactly **200 ms, 1 s or 3 s** is not slow code — it is a timer. About 200 ms is a lost segment; 1 s and then 3 s are a lost SYN, because a new connection has no measured round trip and starts from a fixed one second. Confirm with `ss -ti` (per-connection `retrans` counters) or `nstat -az TcpRetransSegs`. On a wired path anything above roughly **0.5% retransmissions** means the network is dropping and no application change will help.
 
-<a id="21-3-sack"></a>
+<a id="35-3-sack"></a>
 
-### 21.3 SACK and delayed ACKs
+### 35.3 SACK and delayed ACKs
 
 A cumulative ACK cannot express "I have 5 and 7 but not 6". **Selective acknowledgement** adds a TCP option listing the blocks actually received, so only the true gap is resent instead of everything after it. It is enabled by default everywhere and matters enormously on high-BDP paths.
 
 **Delayed ACK** waits up to 40 ms before acknowledging, hoping to piggyback the ACK on outgoing data. Combined with **Nagle's algorithm** — which withholds a small segment until the previous one is acknowledged — it produces a notorious 40 ms stall in request/response protocols that write a header and a body separately. The fix is `TCP_NODELAY`, or simply writing the whole message in one call.
+
+<a id="35-4-what-modern-linux-really-does-rack-and-tail-loss-probes"></a>
+
+### 35.4 What modern Linux really does: RACK and tail loss probes
+
+Counting three duplicate ACKs is the textbook rule, and it has two weak spots: packets that arrive out of order look like loss, and a lost *last* packet produces no duplicates at all. Current stacks fix both with time instead of counting.
+
+1. **RACK** — if a packet sent *later* has been acknowledged, and an earlier one is still missing after a short extra wait, the earlier one is lost. It adapts to reordering by itself.
+2. **Tail loss probe** — if the end of a message gets no reply within about two round trips, resend the last segment. The ACK it provokes reveals the gap, and fast recovery takes over instead of a full timeout.
+
+Together they turn many 200 ms stalls into one or two round trips. A timeout on a modern kernel therefore tells you more than it used to: nearly everything in flight was lost, or the path is gone.
+
+**Interview question**
+
+*Compute the retransmission timeout for a steady 100 ms path, and for one that jumps between 50 and 250 ms.*
+
+The timer is the smoothed round trip plus a safety margin of four times the variation. On the steady path the variation falls to nothing, so the margin would vanish. Linux therefore never lets it drop below 200 ms, which gives 300 ms. On the jumpy path the margin dominates, and the timer grows to more than half a second. This is why *jitter* hurts as much as delay: the less predictable the path, the longer TCP must wait before it dares to call a packet lost.
+
+**The estimator in ten lines**
+
+```javascript
+// RFC 6298: how the retransmission timer follows the measured round trip.
+function makeTimer() {
+    let srtt = null, rttvar = 0;
+    return (sample) => {
+        if (srtt === null) { srtt = sample; rttvar = sample / 2; }
+        else {
+            rttvar = 0.75 * rttvar + 0.25 * Math.abs(srtt - sample);
+            srtt = 0.875 * srtt + 0.125 * sample;
+        }
+        return srtt + Math.max(200, 4 * rttvar);       // Linux floors the margin at 200 ms
+    };
+}
+
+const last = (samples) => { const t = makeTimer(); return samples.map(t).at(-1); };
+console.log("steady 100 ms path :", Math.round(last(Array(30).fill(100))), "ms");
+console.log("jumping 50-250 ms  :", Math.round(last(Array.from({ length: 30 }, (_, i) => (i % 2 ? 250 : 50)))), "ms");
+// steady 100 ms path : 300 ms
+// jumping 50-250 ms  : 583 ms
+```
 
 <a id="36-tcp-flow-control"></a>
 
@@ -2027,6 +2546,12 @@ The window field is only 16 bits, capping it at 65,535 bytes — hopeless on mod
 >
 > Reading `ss -tim`: a large `Send-Q` with a small `cwnd` means the *network* is the limit; a large `Send-Q` with a small advertised window means the *receiver* is the limit; a large `Recv-Q` on the receiving side means *your application* is too slow to read. Three different bugs, three different fixes, distinguished in one command.
 
+**Interview question**
+
+*Your producer calls `send()`, and it suddenly blocks for seconds. The network is idle. Why?*
+
+The consumer has stopped reading. Its receive buffer filled up, it advertised a window of zero, your own send buffer then filled up behind it, and the kernel made `send()` wait. This is backpressure doing its job, and it protects both machines' memory. In Node the same signal is `write()` returning `false`: if you ignore it and keep writing, the data piles up in your own process instead, until it is killed. Stop, wait for `drain`, or let `stream.pipeline()` do it for you.
+
 <a id="37-tcp-congestion-control"></a>
 
 ## 37. TCP Congestion Control
@@ -2035,13 +2560,13 @@ Nothing tells a sender how fast the network can go. It must discover the limit b
 
 > **Interactive animation:** `congestion-control` (option=reno) — rendered by the page script in the HTML version.
 
-<a id="23-1-the-classic-algorithm"></a>
+<a id="37-1-the-classic-algorithm"></a>
 
-### 23.1 Slow start and congestion avoidance
+### 37.1 Slow start and congestion avoidance
 
 **Slow start** is exponential despite the name: the congestion window doubles every round trip until loss occurs or a threshold is reached. It is how a new connection reaches full speed in a handful of round trips rather than hundreds.
 
-After that, **congestion avoidance** adds roughly one segment per round trip and halves the window on loss — **additive increase, multiplicative decrease**. AIMD is the reason independent TCP flows converge on a fair share of a bottleneck without any coordination, and the reason a cwnd graph is a sawtooth.
+After that, **congestion avoidance** adds roughly one segment per round trip and halves the window on loss (CUBIC cuts it by 30%) — **additive increase, multiplicative decrease**. AIMD is the reason independent TCP flows converge on a fair share of a bottleneck without any coordination, and the reason a cwnd graph is a sawtooth.
 
 | Algorithm | Signal | Best for | Weakness |
 | --- | --- | --- | --- |
@@ -2050,9 +2575,9 @@ After that, **congestion avoidance** adds roughly one segment per round trip and
 | BBR | bandwidth + RTT model | lossy or bufferbloated paths, CDNs | can be unfair to loss-based flows sharing a link |
 | DCTCP | ECN marks | data centres with ECN-capable switches | requires switch support end to end |
 
-<a id="23-2-bbr-and-bufferbloat"></a>
+<a id="37-2-bbr-and-bufferbloat"></a>
 
-### 23.2 Why BBR exists
+### 37.2 Why BBR exists
 
 Loss-based control rests on an assumption that is no longer safe: *loss means congestion*. On wireless links, loss is often interference — backing off makes things worse for no reason. And on links with oversized buffers, congestion arrives with *no loss at all*: the sender keeps filling the buffer, adding hundreds of milliseconds of queueing delay to every flow sharing the link. That is **bufferbloat**, and the classic symptom is a large download destroying video-call quality while packet loss stays at zero.
 
@@ -2089,8 +2614,45 @@ except OSError:
 # TCP_INFO exposes cwnd, rtt, retransmissions - the same data ss prints
 import struct
 info = s.getsockopt(socket.IPPROTO_TCP, socket.TCP_INFO, 224)
-fields = struct.unpack("BBBBBBBBIIIIIIIIIIIIIIIIIIIIIIII", info[:112])
-print("rtt(us):", fields[23], "cwnd:", fields[26])
+fields = struct.unpack("8B24I", info[:104])      # 8 one-byte + 24 four-byte fields
+print("rtt(us):", fields[23], "cwnd:", fields[26])   # e.g. rtt(us): 84210 cwnd: 10
+```
+
+<a id="37-3-signalling-without-dropping-ecn-and-pacing"></a>
+
+### 37.3 Signalling without dropping: ECN and pacing
+
+Dropping a packet to say "slow down" is crude: the message costs a retransmission. Two quieter tools are now common.
+
+1. **ECN** — a router about to overflow *marks* packets instead of dropping them, and the receiver reports the marks back. The sender slows down and nothing is lost.
+2. **Pacing** — instead of sending a whole window in one burst, the sender spreads it over the round trip. Bursts are what overflow small buffers.
+3. **Fair queueing (`fq_codel`, `cake`)** — the router gives each flow its own queue and drops from the one that is building a delay. This is the real cure for bufferbloat, and home routers increasingly ship with it.
+4. **L4S** — a newer scheme that marks early and often, so senders can hold queues at about a millisecond. It is being rolled out by cable operators and mobile platforms.
+
+**Interview question**
+
+*Two flows share a link, one using 80% and the other 10%. Nobody coordinates them. How do they end up equal?*
+
+Through **additive increase, multiplicative decrease**. When there is room, both grow by the same *amount*, so the gap between them stays the same. When the link overflows, both are cut by the same *proportion*, so the larger one loses more. Every cycle therefore shrinks the difference. It is one of the most elegant results in networking: fairness without a referee. It also shows how to cheat, by opening ten connections, and why flows with a short round trip, which complete more cycles, still win.
+
+**Watching two flows converge**
+
+```javascript
+// Two flows share a link of 100 units. Both add 1 per round trip; when the link
+// overflows, both halve. They start wildly unequal.
+let a = 80, b = 10;
+const show = (rtt) => console.log(`rtt ${rtt}:`, a.toFixed(0), b.toFixed(0));
+
+show(0);
+for (let rtt = 1; rtt <= 200; rtt++) {
+    if (a + b >= 100) { a /= 2; b /= 2; } else { a += 1; b += 1; }
+    if ([25, 50, 100, 200].includes(rtt)) show(rtt);
+}
+// rtt 0: 80 10
+// rtt 25: 62 27
+// rtt 50: 52 34
+// rtt 100: 43 39
+// rtt 200: 37 37        <- equal, and nobody told either flow about the other
 ```
 
 <a id="38-tcp-tuning"></a>
@@ -2111,6 +2673,12 @@ Tuning follows one rule: **identify the binding constraint first**. Almost every
 >
 > **Do not copy sysctl blogs.** Every one of these settings is a trade — bigger buffers cost memory per connection and can worsen bufferbloat; a wider ephemeral range delays rather than prevents exhaustion; disabling Nagle increases packet count. Measure the actual constraint, change one thing, measure again. The most valuable optimisation in this whole section is not a sysctl at all: it is **reusing connections**.
 
+**Interview question**
+
+*A request over a fresh connection takes 5 round trips to deliver 100 KB, but only 1 over an old one. Why?*
+
+Slow start. A new connection may send 10 segments (about 14 KB) in its first round trip, then 28 KB, then 56 KB, so 100 KB needs four trips after the handshake. An established connection already has a large window and sends everything at once. That is why connection reuse beats most kernel tuning. One catch: Linux shrinks the window again after a period of silence. If your traffic arrives in bursts over long-lived connections, `net.ipv4.tcp_slow_start_after_idle=0` is one of the few settings worth changing.
+
 <a id="unit-9"></a>
 
 ## Unit 9 — Application Protocols & Network Code
@@ -2125,18 +2693,18 @@ DNS is a distributed database with delegated authority and aggressive caching. E
 
 > **Interactive animation:** `dns-resolution` — rendered by the page script in the HTML version.
 
-<a id="25-1-the-players"></a>
+<a id="39-1-the-players"></a>
 
-### 25.1 The four participants
+### 39.1 The four participants
 
 - **Stub resolver** — In your OS or library. Asks one question of one server and expects a full answer. This is what `getaddrinfo()` uses — and it has its own cache you cannot see.
 - **Recursive resolver** — Does the actual work: walks the delegation chain, caches everything, serves thousands of clients. Your ISP's, or 8.8.8.8, or 1.1.1.1.
-- **Root and TLD servers** — Hold no answers, only referrals. Thirteen root *identities*, served by hundreds of anycast instances worldwide.
+- **Root and TLD servers** — Hold no answers, only referrals. Thirteen root *identities*, served by well over a thousand anycast instances worldwide.
 - **Authoritative server** — Actually holds the zone. Whoever controls it controls the name — which is why registrar and DNS account security is a top-tier concern.
 
-<a id="25-2-record-types"></a>
+<a id="39-2-record-types"></a>
 
-### 25.2 Record types that matter
+### 39.2 Record types that matter
 
 | Type | Maps to | Gotcha |
 | --- | --- | --- |
@@ -2149,9 +2717,9 @@ DNS is a distributed database with delegated authority and aggressive caching. E
 | SRV | service + port | Used by service discovery, SIP, Kubernetes headless services |
 | PTR | reverse lookup | Lives in `in-addr.arpa`; controlled by whoever owns the address block |
 
-<a id="25-3-caching-and-ttl"></a>
+<a id="39-3-caching-and-ttl"></a>
 
-### 25.3 Caching, TTLs and the migration procedure
+### 39.3 Caching, TTLs and the migration procedure
 
 Caching happens at every level — authoritative TTL, recursive resolver, OS, library, browser, and application runtime. The consequence is absolute: **a record you have already served cannot be recalled**. "DNS propagation" is a misleading phrase; nothing propagates, entries simply expire at different times because each cache started its countdown at a different moment.
 
@@ -2161,13 +2729,54 @@ Caching happens at every level — authoritative TTL, recursive resolver, OS, li
 
 > **Warning**
 >
-> Two client-side traps. Older JVMs cached successful lookups *forever* by default (`networkaddress.cache.ttl`) — always set it explicitly in long-lived services. And connection pools resolve once at creation: a pool holding connections to a decommissioned IP will keep using it long after DNS has changed, so pools need max-lifetime settings too.
+> Two client-side traps. Older JVMs with a security manager cached successful lookups *forever* (`networkaddress.cache.ttl`; the usual default is 30 s) — set it explicitly in long-lived services. And connection pools resolve once at creation: a pool holding connections to a decommissioned IP will keep using it long after DNS has changed, so pools need max-lifetime settings too.
 
-<a id="25-4-modern-dns"></a>
+<a id="39-4-modern-dns"></a>
 
-### 25.4 DNSSEC, DoT and DoH
+### 39.4 DNSSEC, DoT and DoH
 
 Plain DNS is unauthenticated and unencrypted — trivially observable and spoofable. **DNSSEC** signs records so a resolver can verify authenticity (but not privacy). **DoT** (DNS over TLS, port 853) and **DoH** (DNS over HTTPS, port 443) encrypt the query between stub and resolver. DoH is contentious precisely because it hides DNS inside normal web traffic — excellent for privacy, awkward for enterprises that relied on DNS visibility for filtering and monitoring.
+
+<a id="39-5-the-https-record-more-than-an-address"></a>
+
+### 39.5 The HTTPS record: more than an address
+
+A client that knows only an IP address has to guess the rest and be corrected: try HTTP, get redirected to HTTPS, connect with HTTP/2, then learn that HTTP/3 exists. The **HTTPS record** (type 65) answers all of that in the DNS reply.
+
+1. **It lists the protocols** — `alpn="h3,h2"` lets the very first connection use HTTP/3.
+2. **It implies HTTPS** — a browser that sees the record skips the insecure first request.
+3. **It works at the apex** — it can point the bare domain at another name, which `CNAME` cannot.
+4. **It carries encryption keys** — the ones needed to hide the site name inside the TLS handshake ([§43](#43-tls)).
+
+**Asking for it, and building a query by hand**
+
+```bash
+dig +short HTTPS cloudflare.com
+# 1 . alpn="h3,h2" ipv4hint=104.16.132.229,... ipv6hint=2606:4700::6810:84e5,...
+```
+
+```javascript
+// Build a DNS question by hand: 12-byte header, then the name as
+// length-prefixed labels, then the type (1 = A) and class (1 = internet).
+function question(name, id = 0x1234) {
+    const header = Buffer.from([id >> 8, id & 255, 0x01, 0x00, 0, 1, 0, 0, 0, 0, 0, 0]);
+    const labels = name.split(".").flatMap((l) => [l.length, ...Buffer.from(l)]);
+    return Buffer.concat([header, Buffer.from([...labels, 0, 0, 1, 0, 1])]);
+}
+
+const packet = question("www.example.com");
+console.log(packet.length, "bytes");
+console.log(packet.subarray(12).toString("hex"));
+// To send it:  dgram.createSocket("udp4").send(packet, 53, "1.1.1.1")
+// 33 bytes
+// 03777777076578616d706c6503636f6d0000010001
+```
+
+**Interview question**
+
+*Resolving a name inside your cluster takes exactly 5 seconds, occasionally. What does that number tell you?*
+
+It is a **timeout**, not slowness. The stub resolver sends a UDP question, waits five seconds by default, and asks again. So one packet is being lost. In Kubernetes the classic cause is a race when the A and AAAA questions leave from the same source port at the same moment and connection tracking drops one. Run a DNS cache on each node (NodeLocal DNSCache), or add `single-request-reopen` to the resolver options. The general lesson: *a suspiciously round latency is always a timer.*
 
 <a id="40-http11"></a>
 
@@ -2178,34 +2787,33 @@ HTTP is a request/response protocol in plain text: a request line, headers, a bl
 > **Interactive animation:** `http-versions` (option=h1) — rendered by the page script in the HTML version.
 
 ```text
-GET /index.html HTTP/1.1 HTTP/1.1 200 OK
-                Host: example.com Content-Type: text/html
-                User-Agent: curl/8.4.0 Content-Length: 1256
-                Accept: */* Cache-Control: max-age=300
-                Connection: keep-alive
-                <!doctype html>...
-                (blank line ends the headers) (body, exactly 1256 bytes)
-
+GET /index.html HTTP/1.1            HTTP/1.1 200 OK
+Host: example.com                   Content-Type: text/html
+User-Agent: curl/8.4.0              Content-Length: 1256
+Accept: */*                         Cache-Control: max-age=300
+Connection: keep-alive
+                                    <!doctype html>...
+(blank line ends the headers)       (body, exactly 1256 bytes)
 ```
 
 Two design decisions define it. It is **stateless** — every request stands alone, which is what makes horizontal scaling and caching possible, and why cookies and tokens had to be invented to simulate sessions. And it carries **exactly one request per connection at a time**, which is its central performance flaw.
 
-<a id="26-1-framing-and-keep-alive"></a>
+<a id="40-1-framing-and-keep-alive"></a>
 
-### 26.1 Framing and keep-alive
+### 40.1 Framing and keep-alive
 
 Since TCP has no message boundaries, HTTP must declare where a body ends: either `Content-Length`, or `Transfer-Encoding: chunked` when the length is not known in advance. Ambiguity between the two is the basis of **request smuggling** attacks, where a proxy and a backend disagree about where one request ends and the next begins.
 
 HTTP/1.1 made connections persistent by default. Pipelining — sending several requests without waiting — was specified but is effectively dead, because responses still had to return in order, so one slow response blocked the rest. Browsers instead open up to **six connections per host**, and every classic optimisation (domain sharding, sprites, bundling, inlining) exists to work around that limit.
 
-<a id="26-2-methods-and-status"></a>
+<a id="40-2-methods-and-status"></a>
 
-### 26.2 Methods, status codes and retry safety
+### 40.2 Methods, status codes and retry safety
 
-- **Safe and idempotent**`GET`, `HEAD`, `OPTIONS` change nothing. `PUT` and `DELETE` change something but repeating them is harmless. All are safe to retry automatically.
-- **Not idempotent**`POST` and `PATCH`. A retry may create a duplicate — and since the network retries whether you plan for it or not, use an **idempotency key** the server can deduplicate on.
+- **Safe and idempotent** — `GET`, `HEAD`, `OPTIONS` change nothing. `PUT` and `DELETE` change something but repeating them is harmless. All are safe to retry automatically.
+- **Not idempotent** — `POST` and `PATCH`. A retry may create a duplicate — and since the network retries whether you plan for it or not, use an **idempotency key** the server can deduplicate on.
 - **Retry on 429, 502, 503, 504** — With exponential backoff *and jitter*. Honour `Retry-After` when present. Without jitter, all your clients retry in lockstep and create a thundering herd.
-- **Never retry a 4xx** — The request itself is wrong; repeating it wastes capacity during an incident and hides the real error.
+- **Never retry a 4xx** — The request itself is wrong; repeating it wastes capacity during an incident and hides the real error. The exceptions are `408` and `429`, which mean "later", not "never".
 
 **Speak HTTP by hand, then look at the timings**
 
@@ -2231,7 +2839,7 @@ import requests
 
 session = requests.Session()          # reuse connections - the biggest single win
 
-RETRYABLE = {429, 500, 502, 503, 504}
+RETRYABLE = {429, 502, 503, 504}
 
 def get_with_backoff(url: str, attempts: int = 4):
     for attempt in range(attempts):
@@ -2239,10 +2847,67 @@ def get_with_backoff(url: str, attempts: int = 4):
         if response.status_code < 400 or response.status_code not in RETRYABLE:
             return response                            # 4xx: do NOT retry, it is our bug
 
-        wait = float(response.headers.get("Retry-After", 0)) or 2 ** attempt
+        after = response.headers.get("Retry-After", "")
+        wait = int(after) if after.isdigit() else 2 ** attempt   # it may also be a DATE
         time.sleep(wait + random.uniform(0, 0.5))      # jitter prevents a thundering herd
     response.raise_for_status()
 ```
+
+<a id="40-3-caching-the-fastest-request-is-the-one-you-never-send"></a>
+
+### 40.3 Caching: the fastest request is the one you never send
+
+HTTP has two separate caching mechanisms, and most confusion comes from mixing them up. **Freshness** lets a client reuse a response without asking. **Validation** lets it ask cheaply whether its copy is still good.
+
+> **Interactive animation:** `http-cache` — rendered by the page script in the HTML version.
+
+1. **`max-age=300`** — fresh for five minutes. No request is sent at all.
+2. **`no-cache`** — badly named: it means "store it, but check with me *before every use*".
+3. **`no-store`** — this one means "keep no copy". Use it for anything private or secret.
+4. **`private` / `public`** — only the user's browser may keep it / shared caches such as a CDN may too.
+5. **`immutable`** — do not re-check even on reload. Perfect for files with a hash in the name.
+6. **`stale-while-revalidate=60`** — serve the old copy instantly and refresh it in the background.
+7. **`ETag` + `If-None-Match`** — "I have version `abc`". If nothing has changed, the server answers `304 Not Modified` with no body.
+8. **`Vary: Accept-Encoding`** — which request headers must match for the cached copy to be reusable. Leave out one that matters and users receive each other's variants.
+
+**A conditional request, end to end**
+
+```javascript
+const http = require("node:http");
+const { createHash } = require("node:crypto");
+
+const body = JSON.stringify({ price: 42 });
+const etag = `"${createHash("sha256").update(body).digest("hex").slice(0, 8)}"`;
+
+const server = http.createServer((req, res) => {
+    res.setHeader("Cache-Control", "private, no-cache");   // store it, but always ask
+    res.setHeader("ETag", etag);
+    if (req.headers["if-none-match"] === etag) {
+        res.writeHead(304).end();                          // "yours is still good"
+    } else {
+        res.end(body);
+    }
+}).listen(0, async () => {
+    const url = `http://127.0.0.1:${server.address().port}/`;
+    const first = await fetch(url);
+    console.log(first.status, (await first.text()).length, "bytes");
+    const again = await fetch(url, { headers: { "If-None-Match": first.headers.get("etag") } });
+    console.log(again.status, (await again.text()).length, "bytes");
+    server.close();
+});
+// 200 12 bytes
+// 304 0 bytes
+```
+
+> **Warning**
+>
+> A `304` saves *bytes*, not a *round trip*. For a small file on a distant server it costs almost as much as sending the file again. Long `max-age` plus hashed file names beats validation whenever you control the name.
+
+**Interview question**
+
+*A user logs out, presses Back, and sees their account page. Which header is wrong?*
+
+The page was stored and shown again without asking the server. Personal pages need `Cache-Control: no-store`, which keeps no copy at all. `no-cache` is not enough, because it permits storing. Worse is `public`, or a `max-age` without `private`, on the same page: a CDN could then store one user's page and hand it to *another* user. Make `private, no-store` the default for everything behind a login, and choose caching deliberately for each public route.
 
 <a id="41-http2"></a>
 
@@ -2254,7 +2919,7 @@ HTTP/2 keeps every semantic of HTTP/1.1 — the same methods, status codes and h
 
 - **Multiplexing** — Many concurrent streams on one connection, responses interleaved in any order. One slow API call no longer blocks a small CSS file behind it.
 - **HPACK header compression** — A shared dynamic table means repeated cookies and user-agent strings stop being resent — often 90% smaller headers on mobile.
-- **Prioritisation and flow control** — Per-stream windows, so a large download cannot starve interactive requests on the same connection.
+- **Prioritisation and flow control** — Per-stream windows, so a large download cannot starve interactive requests on the same connection. The original priority tree proved too complex and was dropped; clients now send a simple `Priority` header.
 - **TCP head-of-line blocking** — All streams share one TCP connection, and TCP delivers in order — so one lost packet stalls *every* stream, including the ones whose data already arrived.
 
 > **Warning**
@@ -2262,6 +2927,12 @@ HTTP/2 keeps every semantic of HTTP/1.1 — the same methods, status codes and h
 > **HTTP/1.1 optimisations become anti-optimisations.** Domain sharding splits the single connection that multiplexing depends on. Giant bundles defeat granular caching. Inlining prevents caching entirely. If you moved to HTTP/2 and performance did not improve, the usual reason is that the old workarounds were left in place.
 
 Server push — the ability to send resources the client had not requested — was the headline feature and has been removed from Chrome and largely abandoned: it usually pushed things the client already had. `103 Early Hints` with `preload` achieves the intent without the waste.
+
+**Interview question**
+
+*Why can HTTP/2 be slower than HTTP/1.1 on a poor mobile connection?*
+
+Because it uses one TCP connection where HTTP/1.1 uses six. When a packet is lost, TCP holds back everything behind it, so all the HTTP/2 streams stop. With six connections, one loss stalls a sixth of the traffic, and only that connection halves its speed. At 0% loss HTTP/2 wins clearly; at about 2% it can lose. HTTP/3 gives you both: one connection, with each stream recovering by itself.
 
 <a id="42-http3"></a>
 
@@ -2274,13 +2945,19 @@ HTTP/3 fixes head-of-line blocking by abandoning TCP. It runs over **QUIC**: a r
 Why UDP rather than a new protocol number? Because **middleboxes** — NATs, firewalls, load balancers — drop anything that is not TCP or UDP, and would take a decade to update. Building on UDP made QUIC deployable immediately. Putting it in user space means it can be updated with a browser release rather than a kernel release, which is why it has evolved faster in five years than TCP did in twenty.
 
 - **Per-stream loss recovery** — A lost packet stalls only its own stream. This is the fix HTTP/2 could not make.
-- **1-RTT handshake, 0-RTT resumption** — Transport and TLS 1.3 handshakes are merged. 0-RTT early data is replayable, so it must be restricted to idempotent requests.
-- **Connection migration** — A connection is identified by a connection ID, not the four-tuple — so switching from Wi-Fi to mobile does not break the download.
+- **1-RTT handshake, 0-RTT resumption** — Transport and TLS 1.3 handshakes are merged. 0-RTT early data is replayable, so it must be restricted to idempotent requests ([§43](#43-tls)).
+- **Connection migration** — A connection is identified by a connection ID carried in every packet, not the four-tuple — so switching from Wi-Fi to mobile does not break the download.
 - **Costs** — Higher per-packet CPU than kernel TCP, UDP sometimes throttled or blocked, and far less operator visibility since almost the entire header is encrypted.
 
 > **Tip**
 >
 > Deployment is by negotiation, not switchover: a server advertises HTTP/3 with an `Alt-Svc` header (or an HTTPS DNS record), and clients that can use it will, falling back to HTTP/2 when UDP is blocked. Verify with `curl --http3 -sSI`, and confirm the protocol actually used rather than the one offered.
+
+**Interview question**
+
+*You enabled HTTP/3, but most first visits still use HTTP/2. Is something broken?*
+
+Probably not. A browser cannot assume that a server speaks QUIC, so it connects with TCP, sees the `Alt-Svc` header in the response, and uses HTTP/3 from the *next* connection. An HTTPS record in DNS lets it start with HTTP/3 straight away. If later visits do not switch either, check the usual suspects: UDP 443 is closed in the security group, or the load balancer in front does not support it. A few percent of networks block UDP altogether, and their users will always fall back.
 
 <a id="43-tls"></a>
 
@@ -2290,18 +2967,18 @@ TLS provides confidentiality, integrity and **identity**. The third is the one t
 
 > **Interactive animation:** `tls-handshake` — rendered by the page script in the HTML version.
 
-<a id="29-1-what-the-handshake-establishes"></a>
+<a id="43-1-what-the-handshake-establishes"></a>
 
-### 29.1 What the handshake establishes
+### 43.1 What the handshake establishes
 
 1. **A shared secret**, via ephemeral Diffie-Hellman. Both sides derive the same key without it ever crossing the wire, and it is discarded afterwards — that is **forward secrecy**: capturing today's traffic and stealing the key tomorrow yields nothing.
 2. **The server's identity**, via a certificate chaining to a trusted root, plus a signature over the handshake proving possession of the private key.
 3. **An agreed cipher suite**, chosen from what both support. TLS 1.3 pruned the list to a handful of modern AEAD ciphers, which removed an entire generation of downgrade attacks.
 4. **Transcript integrity**, via the Finished message — tampering anywhere in the handshake causes both sides to compute different MACs and abort.
 
-<a id="29-2-certificates"></a>
+<a id="43-2-certificates"></a>
 
-### 29.2 Certificates and chains
+### 43.2 Certificates and chains
 
 A certificate binds a public key to a set of names, signed by a certificate authority. Validation checks the name against the **SAN** list (the old Common Name field is ignored by modern clients), the validity dates, the signature chain up to a trusted root, and revocation status.
 
@@ -2317,13 +2994,41 @@ A certificate binds a public key to a set of names, signed by a certificate auth
 | self-signed certificate in chain | corporate TLS-inspecting proxy | add the corporate root to the trust store, not `verify=False` |
 | handshake failure | no shared cipher or version | modernise the older side; do not re-enable TLS 1.0 |
 
-<a id="29-3-mtls-and-termination"></a>
+<a id="43-3-mtls-and-termination"></a>
 
-### 29.3 mTLS and termination
+### 43.3 mTLS and termination
 
 **Mutual TLS** makes the client present a certificate too, so both ends are authenticated cryptographically. It is the foundation of service-to-service authentication in a service mesh, where identity comes from a certificate rather than a shared secret in an environment variable.
 
 **Termination** is where TLS ends. If it ends at the load balancer, everything behind is plaintext unless you re-encrypt. That may be an acceptable decision — but make it deliberately, and remember that the padlock in a browser says nothing whatsoever about your internal network.
+
+<a id="43-4-what-is-changing-in-tls"></a>
+
+### 43.4 What is changing in TLS
+
+1. **Post-quantum key exchange** — a future quantum computer could decrypt traffic *recorded today*. Browsers and large CDNs therefore already combine classical X25519 with ML-KEM (`X25519MLKEM768`). The cost is about 2 KB more in the handshake, enough to split the ClientHello over two packets, which a few old middleboxes mishandle.
+2. **Shorter certificates** — the maximum lifetime of a public certificate dropped to 200 days in March 2026, falls to 100 in March 2027 and to 47 in March 2029. Renewal by hand is no longer realistic: automate it with **ACME**, as Let's Encrypt does.
+3. **Encrypted ClientHello (ECH)** — ordinary TLS sends the site name (SNI) in the clear. ECH encrypts it with a key taken from the site's HTTPS DNS record ([§39](#39-dns)), so an observer sees only the CDN's name.
+4. **Revocation has mostly given up** — checking online whether a certificate was revoked was slow, leaked browsing history and was ignored on failure. Short lifetimes solve the same problem by expiry.
+
+**Checking a server**
+
+```bash
+# How many days are left? Alert on this, not on users complaining.
+echo | openssl s_client -connect example.com:443 -servername example.com 2>/dev/null \
+  | openssl x509 -noout -enddate -checkend $((14*86400)) || echo "expires within 14 days"
+
+# Which key exchange was agreed? (OpenSSL 3.5+ knows the hybrid one)
+openssl s_client -connect cloudflare.com:443 -groups X25519MLKEM768 </dev/null 2>/dev/null \
+  | grep -i 'group'
+# Negotiated TLS1.3 group: X25519MLKEM768
+```
+
+**Interview question**
+
+*What exactly can an attacker do with 0-RTT data they have recorded?*
+
+They cannot read or change it. They can **send it again**, because the server has not yet contributed any fresh randomness of its own when it accepts early data. If the recording contains `POST /transfer`, the transfer may happen twice. So accept 0-RTT only for requests that are safe to repeat. Servers behind a proxy can look for the `Early-Data: 1` header and answer `425 Too Early`, which makes the client repeat the request after the full handshake.
 
 <a id="44-network-code"></a>
 
@@ -2354,7 +3059,7 @@ def build_session() -> requests.Session:
     return session
 
 SESSION = build_session()
-RETRYABLE = {429, 500, 502, 503, 504}
+RETRYABLE = {429, 502, 503, 504}
 
 def call(url: str, *, budget_s: float = 2.0, attempts: int = 3):
     deadline = time.monotonic() + budget_s          # a budget, not a per-try timeout
@@ -2377,41 +3082,80 @@ def call(url: str, *, budget_s: float = 2.0, attempts: int = 3):
 ```
 
 ```javascript
-const https = require("https");
+const RETRYABLE = new Set([429, 502, 503, 504]);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// One agent, reused: keeps connections alive so each call skips TCP + TLS setup
-const agent = new https.Agent({
-    keepAlive: true,
-    maxSockets: 100,
-    keepAliveMsecs: 30_000,     // must stay BELOW any NAT / load-balancer idle timeout
-});
-
+// fetch() pools and keeps connections alive by itself. It IGNORES an `agent`
+// option - that belongs to http.request(). To tune the pool, use undici's Agent.
 async function call(url, { budgetMs = 2000, attempts = 3 } = {}) {
-    const deadline = Date.now() + budgetMs;
+    const deadline = Date.now() + budgetMs;       // one budget for ALL the tries
     let last;
 
     for (let attempt = 0; attempt < attempts; attempt++) {
         const remaining = deadline - Date.now();
         if (remaining <= 0) break;
-
-        // AbortController is the only reliable way to bound a fetch in Node
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), remaining);
         try {
-            const res = await fetch(url, { agent, signal: controller.signal });
-            if (![429, 500, 502, 503, 504].includes(res.status)) return res;
+            const res = await fetch(url, { signal: AbortSignal.timeout(remaining) });
+            if (!RETRYABLE.has(res.status)) return res;
             last = `http ${res.status}`;
+            await res.body?.cancel();             // free the connection for reuse
         } catch (err) {
-            last = err.message;                     // includes aborts and DNS failures
-        } finally {
-            clearTimeout(timer);
+            last = err.cause?.code ?? err.name;   // ECONNREFUSED, TimeoutError, ...
         }
-        const backoff = Math.min(50 * 2 ** attempt, 400) + Math.random() * 50;
-        await new Promise((r) => setTimeout(r, backoff));
+        const backoff = Math.min(50 * 2 ** attempt, 400) * (0.5 + Math.random() / 2);
+        await sleep(Math.min(backoff, Math.max(0, deadline - Date.now())));
     }
-    throw new Error(`budget exhausted: ${last}`);
+    throw new Error(`gave up: ${last}`);
 }
 ```
+
+<a id="44-1-keeping-a-connection-open-websocket-sse-streaming-and-polling"></a>
+
+### 44.1 Keeping a connection open: WebSocket, SSE, streaming and polling
+
+Plain HTTP answers when asked. When the *server* has news, there are five ways to deliver it, and the simplest one that works is the right choice.
+
+1. **Polling** — ask every few seconds. Wasteful, trivially reliable, and fine for a status page.
+2. **Long polling** — ask, and let the server hold the request until something happens. Works through every proxy.
+3. **Server-Sent Events (SSE)** — one HTTP response that never ends. Server to client only, plain text, and the browser reconnects and resumes for you. Ideal for notifications and for streaming tokens from an LLM.
+4. **WebSocket** — starts as an HTTP request, then becomes a two-way message channel. Choose it when the *client* also talks often: chat, games, shared editing.
+5. **gRPC** — typed calls over HTTP/2, with streaming in either direction. Excellent between services; browsers need a translating proxy.
+
+A newer option, **WebTransport**, gives browsers independent streams and unreliable datagrams over HTTP/3. Consider it for games and live media, where one lost packet must not delay the rest.
+
+**How a server accepts a WebSocket**
+
+```javascript
+const { createHash } = require("node:crypto");
+
+// The server proves that it understood the upgrade (RFC 6455): append a fixed
+// GUID to the client's key, hash it, and send it back as base64.
+const GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
+const accept = (key) => createHash("sha1").update(key + GUID).digest("base64");
+
+console.log(accept("dGhlIHNhbXBsZSBub25jZQ=="));   // the example key from the RFC
+// s3pPLMBiTxaQ9kYGzzhZRbK+xOo=
+```
+
+> **Warning**
+>
+> **A long-lived connection inherits every idle timeout on the path.** Send a ping more often than the shortest one, usually every 20–30 seconds. Reconnect with a *random* delay, too: when a server restarts, ten thousand clients that all reconnect in the same second will take it down again.
+
+<a id="44-2-stopping-a-small-failure-from-becoming-a-large-one"></a>
+
+### 44.2 Stopping a small failure from becoming a large one
+
+1. **Retry budget** — allow retries for at most about 10% of requests. Three tries at each of three layers is 27 requests for one click.
+2. **Circuit breaker** — after repeated failures, stop calling for a while and fail immediately. The sick service gets room to recover, and your threads are not stuck waiting.
+3. **Jitter** — add randomness to every delay. Without it, clients that failed together retry together.
+4. **Load shedding** — when overloaded, answer `503` quickly rather than answering everything late.
+5. **Hedging** — for reads, send a second copy if the first has not returned by the usual p95. It trims the slowest tail for a few percent of extra load.
+
+**Interview question**
+
+*A service has a 2-second timeout and 3 attempts, and it calls another service configured the same way. The bottom one goes down. How bad is it?*
+
+Each user request becomes up to 9 calls to a service that is already failing, and may take more than 12 seconds, long after the user has gone. Retries multiply at every layer. Retry at **one** layer only, normally the one nearest the failure. Pass the remaining time budget down with the request, so that inner calls stop when the outer one has given up. And add a retry budget, so that during an outage retries stay a small percentage of the traffic instead of tripling it.
 
 <a id="unit-10"></a>
 
@@ -2427,9 +3171,9 @@ A **forward proxy** sits in front of clients (corporate egress filtering, cachin
 
 > **Interactive animation:** `load-balancing` (option=rr) — rendered by the page script in the HTML version.
 
-<a id="31-1-l4-versus-l7"></a>
+<a id="45-1-l4-versus-l7"></a>
 
-### 31.1 Layer 4 versus layer 7
+### 45.1 Layer 4 versus layer 7
 
 |   | Layer 4 | Layer 7 |
 | --- | --- | --- |
@@ -2439,9 +3183,9 @@ A **forward proxy** sits in front of clients (corporate egress filtering, cachin
 | Can do | any TCP/UDP protocol | retries, rewriting, canaries, per-route limits |
 | Typical | NLB, IPVS, HAProxy in TCP mode | ALB, nginx, Envoy, Traefik |
 
-<a id="31-2-algorithms-and-health"></a>
+<a id="45-2-algorithms-and-health"></a>
 
-### 31.2 Algorithms and health checking
+### 45.2 Algorithms and health checking
 
 Choose by **how variable request cost is**. Uniform work → round robin. Variable work → least connections, so slow backends stop attracting more. Cache locality or sticky sessions → consistent hashing, which moves only the affected keys when a backend leaves, instead of reshuffling everything as `hash % n` would.
 
@@ -2454,6 +3198,41 @@ But the feature that actually keeps you online is **health checking**. Two rules
 > **Tip**
 >
 > Behind any proxy your application sees the *proxy's* address. The client's real IP arrives in `X-Forwarded-For` or the `Forwarded` header — and you must only trust it when it comes from your own proxies, otherwise anyone can forge their apparent origin and bypass IP-based rate limits or allow-lists.
+
+**Interview question**
+
+*A cache cluster goes from 4 nodes to 3. With `hash(key) % n`, how much of the cache is lost? And with consistent hashing?*
+
+With the remainder method about **three quarters** of the keys change node, so the database suddenly receives nearly the full load, which is often what finishes off an already weakened system. Consistent hashing places nodes and keys on a circle, and each key belongs to the next node clockwise. Removing one node moves only *its* keys, about a quarter. Giving every node many points on the circle keeps the shares even, and spreads the departed node's load over all the survivors.
+
+**Measuring the difference**
+
+```javascript
+const { createHash } = require("node:crypto");
+const hash = (s) => createHash("md5").update(s).digest().readUInt32BE(0);
+
+function ring(nodes, points = 200) {                // many points per node = evenness
+    const circle = nodes
+        .flatMap((n) => Array.from({ length: points }, (_, i) => [hash(`${n}#${i}`), n]))
+        .sort((x, y) => x[0] - y[0]);
+    return (key) => {
+        const h = hash(key);
+        return (circle.find(([at]) => at >= h) ?? circle[0])[1];   // next one clockwise
+    };
+}
+
+const keys = Array.from({ length: 10_000 }, (_, i) => `user-${i}`);
+const moved = (before, after) =>
+    (keys.filter((k) => before(k) !== after(k)).length / keys.length * 100).toFixed(0) + "%";
+
+const modulo = (nodes) => (key) => nodes[hash(key) % nodes.length];
+const four = ["a", "b", "c", "d"], three = ["a", "b", "c"];
+
+console.log("hash % n       :", moved(modulo(four), modulo(three)), "of keys move");
+console.log("consistent hash:", moved(ring(four), ring(three)), "of keys move");
+// hash % n       : 75% of keys move
+// consistent hash: 22% of keys move
+```
 
 <a id="46-cdns"></a>
 
@@ -2473,6 +3252,12 @@ Users are steered to a nearby edge by **anycast** (the same IP address announced
 > **Key idea**
 >
 > **Content hashing beats invalidation.** Name assets `app.9f2a1c.js` and serve them with `Cache-Control: public, max-age=31536000, immutable`. A deploy is then a new URL, old objects can be cached forever, and no purge is ever required. Reserve short TTLs for the HTML that references them.
+
+**Interview question**
+
+*A purge succeeded, but some users still see the old file. Name the places it can hide.*
+
+Work outward from the user. The **browser** has its own copy, and no CDN purge can reach it: with `max-age` of a year, it is gone from your control. A **service worker** may be serving from its own store. Another **edge location** may not have processed the purge yet. A **shield** tier between the edges and your origin may have refilled the edge with the old version. And the **origin** itself may still be serving it from its own cache. That is the case for file names with a hash: a new name cannot be stale.
 
 <a id="47-cloud-networking"></a>
 
@@ -2499,7 +3284,33 @@ Cloud networking is the same set of concepts with new names and one important di
 >
 > Cloud connectivity debugging ladder: is there a **route** to the destination? Does the **security group** allow it in *and* the source group allow it out? Does the **NACL** allow both directions including return ports? Is the instance in a subnet with an internet or NAT route at all? Managed tools (VPC Reachability Analyzer, flow logs) answer all four faster than any packet capture.
 
-Container networking adds one more layer: each pod gets its own address, a `Service` is a virtual IP implemented with iptables or IPVS rules (this is destination NAT), and cluster DNS resolves service names. When a pod cannot reach a service, the ladder is the same one — DNS, then routing, then the network policy that is quietly denying the traffic.
+Container networking adds one more layer: each pod gets its own address, a `Service` is a virtual IP implemented with iptables, nftables or eBPF rules (this is destination NAT), and cluster DNS resolves service names. When a pod cannot reach a service, the ladder is the same one — DNS, then routing, then the network policy that is quietly denying the traffic.
+
+<a id="47-1-kubernetes-how-a-request-reaches-a-pod"></a>
+
+### 47.1 Kubernetes: how a request reaches a pod
+
+Kubernetes has a flat network: every pod gets its own IP, and any pod can reach any other without NAT. The complicated part is that pods come and go, so nobody should use those IPs directly.
+
+1. **The outside world** reaches a cloud load balancer, which forwards to the cluster's nodes.
+2. **Ingress or Gateway** — a layer 7 proxy running in the cluster picks a service by host name and path. The newer Gateway API is where development now happens.
+3. **Service** — a stable virtual IP (`ClusterIP`) that no machine owns. Rules on every node rewrite the destination to one healthy pod: destination NAT ([§30](#30-nat)), done by `iptables`, `nftables` or eBPF.
+4. **The CNI plugin** (Calico, Cilium and others) carries the packet to the right node, by plain routing or inside a tunnel such as VXLAN, which costs 50 bytes of MTU ([§25](#25-the-ip-header)).
+5. **The pod** receives it through a virtual cable into its own network namespace.
+
+> **Warning**
+>
+> **`ndots:5` quietly multiplies DNS traffic.** Inside a pod, a name with fewer than five dots is tried with each cluster suffix first, so `api.example.com` can cause several failed lookups before the real one. Write a trailing dot (`api.example.com.`) for outside names, or lower `ndots`.
+
+> **Tip**
+>
+> By default a `NetworkPolicy` does not exist, and every pod can talk to every other pod. The first policy that selects a pod flips it to *deny everything not listed*, so add the DNS rule (port 53) at the same time, or name resolution is the first thing to break.
+
+**Interview question**
+
+*An instance in a private subnet cannot reach the internet. The security group allows all outbound traffic. What else must be true?*
+
+Follow the packet out *and back*. The subnet's **route table** needs `0.0.0.0/0` pointing to a NAT gateway. The NAT gateway must sit in a **public** subnet, whose own table points to the internet gateway. The **network ACL** must allow the outbound traffic *and* the replies on ports 1024–65535, because it remembers nothing. And **DNS** must work, or it will only look like a connection problem. The most common mistake is a NAT gateway placed in the private subnet that it is meant to serve.
 
 <a id="48-security"></a>
 
@@ -2523,6 +3334,29 @@ Every protocol so far was designed for a network of trusted academics. Security 
 > **Firewalls: drop versus reject.** A rejected packet produces an immediate "connection refused"; a dropped packet produces a timeout. Dropping hides the service from scanners but makes every client wait out its full timeout — including your own health checks. Choose deliberately, and remember the diagnostic value: *refused means something answered, timeout means silence*.
 
 The direction of travel is **zero trust**: stop treating "inside the network" as an authorisation decision. Authenticate every request with mTLS or a signed token, authorise per identity rather than per subnet, and encrypt internal traffic. Network position becomes one signal among several rather than the whole security model.
+
+<a id="48-1-vpns-a-private-cable-made-of-encryption"></a>
+
+### 48.1 VPNs: a private cable made of encryption
+
+A VPN takes a whole IP packet, encrypts it, and puts it inside another packet addressed to the VPN server. To your programs it looks like one more network interface.
+
+> **Interactive animation:** `vpn-tunnel` — rendered by the page script in the HTML version.
+
+1. **WireGuard** — a few thousand lines in the Linux kernel, over UDP. Each peer is a public key plus the addresses it may use. Fast, and small enough to audit.
+2. **IPsec** — the older standard, built into every router. Used to join offices and clouds. Powerful, with many options to get wrong.
+3. **TLS VPNs (OpenVPN and similar)** — run over TCP 443 and so get through strict firewalls. Avoid TCP inside TCP where possible: when both layers retransmit, throughput collapses.
+4. **Mesh VPNs (Tailscale and similar)** — WireGuard plus automatic key exchange and NAT hole punching, so machines connect directly instead of through a central server.
+
+> **Key idea**
+>
+> A VPN changes *who can see* your traffic, not *whether anybody can*. The VPN server sees what your ISP used to see. And being connected to a company VPN proves only that a laptop is connected, not that the request is legitimate — which is the argument for zero trust.
+
+**Interview question**
+
+*Your server fetches a preview image from a URL that the user supplies. What can go wrong, and how do you stop it?*
+
+**Server-side request forgery.** The user supplies `http://169.254.169.254/` and your server hands over its cloud credentials, or `http://10.0.0.8:6379/` and it probes your internal network. Checking the host name is not enough: a name can resolve to a public address when you check it and a private one when you connect (*DNS rebinding*), and a redirect can lead anywhere. Resolve the name once, check the **IP**, connect to *that* IP, and repeat for every redirect. Better still, make the fetch from an isolated service with no route to the internal network, and require IMDSv2.
 
 <a id="49-performance-debugging"></a>
 
@@ -2589,9 +3423,43 @@ print(phase_timings("example.com"))   # {'dns': 21.4, 'tcp': 84.2, 'tls': 91.7, 
 # tcp ~= tls ~= ttfb ~= one RTT each -> this is a DISTANCE problem, not a server problem
 ```
 
+```javascript
+const https = require("node:https");
+
+function phases(url) {
+    return new Promise((resolve, reject) => {
+        const at = { start: performance.now() };
+        const mark = (name) => () => { at[name] = performance.now(); };
+
+        const req = https.get(url, { agent: false }, (res) => {   // agent: false = new socket
+            res.once("data", mark("firstByte"));
+            res.once("end", () => resolve({
+                dns: at.lookup - at.start,
+                tcp: at.connect - at.lookup,
+                tls: at.secureConnect - at.connect,
+                ttfb: at.firstByte - at.secureConnect,
+            }));
+            res.resume();
+        });
+        req.on("error", reject);
+        req.on("socket", (s) => ["lookup", "connect", "secureConnect"]
+            .forEach((event) => s.once(event, mark(event))));
+    });
+}
+
+phases("https://example.com/").then(console.log);
+// { dns: 21.4, tcp: 84.2, tls: 91.7, ttfb: 88.9 }      (yours will differ)
+```
+
 > **Key idea**
 >
 > Read the phase numbers as a shape, not as values. **DNS large** → resolver, not your service. **TCP ≈ TLS ≈ TTFB ≈ one RTT each** → you are paying for distance; add a CDN or reuse connections. **TTFB large, everything else small** → it really is your application. **Total large but TTFB small** → transfer, so look at response size, slow start and window.
+
+**Interview question**
+
+*Median latency is 20 ms, but the 99th percentile is 220 ms. CPU, memory and database all look fine. What is your hypothesis?*
+
+The *gap* is the clue: 200 ms, the floor of TCP's retransmission margin on Linux. About one request in a hundred is losing a packet at the tail of a message. Averages hide it, and application metrics cannot see it. Compare `nstat TcpRetransSegs` with the total sent, look for `retrans` in `ss -ti`, and find out whether the slow requests share a host, a rack or a path. Learn the family: 40 ms suggests delayed ACK, 200 ms a retransmission, 1 s a lost SYN, 5 s a DNS timeout.
 
 <a id="50-cheat-sheet"></a>
 
@@ -2626,6 +3494,45 @@ sudo tcpdump -ni any 'host X and port 443'    # the ground truth
 openssl s_client -connect host:443 -servername host   # certificate chain as served
 ```
 
+<a id="50-1-ports-worth-recognising"></a>
+
+### 50.1 Ports worth recognising
+
+1. **22** SSH · **25** SMTP between mail servers · **53** DNS · **67/68** DHCP
+2. **80** HTTP · **443** HTTPS, and QUIC over UDP · **123** NTP · **179** BGP
+3. **465/587** mail submission · **993** IMAP over TLS · **853** DNS over TLS
+4. **1433** SQL Server · **3306** MySQL · **5432** PostgreSQL · **6379** Redis
+5. **27017** MongoDB · **9092** Kafka · **6443** Kubernetes API · **51820** WireGuard
+
+<a id="50-2-error-messages-translated"></a>
+
+### 50.2 Error messages, translated
+
+1. **Connection refused** — the machine answered with RST. Nothing is listening there.
+2. **Connection timed out** — silence. A firewall dropped it, or the route is wrong.
+3. **No route to host** — nobody answered ARP, or a router said "unreachable".
+4. **Network is unreachable** — *your own* machine has no matching route. Often a missing default gateway, or no IPv6.
+5. **Connection reset by peer** — it worked, and then the other side or a middlebox tore it down.
+6. **Broken pipe** — you wrote to a connection that the other side had already closed.
+7. **Address already in use** — another process has the port, or old connections are in `TIME_WAIT` and `SO_REUSEADDR` is not set.
+8. **Cannot assign requested address** — you ran out of local ports, or tried to bind to an IP that this machine does not have.
+9. **502 / 503 / 504** — the proxy got a bad answer / has no healthy backend / got no answer in time.
+
+<a id="50-3-words-that-are-easy-to-confuse"></a>
+
+### 50.3 Words that are easy to confuse
+
+1. **Bandwidth / throughput / goodput** — what the link can carry / what you achieved / the useful part, without headers and resends.
+2. **Latency / jitter** — how long it takes / how much that varies.
+3. **Hub / switch / router** — repeats to everyone / forwards by MAC / forwards by IP between networks.
+4. **Segment / packet / frame** — TCP's unit / IP's unit / Ethernet's unit.
+5. **MTU / MSS** — the largest IP packet / the largest TCP payload inside it, usually 40 bytes less.
+6. **Flow control / congestion control** — protects the receiver / protects the network.
+7. **Forward proxy / reverse proxy** — acts for the clients / acts for the servers.
+8. **Stateful / stateless firewall** — remembers connections / judges every packet alone.
+9. **Unicast / broadcast / multicast / anycast** — one / everyone on the segment / a group / the nearest of many.
+10. **Encryption / authentication** — nobody else can read it / you know who sent it.
+
 <a id="51-pattern-playbook"></a>
 
 ## 51. Pattern-Recognition Playbook
@@ -2646,6 +3553,40 @@ openssl s_client -connect host:443 -servername host   # certificate chain as ser
 | Establishes but no data returns | Stateless NACL blocking the return ports | Check ephemeral range outbound |
 | Fast download destroys call quality | Bufferbloat on the uplink | Latency under load; fq_codel |
 | Slow only for one region | Distance / no local edge | Phase timings from that region |
+
+<a id="51-1-how-to-approach-an-unfamiliar-network-problem"></a>
+
+### 51.1 How to approach an unfamiliar network problem
+
+1. **Say exactly what fails, and for whom.** One user or everyone? One site or all? Always or sometimes? Each answer removes half the map.
+2. **Find something that works.** The same request from another machine, over a cable, by IP, or with a small body. The difference between the working and the failing case *is* the clue.
+3. **Climb the layers.** Link, address, gateway, name, port, TLS, HTTP. Stop at the first one that fails.
+4. **Capture at both ends.** If the packet left A and never reached B, the problem is between them. If it arrived and B did not answer, the problem is on B. No amount of discussion replaces this step.
+5. **Ask what changed.** A deployment, a certificate, a route, a firewall rule. Networks rarely break on their own.
+
+<a id="51-2-what-to-draw-for-each-kind-of-problem"></a>
+
+### 51.2 What to draw for each kind of problem
+
+1. **Slow requests** — a two-line sequence diagram, client and server, with an arrow for every crossing. Count the crossings and multiply by the RTT. *Invariant:* no answer arrives before one full round trip.
+2. **"Cannot connect"** — boxes for every hop, including NAT, firewall and load balancer, with source and destination addresses written *on each arrow*. *Invariant:* the reply must retrace the translations in reverse.
+3. **Subnets** — a number line cut into halves, then halves again. *Invariant:* a block starts at a multiple of its own size.
+4. **Throughput** — a pipe: its length is the RTT, its width the bandwidth, and the area is what must be in flight. *Invariant:* throughput is the window divided by the RTT.
+5. **MTU** — nested boxes, one per header, with the byte counts added up. *Invariant:* the outermost box is no larger than the smallest MTU on the path.
+
+<a id="51-3-myths-worth-unlearning"></a>
+
+### 51.3 Myths worth unlearning
+
+1. **"More bandwidth makes pages faster."** Beyond a few Mbit/s, page load is ruled by round trips.
+2. **"Ping works, so the network is fine."** Ping tests small ICMP packets. It says nothing about the port, a firewall rule for TCP, or large packets.
+3. **"Ping fails, so the host is down."** Many hosts simply drop ICMP.
+4. **"NAT is a firewall."** It blocks unsolicited traffic by accident. It inspects nothing, and IPv6 does not have it.
+5. **"A server can hold only 65,535 connections."** That limit is per client address and destination.
+6. **"UDP is faster than TCP."** It skips the handshake and the waiting. The bits travel at the same speed.
+7. **"DNS changes propagate."** Nothing spreads. Old copies expire, each on its own schedule.
+8. **"HTTPS hides which site I visit."** Your DNS queries and the SNI field usually still reveal the name.
+9. **"The network is reliable enough to skip a timeout."** Every call without one is a future hang.
 
 <a id="52-where-to-go-next"></a>
 
@@ -2668,8 +3609,8 @@ Reading about networks does not build the intuition; watching your own packets d
 
 1. [Networking Courses Catalog](networking-courses.html) — return to the Networking topic hub.
 2. [Operating Systems Course](../os/os-course.html) — sockets, interrupts, epoll and the kernel side of everything on this page.
-3. *Beej's Guide to Network Programming* — still the clearest free introduction to BSD sockets ever written.
-4. *High Performance Browser Networking* by Ilya Grigorik — free online, and the best single explanation of why latency beats bandwidth.
+3. [*Beej's Guide to Network Programming*](https://beej.us/guide/bgnet/) — still the clearest free introduction to BSD sockets ever written.
+4. [*High Performance Browser Networking*](https://hpbn.co/) by Ilya Grigorik — free online, and the best single explanation of why latency beats bandwidth.
 5. Wireshark & the IETF RFCs (RFC 9293 for TCP, RFC 9110/9113/9114 for HTTP, RFC 8446 for TLS 1.3) — the ground truth when documentation disagrees.
 
 ---

@@ -694,7 +694,7 @@ VIZ["subnetting"] = {
                 [row("network", netVal, dotted(netVal)), row("first host", (netVal + 1) >>> 0, dotted((netVal + 1) >>> 0)), row("last host", (bcastVal - 1) >>> 0, dotted((bcastVal - 1) >>> 0)), row("broadcast", bcastVal, dotted(bcastVal))],
                 { ...labelCol(4), "1,5": "is-cmp", "2,5": "is-act", "3,5": "is-act", "4,5": "is-cmp" }
             ),
-            note: `So the usable range is <code>${dotted((netVal + 1) >>> 0)} - ${dotted((bcastVal - 1) >>> 0)}</code>. Two addresses are burnt at each end: <strong>${hostBits} host bits give 2^${hostBits} = ${Math.pow(2, hostBits)} addresses, ${usable} of them usable</strong>.`,
+            note: `So the usable range is <code>${dotted((netVal + 1) >>> 0)} - ${dotted((bcastVal - 1) >>> 0)}</code>. One address is lost at each end: <strong>${hostBits} host bits give 2^${hostBits} = ${Math.pow(2, hostBits)} addresses, ${usable} of them usable</strong>.`,
         });
         frames.push({
             stage: table(
@@ -995,7 +995,7 @@ VIZ["sockets"] = {
             },
             {
                 stage: draw(3, -1) + table([["", "0.0.0.0:443", "*:*", "LISTEN"], ["", "9.9.9.9:443", "1.2.3.4:51514", "TIME_WAIT"], ["", "9.9.9.9:22", "*:*", "LISTEN"], ["", "0.0.0.0:53", "*:*", "UDP"]], lab(4)),
-                note: "This table is literally what <code>ss -tulpn</code> prints. When you debug \"connection refused\", you are asking one question of it: <strong>is anything in LISTEN on that address and port?</strong> Note <code>0.0.0.0</code> means every interface, while <code>127.0.0.1</code> would mean localhost only - the single most common container networking mistake.",
+                note: "This table is literally what <code>ss -tanp</code> prints (add <code>-l</code> to see only the listeners). When you debug \"connection refused\", you are asking one question of it: <strong>is anything in LISTEN on that address and port?</strong> Note <code>0.0.0.0</code> means every interface, while <code>127.0.0.1</code> would mean localhost only - the single most common container networking mistake.",
             },
         ];
     },
@@ -1267,7 +1267,7 @@ VIZ["tcp-retransmission"] = {
             });
             f.push({
                 stage: seqHTML(W, H, lanes("waiting... 250ms", "silent"), [], [{ x: 330, y: 150, text: "RTO = smoothed RTT + 4 x RTT variance" }, { x: 330, y: 176, text: "measured continuously from every ACK" }]),
-                note: "The <strong>retransmission timeout</strong> is derived from measured round-trip time, not a constant: <code>RTO = SRTT + 4 x RTTVAR</code>. A jittery path gets a longer timer; a stable LAN gets a short one. Linux clamps the minimum at 200 ms.",
+                note: "The <strong>retransmission timeout</strong> is derived from measured round-trip time, not a constant: <code>RTO = SRTT + 4 x RTTVAR</code>. A jittery path gets a longer timer; a stable LAN gets a short one. Linux keeps the margin above the round trip at 200 ms or more.",
             });
             f.push({
                 stage: seqHTML(W, H, lanes("RTO fired", "silent"), [
@@ -1380,7 +1380,7 @@ VIZ["congestion-control"] = {
         const notes =
             mode === "reno"
                 ? [
-                    "A new connection knows <strong>nothing</strong> about the path. It refuses to guess, and starts by sending a single segment.",
+                    "A new connection knows <strong>nothing</strong> about the path. It refuses to guess, and starts small: one segment here, to keep the picture simple. Real systems start with ten.",
                     "Every acknowledged round trip <strong>doubles</strong> the window. This is <em>slow start</em> - a terrible name, because it is exponential growth.",
                     "Four segments. At this rate a fat pipe is filled in a handful of round trips, which is exactly the point: probing must be fast or short connections never reach full speed.",
                     "Eight. Notice the cost of an RTT here - on a 100 ms link, six round trips of probing is 600 ms before you are anywhere near line rate.",
@@ -1724,7 +1724,7 @@ VIZ["http-versions"] = {
                     { from: 1, to: 0, y: 160, text: "handshake complete", state: "e-act" },
                     { from: 0, to: 1, y: 210, text: "GET /index.html", state: "e-act" },
                 ], [{ x: 330, y: 254, text: "1 RTT to first byte - or 0 RTT on a repeat visit" }]),
-                note: "HTTP/3 runs over <strong>QUIC</strong>, which is a reliable, encrypted transport built on top of UDP - in user space, inside the browser and server. Transport setup and TLS are merged into <strong>one</strong> round trip instead of three.",
+                note: "HTTP/3 runs over <strong>QUIC</strong>, which is a reliable, encrypted transport built on top of UDP - in user space, inside the browser and server. Transport setup and TLS are merged into <strong>one</strong> round trip instead of two or three.",
             });
             f.push({
                 stage: seqHTML(W, H, lanes("QUIC"), [
@@ -1739,7 +1739,7 @@ VIZ["http-versions"] = {
                     { from: 0, to: 1, y: 120, text: "Wi-Fi:  10.0.0.7:51514", state: "e-done" },
                     { from: 0, to: 1, y: 190, text: "LTE:    100.64.3.9:44120  - same connection", state: "e-act" },
                 ], [{ x: 330, y: 240, text: "identified by connection ID, not by the four-tuple" }]),
-                note: "<strong>Connection migration.</strong> A QUIC connection is identified by an ID inside the encrypted payload, not by IP and port - so walking out of Wi-Fi range does not kill the download. TCP could never do this.",
+                note: "<strong>Connection migration.</strong> A QUIC connection is identified by a connection ID carried in each packet, not by IP and port - so walking out of Wi-Fi range does not kill the download. TCP could never do this.",
             });
             f.push({
                 stage: seqHTML(W, H, lanes("QUIC"), [
@@ -2055,6 +2055,146 @@ VIZ["packet-journey"] = {
                 note: "Read the whole bar at once: <strong>server processing is a fraction of it</strong>. Setup round trips, DNS, and transfer ramp-up dominate. Every serious web performance technique - keep-alive, HTTP/2, TLS resumption, CDNs, preconnect, HTTP/3 - attacks the <em>round trips</em>, not the compute.",
             },
         ]);
+    },
+};
+
+/* ---- 23. The accept queue ---- */
+
+VIZ["accept-queue"] = {
+    title: "The two queues behind listen()",
+    legend: [["lg-act", "just changed"], ["lg-done", "waiting for accept()"], ["lg-out", "dropped"], ["lg-idle", "empty slot"]],
+    build() {
+        const SLOTS = 4;
+        const W = 660;
+        const frames = [];
+        let queue = [];
+        const snap = (note, { fresh = "", syn = "", app = "app: accept()", busy = false, dropped = "" } = {}) => {
+            let s = bandHTML(10, 10, 480, 160, "KERNEL - completes handshakes without asking your program");
+            s += boxHTML(28, 62, 110, 44, syn || "-", syn ? "n-act" : "n-idle", "SYN queue");
+            for (let i = 0; i < SLOTS; i++) {
+                const c = queue[i];
+                s += boxHTML(190 + i * 70, 62, 60, 44, c || "", c ? (c === fresh ? "n-act" : "n-done") : "n-idle");
+            }
+            s += capHTML(325, 126, `accept queue: ${queue.length} of ${SLOTS}`);
+            s += arrowHTML(142, 84, 184, 84, syn ? "e-act" : "e-idle");
+            s += boxHTML(520, 62, 126, 44, app, busy ? "n-out" : "n-idle", busy ? "blocked" : "your code");
+            if (dropped) s += boxHTML(190, 182, 270, 34, `${dropped}: no room, dropped`, "n-out");
+            frames.push({ stage: svgHTML(W, 226, s), note });
+        };
+
+        snap("Your program called <code>listen()</code> with a backlog of 4. From here on the kernel does the handshakes by itself. Your code only collects the finished connections.");
+        snap("Client <code>c1</code> sends a SYN. It is half-open, so it waits in the <strong>SYN queue</strong> for the final ACK.", { syn: "c1" });
+        queue.push("c1");
+        snap("The ACK arrives. <code>c1</code> is now <strong>fully established</strong> and moves to the accept queue. The client believes it is connected, and it is right.", { fresh: "c1" });
+        queue.shift();
+        snap("Your program calls <code>accept()</code> and takes <code>c1</code>. A healthy server keeps this queue almost empty.", { app: "got c1" });
+        snap("Now your program gets stuck: a slow query, a garbage collection, a blocked event loop. It stops calling <code>accept()</code>.", { app: "slow query", busy: true });
+        for (const c of ["c2", "c3", "c4", "c5"]) {
+            queue.push(c);
+            snap(c === "c5"
+                ? "<code>c5</code> takes the last slot. <code>ss -lnt</code> now shows <code>Recv-Q</code> equal to <code>Send-Q</code>, the unmistakable sign of trouble."
+                : `<code>${c}</code> connects and waits. The CPU is idle and the log is silent, because your code has not seen this connection yet.`,
+            { fresh: c, app: "slow query", busy: true });
+        }
+        snap("<code>c6</code> completes its handshake but there is nowhere to put it. Linux drops it, the client retries after a second or more, and the user sees a <strong>random timeout</strong>. Only the counter <code>ListenOverflows</code> records it.", { app: "slow query", busy: true, dropped: "c6" });
+        queue = [];
+        snap("<strong>Result:</strong> connections were lost before your program knew that they existed. A longer backlog delays this moment; only calling <code>accept()</code> promptly prevents it.");
+        return frames;
+    },
+};
+
+/* ---- 24. HTTP caching ---- */
+
+VIZ["http-cache"] = {
+    title: "One file, requested five times",
+    legend: [["lg-act", "active now"], ["lg-done", "answered from here"], ["lg-idle", "not involved"]],
+    build() {
+        const W = 660;
+        const draw = (st) => {
+            let s = boxHTML(16, 40, 130, 48, "page", "n-idle", "asks for app.css");
+            s += boxHTML(240, 40, 150, 48, st.cache || "empty", st.cs || "n-idle", "browser cache");
+            s += boxHTML(504, 40, 140, 48, st.server || "origin", st.ss || "n-idle", "100 ms away");
+            s += arrowHTML(150, 64, 234, 64, "e-act");
+            if (st.req) s += arrowHTML(396, 54, 498, 54, "e-act", st.req);
+            if (st.res) {
+                s += arrowHTML(498, 76, 396, 76, "e-act");
+                s += capHTML(447, 96, st.res);
+            }
+            s += capHTML(330, 140, st.cost);
+            return svgHTML(W, 160, s);
+        };
+        return [
+            {
+                stage: draw({ cs: "n-act", ss: "n-act", server: "v1", req: "GET", res: "200 + 50 KB", cost: "cost: 1 round trip + 50 KB" }),
+                note: "<strong>First visit.</strong> The cache is empty, so the request goes to the origin. The reply carries <code>Cache-Control: max-age=60</code> and <code>ETag: \"v1\"</code>.",
+            },
+            {
+                stage: draw({ cache: "v1, fresh", cs: "n-done", cost: "cost: nothing at all" }),
+                note: "<strong>10 seconds later.</strong> The copy is younger than 60 seconds, so it is <strong>fresh</strong> and is used immediately. No packet leaves the machine. Nothing is faster than this.",
+            },
+            {
+                stage: draw({ cache: "v1, stale", cs: "n-act", ss: "n-act", server: "v1", req: "If-None-Match v1", res: "304, no body", cost: "cost: 1 round trip + 0 KB" }),
+                note: "<strong>90 seconds later.</strong> The copy is stale, which does not mean wrong. The browser asks: \"I have <code>v1</code>, is it still good?\" The origin answers <code>304 Not Modified</code>, and the copy is fresh for another 60 seconds.",
+            },
+            {
+                stage: draw({ cache: "v2", cs: "n-act", ss: "n-act", server: "v2", req: "If-None-Match v1", res: "200 + 50 KB", cost: "cost: 1 round trip + 50 KB" }),
+                note: "<strong>After a deploy.</strong> The same question gets a different answer. The tags do not match, so the new file is sent in full and replaces the old one.",
+            },
+            {
+                stage: draw({ cache: "app.9f2a1c.css", cs: "n-done", cost: "cost: nothing, for a year" }),
+                note: "<strong>With a hashed file name.</strong> <code>app.9f2a1c.css</code> can never change, so it is cached for a year and never checked. A deploy uses a new name, and there is nothing to invalidate.",
+            },
+            {
+                stage: draw({ cache: "freshness first", cs: "n-done", cost: "best: no request  -  good: 304  -  worst: 200" }),
+                note: "<strong>Result:</strong> freshness saves the whole round trip, while validation saves only the bytes. Use long lifetimes with hashed names for assets, and validation for the HTML that refers to them.",
+            },
+        ];
+    },
+};
+
+/* ---- 25. A VPN tunnel ---- */
+
+VIZ["vpn-tunnel"] = {
+    title: "A packet inside a packet",
+    legend: [["lg-act", "added or removed now"], ["lg-done", "encrypted"], ["lg-cmp", "readable on the wire"]],
+    build() {
+        const W = 660;
+        const draw = (layers, where, size) => {
+            let x = 20;
+            let s = capHTML(20, 22, where, "start");
+            layers.forEach(([label, w, state, sub]) => {
+                s += boxHTML(x, 40, w, 50, label, state, sub);
+                x += w + 6;
+            });
+            s += capHTML(20, 136, size, "start");
+            return svgHTML(W, 150, s);
+        };
+        return [
+            {
+                stage: draw([["IP to 10.0.0.8", 150, "n-cmp", "20 B"], ["TCP", 70, "n-cmp", "20 B"], ["your data", 150, "n-cmp", "up to 1380 B"]], "on your laptop, before the tunnel", "1420 bytes: the most this tunnel will accept"),
+                note: "Your program connects to <code>10.0.0.8</code>, a private server at work. The routing table sends that range to a virtual interface, <code>wg0</code>. So far this is an ordinary packet.",
+            },
+            {
+                stage: draw([["header", 90, "n-act", "32 B with tag"], ["IP to 10.0.0.8", 150, "n-done", "encrypted"], ["TCP", 70, "n-done", "encrypted"], ["your data", 150, "n-done", "encrypted"]], "inside the VPN software", "1452 bytes: the original packet is now opaque"),
+                note: "The VPN encrypts the <strong>whole packet</strong>, headers included. The private address, the port and the data all become unreadable bytes, sealed so that any change is detected.",
+            },
+            {
+                stage: draw([["IP to 203.0.113.9", 160, "n-act", "20 B"], ["UDP", 60, "n-act", "8 B"], ["encrypted packet", 230, "n-done", "1452 B"]], "leaving your laptop", "1480 bytes: fits a normal 1500-byte link"),
+                note: "A new outer packet is wrapped around it, addressed to the VPN server's <strong>public</strong> address. Any router can carry this. It has no idea that there is another packet inside.",
+            },
+            {
+                stage: draw([["IP to 203.0.113.9", 160, "n-cmp", "visible"], ["UDP", 60, "n-cmp", "visible"], ["?", 230, "n-done", "unreadable"]], "what the cafe Wi-Fi sees", "only: you, the VPN server, sizes and timing"),
+                note: "An observer on the path learns that you talk to a VPN server, and how much. Not which site, not which port, and nothing of the contents.",
+            },
+            {
+                stage: draw([["IP to 10.0.0.8", 150, "n-cmp", "20 B"], ["TCP", 70, "n-cmp", "20 B"], ["your data", 150, "n-cmp", "readable again"]], "after the VPN server unwraps it", "1420 bytes, travelling on the private network"),
+                note: "The server removes the outer headers, decrypts, checks the seal and forwards the original packet. <strong>From here on the VPN protects nothing</strong>, which is why you still want TLS inside it.",
+            },
+            {
+                stage: draw([["outer 28", 90, "n-act", "IP + UDP"], ["VPN 32", 90, "n-act", "header + tag"], ["inner packet 1420", 260, "n-done", "tunnel MTU"], ["spare 20", 90, "n-idle", "IPv6 outer"]], "the budget of one 1500-byte frame", "28 + 32 + 1420 + 20 = 1500"),
+                note: "<strong>Result:</strong> a tunnel is just encapsulation once more, with encryption in the middle. Every wrapper takes bytes from the inside, and that is why VPNs and MTU problems go together.",
+            },
+        ];
     },
 };
 
