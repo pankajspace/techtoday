@@ -4680,3 +4680,136 @@ pre.is-collapsible-code.is-code-collapsed > code[hidden="until-found"] {
     flex: 1 1 auto;
     min-width: 1px;
 }
+
+/* Architecture diagrams (drawn by software-architecture-diagrams.js). */
+.arch-scroll {
+    overflow-x: auto;
+}
+
+.arch-scroll svg {
+    display: block;
+    width: 100%;
+    max-width: 1080px;
+    margin: 0 auto;
+}
+
+.arch-box {
+    --kind: #6f7d8c;
+    fill: var(--surface-raised);
+    stroke: var(--kind);
+    stroke-width: 1.6;
+}
+
+.arch-box.is-client { --kind: #94a0ad; }
+.arch-box.is-service { --kind: var(--blue); }
+.arch-box.is-database { --kind: var(--green); }
+.arch-box.is-memory { --kind: var(--violet); }
+.arch-box.is-queue { --kind: var(--cyan); }
+
+.arch-box.is-outside {
+    stroke-dasharray: 5 4;
+}
+
+.arch-box.is-hard {
+    fill: rgba(224, 175, 104, 0.16);
+    stroke: var(--accent);
+    stroke-width: 2.4;
+}
+
+.arch-box.is-rim {
+    fill: none;
+    stroke-width: 1.2;
+}
+
+.arch-line {
+    stroke: #7f8d9c;
+    stroke-width: 1.6;
+}
+
+.arch-line.is-dashed {
+    stroke-dasharray: 6 5;
+}
+
+.arch-head {
+    fill: #7f8d9c;
+}
+
+.arch-name,
+.arch-note,
+.arch-label {
+    font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+    text-anchor: middle;
+    dominant-baseline: central;
+}
+
+.arch-name {
+    fill: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.arch-note {
+    fill: var(--muted);
+    font-size: 10.5px;
+}
+
+.arch-label {
+    fill: var(--accent-bright);
+    font-size: 11px;
+    paint-order: stroke;
+    stroke: var(--code);
+    stroke-width: 4px;
+}
+
+.arch-legend {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px 16px;
+    margin: 10px 0 0;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.arch-legend span::before {
+    content: "";
+    display: inline-block;
+    width: 11px;
+    height: 11px;
+    margin-right: 6px;
+    border: 2px solid #94a0ad;
+    border-radius: 3px;
+    vertical-align: -1px;
+}
+
+.arch-legend .is-service::before { border-color: var(--blue); }
+.arch-legend .is-database::before { border-color: var(--green); }
+.arch-legend .is-memory::before { border-color: var(--violet); }
+.arch-legend .is-queue::before { border-color: var(--cyan); }
+.arch-legend .is-outside::before { border-style: dashed; }
+
+.arch-legend .is-hard::before {
+    border-color: var(--accent);
+    background: rgba(224, 175, 104, 0.3);
+}
+
+.arch-legend .is-async::before {
+    height: 0;
+    border-width: 2px 0 0;
+    border-style: dashed;
+    border-radius: 0;
+    vertical-align: 4px;
+}
+
+@media (max-width: 640px) {
+    .arch-scroll svg {
+        min-width: 680px;
+    }
+
+    /* Long fact pills wrap on phones instead of being cut off at the screen edge. */
+    .meta-strip .big-o {
+        border-radius: 8px;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+}

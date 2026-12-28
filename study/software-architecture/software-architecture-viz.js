@@ -27,7 +27,8 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         const end = text.startsWith("!!");
         const html = esc(end ? text.slice(2).trim() : text)
             .replace(/`([^`]+)`/g, "<code>$1</code>")
-            .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
+            .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")
+            .replace(/(^|[\s(])\*([^*\s<][^*<]*)\*(?=[\s.,;:?!)]|$)/g, "$1<em>$2</em>");
         return end ? `<b>Conclusion.</b> ${html}` : html;
     };
 
@@ -758,13 +759,13 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
 
     bars("q-thursday-peak", "Orders waiting for farm planning", [
         "17:42=0 :: The farm planner can handle `900` orders per minute.",
-        "17:42=0 17:48=1800* :: At 1,200 per minute, orders arrive a little faster than they are planned.",
-        "17:42=0 17:48=1800 17:54=10800* :: At 2,400 per minute, the queue grows quickly.",
-        "17:42=0 17:48=1800 17:54=10800 18:00=19800! :: Closing time. Without the queue, these customers would see an error.",
-        "18:00=19800! 18:06=14400? :: No new orders. The planner keeps its steady speed.",
-        "18:00=19800 18:06=14400 18:12=9000? 18:18=3600? :: The queue is getting shorter.",
-        "18:00=19800 18:12=9000 18:18=3600 18:24=0+ :: At 18:24 it is empty. The farms start at 20:00.",
-        "18:00=19800? 18:24=0+ :: !!The style is weak at peaks, so a queue moves the peak to a time when nobody is waiting. A tactic was enough.",
+        "17:42=0 17:48=0 :: Orders come faster now, but still not faster than they are planned.",
+        "17:42=0 17:48=0 17:54=3600* :: At 1,500 per minute, the queue begins to grow.",
+        "17:48=0 17:54=3600 18:00=12600! :: At 2,400 per minute it grows quickly. Closing time. Without the queue, these customers would see an error.",
+        "18:00=12600! 18:06=7200? :: No new orders. The planner keeps its steady speed.",
+        "18:00=12600 18:06=7200 18:12=1800? :: The queue is getting shorter.",
+        "18:00=12600 18:06=7200 18:12=1800 18:14=0+ :: At 18:14 it is empty. The farms start at 20:00.",
+        "18:00=12600? 18:14=0+ :: !!The style is weak at peaks, so a queue moves the peak to a time when nobody is waiting. A tactic was enough.",
     ], "growing|empty|maximum|draining");
 
     flow("sa-basic-map", "How the ideas connect", "g:Goals@0,1 d:Drivers@1.1,1 s:Scenarios@2.2,0 b:Borders@2.2,2 y:Style@3.3,1 r:Records@4.4,1", "g>d d>s d>b s>y b>y y>r", [
@@ -1831,7 +1832,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         "Month_0=100 Month_4=92 Month_8=80? :: Two functions exist twice. New rule: switch off the old one before you start the next.",
         "Month_4=92 Month_8=80 Month_12=55* :: The price calculation goes live after a parallel run. The biggest single step.",
         "Month_8=80 Month_12=55 Month_16=30* :: Products as plug-ins: the first new product after seven weeks. The business is happy.",
-        "Month_12=55 Month_16=30 Month_20=12? :: The last 10% are slow and boring. They take as long as the 30% before them.",
+        "Month_12=55 Month_16=30 Month_20=12? :: The last 12% are slow and boring. They will take another six months.",
         "Month_16=30 Month_20=12 Month_24=4* Month_26=0+ :: Month 26: the old system is **switched off**. From now on, money is saved.",
         "Month_0=100 Month_12=55 Month_26=0+ :: !!One number on the wall for 26 months. It showed progress, exposed stagnation and defined the end.",
     ], "progress|finished|all old|difficult phase", " %");
@@ -1919,4 +1920,168 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         "a+ c* a>c* a>t~ c>t~ t~ a>b~ a>q q>b q+ b+ c=owns_stock :: Better: stock owns the data, and orders asks it to reserve.",
         "a+ c+ q+ b+ t~ a>t~ c>t~ a>b~ a>c+ a>q+ q>b+ :: !!No picture is right for ever. Keep the invariant in mind, and when a new fact breaks it, change the picture, not the fact.",
     ], { px: 165, legend: "in focus|fine|problem|catching up" });
+
+    /* ---- widgets for the added sections, questions and case studies ---- */
+
+    rows("sa-event-storming", "From sticky notes to borders", [
+        "Wall: parcel_sent order_placed card_charged product_added invoice_written parcel_lost :: Everyone writes facts, one per note. No order yet.",
+        "Wall: product_added order_placed card_charged invoice_written parcel_sent parcel_lost* :: Put them in time order. \"Parcel lost\" starts a discussion: who refunds it? Write the question down.",
+        "Catalogue: product_added+ | Wall: order_placed card_charged invoice_written parcel_sent parcel_lost :: The people who speak about products and photos leave the wall here. A first border.",
+        "Catalogue: product_added+ | Ordering: order_placed+ | Wall: card_charged invoice_written parcel_sent parcel_lost :: \"Order\" means a basket with a promise.",
+        "Catalogue: product_added+ | Ordering: order_placed+ | Billing: card_charged+ invoice_written+ | Shipping: parcel_sent+ parcel_lost+ :: For the warehouse, an \"order\" is a box with an address. New meaning, new border.",
+        "Ordering: OrderPlaced* | Billing: listens+ | Shipping: listens+ :: The notes at the borders are the events that the areas exchange.",
+        "Catalogue: border+ | Ordering: border+ | Billing: border+ | Shipping: border+ :: !!Borders appear where the vocabulary or the people change. No tool found them, a conversation did.",
+    ], "under discussion|settled");
+
+    rows("sa-saga-picker", "Three questions choose the saga", {
+        order: ["Online order", [
+            "Question_1: must_all_be_visible_at_once?* | Answer: ? :: An order with payment, stock and shipping.",
+            "Question_1: must_all_be_visible_at_once?* | Answer: no,_a_state_is_fine+ :: \"Paid, not shipped yet\" is an honest state. So: **eventual**.",
+            "Question_2: who_handles_the_errors?* | Answer: 3_error_cases,_support_asks+ :: Several error cases and people who ask for the status. So: **orchestrated**.",
+            "Question_3: must_the_caller_wait?* | Answer: no+ :: The customer leaves after the click. So: **asynchronous**.",
+            "Result: async eventual orchestrated | Name: Parallel_Saga+ :: !!Easy to live with. Most business processes end here.",
+        ]],
+        likes: ["Counting likes", [
+            "Question_1: must_all_be_visible_at_once?* | Answer: no+ :: A counter may be a second behind: **eventual**.",
+            "Question_2: who_handles_the_errors?* | Answer: almost_none,_nobody_asks+ :: No undo, no status. A conductor would only be in the way: **choreographed**.",
+            "Question_3: must_the_caller_wait?* | Answer: no+ :: **Asynchronous**.",
+            "Result: async eventual choreographed | Name: Anthology_Saga+ :: !!Very fast and loosely coupled. Right for simple steps with few errors.",
+        ]],
+        wrong: ["All or nothing, please", [
+            "Question_1: must_all_be_visible_at_once?* | Answer: yes!_says_the_ticket :: Somebody wrote \"both or nothing\" and nobody asked why.",
+            "Question_2: who_handles_the_errors?* | Answer: every_service_itself! :: Without a conductor, each service must know how to undo the others.",
+            "Question_3: must_the_caller_wait?* | Answer: no! :: And nobody waits, so nobody sees the mistake.",
+            "Result: async atomic choreographed | Name: Horror_Story! :: The hardest combination of all.",
+            "Question_1: ask_again:_what_harm_does_a_minute_do?* | Answer: none+ :: !!Drop the word \"atomic\" and the problem becomes easy. Always question that requirement first.",
+        ]],
+    }, "being asked|good answer|hard to live with");
+
+    flow("sa-ai-workflow-agent", "Who chooses the next step?", "u:User@0,1 c:Your_code@1.4,1 m:Model@3,0 a:Find_order@3,1.1 b:Refund@3,2.2 h:Human@4.6,2.2", "u>c c>m c>a c>b b>h", {
+        workflow: ["Workflow: your code", [
+            "u* u>c* c* c=step_1_of_3 b>h~ h~ :: The steps are fixed in your code.",
+            "c>m* m* c m=understands_the_mail b>h~ h~ :: Step 1: the model reads the mail and returns a topic. That is all it does.",
+            "c>a* a* m+ c b>h~ h~ a=order_42 :: Step 2: ordinary code finds the order.",
+            "c>m* m* a+ c m=writes_a_text b>h~ h~ :: Step 3: the model writes an answer.",
+            "u+ c+ m+ a+ b b>h~ h~ :: !!Predictable, cheap and testable. Start here.",
+        ]],
+        agent: ["Agent: the model", [
+            "u* u>c* c* c=here_is_the_goal :: Your code passes the goal and a list of tools.",
+            "c>m* m* c m=call_find_order :: The model decides what comes first.",
+            "c>a* a* m c=allowed?_yes a=order_42 :: Your code checks the right and runs the tool.",
+            "c>m* m* a+ c m=call_refund :: The model sees the result and chooses the next step.",
+            "c>b* b? b>h* h* c=80_euro_>_limit h=please_approve :: A step that cannot be undone needs a human.",
+            "u+ c+ m+ a+ b+ h+ c=limit:_10_steps :: !!Flexible, but slower, dearer and harder to test. Give it few tools, a budget and a limit of steps.",
+        ]],
+    }, { px: 150 });
+
+    bars("q-weekly-share", "Slow requests in one week (thousand per day, then percent)", [
+        "Mon=3 Tue=4 Wed=3 Thu=1 Fri=30 Sat=1 Sun=1 :: Each day has a share of slow requests. Look at the *number* and not at the percentage.",
+        "Mon=3 Tue=4 Wed=3 Thu=1 Fri=30! Sat=1 Sun=1 :: Friday: 10% of 300 thousand. The busiest day is also the slowest.",
+        "Average_of_days=3.6? Real_share=5.4! Allowed=5 :: In percent: the average of seven days says 3.6% slow. Counted over all requests it is 5.4%.",
+        "Without_Friday=2.6+ With_Friday=5.4! Allowed=5 :: Repair Friday, and the goal is met easily.",
+        "Friday=30! All_other_days=13+ :: !!Weigh by requests, because users come in requests and not in days.",
+    ], "in focus|fine|the problem|misleading");
+
+    flow("q-inside-outside", "What belongs to the promise?", "o:Place_order@0,1 s:Save_order@1.6,0.2 r:Reserve_stock@1.6,1.8 c:Commit@3.1,1 e:Email@4.6,0.2 l:Loyalty@4.6,1.8", "o>s o>r s>c r>c c>e c>l", [
+        "o* s r c e l o=LAMP :: A customer orders the last lamp.",
+        "o>s* o>r* s* r* o c e l :: Inside the transaction: the order and the stock. Both or nothing.",
+        "s>c* r>c* c* s+ r+ e l c=promise_made :: Commit. From now on the promise to the customer is true.",
+        "c>e* e! c+ s+ r+ l e=mail_server_down :: Outside: the email fails. The order is **not** touched.",
+        "e? c+ s+ r+ c>l* l+ e=repeat_later :: The email is noted for later. The points are added.",
+        "e+ l+ c+ s+ r+ o+ :: !!Inside: what must be true together. Outside: what should happen as well.",
+    ], { px: 145 });
+
+    bars("q-risky-assumption", "Expected loss avoided per day of testing", [
+        "Database_40/s=30 Farms_by_phone=45 Fixed_days=60 Map_service=5 :: First only the damage, in lost days. \"Fixed delivery days\" looks worst.",
+        "Database_40/s=6* Farms_by_phone=27* Fixed_days=18* Map_service=2* :: Multiply by the chance that we are wrong. We are very sure about the database.",
+        "Database_40/s=6 Farms_by_phone=13.5* Fixed_days=3.6* Map_service=2 :: Divide by the price of the test. Asking customers takes five days, calling farms takes two.",
+        "Database_40/s=6? Farms_by_phone=13.5+ Fixed_days=3.6 Map_service=2 :: The farms come first. Then the load test.",
+        "Farms_by_phone=13.5+ Database_40/s=6 Fixed_days=3.6 Map_service=2 :: !!The most dangerous assumption is not technical, and the test is a phone call.",
+    ], "recalculated|test this first|too risky|second");
+
+    bars("sa-consolidation", "Number of services, month by month", [
+        "Month_0=47! :: 47 services for 19 developers. 41% of the time goes into care.",
+        "Month_0=47 Month_2=38* :: First, the nine services without an owner. Some were not used at all.",
+        "Month_2=38 Month_4=27* :: Services that are always released together move into one process. Their code stays in separate modules.",
+        "Month_4=27 Month_6=16* :: A surprise: two modules now change each other's objects. A copy at the border repairs it.",
+        "Month_6=16 Month_8=9* :: The build checks the borders that the network protected before.",
+        "Month_8=9 Month_11=5+ :: One monolith with 12 modules, and four services with a measured reason to stay outside.",
+        "Month_0=47! Month_11=5+ :: !!Care falls from 41% to 11%. The structure fits the team again.",
+    ], "progress|goal|starting point");
+
+    flow("sa-hospital-failures", "What does the doctor see when something fails?", "o:Old_systems@0,1 a:Adapters@1.3,1 c:Readable_copy@2.7,1 w:Ward_copy@4.2,2.2 s:Screen@5.6,1", "o>a a>c c>w c>s w>s", {
+        system: ["One old system is down", [
+            "o a c s w c>s w>s~ :: Normally the screen shows the readable copy, some seconds old.",
+            "o! o=laboratory_down a c s w w>s~ :: The laboratory system fails.",
+            "o! a? c* c>s* s* w w>s~ c=lab:_14:05 :: The last copy is still there. The screen shows its age in large letters.",
+            "o! a? c+ s+ w w>s~ s=as_of_14:05 :: !!Old data with a clear date is far better than an empty screen.",
+        ]],
+        network: ["The ward has no network", [
+            "o a c c>w* w* s w>s~ w=40_KB_per_patient :: Every ten minutes the ward receives a small copy: allergies, medication, last findings.",
+            "o a c! c>w~ c>s~ w s! w>s~ c=unreachable :: An excavator cuts the cable. The data centre cannot be reached.",
+            "c! c>w~ c>s~ w* w>s* s* o a w=emergency_copy :: The screen switches to the copy on the ward.",
+            "c! c>w~ c>s~ w+ s+ w>s* o a s=notes_are_kept :: New notes are stored on the ward and merged later.",
+            "o+ a+ c+ w+ s+ w>s~ :: !!This case was designed first and the normal day second.",
+        ]],
+        login: ["The login service is down", [
+            "s! s=who_are_you? o a c w c>s~ w>s~ :: Nobody can log in. A strict system would now show nothing.",
+            "s* s=emergency_badge o a c w c>s~ w>s~ :: Staff use an emergency badge and type a reason.",
+            "c>s* s+ c+ o a w w>s~ s=opened,_recorded :: The data opens at once. The access is recorded.",
+            "s+ c+ o a w w>s~ :: !!In an emergency nobody is stopped. On the next day somebody asks why.",
+        ]],
+    }, { px: 138, py: 70 });
+
+    seq("sa-edge-cloud", "Too warm, in a tunnel", "Sensor|Truck computer|Driver|Cloud", [
+        "0>1 9.1 C (limit 7) :: The temperature is too high.",
+        "@1 rule is here :: The truck does not ask anybody. It knows the rule.",
+        "1>2 lamp + sound :: One second later the driver knows. No network was needed.",
+        "@3 hears nothing :: The truck is in a tunnel. The cloud does not know yet.",
+        "2>1 door closed :: The driver finds the open door.",
+        "1>3 readings 88120..88240 :: Nine minutes later there is a network. Everything is sent, with numbers.",
+        "@3 no gap: complete :: The numbers prove that nothing is missing. The dispatcher sees the whole story.",
+        "3>1 newer rule: limit 6 :: !!Reflexes in the truck, thinking in the cloud. The cloud sends better rules, never single decisions.",
+    ], { gap: 190 });
+
+    bars("q-fleet-waves", "Trucks with the new software", {
+        good: ["Good version", [
+            "Wave_1=40* :: 40 trucks, chosen from all ages and countries.",
+            "Wave_1=40+ Wave_2=440* :: After a day all have reported back. The gate opens for 400 more.",
+            "Wave_2=440+ Wave_3=4440* :: 0.2% have a problem and went back to the old version by themselves. Below the limit.",
+            "Wave_3=4440+ Wave_4=40000* :: Now all the others.",
+            "Wave_4=40000+ :: !!Four days for 40,000 trucks, and nobody had to drive to one of them.",
+        ]],
+        bad: ["Bad version", [
+            "Wave_1=40* :: The same start.",
+            "Wave_1=40! Went_back=12? :: 12 trucks do not report. After ten minutes they start the old version again.",
+            "Wave_1=40! Limit_1%=0.4 Went_back=12! :: 30% instead of 1%. The gate stays closed, without any human being awake.",
+            "Wave_1=40? Wave_2=0 Wave_3=0 Wave_4=0 :: !!40 trucks saw the mistake for ten minutes. 39,960 never saw it.",
+        ]],
+    }, "being updated|healthy|failed|back to old");
+
+    grid("sa-merger-map", "One decision per business area", [
+        "area,Alder,Birch,decision;customers,?,?,;catalogue,?,?,;search,?,?,;ordering,?,?,;warehouse,?,?, :: Not \"who wins?\", but the same question for each area.",
+        "area,Alder,Birch,decision;customers,clean+,mixed,Alder*;catalogue,?,?,;search,?,?,;ordering,?,?,;warehouse,?,?, :: Customers: Alder's data is clean, so Birch's customers move in.",
+        "area,Alder,Birch,decision;customers,clean,mixed,Alder;catalogue,good+,poor,Alder*;search,slow,excellent+,Birch*;ordering,?,?,;warehouse,?,?, :: Birch's search is better, and it wins. That is good for the result and for the mood.",
+        "area,Alder,Birch,decision;customers,clean,mixed,Alder;catalogue,good,poor,Alder;search,slow,excellent,Birch;ordering,modern+,old,Alder*;warehouse,own,contract?,keep both* :: The warehouse contract runs for two years. Keep both, behind one interface.",
+        "area,Alder,Birch,switch off;customers,stays+,leaves?,week 10;catalogue,stays+,leaves?,week 18;search,leaves?,stays+,week 24;ordering,stays+,leaves?,week 30;warehouse,stays+,stays+,contract end :: !!Every losing system gets a date and a name. Without them, both run for ever.",
+    ], "decided now|better / stays||leaves");
+
+    bars("q-switch-off-order", "Running costs of the systems that will go (per month, thousand)", [
+        "Costs=90 :: Four systems run twice: 90 thousand every month.",
+        "Costs=90 Customers=25* :: Customers and catalogue depend on nothing. Both save 2.5 thousand per week of work. Begin with customers.",
+        "Costs=65 Catalogue=20* :: Week 10: customers are off. Next: the catalogue.",
+        "Costs=45 Ordering=30* :: Week 18: now ordering is free to go. It needed the other two first.",
+        "Costs=15? Accounting=15* :: Week 30: only accounting is left.",
+        "Costs=0+ :: !!Week 46: everything is off. First the dependencies, then the best saving per week.",
+    ], "next to go|done||nearly done");
+
+    rows("sa-ai-stages", "Trust grows in steps", [
+        "Stage_1: suggests* | Person: reads_and_sends | Correct: ? :: The assistant writes a draft. A person sends it, or corrects it.",
+        "Stage_1: suggests | Person: corrects_and_teaches | Correct: 91%_of_2,000? :: Each correction becomes an example for the evaluation.",
+        "Stage_1: suggests+ | Stage_2: answers_simple_questions* | Correct: 98%+ :: Above 97%, it may answer simple questions alone. The rest still goes to people.",
+        "Stage_2: answers | Stage_3: may_start_a_return* | Correct: 99.6%+ | Limit: 50_euro :: Above 99.5%, it may act, with small rights and a limit.",
+        "Stage_3: act! | Correct: 95%! | Cause: new_help_pages :: A new product line, and quality drops.",
+        "Stage_1: suggests* | Stage_2: locked? | Stage_3: locked? :: The switch goes back to stage 1 within a minute. Nothing has to be built for that.",
+        "Stage_1: always_possible+ | Stage_2: earned+ | Stage_3: earned+ :: !!Numbers open a stage, and numbers close it again.",
+    ], "current stage|good / unlocked|below the limit|locked");
 });

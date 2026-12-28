@@ -1,10 +1,10 @@
 <!--
 Source: software-architecture-course.html
 Title: Software Architecture Course | TechToday
-Description: A complete Software Architecture course: Basic covers trade-offs, architectural drivers, quality scenarios, coupling and cohesion, bounded contexts, layered, modular monolith, microservices and event-driven styles, C4 diagrams and ADRs; Advanced covers architecture quanta, tactics, every major style, service granularity, data ownership, contracts, sagas, fitness functions, risk evaluation, legacy modernisation, team topologies and three case studies, plus playbooks and a cheat sheet, with interactive animations and runnable Python and JavaScript code.
+Description: A complete Software Architecture course: Basic covers trade-offs, architectural drivers, quality scenarios, coupling and cohesion, bounded contexts, layered, modular monolith, microservices and event-driven styles, C4 diagrams and ADRs; Advanced covers architecture quanta, tactics, every major style, service granularity, data ownership, contracts, sagas, fitness functions, risk evaluation, legacy modernisation, team topologies and eight case studies, plus playbooks, 40 practice tasks and a cheat sheet, with interactive animations and runnable Python and JavaScript code.
 Theme-color: #0b0d10
 Stylesheets: software-architecture-study.css, ../../site-header.css
-Scripts: software-architecture-viz.js, software-architecture-study.js
+Scripts: software-architecture-diagrams.js, software-architecture-viz.js, software-architecture-study.js
 Back-href: software-architecture-courses.html
 Back-label: Software Architecture Courses
 Footer: Software Architecture Course
@@ -16,7 +16,7 @@ Navigation: [TechToday](../../index.html) · [← Software Architecture Courses]
 
 # Software Architecture
 
-Software architecture is the set of decisions about a system that are hard to change later: how it is divided, what each part may know about the others, and which qualities it must protect. Start with **Basic** (16 topics) to learn trade-offs, drivers, boundaries, the everyday styles and how to record decisions, then continue to **Advanced** (39 topics) for measurable structure, every major style in depth, distributed decisions, safe evolution, three case studies and a problem-solving toolkit. Expand any topic, solution or animation to explore it step by step.
+Software architecture is the set of decisions about a system that are hard to change later: how it is divided, what each part may know about the others, and which qualities it must protect. Start with **Basic** (16 topics) to learn trade-offs, drivers, boundaries, the everyday styles and how to record decisions, then continue to **Advanced** (44 topics) for measurable structure, every major style in depth, distributed decisions, safe evolution, eight case studies and a problem-solving toolkit with 40 practice tasks. Expand any topic, solution or animation to explore it step by step.
 
 <a id="table-of-contents"></a>
 
@@ -78,10 +78,15 @@ Software architecture is the set of decisions about a system that are hard to ch
 49. [Case Study: Commerce from Startup to Scale-up](#49-case-commerce)
 50. [Case Study: Modernising a Legacy Insurance Platform](#50-case-insurance)
 51. [Case Study: Extensible Multi-Tenant SaaS](#51-case-saas)
-52. [How to Approach Different Kinds of Architecture Problems](#52-approach)
-53. [Mental Models & Visualisation Guide](#53-mental-models)
-54. [Tips, Heuristics & Common Pitfalls](#54-tips)
-55. [Cheat Sheet, Templates & Where to Go Next](#55-cheat-sheet)
+52. [Case Study: Back From Microservices to a Modular Monolith](#52-case-consolidation)
+53. [Case Study: Hospital Patient Platform](#53-case-hospital)
+54. [Case Study: IoT Platform for Refrigerated Trucks](#54-case-iot-fleet)
+55. [Case Study: Merging the Systems of Two Companies](#55-case-merger)
+56. [Case Study: Adding an AI Assistant to an Existing Product](#56-case-ai-assistant)
+57. [How to Approach Different Kinds of Architecture Problems](#57-approach)
+58. [Mental Models & Visualisation Guide](#58-mental-models)
+59. [Tips, Heuristics & Common Pitfalls](#59-tips)
+60. [Cheat Sheet, Templates & Where to Go Next](#60-cheat-sheet)
 
 ---
 
@@ -163,6 +168,25 @@ for name, scores in {
     # rename a method: design
     # add a cache: discuss with the team
     # one database per service: architecture
+```
+
+```javascript
+// Score a decision by the three questions above (each 1 = low, 3 = high).
+function classify([scope, reverseCost, tradeoff]) {
+    const score = scope + reverseCost + tradeoff;
+    if (score >= 7) return "architecture";
+    return score >= 5 ? "discuss with the team" : "design";
+}
+
+const decisions = {
+    "rename a method": [1, 1, 1],
+    "add a cache": [2, 1, 2],
+    "one database per service": [3, 3, 3],
+};
+for (const [name, scores] of Object.entries(decisions)) console.log(`${name}: ${classify(scores)}`);
+// rename a method: design
+// add a cache: discuss with the team
+// one database per service: architecture
 ```
 
 - **Strength — Focus.** Sorting decisions by cost of change tells you where to spend scarce thinking time.
@@ -287,6 +311,62 @@ console.log(filesToChange(behindPort, "acmepay"));  // [ 'payments/acme-adapter.
 
 - **Watch out:** do this for choices that are truly uncertain or likely to change. Wrapping every library in your own interface is a cost without a benefit.
 
+3. Two years ago nobody chose this architecture. Reconstruct the decisions.
+
+```text
+A new team takes over a system. No documents. Facts from the code:
+  one database, 240 tables       written by 9 applications
+  a nightly file export          read by 3 other companies
+  the web framework              used in 1 application
+Which of these is "the architecture"?
+```
+
+#### 1. Ask What Would Happen if You Changed It **2 decisions found**
+
+Architecture that nobody chose is still architecture. You find it by imagining a change. For each fact, count who would have to act if you changed it tomorrow. What hurts many people is an architectural decision, even if it was once an accident. Write an ADR for it now, with the status "accepted, reasons unknown".
+
+```python
+# Approach: the more parties a change would force to act, the more architectural the fact is.
+facts = {
+    "shared database": {"applications": 9, "companies": 0},
+    "nightly export format": {"applications": 1, "companies": 3},
+    "web framework": {"applications": 1, "companies": 0},
+}
+
+
+def weight(f):
+    return f["applications"] + 5 * f["companies"]      # outside partners are much slower to move
+
+
+for name, f in sorted(facts.items(), key=lambda x: -weight(x[1])):
+    kind = "architecture: write an ADR" if weight(f) >= 5 else "local detail"
+    print(f"{weight(f):3}  {name}: {kind}")
+    #  16  nightly export format: architecture: write an ADR
+    #   9  shared database: architecture: write an ADR
+    #   1  web framework: local detail
+# Trade-off: the factor 5 is a guess. What counts is that the export comes first.
+```
+
+```javascript
+// Approach: the more parties a change would force to act, the more architectural the fact is.
+const facts = {
+    "shared database": { applications: 9, companies: 0 },
+    "nightly export format": { applications: 1, companies: 3 },
+    "web framework": { applications: 1, companies: 0 },
+};
+const weight = (f) => f.applications + 5 * f.companies; // outside partners are much slower to move
+
+for (const [name, f] of Object.entries(facts).sort((a, b) => weight(b[1]) - weight(a[1]))) {
+    console.log(`${weight(f)}  ${name}: ${weight(f) >= 5 ? "architecture: write an ADR" : "local detail"}`);
+}
+// 16  nightly export format: architecture: write an ADR
+// 9  shared database: architecture: write an ADR
+// 1  web framework: local detail
+// Trade-off: the factor 5 is a guess. What counts is that the export comes first.
+```
+
+- **The surprise:** the small file export weighs more than the big database. You can call a meeting with nine internal applications, but not with three other companies.
+
 <a id="2-trade-offs"></a>
 
 ## 2. Trade-offs: Why Every Decision Costs Something
@@ -356,6 +436,26 @@ print("marketing events", best({"extensibility": 5, "data_privacy": 1, "monitori
 # marketing events ('topic', {'topic': 28, 'queues': 19})
 print("medical records ", best({"extensibility": 1, "data_privacy": 5, "monitoring": 3}))
 # medical records  ('queues', {'topic': 16, 'queues': 39})
+```
+
+```javascript
+// The same options, two contexts, two winners.
+const options = {
+    topic: { extensibility: 5, privacy: 1, monitoring: 2 },
+    queues: { extensibility: 2, privacy: 5, monitoring: 4 },
+};
+
+function best(weights) {
+    const totals = Object.entries(options).map(([name, scores]) => [
+        name, Object.keys(weights).reduce((sum, q) => sum + weights[q] * scores[q], 0),
+    ]);
+    return totals.sort((a, b) => b[1] - a[1]).map(([name, total]) => `${name} ${total}`).join(", ");
+}
+
+console.log("marketing events:", best({ extensibility: 5, privacy: 1, monitoring: 1 }));
+// marketing events: topic 28, queues 19
+console.log("medical records :", best({ extensibility: 1, privacy: 5, monitoring: 3 }));
+// medical records : queues 39, topic 16
 ```
 
 - **Strength — Honest decisions.** Costs you named in advance do not surprise anybody in production.
@@ -542,6 +642,62 @@ console.log(`price: when the cache restarts, database load goes ${normalDb} -> 1
 
 > **Interactive animation:** `q-hidden-costs`
 
+3. Both sides say "best practice". Turn the argument into a decision.
+
+```text
+Ana:  "Best practice is one repository for everything."
+Ben:  "Best practice is one repository per service."
+Team: 4 developers, 6 services, 70% of the changes touch two or more services.
+```
+
+#### 1. Replace the Slogan by a Condition **One repository, for now**
+
+A best practice is an answer whose question was cut off. Put the question back: *under which condition is Ana right, and under which is Ben right?* Usually both agree on the conditions at once. Then only a fact is missing, and facts can be measured.
+
+```python
+# Approach: write down when each option wins, then look at your own numbers.
+RULES = [
+    ("one repository", lambda f: f["changes_across"] > 0.3, "changes often cross services"),
+    ("one repository", lambda f: f["developers"] < 10, "one small team"),
+    ("one per service", lambda f: f["teams"] > 5, "many teams need their own rhythm"),
+    ("one per service", lambda f: f["secret_code"], "some code must stay hidden"),
+]
+
+
+def argue(facts):
+    votes = {}
+    for option, test, reason in RULES:
+        if test(facts):
+            votes.setdefault(option, []).append(reason)
+    return votes
+
+
+print("today:     ", argue({"changes_across": 0.7, "developers": 4, "teams": 1, "secret_code": False}))
+# today:      {'one repository': ['changes often cross services', 'one small team']}
+print("in 4 years:", argue({"changes_across": 0.1, "developers": 80, "teams": 12, "secret_code": False}))
+# in 4 years: {'one per service': ['many teams need their own rhythm']}
+# Trade-off: the answer has an expiry date, so write the condition into the ADR.
+```
+
+```javascript
+// Approach: write down when each option wins, then look at your own numbers.
+const RULES = [
+    ["one repository", (f) => f.changesAcross > 0.3, "changes often cross services"],
+    ["one repository", (f) => f.developers < 10, "one small team"],
+    ["one per service", (f) => f.teams > 5, "many teams need their own rhythm"],
+    ["one per service", (f) => f.secretCode, "some code must stay hidden"],
+];
+
+const argue = (facts) =>
+    RULES.filter(([, test]) => test(facts)).map(([option, , reason]) => `${option} (${reason})`).join(", ");
+
+console.log("today:     ", argue({ changesAcross: 0.7, developers: 4, teams: 1, secretCode: false }));
+// today:      one repository (changes often cross services), one repository (one small team)
+console.log("in 4 years:", argue({ changesAcross: 0.1, developers: 80, teams: 12, secretCode: false }));
+// in 4 years: one per service (many teams need their own rhythm)
+// Trade-off: the answer has an expiry date, so write the condition into the ADR.
+```
+
 <a id="3-drivers"></a>
 
 ## 3. Architectural Drivers: Goals, Constraints & Characteristics
@@ -609,6 +765,21 @@ meeting = "The sale opens at 10:00, time to market is key, and we face an audit.
 found = [q for phrase, qs in TRANSLATE.items() if phrase in meeting for q in qs]
 print(found)  # ['testability', 'deployability', 'elasticity', 'consistency', 'security', 'auditability']
 print("too many to optimise:", len(found) > 3)  # too many to optimise: True
+```
+
+```javascript
+// Turn phrases from a stakeholder meeting into candidate characteristics.
+const TRANSLATE = {
+    merger: ["interoperability", "extensibility"],
+    "time to market": ["testability", "deployability"],
+    "sale opens at": ["elasticity", "consistency"],
+    audit: ["security", "auditability"],
+};
+const meeting = "The sale opens at 10:00, time to market is key, and we face an audit.";
+const found = Object.keys(TRANSLATE).filter((phrase) => meeting.includes(phrase)).flatMap((phrase) => TRANSLATE[phrase]);
+console.log(found.join(", "));
+// testability, deployability, elasticity, consistency, security, auditability
+console.log("too many to optimise:", found.length > 3);  // too many to optimise: true
 ```
 
 - **Strength — Cuts arguments short.** Options are judged against agreed drivers instead of personal taste.
@@ -727,6 +898,61 @@ console.log("B:", architecture({ teams: 30, peakFactor: 25 }));
 
 > **Interactive animation:** `q-same-feature`
 
+3. Two drivers pull in opposite directions. What do you do?
+
+```text
+A bank app. Both are on the list of the top three:
+  security:   log out after 5 minutes without activity
+  usability:  "customers must not log in more than once a day"
+```
+
+#### 1. Ask Which Case Each Driver Is Really About **Both, for different actions**
+
+Drivers rarely fight everywhere. Usually each of them is about certain actions. List the actions and ask for each one: what is the damage if a stranger holds the phone? Showing the balance and sending money are different worlds. Then the strict rule covers only the dangerous part.
+
+```python
+# Approach: decide per action instead of per application.
+actions = {  # damage if a stranger does it (1..5), times per customer and day
+    "show balance": (2, 6), "show transactions": (2, 3), "send money": (5, 0.3), "change address": (5, 0.01),
+}
+
+
+def protection(damage):
+    return "ask again (fingerprint)" if damage >= 4 else "daily login is enough"
+
+
+extra = 0
+for name, (damage, per_day) in actions.items():
+    print(f"{name}: {protection(damage)}")
+    extra += per_day if damage >= 4 else 0
+    # show balance: daily login is enough
+    # show transactions: daily login is enough
+    # send money: ask again (fingerprint)
+    # change address: ask again (fingerprint)
+print(f"extra checks per customer and day: {extra:.2f}")  # extra checks per customer and day: 0.31
+# Trade-off: two levels of login are harder to build than one, and must be explained to customers.
+```
+
+```javascript
+// Approach: decide per action instead of per application.
+const actions = {  // damage if a stranger does it (1..5), times per customer and day
+    "show balance": { damage: 2, perDay: 6 }, "show transactions": { damage: 2, perDay: 3 },
+    "send money": { damage: 5, perDay: 0.3 }, "change address": { damage: 5, perDay: 0.01 },
+};
+const dangerous = (a) => a.damage >= 4;
+
+for (const [name, a] of Object.entries(actions)) {
+    console.log(`${name}: ${dangerous(a) ? "ask again (fingerprint)" : "daily login is enough"}`);
+}
+// show balance: daily login is enough
+// show transactions: daily login is enough
+// send money: ask again (fingerprint)
+// change address: ask again (fingerprint)
+const extra = Object.values(actions).filter(dangerous).reduce((sum, a) => sum + a.perDay, 0);
+console.log("extra checks per customer and day:", extra.toFixed(2));  // extra checks per customer and day: 0.31
+// Trade-off: two levels of login are harder to build than one, and must be explained to customers.
+```
+
 <a id="4-quality-scenarios"></a>
 
 ## 4. Quality Attribute Scenarios: Making "-ilities" Measurable
@@ -794,6 +1020,21 @@ def check(scenario, observed):
 
 print(check(scenario, {"p95_ms": 310}))  # p95_ms=310 (limit 400): PASS
 print(check(scenario, {"p95_ms": 720}))  # p95_ms=720 (limit 400): FAIL
+```
+
+```javascript
+// A scenario is data, so a test can check it.
+const scenario = {
+    quality: "performance", stimulus: "2,000 concurrent searches",
+    environment: "sale day", measure: { metric: "p95Ms", limit: 400 },
+};
+
+function check({ measure: { metric, limit } }, observed) {
+    return `${metric}=${observed[metric]} (limit ${limit}): ${observed[metric] <= limit ? "PASS" : "FAIL"}`;
+}
+
+console.log(check(scenario, { p95Ms: 310 }));  // p95Ms=310 (limit 400): PASS
+console.log(check(scenario, { p95Ms: 720 }));  // p95Ms=720 (limit 400): FAIL
 ```
 
 - **Strength — Ends vague debates.** "Is it fast enough?" becomes a yes or a no.
@@ -920,6 +1161,52 @@ for (const [name, got] of Object.entries(designs)) {
 
 > **Interactive animation:** `q-scenario-gates`
 
+3. The scenario says "p95 under 400 ms". Is the system good enough in production?
+
+```text
+One week of measurements, share of requests under 400 ms:
+  Mon 97%  Tue 96%  Wed 97%  Thu 99%  Fri 90%  Sat 98%  Sun 98%
+  Requests per day (thousands): 100, 100, 100, 100, 300, 50, 50
+```
+
+#### 1. Weigh Days by Requests **94.6%, missed because of Friday**
+
+The scenario of design time becomes an objective for operations. But be careful when you add up: Friday has three times the traffic, so a simple average of the days is wrong. Count good requests and divide by all requests. The result decides what you do next week: build features or repair Friday.
+
+```python
+# Approach: good requests / all requests, over the whole week.
+days = {"Mon": (97, 100), "Tue": (96, 100), "Wed": (97, 100), "Thu": (99, 100),
+        "Fri": (90, 300), "Sat": (98, 50), "Sun": (98, 50)}
+
+simple = sum(share for share, _ in days.values()) / len(days)
+good = sum(share / 100 * n for share, n in days.values())
+total = sum(n for _, n in days.values())
+print(f"average of the days: {simple:.1f}%")  # average of the days: 96.4%
+print(f"real share:          {good / total:.1%}")  # real share:          94.6%
+allowed, missed = total * 0.05, total - good
+print(f"slow requests: {missed:.0f} thousand of {allowed:.0f} allowed, {days['Fri'][1] * 0.10 / missed:.0%} on Friday")
+# slow requests: 43 thousand of 40 allowed, 70% on Friday
+# Trade-off: one number per week hides single bad hours. Keep an alert for those.
+```
+
+```javascript
+// Approach: good requests / all requests, over the whole week.
+const days = { Mon: [97, 100], Tue: [96, 100], Wed: [97, 100], Thu: [99, 100], Fri: [90, 300], Sat: [98, 50], Sun: [98, 50] };
+const rows = Object.values(days);
+
+const simple = rows.reduce((sum, [share]) => sum + share, 0) / rows.length;
+const good = rows.reduce((sum, [share, n]) => sum + (share / 100) * n, 0);
+const total = rows.reduce((sum, [, n]) => sum + n, 0);
+console.log("average of the days:", simple.toFixed(1) + "%");  // average of the days: 96.4%
+console.log("real share:         ", ((good / total) * 100).toFixed(1) + "%");  // real share:          94.6%
+const missed = total - good;
+console.log(`slow requests: ${missed.toFixed(0)} thousand of ${total * 0.05} allowed, ${((30 / missed) * 100).toFixed(0)}% on Friday`);
+// slow requests: 43 thousand of 40 allowed, 70% on Friday
+// Trade-off: one number per week hides single bad hours. Keep an alert for those.
+```
+
+> **Interactive animation:** `q-weekly-share`
+
 <a id="unit-2"></a>
 
 ## Unit 2 — Structure & Boundaries
@@ -998,6 +1285,26 @@ for (a, b), n in pairs.most_common(2):
     print(f"{a} + {b}: {n} of {len(commits)} commits")
     # invoices + orders: 3 of 6 commits
     # invoices + shipping: 1 of 6 commits
+```
+
+```javascript
+// Which modules change together? The commit history tells the truth.
+const commits = [
+    ["orders", "invoices"], ["orders", "invoices"], ["catalog"],
+    ["orders", "invoices", "shipping"], ["shipping"], ["catalog"],
+];
+const pairs = new Map();
+for (const commit of commits) {
+    const names = [...commit].sort();
+    names.forEach((a, i) => names.slice(i + 1).forEach((b) => {
+        pairs.set(`${a} + ${b}`, (pairs.get(`${a} + ${b}`) ?? 0) + 1);
+    }));
+}
+for (const [pair, n] of [...pairs].sort((a, b) => b[1] - a[1]).slice(0, 2)) {
+    console.log(`${pair}: ${n} of ${commits.length} commits`);
+}
+// invoices + orders: 3 of 6 commits
+// invoices + shipping: 1 of 6 commits
 ```
 
 - **Strength — Local changes.** With high cohesion a feature touches one module, one test suite and one team.
@@ -1164,6 +1471,63 @@ console.log(reached(byArea, "orders"));  // [ 'orders' ]
 
 > **Interactive animation:** `q-ink-spread`
 
+3. The copied tax rule: duplicate code or two different things?
+
+```text
+orders and invoices both contain:  tax = round(net * 0.19)
+A linter reports "duplicated code". Should you extract a shared function?
+```
+
+#### 1. Ask Whether They Change Together **Yes for tax, no for shipping**
+
+Equal code is not the question. The question is: *if one of them changes, must the other change too?* If yes, the knowledge is the same and belongs in one place. If no, the two only look alike today, and a shared function would chain them together.
+
+```python
+# Approach: replay the known changes; count how often both copies had to change.
+history = {  # change request: which copies had to change?
+    "tax rate goes to 21%": {"orders.tax", "invoices.tax"},
+    "tax rounds per line": {"orders.tax", "invoices.tax"},
+    "free shipping above 50": {"orders.fee"},
+    "return parcels cost 4": {"returns.fee"},
+}
+
+
+def verdict(a, b):
+    both = sum({a, b} <= touched for touched in history.values())
+    either = sum(bool({a, b} & touched) for touched in history.values())
+    return f"changed together {both} of {either} times -> " + ("one owner" if both == either else "keep two")
+
+
+print("tax in orders and invoices:   ", verdict("orders.tax", "invoices.tax"))
+# tax in orders and invoices:    changed together 2 of 2 times -> one owner
+print("fee in orders and returns:    ", verdict("orders.fee", "returns.fee"))
+# fee in orders and returns:     changed together 0 of 2 times -> keep two
+# Trade-off: with little history, ask the business: "Could these two ever differ?"
+```
+
+```javascript
+// Approach: replay the known changes; count how often both copies had to change.
+const history = {  // change request: which copies had to change?
+    "tax rate goes to 21%": ["orders.tax", "invoices.tax"],
+    "tax rounds per line": ["orders.tax", "invoices.tax"],
+    "free shipping above 50": ["orders.fee"],
+    "return parcels cost 4": ["returns.fee"],
+};
+
+function verdict(a, b) {
+    const changes = Object.values(history);
+    const both = changes.filter((t) => t.includes(a) && t.includes(b)).length;
+    const either = changes.filter((t) => t.includes(a) || t.includes(b)).length;
+    return `changed together ${both} of ${either} times -> ${both === either ? "one owner" : "keep two"}`;
+}
+
+console.log("tax in orders and invoices:", verdict("orders.tax", "invoices.tax"));
+// tax in orders and invoices: changed together 2 of 2 times -> one owner
+console.log("fee in orders and returns: ", verdict("orders.fee", "returns.fee"));
+// fee in orders and returns:  changed together 0 of 2 times -> keep two
+// Trade-off: with little history, ask the business: "Could these two ever differ?"
+```
+
 <a id="6-components-partitioning"></a>
 
 ## 6. Components & Partitioning: Technical vs Domain
@@ -1211,6 +1575,26 @@ Example 1: The same shop, cut in two ways
 
 > **Interactive animation:** `sa-component-discovery`
 
+#### Vertical Slices: The Domain Cut in Small
+
+You do not need modules or services to profit from the domain cut. Inside a module you can go one step further and give each *feature* its own folder.
+
+1. **A slice holds everything for one action:** the request, the rule, the query and the answer. "Cancel order" is one folder, not four files in four layers.
+2. **Slices may repeat each other a little.** Share code only when it means the same thing, not when it looks the same.
+3. **Each slice may be built differently.** A list page can read straight from the database, while "place order" uses a rich model.
+4. **What you give up:** a new developer cannot guess where all queries are. They must know the features.
+
+```text
+Example 2: One module, two ways to sort it
+
+  by layer                       by feature (vertical slices)
+  orders/                        orders/
+    controllers/  (12 files)       place-order/   route, rule, query, test
+    services/     (12 files)       cancel-order/  route, rule, query, test
+    queries/      (12 files)       track-parcel/  route, query, test
+  "change cancelling": 3 folders   "change cancelling": 1 folder
+```
+
 #### When to Use It & How to Approach Problems with It
 
 1. **Look at the last twenty changes.** Are they mostly "a new business rule" or "a new technology"? Cut along the common kind.
@@ -1236,6 +1620,24 @@ for component, actions in by_component.items():
     # orders   3  ['place order', 'cancel order', 'track parcel']
     # billing  3  ['pay', 'refund', 'send invoice']
     # reports  1  ['export tax report']
+```
+
+```javascript
+// Assign user actions to components, then look for components that do too much or too little.
+const assign = {
+    "search items": "catalog", "view item": "catalog",
+    "place order": "orders", "cancel order": "orders", "track parcel": "orders",
+    pay: "billing", refund: "billing", "send invoice": "billing",
+    "export tax report": "reports",
+};
+const byComponent = Object.groupBy(Object.keys(assign), (action) => assign[action]);
+for (const [component, actions] of Object.entries(byComponent)) {
+    console.log(`${component.padEnd(8)} ${actions.length}  ${actions.join(", ")}`);
+}
+// catalog  2  search items, view item
+// orders   3  place order, cancel order, track parcel
+// billing  3  pay, refund, send invoice
+// reports  1  export tax report
 ```
 
 - **Strength — Domain cut matches change.** Most requests come from the business, so most of them stay in one component.
@@ -1372,6 +1774,60 @@ console.log(`workflow style: ${average(workflowStyle)} components per action`);
 
 > **Interactive animation:** `q-entity-trap`
 
+3. One component has 61% of all code. Is that a problem, and where do you cut?
+
+```text
+statements per component:
+  reporting 48,000   orders 11,000   billing 9,000   catalog 7,000   login 4,000
+```
+
+#### 1. Look for the Outlier, Then for Its Parts **Reporting becomes three**
+
+There is no correct size. But components in one system should be *roughly* similar. One that is many times larger than the others usually hides several. A simple statistical measure finds it: how far is it from the average, compared with the usual spread? Then look inside with the question of [Topic 5](#5-coupling-cohesion): what changes together?
+
+```python
+# Approach: flag components far above the mean, then split them by reason to change.
+from statistics import mean, pstdev
+
+size = {"reporting": 48_000, "orders": 11_000, "billing": 9_000, "catalog": 7_000, "login": 4_000}
+average, spread = mean(size.values()), pstdev(size.values())
+for name, n in size.items():
+    flag = "  <- look inside" if n > average + spread else ""
+    print(f"{name:9} {n / sum(size.values()):4.0%}{flag}")
+    # reporting  61%  <- look inside
+    # orders     14%
+    # billing    11%
+    # catalog     9%
+    # login       5%
+
+inside = {"sales reports": 19_000, "tax exports": 16_000, "live dashboard": 13_000}
+print("largest share after the cut:", f"{max(inside.values()) / sum(size.values()):.0%}")
+# largest share after the cut: 24%
+# Trade-off: a large component that never changes is not urgent. Check its churn first.
+```
+
+```javascript
+// Approach: flag components far above the mean, then split them by reason to change.
+const size = { reporting: 48_000, orders: 11_000, billing: 9_000, catalog: 7_000, login: 4_000 };
+const values = Object.values(size);
+const total = values.reduce((a, b) => a + b);
+const average = total / values.length;
+const spread = Math.sqrt(values.reduce((sum, n) => sum + (n - average) ** 2, 0) / values.length);
+
+for (const [name, n] of Object.entries(size)) {
+    console.log(`${name}: ${Math.round((n / total) * 100)}%${n > average + spread ? "  <- look inside" : ""}`);
+}
+// reporting: 61%  <- look inside
+// orders: 14%
+// billing: 11%
+// catalog: 9%
+// login: 5%
+const inside = { "sales reports": 19_000, "tax exports": 16_000, "live dashboard": 13_000 };
+console.log("largest share after the cut:", Math.round((Math.max(...Object.values(inside)) / total) * 100) + "%");
+// largest share after the cut: 24%
+// Trade-off: a large component that never changes is not urgent. Check its churn first.
+```
+
 <a id="7-dependency-direction"></a>
 
 ## 7. Dependency Direction: Layers, Ports & Clean Architecture
@@ -1408,6 +1864,8 @@ Example 1: Who knows whom
   Replace the DB: edit the rules    Replace the DB: write a new adapter
 ```
 
+> **Diagram:** `hexagonal` — Everything points to the rules in the middle. Web, database and vendors can be replaced one by one, because the rules know none of them.
+
 > **Analogy** 🎬
 >
 > **Picture it — a wall socket**
@@ -1438,6 +1896,17 @@ def fixed_rate(_currency):                    # adapter used in tests
 
 print(price_in("USD", 1000, rates_from_table))  # 1100
 print(price_in("USD", 1000, fixed_rate))  # 2000
+```
+
+```javascript
+// The rule defines the port (getRate). The adapters plug into it.
+const priceIn = (currency, cents, getRate) => Math.round(cents * getRate(currency)); // centre: no imports
+
+const ratesFromTable = (currency) => ({ USD: 1.1, INR: 91.5 })[currency];  // adapter used in production
+const fixedRate = () => 2;                                                  // adapter used in tests
+
+console.log(priceIn("USD", 1000, ratesFromTable));  // 1100
+console.log(priceIn("USD", 1000, fixedRate));  // 2000
 ```
 
 - **Strength — Fast tests.** Rules run in memory, so thousands of tests finish in seconds.
@@ -1601,6 +2070,68 @@ console.log(violations);  // [ 'domain.pricing must not import adapters.sql' ]
 
 > **Interactive animation:** `q-ring-check`
 
+3. The port has 23 methods. The rule uses two. Repair it.
+
+```text
+interface CustomerRepository { find, findAll, save, delete, count, findByEmail, ... 17 more }
+The discount rule needs only: orderCount(id), isBlocked(id)
+Each test must provide 23 methods.
+```
+
+#### 1. Let the User of the Port Define It **2 methods, 2 lines per test**
+
+This port was cut to fit the database class, so the arrow points the wrong way although an interface exists. A port belongs to the one who *needs* something. Write the smallest interface with which the rule can work, in the words of the rule. One adapter can serve several small ports.
+
+```python
+# Approach: small ports, named after the need; one class may implement several.
+class SqlCustomers:                          # adapter: knows the table, serves two ports
+    _rows = {"ann": {"orders": 35, "blocked": False, "mail": "ann@example.com"}}
+
+    def order_count(self, customer):         # port "Loyalty history"
+        return self._rows[customer]["orders"]
+
+    def is_blocked(self, customer):          # port "Loyalty history"
+        return self._rows[customer]["blocked"]
+
+    def address(self, customer):             # port "Mail addresses", used by another module
+        return self._rows[customer]["mail"]
+
+
+def discount(customer, history):             # needs only order_count and is_blocked
+    if history.is_blocked(customer):
+        return 0
+    return 10 if history.order_count(customer) > 20 else 0
+
+
+class Fake:                                  # the complete test double
+    order_count = staticmethod(lambda _c: 21)
+    is_blocked = staticmethod(lambda _c: False)
+
+
+print("production:", discount("ann", SqlCustomers()), "| test:", discount("x", Fake))  # production: 10 | test: 10
+# Trade-off: more small interfaces with names to invent. Do not cut one per method.
+```
+
+```javascript
+// Approach: small ports, named after the need; one class may implement several.
+class SqlCustomers {                         // adapter: knows the table, serves two ports
+    #rows = { ann: { orders: 35, blocked: false, mail: "ann@example.com" } };
+    orderCount(customer) { return this.#rows[customer].orders; }   // port "Loyalty history"
+    isBlocked(customer) { return this.#rows[customer].blocked; }   // port "Loyalty history"
+    address(customer) { return this.#rows[customer].mail; }        // port "Mail addresses"
+}
+
+function discount(customer, history) {       // needs only orderCount and isBlocked
+    if (history.isBlocked(customer)) return 0;
+    return history.orderCount(customer) > 20 ? 10 : 0;
+}
+
+const fake = { orderCount: () => 21, isBlocked: () => false }; // the complete test double
+console.log("production:", discount("ann", new SqlCustomers()), "| test:", discount("x", fake));
+// production: 10 | test: 10
+// Trade-off: more small interfaces with names to invent. Do not cut one per method.
+```
+
 <a id="8-bounded-contexts"></a>
 
 ## 8. Domain Boundaries: Subdomains & Bounded Contexts
@@ -1647,6 +2178,27 @@ Example 1: One word, three meanings
 
 > **Interactive animation:** `sa-one-word`
 
+#### Finding Borders in One Morning: Event Storming
+
+You need a long wall, sticky notes and the people who know the business. No laptops.
+
+1. **Collect events (30 minutes).** Everyone writes facts in the past tense, one per note: "order placed", "parcel lost". No order, no discussion.
+2. **Put them in time order (20 minutes).** Doubts and quarrels get a note in a special colour. They are the most valuable result of the day.
+3. **Add what causes each event (20 minutes):** a person, a rule ("whenever paid, then ship") or another system.
+4. **Look for borders (30 minutes).** Mark where the vocabulary changes, where another group of people takes over, and where one event ends a phase.
+5. **Name the areas and draw a context map:** which area needs something from which, and who adapts to whom.
+
+```text
+Example 2: A context map for a shop
+
+  [Catalog] --published language (ProductChanged)--> [Search]
+  [Ordering] --customer/supplier--> [Billing]
+  [Shipping] --anti-corruption layer--> [Parcel partner]
+  [Ordering] --conformist--> [Card provider]   (you accept their model)
+```
+
+> **Interactive animation:** `sa-event-storming`
+
 #### When to Use It & How to Approach Problems with It
 
 1. **A class has forty fields and every team adds more?** Several contexts are living in one model. Split by who uses which fields.
@@ -1664,6 +2216,19 @@ shared = set.intersection(*uses.values())
 every = set.union(*uses.values())
 print(f"{len(every)} fields in total, shared by all: {sorted(shared)}")
 # 8 fields in total, shared by all: ['name']
+```
+
+```javascript
+// Which fields does each department really use? Little overlap means separate models.
+const uses = {
+    sales: ["name", "email", "stage", "expectedValue"],
+    shipping: ["name", "address", "deliveryNotes"],
+    billing: ["name", "email", "vatId", "paymentTerms"],
+};
+const lists = Object.values(uses);
+const every = new Set(lists.flat());
+const shared = [...every].filter((field) => lists.every((list) => list.includes(field)));
+console.log(`${every.size} fields in total, shared by all: ${shared}`);  // 8 fields in total, shared by all: name
 ```
 
 - **Strength — Models stay small.** Each team works with a class that fits on one screen.
@@ -1812,6 +2377,63 @@ try {
 
 > **Interactive animation:** `q-border-post`
 
+3. Build, buy or rent? Classify six parts of a taxi company.
+
+```text
+matching drivers and riders    payroll        login
+driver training records        price forecast card payments
+```
+
+#### 1. Two Questions: Special? Different? **2 core, 1 supporting, 3 generic**
+
+First ask: *would customers choose us because we do this better?* If yes, it is core. If no, ask: *can we use a ready product without bending it?* If yes, it is generic: buy it. What remains is supporting: build it simply, or let somebody else build it.
+
+```python
+# Approach: core if it wins customers, generic if a ready product fits, otherwise supporting.
+parts = {  # wins customers?, does a ready product fit?
+    "matching": (True, False), "price forecast": (True, False), "training records": (False, False),
+    "payroll": (False, True), "login": (False, True), "card payments": (False, True),
+}
+ACTION = {"core": "build it with your best people", "supporting": "build it simply", "generic": "buy it"}
+
+
+def classify(wins, product_fits):
+    return "core" if wins else "generic" if product_fits else "supporting"
+
+
+for name, facts in parts.items():
+    kind = classify(*facts)
+    print(f"{name}: {kind} -> {ACTION[kind]}")
+    # matching: core -> build it with your best people
+    # price forecast: core -> build it with your best people
+    # training records: supporting -> build it simply
+    # payroll: generic -> buy it
+    # login: generic -> buy it
+    # card payments: generic -> buy it
+# Trade-off: core moves. What makes you special today is a standard product in ten years.
+```
+
+```javascript
+// Approach: core if it wins customers, generic if a ready product fits, otherwise supporting.
+const parts = {
+    matching: { wins: true }, "price forecast": { wins: true }, "training records": {},
+    payroll: { productFits: true }, login: { productFits: true }, "card payments": { productFits: true },
+};
+const ACTION = { core: "build it with your best people", supporting: "build it simply", generic: "buy it" };
+const classify = ({ wins, productFits }) => (wins ? "core" : productFits ? "generic" : "supporting");
+
+for (const [name, facts] of Object.entries(parts)) console.log(`${name}: ${classify(facts)} -> ${ACTION[classify(facts)]}`);
+// matching: core -> build it with your best people
+// price forecast: core -> build it with your best people
+// training records: supporting -> build it simply
+// payroll: generic -> buy it
+// login: generic -> buy it
+// card payments: generic -> buy it
+// Trade-off: core moves. What makes you special today is a standard product in ten years.
+```
+
+- **A common mistake:** building your own login "because it is important". Important is not the same as special. Electricity is important too, and you buy it.
+
 <a id="unit-3"></a>
 
 ## Unit 3 — Everyday Architecture Styles
@@ -1860,6 +2482,8 @@ Example 1: Closed and open layers
   Presentation -> Persistence is not allowed: it skips a closed layer.
 ```
 
+> **Diagram:** `layered` — One deployable, three layers. A request passes through all of them, and so does nearly every new feature.
+
 > **Analogy** 🎬
 >
 > **Picture it — a restaurant**
@@ -1884,6 +2508,19 @@ requests = {
 }
 sink = [r for r, work in requests.items() if set(work) == {"pass"}]
 print(sink, f"{len(sink) / len(requests):.0%}")  # ['GET /profile', 'GET /cities'] 50%
+```
+
+```javascript
+// Measure the sinkhole: how many requests only pass through?
+const requests = {
+    "GET /profile": ["pass", "pass", "pass"],
+    "GET /cities": ["pass", "pass", "pass"],
+    "POST /order": ["validate", "price + stock", "transaction"],
+    "GET /orders": ["pass", "permission check", "pass"],
+};
+const sink = Object.keys(requests).filter((r) => requests[r].every((work) => work === "pass"));
+console.log(sink, `${(sink.length / Object.keys(requests).length) * 100}%`);
+// [ 'GET /profile', 'GET /cities' ] 50%
 ```
 
 - **Strength — Easy to start.** No distributed calls, one database transaction, one log file.
@@ -2018,6 +2655,53 @@ console.log("with bulkhead", served({ report: 15, checkout: 85 }, demand));
 
 > **Interactive animation:** `q-bulkhead`
 
+3. A layered application must become easier to change. Do you need a new style?
+
+```text
+Last 30 features: 26 touched all three layers. The team has 5 developers.
+Budget: 3 weeks. Nobody wants a rewrite.
+```
+
+#### 1. Turn the Folders, Keep the Deployment **3 layers x 4 areas become 4 modules**
+
+Keep the application, the database and the pipeline. Only change the *first* cut: from "all controllers together" to "everything about orders together". Inside each area the layers may stay. It is like sorting a wardrobe by outfit instead of by kind of clothing: the same clothes, less walking.
+
+```python
+# Approach: regroup files by business area; the layers become the second level.
+files = [f"{layer}/{area}" for layer in ("pages", "logic", "data") for area in ("orders", "stock", "billing", "users")]
+
+
+def folders_touched(feature_area, first_level):
+    touched = [f for f in files if f.endswith(feature_area)]
+    return len({f.split("/")[0] if first_level == "layer" else f.split("/")[1] for f in touched})
+
+
+for first_level in ("layer", "area"):
+    print(f"sorted by {first_level}: a change in 'orders' touches {folders_touched('orders', first_level)} top folders")
+    # sorted by layer: a change in 'orders' touches 3 top folders
+    # sorted by area: a change in 'orders' touches 1 top folders
+print("deployments before and after: 1")  # deployments before and after: 1
+# Trade-off: moving files breaks open branches. Do one area per week, on a quiet day.
+```
+
+```javascript
+// Approach: regroup files by business area; the layers become the second level.
+const files = ["pages", "logic", "data"].flatMap((layer) =>
+    ["orders", "stock", "billing", "users"].map((area) => ({ layer, area })));
+
+const foldersTouched = (area, firstLevel) => new Set(files.filter((f) => f.area === area).map((f) => f[firstLevel])).size;
+
+for (const firstLevel of ["layer", "area"]) {
+    console.log(`sorted by ${firstLevel}: a change in 'orders' touches ${foldersTouched("orders", firstLevel)} top folders`);
+}
+// sorted by layer: a change in 'orders' touches 3 top folders
+// sorted by area: a change in 'orders' touches 1 top folders
+console.log("deployments before and after: 1");  // deployments before and after: 1
+// Trade-off: moving files breaks open branches. Do one area per week, on a quiet day.
+```
+
+- **Next step:** protect the new borders with a tool ([Topic 10](#10-modular-monolith)). Without it, the old habits return within months.
+
 <a id="10-modular-monolith"></a>
 
 ## 10. Modular Monolith
@@ -2056,6 +2740,8 @@ Example 1: What a module looks like
       tables: billing.*
 ```
 
+> **Diagram:** `modular-monolith` — Still one deployable and one database server. But each module has its own door and its own schema, and nobody walks through the wall.
+
 > **Analogy** 🎬
 >
 > **Picture it — a shared house with locked rooms**
@@ -2063,6 +2749,32 @@ Example 1: What a module looks like
 > Everybody lives at one address, shares one front door and one heating bill. But each room has a lock, and you knock before you enter. Microservices are separate houses: more privacy, but now you need roads, post and a car to borrow a spoon.
 
 > **Interactive animation:** `sa-module-borders`
+
+#### Borders That a Tool Protects
+
+A rule in a document lasts a month. A rule in the build lasts for years. Every common language has a tool for it.
+
+1. **JavaScript and TypeScript:** `dependency-cruiser`, or the boundary rules of ESLint and Nx.
+2. **Python:** `import-linter`. **Java:** ArchUnit or Spring Modulith. **.NET:** NetArchTest or separate projects.
+3. **In the database:** one schema and one user per module. Then even a hand-written query cannot cross the border.
+4. **Start with two rules only:** no access to another module's internals, and no cycles.
+
+```javascript
+// .dependency-cruiser.js: two rules that keep a modular monolith modular.
+module.exports = {
+    forbidden: [
+        {
+            name: "no-foreign-internals",
+            severity: "error",
+            comment: "ADR 12: use the other module's api.js instead",
+            from: { path: "^src/([^/]+)/" },
+            to: { path: "^src/[^/]+/internal/", pathNot: "^src/$1/" }, // $1 = the importing module
+        },
+        { name: "no-cycles", severity: "error", from: {}, to: { circular: true } },
+    ],
+};
+// Run in every build: npx depcruise src
+```
 
 #### When to Use It & How to Approach Problems with It
 
@@ -2089,6 +2801,22 @@ for src, dst in imports:
     # ok   orders.internal.checkout -> billing.api
     # ok   orders.internal.checkout -> orders.internal.pricing
     # FAIL reports.internal.monthly -> billing.internal.tables
+```
+
+```javascript
+// A module boundary check: only `<module>.api` may be imported from outside.
+const imports = [
+    ["orders.internal.checkout", "billing.api"],
+    ["orders.internal.checkout", "orders.internal.pricing"],
+    ["reports.internal.monthly", "billing.internal.tables"],
+];
+const moduleOf = (name) => name.split(".")[0];
+const allowed = (src, dst) => moduleOf(src) === moduleOf(dst) || dst.endsWith(".api");
+
+for (const [src, dst] of imports) console.log(allowed(src, dst) ? "ok  " : "FAIL", src, "->", dst);
+// ok   orders.internal.checkout -> billing.api
+// ok   orders.internal.checkout -> orders.internal.pricing
+// FAIL reports.internal.monthly -> billing.internal.tables
 ```
 
 - **Strength — One transaction.** An order and its stock reservation can be saved together. No sagas.
@@ -2219,6 +2947,88 @@ console.log(publish("order_placed", { sku: "LAMP", total: 4900 }));
 
 > **Interactive animation:** `q-inprocess-events`
 
+3. "Must succeed together" and "should happen as well": where is the line?
+
+```text
+Placing an order: save order, reserve stock, create invoice, send email, add points
+One process, one database. What goes into the transaction?
+```
+
+#### 1. One Transaction for the Promise, Events for the Rest **Email fails, order survives**
+
+In a modular monolith you may use one transaction across modules, and that is a gift. Use it for what the customer was promised: the order and the goods. Everything else reacts after the commit. If a reaction fails, it is repeated later and the order stays valid.
+
+```python
+# Approach: rule-relevant steps inside the transaction, reactions after the commit.
+import sqlite3
+
+db = sqlite3.connect(":memory:")
+db.executescript("CREATE TABLE orders(id INTEGER PRIMARY KEY, sku TEXT);"
+                 "CREATE TABLE stock(sku TEXT PRIMARY KEY, n INTEGER CHECK (n >= 0));"
+                 "INSERT INTO stock VALUES ('LAMP', 1);")
+retry_later = []
+
+
+def send_email(_sku):
+    raise ConnectionError("mail server down")
+
+
+def place(sku):
+    try:
+        with db:                                              # orders + stock: all or nothing
+            db.execute("INSERT INTO orders(sku) VALUES (?)", (sku,))
+            db.execute("UPDATE stock SET n = n - 1 WHERE sku = ?", (sku,))
+    except sqlite3.IntegrityError:
+        return "refused: out of stock"
+    for reaction in (send_email,):                            # after the commit
+        try:
+            reaction(sku)
+        except ConnectionError:
+            retry_later.append((reaction.__name__, sku))
+    return "order placed"
+
+
+print(place("LAMP"), "| to repeat:", retry_later)  # order placed | to repeat: [('send_email', 'LAMP')]
+print(place("LAMP"))  # refused: out of stock
+print("orders:", db.execute("SELECT COUNT(*) FROM orders").fetchone()[0])  # orders: 1
+# Trade-off: this list lives in memory. For real use, store it in a table in the same transaction (outbox).
+```
+
+```javascript
+// Approach: rule-relevant steps on a copy that replaces the original, reactions after the commit.
+let state = { orders: [], stock: { LAMP: 1 } };
+const retryLater = [];
+const sendEmail = () => { throw new Error("mail server down"); };
+
+function transaction(work) {                                  // all or nothing
+    const draft = structuredClone(state);
+    work(draft);
+    state = draft;
+}
+
+function place(sku) {
+    try {
+        transaction((s) => {
+            s.orders.push(sku);
+            if (--s.stock[sku] < 0) throw new Error("out of stock");
+        });
+    } catch (e) {
+        return `refused: ${e.message}`;
+    }
+    for (const reaction of [sendEmail]) {                     // after the commit
+        try { reaction(sku); } catch { retryLater.push(`${reaction.name} ${sku}`); }
+    }
+    return "order placed";
+}
+
+console.log(place("LAMP"), "| to repeat:", retryLater);  // order placed | to repeat: [ 'sendEmail LAMP' ]
+console.log(place("LAMP"));  // refused: out of stock
+console.log("orders:", state.orders.length);  // orders: 1
+// Trade-off: this list lives in memory. For real use, store it in a table in the same transaction (outbox).
+```
+
+> **Interactive animation:** `q-inside-outside`
+
 <a id="11-service-based-microservices"></a>
 
 ## 11. Service-Based & Microservices: A First Look
@@ -2251,6 +3061,8 @@ Example 1: Three stops on one road
   microservices        dozens         1 each        sagas
 ```
 
+> **Diagram:** `service-based` — The pragmatic middle: a few large services that are released separately, and one database that still allows joins.
+
 > **Analogy** 🎬
 >
 > **Picture it — one restaurant, a food court, a street of food trucks**
@@ -2277,6 +3089,16 @@ for hops in (1, 5, 20):
     #  1 calls at 99.9% each -> 99.90%
     #  5 calls at 99.9% each -> 99.50%
     # 20 calls at 99.9% each -> 98.02%
+```
+
+```javascript
+// Availability of a request that must call several services one after another.
+const chain = (perService, hops) => `${(perService ** hops * 100).toFixed(2)}%`;
+
+for (const hops of [1, 5, 20]) console.log(`${String(hops).padStart(2)} calls at 99.9% each -> ${chain(0.999, hops)}`);
+//  1 calls at 99.9% each -> 99.90%
+//  5 calls at 99.9% each -> 99.50%
+// 20 calls at 99.9% each -> 98.02%
 ```
 
 - **Strength — Independent releases.** A team ships ten times a day without asking anybody.
@@ -2391,6 +3213,60 @@ console.log("C:", advise({ teams: 40, automatedDeploys: true, unevenScaling: tru
 
 > **Interactive animation:** `q-which-stop`
 
+3. Three services share one database. How independent are they really?
+
+```text
+orders reads and writes: order, customer      billing: invoice, order, customer
+catalog: product, price                       Planned: customer.name becomes two columns
+```
+
+#### 1. Draw Who Touches Which Table **2 of 3 must deploy together**
+
+A shared database is allowed in the service-based style, but it is a cost you must see. For each planned change of a table, list who touches it. All of them must be released at the same time. If that list is nearly always "everyone", you have no independence, only more pipelines.
+
+```python
+# Approach: for each table, the services that must move together when it changes.
+uses = {
+    "orders": {"order", "customer"}, "billing": {"invoice", "order", "customer"}, "catalog": {"product", "price"},
+}
+
+
+def must_move(table):
+    return sorted(s for s, tables in uses.items() if table in tables)
+
+
+tables = sorted(set().union(*uses.values()))
+for t in tables:
+    print(f"{t:8} {must_move(t)}")
+    # customer ['billing', 'orders']
+    # invoice  ['billing']
+    # order    ['billing', 'orders']
+    # price    ['catalog']
+    # product  ['catalog']
+alone = sum(len(must_move(t)) == 1 for t in tables)
+print(f"{alone} of {len(tables)} tables can change without a meeting")  # 3 of 5 tables can change without a meeting
+# Trade-off: give 'customer' one owner first; it is the table that connects the two.
+```
+
+```javascript
+// Approach: for each table, the services that must move together when it changes.
+const uses = {
+    orders: ["order", "customer"], billing: ["invoice", "order", "customer"], catalog: ["product", "price"],
+};
+const mustMove = (table) => Object.keys(uses).filter((s) => uses[s].includes(table)).sort();
+
+const tables = [...new Set(Object.values(uses).flat())].sort();
+for (const t of tables) console.log(t.padEnd(8), mustMove(t).join(", "));
+// customer billing, orders
+// invoice  billing
+// order    billing, orders
+// price    catalog
+// product  catalog
+const alone = tables.filter((t) => mustMove(t).length === 1).length;
+console.log(`${alone} of ${tables.length} tables can change without a meeting`);  // 3 of 5 tables can change without a meeting
+// Trade-off: give 'customer' one owner first; it is the table that connects the two.
+```
+
 <a id="12-event-driven-intro"></a>
 
 ## 12. Event-Driven Architecture: A First Look
@@ -2428,6 +3304,8 @@ Example 1: The same business process, two styles
                  nobody waits, nobody knows the full chain
 ```
 
+> **Diagram:** `event-driven` — Orders tells a fact and does not wait. Whoever needs to know listens, and a new listener changes nothing on the left.
+
 > **Analogy** 🎬
 >
 > **Picture it — a phone call and a newspaper**
@@ -2463,6 +3341,24 @@ print(handle(event))  # invoice for order 42
 print(handle(event))  # duplicate ignored
 ```
 
+```javascript
+// An event names a fact and carries an ID so that duplicates can be recognised.
+const event = {
+    type: "OrderPlaced", id: "evt-1", correlationId: "checkout-77",
+    data: { orderId: 42, totalCents: 4900 },
+};
+const seen = new Set();
+
+function handle(e) {
+    if (seen.has(e.id)) return "duplicate ignored";
+    seen.add(e.id);
+    return `invoice for order ${e.data.orderId}`;
+}
+
+console.log(handle(event));  // invoice for order 42
+console.log(handle(event));  // duplicate ignored
+```
+
 - **Strength — Extensible.** A new subscriber is added without touching or testing the publisher.
 - **Strength — Resilient.** A slow or dead consumer does not slow down the producer.
 - **Weakness — Hard to follow.** "What happens after an order?" is not written in any single place.
@@ -2485,7 +3381,7 @@ Now: save order 20 ms -> pay 300 ms -> reserve 80 ms -> email 400 ms -> points 1
 The user waits for the total. Which steps may move behind an event?
 ```
 
-#### 1. Ask "Can We Say Yes Without It?" **900 ms becomes 400 ms**
+#### 1. Ask "Can We Say Yes Without It?" **900 ms becomes 405 ms**
 
 For each step ask: *if this fails, would we refuse the order?* If yes, it stays in the request. If no, it becomes a reaction to `OrderPlaced`. The invariant is that everything we promise on the screen is already true.
 
@@ -2567,6 +3463,61 @@ console.log(myOrders([{ id: 2, status: "placed" }, ...old], [{ id: 2 }]));
 
 > **Interactive animation:** `q-missing-order`
 
+3. Which of these messages are events, and which are commands in disguise?
+
+```text
+OrderPlaced      SendInvoice      CustomerMoved      UpdateStockNow      PaymentFailed
+```
+
+#### 1. Test the Tense and the Freedom of the Receiver **3 events, 2 commands**
+
+Two questions. *Is it a fact in the past?* and *may the receiver ignore it without anything being wrong for the sender?* `SendInvoice` fails both: it wants something from one particular receiver. That is fine, but then say so: it goes into a queue with one receiver, and the sender must care about failures.
+
+```python
+# Approach: facts go to a topic (many may listen), requests go to a queue (exactly one must act).
+messages = {  # is it a fact in the past?, may everyone ignore it?
+    "OrderPlaced": (True, True), "SendInvoice": (False, False), "CustomerMoved": (True, True),
+    "UpdateStockNow": (False, False), "PaymentFailed": (True, True),
+}
+BETTER = {"UpdateStockNow": "GoodsReceived"}        # the fact behind the order
+
+
+def channel(fact, ignorable):
+    return "topic, any number of listeners" if fact and ignorable else "queue, exactly one receiver"
+
+
+for name, answers in messages.items():
+    hint = f" (or publish the fact: {BETTER[name]})" if name in BETTER else ""
+    print(f"{name}: {channel(*answers)}{hint}")
+    # OrderPlaced: topic, any number of listeners
+    # SendInvoice: queue, exactly one receiver
+    # CustomerMoved: topic, any number of listeners
+    # UpdateStockNow: queue, exactly one receiver (or publish the fact: GoodsReceived)
+    # PaymentFailed: topic, any number of listeners
+# Trade-off: commands are not worse than events. Only a command that pretends to be an event is bad.
+```
+
+```javascript
+// Approach: facts go to a topic (many may listen), requests go to a queue (exactly one must act).
+const messages = {
+    OrderPlaced: { fact: true, ignorable: true }, SendInvoice: { fact: false, ignorable: false },
+    CustomerMoved: { fact: true, ignorable: true }, UpdateStockNow: { fact: false, ignorable: false },
+    PaymentFailed: { fact: true, ignorable: true },
+};
+const BETTER = { UpdateStockNow: "GoodsReceived" };  // the fact behind the order
+
+for (const [name, { fact, ignorable }] of Object.entries(messages)) {
+    const channel = fact && ignorable ? "topic, any number of listeners" : "queue, exactly one receiver";
+    console.log(`${name}: ${channel}${BETTER[name] ? ` (or publish the fact: ${BETTER[name]})` : ""}`);
+}
+// OrderPlaced: topic, any number of listeners
+// SendInvoice: queue, exactly one receiver
+// CustomerMoved: topic, any number of listeners
+// UpdateStockNow: queue, exactly one receiver (or publish the fact: GoodsReceived)
+// PaymentFailed: topic, any number of listeners
+// Trade-off: commands are not worse than events. Only a command that pretends to be an event is bad.
+```
+
 <a id="unit-4"></a>
 
 ## Unit 4 — Deciding & Communicating
@@ -2619,6 +3570,37 @@ Example 1: The same system at two zoom levels
 
 > **Interactive animation:** `sa-c4-zoom`
 
+#### Diagrams From Text
+
+A picture made with the mouse is out of date after the next change. A picture made from text is changed in the same commit as the code.
+
+1. **Mermaid** is understood by GitHub, GitLab and many editors. Good for one quick diagram in a README.
+2. **Structurizr DSL** describes *one model* and draws several views from it. Rename a container once, and every diagram follows.
+3. **PlantUML with the C4 library** is a good choice if your team already uses PlantUML.
+4. **Review diagrams like code.** A new arrow in a pull request is a new dependency. That is exactly the moment to talk about it.
+
+```text
+Example 2: One model, two pictures (Structurizr DSL)
+
+  workspace {
+    model {
+      customer = person "Customer"
+      shop = softwareSystem "Shop" {
+        web = container "Web app" "Shows products" "React"
+        api = container "API" "Rules and orders" "Node.js"
+        db  = container "Database" "Orders, products" "PostgreSQL"
+      }
+      customer -> web "buys with"
+      web -> api "calls (JSON/HTTPS)"
+      api -> db "reads and writes"
+    }
+    views {
+      systemContext shop { include * }
+      container shop { include * }
+    }
+  }
+```
+
 #### When to Use It & How to Approach Problems with It
 
 1. **Starting a project or a talk:** draw the context diagram first. It takes ten minutes and shows misunderstandings early.
@@ -2639,6 +3621,19 @@ arrows = [
 print("no label:", [f"{a} -> {b}" for a, b, verb in arrows if not verb])  # no label: ['shop_api -> bank']
 connected = {x for a, b, _ in arrows for x in (a, b)}
 print("not connected:", sorted(set(model) - connected))  # not connected: []
+```
+
+```javascript
+// A diagram described as data can be checked and drawn by a tool.
+const model = ["customer", "shop_web", "shop_api", "shop_db", "bank"];
+const arrows = [
+    ["customer", "shop_web", "browses and buys"], ["shop_web", "shop_api", "calls (JSON/HTTPS)"],
+    ["shop_api", "shop_db", "reads and writes"], ["shop_api", "bank", ""],
+];
+console.log("no label:", arrows.filter(([, , verb]) => !verb).map(([a, b]) => `${a} -> ${b}`));
+// no label: [ 'shop_api -> bank' ]
+const connected = new Set(arrows.flatMap(([a, b]) => [a, b]));
+console.log("not connected:", model.filter((box) => !connected.has(box)));  // not connected: []
 ```
 
 - **Strength — One vocabulary.** "Container" and "component" mean the same to everybody in the room.
@@ -2794,6 +3789,59 @@ problems.forEach((p) => console.log("-", p));
 
 > **Interactive animation:** `q-diagram-review`
 
+3. The container diagram has 34 boxes and nobody can read it. Cut it.
+
+```text
+34 containers in 5 business areas. 61 arrows, 12 of them between areas.
+Readers: a new developer, the operations team, a manager.
+```
+
+#### 1. One Picture per Reader **34 boxes become 6 pictures**
+
+A person can follow about ten boxes at once. So do not shrink the font, split the picture. One overview shows the *areas* as boxes with the arrows between them. Then one container diagram per area shows its own containers and the neighbours as grey boxes. Nothing is lost, each picture just answers a smaller question.
+
+```python
+# Approach: an overview of areas plus one diagram per area.
+areas = {"sales": 9, "billing": 6, "shipping": 7, "catalog": 8, "platform": 4}
+arrows_between_areas, arrows_total = 12, 61
+
+
+def pictures(areas):
+    yield "overview", len(areas), arrows_between_areas
+    inner = arrows_total - arrows_between_areas
+    for name, boxes in areas.items():
+        yield name, boxes, round(inner * boxes / sum(areas.values()))
+
+
+for name, boxes, arrows in pictures(areas):
+    print(f"{name:9} {boxes} boxes, about {arrows} arrows")
+    # overview  5 boxes, about 12 arrows
+    # sales     9 boxes, about 13 arrows
+    # billing   6 boxes, about 9 arrows
+    # shipping  7 boxes, about 10 arrows
+    # catalog   8 boxes, about 12 arrows
+    # platform  4 boxes, about 6 arrows
+# Trade-off: six pictures must stay consistent. Draw them from one model (diagrams as text).
+```
+
+```javascript
+// Approach: an overview of areas plus one diagram per area.
+const areas = { sales: 9, billing: 6, shipping: 7, catalog: 8, platform: 4 };
+const between = 12, all = 61;
+const boxesTotal = Object.values(areas).reduce((a, b) => a + b);
+
+const pictures = [["overview", Object.keys(areas).length, between],
+    ...Object.entries(areas).map(([name, boxes]) => [name, boxes, Math.round(((all - between) * boxes) / boxesTotal)])];
+for (const [name, boxes, arrows] of pictures) console.log(`${name.padEnd(9)} ${boxes} boxes, about ${arrows} arrows`);
+// overview  5 boxes, about 12 arrows
+// sales     9 boxes, about 13 arrows
+// billing   6 boxes, about 9 arrows
+// shipping  7 boxes, about 10 arrows
+// catalog   8 boxes, about 12 arrows
+// platform  4 boxes, about 6 arrows
+// Trade-off: six pictures must stay consistent. Draw them from one model (diagrams as text).
+```
+
 <a id="14-adrs"></a>
 
 ## 14. Architecture Decision Records
@@ -2863,6 +3911,20 @@ Consequences:
 print("missing:", [s for s in REQUIRED if s not in adr])  # missing: []
 print("names a downside:", any(line.startswith("- ") for line in adr.splitlines()))
 # names a downside: False
+```
+
+```javascript
+// Keep the format honest with a tiny check in the build.
+const REQUIRED = ["Status:", "Context:", "Decision:", "Consequences:"];
+const adr = `# 7. Send order emails through a queue
+Status: accepted
+Context: The provider was down three times this year.
+Decision: We will publish a message and send emails from a worker.
+Consequences:
++ Checkout works when email is down.`;
+
+console.log("missing:", REQUIRED.filter((section) => !adr.includes(section)));  // missing: []
+console.log("names a downside:", adr.split("\n").some((line) => line.startsWith("- ")));  // names a downside: false
 ```
 
 - **Strength — Stops repeated debates.** "We discussed this in ADR 7. Has something changed since?"
@@ -3016,6 +4078,58 @@ console.log("binding today:", Object.keys(adrs).filter((n) => adrs[n].status ===
 
 > **Interactive animation:** `q-adr-chain`
 
+3. Forty old decisions, no records. Which ones do you write down?
+
+```text
+The system is six years old. You have one afternoon.
+Facts per decision: how often people ask about it, how expensive a mistake would be.
+```
+
+#### 1. Follow the Questions **4 records, not 40**
+
+Do not try to write history. Look for decisions that people *ask* about, or that somebody might undo by accident at a high price. Four honest records in one afternoon are worth more than forty that nobody finishes. Mark reasons that you had to guess as a guess.
+
+```python
+# Approach: value of a record = questions per year x cost of a wrong guess; stop when time is up.
+decisions = {  # questions per year, cost of a wrong guess (days)
+    "why two databases": (12, 20), "why no ORM in reports": (8, 5), "why events are signed": (3, 30),
+    "why Node 22": (2, 1), "why orders keep prices": (6, 25), "why tabs": (1, 0),
+}
+minutes_left, minutes_each = 180, 45
+
+ranked = sorted(decisions, key=lambda d: -decisions[d][0] * decisions[d][1])
+chosen = ranked[: minutes_left // minutes_each]
+for d in chosen:
+    asked, cost = decisions[d]
+    print(f"{asked * cost:4}  {d}")
+    #  240  why two databases
+    #  150  why orders keep prices
+    #   90  why events are signed
+    #   40  why no ORM in reports
+print("left out on purpose:", ranked[len(chosen):])  # left out on purpose: ['why Node 22', 'why tabs']
+# Trade-off: the remaining ones are written when somebody asks for them the next time.
+```
+
+```javascript
+// Approach: value of a record = questions per year x cost of a wrong guess; stop when time is up.
+const decisions = {  // questions per year, cost of a wrong guess (days)
+    "why two databases": [12, 20], "why no ORM in reports": [8, 5], "why events are signed": [3, 30],
+    "why Node 22": [2, 1], "why orders keep prices": [6, 25], "why tabs": [1, 0],
+};
+const minutesLeft = 180, minutesEach = 45;
+const value = (d) => decisions[d][0] * decisions[d][1];
+
+const ranked = Object.keys(decisions).sort((a, b) => value(b) - value(a));
+const chosen = ranked.slice(0, Math.floor(minutesLeft / minutesEach));
+for (const d of chosen) console.log(value(d), d);
+// 240 why two databases
+// 150 why orders keep prices
+// 90 why events are signed
+// 40 why no ORM in reports
+console.log("left out on purpose:", ranked.slice(chosen.length));  // left out on purpose: [ 'why Node 22', 'why tabs' ]
+// Trade-off: the remaining ones are written when somebody asks for them the next time.
+```
+
 <a id="15-workflow"></a>
 
 ## 15. A Repeatable Workflow: Architecting an Online Store
@@ -3077,6 +4191,16 @@ print(f"last hour: {average:.0f} orders/s on average, {average * peak_factor:.0f
 # last hour: 10 orders/s on average, 40 orders/s at the peak
 writes_per_order = 5
 print(f"database: {average * peak_factor * writes_per_order:.0f} writes/s")  # database: 200 writes/s
+```
+
+```javascript
+// Step 6 first needs a rough number: is Thursday 18:00 really a problem?
+const ordersPerWeek = 60_000, lastHourShare = 0.6, peakFactor = 4;
+const average = (ordersPerWeek * lastHourShare) / 3600;
+console.log(`last hour: ${average} orders/s on average, ${average * peakFactor} orders/s at the peak`);
+// last hour: 10 orders/s on average, 40 orders/s at the peak
+const writesPerOrder = 5;
+console.log(`database: ${average * peakFactor * writesPerOrder} writes/s`);  // database: 200 writes/s
 ```
 
 - **Strength — Repeatable.** Two architects who follow the steps can compare their results and find where they differ.
@@ -3167,21 +4291,20 @@ import math
 peak, per_server, spare = 40, 15, 1
 print("app servers:", math.ceil(peak / per_server) + spare)  # app servers: 4
 
-arrivals_per_min = [600, 1200, 2400, 2400, 0, 0, 0, 0, 0]   # six minutes shown per step
+arrivals_per_min = [600, 900, 1500, 2400, 0, 0, 0, 0]   # from 17:36 on, six minutes per step
 planner_per_min, waiting = 900, 0
 for step, arriving in enumerate(arrivals_per_min):
     waiting = max(0, waiting + (arriving - planner_per_min) * 6)
     print(f"step {step}: {waiting:6} orders waiting for farm planning")
     # step 0:      0 orders waiting for farm planning
-    # step 1:   1800 orders waiting for farm planning
-    # step 2:  10800 orders waiting for farm planning
-    # step 3:  19800 orders waiting for farm planning
-    # step 4:  14400 orders waiting for farm planning
-    # step 5:   9000 orders waiting for farm planning
-    # step 6:   3600 orders waiting for farm planning
+    # step 1:      0 orders waiting for farm planning
+    # step 2:   3600 orders waiting for farm planning
+    # step 3:  12600 orders waiting for farm planning
+    # step 4:   7200 orders waiting for farm planning
+    # step 5:   1800 orders waiting for farm planning
+    # step 6:      0 orders waiting for farm planning
     # step 7:      0 orders waiting for farm planning
-    # step 8:      0 orders waiting for farm planning
-# Trade-off: farm planning finishes about 24 minutes after closing. The farms start at 20:00: fine.
+# Trade-off: farm planning finishes about 14 minutes after closing. The farms start at 20:00: fine.
 ```
 
 ```javascript
@@ -3189,28 +4312,83 @@ for step, arriving in enumerate(arrivals_per_min):
 const peak = 40, perServer = 15, spare = 1;
 console.log("app servers:", Math.ceil(peak / perServer) + spare);  // app servers: 4
 
-const arrivalsPerMin = [600, 1200, 2400, 2400, 0, 0, 0, 0, 0]; // six minutes shown per step
+const arrivalsPerMin = [600, 900, 1500, 2400, 0, 0, 0, 0]; // from 17:36 on, six minutes per step
 const plannerPerMin = 900;
 let waiting = 0;
 arrivalsPerMin.forEach((arriving, step) => {
     waiting = Math.max(0, waiting + (arriving - plannerPerMin) * 6);
     console.log(`step ${step}: ${waiting} orders waiting for farm planning`);
     // step 0: 0 orders waiting for farm planning
-    // step 1: 1800 orders waiting for farm planning
-    // step 2: 10800 orders waiting for farm planning
-    // step 3: 19800 orders waiting for farm planning
-    // step 4: 14400 orders waiting for farm planning
-    // step 5: 9000 orders waiting for farm planning
-    // step 6: 3600 orders waiting for farm planning
+    // step 1: 0 orders waiting for farm planning
+    // step 2: 3600 orders waiting for farm planning
+    // step 3: 12600 orders waiting for farm planning
+    // step 4: 7200 orders waiting for farm planning
+    // step 5: 1800 orders waiting for farm planning
+    // step 6: 0 orders waiting for farm planning
     // step 7: 0 orders waiting for farm planning
-    // step 8: 0 orders waiting for farm planning
 });
-// Trade-off: farm planning finishes about 24 minutes after closing. The farms start at 20:00: fine.
+// Trade-off: farm planning finishes about 14 minutes after closing. The farms start at 20:00: fine.
 ```
 
 - **Record it:** ADR 1 "Modular monolith", ADR 2 "Queue for work after the order", and the reason to reconsider: "if the peak passes 150 orders/s".
 
 > **Interactive animation:** `q-thursday-peak`
+
+3. The riskiest assumption: what do you test in week one?
+
+```text
+FreshBox assumptions                       if wrong, lost days    how sure are we?   test costs
+  one database takes 40 orders/s                  30                   80%              1 day
+  farms confirm orders by phone in time           45                   40%              2 days
+  customers accept fixed delivery days            60                   70%              5 days
+  the map service is good enough                   5                   60%              1 day
+```
+
+#### 1. Expected Loss per Day of Testing **Call the farms first**
+
+Every plan rests on guesses. Multiply the damage by the chance of being wrong, and divide by the price of finding out. The result is often a surprise: the most dangerous assumption is not technical. A test can be a phone call. It does not have to be code.
+
+```python
+# Approach: (damage x chance of being wrong) / cost of the test.
+assumptions = {  # damage in days, confidence, test cost in days
+    "database takes 40 orders/s": (30, 0.80, 1), "farms confirm by phone": (45, 0.40, 2),
+    "fixed delivery days accepted": (60, 0.70, 5), "map service good enough": (5, 0.60, 1),
+}
+
+
+def value(a):
+    damage, sure, cost = assumptions[a]
+    return damage * (1 - sure) / cost
+
+
+for a in sorted(assumptions, key=value, reverse=True):
+    print(f"{value(a):5.1f}  {a}")
+    #  13.5  farms confirm by phone
+    #   6.0  database takes 40 orders/s
+    #   3.6  fixed delivery days accepted
+    #   2.0  map service good enough
+# Trade-off: confidence is a feeling in numbers. Ask two people separately and take the lower value.
+```
+
+```javascript
+// Approach: (damage x chance of being wrong) / cost of the test.
+const assumptions = {  // damage in days, confidence, test cost in days
+    "database takes 40 orders/s": [30, 0.8, 1], "farms confirm by phone": [45, 0.4, 2],
+    "fixed delivery days accepted": [60, 0.7, 5], "map service good enough": [5, 0.6, 1],
+};
+const value = ([damage, sure, cost]) => (damage * (1 - sure)) / cost;
+
+for (const [name, a] of Object.entries(assumptions).sort((x, y) => value(y[1]) - value(x[1]))) {
+    console.log(value(a).toFixed(1), name);
+}
+// 13.5 farms confirm by phone
+// 6.0 database takes 40 orders/s
+// 3.6 fixed delivery days accepted
+// 2.0 map service good enough
+// Trade-off: confidence is a feeling in numbers. Ask two people separately and take the lower value.
+```
+
+> **Interactive animation:** `q-risky-assumption`
 
 <a id="16-basic-recap"></a>
 
@@ -3350,6 +4528,25 @@ print(quanta({"bids": ["main_db"], "catalog": ["main_db"], "payments": ["main_db
 # [['bids', 'catalog', 'payments']]
 print(quanta({"bids": ["bid_db"], "catalog": ["main_db"], "payments": ["main_db"]}))
 # [['bids'], ['catalog', 'payments']]
+```
+
+```javascript
+// Static quanta: services that share anything they need to run belong together.
+function quanta(needs) {
+    let groups = [];
+    for (const [service, deps] of Object.entries(needs)) {
+        const joined = groups.filter((g) => deps.some((d) => g.deps.has(d)));
+        groups = groups.filter((g) => !joined.includes(g));
+        groups.push({
+            names: [...joined.flatMap((g) => g.names), service],
+            deps: new Set([...joined.flatMap((g) => [...g.deps]), ...deps]),
+        });
+    }
+    return groups.map((g) => g.names.join("+"));
+}
+
+console.log(quanta({ bids: ["mainDb"], catalog: ["mainDb"], payments: ["mainDb"] }));  // [ 'bids+catalog+payments' ]
+console.log(quanta({ bids: ["bidDb"], catalog: ["mainDb"], payments: ["mainDb"] }));  // [ 'bids', 'catalog+payments' ]
 ```
 
 - **Strength — Ends the all-or-nothing debate.** You can keep most of the system as one quantum and separate only the part that is different.
@@ -3609,6 +4806,25 @@ print("breaks the rule:", [(m, d) for m in deps for d in deps[m] if instability(
 # breaks the rule: []
 ```
 
+```javascript
+// Instability from a dependency list, plus a check of the stable dependencies rule.
+const deps = { web: ["orders", "money"], orders: ["money", "reports"], reports: ["money"], money: [] };
+
+function instability(m) {
+    const ce = deps[m].length;
+    const ca = Object.values(deps).filter((d) => d.includes(m)).length;
+    return ca + ce ? ce / (ca + ce) : 0;
+}
+
+for (const m in deps) console.log(`${m.padEnd(8)} I=${instability(m).toFixed(2)}`);
+// web      I=1.00
+// orders   I=0.67
+// reports  I=0.50
+// money    I=0.00
+const broken = Object.keys(deps).flatMap((m) => deps[m].filter((d) => instability(d) > instability(m)).map((d) => `${m} -> ${d}`));
+console.log("breaks the rule:", broken);  // breaks the rule: []
+```
+
 - **Strength — Objective start.** A chart of hotspots ends the "my module is worse" discussion.
 - **Strength — Cheap.** Commit history and imports are already there, for every language.
 - **Weakness — Easy to game.** As soon as a number becomes a target, people optimise the number.
@@ -3831,6 +5047,17 @@ Example 1: The availability budget is spent on time
 
 > **Interactive animation:** `sa-availability-tactics`
 
+#### Tactics Have a Cost: A Small Catalogue
+
+1. **Timeout:** protects your threads. *Costs:* you give up on calls that would have succeeded.
+2. **Retry with growing, random pauses:** hides short failures. *Costs:* more load at a bad moment, and it needs idempotent receivers.
+3. **Circuit breaker:** stops calling what is broken. *Costs:* a state that you must monitor.
+4. **Bulkhead:** one part cannot use up everything. *Costs:* reserved capacity that is sometimes idle.
+5. **Cache:** less work. *Costs:* old data and a cold start.
+6. **Queue:** turns a peak into a delay. *Costs:* "accepted" instead of "done", and duplicates.
+7. **Active copies:** survive a dead server. *Costs:* no state in memory, and more money.
+8. **Degradation:** a simpler answer is better than none. *Costs:* a second path that must be tested.
+
 #### When to Use It & How to Approach Problems with It
 
 1. **Start with the scenario's measure.** It tells you which stage or family is weak.
@@ -3851,6 +5078,22 @@ for name, effects in tactics.items():
     # retry twice: {'success': 0.01, 'extra load when failing': '3x'}
     # cache 60 s: {'p95 ms': -300, 'data age': 'up to 60 s'}
     # second copy: {'availability': 0.009, 'cost': '2x'}
+```
+
+```javascript
+// A tactic changes one number and disturbs others. Write both down.
+const tactics = {
+    "retry twice": { success: "+1%", "extra load when failing": "3x" },
+    "cache 60 s": { "p95 ms": -300, "data age": "up to 60 s" },
+    "second copy": { availability: "+0.9%", cost: "2x" },
+};
+const ok = 0.99;
+console.log(`1 try ${(ok * 100).toFixed(2)}%, 3 tries ${((1 - (1 - ok) ** 3) * 100).toFixed(4)}%`);
+// 1 try 99.00%, 3 tries 99.9999%
+for (const [name, effects] of Object.entries(tactics)) console.log(`${name}:`, effects);
+// retry twice: { success: '+1%', 'extra load when failing': '3x' }
+// cache 60 s: { 'p95 ms': -300, 'data age': 'up to 60 s' }
+// second copy: { availability: '+0.9%', cost: '2x' }
 ```
 
 - **Strength — Precise.** You repair exactly the quality that fails its scenario.
@@ -4106,6 +5349,15 @@ print(order_status(lambda: 17))  # shipped today
 print(order_status(lambda: 18))  # shipped tomorrow
 ```
 
+```javascript
+// Injecting the clock makes a time rule testable in microseconds.
+const isOpen = (hour, opens = 9, closes = 18) => opens <= hour && hour < closes;
+const orderStatus = (clock) => (isOpen(clock()) ? "shipped today" : "shipped tomorrow");
+
+console.log(orderStatus(() => 17));  // shipped today
+console.log(orderStatus(() => 18));  // shipped tomorrow
+```
+
 - **Strength — Compounds.** Quick, safe changes make every other quality easier to improve.
 - **Strength — Lowers risk.** A small change that fails is found and undone in minutes.
 - **Weakness — Invisible to users.** You must explain why this work is worth the money.
@@ -4316,6 +5568,16 @@ Example 1: Boundaries in a shop
 
 > **Interactive animation:** `sa-trust-boundaries`
 
+#### The Supply Chain Is Part of the System
+
+Most of the code that you run was written by strangers. An attack on a popular package reaches thousands of companies at once.
+
+1. **Know what is inside.** Generate a list of all components (a *software bill of materials*, SBOM) with every build. Then "are we affected?" takes minutes and not days.
+2. **Pin versions with a lock file,** and let a robot propose updates that your tests can judge. Wait a few days before taking a brand-new version.
+3. **Treat the build system like production.** Whoever controls it controls every release. Few people get write access, and secrets live for minutes.
+4. **Sign what you build, and check the signature before it runs.**
+5. **Fewer dependencies beat better scanners.** Ten lines of your own are often safer than a package for ten lines.
+
 #### When to Use It & How to Approach Problems with It
 
 1. **Design time:** draw the container diagram, add boundaries, ask the six questions for each crossing. One hour finds most design flaws.
@@ -4334,6 +5596,19 @@ for a, b in arrows:
         # browser -> gateway: crosses internet -> public
         # gateway -> orders: crosses public -> private
         # orders -> payments: crosses private -> card
+```
+
+```javascript
+// List the arrows that cross a boundary; each needs an answer to the six questions.
+const ZONE = { browser: "internet", gateway: "public", orders: "private", database: "private", payments: "card" };
+const arrows = [["browser", "gateway"], ["gateway", "orders"], ["orders", "database"], ["orders", "payments"]];
+
+for (const [a, b] of arrows) {
+    if (ZONE[a] !== ZONE[b]) console.log(`${a} -> ${b}: crosses ${ZONE[a]} -> ${ZONE[b]}`);
+}
+// browser -> gateway: crosses internet -> public
+// gateway -> orders: crosses public -> private
+// orders -> payments: crosses private -> card
 ```
 
 - **Strength — Cheap when early.** Moving a boundary on a whiteboard costs minutes, in production it costs months.
@@ -4587,6 +5862,17 @@ for month, (bill, orders) in months.items():
     # Dec: bill  24000, per order 0.020
 ```
 
+```javascript
+// Unit cost shows what the total hides.
+const months = { Jan: [12_000, 600_000], Jun: [18_000, 600_000], Dec: [24_000, 1_200_000] };
+for (const [month, [bill, orders]] of Object.entries(months)) {
+    console.log(`${month}: bill ${bill}, per order ${(bill / orders).toFixed(3)}`);
+}
+// Jan: bill 12000, per order 0.020
+// Jun: bill 18000, per order 0.030
+// Dec: bill 24000, per order 0.020
+```
+
 - **Strength — Short incidents.** Good signals shorten the longest part of an outage: finding the cause.
 - **Strength — Honest decisions.** Unit cost tells you whether an optimisation is worth a week of work.
 - **Weakness — Signals cost money.** Storing every log line can cost more than the servers that wrote it.
@@ -4809,6 +6095,8 @@ Example 1: Sales import
                                +--> rejected rows (keep them!)
 ```
 
+> **Diagram:** `pipeline` — Data flows in one direction. Rejected rows leave through a side door and are counted, not lost.
+
 > **Analogy** 🎬
 >
 > **Picture it — a car wash**
@@ -4841,6 +6129,25 @@ def with_tax(rows):
 
 print(list(with_tax(only_positive(parse(["pen,10", "refund,-5", "lamp,50"])))))
 # [{'name': 'pen', 'amount': 10, 'tax': 2}, {'name': 'lamp', 'amount': 50, 'tax': 10}]
+```
+
+```javascript
+// Generators make a pipeline: each filter handles one row at a time.
+function* parse(lines) {
+    for (const line of lines) {
+        const [name, amount] = line.split(",");
+        yield { name, amount: Number(amount) };
+    }
+}
+function* onlyPositive(rows) {
+    for (const row of rows) if (row.amount > 0) yield row;
+}
+function* withTax(rows) {
+    for (const row of rows) yield { ...row, tax: row.amount / 5 };
+}
+
+console.log([...withTax(onlyPositive(parse(["pen,10", "refund,-5", "lamp,50"])))]);
+// [ { name: 'pen', amount: 10, tax: 2 }, { name: 'lamp', amount: 50, tax: 10 } ]
 ```
 
 - **Strength — Easy to understand and test.** Every filter is a small function with one input and one output.
@@ -5048,6 +6355,8 @@ Example 1: From branches to plug-ins
   ... 40 branches                   new country = one new file
 ```
 
+> **Diagram:** `microkernel` — The core knows the steps and the contract. What differs between countries lives in plug-ins.
+
 > **Analogy** 🎬
 >
 > **Picture it — a drill with changeable bits**
@@ -5086,6 +6395,19 @@ def free_shipping(cart):
 
 cart = {"total": 80, "shipping": 5}
 print({name: rule(cart) for name, rule in registry.items()})  # {'ten_percent': 8.0, 'free_shipping': 5}
+```
+
+```javascript
+// A core with a registry. A new shape of discount needs no change in the core.
+const registry = new Map();
+const plugin = (name, fn) => registry.set(name, fn);
+
+plugin("tenPercent", (cart) => cart.total * 0.1);
+plugin("freeShipping", (cart) => (cart.total > 50 ? cart.shipping : 0));
+
+const cart = { total: 80, shipping: 5 };
+console.log(Object.fromEntries([...registry].map(([name, rule]) => [name, rule(cart)])));
+// { tenPercent: 8, freeShipping: 5 }
 ```
 
 - **Strength — Isolated variation.** Work on the French rules cannot break the German ones.
@@ -5331,6 +6653,24 @@ Example 1: The same event, three sizes
 
 > **Interactive animation:** `sa-broker-mediator`
 
+#### Queue, Topic or Log?
+
+Three kinds of middleman look similar and behave differently. The choice is an architecture decision, because consumers build on it.
+
+1. **Queue:** each message goes to *one* worker and disappears when it is done. For jobs: resize this picture.
+2. **Topic (publish and subscribe):** each subscriber gets its own copy. Who subscribes later gets nothing from the past. For notifications: the price has changed.
+3. **Log:** events stay for days or for ever, in order within a partition. Each consumer remembers its own position and can read again. For facts that several teams need.
+4. **A schema registry** stores the format of each event and refuses incompatible changes. With more than a handful of consumers, it pays off quickly.
+
+```text
+Example 2: The same question to all three
+
+  "A new team joins and needs the last week."
+  queue   the messages are gone
+  topic   gets only what comes from now on
+  log     sets its position back seven days
+```
+
 #### When to Use It & How to Approach Problems with It
 
 1. **Broker** for simple reactions where each one is useful by itself.
@@ -5353,6 +6693,22 @@ def on_stock_changed(event):
 print(on_stock_changed({"sku": "LAMP", "version": 1, "quantity": 9}))  # now 9
 print(on_stock_changed({"sku": "LAMP", "version": 3, "quantity": 4}))  # now 4
 print(on_stock_changed({"sku": "LAMP", "version": 2, "quantity": 7}))  # v2 ignored, already at v3
+```
+
+```javascript
+// Consumers must survive wrong order: keep the version and ignore older news.
+const stock = new Map();
+
+function onStockChanged({ sku, version, quantity }) {
+    const known = stock.get(sku)?.version ?? 0;
+    if (version <= known) return `v${version} ignored, already at v${known}`;
+    stock.set(sku, { version, quantity });
+    return `now ${quantity}`;
+}
+
+console.log(onStockChanged({ sku: "LAMP", version: 1, quantity: 9 }));  // now 9
+console.log(onStockChanged({ sku: "LAMP", version: 3, quantity: 4 }));  // now 4
+console.log(onStockChanged({ sku: "LAMP", version: 2, quantity: 7 }));  // v2 ignored, already at v3
 ```
 
 - **Strength — Very high throughput.** Processors work in parallel and at their own pace.
@@ -5573,6 +6929,8 @@ Example 1: What lives where
   broker      transports facts                      no business rules
 ```
 
+> **Diagram:** `microservices` — Each service has one business area and its own data. Other services get facts by event, never by reading the table.
+
 > **Analogy** 🎬
 >
 > **Picture it — small shops in a street**
@@ -5585,7 +6943,7 @@ Example 1: What lives where
 
 1. **Check the pressure** (many teams, uneven load, different risk) and **the readiness** (see the list above) as in [Topic 11](#11-service-based-microservices).
 2. **Extract the context that changes most and depends least.** Keep the rest where it is.
-3. **Stop when the pressure is gone.** Nobody gets a prize for having the most services.
+3. **Stop when the pressure is gone.** Nobody gets a prize for having the most services. [Topic 52](#52-case-consolidation) tells the story of a way back.
 
 ```python
 # The friction between services: how many calls does one user request trigger?
@@ -5600,6 +6958,19 @@ def total(service):
 print("network calls per page:", total("page"))  # network calls per page: 9
 print("calls orders -> price:", calls["orders"].count("price"), "(ask once for all items instead)")
 # calls orders -> price: 3 (ask once for all items instead)
+```
+
+```javascript
+// The friction between services: how many calls does one user request trigger?
+const calls = {
+    page: ["orders"], orders: ["customer", "price", "price", "price", "stock"],
+    price: ["currency"], customer: [], stock: [], currency: [],
+};
+const total = (service) => calls[service].reduce((sum, c) => sum + 1 + total(c), 0);
+
+console.log("network calls per page:", total("page"));  // network calls per page: 9
+console.log("calls orders -> price:", calls.orders.filter((c) => c === "price").length, "(ask once for all items instead)");
+// calls orders -> price: 3 (ask once for all items instead)
 ```
 
 - **Strength — Team independence.** The biggest benefit. Forty teams can release on the same day without a meeting.
@@ -5849,6 +7220,8 @@ Example 1: Where the request ends
                           +--> queue --> writer --> database   (later)
 ```
 
+> **Diagram:** `space-based` — The user's request ends in memory. The database is updated later, through a queue.
+
 > **Analogy** 🎬
 >
 > **Picture it — bank tellers with a drawer of cash**
@@ -5875,6 +7248,17 @@ print(f"10x traffic:   {collisions_per_hour(**{**base, 'updates_per_s': 200}):.0
 # 10x traffic:   1440 per hour
 print(f"faster grid:   {collisions_per_hour(**{**base, 'replication_ms': 10}):.2f} per hour")
 # faster grid:   1.44 per hour
+```
+
+```javascript
+// Expected collisions: how often do two units change the same row during the replication delay?
+const collisionsPerHour = ({ units, updatesPerS, replicationMs, rows }) =>
+    ((units * updatesPerS ** 2) / rows) * (replicationMs / 1000) * 3600;
+
+const base = { units: 5, updatesPerS: 20, replicationMs: 100, rows: 50_000 };
+console.log("normal:     ", collisionsPerHour(base).toFixed(1), "per hour");  // normal:      14.4 per hour
+console.log("10x traffic:", collisionsPerHour({ ...base, updatesPerS: 200 }).toFixed(0), "per hour");  // 10x traffic: 1440 per hour
+console.log("faster grid:", collisionsPerHour({ ...base, replicationMs: 10 }).toFixed(2), "per hour");  // faster grid: 1.44 per hour
 ```
 
 - **Strength — Extreme elasticity.** Units start in seconds, and no central store limits them.
@@ -6065,6 +7449,8 @@ Example 1: How many translators?
     12             132                     24
 ```
 
+> **Diagram:** `esb` — All arrows meet in the bus, and with them the business rules. That is what makes it so hard to change.
+
 > **Analogy** 🎬
 >
 > **Picture it — one central kitchen for the whole city**
@@ -6098,6 +7484,24 @@ for raw in ({"land": "in", "summe": 5000}, {"land": "in", "summe": 250000}, {"la
     # india
     # manual-review
     # standard
+```
+
+```javascript
+// Content-based router and translator in a few lines: patterns, not products.
+const translate = (msg) => ({ country: msg.land.toUpperCase(), total: msg.summe / 100 }); // partner -> our format
+const ROUTES = [
+    [(m) => m.total > 1000, "manual-review"],
+    [(m) => m.country === "IN", "india"],
+    [() => true, "standard"],
+];
+const route = (m) => ROUTES.find(([test]) => test(m))[1];
+
+for (const raw of [{ land: "in", summe: 5000 }, { land: "in", summe: 250000 }, { land: "de", summe: 900 }]) {
+    console.log(route(translate(raw)));
+}
+// india
+// manual-review
+// standard
 ```
 
 - **Strength — Works across technologies.** The original strength: connecting mainframes, packages and new code.
@@ -6319,6 +7723,8 @@ Example 1: A photo upload without a server
   Nobody uploads at night: cost = storage only
 ```
 
+> **Diagram:** `serverless` — Events start short programs. Between them stand finished services that keep the state and limit the pressure.
+
 > **Analogy** 🎬
 >
 > **Picture it — a taxi and your own car**
@@ -6326,6 +7732,13 @@ Example 1: A photo upload without a server
 > A taxi costs nothing while you sleep and needs no garage. For a daily commute of 80 km, your own car is cheaper. The taxi may need five minutes to arrive (cold start), and you cannot leave your things in it (no state).
 
 > **Interactive animation:** `sa-serverless-scaling`
+
+#### Between Servers and Functions
+
+1. **Containers that scale to zero** (for example Cloud Run or Knative) run any program per request, without the format of a function. Good for existing applications, and easier to move to another provider.
+2. **Edge functions** run in many cities close to the user, with tight limits for time and memory. Good for redirects, login checks and small changes to pages. Your database is still far away, so do not make five queries from there.
+3. **Workflow services** (Step Functions, Durable Functions) keep the state between steps. They replace functions that wait for functions.
+4. **How to choose:** take the option with the fewest limits that you will hit in the next year. Moving from one to another is easy only if your rules do not know where they run.
 
 #### When to Use It & How to Approach Problems with It
 
@@ -6346,6 +7759,21 @@ for millions in (1, 30, 100, 500):
     #  30 M requests: functions     31, two servers  140
     # 100 M requests: functions    104, two servers  140
     # 500 M requests: functions    518, two servers  140
+```
+
+```javascript
+// Monthly cost: pay per request against a fixed server price (example prices).
+function functionsCost(requests, { ms = 100, gb = 0.5, perMillion = 0.2, perGbS = 0.0000167 } = {}) {
+    return (requests / 1e6) * perMillion + ((requests * ms) / 1000) * gb * perGbS;
+}
+
+for (const millions of [1, 30, 100, 500]) {
+    console.log(`${millions} M requests: functions ${functionsCost(millions * 1e6).toFixed(0)}, two servers 140`);
+}
+// 1 M requests: functions 1, two servers 140
+// 30 M requests: functions 31, two servers 140
+// 100 M requests: functions 104, two servers 140
+// 500 M requests: functions 518, two servers 140
 ```
 
 - **Strength — No idle cost.** Ten rarely used services cost almost nothing.
@@ -6370,7 +7798,7 @@ Database limit: 100 connections. Each function opens its own connection.
 800 orders arrive within one second. Each needs 50 ms of database work.
 ```
 
-#### 1. Put a Queue Between Them **100 at a time, done in half a second**
+#### 1. Put a Queue Between Them **80 at a time, done in half a second**
 
 A flexible part meets a fixed part, and the flexible one wins until the other breaks. Limit the pressure at the border: accept everything into a queue at once, and let only a fixed number of workers pull from it. Imagine a wide funnel with a narrow neck.
 
@@ -6547,6 +7975,8 @@ Example 1: From one general API to BFFs
   desktop --+    (compromise)  desktop --> web BFF -----+--> reviews
 ```
 
+> **Diagram:** `bff` — Each kind of client gets its own small server, which talks to the services over the fast internal network.
+
 > **Analogy** 🎬
 >
 > **Picture it — a department store**
@@ -6554,6 +7984,14 @@ Example 1: From one general API to BFFs
 > Each brand runs its own corner with its own staff, but light, floor, toilets and the exit signs are the same for all. If every brand also built its own staircase, customers would get lost. The design system is the common floor.
 
 > **Interactive animation:** `sa-bff`
+
+#### How the Pieces Meet in the Browser
+
+1. **Links between pages:** each team owns whole pages under its own path. The simplest solution, and often enough.
+2. **Module federation:** the shell loads parts from other builds at run time, and common libraries only once. Powerful, but all teams must agree on versions.
+3. **Web components:** a part is a custom HTML element. Works with every framework, needs care with styles and server rendering.
+4. **An `iframe`:** the strongest isolation and the worst comfort. Right for foreign or dangerous content.
+5. **Rule:** agree on three things before the first team starts: who owns the URL, which design system is used, and how parts announce events.
 
 #### When to Use It & How to Approach Problems with It
 
@@ -6577,6 +8015,26 @@ def mobile_product_page():
 
 
 print(mobile_product_page())  # {'name': 'Lamp', 'price': 49.0, 'available': True, 'stars': None}
+```
+
+```javascript
+// What a BFF does: call in parallel, keep what the screen needs, survive a missing part.
+const services = {
+    product: async () => ({ id: 7, name: "Lamp", text: "long text ".repeat(50), price: 4900 }),
+    stock: async () => ({ warehouses: [{ id: 1, n: 3 }, { id: 2, n: 0 }] }),
+    reviews: async () => { throw new Error("down today"); },
+};
+
+async function mobileProductPage() {
+    const [product, stock, reviews] = await Promise.allSettled([services.product(), services.stock(), services.reviews()]);
+    return {
+        name: product.value.name, price: product.value.price / 100,
+        available: stock.value.warehouses.some((w) => w.n > 0), stars: reviews.value?.stars ?? null,
+    };
+}
+
+mobileProductPage().then((page) => console.log(page));
+// { name: 'Lamp', price: 49, available: true, stars: null }
 ```
 
 - **Strength — One round trip on slow networks.** The BFF talks to the services over the fast internal network.
@@ -6771,6 +8229,28 @@ Example 1: A first path through the styles
 
 > **Interactive animation:** `sa-style-path`
 
+#### All Styles on One Page
+
+The numbers are rough ratings from 1 (weak) to 5 (strong). Use them to find candidates, never to end a discussion.
+
+```text
+Example 2: Scoreboard
+
+                     cost  simple  change  test  scale  fault
+                     low                               isolation
+  layered             5      5       1      2      1      1
+  modular monolith    5      4       3      3      1      1
+  pipeline            5      5       3      3      1      1
+  microkernel         5      4       3      3      1      1
+  service-based       4      3       4      4      3      4
+  event-driven        3      1       4      2      5      5
+  space-based         2      1       3      1      5      3
+  microservices       1      1       5      4      5      5
+
+  Read the columns first: which of them do your drivers need?
+  Then read the rows: which weakness could you live with?
+```
+
 #### When to Use It & How to Approach Problems with It
 
 1. **Decide per area,** not for the whole company.
@@ -6796,6 +8276,26 @@ def choose(**need):
 print(choose(change=3))  # modular monolith
 print(choose(change=3, fault=3))  # service-based
 print(choose(scale=5, simple=3))  # no single style: combine
+```
+
+```javascript
+// Filter by hard limits, then prefer the cheapest style that remains (1 weak .. 5 strong).
+const styles = {
+    layered: { change: 1, scale: 1, fault: 1, simple: 5 },
+    "modular monolith": { change: 3, scale: 1, fault: 1, simple: 4 },
+    "service-based": { change: 4, scale: 3, fault: 4, simple: 3 },
+    "event-driven": { change: 4, scale: 5, fault: 5, simple: 1 },
+    microservices: { change: 5, scale: 5, fault: 5, simple: 1 },
+};
+
+function choose(need) {
+    const ok = Object.keys(styles).filter((n) => Object.keys(need).every((q) => styles[n][q] >= need[q]));
+    return ok.sort((a, b) => styles[b].simple - styles[a].simple)[0] ?? "no single style: combine";
+}
+
+console.log(choose({ change: 3 }));  // modular monolith
+console.log(choose({ change: 3, fault: 3 }));  // service-based
+console.log(choose({ scale: 5, simple: 3 }));  // no single style: combine
 ```
 
 - **Strength — Traceable.** Each step of the decision points to a driver.
@@ -7060,6 +8560,21 @@ print(advise(["different security", "unrelated jobs", "shared transaction"]))
 # split 5 : merge 5 -> ask the business
 ```
 
+```javascript
+// Weigh both sides. A shared transaction counts most.
+const SPLIT = { "different load": 3, "different change rate": 2, "different security": 3, "unrelated jobs": 2 };
+const MERGE = { "shared transaction": 5, "constant calls": 3, "shared volatile code": 2, "joined data": 3 };
+
+function advise(facts) {
+    const sum = (weights) => facts.reduce((total, f) => total + (weights[f] ?? 0), 0);
+    const s = sum(SPLIT), m = sum(MERGE);
+    return `split ${s} : merge ${m} -> ${s > m ? "split" : m > s ? "keep together" : "ask the business"}`;
+}
+
+console.log(advise(["different load", "different change rate", "shared volatile code"]));  // split 5 : merge 2 -> split
+console.log(advise(["different security", "unrelated jobs", "shared transaction"]));  // split 5 : merge 5 -> ask the business
+```
+
 - **Strength — Balanced view.** Two lists prevent the reflex "smaller is better".
 - **Strength — Good questions for the business.** The conflict becomes a clear choice between two values.
 - **Weakness — No formula.** The weights are judgement. They only structure the conversation.
@@ -7295,6 +8810,26 @@ for table, writers in writes.items():
     # audit_log  common: give it its own service
 ```
 
+```javascript
+// Build the ownership map from who writes what.
+const writes = {
+    order: ["orders"], invoice: ["billing"],
+    product: ["catalog", "stock"], audit_log: ["orders", "billing", "catalog", "stock"],
+};
+const SERVICES = 4;
+
+function kind(writers) {
+    if (writers.length === 1) return `owner: ${writers[0]}`;
+    return writers.length === SERVICES ? "common: give it its own service" : "JOINT: needs a decision";
+}
+
+for (const [table, writers] of Object.entries(writes)) console.log(table.padEnd(10), kind(writers));
+// order      owner: orders
+// invoice    owner: billing
+// product    JOINT: needs a decision
+// audit_log  common: give it its own service
+```
+
 - **Strength — Clear responsibility.** For every wrong value there is exactly one team to ask.
 - **Strength — Makes real independence possible.** Without it, separate services are only separate programs.
 - **Weakness — Loses joins and foreign keys.** Checks that the database did for you must now be done by your code.
@@ -7512,6 +9047,14 @@ Example 1: Will this change break somebody?
 
 > **Interactive animation:** `sa-expand-contract`
 
+#### Which Kind of Interface?
+
+1. **REST over HTTP:** the default for outside partners. Everyone can use it, and answers can be cached.
+2. **gRPC:** fast, strictly typed calls between your own services. Browsers need a translator in between.
+3. **GraphQL:** the client chooses the fields. Good for many different screens. You need limits for expensive questions and a check of rights per field.
+4. **Events:** the receiver decides when to react. The format is a contract too, and it lives longer than any call.
+5. **Describe each one in a file that machines can read:** OpenAPI, protobuf, a GraphQL schema, or AsyncAPI for events. Tests, documentation and client code can then be generated from it.
+
 #### When to Use It & How to Approach Problems with It
 
 1. **Every interface with a consumer outside your team** needs a contract and a check in the build.
@@ -7530,6 +9073,18 @@ def read_order(payload):
 print(read_order({"id": 1, "total_cents": 4900}))  # (1, 4900)
 print(read_order({"id": 1, "total_cents": 4900, "gift": True}))  # (1, 4900)
 print(read_order({"id": 1, "total": 4900}))  # broken contract: ['total_cents']
+```
+
+```javascript
+// A tolerant reader: takes what it needs, ignores the rest, and complains only if that is missing.
+function readOrder(payload) {
+    const missing = ["id", "totalCents"].filter((f) => !(f in payload));
+    return missing.length ? `broken contract: ${missing}` : [payload.id, payload.totalCents];
+}
+
+console.log(readOrder({ id: 1, totalCents: 4900 }));  // [ 1, 4900 ]
+console.log(readOrder({ id: 1, totalCents: 4900, gift: true }));  // [ 1, 4900 ]
+console.log(readOrder({ id: 1, total: 4900 }));  // broken contract: totalCents
 ```
 
 - **Strength — Independent releases.** The provider knows before the merge whether somebody would break.
@@ -7773,6 +9328,24 @@ payment_up = True
 print(run(42, steps, log), log)  # finished ['reserve', 'pay', 'ship']
 ```
 
+```javascript
+// An orchestrator in its simplest form: ordered steps plus a remembered position.
+function run(order, steps, log) {
+    for (const [name, step] of steps.slice(log.length)) {   // skips what is already done after a restart
+        if (!step(order)) return `stopped at ${name}`;
+        log.push(name);
+    }
+    return "finished";
+}
+
+const log = [];
+let paymentUp = false;
+const steps = [["reserve", () => true], ["pay", () => paymentUp], ["ship", () => true]];
+console.log(run(42, steps, log), log);  // stopped at pay [ 'reserve' ]
+paymentUp = true;
+console.log(run(42, steps, log), log);  // finished [ 'reserve', 'pay', 'ship' ]
+```
+
 - **Strength — Orchestration, visible process.** New colleagues read one file and understand the business.
 - **Strength — Choreography, free evolution.** A new reaction needs no agreement with anybody.
 - **Weakness — Orchestration, central weight.** It must be highly available, and it knows too much if you are not careful.
@@ -7858,7 +9431,7 @@ Crash: after the card was charged, before the orchestrator wrote that down.
 
 #### 1. Durable Steps With Idempotency Keys **Charged exactly once**
 
-The orchestrator must write a diary: "I am going to do step 2", then do it, then "done". After a crash it reads the diary and repeats the last open step. The repeat is harmless only if the step recognises it, so give each step a fixed key.
+The orchestrator keeps a diary: it does a step, then writes "done". After a crash it reads the diary. The first step without an entry is the one in doubt, so it does that step again. The repeat is harmless only if the step recognises it, so give each step a fixed key.
 
 ```python
 # Approach: persist the position; repeat the open step with the same key.
@@ -8022,6 +9595,26 @@ Example 1: The order of steps matters
 
 > **Interactive animation:** `sa-saga-compensation`
 
+#### The Eight Sagas by Name
+
+The book "Software Architecture: The Hard Parts" gives the eight combinations memorable names. You do not need to learn them by heart, but you will meet them in discussions.
+
+```text
+Example 2: Three choices, eight names
+
+  communication  consistency  coordination     name
+  sync           atomic       orchestrated     Epic Saga             (the usual first idea)
+  sync           atomic       choreographed    Phone Tag Saga
+  sync           eventual     orchestrated     Fairy Tale Saga       (easy to live with)
+  sync           eventual     choreographed    Time Travel Saga
+  async          atomic       orchestrated     Fantasy Fiction Saga
+  async          atomic       choreographed    Horror Story          (avoid)
+  async          eventual     orchestrated     Parallel Saga         (easy to live with)
+  async          eventual     choreographed    Anthology Saga        (fast, for simple steps)
+```
+
+> **Interactive animation:** `sa-saga-picker`
+
 #### When to Use It & How to Approach Problems with It
 
 1. **First question: can you avoid the saga?** If the steps need a common transaction, perhaps they belong in one service ([Topic 32](#32-granularity)).
@@ -8054,6 +9647,26 @@ for k in sorted(kinds, key=lambda k: difficulty(*k)):
     # 5 sync + atomic + choreographed
     # 6 async + atomic + orchestrated
     # 8 async + atomic + choreographed
+```
+
+```javascript
+// The eight combinations with a rough difficulty: each "hard" choice adds, bad pairs add more.
+function difficulty([communication, consistency, coordination]) {
+    const isAsync = communication === "async", atomic = consistency === "atomic", choreo = coordination === "choreographed";
+    return 1 + isAsync + 2 * atomic + choreo + 2 * (atomic && isAsync) + (atomic && choreo);
+}
+
+const kinds = ["sync", "async"].flatMap((a) =>
+    ["atomic", "eventual"].flatMap((b) => ["orchestrated", "choreographed"].map((c) => [a, b, c])));
+for (const k of kinds.sort((x, y) => difficulty(x) - difficulty(y))) console.log(difficulty(k), k.join(" + "));
+// 1 sync + eventual + orchestrated
+// 2 sync + eventual + choreographed
+// 2 async + eventual + orchestrated
+// 3 sync + atomic + orchestrated
+// 3 async + eventual + choreographed
+// 5 sync + atomic + choreographed
+// 6 async + atomic + orchestrated
+// 8 async + atomic + choreographed
 ```
 
 - **Strength — No global locks.** Services stay independent and available.
@@ -8293,6 +9906,8 @@ Example 1: Two ways to store the same account
             3 Withdrawn       -30     -> balance = 70, and you know why
 ```
 
+> **Diagram:** `cqrs` — The upper path checks the rules, the lower path feeds the pages. An event connects the two, so the lower path is always a little behind.
+
 > **Analogy** 🎬
 >
 > **Picture it — a bank statement and a balance**
@@ -8300,6 +9915,16 @@ Example 1: Two ways to store the same account
 > The balance answers "how much?". The statement answers "why?". You can calculate the balance from the statement, never the other way round. For your shopping list, a statement would be silly.
 
 > **Interactive animation:** `sa-event-sourcing`
+
+#### Old Events, New Code
+
+An event store is read by code that did not exist when the events were written. Plan for that from the first day.
+
+1. **Give each event type a version:** `OrderPlaced` version 1, version 2.
+2. **Upcasters** translate old versions while reading: version 1 becomes version 2 before your business code sees it. The stored event stays as it is.
+3. **New fields need an honest default.** If old orders had no currency, "EUR" may be true. "Unknown" is better than a guess.
+4. **Test with real old events.** Keep a few of every version in the test data and load them in each build.
+5. **Name events after the business and not after the table.** `AddressCorrected` and `CustomerMoved` change the same column and mean different things. Only one of them should send a new customer card.
 
 #### When to Use It & How to Approach Problems with It
 
@@ -8318,6 +9943,15 @@ def balance(until=None):
 
 print("now:", balance())  # now: 75
 print("after event 3:", balance(until=3))  # after event 3: 70
+```
+
+```javascript
+// State is a fold over events; any past moment can be recalculated.
+const events = [["Opened", 0], ["Deposited", 100], ["Withdrawn", -30], ["Deposited", 5]];
+const balance = (until) => events.slice(0, until).reduce((sum, [, amount]) => sum + amount, 0);
+
+console.log("now:", balance());  // now: 75
+console.log("after event 3:", balance(3));  // after event 3: 70
 ```
 
 - **Strength — Complete history.** Every state can be explained and repeated.
@@ -8565,6 +10199,20 @@ for name, w in ways.items():
     # shared service edit  1, deploy  1
 ```
 
+```javascript
+// How long until a critical fix is everywhere? 40 services, three ways of sharing.
+const services = 40;
+const ways = {
+    copy: { edits: services, deployments: services },
+    library: { edits: 1, deployments: services },
+    "shared service": { edits: 1, deployments: 1 },
+};
+for (const [name, w] of Object.entries(ways)) console.log(`${name}: edit ${w.edits}, deploy ${w.deployments}`);
+// copy: edit 40, deploy 40
+// library: edit 1, deploy 40
+// shared service: edit 1, deploy 1
+```
+
 - **Strength — Less duplicated effort.** One good solution for logging, login and pipelines saves every team weeks.
 - **Strength — Consistency.** Security fixes and standards reach everyone.
 - **Weakness — Hidden coupling.** A shared thing links the timetables of all its users.
@@ -8776,6 +10424,8 @@ Example 1: Who breaks what?
                      (internal changes are invisible)
 ```
 
+> **Diagram:** `data-products` — Reports never touch the inner tables. Each domain publishes a view with a version, an owner and a promise.
+
 > **Analogy** 🎬
 >
 > **Picture it — a farm and a supermarket**
@@ -8809,6 +10459,23 @@ def publish(rows, age_h):
 print(publish([{"day": "2026-05-01", "region": "north", "revenue": 900}], age_h=3))  # published
 print(publish([{"day": "2026-05-01", "region": "north", "revenue": -5}], age_h=30))
 # ['too old: 30 h', 'negative revenue']
+```
+
+```javascript
+// A data product checks its own promise before it publishes.
+const product = { name: "orders.daily", version: 1, maxAgeH: 24, columns: ["day", "region", "revenue"] };
+
+function publish(rows, ageH) {
+    const problems = [];
+    if (ageH > product.maxAgeH) problems.push(`too old: ${ageH} h`);
+    if (rows.some((r) => Object.keys(r).sort().join() !== product.columns.join())) problems.push("schema differs");
+    if (rows.some((r) => r.revenue < 0)) problems.push("negative revenue");
+    return problems.length ? problems : "published";
+}
+
+console.log(publish([{ day: "2026-05-01", region: "north", revenue: 900 }], 3));  // published
+console.log(publish([{ day: "2026-05-01", region: "north", revenue: -5 }], 30));
+// [ 'too old: 30 h', 'negative revenue' ]
 ```
 
 - **Strength — Operations stay fast.** The shop does not feel the report.
@@ -9044,6 +10711,24 @@ for found in (214, 209, 211):
     # ok: 214, new limit 214
     # ok: 209, new limit 209
     # FAIL: 211 violations, limit 209. See ADR 12.
+```
+
+```javascript
+// A ratchet: old violations are tolerated, new ones are not, and progress is kept.
+function ratchet(found, allowed) {
+    if (found > allowed) return { message: `FAIL: ${found} violations, limit ${allowed}. See ADR 12.`, limit: allowed };
+    return { message: `ok: ${found}, new limit ${found}`, limit: found };
+}
+
+let limit = 214;
+for (const found of [214, 209, 211]) {
+    const result = ratchet(found, limit);
+    limit = result.limit;
+    console.log(result.message);
+}
+// ok: 214, new limit 214
+// ok: 209, new limit 209
+// FAIL: 211 violations, limit 209. See ADR 12.
 ```
 
 - **Strength — Rules stay true.** After five years and three generations of developers.
@@ -9311,6 +10996,24 @@ for name, args in {
     # typo in a label (1, 'low')
 ```
 
+```javascript
+// Rate risks and treat unknown technology as the maximum.
+function rate({ impact, likelihood, unknown = false }) {
+    const score = unknown ? 9 : impact * likelihood;
+    return `${score} ${score >= 6 ? "HIGH" : score >= 3 ? "medium" : "low"}`;
+}
+
+const risks = {
+    "single database fails": { impact: 3, likelihood: 2 }, "email delayed": { impact: 1, likelihood: 3 },
+    "new graph database": { impact: 2, likelihood: 1, unknown: true }, "typo in a label": { impact: 1, likelihood: 1 },
+};
+for (const [name, risk] of Object.entries(risks)) console.log(`${name}: ${rate(risk)}`);
+// single database fails: 6 HIGH
+// email delayed: 3 medium
+// new graph database: 9 HIGH
+// typo in a label: 1 low
+```
+
 - **Strength — Early and cheap.** A moved arrow on a whiteboard costs nothing.
 - **Strength — Shares knowledge.** Operations, security and developers see different risks.
 - **Weakness — Subjective numbers.** 6 or 4 is a matter of opinion. The order is what counts.
@@ -9532,6 +11235,22 @@ Example 1: A debt list that a manager understands
 
 > **Interactive animation:** `sa-debt-interest`
 
+#### Four Kinds of Debt
+
+Martin Fowler sorts debt with two questions: *was it on purpose?* and *was it careful?*
+
+```text
+Example 2: The debt quadrant
+
+                 careless                         careful
+  on purpose     "No time for design."            "We ship now and repair it in May."
+  by accident    "What is a layer?"               "Now we know how it should have been."
+
+  careful + on purpose    plan the repayment, keep the date
+  careful + by accident   normal: you learn while you build
+  careless                training and reviews, or it will come again
+```
+
 #### When to Use It & How to Approach Problems with It
 
 1. **Before you ask for "time for refactoring":** calculate the interest. "We lose 6 days a month" is an argument; "the code is ugly" is not.
@@ -9547,6 +11266,17 @@ for name, (repair_days, interest) in items.items():
     # manual release: payback 2.5 months
     # shared orders table: payback 15.0 months
     # old PDF module: payback never
+```
+
+```javascript
+// Payback time, the only number a debt discussion needs.
+const items = { "manual release": [15, 6], "shared orders table": [60, 4], "old PDF module": [40, 0] };
+for (const [name, [repairDays, interest]] of Object.entries(items)) {
+    console.log(`${name}: payback ${interest ? `${(repairDays / interest).toFixed(1)} months` : "never"}`);
+}
+// manual release: payback 2.5 months
+// shared orders table: payback 15.0 months
+// old PDF module: payback never
 ```
 
 - **Strength — Common language.** Interest and payback make sense to people who do not read code.
@@ -9774,6 +11504,8 @@ Example 1: Strangler fig over time
   month 20   facade --> new (100%)  OLD is switched off. This day matters!
 ```
 
+> **Diagram:** `strangler` — The facade decides for each route who answers. The old system becomes smaller month by month until it can be switched off.
+
 > **Analogy** 🎬
 >
 > **Picture it — renovating a hotel that stays open**
@@ -9803,6 +11535,17 @@ print(facade("/offers/17"))  # new handles /offers/17
 print(facade("/claims/99"))  # old handles /claims/99
 del routes["/offers"]                       # a problem at night: go back in seconds
 print(facade("/offers/17"))  # old handles /offers/17
+```
+
+```javascript
+// The heart of a strangler fig: a routing table that can also go back.
+const routes = new Map([["/login", "new"], ["/offers", "new"]]);
+const facade = (path) => `${routes.get(`/${path.split("/")[1]}`) ?? "old"} handles ${path}`;
+
+console.log(facade("/offers/17"));  // new handles /offers/17
+console.log(facade("/claims/99"));  // old handles /claims/99
+routes.delete("/offers");                   // a problem at night: go back in seconds
+console.log(facade("/offers/17"));  // old handles /offers/17
 ```
 
 - **Strength — Benefit from month one.** Each step delivers something and can be undone.
@@ -10053,6 +11796,19 @@ print("start with extraction" if len(crossing) / len(deps) < 0.2 else "first cle
 # first clean up the modules
 ```
 
+```javascript
+// Is the monolith decomposable? Look at the share of dependencies that cross domains.
+const domain = { cart: "sales", order: "sales", invoice: "billing", tax: "billing", stock: "supply" };
+const deps = [["cart", "order"], ["order", "invoice"], ["invoice", "tax"], ["order", "stock"], ["cart", "stock"],
+    ["tax", "invoice"], ["order", "cart"]];
+
+const crossing = deps.filter(([a, b]) => domain[a] !== domain[b]);
+console.log(`${crossing.length} of ${deps.length} cross domains:`, crossing.map((d) => d.join(" -> ")).join(", "));
+// 3 of 7 cross domains: order -> invoice, order -> stock, cart -> stock
+console.log(crossing.length / deps.length < 0.2 ? "start with extraction" : "first clean up the modules");
+// first clean up the modules
+```
+
 - **Strength — Every step is useful alone.** Clean modules help even if you never extract a service.
 - **Strength — Reversible for a long time.** Until the last step, the old table is complete.
 - **Weakness — Long.** Months in which double writing needs attention.
@@ -10282,6 +12038,18 @@ print("layer teams: ", layered, "days,", f"{2 / layered:.0%} of it is work")
 # layer teams:  19 days, 11% of it is work
 print("stream team: ", stream, "days,", f"{2 / stream:.0%} of it is work")
 # stream team:  3 days, 67% of it is work
+```
+
+```javascript
+// Waiting time dominates: each handover adds a queue.
+const leadTime = (workDays, queues) => workDays + queues.reduce((a, b) => a + b, 0);
+
+for (const [name, queues] of [["layer teams", [5, 8, 4]], ["stream team", [1]]]) {
+    const days = leadTime(2, queues);
+    console.log(`${name}: ${days} days, ${Math.round((2 / days) * 100)}% of it is work`);
+}
+// layer teams: 19 days, 11% of it is work
+// stream team: 3 days, 67% of it is work
 ```
 
 - **Strength — Explains strange systems.** Look at the old organisation chart, and suddenly the interfaces make sense.
@@ -10530,6 +12298,19 @@ print(to_mermaid(deps))
 #     orders --> stock
 ```
 
+```javascript
+// Generate a diagram text from the real dependencies, so that it cannot be outdated.
+const deps = { web: ["orders"], orders: ["billing", "stock"], billing: [], stock: [] };
+const toMermaid = (deps) =>
+    ["graph LR", ...Object.entries(deps).flatMap(([a, targets]) => targets.map((b) => `    ${a} --> ${b}`))].join("\n");
+
+console.log(toMermaid(deps));
+// graph LR
+//     web --> orders
+//     orders --> billing
+//     orders --> stock
+```
+
 - **Strength — Faster start.** New people become productive in days instead of months.
 - **Strength — Fewer interruptions.** The one person who knows everything can go on holiday.
 - **Weakness — Needs care.** Each page is a small debt that must be kept up to date.
@@ -10750,6 +12531,15 @@ Example 1: The same request, two answers
 
 > **Interactive animation:** `sa-advice-process`
 
+#### A Decision Meeting That Ends With a Decision
+
+1. **Send the draft ADR two days before.** It contains the problem, two or three options and a recommendation. Whoever has not read it listens.
+2. **First ten minutes:** questions for understanding only. No opinions yet.
+3. **Next twenty minutes:** objections. Write each one next to the option that it hits. An objection names a harm, not a taste.
+4. **Then ask:** "Is there anything that makes this option unsafe to try?" That is easier to answer than "do you like it?".
+5. **Decide, or name the missing fact,** who will find it, and by when. "We will discuss it again" is not a result.
+6. **Write the decision into the ADR while everybody is still in the room.**
+
 #### When to Use It & How to Approach Problems with It
 
 1. **All decisions wait for you?** You are the bottleneck. Introduce the advice process.
@@ -10768,6 +12558,20 @@ print("new team, 14 people, juniors, hard problem:", involvement(-1, 1, -1, 1))
 # new team, 14 people, juniors, hard problem: close, daily
 print("known team, 5 people, seniors, easy problem:", involvement(1, -1, 1, -1))
 # known team, 5 people, seniors, easy problem: on request
+```
+
+```javascript
+// How strongly should an architect lead? A rough guide for the first weeks with a team.
+function involvement({ familiarity, teamSize, experience, complexity }) {
+    // each from -1 (needs less leading) to +1 (needs more)
+    const score = -familiarity + teamSize - experience + complexity;
+    return score >= 2 ? "close, daily" : score >= 0 ? "regular, weekly" : "on request";
+}
+
+console.log("new team, 14 people, juniors, hard problem:", involvement({ familiarity: -1, teamSize: 1, experience: -1, complexity: 1 }));
+// new team, 14 people, juniors, hard problem: close, daily
+console.log("known team, 5 people, seniors, easy problem:", involvement({ familiarity: 1, teamSize: -1, experience: 1, complexity: -1 }));
+// known team, 5 people, seniors, easy problem: on request
 ```
 
 - **Strength — Scales.** Ten teams can decide at the same time if they know principles and people to ask.
@@ -10990,6 +12794,8 @@ Example 1: The model suggests, the code decides
                   refund
 ```
 
+> **Diagram:** `ai-in-system` — The model suggests, ordinary code decides. Rights, budgets and the final check live outside the model.
+
 > **Analogy** 🎬
 >
 > **Picture it — a brilliant new intern**
@@ -10997,6 +12803,22 @@ Example 1: The model suggests, the code decides
 > Fast, well read, friendly, and sometimes completely wrong with great confidence. You give them real work, but no key to the safe. You check the first results, write clear instructions, and agree on when they have to ask. That is the architecture for an AI component.
 
 > **Interactive animation:** `sa-model-guard`
+
+#### Building Blocks of AI Systems
+
+1. **Retrieval (RAG):** search your own documents and give the best passages to the model. Knowledge stays current without training. The search must respect the rights of the user.
+2. **Tools:** the model may ask your code to do something, such as "find order 42". Each tool is an interface with its own check of rights and its own limits.
+3. **MCP (Model Context Protocol):** a common plug between AI applications and tools. For an architect it is one more public interface: version it, secure it, log it.
+4. **Several agents:** one plans, others work. Use this only if one agent demonstrably fails. Each extra agent multiplies cost, delay and possible mistakes.
+5. **Gateway for models:** one place for keys, budgets, logging and switching of providers. The same idea as an API gateway, and with the same danger: no business rules in it.
+
+#### Writing for AI Colleagues
+
+1. **Put the rules next to the code** in a file that coding tools read (for example `AGENTS.md` or `CLAUDE.md`): the structure, the commands for tests, the forbidden paths.
+2. **Keep it short and true.** A wrong rule is followed as faithfully as a right one.
+3. **Rules that matter are also checked in the build.** An instruction is a wish; a fitness function is a wall.
+
+> **Interactive animation:** `sa-ai-workflow-agent`
 
 #### When to Use It & How to Approach Problems with It
 
@@ -11022,6 +12844,31 @@ def slow_model(_text):
 article = "The harbour opens again on Monday after repairs."
 print(summarise(article, lambda t: "Harbour reopens Monday.", 5, 1))  # ('Harbour reopens Monday.', 'model')
 print(summarise(article, slow_model, 5, 1))  # ('The harbour opens again ...', 'fallback: timeout')
+```
+
+```javascript
+// A port with a budget and a fallback. The model behind it is replaceable.
+async function summarise(text, { model, budgetCents, priceCents, timeoutMs = 50 }) {
+    const fallback = `${text.slice(0, 24)}...`;
+    if (priceCents > budgetCents) return [fallback, "fallback: over budget"];
+    const tooLate = new Promise((_, reject) => setTimeout(reject, timeoutMs, new Error("timeout")));
+    try {
+        return [await Promise.race([model(text), tooLate]), "model"];
+    } catch (e) {
+        return [fallback, `fallback: ${e.message}`];
+    }
+}
+
+const quick = async () => "Harbour reopens Monday.";
+const slow = () => new Promise((resolve) => setTimeout(resolve, 200, "too late"));
+const article = "The harbour opens again on Monday after repairs.";
+
+(async () => {
+    console.log(await summarise(article, { model: quick, budgetCents: 5, priceCents: 1 }));
+    // [ 'Harbour reopens Monday.', 'model' ]
+    console.log(await summarise(article, { model: slow, budgetCents: 5, priceCents: 1 }));
+    // [ 'The harbour opens again ...', 'fallback: timeout' ]
+})();
 ```
 
 - **Strength — New possibilities.** Tasks that no rule system could solve, such as understanding a customer's letter.
@@ -11195,7 +13042,7 @@ console.log("now, checks + risk:", reviewHours(60, 15, 75, 0.25), "h");  // now,
 
 ## Unit 9 — Case Studies
 
-Three complete stories. Each follows the workflow of Topic 15: drivers, options, decision, price, and the moment when the decision had to change.
+Eight complete stories. Each follows the workflow of Topic 15: drivers, options, decision, price, and the moment when the decision had to change.
 
 ---
 
@@ -11227,13 +13074,17 @@ Three complete stories. Each follows the workflow of Topic 15: drivers, options,
 ```text
 Example 1: The architecture in year 5
 
-  shoppers --> web --> monolith (catalog, orders, customers, pricing)
-                |         |  events
-                |         +--> marketplace service
-                |         +--> payments zone --> card provider
-                +--> search service
-                          +--> workers: email, invoices, reports
+  shoppers --> monolith (web pages, catalog, orders, customers, pricing)
+                  |
+                  +--> search service
+                  +--> payments zone --> card provider
+                  +--events--> marketplace service
+                  +--queue---> workers: email, invoices, reports
+
+  5 deployables: monolith, search, payments, marketplace, workers
 ```
+
+> **Diagram:** `case-commerce` — Year 5: five deployables for nine teams. Each box outside the monolith is there because of a pain that was measured.
 
 > **Analogy** 🎬
 >
@@ -11261,6 +13112,19 @@ for pain, days in sorted(pains.items(), key=lambda p: -p[1]):
     #   60 days per month  releases wait for each other
     #   18 days per month  peaks take the site down
     #   12 days per month  search changes are slow
+```
+
+```javascript
+// Which pain is the biggest right now? Express each as lost money or days per month.
+const pains = {
+    "releases wait for each other": 40 * 1.5,   // waiting releases x days
+    "peaks take the site down": 0.2 * 90,       // incidents per month x days of lost sales
+    "search changes are slow": 12 * 1,          // changes x extra days
+};
+for (const [pain, days] of Object.entries(pains).sort((a, b) => b[1] - a[1])) console.log(`${days} days per month  ${pain}`);
+// 60 days per month  releases wait for each other
+// 18 days per month  peaks take the site down
+// 12 days per month  search changes are slow
 ```
 
 - **Strength — Money at the right time.** No infrastructure for millions was paid for by the first hundred customers.
@@ -11426,7 +13290,7 @@ console.log(marketplaceOnOrderPlaced(order));  // [ { seller: 'clayworks', payOu
 
 - Month 8: two functions existed twice, because nobody had switched off the old one. New rule: no new piece begins before the old one is gone.
 - Month 14: batch jobs at night wrote directly into tables, bypassing the facade. They had been missing in the inventory.
-- Month 20: the last 10% took as long as the 30% before.
+- Month 20: the last 12% took another six months. The 43% before them had taken eight.
 
 ```text
 Example 1: The number on the wall
@@ -11434,6 +13298,8 @@ Example 1: The number on the wall
   month          0    4    8   12   16   20   24   26
   % old system 100   92   80   55   30   12    4    0  -> switched off
 ```
+
+> **Diagram:** `case-insurance` — In the middle of the journey: one writer per field, a facade in front, and a comparison of prices running in the background.
 
 > **Analogy** 🎬
 >
@@ -11461,6 +13327,17 @@ print("rewrite:", months_to_catch_up(420, built_per_month=12, new_per_month=6), 
 # rewrite: 70 months until the first benefit
 print("strangler, first piece:", months_to_catch_up(12, built_per_month=12, new_per_month=0), "month")
 # strangler, first piece: 1 month
+```
+
+```javascript
+// Why the rewrite never caught up: the target moves while you run.
+function monthsToCatchUp(functions, builtPerMonth, newPerMonth) {
+    return builtPerMonth <= newPerMonth ? "never" : Math.round(functions / (builtPerMonth - newPerMonth));
+}
+
+console.log("rewrite:", monthsToCatchUp(420, 12, 6), "months until the first benefit");
+// rewrite: 70 months until the first benefit
+console.log("strangler, first piece:", monthsToCatchUp(12, 12, 0), "month");  // strangler, first piece: 1 month
 ```
 
 - **Strength — Benefit in month four.** Address changes went online, and the call centre noticed it.
@@ -11660,6 +13537,8 @@ Example 1: One codebase, three ways to run it
   A silo is simply a cell with one tenant. No special code.
 ```
 
+> **Diagram:** `case-saas` — A silo is simply a cell with one tenant. The same code and the same pipeline serve all of them.
+
 > **Analogy** 🎬
 >
 > **Picture it — flats, terraced houses, a villa**
@@ -11683,6 +13562,18 @@ for plan, price in {"small": 30, "business": 300, "enterprise": 5000}.items():
     # small: price 30, possible: ['pool']
     # business: price 300, possible: ['pool', 'bridge']
     # enterprise: price 5000, possible: ['pool', 'bridge', 'silo']
+```
+
+```javascript
+// Cost per tenant decides which model a price can carry.
+const models = { pool: 1, bridge: 15, silo: 400 };
+for (const [plan, price] of Object.entries({ small: 30, business: 300, enterprise: 5000 })) {
+    const possible = Object.keys(models).filter((m) => models[m] <= price * 0.2);
+    console.log(`${plan}: price ${price}, possible: ${possible.join(", ")}`);
+}
+// small: price 30, possible: pool
+// business: price 300, possible: pool, bridge
+// enterprise: price 5000, possible: pool, bridge, silo
 ```
 
 - **Strength — One product.** 4,003 customers, one codebase, one release per day.
@@ -11851,6 +13742,1351 @@ console.log("8 cells, 5 min apart:", affected(4000, 8, 5, 15));  // 8 cells, 5 m
 // Trade-off: a complete release now takes 3.5 hours, and an urgent fix needs a faster lane.
 ```
 
+<a id="52-case-consolidation"></a>
+
+## 52. Case Study: Back From Microservices to a Modular Monolith
+
+### Theory
+
+- **Before** `47 services, 19 developers` <!-- bad -->
+- **After** `5 deployables, 12 modules` <!-- great -->
+- **Took** `11 months, without a stop` <!-- good -->
+- **Main Lesson** `Merging is progress too` <!-- great -->
+
+*Parcelo*, an invented company, runs software for parcel shops. In a phase of growth it split everything: 47 services. Then growth slowed down, and 19 of 60 developers remained. The structure that once separated ten teams now slowed down four. This story shows something that few people talk about: how to go back in an orderly way.
+
+1. **The pain, measured:** 41% of all working hours went into pipelines, upgrades and alarms. A typical feature touched 4.2 services. Nine services had no owner any more.
+2. **The wrong reaction:** "Rewrite it all as one application." That is the big rewrite again, only in the other direction.
+3. **Decision 1, merge deployments before code.** Services that always travel together move into one process first. Their code stays in separate modules with the same interface as before.
+4. **Decision 2, merge databases last.** Each module keeps its own schema. Joins across modules stay forbidden. Otherwise you get a tangled monolith.
+5. **Decision 3, four services stay outside,** each for a reason with a number: label printing (a different language), tracking (100 times the load), the card zone (audit) and the public API gateway.
+6. **Decision 4, the rules move into the build.** Before, the network protected the borders. Now a tool does ([Topic 10](#10-modular-monolith)).
+
+#### What Surprised Everyone
+
+- The slowest page became four times faster, because 23 network calls turned into function calls.
+- Two bugs appeared that the network had hidden: modules now shared objects in memory and changed each other's data.
+- The bill for servers and logs fell by 58%. Nobody had expected that logs were half of it.
+
+```text
+Example 1: Eleven months in one line
+
+  month        0     2     4     6     8    11
+  services    47    38    27    16     9     5
+  care hours  41%   37%   30%   22%   15%   11%
+```
+
+> **Diagram:** `case-consolidation` — Four services stay outside, each with a reason that can be measured. Everything else becomes a module with its own schema.
+
+> **Analogy** 🎬
+>
+> **Picture it — a household after the children have moved out**
+>
+> A house with six bathrooms made sense for eight people. For two, it is mostly cleaning. Moving to a smaller flat is not a defeat. But you do not throw everything into one room: the kitchen stays a kitchen, and the study keeps its door.
+
+> **Interactive animation:** `sa-consolidation`
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Signals:** more services than developers, services without an owner, most releases contain several services.
+2. **Measure before you argue:** hours of care per week, services per feature, network calls per page.
+3. **Merge in small steps,** always the pair with the most traffic between them, and stop when the pain is gone.
+
+```python
+# How much of the team's time does the structure eat?
+def care_share(services, developers, hours_each=1.9, hours_per_week=30):
+    return services * hours_each / (developers * hours_per_week)
+
+
+for label, services, developers in [("in the boom", 47, 60), ("today", 47, 19), ("after merging", 5, 19)]:
+    print(f"{label}: {care_share(services, developers):.0%} care for running services")
+    # in the boom: 5% care for running services
+    # today: 16% care for running services
+    # after merging: 2% care for running services
+print("the rest of the 41%: features that cross 4 services, upgrades, alarms at night")
+# the rest of the 41%: features that cross 4 services, upgrades, alarms at night
+```
+
+```javascript
+// How much of the team's time does the structure eat?
+const careShare = (services, developers, hoursEach = 1.9, hoursPerWeek = 30) =>
+    Math.round(((services * hoursEach) / (developers * hoursPerWeek)) * 100);
+
+for (const [label, services, developers] of [["in the boom", 47, 60], ["today", 47, 19], ["after merging", 5, 19]]) {
+    console.log(`${label}: ${careShare(services, developers)}% care for running services`);
+}
+// in the boom: 5% care for running services
+// today: 16% care for running services
+// after merging: 2% care for running services
+console.log("the rest of the 41%: features that cross 4 services, upgrades, alarms at night");
+// the rest of the 41%: features that cross 4 services, upgrades, alarms at night
+```
+
+- **Strength — The structure fits the team again.** Four teams, twelve modules, one release train plus four special cases.
+- **Strength — Every step was useful.** After two months, nine ownerless services were gone.
+- **Weakness — Pride.** Some developers saw merging as a step back. The numbers on the wall helped more than arguments.
+- **Weakness — Less isolation.** A memory leak in one module now affects eleven others.
+
+> **Key idea**
+>
+> The right number of services follows the number of teams. When teams shrink, services should shrink as well.
+
+> **Warning**
+>
+> Merging everything into one *database schema* would undo the good part of the years before. Keep the borders, remove the network.
+
+### Questions
+
+1. 47 services. Which ones do you merge first?
+
+```text
+Facts per pair (last quarter):   released together   calls per second between them
+  cart + checkout                      92%                  400
+  checkout + coupons                   85%                  380
+  labels + routes                      10%                    2
+  tracking + notifications             15%                   30
+```
+
+#### 1. Join What Travels and Talks Together **1 group of three**
+
+Draw a line between two services if they are nearly always released together *and* talk a lot. Every connected island becomes one deployable. The two conditions protect you from accidents: a pair that talks but is released separately may just need a better interface.
+
+```python
+# Approach: connect pairs over both limits; connected services form one deployable.
+pairs = {
+    ("cart", "checkout"): (0.92, 400), ("checkout", "coupons"): (0.85, 380),
+    ("labels", "routes"): (0.10, 2), ("tracking", "notifications"): (0.15, 30),
+}
+
+
+def groups(pairs, min_joint=0.7, min_calls=100):
+    parent = {s: s for pair in pairs for s in pair}
+
+    def root(s):
+        while parent[s] != s:
+            s = parent[s]
+        return s
+
+    for (a, b), (joint, calls) in pairs.items():
+        if joint >= min_joint and calls >= min_calls:
+            parent[root(b)] = root(a)
+    islands = {}
+    for s in parent:
+        islands.setdefault(root(s), []).append(s)
+    return list(islands.values())
+
+
+for g in groups(pairs):
+    print("merge" if len(g) > 1 else "leave", g)
+    # merge ['cart', 'checkout', 'coupons']
+    # leave ['labels']
+    # leave ['routes']
+    # leave ['tracking']
+    # leave ['notifications']
+# Trade-off: the limits are a matter of taste. Begin with the clearest case and learn from it.
+```
+
+```javascript
+// Approach: connect pairs over both limits; connected services form one deployable.
+const pairs = [
+    ["cart", "checkout", 0.92, 400], ["checkout", "coupons", 0.85, 380],
+    ["labels", "routes", 0.1, 2], ["tracking", "notifications", 0.15, 30],
+];
+
+function groups(pairs, minJoint = 0.7, minCalls = 100) {
+    let islands = [...new Set(pairs.flatMap(([a, b]) => [a, b]))].map((s) => [s]);
+    for (const [a, b, joint, calls] of pairs) {
+        if (joint < minJoint || calls < minCalls) continue;
+        const joined = islands.filter((i) => i.includes(a) || i.includes(b));
+        islands = [joined.flat(), ...islands.filter((i) => !joined.includes(i))];
+    }
+    return islands;
+}
+
+for (const g of groups(pairs)) console.log(g.length > 1 ? "merge" : "leave", g.join(", "));
+// merge cart, checkout, coupons
+// leave labels
+// leave routes
+// leave tracking
+// leave notifications
+// Trade-off: the limits are a matter of taste. Begin with the clearest case and learn from it.
+```
+
+2. After the merge, prices change by themselves. What went wrong?
+
+```text
+Before: checkout called coupons over HTTP and got an answer.
+After:  checkout calls the coupons module directly. Same interface, same code inside.
+Since then, some carts are discounted twice.
+```
+
+#### 1. Pass the Object Directly **The border leaks**
+
+Over the network, everything was *copied*: the coupon service received its own version of the cart. Now both modules hold the *same* object. The coupon code changes it "only for its calculation", and the cart is changed for everybody.
+
+```python
+# Approach 1: both modules hold the same object.
+def coupon_total(cart):                       # was harmless while the cart arrived as a JSON copy
+    for line in cart["lines"]:
+        line["cents"] = round(line["cents"] * 0.9)
+    return sum(line["cents"] for line in cart["lines"])
+
+
+cart = {"lines": [{"sku": "BOX", "cents": 1000}]}
+print("first call: ", coupon_total(cart))  # first call:  900
+print("second call:", coupon_total(cart), "| cart now:", cart["lines"][0]["cents"])  # second call: 810 | cart now: 810
+# Trade-off: fastest call possible, and every module can damage every other one.
+```
+
+```javascript
+// Approach 1: both modules hold the same object.
+function couponTotal(cart) {                  // was harmless while the cart arrived as a JSON copy
+    for (const line of cart.lines) line.cents = Math.round(line.cents * 0.9);
+    return cart.lines.reduce((sum, l) => sum + l.cents, 0);
+}
+
+const cart = { lines: [{ sku: "BOX", cents: 1000 }] };
+console.log("first call: ", couponTotal(cart));  // first call:  900
+console.log("second call:", couponTotal(cart), "| cart now:", cart.lines[0].cents);  // second call: 810 | cart now: 810
+// Trade-off: fastest call possible, and every module can damage every other one.
+```
+
+#### 2. Keep the Copy at the Border **Safe, and still 1,000 times faster than HTTP**
+
+The network gave you a protection for free. Rebuild it on purpose: data that crosses a module border is copied or cannot be changed. Do it in one place, in the public interface of the module, so that no caller has to remember it.
+
+```python
+# Approach 2: the module's public function copies what comes in.
+import copy
+
+
+def _discounted(cart):                        # private: may do what it wants with its own copy
+    for line in cart["lines"]:
+        line["cents"] = round(line["cents"] * 0.9)
+    return sum(line["cents"] for line in cart["lines"])
+
+
+def coupon_total(cart):                       # public interface of the module
+    return _discounted(copy.deepcopy(cart))
+
+
+cart = {"lines": [{"sku": "BOX", "cents": 1000}]}
+print("first call: ", coupon_total(cart))  # first call:  900
+print("second call:", coupon_total(cart), "| cart now:", cart["lines"][0]["cents"])  # second call: 900 | cart now: 1000
+# Trade-off: copying costs microseconds. For very large data, use objects that cannot be changed.
+```
+
+```javascript
+// Approach 2: the module's public function copies what comes in.
+function discounted(cart) {                   // private: may do what it wants with its own copy
+    for (const line of cart.lines) line.cents = Math.round(line.cents * 0.9);
+    return cart.lines.reduce((sum, l) => sum + l.cents, 0);
+}
+const couponTotal = (cart) => discounted(structuredClone(cart)); // public interface of the module
+
+const cart = { lines: [{ sku: "BOX", cents: 1000 }] };
+console.log("first call: ", couponTotal(cart));  // first call:  900
+console.log("second call:", couponTotal(cart), "| cart now:", cart.lines[0].cents);  // second call: 900 | cart now: 1000
+// Trade-off: copying costs microseconds. For very large data, use objects that cannot be changed.
+```
+
+3. "But we invested two years in these services!" Answer with numbers.
+
+```text
+Invested so far: 2,400 days.
+Path A, keep 47 services: 41% of 19 developers' time, every month
+Path B, merge: 600 days of work, afterwards 11%
+One developer: 20 days per month.
+```
+
+#### 1. Only the Future Counts **Paid back after 5 months**
+
+The 2,400 days are gone on both paths, so they cancel out. This is the **sunk cost** trap: people defend a decision because it was expensive. Compare only what is still ahead of you.
+
+```python
+# Approach: ignore the past, compare the future cost of both paths.
+capacity = 19 * 20                            # developer days per month
+
+
+def cost(path, months):
+    if path == "keep":
+        return round(capacity * 0.41 * months)
+    return round(600 + capacity * 0.11 * months)
+
+
+saved_per_month = capacity * (0.41 - 0.11)
+print(f"saved per month: {saved_per_month:.0f} days, payback: {600 / saved_per_month:.1f} months")
+# saved per month: 114 days, payback: 5.3 months
+for months in (3, 12, 24):
+    print(f"{months:2} months: keep {cost('keep', months)}, merge {cost('merge', months)}")
+    #  3 months: keep 467, merge 725
+    # 12 months: keep 1870, merge 1102
+    # 24 months: keep 3739, merge 1603
+# Trade-off: in the real project the saving grew step by step, so the payback took longer than on paper.
+```
+
+```javascript
+// Approach: ignore the past, compare the future cost of both paths.
+const capacity = 19 * 20;                     // developer days per month
+const cost = (path, months) => Math.round(path === "keep" ? capacity * 0.41 * months : 600 + capacity * 0.11 * months);
+
+const savedPerMonth = capacity * (0.41 - 0.11);
+console.log(`saved per month: ${savedPerMonth.toFixed(0)} days, payback: ${(600 / savedPerMonth).toFixed(1)} months`);
+// saved per month: 114 days, payback: 5.3 months
+for (const months of [3, 12, 24]) console.log(`${months} months: keep ${cost("keep", months)}, merge ${cost("merge", months)}`);
+// 3 months: keep 467, merge 725
+// 12 months: keep 1870, merge 1102
+// 24 months: keep 3739, merge 1603
+// Trade-off: in the real project the saving grew step by step, so the payback took longer than on paper.
+```
+
+<a id="53-case-hospital"></a>
+
+## 53. Case Study: Hospital Patient Platform
+
+### Theory
+
+- **Systems** `11 old ones, one new view` <!-- ok -->
+- **First Driver** `Never lose access in an emergency` <!-- great -->
+- **Second Driver** `Every look is recorded` <!-- great -->
+- **Main Lesson** `Failure modes come first` <!-- good -->
+
+*St. Clara*, an invented hospital group, wants one screen on which staff see everything about a patient: findings, medication, images, letters. Today this is spread over eleven systems from nine makers. Here the usual priorities are turned around. Speed and new features are pleasant. What must never happen: a doctor in the emergency room sees nothing, or a curious neighbour sees everything.
+
+1. **Drivers, with numbers:** the patient summary opens within two seconds; it opens *even if the data centre cannot be reached*; every access is recorded with person, time and reason.
+2. **Constraints:** none of the eleven systems may be changed. Patient data must stay in the country. Medical devices need an approval for each new version, so the platform must not control any.
+3. **Decision 1, the old systems stay the owners** of their data. The platform keeps a readable copy. Nobody writes into the copy by hand.
+4. **Decision 2, one common format at the border.** Each system gets an adapter that translates into the health standard FHIR. Inside, the platform knows nothing about the makers.
+5. **Decision 3, a small emergency copy on every ward.** Allergies, medication, blood group, last findings: 40 KB per patient, encrypted, only for patients of this ward.
+6. **Decision 4, emergency access.** Nobody is locked out in an emergency. Whoever goes past the normal rules must give a reason, and the data protection officer sees it on the next day.
+
+#### Why Not Event Sourcing for Everything?
+
+- The team considered it, because history is important in medicine. But the *old* systems own the history.
+- So only the access log is an append-only list of events. It is the one thing that the platform itself owns.
+
+```text
+Example 1: What fails, and what the doctor still sees
+
+  failure                      patient screen shows
+  one old system down          its last copy, marked "as of 14:05"
+  data centre unreachable      emergency copy of the ward: allergies, medication
+  ward computer broken         any other computer: nothing is stored only there
+  login service down           emergency badge + reason, recorded on the ward
+```
+
+> **Diagram:** `case-hospital` — Eleven owners, one readable copy, and a small emergency copy on each ward for the day on which the network fails.
+
+> **Analogy** 🎬
+>
+> **Picture it — the red box behind glass**
+>
+> The fire axe hangs behind glass. Everyone can reach it at once, and nobody has to look for a key. But the glass breaks loudly, and afterwards somebody asks who did it and why. Emergency access to patient data works in the same way.
+
+> **Interactive animation:** `sa-hospital-failures`
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Recognise the shape:** many old owners, one common view, strict rules about who may see what. Authorities, banks and airlines have the same problem.
+2. **Start with the failure table,** as in Example 1. In such systems it is the actual specification.
+3. **Separate "may not" from "cannot".** A rule that stops a doctor in an emergency is dangerous. A rule that records and asks is not.
+
+```python
+# A copy is useful only if everyone can see how old it is.
+def show(system, now, limit_min=30):
+    if system["up"]:
+        return f"{system['name']}: live"
+    age = now - system["copied_at"]
+    warning = "  CHECK BY PHONE" if age > limit_min else ""
+    return f"{system['name']}: copy, {age} min old{warning}"
+
+
+for s in [{"name": "medication", "up": True, "copied_at": 0}, {"name": "laboratory", "up": False, "copied_at": 845},
+          {"name": "images", "up": False, "copied_at": 700}]:
+    print(show(s, now=860))
+    # medication: live
+    # laboratory: copy, 15 min old
+    # images: copy, 160 min old  CHECK BY PHONE
+```
+
+```javascript
+// A copy is useful only if everyone can see how old it is.
+function show({ name, up, copiedAt }, now, limitMin = 30) {
+    if (up) return `${name}: live`;
+    const age = now - copiedAt;
+    return `${name}: copy, ${age} min old${age > limitMin ? "  CHECK BY PHONE" : ""}`;
+}
+
+const systems = [{ name: "medication", up: true }, { name: "laboratory", up: false, copiedAt: 845 },
+    { name: "images", up: false, copiedAt: 700 }];
+for (const s of systems) console.log(show(s, 860));
+// medication: live
+// laboratory: copy, 15 min old
+// images: copy, 160 min old  CHECK BY PHONE
+```
+
+- **Strength — Old systems stay untouched.** No new approvals, and each one can be replaced later behind its adapter.
+- **Strength — Works in the worst hour.** The emergency copy was needed twice in the first year.
+- **Weakness — Copies are old by minutes.** This must be visible on every screen.
+- **Weakness — Adapters need care.** Each update of an old system can break one. Contract tests run every night.
+
+> **Key idea**
+>
+> In critical systems, design the day of the failure first and the normal day second. The normal day is easy.
+
+### Questions
+
+1. A doctor needs the data of a patient of another ward. Now. The rules say no.
+
+```text
+Normal rule: staff see only patients of their own ward.
+02:40, emergency room: an unconscious patient, allergies unknown.
+```
+
+#### 1. Emergency Access With a Reason **Nobody is stopped, everybody is accountable**
+
+A hard "no" can kill, and a free "yes" makes the rule worthless. So there are three answers: allowed, allowed *with a reason*, and refused. The second one opens the data immediately, writes a special entry and informs a person who checks it. The invariant: no access without an entry, and the entry is written *before* the data is shown.
+
+```python
+# Approach: three outcomes; the log entry comes before the data.
+log = []
+
+
+def open_record(user, patient, reason=None):
+    if user["role"] not in ("doctor", "nurse"):
+        return "refused"
+    normal = user["ward"] == patient["ward"]
+    if not normal and not reason:
+        return "please give a reason for emergency access"
+    log.append({"who": user["name"], "patient": patient["id"], "kind": "normal" if normal else "EMERGENCY", "reason": reason})
+    return f"allergies: {patient['allergies']}"
+
+
+patient = {"id": 7, "ward": "surgery", "allergies": "penicillin"}
+doctor = {"name": "Dr. Rao", "role": "doctor", "ward": "emergency"}
+print(open_record(doctor, patient))  # please give a reason for emergency access
+print(open_record(doctor, patient, reason="unconscious, allergies unknown"))  # allergies: penicillin
+print(open_record({"name": "Kim", "role": "accounting", "ward": "surgery"}, patient, reason="curious"))  # refused
+print("to check tomorrow:", [(e["who"], e["reason"]) for e in log if e["kind"] == "EMERGENCY"])
+# to check tomorrow: [('Dr. Rao', 'unconscious, allergies unknown')]
+# Trade-off: somebody must really read this list, or emergency access becomes the normal way.
+```
+
+```javascript
+// Approach: three outcomes; the log entry comes before the data.
+const log = [];
+
+function openRecord(user, patient, reason) {
+    if (!["doctor", "nurse"].includes(user.role)) return "refused";
+    const normal = user.ward === patient.ward;
+    if (!normal && !reason) return "please give a reason for emergency access";
+    log.push({ who: user.name, patient: patient.id, kind: normal ? "normal" : "EMERGENCY", reason });
+    return `allergies: ${patient.allergies}`;
+}
+
+const patient = { id: 7, ward: "surgery", allergies: "penicillin" };
+const doctor = { name: "Dr. Rao", role: "doctor", ward: "emergency" };
+console.log(openRecord(doctor, patient));  // please give a reason for emergency access
+console.log(openRecord(doctor, patient, "unconscious, allergies unknown"));  // allergies: penicillin
+console.log(openRecord({ name: "Kim", role: "accounting", ward: "surgery" }, patient, "curious"));  // refused
+console.log("to check tomorrow:", log.filter((e) => e.kind === "EMERGENCY").map((e) => `${e.who}: ${e.reason}`));
+// to check tomorrow: [ 'Dr. Rao: unconscious, allergies unknown' ]
+// Trade-off: somebody must really read this list, or emergency access becomes the normal way.
+```
+
+2. The ward worked without a network for three hours. Now two versions exist.
+
+```text
+Offline on the ward: a note was added, and a dose was changed from 5 mg to 10 mg.
+Meanwhile in the centre: another note was added, and the same dose was set to 2 mg.
+```
+
+#### 1. Merge What Can Be Merged, Ask About the Rest **Notes merge, the dose waits for a doctor**
+
+Not all data is equal. *Added* things (notes, measurements) can simply be united, because nobody contradicts anybody. A *changed* value cannot. "The latest wins" would be a medical decision made by a clock. So the software shows both and a human decides. Until then, the screen says "unclear".
+
+```python
+# Approach: lists of additions are united; single values with two changes become open questions.
+def merge(base, ward, centre):
+    result, questions = {}, []
+    result["notes"] = sorted(set(ward["notes"]) | set(centre["notes"]))
+    for field in ("dose_mg", "room"):
+        changes = {v[field] for v in (ward, centre) if v[field] != base[field]}
+        if len(changes) > 1:
+            questions.append(f"{field}: ward says {ward[field]}, centre says {centre[field]}")
+            result[field] = "UNCLEAR"
+        else:
+            result[field] = changes.pop() if changes else base[field]
+    return result, questions
+
+
+base = {"notes": ["08:00 stable"], "dose_mg": 5, "room": 12}
+ward = {"notes": ["08:00 stable", "10:10 pain"], "dose_mg": 10, "room": 12}
+centre = {"notes": ["08:00 stable", "11:00 lab ok"], "dose_mg": 2, "room": 14}
+result, questions = merge(base, ward, centre)
+print(result)
+# {'notes': ['08:00 stable', '10:10 pain', '11:00 lab ok'], 'dose_mg': 'UNCLEAR', 'room': 14}
+print(questions)  # ['dose_mg: ward says 10, centre says 2']
+# Trade-off: more work for people, on purpose. A wrong dose is worse than a question.
+```
+
+```javascript
+// Approach: lists of additions are united; single values with two changes become open questions.
+function merge(base, ward, centre) {
+    const result = { notes: [...new Set([...ward.notes, ...centre.notes])].sort() }, questions = [];
+    for (const field of ["doseMg", "room"]) {
+        const changes = [...new Set([ward[field], centre[field]].filter((v) => v !== base[field]))];
+        if (changes.length > 1) questions.push(`${field}: ward says ${ward[field]}, centre says ${centre[field]}`);
+        result[field] = changes.length > 1 ? "UNCLEAR" : changes[0] ?? base[field];
+    }
+    return { result, questions };
+}
+
+const base = { notes: ["08:00 stable"], doseMg: 5, room: 12 };
+const ward = { notes: ["08:00 stable", "10:10 pain"], doseMg: 10, room: 12 };
+const centre = { notes: ["08:00 stable", "11:00 lab ok"], doseMg: 2, room: 14 };
+const { result, questions } = merge(base, ward, centre);
+console.log(result.notes.length, "notes, dose", result.doseMg, "| room", result.room);  // 3 notes, dose UNCLEAR | room 14
+console.log(questions);  // [ 'doseMg: ward says 10, centre says 2' ]
+// Trade-off: more work for people, on purpose. A wrong dose is worse than a question.
+```
+
+3. Eleven systems, and the number is growing. How do you connect them?
+
+```text
+Today: systems exchange data directly with each other, 38 connections.
+Each connection needs about 6 days of care per year. A new system arrives every year.
+```
+
+#### 1. One Format in the Middle **38 connections become 11**
+
+Count the arrows. If everyone talks to everyone, each newcomer needs a new connection to all its partners. With one common format, each newcomer needs exactly one adapter. The common format describes the *exchange* only. No system has to use it inside. It also has a price: it must be agreed on, and rare special fields need an extension.
+
+```python
+# Approach: yearly care = connections x days; compare growth over the years.
+def care_days(systems, model, partners_each=7, days=6):
+    direct = systems * partners_each / 2
+    return round((direct if model == "direct" else systems) * days)
+
+
+for systems in (11, 14, 20):
+    print(f"{systems} systems: direct {care_days(systems, 'direct')} days, common format {care_days(systems, 'hub')} days")
+    # 11 systems: direct 231 days, common format 66 days
+    # 14 systems: direct 294 days, common format 84 days
+    # 20 systems: direct 420 days, common format 120 days
+print("cost of one new system: direct", 7 * 6, "| common format", 6)  # cost of one new system: direct 42 | common format 6
+# Trade-off: if the hub is down, all exchange stops. So it only passes on, and queues keep messages safe.
+```
+
+```javascript
+// Approach: yearly care = connections x days; compare growth over the years.
+function careDays(systems, model, partnersEach = 7, days = 6) {
+    return Math.round((model === "direct" ? (systems * partnersEach) / 2 : systems) * days);
+}
+
+for (const systems of [11, 14, 20]) {
+    console.log(`${systems} systems: direct ${careDays(systems, "direct")} days, common format ${careDays(systems, "hub")} days`);
+}
+// 11 systems: direct 231 days, common format 66 days
+// 14 systems: direct 294 days, common format 84 days
+// 20 systems: direct 420 days, common format 120 days
+console.log("cost of one new system: direct", 7 * 6, "| common format", 6);  // cost of one new system: direct 42 | common format 6
+// Trade-off: if the hub is down, all exchange stops. So it only passes on, and queues keep messages safe.
+```
+
+<a id="54-case-iot-fleet"></a>
+
+## 54. Case Study: IoT Platform for Refrigerated Trucks
+
+### Theory
+
+- **Devices** `40,000 trucks` <!-- ok -->
+- **Readings** `16,000 per second` <!-- ok -->
+- **Decisive Choice** `What is decided in the truck?` <!-- great -->
+- **Main Lesson** `The network is a guest` <!-- good -->
+
+*FrostLine*, an invented company, watches refrigerated trucks. If the temperature rises, food for 40,000 euro spoils within an hour. The trucks drive through tunnels, forests and foreign networks. The architecture question is not "which database?". It is **where a decision is made: in the truck, or in the cloud?**
+
+1. **Drivers, with numbers:** the driver is warned within 10 seconds, *also without a network*; no measurement is lost, because the authority wants a complete record; data costs below 1 euro per truck and month.
+2. **Constraints:** a small computer in the truck with 256 MB of memory; it is replaced every eight years; nobody can walk to 40,000 trucks to repair software.
+3. **Decision 1, the alarm is made in the truck.** The rule is simple, the data is there, and the driver sits two metres away. The cloud learns about it later.
+4. **Decision 2, the truck keeps everything for 14 days** and sends when it can. Every reading has a number, so the cloud notices gaps and duplicates.
+5. **Decision 3, summaries first.** One value per minute is sent always. The full data follows only around an alarm or on request.
+6. **Decision 4, events in the cloud.** The incoming stream goes into a log. Alarms, reports and the customer portal read it independently of each other ([Topic 25](#25-event-driven-depth)).
+7. **Decision 5, updates in waves,** with two complete copies of the software in each truck. If the new one does not report back, the old one starts again.
+
+#### Which Style Is It?
+
+- In the truck: a small modular monolith with one pipeline: read, check, warn, store, send.
+- In the cloud: event-driven around one log, with a service-based part for customers and contracts.
+- The border between them is a public contract that must live for eight years.
+
+```text
+Example 1: One rising temperature
+
+  truck    12:00:04  sensor 9.1 C, limit 7 C
+           12:00:05  lamp + sound for the driver          (no network needed)
+           12:00:05  alarm stored with number 88213
+  tunnel   12:00 to 12:09  no network
+  cloud    12:09:10  readings 88120..88240 arrive in one packet
+           12:09:11  dispatcher sees: alarm at 12:00, door closed at 12:03
+```
+
+> **Diagram:** `case-iot-fleet` — The truck decides alone what cannot wait. The cloud collects, compares and informs everybody else.
+
+> **Analogy** 🎬
+>
+> **Picture it — reflex and thought**
+>
+> If you touch a hot plate, your hand moves before your brain has been asked. The spinal cord decides, because the way to the brain is too long. Later the brain thinks about why the plate was on. Trucks need reflexes, the cloud does the thinking.
+
+> **Interactive animation:** `sa-edge-cloud`
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Recognise the shape:** many devices, bad networks, and a decision that cannot wait. Factories, wind turbines, shops with tills and cars.
+2. **For each decision ask three questions:** how quickly, with which data, and what happens without a network? The answers place it at the edge or in the centre.
+3. **Think in years.** Old devices with old software will still send data when you have forgotten them. Version the contract from the first day.
+
+```python
+# Where does each decision belong?
+def place(seconds_allowed, needs_other_trucks, network_gap_s=600):
+    if needs_other_trucks:
+        return "cloud"
+    return "truck" if seconds_allowed < network_gap_s else "either: choose the cheaper one"
+
+
+for name, facts in {
+    "warn the driver": (10, False), "compare with similar trucks": (86_400, True), "monthly report": (2_592_000, False),
+}.items():
+    print(f"{name}: {place(*facts)}")
+    # warn the driver: truck
+    # compare with similar trucks: cloud
+    # monthly report: either: choose the cheaper one
+```
+
+```javascript
+// Where does each decision belong?
+function place({ secondsAllowed, needsOtherTrucks }, networkGapS = 600) {
+    if (needsOtherTrucks) return "cloud";
+    return secondsAllowed < networkGapS ? "truck" : "either: choose the cheaper one";
+}
+
+const decisions = {
+    "warn the driver": { secondsAllowed: 10 }, "compare with similar trucks": { secondsAllowed: 86_400, needsOtherTrucks: true },
+    "monthly report": { secondsAllowed: 2_592_000 },
+};
+for (const [name, facts] of Object.entries(decisions)) console.log(`${name}: ${place(facts)}`);
+// warn the driver: truck
+// compare with similar trucks: cloud
+// monthly report: either: choose the cheaper one
+```
+
+- **Strength — Works in a tunnel.** The most important function needs nothing from outside.
+- **Strength — Cheap transfer.** Summaries cost a twentieth of the raw data.
+- **Weakness — Two worlds.** The rule for an alarm exists in the truck and in the cloud, and both must agree.
+- **Weakness — Slow change.** A mistake in the truck software takes weeks to correct everywhere.
+
+> **Key idea**
+>
+> Put a decision as close to the event as it must be, and as central as it can be.
+
+### Questions
+
+1. Sending every reading would cost six times the budget. What do you send?
+
+```text
+4 sensors, one reading every 10 seconds, 60 bytes each. Data price: 0.006 euro per MB.
+Budget: 1 euro per truck and month.
+```
+
+#### 1. Summaries Always, Details on Demand **About 6 euro become under 1**
+
+Ask who reads the raw values. Nearly nobody, nearly never. So send one line per minute with minimum, maximum and average, and all four sensors packed together. The details stay in the truck for 14 days and are fetched only around an alarm.
+
+```python
+# Approach: compare the monthly volume of raw readings and packed summaries.
+PRICE_PER_MB = 0.006
+
+
+def monthly(messages_per_day, size_bytes):
+    megabytes = messages_per_day * 30 * size_bytes / 1e6
+    return f"{megabytes:6.1f} MB, {megabytes * PRICE_PER_MB:.2f} euro"
+
+
+print("raw, one message per reading:", monthly(4 * 8_640, 60 + 900))   # 900 bytes of protocol around it
+# raw, one message per reading:  995.3 MB, 5.97 euro
+print("one summary per minute:      ", monthly(1_440, 100 + 900))  # one summary per minute:         43.2 MB, 0.26 euro
+alarm_details = 2 * 4 * 360 * 60 / 1e6        # two alarms a month, one hour of raw data each
+print(f"plus details for two alarms: {alarm_details:.2f} MB")  # plus details for two alarms: 0.17 MB
+# Trade-off: a slow drift between two summaries is invisible. Minimum and maximum make up for most of it.
+```
+
+```javascript
+// Approach: compare the monthly volume of raw readings and packed summaries.
+const PRICE_PER_MB = 0.006;
+
+function monthly(messagesPerDay, sizeBytes) {
+    const megabytes = (messagesPerDay * 30 * sizeBytes) / 1e6;
+    return `${megabytes.toFixed(1)} MB, ${(megabytes * PRICE_PER_MB).toFixed(2)} euro`;
+}
+
+console.log("raw, one message per reading:", monthly(4 * 8_640, 60 + 900)); // 900 bytes of protocol around it
+// raw, one message per reading: 995.3 MB, 5.97 euro
+console.log("one summary per minute:      ", monthly(1_440, 100 + 900));  // one summary per minute:       43.2 MB, 0.26 euro
+const alarmDetails = (2 * 4 * 360 * 60) / 1e6; // two alarms a month, one hour of raw data each
+console.log("plus details for two alarms:", alarmDetails.toFixed(2), "MB");  // plus details for two alarms: 0.17 MB
+// Trade-off: a slow drift between two summaries is invisible. Minimum and maximum make up for most of it.
+```
+
+- **The hidden cost:** 60 bytes of data travelled in 900 bytes of packaging. Packing messages together saves more than any compression.
+
+2. The mobile network was down for two hours. Now 40,000 trucks come back at once.
+
+```text
+Each truck has 120 summaries waiting. The platform can take 10,000 messages per second.
+Normal load: 667 per second. New alarms must not wait behind old summaries.
+```
+
+#### 1. Two Lanes and a Random Start **Alarms at once, backlog in 9 minutes**
+
+If all trucks send everything immediately, 4.8 million messages arrive in the same minute, and the first new alarm stands at the end of the line. Two rules solve it. *First lane:* alarms and fresh values go before old ones. *Random start:* each truck waits a random time before it sends its backlog, so the wave becomes a flat hill.
+
+```python
+# Approach: compare arrival rate and capacity; fresh data has its own lane.
+trucks, waiting_each, capacity, normal = 40_000, 120, 10_000, 40_000 / 60
+backlog = trucks * waiting_each
+print(f"backlog: {backlog:,} messages")  # backlog: 4,800,000 messages
+print(f"everyone within one minute: {backlog / 60:,.0f}/s for a limit of {capacity:,}/s")
+# everyone within one minute: 80,000/s for a limit of 10,000/s
+spare = capacity - normal                     # the first lane is always served completely
+minutes = backlog / spare / 60
+print(f"with two lanes: alarms wait 0 s, the backlog is gone after {minutes:.0f} minutes")
+# with two lanes: alarms wait 0 s, the backlog is gone after 9 minutes
+print(f"so spread the starts over at least {minutes * 60 * 1.3:.0f} seconds")  # so spread the starts over at least 669 seconds
+# Trade-off: reports are incomplete for some minutes. The portal shows "data is still arriving".
+```
+
+```javascript
+// Approach: compare arrival rate and capacity; fresh data has its own lane.
+const trucks = 40_000, waitingEach = 120, capacity = 10_000, normal = trucks / 60;
+const backlog = trucks * waitingEach;
+const pretty = (n) => Math.round(n).toLocaleString("en-US");
+
+console.log(`backlog: ${pretty(backlog)} messages`);  // backlog: 4,800,000 messages
+console.log(`everyone within one minute: ${pretty(backlog / 60)}/s for a limit of ${pretty(capacity)}/s`);
+// everyone within one minute: 80,000/s for a limit of 10,000/s
+const seconds = backlog / (capacity - normal); // the first lane is always served completely
+console.log(`with two lanes: alarms wait 0 s, the backlog is gone after ${Math.round(seconds / 60)} minutes`);
+// with two lanes: alarms wait 0 s, the backlog is gone after 9 minutes
+console.log(`so spread the starts over at least ${Math.round(seconds * 1.3)} seconds`);  // so spread the starts over at least 669 seconds
+// Trade-off: reports are incomplete for some minutes. The portal shows "data is still arriving".
+```
+
+3. New software for 40,000 trucks. A bad version must not strand the fleet.
+
+```text
+Waves: 40 trucks -> 400 -> 4,000 -> all. A truck that does not report within
+24 hours after the update counts as failed. Limit for the next wave: 1% failures.
+```
+
+#### 1. Waves With a Gate, and a Way Back in Each Truck **40 affected, not 40,000**
+
+Two protections on two levels. *In the truck:* the new software is written next to the old one. If it cannot report to the cloud, the truck starts the old one again by itself. *In the fleet:* the next, larger wave starts only if the last one was healthy. No human has to be awake for it to stop.
+
+```python
+# Approach: each wave is a gate; the failure rate of the last wave decides.
+def roll_out(failure_rate, waves=(40, 400, 4_000, 35_560), limit=0.01):
+    updated = 0
+    for n, size in enumerate(waves, 1):
+        failed = round(size * failure_rate)
+        updated += size
+        if failed / size > limit:
+            return f"stopped after wave {n}: {updated} trucks updated, {failed} went back to the old version"
+    return f"complete: {updated} trucks"
+
+
+print("good version:", roll_out(0.002))  # good version: complete: 40000 trucks
+print("bad version: ", roll_out(0.30))  # bad version:  stopped after wave 1: 40 trucks updated, 12 went back to the old version
+# Trade-off: four days until everybody has the update. An urgent repair needs a shorter plan, decided by a person.
+```
+
+```javascript
+// Approach: each wave is a gate; the failure rate of the last wave decides.
+function rollOut(failureRate, waves = [40, 400, 4_000, 35_560], limit = 0.01) {
+    let updated = 0;
+    for (const [i, size] of waves.entries()) {
+        const failed = Math.round(size * failureRate);
+        updated += size;
+        if (failed / size > limit) return `stopped after wave ${i + 1}: ${updated} trucks updated, ${failed} went back to the old version`;
+    }
+    return `complete: ${updated} trucks`;
+}
+
+console.log("good version:", rollOut(0.002));  // good version: complete: 40000 trucks
+console.log("bad version: ", rollOut(0.3));  // bad version:  stopped after wave 1: 40 trucks updated, 12 went back to the old version
+// Trade-off: four days until everybody has the update. An urgent repair needs a shorter plan, decided by a person.
+```
+
+- **Choose the first wave with care:** 40 trucks of different ages, makes and countries. Forty identical ones prove very little.
+
+> **Interactive animation:** `q-fleet-waves`
+
+<a id="55-case-merger"></a>
+
+## 55. Case Study: Merging the Systems of Two Companies
+
+### Theory
+
+- **Situation** `Two shops, everything twice` <!-- bad -->
+- **Method** `Decide per business area` <!-- great -->
+- **Cost Driver** `Months of running both` <!-- ok -->
+- **Main Lesson** `Choose, do not blend` <!-- great -->
+
+*Alder* sells garden tools, *Birch* sells plants. Alder buys Birch. On the day after, there are two shops, two warehouses, two customer databases and two teams that are proud of their work. Management wants "one system by Christmas". No textbook starts here, although it happens to many architects at least once.
+
+1. **Drivers, with numbers:** one customer account and one basket within nine months; both shops keep selling the whole time; running costs fall by 90,000 a month once the second set of systems is off.
+2. **Constraints:** Birch's warehouse contract runs for two more years. Half of Birch's developers may leave.
+3. **Decision 1, per business area and not per company.** Not "Alder wins". For catalogue, ordering, warehouse and customers, the question is asked separately: *keep A, keep B, keep both, or buy something new?*
+4. **Decision 2, never blend.** Taking the best parts of both catalogues and building a third one is the most expensive way. One is chosen, and it receives the two features that are missing.
+5. **Decision 3, a thin layer first.** After eight weeks customers log in once and see one basket. Behind it, both old worlds still work.
+6. **Decision 4, customers are matched, not copied.** Clear cases automatically, doubtful ones by asking the customer at the next login.
+7. **Decision 5, a date for switching off** each losing system, with a name next to it. Without that date, both run for ever.
+
+#### People Are Half of the Architecture
+
+- Two teams, one from each company, are mixed on the first day. Otherwise [Conway's Law](#45-conway-team-topologies) keeps two systems alive.
+- Birch's search was better, and it won. That single decision did more for the mood than any speech.
+
+```text
+Example 1: One decision per area
+
+  area         Alder            Birch            decision
+  customers    1.9 M, clean     0.7 M, mixed     Alder's, Birch moves in
+  catalogue    good rules       poor             Alder's + two features
+  search       slow             excellent        Birch's
+  ordering     modern           old              Alder's
+  warehouse    own              contract, 2 y    keep both, one interface
+  accounting   old              old              buy a new one
+```
+
+> **Diagram:** `case-merger` — Customers see one shop after eight weeks. Behind the thin layer, the losing systems are switched off one after the other.
+
+> **Analogy** 🎬
+>
+> **Picture it — two households move in together**
+>
+> Two sofas, two washing machines, two sets of plates. Nobody saws both sofas in half to build the ideal one. You go from room to room, choose, sell the other one, and set a date for the van. The things you "keep in the cellar for now" are still there ten years later.
+
+> **Interactive animation:** `sa-merger-map`
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Recognise the shape:** two complete systems for the same job. This also happens inside one company, after a rewrite that never finished.
+2. **Make a map first:** business areas as rows, the two systems as columns, then fit, age, cost and people for each.
+3. **Bring the visible benefit early** with a thin layer. It buys time and trust for the slow work behind it.
+
+```python
+# Running both is the biggest cost: each month without a switch-off has a price.
+systems = {"customers": (25_000, 2.5), "catalogue": (20_000, 4), "ordering": (30_000, 7), "accounting": (15_000, 10.5)}
+
+
+def cost_of_running_both(delay_months=0):
+    return sum(monthly * (off_after + delay_months) for monthly, off_after in systems.values())
+
+
+print(f"as planned:       {cost_of_running_both():,.0f}")  # as planned:       510,000
+print(f"3 months later:   {cost_of_running_both(3):,.0f}")  # 3 months later:   780,000
+print(f"one month of delay costs {cost_of_running_both(1) - cost_of_running_both():,.0f}")
+# one month of delay costs 90,000
+```
+
+```javascript
+// Running both is the biggest cost: each month without a switch-off has a price.
+const systems = { customers: [25_000, 2.5], catalogue: [20_000, 4], ordering: [30_000, 7], accounting: [15_000, 10.5] };
+
+const costOfRunningBoth = (delayMonths = 0) =>
+    Object.values(systems).reduce((sum, [monthly, offAfter]) => sum + monthly * (offAfter + delayMonths), 0);
+const pretty = (n) => n.toLocaleString("en-US");
+
+console.log("as planned:    ", pretty(costOfRunningBoth()));  // as planned:     510,000
+console.log("3 months later:", pretty(costOfRunningBoth(3)));  // 3 months later: 780,000
+console.log("one month of delay costs", pretty(costOfRunningBoth(1) - costOfRunningBoth()));
+// one month of delay costs 90,000
+```
+
+- **Strength — Customers feel it early.** One login and one basket after two months.
+- **Strength — Fair decisions.** Criteria were agreed *before* anybody saw the results.
+- **Weakness — The thin layer is temporary** and must be removed too. It has its own switch-off date.
+- **Weakness — Knowledge leaves.** Two people who knew Birch's warehouse resigned in month three.
+
+> **Key idea**
+>
+> Blending two systems produces a third one that nobody knows. Choose one, move the data, switch the other one off.
+
+> **Warning**
+>
+> Do not begin with the technology question ("their Java or our Node?"). Begin with the business area. The technology of the winner comes with it.
+
+### Questions
+
+1. Two catalogues. Decide without starting a war.
+
+```text
+Criteria agreed in advance (weight):  covers our needs (5), easy to change (3), running cost (2)
+              Alder   Birch
+  needs         4       3
+  change        4       2
+  cost          2       5
+A must: "can show plants with their planting season". Alder cannot do that yet.
+```
+
+#### 1. Agree on Weights First, Then Open the Envelope **Alder's, plus one feature**
+
+The order of steps is what makes it fair. First both teams sign the criteria and weights. Then each team rates *both* systems. A missing must is not an automatic knock-out: ask what it costs to add it, and compare that with the cost of moving to the other system.
+
+```python
+# Approach: weighted score, then price the missing "must" for each side.
+weights = {"needs": 5, "change": 3, "cost": 2}
+scores = {"Alder": {"needs": 4, "change": 4, "cost": 2}, "Birch": {"needs": 3, "change": 2, "cost": 5}}
+days_to_add_musts = {"Alder": 25, "Birch": 90}
+
+for name, s in scores.items():
+    total = sum(weights[k] * s[k] for k in weights)
+    print(f"{name}: {total} points, {days_to_add_musts[name]} days for what is missing")
+    # Alder: 36 points, 25 days for what is missing
+    # Birch: 31 points, 90 days for what is missing
+winner = max(scores, key=lambda n: sum(weights[k] * scores[n][k] for k in weights))
+print("decision:", winner, "| the other team builds the planting season, because they know plants")
+# decision: Alder | the other team builds the planting season, because they know plants
+# Trade-off: five points of difference are not much. The 65 days are the stronger argument.
+```
+
+```javascript
+// Approach: weighted score, then price the missing "must" for each side.
+const weights = { needs: 5, change: 3, cost: 2 };
+const scores = { Alder: { needs: 4, change: 4, cost: 2 }, Birch: { needs: 3, change: 2, cost: 5 } };
+const daysToAddMusts = { Alder: 25, Birch: 90 };
+const total = (name) => Object.keys(weights).reduce((sum, k) => sum + weights[k] * scores[name][k], 0);
+
+for (const name of Object.keys(scores)) console.log(`${name}: ${total(name)} points, ${daysToAddMusts[name]} days for what is missing`);
+// Alder: 36 points, 25 days for what is missing
+// Birch: 31 points, 90 days for what is missing
+const winner = Object.keys(scores).sort((a, b) => total(b) - total(a))[0];
+console.log("decision:", winner, "| the other team builds the planting season, because they know plants");
+// decision: Alder | the other team builds the planting season, because they know plants
+// Trade-off: five points of difference are not much. The 65 days are the stronger argument.
+```
+
+2. Is "Ann Lee" in one system the same person as "A. Lee" in the other?
+
+```text
+Wrongly joined:     a stranger sees somebody's orders. Very bad.
+Wrongly separated:  a customer has two accounts. Annoying.
+```
+
+#### 1. Three Piles, Because the Two Mistakes Cost Differently **Join, ask, keep apart**
+
+The two possible mistakes are not equally bad, so the limits must not be symmetrical. Join automatically only with strong evidence: the same *confirmed* e-mail address. If something points to the same person, but not surely, ask the customer: "Is this account yours as well?". In all other cases keep them apart.
+
+```python
+# Approach: strong evidence joins, weak evidence asks, everything else stays separate.
+def compare(a, b):
+    if a["mail"] == b["mail"] and a["confirmed"] and b["confirmed"]:
+        return "join"
+    weak = [a["mail"] == b["mail"], a["phone"] == b["phone"], (a["name"][-3:], a["zip"]) == (b["name"][-3:], b["zip"])]
+    return "ask at the next login" if sum(weak) >= 1 else "keep apart"
+
+
+ann = {"name": "Ann Lee", "mail": "ann@example.com", "confirmed": True, "phone": "555-1", "zip": "10115"}
+others = {
+    "same confirmed mail": {**ann, "name": "A. Lee"},
+    "same mail, never confirmed": {**ann, "confirmed": False},
+    "same phone only": {"name": "Tom Roe", "mail": "tom@example.com", "confirmed": True, "phone": "555-1", "zip": "20095"},
+    "nothing in common": {"name": "Eve Kim", "mail": "eve@example.com", "confirmed": True, "phone": "555-9", "zip": "50667"},
+}
+for case, other in others.items():
+    print(f"{case}: {compare(ann, other)}")
+    # same confirmed mail: join
+    # same mail, never confirmed: ask at the next login
+    # same phone only: ask at the next login
+    # nothing in common: keep apart
+# Trade-off: some customers keep two accounts for a while. Nobody ever sees a stranger's orders.
+```
+
+```javascript
+// Approach: strong evidence joins, weak evidence asks, everything else stays separate.
+function compare(a, b) {
+    if (a.mail === b.mail && a.confirmed && b.confirmed) return "join";
+    const weak = a.mail === b.mail || a.phone === b.phone || (a.name.slice(-3) === b.name.slice(-3) && a.zip === b.zip);
+    return weak ? "ask at the next login" : "keep apart";
+}
+
+const ann = { name: "Ann Lee", mail: "ann@example.com", confirmed: true, phone: "555-1", zip: "10115" };
+const others = {
+    "same confirmed mail": { ...ann, name: "A. Lee" },
+    "same mail, never confirmed": { ...ann, confirmed: false },
+    "same phone only": { name: "Tom Roe", mail: "tom@example.com", confirmed: true, phone: "555-1", zip: "20095" },
+    "nothing in common": { name: "Eve Kim", mail: "eve@example.com", confirmed: true, phone: "555-9", zip: "50667" },
+};
+for (const [name, other] of Object.entries(others)) console.log(`${name}: ${compare(ann, other)}`);
+// same confirmed mail: join
+// same mail, never confirmed: ask at the next login
+// same phone only: ask at the next login
+// nothing in common: keep apart
+// Trade-off: some customers keep two accounts for a while. Nobody ever sees a stranger's orders.
+```
+
+3. In which order do you switch the losing systems off?
+
+```text
+system        monthly cost   weeks of work   must come after
+customers        25,000           10          -
+catalogue        20,000            8          -
+ordering         30,000           12          customers, catalogue
+accounting       15,000           16          ordering
+One team, one system after the other.
+```
+
+#### 1. Respect the Dependencies, Then Take the Best Saving per Week **customers, catalogue, ordering, accounting**
+
+Dependencies come first: orders point to customers and products, so these must have moved before. Among the systems that are *free to go*, take the one that saves the most money per week of work. Repeat until nothing is left. The method is the same as for a list of tasks with prerequisites.
+
+```python
+# Approach: among systems whose predecessors are gone, choose the highest saving per week.
+systems = {  # monthly cost, weeks of work, predecessors
+    "customers": (25_000, 10, set()), "catalogue": (20_000, 8, set()),
+    "ordering": (30_000, 12, {"customers", "catalogue"}), "accounting": (15_000, 16, {"ordering"}),
+}
+
+
+def plan(systems):
+    done, week, spent, order = set(), 0, 0, []
+    while len(done) < len(systems):
+        free = [s for s in systems if s not in done and systems[s][2] <= done]
+        nxt = max(free, key=lambda s: systems[s][0] / systems[s][1])
+        week += systems[nxt][1]
+        spent += systems[nxt][0] * week / 4.33          # it runs until this week
+        done.add(nxt)
+        order.append(f"{nxt} (week {week})")
+    return order, round(spent)
+
+
+order, spent = plan(systems)
+print(" -> ".join(order))
+# customers (week 10) -> catalogue (week 18) -> ordering (week 30) -> accounting (week 46)
+print(f"cost of running both until then: {spent:,}")  # cost of running both until then: 508,083
+# Trade-off: one after the other is slow and safe. Two teams could move customers and catalogue together.
+```
+
+```javascript
+// Approach: among systems whose predecessors are gone, choose the highest saving per week.
+const systems = {
+    customers: { cost: 25_000, weeks: 10, after: [] }, catalogue: { cost: 20_000, weeks: 8, after: [] },
+    ordering: { cost: 30_000, weeks: 12, after: ["customers", "catalogue"] }, accounting: { cost: 15_000, weeks: 16, after: ["ordering"] },
+};
+
+function plan(systems) {
+    const done = new Set(), order = [];
+    let week = 0, spent = 0;
+    while (done.size < Object.keys(systems).length) {
+        const free = Object.keys(systems).filter((s) => !done.has(s) && systems[s].after.every((a) => done.has(a)));
+        const next = free.reduce((a, b) => (systems[b].cost / systems[b].weeks > systems[a].cost / systems[a].weeks ? b : a));
+        week += systems[next].weeks;
+        spent += (systems[next].cost * week) / 4.33;    // it runs until this week
+        done.add(next);
+        order.push(`${next} (week ${week})`);
+    }
+    return { order, spent: Math.round(spent) };
+}
+
+const { order, spent } = plan(systems);
+console.log(order.join(" -> "));
+// customers (week 10) -> catalogue (week 18) -> ordering (week 30) -> accounting (week 46)
+console.log("cost of running both until then:", spent.toLocaleString("en-US"));  // cost of running both until then: 508,083
+// Trade-off: one after the other is slow and safe. Two teams could move customers and catalogue together.
+```
+
+> **Interactive animation:** `q-switch-off-order`
+
+<a id="56-case-ai-assistant"></a>
+
+## 56. Case Study: Adding an AI Assistant to an Existing Product
+
+### Theory
+
+- **Product** `Deskflow from Topic 51` <!-- good -->
+- **Goal** `40% of simple questions answered` <!-- ok -->
+- **Stages** `Suggest, answer, act` <!-- great -->
+- **Main Lesson** `Earn trust in steps` <!-- great -->
+
+*Deskflow* ([Topic 51](#51-case-saas)) sells support software to 4,003 companies. Now all of them ask for an assistant that answers customers by itself. The model can be rented in a minute. The architecture around it takes months: whose documents may it read, what may it do, what does it cost, and how do you explain a wrong answer?
+
+1. **Drivers, with numbers:** no answer may contain data of another tenant; a wrong promise to a customer in fewer than 1 of 200 answers; under 4 cents per conversation.
+2. **Constraints:** tenants decide themselves whether they want it. Some forbid sending data to an outside provider.
+3. **Decision 1, three stages of freedom.** First the assistant *suggests* and a person sends. Then it *answers* simple questions alone. Only then may it *act*, for example start a return. Every stage has a measured entry condition.
+4. **Decision 2, search first, then answer.** The assistant may use only passages from the documents of this tenant, and it shows its sources. Without a source, it hands over to a person.
+5. **Decision 3, tools instead of database access.** It can call five functions, such as `find_order`. Each one checks the rights itself, exactly as for a human user.
+6. **Decision 4, a gateway for models.** One place for keys, budgets per tenant, logging and switching of providers. Tenants with strict rules get a model that runs in their own region.
+7. **Decision 5, everything is recorded:** question, passages, version of the instructions, model, answer. Without that, no complaint can be explained.
+
+#### Which Parts Are New, Which Are Old?
+
+- New: document index, model gateway, evaluation set, conversation log.
+- Old and unchanged: tenants, rights, tickets, limits per tenant. The assistant is just one more user of the same modules, and a badly behaved one at that.
+
+```text
+Example 1: One question on its way
+
+  customer: "Where is my parcel?"
+     -> assistant service (tenant acme, customer 881)
+         -> search: 3 passages from acme's help pages
+         -> model: "I need order data"  -> tool find_order(881)   (rights checked)
+         -> model: answer + sources
+         -> check: any promise, price or foreign name in it?      (ordinary code)
+     -> customer sees the answer, the log keeps everything
+```
+
+> **Diagram:** `case-ai-assistant` — The model sits in the middle and decides nothing alone. Search, tools and the final check are ordinary code with ordinary rights.
+
+> **Analogy** 🎬
+>
+> **Picture it — a trainee at the counter**
+>
+> In the first weeks the trainee writes answers, and a colleague reads them before they go out. Later they answer simple questions alone. After some months they may accept returns up to 50 euro. Nobody gives them the key to the safe on the first day, and nobody reads every letter after a year.
+
+> **Interactive animation:** `sa-ai-stages`
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Recognise the shape:** a powerful but unreliable part joins a system in which mistakes have a price.
+2. **Build the frame first:** log, evaluation set, off switch, budget. Only then the clever part.
+3. **Let numbers decide about more freedom,** not enthusiasm. And make the way back a switch, not a project.
+
+```python
+# A stage is unlocked by measured results, and locked again by them.
+STAGES = [("suggest", 0.0), ("answer alone", 0.97), ("act", 0.995)]
+
+
+def stage(share_correct, checked_answers):
+    if checked_answers < 500:
+        return "suggest"                       # too little evidence for more freedom
+    return [name for name, needed in STAGES if share_correct >= needed][-1]
+
+
+for correct, checked in [(0.99, 80), (0.98, 2_000), (0.996, 9_000), (0.95, 12_000)]:
+    print(f"{correct:.1%} correct of {checked}: {stage(correct, checked)}")
+    # 99.0% correct of 80: suggest
+    # 98.0% correct of 2000: answer alone
+    # 99.6% correct of 9000: act
+    # 95.0% correct of 12000: suggest
+```
+
+```javascript
+// A stage is unlocked by measured results, and locked again by them.
+const STAGES = [["suggest", 0], ["answer alone", 0.97], ["act", 0.995]];
+
+function stage(shareCorrect, checkedAnswers) {
+    if (checkedAnswers < 500) return "suggest"; // too little evidence for more freedom
+    return STAGES.findLast(([, needed]) => shareCorrect >= needed)[0];
+}
+
+for (const [correct, checked] of [[0.99, 80], [0.98, 2_000], [0.996, 9_000], [0.95, 12_000]]) {
+    console.log(`${(correct * 100).toFixed(1)}% correct of ${checked}: ${stage(correct, checked)}`);
+}
+// 99.0% correct of 80: suggest
+// 98.0% correct of 2000: answer alone
+// 99.6% correct of 9000: act
+// 95.0% correct of 12000: suggest
+```
+
+- **Strength — The old product stays safe.** The assistant has no path that a normal user would not have.
+- **Strength — Models can be exchanged.** The gateway switched the provider twice in the first year, in an afternoon each time.
+- **Weakness — Costs follow success.** Twice as many conversations cost twice as much.
+- **Weakness — Evaluation is endless work.** New documents, new models and new questions need new examples.
+
+> **Key idea**
+>
+> Do not ask "how clever is the model?". Ask "what is the worst thing that can happen, and which ordinary code prevents it?".
+
+> **Interview**
+>
+> A strong answer to "add AI to our product" begins with stages, sources, rights and an evaluation set. The name of the model comes last, because it is the part that will change first.
+
+### Questions
+
+1. From which certainty on may the assistant answer alone?
+
+```text
+Per 1,000 questions, by certainty of the assistant:
+  over 90%:  600 questions, 6 wrong      70 to 90%:  250 questions, 25 wrong      below: 150, 60 wrong
+A person costs 3.00 per question. A wrong answer costs 40 (apology, refund, trust).
+```
+
+#### 1. Compare the Costs of Both Mistakes **Alone above 90%, a person for the rest**
+
+If the assistant answers alone, some answers are wrong. If a person answers, you pay each time. So calculate for each group: chance of a mistake times its price against the price of a person. The border is where the two are equal: `3 / 40 = 7.5%` wrong answers.
+
+```python
+# Approach: per group, expected damage of an automatic answer against the cost of a person.
+groups = {"over 90%": (600, 6), "70 to 90%": (250, 25), "below 70%": (150, 60)}
+PERSON, MISTAKE, MODEL = 3.00, 40.0, 0.04
+
+total = 0
+for name, (questions, wrong) in groups.items():
+    automatic = questions * MODEL + wrong * MISTAKE
+    human = questions * PERSON
+    total += min(automatic, human)
+    print(f"{name}: automatic {automatic:.0f}, person {human:.0f} -> {'assistant' if automatic < human else 'person'}")
+    # over 90%: automatic 264, person 1800 -> assistant
+    # 70 to 90%: automatic 1010, person 750 -> person
+    # below 70%: automatic 2406, person 450 -> person
+print(f"per 1,000 questions: {total:.0f} instead of {1000 * PERSON:.0f}")  # per 1,000 questions: 1464 instead of 3000
+# Trade-off: the price of a mistake is a guess and differs by topic. For medicine or law, it is far higher.
+```
+
+```javascript
+// Approach: per group, expected damage of an automatic answer against the cost of a person.
+const groups = { "over 90%": [600, 6], "70 to 90%": [250, 25], "below 70%": [150, 60] };
+const PERSON = 3, MISTAKE = 40, MODEL = 0.04;
+
+let total = 0;
+for (const [name, [questions, wrong]] of Object.entries(groups)) {
+    const automatic = questions * MODEL + wrong * MISTAKE, human = questions * PERSON;
+    total += Math.min(automatic, human);
+    console.log(`${name}: automatic ${automatic.toFixed(0)}, person ${human} -> ${automatic < human ? "assistant" : "person"}`);
+}
+// over 90%: automatic 264, person 1800 -> assistant
+// 70 to 90%: automatic 1010, person 750 -> person
+// below 70%: automatic 2406, person 450 -> person
+console.log(`per 1,000 questions: ${total.toFixed(0)} instead of ${1000 * PERSON}`);  // per 1,000 questions: 1464 instead of 3000
+// Trade-off: the price of a mistake is a guess and differs by topic. For medicine or law, it is far higher.
+```
+
+2. A customer complains: "Your assistant promised me a full refund." Explain it.
+
+```text
+The answer was given three weeks ago. Since then the instructions, the documents
+and the model have changed. What must you have stored?
+```
+
+#### 1. Record the Ingredients, Not Only the Answer **Cause found in minutes**
+
+An answer has four ingredients: the question, the passages found, the version of the instructions and the model. Store all four with every answer, with IDs and versions instead of copies where possible. Then you can see which ingredient was bad. Here it was not the model at all: an old help page was still in the index.
+
+```python
+# Approach: each answer points to the exact versions it was made from; compare them with today.
+documents = {("refunds", 1): "Full refund within 90 days", ("refunds", 2): "Full refund within 30 days"}
+newest = {"refunds": 2}
+log = {"a-77": {"question": "Can I get my money back?", "passages": [("refunds", 1)],
+                "instructions": 14, "model": "model-x-3", "answer": "Yes, you get a full refund."}}
+
+
+def explain(answer_id):
+    entry = log[answer_id]
+    for name, version in entry["passages"]:
+        if version < newest[name]:
+            return f"used '{name}' version {version} ({documents[name, version]}), newest is {newest[name]}: the index was old"
+    return f"sources were current; check instructions {entry['instructions']} and {entry['model']}"
+
+
+print(explain("a-77"))
+# used 'refunds' version 1 (Full refund within 90 days), newest is 2: the index was old
+# Trade-off: conversations are personal data. They need a deletion date and access rules like any other.
+```
+
+```javascript
+// Approach: each answer points to the exact versions it was made from; compare them with today.
+const documents = { refunds: { 1: "Full refund within 90 days", 2: "Full refund within 30 days" } };
+const newest = { refunds: 2 };
+const log = new Map([["a-77", {
+    question: "Can I get my money back?", passages: [["refunds", 1]],
+    instructions: 14, model: "model-x-3", answer: "Yes, you get a full refund.",
+}]]);
+
+function explain(answerId) {
+    const entry = log.get(answerId);
+    for (const [name, version] of entry.passages) {
+        if (version < newest[name]) {
+            return `used '${name}' version ${version} (${documents[name][version]}), newest is ${newest[name]}: the index was old`;
+        }
+    }
+    return `sources were current; check instructions ${entry.instructions} and ${entry.model}`;
+}
+
+console.log(explain("a-77"));
+// used 'refunds' version 1 (Full refund within 90 days), newest is 2: the index was old
+// Trade-off: conversations are personal data. They need a deletion date and access rules like any other.
+```
+
+- **The repair is architectural:** publishing a new help page now sends an event, and the index removes the old version within a minute.
+
+3. One tenant uses up the whole budget, and the model provider is slow as well
+
+```text
+Budget per tenant and day: 20 euro. Tenant "zen" had a script that asked 9,000 questions.
+At the same time the provider answers in 25 seconds instead of 2.
+```
+
+#### 1. The Gateway Decides, Step by Step Downwards **Every tenant still gets something**
+
+Two old tactics in a new place: a limit per tenant and a staircase of fallbacks. If the budget is used up, or the good model is too slow, the gateway goes one step down: a smaller model, then the plain search results without a model, then a person. Each step is worse and still useful. The business code notices nothing.
+
+```python
+# Approach: a list of steps from best to simplest; budget and speed decide which one is taken.
+# Prices in tenths of a cent, so that sums stay exact.
+STEPS = [("large model", 40, 25.0), ("small model", 4, 1.5), ("search results only", 0, 0.2)]
+
+
+class Gateway:
+    def __init__(self, budget=20_000, patience_s=5.0):
+        self.budget, self.patience, self.spent = budget, patience_s, {}
+
+    def answer(self, tenant):
+        for name, price, seconds in STEPS:
+            if seconds <= self.patience and self.spent.get(tenant, 0) + price <= self.budget:
+                self.spent[tenant] = self.spent.get(tenant, 0) + price
+                return name
+        return "a person takes over"
+
+
+g = Gateway()
+print("acme:", g.answer("acme"))  # acme: small model
+used = [g.answer("zen") for _ in range(9_000)]
+print("zen :", {step: used.count(step) for step in dict.fromkeys(used)})
+# zen : {'small model': 5000, 'search results only': 4000}
+print("acme:", g.answer("acme"), "(not harmed by zen)")  # acme: small model (not harmed by zen)
+# Trade-off: the quality changes during the day. Show it honestly: "simple answers only at the moment".
+```
+
+```javascript
+// Approach: a list of steps from best to simplest; budget and speed decide which one is taken.
+const STEPS = [  // prices in tenths of a cent, so that sums stay exact
+    { name: "large model", price: 40, seconds: 25 }, { name: "small model", price: 4, seconds: 1.5 },
+    { name: "search results only", price: 0, seconds: 0.2 },
+];
+
+class Gateway {
+    spent = new Map();
+    constructor({ budget = 20_000, patienceS = 5 } = {}) { Object.assign(this, { budget, patienceS }); }
+    answer(tenant) {
+        const spent = this.spent.get(tenant) ?? 0;
+        const step = STEPS.find((s) => s.seconds <= this.patienceS && spent + s.price <= this.budget);
+        if (!step) return "a person takes over";
+        this.spent.set(tenant, spent + step.price);
+        return step.name;
+    }
+}
+
+const g = new Gateway();
+console.log("acme:", g.answer("acme"));  // acme: small model
+const used = {};
+for (let i = 0; i < 9_000; i++) { const step = g.answer("zen"); used[step] = (used[step] ?? 0) + 1; }
+console.log("zen :", used);  // zen : { 'small model': 5000, 'search results only': 4000 }
+console.log("acme:", g.answer("acme"), "(not harmed by zen)");  // acme: small model (not harmed by zen)
+// Trade-off: the quality changes during the day. Show it honestly: "simple answers only at the moment".
+```
+
 <a id="unit-10"></a>
 
 ## Unit 10 — Problem-Solving Toolkit
@@ -11859,9 +15095,9 @@ How to recognise a problem type, what to draw, what to avoid and what to look up
 
 ---
 
-<a id="52-approach"></a>
+<a id="57-approach"></a>
 
-## 52. How to Approach Different Kinds of Architecture Problems
+## 57. How to Approach Different Kinds of Architecture Problems
 
 ### Theory
 
@@ -11925,8 +15161,107 @@ Architecture problems look endlessly different, but most belong to one of seven 
 2. **Playbook:** agree on the weights, show costs, prototype, ADR, automatic check ([Topic 47](#47-architect-role)).
 3. **Trap:** arguing about tools instead of priorities. **Pivot:** if two options are close, choose the one that is easier to undo.
 
+#### One Exercise, Minute by Minute: City Bikes
+
+An **architecture kata** is a short exercise: a small group, an invented customer, one hour. Read this solution once. Then take a task from the practice bank below and use the same clock.
+
+*The task:* "A city wants 3,000 rental bikes at 200 stations. People unlock them with an app. Other cities may follow."
+
+1. **Minute 0 to 10, ask.** "What happens if the app has no network at the station? Who repairs bikes? How soon must a second city be possible?" Answers: unlocking must always work; a partner repairs; the second city comes in a year, maybe.
+2. **Minute 10 to 18, drivers with numbers.** Availability of unlocking (99.9%, also with a bad network). Simplicity (six developers). Ease of change for prices and cities. *Not* a driver: scale. 3,000 bikes with 6 rides a day are 18,000 rides, or one ride every five seconds.
+3. **Minute 18 to 26, borders.** Listen to the words: *rental* (ride, price), *fleet* (bike, battery, defect), *stations* (free places, power), *customers* (account, payment). Four modules.
+4. **Minute 26 to 38, options.** A: modular monolith with stations as clients. B: services per area. C: serverless functions. Test each against the scenarios. B fails on simplicity, C on slow first calls at the station at night. A passes, if stations can decide alone for some minutes.
+5. **Minute 38 to 46, the biggest risk.** Unlocking without a network. Solution: the station keeps a list of valid customers and lends one bike per customer without asking. It reports later. The worst damage is one bike for a blocked customer. The city accepts that.
+6. **Minute 46 to 54, decisions on paper.** ADR 1: modular monolith. ADR 2: stations decide alone for up to 15 minutes. ADR 3: a city is data and not code. A fitness function: no `if city ==` anywhere.
+7. **Minute 54 to 60, the honest end.** "The weakest point is the software in 200 stations, because updates are slow. If five cities join, I would run one copy per city."
+
 ```text
-Example 1: From sentence to type
+Example 1: What made this a good solution
+
+  one number removed a whole discussion    18,000 rides a day -> scale is not a driver
+  the hard case came first                 no network at the station
+  a business answer beat a technical one   "one lost bike is acceptable"
+  the price was named                      slow updates in 200 stations
+```
+
+#### What Reviewers and Interviewers Listen For
+
+1. **Questions before boxes.** Whoever draws in the first five minutes has usually missed the driver.
+2. **At least two options,** each with a price, and one of them simple.
+3. **Numbers that remove something.** "So we do not need a queue" is worth more than a queue.
+4. **The unhappy path.** What does the user see when a part is missing?
+5. **An exit.** "I would change this if ..." shows that you know how long your decision is valid.
+6. **Listening.** If the interviewer repeats a word, it is a hint.
+
+#### Practice Bank: 40 Tasks and Their Crux
+
+One hour each. The crux is the point on which good solutions differ from average ones. Links lead to a solved relative in this course.
+
+**Type 1: which structure?**
+
+1. **Ticket shop for a theatre:** one evening a month is extreme, the rest is quiet. Do not build for the evening.
+2. **Platform for food banks:** hardly any money, volunteers, changing rules. The cheapest thing that lasts.
+3. **Exam system for universities:** 20,000 students begin at 9:00, and no answer may be lost.
+4. **Booking for hair salons:** 2,000 small customers. One product, not 2,000 ([Topic 51](#51-case-saas)).
+5. **Internal expenses tool:** resist. A form, a table and an approval are enough.
+6. **Energy trading for households:** a price every 15 minutes, a law that changes each year.
+
+**Type 2: every change takes too long**
+
+1. **Shop with a six-week release:** is the time lost in coding or in waiting?
+2. **Shared library in 60 services:** who has to test what ([Topic 38](#38-reuse))?
+3. **47 services, 19 developers:** [Topic 52](#52-case-consolidation).
+4. **One form, five teams:** draw the teams onto the diagram.
+5. **A settings table with 900 entries:** configuration that has become a programming language.
+6. **Tests of nine hours:** which question can only the slow test answer?
+
+**Type 3: load and failure**
+
+1. **Online election results:** 200 times the traffic for three hours, then nothing for four years.
+2. **Payment terminal in a shop without a network:** which risk does the shop accept?
+3. **Weather warnings to 10 million phones:** the message must overtake everything else.
+4. **Monthly salary run:** a small window, large files, a bank that answers slowly.
+5. **Museum app on one weekend:** the building's own network is the narrowest point.
+6. **Refrigerated trucks:** [Topic 54](#54-case-iot-fleet).
+
+**Type 4: parts must agree**
+
+1. **Hotel, flight and car in one booking:** order the steps by the cost of undoing ([Topic 36](#36-saga-tradeoffs)).
+2. **Stock in shop and warehouse:** who owns the number?
+3. **Loyalty points of three partners:** nobody may spend a point twice, and nobody wants to wait.
+4. **Library with one copy of a rare book:** a small unique constraint beats a big design.
+5. **Doctor's plan, patient's app:** two versions after a day without a network ([Topic 53](#53-case-hospital)).
+6. **Invoice and delivery differ:** find the difference automatically, repair it with people.
+
+**Type 5: the old system must go**
+
+1. **Tax office from 1987:** the rules exist only in code. Run both in parallel ([Topic 43](#43-modernising-legacy)).
+2. **Desktop program with 400 screens:** 60 of them are used.
+3. **Provider ends its product in 18 months:** the date is the driver.
+4. **Two shops after a merger:** [Topic 55](#55-case-merger).
+5. **Database with logic in 1,200 procedures:** move rules out, one business action at a time.
+
+**Type 6: everyone wants it a little different**
+
+1. **Insurance for 12 countries:** what is the same everywhere?
+2. **School software for 16 authorities:** each has its own certificate.
+3. **Shop system for franchise partners:** settings, then rules, then plug-ins.
+4. **Machine control for three factories:** the hardware differs, the process does not.
+5. **White-label banking app:** colours are easy, different processes are not.
+
+**Type 7: people, trust and AI**
+
+1. **Two teams, two languages, one decision:** agree on weights before you compare.
+2. **An architecture board that everybody avoids:** [Topic 47](#47-architect-role).
+3. **AI assistant for customers:** [Topic 56](#56-case-ai-assistant).
+4. **Coding agents open 80 pull requests a day:** which rules must a machine check?
+5. **Data team with a five-month queue:** centralise or distribute ([Topic 39](#39-analytical-data))?
+6. **"We need microservices," says the board:** find the question behind it.
+
+#### From a Sentence to Its Type
+
+```text
+Example 2: From sentence to type
 
   "Marketing waits 3 weeks for each change"        type 2  -> measure waiting
   "At 18:00 checkout times out"                    type 3  -> narrowest point
@@ -11954,6 +15289,27 @@ for text in ("Marketing waits 3 weeks for a change", "Checkout times out at 18:0
     # legacy: Which small piece can go live first?
 ```
 
+```javascript
+// A tiny classifier: signals lead to the first question, not to the solution.
+const TYPES = [
+    { kind: "structure", signals: ["monolith or", "new system"], ask: "Do all areas need the same qualities?" },
+    { kind: "slow change", signals: ["waits", "takes weeks", "estimates"], ask: "Where is the time lost: work or waiting?" },
+    { kind: "load", signals: ["times out", "slow at", "peak"], ask: "What is the narrowest point?" },
+    { kind: "agreement", signals: ["different stock", "both or nothing"], ask: "Who owns this data?" },
+    { kind: "legacy", signals: ["nobody dares", "rewrite"], ask: "Which small piece can go live first?" },
+    { kind: "variants", signals: ["extra field", "each country"], ask: "What is the same for everybody?" },
+];
+for (const text of ["Marketing waits 3 weeks for a change", "Checkout times out at 18:00",
+    "Shop and warehouse show different stock", "Let's do a rewrite"]) {
+    const { kind, ask } = TYPES.find((t) => t.signals.some((s) => text.includes(s)));
+    console.log(`${kind}: ${ask}`);
+}
+// slow change: Where is the time lost: work or waiting?
+// load: What is the narrowest point?
+// agreement: Who owns this data?
+// legacy: Which small piece can go live first?
+```
+
 > **Key idea**
 >
 > The type gives you the first question, never the answer. If you know the answer before you have asked, you are probably repeating your last project.
@@ -11962,9 +15318,9 @@ for text in ("Marketing waits 3 weeks for a change", "Checkout times out at 18:0
 >
 > In an interview, say the type aloud: "This sounds like an agreement problem, so first I want to know who owns the data." It structures the conversation and shows experience.
 
-<a id="53-mental-models"></a>
+<a id="58-mental-models"></a>
 
-## 53. Mental Models & Visualisation Guide
+## 58. Mental Models & Visualisation Guide
 
 ### Theory
 
@@ -12054,9 +15410,9 @@ Experienced architects do not know more facts, they have better pictures. For ea
 >
 > If you cannot draw it with five boxes, you have not found the essential part yet.
 
-<a id="54-tips"></a>
+<a id="59-tips"></a>
 
-## 54. Tips, Heuristics & Common Pitfalls
+## 59. Tips, Heuristics & Common Pitfalls
 
 ### Theory
 
@@ -12126,6 +15482,20 @@ for u in (0.5, 0.7, 0.8, 0.9, 0.95):
     # 95% busy -> 20.0 x the pure working time
 ```
 
+```javascript
+// Rule 7 in numbers: waiting time grows with utilisation (single queue, random arrivals).
+const slowdown = (utilisation) => 1 / (1 - utilisation);
+
+for (const u of [0.5, 0.7, 0.8, 0.9, 0.95]) {
+    console.log(`${Math.round(u * 100)}% busy -> ${slowdown(u).toFixed(1)} x the pure working time`);
+}
+// 50% busy -> 2.0 x the pure working time
+// 70% busy -> 3.3 x the pure working time
+// 80% busy -> 5.0 x the pure working time
+// 90% busy -> 10.0 x the pure working time
+// 95% busy -> 20.0 x the pure working time
+```
+
 > **Tip**
 >
 > When you are stuck, remove a box from the diagram and ask what gets worse. If nobody has an answer, leave it out.
@@ -12138,9 +15508,9 @@ for u in (0.5, 0.7, 0.8, 0.9, 0.95):
 >
 > Good closing sentences: "The weakest point of this design is ...", "I would test this assumption first ...", "If the load grows ten times, I would change ...". They show judgement, and hardly anyone says them.
 
-<a id="55-cheat-sheet"></a>
+<a id="60-cheat-sheet"></a>
 
-## 55. Cheat Sheet, Templates & Where to Go Next
+## 60. Cheat Sheet, Templates & Where to Go Next
 
 ### Theory
 
@@ -12227,6 +15597,56 @@ Everything to look up quickly on one page: styles, formulas, templates, terms th
   7 Next step      which trigger leads to which change
 ```
 
+#### Tools and What They Are For
+
+1. **Check structure:** ArchUnit (Java), dependency-cruiser (JavaScript, TypeScript), import-linter (Python), NetArchTest (.NET).
+2. **Draw as text:** Mermaid, PlantUML, Structurizr.
+3. **Records:** plain Markdown files, or `adr-tools` and Log4brains around them.
+4. **Contracts:** OpenAPI, AsyncAPI, protobuf; Pact for tests written by consumers.
+5. **History of the code:** `git log`, or CodeScene for hotspots and change coupling.
+6. **Developer portal:** Backstage, to see who owns which service.
+7. **Feature flags:** OpenFeature as a common interface, with different providers behind it.
+8. **Workflows and sagas:** Temporal, Camunda, AWS Step Functions.
+
+#### Template: Trade-off Table
+
+```text
+  Question:   <one sentence, with a question mark>
+  Musts:      <what removes an option at once>
+
+  quality (weight)      option A     option B     do nothing
+  <driver 1> (5)
+  <driver 2> (3)
+  <driver 3> (2)
+  what gets worse?
+  cost to undo it
+
+  Recommendation:  <option>, because <driver> matters more than <driver> here.
+  This flips if:   <the one fact that would change the answer>
+```
+
+#### Template: Risk List
+
+```text
+  risk                            impact  likelihood  score  measure            owner  by
+  <what happens, and to whom>       1-3      1-3       1-9   <smallest step>    <name> <date>
+
+  Rules: unknown technology counts as 9.
+         A score of 6 or more without an owner is not a list, it is a wish.
+```
+
+#### Template: Migration Plan
+
+```text
+  1 Why now?          the pain in numbers
+  2 First piece       small, visible, uses the whole path
+  3 Way back          how do we return within an hour?
+  4 Truth             who may write each field in this phase?
+  5 Proof             comparison of old and new, limit for differences
+  6 Switch-off        date and name for every old part
+  7 Number on the wall   share of requests still served by the old system
+```
+
 #### Starter: Architecture Rules as a Test
 
 ```python
@@ -12246,6 +15666,24 @@ def check(imports):
 print(check([("adapters", "domain"), ("application", "domain")]))  # architecture ok
 print(check([("domain", "adapters"), ("application", "adapters")]))
 # ['domain -> adapters', 'application -> adapters']
+```
+
+```javascript
+// Copy, adapt the names, run it in every build.
+const RULES = {
+    domain: [],                            // the centre knows nobody
+    application: ["domain"],
+    adapters: ["application", "domain"],
+};
+
+function check(imports) {
+    const errors = imports.filter(([a, b]) => a !== b && !RULES[a].includes(b)).map(([a, b]) => `${a} -> ${b}`);
+    return errors.length ? errors : "architecture ok";
+}
+
+console.log(check([["adapters", "domain"], ["application", "domain"]]));  // architecture ok
+console.log(check([["domain", "adapters"], ["application", "adapters"]]));
+// [ 'domain -> adapters', 'application -> adapters' ]
 ```
 
 #### Easily Confused Terms
