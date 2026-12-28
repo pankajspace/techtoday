@@ -332,7 +332,7 @@ if (n := len(data)) > 3:
 ```
 
 - **Strength — Expressive and readable** Chained comparisons, membership tests (`"a" in text`), and truthiness (`if items:`) eliminate boilerplate.
-- **Weakness — `is` vs `==` confusion** CPython caches small integers (`-5..256`), so `a = 100; b = 100; a is b` happens to be `True`, tricking beginners into using `is` for numbers or strings.
+- **Weakness — `is` vs `==` confusion** CPython caches small integers (`-5..256`, and up to `1024` since 3.15), so `a = 100; b = 100; a is b` happens to be `True`, tricking beginners into using `is` for numbers or strings.
 
 > **Warning**
 >
@@ -1445,6 +1445,38 @@ except ConfigError as err:
     print(type(err.__cause__).__name__)   # ValueError
 ```
 
+### Several errors at once: notes, groups and `except*`
+
+1. **`err.add_note("...")`** (3.11+) attaches extra information to an exception that is already on its way. It appears under the traceback. Use it to say *which* item failed.
+2. **`ExceptionGroup`** (3.11+) carries several exceptions together. You'll meet it when several tasks fail at the same time, for example in an `asyncio.TaskGroup` (§35).
+3. **`except*`** handles the matching part of a group and lets the rest continue. More than one `except*` block can run for the same group.
+
+```python
+def load_all(rows):
+    errors, numbers = [], []
+    for line, text in enumerate(rows, start=1):
+        try:
+            numbers.append(int(text))
+        except ValueError as err:
+            err.add_note(f"in line {line}")   # say where it happened
+            errors.append(err)
+    if errors:
+        raise ExceptionGroup("bad rows", errors)
+    return numbers
+
+try:
+    load_all(["1", "x", "3", "y"])
+except* ValueError as group:
+    for err in group.exceptions:
+        print(err, "|", err.__notes__[0])
+# invalid literal for int() with base 10: 'x' | in line 2
+# invalid literal for int() with base 10: 'y' | in line 4
+```
+
+> **Tip**
+>
+> Collect errors when a person has to fix the input, such as an uploaded file. Reporting all ten bad rows at once is much kinder than stopping at the first one ten times.
+
 **Interview question**
 
 *When does the `else` block of a `try` statement execute, and why not just put that code at the end of `try`?*
@@ -1831,6 +1863,112 @@ If you have mastered Topics 1–15, you already have the everyday toolkit used i
 >
 > Finish one of these without looking at a solution. If you get stuck, the place where you stop tells you which topic to read again.
 
+**Interview question**
+
+*Predict the output, then explain it: a list is copied with `b = a[:]`, and then one inner list is changed.*
+
+The slice makes a new **outer** list, so appending to `b` doesn't touch `a`. But both outer lists point to the same **inner** list, so changing that shows up in both. This is a shallow copy (§2, §7). You'll meet the full story in §17.
+
+```python
+a = [1, [2, 3]]
+b = a[:]
+b.append(4)
+b[1].append(99)
+print(a)   # [1, [2, 3, 99]]
+print(b)   # [1, [2, 3, 99], 4]
+```
+
+**Interview question**
+
+*Predict the output: `sorted()` and `list.sort()` in the same program.*
+
+`sorted()` returns a **new** list. `list.sort()` changes the list **in place** and returns `None`. Saving the result of `.sort()` is one of the most common beginner bugs, because the name now holds `None`.
+
+```python
+nums = [3, 1, 2]
+ordered = sorted(nums)
+result = nums.sort(reverse=True)
+print(ordered)   # [1, 2, 3]
+print(nums)      # [3, 2, 1]
+print(result)    # None
+```
+
+**Interview question**
+
+*Predict the output: a dictionary is changed through `.get()`.*
+
+`d.get(key, [])` gives you a new empty list when the key is missing, but it does **not** store that list. So the first `append` is lost. `setdefault` stores the default and returns it. A `defaultdict(list)` does the same without the extra call (§31).
+
+```python
+groups = {}
+groups.get("a", []).append(1)
+print(groups)   # {}
+groups.setdefault("a", []).append(1)
+print(groups)   # {'a': [1]}
+```
+
+**Interview question**
+
+*Find the three bugs in this function that reads a price list.*
+
+1. The file is never closed if a line is broken. Use `with` (§14).
+2. `except:` also hides typing mistakes and Ctrl+C. Catch `ValueError` only (§12).
+3. `prices={}` is created once and shared by every call (§10).
+
+The fixed version also strips each line and says which lines it skipped, so nothing disappears silently.
+
+```python
+import tempfile
+from pathlib import Path
+
+def broken(path, prices={}):
+    f = open(path)
+    for line in f:
+        try:
+            name, price = line.split(",")
+            prices[name] = float(price)
+        except:
+            pass
+    return prices
+
+def load_prices(path):
+    prices, skipped = {}, []
+    with open(path, encoding="utf-8") as f:
+        for number, line in enumerate(f, start=1):
+            try:
+                name, cents = line.strip().split(",")
+                prices[name] = int(cents)     # whole cents, not float
+            except ValueError:
+                skipped.append(number)
+    return prices, skipped
+
+with tempfile.TemporaryDirectory() as folder:
+    path = Path(folder) / "prices.csv"
+    path.write_text("tea,250\nbroken line\nmilk,120\n", encoding="utf-8")
+    print(load_prices(path))   # ({'tea': 250, 'milk': 120}, [2])
+```
+
+**Interview question**
+
+*Write `password_problems(text)`: at least 8 characters, one digit and one capital letter. Return a list of everything that's wrong.*
+
+Returning a **list of problems** is more useful than `True` or `False`: an empty list means "fine", and the user sees everything at once. Keep the rules as data, a list of pairs with a message and a test, so that a new rule is one new line. `any()` with a generator expression reads almost like the sentence it implements (§9).
+
+```python
+RULES = [
+    ("at least 8 characters", lambda s: len(s) >= 8),
+    ("one digit", lambda s: any(c.isdigit() for c in s)),
+    ("one capital letter", lambda s: any(c.isupper() for c in s)),
+]
+
+def password_problems(text):
+    return [message for message, ok in RULES if not ok(text)]
+
+print(password_problems("hello"))
+# ['at least 8 characters', 'one digit', 'one capital letter']
+print(password_problems("Hello2026"))   # []
+```
+
 <a id="advanced"></a>
 
 ## Advanced
@@ -1888,7 +2026,7 @@ print(sys.getrefcount(token))   # 3
 
 ### Interning and `__slots__`
 
-CPython caches small integers (`-5` to `256`) and identifier-like strings (interning), so two literals may share one `PyObject` — an implementation detail you must never rely on for equality. For classes with millions of instances, defining `__slots__ = ("x", "y")` replaces each instance's per-object `__dict__` hash table with a fixed C array, cutting memory use by ~40–60% and speeding up attribute access.
+CPython caches small integers (`-5` to `256`, and up to `1024` since Python 3.15) and identifier-like strings (interning), so two literals may share one `PyObject` — an implementation detail you must never rely on for equality. For classes with millions of instances, defining `__slots__ = ("x", "y")` replaces each instance's per-object `__dict__` hash table with a fixed C array, cutting memory use by ~40–60% and speeding up attribute access.
 
 ```python
 import sys
@@ -1924,7 +2062,7 @@ s.z = 3   # AttributeError: 'SlottedPoint' object has no attribute 'z' and no __
 
 > **Interview**
 >
-> Interviewers frequently ask why `a = 256; b = 256; a is b` is `True` while `a = 257; b = 257` may be `False` across REPL lines (small integer caching), and how CPython frees circular references (the generational cyclic GC, not reference counting).
+> Interviewers frequently ask why `a = 256; b = 256; a is b` is `True` while `a = 257; b = 257` may be `False` across REPL lines (the small-integer cache ends at 256 before Python 3.15, and at 1024 from then on), and how CPython frees circular references (the generational cyclic GC, not reference counting).
 
 ### Finding what uses your memory
 
@@ -2298,6 +2436,8 @@ Python's **iterable unpacking** works on any iterable (lists, tuples, strings, g
 > **Interactive animation:** `pattern-matching` — rendered by the page script in the HTML version.
 
 ### Starred and nested unpacking
+
+> **Interactive animation:** `star-unpacking` — rendered by the page script in the HTML version.
 
 ```python
 first, *middle, last = [10, 20, 30, 40, 50]
@@ -3010,6 +3150,8 @@ Writing repetitive `__init__`, `__repr__`, and `__eq__` methods for data-holding
 > A `@dataclass` is a clean form template that automatically knows how to fill itself in (`__init__`), print itself (`__repr__`), and compare two forms (`__eq__`). An `Enum` is a locked dropdown menu: only the listed choices are valid.
 
 ### Dataclasses: `frozen`, `slots`, `default_factory`, and `__post_init__`
+
+> **Interactive animation:** `dataclass-build` — rendered by the page script in the HTML version.
 
 ```python
 from dataclasses import dataclass, field, asdict, replace
@@ -3836,6 +3978,49 @@ class Node:
 print(Node(Node()).next_node is not None)   # True
 ```
 
+### Small typing tools you will meet in real code
+
+1. **`Self`** (3.11+) means "the class of this object". Use it for methods that return `self`, so that subclasses keep their own type.
+2. **`@override`** (3.12+) says that a method replaces one from the parent. If you misspell the name, or the parent method is renamed, the checker complains.
+3. **`NewType`** gives a plain value its own name, so a `UserId` can't be passed where an `OrderId` is expected. It costs nothing at run time.
+4. **`TypeIs`** (3.13+) marks your own test function as a type check, so the checker narrows after it.
+5. **`@overload`** describes a function whose return type depends on its arguments.
+
+```python
+from collections.abc import Sequence
+from typing import NewType, Self, TypeIs, override
+
+UserId = NewType("UserId", int)
+OrderId = NewType("OrderId", int)
+
+class Query:
+    def __init__(self) -> None:
+        self.parts: list[str] = []
+
+    def where(self, text: str) -> Self:   # a subclass gets its own type back
+        self.parts.append(text)
+        return self
+
+    def describe(self) -> str:
+        return " AND ".join(self.parts)
+
+class LoudQuery(Query):
+    @override                             # a typo in the name is now an error
+    def describe(self) -> str:
+        return super().describe().upper()
+
+def is_text_list(values: Sequence[object]) -> TypeIs[Sequence[str]]:
+    return all(isinstance(v, str) for v in values)
+
+def load_user(user_id: UserId) -> str:
+    return f"user {user_id}"
+
+print(LoudQuery().where("a = 1").where("b = 2").describe())   # A = 1 AND B = 2
+print(load_user(UserId(7)))                                   # user 7
+print(is_text_list(["a", "b"]), is_text_list(["a", 1]))       # True False
+# load_user(OrderId(7))  -> mypy: expected "UserId", got "OrderId"
+```
+
 **Interview question**
 
 *What is the difference between `Any` and `object` in Python type hints?*
@@ -4228,6 +4413,8 @@ Never measure latency with `time.time()` — NTP clock adjustments can jump it b
 
 Adding a `timedelta` to an aware local time moves the **clock on the wall**, not the real elapsed time. On the day the clocks change, "one day later" can be 23 or 25 real hours. For elapsed time, convert to UTC first. For "same time tomorrow", local arithmetic is what you want.
 
+> **Interactive animation:** `dst-day` — rendered by the page script in the HTML version.
+
 ```python
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
@@ -4393,6 +4580,89 @@ result = subprocess.run(
 )
 print(result.stdout.strip(), result.returncode)   # hello from a child 0
 ```
+
+### Reading configuration
+
+Settings that differ between your laptop and the server don't belong in the code. Two places cover nearly everything:
+
+1. **Environment variables** for secrets and for what changes per environment. They're always strings, so convert them.
+2. **A TOML file** for settings that developers edit. `tomllib` (3.11+) reads it. Open the file in **binary** mode.
+
+Read everything **once at start-up** into a frozen dataclass, and pass that object around. A missing or wrong setting then stops the program at once with a clear message, instead of failing an hour later.
+
+```python
+import os
+import tomllib
+from dataclasses import dataclass
+
+@dataclass(frozen=True)
+class Settings:
+    db_url: str
+    workers: int
+    debug: bool
+
+def load_settings(env, toml_text):
+    file = tomllib.loads(toml_text)
+    if "DB_URL" not in env:
+        raise SystemExit("DB_URL is not set")
+    return Settings(
+        db_url=env["DB_URL"],
+        workers=int(env.get("WORKERS", file["workers"])),   # the environment wins
+        debug=env.get("DEBUG", "").lower() in {"1", "true", "yes"},
+    )
+
+env = {"DB_URL": "sqlite://", "WORKERS": "8", "DEBUG": "false"}   # os.environ in real code
+print(load_settings(env, "workers = 2"))
+# Settings(db_url='sqlite://', workers=8, debug=False)
+print(bool("false"))   # True: this is why bool(os.environ["DEBUG"]) is a bug
+```
+
+> **Warning**
+>
+> Never commit secrets, and never print the whole settings object to a log. Keep a local `.env` file out of Git, and mark secret fields with `field(repr=False)` (§25).
+
+### Calling a web API
+
+Four things turn a quick script into a call you can trust: a **timeout**, a check of the **status code**, a clear **error** for the caller, and **retries** only for problems that go away by themselves. The example starts its own small server, so you can run it offline. Real projects usually use `httpx` or `requests`, where `response.raise_for_status()` does the status check.
+
+```python
+import json
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from urllib.error import HTTPError
+from urllib.request import urlopen
+
+class Api(BaseHTTPRequestHandler):
+    def do_GET(self):
+        found = self.path == "/users/1"
+        self.send_response(200 if found else 404)
+        self.end_headers()
+        self.wfile.write(json.dumps({"name": "Mia"} if found else {}).encode())
+
+    def log_message(self, *args):   # keep the example quiet
+        pass
+
+server = HTTPServer(("127.0.0.1", 0), Api)   # port 0: any free port
+threading.Thread(target=server.serve_forever, daemon=True).start()
+base = f"http://127.0.0.1:{server.server_port}"
+
+def get_user(user_id):
+    try:
+        with urlopen(f"{base}/users/{user_id}", timeout=5) as response:   # never without a timeout
+            return json.load(response)
+    except HTTPError as err:
+        if err.code == 404:
+            return None        # a normal answer: there is no such user
+        raise                  # everything else is a real problem
+
+print(get_user(1))   # {'name': 'Mia'}
+print(get_user(2))   # None
+server.shutdown()
+```
+
+> **Tip**
+>
+> Repeat a request only if it is **safe to repeat**. Reading is safe. Creating a payment is not, unless the API accepts an *idempotency key*. Wait longer after each attempt, and give up after a few.
 
 **Interview question**
 
@@ -4563,6 +4833,33 @@ asyncio.run(main())
 > **Warning**
 >
 > Keep a reference to every task you start with `asyncio.create_task()`. The event loop holds only a weak reference, so a task that nobody points to can disappear before it finishes. A `TaskGroup` does this for you.
+
+### Data that belongs to one request: `contextvars`
+
+A web server handles many requests at the same time on one thread, so a global variable for "the current request ID" would be overwritten by the next request. A **`ContextVar`** looks like a global, but every task sees its **own** value. Logging and database libraries use it to know which request they're working for.
+
+```python
+import asyncio
+from contextvars import ContextVar
+
+request_id: ContextVar[str] = ContextVar("request_id", default="-")
+
+def log(message):
+    return f"[{request_id.get()}] {message}"   # no parameter needed
+
+async def handle(name):
+    request_id.set(name)          # only this task sees the change
+    await asyncio.sleep(0.01)     # other tasks run here
+    return log("done")
+
+async def main():
+    print(await asyncio.gather(handle("A"), handle("B")))
+    print(log("outside"))
+
+asyncio.run(main())
+# ['[A] done', '[B] done']
+# [-] outside
+```
 
 **Interview question**
 
@@ -4924,6 +5221,33 @@ Instead of copying your package files into `.venv/lib/python.../site-packages/`,
 
 For a library, avoid upper limits unless you know that a version breaks you. Every limit makes conflicts more likely for the people who install it.
 
+**Interview question**
+
+*How do you make your package runnable, both as `python3 -m todo` and as a plain `todo` command?*
+
+Put the work in a function `main()`, and connect it in two places. A file named `__main__.py` inside the package makes `python3 -m todo` work. An entry in `[project.scripts]` makes the installer create a `todo` command. Let `main()` accept the arguments as a parameter, so that a test can call it without starting a new process, and let it return the exit code.
+
+```toml
+[project.scripts]
+todo = "todo.cli:main"
+```
+
+```python
+import argparse
+
+def main(argv: list[str] | None = None) -> int:   # None means: use sys.argv
+    parser = argparse.ArgumentParser(prog="todo")
+    parser.add_argument("text")
+    args = parser.parse_args(argv)
+    print("added:", args.text)
+    return 0
+
+# todo/__main__.py contains:  raise SystemExit(main())
+print(main(["buy milk"]))
+# added: buy milk
+# 0
+```
+
 <a id="38-testing-and-debugging"></a>
 
 ## 38. Testing & Debugging
@@ -5034,6 +5358,23 @@ def test_token_is_trimmed(monkeypatch):
 def test_greeting(capsys):
     print("hello")
     assert capsys.readouterr().out == "hello\n"
+```
+
+### Measuring a small piece of code
+
+`cProfile` finds the slow function. **`timeit`** then compares two ways of writing it. It runs the code many times and switches the garbage collector off while it measures.
+
+1. From a terminal: `python3 -m timeit -s "xs = list(range(1000))" "999 in xs"`. The part after `-s` is the set-up and isn't measured.
+2. In code, use `timeit.repeat()` and take the **smallest** number. The larger ones include noise from other programs.
+3. Compare with realistic sizes. A `set` and a `list` are equally fast for five items and very different for a million.
+
+```python
+import timeit
+
+setup = "xs = list(range(10_000)); s = set(xs)"
+in_list = min(timeit.repeat("9_999 in xs", setup, number=200, repeat=3))
+in_set = min(timeit.repeat("9_999 in s", setup, number=200, repeat=3))
+print(in_set * 50 < in_list)   # True: the set is far more than 50 times faster here
 ```
 
 **Interview question**
@@ -5150,6 +5491,37 @@ print(timeout)   # 30
 4. **"Type hints make Python faster or safer at run time."** Python ignores them while running (§30).
 5. **"Tuples are just constant lists."** They also work as records and as dictionary keys (§7).
 6. **"`del x` frees the memory."** It removes one name. The object goes away when nothing points to it (§17).
+
+### Small standard-library modules that save you code
+
+1. **`secrets`** makes tokens and passwords: `secrets.token_urlsafe(32)`. Never use `random` for these, because its output can be predicted.
+2. **`random.Random(42)`** gives you your own generator with a fixed start, so tests and simulations repeat exactly.
+3. **`statistics`** has `mean`, `median`, `quantiles` and `stdev`.
+4. **`textwrap`** has `dedent` for multi-line strings and `shorten` for previews.
+5. **`shutil`** copies and deletes folders, finds programs with `which`, and reports free disk space.
+6. **`tempfile`** gives you temporary files and folders that clean up after themselves.
+7. **`pprint`** prints nested data so that you can read it.
+
+```python
+import random
+import secrets
+import statistics
+import textwrap
+
+dice = random.Random(42)
+again = random.Random(42)
+print([dice.randint(1, 6) for _ in range(5)] == [again.randint(1, 6) for _ in range(5)])   # True
+
+waits = [12, 15, 11, 14, 240]                 # one very slow request
+print(statistics.mean(waits), statistics.median(waits))   # 58.4 14
+
+print(textwrap.shorten("The quick brown fox jumps over the dog", width=25))   # The quick brown fox [...]
+print(len(secrets.token_hex(16)))             # 32
+```
+
+> **Tip**
+>
+> The numbers above show why a **median** is often a better summary than an average: one slow request moved the mean from about 13 to 58, and the median didn't notice.
 
 **Interview question**
 
@@ -5272,6 +5644,150 @@ print(common_slow(a, b) == common_fast(a, b), len(common_fast(a, b)))   # True 5
 4. Put `breakpoint()` just before the failing line and look around.
 5. Check that the file you edit is the file that runs: `print(__file__)`.
 6. Write a test that fails because of the bug, then fix it.
+
+**Interview question**
+
+*From a log, find the two most common error codes and the hours in which they happened.*
+
+**Recognise it:** "count things" points to `Counter`, and "group things" points to `defaultdict`. One pass over the lines can do both. Take the lines as an *iterable*, so that the function works with a list in a test and with an open file in production.
+
+```python
+from collections import Counter, defaultdict
+
+def top_errors(lines, n=2):
+    counts, hours = Counter(), defaultdict(set)
+    for line in lines:
+        time, level, code = line.split()
+        if level == "ERROR":
+            counts[code] += 1
+            hours[code].add(time[:2])
+    return [(code, count, sorted(hours[code])) for code, count in counts.most_common(n)]
+
+log = [
+    "09:15 ERROR E42",
+    "09:20 INFO E42",
+    "10:01 ERROR E7",
+    "11:30 ERROR E42",
+    "11:31 ERROR E9",
+    "11:59 ERROR E7",
+    "12:05 ERROR E42",
+]
+print(top_errors(log))   # [('E42', 3, ['09', '11', '12']), ('E7', 2, ['10', '11'])]
+```
+
+**Interview question**
+
+*Allow at most 3 calls per user in any 10 seconds.*
+
+**Recognise it:** "in any N seconds" is a sliding window, and old entries leave from the front, so use a `deque` per user. Drop the timestamps that are too old, then check how many are left. Pass the time in as an argument, so that the test doesn't have to wait (§38). Each timestamp is added once and removed once, so the average cost per call is `O(1)`.
+
+```python
+from collections import defaultdict, deque
+
+class RateLimiter:
+    def __init__(self, limit, seconds):
+        self.limit, self.seconds = limit, seconds
+        self.calls = defaultdict(deque)
+
+    def allow(self, user, now):
+        window = self.calls[user]
+        while window and now - window[0] >= self.seconds:
+            window.popleft()              # too old: outside the window
+        if len(window) >= self.limit:
+            return False
+        window.append(now)
+        return True
+
+limiter = RateLimiter(limit=3, seconds=10)
+print([limiter.allow("mia", t) for t in (0, 1, 2, 3, 10, 11.5)])
+# [True, True, True, False, True, True]
+print(limiter.allow("ben", 3))   # True
+```
+
+**Interview question**
+
+*Flatten nested settings: `{"db": {"host": "x", "port": 1}}` becomes `{"db.host": "x", "db.port": 1}`.*
+
+**Recognise it:** the data is nested to an unknown depth, so use recursion, with "the value isn't a dictionary" as the base case. A generator with `yield from` is the cleanest form, because no helper list has to be passed around (§26). Say what you do with an empty dictionary: here it simply disappears.
+
+```python
+def flatten(data, prefix=""):
+    for key, value in data.items():
+        name = f"{prefix}{key}"
+        if isinstance(value, dict):
+            yield from flatten(value, f"{name}.")
+        else:
+            yield name, value
+
+settings = {"db": {"host": "x", "pool": {"max": 5}}, "debug": False}
+print(dict(flatten(settings)))
+# {'db.host': 'x', 'db.pool.max': 5, 'debug': False}
+```
+
+**Interview question**
+
+*Retry a function up to 4 times, waiting 1, 2 and 4 seconds between attempts, and only for errors that can go away.*
+
+**Recognise it:** extra behaviour around a call points to a decorator (§27). Three details matter. Name the exceptions that may be retried, because repeating a `ValueError` only fails again. Don't sleep after the last attempt. And let the original error out at the end, so the caller sees the real reason. Real systems also add a little randomness to each wait, so that a thousand clients don't come back at the same moment.
+
+```python
+import functools
+import time
+
+def retry(*errors, attempts=4, first_wait=1.0, sleep=time.sleep):
+    def decorate(fn):
+        @functools.wraps(fn)
+        def wrapper(*args, **kwargs):
+            for attempt in range(attempts):
+                try:
+                    return fn(*args, **kwargs)
+                except errors:
+                    if attempt == attempts - 1:
+                        raise                          # out of attempts: the real error
+                    sleep(first_wait * 2 ** attempt)   # 1, 2, 4 ...
+        return wrapper
+    return decorate
+
+waits, results = [], iter([ConnectionError(), ConnectionError(), "ok"])
+
+@retry(ConnectionError, sleep=waits.append)   # the test records the waits and doesn't sleep
+def fetch():
+    result = next(results)
+    if isinstance(result, Exception):
+        raise result
+    return result
+
+print(fetch(), waits)   # ok [1.0, 2.0]
+```
+
+**Interview question**
+
+*Tasks depend on each other. Print them in an order that works, and detect a circle.*
+
+**Recognise it:** "must come before" is a graph, and an order that respects it is a **topological sort**. You can write it with a queue of tasks that have no open dependencies, but the standard library already has it. `graphlib.TopologicalSorter` takes a dictionary from each task to the tasks it **needs**, and raises `CycleError` for a circle. Knowing that it exists is the real answer. In an interview, offer to write the queue version by hand.
+
+```python
+from graphlib import CycleError, TopologicalSorter
+
+needs = {"deploy": {"test", "build"}, "test": {"build"}, "build": {"install"}}
+print(list(TopologicalSorter(needs).static_order()))
+# ['install', 'build', 'test', 'deploy']
+
+try:
+    list(TopologicalSorter({"a": {"b"}, "b": {"a"}}).static_order())
+except CycleError as err:
+    print(err.args[0])   # nodes are in a cycle
+```
+
+**Interview question**
+
+*Which tool do you pick: resize 5,000 images, call 5,000 URLs, or keep a chat open for 5,000 users?*
+
+1. **Resizing images** is work for the CPU. Use a `ProcessPoolExecutor`. If the image library releases the GIL while it works, as Pillow often does, threads may be enough, so measure.
+2. **Calling 5,000 URLs** is waiting. Use `asyncio` with an async client and a `Semaphore`. A `ThreadPoolExecutor` with 50 threads is simpler, and fine if you only have a blocking library.
+3. **5,000 open chats** are long waits that all exist at the same time. Use `asyncio`. One thread per user would work, but each thread costs memory.
+
+The question to ask is always the same: *is the program calculating or waiting, and how many waits happen at once?* (§35, §36)
 
 <a id="42-where-to-go-next"></a>
 

@@ -457,7 +457,7 @@ if (n := len(data)) &gt; 3:
 
 <ul class="card-grid">
     <li class="is-good"><b>Strength — Expressive and readable</b> Chained comparisons, membership tests (<code>&quot;a&quot; in text</code>), and truthiness (<code>if items:</code>) eliminate boilerplate.</li>
-    <li class="is-bad"><b>Weakness — <code>is</code> vs <code>==</code> confusion</b> CPython caches small integers (<code>-5..256</code>), so <code>a = 100; b = 100; a is b</code> happens to be <code>True</code>, tricking beginners into using <code>is</code> for numbers or strings.</li>
+    <li class="is-bad"><b>Weakness — <code>is</code> vs <code>==</code> confusion</b> CPython caches small integers (<code>-5..256</code>, and up to <code>1024</code> since 3.15), so <code>a = 100; b = 100; a is b</code> happens to be <code>True</code>, tricking beginners into using <code>is</code> for numbers or strings.</li>
 </ul>
 
 <div class="callout callout-warn"><p>Never use <code>is</code> to compare numbers or strings (<code>x is 1000</code> can be <code>False</code> even when <code>x == 1000</code>). Use <code>is</code> strictly for singletons like <code>None</code> (<code>x is None</code>) or when you genuinely want to test whether two variables point to the exact same object in memory.</p></div>
@@ -1802,7 +1802,35 @@ except ConfigError as err:
     print(err)                          # port is missing or not a number
     print(type(err.__cause__).__name__)   # ValueError
 </code></pre>
-                        </div>
+<h3 id="12-error-handling-several-errors-at-once-notes-groups-and-except">Several errors at once: notes, groups and <code>except*</code><a class="headerlink" href="#12-error-handling-several-errors-at-once-notes-groups-and-except" title="Permanent link">#</a></h3>
+<ol>
+    <li><strong><code>err.add_note("...")</code></strong> (3.11+) attaches extra information to an exception that is already on its way. It appears under the traceback. Use it to say <em>which</em> item failed.</li>
+    <li><strong><code>ExceptionGroup</code></strong> (3.11+) carries several exceptions together. You'll meet it when several tasks fail at the same time, for example in an <code>asyncio.TaskGroup</code> (§35).</li>
+    <li><strong><code>except*</code></strong> handles the matching part of a group and lets the rest continue. More than one <code>except*</code> block can run for the same group.</li>
+</ol>
+<pre><code data-lang="python">
+def load_all(rows):
+    errors, numbers = [], []
+    for line, text in enumerate(rows, start=1):
+        try:
+            numbers.append(int(text))
+        except ValueError as err:
+            err.add_note(f"in line {line}")   # say where it happened
+            errors.append(err)
+    if errors:
+        raise ExceptionGroup("bad rows", errors)
+    return numbers
+
+try:
+    load_all(["1", "x", "3", "y"])
+except* ValueError as group:
+    for err in group.exceptions:
+        print(err, "|", err.__notes__[0])
+# invalid literal for int() with base 10: 'x' | in line 2
+# invalid literal for int() with base 10: 'y' | in line 4
+</code></pre>
+<div class="callout callout-tip"><p>Collect errors when a person has to fix the input, such as an uploaded file. Reporting all ten bad rows at once is much kinder than stopping at the first one ten times.</p></div>
+                            </div>
                     </div>
                     <div class="part-section is-collapsed" id="12-error-handling-questions">
                         <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-12-error-handling-questions">
@@ -2304,6 +2332,114 @@ python3 -m pip install requests                  # now they match
 <div class="callout callout-key"><p>Finish one of these without looking at a solution. If you get stuck, the place where you stop tells you which topic to read again.</p></div>
                         </div>
                     </div>
+                        <div class="part-section is-collapsed" id="16-basic-recap-questions">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-16-basic-recap-questions">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-questions"></span>
+                                <h3 class="part-heading">Questions<a class="headerlink" href="#16-basic-recap-questions" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right"><span class="part-counter">5</span><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+                        </div>
+                        <div class="part-body" id="body-16-basic-recap-questions">
+<div class="worked">
+<b>Q1</b>
+<p class="worked-q">Predict the output, then explain it: a list is copied with <code>b = a[:]</code>, and then one inner list is changed.</p>
+<p>The slice makes a new <strong>outer</strong> list, so appending to <code>b</code> doesn't touch <code>a</code>. But both outer lists point to the same <strong>inner</strong> list, so changing that shows up in both. This is a shallow copy (§2, §7). You'll meet the full story in §17.</p>
+<pre><code data-lang="python">
+a = [1, [2, 3]]
+b = a[:]
+b.append(4)
+b[1].append(99)
+print(a)   # [1, [2, 3, 99]]
+print(b)   # [1, [2, 3, 99], 4]
+</code></pre>
+</div>
+<div class="worked">
+<b>Q2</b>
+<p class="worked-q">Predict the output: <code>sorted()</code> and <code>list.sort()</code> in the same program.</p>
+<p><code>sorted()</code> returns a <strong>new</strong> list. <code>list.sort()</code> changes the list <strong>in place</strong> and returns <code>None</code>. Saving the result of <code>.sort()</code> is one of the most common beginner bugs, because the name now holds <code>None</code>.</p>
+<pre><code data-lang="python">
+nums = [3, 1, 2]
+ordered = sorted(nums)
+result = nums.sort(reverse=True)
+print(ordered)   # [1, 2, 3]
+print(nums)      # [3, 2, 1]
+print(result)    # None
+</code></pre>
+</div>
+<div class="worked">
+<b>Q3</b>
+<p class="worked-q">Predict the output: a dictionary is changed through <code>.get()</code>.</p>
+<p><code>d.get(key, [])</code> gives you a new empty list when the key is missing, but it does <strong>not</strong> store that list. So the first <code>append</code> is lost. <code>setdefault</code> stores the default and returns it. A <code>defaultdict(list)</code> does the same without the extra call (§31).</p>
+<pre><code data-lang="python">
+groups = {}
+groups.get("a", []).append(1)
+print(groups)   # {}
+groups.setdefault("a", []).append(1)
+print(groups)   # {'a': [1]}
+</code></pre>
+</div>
+<div class="worked">
+<b>Q4</b>
+<p class="worked-q">Find the three bugs in this function that reads a price list.</p>
+<ol>
+    <li>The file is never closed if a line is broken. Use <code>with</code> (§14).</li>
+    <li><code>except:</code> also hides typing mistakes and Ctrl+C. Catch <code>ValueError</code> only (§12).</li>
+    <li><code>prices={}</code> is created once and shared by every call (§10).</li>
+</ol>
+<p>The fixed version also strips each line and says which lines it skipped, so nothing disappears silently.</p>
+<pre><code data-lang="python">
+import tempfile
+from pathlib import Path
+
+def broken(path, prices={}):
+    f = open(path)
+    for line in f:
+        try:
+            name, price = line.split(",")
+            prices[name] = float(price)
+        except:
+            pass
+    return prices
+
+def load_prices(path):
+    prices, skipped = {}, []
+    with open(path, encoding="utf-8") as f:
+        for number, line in enumerate(f, start=1):
+            try:
+                name, cents = line.strip().split(",")
+                prices[name] = int(cents)     # whole cents, not float
+            except ValueError:
+                skipped.append(number)
+    return prices, skipped
+
+with tempfile.TemporaryDirectory() as folder:
+    path = Path(folder) / "prices.csv"
+    path.write_text("tea,250\nbroken line\nmilk,120\n", encoding="utf-8")
+    print(load_prices(path))   # ({'tea': 250, 'milk': 120}, [2])
+</code></pre>
+</div>
+<div class="worked">
+<b>Q5</b>
+<p class="worked-q">Write <code>password_problems(text)</code>: at least 8 characters, one digit and one capital letter. Return a list of everything that's wrong.</p>
+<p>Returning a <strong>list of problems</strong> is more useful than <code>True</code> or <code>False</code>: an empty list means "fine", and the user sees everything at once. Keep the rules as data, a list of pairs with a message and a test, so that a new rule is one new line. <code>any()</code> with a generator expression reads almost like the sentence it implements (§9).</p>
+<pre><code data-lang="python">
+RULES = [
+    ("at least 8 characters", lambda s: len(s) &gt;= 8),
+    ("one digit", lambda s: any(c.isdigit() for c in s)),
+    ("one capital letter", lambda s: any(c.isupper() for c in s)),
+]
+
+def password_problems(text):
+    return [message for message, ok in RULES if not ok(text)]
+
+print(password_problems("hello"))
+# ['at least 8 characters', 'one digit', 'one capital letter']
+print(password_problems("Hello2026"))   # []
+</code></pre>
+</div>
+                            </div>
+                        </div>
                 </div>
             </section>
             </div>
@@ -2382,7 +2518,7 @@ print(sys.getrefcount(token))   # 3
 
 <h3 id="17-object-model-and-memory-interning-and-slots">Interning and <code>__slots__</code><a class="headerlink" href="#17-object-model-and-memory-interning-and-slots" title="Permanent link">#</a></h3>
 
-<p>CPython caches small integers (<code>-5</code> to <code>256</code>) and identifier-like strings (interning), so two literals may share one <code>PyObject</code> — an implementation detail you must never rely on for equality. For classes with millions of instances, defining <code>__slots__ = (&quot;x&quot;, &quot;y&quot;)</code> replaces each instance&#x27;s per-object <code>__dict__</code> hash table with a fixed C array, cutting memory use by ~40–60% and speeding up attribute access.</p>
+<p>CPython caches small integers (<code>-5</code> to <code>256</code>, and up to <code>1024</code> since Python 3.15) and identifier-like strings (interning), so two literals may share one <code>PyObject</code> — an implementation detail you must never rely on for equality. For classes with millions of instances, defining <code>__slots__ = (&quot;x&quot;, &quot;y&quot;)</code> replaces each instance&#x27;s per-object <code>__dict__</code> hash table with a fixed C array, cutting memory use by ~40–60% and speeding up attribute access.</p>
 
 <pre><code data-lang="python">
 import sys
@@ -2420,7 +2556,7 @@ s.z = 3   # AttributeError: &#x27;SlottedPoint&#x27; object has no attribute &#x
     <li class="is-bad"><b>Weakness — Reference cycles &amp; <code>__del__</code> overhead</b> Circular references wait for the generational GC, and <code>copy.deepcopy()</code> is expensive on large graphs.</li>
 </ul>
 
-<div class="callout callout-interview"><p>Interviewers frequently ask why <code>a = 256; b = 256; a is b</code> is <code>True</code> while <code>a = 257; b = 257</code> may be <code>False</code> across REPL lines (small integer caching), and how CPython frees circular references (the generational cyclic GC, not reference counting).</p></div>
+<div class="callout callout-interview"><p>Interviewers frequently ask why <code>a = 256; b = 256; a is b</code> is <code>True</code> while <code>a = 257; b = 257</code> may be <code>False</code> across REPL lines (the small-integer cache ends at 256 before Python 3.15, and at 1024 from then on), and how CPython frees circular references (the generational cyclic GC, not reference counting).</p></div>
 
 <h3 id="17-object-model-and-memory-finding-what-uses-your-memory">Finding what uses your memory<a class="headerlink" href="#17-object-model-and-memory-finding-what-uses-your-memory" title="Permanent link">#</a></h3>
 
@@ -2876,6 +3012,8 @@ print(update_user({&quot;nickname&quot;: &quot;Ace&quot;}, nickname=None))   # {
 <div class="viz" data-viz="pattern-matching"></div>
 
 <h3 id="20-unpacking-and-matching-starred-and-nested-unpacking">Starred and nested unpacking<a class="headerlink" href="#20-unpacking-and-matching-starred-and-nested-unpacking" title="Permanent link">#</a></h3>
+
+<div class="viz" data-viz="star-unpacking"></div>
 
 <pre><code data-lang="python">
 first, *middle, last = [10, 20, 30, 40, 50]
@@ -3730,6 +3868,8 @@ print(p.words, p.words)
 </div>
 
 <h3 id="25-dataclasses-and-enums-dataclasses-frozen-slots-default-factory-and-post-init">Dataclasses: <code>frozen</code>, <code>slots</code>, <code>default_factory</code>, and <code>__post_init__</code><a class="headerlink" href="#25-dataclasses-and-enums-dataclasses-frozen-slots-default-factory-and-post-init" title="Permanent link">#</a></h3>
+
+<div class="viz" data-viz="dataclass-build"></div>
 
 <pre><code data-lang="python">
 from dataclasses import dataclass, field, asdict, replace
@@ -4691,7 +4831,49 @@ class Node:
 
 print(Node(Node()).next_node is not None)   # True
 </code></pre>
-                        </div>
+<h3 id="30-type-hints-small-typing-tools-you-will-meet-in-real-code">Small typing tools you will meet in real code<a class="headerlink" href="#30-type-hints-small-typing-tools-you-will-meet-in-real-code" title="Permanent link">#</a></h3>
+<ol>
+    <li><strong><code>Self</code></strong> (3.11+) means "the class of this object". Use it for methods that return <code>self</code>, so that subclasses keep their own type.</li>
+    <li><strong><code>@override</code></strong> (3.12+) says that a method replaces one from the parent. If you misspell the name, or the parent method is renamed, the checker complains.</li>
+    <li><strong><code>NewType</code></strong> gives a plain value its own name, so a <code>UserId</code> can't be passed where an <code>OrderId</code> is expected. It costs nothing at run time.</li>
+    <li><strong><code>TypeIs</code></strong> (3.13+) marks your own test function as a type check, so the checker narrows after it.</li>
+    <li><strong><code>@overload</code></strong> describes a function whose return type depends on its arguments.</li>
+</ol>
+<pre><code data-lang="python">
+from collections.abc import Sequence
+from typing import NewType, Self, TypeIs, override
+
+UserId = NewType("UserId", int)
+OrderId = NewType("OrderId", int)
+
+class Query:
+    def __init__(self) -&gt; None:
+        self.parts: list[str] = []
+
+    def where(self, text: str) -&gt; Self:   # a subclass gets its own type back
+        self.parts.append(text)
+        return self
+
+    def describe(self) -&gt; str:
+        return " AND ".join(self.parts)
+
+class LoudQuery(Query):
+    @override                             # a typo in the name is now an error
+    def describe(self) -&gt; str:
+        return super().describe().upper()
+
+def is_text_list(values: Sequence[object]) -&gt; TypeIs[Sequence[str]]:
+    return all(isinstance(v, str) for v in values)
+
+def load_user(user_id: UserId) -&gt; str:
+    return f"user {user_id}"
+
+print(LoudQuery().where("a = 1").where("b = 2").describe())   # A = 1 AND B = 2
+print(load_user(UserId(7)))                                   # user 7
+print(is_text_list(["a", "b"]), is_text_list(["a", 1]))       # True False
+# load_user(OrderId(7))  -&gt; mypy: expected "UserId", got "OrderId"
+</code></pre>
+                            </div>
                     </div>
                     <div class="part-section is-collapsed" id="30-type-hints-questions">
                         <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-30-type-hints-questions">
@@ -5163,6 +5345,8 @@ datetime(2026, 12, 8, 12, 0) &lt; utc_dt   # TypeError: can&#x27;t compare offse
 
 <p>Adding a <code>timedelta</code> to an aware local time moves the <strong>clock on the wall</strong>, not the real elapsed time. On the day the clocks change, &quot;one day later&quot; can be 23 or 25 real hours. For elapsed time, convert to UTC first. For &quot;same time tomorrow&quot;, local arithmetic is what you want.</p>
 
+<div class="viz" data-viz="dst-day"></div>
+
 <pre><code data-lang="python">
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
@@ -5354,7 +5538,78 @@ result = subprocess.run(
 )
 print(result.stdout.strip(), result.returncode)   # hello from a child 0
 </code></pre>
-                        </div>
+<h3 id="34-files-serialization-logging-reading-configuration">Reading configuration<a class="headerlink" href="#34-files-serialization-logging-reading-configuration" title="Permanent link">#</a></h3>
+<p>Settings that differ between your laptop and the server don't belong in the code. Two places cover nearly everything:</p>
+<ol>
+    <li><strong>Environment variables</strong> for secrets and for what changes per environment. They're always strings, so convert them.</li>
+    <li><strong>A TOML file</strong> for settings that developers edit. <code>tomllib</code> (3.11+) reads it. Open the file in <strong>binary</strong> mode.</li>
+</ol>
+<p>Read everything <strong>once at start-up</strong> into a frozen dataclass, and pass that object around. A missing or wrong setting then stops the program at once with a clear message, instead of failing an hour later.</p>
+<pre><code data-lang="python">
+import os
+import tomllib
+from dataclasses import dataclass
+
+@dataclass(frozen=True)
+class Settings:
+    db_url: str
+    workers: int
+    debug: bool
+
+def load_settings(env, toml_text):
+    file = tomllib.loads(toml_text)
+    if "DB_URL" not in env:
+        raise SystemExit("DB_URL is not set")
+    return Settings(
+        db_url=env["DB_URL"],
+        workers=int(env.get("WORKERS", file["workers"])),   # the environment wins
+        debug=env.get("DEBUG", "").lower() in {"1", "true", "yes"},
+    )
+
+env = {"DB_URL": "sqlite://", "WORKERS": "8", "DEBUG": "false"}   # os.environ in real code
+print(load_settings(env, "workers = 2"))
+# Settings(db_url='sqlite://', workers=8, debug=False)
+print(bool("false"))   # True: this is why bool(os.environ["DEBUG"]) is a bug
+</code></pre>
+<div class="callout callout-warn"><p>Never commit secrets, and never print the whole settings object to a log. Keep a local <code>.env</code> file out of Git, and mark secret fields with <code>field(repr=False)</code> (§25).</p></div>
+<h3 id="34-files-serialization-logging-calling-a-web-api">Calling a web API<a class="headerlink" href="#34-files-serialization-logging-calling-a-web-api" title="Permanent link">#</a></h3>
+<p>Four things turn a quick script into a call you can trust: a <strong>timeout</strong>, a check of the <strong>status code</strong>, a clear <strong>error</strong> for the caller, and <strong>retries</strong> only for problems that go away by themselves. The example starts its own small server, so you can run it offline. Real projects usually use <code>httpx</code> or <code>requests</code>, where <code>response.raise_for_status()</code> does the status check.</p>
+<pre><code data-lang="python">
+import json
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from urllib.error import HTTPError
+from urllib.request import urlopen
+
+class Api(BaseHTTPRequestHandler):
+    def do_GET(self):
+        found = self.path == "/users/1"
+        self.send_response(200 if found else 404)
+        self.end_headers()
+        self.wfile.write(json.dumps({"name": "Mia"} if found else {}).encode())
+
+    def log_message(self, *args):   # keep the example quiet
+        pass
+
+server = HTTPServer(("127.0.0.1", 0), Api)   # port 0: any free port
+threading.Thread(target=server.serve_forever, daemon=True).start()
+base = f"http://127.0.0.1:{server.server_port}"
+
+def get_user(user_id):
+    try:
+        with urlopen(f"{base}/users/{user_id}", timeout=5) as response:   # never without a timeout
+            return json.load(response)
+    except HTTPError as err:
+        if err.code == 404:
+            return None        # a normal answer: there is no such user
+        raise                  # everything else is a real problem
+
+print(get_user(1))   # {'name': 'Mia'}
+print(get_user(2))   # None
+server.shutdown()
+</code></pre>
+<div class="callout callout-tip"><p>Repeat a request only if it is <strong>safe to repeat</strong>. Reading is safe. Creating a payment is not, unless the API accepts an <em>idempotency key</em>. Wait longer after each attempt, and give up after a few.</p></div>
+                            </div>
                     </div>
                     <div class="part-section is-collapsed" id="34-files-serialization-logging-questions">
                         <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-34-files-serialization-logging-questions">
@@ -5551,7 +5806,31 @@ asyncio.run(main())
 </code></pre>
 
 <div class="callout callout-warn"><p>Keep a reference to every task you start with <code>asyncio.create_task()</code>. The event loop holds only a weak reference, so a task that nobody points to can disappear before it finishes. A <code>TaskGroup</code> does this for you.</p></div>
-                        </div>
+<h3 id="35-asyncio-data-that-belongs-to-one-request-contextvars">Data that belongs to one request: <code>contextvars</code><a class="headerlink" href="#35-asyncio-data-that-belongs-to-one-request-contextvars" title="Permanent link">#</a></h3>
+<p>A web server handles many requests at the same time on one thread, so a global variable for "the current request ID" would be overwritten by the next request. A <strong><code>ContextVar</code></strong> looks like a global, but every task sees its <strong>own</strong> value. Logging and database libraries use it to know which request they're working for.</p>
+<pre><code data-lang="python">
+import asyncio
+from contextvars import ContextVar
+
+request_id: ContextVar[str] = ContextVar("request_id", default="-")
+
+def log(message):
+    return f"[{request_id.get()}] {message}"   # no parameter needed
+
+async def handle(name):
+    request_id.set(name)          # only this task sees the change
+    await asyncio.sleep(0.01)     # other tasks run here
+    return log("done")
+
+async def main():
+    print(await asyncio.gather(handle("A"), handle("B")))
+    print(log("outside"))
+
+asyncio.run(main())
+# ['[A] done', '[B] done']
+# [-] outside
+</code></pre>
+                            </div>
                     </div>
                     <div class="part-section is-collapsed" id="35-asyncio-questions">
                         <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-35-asyncio-questions">
@@ -5957,7 +6236,7 @@ print(args.city, args.limit, args.verbose)   # Pune 3 False
                                 <span class="part-indicator ind-questions"></span>
                                 <h3 class="part-heading">Questions<a class="headerlink" href="#37-packaging-and-tooling-questions" title="Permanent link">#</a></h3>
                             </div>
-                            <div class="part-header-right"><span class="part-counter">2</span><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+                            <div class="part-header-right"><span class="part-counter">3</span><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
                         </div>
                         <div class="part-body" id="body-37-packaging-and-tooling-questions">
 <div class="worked">
@@ -5977,7 +6256,31 @@ print(args.city, args.limit, args.verbose)   # Pune 3 False
 </ol>
 <p>For a library, avoid upper limits unless you know that a version breaks you. Every limit makes conflicts more likely for the people who install it.</p>
 </div>
-                        </div>
+<div class="worked">
+<b>Q3</b>
+<p class="worked-q">How do you make your package runnable, both as <code>python3 -m todo</code> and as a plain <code>todo</code> command?</p>
+<p>Put the work in a function <code>main()</code>, and connect it in two places. A file named <code>__main__.py</code> inside the package makes <code>python3 -m todo</code> work. An entry in <code>[project.scripts]</code> makes the installer create a <code>todo</code> command. Let <code>main()</code> accept the arguments as a parameter, so that a test can call it without starting a new process, and let it return the exit code.</p>
+<pre><code data-lang="toml">
+[project.scripts]
+todo = "todo.cli:main"
+</code></pre>
+<pre><code data-lang="python">
+import argparse
+
+def main(argv: list[str] | None = None) -&gt; int:   # None means: use sys.argv
+    parser = argparse.ArgumentParser(prog="todo")
+    parser.add_argument("text")
+    args = parser.parse_args(argv)
+    print("added:", args.text)
+    return 0
+
+# todo/__main__.py contains:  raise SystemExit(main())
+print(main(["buy milk"]))
+# added: buy milk
+# 0
+</code></pre>
+</div>
+                            </div>
                     </div>
                 </div>
             </section>
@@ -6112,7 +6415,22 @@ def test_greeting(capsys):
     print(&quot;hello&quot;)
     assert capsys.readouterr().out == &quot;hello\n&quot;
 </code></pre>
-                        </div>
+<h3 id="38-testing-and-debugging-measuring-a-small-piece-of-code">Measuring a small piece of code<a class="headerlink" href="#38-testing-and-debugging-measuring-a-small-piece-of-code" title="Permanent link">#</a></h3>
+<p><code>cProfile</code> finds the slow function. <strong><code>timeit</code></strong> then compares two ways of writing it. It runs the code many times and switches the garbage collector off while it measures.</p>
+<ol>
+    <li>From a terminal: <code>python3 -m timeit -s "xs = list(range(1000))" "999 in xs"</code>. The part after <code>-s</code> is the set-up and isn't measured.</li>
+    <li>In code, use <code>timeit.repeat()</code> and take the <strong>smallest</strong> number. The larger ones include noise from other programs.</li>
+    <li>Compare with realistic sizes. A <code>set</code> and a <code>list</code> are equally fast for five items and very different for a million.</li>
+</ol>
+<pre><code data-lang="python">
+import timeit
+
+setup = "xs = list(range(10_000)); s = set(xs)"
+in_list = min(timeit.repeat("9_999 in xs", setup, number=200, repeat=3))
+in_set = min(timeit.repeat("9_999 in s", setup, number=200, repeat=3))
+print(in_set * 50 &lt; in_list)   # True: the set is far more than 50 times faster here
+</code></pre>
+                            </div>
                     </div>
                     <div class="part-section is-collapsed" id="38-testing-and-debugging-questions">
                         <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-38-testing-and-debugging-questions">
@@ -6261,7 +6579,34 @@ print(timeout)   # 30
     <li><strong>&quot;Tuples are just constant lists.&quot;</strong> They also work as records and as dictionary keys (§7).</li>
     <li><strong>&quot;<code>del x</code> frees the memory.&quot;</strong> It removes one name. The object goes away when nothing points to it (§17).</li>
 </ol>
-                        </div>
+<h3 id="39-pythonic-idioms-small-standard-library-modules-that-save-you-code">Small standard-library modules that save you code<a class="headerlink" href="#39-pythonic-idioms-small-standard-library-modules-that-save-you-code" title="Permanent link">#</a></h3>
+<ol>
+    <li><strong><code>secrets</code></strong> makes tokens and passwords: <code>secrets.token_urlsafe(32)</code>. Never use <code>random</code> for these, because its output can be predicted.</li>
+    <li><strong><code>random.Random(42)</code></strong> gives you your own generator with a fixed start, so tests and simulations repeat exactly.</li>
+    <li><strong><code>statistics</code></strong> has <code>mean</code>, <code>median</code>, <code>quantiles</code> and <code>stdev</code>.</li>
+    <li><strong><code>textwrap</code></strong> has <code>dedent</code> for multi-line strings and <code>shorten</code> for previews.</li>
+    <li><strong><code>shutil</code></strong> copies and deletes folders, finds programs with <code>which</code>, and reports free disk space.</li>
+    <li><strong><code>tempfile</code></strong> gives you temporary files and folders that clean up after themselves.</li>
+    <li><strong><code>pprint</code></strong> prints nested data so that you can read it.</li>
+</ol>
+<pre><code data-lang="python">
+import random
+import secrets
+import statistics
+import textwrap
+
+dice = random.Random(42)
+again = random.Random(42)
+print([dice.randint(1, 6) for _ in range(5)] == [again.randint(1, 6) for _ in range(5)])   # True
+
+waits = [12, 15, 11, 14, 240]                 # one very slow request
+print(statistics.mean(waits), statistics.median(waits))   # 58.4 14
+
+print(textwrap.shorten("The quick brown fox jumps over the dog", width=25))   # The quick brown fox [...]
+print(len(secrets.token_hex(16)))             # 32
+</code></pre>
+<div class="callout callout-tip"><p>The numbers above show why a <strong>median</strong> is often a better summary than an average: one slow request moved the mean from about 13 to 58, and the median didn't notice.</p></div>
+                            </div>
                     </div>
                     <div class="part-section is-collapsed" id="39-pythonic-idioms-questions">
                         <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-39-pythonic-idioms-questions">
@@ -6449,6 +6794,151 @@ print(common_slow(a, b) == common_fast(a, b), len(common_fast(a, b)))   # True 5
 </ol>
                         </div>
                     </div>
+                        <div class="part-section is-collapsed" id="41-decision-playbook-questions">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-41-decision-playbook-questions">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-questions"></span>
+                                <h3 class="part-heading">Questions<a class="headerlink" href="#41-decision-playbook-questions" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right"><span class="part-counter">6</span><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+                        </div>
+                        <div class="part-body" id="body-41-decision-playbook-questions">
+<div class="worked">
+<b>Q1</b>
+<p class="worked-q">From a log, find the two most common error codes and the hours in which they happened.</p>
+<p><strong>Recognise it:</strong> "count things" points to <code>Counter</code>, and "group things" points to <code>defaultdict</code>. One pass over the lines can do both. Take the lines as an <em>iterable</em>, so that the function works with a list in a test and with an open file in production.</p>
+<pre><code data-lang="python">
+from collections import Counter, defaultdict
+
+def top_errors(lines, n=2):
+    counts, hours = Counter(), defaultdict(set)
+    for line in lines:
+        time, level, code = line.split()
+        if level == "ERROR":
+            counts[code] += 1
+            hours[code].add(time[:2])
+    return [(code, count, sorted(hours[code])) for code, count in counts.most_common(n)]
+
+log = [
+    "09:15 ERROR E42",
+    "09:20 INFO E42",
+    "10:01 ERROR E7",
+    "11:30 ERROR E42",
+    "11:31 ERROR E9",
+    "11:59 ERROR E7",
+    "12:05 ERROR E42",
+]
+print(top_errors(log))   # [('E42', 3, ['09', '11', '12']), ('E7', 2, ['10', '11'])]
+</code></pre>
+</div>
+<div class="worked">
+<b>Q2</b>
+<p class="worked-q">Allow at most 3 calls per user in any 10 seconds.</p>
+<p><strong>Recognise it:</strong> "in any N seconds" is a sliding window, and old entries leave from the front, so use a <code>deque</code> per user. Drop the timestamps that are too old, then check how many are left. Pass the time in as an argument, so that the test doesn't have to wait (§38). Each timestamp is added once and removed once, so the average cost per call is <code>O(1)</code>.</p>
+<pre><code data-lang="python">
+from collections import defaultdict, deque
+
+class RateLimiter:
+    def __init__(self, limit, seconds):
+        self.limit, self.seconds = limit, seconds
+        self.calls = defaultdict(deque)
+
+    def allow(self, user, now):
+        window = self.calls[user]
+        while window and now - window[0] &gt;= self.seconds:
+            window.popleft()              # too old: outside the window
+        if len(window) &gt;= self.limit:
+            return False
+        window.append(now)
+        return True
+
+limiter = RateLimiter(limit=3, seconds=10)
+print([limiter.allow("mia", t) for t in (0, 1, 2, 3, 10, 11.5)])
+# [True, True, True, False, True, True]
+print(limiter.allow("ben", 3))   # True
+</code></pre>
+</div>
+<div class="worked">
+<b>Q3</b>
+<p class="worked-q">Flatten nested settings: <code>{"db": {"host": "x", "port": 1}}</code> becomes <code>{"db.host": "x", "db.port": 1}</code>.</p>
+<p><strong>Recognise it:</strong> the data is nested to an unknown depth, so use recursion, with "the value isn't a dictionary" as the base case. A generator with <code>yield from</code> is the cleanest form, because no helper list has to be passed around (§26). Say what you do with an empty dictionary: here it simply disappears.</p>
+<pre><code data-lang="python">
+def flatten(data, prefix=""):
+    for key, value in data.items():
+        name = f"{prefix}{key}"
+        if isinstance(value, dict):
+            yield from flatten(value, f"{name}.")
+        else:
+            yield name, value
+
+settings = {"db": {"host": "x", "pool": {"max": 5}}, "debug": False}
+print(dict(flatten(settings)))
+# {'db.host': 'x', 'db.pool.max': 5, 'debug': False}
+</code></pre>
+</div>
+<div class="worked">
+<b>Q4</b>
+<p class="worked-q">Retry a function up to 4 times, waiting 1, 2 and 4 seconds between attempts, and only for errors that can go away.</p>
+<p><strong>Recognise it:</strong> extra behaviour around a call points to a decorator (§27). Three details matter. Name the exceptions that may be retried, because repeating a <code>ValueError</code> only fails again. Don't sleep after the last attempt. And let the original error out at the end, so the caller sees the real reason. Real systems also add a little randomness to each wait, so that a thousand clients don't come back at the same moment.</p>
+<pre><code data-lang="python">
+import functools
+import time
+
+def retry(*errors, attempts=4, first_wait=1.0, sleep=time.sleep):
+    def decorate(fn):
+        @functools.wraps(fn)
+        def wrapper(*args, **kwargs):
+            for attempt in range(attempts):
+                try:
+                    return fn(*args, **kwargs)
+                except errors:
+                    if attempt == attempts - 1:
+                        raise                          # out of attempts: the real error
+                    sleep(first_wait * 2 ** attempt)   # 1, 2, 4 ...
+        return wrapper
+    return decorate
+
+waits, results = [], iter([ConnectionError(), ConnectionError(), "ok"])
+
+@retry(ConnectionError, sleep=waits.append)   # the test records the waits and doesn't sleep
+def fetch():
+    result = next(results)
+    if isinstance(result, Exception):
+        raise result
+    return result
+
+print(fetch(), waits)   # ok [1.0, 2.0]
+</code></pre>
+</div>
+<div class="worked">
+<b>Q5</b>
+<p class="worked-q">Tasks depend on each other. Print them in an order that works, and detect a circle.</p>
+<p><strong>Recognise it:</strong> "must come before" is a graph, and an order that respects it is a <strong>topological sort</strong>. You can write it with a queue of tasks that have no open dependencies, but the standard library already has it. <code>graphlib.TopologicalSorter</code> takes a dictionary from each task to the tasks it <strong>needs</strong>, and raises <code>CycleError</code> for a circle. Knowing that it exists is the real answer. In an interview, offer to write the queue version by hand.</p>
+<pre><code data-lang="python">
+from graphlib import CycleError, TopologicalSorter
+
+needs = {"deploy": {"test", "build"}, "test": {"build"}, "build": {"install"}}
+print(list(TopologicalSorter(needs).static_order()))
+# ['install', 'build', 'test', 'deploy']
+
+try:
+    list(TopologicalSorter({"a": {"b"}, "b": {"a"}}).static_order())
+except CycleError as err:
+    print(err.args[0])   # nodes are in a cycle
+</code></pre>
+</div>
+<div class="worked">
+<b>Q6</b>
+<p class="worked-q">Which tool do you pick: resize 5,000 images, call 5,000 URLs, or keep a chat open for 5,000 users?</p>
+<ol>
+    <li><strong>Resizing images</strong> is work for the CPU. Use a <code>ProcessPoolExecutor</code>. If the image library releases the GIL while it works, as Pillow often does, threads may be enough, so measure.</li>
+    <li><strong>Calling 5,000 URLs</strong> is waiting. Use <code>asyncio</code> with an async client and a <code>Semaphore</code>. A <code>ThreadPoolExecutor</code> with 50 threads is simpler, and fine if you only have a blocking library.</li>
+    <li><strong>5,000 open chats</strong> are long waits that all exist at the same time. Use <code>asyncio</code>. One thread per user would work, but each thread costs memory.</li>
+</ol>
+<p>The question to ask is always the same: <em>is the program calculating or waiting, and how many waits happen at once?</em> (§35, §36)</p>
+</div>
+                            </div>
+                        </div>
                 </div>
             </section>
             <!-- ============================================================ 42 -->

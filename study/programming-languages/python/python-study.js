@@ -2681,6 +2681,71 @@ VIZ["asyncio-semaphore"] = {
 
 /* ------------------------------------------------------------ viz player */
 
+/* ---- What @dataclass writes for you ---- */
+
+VIZ["dataclass-build"] = {
+    title: "What @dataclass writes for you",
+    legend: [["lg-act", "read or written now"], ["lg-done", "generated for you"]],
+    build() {
+        const src = ["@dataclass(frozen=True)", "class Item:", "    name: str", "    cents: int = 0", "    tags: list = field(default_factory=list)"];
+        const init = [
+            "def __init__(self, name, cents=0, tags=NEW):",
+            "    self.name = name",
+            "    self.cents = cents",
+            "    self.tags = list() if tags is NEW else tags",
+        ];
+        const show = ["def __repr__(self):", "    Item(name='tea', cents=250, tags=[])"];
+        const same = ["def __eq__(self, other):", "    same class, and all fields equal"];
+        const lock = ["def __setattr__(self, name, value):", "    raise FrozenInstanceError"];
+        const hash = ["def __hash__(self):", "    hash((self.name, self.cents, self.tags))"];
+        const frames = [];
+        const push = (marks, parts, on, note) => {
+            const lines = parts.flat();
+            const from = lines.length - (on ? parts[parts.length - 1].length : 0);
+            const m = {};
+            if (on) lines.forEach((_, i) => i >= from && (m[i] = "is-act"));
+            frames.push({ stage: stackHTML(codeHTML(src, marks), lines.length ? codeHTML(lines, m) : ""), note });
+        };
+        push({}, [], false, "You write only the fields. When Python has built the class, the decorator receives it and adds the missing methods. This happens <b>once</b>, when the class is created.");
+        push({ 2: "is-act", 3: "is-act", 4: "is-act" }, [], false, "It reads the <b>annotations</b>: <code>name</code>, <code>cents</code> and <code>tags</code>, in the order you wrote them. A line without an annotation is not a field.");
+        push({ 2: "is-act", 3: "is-act" }, [init], true, "It writes <code>__init__</code>. Fields without a default become required, so they must come first.");
+        push({ 4: "is-act" }, [init], true, "<code>default_factory=list</code> means: <b>call</b> <code>list()</code> for every new object. That's why two items never share one list.");
+        push({}, [init, show], true, "It writes <code>__repr__</code>, so printing an object shows its values and not a memory address.");
+        push({}, [init, show, same], true, "It writes <code>__eq__</code>, which compares all fields. Two items with the same values are equal.");
+        push({ 0: "is-act" }, [init, show, same, lock], true, "<code>frozen=True</code> adds a <code>__setattr__</code> that refuses every change, so <code>item.cents = 0</code> raises an error. The generated <code>__init__</code> then stores its values with <code>object.__setattr__</code>, which goes round the lock.");
+        push({ 0: "is-act", 4: "is-act" }, [init, show, same, lock, hash], true, "Frozen classes also get a <code>__hash__</code> made from the fields. Here it <b>fails when you use it</b>, because a list can't be hashed. Use a tuple for <code>tags</code> if the object should be a dictionary key.");
+        push({}, [init, show, same, lock, hash], false, "<b>Conclusion.</b> Five lines of yours became five methods. They're ordinary Python methods, so nothing special happens later, and you can still write any of them yourself.");
+        return frames;
+    },
+};
+
+/* ---- The day the clocks change ---- */
+
+VIZ["dst-day"] = {
+    title: "\"One day later\" on the night the clocks change",
+    legend: [["lg-act", "current step"], ["lg-done", "wall clock"], ["lg-cmp", "real time (UTC)"], ["lg-out", "wrong or impossible"]],
+    build() {
+        const frames = [];
+        const push = (rows, note) => frames.push({ stage: stackHTML(...rows.map(([label, items]) => rowHTML(label, items))), note });
+        const start = [{ t: "Sat 12:00", c: "is-done" }];
+        const utc = [{ t: "Sat 17:00", c: "is-cmp" }];
+        push([["New York", start], ["UTC", utc]], "It is Saturday, 7 March 2026, 12:00 in New York. The zone is 5 hours behind UTC, so in UTC it is 17:00.");
+        push([["New York", [...start, { t: "Sun 01:59", c: "is-done" }, { t: "Sun 03:00", c: "is-act" }]], ["UTC", [...utc, { t: "Sun 06:59", c: "is-cmp" }, { t: "Sun 07:00", c: "is-act" }]]],
+            "At night the clocks jump from 01:59 straight to <b>03:00</b>. UTC doesn't jump: it goes from 06:59 to 07:00 as usual.");
+        push([["New York", [...start, { t: "Sun 02:30 does not exist", c: "is-out" }]], ["UTC", utc]],
+            "So 02:30 on that Sunday <b>never happened</b> in New York. In autumn the opposite is true: one hour happens twice.");
+        push([["New York", [...start, { t: "+ timedelta(days=1)", c: "is-act" }, { t: "Sun 12:00", c: "is-done" }]], ["UTC", utc]],
+            "Now add one day to the <b>local</b> time. Python moves the wall clock: Sunday 12:00. That is right for \"lunch tomorrow at the same time\".");
+        push([["New York", [...start, { t: "Sun 12:00", c: "is-done" }]], ["UTC", [...utc, { t: "Sun 16:00", c: "is-cmp" }]], ["really passed", [{ t: "23 hours", c: "is-act" }]]],
+            "Look at the same two moments in UTC: from Saturday 17:00 to Sunday 16:00 is only <b>23 hours</b>.");
+        push([["New York", [...start, { t: "Sun 13:00", c: "is-done" }]], ["UTC", [...utc, { t: "+ timedelta(days=1)", c: "is-act" }, { t: "Sun 17:00", c: "is-cmp" }]], ["really passed", [{ t: "24 hours", c: "is-act" }]]],
+            "If you need exactly 24 hours, for example for a token that expires, do the calculation in <b>UTC</b>. The wall clock in New York then shows 13:00.");
+        push([["same clock time", [{ t: "calculate in local time", c: "is-done" }]], ["exact duration", [{ t: "calculate in UTC", c: "is-cmp" }]]],
+            "<b>Conclusion.</b> \"One day later\" has two meanings. Decide whether you mean the <b>same clock time</b> or <b>24 real hours</b>, and calculate in the matching clock.");
+        return frames;
+    },
+};
+
 const mountViz = (root) => {
     const spec = VIZ[root.dataset.viz];
     if (!spec) return;

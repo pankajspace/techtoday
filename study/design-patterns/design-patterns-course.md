@@ -13,7 +13,7 @@ Navigation: [TechToday](../../index.html) · [← Design Patterns Courses](desig
 
 # Design Patterns
 
-A design pattern is a named, reusable answer to a design problem that keeps coming back — usually when one part of the code keeps changing and you want each change to touch one place instead of twenty. Start with **Basic** (15 topics) for the core principles and the everyday patterns working engineers use every week, then continue to **Advanced** (25 topics) for UML, SOLID, the remaining thirteen Gang of Four patterns, architecture-level patterns, refactoring and testability. Press **Play** on any animation to watch the objects move.
+A design pattern is a named, reusable answer to a design problem that keeps coming back — usually when one part of the code keeps changing and you want each change to touch one place instead of twenty. Start with **Basic** (15 topics) for the core principles and the everyday patterns working engineers use every week, then continue to **Advanced** (25 topics) for UML, SOLID, the remaining thirteen Gang of Four patterns, architecture-level patterns, refactoring and testability. Each pattern has a class diagram, a short guide to when it fits, and worked questions, so try to answer before you open a solution. Press **Play** on any animation to watch the objects move. The code was run with Python 3.14 and Node.js 22, and the TypeScript passes strict type checking.
 
 <a id="table-of-contents"></a>
 
@@ -144,6 +144,22 @@ The book sorts the patterns two ways. **Purpose** asks what the pattern is *for*
 - **Weakness — they invite over-use.** Knowing 23 hammers makes everything look like a nail. Code with a pattern on every line is harder to change, not easier.
 - **Weakness — some patterns are workarounds for missing language features.** Several GoF patterns exist because C++ in 1994 had no first-class functions. In Python and TypeScript, they shrink to a single feature (section 34).
 
+<a id="1-3-how-to-study-one-pattern"></a>
+
+### How to study one pattern
+
+Reading 23 definitions in a row doesn't stick. Take each pattern through the same five steps, in this order:
+
+1. **Feel the problem.** Look at the "before" code and say out loud which change would hurt.
+2. **Name what varies.** Every pattern isolates one thing: an algorithm, a class name, a step, a listener, a state.
+3. **Draw it.** Two to four boxes and the arrows between them. If you can't draw it from memory, you don't know it yet.
+4. **State the price.** Each pattern costs some indirection. Say what a reader now has to look up.
+5. **Find it in the wild.** Spot it in a library you already use. That is what makes the name stay.
+
+> **Tip**
+>
+> The structure diagrams in this course use the standard notation from section 16. The short version: a **hollow triangle** points at a parent or an interface, a **diamond** sits on the object that holds the other one, and a **dashed line** is a weaker link, such as "creates" or "implements".
+
 **Interview question**
 
 *Name the design pattern behind each of these everyday lines of code.*
@@ -196,6 +212,18 @@ const key = Symbol.for("payments");                     // 5: same symbol for th
 > **Tip**
 >
 > When you describe a design, **name the pattern and the roles**. "`PricingRule` is the Strategy, and `Checkout` is the Context" tells a reviewer which parts are meant to vary and which are meant to stay fixed. A class called `PricingManager` tells them nothing. Names are the cheapest documentation you'll ever write.
+
+**Interview question**
+
+*Strategy, State and Bridge have almost the same class diagram. If the structure is the same, what makes them different patterns?*
+
+The **intent**. A pattern is a problem plus a solution, not a shape. In all three, one object holds another behind an interface. Ask *who changes the held object, and why*. In **Strategy**, someone outside picks an algorithm. In **State**, the object replaces it itself as its lifecycle moves on. In **Bridge**, both sides are whole hierarchies that were split on purpose so each can grow. The name you choose tells the next reader which kind of change to expect, and that is the information the diagram alone can't give.
+
+**Interview question**
+
+*A teammate says "we should use more design patterns in this codebase". What do you answer?*
+
+Ask which **change** is painful today. "More patterns" isn't a goal; cheaper change is. If the answer is concrete, such as "every new payment provider touches nine files", then a pattern is a reasonable tool, and you can say which one. If there's no concrete pain, adding patterns only adds indirection. A good team rule is: name the change you want to make cheap, show the last two times it was expensive, and then choose the smallest design that fixes it, which is often a function.
 
 <a id="2-coupling-and-cohesion"></a>
 
@@ -337,6 +365,83 @@ const apiBody = SERIALISERS.json(rows); // the old exportRows(rows, "json")
 > **Warning**
 >
 > **Don't deduplicate code that changes for different reasons.** Two functions that look the same today but serve different business rules aren't duplicates. They're coincidentally similar. Merge them, and the first divergent requirement adds a flag, which brings back control coupling. Sandi Metz put it well: *"duplication is far cheaper than the wrong abstraction."* Wait until you've seen the same change needed in several places before you extract the shared part.
+
+**Interview question**
+
+*What is wrong with `order.customer.address.country.vat_rate`, and how do you fix it?*
+
+This line knows the shape of **four** classes. Rename a field in `Address`, or let a customer have two addresses, and this line breaks along with every other line like it. The guideline is called the **Law of Demeter**: talk to your direct collaborators, not to their insides. The fix is to ask the nearest object for what you actually want, and let each object answer with its own knowledge. Don't take it too literally. Chains over plain data, or fluent chains that return the same kind of object, are fine.
+
+**Answer — ask, don't dig**
+
+```python
+from dataclasses import dataclass
+from decimal import Decimal
+
+
+@dataclass(frozen=True)
+class Address:
+    country: str
+
+
+@dataclass(frozen=True)
+class Customer:
+    address: Address
+
+    def tax_country(self) -> str:  # hides where the country is stored
+        return self.address.country
+
+
+VAT = {"DE": Decimal("0.19"), "FR": Decimal("0.20")}
+
+
+@dataclass(frozen=True)
+class Order:
+    customer: Customer
+    net: Decimal
+
+    def total(self) -> Decimal:  # callers ask for the total, not for the parts
+        rate = VAT.get(self.customer.tax_country(), Decimal("0"))
+        return (self.net * (1 + rate)).quantize(Decimal("0.01"))
+
+
+print(Order(Customer(Address("DE")), Decimal("100")).total())  # 119.00
+```
+
+```typescript
+class Address {
+  constructor(readonly country: string) {}
+}
+
+class Customer {
+  constructor(private readonly address: Address) {}
+
+  // Hides where the country is stored.
+  taxCountry(): string {
+    return this.address.country;
+  }
+}
+
+const VAT_PERCENT: Record<string, number> = { DE: 19, FR: 20 };
+
+class Order {
+  constructor(private readonly customer: Customer, private readonly netCents: number) {}
+
+  // Callers ask for the total, not for the parts.
+  totalCents(): number {
+    const percent = VAT_PERCENT[this.customer.taxCountry()] ?? 0;
+    return Math.round((this.netCents * (100 + percent)) / 100);
+  }
+}
+
+console.log(new Order(new Customer(new Address("DE")), 10_000).totalCents()); // 11900
+```
+
+**Interview question**
+
+*A team replaces direct calls between services with an event bus and says they are now "fully decoupled". Are they?*
+
+No. They removed one kind of coupling and kept another. The publisher no longer knows *who* reacts or *when*, which is a real gain. But both sides still share the **event's name, fields and meaning**. Rename `total_cents`, or change it from net to gross, and every consumer breaks, now without a compiler error. The flow also becomes harder to follow, because no line of code says "and then the invoice is created". So treat events as a public contract: give them a schema and a version, add fields instead of changing them, and document who listens.
 
 <a id="3-composition-and-delegation"></a>
 
@@ -596,6 +701,139 @@ export abstract class Importer {
 >
 > Python's `__getattr__` looks like free delegation: define it to return `getattr(self._inner, name)` and every method is forwarded. **It doesn't forward special methods.** `len(wrapper)`, `for x in wrapper`, `wrapper == other` and `wrapper[0]` look up `__len__`, `__iter__`, `__eq__` and `__getitem__` on the *type*, skipping `__getattr__` entirely. So the wrapper quietly isn't a collection any more. Either define the dunder methods you need explicitly, or subclass a base like `collections.UserList` that already does.
 
+**Interview question**
+
+*A `Stack` class inherits from the built-in list so it gets storage for free. What is wrong, and what does the composed version look like?*
+
+A stack promises one thing: last in, first out. By inheriting from a list it also **publishes** `insert`, `sort`, indexing and everything else, so any caller can break that promise. That's inheritance used for convenience, not because a stack *is* a list. With composition the list becomes a private detail. The class exposes only the operations a stack should have, and you can change the storage later without touching a caller.
+
+**Answer — hold the list, don't be the list**
+
+```python
+class LeakyStack(list):
+    def push(self, item):
+        self.append(item)
+
+
+leaky = LeakyStack()
+leaky.push("a")
+leaky.push("b")
+leaky.insert(0, "oops")  # allowed, and it breaks the stack's promise
+print(leaky)             # ['oops', 'a', 'b']
+
+
+class Stack[T]:
+    def __init__(self) -> None:
+        self._items: list[T] = []
+
+    def push(self, item: T) -> None:
+        self._items.append(item)
+
+    def pop(self) -> T:
+        return self._items.pop()
+
+    def __len__(self) -> int:
+        return len(self._items)
+
+
+stack = Stack[str]()
+stack.push("a")
+stack.push("b")
+print(stack.pop(), len(stack))    # b 1
+print(hasattr(stack, "insert"))   # False
+```
+
+```typescript
+class LeakyStack<T> extends Array<T> {}
+
+const leaky = new LeakyStack<string>();
+leaky.push("a", "b");
+leaky.unshift("oops"); // allowed, and it breaks the stack's promise
+console.log(leaky.join(",")); // oops,a,b
+
+class Stack<T> {
+  readonly #items: T[] = [];
+
+  push(item: T): void {
+    this.#items.push(item);
+  }
+
+  pop(): T | undefined {
+    return this.#items.pop();
+  }
+
+  get size(): number {
+    return this.#items.length;
+  }
+}
+
+const stack = new Stack<string>();
+stack.push("a");
+stack.push("b");
+console.log(stack.pop(), stack.size); // b 1
+console.log("unshift" in stack); // false
+```
+
+**Interview question**
+
+*Two mixins both override `save()`. In what order do they run, and how do you find out without guessing?*
+
+In Python the order is the class's **MRO**, which you can print with `__mro__`. Each mixin calls `super().save()`, and `super()` means "the next class in that list", not "my parent". So the first mixin written in the class header is the outermost layer. In TypeScript a mixin is a function that returns a subclass, so the order is simply the nesting of the calls, and the outermost call runs first. In both languages the order is visible in **one line** of code. That line is where a reader should look first.
+
+**Answer — print the order, then trust it**
+
+```python
+class Model:
+    def save(self) -> list[str]:
+        return ["write row"]
+
+
+class Validated:
+    def save(self) -> list[str]:
+        return ["validate", *super().save()]
+
+
+class Audited:
+    def save(self) -> list[str]:
+        return ["audit", *super().save()]
+
+
+class Invoice(Validated, Audited, Model):
+    pass
+
+
+print([c.__name__ for c in Invoice.__mro__])  # ['Invoice', 'Validated', 'Audited', 'Model', 'object']
+print(Invoice().save())                       # ['validate', 'audit', 'write row']
+```
+
+```typescript
+class Model {
+  save(): string[] {
+    return ["write row"];
+  }
+}
+
+type Ctor<T> = new (...args: any[]) => T;
+
+const Validated = <B extends Ctor<Model>>(Base: B) =>
+  class extends Base {
+    save(): string[] {
+      return ["validate", ...super.save()];
+    }
+  };
+
+const Audited = <B extends Ctor<Model>>(Base: B) =>
+  class extends Base {
+    save(): string[] {
+      return ["audit", ...super.save()];
+    }
+  };
+
+class Invoice extends Validated(Audited(Model)) {}
+
+console.log(new Invoice().save().join(" > ")); // validate > audit > write row
+```
+
 <a id="unit-2"></a>
 
 ## Unit 2 — Everyday Creational Patterns
@@ -710,6 +948,18 @@ export class Settings {
 >
 > **Migrating a codebase off `get_instance()` without a big-bang rewrite (three safe PRs):** **Step 1:** add an optional constructor parameter (`db: Database | None = None`) that defaults to `Database.get_instance()`. Production stays identical while tests can already pass a fake. **Step 2:** construct the single real `Database` once in your composition root (`main()` / `create_app()`) and pass it explicitly down the graph. **Step 3:** once no caller relies on the default, make the parameter required and delete `get_instance()`. There is still one instance — it is just passed explicitly instead of looked up globally.
 
+<a id="4-2-structure-and-when-to-use-it"></a>
+
+### Structure, and when to use it
+
+> **Structure diagram:** `singleton` — Both clients reach the same object through a global access point. That hidden dashed arrow is the cost. *(Drawn by the page script in the HTML version.)*
+
+1. **Use it when** the program must share one expensive resource: a connection pool, a loaded model, a metrics registry.
+2. **Prefer** creating that one object in `main()` and passing it down. You still have one instance, without the global access.
+3. **Skip it when** "there is only one *today*". One tenant, one region or one database tends to become two.
+4. **Skip it when** the object holds per-user or per-request data. Shared state plus concurrency means one user sees another user's data.
+5. **You have already used it in** Python modules, `logging.getLogger()`, and the `window` object in a browser.
+
 **Interview question**
 
 *Implement a lazily initialised singleton database client in an async TypeScript service, where the first request triggers the connection. What race condition do most implementations have, and how do you fix it?*
@@ -777,6 +1027,72 @@ console.assert(a === b); // both callers got the one connection
 > **Warning**
 >
 > **"One instance" really means "one per module object", and a program can load the same module twice.** In Node, two versions of a package in `node_modules`, or a package bundled twice, each get their own module-level singleton, so "the" event bus or registry quietly splits in two. In Python, running `python app/config.py` loads that file as `__main__`, and a later `import app.config` loads it *again* under its real name. The same thing happens if the file is reachable as both `config` and `app.config` through `sys.path`. If identity matters, put the singleton in a module that is never run as a script, and check for duplicate packages with `npm ls <pkg>`.
+
+**Interview question**
+
+*This Python singleton uses `__new__`. Why does its counter go back to zero?*
+
+`Settings()` always runs **two** steps: `__new__` returns the object, then `__init__` runs on whatever came back, as long as it is an instance of the class. `__new__` hands out the same object each time, but `__init__` still runs on **every** call and resets the fields. That's the trap in the `__new__` row of the table above. The simplest cure is not to be clever: create one object at module level. JavaScript has a similar trap in another place. A constructor that returns an existing instance works, but readers see `new` and expect a new object, so a static accessor is clearer.
+
+**Answer — the reset, and the plain alternative**
+
+```python
+class Settings:
+    _instance = None
+
+    def __new__(cls):
+        if cls._instance is None:
+            cls._instance = super().__new__(cls)
+        return cls._instance
+
+    def __init__(self):
+        self.reads = 0  # runs on every Settings() call
+
+
+first = Settings()
+first.reads = 5
+second = Settings()
+print(first is second, first.reads)  # True 0
+
+
+class PlainSettings:
+    def __init__(self) -> None:
+        self.reads = 0
+
+
+settings = PlainSettings()  # one object, made once, in its own module
+settings.reads = 5
+print(settings.reads)  # 5
+```
+
+```typescript
+class Settings {
+  static #instance: Settings | undefined;
+  reads = 0;
+
+  private constructor() {} // new Settings() is a compile error outside the class
+
+  static get(): Settings {
+    return (Settings.#instance ??= new Settings());
+  }
+}
+
+Settings.get().reads = 5;
+console.log(Settings.get() === Settings.get(), Settings.get().reads); // true 5
+
+// The plain alternative: one object, exported from its own module.
+export const settings = { reads: 0 };
+```
+
+**Interview question**
+
+*For each of these, is one shared instance right: a logger, the current user, a database pool, a random number generator, a shopping cart?*
+
+1. **Logger: yes.** It's stateless from the caller's point of view, and every library already works that way.
+2. **Current user: no.** It differs per request. Pass it as an argument, or keep it in request-scoped context such as `contextvars` or `AsyncLocalStorage`.
+3. **Database pool: yes, one per process,** created at start-up and injected. A single shared *connection* would be wrong, because two requests would mix their transactions.
+4. **Random generator: inject it.** A shared one makes tests unrepeatable. Passing a seeded generator makes them exact.
+5. **Shopping cart: no.** It belongs to one customer. A singleton cart is how customers see each other's items.
 
 <a id="5-dependency-injection"></a>
 
@@ -1070,6 +1386,57 @@ console.log(container.scope().resolve(SafePricingCache).price("A-17"));
 >
 > **A service locator is a singleton with better marketing.** `ServiceLocator.get(OrderRepository)` called from inside a class *looks* like DI, because it uses a container. But the dependency is still hidden inside method bodies rather than declared in the constructor, so you're back to everything section 4 warned about. Mark Seemann's rule of thumb: the container should be referenced **only from the composition root**. If application code asks the container for things, it's a locator.
 
+**Interview question**
+
+*This function can only be tested at certain times of day: it calls the system clock and a random generator inside. Make it testable without a framework.*
+
+The clock and the random generator are **hidden inputs**. Dependency injection makes them visible: take them as parameters, with the real ones as defaults. Production code doesn't change at all, and a test passes fixed values. You don't need a container, an interface or a mocking library for this. A function that takes a function is the smallest form of DI.
+
+**Answer — turn hidden inputs into parameters**
+
+```python
+import random
+from collections.abc import Callable
+from datetime import datetime, time
+
+
+def greeting(
+    name: str,
+    now: Callable[[], datetime] = datetime.now,
+    pick: Callable[[list[str]], str] = random.choice,
+) -> str:
+    part = "morning" if now().time() < time(12) else "afternoon"
+    return pick([f"Good {part}, {name}", f"Hello {name}, have a nice {part}"])
+
+
+# The test controls both inputs, so the result is always the same.
+at_nine = lambda: datetime(2026, 5, 4, 9, 0)
+first = lambda options: options[0]
+print(greeting("Mia", now=at_nine, pick=first))  # Good morning, Mia
+```
+
+```typescript
+type Clock = () => Date;
+type Pick = (options: string[]) => string;
+
+const randomPick: Pick = (options) => options[Math.floor(Math.random() * options.length)];
+
+function greeting(name: string, now: Clock = () => new Date(), pick: Pick = randomPick): string {
+  const part = now().getHours() < 12 ? "morning" : "afternoon";
+  return pick([`Good ${part}, ${name}`, `Hello ${name}, have a nice ${part}`]);
+}
+
+// The test controls both inputs, so the result is always the same.
+const atNine: Clock = () => new Date(2026, 4, 4, 9, 0);
+console.log(greeting("Mia", atNine, (options) => options[0])); // Good morning, Mia
+```
+
+**Interview question**
+
+*When is a DI container worth it, and when is wiring by hand better?*
+
+Start by hand. A `main()` with twenty lines of constructor calls is easy to read, the type checker verifies it, and "go to definition" works. A container starts to pay for itself when you have **lifetimes** to manage, such as one session per request, or a graph so large that hand wiring needs constant merging. Your framework may also decide for you: FastAPI, NestJS and .NET already include one. The warning sign is needing the container in a unit test. If you can't build a class with a plain constructor call, the container is hiding a design problem.
+
 <a id="6-factory-method"></a>
 
 ## 6. Factory Method
@@ -1276,6 +1643,18 @@ console.log(new JsonLinesReportJob().run(rows));
 - **Weakness — a subclass per product.** If the *only* thing a subclass does is pick a product, that's a whole class to express one constructor call.
 - **Weakness — tied to inheritance.** You can't change the product at runtime, or pick it per call, without creating another subclass.
 
+<a id="6-2-structure-and-when-to-use-it"></a>
+
+### Structure, and when to use it
+
+> **Structure diagram:** `factory-method` — The creator's algorithm works with the Product interface. Each subclass decides which product is created. *(Drawn by the page script in the HTML version. A green outline marks the part you add or swap.)*
+
+1. **Use it when** a base class owns the algorithm, but subclasses must decide which object it works with.
+2. **Use it when** you publish a framework, and users plug in their own classes by overriding one method.
+3. **Prefer a factory function or a registry** when the choice depends on *data*, such as a file extension or a config value.
+4. **Skip it when** there is one product and no second one in sight. Call the constructor.
+5. **You have already used it in** Django's `get_queryset()`, and `socketserver`'s `finish_request()`, which builds the request handler.
+
 **Interview question**
 
 *Your `HttpClient` base class creates `Connection` objects internally. A team needs connections that trust a custom certificate authority. How do you allow that without editing `HttpClient`, and what's the composition alternative?*
@@ -1380,6 +1759,139 @@ const client = new InjectedHttpClient((host) => new Connection(host, internalCa)
 > **Warning**
 >
 > **Never call a factory method, or any other overridable method, from the base class constructor.** In TypeScript and JavaScript, a subclass's field initialisers run *after* `super()` returns. So when the base constructor calls an overridden method, that method sees the subclass's fields as `undefined`. In the example above, a `createConnection` called from `HttpClient`'s constructor would read `this.ca` before it was set. Python has the same trap if a subclass sets its attributes after calling `super().__init__()`. Create products lazily, on first use, as `get()` does here.
+
+**Interview question**
+
+*Exporters are chosen by file extension, and every new format means editing one long `if` chain. Write a registry that new formats can join by themselves.*
+
+A **registry** is a dictionary from a key to a constructor. Each exporter registers itself where it's defined, so adding a format is one new file and no edits elsewhere. Two details make it production-ready. An unknown key should fail with the list of valid keys, because that error message will be read at 2 a.m. And registering the same key twice should fail loudly instead of silently replacing the first one.
+
+**Answer — a self-registering factory**
+
+```python
+from collections.abc import Callable
+
+Exporter = Callable[[list[dict]], str]
+EXPORTERS: dict[str, Exporter] = {}
+
+
+def exporter(extension: str):
+    def register(fn: Exporter) -> Exporter:
+        if extension in EXPORTERS:
+            raise ValueError(f"{extension!r} is already registered")
+        EXPORTERS[extension] = fn
+        return fn
+    return register
+
+
+@exporter("csv")
+def to_csv(rows: list[dict]) -> str:
+    return "\n".join(",".join(map(str, r.values())) for r in rows)
+
+
+@exporter("txt")
+def to_text(rows: list[dict]) -> str:
+    return "\n".join(" | ".join(map(str, r.values())) for r in rows)
+
+
+def make_exporter(filename: str) -> Exporter:
+    extension = filename.rsplit(".", 1)[-1]
+    try:
+        return EXPORTERS[extension]
+    except KeyError:
+        raise ValueError(f"no exporter for {extension!r}, known: {sorted(EXPORTERS)}") from None
+
+
+print(make_exporter("out.txt")([{"sku": "A-17", "qty": 2}]))  # A-17 | 2
+try:
+    make_exporter("out.pdf")
+except ValueError as err:
+    print(err)  # no exporter for 'pdf', known: ['csv', 'txt']
+```
+
+```typescript
+type Row = Record<string, unknown>;
+type Exporter = (rows: Row[]) => string;
+
+const exporters = new Map<string, Exporter>();
+
+function register(extension: string, exporter: Exporter): void {
+  if (exporters.has(extension)) throw new Error(`"${extension}" is already registered`);
+  exporters.set(extension, exporter);
+}
+
+register("csv", (rows) => rows.map((r) => Object.values(r).join(",")).join("\n"));
+register("txt", (rows) => rows.map((r) => Object.values(r).join(" | ")).join("\n"));
+
+function makeExporter(filename: string): Exporter {
+  const extension = filename.split(".").at(-1) ?? "";
+  const exporter = exporters.get(extension);
+  if (!exporter) throw new Error(`no exporter for "${extension}", known: ${[...exporters.keys()].join(", ")}`);
+  return exporter;
+}
+
+console.log(makeExporter("out.txt")([{ sku: "A-17", qty: 2 }])); // A-17 | 2
+try {
+  makeExporter("out.pdf");
+} catch (err) {
+  console.log((err as Error).message); // no exporter for "pdf", known: csv, txt
+}
+```
+
+**Interview question**
+
+*A `Report` object needs data from the network before it is usable, but a constructor can't `await`. How do you create it safely?*
+
+Use a **static factory method**. The constructor stays private and only stores finished values. The factory does the slow work, checks the result, and then calls the constructor. Nobody can ever hold a half-loaded object. The common alternative, a public constructor plus an `init()` method, is worse: every caller must remember to call `init()`, and the object is broken until they do.
+
+**Answer — an async static factory**
+
+```python
+import asyncio
+
+
+class Report:
+    def __init__(self, rows: list[int]) -> None:
+        self.rows = rows  # already loaded: the object is complete
+
+    @classmethod
+    async def load(cls, fetch) -> "Report":
+        rows = await fetch()
+        if not rows:
+            raise ValueError("the report has no rows")
+        return cls(rows)
+
+    def total(self) -> int:
+        return sum(self.rows)
+
+
+async def fake_fetch() -> list[int]:
+    return [3, 4, 5]
+
+
+report = asyncio.run(Report.load(fake_fetch))
+print(report.total())  # 12
+```
+
+```typescript
+class Report {
+  // Private: the only way in is Report.load().
+  private constructor(private readonly rows: readonly number[]) {}
+
+  static async load(fetchRows: () => Promise<number[]>): Promise<Report> {
+    const rows = await fetchRows();
+    if (rows.length === 0) throw new Error("the report has no rows");
+    return new Report(rows);
+  }
+
+  total(): number {
+    return this.rows.reduce((sum, n) => sum + n, 0);
+  }
+}
+
+const report = await Report.load(async () => [3, 4, 5]);
+console.log(report.total()); // 12
+```
 
 <a id="7-builder"></a>
 
@@ -1584,6 +2096,18 @@ console.log(new ReportDirector().build(new HtmlBuilder(), sales));
 - **Weakness — two objects where one might do.** A builder for a class with three fields is ceremony. Use keyword arguments or an options object.
 - **Weakness — builders are easy to share by accident.** A mutable builder held in a shared variable leaks steps from one build into the next — always create a fresh builder per object or reset it cleanly.
 
+<a id="7-1-structure-and-when-to-use-it"></a>
+
+### Structure, and when to use it
+
+> **Structure diagram:** `builder` — The director owns the order of the steps. Each builder turns the same steps into a different result. *(Drawn by the page script in the HTML version. A green outline marks the part you add or swap.)*
+
+1. **Use it when** an object needs many steps or optional parts, and some rules involve several parts at once.
+2. **Use it when** the same steps must produce different outputs, such as Markdown and HTML.
+3. **Use it in tests,** where a builder supplies boring defaults and each test sets only what it cares about.
+4. **Skip it when** named arguments or an options object already read well. That covers most small classes.
+5. **You have already used it in** SQLAlchemy's `select(...).where(...).limit(...)`, `URLSearchParams`, and `argparse.ArgumentParser`.
+
 **Interview question**
 
 *Tests in your codebase each build an `Order` with fifteen fields, and most tests care about only one or two of them. Write a test data builder that fixes this, and make it safe to reuse.*
@@ -1712,6 +2236,82 @@ console.assert(pending.status === "pending"); // base was not mutated by the lin
 >
 > For small immutable objects you often don't need a builder class at all. **`dataclasses.replace(obj, status="shipped")`** in Python and **`{ ...obj, status: "shipped" }`** in TypeScript give you "copy with changes" for free, and that covers most of what test builders do. Keep a builder class for when you need *defaults that live in one place*, *validation across several fields*, or *domain-named steps* like `.with_line()` that do more than set one field.
 
+**Interview question**
+
+*A query must have a table before it can run. How do you make "forgot the table" impossible, rather than an error at runtime?*
+
+Let each step return a **different type** that offers only the next legal steps. This is called a *step builder*. The first object has no `build()` at all, so calling it too early is a type error in the editor. In Python the same idea is usually simpler: make the required value a normal argument, and reserve the chained methods for the optional parts. That is the general rule. **Required things belong in the constructor; optional things belong in the steps.**
+
+**Answer — required first, optional later**
+
+```python
+from dataclasses import dataclass, replace
+
+
+@dataclass(frozen=True)
+class Query:
+    table: str  # required: there is no way to skip it
+    filters: tuple[str, ...] = ()
+    row_limit: int | None = None
+
+    def where(self, condition: str) -> "Query":
+        return replace(self, filters=(*self.filters, condition))
+
+    def limit(self, n: int) -> "Query":
+        return replace(self, row_limit=n)
+
+    def sql(self) -> str:
+        text = f"SELECT * FROM {self.table}"
+        if self.filters:
+            text += " WHERE " + " AND ".join(self.filters)
+        return text + (f" LIMIT {self.row_limit}" if self.row_limit else "")
+
+
+base = Query("orders").where("status = 'open'")
+print(base.limit(10).sql())  # SELECT * FROM orders WHERE status = 'open' LIMIT 10
+print(base.sql())            # SELECT * FROM orders WHERE status = 'open'
+```
+
+```typescript
+interface NeedsTable {
+  from(table: string): Ready; // the only thing you can do first
+}
+
+interface Ready {
+  where(condition: string): Ready;
+  limit(n: number): Ready;
+  sql(): string;
+}
+
+function ready(table: string, filters: readonly string[] = [], max?: number): Ready {
+  return {
+    where: (condition) => ready(table, [...filters, condition], max),
+    limit: (n) => ready(table, filters, n),
+    sql: () =>
+      `SELECT * FROM ${table}` +
+      (filters.length ? ` WHERE ${filters.join(" AND ")}` : "") +
+      (max === undefined ? "" : ` LIMIT ${max}`),
+  };
+}
+
+const query: NeedsTable = { from: (table) => ready(table) };
+
+console.log(query.from("orders").where("status = 'open'").limit(10).sql());
+// SELECT * FROM orders WHERE status = 'open' LIMIT 10
+// query.sql(); // compile error: Property 'sql' does not exist on type 'NeedsTable'
+```
+
+**Interview question**
+
+*Builder, options object or named arguments: how do you choose?*
+
+1. **Named arguments (Python) or an options object (TypeScript)** are the default. They're built in, readable, and need no extra class.
+2. **A builder with steps** is better when the object grows over time, for example when filters are added in a loop or in different functions.
+3. **A builder with a final `build()`** is better when rules involve several fields, such as "a refund needs a reason and an approver". The check then happens once, at the end.
+4. **GoF Builder with a director** is only for the case where one set of steps produces several representations.
+
+If you're unsure, start with the first one. Moving to a builder later doesn't change the object being built.
+
 <a id="unit-3"></a>
 
 ## Unit 3 — Everyday Structural Patterns
@@ -1729,7 +2329,7 @@ Wrapping, simplifying and layering existing objects without rewriting them: Adap
 
 **Intent:** *convert the interface of a class into another interface clients expect. Adapter lets classes work together that couldn't otherwise because of incompatible interfaces.* There are three roles. The **Target** is the interface your code already uses. The **Adaptee** is the existing class with the wrong shape, often a vendor SDK or legacy module. The **Adapter** implements the Target by calling the Adaptee. Beyond wrapping a single class, this section covers the two structural forms, adapting a whole *style* of API, and the system-scale version.
 
-An **object adapter** holds an instance of the adaptee and delegates to it. It works in every language, can adapt any subclass of the adaptee, and is the default choice. A **class adapter** *inherits* from both the target and the adaptee, using multiple inheritance. It avoids one level of indirection and can override adaptee behaviour, but it ties the adapter to one concrete adaptee class, and TypeScript can't express it at all. At the scale of whole systems, Eric Evans's *Domain-Driven Design* describes an **anti-corruption layer**: a set of adapters and translators around a legacy system or a partner's API, so its model, names and quirks never leak into yours.
+An **object adapter** holds an instance of the adaptee and delegates to it. It works in every language, can adapt any subclass of the adaptee, and is the default choice. A **class adapter** *inherits* from the adaptee and implements the target itself. It saves one object and can override adaptee behaviour, but it is tied to one concrete adaptee class, and it also exposes every method it inherits, so callers can go round the adapter. In TypeScript that is `extends Adaptee implements Target`. At the scale of whole systems, Eric Evans's *Domain-Driven Design* describes an **anti-corruption layer**: a set of adapters and translators around a legacy system or a partner's API, so its model, names and quirks never leak into yours.
 
 ```text
   OrderService ──▶ «interface» PaymentGateway        (Target: our names, our units, our errors)
@@ -1791,7 +2391,7 @@ class LegacyPayAdapter:
         return Charge(reference=result["ref"], amount_cents=amount_cents)
 
 
-# --- class adapter: inherits from the adaptee (Python only) --------------------
+# --- class adapter: inherits from the adaptee ----------------------------------
 class LegacyPayClassAdapter(LegacyPayClient):
     def charge(self, amount_cents: int, currency: str) -> Charge:
         result = self.make_payment(float(Decimal(amount_cents) / 100), currency.lower())
@@ -1827,13 +2427,22 @@ class LegacyPayClient {
   }
 }
 
-// --- object adapter: the only form TypeScript supports -------------------------
+// --- object adapter: holds the adaptee (the default choice) -------------------
 export class LegacyPayAdapter implements PaymentGateway {
   constructor(private readonly client: LegacyPayClient) {}
 
   async charge(amountCents: number, currency: string): Promise<Charge> {
     const result = await this.client.makePayment(amountCents / 100, currency.toLowerCase()); // units
     if (result.status !== "OK") throw new CardDeclined(result.why); // errors
+    return { reference: result.ref, amountCents };
+  }
+}
+
+// --- class adapter: inherits from the adaptee ---------------------------------
+export class LegacyPayClassAdapter extends LegacyPayClient implements PaymentGateway {
+  async charge(amountCents: number, currency: string): Promise<Charge> {
+    const result = await this.makePayment(amountCents / 100, currency.toLowerCase());
+    if (result.status !== "OK") throw new CardDeclined(result.why);
     return { reference: result.ref, amountCents };
   }
 }
@@ -1846,6 +2455,18 @@ console.log(await gateway.charge(4250, "USD")); // { reference: 'LP-4250', amoun
 - **Strength — one place for translation.** Units, names, error types and pagination quirks are converted once, at the boundary, with tests around them.
 - **Weakness — adapters can hide a mismatch in meaning.** If the adaptee *can't* honour the target's contract (no idempotency, different rounding), the adapter only hides the problem until production.
 - **Weakness — adapter chains.** Adapting an adapter of an adapter is a sign that two models should be reconciled, not wrapped again.
+
+<a id="8-1-structure-and-when-to-use-it"></a>
+
+### Structure, and when to use it
+
+> **Structure diagram:** `adapter` — The client only knows the Target. The adapter implements it and translates every call for the adaptee. *(Drawn by the page script in the HTML version. A green outline marks the part you add or swap.)*
+
+1. **Use it when** you need a class you can't change, such as a vendor SDK or legacy module, behind an interface you own.
+2. **Use it when** you want to swap vendors later, or use a fake in tests. The adapter is the only file that knows the vendor.
+3. **Skip it when** you own both sides. Change one of them instead of adding a translator.
+4. **Watch out for** meaning, not just names: units, time zones, rounding, retries and error types.
+5. **You have already used it in** `io.TextIOWrapper`, which makes a byte stream look like a text stream, and `util.promisify` in Node.
 
 **Interview question**
 
@@ -1918,6 +2539,71 @@ console.log(await promisify2(legacyFetchUser)("u-7")); // { id: 'u-7', name: 'An
 > **Warning**
 >
 > **The dangerous adapter bugs are about meaning, not method names.** Dollars versus cents, seconds versus milliseconds, 0-based versus 1-based page numbers, local time versus UTC, "inclusive" versus "exclusive" end dates. The code compiles, the call succeeds, and the number is a hundred times wrong. Convert units explicitly, with exact types such as `Decimal` or integer cents rather than floats. Then test the adapter against the real adaptee with a *contract test* (section 37), not just against a mock.
+
+**Interview question**
+
+*Two weather providers return different shapes: one gives Fahrenheit in `temp_f`, the other gives a string such as `"21.5C"`. Put both behind one interface.*
+
+First design the interface **you** want, without looking at either vendor: a function that returns degrees Celsius as a number. Then write one small adapter per vendor that does the translation. The rest of the program compares and displays temperatures without a single `if vendor ==`. A plain function is enough here. An adapter only needs to be a class when it has state, such as a client or a token.
+
+**Answer — one target, two adapters**
+
+```python
+from collections.abc import Callable
+
+# The target: what our code wants.
+Thermometer = Callable[[str], float]  # city -> degrees Celsius
+
+
+# Two adaptees with different shapes.
+def acme_lookup(city: str) -> dict:
+    return {"city": city, "temp_f": 68.0}
+
+
+def zen_lookup(city: str) -> str:
+    return "21.5C"
+
+
+# One adapter per vendor.
+def acme_thermometer(city: str) -> float:
+    return round((acme_lookup(city)["temp_f"] - 32) * 5 / 9, 1)
+
+
+def zen_thermometer(city: str) -> float:
+    return float(zen_lookup(city).removesuffix("C"))
+
+
+def warmest(city: str, sources: list[Thermometer]) -> float:
+    return max(source(city) for source in sources)
+
+
+print(acme_thermometer("Oslo"), zen_thermometer("Oslo"))         # 20.0 21.5
+print(warmest("Oslo", [acme_thermometer, zen_thermometer]))      # 21.5
+```
+
+```typescript
+// The target: what our code wants.
+type Thermometer = (city: string) => number; // degrees Celsius
+
+// Two adaptees with different shapes.
+const acmeLookup = (city: string) => ({ city, temp_f: 68 });
+const zenLookup = (_city: string) => "21.5C";
+
+// One adapter per vendor.
+const acmeThermometer: Thermometer = (city) => Math.round(((acmeLookup(city).temp_f - 32) * 50) / 9) / 10;
+const zenThermometer: Thermometer = (city) => Number.parseFloat(zenLookup(city));
+
+const warmest = (city: string, sources: Thermometer[]) => Math.max(...sources.map((read) => read(city)));
+
+console.log(acmeThermometer("Oslo"), zenThermometer("Oslo")); // 20 21.5
+console.log(warmest("Oslo", [acmeThermometer, zenThermometer])); // 21.5
+```
+
+**Interview question**
+
+*How do you test an adapter? Mocking the vendor's SDK seems too easy.*
+
+It is too easy. A mock only repeats what you *believe* the vendor does. Test an adapter at two levels. First, fast unit tests for the **translation**: recorded real responses go in, and your own types and errors come out. Include the ugly ones, such as a missing field, a declined payment and a timeout. Second, a few **contract tests** (section 37) that run against the vendor's sandbox on a schedule, so you notice when the vendor changes. The rest of the codebase doesn't test against the vendor at all. It uses a fake of *your* interface.
 
 <a id="9-facade"></a>
 
@@ -2093,6 +2779,18 @@ console.log(await facade.publish("chan-9", "v-123", new Uint8Array(64)));
 - **Weakness — it attracts everything.** Every new feature looks like "one more method on the facade", until it's a 3,000-line class that every team edits.
 - **Weakness — it can hide the subsystem's power.** Callers that need an unusual combination of steps get pushed into awkward workarounds if the parts aren't also reachable.
 
+<a id="9-1-structure-and-when-to-use-it"></a>
+
+### Structure, and when to use it
+
+> **Structure diagram:** `facade` — One call for the client, several calls behind it. The subsystem has no arrow back to the facade. *(Drawn by the page script in the HTML version. A green outline marks the part you add or swap.)*
+
+1. **Use it when** callers repeat the same calls in the same order to do one common job.
+2. **Use it when** you want one stable entry point in front of a module that is still changing inside.
+3. **Skip it when** each caller needs a different combination of steps. A facade for ten different paths is ten functions in a coat.
+4. **Keep it thin.** It coordinates calls. Business rules stay in the objects behind it.
+5. **You have already used it in** `subprocess.run()`, `requests.get()`, `fetch()` and `shutil.copytree()`.
+
 **Interview question**
 
 *Your `CheckoutFacade` has grown to 40 methods, and three teams edit it every week. What went wrong, and how do you fix it without breaking callers?*
@@ -2214,6 +2912,82 @@ export class CheckoutFacade {
 >
 > **A facade that hides failures is worse than no facade.** If step four of five fails, the caller must find out, and the subsystem mustn't be left half-updated. Either clean up what the facade already did, as `publish()` does, or make each step idempotent so the whole call can be safely retried. Catching an exception and returning `None` or `false` from a facade turns a loud, debuggable failure into silent corruption.
 
+**Interview question**
+
+*Design a small facade for sending e-mail so that common use is one line, but callers can still reach the parts.*
+
+A good facade has **sensible defaults** and leaves the parts public. Here `send_mail()` builds the message and hands it to a transport. Most code calls the one-liner. A caller that needs attachments builds the message with `make_message()` and still uses the same transport. The transport is a parameter, so tests don't send anything.
+
+**Answer — easy things easy, hard things possible**
+
+```python
+from collections.abc import Callable
+from email.message import EmailMessage
+
+Transport = Callable[[EmailMessage], None]
+
+
+def make_message(to: str, subject: str, body: str) -> EmailMessage:
+    message = EmailMessage()
+    message["To"], message["Subject"] = to, subject
+    message.set_content(body)
+    return message
+
+
+def send_mail(to: str, subject: str, body: str, transport: Transport) -> None:
+    """The facade: the common path in one call."""
+    transport(make_message(to, subject, body))
+
+
+outbox: list[EmailMessage] = []
+send_mail("mia@example.com", "Hello", "Your order has shipped.", outbox.append)
+
+# The parts are still there for the unusual case.
+special = make_message("mia@example.com", "Invoice", "See attachment.")
+special.add_attachment(b"%PDF", maintype="application", subtype="pdf", filename="invoice.pdf")
+outbox.append(special)
+
+print([m["Subject"] for m in outbox])                      # ['Hello', 'Invoice']
+print([a.get_filename() for a in special.iter_attachments()])  # ['invoice.pdf']
+```
+
+```typescript
+interface Message {
+  to: string;
+  subject: string;
+  body: string;
+  attachments: string[];
+}
+type Transport = (message: Message) => void;
+
+const makeMessage = (to: string, subject: string, body: string, attachments: string[] = []): Message => ({
+  to,
+  subject,
+  body,
+  attachments,
+});
+
+// The facade: the common path in one call.
+function sendMail(to: string, subject: string, body: string, transport: Transport): void {
+  transport(makeMessage(to, subject, body));
+}
+
+const outbox: Message[] = [];
+const collect: Transport = (message) => void outbox.push(message);
+
+sendMail("mia@example.com", "Hello", "Your order has shipped.", collect);
+// The parts are still there for the unusual case.
+collect(makeMessage("mia@example.com", "Invoice", "See attachment.", ["invoice.pdf"]));
+
+console.log(outbox.map((m) => m.subject).join(", ")); // Hello, Invoice
+```
+
+**Interview question**
+
+*Is an API gateway a facade? Is a service layer?*
+
+Both apply the same idea at different sizes. A **service layer** is a set of facades inside one program, usually one function per use case. An **API gateway** is a facade across a network: one address in front of many services. The gateway usually also does things a plain facade doesn't, such as authentication, rate limiting and caching, which makes it partly a **proxy** too. The same warning applies at every size. When business rules start to live in the gateway or the service layer, it has stopped being a facade.
+
 <a id="10-decorator"></a>
 
 ## 10. Decorator
@@ -2304,7 +3078,7 @@ inner = ChecksumSink(FileSink("orders2.csv.gz"))
 sink2 = GzipSink(inner)
 sink2.write(b"id,total\n1,42.00\n2,13.50\n")
 sink2.close()
-print("file sha256:", inner.sha256.hexdigest())  # file sha256: c6ef98d812969c817b3524299e6dbbb6e4250319e1fda7590dc2c7565a0328f4
+print("file sha256:", inner.sha256.hexdigest())  # file sha256: a57373c9c44f457df31019ceba0ca5a7eec4b4f80bcd54a9cb1a7251d231aa29 (varies with the zlib version)
 ```
 
 ```typescript
@@ -2373,6 +3147,18 @@ console.log("csv sha256:", sink.sha256.digest("hex"));  // csv sha256: fb4e9b18d
 - **Strength — single responsibility per layer.** Each decorator is small, does one thing, and can be tested by wrapping a fake.
 - **Weakness — order is semantic.** The two stacks above produce different checksums, and both are correct for different purposes. Document which one you meant.
 - **Weakness — identity and type checks break.** A decorated object isn't `is` the original, and `isinstance(sink, FileSink)` is false, so code that checks concrete types stops working.
+
+<a id="10-1-structure-and-when-to-use-it"></a>
+
+### Structure, and when to use it
+
+> **Structure diagram:** `decorator` — The two arrows from Decorator to Component are the whole pattern: it is a component, and it wraps a component. *(Drawn by the page script in the HTML version. A green outline marks the part you add or swap.)*
+
+1. **Use it when** you want to add behaviour around a call, such as logging, retries, caching or compression, without editing the class.
+2. **Use it when** the extras are optional and can be combined. Three wrappers replace eight subclasses.
+3. **Skip it when** the extra behaviour is always on. Put it in the class.
+4. **Skip it when** the interface has thirty methods. Every wrapper has to forward all of them. Split the interface first.
+5. **You have already used it in** `io.BufferedReader`, `gzip.open()`, Express middleware, and every Python `@decorator`.
 
 **Interview question**
 
@@ -2464,6 +3250,77 @@ console.assert(client.calls === 1); // the second call was served from the cache
 > **Warning**
 >
 > **A GoF decorator must forward the *whole* interface,** including the methods it doesn't change. That's why the examples above use a forwarding base class. If you hand-write a decorator and forget one method, say `flush()`, then calls to it go nowhere, or raise `AttributeError` only on the code path that uses it. In Python, don't solve this with `__getattr__` forwarding alone, because special methods like `__enter__`, `__iter__` and `__len__` bypass it (section 3).
+
+**Interview question**
+
+*What does this print, and why does the order of the two decorators matter?*
+
+Decorators are applied **from the bottom up**, so `f` is wrapped by `inner` first and by `outer` last. At call time you enter from the outside: `outer` starts, then `inner`, then the function, and they finish in reverse. TypeScript code usually wraps by calling functions, so the order is the nesting you can see.
+
+**Answer — entered outside-in, finished inside-out**
+
+```python
+import functools
+
+
+def tag(name):
+    def decorate(fn):
+        @functools.wraps(fn)
+        def wrapper(*args):
+            print(f"{name}: start")
+            result = fn(*args)
+            print(f"{name}: end")
+            return result
+        return wrapper
+    return decorate
+
+
+@tag("outer")
+@tag("inner")
+def work():
+    print("working")
+
+
+work()
+# outer: start
+# inner: start
+# working
+# inner: end
+# outer: end
+```
+
+```typescript
+type Fn = () => void;
+
+const tag =
+  (name: string, fn: Fn): Fn =>
+  () => {
+    console.log(`${name}: start`);
+    fn();
+    console.log(`${name}: end`);
+  };
+
+const work = tag("outer", tag("inner", () => console.log("working")));
+
+work();
+// outer: start
+// inner: start
+// working
+// inner: end
+// outer: end
+```
+
+**Interview question**
+
+*You wrap an API client with a cache, a retry and a timer. In which order do you stack them?*
+
+Think about what each layer should **see**. From the outside in, a good default is *timer, cache, retry, client*.
+
+1. **Timer outside** measures what the user experiences, including cache hits and retries.
+2. **Cache before retry,** so a hit returns at once and never enters the retry loop.
+3. **Retry closest to the client,** so only real network failures are repeated.
+
+Now swap two layers and see what breaks. With retry *outside* the timer, each attempt is measured alone, and a request that took three tries looks fast. With the cache *inside* the retry, nothing is wrong at first, but every cached read pays for the retry logic. There's no single correct order, so write the reason next to the line that builds the stack.
 
 <a id="unit-4"></a>
 
@@ -2595,11 +3452,23 @@ console.log(encoding, payload.length);  // gzip 43
 - **Weakness — the interface must fit every algorithm.** If one strategy needs data the others don't, the interface either grows for everyone or the context gets passed in whole.
 - **Weakness — selection logic can sprawl.** The `if/elif` you removed can reappear in the selector. Keep selection data-driven, in a table, wherever possible.
 
+<a id="11-1-structure-and-when-to-use-it"></a>
+
+### Structure, and when to use it
+
+> **Structure diagram:** `strategy` — The context holds one strategy, chosen from outside, and never asks which one it is. *(Drawn by the page script in the HTML version. A green outline marks the part you add or swap.)*
+
+1. **Use it when** the same step can be done in several ways, and the choice comes from data, configuration or the user.
+2. **Use it when** an `if` / `elif` on a type or mode appears in more than one place.
+3. **Use a plain function** when the strategy has one method and no state. A class adds nothing.
+4. **Skip it when** there are two fixed branches that never change. An `if` is easier to read.
+5. **You have already used it in** `sorted(key=...)`, `Array.prototype.sort(compare)`, and pluggable authentication such as Passport.js.
+
 **Interview question**
 
 *Route each card payment to the cheapest provider that supports its card network and country, and fall back to the next cheapest when a provider is down. Design it with Strategy.*
 
-There are two separate variations here, so use two strategies. Each **provider** is a strategy for *how* to charge, behind one `charge()` interface. The **routing policy** is a strategy for *which* providers to try, and in what order. It's a function from a payment to a ranked list, and you might swap "cheapest first" for "highest approval rate first" in an experiment. The fallback behaviour is itself a strategy that *composes* others: a `FallbackGateway` implements `charge()` by trying each ranked provider until one succeeds. That's the same move as `FreeOver` wrapping another rule (a decorator-like strategy). The checkout only ever sees one `PaymentGateway`. Retry only on errors that mean "provider unavailable". A decline is a real answer, and retrying it elsewhere can double-charge the customer.
+There are two separate variations here, so use two strategies. Each **provider** is a strategy for *how* to charge, behind one `charge()` interface. The **routing policy** is a strategy for *which* providers to try, and in what order. It's a function from a payment to a ranked list, and you might swap "cheapest first" for "highest approval rate first" in an experiment. The fallback behaviour is itself a strategy that *composes* others: a `FallbackGateway` implements `charge()` by trying each ranked provider until one succeeds. That's the same move as `FreeOver` wrapping another rule (a decorator-like strategy). The checkout only ever sees one `PaymentGateway`. Fall back only on errors that prove the payment was *not* made, such as a refused connection. A decline is a real answer, so stop there. A **timeout** is the dangerous case: the first provider may have taken the money already, and charging a second one can bill the customer twice. Check the first payment's status, using its idempotency key, before you move on.
 
 **Answer — provider strategies, a routing strategy, and a composite fallback**
 
@@ -2724,6 +3593,62 @@ console.log(await gateway.charge({ amountCents: 4200, network: "visa", country: 
 > **Warning**
 >
 > **A comparator is a strategy with a contract, and breaking it breaks sorting.** `items.sort((a, b) => a.price > b.price)` is a classic JavaScript bug. The callback returns `true` or `false`, which become `1` or `0` and never a negative number, so the sort gets inconsistent answers and returns a wrongly ordered array, with no error. A comparator must return negative, zero or positive, and must be *consistent*: if `a < b` and `b < c`, then `a < c`. Python avoids the trap by preferring `key=` functions. Do the same in TypeScript: `(a, b) => a.price - b.price`.
+
+**Interview question**
+
+*Replace this growing `if` / `elif` chain for shipping costs with strategies, using as little code as possible.*
+
+Each branch is a small calculation with the same inputs, so each one can be a **function**. Put them in a dictionary, and the chain becomes a lookup. Adding a method is one line, the list of methods can be shown in a menu, and each rule can be tested on its own. Amounts are whole cents, so nothing is lost to rounding.
+
+**Answer — a dictionary of functions**
+
+```python
+from collections.abc import Callable
+
+Rule = Callable[[int], int]  # weight in grams -> cost in cents
+
+SHIPPING: dict[str, Rule] = {
+    "pickup": lambda grams: 0,
+    "standard": lambda grams: 399 + 50 * (grams // 1000),
+    "express": lambda grams: 999 + 80 * (grams // 1000),
+}
+
+
+def shipping_cost(method: str, grams: int) -> int:
+    if method not in SHIPPING:
+        raise ValueError(f"unknown method {method!r}, choose from {sorted(SHIPPING)}")
+    return SHIPPING[method](grams)
+
+
+print(shipping_cost("standard", 2500))  # 499
+print(min(SHIPPING, key=lambda m: shipping_cost(m, 2500)))  # pickup
+```
+
+```typescript
+// weight in grams -> cost in cents
+const shipping = {
+  pickup: () => 0,
+  standard: (grams: number) => 399 + 50 * Math.floor(grams / 1000),
+  express: (grams: number) => 999 + 80 * Math.floor(grams / 1000),
+} satisfies Record<string, (grams: number) => number>;
+
+type Method = keyof typeof shipping; // "pickup" | "standard" | "express"
+
+const shippingCost = (method: Method, grams: number): number => shipping[method](grams);
+
+console.log(shippingCost("standard", 2500)); // 499
+// shippingCost("teleport", 1); // compile error: not assignable to parameter of type Method
+```
+
+**Interview question**
+
+*Strategy, State and Template Method all swap behaviour. When do you use which?*
+
+1. **Strategy:** someone *outside* chooses one algorithm, and it usually stays the same during the call. Strategies don't know about each other.
+2. **State:** the object changes its *own* behaviour as events arrive. States do know about each other, because each one decides what comes next.
+3. **Template Method:** the *order* of steps is fixed in a base class, and subclasses fill in some of the steps. The choice is made when you write the class, not at runtime.
+
+A quick test is to ask "who makes the change, and when?". The caller, per call: Strategy. The object, over time: State. The programmer, once: Template Method.
 
 <a id="12-observer"></a>
 
@@ -2853,6 +3778,18 @@ price.set(799); // nobody is listening any more
 - **Weakness — cascades are hard to follow.** An observer that updates another observable that notifies more observers can turn one change into an avalanche nobody can trace.
 - **Weakness — lifetime is everyone's problem.** Without weak references or disciplined unsubscription, observers outlive their usefulness and leak memory.
 
+<a id="12-1-structure-and-when-to-use-it"></a>
+
+### Structure, and when to use it
+
+> **Structure diagram:** `observer` — The subject knows only the Observer interface, so new observers don't change it. *(Drawn by the page script in the HTML version. A green outline marks the part you add or swap.)*
+
+1. **Use it when** one change must trigger several reactions, and the list of reactions keeps growing.
+2. **Use it when** the source must not depend on who listens, for example a domain model that shouldn't know about the UI.
+3. **Skip it when** there is exactly one reaction, or the result of the reaction matters. Call the function directly.
+4. **Always plan the end:** who unsubscribes, and when?
+5. **You have already used it in** `addEventListener`, Node's `EventEmitter`, Django signals, and reactive state in Vue or MobX.
+
 **Interview question**
 
 *While a subject is notifying its observers, one observer publishes another event on the same bus, and another observer unsubscribes itself. What can go wrong, and how do you make dispatch safe?*
@@ -2955,6 +3892,111 @@ console.log(seen); // ['A1', 'A2', 'B']: every observer saw A before anyone saw 
 > **Warning**
 >
 > **`weakref.ref(obj.method)` is dead the moment you create it.** Each `obj.method` access builds a *new* bound-method object, and nothing else refers to that object, so the weak reference to it is cleared immediately and the observer never fires. Use `weakref.WeakMethod(obj.method)`, which holds the instance and the function separately, as `Observable.subscribe` does. In JavaScript, prefer explicit unsubscription, such as an `AbortSignal` or a returned dispose function. `WeakRef` cleanup timing is up to the garbage collector, so code shouldn't depend on it.
+
+**Interview question**
+
+*Write a small event bus with `on`, `once` and `emit`, where one failing listener doesn't stop the others.*
+
+Three details separate a toy from a usable bus. `on` returns a function that **unsubscribes**, so callers can't lose the reference they need. `emit` loops over a **copy** of the listeners, so a listener can remove itself while it runs. And errors are **collected** and reported after everyone has been told, because one broken listener shouldn't hide the event from the rest. `once` is then just a listener that unsubscribes itself first.
+
+**Answer — on, once, emit**
+
+```python
+from collections import defaultdict
+from collections.abc import Callable
+from typing import Any
+
+Listener = Callable[[Any], object]
+
+
+class EventBus:
+    def __init__(self) -> None:
+        self._listeners: dict[str, list[Listener]] = defaultdict(list)
+
+    def on(self, event: str, listener: Listener) -> Callable[[], None]:
+        self._listeners[event].append(listener)
+        return lambda: self._listeners[event].remove(listener)
+
+    def once(self, event: str, listener: Listener) -> None:
+        def wrapper(payload: Any) -> None:
+            off()
+            listener(payload)
+        off = self.on(event, wrapper)
+
+    def emit(self, event: str, payload: Any) -> list[Exception]:
+        errors = []
+        for listener in list(self._listeners[event]):  # a copy: safe if one leaves
+            try:
+                listener(payload)
+            except Exception as err:
+                errors.append(err)
+        return errors
+
+
+bus = EventBus()
+bus.once("paid", lambda p: print("first payment:", p))
+bus.on("paid", lambda p: 1 / 0)
+bus.on("paid", lambda p: print("receipt for", p))
+
+print(bus.emit("paid", 20))
+# first payment: 20
+# receipt for 20
+# [ZeroDivisionError('division by zero')]
+bus.emit("paid", 35)  # receipt for 35
+```
+
+```typescript
+type Listener<T> = (payload: T) => void;
+
+class EventBus<Events extends object> {
+  readonly #listeners = new Map<keyof Events, Set<Listener<any>>>();
+
+  on<K extends keyof Events>(event: K, listener: Listener<Events[K]>): () => void {
+    const set = this.#listeners.get(event) ?? new Set();
+    this.#listeners.set(event, set.add(listener));
+    return () => void set.delete(listener);
+  }
+
+  once<K extends keyof Events>(event: K, listener: Listener<Events[K]>): void {
+    const off = this.on(event, (payload) => {
+      off();
+      listener(payload);
+    });
+  }
+
+  emit<K extends keyof Events>(event: K, payload: Events[K]): unknown[] {
+    const errors: unknown[] = [];
+    // A copy: safe if a listener leaves while we loop.
+    for (const listener of [...(this.#listeners.get(event) ?? [])]) {
+      try {
+        listener(payload);
+      } catch (err) {
+        errors.push(err);
+      }
+    }
+    return errors;
+  }
+}
+
+const bus = new EventBus<{ paid: number }>();
+bus.once("paid", (p) => console.log("first payment:", p));
+bus.on("paid", () => {
+  throw new Error("broken listener");
+});
+bus.on("paid", (p) => console.log("receipt for", p));
+
+console.log(bus.emit("paid", 20).length, "error");
+// first payment: 20
+// receipt for 20
+// 1 error
+bus.emit("paid", 35); // receipt for 35
+```
+
+**Interview question**
+
+*"Order placed" should send an e-mail, update stock and give loyalty points. Which of these belong in observers, and which should be direct calls?*
+
+Ask what happens if the reaction **fails**. If stock can't be reserved, the order must not be placed, so that step is part of the operation: call it directly, inside the same transaction. The e-mail and the points may arrive a minute later without harm, so they're good observers. They should also run **after** the order is saved, otherwise a customer can get an e-mail for an order that was rolled back (section 33 shows how to make that reliable). In short: *must succeed together* means a direct call, and *should happen eventually* means an event.
 
 <a id="13-command"></a>
 
@@ -3145,6 +4187,18 @@ try {
 - **Weakness — two representations of every operation.** The direct method call and the command object must stay in step as the receiver evolves.
 - **Weakness — rollback is only as good as the inverses.** An inverse that isn't exact, or a side effect that can't be reversed, like an email already sent, breaks all-or-nothing.
 
+<a id="13-1-structure-and-when-to-use-it"></a>
+
+### Structure, and when to use it
+
+> **Structure diagram:** `command` — The invoker runs commands without knowing the receiver. The command connects the two. *(Drawn by the page script in the HTML version. A green outline marks the part you add or swap.)*
+
+1. **Use it when** an action must outlive the call: undo it, queue it, retry it, schedule it or log it.
+2. **Use it when** buttons, menus and shortcuts should trigger the same action without knowing how it works.
+3. **Skip it when** you only need to call something later in the same process. A closure does that.
+4. **Decide early** whether the command stays in memory or crosses a process. Across a process it must be plain data.
+5. **You have already used it in** job queues such as Celery and BullMQ, database migrations, and Redux actions.
+
 **Interview question**
 
 *Background jobs are commands put on a queue and run by workers. The queue delivers at least once, so a job can run twice. Design the command format and the handler so retries are safe.*
@@ -3241,6 +4295,152 @@ export async function run(db: Db, message: string): Promise<void> {
 > **Warning**
 >
 > **Commands that hold live object references can't cross a process boundary, and they go stale.** A `Debit(wallet, 30)` holding a `Wallet` object works in memory. Put it on a queue and you'd have to serialise the wallet *as it was*, and replaying it tomorrow would act on yesterday's balance. Commands that leave the process should carry **IDs and values**, like `{"wallet_id": "w-9", "amount": 30}`, and the handler should load the current state when it runs.
+
+**Interview question**
+
+*Build undo and redo for a text field with two stacks. What must happen to the redo stack when the user types something new?*
+
+Doing something moves a command onto the **undo** stack. Undo pops it, reverses it, and pushes it onto the **redo** stack. When the user types something *new*, the redo stack must be **cleared**. Its commands were recorded for a text that no longer exists, so replaying them would corrupt the document. That one line is the bug interviewers look for. The delete command shows a second detail: it has to remember **what it removed**, because "delete 3 characters" can't be reversed without them.
+
+**Answer — two stacks, one rule**
+
+```python
+from dataclasses import dataclass, field
+from typing import Protocol
+
+
+class Edit(Protocol):
+    def apply(self, text: str) -> str: ...
+    def revert(self, text: str) -> str: ...
+
+
+@dataclass
+class Insert:
+    added: str
+
+    def apply(self, text: str) -> str:
+        return text + self.added
+
+    def revert(self, text: str) -> str:
+        return text[: -len(self.added)]
+
+
+@dataclass
+class DeleteLast:
+    count: int
+    removed: str = ""
+
+    def apply(self, text: str) -> str:
+        self.removed = text[-self.count:]  # remember it, or undo is impossible
+        return text[: -self.count]
+
+    def revert(self, text: str) -> str:
+        return text + self.removed
+
+
+@dataclass
+class TextField:
+    text: str = ""
+    undo_stack: list[Edit] = field(default_factory=list)
+    redo_stack: list[Edit] = field(default_factory=list)
+
+    def do(self, edit: Edit) -> None:
+        self.text = edit.apply(self.text)
+        self.undo_stack.append(edit)
+        self.redo_stack.clear()  # the old future no longer exists
+
+    def undo(self) -> None:
+        if self.undo_stack:
+            edit = self.undo_stack.pop()
+            self.text = edit.revert(self.text)
+            self.redo_stack.append(edit)
+
+    def redo(self) -> None:
+        if self.redo_stack:
+            edit = self.redo_stack.pop()
+            self.text = edit.apply(self.text)
+            self.undo_stack.append(edit)
+
+
+box = TextField()
+box.do(Insert("hello world"))
+box.do(DeleteLast(6))
+box.undo()
+print(box.text)  # hello world
+box.redo()
+print(box.text)  # hello
+box.undo()
+box.do(Insert("!"))
+box.redo()       # nothing to redo
+print(box.text)  # hello world!
+```
+
+```typescript
+interface Edit {
+  apply(text: string): string;
+  revert(text: string): string;
+}
+
+const insert = (added: string): Edit => ({
+  apply: (text) => text + added,
+  revert: (text) => text.slice(0, -added.length),
+});
+
+function deleteLast(count: number): Edit {
+  let removed = ""; // remember it, or undo is impossible
+  return {
+    apply(text) {
+      removed = text.slice(-count);
+      return text.slice(0, -count);
+    },
+    revert: (text) => text + removed,
+  };
+}
+
+class TextField {
+  text = "";
+  readonly #undo: Edit[] = [];
+  #redo: Edit[] = [];
+
+  do(edit: Edit): void {
+    this.text = edit.apply(this.text);
+    this.#undo.push(edit);
+    this.#redo = []; // the old future no longer exists
+  }
+
+  undo(): void {
+    const edit = this.#undo.pop();
+    if (!edit) return;
+    this.text = edit.revert(this.text);
+    this.#redo.push(edit);
+  }
+
+  redo(): void {
+    const edit = this.#redo.pop();
+    if (!edit) return;
+    this.text = edit.apply(this.text);
+    this.#undo.push(edit);
+  }
+}
+
+const box = new TextField();
+box.do(insert("hello world"));
+box.do(deleteLast(6));
+box.undo();
+console.log(box.text); // hello world
+box.redo();
+console.log(box.text); // hello
+box.undo();
+box.do(insert("!"));
+box.redo(); // nothing to redo
+console.log(box.text); // hello world!
+```
+
+**Interview question**
+
+*A command with only `execute()` looks like a function. When is the object worth it?*
+
+When you need **more than running it**. A closure can only be called. An object can also be undone, compared, described to a user ("Undo *delete 3 rows*"), given an ID, checked for permission before it runs, merged with the previous one, or turned into JSON for a queue. If none of these apply, pass the function. A useful middle step is a small record that holds a function plus a label.
 
 <a id="14-state"></a>
 
@@ -3386,6 +4586,18 @@ console.log(sub.state, sub.log); // cancelled ['welcome email', 'dunning email',
 - **Strength — the machine can be inspected.** A table can be printed as a diagram, reviewed by product managers, and tested pair by pair.
 - **Weakness — logic spreads into guards and actions.** If they grow large, the table gets hard to read. Keep them as named functions, not inline lambdas.
 - **Weakness — flat machines explode.** Independent dimensions multiplied together give dozens of states. That's when you need hierarchy or parallel regions.
+
+<a id="14-1-structure-and-when-to-use-it"></a>
+
+### Structure, and when to use it
+
+> **Structure diagram:** `state` — It looks like Strategy, with one extra arrow: a state knows which state comes next. *(Drawn by the page script in the HTML version. A green outline marks the part you add or swap.)*
+
+1. **Use it when** most methods of a class start by checking the same status field.
+2. **Use it when** some operations are only legal in some phases, and breaking that rule costs money or trust.
+3. **Use a table** when phases differ in *which moves are allowed*. **Use classes** when they differ in *what the methods do*.
+4. **Skip it when** there are two phases and one check. A boolean is honest.
+5. **You have already used it in** TCP connections, a JavaScript `Promise` (pending, fulfilled, rejected), and media players.
 
 **Interview question**
 
@@ -3709,6 +4921,90 @@ describe("subscription state machine", () => {
 >
 > **Booleans are a state machine with no rules.** An order with `is_paid`, `is_shipped` and `is_cancelled` has eight possible combinations, and most of them are nonsense: shipped but not paid, cancelled and shipped. Every one is still representable, so eventually some code path produces one. Model the lifecycle as **one** state field whose type only allows legal values: a Python `Enum`, or a TypeScript union of string literals. Use a TypeScript *discriminated union* when each state carries different data, such as a tracking number only when shipped. That makes illegal states unrepresentable, so the compiler, not a code review, rejects them.
 
+**Interview question**
+
+*A download is idle, running, done or failed. Model it so that reading the file before it is done, or the error when there is none, cannot even be written.*
+
+Give each state **its own data**. A single class with an optional `path`, an optional `error` and a `progress` field allows nonsense such as "failed, with a path and 40% progress". With one type per state, the field simply doesn't exist until you've checked which state you're in. In TypeScript this is a *discriminated union*, and the compiler enforces it. In Python, a union of small dataclasses with `match` gives the same shape, checked by mypy or pyright.
+
+**Answer — one type per state**
+
+```python
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Idle: ...
+
+
+@dataclass(frozen=True)
+class Running:
+    percent: int
+
+
+@dataclass(frozen=True)
+class Done:
+    path: str
+
+
+@dataclass(frozen=True)
+class Failed:
+    error: str
+
+
+Download = Idle | Running | Done | Failed
+
+
+def label(state: Download) -> str:
+    match state:
+        case Idle():
+            return "Start"
+        case Running(percent):
+            return f"{percent}%"
+        case Done(path):
+            return f"Open {path}"
+        case Failed(error):
+            return f"Retry ({error})"
+
+
+states: list[Download] = [Idle(), Running(40), Done("a.zip"), Failed("timeout")]
+for state in states:
+    print(label(state))
+# Start
+# 40%
+# Open a.zip
+# Retry (timeout)
+```
+
+```typescript
+type Download =
+  | { status: "idle" }
+  | { status: "running"; percent: number }
+  | { status: "done"; path: string }
+  | { status: "failed"; error: string };
+
+function label(state: Download): string {
+  switch (state.status) {
+    case "idle":
+      return "Start"; // state.path here would be a compile error
+    case "running":
+      return `${state.percent}%`;
+    case "done":
+      return `Open ${state.path}`;
+    case "failed":
+      return `Retry (${state.error})`;
+  }
+}
+
+const states: Download[] = [
+  { status: "idle" },
+  { status: "running", percent: 40 },
+  { status: "done", path: "a.zip" },
+  { status: "failed", error: "timeout" },
+];
+console.log(states.map(label).join(" | ")); // Start | 40% | Open a.zip | Retry (timeout)
+```
+
 <a id="15-basic-recap"></a>
 
 ## 15. Basic Recap
@@ -3746,6 +5042,30 @@ You now have the mental models and working code for the core principles and the 
 > **Tip**
 >
 > If your goal is day-to-day backend or application engineering, stopping after Basic already makes you productive. Continue to **Advanced** when you want formal UML and SOLID foundations, the remaining thirteen GoF patterns (Abstract Factory through Interpreter), Repository and Unit of Work, functional alternatives, anti-patterns, and safe refactoring techniques.
+
+**Interview question**
+
+*Name the pattern: (a) you wrap a payment SDK so your code sees `charge(cents)`; (b) you wrap your own client to log every call; (c) you write one function that calls five services to publish a video.*
+
+(a) **Adapter**, because the interface changes to one your code already expects. (b) **Decorator**, because the interface stays the same and behaviour is added. (c) **Facade**, because a new, simpler interface is put in front of many parts. All three are "wrappers", and the question that separates them is always the same: *what happened to the interface?* Converted, kept, or newly invented.
+
+**Interview question**
+
+*A class has `mode="fast" | "safe"` and checks it in four methods. Nothing changes the mode after the constructor. Strategy, State or two subclasses?*
+
+**Strategy**. The behaviour is picked once, from outside, and never changes by itself, so it isn't State. Two subclasses would work until a second option appears, such as `format="json" | "csv"`, and then you need four. Pull the four mode-specific steps into one object with four methods and pass it in. If only *one* of the methods really differs, pass a single function.
+
+**Interview question**
+
+*Your handler creates the order, sends an e-mail and writes an audit line. Marketing now wants a coupon too, and next month there will be more. What do you change first?*
+
+Keep creating the order as a direct call and publish an `order_placed` event **after** it is saved. Move the e-mail and the coupon to listeners (**Observer**). Before you do that, ask about the audit line. If the law requires it, it must not be lost, so it belongs in the same transaction as the order and not in a listener. The first safe step is small: add the event and move *one* reaction, then stop and look.
+
+**Interview question**
+
+*Which of these need a pattern: (a) two tax rules that haven't changed in five years; (b) an exporter with one format; (c) a third payment provider arriving next sprint?*
+
+Only **(c)**. You have two real cases and a third on the way, so you know what varies, and a `PaymentGateway` interface with one adapter per provider will pay off at once. For **(a)** an `if` is fine, because the code isn't changing. For **(b)** there's nothing to vary yet. Write the exporter as a plain function; turning it into a strategy later takes minutes. Knowing when *not* to use a pattern is the part of this course that saves the most code.
 
 <a id="advanced"></a>
 
@@ -3963,6 +5283,94 @@ class Order {
 > **Tip**
 >
 > People argue a lot about **aggregation versus composition**, and the argument rarely matters. The useful question is about *lifetime*: who creates the part, and does the part outlive the whole? Delete an order and its lines go too (composition). Delete a team and the players still exist (aggregation). If the answer doesn't affect your design, a plain association line is fine. Most real diagrams use only association, inheritance, realization and dependency.
+
+**Interview question**
+
+*Which relationship is it: an engine passed into a car, a chapter created by its book, a function that takes a logger as a parameter, a `Dog` that is an `Animal`?*
+
+1. **Engine passed into the car: aggregation.** The car holds it, but the engine existed before and can outlive the car.
+2. **Chapter created by its book: composition.** The book builds it, and deleting the book deletes the chapter.
+3. **Logger as a parameter: dependency,** the dashed arrow. The function uses it for a moment and keeps nothing.
+4. **Dog and Animal: inheritance,** a solid line with a hollow triangle pointing at `Animal`.
+
+The code tells you the answer each time: a field set from a parameter, a field built inside, a plain parameter, or a parent class.
+
+**Interview question**
+
+*Turn this diagram into code. The key question is where each arrow becomes a field, a parameter or a parent.*
+
+Read one line at a time. `Cart ◇──▶ PriceRule` is a hollow diamond on `Cart`, so `Cart` has a **field** that is passed in. The star means a **list**. `HalfPrice ┄┄▷ PriceRule` is a dashed line with a hollow triangle, so `HalfPrice` **implements** the interface. `Cart ┄┄> Receipt` is a dashed arrow with no field behind it, so `Cart` only **creates or returns** one.
+
+```text
+  Cart ◇────────▶ * «interface» PriceRule
+    ┆                 + apply(cents): int
+    ┆ creates             △
+    ▼                     ┆ implements
+  Receipt             HalfPrice
+```
+
+**Answer — each arrow in code**
+
+```python
+from dataclasses import dataclass
+from typing import Protocol
+
+
+class PriceRule(Protocol):
+    def apply(self, cents: int) -> int: ...
+
+
+class HalfPrice:  # dashed line, hollow triangle: implements PriceRule
+    def apply(self, cents: int) -> int:
+        return cents // 2
+
+
+@dataclass(frozen=True)
+class Receipt:
+    total: int
+
+
+class Cart:
+    def __init__(self, rules: list[PriceRule]) -> None:
+        self._rules = rules  # hollow diamond and *: a list, passed in
+
+    def checkout(self, cents: int) -> Receipt:
+        for rule in self._rules:
+            cents = rule.apply(cents)
+        return Receipt(cents)  # dashed arrow: created, not stored
+
+
+print(Cart([HalfPrice()]).checkout(1000))  # Receipt(total=500)
+```
+
+```typescript
+interface PriceRule {
+  apply(cents: number): number;
+}
+
+// Dashed line, hollow triangle: implements PriceRule.
+class HalfPrice implements PriceRule {
+  apply(cents: number): number {
+    return Math.floor(cents / 2);
+  }
+}
+
+class Receipt {
+  constructor(readonly total: number) {}
+}
+
+class Cart {
+  // Hollow diamond and *: a list, passed in.
+  constructor(private readonly rules: PriceRule[]) {}
+
+  checkout(cents: number): Receipt {
+    // Dashed arrow: created, not stored.
+    return new Receipt(this.rules.reduce((sum, rule) => rule.apply(sum), cents));
+  }
+}
+
+console.log(new Cart([new HalfPrice()]).checkout(1000).total); // 500
+```
 
 <a id="17-srp-and-ocp"></a>
 
@@ -4290,6 +5698,96 @@ class EmployeeFacade {
 >
 > **OCP isn't a rule against editing code.** No design is closed against every change, and trying to make one gives you abstraction everywhere and clarity nowhere. Choose the axes that actually change, such as new payment providers, new promotions or new export formats, and close the code against those. Everything else can stay simple, direct, and editable. When a new kind of change shows up a second time, *then* add the seam.
 
+**Interview question**
+
+*`total_area(shapes)` checks the type of each shape with `isinstance`. Make it open for new shapes without editing it.*
+
+The function must be edited for every new shape because it **knows how each shape works**. Move that knowledge into the shapes: each one gets an `area()` method, and the function only adds up the results. A new shape is now a new class. Notice what this design is *not* closed against. A new **operation**, such as `perimeter()`, now touches every shape. You always choose one axis. If new operations are the likely change, look at Visitor (section 30).
+
+**Answer — ask each shape for its area**
+
+```python
+import math
+from dataclasses import dataclass
+from typing import Protocol
+
+
+class Shape(Protocol):
+    def area(self) -> float: ...
+
+
+@dataclass(frozen=True)
+class Circle:
+    r: float
+
+    def area(self) -> float:
+        return math.pi * self.r**2
+
+
+@dataclass(frozen=True)
+class Rect:
+    w: float
+    h: float
+
+    def area(self) -> float:
+        return self.w * self.h
+
+
+def total_area(shapes: list[Shape]) -> float:  # never edited again
+    return sum(s.area() for s in shapes)
+
+
+@dataclass(frozen=True)
+class Triangle:  # added later: one new class, nothing else changes
+    base: float
+    h: float
+
+    def area(self) -> float:
+        return self.base * self.h / 2
+
+
+print(round(total_area([Circle(1), Rect(2, 3), Triangle(4, 5)]), 2))  # 19.14
+```
+
+```typescript
+interface Shape {
+  area(): number;
+}
+
+class Circle implements Shape {
+  constructor(private readonly r: number) {}
+  area(): number {
+    return Math.PI * this.r ** 2;
+  }
+}
+
+class Rect implements Shape {
+  constructor(private readonly w: number, private readonly h: number) {}
+  area(): number {
+    return this.w * this.h;
+  }
+}
+
+// Never edited again.
+const totalArea = (shapes: Shape[]): number => shapes.reduce((sum, s) => sum + s.area(), 0);
+
+// Added later: one new class, nothing else changes.
+class Triangle implements Shape {
+  constructor(private readonly base: number, private readonly h: number) {}
+  area(): number {
+    return (this.base * this.h) / 2;
+  }
+}
+
+console.log(totalArea([new Circle(1), new Rect(2, 3), new Triangle(4, 5)]).toFixed(2)); // 19.14
+```
+
+**Interview question**
+
+*Does a class with ten methods break the Single Responsibility Principle?*
+
+Not by itself. SRP counts **sources of change**, not methods. A `Money` class with ten arithmetic methods has one reason to change: the rules for money. A class with two methods, `calculate_tax()` and `render_pdf()`, has two, because the finance team and the design team will ask for changes at different times. The practical test is the version history. If unrelated tickets keep editing the same class, it has more than one responsibility, however small it is.
+
 <a id="18-lsp-isp-dip"></a>
 
 ## 18. SOLID II: Liskov, Interface Segregation & Dependency Inversion
@@ -4480,6 +5978,91 @@ const frozen: readonly number[] = cart;
 > **Warning**
 >
 > **Dependency inversion and dependency injection are different things.** Injection is a *technique*: an object gets its collaborators from outside, through its constructor. Inversion is about *which way the source-code dependency points*, and *who owns the interface*. You can inject a `PostgresClient` straight into `ReportService`. That's DI, but no inversion, because the policy still imports the detail. DIP is satisfied only when the interface lives with, and is shaped by, the high-level code that uses it.
+
+**Interview question**
+
+*A cheap printer must implement `scan()` and `fax()` just to satisfy the `Machine` interface, so both raise an error. Fix the design.*
+
+This is an **Interface Segregation** problem. The interface describes the richest machine, and poorer ones have to lie. Split it by what a *client* needs: one interface for printing and one for scanning. A class implements as many as it can honour. A function then asks only for the capability it uses, and passing it a machine without that capability becomes a type error instead of a runtime crash.
+
+**Answer — one interface per capability**
+
+```python
+from typing import Protocol
+
+
+class Printer(Protocol):
+    def print_page(self, text: str) -> str: ...
+
+
+class Scanner(Protocol):
+    def scan(self) -> str: ...
+
+
+class CheapPrinter:  # honours one promise, and makes no others
+    def print_page(self, text: str) -> str:
+        return f"printed {text}"
+
+
+class OfficeMachine:  # honours both
+    def print_page(self, text: str) -> str:
+        return f"printed {text}"
+
+    def scan(self) -> str:
+        return "scanned page"
+
+
+def print_invoice(printer: Printer) -> str:
+    return printer.print_page("invoice")
+
+
+def archive(scanner: Scanner) -> str:
+    return scanner.scan()
+
+
+print(print_invoice(CheapPrinter()))  # printed invoice
+print(archive(OfficeMachine()))       # scanned page
+# archive(CheapPrinter())  -> mypy: incompatible type "CheapPrinter"; expected "Scanner"
+```
+
+```typescript
+interface Printer {
+  printPage(text: string): string;
+}
+interface Scanner {
+  scan(): string;
+}
+
+// Honours one promise, and makes no others.
+class CheapPrinter implements Printer {
+  printPage(text: string): string {
+    return `printed ${text}`;
+  }
+}
+
+// Honours both.
+class OfficeMachine implements Printer, Scanner {
+  printPage(text: string): string {
+    return `printed ${text}`;
+  }
+  scan(): string {
+    return "scanned page";
+  }
+}
+
+const printInvoice = (printer: Printer) => printer.printPage("invoice");
+const archive = (scanner: Scanner) => scanner.scan();
+
+console.log(printInvoice(new CheapPrinter())); // printed invoice
+console.log(archive(new OfficeMachine())); // scanned page
+// archive(new CheapPrinter()); // compile error: Property 'scan' is missing
+```
+
+**Interview question**
+
+*Which of these subclasses break Liskov: (a) a cache whose `get()` may return `None` when the parent promised to raise; (b) a queue that accepts more types than its parent; (c) a file store that raises `NetworkError` where the parent only raised `NotFound`?*
+
+(a) **Breaks it.** Callers rely on the exception to detect a missing key. Now they receive `None` and fail later, somewhere else. (b) **Fine.** Accepting *more* than the parent is always safe, because every old caller still works. (c) **Breaks it,** because callers handle `NotFound` and nothing else, so the new error escapes. The store should translate it, or the base type should declare a general `StoreError` from the start. The rule to remember: a subtype may **ask for less and promise more**, never the other way round.
 
 <a id="unit-6"></a>
 
@@ -4761,6 +6344,18 @@ export class AwsFactory implements CloudFactory {
 - **Weakness — new product kinds are expensive.** Adding a `cache()` method means editing the interface *and* every concrete factory. The pattern is closed against new families, not against new products.
 - **Weakness — heavyweight for one product.** If a "family" has one member, this is just a factory with extra ceremony.
 
+<a id="19-1-structure-and-when-to-use-it"></a>
+
+### Structure, and when to use it
+
+> **Structure diagram:** `abstract-factory` — One factory creates every product of a family, so products from two families never meet. *(Drawn by the page script in the HTML version. A green outline marks the part you add or swap.)*
+
+1. **Use it when** several objects must come from the same family, and mixing families would be a bug.
+2. **Use it when** you switch whole environments: local, staging, production, or one cloud for another.
+3. **Skip it when** there is only one product. That's a Factory Method or a plain function.
+4. **Expect to pay** when a new *kind* of product appears, because every factory must learn it.
+5. **You have already used it in** Python's DB-API, where one driver module gives you a matching `connect()`, cursor and exception types.
+
 **Interview question**
 
 *Where should the choice of factory happen, and how do you stop the rest of the code from creating products some other way?*
@@ -4843,6 +6438,75 @@ test("receipt is stored and announced", async () => {
 > **Tip**
 >
 > In Python and TypeScript, a "family" doesn't have to be a class hierarchy. **A module that exports matching constructors is an abstract factory**: `import storage.local as cloud` versus `import storage.aws as cloud`, where both modules define `blob_store()`, `queue()` and `secrets()`. Use classes when a factory needs its own state, like a shared session, a region or a cache of queues, as both factories above do.
+
+**Interview question**
+
+*A design system has light and dark themes. Buttons, dialogs and inputs must never mix. Do you need a class hierarchy?*
+
+No. The pattern is the **guarantee that things match**, not the classes. An object that maps each product name to a constructor is already an abstract factory. The interface is the set of keys, and the type checker makes sure that every theme provides all of them. If you add a `tooltip`, each incomplete theme fails to compile, which is exactly the reminder you want.
+
+**Answer — a family as an object of functions**
+
+```python
+from collections.abc import Callable
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Theme:  # the abstract factory: every field is required
+    button: Callable[[str], str]
+    dialog: Callable[[str], str]
+
+
+light = Theme(
+    button=lambda text: f"[white button: {text}]",
+    dialog=lambda text: f"(white dialog: {text})",
+)
+dark = Theme(
+    button=lambda text: f"[black button: {text}]",
+    dialog=lambda text: f"(black dialog: {text})",
+)
+
+
+def confirm_box(theme: Theme) -> str:  # uses one family and cannot mix two
+    return theme.dialog("Delete?") + " " + theme.button("Yes")
+
+
+print(confirm_box(dark))  # (black dialog: Delete?) [black button: Yes]
+```
+
+```typescript
+// The abstract factory: every key is required.
+interface Theme {
+  button(text: string): string;
+  dialog(text: string): string;
+}
+
+const light: Theme = {
+  button: (text) => `[white button: ${text}]`,
+  dialog: (text) => `(white dialog: ${text})`,
+};
+const dark: Theme = {
+  button: (text) => `[black button: ${text}]`,
+  dialog: (text) => `(black dialog: ${text})`,
+};
+
+// Uses one family and cannot mix two.
+const confirmBox = (theme: Theme) => `${theme.dialog("Delete?")} ${theme.button("Yes")}`;
+
+console.log(confirmBox(dark)); // (black dialog: Delete?) [black button: Yes]
+console.log(confirmBox(light)); // (white dialog: Delete?) [white button: Yes]
+```
+
+**Interview question**
+
+*Factory Method, Abstract Factory and Builder are all "creational". What does each one decide?*
+
+1. **Factory Method** decides *which class* one object has. A subclass answers.
+2. **Abstract Factory** decides *which family* a group of objects comes from. One object answers for all of them.
+3. **Builder** decides *how one complex object is put together*. The class is usually fixed, and the steps vary.
+
+They also combine. An abstract factory is often implemented with one factory method per product, and one of those products can be a builder.
 
 <a id="20-prototype"></a>
 
@@ -4993,6 +6657,18 @@ console.assert(acme.templates === shared); // the expensive part is shared on pu
 - **Weakness — copy depth is a design decision.** Every field has to be classified as copied or shared, and an unclassified field is a bug waiting to happen.
 - **Weakness — deep copies can be slow and surprising.** `deepcopy` walks the entire object graph, including things you never meant to copy.
 
+<a id="20-1-structure-and-when-to-use-it"></a>
+
+### Structure, and when to use it
+
+> **Structure diagram:** `prototype` — The client asks an existing object to copy itself, so it doesn't need to know the class. *(Drawn by the page script in the HTML version. A green outline marks the part you add or swap.)*
+
+1. **Use it when** new objects are mostly "like that one, with small changes".
+2. **Use it when** building from scratch is slow, such as parsing, loading or many validation steps.
+3. **Prefer immutable data** when you can. Then a copy with changes is one line, and nothing can leak.
+4. **Skip it when** the object holds live resources: connections, locks, open files.
+5. **You have already used it in** `dict.copy()`, `dataclasses.replace()`, `structuredClone()`, and "Duplicate" in any design tool.
+
 **Interview question**
 
 *Each tenant's config is created by copying a template config. After a support engineer turns on a beta flag for one tenant, other tenants start seeing the beta feature too. What happened, and what are two fixes?*
@@ -5062,6 +6738,64 @@ console.assert(base.features.beta === false && tenantC.features.beta === true);
 > **Warning**
 >
 > **Deep copy copies too much.** `copy.deepcopy` walks every reference, so a config holding a lock, a database connection or an open file fails with errors like `TypeError: cannot pickle '_thread.lock' object`, or worse, quietly duplicates a resource. JavaScript's `structuredClone` throws a `DataCloneError` on functions, and it returns plain objects for class instances, losing their methods. Decide per field what is copied and what is shared, and write that decision down in a `clone()` or `__deepcopy__` method, as above.
+
+**Interview question**
+
+*You clone a class instance with `structuredClone()` and its methods are gone. In Python, `copy.copy()` keeps the methods but shares a list. Write a correct `clone()` for both.*
+
+Generic copy tools know the **data**, not your intent. `structuredClone` copies plain data and drops the class, so methods and private fields disappear. `copy.copy` keeps the class but copies one level only. A `clone()` method written by hand solves both, because it goes through the constructor and decides per field what to copy and what to share. In Python you can hook into the standard tool by defining `__copy__`, so `copy.copy(obj)` does the right thing everywhere.
+
+**Answer — a clone you control**
+
+```python
+import copy
+
+
+class Playlist:
+    def __init__(self, title: str, songs: list[str], cover: bytes) -> None:
+        self.title, self.songs, self.cover = title, songs, cover
+
+    def __copy__(self) -> "Playlist":
+        # songs: copied, because it changes. cover: shared, because bytes can't change.
+        return Playlist(self.title, list(self.songs), self.cover)
+
+
+original = Playlist("Focus", ["A", "B"], b"...")
+twin = copy.copy(original)
+twin.songs.append("C")
+print(original.songs, twin.songs)     # ['A', 'B'] ['A', 'B', 'C']
+print(twin.cover is original.cover)   # True
+```
+
+```typescript
+class Playlist {
+  constructor(readonly title: string, readonly songs: string[], readonly cover: Uint8Array) {}
+
+  add(song: string): void {
+    this.songs.push(song);
+  }
+
+  clone(): Playlist {
+    // songs: copied, because it changes. cover: shared, because nobody edits it.
+    return new Playlist(this.title, [...this.songs], this.cover);
+  }
+}
+
+const original = new Playlist("Focus", ["A", "B"], new Uint8Array(3));
+
+const lost = structuredClone(original);
+console.log(lost instanceof Playlist, typeof lost.add); // false undefined
+
+const twin = original.clone();
+twin.add("C");
+console.log(original.songs.join(), twin.songs.join()); // A,B A,B,C
+```
+
+**Interview question**
+
+*JavaScript has "prototypes" built in. Is that the Prototype pattern?*
+
+It's a relative, not the same thing. The **pattern** makes a new object by *copying* a configured one, so afterwards the two are independent. JavaScript's **prototype chain** *shares*: an object that lacks a property looks it up in its prototype, live. Change the prototype later, and every object that didn't override the property sees the change. That's useful for methods, which is why `class` puts them there. It's a trap for mutable data, because pushing into an array found on the prototype changes it for everyone.
 
 <a id="21-bridge"></a>
 
@@ -5241,6 +6975,18 @@ new Digest(new EmailChannel(), ["3 new orders", "1 refund"]).notify("ops@example
 - **Weakness — you need the primitives right.** If the implementor's operations are too narrow, every new abstraction needs a new primitive, which means editing every channel.
 - **Weakness — it's up-front design.** If only one axis ever varies, the second hierarchy is ceremony.
 
+<a id="21-1-structure-and-when-to-use-it"></a>
+
+### Structure, and when to use it
+
+> **Structure diagram:** `bridge` — Two hierarchies grow separately. The single arrow between them is the bridge. *(Drawn by the page script in the HTML version. A green outline marks the part you add or swap.)*
+
+1. **Use it when** you can name **two** independent axes of change, such as *what is sent* and *how it is sent*.
+2. **Use it when** class names start to combine words: `PdfInvoiceEmail`, `HtmlInvoiceEmail`, `PdfInvoiceSms`.
+3. **Skip it when** only one axis varies. Then it's a Strategy, or just a parameter.
+4. **Put the effort** into the small set of primitive operations between the two sides.
+5. **You have already used it in** Python's `logging` (loggers and handlers) and in database toolkits (queries and drivers).
+
 **Interview question**
 
 *Product asks for WhatsApp (1,000-character limit, no subject line) and for a new notification type, `Escalation`, which repeats an alert to a manager. How many classes change in the Bridge design, and how is Bridge different from Strategy and Adapter?*
@@ -5304,6 +7050,89 @@ new Escalation(new SlackChannel(), new Alert(new WhatsAppChannel(), incident), i
 > **Tip**
 >
 > The hard part of Bridge is choosing the **primitive operations**. Make them the smallest set every platform can genuinely support, like `send(to, subject, body)` and `max_length`, and keep platform-specific features, such as Slack threads or email attachments, out of the shared interface. If one platform needs a capability others lack, expose it as an optional capability check, like `supports_attachments`, rather than a method that the others implement by throwing.
+
+**Interview question**
+
+*Model remote controls and devices so that any remote works with any device. Then add a "party" remote.*
+
+There are two axes. **Devices** know primitives: power and volume. **Remotes** offer features built from them. The remote holds a device, and that field is the bridge. The party remote is one new class, and it works with every device that exists, including ones written later. Count the classes: 3 remotes and 4 devices need 7 classes. One subclass per pair would need 12.
+
+**Answer — features on one side, primitives on the other**
+
+```python
+from typing import Protocol
+
+
+class Device(Protocol):  # the implementor: small primitives
+    name: str
+    volume: int
+
+
+class Tv:
+    name, volume = "TV", 10
+
+
+class Radio:
+    name, volume = "Radio", 30
+
+
+class Remote:  # the abstraction: features built from the primitives
+    def __init__(self, device: Device) -> None:
+        self.device = device  # the bridge
+
+    def louder(self) -> str:
+        self.device.volume = min(100, self.device.volume + 10)
+        return f"{self.device.name} at {self.device.volume}"
+
+
+class PartyRemote(Remote):  # one new class, works with every device
+    def party(self) -> str:
+        self.device.volume = 100
+        return f"{self.device.name} at full volume"
+
+
+print(Remote(Tv()).louder())         # TV at 20
+print(PartyRemote(Radio()).party())  # Radio at full volume
+print(PartyRemote(Tv()).louder())    # TV at 20
+```
+
+```typescript
+// The implementor: small primitives.
+interface Device {
+  readonly name: string;
+  volume: number;
+}
+
+const tv = (): Device => ({ name: "TV", volume: 10 });
+const radio = (): Device => ({ name: "Radio", volume: 30 });
+
+// The abstraction: features built from the primitives.
+class Remote {
+  constructor(protected readonly device: Device) {} // the bridge
+
+  louder(): string {
+    this.device.volume = Math.min(100, this.device.volume + 10);
+    return `${this.device.name} at ${this.device.volume}`;
+  }
+}
+
+// One new class, works with every device.
+class PartyRemote extends Remote {
+  party(): string {
+    this.device.volume = 100;
+    return `${this.device.name} at full volume`;
+  }
+}
+
+console.log(new Remote(tv()).louder()); // TV at 20
+console.log(new PartyRemote(radio()).party()); // Radio at full volume
+```
+
+**Interview question**
+
+*You open an old codebase. What tells you that a Bridge was needed and never built?*
+
+Three signs. **Class names that are combinations**, such as `WindowsDarkButton`, `WindowsLightButton` and `MacDarkButton`. **Multiplying work**: adding one platform means adding one class per theme. **Copied code** between classes that differ in only one of the two words. To fix it, pick the axis with the smaller set of operations and make it an interface, then move one combination over at a time. You don't have to convert everything in one step.
 
 <a id="22-composite"></a>
 
@@ -5456,6 +7285,18 @@ console.log([...kit.leaves()].map((p) => p.name)); // ['Keyboard', 'Headset', 'S
 - **Weakness — the uniform interface can be too general.** Operations that make sense only for leaves or only for groups end up on the shared interface, or need type checks.
 - **Weakness — hidden cost.** One `price()` call may walk thousands of nodes. Cache subtotals on composites if the tree is large and read often.
 
+<a id="22-1-structure-and-when-to-use-it"></a>
+
+### Structure, and when to use it
+
+> **Structure diagram:** `composite` — A composite is a component and also holds components. That loop is what makes a tree. *(Drawn by the page script in the HTML version. A green outline marks the part you add or swap.)*
+
+1. **Use it when** the data is a tree, and callers want to treat one item and a group the same way.
+2. **Use it when** an operation on a group is the combination of the same operation on its children: size, price, render, permission.
+3. **Skip it when** the nesting is fixed at two levels, such as an order and its lines. A list is enough.
+4. **Protect against** cycles and very deep trees if the data comes from users.
+5. **You have already used it in** the DOM, React component trees, file systems and JSON.
+
 **Interview question**
 
 *Compute the total size of a directory tree that can be 50,000 levels deep (a generated build artefact). Why does the obvious recursive Composite fail, and what do you do instead?*
@@ -5543,6 +7384,84 @@ console.log(totalSizes(root).get(root)); // 50000
 >
 > **A composite that can contain itself never finishes.** A bundle added to one of its own sub-bundles, a group nested inside its own member group, or a symlink pointing at a parent folder all send a recursive `price()` or `size()` into infinite recursion. Prevent cycles when adding children, as `Bundle.add` does, or detect them while traversing with a visited set, as `total_sizes` does. Do both if the data can come from outside.
 
+**Interview question**
+
+*Users can be in groups, and groups can contain groups. Write a check for "does this group contain Mia, directly or indirectly?" that survives a cycle.*
+
+A user and a group answer the same question, "do you contain this name?", so this is a Composite. The user compares names. The group asks its members. Real directories also contain **cycles**, because someone adds group A to B and B to A. Keep a set of groups you've already visited and skip them. `any()` and `some()` stop at the first match, so the check doesn't walk more of the tree than it needs.
+
+**Answer — a recursive check with a visited set**
+
+```python
+from dataclasses import dataclass, field
+
+
+@dataclass(eq=False)
+class User:
+    name: str
+
+    def contains(self, name: str, seen: set[int]) -> bool:
+        return self.name == name
+
+
+@dataclass(eq=False)
+class Group:
+    title: str
+    members: list["User | Group"] = field(default_factory=list)
+
+    def contains(self, name: str, seen: set[int]) -> bool:
+        if id(self) in seen:  # already asked this group: a cycle or a shared member
+            return False
+        seen.add(id(self))
+        return any(member.contains(name, seen) for member in self.members)
+
+
+staff = Group("staff")
+backend = Group("backend", [User("Mia"), staff])  # the cycle
+staff.members += [User("Ben"), backend]
+
+print(staff.contains("Mia", set()))  # True
+print(staff.contains("Zoe", set()))  # False
+```
+
+```typescript
+interface Member {
+  contains(name: string, seen?: Set<Member>): boolean;
+}
+
+class User implements Member {
+  constructor(private readonly name: string) {}
+
+  contains(name: string): boolean {
+    return this.name === name;
+  }
+}
+
+class Group implements Member {
+  readonly members: Member[] = [];
+
+  contains(name: string, seen = new Set<Member>()): boolean {
+    if (seen.has(this)) return false; // already asked this group: a cycle or a shared member
+    seen.add(this);
+    return this.members.some((member) => member.contains(name, seen));
+  }
+}
+
+const staff = new Group();
+const backend = new Group();
+backend.members.push(new User("Mia"), staff); // the cycle
+staff.members.push(new User("Ben"), backend);
+
+console.log(staff.contains("Mia")); // true
+console.log(staff.contains("Zoe")); // false
+```
+
+**Interview question**
+
+*Should `add(child)` live on every node, or only on groups?*
+
+It's a trade between two good things. On **every node**, clients never check types, but calling `add` on a leaf must fail at runtime. On **groups only**, the type checker stops you from adding to a leaf, but a client holding a plain node may have to ask "are you a group?". Choose *groups only* in typed code. Most clients read the tree far more often than they change it, and the code that builds the tree already knows which nodes are groups.
+
 <a id="23-flyweight"></a>
 
 ## 23. Flyweight
@@ -5554,7 +7473,7 @@ console.log(totalSizes(root).get(root)); // 50000
 
 **Intent:** *use sharing to support large numbers of fine-grained objects efficiently.* Some programs need millions of small objects: characters in a document, markers on a map, trees in a game world, cells in a spreadsheet. Most of each object's data is the same as thousands of others. Every tree of a given species has the same mesh, texture and colour. Only its position and size differ. Flyweight splits the state in two. **Intrinsic** state is shared, immutable, and stored once per distinct value in a flyweight object. **Extrinsic** state is unique per use, stored compactly by the client, and passed in when needed. A **factory** with a cache makes sure each distinct intrinsic state exists exactly once.
 
-Language runtimes use flyweights all the time. CPython pre-allocates the integers from −5 to 256 and returns the same objects every time. String literals that look like identifiers are *interned*, and `sys.intern()` lets you intern your own strings, which saves memory and makes dictionary lookups on repeated keys faster. JavaScript engines intern strings and share *hidden classes* (shapes) between objects created with the same properties in the same order. A related but separate optimisation is shrinking each object, with `__slots__` in Python or typed arrays in JavaScript. Real systems often combine the two.
+Language runtimes use flyweights all the time. CPython pre-allocates small integers (from −5 to 256, and up to 1024 since Python 3.15) and returns the same objects every time. String literals that look like identifiers are *interned*, and `sys.intern()` lets you intern your own strings, which saves memory and makes dictionary lookups on repeated keys faster. JavaScript engines intern strings and share *hidden classes* (shapes) between objects created with the same properties in the same order. A related but separate optimisation is shrinking each object, with `__slots__` in Python or typed arrays in JavaScript. Real systems often combine the two.
 
 ```text
 Without flyweights: 1,000,000 markers × (icon 24 KB + font + colour) ≈ 24 GB
@@ -5659,6 +7578,126 @@ console.log(draw(markers[7].style, markers[7].lat, markers[7].lon, markers[7].la
 - **Weakness — extrinsic state moves to the client.** Code has to pass position and label into every call, which makes APIs clumsier.
 - **Weakness — only pays off at scale.** For a few thousand objects, the factory and the split state are complexity without a measurable benefit.
 
+<a id="23-1-structure-and-when-to-use-it"></a>
+
+### Structure, and when to use it
+
+> **Structure diagram:** `flyweight` — Clients keep the unique data. The factory hands out one shared flyweight per kind. *(Drawn by the page script in the HTML version. A green outline marks the part you add or swap.)*
+
+1. **Use it when** you have very many objects, and most of their data repeats. Measure first.
+2. **Split the state:** what is the same for thousands of objects goes into the shared part, and what is unique stays outside.
+3. **Skip it when** you have a few thousand objects, or when the repeated part is small.
+4. **Never share** something that can change.
+5. **You have already used it in** Python's small integers and interned strings, fonts, and sprite sheets in games.
+
+<a id="23-2-object-pool-sharing-one-after-another"></a>
+
+### Object pool: sharing one after another
+
+An **object pool** looks similar and solves a different problem. A flyweight is shared by many users **at the same time**, so it must never change. A pooled object is used by **one user at a time**, handed back, and then given to the next one. Pools are for things that are slow to create, such as database connections, threads and large buffers.
+
+> **Interactive animation:** `object-pool` — rendered by the page script in the HTML version.
+
+Three rules make a pool safe:
+
+1. **Always give it back,** even when the code fails. Use `with` or `try` / `finally`.
+2. **Reset it before reuse.** Otherwise one user's data leaks into the next user's request.
+3. **Limit the size, and wait with a timeout.** An unlimited pool only moves the overload to the database.
+
+**A small pool with a limit**
+
+```python
+from collections.abc import Iterator
+from contextlib import contextmanager
+from queue import Empty, Queue
+
+
+class Connection:
+    created = 0
+
+    def __init__(self) -> None:
+        Connection.created += 1
+        self.id = Connection.created
+        self.in_transaction = False
+
+    def reset(self) -> None:
+        self.in_transaction = False
+
+
+class Pool:
+    def __init__(self, size: int) -> None:
+        self._free: Queue[Connection] = Queue()
+        for _ in range(size):
+            self._free.put(Connection())
+
+    @contextmanager
+    def borrow(self, timeout: float = 1.0) -> Iterator[Connection]:
+        try:
+            conn = self._free.get(timeout=timeout)
+        except Empty:
+            raise TimeoutError("every connection is busy") from None
+        try:
+            yield conn
+        finally:
+            conn.reset()         # no leftovers for the next user
+            self._free.put(conn)  # runs even if the caller raised
+
+
+pool = Pool(size=1)
+with pool.borrow() as first:
+    try:
+        with pool.borrow(timeout=0.01):
+            pass
+    except TimeoutError as err:
+        print(err)  # every connection is busy
+
+with pool.borrow() as second:
+    print(second is first, Connection.created)  # True 1
+```
+
+```typescript
+class Connection {
+  static created = 0;
+  readonly id = ++Connection.created;
+  inTransaction = false;
+
+  reset(): void {
+    this.inTransaction = false;
+  }
+}
+
+class Pool {
+  readonly #free: Connection[];
+  readonly #waiting: ((conn: Connection) => void)[] = [];
+
+  constructor(size: number) {
+    this.#free = Array.from({ length: size }, () => new Connection());
+  }
+
+  // Runs fn with a connection and always gives it back.
+  async use<T>(fn: (conn: Connection) => Promise<T>): Promise<T> {
+    const conn = this.#free.pop() ?? (await new Promise<Connection>((ready) => this.#waiting.push(ready)));
+    try {
+      return await fn(conn);
+    } finally {
+      conn.reset(); // no leftovers for the next user
+      const next = this.#waiting.shift();
+      if (next) next(conn);
+      else this.#free.push(conn);
+    }
+  }
+}
+
+const pool = new Pool(1);
+const ids = await Promise.all([1, 2, 3].map((job) => pool.use(async (conn) => `job ${job} on connection ${conn.id}`)));
+console.log(ids.join("; ")); // job 1 on connection 1; job 2 on connection 1; job 3 on connection 1
+console.log(Connection.created); // 1
+```
+
+> **Tip**
+>
+> Don't pool ordinary objects. Creating a small object is very cheap in both languages, and the garbage collector is good at throwing it away. A pool of plain objects is usually slower, and it adds the risk of forgetting a reset.
+
 **Interview question**
 
 *A map shows two million markers, each an object holding its own icon bitmap, colour, font and coordinates. The browser tab uses 3 GB and stutters when panning. Redesign the data.*
@@ -5731,7 +7770,29 @@ console.log([...layer.visible(51.2, 51.21, -0.5, -0.49)].length); // markers in 
 
 > **Warning**
 >
-> **A flyweight must be immutable, because everyone shares it.** If one marker changes its style object's colour to show it's selected, a hundred thousand markers turn yellow. Freeze flyweights (`frozen=True`, `Object.freeze`) and model per-object variation as extrinsic state. A related Python trap: `a is b` happens to be `True` for small cached integers and interned strings, which tempts people into using `is` for equality. It breaks as soon as a value is outside the cache, as with `1000 is 10**3`. Use `==` for values, and `is` only for identity, such as `is None`.
+> **A flyweight must be immutable, because everyone shares it.** If one marker changes its style object's colour to show it's selected, a hundred thousand markers turn yellow. Freeze flyweights (`frozen=True`, `Object.freeze`) and model per-object variation as extrinsic state. A related Python trap: `a is b` happens to be `True` for small cached integers and interned strings, which tempts people into using `is` for equality. It breaks as soon as a value is outside the cache: `int("5000") is int("5000")` is `False`, although the numbers are equal. Use `==` for values, and `is` only for identity, such as `is None`.
+
+**Interview question**
+
+*Before building a flyweight, how do you estimate what it will save?*
+
+Do the arithmetic on paper first. Say one million markers each hold a 2 KB icon, and there are 5 different icons.
+
+1. **Before:** 1,000,000 × 2 KB ≈ 2 GB.
+2. **After:** 5 × 2 KB of icons, plus one reference of 8 bytes per marker ≈ 8 MB.
+3. **What stays:** the unique data, such as two coordinates, is needed either way. Two 8-byte numbers per marker are 16 MB.
+
+So sharing saves about 99% here, and it's worth it. If the repeated part were 20 bytes and you had 5,000 objects, you'd save 100 KB, and the extra factory wouldn't be worth reading.
+
+**Interview question**
+
+*What is the difference between a cache, a flyweight and an object pool?*
+
+1. **Cache:** keeps *results* so you don't compute them again. Entries can be thrown away at any time, and the program still works.
+2. **Flyweight:** keeps *identical immutable objects* so that many users share one copy at the same moment. The goal is memory.
+3. **Object pool:** keeps *expensive mutable objects* and lends each to one user at a time. The goal is to avoid set-up time.
+
+Ask two questions: can two users hold it at the same time, and may it change? Yes and no is a flyweight. No and yes is a pool.
 
 <a id="24-proxy"></a>
 
@@ -5867,6 +7928,133 @@ console.log(new ReportAccessProxy(report, new Set(["reports:export"])).exportPdf
 - **Weakness — hidden cost.** An innocent-looking attribute read can be a network call or a database query. That's exactly how the N+1 problem below happens.
 - **Weakness — identity and introspection get murky.** `proxy is real` is false, debuggers show the proxy, and generic proxies must forward every trap or behave strangely.
 
+<a id="24-1-structure-and-when-to-use-it"></a>
+
+### Structure, and when to use it
+
+> **Structure diagram:** `proxy` — The proxy and the real subject share an interface. The proxy decides if and when the real one is used. *(Drawn by the page script in the HTML version. A green outline marks the part you add or swap.)*
+
+1. **Use it when** something must happen *before* the real object is reached: a permission check, a cache lookup, loading it for the first time.
+2. **Use it when** the real object lives somewhere else, and callers shouldn't care.
+3. **Skip it when** callers need to know about the delay or the failure. Hiding a network call behind a field access is how slow pages are born.
+4. **Keep the interface identical.** If it changes, you've built an adapter.
+5. **You have already used it in** ORM lazy relations, Vue's reactive objects, generated API clients, and nginx in front of an app.
+
+<a id="24-2-circuit-breaker-a-proxy-that-protects-a-failing-service"></a>
+
+### Circuit breaker: a proxy that protects a failing service
+
+When a service you depend on is down, every call to it waits for a timeout. Requests pile up, and soon *your* service is down too. A **circuit breaker** is a proxy that counts failures and then stops calling for a while. It has three states, just like the State pattern:
+
+1. **Closed:** calls go through. Failures are counted, and a success sets the count back to zero.
+2. **Open:** after too many failures, calls fail at once without touching the service. That gives it time to recover.
+3. **Half-open:** after a pause, one trial call goes through. If it works, the breaker closes. If it fails, it opens again.
+
+> **Interactive animation:** `circuit-breaker` — rendered by the page script in the HTML version.
+
+**A circuit breaker in thirty lines**
+
+```python
+import time
+from collections.abc import Callable
+
+
+class CircuitOpen(Exception):
+    pass
+
+
+class CircuitBreaker:
+    def __init__(self, max_failures: int, pause: float, now: Callable[[], float] = time.monotonic) -> None:
+        self._max, self._pause, self._now = max_failures, pause, now
+        self._failures = 0
+        self._opened_at: float | None = None
+
+    def call[T](self, fn: Callable[[], T]) -> T:
+        if self._opened_at is not None and self._now() - self._opened_at < self._pause:
+            raise CircuitOpen("not calling the service")  # open: fail fast
+        try:  # closed, or half-open after the pause
+            result = fn()
+        except Exception:
+            self._failures += 1
+            if self._failures >= self._max:
+                self._opened_at = self._now()  # open, or open again
+            raise
+        self._failures, self._opened_at = 0, None  # success closes it
+        return result
+
+
+clock = [0.0]
+breaker = CircuitBreaker(max_failures=2, pause=30, now=lambda: clock[0])
+
+
+def broken() -> str:
+    raise ConnectionError("service down")
+
+
+for _ in range(3):
+    try:
+        breaker.call(broken)
+    except Exception as err:
+        print(type(err).__name__)
+# ConnectionError
+# ConnectionError
+# CircuitOpen
+
+clock[0] = 31  # the pause is over: one trial call goes through
+print(breaker.call(lambda: "ok"))  # ok
+```
+
+```typescript
+class CircuitOpen extends Error {
+  override readonly name = "CircuitOpen";
+}
+
+class CircuitBreaker {
+  #failures = 0;
+  #openedAt: number | null = null;
+
+  constructor(
+    private readonly maxFailures: number,
+    private readonly pauseMs: number,
+    private readonly now: () => number = () => performance.now(),
+  ) {}
+
+  async call<T>(fn: () => Promise<T>): Promise<T> {
+    if (this.#openedAt !== null && this.now() - this.#openedAt < this.pauseMs) {
+      throw new CircuitOpen("not calling the service"); // open: fail fast
+    }
+    try {
+      const result = await fn(); // closed, or half-open after the pause
+      this.#failures = 0;
+      this.#openedAt = null; // success closes it
+      return result;
+    } catch (err) {
+      this.#failures += 1;
+      if (this.#failures >= this.maxFailures) this.#openedAt = this.now(); // open, or open again
+      throw err;
+    }
+  }
+}
+
+let clock = 0;
+const breaker = new CircuitBreaker(2, 30_000, () => clock);
+const broken = async (): Promise<string> => {
+  throw new TypeError("service down");
+};
+
+for (let i = 0; i < 3; i++) {
+  await breaker.call(broken).catch((err: Error) => console.log(err.name));
+}
+// TypeError
+// TypeError
+// CircuitOpen
+
+clock = 31_000; // the pause is over: one trial call goes through
+console.log(await breaker.call(async () => "ok")); // ok
+```
+
+This small version has one gap: several callers that arrive together after the pause all count as trial calls. Production libraries let exactly one through. Combine a breaker with **timeouts** (so a call can't hang) and with **retries that wait longer each time** (so you don't attack a service that is trying to come back). Put the retry *inside* the breaker, and don't retry when the breaker is open.
+
 **Interview question**
 
 *A page lists 50 orders with their customer names and takes two seconds. The ORM's SQL log shows 51 queries. Explain what's happening and fix it.*
@@ -5931,6 +8119,67 @@ for (const order of withCustomers) console.log(order.id, order.customer.name);
 > **Warning**
 >
 > **JavaScript proxies around built-in objects break in a surprising way.** `new Proxy(new Map(), {})` looks like a map, but calling `.get()` on it throws `TypeError: Method Map.prototype.get called on incompatible receiver`. `Map`, `Set`, `Date` and class instances with `#private` fields keep their data in internal slots that only the real object has. Inside the `get` trap, bind methods to the real target, as `lazy()` does with `value.bind(real())`, or don't proxy those types.
+
+**Interview question**
+
+*Write a generic proxy that records every method call on any object, without knowing its class.*
+
+Both languages can intercept attribute access. In Python, `__getattr__` runs when the proxy doesn't have the attribute itself. It fetches the real method and returns a wrapper that records the call. In JavaScript, a `Proxy` with a `get` trap does the same. Note the `apply` and `bind` details in the TypeScript version: the method must run with the **real object** as `this`, otherwise private fields and built-ins such as `Map` fail.
+
+**Answer — a recording proxy**
+
+```python
+class Recorder:
+    def __init__(self, target) -> None:
+        self._target = target
+        self.calls: list[tuple] = []
+
+    def __getattr__(self, name):  # only runs for names Recorder doesn't have
+        value = getattr(self._target, name)
+        if not callable(value):
+            return value
+
+        def wrapper(*args, **kwargs):
+            self.calls.append((name, args))
+            return value(*args, **kwargs)
+
+        return wrapper
+
+
+items = Recorder([3, 1, 2])
+items.append(0)
+items.sort()
+print(items.pop())   # 3
+print(items.calls)   # [('append', (0,)), ('sort', ()), ('pop', ())]
+```
+
+```typescript
+function record<T extends object>(target: T): { proxy: T; calls: string[] } {
+  const calls: string[] = [];
+  const proxy = new Proxy(target, {
+    get(real, key) {
+      const value = Reflect.get(real, key, real);
+      if (typeof value !== "function") return value;
+      return (...args: unknown[]) => {
+        calls.push(`${String(key)}(${args.join(", ")})`);
+        return value.apply(real, args); // the real object as this
+      };
+    },
+  });
+  return { proxy, calls };
+}
+
+const { proxy: scores, calls } = record(new Map<string, number>());
+scores.set("Mia", 7);
+console.log(scores.get("Mia")); // 7
+console.log(calls.join("; ")); // set(Mia, 7); get(Mia)
+```
+
+**Interview question**
+
+*A caching wrapper returns a stored result instead of calling the real object. Is it a Decorator or a Proxy?*
+
+By structure you can't tell, because both keep the interface and hold the real object. By **intent**, it's a Proxy, because it decides *whether* the real object is reached at all. A Decorator always passes the call on and adds something around it. There's a second difference in who builds the stack. Callers usually **choose** decorators and combine them. A proxy is often put there **without the caller knowing**, and it may even create the real object itself. In a code review the label matters less than one question: can this wrapper skip the real call, and does the caller know that?
 
 <a id="unit-7"></a>
 
@@ -6079,6 +8328,18 @@ console.log(await new PriceImport(["A-1,9.99", "bad row", "B-2,4.50"]).run());
 - **Weakness — inheritance coupling.** Subclasses depend on when and in what order hooks are called. Change the skeleton and every subclass may need checking.
 - **Weakness — steps can't be mixed and matched.** A job that wants `PriceImport`'s `fetch` with another job's `process` needs yet another subclass.
 
+<a id="25-1-structure-and-when-to-use-it"></a>
+
+### Structure, and when to use it
+
+> **Structure diagram:** `template-method` — The base class fixes the order in run(). Subclasses only fill in the steps. *(Drawn by the page script in the HTML version. A green outline marks the part you add or swap.)*
+
+1. **Use it when** several classes follow the same steps in the same order, and only some steps differ.
+2. **Use it when** the order must be guaranteed, for example "always close the file, always write the log line".
+3. **Prefer passing functions** when only one or two steps vary, or when you want to mix steps freely.
+4. **Keep the hooks few and named after what they mean,** such as `on_row_failed`, not `hook1`.
+5. **You have already used it in** `unittest.TestCase` (`setUp`, test, `tearDown`) and Django's class-based views.
+
 **Interview question**
 
 *Rewrite `BatchJob` using composition instead of inheritance. When is the inheritance version the better choice?*
@@ -6159,6 +8420,73 @@ console.log(await runBatch(() => ["A-1,9.99", "bad row", "B-2,4.50"], storePrice
 >
 > **Overriding the template method itself defeats the pattern.** If a subclass overrides `run()`, the guarantees, such as error isolation and timing, silently disappear for that job. In Python, mark the template with `@typing.final`, which type checkers like mypy and pyright enforce. TypeScript has no `final` keyword, so document it, and keep `run()` free of logic that subclasses might want to change. Put that logic in hooks instead. The opposite mistake is a hook that *must* call `super()` to work. If forgetting `super()` breaks the job, the base class should call that code itself, outside the hook.
 
+**Interview question**
+
+*Every subclass must remember to call `super().close()`, and one forgot. How do you design the base class so that nobody can forget?*
+
+Any rule of the form "remember to call super" will be broken sooner or later. Turn it round. The **base class** owns the public method and does the part that must always happen. It then calls an empty hook that subclasses may fill in. Now there's nothing to remember, because the important work isn't in the overridable method.
+
+**Answer — the base class calls you**
+
+```python
+class Resource:
+    def __init__(self) -> None:
+        self.log: list[str] = []
+
+    def close(self) -> None:  # the template: not meant to be overridden
+        try:
+            self.on_close()
+        finally:
+            self.log.append("handle released")  # always happens
+
+    def on_close(self) -> None:
+        """Hook: override to add your own clean-up. No super() needed."""
+
+
+class TempFile(Resource):
+    def on_close(self) -> None:
+        self.log.append("file deleted")
+
+
+resource = TempFile()
+resource.close()
+print(resource.log)  # ['file deleted', 'handle released']
+```
+
+```typescript
+abstract class Resource {
+  readonly log: string[] = [];
+
+  // The template: not meant to be overridden.
+  close(): void {
+    try {
+      this.onClose();
+    } finally {
+      this.log.push("handle released"); // always happens
+    }
+  }
+
+  // Hook: override to add your own clean-up. No super needed.
+  protected onClose(): void {}
+}
+
+class TempFile extends Resource {
+  protected override onClose(): void {
+    this.log.push("file deleted");
+  }
+}
+
+const resource = new TempFile();
+resource.close();
+console.log(resource.log.join(", ")); // file deleted, handle released
+```
+
+**Interview question**
+
+*How do you test a class built with Template Method?*
+
+Test the two halves separately. For the **base class**, write a tiny subclass inside the test that records which steps ran. Then check the order, and check what happens when a step fails. For each **real subclass**, test its steps as ordinary methods with ordinary inputs. You don't need to run the whole template for every subclass, because the base class tests already cover the order. If the steps can't be called on their own, that's a hint that they share too much hidden state.
+
 <a id="26-chain-of-responsibility"></a>
 
 ## 26. Chain of Responsibility
@@ -6168,7 +8496,7 @@ console.log(await runBatch(() => ["A-1,9.99", "bad row", "B-2,4.50"], storePrice
 - **Seen in** `DOM bubbling · logging · middleware` <!-- good -->
 - **Always end with** `a default handler` <!-- bad -->
 
-**Intent:** *avoid coupling the sender of a request to its receiver by giving more than one object a chance to handle the request. Chain the receiving objects and pass the request along the chain until an object handles it.* Two forms share the name. In the **classic** GoF form, each handler holds a link to its *successor*, and either handles the request completely or passes it on. Exactly one handler deals with it. Approval hierarchies, help systems and fallback resolvers work this way. In the **pipeline** form, which is what middleware uses, every handler gets a turn, can change the request or response, and *may* stop the chain early. This section builds the classic form first, then the pipeline form with error handling.
+**Intent:** *avoid coupling the sender of a request to its receiver by giving more than one object a chance to handle the request. Chain the receiving objects and pass the request along the chain until an object handles it.* Two forms share the name. In the **classic** GoF form, each handler holds a link to its *successor*, and either handles the request completely or passes it on. At most one handler deals with it. Approval hierarchies, help systems and fallback resolvers work this way. In the **pipeline** form, which is what middleware uses, every handler gets a turn, can change the request or response, and *may* stop the chain early. This section builds the classic form first, then the pipeline form with error handling.
 
 You've used both without naming them. DOM events **bubble**: a click is offered to the target element, then its parent, and so on up to the document, and any listener can call `stopPropagation()`. Python's `logging` passes each record up the logger hierarchy, from `app.payments` to `app` to the root logger, offering it to each logger's handlers along the way. Exception handling is a chain too: an exception travels up the call stack until a frame with a matching `except` or `catch` takes responsibility.
 
@@ -6271,6 +8599,18 @@ console.log(chain.handle({ employee: "ana", amountPence: 1_200_000, category: "g
 - **Strength — each handler has one rule.** Adding a "travel desk" approver is one new link, not an edit to a nested `if`.
 - **Weakness — no guarantee anyone handles it.** Without an explicit final handler, requests can fall off the end silently.
 - **Weakness — hard to see who acted.** Debugging means walking the chain. Log which handler took responsibility.
+
+<a id="26-1-structure-and-when-to-use-it"></a>
+
+### Structure, and when to use it
+
+> **Structure diagram:** `chain-of-responsibility` — Every handler holds the next one. It handles the request or passes it on. *(Drawn by the page script in the HTML version. A green outline marks the part you add or swap.)*
+
+1. **Use it when** several handlers *might* deal with a request, and you don't know in advance which one will.
+2. **Use it when** the list of checks changes per route, per customer or per environment.
+3. **Skip it when** the choice depends on one key. A dictionary lookup is direct and faster to read.
+4. **Always finish the chain** with a default, so that nothing disappears silently.
+5. **You have already used it in** Express and Django middleware, DOM event bubbling, and `try` / `except` blocks up the call stack.
 
 **Interview question**
 
@@ -6379,6 +8719,74 @@ console.log(app({ body: "{bad" })); // { status: 400, body: 'malformed JSON' }
 > **Warning**
 >
 > **In Python's `logging`, the chain causes duplicate log lines.** Records *propagate* up the logger hierarchy and are offered to every logger's handlers on the way. If you add a handler to `logging.getLogger("app.payments")` *and* the root logger has one, every payment message is printed twice. Either attach handlers only at the root, which is the usual approach, or set `propagate = False` on the logger that has its own handler. More generally, any chain where several handlers may act needs a clear rule about whether a handler that acts also stops the request.
+
+**Interview question**
+
+*A setting can come from the command line, an environment variable, a config file or a default, in that order. Build it as a chain.*
+
+Each source is a handler that either **returns a value** or says "not mine". The chain asks them in order and stops at the first answer. The order *is* the business rule, and it's visible in one list. Returning where the value came from is worth the extra line, because "why is this setting 5?" is the question people really ask. Be careful with "empty": `0` and `""` are real answers, so test for `None` or `undefined`, not for truthiness.
+
+**Answer — first source that knows wins**
+
+```python
+from collections.abc import Callable, Mapping
+
+Source = Callable[[str], str | None]
+
+
+def from_mapping(values: Mapping[str, str]) -> Source:
+    return lambda key: values.get(key)
+
+
+def resolve(key: str, chain: list[tuple[str, Source]]) -> tuple[str, str]:
+    for name, source in chain:
+        value = source(key)
+        if value is not None:  # "" and "0" are real answers
+            return value, name
+    raise KeyError(f"no value for {key!r}")  # the end of the chain is explicit
+
+
+chain = [
+    ("command line", from_mapping({"port": "9000"})),
+    ("environment", from_mapping({"port": "8000", "debug": ""})),
+    ("defaults", from_mapping({"port": "80", "debug": "1", "host": "localhost"})),
+]
+print(resolve("port", chain))   # ('9000', 'command line')
+print(resolve("debug", chain))  # ('', 'environment')
+print(resolve("host", chain))   # ('localhost', 'defaults')
+```
+
+```typescript
+type Source = { name: string; get(key: string): string | undefined };
+
+const from = (name: string, values: Record<string, string>): Source => ({
+  name,
+  get: (key) => values[key],
+});
+
+function resolve(key: string, chain: Source[]): string {
+  for (const source of chain) {
+    const value = source.get(key);
+    if (value !== undefined) return `${key}="${value}" from ${source.name}`; // "" is a real answer
+  }
+  throw new Error(`no value for ${key}`); // the end of the chain is explicit
+}
+
+const chain = [
+  from("command line", { port: "9000" }),
+  from("environment", { port: "8000", debug: "" }),
+  from("defaults", { port: "80", debug: "1", host: "localhost" }),
+];
+console.log(resolve("port", chain)); // port="9000" from command line
+console.log(resolve("debug", chain)); // debug="" from environment
+console.log(resolve("host", chain)); // host="localhost" from defaults
+```
+
+**Interview question**
+
+*Middleware is called a chain, but each piece also wraps the next one. Is it Chain of Responsibility or Decorator?*
+
+It has parts of both, and that's normal. Because each middleware receives `next` and can run code **before and after** it, it works like a Decorator around the rest of the pipeline. Because it may decide **not to call** `next`, and answer the request itself, it's also a Chain of Responsibility. The useful point in practice is the shape: the first middleware is the *outermost* layer. It sees the request first and the response last, so error handling and timing belong at the front.
 
 <a id="27-iterator"></a>
 
@@ -6515,6 +8923,18 @@ for (const key of tree) {
 - **Weakness — one pass, in one direction.** Most iterators can't rewind or be reused. Code that needs two passes must buffer the values or ask for a new iterator.
 - **Weakness — laziness moves errors.** A generator's body runs when it's *consumed*, not when it's *created*, so an exception surfaces far from the line that built the pipeline.
 
+<a id="27-1-structure-and-when-to-use-it"></a>
+
+### Structure, and when to use it
+
+> **Structure diagram:** `iterator` — The collection hands out iterators. Each iterator remembers its own position. *(Drawn by the page script in the HTML version. A green outline marks the part you add or swap.)*
+
+1. **Use it when** callers should loop over your collection without knowing how it's stored.
+2. **Use a generator when** the data is large, endless or slow to fetch. Work happens only when someone asks for the next item.
+3. **Skip it when** the data is a small list. Return the list.
+4. **Return a fresh iterator** from each `for` loop, so that two loops don't disturb each other.
+5. **You have already used it in** every `for` loop, `file` objects, `range()`, and the spread operator `[...items]`.
+
 **Interview question**
 
 *An API returns customers 100 per page with a `next_cursor`. Write an iterator that yields customers one at a time, fetches pages only when needed, and stops making requests as soon as the consumer stops.*
@@ -6594,6 +9014,63 @@ console.log(requests); // 1: the other nine pages were never requested
 > **Warning**
 >
 > **Generators are one-shot.** `customers = all_customers(api)`, then `len(list(customers))`, then a `for` loop over `customers` again: the second pass sees nothing, with no error, because the generator is already exhausted. The same is true of `map`, `filter` and `zip` objects in Python, and of any JavaScript generator. Either materialise once with `list(...)`, or return an *iterable* object whose `__iter__` or `[Symbol.iterator]` creates a fresh iterator each time, like `Tree` above. A related trap: changing a collection while iterating it. Python raises `RuntimeError: dictionary changed size during iteration`, and lists silently skip elements, so iterate over a copy.
+
+**Interview question**
+
+*Show that a lazy pipeline does less work: find the first two even squares in a million numbers, and count how many numbers were read.*
+
+Each step pulls **one item at a time** from the step before it. When the consumer has two results, it stops asking, and nothing upstream runs again. Only 4 numbers are read, not a million. Written with lists, each step would first process the whole input. The same idea makes it possible to work with endless sources.
+
+**Answer — pull only what you need**
+
+```python
+from itertools import islice
+
+read = 0
+
+
+def numbers(limit: int):
+    global read
+    for n in range(1, limit + 1):
+        read += 1
+        yield n
+
+
+squares = (n * n for n in numbers(1_000_000))
+evens = (s for s in squares if s % 2 == 0)
+
+print(list(islice(evens, 2)), "numbers read:", read)  # [4, 16] numbers read: 4
+```
+
+```typescript
+let read = 0;
+
+function* numbers(limit: number) {
+  for (let n = 1; n <= limit; n++) {
+    read++;
+    yield n;
+  }
+}
+
+// Iterator helpers: Node.js 22+ and current browsers.
+const evens = numbers(1_000_000)
+  .map((n) => n * n)
+  .filter((square) => square % 2 === 0)
+  .take(2)
+  .toArray();
+
+console.log(evens.join(", "), "| numbers read:", read); // 4, 16 | numbers read: 4
+```
+
+**Interview question**
+
+*What is the difference between an iterable, an iterator and a generator?*
+
+1. An **iterable** can be looped over. It hands out an iterator when asked. Lists, strings and maps are iterables, and you can loop over them many times.
+2. An **iterator** is one walk through the data. It remembers its position and is used up at the end.
+3. A **generator** is the easiest way to write an iterator: a function with `yield` in it.
+
+The common bug is storing an *iterator* where an *iterable* is expected. The first loop works, and the second one sees nothing.
 
 <a id="28-mediator"></a>
 
@@ -6729,6 +9206,18 @@ console.log(form.postcode.error); // not a valid US postcode
 - **Weakness — the mediator centralises complexity.** It doesn't remove the rules, it gathers them, and a busy form's mediator can become the hardest class in the codebase.
 - **Weakness — event loops.** A mediator that updates a peer, which notifies the mediator, which updates the peer... Update peers quietly, or guard against re-entrancy.
 
+<a id="28-1-structure-and-when-to-use-it"></a>
+
+### Structure, and when to use it
+
+> **Structure diagram:** `mediator` — Colleagues have arrows to the mediator and none to each other. *(Drawn by the page script in the HTML version. A green outline marks the part you add or swap.)*
+
+1. **Use it when** several objects affect each other in both directions, and the rules are spread across all of them.
+2. **Use it when** you want to reuse the parts elsewhere without their relationships.
+3. **Skip it when** the talk is one-way. Use an event or a direct call.
+4. **Watch its size.** When it grows too big, split it by topic or turn the rules into a table.
+5. **You have already used it in** chat servers, React's "lift the state up", and Redux-style stores.
+
 **Interview question**
 
 *Your checkout mediator's `changed()` method is now 400 lines of `if sender is ...` branches. How do you keep a mediator manageable?*
@@ -6837,6 +9326,106 @@ console.log(form.values.shipping, form.derived); // standard { options: ['standa
 > **Tip**
 >
 > Use a mediator when **several peers interact in both directions** and you want them reusable. Don't use one to put a single relationship behind a hub. If only one object ever reacts to another, a direct call or an Observer subscription is simpler and easier to follow. A mediator is worth it when the alternative is a web of objects that all import each other.
+
+**Interview question**
+
+*Build a chat room where members never hold references to each other, and one member can mute another.*
+
+The room is the mediator. A member knows only the room and says "send this". The room knows the members and the rules: don't echo to the sender, and respect who has muted whom. Adding a rule such as "admins can write to everyone" changes the room and no member. With direct references, every member would need a copy of every rule.
+
+**Answer — the room owns the rules**
+
+```python
+class Room:
+    def __init__(self) -> None:
+        self._members: dict[str, "Member"] = {}
+        self._muted: set[tuple[str, str]] = set()  # (listener, speaker)
+
+    def join(self, name: str) -> "Member":
+        member = Member(name, self)
+        self._members[name] = member
+        return member
+
+    def mute(self, listener: str, speaker: str) -> None:
+        self._muted.add((listener, speaker))
+
+    def broadcast(self, speaker: str, text: str) -> None:
+        for name, member in self._members.items():
+            if name != speaker and (name, speaker) not in self._muted:
+                member.inbox.append(f"{speaker}: {text}")
+
+
+class Member:
+    def __init__(self, name: str, room: Room) -> None:
+        self.name, self._room = name, room  # knows the room, and nobody else
+        self.inbox: list[str] = []
+
+    def say(self, text: str) -> None:
+        self._room.broadcast(self.name, text)
+
+
+room = Room()
+mia, ben, zoe = room.join("Mia"), room.join("Ben"), room.join("Zoe")
+room.mute("Zoe", "Mia")
+mia.say("lunch?")
+ben.say("yes!")
+print(ben.inbox)  # ['Mia: lunch?']
+print(zoe.inbox)  # ['Ben: yes!']
+```
+
+```typescript
+class Room {
+  readonly #members = new Map<string, Member>();
+  readonly #muted = new Set<string>(); // "listener<speaker"
+
+  join(name: string): Member {
+    const member = new Member(name, this);
+    this.#members.set(name, member);
+    return member;
+  }
+
+  mute(listener: string, speaker: string): void {
+    this.#muted.add(`${listener}<${speaker}`);
+  }
+
+  broadcast(speaker: string, text: string): void {
+    for (const [name, member] of this.#members) {
+      if (name !== speaker && !this.#muted.has(`${name}<${speaker}`)) member.inbox.push(`${speaker}: ${text}`);
+    }
+  }
+}
+
+class Member {
+  readonly inbox: string[] = [];
+
+  // Knows the room, and nobody else.
+  constructor(private readonly name: string, private readonly room: Room) {}
+
+  say(text: string): void {
+    this.room.broadcast(this.name, text);
+  }
+}
+
+const room = new Room();
+const [mia, ben, zoe] = ["Mia", "Ben", "Zoe"].map((name) => room.join(name));
+room.mute("Zoe", "Mia");
+mia.say("lunch?");
+ben.say("yes!");
+console.log(ben.inbox.join()); // Mia: lunch?
+console.log(zoe.inbox.join()); // Ben: yes!
+```
+
+**Interview question**
+
+*Mediator, Observer and Facade all put something in the middle. How do you keep them apart?*
+
+Look at **who knows whom**, and at what the middle object does.
+
+1. **Observer:** the subject announces, and anyone may listen. The middle has no rules. It only passes messages on.
+2. **Mediator:** the parts report to the middle, and the middle *decides* what the others must do. The rules live there.
+3. **Facade:** clients call the middle, and it calls the parts. The parts don't know that it exists.
+
+They're often combined: a mediator frequently uses events to hear from its parts.
 
 <a id="29-memento"></a>
 
@@ -6989,6 +9578,18 @@ console.log(String(editor)); // Editor("Hello", cursor=5)
 - **Weakness — memory.** A snapshot per keystroke of a large document is expensive unless state is shared, so bound the history and checkpoint at sensible moments.
 - **Weakness — external state isn't captured.** A snapshot restores the object, not the email it sent or the file it wrote.
 
+<a id="29-1-structure-and-when-to-use-it"></a>
+
+### Structure, and when to use it
+
+> **Structure diagram:** `memento` — The originator creates and reads the memento. The caretaker only keeps it. *(Drawn by the page script in the HTML version. A green outline marks the part you add or swap.)*
+
+1. **Use it when** you need "go back to exactly this": undo, drafts, checkpoints, cancel buttons.
+2. **Use it when** reversing the operation is hard, such as undoing a blur filter or a sort.
+3. **Prefer commands with an inverse** when the state is large and each change is small.
+4. **Limit the history.** Decide how many snapshots you keep, and merge tiny changes into one step.
+5. **You have already used it in** database savepoints, Git commits, virtual machine snapshots and game saves.
+
 **Interview question**
 
 *Your design tool snapshots the whole document, 50 MB, before every change, and memory runs out after a few hundred edits. How do you keep snapshot-based undo without copying everything?*
@@ -7075,6 +9676,100 @@ console.log(v2.pages[3].shapes[7].x); // 17
 > **Warning**
 >
 > **A snapshot that holds mutable objects isn't a snapshot.** If `save()` stores `self._lines` (a list) instead of a copy, every later edit to the list also edits the "saved" state, and undo restores the present instead of the past. Either copy the mutable parts deeply enough when saving, or make the state immutable so that sharing is safe. The `frozen=True` dataclass and `readonly` interfaces above exist precisely to make this mistake hard to write.
+
+**Interview question**
+
+*A form needs a Cancel button that restores what was there when it opened, and a Save button that is only active when something changed. One snapshot can do both. How?*
+
+Take a snapshot when the form opens. **Cancel** restores it. **"Has anything changed?"** compares the current state with it. **Save** takes a new snapshot, which becomes the point that the next Cancel returns to. With immutable state the snapshot is just the old value, so there's nothing to copy, and in Python comparing dataclasses is one `!=`.
+
+**Answer — one snapshot, two features**
+
+```python
+from dataclasses import dataclass, replace
+
+
+@dataclass(frozen=True)
+class Profile:
+    name: str
+    city: str
+
+
+class ProfileForm:
+    def __init__(self, profile: Profile) -> None:
+        self.current = self._saved = profile  # the memento is the old value itself
+
+    def edit(self, **changes: str) -> None:
+        self.current = replace(self.current, **changes)
+
+    @property
+    def dirty(self) -> bool:
+        return self.current != self._saved
+
+    def cancel(self) -> None:
+        self.current = self._saved
+
+    def save(self) -> None:
+        self._saved = self.current
+
+
+form = ProfileForm(Profile("Mia", "Oslo"))
+form.edit(city="Rome")
+print(form.dirty, form.current.city)  # True Rome
+form.edit(city="Oslo")
+print(form.dirty)                     # False
+form.edit(name="M.")
+form.cancel()
+print(form.current)                   # Profile(name='Mia', city='Oslo')
+```
+
+```typescript
+interface Profile {
+  readonly name: string;
+  readonly city: string;
+}
+
+class ProfileForm {
+  #saved: Profile;
+  current: Profile;
+
+  constructor(profile: Profile) {
+    this.current = this.#saved = profile; // the memento is the old value itself
+  }
+
+  edit(changes: Partial<Profile>): void {
+    this.current = { ...this.current, ...changes };
+  }
+
+  // Objects compare by identity in JavaScript, so compare the fields.
+  get dirty(): boolean {
+    return (Object.keys(this.#saved) as (keyof Profile)[]).some((key) => this.current[key] !== this.#saved[key]);
+  }
+
+  cancel(): void {
+    this.current = this.#saved;
+  }
+
+  save(): void {
+    this.#saved = this.current;
+  }
+}
+
+const form = new ProfileForm({ name: "Mia", city: "Oslo" });
+form.edit({ city: "Rome" });
+console.log(form.dirty, form.current.city); // true Rome
+form.edit({ city: "Oslo" });
+console.log(form.dirty); // false
+form.edit({ name: "M." });
+form.cancel();
+console.log(form.current.name); // Mia
+```
+
+**Interview question**
+
+*You must add undo to an image editor. Would you use commands with an inverse, or mementos?*
+
+Use **both, per operation**. Moving a layer has a cheap and exact inverse, so store the command: 20 bytes instead of 50 MB. A blur can't be reversed, so store a snapshot, but only of the **area that changed**. Many editors also take a full checkpoint every so often and replay commands from there. The rule is simple. If the inverse is exact and cheap, reverse the operation. If it isn't, restore the state.
 
 <a id="30-visitor"></a>
 
@@ -7240,6 +9935,18 @@ console.log(expr.accept(new Show()), "=", expr.accept(new Evaluate({ x: 4 }))); 
 - **Weakness — new element types are expensive.** Adding `Neg` means a new method on the visitor interface *and* in every existing visitor.
 - **Weakness — elements must expose their insides.** Visitors read node fields directly, so the nodes can't keep much encapsulated.
 
+<a id="30-1-structure-and-when-to-use-it"></a>
+
+### Structure, and when to use it
+
+> **Structure diagram:** `visitor` — The element calls back the visitor method for its own type: that is double dispatch. *(Drawn by the page script in the HTML version. A green outline marks the part you add or swap.)*
+
+1. **Use it when** the set of node types is stable, and new operations keep arriving: compilers, linters, document exporters.
+2. **Prefer pattern matching** over a closed union in modern Python and TypeScript. You get the same safety with less code.
+3. **Skip it when** new *types* arrive often. Ordinary methods on each class are better then.
+4. **Let one place do the walking,** so that each operation doesn't repeat the recursion.
+5. **You have already used it in** Python's `ast.NodeVisitor`, Babel plugins and ESLint rules.
+
 **Interview question**
 
 *You add a `Neg` (unary minus) node. Show what has to change in the Visitor design, and compare it with a closed union plus pattern matching. Which do modern Python and TypeScript favour?*
@@ -7328,6 +10035,74 @@ console.log(evaluate({ kind: "add", left: { kind: "num", value: 2 }, right: { ki
 > **Tip**
 >
 > Choose by **which axis changes more often**. If new *kinds of thing* arrive regularly and the operations are few, keep behaviour on the classes, which is ordinary polymorphism. If the kinds are stable and new *operations* keep arriving, which is typical of compilers, linters, serialisers and report generators, use Visitor or a closed union with pattern matching. Getting this choice wrong is what makes a codebase feel like every change touches twenty files.
+
+**Interview question**
+
+*You need to turn values of types you don't own, such as dates, sets and decimals, into JSON-friendly data. You can't add an `accept()` method to them. What do you do?*
+
+Keep the operation **outside** the types and dispatch on the type yourself. Python has this built in: `functools.singledispatch` picks an implementation from the type of the first argument, and other modules can register more types without editing yours. In TypeScript, use a list of "test and convert" pairs, or a `switch` with type guards. Both give you what Visitor is for, a new operation over existing types, without touching the types.
+
+**Answer — dispatch from the outside**
+
+```python
+from datetime import date
+from decimal import Decimal
+from functools import singledispatch
+
+
+@singledispatch
+def to_json(value):
+    raise TypeError(f"cannot convert {type(value).__name__}")
+
+
+@to_json.register
+def _(value: str | int | bool | None):
+    return value
+
+
+@to_json.register
+def _(value: date):
+    return value.isoformat()
+
+
+@to_json.register
+def _(value: Decimal):
+    return str(value)
+
+
+@to_json.register(set)
+@to_json.register(list)
+def _(value):
+    return [to_json(item) for item in value]
+
+
+print(to_json([date(2026, 5, 4), Decimal("9.90"), {7}]))  # ['2026-05-04', '9.90', [7]]
+try:
+    to_json(object())
+except TypeError as err:
+    print(err)  # cannot convert object
+```
+
+```typescript
+type Json = string | number | boolean | null | Json[];
+
+function toJson(value: unknown): Json {
+  if (value === null || typeof value === "string" || typeof value === "number" || typeof value === "boolean") return value;
+  if (value instanceof Date) return value.toISOString().slice(0, 10);
+  if (typeof value === "bigint") return value.toString();
+  if (value instanceof Set) return [...value].map(toJson);
+  if (Array.isArray(value)) return value.map(toJson);
+  throw new TypeError(`cannot convert ${Object.prototype.toString.call(value)}`);
+}
+
+console.log(JSON.stringify(toJson([new Date("2026-05-04"), 990n, new Set([7])]))); // ["2026-05-04","990",[7]]
+```
+
+**Interview question**
+
+*Why does Visitor need the odd `accept()` method? Why not just call `visitor.visit(node)`?*
+
+Because in most languages a method call picks the code from the type of **one** object: the one before the dot. `visitor.visit(node)` knows the visitor's type, but not which kind of node it received. In Java, overloads are chosen from the *declared* type at compile time, and Python and JavaScript have no overloads at all. `node.accept(visitor)` first picks by node type, and the call inside, `visitor.visit_add(self)`, then picks by visitor type. Two calls, two types: *double dispatch*. Pattern matching looks at the node's type directly, so it doesn't need the trick.
 
 <a id="31-interpreter"></a>
 
@@ -7467,6 +10242,18 @@ console.log(rule.evaluate({ plan: "pro", seats: 3, trial: true })); // false
 - **Strength — easy to extend the grammar.** A new operator, like `in`, is one new class and one parser branch.
 - **Weakness — tree-walking is slow.** That's fine for rules evaluated thousands of times a second, but not for a general-purpose language running hot loops.
 - **Weakness — a language is forever.** Once users have written rules, every grammar change must stay backwards-compatible. Design the grammar carefully before shipping it.
+
+<a id="31-1-structure-and-when-to-use-it"></a>
+
+### Structure, and when to use it
+
+> **Structure diagram:** `interpreter` — Terminal expressions compare values. Nonterminal expressions contain other expressions, as in Composite. *(Drawn by the page script in the HTML version. A green outline marks the part you add or swap.)*
+
+1. **Use it when** people who don't deploy code must write rules, and the rules are small.
+2. **Use it when** the same expression must be stored, shown, checked *and* evaluated.
+3. **Skip it when** a list of options in a form is enough. A language is a long-term promise.
+4. **Look for an existing language first:** SQL, regular expressions, JSON Logic, or Google's CEL.
+5. **You have already used it in** regular expressions, template engines, SQL, and spreadsheet formulas.
 
 **Interview question**
 
@@ -7651,6 +10438,82 @@ console.log(parse('plan == "pro" and (seats > 5 or not trial == true)').evaluate
 >
 > **Never evaluate rule text with `eval`, `exec`, `new Function` or a template engine.** Every one of them turns "a rule an admin typed" into "code your server runs". Python's `ast.literal_eval` is safe only for literal values, like numbers, strings and lists, not for expressions with comparisons and field names. Parse a grammar you control into nodes you defined, check field names against an allow-list, and limit the rule's length and nesting depth so a hostile rule can't exhaust memory or the stack.
 
+**Interview question**
+
+*A rule is stored in the database as JSON: `["and", ["==", "plan", "pro"], [">", "seats", 5]]`. Evaluate it safely, without writing a parser.*
+
+JSON already gives you the tree, so there's no text to parse. That's often the best first version of a rule engine, because a form can produce it. Each list is `[operator, ...arguments]`. A dictionary maps operator names to functions, which also works as the **allow-list**: an unknown operator is an error, never code. `and` and `or` get special treatment because they contain other rules.
+
+**Answer — evaluate a nested list**
+
+```python
+import operator
+
+COMPARE = {"==": operator.eq, "!=": operator.ne, ">": operator.gt, "<": operator.lt}
+
+
+def evaluate(rule: list, facts: dict) -> bool:
+    op, *args = rule
+    if op == "and":
+        return all(evaluate(arg, facts) for arg in args)
+    if op == "or":
+        return any(evaluate(arg, facts) for arg in args)
+    if op == "not":
+        return not evaluate(args[0], facts)
+    if op not in COMPARE:
+        raise ValueError(f"unknown operator {op!r}")
+    field, expected = args
+    return COMPARE[op](facts[field], expected)
+
+
+rule = ["and", ["==", "plan", "pro"], [">", "seats", 5]]
+print(evaluate(rule, {"plan": "pro", "seats": 8}))   # True
+print(evaluate(rule, {"plan": "free", "seats": 8}))  # False
+try:
+    evaluate(["exec", "rm -rf /"], {})
+except ValueError as err:
+    print(err)  # unknown operator 'exec'
+```
+
+```typescript
+type Facts = Record<string, string | number>;
+type Rule =
+  | ["and" | "or", ...Rule[]]
+  | ["not", Rule]
+  | ["==" | "!=" | ">" | "<", string, string | number];
+
+function evaluate(rule: Rule, facts: Facts): boolean {
+  switch (rule[0]) {
+    case "and":
+      return (rule.slice(1) as Rule[]).every((r) => evaluate(r, facts));
+    case "or":
+      return (rule.slice(1) as Rule[]).some((r) => evaluate(r, facts));
+    case "not":
+      return !evaluate(rule[1], facts);
+    case "==":
+      return facts[rule[1]] === rule[2];
+    case "!=":
+      return facts[rule[1]] !== rule[2];
+    case ">":
+      return facts[rule[1]] > rule[2];
+    case "<":
+      return facts[rule[1]] < rule[2];
+    default:
+      throw new Error(`unknown operator ${rule[0] as string}`); // the JSON came from outside
+  }
+}
+
+const rule: Rule = ["and", ["==", "plan", "pro"], [">", "seats", 5]];
+console.log(evaluate(rule, { plan: "pro", seats: 8 })); // true
+console.log(evaluate(rule, { plan: "free", seats: 8 })); // false
+```
+
+**Interview question**
+
+*Your rule language has `==`, `>`, `and` and `or`. Users now ask for variables, functions and loops. What do you do?*
+
+Stop and change direction. A small expression language is easy to check: every rule ends, and you can show it in a form. With **loops** a rule may never finish, and with **functions** you need error messages, tests, a debugger and documentation. You'd be building a programming language with one customer. First ask what users are trying to achieve, because the need is often one extra operator, such as `in` or `days_since`. If they really need programming, embed an existing language in a sandbox with time and memory limits, and let its authors maintain it.
+
 <a id="unit-8"></a>
 
 ## Unit 8 — Beyond the Gang of Four & Judgement
@@ -7795,6 +10658,17 @@ console.log(String(checkoutTotal(Money.of("80", "GBP")))); // 80.00 GBP
 - **Weakness — Null Objects can hide real problems.** A missing configuration that silently becomes a no-op logger means you find out about it during an incident.
 - **Weakness — value objects cost some ceremony.** Every boundary, such as JSON, the database or forms, needs conversion code to and from the primitive form.
 
+<a id="32-1-choosing-how-to-say-nothing-here"></a>
+
+### Choosing how to say "nothing here"
+
+Every codebase has to express a missing value. There are four honest ways, and each one tells the caller something different:
+
+1. **Raise an error** when absence is a bug. Example: `get_order(id)` for an ID that must exist.
+2. **Return `None` or `undefined`** when absence is normal and the caller must decide. Example: `find_user_by_email()`.
+3. **Return a Null Object** when absence is normal and *doing nothing is always right*. Example: `NoDiscount`.
+4. **Return an empty collection** when the answer is a list. Never return `None` instead of `[]`, because every caller will loop over it.
+
 **Interview question**
 
 *A promotion applies to customers who are new or in the gold loyalty tier, and who are not in a sanctioned country. Marketing changes these rules every month. Model them so the rules can be combined, reused and tested on their own.*
@@ -7929,6 +10803,66 @@ console.log(eligible.isSatisfiedBy({ joined: new Date(), tier: "basic", country:
 > **Warning**
 >
 > **A Null Object is right only when "do nothing" is genuinely correct.** `NoDiscount` is fine, because no discount is a legitimate business case. A `NullPaymentGateway` returned when configuration is missing isn't: every checkout would "succeed" without charging anyone. If absence is an *error*, fail loudly at startup. If absence is a *valid choice*, model it as a Null Object. If the caller needs to *know* whether something was there, return an explicit optional value (`None`, `undefined`, a `Result`) and let the type checker force the check.
+
+**Interview question**
+
+*Emails are compared in many places, sometimes in different upper and lower case, and sometimes with spaces. Fix it once with a value object, and use it as a key.*
+
+Put the cleaning and the check into the **constructor** of a small type. From then on, every `Email` in the program is valid and normalised, so nobody has to clean it again. In Python a frozen dataclass also gives you equality and hashing by value, so it works as a dictionary key. JavaScript compares objects by **identity**, so two equal `Email` objects are two different `Map` keys. The usual answer is to use the string `email.value` as the key.
+
+**Answer — clean once, trust everywhere**
+
+```python
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Email:
+    value: str
+
+    def __post_init__(self) -> None:
+        clean = self.value.strip().lower()
+        if clean.count("@") != 1 or clean.startswith("@") or clean.endswith("@"):
+            raise ValueError(f"not an email address: {self.value!r}")
+        object.__setattr__(self, "value", clean)  # the way to set a frozen field
+
+
+visits = {Email("mia@example.com"): 3}
+print(visits[Email("  Mia@Example.com ")])  # 3
+try:
+    Email("mia.example.com")
+except ValueError as err:
+    print(err)  # not an email address: 'mia.example.com'
+```
+
+```typescript
+class Email {
+  readonly value: string;
+
+  constructor(raw: string) {
+    this.value = raw.trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+$/.test(this.value)) throw new Error(`not an email address: "${raw}"`);
+  }
+
+  equals(other: Email): boolean {
+    return this.value === other.value;
+  }
+}
+
+const a = new Email("mia@example.com");
+const b = new Email("  Mia@Example.com ");
+console.log(a === b, a.equals(b)); // false true
+
+const byObject = new Map([[a, 3]]);
+const byValue = new Map([[a.value, 3]]);
+console.log(byObject.get(b), byValue.get(b.value)); // undefined 3
+```
+
+**Interview question**
+
+*A function returns `null` for "user not found" and also `null` for "database down". What is wrong, and what should it return?*
+
+Two different facts were squeezed into one value. The caller will show "no such user" while the database is on fire. They need different treatment, so make them different: **not found** is a normal answer, so return `None` or `undefined`. **Database down** is a failure, so raise an error. The test for any return value is: "can the caller do the right thing with only this information?" If the answer is no, the type is hiding something.
 
 <a id="33-repository-and-unit-of-work"></a>
 
@@ -8097,6 +11031,123 @@ console.log([...store.values()]); // [{ id: 'a', balance: 70 }, { id: 'b', balan
 - **Weakness — another layer over the ORM.** If you already use an ORM session well, a hand-written repository and unit of work can be pure duplication.
 - **Weakness — query needs leak.** Reports and search screens want flexible queries that don't fit a collection-like interface. Let them use a separate, read-only query path.
 
+<a id="33-1-structure-of-a-repository"></a>
+
+### Structure of a repository
+
+> **Structure diagram:** `repository` — The use case and the interface belong to the domain. Both implementations point up at the interface. *(Drawn by the page script in the HTML version. A green outline marks the part you add or swap.)*
+
+The arrow to look at is the one from the bottom right. `SqlOrders` points **up** at an interface that belongs to the domain. The domain never points down at the database.
+
+<a id="33-2-the-outbox-commit-the-data-and-the-event-together"></a>
+
+### The outbox: commit the data and the event together
+
+Saving an order and publishing "order placed" are two systems: a database and a message broker. No transaction covers both. If you publish first and the commit fails, other services act on an order that doesn't exist. If you commit first and the process crashes before publishing, nobody ever hears about the order.
+
+The **transactional outbox** solves this with one table:
+
+1. In the *same* database transaction, save the order **and** insert the event into an `outbox` table. Both happen, or neither does.
+2. A separate **relay** reads unsent rows, publishes them, and marks them as sent.
+3. If the relay crashes after publishing but before marking, it sends the event again. So delivery is **at least once**, and consumers must ignore repeats (section 13).
+
+> **Interactive animation:** `outbox-flow` — rendered by the page script in the HTML version.
+
+**An outbox with a real transaction**
+
+```python
+import json
+import sqlite3
+
+db = sqlite3.connect(":memory:")
+db.executescript("""
+    CREATE TABLE orders (id TEXT PRIMARY KEY, total_cents INTEGER);
+    CREATE TABLE outbox (id INTEGER PRIMARY KEY, event TEXT, body TEXT, sent INTEGER DEFAULT 0);
+""")
+
+
+def place_order(order_id: str, total_cents: int) -> None:
+    with db:  # one transaction: both rows are written, or neither
+        db.execute("INSERT INTO orders VALUES (?, ?)", (order_id, total_cents))
+        body = json.dumps({"order_id": order_id, "total_cents": total_cents})
+        db.execute("INSERT INTO outbox (event, body) VALUES (?, ?)", ("order_placed", body))
+
+
+def relay(publish) -> int:
+    rows = db.execute("SELECT id, event, body FROM outbox WHERE sent = 0 ORDER BY id").fetchall()
+    for row_id, event, body in rows:
+        publish(event, json.loads(body))  # a crash after this line means: sent twice
+        with db:
+            db.execute("UPDATE outbox SET sent = 1 WHERE id = ?", (row_id,))
+    return len(rows)
+
+
+place_order("A-1", 4200)
+try:
+    place_order("A-1", 9900)  # duplicate id: the whole transaction rolls back
+except sqlite3.IntegrityError as err:
+    print(err)  # UNIQUE constraint failed: orders.id
+
+print(relay(lambda event, body: print(event, body["order_id"])))
+# order_placed A-1
+# 1
+print(relay(print))  # 0
+```
+
+```typescript
+interface OutboxRow {
+  id: number;
+  event: string;
+  orderId: string;
+  sent: boolean;
+}
+
+// A stand-in for a database with transactions: all changes, or none.
+class Db {
+  orders = new Map<string, number>();
+  outbox: OutboxRow[] = [];
+
+  transaction(work: (tx: Db) => void): void {
+    const tx = new Db();
+    tx.orders = new Map(this.orders);
+    tx.outbox = [...this.outbox];
+    work(tx); // if this throws, the copies are simply dropped
+    this.orders = tx.orders;
+    this.outbox = tx.outbox;
+  }
+}
+
+const db = new Db();
+
+function placeOrder(orderId: string, totalCents: number): void {
+  db.transaction((tx) => {
+    tx.outbox.push({ id: tx.outbox.length + 1, event: "order_placed", orderId, sent: false });
+    if (tx.orders.has(orderId)) throw new Error(`duplicate order ${orderId}`);
+    tx.orders.set(orderId, totalCents);
+  });
+}
+
+async function relay(publish: (row: OutboxRow) => Promise<void>): Promise<number> {
+  const unsent = db.outbox.filter((row) => !row.sent);
+  for (const row of unsent) {
+    await publish(row); // a crash after this line means: sent twice
+    row.sent = true;
+  }
+  return unsent.length;
+}
+
+placeOrder("A-1", 4200);
+try {
+  placeOrder("A-1", 9900); // the event of the failed order disappears with it
+} catch (err) {
+  console.log((err as Error).message); // duplicate order A-1
+}
+console.log(await relay(async (row) => console.log(row.event, row.orderId)));
+// order_placed A-1
+// 1
+console.log(await relay(async () => {})); // 0
+```
+
 **Interview question**
 
 *A teammate proposes a generic `Repository[T]` with `find(predicate)`, `find_all()`, `save(entity)` and `delete(entity)` for every table. Is that a good idea?*
@@ -8154,7 +11205,107 @@ interface OrderRepository {
 
 > **Tip**
 >
-> **If you use an ORM, you already have a unit of work.** SQLAlchemy's `Session`, Django's transactions, Entity Framework's `DbContext` and Prisma's `$transaction` all track changes and commit them together. Wrapping them in your own repository is worth it when you need the **seam**, for fast in-memory tests of business rules or for keeping ORM types out of the domain. Don't add it by reflex. A thin repository over a good ORM is fine. A thick one that re-implements the ORM is a maintenance burden.
+> **If you use an ORM, you already have a unit of work.** SQLAlchemy's `Session` and Entity Framework's `DbContext` track changed objects and commit them together. Django's `transaction.atomic()` and Prisma's `$transaction` give you the all-or-nothing part, but you save each object yourself. Wrapping them in your own repository is worth it when you need the **seam**, for fast in-memory tests of business rules or for keeping ORM types out of the domain. Don't add it by reflex. A thin repository over a good ORM is fine. A thick one that re-implements the ORM is a maintenance burden.
+
+**Interview question**
+
+*Two support agents open the same order. Both change it and both save. The second save silently erases the first. How does a repository prevent that?*
+
+This is a **lost update**. The usual cure is **optimistic locking**. Each row has a version number. The repository remembers the version it loaded, and the save says "update this row *only if* the version is still the same". If no row was changed, someone else was faster, and the repository raises an error. The user then sees the new state and decides again. It's called optimistic because nobody waits for a lock. You check at the end, which works well when conflicts are rare.
+
+**Answer — save only if nobody else did**
+
+```python
+import sqlite3
+from dataclasses import dataclass, replace
+
+
+class StaleOrder(Exception):
+    pass
+
+
+@dataclass(frozen=True)
+class Order:
+    id: str
+    note: str
+    version: int
+
+
+class OrderRepository:
+    def __init__(self, db: sqlite3.Connection) -> None:
+        self._db = db
+
+    def get(self, order_id: str) -> Order:
+        row = self._db.execute("SELECT id, note, version FROM orders WHERE id = ?", (order_id,)).fetchone()
+        return Order(*row)
+
+    def save(self, order: Order) -> None:
+        cursor = self._db.execute(
+            "UPDATE orders SET note = ?, version = version + 1 WHERE id = ? AND version = ?",
+            (order.note, order.id, order.version),
+        )
+        if cursor.rowcount == 0:  # the version moved on since we loaded it
+            raise StaleOrder(f"order {order.id} was changed by someone else")
+
+
+db = sqlite3.connect(":memory:")
+db.execute("CREATE TABLE orders (id TEXT, note TEXT, version INTEGER)")
+db.execute("INSERT INTO orders VALUES ('A-1', '', 1)")
+orders = OrderRepository(db)
+
+mia, ben = orders.get("A-1"), orders.get("A-1")  # both load version 1
+orders.save(replace(mia, note="call customer"))
+try:
+    orders.save(replace(ben, note="refund"))
+except StaleOrder as err:
+    print(err)              # order A-1 was changed by someone else
+print(orders.get("A-1"))    # Order(id='A-1', note='call customer', version=2)
+```
+
+```typescript
+interface Order {
+  readonly id: string;
+  readonly note: string;
+  readonly version: number;
+}
+
+class StaleOrder extends Error {}
+
+class OrderRepository {
+  readonly #rows = new Map<string, Order>([["A-1", { id: "A-1", note: "", version: 1 }]]);
+
+  get(id: string): Order {
+    const row = this.#rows.get(id);
+    if (!row) throw new Error(`no order ${id}`);
+    return row;
+  }
+
+  // SQL: UPDATE ... SET version = version + 1 WHERE id = ? AND version = ?
+  save(order: Order): void {
+    if (this.get(order.id).version !== order.version) {
+      throw new StaleOrder(`order ${order.id} was changed by someone else`);
+    }
+    this.#rows.set(order.id, { ...order, version: order.version + 1 });
+  }
+}
+
+const orders = new OrderRepository();
+const mia = orders.get("A-1");
+const ben = orders.get("A-1"); // both load version 1
+orders.save({ ...mia, note: "call customer" });
+try {
+  orders.save({ ...ben, note: "refund" });
+} catch (err) {
+  console.log((err as Error).message); // order A-1 was changed by someone else
+}
+console.log(orders.get("A-1").note, orders.get("A-1").version); // call customer 2
+```
+
+**Interview question**
+
+*Inside one request, you load the same customer twice and change both objects. Which change wins, and what does an identity map do about it?*
+
+Without an identity map you have **two objects for one row**. Whichever is saved last wins, and the other change disappears. An **identity map** is a dictionary inside the unit of work, keyed by type and ID. The second load finds the entry and returns the *same* object, so both changes land on it. It also saves a query, but correctness is the main point. Keep it scoped to one request. An identity map that lives longer turns into a cache with stale data.
 
 <a id="34-functional-patterns"></a>
 
@@ -8373,6 +11524,80 @@ test("core without mocks", () => {
 > **Warning**
 >
 > **Point-free cleverness is the functional version of pattern-itis.** `compose(map(prop("total")), filter(complement(propEq("status", "void"))), sortBy(prop("date")))` is a puzzle to anyone who didn't write it, and its stack traces point at library internals. Functional style earns its place by making *data flow* obvious. A list comprehension or a short loop over named helper functions is often clearer than a combinator chain. The aim is code that's easy to change, not code with no loops in it.
+
+**Interview question**
+
+*Middleware, decorators and pipelines are all "wrap a function in a function". Build a middleware stack with one line of `reduce`.*
+
+A middleware takes the next handler and returns a new handler: `(next) => (request) => response`. Stacking them is function composition. Start with the real handler and wrap it with each middleware, from last to first, so that the first in the list ends up on the outside. No classes and no registration are needed, and the list itself documents the order.
+
+**Answer — compose middleware**
+
+```python
+from collections.abc import Callable
+from functools import reduce
+
+Handler = Callable[[dict], str]
+Middleware = Callable[[Handler], Handler]
+
+
+def logged(next_: Handler) -> Handler:
+    def handle(request: dict) -> str:
+        response = next_(request)
+        print(request["path"], "->", response)
+        return response
+    return handle
+
+
+def require_user(next_: Handler) -> Handler:
+    return lambda request: next_(request) if request.get("user") else "401"
+
+
+def build(handler: Handler, stack: list[Middleware]) -> Handler:
+    return reduce(lambda inner, wrap: wrap(inner), reversed(stack), handler)
+
+
+app = build(lambda request: f"hello {request['user']}", [logged, require_user])
+app({"path": "/", "user": "Mia"})  # / -> hello Mia
+app({"path": "/admin"})            # /admin -> 401
+```
+
+```typescript
+interface Req {
+  path: string;
+  user?: string;
+}
+type Handler = (request: Req) => string;
+type Middleware = (next: Handler) => Handler;
+
+const logged: Middleware = (next) => (request) => {
+  const response = next(request);
+  console.log(request.path, "->", response);
+  return response;
+};
+
+const requireUser: Middleware = (next) => (request) => (request.user ? next(request) : "401");
+
+const build = (handler: Handler, stack: Middleware[]): Handler =>
+  stack.reduceRight((inner, wrap) => wrap(inner), handler);
+
+const app = build((request) => `hello ${request.user}`, [logged, requireUser]);
+app({ path: "/", user: "Mia" }); // / -> hello Mia
+app({ path: "/admin" }); // /admin -> 401
+```
+
+**Interview question**
+
+*A closure can replace a one-method class. When should you keep the class?*
+
+Keep the class when at least one of these is true:
+
+1. It has **more than one operation** on the same data, such as `execute` and `undo`.
+2. Other code needs to **see its data**, for logging, comparing or saving it.
+3. It has a **name worth finding**. `PercentageDiscount` shows up in a search; an anonymous function doesn't.
+4. It must be **sent somewhere else**. A closure can't be turned into JSON, and Python can't pickle a lambda.
+
+Otherwise prefer the function. Both languages also offer a middle way: a small frozen dataclass, or a plain object, passed to ordinary functions.
 
 <a id="35-anti-patterns"></a>
 
@@ -8620,6 +11845,81 @@ export class Order {
 >
 > In code review, ask **"what would break if we deleted this layer?"** If the honest answer is "nothing, we'd just call the real thing directly", the layer is speculative. Ask for it to be removed now, and re-added when a second implementation or a real variation shows up. Adding an abstraction later is rarely hard, because your tools find every call site. Living with a wrong abstraction for years is what's expensive.
 
+**Interview question**
+
+*A method in `InvoicePrinter` reads six fields of `Customer` to build an address label. What is the smell, and what is the fix?*
+
+It's **feature envy**: a method that is more interested in another object's data than in its own. The knowledge of "how to write this customer's address" sits in the printer, so the e-mail module and the export module will each write their own version. Move the method to the data it uses. The printer then asks for the label. Be careful with the opposite mistake. Don't move *printing* into `Customer`. Only the part that is about the customer belongs there.
+
+**Answer — move the behaviour to the data**
+
+```python
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Customer:
+    name: str
+    street: str
+    postcode: str
+    city: str
+    country: str = "DE"
+
+    def address_label(self, from_country: str) -> str:
+        lines = [self.name, self.street, f"{self.postcode} {self.city}"]
+        if self.country != from_country:  # one rule, in one place
+            lines.append(self.country)
+        return "\n".join(lines)
+
+
+class InvoicePrinter:
+    def header(self, customer: Customer) -> str:
+        return "INVOICE\n" + customer.address_label(from_country="DE")
+
+
+print(InvoicePrinter().header(Customer("Mia Berg", "Hauptstr. 5", "10115", "Berlin")))
+# INVOICE
+# Mia Berg
+# Hauptstr. 5
+# 10115 Berlin
+```
+
+```typescript
+class Customer {
+  constructor(
+    readonly name: string,
+    private readonly street: string,
+    private readonly postcode: string,
+    private readonly city: string,
+    private readonly country = "DE",
+  ) {}
+
+  addressLabel(fromCountry: string): string {
+    const lines = [this.name, this.street, `${this.postcode} ${this.city}`];
+    if (this.country !== fromCountry) lines.push(this.country); // one rule, in one place
+    return lines.join("\n");
+  }
+}
+
+class InvoicePrinter {
+  header(customer: Customer): string {
+    return "INVOICE\n" + customer.addressLabel("DE");
+  }
+}
+
+console.log(new InvoicePrinter().header(new Customer("Mia Berg", "Hauptstr. 5", "10115", "Berlin")));
+// INVOICE
+// Mia Berg
+// Hauptstr. 5
+// 10115 Berlin
+```
+
+**Interview question**
+
+*A pull request adds `IUserService`, `UserServiceImpl`, `UserServiceFactory` and `UserServiceConfig` to read one user by ID. What do you write in the review?*
+
+Be specific and kind, and point to the requirement. For example: "We have one way to load a user and no second one planned. Could we start with a `get_user(id)` function? If we need another source later, adding an interface then is a small change, because our tools will find all the callers." Then check the one good reason for an interface: **do the tests need a fake?** If they do, keep the interface and drop the other three. The goal of the comment is fewer files to read, not winning an argument about patterns.
+
 <a id="36-refactoring-to-patterns"></a>
 
 ## 36. Refactoring Toward Patterns
@@ -8745,6 +12045,24 @@ export function cost(method: string, weightKg: number): number {
 - **Weakness — characterisation tests freeze bugs.** They record current behaviour, wrong answers included. Fix bugs in separate, deliberate commits after the refactor.
 - **Weakness — it takes discipline.** Mixing "while I'm here" behaviour changes into a refactor makes review impossible and hides regressions.
 
+<a id="36-1-watch-the-steps"></a>
+
+### Watch the steps
+
+> **Interactive animation:** `refactor-steps` — rendered by the page script in the HTML version.
+
+<a id="36-2-replacing-something-big-strangler-fig-and-branch-by-abstraction"></a>
+
+### Replacing something big: strangler fig and branch by abstraction
+
+A refactoring that takes three months can't live on a branch for three months. Two techniques let you replace a large part of a system while you keep releasing:
+
+1. **Strangler fig.** Put a facade or a router in front of the old system. Move one feature at a time to the new system, and send that feature's traffic there. When nothing goes to the old system any more, delete it. Martin Fowler named it after a plant that grows around a tree and slowly replaces it.
+2. **Branch by abstraction.** Inside one codebase, put an interface in front of the old module and make every caller use it. Build the new module behind the same interface. Switch over with a configuration flag, then delete the old one.
+3. **Compare before you switch.** For a while, run both versions, return the *old* answer, and log every difference. The log tells you when the new one is ready.
+
+Both start with a pattern from this course: a **Facade** in the first case, and an **Adapter** or **Strategy** in the second. The pattern is a temporary tool here, and the last step is to remove what you no longer need.
+
 **Interview question**
 
 *You inherit a 600-line `calculate_fee()` with nested conditionals on provider, country, currency and amount, and no tests. Product wants a new provider next sprint. How do you change it safely?*
@@ -8834,6 +12152,84 @@ test("fees match the golden master", () => {
 > **Warning**
 >
 > **Never mix a refactoring and a behaviour change in one commit.** A refactoring commit should pass the *unchanged* test suite. That's the proof that it changed only structure. If it also changes behaviour, a reviewer can't tell whether a modified test is intended or a regression being covered up. Refactor, merge, then change behaviour. Kent Beck's phrasing: *"make the change easy (warning: this may be hard), then make the easy change."*
+
+**Interview question**
+
+*Five functions all take `(start, end, currency, region)`. Refactor them in small, safe steps.*
+
+Four values that always travel together are a missing type. This refactoring is called **Introduce Parameter Object**. Work in steps, and run the tests after each one:
+
+1. Create the small immutable type, with a check that the start is not after the end.
+2. Change **one** function to accept the new type, and adapt its callers.
+3. Repeat for the other four, one commit each.
+4. Now look for logic that belongs to the new type, such as "how many days is that?", and move it there.
+
+Step 4 is the real reward. The type starts as a bag of values and becomes the home of rules that were copied in five places.
+
+**Answer — a parameter object that attracts behaviour**
+
+```python
+from dataclasses import dataclass
+from datetime import date
+
+
+@dataclass(frozen=True)
+class ReportScope:
+    start: date
+    end: date
+    currency: str = "EUR"
+    region: str = "EU"
+
+    def __post_init__(self) -> None:
+        if self.start > self.end:
+            raise ValueError("start is after end")
+
+    @property
+    def days(self) -> int:  # this used to be copied in five functions
+        return (self.end - self.start).days + 1
+
+
+def revenue_per_day(total_cents: int, scope: ReportScope) -> str:
+    return f"{total_cents / 100 / scope.days:.2f} {scope.currency}/day"
+
+
+may = ReportScope(date(2026, 5, 1), date(2026, 5, 31))
+print(may.days)                         # 31
+print(revenue_per_day(3_100_000, may))  # 1000.00 EUR/day
+```
+
+```typescript
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+class ReportScope {
+  constructor(
+    readonly start: Date,
+    readonly end: Date,
+    readonly currency = "EUR",
+    readonly region = "EU",
+  ) {
+    if (start > end) throw new RangeError("start is after end");
+  }
+
+  // This used to be copied in five functions.
+  get days(): number {
+    return Math.round((this.end.getTime() - this.start.getTime()) / DAY_MS) + 1;
+  }
+}
+
+const revenuePerDay = (totalCents: number, scope: ReportScope): string =>
+  `${(totalCents / 100 / scope.days).toFixed(2)} ${scope.currency}/day`;
+
+const may = new ReportScope(new Date("2026-05-01"), new Date("2026-05-31"));
+console.log(may.days); // 31
+console.log(revenuePerDay(3_100_000, may)); // 1000.00 EUR/day
+```
+
+**Interview question**
+
+*When should you remove a pattern instead of adding one?*
+
+When it no longer hides any **variation**. Typical cases: a Strategy with one strategy left after an experiment ended, a factory that always returns the same class, an Observer with a single listener that never changes, and a Decorator that is always applied. The refactoring has the same rules as going the other way: tests first, then small steps. Replace the call through the interface with a direct call, delete the interface, and rename what remains after what it *does*. Code gets better in both directions.
 
 <a id="37-patterns-and-testing"></a>
 
@@ -8988,6 +12384,12 @@ test("reminder with a mock", () => {
 - **Weakness — over-mocking couples tests to implementation.** Tests that assert every internal call break on every refactor, even when the behaviour is unchanged.
 - **Weakness — fakes can drift.** An in-memory fake that behaves differently from the real thing makes tests pass and production fail.
 
+<a id="37-1-watch-a-contract-test-catch-a-lying-fake"></a>
+
+### Watch a contract test catch a lying fake
+
+> **Interactive animation:** `contract-tests` — rendered by the page script in the HTML version.
+
 **Interview question**
 
 *Your tests use an in-memory fake of the storage interface, and production uses a database-backed implementation. How do you make sure the fake doesn't drift from the real thing?*
@@ -9111,6 +12513,99 @@ describe.each(implementations)("Store contract: %s", (_name, create) => {
 >
 > **Don't mock what you don't own.** That's advice from Steve Freeman and Nat Pryce's *Growing Object-Oriented Software, Guided by Tests*. If your tests mock the AWS SDK or an HTTP library directly, they encode *your guess* about how that library behaves, and they keep passing when the guess is wrong. Wrap the third-party API in an **adapter you own** (section 8). Mock or fake *your adapter* in unit tests, and test the adapter itself against the real service, or a faithful local emulator, in a small set of integration and contract tests.
 
+**Interview question**
+
+*A login token expires after 15 minutes. Test that without waiting 15 minutes and without patching the system clock.*
+
+Time is a dependency, so **pass it in**. The class asks an injected `now` function instead of calling the system clock. The test owns a small fake clock and moves it forward by hand. The test is instant, it never fails at midnight, and it can check the exact edge: one second before, and exactly at the limit.
+
+**Answer — a clock you can move**
+
+```python
+from collections.abc import Callable
+from datetime import datetime, timedelta, timezone
+
+
+def utc_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class Token:
+    LIFETIME = timedelta(minutes=15)
+
+    def __init__(self, now: Callable[[], datetime] = utc_now) -> None:
+        self._now = now
+        self._expires = now() + self.LIFETIME
+
+    def valid(self) -> bool:
+        return self._now() < self._expires
+
+
+class FakeClock:
+    def __init__(self) -> None:
+        self.time = datetime(2026, 1, 1, tzinfo=timezone.utc)
+
+    def __call__(self) -> datetime:
+        return self.time
+
+    def advance(self, **delta: int) -> None:
+        self.time += timedelta(**delta)
+
+
+def test_token_expires_after_15_minutes() -> None:
+    clock = FakeClock()
+    token = Token(now=clock)
+    clock.advance(minutes=14, seconds=59)
+    assert token.valid()
+    clock.advance(seconds=1)
+    assert not token.valid()  # the exact edge
+
+
+test_token_expires_after_15_minutes()
+print("ok")  # ok
+```
+
+```typescript
+import assert from "node:assert/strict";
+
+const LIFETIME_MS = 15 * 60 * 1000;
+
+class Token {
+  readonly #expires: number;
+
+  constructor(private readonly now: () => number = Date.now) {
+    this.#expires = now() + LIFETIME_MS;
+  }
+
+  valid(): boolean {
+    return this.now() < this.#expires;
+  }
+}
+
+function testTokenExpiresAfter15Minutes(): void {
+  let time = 0;
+  const token = new Token(() => time);
+  time = LIFETIME_MS - 1;
+  assert.equal(token.valid(), true);
+  time = LIFETIME_MS;
+  assert.equal(token.valid(), false); // the exact edge
+}
+
+testTokenExpiresAfter15Minutes();
+console.log("ok"); // ok
+```
+
+**Interview question**
+
+*For a function that saves an order and sends an e-mail, which test doubles do you use?*
+
+1. **Storage: a fake.** An in-memory repository lets the test check the *result*: is the order there, with the right total?
+2. **E-mail: a spy,** or a fake that collects messages. The e-mail is an effect with no return value, so you check that exactly one was sent, and to whom.
+3. **Clock and ID generator: stubs** with fixed answers, so the result is the same every time.
+4. **Pure helpers, such as the tax calculation: use the real ones.** Faking your own logic only tests the fake.
+
+The general rule is to replace what is slow, random or outside your control, and to use the real thing for everything else.
+
 <a id="unit-9"></a>
 
 ## Unit 9 — Reference & Mastery
@@ -9159,14 +12654,18 @@ The whole course, compressed for revision. Every row links back to its section t
 
 | Pattern | Intent in one line | Section |
 | --- | --- | --- |
-| Dependency Injection | collaborators are passed in, built once in a composition root | 12 |
-| Null Object | a do-nothing implementation instead of `None` checks | 31 |
-| Value Object | small, immutable, equal by value, valid by construction | 31 |
-| Specification | business rules as combinable predicate objects | 31 |
-| Repository | a collection-like interface over persistence, owned by the domain | 32 |
-| Unit of Work | track changes and commit them in one transaction | 32 |
-| Functional core, imperative shell | pure decisions inside, effects at the edge | 33 |
-| Humble Object | move logic out of hard-to-test boundaries | 36 |
+| Dependency Injection | collaborators are passed in, built once in a composition root | 5 |
+| Null Object | a do-nothing implementation instead of `None` checks | 32 |
+| Value Object | small, immutable, equal by value, valid by construction | 32 |
+| Specification | business rules as combinable predicate objects | 32 |
+| Repository | a collection-like interface over persistence, owned by the domain | 33 |
+| Unit of Work | track changes and commit them in one transaction | 33 |
+| Functional core, imperative shell | pure decisions inside, effects at the edge | 34 |
+| Humble Object | move logic out of hard-to-test boundaries | 37 |
+| Object Pool | lend expensive objects to one user at a time | 23 |
+| Circuit Breaker | stop calling a service that keeps failing | 24 |
+| Transactional Outbox | commit data and its event together | 33 |
+| Strangler Fig | replace a large system piece by piece | 36 |
 
 <a id="38-3-same-shape"></a>
 
@@ -9300,6 +12799,104 @@ None of the above, or nothing varies yet? .................. no pattern: write t
 > **Tip**
 >
 > When you aren't sure, **write the straightforward code first** and wait for the second and third change requests. They tell you which axis actually varies, and *that* tells you the pattern. Refactoring into a pattern with tests in place is cheap. Unwinding the wrong pattern after a year of other code has been built on it is not.
+
+<a id="39-4-how-to-approach-a-design-question"></a>
+
+### How to approach a design question
+
+Whether it is an interview or a planning meeting, the same order works. The pattern comes **fourth**, not first.
+
+1. **Restate the problem with one example.** "A user uploads a photo, and three sizes appear." Ask what is out of scope.
+2. **List what will change.** New formats? New providers? More steps? Ask which change is most likely. This is the most valuable question in the whole exercise.
+3. **Write the simplest version first,** in five lines or with three boxes. Say what would hurt when the likely change arrives.
+4. **Put a seam at that point,** and name the pattern together with its roles: "`Resizer` is the Strategy, and `UploadJob` is the Context."
+5. **Walk through one change** to prove it. "To add WebP we write one class and add one line. Nothing else is edited."
+6. **Say what it costs, and what you left out.** "There's one more file to open. I didn't add a plugin system, because nobody has asked for one."
+
+<a id="39-5-what-to-draw-for-each-kind-of-problem"></a>
+
+### What to draw for each kind of problem
+
+1. **Wrappers** (Adapter, Decorator, Facade, Proxy): nested boxes. Write the interface on the edge of each box. If two edges say the same thing, it's a Decorator or a Proxy.
+2. **Lifecycles** (State): circles and arrows. Then make a grid of every state against every event, and fill in each cell, including "not allowed".
+3. **Notifications** (Observer, Mediator, outbox): one vertical line per object, with time going down. Mark where the commit happens.
+4. **Trees** (Composite, Visitor, Interpreter): the tree itself, with the answer written next to each node from the bottom up.
+5. **Choices** (Strategy, factories): a table with one row per option and one column per thing that differs. If only one column differs, pass a value instead of an object.
+6. **Lifetimes** (Singleton, scopes, pools): one bar per object on a timeline. A long bar that holds a short one is a bug.
+
+<a id="39-6-pairs-that-people-mix-up"></a>
+
+### Pairs that people mix up
+
+1. **Adapter or Facade?** An adapter fits an interface that *already exists*. A facade invents a simpler one.
+2. **Decorator or Proxy?** A decorator adds and always calls through. A proxy decides whether to call at all.
+3. **Strategy or State?** Strategy is chosen from outside. State changes itself.
+4. **Strategy or Bridge?** Strategy varies one step. Bridge connects two whole hierarchies.
+5. **Factory Method or Abstract Factory?** One product, or a matching family of products.
+6. **Observer or Mediator?** An observer announces to unknown listeners. A mediator decides what each known part must do.
+7. **Command or Strategy?** A command is *what* to do, and can be stored. A strategy is *how* to do it.
+8. **Memento or Command, for undo?** Restore the old state, or run the opposite operation.
+
+**Interview question**
+
+*Design a notification service: e-mail, SMS and push; users choose their channels; failed sends are retried; marketing can add new message types every week.*
+
+**What changes?** Message types change weekly, channels change yearly, and user preferences change all the time.
+
+1. **Channels** are adapters behind one interface, `send(to, message)`, because each vendor's SDK is different.
+2. **Message types** are *data*: a template with a name and a list of allowed channels. Something that changes weekly shouldn't need a deployment.
+3. **Which channels to use** is a small routing function, from the user's preferences and the message type to a list of channels. That's a Strategy written as a function.
+4. **Retries** are a Decorator around a channel, plus a queue of commands with IDs, so that a restart doesn't lose or repeat a message.
+5. **The trigger** is an Observer: the order service publishes "order shipped" and knows nothing about notifications.
+
+**Left out on purpose:** no Bridge, because message types are data and not a class hierarchy. If they later need behaviour of their own, add it then.
+
+**Interview question**
+
+*Design undo for a drawing app with shapes, groups, move, colour and delete.*
+
+**What changes?** New kinds of shapes and new kinds of edits.
+
+1. **Shapes and groups** form a Composite, so moving a group moves everything inside it.
+2. **Each edit is a Command** with `apply` and `revert`. *Move* stores the distance, *Colour* stores the old colour, and *Delete* stores the removed shape and its position.
+3. **History** is two stacks, and any new edit clears the redo stack.
+4. **Dragging** creates hundreds of small moves, so merge consecutive moves of the same shape into one command.
+5. **If the document is immutable,** all of this becomes simpler: history is a list of old versions that share unchanged parts, and no edit needs a `revert`.
+
+Say the trade-off out loud: commands are small but need an exact inverse, while versions need no inverse but require immutable data everywhere.
+
+**Interview question**
+
+*Design a client for a third-party API that is slow, limited to 100 calls a minute, and sometimes down.*
+
+Start from the inside and wrap outwards. Every layer has the same interface, so each can be tested alone:
+
+1. **Adapter:** turns the vendor's JSON and error codes into your own types.
+2. **Timeout:** no call may wait forever.
+3. **Retry** with growing, slightly random pauses, and only for errors that are safe to repeat.
+4. **Circuit breaker:** stop calling when the service is clearly down.
+5. **Rate limiter:** wait before the hundredth call instead of being blocked after it.
+6. **Cache:** outermost, so a hit costs none of the above.
+
+The position of the rate limiter deserves a sentence in an interview. If it sits *outside* the retry, repeated attempts aren't counted, and you can go over the limit. Moving it inside, next to the adapter, makes it count every real call. That is why "draw the layers and follow one failing request through them" is worth the two minutes.
+
+**Interview question**
+
+*Design a plugin system: third parties add new export formats to your app without changing your code.*
+
+1. **Contract:** a small interface with a version number, such as `name`, `extensions` and `export(document) -> bytes`. Keep it tiny, because you can never take anything away again.
+2. **Discovery:** a registry (section 6). In Python, packages announce themselves through *entry points* in `pyproject.toml`. In Node, use a naming rule or a list in the config file.
+3. **Isolation:** wrap each plugin call, so that an error or a slow plugin doesn't take the app down. Report the plugin's name in the error.
+4. **Data:** give plugins a read-only view of the document, not the live object.
+5. **Test kit:** ship the contract tests (section 37), so authors can check their own plugin.
+
+**The honest warning:** a plugin runs with your program's rights. If you don't trust the authors, a separate process or WebAssembly is needed, and that is a much bigger project.
+
+**Interview question**
+
+*You are shown a 300-line function in a review and asked, "Which pattern would you use here?" How do you answer?*
+
+"I don't know yet" is a good start, followed by a plan. First find the **tests**, or write a few that record what it does today. Then **extract functions** and give each a name, which needs no pattern at all and often solves the whole problem. Only then look for what repeats. The same `if` on a type in several places suggests a Strategy or State. Calls to vendors in the middle of rules suggest an Adapter and a pure core. Nested clean-up suggests a context manager. Naming a pattern before reading the code is the mistake the question is testing for.
 
 <a id="40-practice-roadmap"></a>
 

@@ -11,7 +11,7 @@ Navigation: [TechToday](../../index.html) · [← Home](../../index.html)
 
 Named, reusable answers to the design problems that keep coming back — and the judgement to know when plain code is the better answer
 
-- **Design Patterns Course** — 40 topics (15 Basic, 25 Advanced) with animations and runnable Python & TypeScript — covering coupling, composition, SOLID, UML, all 23 GoF patterns, architecture patterns, refactoring, and testability. [Start learning →](design-patterns-course.html)
+- **Design Patterns Course** — 40 topics (15 Basic, 25 Advanced) and 117 worked questions, with class diagrams, animations and runnable Python & TypeScript — covering coupling, composition, SOLID, UML, all 23 GoF patterns, architecture patterns, refactoring, and testability. [Start learning →](design-patterns-course.html)
 
 ---
 

@@ -2346,6 +2346,576 @@ VIZ["unit-of-work"] = {
 
 /* ------------------------------------------------------------ viz player */
 
+/* ---- Object pool ---- */
+
+VIZ["object-pool"] = {
+    title: "Four requests share a pool of two connections",
+    legend: [["lg-act", "borrowed"], ["lg-done", "free"], ["lg-out", "waiting"], ["lg-idle", "finished or not started"]],
+    build() {
+        const W = 860;
+        const H = 330;
+        const nodes = {};
+        ["A", "B", "C", "D"].forEach((r, i) => (nodes[r] = { x: 40, y: 20 + i * 70, w: 170, h: 42, label: `request ${r}` }));
+        nodes.c1 = { x: 610, y: 70, w: 200, h: 50, label: "connection 1" };
+        nodes.c2 = { x: 610, y: 190, w: 200, h: 50, label: "connection 2" };
+        const edges = ["A", "B", "C", "D"].flatMap((r) => ["c1", "c2"].map((c) => ({ a: r, b: c, state: "hide" })));
+        const frames = [];
+        const push = (held, waiting, done, note, sub = {}) => {
+            const n = { c1: "n-done", c2: "n-done" };
+            const e = {};
+            Object.entries(held).forEach(([r, c]) => {
+                n[r] = "n-act";
+                n[c] = "n-act";
+                e[`${r}>${c}`] = "e-act";
+            });
+            waiting.forEach((r) => (n[r] = "n-out"));
+            const s = { ...sub };
+            waiting.forEach((r) => (s[r] = "waiting"));
+            done.forEach((r) => (s[r] = "finished"));
+            frames.push({ stage: scene(W, H, nodes, edges, { n, e, sub: s, caps: [[W - 20, 316, `connections ever opened: 2 \u00b7 waiting: ${waiting.length}`, "end"]] }), note });
+        };
+        push({}, [], [], "Opening a database connection takes many milliseconds, so the pool opens <b>two</b> at start-up and lends them out.");
+        push({ A: "c1" }, [], [], "Request A <b>borrows</b> connection 1. Nobody else can use it until A gives it back.");
+        push({ A: "c1", B: "c2" }, [], [], "Request B borrows connection 2. The pool is now empty.");
+        push({ A: "c1", B: "c2" }, ["C", "D"], [], "C and D arrive. The pool doesn't open more connections: they <b>wait</b>. The limit protects the database from overload.");
+        push({ B: "c2" }, ["C", "D"], ["A"], "A is finished. Its connection is <b>reset</b>, so no open transaction or session setting leaks into the next request.", { c1: "reset" });
+        push({ C: "c1", B: "c2" }, ["D"], ["A"], "C was first in the queue, so it gets connection 1. This is the same object A used.");
+        push({ C: "c1" }, ["D"], ["A", "B"], "B's code <b>failed with an error</b>. The connection comes back anyway, because the return happens in a <code>finally</code> block.", { c2: "returned in finally" });
+        push({ C: "c1", D: "c2" }, [], ["A", "B"], "D gets connection 2. Without the <code>finally</code>, that connection would be lost, and D would wait forever.");
+        push({}, [], ["A", "B", "C", "D"], "<b>Conclusion.</b> Four requests, two connections. A pool lends an expensive object to <b>one user at a time</b>. A flyweight is different: it's shared by many users at the same moment, so it must never change.");
+        return frames;
+    },
+};
+
+/* ---- Circuit breaker ---- */
+
+VIZ["circuit-breaker"] = {
+    title: "A circuit breaker protecting a failing service",
+    legend: [["lg-done", "working"], ["lg-out", "failing or blocked"], ["lg-act", "current state"], ["lg-idle", "other states"]],
+    build() {
+        const W = 860;
+        const H = 350;
+        const nodes = {
+            App: { x: 30, y: 40, w: 170, h: 50, label: "your app" },
+            Breaker: { x: 340, y: 40, w: 180, h: 50, label: "breaker" },
+            Service: { x: 660, y: 40, w: 170, h: 50, label: "service" },
+            closed: { x: 90, y: 230, w: 170, h: 46, label: "closed" },
+            open: { x: 345, y: 230, w: 170, h: 46, label: "open" },
+            half: { x: 600, y: 230, w: 170, h: 46, label: "half-open" },
+        };
+        const edges = [
+            { a: "App", b: "Breaker", id: "in" },
+            { a: "Breaker", b: "Service", id: "out" },
+            { a: "closed", b: "open", id: "trip", label: "3 failures" },
+            { a: "open", b: "half", id: "wait", label: "after 30 s", off: -10 },
+            { a: "half", b: "open", id: "again", label: "trial fails", off: -10 },
+            { a: "half", b: "closed", id: "heal", state: "hide" },
+        ];
+        const frames = [];
+        const push = (state, call, note, fails, extra = {}) => {
+            const ok = call === "ok";
+            const blocked = call === "blocked";
+            const n = { [state]: "n-act", Service: extra.down ? "n-out" : "n-done" };
+            const e = { ...(extra.e || {}) };
+            if (call) {
+                e.in = ok ? "e-done" : "e-act";
+                if (!blocked) e.out = ok ? "e-done" : "e-act";
+                n.Breaker = blocked ? "n-out" : "n-idle";
+            }
+            frames.push({
+                stage: scene(W, H, nodes, edges, {
+                    n, e, sub: { Service: extra.down ? "down" : "healthy", Breaker: `failures: ${fails}`, ...(extra.sub || {}) },
+                    caps: [[W / 2, 336, extra.cap || "a success in half-open closes the breaker"]],
+                }),
+                note,
+            });
+        };
+        push("closed", "ok", "The breaker is a proxy with the same interface as the service. In the <b>closed</b> state every call passes through. Closed is the good state, as in an electric circuit.", 0);
+        push("closed", "fail", "The service goes down. The first call waits for its timeout and fails. The breaker counts <b>1</b>.", 1, { down: true });
+        push("closed", "fail", "The second call fails too: <b>2</b>. Each of these calls keeps one of your threads or connections busy while it waits.", 2, { down: true });
+        push("open", "fail", "Third failure: the limit is reached, and the breaker <b>opens</b>.", 3, { down: true, e: { trip: "e-act" } });
+        push("open", "blocked", "The next call never leaves your app. It <b>fails at once</b>, in microseconds, so you can show a cached answer. The service gets time to recover.", 3, { down: true, sub: { App: "fast error" } });
+        push("half", "fail", "After 30 seconds the breaker is <b>half-open</b> and lets one trial call through. The service is still down.", 3, { down: true, e: { wait: "e-act" } });
+        push("open", null, "The trial failed, so the breaker opens again and waits another 30 seconds. Only one call was spent to find out.", 3, { down: true, e: { again: "e-act" } });
+        push("half", "ok", "Later, a second trial. The service has recovered, and the call <b>succeeds</b>.", 3, { e: { wait: "e-act" } });
+        push("closed", "ok", "The breaker <b>closes</b> and sets the count back to zero. All traffic flows again, and nobody had to do anything by hand.", 0);
+        push("closed", null, "<b>Conclusion.</b> A circuit breaker is a <b>Proxy</b> (it decides whether the call happens) whose behaviour is a <b>State</b> machine. It stops one broken service from taking the others down with it.", 0);
+        return frames;
+    },
+};
+
+/* ---- Transactional outbox ---- */
+
+VIZ["outbox-flow"] = {
+    title: "Saving an order and announcing it",
+    legend: [["lg-act", "happening now"], ["lg-done", "safely stored"], ["lg-out", "crashed or wrong"], ["lg-idle", "not involved"]],
+    options: [
+        { value: "outbox", label: "With an outbox table" },
+        { value: "direct", label: "Publishing directly" },
+    ],
+    build(option = "outbox") {
+        const W = 860;
+        const H = 330;
+        const nodes = {
+            App: { x: 30, y: 130, w: 160, h: 50, label: "order service" },
+            Orders: { x: 300, y: 50, w: 190, h: 46, label: "orders table" },
+            Broker: { x: 610, y: 210, w: 210, h: 46, label: "message broker" },
+        };
+        const frames = [];
+        if (option === "direct") {
+            const edges = [{ a: "App", b: "Orders" }, { a: "App", b: "Broker" }];
+            const push = (n, e, sub, note) => frames.push({ stage: scene(W, H, nodes, edges, { n, e, sub }), note });
+            push({}, {}, {}, "The service must do two things: save the order, and tell other services about it. They are <b>two systems</b>, and no transaction covers both.");
+            push({ App: "n-act", Orders: "n-done" }, { "App>Orders": "e-act" }, { Orders: "A-1 saved" }, "First attempt: save first, publish second. The order is committed.");
+            push({ App: "n-out", Orders: "n-done" }, {}, { App: "crashed", Orders: "A-1 saved" }, "The process <b>crashes</b> before it can publish. The order exists, but the warehouse never hears about it. No error appears anywhere.");
+            push({ App: "n-act", Broker: "n-done" }, { "App>Broker": "e-act" }, { Broker: "A-1 announced" }, "Second attempt: publish first, save second. The event is out.");
+            push({ App: "n-act", Orders: "n-out", Broker: "n-out" }, { "App>Orders": "e-act" }, { Orders: "commit failed", Broker: "A-1 announced" }, "Now the <b>commit fails</b>. The warehouse is packing an order that does not exist.");
+            push({ Orders: "n-out", Broker: "n-out" }, {}, {}, "<b>Conclusion.</b> Changing the order only changes <em>which</em> mistake you get. Pick the other variant to see the fix: write both facts into <b>one</b> database.");
+            return frames;
+        }
+        nodes.Outbox = { x: 300, y: 210, w: 190, h: 46, label: "outbox table" };
+        nodes.Relay = { x: 610, y: 50, w: 210, h: 46, label: "relay" };
+        const edges = [
+            { a: "App", b: "Orders" },
+            { a: "App", b: "Outbox" },
+            { a: "Relay", b: "Outbox", label: "" },
+            { a: "Relay", b: "Broker" },
+        ];
+        const push = (n, e, sub, note, cap = "") => frames.push({ stage: scene(W, H, nodes, edges, { n, e, sub, caps: [[395, 160, "same database, one transaction"], [W / 2, 316, cap]] }), note });
+        push({}, {}, {}, "Both tables live in the <b>same database</b>, so one transaction can cover both. A separate process, the <b>relay</b>, talks to the broker.");
+        push({ App: "n-act", Orders: "n-act", Outbox: "n-act" }, { "App>Orders": "e-act", "App>Outbox": "e-act" }, { Orders: "A-1", Outbox: "order_placed A-1" }, "Inside one transaction the service writes the order <b>and</b> a row that says \"announce this\". If anything fails, both disappear.");
+        push({ Orders: "n-done", Outbox: "n-done" }, {}, { Orders: "A-1", Outbox: "A-1: unsent" }, "<b>Commit.</b> From now on nothing can be lost. Even if the service crashes here, the unsent row is still in the table.");
+        push({ Relay: "n-act", Orders: "n-done", Outbox: "n-cmp" }, { "Relay>Outbox": "e-act" }, { Orders: "A-1", Outbox: "A-1: unsent" }, "The relay looks for unsent rows, for example once a second, and finds A-1.");
+        push({ Relay: "n-act", Orders: "n-done", Outbox: "n-done", Broker: "n-act" }, { "Relay>Broker": "e-act" }, { Orders: "A-1", Outbox: "A-1: unsent", Broker: "received 1 time" }, "It publishes the event.");
+        push({ Relay: "n-out", Orders: "n-done", Outbox: "n-done", Broker: "n-done" }, {}, { Orders: "A-1", Outbox: "A-1: unsent", Broker: "received 1 time" }, "Bad luck: the relay (red) crashes <b>before</b> it marks the row as sent.");
+        push({ Relay: "n-act", Orders: "n-done", Outbox: "n-done", Broker: "n-act" }, { "Relay>Broker": "e-act" }, { Orders: "A-1", Outbox: "A-1: unsent", Broker: "received 2 times" }, "It restarts, sees the unsent row and publishes it <b>again</b>. That's why this is called <em>at least once</em>.", "consumers remember the event id and ignore the repeat");
+        push({ Relay: "n-act", Orders: "n-done", Outbox: "n-done", Broker: "n-done" }, { "Relay>Outbox": "e-done" }, { Orders: "A-1", Outbox: "A-1: sent", Broker: "received 2 times" }, "This time it marks the row as sent, and the work is finished.");
+        push({ Orders: "n-done", Outbox: "n-done", Broker: "n-done" }, {}, {}, "<b>Conclusion.</b> The outbox turns \"two systems that must agree\" into \"one transaction, then retry until it works\". The price is that consumers must cope with <b>repeats</b>.");
+        return frames;
+    },
+};
+
+/* ---- Refactoring in small steps ---- */
+
+VIZ["refactor-steps"] = {
+    title: "From an if-chain to strategies, with the tests green at every step",
+    legend: [["lg-act", "edited in this step"], ["lg-done", "new, already in use"], ["lg-out", "about to be deleted"]],
+    build() {
+        const frames = [];
+        const push = (step, lines, marks, note, tests = "tests: 12 passed") =>
+            frames.push({ stage: stackHTML(rowHTML("step", [{ t: step, c: "is-act" }]), rowHTML("result", [{ t: tests, c: "is-done" }]), codeHTML(lines, marks)), note });
+        const old = [
+            "def cost(method, grams):",
+            '    if method == "pickup":',
+            "        return 0",
+            '    elif method == "standard":',
+            "        return 399 + 50 * (grams // 1000)",
+            '    elif method == "express":',
+            "        return 999 + 80 * (grams // 1000)",
+        ];
+        push("0. safety net", old, {}, "Before touching anything, write tests that record what <code>cost()</code> does today, for every method and some edge weights. They pass.");
+        push("1. extract one branch", ["def standard(grams):", "    return 399 + 50 * (grams // 1000)", "", "def cost(method, grams):", '    if method == "pickup":', "        return 0", '    elif method == "standard":', "        return standard(grams)", '    elif method == "express":', "        return 999 + 80 * (grams // 1000)"],
+            { 0: "is-act", 1: "is-act", 7: "is-act" }, "Move <b>one</b> branch into its own function and call it. Nothing else changes. Run the tests, then commit.");
+        push("2. extract the others", ["def pickup(grams):", "    return 0", "def standard(grams):", "    return 399 + 50 * (grams // 1000)", "def express(grams):", "    return 999 + 80 * (grams // 1000)", "", "def cost(method, grams):", '    if method == "pickup": return pickup(grams)', '    elif method == "standard": return standard(grams)', '    elif method == "express": return express(grams)'],
+            { 0: "is-act", 1: "is-act", 4: "is-act", 5: "is-act", 8: "is-act", 10: "is-act" }, "Repeat for the other two. The chain now only <b>chooses</b>, and the functions only <b>calculate</b>. All three have the same shape, and that's the strategy interface.");
+        push("3. add the table", ["SHIPPING = {", '    "pickup": pickup,', '    "standard": standard,', '    "express": express,', "}", "", "def cost(method, grams):", '    if method == "pickup": return pickup(grams)', '    elif method == "standard": return standard(grams)', '    elif method == "express": return express(grams)'],
+            { 0: "is-act", 1: "is-act", 2: "is-act", 3: "is-act", 4: "is-act" }, "Add a table from name to function. Nobody uses it yet, so this step can't break anything.");
+        push("4. switch over", ["SHIPPING = {", '    "pickup": pickup,', '    "standard": standard,', '    "express": express,', "}", "", "def cost(method, grams):", "    return SHIPPING[method](grams)"],
+            { 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-done", 4: "is-done", 7: "is-act" }, "Replace the chain with a lookup. This is the only risky line in the whole refactoring, and the tests check it at once.", "tests: 1 failed, 11 passed");
+        frames[frames.length - 1].stage = frames[frames.length - 1].stage.replace('chip is-done">tests: 1 failed', 'chip is-out" style="text-decoration:none">tests: 1 failed');
+        push("4b. fix, still small", ["def cost(method, grams):", "    if method not in SHIPPING:", "        return None   # the old code fell off the end", "    return SHIPPING[method](grams)"],
+            { 1: "is-act", 2: "is-act" }, "A test for an unknown method failed. The old chain returned <code>None</code>, and the table raises <code>KeyError</code>. A refactoring keeps behaviour, so keep the <code>None</code>. Raising a proper error is a good idea, in a <b>separate</b> commit.");
+        push("5. now add the feature", ["SHIPPING = {", '    "pickup": pickup,', '    "standard": standard,', '    "express": express,', '    "drone": drone,', "}"],
+            { 4: "is-act" }, "The new method is one function and one line. This is a behaviour change, so it gets its own commit and its own tests.", "tests: 14 passed");
+        push("finished", ["# 6 small commits, each one safe to release", "# the pattern arrived in step 3, and nobody had to plan it"], {},
+            "<b>Conclusion.</b> Small steps with green tests mean you always know <b>which</b> line broke something, and you can stop after any step with working code.", "tests: 14 passed");
+        return frames;
+    },
+};
+
+/* ---- Contract tests ---- */
+
+VIZ["contract-tests"] = {
+    title: "One test suite, two implementations",
+    legend: [["lg-done", "keeps the contract"], ["lg-out", "breaks the contract"], ["lg-act", "running now"], ["lg-idle", "waiting"]],
+    build() {
+        const W = 860;
+        const H = 330;
+        const nodes = {
+            Suite: { x: 30, y: 130, w: 200, h: 56, label: "contract suite", sub: "3 rules" },
+            Fake: { x: 350, y: 40, w: 190, h: 50, label: "in-memory fake" },
+            Real: { x: 350, y: 220, w: 190, h: 50, label: "SQL store" },
+            Others: { x: 640, y: 40, w: 200, h: 50, label: "400 fast tests" },
+        };
+        const edges = [{ a: "Suite", b: "Fake" }, { a: "Suite", b: "Real" }, { a: "Others", b: "Fake", label: "rely on" }];
+        const frames = [];
+        const push = (n, e, sub, note, cap = "") => frames.push({ stage: scene(W, H, nodes, edges, { n, e, sub, caps: [[W / 2, 316, cap]] }), note });
+        push({}, {}, {}, "Hundreds of fast tests use an in-memory <b>fake</b> instead of the database. They're only worth something if the fake behaves like the real store.");
+        push({ Suite: "n-act" }, {}, {}, "Write down the promises that callers rely on, as tests against the <b>interface</b>. They never mention a concrete class.", "get after put returns the value \u00b7 a missing key raises KeyNotFound \u00b7 put overwrites");
+        push({ Suite: "n-act", Real: "n-done" }, { "Suite>Real": "e-done" }, { Real: "3 of 3" }, "Run the suite against the real store, with a throw-away database. All three rules hold.");
+        push({ Suite: "n-act", Real: "n-done", Fake: "n-out" }, { "Suite>Fake": "e-act" }, { Real: "3 of 3", Fake: "2 of 3" }, "Run the <b>same</b> suite against the fake. One rule fails: for a missing key the fake returns <code>None</code> instead of raising an error.", "rule 2 failed: expected KeyNotFound, got None");
+        push({ Fake: "n-out", Others: "n-out" }, { "Others>Fake": "e-act" }, { Fake: "lies about missing keys", Others: "all green, but wrong" }, "Look at what that means. All 400 tests were green while production crashed on missing keys. <b>The fake was lying to them.</b>");
+        push({ Suite: "n-act", Real: "n-done", Fake: "n-done" }, { "Suite>Fake": "e-done", "Suite>Real": "e-done" }, { Real: "3 of 3", Fake: "3 of 3" }, "Fix the fake. Now both implementations keep the same promises.");
+        push({ Fake: "n-done", Others: "n-act" }, { "Others>Fake": "e-done" }, { Fake: "3 of 3", Others: "2 now fail: real bugs" }, "Two of the 400 tests fail now. They found real code that never handled a missing key.");
+        push({ Suite: "n-done", Fake: "n-done", Real: "n-done", Others: "n-done" }, { "Suite>Fake": "e-done", "Suite>Real": "e-done", "Others>Fake": "e-done" }, {}, "<b>Conclusion.</b> A contract suite runs against <b>every</b> implementation. It keeps the fake honest, and that makes every test that uses the fake trustworthy.");
+        return frames;
+    },
+};
+
+/* ==========================================================================
+   Structure diagrams: small UML class diagrams for each pattern
+   ==========================================================================
+   n: { id: [x, y, w, name, { k: "i" | "a", eg, m: [members], v: 1 }] }
+      k "i" = interface, "a" = abstract class; v marks the part you add or swap.
+   e: [from, to, kind, label, shift, "hv" to leave sideways and arrive from below]
+      is = inherits, impl = implements, has = holds a reference,
+      agg = holds (passed in), own = holds (creates it), uses = creates or calls. */
+
+const UML = {
+    singleton: {
+        n: {
+            A: [20, 40, 190, "Client A", { eg: "OrderService" }],
+            S: [290, 24, 210, "Singleton", { eg: "Database", m: ["- instance: Singleton", "+ get_instance()"] }],
+            B: [560, 40, 180, "Client B", { eg: "ReportJob" }],
+        },
+        e: [["A", "S", "uses"], ["B", "S", "uses"]],
+    },
+    "factory-method": {
+        n: {
+            C: [40, 20, 240, "Creator", { k: "a", eg: "ReportJob", m: ["+ run()", "# create_product()"] }],
+            P: [480, 30, 220, "Product", { k: "i", eg: "Writer", m: ["+ write(row)"] }],
+            CC: [40, 220, 240, "ConcreteCreator", { eg: "CsvReportJob", m: ["# create_product()"], v: 1 }],
+            CP: [480, 226, 220, "ConcreteProduct", { eg: "CsvWriter", v: 1 }],
+        },
+        e: [["C", "P", "uses", "works with"], ["CC", "C", "is"], ["CP", "P", "impl"], ["CC", "CP", "uses", "creates"]],
+    },
+    builder: {
+        n: {
+            D: [30, 30, 210, "Director", { eg: "weekly_report()", m: ["+ construct(builder)"] }],
+            B: [390, 20, 250, "Builder", { k: "i", eg: "ReportBuilder", m: ["+ heading(text)", "+ table(rows)"] }],
+            M: [290, 226, 210, "ConcreteBuilder A", { eg: "MarkdownBuilder", v: 1 }],
+            H: [530, 226, 210, "ConcreteBuilder B", { eg: "HtmlBuilder", v: 1 }],
+        },
+        e: [["D", "B", "uses", "gives the steps"], ["M", "B", "impl"], ["H", "B", "impl"]],
+    },
+    adapter: {
+        n: {
+            C: [20, 30, 170, "Client", { eg: "Checkout" }],
+            T: [280, 20, 220, "Target", { k: "i", eg: "PaymentGateway", m: ["+ charge(cents)"] }],
+            A: [280, 184, 220, "Adapter", { eg: "LegacyPayAdapter", v: 1 }],
+            E: [570, 176, 175, "Adaptee", { eg: "LegacyPayClient", m: ["+ make_payment()"] }],
+        },
+        e: [["C", "T", "has"], ["A", "T", "impl"], ["A", "E", "agg"]],
+    },
+    facade: {
+        n: {
+            C: [20, 90, 160, "Client", { eg: "UploadPage" }],
+            F: [250, 76, 210, "Facade", { eg: "VideoPublisher", m: ["+ publish(file)"], v: 1 }],
+            X: [560, 16, 180, "Subsystem A", { eg: "Encoder" }],
+            Y: [560, 104, 180, "Subsystem B", { eg: "Storage" }],
+            Z: [560, 192, 180, "Subsystem C", { eg: "Catalogue" }],
+        },
+        e: [["C", "F", "has", "one call"], ["F", "X", "has"], ["F", "Y", "has"], ["F", "Z", "has"]],
+    },
+    decorator: {
+        n: {
+            K: [260, 20, 230, "Component", { k: "i", eg: "Sink", m: ["+ write(data)"] }],
+            R: [30, 200, 210, "ConcreteComponent", { eg: "FileSink" }],
+            D: [330, 192, 230, "Decorator", { eg: "SinkDecorator", m: ["- inner: Component"] }],
+            X: [330, 330, 230, "ConcreteDecorator", { eg: "GzipSink, ChecksumSink", v: 1 }],
+        },
+        e: [["R", "K", "impl"], ["D", "K", "impl", "", -36], ["D", "K", "agg", "wraps one", 50], ["X", "D", "is"]],
+    },
+    strategy: {
+        n: {
+            C: [30, 30, 220, "Context", { eg: "Checkout", m: ["- rule: Strategy", "+ total()"] }],
+            S: [420, 24, 240, "Strategy", { k: "i", eg: "ShippingRule", m: ["+ cost(weight)"] }],
+            A: [300, 236, 210, "ConcreteStrategy A", { eg: "Standard", v: 1 }],
+            B: [540, 236, 210, "ConcreteStrategy B", { eg: "Express", v: 1 }],
+        },
+        e: [["C", "S", "agg", "asks"], ["A", "S", "impl"], ["B", "S", "impl"]],
+    },
+    observer: {
+        n: {
+            S: [30, 24, 240, "Subject", { eg: "Observable", m: ["- observers: list", "+ subscribe(observer)", "+ notify()"] }],
+            O: [430, 34, 240, "Observer", { k: "i", eg: "a callback", m: ["+ update(value)"] }],
+            A: [320, 236, 200, "ConcreteObserver A", { eg: "price badge", v: 1 }],
+            B: [550, 236, 200, "ConcreteObserver B", { eg: "audit log", v: 1 }],
+        },
+        e: [["S", "O", "agg", "tells all"], ["A", "O", "impl"], ["B", "O", "impl"]],
+    },
+    command: {
+        n: {
+            I: [20, 34, 190, "Invoker", { eg: "button, worker", m: ["+ run(command)"] }],
+            C: [300, 24, 230, "Command", { k: "i", m: ["+ execute()", "+ undo()"] }],
+            X: [300, 220, 230, "ConcreteCommand", { eg: "ReserveStock", m: ["- receiver, arguments"], v: 1 }],
+            R: [590, 224, 155, "Receiver", { eg: "Inventory" }],
+        },
+        e: [["I", "C", "agg"], ["X", "C", "impl"], ["X", "R", "has"]],
+    },
+    state: {
+        n: {
+            C: [30, 30, 220, "Context", { eg: "Order", m: ["- state: State", "+ pay(), ship()"] }],
+            S: [400, 24, 240, "State", { k: "a", eg: "OrderState", m: ["+ pay(order)", "+ ship(order)"] }],
+            A: [290, 246, 200, "ConcreteState A", { eg: "Pending", v: 1 }],
+            B: [555, 246, 190, "ConcreteState B", { eg: "Paid", v: 1 }],
+        },
+        e: [["C", "S", "agg", "current"], ["A", "S", "is"], ["B", "S", "is"], ["A", "B", "uses", "next"]],
+    },
+    "abstract-factory": {
+        n: {
+            F: [20, 24, 220, "AbstractFactory", { k: "i", eg: "CloudFactory", m: ["+ blob_store()", "+ queue()"] }],
+            A: [300, 24, 200, "Product A", { k: "i", eg: "BlobStore" }],
+            B: [545, 24, 200, "Product B", { k: "i", eg: "Queue" }],
+            G: [20, 270, 220, "ConcreteFactory", { eg: "LocalFactory", v: 1 }],
+            X: [300, 180, 200, "ConcreteProduct A", { eg: "MemoryBlobStore", v: 1 }],
+            Y: [545, 180, 200, "ConcreteProduct B", { eg: "MemoryQueue", v: 1 }],
+        },
+        e: [["G", "F", "impl"], ["X", "A", "impl"], ["Y", "B", "impl"], ["G", "X", "uses", "creates", 0, "hv"], ["G", "Y", "uses", "", 0, "hv"]],
+    },
+    prototype: {
+        n: {
+            C: [30, 30, 220, "Client", { eg: "TemplateRegistry", m: ["+ create(name)"] }],
+            P: [420, 20, 240, "Prototype", { k: "i", m: ["+ clone(): Prototype"] }],
+            X: [420, 176, 240, "ConcretePrototype", { eg: "TenantConfig", m: ["+ clone()"], v: 1 }],
+        },
+        e: [["C", "P", "agg", "copies"], ["X", "P", "impl"]],
+    },
+    bridge: {
+        n: {
+            A: [30, 24, 250, "Abstraction", { k: "a", eg: "Notification", m: ["- channel: Implementor", "+ notify(to)"] }],
+            I: [450, 24, 260, "Implementor", { k: "i", eg: "Channel", m: ["+ send(to, subject, body)"] }],
+            R: [30, 246, 250, "RefinedAbstraction", { eg: "Alert, Digest", v: 1 }],
+            X: [450, 246, 260, "ConcreteImplementor", { eg: "SMS, Email, Slack", v: 1 }],
+        },
+        e: [["A", "I", "agg", "the bridge"], ["R", "A", "is"], ["X", "I", "impl"]],
+    },
+    composite: {
+        n: {
+            C: [20, 34, 160, "Client", { eg: "Cart" }],
+            K: [290, 20, 230, "Component", { k: "i", eg: "Item", m: ["+ price()"] }],
+            L: [160, 230, 200, "Leaf", { eg: "Product", v: 1 }],
+            G: [440, 214, 230, "Composite", { eg: "Bundle", m: ["- children: list", "+ price()"], v: 1 }],
+        },
+        e: [["C", "K", "has"], ["L", "K", "impl"], ["G", "K", "impl", "", -30], ["G", "K", "agg", "0..* children", 32]],
+    },
+    flyweight: {
+        n: {
+            C: [20, 24, 250, "Client", { eg: "MarkerLayer", m: ["- position, label (unique)"] }],
+            F: [480, 24, 250, "FlyweightFactory", { eg: "marker_style()", m: ["- cache: dict"] }],
+            W: [250, 180, 260, "Flyweight", { eg: "MarkerStyle", m: ["+ icon, colour (shared)"], v: 1 }],
+        },
+        e: [["C", "F", "uses", "asks for a style"], ["C", "W", "has"], ["F", "W", "own"]],
+    },
+    proxy: {
+        n: {
+            C: [20, 34, 160, "Client", { eg: "ReportPage" }],
+            S: [290, 20, 230, "Subject", { k: "i", eg: "Document", m: ["+ read()"] }],
+            P: [200, 206, 210, "Proxy", { eg: "LazyDocument", v: 1 }],
+            R: [530, 206, 210, "RealSubject", { eg: "PdfDocument" }],
+        },
+        e: [["C", "S", "has"], ["P", "S", "impl"], ["R", "S", "impl"], ["P", "R", "own", "may create"]],
+    },
+    "template-method": {
+        n: {
+            B: [220, 20, 320, "AbstractClass", { k: "a", eg: "BatchJob", m: ["+ run()          fixed order of steps", "# fetch()        must be filled in", "# process(row)   must be filled in", "# on_failed(row) optional hook"] }],
+            X: [90, 236, 240, "ConcreteClass A", { eg: "PriceImport", m: ["# fetch()", "# process(row)"], v: 1 }],
+            Y: [430, 236, 240, "ConcreteClass B", { eg: "StockImport", m: ["# fetch()", "# process(row)"], v: 1 }],
+        },
+        e: [["X", "B", "is"], ["Y", "B", "is"]],
+    },
+    "chain-of-responsibility": {
+        n: {
+            C: [20, 34, 170, "Client", { eg: "expense form" }],
+            H: [290, 20, 250, "Handler", { k: "a", eg: "Approver", m: ["- next: Handler", "+ handle(request)"] }],
+            A: [180, 226, 210, "ConcreteHandler A", { eg: "TeamLead", v: 1 }],
+            B: [450, 226, 210, "ConcreteHandler B", { eg: "Director", v: 1 }],
+        },
+        e: [["C", "H", "has"], ["A", "H", "is"], ["B", "H", "is"], ["H", "H", "loop", "next"]],
+    },
+    iterator: {
+        n: {
+            A: [40, 20, 250, "Iterable", { k: "i", m: ["+ __iter__(): Iterator"] }],
+            I: [470, 20, 250, "Iterator", { k: "i", m: ["+ __next__(): item"] }],
+            X: [40, 210, 250, "ConcreteCollection", { eg: "Tree", v: 1 }],
+            Y: [470, 210, 250, "ConcreteIterator", { eg: "a generator", m: ["- current position"] }],
+        },
+        e: [["A", "I", "uses", "hands out"], ["X", "A", "impl"], ["Y", "I", "impl"], ["X", "Y", "uses", "creates"]],
+    },
+    mediator: {
+        n: {
+            M: [260, 20, 240, "Mediator", { eg: "CheckoutForm", m: ["+ changed(sender)"], v: 1 }],
+            A: [20, 180, 200, "Colleague A", { eg: "Country field" }],
+            B: [280, 180, 200, "Colleague B", { eg: "Postcode field" }],
+            C: [540, 180, 200, "Colleague C", { eg: "Shipping field" }],
+        },
+        e: [["A", "M", "both"], ["B", "M", "both"], ["C", "M", "both"]],
+    },
+    memento: {
+        n: {
+            O: [20, 24, 220, "Originator", { eg: "Editor", m: ["+ save(): Memento", "+ restore(memento)"] }],
+            M: [310, 34, 190, "Memento", { eg: "Snapshot", m: ["- state (private)"], v: 1 }],
+            C: [570, 34, 170, "Caretaker", { eg: "History", m: ["- mementos"] }],
+        },
+        e: [["O", "M", "uses", "creates"], ["C", "M", "agg", "keeps"]],
+    },
+    visitor: {
+        n: {
+            E: [30, 34, 260, "Element", { k: "i", eg: "Node", m: ["+ accept(visitor)"] }],
+            V: [450, 24, 260, "Visitor", { k: "i", m: ["+ visit_num(num)", "+ visit_add(add)"] }],
+            X: [30, 240, 260, "ConcreteElement", { eg: "Num, Add" }],
+            Y: [450, 240, 260, "ConcreteVisitor", { eg: "Evaluate, Print", v: 1 }],
+        },
+        e: [["E", "V", "uses", "calls back"], ["X", "E", "impl"], ["Y", "V", "impl"]],
+    },
+    interpreter: {
+        n: {
+            C: [20, 24, 180, "Context", { eg: "facts about a user" }],
+            K: [290, 20, 250, "Expression", { k: "i", eg: "Rule", m: ["+ evaluate(context)"] }],
+            T: [160, 228, 220, "TerminalExpression", { eg: "seats > 5", v: 1 }],
+            N: [450, 228, 250, "NonterminalExpression", { eg: "And, Or, Not", v: 1 }],
+        },
+        e: [["K", "C", "uses", "reads"], ["T", "K", "impl"], ["N", "K", "impl", "", -30], ["N", "K", "agg", "1..* parts", 32]],
+    },
+    repository: {
+        n: {
+            S: [30, 34, 220, "Use case", { eg: "PlaceOrder" }],
+            R: [390, 20, 260, "OrderRepository", { k: "i", m: ["+ get(id): Order", "+ add(order)"] }],
+            O: [30, 210, 220, "Order", { m: ["+ add_line()", "+ total()"] }],
+            M: [290, 210, 210, "InMemoryOrders", { eg: "for tests", v: 1 }],
+            Q: [540, 210, 200, "SqlOrders", { eg: "for production", v: 1 }],
+        },
+        e: [["S", "R", "agg", "asks"], ["S", "O", "uses"], ["M", "R", "impl"], ["Q", "R", "impl"]],
+    },
+};
+
+const umlSize = (n) => {
+    const [x, y, w, name, o = {}] = n;
+    const members = o.m || [];
+    const head = 14 + (o.k === "i" ? 13 : 0) + 12 + (o.eg ? 14 : 0);
+    return { x, y, w, name, ...o, m: members, head, h: head + (members.length ? 10 + members.length * 16 : 2) + 2 };
+};
+
+const umlBoxHTML = (b) => {
+    const cx = b.x + b.w / 2;
+    let s = `<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="7" class="uml-box${b.v ? " is-vary" : ""}"/>`;
+    let y = b.y + 14;
+    if (b.k === "i") {
+        s += `<text x="${cx}" y="${y}" class="uml-kind">\u00abinterface\u00bb</text>`;
+        y += 14;
+    }
+    s += `<text x="${cx}" y="${y + 1}" class="uml-name${b.k === "a" ? " is-abstract" : ""}">${esc(b.name)}</text>`;
+    if (b.eg) s += `<text x="${cx}" y="${y + 16}" class="uml-eg">${esc(b.eg)}</text>`;
+    if (b.m.length) {
+        const top = b.y + b.head + 2;
+        s += `<line x1="${b.x}" y1="${top}" x2="${b.x + b.w}" y2="${top}" class="uml-rule"/>`;
+        b.m.forEach((t, i) => (s += `<text x="${b.x + 10}" y="${top + 14 + i * 16}" class="uml-member">${esc(t)}</text>`));
+    }
+    return s;
+};
+
+/* A straight line when the boxes face each other, otherwise an elbow. */
+const umlRoute = (A, B, shift = 0, hv = "") => {
+    if (hv) {
+        const y = A.y + A.h / 2;
+        const x = B.x + B.w / 2;
+        return [[A.x + A.w, y], [x, y], [x, B.y + B.h]];
+    }
+    const midOf = (a1, a2, b1, b2) => (Math.max(a1, b1) + Math.min(a2, b2)) / 2;
+    const over = (a1, a2, b1, b2) => Math.min(a2, b2) - Math.max(a1, b1);
+    if (over(A.y, A.y + A.h, B.y, B.y + B.h) > 14) {
+        const y = midOf(A.y, A.y + A.h, B.y, B.y + B.h) + shift;
+        const right = B.x > A.x;
+        return [[right ? A.x + A.w : A.x, y], [right ? B.x : B.x + B.w, y]];
+    }
+    const gapX = Math.max(B.x - A.x - A.w, A.x - B.x - B.w);
+    const gapY = Math.max(B.y - A.y - A.h, A.y - B.y - B.h);
+    if (gapX > 60 && gapX > gapY) {
+        const right = B.x > A.x;
+        const x1 = right ? A.x + A.w : A.x;
+        const x2 = right ? B.x : B.x + B.w;
+        const midX = (x1 + x2) / 2;
+        const yb = B.y + B.h / 2;
+        const ya = A.y + A.h / 2 + (yb > A.y ? 22 : -22);
+        return [[x1, ya], [midX, ya], [midX, yb], [x2, yb]];
+    }
+    const down = B.y > A.y;
+    const y1 = down ? A.y + A.h : A.y;
+    const y2 = down ? B.y : B.y + B.h;
+    if (over(A.x, A.x + A.w, B.x, B.x + B.w) > 40) {
+        const x = midOf(A.x, A.x + A.w, B.x, B.x + B.w) + shift;
+        return [[x, y1], [x, y2]];
+    }
+    const ax = A.x + A.w / 2 + shift;
+    const side = B.x > A.x ? B.x + B.w * 0.18 : B.x + B.w * 0.82;
+    const mid = (y1 + y2) / 2;
+    return [[ax, y1], [ax, mid], [side, mid], [side, y2]];
+};
+
+const umlEdgeHTML = (boxes, [a, b, kind, label = "", shift = 0, hv = ""]) => {
+    const A = boxes[a];
+    const B = boxes[b];
+    if (kind === "loop") {
+        const x = A.x + A.w;
+        const y = A.y + A.h / 2;
+        return (
+            `<path d="M${x} ${y - 14} H${x + 34} V${y + 14} H${x + 10}" class="uml-line"/>` +
+            `<path d="M${x + 11} ${y + 8} L${x} ${y + 14} L${x + 11} ${y + 20}" class="uml-line"/>` +
+            `<text x="${x + 42}" y="${y}" class="uml-label" style="text-anchor:start">${esc(label)}</text>`
+        );
+    }
+    const pts = umlRoute(A, B, shift, hv);
+    const unit = (p, q) => {
+        const d = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+        return [(q[0] - p[0]) / d, (q[1] - p[1]) / d];
+    };
+    const tip = pts[pts.length - 1];
+    const [ex, ey] = unit(pts[pts.length - 2], tip);
+    const [sx, sy] = unit(pts[0], pts[1]);
+    const dash = kind === "impl" || kind === "uses" ? " is-dashed" : "";
+    const at = (p, ux, uy, along, across) => `${(p[0] + ux * along - uy * across).toFixed(1)} ${(p[1] + uy * along + ux * across).toFixed(1)}`;
+    const line = pts.map((p) => p.slice());
+    let marks = "";
+    if (kind === "is" || kind === "impl") {
+        marks += `<path d="M${at(tip, ex, ey, -13, 8)} L${at(tip, ex, ey, 0, 0)} L${at(tip, ex, ey, -13, -8)} Z" class="uml-line"/>`;
+        line[line.length - 1] = [tip[0] - ex * 13, tip[1] - ey * 13];
+    } else {
+        marks += `<path d="M${at(tip, ex, ey, -10, 6)} L${at(tip, ex, ey, 0, 0)} L${at(tip, ex, ey, -10, -6)}" class="uml-line"/>`;
+    }
+    if (kind === "both") marks += `<path d="M${at(pts[0], sx, sy, 10, 6)} L${at(pts[0], sx, sy, 0, 0)} L${at(pts[0], sx, sy, 10, -6)}" class="uml-line"/>`;
+    if (kind === "agg" || kind === "own") {
+        marks += `<path d="M${at(pts[0], sx, sy, 0, 0)} L${at(pts[0], sx, sy, 9, 6)} L${at(pts[0], sx, sy, 18, 0)} L${at(pts[0], sx, sy, 9, -6)} Z" class="uml-line${kind === "own" ? " is-solid" : ""}"/>`;
+        line[0] = [pts[0][0] + sx * 18, pts[0][1] + sy * 18];
+    }
+    let text = "";
+    if (label) {
+        const k = hv ? 0 : Math.floor((pts.length - 1) / 2);
+        const [p, q] = [pts[k], pts[k + 1]];
+        const flat = Math.abs(q[0] - p[0]) > Math.abs(q[1] - p[1]);
+        text = flat
+            ? `<text x="${(p[0] + q[0]) / 2}" y="${p[1] - 9}" class="uml-label">${esc(label)}</text>`
+            : `<text x="${p[0] + 9}" y="${(p[1] + q[1]) / 2}" class="uml-label" style="text-anchor:start">${esc(label)}</text>`;
+    }
+    return `<path d="M${line.map((p) => p.map((v) => v.toFixed(1)).join(" ")).join(" L")}" class="uml-line${dash}"/>${marks}${text}`;
+};
+
+document.querySelectorAll("[data-uml]").forEach((figure) => {
+    const spec = UML[figure.dataset.uml];
+    if (!spec) return;
+    const boxes = Object.fromEntries(Object.entries(spec.n).map(([id, n]) => [id, umlSize(n)]));
+    const height = Math.max(...Object.values(boxes).map((b) => b.y + b.h)) + 16;
+    const label = `Class diagram: ${Object.values(boxes).map((b) => b.name).join(", ")}`;
+    const wrap = document.createElement("div");
+    wrap.className = "uml-scroll";
+    wrap.tabIndex = 0;
+    wrap.innerHTML =
+        `<svg viewBox="0 0 760 ${height}" width="760" role="img" aria-label="${esc(label)}">` +
+        spec.e.map((e) => umlEdgeHTML(boxes, e)).join("") +
+        Object.values(boxes).map(umlBoxHTML).join("") +
+        "</svg>";
+    figure.prepend(wrap);
+});
+
 const mountViz = (root) => {
     const spec = VIZ[root.dataset.viz];
     if (!spec) return;
