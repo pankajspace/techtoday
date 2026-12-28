@@ -4748,3 +4748,32 @@ pre.is-collapsible-code.is-code-collapsed > code[hidden="until-found"] {
         max-width: none;
     }
 }
+
+/* Solution titles: words and inline code wrap as one text item, metric below it on phones */
+.worked .solution-title-toggle .sol-title-text {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 700px) {
+    .worked .solution-title-toggle {
+        flex-wrap: wrap;
+    }
+
+    .worked .solution-title-toggle .sol-title-text {
+        flex: 1 1 calc(100% - 48px);
+    }
+
+    .worked .solution-title-toggle .headerlink {
+        display: none;
+    }
+
+    .worked .solution-title-toggle .code-toggle {
+        order: 1;
+    }
+
+    .worked .solution-title-toggle .sol-complexity {
+        order: 2;
+        white-space: normal;
+    }
+}
