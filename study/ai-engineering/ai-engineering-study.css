@@ -979,7 +979,8 @@ pre.mermaid {
 
 .cells {
     display: flex;
-    gap: 6px;
+    flex-wrap: wrap;
+    gap: 14px 6px;
     justify-content: center;
     min-width: min-content;
     padding: 0 8px;
@@ -996,7 +997,9 @@ pre.mermaid {
 .cell-box {
     display: grid;
     place-items: center;
-    width: 46px;
+    min-width: 46px;
+    padding: 0 5px;
+    white-space: pre; /* tokens: the leading space is part of the token */
     height: 46px;
     color: var(--text);
     background: var(--surface-raised);
@@ -1827,7 +1830,7 @@ details.extra[open] {
     }
 
     .cell-box {
-        width: 38px;
+        min-width: 38px;
         height: 38px;
         font-size: 12px;
     }
@@ -3910,4 +3913,72 @@ details.extra[open] {
 .worked .question-desc .ascii {
     white-space: pre-wrap;
     overflow-wrap: break-word;
+}
+
+/* Whiteboard SVG diagram cards */
+.cs-diagram {
+    margin: 18px 0;
+    padding: 14px 16px 16px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+}
+
+.cs-diagram-title {
+    margin: 0 0 10px;
+    color: var(--accent-bright);
+    font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.cs-diagram-stage {
+    padding: 12px 6px;
+    overflow-x: auto;
+    background: var(--code);
+    border: 1px solid var(--line-soft);
+    border-radius: 8px;
+}
+
+.cs-diagram-stage svg {
+    display: block;
+    margin: 0 auto;
+    max-width: 100%;
+    height: auto;
+}
+
+/* Phones: keep diagrams at full size so labels stay readable, and swipe inside the box */
+@media (max-width: 700px) {
+    .cs-diagram {
+        padding: 12px 10px;
+    }
+
+    .cs-diagram-title::after {
+        content: "Swipe to see it all \2192";
+        display: block;
+        margin-top: 4px;
+        color: var(--muted);
+        font-size: 11px;
+        font-weight: 400;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .cs-diagram-stage {
+        overscroll-behavior-x: contain;
+    }
+
+    .cs-diagram-stage svg {
+        max-width: none;
+    }
+}
+
+/* Keep the question text clear of the open/close button in the top right corner */
+.worked.is-collapsible::before {
+    content: "";
+    float: right;
+    width: 34px;
+    height: 24px;
 }
