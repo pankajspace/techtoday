@@ -1,0 +1,263 @@
+/* ==========================================================================
+   React Stack Course - whiteboard SVG diagrams
+   Fills every <div class="cs-diagram" data-cs-diagram="key"></div>.
+   Same visual language as study/dsa/dsa-my-diagrams.js. No dependencies.
+   ========================================================================== */
+(() => {
+    const F = 'font-family="ui-monospace,SFMono-Regular,Consolas,monospace"';
+    const C = { bg: "#0d1116", text: "#f3f8fc", muted: "#94a0ad" };
+    /* One-letter colour key -> [stroke/label colour, fill, marker name] */
+    const P = {
+        b: ["#8cc8ff", "rgba(140,200,255,0.12)", "blue"],
+        a: ["#e0af68", "rgba(224,175,104,0.12)", "amber"],
+        g: ["#73c991", "rgba(115,201,145,0.14)", "green"],
+        p: ["#c586c0", "rgba(197,134,192,0.12)", "purple"],
+        r: ["#f7768e", "rgba(247,118,142,0.12)", "red"],
+        s: ["#8ea0b5", C.bg, "slate"],
+    };
+    const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+    /* ---- primitives */
+    const box = (x, y, w, h, k = "b", rx = 7, sw = 1.6) =>
+        `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${P[k][1]}" stroke="${P[k][0]}" stroke-width="${sw}"/>`;
+    const txt = (x, y, s, fill = C.text, size = 11, anchor = "middle") =>
+        `<text x="${x}" y="${y}" fill="${fill}" ${F} font-size="${size}" font-weight="700" text-anchor="${anchor}">${esc(s)}</text>`;
+    /* Free text. k: "" muted, "w" white, or a colour key */
+    const note = (x, y, s, k = "", anchor = "start", size = 10.4) => txt(x, y, s, k === "w" ? C.text : k ? P[k][0] : C.muted, size, anchor);
+    const mid = (x, y, s, k = "", size = 10.4) => note(x, y, s, k, "middle", size);
+    /* Box with one centred label, or a label and a coloured sub-label */
+    const card = (x, y, w, h, label, k = "b", size = 11.5) => box(x, y, w, h, k) + txt(x + w / 2, y + h / 2 + 4, label, k === "s" ? C.muted : C.text, size);
+    const card2 = (x, y, w, h, label, sub, k = "b") =>
+        box(x, y, w, h, k, 9, 1.8) + txt(x + w / 2, y + h / 2 - 3, label, C.text, 11.2) + txt(x + w / 2, y + h / 2 + 12, sub, P[k][0], 9.4);
+    /* Titled region that groups other shapes */
+    const panel = (x, y, w, h, title, k = "b") =>
+        box(x, y, w, h, k, 10) + txt(x + w / 2, y + 21, title, P[k][0], 10.6) +
+        `<line x1="${x + 12}" y1="${y + 30}" x2="${x + w - 12}" y2="${y + 30}" stroke="${P[k][0]}" stroke-opacity="0.35"/>`;
+    const pill = (x, y, w, h, label, k = "b", size = 10.6) => box(x, y, w, h, k, 7, 1.4) + txt(x + w / 2, y + h / 2 + 4, label, P[k][0], size);
+
+    /* ---- connectors: leave a 4px gap before the target box */
+    const seg = (x1, y1, x2, y2, k = "s", dash = "", sw = 1.6) =>
+        `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${P[k][0]}" stroke-width="${sw}"${dash ? ` stroke-dasharray="${dash}"` : ""}/>`;
+    const arr = (x1, y1, x2, y2, k = "s", dash = "") => seg(x1, y1, x2, y2, k, dash, 1.8).replace("/>", ` marker-end="url(#arr-${P[k][2]})"/>`);
+    const curve = (d, k = "g", dash = "") =>
+        `<path d="${d}" fill="none" stroke="${P[k][0]}" stroke-width="1.8"${dash ? ` stroke-dasharray="${dash}"` : ""} marker-end="url(#arr-${P[k][2]})"/>`;
+
+    /* ---- composites */
+    /* Row of cells. opts: { k, hl: { index: colour }, idx: show indices above, h } */
+    const cells = (list, x, y, cw, { k = "b", hl = {}, idx = false, h = 32 } = {}) =>
+        list.map((v, i) => card(x + i * cw, y, cw - 6, h, v, hl[i] || k, 11.8) + (idx ? mid(x + i * cw + (cw - 6) / 2, y - 7, i, "", 9.4) : "")).join("");
+    /* nodes: { id: [x, y, label, colour] }, edges: [[from, to, colour, dash]] */
+    const net = (nodes, edges, directed = false, r = 18) => edges.map(([a, b, k = "s", dash = ""]) => {
+        const [x1, y1] = nodes[a], [x2, y2] = nodes[b];
+        const d = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / d, uy = (y2 - y1) / d;
+        return (directed ? arr : seg)(x1 + ux * r, y1 + uy * r, x2 - ux * (r + (directed ? 4 : 0)), y2 - uy * (r + (directed ? 4 : 0)), k, dash);
+    }).join("") + Object.values(nodes).map(([x, y, label, k = "b"]) =>
+        `<circle cx="${x}" cy="${y}" r="${r}" fill="${P[k][1]}" stroke="${P[k][0]}" stroke-width="1.8"/>` + txt(x, y + 4, label, C.text, 11.4)).join("");
+
+    /* ---- frame: 720 wide, arrow markers with unique ids, takeaway strip at the bottom */
+    let uid = 0;
+    const diagram = (title, H, draw, takeaway, k = "b") => ({
+        title,
+        render() {
+            const id = `dg${++uid}-arr-`;
+            const defs = Object.values(P).map(([col, , name]) =>
+                `<marker id="arr-${name}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="${col}"/></marker>`).join("");
+            const inner = `<defs>${defs}</defs>` + draw() + pill(18, H - 44, 684, 32, takeaway, k);
+            return `<svg viewBox="0 0 720 ${H}" width="720" height="${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(`${title}. ${takeaway}`)}">` +
+                inner.replace(/id="arr-/g, `id="${id}`).replace(/url\(#arr-/g, `url(#${id}`) + "</svg>";
+        },
+    });
+
+    /* time bar with its label inside */
+    const bar = (x, y, w, label, k = "b", h = 26, size = 10.4) => box(x, y, w, h, k, 5, 1.4) + txt(x + w / 2, y + h / 2 + 4, label, C.text, size);
+    /* horizontal time axis with ticks: [[x, label], ...] */
+    const axis = (y, x1, x2, ticks) => arr(x1, y, x2, y, "s") + ticks.map(([x, label]) => seg(x, y - 4, x, y + 4) + mid(x, y + 17, label, "", 9.4)).join("");
+
+    const DIAGRAMS = {
+        /* ---- Basic */
+        "vite-dev-build": diagram("Vite — One File on Demand, or Everything Packed Once", 268, () => {
+            let s = panel(14, 12, 336, 200, "npm run dev", "a");
+            s += card2(30, 62, 96, 44, "Browser", "asks", "b") + arr(128, 76, 218, 76, "b") + mid(173, 68, "main.jsx?", "b", 9.4);
+            s += card2(222, 62, 112, 44, "Vite server", "JSX → JS", "p") + arr(218, 96, 130, 96, "g") + mid(173, 112, "1 file", "g", 9.4);
+            s += card(30, 138, 96, 32, "Card.jsx saved", "a", 10.2) + arr(128, 154, 218, 154, "a") + card(222, 138, 112, 32, "swap this file", "g", 10.8) + mid(182, 196, "the text in your form stays", "g");
+            s += panel(370, 12, 336, 200, "npm run build", "p");
+            ["main.jsx", "app.jsx", "card.jsx", "..."].forEach((f, i) => { s += card(386, 54 + i * 36, 84, 28, f, i === 3 ? "s" : "b", 10.4) + seg(472, 68 + i * 36, 494, 122, "s"); });
+            s += card2(496, 98, 88, 48, "Rolldown", "pack, shrink", "p") + arr(586, 122, 602, 122, "p");
+            return s + card2(606, 98, 92, 48, "dist/", "2-3 files", "g") + mid(626, 172, "index-a1b2.js", "g", 9.4);
+        }, "Dev is fast because it does little. The build is slow once, so that every visitor is fast", "p"),
+
+        "keys-index-id": diagram("Keys — Ann Leaves the List. Who Keeps the Typed Text?", 282, () => {
+            const side = (x, title, k, rows, foot) => panel(x, 12, 336, 214, title, k) + mid(x + 82, 60, "before") + mid(x + 250, 60, "after") + rows.map(([key, name, text, key2, name2, text2, c], i) => {
+                const y = 70 + i * 40;
+                return card2(x + 16, y, 132, 34, `${key} ${name}`, `"${text}"`, i ? "b" : "s") + (key2 ? arr(x + 150, y + 17, x + 182, y + 17, c) + card2(x + 186, y, 132, 34, `${key2} ${name2}`, `"${text2}"`, c) : note(x + 160, y + 21, "removed", c));
+            }).join("") + mid(x + 168, 210, foot, k);
+            const first = side(14, "key = index", "r", [["0", "Ann", "call mum", "0", "Bob", "call mum", "r"], ["1", "Bob", "buy milk", "1", "Cem", "buy milk", "r"], ["2", "Cem", "read", "", "", "", "r"]], "names move up, the typed text stays");
+            return first + side(370, "key = id", "g", [["7", "Ann", "call mum", "", "", "", "s"], ["8", "Bob", "buy milk", "8", "Bob", "buy milk", "g"], ["9", "Cem", "read", "9", "Cem", "read", "g"]], "the right row goes, the others are untouched");
+        }, "An index names the place, an ID names the thing. Things move, so use the ID", "p"),
+
+        "copy-path": diagram("Immutable Update — Only the Path to the Change Is New", 276, () => {
+            const node = (x, y, label, k) => card(x, y, 116, 32, label, k, 10.6);
+            let s = panel(14, 12, 336, 206, "old state (unchanged)", "s") + panel(370, 12, 336, 206, "new state", "g");
+            s += seg(182, 86, 90, 114) + seg(182, 86, 256, 114) + seg(256, 148, 152, 172) + seg(256, 148, 284, 172);
+            s += node(124, 54, "state", "b") + node(32, 116, 'filter: "all"', "b") + node(198, 116, "todos", "b") + node(92, 174, "todo 1", "b") + node(222, 174, "todo 2 open", "b");
+            s += seg(538, 86, 446, 114) + seg(538, 86, 612, 114, "a") + seg(612, 148, 508, 172) + seg(612, 148, 640, 172, "a");
+            return s + node(480, 54, "state", "a") + node(388, 116, 'filter: "all"', "s") + node(554, 116, "todos", "a") + node(448, 174, "todo 1", "s") + node(578, 174, "todo 2 done", "a");
+        }, "Amber = 3 new objects on the path  •  slate = the same objects as before, so React can skip them", "a"),
+
+        "effect-timeline": diagram("Effects — Every Setup Gets Exactly One Cleanup", 262, () => {
+            const X = [40, 232, 424, 616];
+            let s = ["room = music", "same room, new text", "room = travel", "component leaves"].map((l, i) => card(X[i] - 26, 14, i === 3 ? 116 : 148, 30, l, i === 1 ? "s" : i === 3 ? "r" : "p", 10.4)).join("");
+            s += note(14, 84, "music", "b") + bar(70, 68, 356, "connected to music", "b") + note(14, 124, "travel", "g") + bar(432, 108, 186, "connected to travel", "g");
+            s += seg(70, 48, 70, 164, "p", "3 4") + seg(429, 48, 429, 164, "p", "3 4") + seg(620, 48, 620, 164, "r", "3 4") + seg(280, 48, 280, 66, "s", "3 4");
+            s += mid(70, 180, "setup(music)", "b", 9.8) + mid(280, 180, "nothing to do", "", 9.8) + mid(429, 180, "cleanup(music)", "r", 9.8) + mid(429, 196, "setup(travel)", "g", 9.8) + mid(630, 180, "cleanup(travel)", "r", 9.8);
+            return s;
+        }, "Setup and cleanup are a pair, like a light switch: at any time only one light is on"),
+
+        /* ---- How React works */
+        "reconcile-trees": diagram("Reconciliation — Same Type: Keep. Other Type: Rebuild", 290, () => {
+            const line = (x1, y1, x2, y2, k) => seg(x1, y1, x2, y2, k || "s");
+            let s = panel(14, 12, 250, 222, "on the screen (fibers)", "b") + panel(284, 12, 250, 222, "new description", "p");
+            const tree = (o, a, b, c, ks) => line(o + 125, 84, o + 60, 110) + line(o + 125, 84, o + 190, 110) + line(o + 190, 142, o + 190, 170) + card(o + 75, 52, 100, 32, "div", ks[0]) + card(o + 14, 110, 92, 32, a, ks[1], 10.6) + card(o + 144, 110, 92, 32, b, ks[2], 10.6) + card(o + 144, 170, 92, 32, c, ks[3], 10.6);
+            s += tree(14, 'h1 "Cart"', "section", "Note", ["b", "b", "b", "b"]) + tree(284, 'h1 "Cart 2"', "article", "Note", ["g", "g", "r", "r"]);
+            s += note(548, 72, "div = div: keep", "g") + note(548, 122, "h1 = h1: keep,", "g") + note(548, 137, "change the text", "g") + note(548, 174, "section ≠ article:", "r") + note(548, 189, "rebuild it with", "r") + note(548, 204, "Note and its state", "r");
+            return s;
+        }, "Two rules instead of a perfect comparison: O(n) steps. The price: moved parts are rebuilt", "p"),
+
+        "render-commit": diagram("One Update — What Happens Before and After the User Sees It", 274, () => {
+            let s = panel(14, 12, 292, 140, "RENDER PHASE: may stop and start again", "p");
+            s += card2(30, 62, 120, 48, "call components", "new description", "p") + arr(152, 86, 168, 86, "p") + card2(172, 62, 120, 48, "compare", "collect changes", "p") + mid(160, 138, "nothing has changed on the page", "");
+            s += panel(322, 12, 384, 140, "COMMIT PHASE: in one go", "a");
+            s += arr(308, 86, 334, 86, "a") + card2(338, 62, 108, 48, "change DOM", "one text", "a") + arr(448, 86, 460, 86, "a") + card2(464, 62, 128, 48, "useLayoutEffect", "measure here", "a") + arr(594, 86, 606, 86, "g") + card2(610, 62, 86, 48, "paint", "user sees it", "g");
+            s += arr(653, 156, 653, 176, "b") + card2(566, 180, 140, 34, "useEffect", "connect, log", "b") + note(550, 201, "after painting, without delaying it", "b", "end");
+            return s;
+        }, "Rendering calculates and can be repeated. Committing changes the page and happens once", "p"),
+
+        "hook-list": diagram("Hooks — Found by Order, Not by Name", 268, () => {
+            const calls = ['useState("Ann")', "useState(30)", "useEffect(...)"], list = ['0: "Ann"', "1: 30", "2: [deps]"];
+            let s = panel(14, 12, 336, 200, "every render: same order", "g") + panel(370, 12, 336, 200, "first call skipped by an if", "r");
+            calls.forEach((c, i) => { s += card(30, 58 + i * 48, 134, 32, c, "p", 10.8) + arr(166, 74 + i * 48, 222, 74 + i * 48, "g") + card(226, 58 + i * 48, 108, 32, list[i], "g", 10.8); });
+            s += card(386, 58, 134, 32, calls[0], "s", 10.8) + note(530, 78, "skipped");
+            s += card(386, 106, 134, 32, calls[1], "p", 10.8) + card(386, 154, 134, 32, calls[2], "p", 10.8);
+            list.forEach((c, i) => { s += card(584, 58 + i * 48, 108, 32, c, i === 2 ? "s" : "r", 10.8); });
+            return s + arr(522, 120, 580, 84, "r") + arr(522, 168, 580, 132, "r") + mid(538, 204, 'age reads "Ann"', "r");
+        }, "React only knows \"the 2nd call\". So hooks stand at the top level, never after an if or return", "p"),
+
+        "race-lanes": diagram("A Race — The Slow Answer Arrives Last", 274, () => {
+            let s = note(20, 34, "without cleanup", "r") + note(20, 60, "re") + bar(110, 44, 400, "request 1: 40 ms", "r") + note(20, 94, "react") + bar(190, 78, 110, "2: 10 ms", "b");
+            s += arr(302, 91, 330, 91, "g") + note(336, 95, 'shows "react"', "g") + arr(512, 57, 540, 57, "r") + note(546, 61, 'overwrites with "re"', "r");
+            s += seg(14, 118, 706, 118, "s", "2 5");
+            s += note(20, 142, "with cleanup", "g") + note(20, 168, "re") + bar(110, 152, 76, "request 1", "s") + note(196, 169, "abort() or ignore = true", "a") + note(20, 202, "react") + bar(190, 186, 110, "2: 10 ms", "b") + arr(302, 199, 330, 199, "g") + note(336, 203, 'shows "react", and nothing comes later', "g");
+            return s;
+        }, "Answers may come in any order. Every run of the effect needs a way to be cancelled", "p"),
+
+        "concurrent-lanes": diagram("Main Thread — A Slow List Blocks the Next Key, or Gives Way", 280, () => {
+            let s = note(20, 34, "normal update", "r");
+            s += bar(20, 58, 24, "a", "a") + bar(48, 58, 260, "render list (a): 300 ms", "r") + bar(312, 58, 24, "b", "a") + bar(340, 58, 260, "render list (b)", "b");
+            s += arr(130, 108, 130, 88, "a") + note(138, 106, 'user types "b" ...', "a") + arr(324, 108, 324, 88, "r") + note(332, 106, "... and sees it only here", "r");
+            s += seg(14, 124, 706, 124, "s", "2 5") + note(20, 148, "list in a transition", "g");
+            s += bar(20, 168, 24, "a", "a") + [0, 1, 2].map((i) => bar(48 + i * 26, 168, 23, "", "s")).join("") + bar(128, 168, 24, "b", "a") + Array.from({ length: 10 }, (_, i) => bar(156 + i * 26, 168, 23, "", "b")).join("") + bar(418, 168, 60, "done", "g");
+            return s + arr(140, 218, 140, 198, "a") + note(148, 216, '"b" appears at once, list (a) is thrown away', "a") + note(486, 185, "list (b) in slices of 5 ms", "b");
+        }, "The work is not smaller. It is cut into slices, and urgent updates go first", "p"),
+
+        "suspense-boundaries": diagram("Boundaries — Each Box Waits Alone, an Error Climbs to the Next Net", 296, () => {
+            let s = box(14, 14, 330, 226, "r", 10) + note(28, 34, "ErrorBoundary: page", "r") + card(28, 46, 302, 28, "Header", "g", 10.8);
+            s += box(28, 84, 302, 144, "p", 9) + note(40, 103, "Suspense 1", "p") + card(40, 112, 278, 30, "Article (200 ms)", "b", 10.8);
+            s += box(40, 152, 278, 64, "p", 8) + note(52, 170, "Suspense 2", "p") + card(52, 177, 254, 30, "Comments (900 ms)", "b", 10.8);
+            const time = (y, t, rows) => note(372, y + 19, t, "w", "start", 10.8) + rows.map(([l, k], i) => card(440 + i * 90, y, 84, 30, l, k, 10.2)).join("");
+            s += note(372, 40, "what the user sees:");
+            return s + time(56, "0 ms", [["Header", "g"], ["skeleton", "s"]]) + time(104, "200 ms", [["Header", "g"], ["Article", "g"], ["loading...", "s"]]) + time(152, "900 ms", [["Header", "g"], ["Article", "g"], ["Comments", "g"]]) + note(372, 219, "error", "w", "start", 10.8) + card(440, 200, 264, 30, "Could not load the page", "r", 10.2);
+        }, "Comments fail and there is one net: the whole page goes. Hang a second net around them", "p"),
+
+        /* ---- State and data */
+        "state-homes": diagram("Where Does This Value Live? The First Yes Wins", 330, () => {
+            const rows = [["Can I calculate it?", "const x = ...", "cart total"], ["Does the server own it?", "query cache", "products, user"], ["Belongs in a link?", "URL", "filter, page"], ["Only near neighbours?", "useState / parent", "menu is open"], ["Changes rarely?", "context", "theme, language"]];
+            let s = rows.map(([q, a, e], i) => {
+                const y = 12 + i * 46;
+                return card(150, y, 190, 32, q, "p", 10.8) + arr(342, y + 16, 412, y + 16, "g") + mid(376, y + 10, "yes", "g", 9.4) + card(416, y, 130, 32, a, "g", 10.8) + note(558, y + 20, e) + (i < 4 ? arr(245, y + 33, 245, y + 43, "s") + note(254, y + 43, "no", "", "start", 9.4) : "");
+            }).join("");
+            s += arr(245, 229, 245, 239, "s") + note(254, 239, "no", "", "start", 9.4) + card(150, 242, 190, 32, "store with selectors", "a", 10.8) + note(352, 262, "canvas selection, player") + card(20, 12, 96, 32, "a value", "b", 10.8) + arr(118, 28, 146, 28, "b");
+            return s;
+        }, "The store is the last answer, not the first: after five questions little is left for it", "g"),
+
+        "redux-loop": diagram("Redux — One Circle, Always in the Same Direction", 278, () => {
+            let s = card2(24, 24, 140, 50, "Component", "2 in cart", "b") + arr(166, 49, 232, 49, "a") + mid(199, 40, "dispatch", "a", 9.4);
+            s += card2(236, 24, 150, 50, "Action", '"cart/added"', "a") + arr(388, 49, 424, 49, "a") + card2(428, 24, 120, 50, "Middleware", "log, requests", "p") + arr(550, 49, 584, 49, "a") + card2(588, 24, 118, 50, "Reducer", "pure function", "p");
+            s += arr(647, 76, 647, 140, "g") + note(638, 112, "new state", "g", "end") + card2(560, 144, 146, 50, "Store", "items: 2", "g") + arr(556, 169, 392, 169, "g") + mid(474, 160, "calls all selectors", "g", 9.4);
+            s += card2(236, 144, 152, 50, "Selector", "items.length", "p") + arr(232, 169, 98, 169, "b") + mid(170, 160, "value changed?", "b", 9.4) + seg(94, 169, 94, 80, "b") + arr(94, 100, 94, 78, "b");
+            return s + mid(360, 216, "the answer is the same: the component does not render", "");
+        }, "Components say what happened. The reducer decides what it means. Nobody takes a short cut", "a"),
+
+        "query-clocks": diagram("Two Clocks — staleTime 1 min, gcTime 5 min", 254, () => {
+            const x = (m) => 60 + m * 82;
+            let s = bar(x(0), 60, 82, "FRESH", "g", 34, 11) + bar(x(1), 60, 82, "STALE", "a", 34, 11) + bar(x(2), 60, 410, "INACTIVE: nobody uses it", "s", 34, 11) + bar(x(7), 60, 70, "removed", "r", 34, 10.4);
+            s += axis(118, 44, 700, [[x(0), "0:00"], [x(1), "1:00"], [x(2), "2:00"], [x(7), "7:00"]]);
+            s += mid(x(0) + 41, 28, "new reader:", "", 9.4) + mid(x(0) + 41, 42, "0 requests", "g", 9.8) + mid(x(1) + 46, 28, "shown at once,", "", 9.4) + mid(x(1) + 46, 42, "+1 request", "a", 9.8) + mid(x(4.5), 42, "comes back in time: shown at once, +1 request", "", 9.8);
+            s += note(x(2) - 12, 172, "staleTime: must I check?", "g", "end") + note(x(2) + 12, 172, "last reader leaves: gcTime starts", "p") + arr(x(2), 176, x(2), 140, "p");
+            return s;
+        }, "staleTime decides about requests, gcTime about memory. You will change the first one often", "p"),
+
+        "loader-waterfall": diagram("Loaders — The URL Is Known Before the First Component Runs", 286, () => {
+            const x = (ms) => 150 + ms * 0.62;
+            const row = (y, l, items) => note(20, y + 17, l) + items.map(([a, b, t, k]) => bar(x(a), y, x(b) - x(a) - 3, t, k, 24)).join("");
+            let s = note(20, 28, "FETCH IN COMPONENTS", "r") + row(38, "code", [[0, 200, "JavaScript", "p"]]) + row(64, "layout", [[200, 400, "user", "b"]]) + row(90, "page", [[400, 600, "project", "b"]]) + row(116, "list", [[600, 800, "tasks", "b"]]) + note(x(800) + 6, 132, "800 ms", "r", "start", 9.8);
+            s += seg(14, 150, 706, 150, "s", "2 5") + note(20, 168, "LOADERS", "g") + note(100, 168, "") + row(174, "code", [[0, 200, "JavaScript", "p"]]) + bar(x(200), 174, 124 - 3, "user", "b", 16, 9.6) + bar(x(200), 192, 121, "project", "b", 16, 9.6) + bar(x(200), 210, 121, "tasks", "b", 16, 9.6);
+            return s + note(x(400) + 8, 205, "400 ms: everything is there", "g");
+        }, "Components find out late what they need. A router can start all requests at once", "g"),
+
+        /* ---- Server */
+        "rendering-time": diagram("When Does the User See Something? One Page, One 800 ms Query", 300, () => {
+            const x = (ms) => 120 + ms * 0.34;
+            const row = (y, l, items) => note(20, y + 18, l, "w") + items.map(([a, b, t, k]) => bar(x(a), y, x(b) - x(a) - 2, t, k, 28, 9.8)).join("");
+            let s = row(34, "CSR", [[0, 600, "white, then spinner", "s"], [600, 1600, "spinner: the query runs in the browser", "s"], [1600, 1730, "all", "g"]]);
+            s += row(80, "SSR", [[0, 900, "white: the server waits for the query", "s"], [900, 1300, "visible", "a"], [1300, 1730, "clickable", "g"]]);
+            s += row(126, "Streaming", [[0, 100, "", "s"], [100, 500, "shell visible", "a"], [500, 900, "shell works", "b"], [900, 1730, "everything", "g"]]);
+            s += row(172, "SSG", [[0, 50, "", "s"], [50, 400, "visible", "a"], [400, 1730, "clickable, but the same for everybody", "g"]]);
+            return s + axis(222, 116, 704, [[x(0), "0"], [x(500), "500 ms"], [x(1000), "1000 ms"], [x(1500), "1500 ms"]]);
+        }, "Streaming does not make the query faster. It stops the rest of the page from waiting", "p"),
+
+        "rsc-border": diagram("What Crosses the Border from Server to Browser?", 290, () => {
+            let s = panel(14, 12, 330, 222, "SERVER", "p") + panel(430, 12, 276, 222, "BROWSER", "b") + [[14, 70], [104, 172], [206, 232]].map(([a, b]) => seg(387, a, 387, b, "a", "6 5")).join("");
+            s += card(30, 56, 88, 34, "database", "s", 10.6) + card(30, 98, 88, 34, "markdown lib", "s", 10.2) + arr(120, 73, 152, 86, "p") + arr(120, 115, 152, 102, "p");
+            s += card2(156, 70, 172, 46, "ProductList", "Server Component", "p") + card2(156, 172, 172, 46, "AddToCart", '"use client"', "a") + arr(242, 118, 242, 168, "a") + note(232, 148, "props { id: 7 }", "a", "end");
+            s += arr(330, 93, 444, 93, "g") + mid(387, 84, "result", "g") + arr(330, 195, 444, 195, "a") + mid(387, 186, "code + props", "a", 9.8);
+            return s + card2(448, 70, 242, 46, "<ul><li>Book ...", "finished, 0 kB of code", "g") + card2(448, 172, 242, 46, "<button>Add to cart", "2 kB of JavaScript, reacts to clicks", "a");
+        }, "Database, secrets and big libraries stay behind. Whatever crosses can be read by the user", "a"),
+
+        "server-function-gate": diagram("A Server Function Is a Public Door with Three Checks", 280, () => {
+            let s = card2(20, 28, 124, 46, "your form", 'id 1, "Atlas"', "b") + card2(20, 128, 124, 46, "curl", 'id 1, "Hacked"', "r");
+            s += arr(146, 51, 186, 80, "b") + arr(146, 151, 186, 122, "r") + mid(165, 106, "POST", "", 9.4);
+            const steps = [["1 who?", "login", "p"], ["2 valid?", "schema", "p"], ["3 allowed?", "this object", "p"]];
+            steps.forEach(([a, b, k], i) => { s += card2(190 + i * 112, 76, 98, 50, a, b, k) + arr(290 + i * 112, 101, i < 2 ? 298 + i * 112 : 526, 101, "g"); s += arr(239 + i * 112, 128, 239 + i * 112, 172, "r"); });
+            s += card(190, 176, 322, 32, "return { error }  -  nothing was changed", "r", 10.8);
+            return s + card2(530, 28, 176, 46, "UPDATE product 1", "then updateTag", "g") + seg(530, 101, 618, 101, "g") + arr(618, 101, 618, 78, "g") + mid(618, 122, "only after all three", "g");
+        }, "The checks stand inside the function, because the page around it can be left out", "r"),
+
+        "ppr-anatomy": diagram("One Page, Three Strategies — /products/7", 296, () => {
+            let s = box(20, 16, 300, 222, "s", 10) + card(34, 30, 272, 30, "menu, layout", "b", 10.8) + card2(34, 70, 272, 56, "Book, 9 EUR", "getProduct(7) with \"use cache\"", "g");
+            s += `<rect x="34" y="138" width="272" height="48" rx="7" fill="none" stroke="${P.a[0]}" stroke-width="1.6" stroke-dasharray="6 5"/>` + mid(170, 158, "Cart: 3", "a", 11) + mid(170, 174, "reads cookies()", "a", 9.4) + card(34, 196, 272, 28, "footer", "b", 10.8);
+            s += note(350, 50, "static: made while building", "b") + note(350, 95, "cached: renewed every hour,", "g") + note(350, 110, "or at once with updateTag", "g") + note(350, 158, "dynamic: a hole with a fallback,", "a") + note(350, 173, "filled for each visitor", "a");
+            s += axis(214, 350, 696, [[372, "0 ms"], [440, "20 ms"], [640, "120 ms"]]) + mid(440, 203, "shell", "g") + mid(640, 203, "cart", "a");
+            return s;
+        }, "The shell comes from the cache at once. The personal hole follows in the same response", "g"),
+
+        "board-layers": diagram("Task Board — What I See = Server State + My Open Moves", 276, () => {
+            let s = card2(20, 24, 150, 48, "Server", "one order, versions", "p") + arr(172, 48, 246, 48, "p") + mid(209, 38, "socket", "p", 9.4);
+            s += card2(250, 24, 190, 48, "query cache", "42: todo   7: review", "b") + card2(250, 128, 190, 48, "open moves", "42 → done (no answer yet)", "a");
+            s += arr(442, 48, 508, 88, "b") + arr(442, 152, 508, 112, "a") + card2(512, 76, 190, 48, "I see", "42: done   7: review", "g");
+            s += card2(20, 128, 150, 48, "I drag card 42", "drop", "a") + arr(172, 152, 246, 152, "a") + mid(209, 142, "1. at once", "a", 9.4);
+            s += curve("M 330 126 C 300 100, 240 96, 110 78", "a", "5 4") + mid(176, 113, "2. POST /moves", "a", 9.4) + mid(345, 200, "3. confirmed or refused: the move is taken away", "");
+            return s;
+        }, "A reload replaces the server state only. My move lies on top, so nothing jumps back", "g"),
+    };
+
+    /* Node: export for check-diagrams.js. Browser: fill the placeholders. */
+    if (typeof document === "undefined") {
+        module.exports = DIAGRAMS;
+        return;
+    }
+    document.querySelectorAll(".cs-diagram[data-cs-diagram]").forEach((el) => {
+        const spec = DIAGRAMS[el.dataset.csDiagram];
+        if (!spec) return console.error(`Unknown diagram: ${el.dataset.csDiagram}`);
+        el.innerHTML = `<div class="cs-diagram-title">${esc(spec.title)}</div><div class="cs-diagram-stage">${spec.render()}</div>`;
+    });
+})();

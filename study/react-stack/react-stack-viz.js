@@ -2520,4 +2520,99 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         "c+ c>e* e* e=next_click f+ r+ s+ q+ v+ :: The user sees the result, and the circle starts again.",
         "e+ s+ r+ c+ q+ v+ f+ :: !!You now know every box and every arrow. When something breaks, ask: at which arrow?",
     ], { px: 158, py: 72, legend: "now|done" });
+
+    /* ---- questions added for effects, transitions, actions, queries, accessibility and the board */
+    rows("q-reconnect", "What opens a new connection?", {
+        list: ["onMessage in the list", [
+            "list: room=music onMessage=#1 | connections_opened: 1 :: The first render opens a connection.",
+            "key: h* | parent: renders* | onMessage: #2* :: The user types. The parent renders and creates a **new** function.",
+            "compare: room_same+ #1_===_#2? no! | effect: runs_again! :: One value in the list is different, so the effect starts again.",
+            "old: closed! | new: opened* | connections_opened: 2! :: Close and open, although nothing about the room has changed.",
+            "key: i* | onMessage: #3* | connections_opened: 3! :: The next letter: the same again.",
+            "connections_opened: one_per_key! :: !!A function that is new in every render makes the effect run in every render.",
+        ]],
+        event: ["useEffectEvent", [
+            "list: room=music | event: reads_onMessage | connections_opened: 1 :: Only the room stands in the list. The function is read through an effect event.",
+            "key: h* | parent: renders* | onMessage: #2* :: The user types. The function is new again ...",
+            "compare: room_same+ | effect: rests+ :: ... but the list does not contain it. The connection stays open.",
+            "message: hello* | event: calls_#2+ :: A message arrives. The effect event calls the **newest** function.",
+            "key: i* | onMessage: #3 | connections_opened: 1+ :: However much the user types, there is one connection.",
+            "room: travel* | old: closed | new: opened+ | connections_opened: 2 :: Only another room is a reason to reconnect.",
+            "list: reasons+ | event: information+ :: !!What should restart the effect stands in the list. What it only wants to read goes into the event.",
+        ]],
+    }, "changes now|correct|wasted|being compared");
+
+    rows("q-last-wish", "Click on B, then on A", {
+        none: ["Every answer writes", [
+            "click: B* | request_B: 40_ms? | page: start :: The first click. B is slow.",
+            "click: A* | request_B: 40_ms? | request_A: 10_ms? | page: start :: The user changes their mind. A is fast.",
+            "request_A: arrived+ | request_B: still_running? | page: A+ :: After 10 ms page A appears. Everything looks right.",
+            "request_B: arrived! | page: B! :: After 40 ms the old answer comes in and overwrites the page.",
+            "wish: A | page: B! :: !!A transition does not sort requests. The slowest answer writes last.",
+        ]],
+        ref: ["Only the newest click writes", [
+            "click: B* | number: 1* | newest: 1 :: Every click takes a number, and the ref remembers the newest one.",
+            "click: A* | number: 2* | newest: 2* :: The second click gets number 2.",
+            "request_A: arrived+ | number: 2_=_2+ | page: A+ :: A arrives. Its number is the newest, so it may write.",
+            "request_B: arrived? | number: 1_=_2? no~ | page: A+ :: B arrives late. Number 1 is out of date, so it is ignored.",
+            "wish: A+ | page: A+ :: !!Give every request a number. Only the owner of the newest number may write.",
+        ]],
+    }, "now|right|wrong|on the way");
+
+    rows("q-action-queue", "Three quick clicks on +1", {
+        snapshot: ["Own transitions", [
+            "picture: count=0 | clicks: 1* 2* 3* :: All three clicks happen while the page shows 0.",
+            "call_1: save(0+1)* | call_2: save(0+1)* | call_3: save(0+1)* :: Every call reads `count` from the same picture.",
+            "server: gets_1! gets_1! gets_1! :: The server receives the same number three times.",
+            "page: 1! | expected: 3 :: Two clicks are lost.",
+            "calls: side_by_side! :: !!Calls that start from the same snapshot do not know of each other.",
+        ]],
+        queue: ["useActionState", [
+            "state: 0 | queue: call_1* call_2? call_3? :: The calls stand in a queue. Only the first one runs.",
+            "call_1: previous=0* | server: gets_1+ | state: 1* :: It receives the state 0 and returns 1.",
+            "queue: call_2* call_3? | call_2: previous=1* | server: gets_2+ :: The second one starts now, with the **new** state.",
+            "queue: call_3* | call_3: previous=2* | server: gets_3+ :: And the third one.",
+            "page: 3+ | isPending: until_the_last_one :: The page shows the final result once.",
+            "calls: one_after_the_other+ :: !!The queue hands each call the result of the one before. The price: the waiting times add up.",
+        ]],
+    }, "now|right|wrong|waiting");
+
+    rows("q-three-ticks", "Three optimistic ticks: a, b and c", {
+        always: ["Reload after each one", [
+            "screen: a* b* c* | server: - | running: save_a save_b save_c :: Three quick clicks. All three ticks are visible at once.",
+            "screen: a b c | server: a+ | running: save_b? save_c? :: The first save is finished. `onSettled` starts a reload.",
+            "reload: brings_a_only* | screen: a b! c! :: The server knows only a. The honest answer removes b and c from the screen.",
+            "server: a+ b+ | reload: brings_a_b* | screen: a b c! :: After the second save, b comes back.",
+            "server: a+ b+ c+ | screen: a b c :: And after the third one everything is right again.",
+            "screen: flickers! :: !!A reload in the middle of other changes shows a state that nobody wants to see.",
+        ]],
+        last: ["Reload after the last one", [
+            "screen: a* b* c* | running: 3 :: The same three clicks.",
+            "server: a+ | running: 3 | isMutating_===_1?: no | reload: none~ :: Save a ends. It still counts itself, so three are running. No reload.",
+            "server: a+ b+ | running: 2 | isMutating_===_1?: no | reload: none~ :: Save b ends. Still not the last one.",
+            "server: a+ b+ c+ | running: 1 | isMutating_===_1?: yes+ | reload: once* :: Save c is the last one. Now a reload is right.",
+            "screen: a+ b+ c+ :: The answer contains all three ticks. Nothing has moved.",
+            "reloads: 1+ :: !!Ask the server when nobody is writing any more.",
+        ]],
+    }, "now|saved|jumps back|still running");
+
+    rows("q-roving-tabs", "One tab stop, three tabs", [
+        "Info: 0 | Price: -1~ | Stock: -1~ | focus: search_field :: The numbers are the `tabIndex`. Only the active tab can be reached with the Tab key.",
+        "key: Tab* | Info: 0+ | Price: -1~ | Stock: -1~ | focus: Info* :: Tab goes into the group and lands on the active tab.",
+        "key: Right* | Info: -1~ | Price: 0+ | Stock: -1~ | focus: Price* :: The arrow key moves the 0, the selection and the focus together.",
+        "key: End* | Info: -1~ | Price: -1~ | Stock: 0+ | focus: Stock* :: End jumps to the last tab.",
+        "key: Right* | Info: 0+ | Price: -1~ | Stock: -1~ | focus: Info* :: Behind the last one it starts again at the front.",
+        "key: Tab* | Info: 0+ | Price: -1~ | Stock: -1~ | focus: panel* :: Tab leaves the group at once. Nobody has to walk through all tabs.",
+        "tab_stops: 1+ | arrows: inside_the_group+ :: !!Tab moves between groups, arrow keys move inside a group. Every keyboard user expects this.",
+    ], "now|active tab");
+
+    rows("q-open-moves", "Server state plus my open moves", [
+        "server: 42=todo 7=todo | open_moves: empty~ | I_see: 42=todo 7=todo :: Two lists. What I see is calculated from both.",
+        "server: 42=todo 7=todo | open_moves: 42->done* | I_see: 42=done* 7=todo :: I move card 42. The move goes into the second list, and the server data is not touched.",
+        "message: Bob_moved_7* | server: 42=todo 7=review* | open_moves: 42->done :: The board is loaded again. The server does not know my move yet.",
+        "server: 42=todo 7=review | open_moves: 42->done+ | I_see: 42=done+ 7=review+ :: My move lies on top of the new data. Nothing jumps back.",
+        "server: 42=done* 7=review | open_moves: 42->done~ | I_see: 42=done+ 7=review+ :: The server confirms. The move leaves the second list, and nothing changes on the screen.",
+        "open_moves: 7->done! | server: refuses! | I_see: 42=done 7=review :: And if the server refuses a move? Take it away, and the server state is visible again.",
+        "view: server_state+ plus_open_moves+ :: !!Never write a hope into the data of the server. Lay it on top, and take it away when the answer is there.",
+    ], "now|right|refused");
 });

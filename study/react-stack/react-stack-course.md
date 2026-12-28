@@ -1,10 +1,10 @@
 <!--
 Source: react-stack-course.html
 Title: React Stack Course | TechToday
-Description: A complete React course: Basic covers Vite, JSX, components, state, forms, refs, effects, custom hooks, context, React Router and TanStack Query; Advanced covers Fiber and reconciliation, the React Compiler, concurrent rendering, Suspense, Actions, Zustand, Redux Toolkit and RTK Query, production forms, TypeScript, accessibility, Vitest and Playwright, Server Components, the Next.js App Router and Cache Components, performance, security, architecture and a task board case study, plus playbooks and a cheat sheet, with interactive animations and runnable JavaScript code.
+Description: A complete React course: Basic covers Vite, JSX, components, state, forms, refs, effects, custom hooks, context, React Router and TanStack Query; Advanced covers Fiber and reconciliation, the React Compiler, concurrent rendering, Suspense, Actions, Zustand, Redux Toolkit and RTK Query, production forms, TypeScript, accessibility, Vitest and Playwright, Server Components, the Next.js App Router and Cache Components, performance, security, architecture and a task board case study, plus playbooks and a cheat sheet, with whiteboard diagrams, interactive animations and runnable JavaScript code.
 Theme-color: #0b0d10
 Stylesheets: react-stack-study.css, ../../site-header.css
-Scripts: react-stack-viz.js, react-stack-study.js
+Scripts: react-stack-diagrams.js, react-stack-viz.js, react-stack-study.js
 Back-href: react-stack-courses.html
 Back-label: React Stack Courses
 Footer: React Stack Course
@@ -121,7 +121,7 @@ What React does for you, how a project is set up, and how a screen is described 
 
 #### The Stack Used in This Course
 
-1. **React 19** renders components, and **React DOM** connects them to the browser.
+1. **React 19.3** renders components, and **React DOM** connects them to the browser.
 2. **Vite** starts the project, refreshes the page while you type and builds the files for production.
 3. **React Router** maps URLs to components.
 4. **TanStack Query** loads and caches server data.
@@ -289,6 +289,8 @@ console.log("C:", setup({ interactive: true, publicFirstView: true }));
 4. **Hot updates keep your state.** When you save a component, Vite swaps only that component. The text in your form stays.
 5. **`npm run build` writes `dist/`.** These are plain files that any web server can deliver.
 
+> **Diagram:** `vite-dev-build` — Vite: One File on Demand, or Everything Packed Once. Browser asks for `main.jsx` → Vite translates that one file. Build: all files → Rolldown → `dist/index-a1b2.js`.
+
 ```bash
 npm create vite@latest my-app -- --template react
 cd my-app
@@ -350,6 +352,14 @@ export { render, renderHook, screen, act, waitFor, fireEvent, within, cleanup } 
 export const user = userEvent.setup();
 export const html = () => document.body.querySelector(":scope > div").innerHTML;
 export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// TanStack Query starts long timers, for example 5 minutes per cache entry. They must not keep the terminal waiting.
+const later = globalThis.setTimeout;
+globalThis.setTimeout = (fn, ms, ...rest) => {
+    const timer = later(fn, ms, ...rest);
+    if (ms > 10_000) timer.unref();
+    return timer;
+};
 ```
 
 > **Analogy** 🎬
@@ -359,6 +369,24 @@ export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 > During development Vite is an open kitchen: each dish comes to you as soon as it is ready. `npm run build` is the delivery box: everything is packed tightly, once, for the journey to the customer.
 
 > **Interactive animation:** `rs-vite-flow`
+
+#### Which Versions This Course Uses
+
+React tools change fast, so check the version before you copy code from an article. These are the versions the examples were run with, at the end of 2026.
+
+1. **React 19.3.** New in this release: view transitions, refs on fragments and `browser()`.
+2. **Vite 8.** It builds with *Rolldown*, a fast bundler written in Rust. The older articles speak of esbuild and Rollup.
+3. **React Router 8.** Everything is imported from `react-router`. The package `react-router-dom` has ended.
+4. **TanStack Query 5, Zustand 5, Redux Toolkit 2, Zod 4, React Hook Form 7.**
+5. **Next.js 16, Tailwind 4, TypeScript 7, Vitest 5 and MSW 3.**
+
+```bash
+npm ls react vite          # which version is installed here?
+npm outdated               # what is older than it could be?
+npm view react version     # the newest version in the registry
+```
+
+A new Vite project also contains a linter, *Oxlint*. Run it with `npm run lint`. It finds many mistakes of this course for you, for example a missing key.
 
 #### When to Use It & How to Approach Problems with It
 
@@ -403,7 +431,7 @@ try {
     // Link 3 is broken: index.html says id="root", the code asks for "app".
     createRoot(document.getElementById("app"));
 } catch (error) {
-    console.log(error);  // Error: Target container is not a DOM element.
+    console.log(error.message);  // Target container is not a DOM element.
 }
 
 // Link 4 is broken: the braces swallow the JSX because "return" is missing.
@@ -424,7 +452,7 @@ console.log(document.body.innerHTML);  // <div id="root"></div>
 
 ```text
 VITE_API_URL=https://api.shop.example
-VITE_STRIPE_SECRET_KEY=sk_live_...
+VITE_PAYMENT_SECRET_KEY=top-secret-...
 VITE_FEATURE_NEW_CART=true
 DATABASE_URL=postgres://...
 ```
@@ -435,13 +463,13 @@ Picture the build as printing: the values are printed into the JavaScript file. 
 
 ```javascript
 // Approach: what the build does to import.meta.env, in three lines.
-const env = { VITE_API_URL: "https://api.shop.example", VITE_STRIPE_SECRET_KEY: "sk_live_123", DATABASE_URL: "postgres://db" };
-const source = 'fetch(import.meta.env.VITE_API_URL); pay(import.meta.env.VITE_STRIPE_SECRET_KEY); db(import.meta.env.DATABASE_URL)';
+const env = { VITE_API_URL: "https://api.shop.example", VITE_PAYMENT_SECRET_KEY: "top-secret-123", DATABASE_URL: "postgres://db" };
+const source = 'fetch(import.meta.env.VITE_API_URL); pay(import.meta.env.VITE_PAYMENT_SECRET_KEY); db(import.meta.env.DATABASE_URL)';
 
 const bundle = source.replace(/import\.meta\.env\.(\w+)/g, (_, name) =>
     name.startsWith("VITE_") ? JSON.stringify(env[name]) : "undefined"
 );
-console.log(bundle);  // fetch("https://api.shop.example"); pay("sk_live_123"); db(undefined)
+console.log(bundle);  // fetch("https://api.shop.example"); pay("top-secret-123"); db(undefined)
 // Verdict: URL and feature flag are fine. The secret key is now public and must be replaced.
 ```
 
@@ -831,6 +859,38 @@ console.log("pure:  ", html());  // pure:   <p>Seat 1</p><p>Seat 2</p>
 
 - **Allowed:** changing variables that you created during the same render, for example filling a new array.
 
+3. `user` travels through three components that do not need it
+
+```text
+<App user> -> <Page user> -> <Toolbar user> -> <Avatar user>
+Only Avatar uses it. Every new value means changing four files.
+```
+
+#### 1. Hand Down the Finished Element **1 component knows the user**
+
+Before you reach for context, ask who *creates* `<Avatar>`. If `App` creates it, `App` can give it the user directly. The components in the middle then carry one closed envelope and do not care what is inside. The parts in between lose a prop that never was theirs.
+
+```jsx
+// Approach: pass the element instead of the data it needs.
+import { render, html } from "./lab";
+
+const Avatar = ({ user }) => <b>{user.name}</b>;
+const Toolbar = ({ right }) => <nav><i>Shop</i>{right}</nav>;
+const Page = ({ toolbar, children }) => <main>{toolbar}{children}</main>;
+
+function App({ user }) {
+    return (
+        <Page toolbar={<Toolbar right={<Avatar user={user} />} />}>
+            <p>Welcome</p>
+        </Page>
+    );
+}
+
+render(<App user={{ name: "Ann" }} />);
+console.log(html());  // <main><nav><i>Shop</i><b>Ann</b></nav><p>Welcome</p></main>
+// Trade-off: App sees more of the structure. If twenty distant parts need the user, context is the better way.
+```
+
 <a id="5-lists-keys"></a>
 
 ## 5. Lists, Keys & Conditional UI
@@ -849,6 +909,8 @@ React has no special command for lists or conditions. You use JavaScript: `map` 
 3. **Keys must be unique among siblings**, not in the whole app.
 4. **Never create keys while rendering.** `key={Math.random()}` makes React throw everything away each time.
 5. **A key is not a prop.** The component cannot read it. Pass the ID a second time if you need it.
+
+> **Diagram:** `keys-index-id` — Keys: Ann Leaves the List. Who Keeps the Typed Text?. With the index, Bob gets "call mum" from Ann. With the ID, exactly row 7 is removed.
 
 #### How React Uses Keys
 
@@ -1004,6 +1066,50 @@ for (const props of [{ status: "loading" }, { status: "error" }, { status: "read
 ```
 
 > **Interactive animation:** `q-four-states`
+
+3. Each product needs two table rows. Where does the key go?
+
+```text
+{products.map((p) => (
+    <>
+        <tr key={p.id}><td>{p.name}</td></tr>
+        <tr><td>{p.details}</td></tr>
+    </>
+))}
+React still warns: Each child in a list should have a unique "key" prop.
+```
+
+#### 1. Name the Fragment **The key belongs to the outermost element**
+
+Ask what `map` returns for one product. It returns the fragment, not the row, so the fragment needs the name tag. The short form `<>` cannot have a key. Write `<Fragment key={...}>`. A wrapper `<div>` is not possible here, because a `<div>` may not stand between table rows.
+
+```jsx
+// Approach: the element that map() returns carries the key.
+import { Fragment } from "react";
+import { render, screen } from "./lab";
+
+const products = [{ id: 7, name: "Book", details: "300 pages" }, { id: 8, name: "Pen", details: "blue" }];
+const Rows = ({ list }) => (
+    <table>
+        <tbody>
+            {list.map((p) => (
+                <Fragment key={p.id}>
+                    <tr><td>{p.name}</td></tr>
+                    <tr><td>{p.details}</td></tr>
+                </Fragment>
+            ))}
+        </tbody>
+    </table>
+);
+
+const { rerender } = render(<Rows list={products} />);
+const penRow = screen.getByText("Pen");
+rerender(<Rows list={products.toReversed()} />);
+console.log(screen.getAllByRole("cell").map((c) => c.textContent));  // [ 'Pen', 'blue', 'Book', '300 pages' ]
+console.log("the row was moved, not rebuilt:", screen.getByText("Pen") === penRow);
+// the row was moved, not rebuilt: true
+// Trade-off: none. The fragment adds nothing to the page.
+```
 
 <a id="unit-2"></a>
 
@@ -1170,6 +1276,50 @@ console.log(screen.getByRole("list").innerHTML);
 
 - **Next step:** [topic 8](#8-lifting-state) changes this FAQ so that only one answer is open.
 
+3. Typing is slow, although the big calculation should run only once
+
+```text
+const [board, setBoard] = useState(createBoard());    // takes 50 ms
+"The start value is used only for the first render." So why is every key slow?
+```
+
+#### 1. Pass the Function, Not Its Result **1 call instead of 1 per render**
+
+React uses the start value only once. But *JavaScript* has to calculate the argument before it can call `useState`, and it does so in every render. The result is then thrown away. Give React the function itself, without the round brackets, and React calls it once. This is called *lazy initialisation*.
+
+```jsx
+// Approach: count the calls with and without the brackets.
+import { useState } from "react";
+import { render, screen, user, cleanup } from "./lab";
+
+let calls = 0;
+const createBoard = () => { calls++; return Array(9).fill("-"); };
+
+function Eager() {
+    const [board] = useState(createBoard());   // called now, in every render
+    const [text, setText] = useState("");
+    return <><input value={text} onChange={(e) => setText(e.target.value)} />{board}</>;
+}
+function Lazy() {
+    const [board] = useState(createBoard);     // React calls it, once
+    const [text, setText] = useState("");
+    return <><input value={text} onChange={(e) => setText(e.target.value)} />{board}</>;
+}
+
+for (const Game of [Eager, Lazy]) {
+    calls = 0;
+    render(<Game />);
+    await user.type(screen.getByRole("textbox"), "hello");
+    console.log(Game.name, "created", calls, "board(s)");
+    cleanup();
+}
+// Eager created 6 board(s)
+// Lazy created 1 board(s)
+// Use it for expensive work and for reading localStorage. For useState(0) it changes nothing.
+```
+
+- **Side effect of this rule:** to *store* a function in state, write `useState(() => myFunction)` and `setHandler(() => myFunction)`. Otherwise React calls it.
+
 <a id="7-state-snapshot"></a>
 
 ## 7. State as a Snapshot: Batching & Immutable Updates
@@ -1196,6 +1346,8 @@ State does not behave like a normal variable. During one render, its value is fi
 - **Change one:** `items.map((i) => (i.id === id ? { ...i, done: true } : i))`
 - **Sort:** `items.toSorted(compare)`
 - **Nested:** `{ ...user, address: { ...user.address, city: "Rome" } }`
+
+> **Diagram:** `copy-path` — Immutable Update: Only the Path to the Change Is New. `state` → `todos` → `todo 2` are new objects, `filter` and `todo 1` are reused.
 
 ```text
 Example 1: Three clicks' worth of code in one handler, count is 0
@@ -1458,7 +1610,7 @@ console.log(screen.getByRole("paragraph").textContent, "|", screen.getAllByRole(
 1. Only one FAQ answer may be open at a time
 
 ```text
-Each <Faq> has its own `open` state. Clicking a second one leaves the first open.
+Each <Faq> has its own open state. Clicking a second one leaves the first open.
 ```
 
 #### 1. Lift "Which One Is Open" to the Parent **1 value instead of n booleans**
@@ -1776,6 +1928,50 @@ for (const safe of [false, true]) {
 
 > **Interactive animation:** `q-uncontrolled-switch`
 
+3. The server refuses the form, and everything the user typed is gone
+
+```text
+<form action={save}> with uncontrolled inputs. save returns { error: "Mail is taken" }.
+The message appears, and all fields are empty.
+```
+
+#### 1. Send the Values Back **`defaultValue` from the last attempt**
+
+React resets a form after its action, as the browser would do after sending. It cannot know that your `error` means "not finished". So give the typed values back together with the error and use them as `defaultValue`. The hook `useActionState`, which keeps the last answer for you, is explained in [topic 25](#25-actions).
+
+```jsx
+// Approach: the action returns the error AND what was typed.
+import { useActionState } from "react";
+import { render, screen, user, act, sleep, cleanup } from "./lab";
+
+const taken = "ann@example.com";
+const forgets = async (_, form) => (form.get("mail") === taken ? { error: "Mail is taken" } : { ok: true });
+const remembers = async (_, form) => (form.get("mail") === taken ? { error: "Mail is taken", mail: form.get("mail") } : { ok: true });
+
+function SignUp({ save }) {
+    const [state, action] = useActionState(save, {});
+    return (
+        <form action={action}>
+            <input aria-label="Mail" name="mail" defaultValue={state.mail} />
+            <button>Save</button>
+            {state.error && <p role="alert">{state.error}</p>}
+        </form>
+    );
+}
+
+for (const save of [forgets, remembers]) {
+    render(<SignUp save={save} />);
+    await user.type(screen.getByLabelText("Mail"), taken);
+    await user.click(screen.getByRole("button"));
+    await act(() => sleep(5));
+    console.log(`${save.name}: ${screen.getByRole("alert").textContent}, field: "${screen.getByLabelText("Mail").value}"`);
+    cleanup();
+}
+// forgets: Mail is taken, field: ""
+// remembers: Mail is taken, field: "ann@example.com"
+// Never send a password back. For passwords an empty field is right.
+```
+
 <a id="10-refs"></a>
 
 ## 10. Refs & the DOM
@@ -1931,6 +2127,53 @@ console.log(document.activeElement === screen.getByLabelText("Name"));  // true
 
 - **Older code:** before React 19 you had to wrap the component in `forwardRef((props, ref) => ...)`. It still works.
 
+3. Measure an element that comes and goes
+
+```text
+const box = useRef(null);
+useEffect(() => { observer.observe(box.current); }, []);
+{open && <div ref={box}>...</div>}
+When the page starts, open is false: box.current is null, and the effect never runs again.
+```
+
+#### 1. A Function as `ref` **React calls it exactly when the element appears**
+
+An effect with `[]` knows only the first moment. But the element has its *own* life. Pass a function as `ref`: React calls it with the element when it appears. The function that you return is called when it disappears. Setup and cleanup belong to the element now, not to the component.
+
+```jsx
+// Approach: log when the element comes and goes.
+import { useCallback, useState } from "react";
+import { render, screen, user } from "./lab";
+
+class FakeObserver { // stands for ResizeObserver, which the terminal does not have
+    observe(element) { console.log("  observe", element.id); }
+    disconnect() { console.log("  disconnect"); }
+}
+
+function Panel() {
+    const [open, setOpen] = useState(false);
+    const measure = useCallback((element) => {
+        const observer = new FakeObserver();
+        observer.observe(element);
+        return () => observer.disconnect(); // cleanup for refs, since React 19
+    }, []);
+    return <><button onClick={() => setOpen(!open)}>toggle</button>{open && <div id="panel" ref={measure} />}</>;
+}
+
+render(<Panel />);
+for (const step of ["open", "close", "open"]) {
+    console.log(step);
+    await user.click(screen.getByRole("button"));
+}
+// open
+//   observe panel
+// close
+//   disconnect
+// open
+//   observe panel
+// Without useCallback the function is new in every render, so React would disconnect and observe each time.
+```
+
 <a id="unit-3"></a>
 
 ## Unit 3 — Building an App
@@ -1958,6 +2201,8 @@ An **effect** is code that keeps something *outside* React in step with your com
 4. **List every value from the component that the effect uses.** The lint rule `react-hooks/exhaustive-deps` finds the missing ones.
 5. **Clean up what you set up.** `addEventListener` needs `removeEventListener`, `connect` needs `disconnect`.
 6. **In development, `StrictMode` runs setup, cleanup, setup.** If something breaks, the cleanup is incomplete.
+
+> **Diagram:** `effect-timeline` — Effects: Every Setup Gets Exactly One Cleanup. `setup(music)` → same room, nothing → `cleanup(music)`, `setup(travel)` → `cleanup(travel)`.
 
 #### You Might Not Need an Effect
 
@@ -2211,7 +2456,7 @@ import { useEffect, useState } from "react";
 import { render, screen, fireEvent } from "./lab";
 
 function useOnlineStatus() {
-    const [online, setOnline] = useState(navigator.onLine);
+    const [online, setOnline] = useState(window.navigator.onLine);
     useEffect(() => {
         const update = (event) => setOnline(event.type === "online");
         window.addEventListener("online", update);
@@ -2227,9 +2472,11 @@ function useOnlineStatus() {
 const SaveButton = () => <button disabled={!useOnlineStatus()}>Save</button>;
 
 render(<SaveButton />);
-console.log("disabled:", screen.getByRole("button").disabled);  // disabled: true
+console.log("online:       ", screen.getByRole("button").disabled);  // online:        false
 fireEvent.offline(window);
-console.log("disabled:", screen.getByRole("button").disabled);  // disabled: true
+console.log("in the tunnel:", screen.getByRole("button").disabled);  // in the tunnel: true
+fireEvent.online(window);
+console.log("back again:   ", screen.getByRole("button").disabled);  // back again:    false
 ```
 
 - **Strength — Readable components.** The component says what it needs, and the hook knows how.
@@ -2304,10 +2551,12 @@ function useCart() {
     return { items, add: (item) => setItems([...items, item]) };
 }
 
-const Header = ({ cart = useCart() }) => <output>{cart.items.length}</output>;
-const Product = ({ cart = useCart() }) => <button onClick={() => cart.add("book")}>add</button>;
+const Header = ({ cart }) => <output>{cart.items.length}</output>;
+const Product = ({ cart }) => <button onClick={() => cart.add("book")}>add</button>;
 
-render(<><Header /><Product /></>);
+const HeaderAlone = () => <Header cart={useCart()} />;    // call 1: its own cart
+const ProductAlone = () => <Product cart={useCart()} />;  // call 2: another cart
+render(<><HeaderAlone /><ProductAlone /></>);
 await user.click(screen.getByRole("button"));
 console.log("two calls:", screen.getByRole("status").textContent);  // two calls: 0
 cleanup();
@@ -2323,6 +2572,56 @@ console.log("one owner:", screen.getByRole("status").textContent);  // one owner
 ```
 
 > **Interactive animation:** `q-two-carts`
+
+3. A component that uses your hook starts its effect on every render
+
+```text
+function useCounter() {
+    const [n, setN] = useState(0);
+    return { n, reset: () => setN(0) };
+}
+In a component: useEffect(() => { reset(); }, [reset]);
+The counter can never leave 0.
+```
+
+#### 1. Return Stable Functions **The caller may put them into a list**
+
+You do not know how the caller uses what you return. If they put your function into a dependency list, a new function in every render starts their effect again. Think of a hook as a small library: what it returns should change only when it means something new.
+
+```jsx
+// Approach: count how often the effect of the caller runs.
+import { useCallback, useEffect, useState } from "react";
+import { render, screen, user, cleanup } from "./lab";
+
+function useUnstable() {
+    const [n, setN] = useState(0);
+    return { n, add: () => setN((x) => x + 1), reset: () => setN(0) }; // new functions in every render
+}
+function useStable() {
+    const [n, setN] = useState(0);
+    const add = useCallback(() => setN((x) => x + 1), []);
+    const reset = useCallback(() => setN(0), []);
+    return { n, add, reset };
+}
+
+for (const useCounter of [useUnstable, useStable]) {
+    let runs = 0;
+    const App = () => {
+        const { n, add, reset } = useCounter();
+        useEffect(() => { runs++; reset(); }, [reset]); // "start at 0 when the page opens"
+        return <button onClick={add}>{n}</button>;
+    };
+    render(<App />);
+    for (let i = 0; i < 2; i++) await user.click(screen.getByRole("button"));
+    console.log(`${useCounter.name}: shows ${screen.getByRole("button").textContent}, the effect ran ${runs}x`);
+    cleanup();
+}
+// useUnstable: shows 0, the effect ran 5x
+// useStable: shows 2, the effect ran 1x
+// With the React Compiler you get stable functions without useCallback. A published hook should not count on it.
+```
+
+- **Setters are already stable.** You may return `setN` itself, and it never changes.
 
 <a id="13-context-reducer"></a>
 
@@ -2425,7 +2724,7 @@ console.log(cartReducer(["book", "pen"], { type: "removed", item: "book" }));  /
 
 ```text
 <AppContext value={{ user, theme, count, setCount }}>
-Only `count` changes, but the components that read `user` render too.
+Only count changes, but the components that read user render too.
 ```
 
 #### 1. One Big Context **All readers render**
@@ -2519,6 +2818,42 @@ console.log(events.reduce(quiz, start));  // { status: 'finished', index: 1, sco
 ```
 
 > **Interactive animation:** `q-quiz-reducer`
+
+3. "Cannot destructure property 'dispatch' of null". Which component is guilty?
+
+```text
+const { dispatch } = useContext(CartContext);
+A colleague moved <Product /> to a page that has no <CartProvider>.
+```
+
+#### 1. A Hook That Complains Clearly **One guard for all readers**
+
+Without a provider, `useContext` returns the default value, here `null`. The message then talks about `dispatch` and says nothing about the real reason. Read the context in *one* hook, and let this hook name the mistake.
+
+```jsx
+// Approach: the only place that reads the context also checks it.
+import { createContext, useContext } from "react";
+import { render, screen } from "./lab";
+
+const CartContext = createContext(null);
+
+function useCart() {
+    const cart = useContext(CartContext);
+    if (!cart) throw new Error("useCart() needs a <CartProvider> above it");
+    return cart;
+}
+const CartProvider = ({ children }) => <CartContext value={{ items: ["book"] }}>{children}</CartContext>;
+const Badge = () => <output>{useCart().items.length}</output>;
+
+try {
+    render(<Badge />);
+} catch (error) {
+    console.log(error.message);  // useCart() needs a <CartProvider> above it
+}
+render(<CartProvider><Badge /></CartProvider>);
+console.log("with a provider:", screen.getByRole("status").textContent);  // with a provider: 1
+// Trade-off: a theme may have a sensible default ("light"). A cart has none, so an error is better than silence.
+```
 
 <a id="14-routing"></a>
 
@@ -2687,6 +3022,58 @@ for (const Page of [Plain, Keyed]) {
 ```
 
 > **Interactive animation:** `q-route-key`
+
+3. The user has typed half a letter and clicks on a link. The text is lost
+
+```text
+/write has a long text field. A click on "Home" leaves the page at once.
+Ask before leaving, but only if something was typed.
+```
+
+#### 1. `useBlocker` **The router waits for an answer**
+
+The router controls every change of the URL inside the app, so it can also stop one. `useBlocker(condition)` holds the navigation back. You show a question, and then call `proceed()` or `reset()`. The picture: a guard at the door who asks "Have you got everything?".
+
+```jsx
+// Approach: block while there is unsaved text, and let the user decide.
+import { useState } from "react";
+import { createMemoryRouter, Link, RouterProvider, useBlocker } from "react-router";
+import { render, screen, user } from "./lab";
+
+function Write() {
+    const [text, setText] = useState("");
+    const blocker = useBlocker(text !== "");
+    return (
+        <>
+            <textarea value={text} onChange={(e) => setText(e.target.value)} />
+            <Link to="/">Home</Link>
+            {blocker.state === "blocked" && (
+                <div role="alertdialog" aria-label="Unsaved text">
+                    <button onClick={() => blocker.reset()}>Stay</button>
+                    <button onClick={() => blocker.proceed()}>Leave</button>
+                </div>
+            )}
+        </>
+    );
+}
+
+const router = createMemoryRouter(
+    [{ path: "/", element: <h1>Home</h1> }, { path: "/write", Component: Write }],
+    { initialEntries: ["/write"] }
+);
+render(<RouterProvider router={router} />);
+await user.type(screen.getByRole("textbox"), "Dear Ann");
+await user.click(screen.getByText("Home"));
+console.log("asked at", router.state.location.pathname);  // asked at /write
+await user.click(screen.getByText("Stay"));
+console.log("text:", screen.getByRole("textbox").value);  // text: Dear Ann
+await user.click(screen.getByText("Home"));
+await user.click(screen.getByText("Leave"));
+console.log("now at", router.state.location.pathname);  // now at /
+// Trade-off: it only knows changes inside the app. Closing the tab needs a "beforeunload" listener.
+```
+
+- **Better still:** save the draft while typing. Then nobody has to be asked.
 
 <a id="15-server-data"></a>
 
@@ -2858,6 +3245,47 @@ console.log(screen.getByRole("paragraph").textContent, "| requests:", requests);
 
 > **Interactive animation:** `q-query-key`
 
+3. The server answers 500, but the page shows "undefined" instead of an error
+
+```text
+queryFn: () => fetch("/api/user").then((res) => res.json())
+```
+
+#### 1. Turn a Bad Status into an Error **`fetch` only fails without a connection**
+
+For `fetch`, a 500 is a successful answer: the server has said something. So TanStack Query stores the error text of the server as if it were your data. Check `res.ok` and throw. Do it in *one* function that all queries use, so nobody can forget it.
+
+```jsx
+// Approach: the same server, without and with the check.
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
+import { render, screen, cleanup } from "./lab";
+
+globalThis.fetch = async () => Response.json({ message: "database is down" }, { status: 500 }); // a broken server
+
+async function api(path, { signal } = {}) {
+    const res = await fetch(path, { signal });
+    if (!res.ok) throw new Error(`${path} answered ${res.status}`);
+    return res.json();
+}
+
+function User({ load }) {
+    const { data, error, isPending } = useQuery({ queryKey: ["user"], queryFn: load });
+    if (isPending) return <p>Loading...</p>;
+    return error ? <p role="alert">{error.message}</p> : <h1>Hello {String(data.name)}</h1>;
+}
+const show = (load) => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><User load={load} /></QueryClientProvider>);
+};
+
+show(() => fetch("/api/user").then((res) => res.json()));
+console.log("no check:  ", (await screen.findByRole("heading")).textContent);  // no check:   Hello undefined
+cleanup();
+show(({ signal }) => api("/api/user", { signal }));
+console.log("with check:", (await screen.findByRole("alert")).textContent);  // with check: /api/user answered 500
+// The signal cancels the request when nobody needs it any more. Pass it on, it costs one word.
+```
+
 <a id="16-basic-recap"></a>
 
 ## 16. Basic Recap
@@ -2920,6 +3348,102 @@ Example 1: Where does it go?
 >
 > If you remember only one sentence: find the smallest state, give it one owner, and calculate the rest.
 
+### Questions
+
+1. Put it together: a reading list with search, add and remove
+
+```text
+Show the books, filter them while typing, add one with a form, remove one with a button.
+Say what is state before you write a line.
+```
+
+#### 1. Name the State, Then Write the Parts **2 facts, everything else is calculated**
+
+Go through the five questions. Books can change: state. The search text can change: state. The visible books and their number follow from both: calculated. Both states are needed by several parts, so they live in the closest common parent. The form needs nothing while typing, so it stays uncontrolled.
+
+```jsx
+// Approach: one owner, small parts, stable keys, a real form, an empty state.
+import { useState } from "react";
+import { render, screen, user } from "./lab";
+
+function AddBook({ onAdd }) {
+    return (
+        <form action={(data) => onAdd(data.get("title").trim())}>
+            <label>New book <input name="title" required /></label>
+            <button>Add</button>
+        </form>
+    );
+}
+function BookList({ books, onRemove }) {
+    if (books.length === 0) return <p>No books found.</p>;
+    return (
+        <ul>
+            {books.map((b) => (
+                <li key={b.id}>{b.title} <button onClick={() => onRemove(b.id)} aria-label={`Remove ${b.title}`}>x</button></li>
+            ))}
+        </ul>
+    );
+}
+function ReadingList({ start }) {
+    const [books, setBooks] = useState(start);
+    const [query, setQuery] = useState("");
+    const visible = books.filter((b) => b.title.toLowerCase().includes(query.toLowerCase())); // not state
+    return (
+        <main>
+            <label>Search <input value={query} onChange={(e) => setQuery(e.target.value)} /></label>
+            <p role="status">{visible.length} of {books.length}</p>
+            <BookList books={visible} onRemove={(id) => setBooks((old) => old.filter((b) => b.id !== id))} />
+            <AddBook onAdd={(title) => title && setBooks((old) => [...old, { id: crypto.randomUUID(), title }])} />
+        </main>
+    );
+}
+
+render(<ReadingList start={[{ id: "1", title: "Emma" }, { id: "2", title: "Dune" }]} />);
+const show = (step) => console.log(step.padEnd(13), screen.getByRole("status").textContent, screen.queryAllByRole("listitem").map((li) => li.firstChild.data));
+
+await user.type(screen.getByLabelText("New book"), "Dubliners");
+await user.click(screen.getByText("Add"));
+show("added:");  // added:        3 of 3 [ 'Emma', 'Dune', 'Dubliners' ]
+await user.type(screen.getByLabelText("Search"), "du");
+show("search \"du\":");  // search "du":  2 of 3 [ 'Dune', 'Dubliners' ]
+await user.click(screen.getByRole("button", { name: "Remove Dune" }));
+show("removed Dune:");  // removed Dune: 1 of 2 [ 'Dubliners' ]
+// Next steps on your own: keep the search text in the URL, and load the books with useQuery.
+```
+
+- **Check yourself:** where would a `useEffect` be needed here? Nowhere. That is a good sign.
+
+2. Five small bugs. Name each one before you read on
+
+```text
+1. const [sum, setSum] = useState(a + b);              a changes, sum does not
+2. {errors.length && <Errors list={errors} />}         a 0 on the page
+3. <button onClick={remove(id)}>                       the item disappears while the page loads
+4. useEffect(() => { socket.on("msg", show); }, []);   messages appear twice after coming back
+5. todos[0].done = true; setTodos(todos);              the tick does not appear
+```
+
+#### 1. Rule, Symptom, Repair **One sentence for each**
+
+Do not look at the function first. Look at the *symptom* and ask which rule of the recap it breaks. The repair follows from the rule.
+
+```javascript
+// Approach: symptom -> broken rule -> repair.
+const bugs = [
+    ["does not follow", "calculate, do not store", "const sum = a + b"],
+    ["a lonely 0", "no numbers on the left of &&", "errors.length > 0 && ..."],
+    ["runs while rendering", "pass a function, do not call it", "onClick={() => remove(id)}"],
+    ["happens twice", "every setup has a cleanup", "return () => socket.off(\"msg\", show)"],
+    ["no reaction", "copy, do not change", "todos.map((t, i) => i === 0 ? { ...t, done: true } : t)"],
+];
+bugs.forEach(([symptom, rule, repair], i) => console.log(`${i + 1}. ${symptom}: ${rule} -> ${repair}`));
+// 1. does not follow: calculate, do not store -> const sum = a + b
+// 2. a lonely 0: no numbers on the left of && -> errors.length > 0 && ...
+// 3. runs while rendering: pass a function, do not call it -> onClick={() => remove(id)}
+// 4. happens twice: every setup has a cleanup -> return () => socket.off("msg", show)
+// 5. no reaction: copy, do not change -> todos.map((t, i) => i === 0 ? { ...t, done: true } : t)
+```
+
 ---
 
 <a id="advanced"></a>
@@ -2954,6 +3478,8 @@ Each render creates a new tree of **elements**, the small objects that JSX produ
 3. **In lists, the key decides.** Items are matched by key, no matter where they moved.
 4. **These rules are guesses that are nearly always right.** A perfect comparison of two trees needs about n^3 steps. With these rules it is n.
 5. **Two trees at a time.** The *current* tree is on the screen, and React builds a *work in progress* tree beside it. When it is finished, they are swapped.
+
+> **Diagram:** `reconcile-trees` — Reconciliation: Same Type: Keep. Other Type: Rebuild. `div` = `div`: keep. `h1`: change the text. `section` → `article`: rebuild it with everything inside.
 
 #### What a Fiber Holds
 
@@ -3167,6 +3693,8 @@ Every update goes through two phases. In the **render phase** React calls your c
 4. **Updates have priorities, called lanes.** A click is urgent. An update inside `startTransition` is not.
 5. **Urgent work overtakes.** React can pause a big background render, handle a key press, and start the background work again.
 
+> **Diagram:** `render-commit` — One Update: What Happens Before and After the User Sees It. call components → compare → change the DOM → `useLayoutEffect` → paint → `useEffect`.
+
 #### Follow One Update
 
 ```text
@@ -3192,6 +3720,15 @@ Example 1: From setState to pixels
 > In the render phase the editors write drafts. They may stop, start again, or throw a page away when breaking news arrives. The commit is the printing press: once it runs, the whole edition is printed. No reader ever sees half a page.
 
 > **Interactive animation:** `rs-two-phases`
+
+#### When Exactly Do Effects Run?
+
+"After painting" is the normal case, but not a promise. React decides by the cause of the update.
+
+1. **An update from a click or a key:** React normally runs the effects of this update *before* the browser paints. So the result of the effect is often already visible in the next picture.
+2. **An update from a request, a timer or a transition:** effects run after painting.
+3. **`useLayoutEffect` always runs before painting,** whatever the cause was.
+4. **So do not build on the order.** If the user must never see the first version, use `useLayoutEffect`. If it does not matter, use `useEffect`.
 
 #### When to Use It & How to Approach Problems with It
 
@@ -3391,6 +3928,8 @@ Hooks look like magic, because a function seems to remember things. The trick is
 3. **`setState` changes the entry and schedules a render.**
 4. **`useEffect` stores its list of values** and compares it with the new one next time.
 5. **The names of your variables do not matter.** React knows only "the third hook". So the order must never change.
+
+> **Diagram:** `hook-list` — Hooks: Found by Order, Not by Name. Three calls read entries 0, 1, 2. Skip the first call, and `age` reads "Ann".
 
 ```text
 Example 1: The hook list of one component
@@ -3747,6 +4286,39 @@ for (const keep of [false, true]) {
 
 > **Interactive animation:** `q-keep-draft`
 
+3. After sorting, the open row is another one. Then the team adds `key={Math.random()}`
+
+```text
+{rows.map((r, i) => <Row key={i} {...r} />)}              open state stays at position 2
+{rows.map((r) => <Row key={Math.random()} {...r} />)}     now every row closes at each click
+```
+
+#### 1. Too Little Identity, Too Much Identity **Only the ID is right**
+
+A key answers the question "who is this?". The index says "the one in place 2", whoever stands there. A random number says "somebody I have never seen", every time. Only the ID says "still the same person". Test a key with this question: after sorting, does the *same thing* have the *same key*?
+
+```jsx
+// Approach: open "Cem", sort the list, and look at which row is open.
+import { useState } from "react";
+import { render, screen, user, cleanup } from "./lab";
+
+const Row = ({ name }) => { const [open, setOpen] = useState(false); return <li><button onClick={() => setOpen(true)}>{name}{open ? " (open)" : ""}</button></li>; };
+const keys = { "index": (r, i) => i, "random": () => Math.random(), "id": (r) => r.id };
+
+for (const [name, keyOf] of Object.entries(keys)) {
+    const List = ({ rows }) => <ul>{rows.map((r, i) => <Row key={keyOf(r, i)} name={r.name} />)}</ul>;
+    const rows = [{ id: 9, name: "Cem" }, { id: 7, name: "Ann" }, { id: 8, name: "Bob" }];
+    const { rerender } = render(<List rows={rows} />);
+    await user.click(screen.getByText("Cem"));
+    rerender(<List rows={rows.toSorted((a, b) => a.name.localeCompare(b.name))} />);
+    console.log(name.padEnd(6), screen.getAllByRole("button").map((b) => b.textContent));
+    cleanup();
+}
+// index  [ 'Ann (open)', 'Bob', 'Cem' ]
+// random [ 'Ann', 'Bob', 'Cem' ]
+// id     [ 'Ann', 'Bob', 'Cem (open)' ]
+```
+
 <a id="21-effects-depth"></a>
 
 ## 21. Effects in Depth: Timing, Races & useEffectEvent
@@ -3771,6 +4343,8 @@ for (const keep of [false, true]) {
 - **Race:** no cleanup for a request. The slowest answer wins.
 - **Stale closure:** an interval with an empty list counts from 0 to 1 and then stays there.
 - **Over-reaction:** the chat reconnects because the *theme* changed.
+
+> **Diagram:** `race-lanes` — A Race: The Slow Answer Arrives Last. Request "re" (40 ms) ends after "react" (10 ms) and overwrites it. With cleanup it is ignored.
 
 ```text
 Example 1: A race
@@ -3946,6 +4520,7 @@ const a = render(<Stale />), b = render(<Fresh />);
 await act(() => sleep(100));
 console.log("stale:", a.container.textContent, "| fresh is higher than 3:", Number(b.container.textContent) > 3);
 // stale: 1 | fresh is higher than 3: true
+a.unmount(); b.unmount(); // the cleanups stop both intervals
 ```
 
 > **Interactive animation:** `q-stale-interval`
@@ -3983,6 +4558,65 @@ rerender(<Page url="/checkout" items={2} />);
 
 > **Interactive animation:** `q-page-view`
 
+4. The chat reconnects whenever the user types
+
+```text
+function Chat({ room, onMessage }) {
+    useEffect(() => {
+        const c = connect(room);
+        c.onMessage = onMessage;
+        return () => c.close();
+    }, [room, onMessage]);
+}
+The parent passes onMessage={(m) => setMessages([...messages, m])}.
+```
+
+#### 1. Split "Restart" from "Read" **1 connection instead of 1 per key**
+
+Ask for each value: should a change of *this* open a new connection? The room: yes. The function: no, it only has to be the newest one when a message arrives. The parent creates a new function in every render, so the list always differs. Put the function into an effect event, and the parent may write whatever it likes.
+
+```jsx
+// Approach: render the parent three times and count the connections.
+import { useEffect, useEffectEvent } from "react";
+import { render, cleanup } from "./lab";
+
+let opened = 0, send;
+const connect = () => { opened++; const c = { onMessage: null, close() {} }; send = (m) => c.onMessage(m); return c; };
+
+function ChatBefore({ room, onMessage }) {
+    useEffect(() => {
+        const c = connect(room);
+        c.onMessage = onMessage;
+        return () => c.close();
+    }, [room, onMessage]);
+}
+function ChatAfter({ room, onMessage }) {
+    const received = useEffectEvent(onMessage); // always the newest function, never a reason to restart
+    useEffect(() => {
+        const c = connect(room);
+        c.onMessage = (m) => received(m);
+        return () => c.close();
+    }, [room]);
+}
+
+for (const Chat of [ChatBefore, ChatAfter]) {
+    opened = 0;
+    const ui = (text) => <Chat room="music" onMessage={(m) => console.log(`  got "${m}" while the draft was "${text}"`)} />;
+    const { rerender } = render(ui(""));
+    for (const text of ["h", "hi"]) rerender(ui(text)); // the user types
+    send("hello");
+    console.log(Chat.name, "opened", opened, "connection(s)");
+    cleanup();
+}
+//   got "hello" while the draft was "hi"
+// ChatBefore opened 3 connection(s)
+//   got "hello" while the draft was "hi"
+// ChatAfter opened 1 connection(s)
+// Both show the right text. Only one of them hammers the server.
+```
+
+> **Interactive animation:** `q-reconnect`
+
 <a id="22-memo-compiler"></a>
 
 ## 22. Memoisation & the React Compiler
@@ -4018,6 +4652,8 @@ export default defineConfig({
 
 In Next.js set `reactCompiler: true` in `next.config.js` and install `babel-plugin-react-compiler`. The rules from `eslint-plugin-react-hooks` tell you which components the compiler cannot handle.
 
+A second way exists since 2026: the compiler was also written in Rust, which makes the build faster. `react({ compiler: true })` switches it on in Vite after installing `oxc-transform-react`. It is still marked as experimental, so use the version above for real projects.
+
 ```text
 Example 1: What stops memo from working
 
@@ -4034,6 +4670,15 @@ Example 1: What stops memo from working
 > A translator writes difficult sentences into a notebook. If exactly the same sentence comes again, they read out the old translation. But each lookup costs a moment too. For "good morning" the notebook is slower than simply translating it.
 
 > **Interactive animation:** `rs-memo`
+
+#### Bringing the Compiler into an Old Project
+
+1. **Turn on the lint rules first.** `eslint-plugin-react-hooks` contains the rules of the compiler. What it reports will be skipped by the compiler, so this list is your to-do list.
+2. **Begin with one folder or one component.** With `reactCompilerPreset({ compilationMode: "annotation" })` only functions with the line `"use memo"` are compiled.
+3. **One component makes trouble?** Write `"use no memo"` as its first line. It is an emergency exit, so add a comment that says why.
+4. **Do not delete `useMemo` everywhere.** The compiler keeps working with it. An effect that has the value in its list may depend on it.
+5. **React 17 and 18 work too,** with `target: "18"` and the package `react-compiler-runtime`.
+6. **See whether it works:** React DevTools show a small *Memo ✨* badge next to compiled components.
 
 #### When to Use It & How to Approach Problems with It
 
@@ -4215,6 +4860,44 @@ console.log("sorting 20,000 rows:", verdict(sort));  // sorting 20,000 rows: wor
 // Trade-off: every useMemo is a line to read and a list to keep correct.
 ```
 
+4. The compiler is on, but one component is still slow. Was it skipped?
+
+```text
+The Profiler shows that <Stats> renders on every tick. All other components rest.
+```
+
+#### 1. Ask the Compiler **It tells you the rule you broke**
+
+The compiler never changes the meaning of your code. If it cannot prove that a component follows the rules, it leaves it alone, without an error in the build. The lint rule names the reason. Here we call the compiler directly and read its log.
+
+```javascript
+// Approach: compile four small components and print what the compiler says.
+import { transformSync } from "@babel/core";
+
+const sources = {
+    Clean: `function Clean({ all }) { const some = all.filter((x) => x.ok); return <List items={some} />; }`,
+    CountsRenders: `function CountsRenders() { const n = useRef(0); n.current++; return <p>{n.current}</p>; }`,
+    UsesOutside: `let guest = 0; function UsesOutside() { guest = guest + 1; return <p>{guest}</p>; }`,
+    SortsProps: `function SortsProps({ items }) { items.sort(); return <List items={items} />; }`,
+};
+
+for (const [name, source] of Object.entries(sources)) {
+    let reason = "";
+    const logger = { logEvent: (_, event) => { if (event.kind === "CompileError") reason = event.detail.reason; } };
+    const { code } = transformSync(source, {
+        filename: `${name}.jsx`, configFile: false, parserOpts: { plugins: ["jsx"] },
+        plugins: [["babel-plugin-react-compiler", { logger }]],
+    });
+    console.log(name.padEnd(13), code.includes("compiler-runtime") ? "compiled" : `skipped: ${reason}`);
+}
+// Clean         compiled
+// CountsRenders skipped: Cannot access refs during render
+// UsesOutside   skipped: Cannot reassign variables declared outside of the component/hook
+// SortsProps    compiled
+```
+
+Look at the last line. Sorting a prop breaks the rules, but the compiler cannot see it, because it does not know what `items.sort` does. Now the wrong code is remembered as well. *Compiled* does not mean *correct*: `StrictMode` and the linter stay switched on.
+
 <a id="23-concurrent"></a>
 
 ## 23. Concurrent React: Transitions & Deferred Values
@@ -4233,6 +4916,9 @@ JavaScript in the browser does one thing at a time. A render of 300 ms blocks ty
 3. **`useDeferredValue(value)`** returns a copy that may lag behind. Use it when you receive the value and do not control the setter.
 4. **An urgent update interrupts a transition.** React throws the half-finished work away and starts again with the newest state.
 5. **It does not make code faster.** One component that calculates for 300 ms still blocks, because React can only pause *between* components.
+6. **Independent transitions do not wait for each other.** Since React 19.3 each one is rendered on its own. Before, a slow transition also held back unrelated ones.
+
+> **Diagram:** `concurrent-lanes` — Main Thread: A Slow List Blocks the Next Key, or Gives Way. Normal: "b" waits 300 ms. In a transition: "b" appears at once, and the list starts again.
 
 #### Which One?
 
@@ -4404,6 +5090,55 @@ await user.click(screen.getByRole("button"));
 
 > **Interactive animation:** `q-transition-order`
 
+4. The user clicks "B" and then "A". The page shows B
+
+```text
+const open = (id) => startTransition(async () => {
+    const page = await load(id);      // B needs 40 ms, A needs 10 ms
+    startTransition(() => setPage(page));
+});
+```
+
+#### 1. A Transition Is No Queue **Remember the last wish**
+
+A transition gives *rendering* a low priority. It does not sort your requests. Whoever answers last writes last. Do what you learned for effects: mark each run, and let only the newest one write. `useActionState` is the other way: it runs the calls one after the other, which is right for saving but slow for navigation.
+
+```jsx
+// Approach: a ref with the number of the newest click.
+import { startTransition, useRef, useState } from "react";
+import { render, screen, user, act, sleep, cleanup } from "./lab";
+
+const load = async (id) => { await sleep(id === "B" ? 40 : 10); return `page ${id}`; };
+
+function App({ safe }) {
+    const [page, setPage] = useState("start");
+    const newest = useRef(0);
+    const open = (id) => {
+        const mine = ++newest.current;
+        startTransition(async () => {
+            const result = await load(id);
+            if (safe && mine !== newest.current) return; // somebody clicked after me
+            startTransition(() => setPage(result));
+        });
+    };
+    return <>{["A", "B"].map((id) => <button key={id} onClick={() => open(id)}>{id}</button>)}<output>{page}</output></>;
+}
+
+for (const safe of [false, true]) {
+    render(<App safe={safe} />);
+    await user.click(screen.getByText("B"));
+    await user.click(screen.getByText("A"));
+    await act(() => sleep(70));
+    console.log(safe ? "newest wins:" : "no order:   ", screen.getByRole("status").textContent);
+    cleanup();
+}
+// no order:    page B
+// newest wins: page A
+// A router with loaders and TanStack Query solve this for you. Then you never write the ref.
+```
+
+> **Interactive animation:** `q-last-wish`
+
 <a id="24-suspense"></a>
 
 ## 24. Suspense, use() & Error Boundaries
@@ -4423,6 +5158,8 @@ await user.click(screen.getByRole("button"));
 4. **`lazy(() => import("./Editor"))`** loads the code of a component when it is first shown, and suspends meanwhile.
 5. **Boundaries decide what appears together.** One big boundary: all at once. Many small ones: piece by piece.
 6. **During a transition the old content stays.** React does not replace visible content by a fallback.
+
+> **Diagram:** `suspense-boundaries` — Boundaries: Each Box Waits Alone, an Error Climbs to the Next Net. Header at 0 ms, article at 200 ms, comments at 900 ms. If the comments fail, the only error boundary replaces the whole page.
 
 #### What Suspends
 
@@ -4450,6 +5187,13 @@ Example 1: Boundaries draw the loading order
 > If an artist falls, the closest net catches them. If an act is not ready, the closest curtain stays closed. The artists do not carry nets and curtains themselves. The director decides where to hang them.
 
 > **Interactive animation:** `rs-suspense`
+
+#### Rules for `use()`
+
+1. **The same promise in every render.** A component that suspends starts again from the top. If it creates a new promise each time, it never finishes.
+2. **Good sources:** a router loader, `useSuspenseQuery`, a Server Component, or a cache of your own.
+3. **No `try` around `use`.** Errors go to the error boundary. For a default value, write `promise.catch(() => fallback)` where the promise is made.
+4. **`use` may stand in an `if`,** but not in an event handler or an effect. There, `await` is the right word.
 
 #### When to Use It & How to Approach Problems with It
 
@@ -4497,7 +5241,7 @@ console.log("later:", html());
 
 > **Warning**
 >
-> Error boundaries catch errors while *rendering*, and in functions passed to `startTransition`. They do not catch errors in event handlers or in `setTimeout`.
+> Error boundaries catch errors while *rendering*, in form Actions, and in functions passed to the `startTransition` that `useTransition` returns. They do not catch errors in event handlers, in `setTimeout`, or in the `startTransition` that you import directly from `react`. Those go to the browser console and to `window.onerror`.
 
 > **Tip**
 >
@@ -4633,6 +5377,53 @@ console.log("editor visible:", Boolean(await screen.findByRole("textbox")));
 // Trade-off: every split point is a possible wait. Split by page and by big, rare features.
 ```
 
+4. "A component was suspended by an uncached promise". The page loads for ever
+
+```text
+function Price({ id }) {
+    const price = use(fetch(`/api/price/${id}`).then((r) => r.json()));
+    return <b>{price}</b>;
+}
+```
+
+#### 1. Keep the Promise Outside of the Render **1 request instead of endless ones**
+
+Follow the steps. The component renders, creates a promise and suspends. The promise is ready, so React renders again. That creates a *new* promise, which is not ready. The circle never ends. The promise needs a home that survives the render: a cache with a key.
+
+```jsx
+// Approach: count the requests, with and without a cache.
+import { Suspense, use } from "react";
+import { createRoot } from "react-dom/client";
+import { sleep } from "./lab";
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = false; // schedule like in a real browser
+let requests = 0;
+const load = async (id) => { requests++; await sleep(5); return id * 2; };
+
+const cache = new Map();
+const loadOnce = (id) => cache.get(id) ?? cache.set(id, load(id)).get(id);
+
+const Uncached = () => <b>{use(load(7))}</b>;
+const Cached = () => <b>{use(loadOnce(7))}</b>;
+
+const error = console.error;
+console.error = (message) => console.log("  React:", String(message).split(".")[0]);
+for (const Price of [Uncached, Cached]) {
+    requests = 0;
+    const box = document.createElement("div");
+    const root = createRoot(box);
+    root.render(<Suspense fallback="..."><Price /></Suspense>);
+    await sleep(500); // React shows new content at most every 300 ms
+    console.log(`${Price.name}: ${box.innerHTML}, more than 5 requests: ${requests > 5}`);
+    root.unmount();
+}
+console.error = error;
+//   React: A component was suspended by an uncached promise
+// Uncached: ..., more than 5 requests: true
+// Cached: <b>14</b>, more than 5 requests: false
+// Trade-off: this Map never forgets. A query library also knows the age of the data and removes old entries.
+```
+
 <a id="25-actions"></a>
 
 ## 25. Actions: useActionState, useFormStatus & useOptimistic
@@ -4642,7 +5433,7 @@ console.log("editor visible:", Boolean(await screen.findByRole("textbox")));
 - **Action** `Async function in a transition` <!-- great -->
 - **useActionState** `[state, action, pending]` <!-- great -->
 - **useOptimistic** `Show the result at once` <!-- good -->
-- **Form Reset** `Automatic after success` <!-- ok -->
+- **Form Reset** `Automatic, unless the action throws` <!-- ok -->
 
 Saving something always has the same steps: show "saving", wait, show the result or the error, and avoid double clicks. In React 19 an **Action** is an async function that runs inside a transition, and React does this bookkeeping for you.
 
@@ -4652,6 +5443,7 @@ Saving something always has the same steps: show "saving", wait, show the result
 4. **`useFormStatus()`** tells a component *inside* a form whether the form is being sent. It is made for reusable buttons.
 5. **`useOptimistic(value, update)`** shows an expected result until the action has finished. Then the real value takes over.
 6. **Calls run one after the other.** With `useActionState` the second call waits for the first.
+7. **React resets the uncontrolled fields** when the action has ended without throwing. A *returned* error also counts as "ended", so the fields become empty even then.
 
 ```text
 Example 1: One form, four phases
@@ -4659,7 +5451,7 @@ Example 1: One form, four phases
   user clicks Save
     |- isPending = true          button disabled, "Saving..."
     |- await saveToServer(data)
-    |- return { error } or { ok }  -> becomes `state`
+    |- return { error } or { ok }  -> becomes state
     `- isPending = false         the form is reset (uncontrolled fields)
 ```
 
@@ -4845,6 +5637,55 @@ for (const button of ["Save draft", "Publish"]) {
 // Alternative: <button name="intent" value="draft"> and one action that reads data.get("intent").
 ```
 
+4. Three quick clicks on "+1" save the number 1. Why not 3?
+
+```text
+const add = () => startTransition(async () => {
+    const saved = await saveOnServer(count + 1);
+    startTransition(() => setCount(saved));
+});
+```
+
+#### 1. Let `useActionState` Queue the Calls **Each one gets the result of the one before**
+
+All three clicks happen in the same picture, where `count` is 0. So the server gets "1" three times. `useActionState` works like a queue at a counter: the second call starts when the first has finished, and it receives the *new* state as its first argument. The updater function from [topic 7](#7-state-snapshot) does the same for normal state.
+
+```jsx
+// Approach: send three clicks and look at what the server receives.
+import { startTransition, useActionState, useState } from "react";
+import { render, screen, user, act, sleep, cleanup } from "./lab";
+
+let received = [];
+const saveOnServer = async (n) => { received.push(n); await sleep(5); return n; };
+
+function Snapshot() {
+    const [count, setCount] = useState(0);
+    const add = () => startTransition(async () => {
+        const saved = await saveOnServer(count + 1);
+        startTransition(() => setCount(saved));
+    });
+    return <button onClick={() => { add(); add(); add(); }}>{count}</button>;
+}
+function Queue() {
+    const [count, add] = useActionState((previous) => saveOnServer(previous + 1), 0);
+    return <button onClick={() => startTransition(() => { add(); add(); add(); })}>{count}</button>;
+}
+
+for (const Counter of [Snapshot, Queue]) {
+    received = [];
+    render(<Counter />);
+    await user.click(screen.getByRole("button"));
+    await act(() => sleep(60));
+    console.log(`${Counter.name}: server got ${received}, page shows ${screen.getByRole("button").textContent}`);
+    cleanup();
+}
+// Snapshot: server got 1,1,1, page shows 1
+// Queue: server got 1,2,3, page shows 3
+// Trade-off: the queue is safe but slow, because the times add up. If one call throws, the waiting ones are dropped.
+```
+
+> **Interactive animation:** `q-action-queue`
+
 <a id="26-activity-transitions"></a>
 
 ## 26. Activity, View Transitions, Portals & Fragment Refs
@@ -4876,13 +5717,13 @@ export function Gallery({ photos }) {
     if (open) {
         return (
             <ViewTransition name={`photo-${open.id}`}>
-                <img src={open.large} alt={open.alt} onClick={() => show(null)} />
+                <button onClick={() => show(null)}><img src={open.large} alt={open.alt} /></button>
             </ViewTransition>
         );
     }
     return photos.map((p) => (
         <ViewTransition key={p.id} name={`photo-${p.id}`}>
-            <img src={p.small} alt={p.alt} onClick={() => show(p)} />
+            <button onClick={() => show(p)}><img src={p.small} alt={p.alt} /></button>
         </ViewTransition>
     ));
 }
@@ -4900,6 +5741,38 @@ export function Gallery({ photos }) {
     ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
 ```
+
+#### One Change, Two Directions
+
+"Next" should slide in from the right, "back" from the left, although both only change the same state. Say *why* the change happens with `addTransitionType`, and choose the CSS class by this type.
+
+```jsx
+// A picture show that slides in the right direction.
+import { addTransitionType, startTransition, useState, ViewTransition } from "react";
+
+export function Slides({ slides }) {
+    const [index, setIndex] = useState(0);
+    const go = (step, type) => startTransition(() => {
+        addTransitionType(type); // the reason for the change
+        setIndex((i) => (i + step + slides.length) % slides.length);
+    });
+    return (
+        <>
+            <button onClick={() => go(-1, "back")}>Back</button>
+            <button onClick={() => go(1, "next")}>Next</button>
+            <ViewTransition
+                key={slides[index].id}
+                enter={{ next: "from-right", back: "from-left", default: "auto" }}
+                exit={{ next: "to-left", back: "to-right", default: "auto" }}
+            >
+                <img src={slides[index].src} alt={slides[index].alt} />
+            </ViewTransition>
+        </>
+    );
+}
+```
+
+The `key` matters. Without it the same `<ViewTransition>` stays, so nothing enters or leaves, and you get an `update` instead.
 
 #### Three Ways to Hide Something
 
@@ -4924,7 +5797,7 @@ Example 1: What survives?
 1. **Tabs and side panels that people open again and again:** `<Activity>`.
 2. **Dialogs, menus and tooltips cut off by `overflow: hidden`:** a portal, or the native `<dialog>` element, which needs none.
 3. **An animation should explain where something went:** `<ViewTransition>`. If it only decorates, leave it out.
-4. **No animation appears?** Check that the update runs in a transition and that the names are unique.
+4. **No animation appears?** Check that the update runs in a transition, and that the names are unique. For `enter` and `exit`, `<ViewTransition>` must also be the *outermost* thing that appears: with a `<div>` around it nothing happens.
 
 ```jsx
 import { Activity, useEffect } from "react";
@@ -5053,6 +5926,61 @@ console.log("C", hide({ keepState: true, keepRunning: true }));  // C stay mount
 
 > **Interactive animation:** `q-hide-how`
 
+4. The second tab is slow to open. Prepare it before the user clicks
+
+```text
+The tab "Reviews" loads its data only after the click. Most users open it.
+```
+
+#### 1. Render It Hidden **Ready before the click**
+
+A hidden `<Activity>` renders with low priority, and it also loads the data that its components read with `use` or `useSuspenseQuery`. Effects do not run, so nothing is played, counted or connected. When the user clicks, React only has to show what is already there.
+
+```jsx
+// Approach: log when the request starts, and what the first picture after the click shows.
+import { Activity, Suspense, use, useEffect, useState } from "react";
+import { render, screen, act, sleep, cleanup } from "./lab";
+
+let log, cache;
+const load = () => (cache ??= (log("request"), sleep(20).then(() => "5 stars")));
+
+function Reviews() {
+    const text = use(load());
+    useEffect(() => { log("effect: count as seen"); }, []);
+    return <p>{text}</p>;
+}
+function Tabs({ prepare }) {
+    const [open, setOpen] = useState(false);
+    const panel = <Suspense fallback={<p>Loading...</p>}><Reviews /></Suspense>;
+    return <><button onClick={() => setOpen(true)}>Reviews</button>{prepare ? <Activity mode={open ? "visible" : "hidden"}>{panel}</Activity> : open && panel}</>;
+}
+
+for (const prepare of [false, true]) {
+    cache = undefined;
+    log = (what) => console.log("  " + what);
+    console.log(prepare ? "prepared with Activity" : "opened on demand");
+    await act(async () => { render(<Tabs prepare={prepare} />); await sleep(40); });
+    console.log("  click");
+    await act(async () => screen.getByRole("button").click());
+    console.log("  the user sees:", screen.getByRole("paragraph").textContent);
+    await act(() => sleep(40));
+    cleanup();
+}
+// opened on demand
+//   click
+//   request
+//   the user sees: Loading...
+//   effect: count as seen
+// prepared with Activity
+//   request
+//   click
+//   effect: count as seen
+//   the user sees: 5 stars
+// Trade-off: users who never open the tab have loaded it for nothing. Prepare only what most of them open.
+```
+
+- **Notice:** the effect runs only when the tab is really visible. That is why `Activity` is safe for things such as counting views.
+
 <a id="unit-5"></a>
 
 ## Unit 5 — State, Data & Forms
@@ -5079,6 +6007,8 @@ Decide where each value lives, then use the right tool: stores, Redux, a query c
 3. **Form state:** drafts, errors, "touched". Home: the form, or a form library.
 4. **Local UI state:** open or closed, hover, current step. Home: `useState` close to its use.
 5. **Shared client state:** cart, theme, editor selection, player. Home: a common parent, context, Zustand or Redux.
+
+> **Diagram:** `state-homes` — Where Does This Value Live? The First Yes Wins. calculate → query cache → URL → `useState` → context → store. The first yes wins.
 
 #### Finding the Home
 
@@ -5429,6 +6359,48 @@ console.log(usePrices.getState());  // { prices: { gold: 71 } }
 // Trade-off: any code can write. Keep the writing functions in the file of the store.
 ```
 
+4. In production, visitor B sees the cart of visitor A
+
+```text
+// lib/cart-store.js
+export const useCart = create((set) => ({ items: [], add: ... }));
+The app is rendered on a server. On the laptop everything was fine.
+```
+
+#### 1. One Store per Request **A module lives as long as the server**
+
+On the laptop there is one user, so one store is right. On the server the module is loaded *once* and serves everybody. The hook of Zustand hides the problem for a while, because on the server it always shows the *start* state. But every line that uses `getState()` there reads what the last visitor left behind. Build a function that *makes* a store, call it once per visitor, and hand the result down with context. In the browser nothing changes: the provider makes exactly one store there.
+
+```jsx
+// Approach: render two visitors on "the server", first with a shared store, then with one each.
+import { createContext, use, useState } from "react";
+import { renderToString } from "react-dom/server";
+import { createStore, useStore } from "zustand";
+import "./lab";
+
+const makeCart = (items = []) => createStore((set) => ({ items, add: (item) => set((s) => ({ items: [...s.items, item] })) }));
+
+const shared = makeCart(); // module level: one for all visitors
+const SharedCart = () => <b>{shared.getState().items.join(", ") || "empty"}</b>;
+
+shared.getState().add("visitor A: present for Bob"); // happened while the page of A was rendered
+console.log("shared, page of B: ", renderToString(<SharedCart />));
+// shared, page of B:  <b>visitor A: present for Bob</b>
+
+const CartContext = createContext(null);
+function CartProvider({ start, children }) {
+    const [store] = useState(() => makeCart(start)); // once per rendered app
+    return <CartContext value={store}>{children}</CartContext>;
+}
+const Cart = () => <b>{useStore(use(CartContext), (s) => s.items.join(", ")) || "empty"}</b>;
+
+console.log("own store, page A: ", renderToString(<CartProvider start={["present"]}><Cart /></CartProvider>));
+console.log("own store, page B: ", renderToString(<CartProvider start={[]}><Cart /></CartProvider>));
+// own store, page A:  <b>present</b>
+// own store, page B:  <b>empty</b>
+// Trade-off: a provider again. But it only carries the store, and the store never changes, so nothing renders extra.
+```
+
 <a id="29-redux-fundamentals"></a>
 
 ## 29. Redux Fundamentals
@@ -5447,6 +6419,8 @@ console.log(usePrices.getState());  // { prices: { gold: 71 } }
 3. **Changes are pure functions.** Same state and same action, same result. No requests, no random numbers.
 4. **Actions describe events, not setters.** `"cart/itemAdded"` is better than `"cart/setItems"`.
 5. **Many reducers can react to one action.** On `"auth/loggedOut"` both cart and profile become empty.
+
+> **Diagram:** `redux-loop` — Redux: One Circle, Always in the Same Direction. component → action → middleware → reducer → store → selector → component.
 
 #### The Path of One Click
 
@@ -6054,6 +7028,8 @@ console.log(choose({ reduxInApp: true, infiniteOrOffline: true }));
 5. **`queryOptions({...})`** collects key, function and times in one object that hooks, loaders and `prefetchQuery` share.
 6. **Failed queries are retried** three times with growing pauses. Mutations are not.
 
+> **Diagram:** `query-clocks` — Two Clocks: staleTime 1 min, gcTime 5 min. 0:00 fresh → 1:00 stale → 2:00 the last reader leaves → 7:00 removed.
+
 ```text
 Example 1: The life of an entry (staleTime 1 min, gcTime 5 min)
 
@@ -6070,6 +7046,12 @@ Example 1: The life of an entry (staleTime 1 min, gcTime 5 min)
 > `staleTime` is the best-before date: before it, you do not check. After it you still use the milk, but you smell it first and buy new. `gcTime` is clearing out: milk that nobody has touched for a while is thrown away.
 
 > **Interactive animation:** `rs-query-life`
+
+#### What Makes a Component Render?
+
+1. **Only the fields you read count.** `const { data } = useQuery(...)` renders when `data` changes, not when `isFetching` changes. Do not write `const { data, ...rest }`: that reads everything.
+2. **Equal data keeps its reference.** After a reload, TanStack Query compares the new answer with the old one. If nothing has changed, `data` is the *same* object, and the component does not render. This is called *structural sharing*.
+3. **`select` narrows it down.** `useQuery({ ...todosQuery, select: (list) => list.length })` renders only when the length changes, although the cache holds the whole list.
 
 #### When to Use It & How to Approach Problems with It
 
@@ -6154,7 +7136,7 @@ function Todo() {
             client.setQueryData(key, (list) => list.map((t) => ({ ...t, done: true })));   // 3 change
             return { before };
         },
-        onError: (error, _, context) => client.setQueryData(key, context.before),          // 4 restore
+        onError: (error, _, saved) => client.setQueryData(key, saved.before),              // 4 restore
         onSettled: () => client.invalidateQueries({ queryKey: key }),
     });
     return <button onClick={() => tick.mutate()}>{data ? String(data[0].done) : "..."}</button>;
@@ -6246,6 +7228,52 @@ console.log("item:  ", old());  // item:   [ '["todos",7]' ]
 
 > **Interactive animation:** `q-key-folders`
 
+4. The user ticks three todos quickly. The ticks jump back for a moment
+
+```text
+Each tick is optimistic, and each one calls invalidateQueries in onSettled.
+The reload after tick 1 brings a list in which ticks 2 and 3 are still missing.
+```
+
+#### 1. Reload Only After the Last One **Count the running mutations**
+
+The reload is honest: at this moment the server knows only the first tick. The picture is a teacher who collects the tests while others are still writing. Wait until nobody is writing any more: `isMutating` tells how many are still running. In `onSettled`, the one that is just ending still counts, so "the last one" means exactly 1.
+
+```javascript
+// Approach: three overlapping saves. Compare the reloads.
+import { MutationObserver, QueryClient } from "@tanstack/react-query";
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function run(name, mayReload) {
+    const client = new QueryClient();
+    const server = { a: false, b: false, c: false };
+    const key = ["todos"], mutationKey = ["tick"];
+    client.setQueryDefaults(key, { queryFn: async () => ({ ...server }) });
+    const seen = [];
+    const show = () => Object.entries(client.getQueryData(key)).filter(([, done]) => done).map(([id]) => id).join("") || "-";
+
+    await client.fetchQuery({ queryKey: key });
+    client.getQueryCache().subscribe(() => { if (seen.at(-1) !== show()) seen.push(show()); });
+    const tick = (id, ms) => new MutationObserver(client, {
+        mutationKey,
+        mutationFn: async () => { await wait(ms); server[id] = true; },
+        onMutate: () => client.setQueryData(key, (old) => ({ ...old, [id]: true })),
+        onSettled: () => { if (mayReload(client, mutationKey)) return client.fetchQuery({ queryKey: key }); },
+    }).mutate();
+
+    await Promise.all([tick("a", 10), tick("b", 30), tick("c", 50)]);
+    console.log(name.padEnd(15), "ticks on the screen:", seen.join(" -> "));
+}
+await run("always reload:", () => true);
+await run("last one only:", (client, mutationKey) => client.isMutating({ mutationKey }) === 1);
+// always reload:  ticks on the screen: a -> ab -> abc -> a -> ab -> abc
+// last one only:  ticks on the screen: a -> ab -> abc
+// In a component: onSettled: () => { if (client.isMutating({ mutationKey }) === 1) return client.invalidateQueries(...) }
+```
+
+> **Interactive animation:** `q-three-ticks`
+
 <a id="33-router-data"></a>
 
 ## 33. Router Data APIs & URL State
@@ -6265,6 +7293,8 @@ React Router can do more than match URLs. A route can have a **loader** that get
 4. **After an action, all active loaders run again.** You do not invalidate anything by hand.
 5. **`redirect("/login")`** can be returned or thrown in loaders and actions.
 6. **`useSearchParams()`** works like `useState`, but the value stands in the address bar.
+
+> **Diagram:** `loader-waterfall` — Loaders: The URL Is Known Before the First Component Runs. In components 200 + 200 + 200 + 200 ms = 800 ms. With loaders 200 + 200 ms = 400 ms.
 
 #### Three Ways to Use React Router
 
@@ -6289,6 +7319,12 @@ Example 1: Loaders remove the waterfall
 > Without loaders you sit down, ask for the menu, order, and wait again for each course. With a booking the kitchen knows your table and your menu before you arrive. When you sit down, the food is there.
 
 > **Interactive animation:** `rs-loader`
+
+#### New in React Router 7 and 8
+
+- **Middleware:** functions around all loaders and actions of a route, for example a login check. In version 8 they are always switched on. `context` hands values on to the loaders.
+- **Version 8 is a small step** if version 7 ran without warnings. It needs React 19.2.7 and Node 22.22 or newer, and it consists of ES modules only.
+- **Security holes of React Server Components** also concern React Router if you use its RSC mode. Update it together with React.
 
 #### When to Use It & How to Approach Problems with It
 
@@ -6457,6 +7493,58 @@ console.log(screen.getByRole("button").textContent);
 ```
 
 > **Interactive animation:** `q-fetcher`
+
+4. Ten routes need the logged-in user. Write the check once
+
+```text
+Every loader begins with: const user = await getUser(request); if (!user) throw redirect("/login");
+One loader was added last week, and somebody forgot the line.
+```
+
+#### 1. Middleware on the Parent Route **1 check, before all loaders**
+
+Loaders start at the same time, so a check in the parent *loader* does not stop the loader of the child. Middleware does: it runs before all of them. It puts the user into the `context`, and every loader below reads it from there. A forgotten line is no longer possible, because there is no line.
+
+```jsx
+// Approach: the guard runs first, the loaders read what it found.
+import { createContext, createMemoryRouter, Outlet, redirect, RouterProvider, useLoaderData } from "react-router";
+import { render, screen, act, cleanup } from "./lab";
+
+const userContext = createContext(null);
+let session = null;
+
+const requireUser = async ({ context }, next) => {
+    console.log("  guard");
+    if (!session) throw redirect("/login");
+    context.set(userContext, session);
+    return next();
+};
+const orders = ({ context }) => { console.log("  loader: orders"); return `Orders of ${context.get(userContext)}`; };
+
+for (session of [null, "Ann"]) {
+    const router = createMemoryRouter([
+        { path: "/login", element: <h1>Please log in</h1> },
+        {
+            middleware: [requireUser],
+            Component: Outlet,
+            children: [{ path: "/orders", loader: orders, Component: () => <h1>{useLoaderData()}</h1> }],
+        },
+    ], { initialEntries: ["/login"] });
+    render(<RouterProvider router={router} />);
+    console.log("session:", session);
+    await act(() => router.navigate("/orders"));
+    console.log("  page:", screen.getByRole("heading").textContent);
+    cleanup();
+}
+// session: null
+//   guard
+//   page: Please log in
+// session: Ann
+//   guard
+//   loader: orders
+//   page: Orders of Ann
+// In the browser this is only comfort. In framework mode it runs on the server, and there it really protects.
+```
 
 <a id="34-production-forms"></a>
 
@@ -6651,6 +7739,68 @@ console.log("C", advise({ crossRules: 5, dynamicRows: true, steps: 6, live: fals
 // C React Hook Form + Zod
 ```
 
+4. A form in three steps. The user goes back and forth, and nothing may be lost
+
+```text
+Step 1: name, mail     Step 2: address     Step 3: check everything and send
+"Next" is allowed only if the current step is right.
+```
+
+#### 1. One Form, One Schema, Checked in Pieces **`trigger` for the fields of a step**
+
+Do not build three forms. It is *one* form that shows a part of itself. The values stay in React Hook Form while the inputs come and go. "Next" checks only the fields of the current step with `trigger`. At the end `handleSubmit` checks everything with the same schema.
+
+```jsx
+// Approach: the steps are data, and the form is only one.
+import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { render, screen, user, act, sleep } from "./lab";
+
+const schema = z.object({
+    name: z.string().min(2, "Name is too short"),
+    city: z.string().min(1, "City is missing"),
+});
+const steps = [["name"], ["city"], []]; // the last step only shows the summary
+
+function Wizard({ onSend }) {
+    const [step, setStep] = useState(0);
+    const { register, trigger, handleSubmit, getValues, formState: { errors } } =
+        useForm({ resolver: zodResolver(schema), defaultValues: { name: "", city: "" } });
+    const next = async () => { if (await trigger(steps[step], { shouldFocus: true })) setStep(step + 1); };
+    const last = step === steps.length - 1;
+    return (
+        <form onSubmit={handleSubmit(onSend)}>
+            {steps[step].map((field) => (
+                <label key={field}>{field} <input {...register(field)} />{errors[field] && <b role="alert">{errors[field].message}</b>}</label>
+            ))}
+            {last && <output>{Object.values(getValues()).join(", ")}</output>}
+            {step > 0 && <button type="button" onClick={() => setStep(step - 1)}>Back</button>}
+            {last ? <button key="send">Send</button> : <button key="next" type="button" onClick={next}>Next</button>}
+        </form>
+    );
+}
+
+render(<Wizard onSend={(data) => console.log("sent:", data)} />);
+const click = async (name) => { await user.click(screen.getByText(name)); await act(() => sleep(5)); };
+await user.type(screen.getByRole("textbox"), "A");
+await click("Next");
+console.log(screen.getByRole("alert").textContent);  // Name is too short
+await user.type(screen.getByRole("textbox"), "nn");
+await click("Next");
+await user.type(screen.getByRole("textbox"), "Rome");
+await click("Back");
+console.log("back in step 1:", screen.getByRole("textbox").value);  // back in step 1: Ann
+await click("Next"); await click("Next");
+console.log("summary:", screen.getByRole("status").textContent);  // summary: Ann, Rome
+await click("Send");
+// sent: { name: 'Ann', city: 'Rome' }
+// The keys "next" and "send" matter: without them React keeps ONE button and changes its type during the click.
+```
+
+- **For long forms** also save a draft: `watch` or `subscribe` tells you about each change, and a reload can bring the values back as `defaultValues`.
+
 <a id="35-realtime-lists"></a>
 
 ## 35. Real-Time Data, Pagination & Infinite Lists
@@ -6839,6 +7989,38 @@ for (const [name, need] of Object.entries(products)) console.log(name.padEnd(13)
 
 > **Interactive animation:** `q-live-choice`
 
+4. The server restarts, and 10,000 browsers reconnect in the same second
+
+```text
+socket.addEventListener("close", () => connect());
+The server comes up, is flooded, goes down again, and so on.
+```
+
+#### 1. Wait Longer Each Time, Plus Chance **Exponential backoff with jitter**
+
+Reconnecting at once is right for one browser and deadly for ten thousand. Two rules help. First: double the waiting time after each failure, up to a limit. Second: add *chance*, so that not everybody comes in the same second. After success, start again at the beginning, and reload the data once.
+
+```javascript
+// Approach: count how many clients arrive in the busiest second.
+const delay = (attempt, random = Math.random) => {
+    const limit = Math.min(30_000, 1000 * 2 ** attempt); // 1 s, 2 s, 4 s ... at most 30 s
+    return random() * limit;                              // "full jitter": anywhere between 0 and the limit
+};
+
+console.log("limits:", [0, 1, 2, 3, 4, 5, 6].map((n) => delay(n, () => 1) / 1000), "s");
+// limits: [
+//    1,  2,  4, 8,
+//   16, 30, 30
+// ] s
+
+const busiest = (waits) => Math.max(...Object.values(Object.groupBy(waits, (ms) => Math.floor(ms / 1000))).map((g) => g.length));
+const clients = Array.from({ length: 10_000 });
+console.log("all after 16 s:     ", busiest(clients.map(() => 16_000)));  // all after 16 s:      10000
+const spread = busiest(clients.map(() => delay(4)));
+console.log("spread over 16 s:   ", spread > 550 && spread < 800 ? "about 650" : spread);  // spread over 16 s:    about 650
+// Trade-off: some users wait a little longer. EventSource reconnects by itself, but without this protection.
+```
+
 <a id="unit-6"></a>
 
 ## Unit 6 — Design, Types & Quality
@@ -6893,6 +8075,10 @@ Example 1: Optional props allow nonsense, a union does not
 > JavaScript is a table full of loose wires: you can connect everything, and you notice a mistake when it smokes. TypeScript gives each wire a plug. What does not belong together does not fit, and you notice it before you switch the power on.
 
 > **Interactive animation:** `rs-union-props`
+
+#### TypeScript 7: Same Language, Faster Compiler
+
+Since July 2026 the compiler `tsc` is a program written in Go. The types and rules are the same, but large projects are checked several times faster. For you this means: `npx tsc --noEmit` is quick enough to run on every save. Tools that used the old JavaScript interface of the compiler may still need TypeScript 6 next to it, so look at the notes of your linter before you update.
 
 #### When to Use It & How to Approach Problems with It
 
@@ -7024,6 +8210,45 @@ console.log(result.success ? "ok" : z.prettifyError(result.error));
 
 > **Interactive animation:** `q-border-check`
 
+4. Somebody adds a new action type and forgets the reducer. Let the compiler notice
+
+```text
+type Action = { type: "added"; text: string } | { type: "removed"; id: number };
+Next week: | { type: "renamed"; id: number; text: string }
+```
+
+#### 1. An Exhaustive `switch` **`never` = nothing is left**
+
+After all cases, TypeScript knows which types are still possible. If you have handled everything, *nothing* is left, and this type is called `never`. Assign the rest to a variable of type `never`: today it compiles, and tomorrow the new action makes this line red.
+
+```tsx
+// Approach: the default case accepts only "nothing".
+type Todo = { id: number; text: string };
+type Action =
+    | { type: "added"; text: string }
+    | { type: "removed"; id: number };
+
+function assertNever(rest: never): never {
+    throw new Error(`Unknown action ${JSON.stringify(rest)}`);
+}
+
+function todos(state: Todo[], action: Action): Todo[] {
+    switch (action.type) {
+        case "added": return [...state, { id: state.length + 1, text: action.text }]; // "text" exists only here
+        case "removed": return state.filter((t) => t.id !== action.id);
+        default: return assertNever(action); // a new action type becomes an error here
+    }
+}
+
+let state = todos([], { type: "added", text: "read" });
+state = todos(state, { type: "added", text: "write" });
+console.log(todos(state, { type: "removed", id: 1 }));  // [ { id: 2, text: 'write' } ]
+
+// @ts-expect-error Property 'id' is missing in type '{ type: "removed"; }'.
+const incomplete: Action = { type: "removed" };
+// Trade-off: a few more lines than a loose string type. In return, no action is ever forgotten.
+```
+
 <a id="37-component-patterns"></a>
 
 ## 37. Component Patterns: Compound, Headless & Slots
@@ -7107,6 +8332,8 @@ render(
 await user.click(screen.getByRole("tab", { name: "Price" }));
 console.log(screen.getByRole("tabpanel").textContent);  // 9 EUR
 ```
+
+This version shows the structure only. Users also expect the arrow keys to work in tabs. A question in [topic 39](#39-accessibility) adds them.
 
 - **Strength — Flexible without flags.** New wishes need no new props.
 - **Strength — Readable.** The structure of the call looks like the structure on the screen.
@@ -7533,10 +8760,11 @@ the page behind cannot be reached.
 `showModal()` gives you focus handling, Escape, the layer above everything and an unreachable background. You only connect it with your state. An effect keeps the element in step with the prop.
 
 ```jsx
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 
 export function Dialog({ open, onClose, title, children }) {
     const ref = useRef(null);
+    const titleId = useId(); // two dialogs on one page must not share an ID
 
     useEffect(() => {
         const dialog = ref.current;
@@ -7545,8 +8773,8 @@ export function Dialog({ open, onClose, title, children }) {
     }, [open]);
 
     return (
-        <dialog ref={ref} onClose={onClose} aria-labelledby="dialog-title">
-            <h2 id="dialog-title">{title}</h2>
+        <dialog ref={ref} onClose={onClose} aria-labelledby={titleId}>
+            <h2 id={titleId}>{title}</h2>
             {children}
             <button onClick={onClose}>Close</button>
         </dialog>
@@ -7590,6 +8818,70 @@ console.log(region.textContent, "| same element:", region === screen.getByRole("
 ```
 
 > **Interactive animation:** `q-live-region`
+
+4. Build tabs that work with the arrow keys
+
+```text
+Rule for role="tablist": Tab jumps to the active tab and then out of the list.
+Left and Right move between the tabs. Home and End go to the first and the last.
+```
+
+#### 1. Roving `tabIndex` **1 tab stop for the whole group**
+
+Picture a museum with a guide. The Tab key takes you from room to room. Inside a room the arrow keys lead you from picture to picture. Only *one* tab has `tabIndex={0}`, all others have `-1`, so Tab stops once. An arrow key chooses the next tab and moves the focus there.
+
+```jsx
+// Approach: the selected tab is the only tab stop, and arrow keys move selection and focus.
+import { useId, useRef, useState } from "react";
+import { render, screen, user } from "./lab";
+
+function Tabs({ tabs }) {
+    const [active, setActive] = useState(0);
+    const list = useRef(null);
+    const id = useId();
+
+    const onKeyDown = (event) => {
+        const last = tabs.length - 1;
+        const next = {
+            ArrowRight: active === last ? 0 : active + 1,
+            ArrowLeft: active === 0 ? last : active - 1,
+            Home: 0,
+            End: last,
+        }[event.key];
+        if (next === undefined) return;       // every other key keeps its normal meaning
+        event.preventDefault();               // Home and End would scroll the page
+        setActive(next);
+        list.current.children[next].focus();
+    };
+    return (
+        <>
+            <div role="tablist" ref={list} onKeyDown={onKeyDown}>
+                {tabs.map((tab, i) => (
+                    <button key={tab.name} role="tab" id={`${id}-tab-${i}`} aria-controls={`${id}-panel`}
+                        aria-selected={i === active} tabIndex={i === active ? 0 : -1} onClick={() => setActive(i)}>{tab.name}</button>
+                ))}
+            </div>
+            <div role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-tab-${active}`} tabIndex={0}>{tabs[active].text}</div>
+        </>
+    );
+}
+
+render(<Tabs tabs={[{ name: "Info", text: "A good book" }, { name: "Price", text: "9 EUR" }, { name: "Stock", text: "3 left" }]} />);
+const show = (key) => console.log(key.padEnd(6), "focus:", (document.activeElement.textContent).padEnd(7), "panel:", screen.getByRole("tabpanel").textContent);
+await user.tab(); show("Tab");
+await user.keyboard("{ArrowRight}"); show("Right");
+await user.keyboard("{End}"); show("End");
+await user.keyboard("{ArrowRight}"); show("Right");
+await user.tab(); show("Tab");
+// Tab    focus: Info    panel: A good book
+// Right  focus: Price   panel: 9 EUR
+// End    focus: Stock   panel: 3 left
+// Right  focus: Info    panel: A good book
+// Tab    focus: A good book panel: A good book
+// Trade-off: 40 lines for one widget. This is why headless libraries exist.
+```
+
+> **Interactive animation:** `q-roving-tabs`
 
 <a id="40-testing"></a>
 
@@ -7658,6 +8950,15 @@ Example 1: Which query?
 > A good car tester gets in, drives, brakes and looks at the speedometer. They do not open the bonnet to count screws. If the engine is replaced by an electric one, the test drive stays the same.
 
 > **Interactive animation:** `rs-test-flow`
+
+#### When jsdom Is Not Enough: Browser Mode
+
+jsdom has no layout. Sizes are 0, nothing scrolls, and CSS is hardly looked at. For a component that depends on such things, Vitest can run the same kind of test inside a real browser.
+
+1. **Install** `@vitest/browser-playwright` and `vitest-browser-react`.
+2. **Switch it on** in the config: `test: { browser: { enabled: true, provider: playwright(), instances: [{ browser: "chromium" }] } }`.
+3. **Use locators that wait:** `await expect.element(screen.getByRole("status")).toHaveTextContent("2 items")`.
+4. **Keep both.** Rules and most components stay in jsdom, because it is faster. Drag and drop, virtual lists, focus and visual tests go into the browser.
 
 #### When to Use It & How to Approach Problems with It
 
@@ -7814,6 +9115,48 @@ for (const [name, args, expected] of cases) console.log(total(...args) === expec
 
 > **Interactive animation:** `q-test-levels`
 
+4. Test a search field with a debounce of 300 ms without waiting 300 ms
+
+```text
+The test uses setTimeout(400) and is slow. On a busy CI machine it fails sometimes.
+```
+
+#### 1. Take Control of the Clock **0 ms of real waiting**
+
+Real time makes tests slow *and* unreliable. Vitest can replace the clock: `vi.useFakeTimers()` stops it, and `vi.advanceTimersByTime(300)` moves it on. Now you can also check what happens at 299 ms, which nobody could do by hand.
+
+```jsx
+// Debounce.test.jsx - run with: npx vitest run
+import { act, renderHook } from "@testing-library/react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { useDebouncedValue } from "./use-debounced-value";
+
+beforeEach(() => { vi.useFakeTimers(); });
+afterEach(() => { vi.useRealTimers(); }); // or the next test inherits a stopped clock
+
+test("passes on only the last value, 300 ms after the last key", () => {
+    const { result, rerender } = renderHook(({ text }) => useDebouncedValue(text, 300), { initialProps: { text: "" } });
+
+    for (const text of ["r", "re", "rea"]) {
+        rerender({ text });
+        act(() => vi.advanceTimersByTime(100)); // faster than the delay
+    }
+    expect(result.current).toBe("");            // nothing has come through yet
+
+    act(() => vi.advanceTimersByTime(199));
+    expect(result.current).toBe("");            // 299 ms after the last key
+    act(() => vi.advanceTimersByTime(1));
+    expect(result.current).toBe("rea");         // 300 ms: now
+});
+```
+
+```text
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+```
+
+- **With `user-event`** tell it about the clock, or it waits for ever: `userEvent.setup({ advanceTimers: vi.advanceTimersByTime })`.
+
 <a id="41-playwright"></a>
 
 ## 41. End-to-End Testing with Playwright
@@ -7879,6 +9222,12 @@ Example 1: Who finds which mistake?
 > Musicians practise alone (unit) and in small groups (component). Before the concert there is one rehearsal with everybody, on the real stage, with real light. You do not learn your notes there. You find out that the piano does not fit through the door.
 
 > **Interactive animation:** `rs-e2e-wait`
+
+#### Three Tools for Hard Cases
+
+1. **Answer for somebody else's server:** `page.route("**/api/rates", (route) => route.fulfill({ json: { usd: 1.1 } }))`. The test no longer depends on a foreign service, and you can also play an error 500.
+2. **Move the clock:** `await page.clock.install()` and then `await page.clock.fastForward("10:00")`. So "you will be logged out after ten minutes" takes milliseconds.
+3. **Check the structure:** `await expect(page.getByRole("main")).toMatchAriaSnapshot(...)` compares roles and names, not pixels. It does not break when a colour changes.
 
 #### When to Use It & How to Approach Problems with It
 
@@ -7997,6 +9346,39 @@ console.log("end-to-end:", ranked.slice(0, 4).map(([n, s]) => `${n} (${s})`).joi
 console.log("lower level:", ranked.slice(4).map(([n]) => n).join(", "));
 // lower level: filter by date, refund, language, faq, newsletter, profile picture
 ```
+
+4. The payment provider is down, and your tests are red
+
+```text
+Your checkout calls https://pay.example/charge. The tests use the real test system of the provider.
+Every week it is slow or offline, and nobody can deploy.
+```
+
+#### 1. Cut at the Border You Do Not Own **`page.route`**
+
+An end-to-end test should prove that *your* parts work together. The provider is not your part. Answer in its place inside the browser. This also lets you test what you can hardly cause in reality: "card declined" and "no answer". Keep one single test against the real system, and run it every night, not on every push.
+
+```javascript
+// e2e/checkout.spec.js
+import { expect, test } from "@playwright/test";
+
+const answers = {
+    "paid": { status: 200, json: { ok: true }, shows: "Thank you" },
+    "card declined": { status: 402, json: { ok: false }, shows: "Your card was declined" },
+    "provider is down": { status: 503, json: {}, shows: "Please try again later" },
+};
+
+for (const [name, { status, json, shows }] of Object.entries(answers)) {
+    test(`checkout: ${name}`, async ({ page }) => {
+        await page.route("https://pay.example/charge", (route) => route.fulfill({ status, json }));
+        await page.goto("/checkout");
+        await page.getByRole("button", { name: "Pay" }).click();
+        await expect(page.getByRole("status")).toHaveText(shows);
+    });
+}
+```
+
+- **Watch out:** `page.route` sees only requests from the *browser*. If your server calls the provider, let the server read the address from a variable, and point it to a small fake server in the tests.
 
 <a id="42-debugging"></a>
 
@@ -8196,6 +9578,56 @@ console.log("B:", suspects["without end"]);  // B: new object or function in a d
 console.log("C:", suspects["one step behind"]);  // C: state is read right after set (old snapshot)
 ```
 
+4. The live site logs "Minified React error #418". What now?
+
+```text
+Nobody can reproduce it on their own computer. The stack trace says only index-a1b2.js:1:48210.
+```
+
+#### 1. Translate, Locate, Reproduce **Number -> sentence -> line**
+
+Production builds contain numbers instead of sentences to save bytes. The number is a key: `https://react.dev/errors/418` shows the full text, here "Hydration failed". Then you need the place: source maps turn `1:48210` into your file and line. Last, ask what is *different* on the live site: other language, other time zone, a browser extension, real data.
+
+```jsx
+// Approach: report errors in a way that you can use later.
+import { useState } from "react";
+import { createRoot } from "react-dom/client";
+import { sleep } from "./lab";
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = false; // schedule like in a real browser
+const reports = [];
+const report = (kind) => (error, { componentStack }) => reports.push({
+    kind,
+    message: error.message,
+    where: componentStack.trim().split("\n")[0].match(/at (\w+)/)[1], // the component that failed
+    release: "2026-12-28",                                          // which source maps belong to it?
+});
+
+function Price({ product }) { return <b>{product.price.toFixed(2)}</b>; }
+function Shop() {
+    const [product, setProduct] = useState({ price: 9 });
+    return <button onClick={() => setProduct({})}><Price product={product} /></button>;
+}
+
+const box = document.body.appendChild(document.createElement("div"));
+const root = createRoot(box, { onUncaughtError: report("uncaught"), onCaughtError: report("caught"), onRecoverableError: report("recoverable") });
+root.render(<Shop />);
+await sleep(20);
+box.querySelector("button").click();
+await sleep(20);
+console.log(reports[0]);
+// {
+//   kind: 'uncaught',
+//   message: "Cannot read properties of undefined (reading 'toFixed')",
+//   where: 'Price',
+//   release: '2026-12-28'
+// }
+console.log("page is empty now:", box.innerHTML === "");  // page is empty now: true
+// Set all three handlers. "recoverable" is where hydration errors arrive, and nobody sees them otherwise.
+```
+
+- **Source maps:** `build: { sourcemap: "hidden" }` in Vite creates them without a link in the public file. Upload them to your error service and do not publish them.
+
 <a id="unit-7"></a>
 
 ## Unit 7 — Server Rendering & Next.js
@@ -8224,16 +9656,20 @@ Where and when does the HTML come into being? In a Vite app the server sends an 
 5. **Streaming:** the server sends the finished parts at once and the slow ones later, in the same response.
 6. **Partial prerendering:** a static shell from the CDN, with personal parts streamed into it. Next.js does this with Cache Components ([topic 48](#48-next-caching)).
 
+> **Diagram:** `rendering-time` — When Does the User See Something? One Page, One 800 ms Query. First content: CSR 1600 ms, SSR 900 ms, streaming 100 ms, SSG 50 ms.
+
 #### What the User Sees, and When
 
 ```text
 Example 1: One page, slow database query (800 ms)
 
-            0 ms        200 ms            900 ms         1100 ms
-  CSR       white page  JS is loading     query runs ... content (1700 ms)
-  SSR       waiting ... waiting ...       everything     clickable
-  Streaming head + shell                  slow part      clickable
-  SSG       everything  clickable
+             first content     everything     clickable
+  CSR        1600 ms           1600 ms        1600 ms
+  SSR         900 ms            900 ms        1300 ms
+  Streaming   100 ms (shell)    900 ms         500 ms (shell)
+  SSG          50 ms             50 ms         400 ms
+
+  The numbers are an example. The order is always the same.
 ```
 
 > **Analogy** 🎬
@@ -8383,7 +9819,7 @@ The server sent HTML. It looks finished, but a click does nothing, because no Ja
 
 1. **`hydrateRoot(container, <App />)`** instead of `createRoot`. Frameworks do this for you.
 2. **The first render in the browser must give the same HTML as the server.** Differences are called a *mismatch*.
-3. **On a mismatch, React throws away the server HTML** up to the closest `<Suspense>` and builds it again. That is slow, and the page may flicker.
+3. **On a different text or element, React throws away the server HTML** up to the closest `<Suspense>` and builds it again. That is slow, and the page may flicker. A different *attribute* is only reported in development and is **not repaired**: the old value stays on the page.
 4. **Typical causes:** `new Date()`, `Math.random()`, `window` or `localStorage` while rendering, browser extensions, and invalid nesting such as `<p><div>`.
 5. **Hydration works in pieces.** Each `<Suspense>` area is hydrated on its own, and the area the user clicks on goes first.
 
@@ -8553,6 +9989,49 @@ console.log("only islands client:  ", deadTime({ kb: 180, components: 300 }, pho
 
 > **Interactive animation:** `q-dead-time`
 
+4. The text is right, but the link leads to the wrong address. No error on the live site
+
+```text
+<a href={typeof window === "undefined" ? "/en" : `/${navigator.language}`}>Home</a>
+In development there is a warning. In production a German user is sent to /en.
+```
+
+#### 1. Attributes Are Not Repaired **The server version stays**
+
+You might expect React to correct the page. For *text and elements* it does. For *attributes* it only warns in development and leaves the old value, because checking each attribute of a big page would be slow. So a wrong `href`, `className` or `disabled` can live on the page until the component changes this attribute itself.
+
+```jsx
+// Approach: hydrate with another attribute and look at the page.
+import { useEffect, useState } from "react";
+import { renderToString } from "react-dom/server";
+import { hydrateRoot } from "react-dom/client";
+import { act } from "./lab";
+
+let language = "en"; // on the server nobody knows it
+const Direct = () => <a href={`/${language}`}>Home</a>;
+function TwoPass() {
+    const [lang, setLang] = useState("en");       // both sides begin with the same value
+    useEffect(() => setLang(language), []);       // then the browser corrects it
+    return <a href={`/${lang}`}>Home</a>;
+}
+
+const error = console.error;
+for (const Link of [Direct, TwoPass]) {
+    const box = document.createElement("div");
+    language = "en";
+    box.innerHTML = renderToString(<Link />);
+    language = "de"; // the browser knows better
+    let warnings = 0;
+    console.error = () => warnings++;
+    await act(async () => { hydrateRoot(box, <Link />); });
+    console.error = error;
+    console.log(`${Link.name}: ${box.innerHTML}, warnings: ${warnings}`);
+}
+// Direct: <a href="/en">Home</a>, warnings: 1
+// TwoPass: <a href="/de">Home</a>, warnings: 0
+// Better: read the language on the server, from the URL or a cookie. Then the first HTML is already right.
+```
+
 <a id="45-server-components"></a>
 
 ## 45. Server & Client Components
@@ -8573,12 +10052,19 @@ console.log("only islands client:  ", deadTime({ kb: 180, components: 300 }, pho
 5. **No API needed for reading.** The component itself is the place where data is loaded.
 6. **`import "server-only"`** makes the build fail if a file with secrets lands in the browser by mistake.
 
+> **Diagram:** `rsc-border` — What Crosses the Border from Server to Browser?. The list crosses as a finished result, the button as code plus props. Database and libraries stay.
+
 ```jsx
-// app/products/page.js - a Server Component
+// app/products/page.js - two Server Components
+import { Suspense } from "react";
 import { db } from "@/lib/db";
 import { AddToCart } from "./add-to-cart";
 
-export default async function ProductsPage() {
+export default function ProductsPage() {
+    return <Suspense fallback={<p>Loading products...</p>}><ProductList /></Suspense>;
+}
+
+async function ProductList() {
     const products = await db.product.findMany(); // no fetch, no useEffect, no loading state
     return (
         <ul>
@@ -8603,10 +10089,12 @@ export function AddToCart({ id }) {
 }
 ```
 
+The `<Suspense>` is not decoration. In a new Next.js app the build stops with an error if a page waits for uncached data without one ([topic 48](#48-next-caching)).
+
 ```text
 Example 1: What is sent to the browser
 
-  <ProductsPage>  (server)   -> only its result: <ul><li>Book ...</li></ul>
+  <ProductList>   (server)   -> only its result: <ul><li>Book ...</li></ul>
      db, SQL, password       -> nothing
      date library, 70 kB     -> nothing, if only used here
      <AddToCart>  (client)   -> its JavaScript + props { id: 7 }
@@ -8619,6 +10107,45 @@ Example 1: What is sent to the browser
 > Server Components work in the kitchen: they have access to the store, the secret recipes and the big oven. Guests get only the finished plate. Client Components are the waiting staff: they stand at the table, react to your wishes, but cannot see into the store. The door between them is `"use client"`, and only plates pass through it, no cooks.
 
 > **Interactive animation:** `rs-rsc-border`
+
+#### Send a Promise over the Border
+
+A Server Component does not have to wait for everything. It may start a slow query and hand the *promise* to a Client Component, which reads it with `use`. The page goes out at once, and the result follows in the same response.
+
+```jsx
+// app/products/[id]/reviews-section.js - a Server Component
+import { Suspense } from "react";
+import { db } from "@/lib/db";
+import { Reviews } from "./reviews";
+
+export function ReviewsSection({ id }) {
+    const promise = db.review.findByProduct(id); // started, not awaited
+    return (
+        <Suspense fallback={<p>Loading reviews...</p>}>
+            <Reviews promise={promise} />
+        </Suspense>
+    );
+}
+```
+
+```jsx
+// app/products/[id]/reviews.js - a Client Component
+"use client";
+import { use, useState } from "react";
+
+export function Reviews({ promise }) {
+    const reviews = use(promise);
+    const [stars, setStars] = useState(0);
+    return (
+        <>
+            <button onClick={() => setStars(stars === 5 ? 0 : 5)}>{stars === 5 ? "All" : "Only 5 stars"}</button>
+            <ul>{reviews.filter((r) => r.stars >= stars).map((r) => <li key={r.id}>{r.text}</li>)}</ul>
+        </>
+    );
+}
+```
+
+So you get the best of both: the server starts the query early, and the browser may filter and sort the result.
 
 #### When to Use It & How to Approach Problems with It
 
@@ -8784,7 +10311,7 @@ console.log("client:", sorted.client.join(", "));  // client: image gallery, sea
 1. **`app/products/[id]/page.js`** is the page for `/products/7`. The square brackets are a variable.
 2. **`layout.js`** wraps everything below it and keeps its state while the user navigates.
 3. **`loading.js`** is a `<Suspense>` fallback, **`error.js`** an error boundary, and **`not-found.js`** the 404 page of this folder.
-4. **`params` and `searchParams` are promises.** `const { id } = await params;`
+4. **`params` and `searchParams` are promises.** `const { id } = await params;` Waiting for them counts as waiting for the visitor, so the page needs a `loading.js` or a `<Suspense>` above it.
 5. **`<Link>`** changes pages without a reload and loads them in advance.
 6. **`route.js`** answers requests without a page, for example `GET /api/export`. **`proxy.js`** (called `middleware.js` before version 16) runs before a request, for redirects and simple checks.
 7. **Folders in round brackets,** such as `(shop)`, group files without appearing in the URL.
@@ -8849,6 +10376,49 @@ Example 1: From folders to URLs
 
 > **Interactive animation:** `rs-app-router`
 
+#### Prepare the Most Important Pages: generateStaticParams
+
+`/products/[id]` has thousands of possible addresses. Tell Next.js which ones to build in advance. The others are made at the first visit.
+
+```jsx
+// app/products/[id]/page.js - next to the page component
+export async function generateStaticParams() {
+    const products = await getBestsellers(); // for example the 100 most visited
+    return products.map((p) => ({ id: String(p.id) })); // the values are always text
+}
+```
+
+Without this function, and without a `loading.js` or a `<Suspense>` above the page, `await params` stops the build: Next.js cannot know the ID in advance, so it would have to keep the visitor waiting in front of a white page.
+
+#### An Error Page with a Second Chance
+
+```jsx
+// app/(shop)/products/error.js
+"use client"; // error boundaries always run in the browser
+
+export default function ProductsError({ error, retry }) {
+    return (
+        <div role="alert">
+            <p>We could not load the products. Error code: {error.digest}</p>
+            <button onClick={() => retry()}>Try again</button>
+        </div>
+    );
+}
+```
+
+1. **`retry()`** loads the data of this part again and renders it. The older `reset()` still exists, but it only renders again, without loading.
+2. **`error.message` of a Server Component is hidden in production,** so that no secret leaks out. The user gets `error.digest`, a code. You find the same code in the log of the server.
+3. **An error in the outermost layout** needs `global-error.js`, with its own `<html>` and `<body>`.
+4. **For one widget inside a page** use `catchError` from `next/error`. It lets `redirect()` and `notFound()` pass, which a normal error boundary would catch.
+
+#### Pages You Leave Stay Alive
+
+With Cache Components, Next.js does not throw a page away when the user follows a link. It hides the page with `<Activity>` ([topic 26](#26-activity-transitions)) and keeps up to three of them.
+
+- **Good:** the user comes back, and the half-written text, the open sections and the scroll position are still there.
+- **Surprising:** an open menu or an old success message is still there too. Close such things in the cleanup of an effect, because effects *are* cleaned up when a page is hidden.
+- **In tests:** the old page is still in the document, only hidden. Search with `getByRole`, which ignores hidden elements.
+
 #### When to Use It & How to Approach Problems with It
 
 1. **A public site with content and search:** Next.js fits well. **An internal tool behind a login:** Vite is simpler.
@@ -8888,7 +10458,7 @@ console.log(resolve("/about"));  // not-found.js
 - **Strength — Many decisions are made.** Routing, builds, images and fonts work without configuration.
 - **Strength — One system.** Server Components, streaming and caching fit together.
 - **Weakness — Many concepts at once.** Server, client, shell, caching and proxy have to be understood together.
-- **Weakness — Quick changes.** Caching worked differently in versions 14, 15 and 16. Look at the version of every article.
+- **Weakness — Quick changes.** Caching worked differently in versions 14, 15 and 16, and even 16.x releases rename things. Look at the version of every article.
 
 > **Warning**
 >
@@ -8977,6 +10547,37 @@ console.log("await: ", id);  // await:  7
 // In a Client Component you cannot await. Read it with: const { id } = use(params)
 ```
 
+4. A product that does not exist shows "not found", but the status is 200
+
+```text
+curl -I /products/99        HTTP/1.1 200 OK
+The page calls notFound(). A crawler reports "soft 404".
+```
+
+#### 1. The Status Is Sent First **Streaming has a price**
+
+HTTP sends the status before the first byte of the page. With streaming, the shell is on its way *before* the database has answered. Afterwards nobody can turn the 200 into a 404. Next.js therefore adds `<meta name="robots" content="noindex">`, so search engines ignore the page. If you need a real 404, the check must be finished before the first byte is sent.
+
+```javascript
+// Approach: a model of a response. Who is faster, the shell or the check?
+async function respond({ shellFirst, exists }) {
+    const sent = [];
+    const check = new Promise((r) => setTimeout(() => r(exists), 20)); // the database
+    if (shellFirst) sent.push("200 + menu");              // the status is gone for good
+    const found = await check;
+    if (found) sent.push(shellFirst ? "product" : "200 + menu + product");
+    else sent.push(shellFirst ? "not found + noindex" : "404 + not found");
+    return sent.join("  ->  ");
+}
+console.log("streamed:     ", await respond({ shellFirst: true, exists: false }));
+// streamed:      200 + menu  ->  not found + noindex
+console.log("checked first:", await respond({ shellFirst: false, exists: false }));
+// checked first: 404 + not found
+// Trade-off: checking first means that every visitor waits for the check. For most shops "noindex" is enough.
+```
+
+- **A cheap way to a real 404:** test the *form* of the address in `proxy.js`. `/products/abc` can never exist, and you know it without a database.
+
 <a id="47-server-functions"></a>
 
 ## 47. Server Functions & Mutations
@@ -8992,11 +10593,13 @@ Server Components read data. **Server Functions** change it. You write a normal 
 
 1. **`"use server"` at the top of a file** makes all exported functions callable from the browser.
 2. **Everyone can call them,** with any arguments, without your form. Treat them like a public API.
-3. **Three steps at the beginning, always:** Who is it (login)? Are they allowed (permission)? Is the data valid (schema)?
+3. **Three steps at the beginning, always:** Who is it (login)? Is the data valid (schema)? May this person change *this* object (permission)?
 4. **Then change, then refresh:** `updateTag("todos")` or `revalidatePath("/todos")`.
 5. **Return expected errors as values,** for `useActionState`. Throw only for real accidents.
 6. **`redirect()` works by throwing.** Do not put it into a `try` block.
 7. **Next.js runs the actions of one browser one after the other.** They are for changes, not for loading data in parallel.
+
+> **Diagram:** `server-function-gate` — A Server Function Is a Public Door with Three Checks. form or `curl` → who? → valid? → allowed? → change → refresh. Each check can answer with an error.
 
 ```javascript
 // app/products/[id]/actions.js
@@ -9013,7 +10616,7 @@ export async function rename(previous, formData) {
     if (!user) return { error: "Please log in" };                              // 1 who?
 
     const parsed = input.safeParse(Object.fromEntries(formData));
-    if (!parsed.success) return { error: parsed.error.issues[0].message };     // 2 valid?
+    if (!parsed.success) return { error: parsed.error.issues[0].message, name: formData.get("name") }; // 2 valid?
 
     const product = await db.product.find(parsed.data.id);
     if (product?.ownerId !== user.id) return { error: "Not allowed" };         // 3 allowed for THIS product?
@@ -9035,7 +10638,7 @@ export function RenameForm({ id }) {
     return (
         <form action={action}>
             <input type="hidden" name="id" value={id} />
-            <input name="name" aria-label="Name" />
+            <input name="name" aria-label="Name" defaultValue={state.name} /> {/* React resets the form, so bring the text back */}
             <button disabled={isPending}>Rename</button>
             {state.error && <p role="alert">{state.error}</p>}
         </form>
@@ -9059,6 +10662,14 @@ Example 1: One round trip
 > A Server Function is a slot in your front door. It is very convenient: guests drop in their wishes. But everybody can throw something in, not only your friends. So whoever opens the letters checks the sender and the content of each one.
 
 > **Interactive animation:** `rs-server-function`
+
+#### What Next.js Protects for You, and What Not
+
+1. **Foreign pages are refused.** Next.js compares the `Origin` of the request with your own address. So a form on another site cannot call your function in the name of the user.
+2. **IDs are not guessable,** and they change between builds. Functions that no page uses are removed from the build.
+3. **The body is limited to 1 MB.** For uploads you must raise the limit on purpose, or send the file directly to the storage.
+4. **Variables of the surrounding component are encrypted.** If a function inside a component uses `price`, the value travels to the browser and back in encrypted form. With several servers, all of them need the same `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY`.
+5. **Not protected:** the arguments. `rename.bind(null, id)` and hidden fields can be changed by the user. Login, permission and valid data stay *your* job.
 
 #### When to Use It & How to Approach Problems with It
 
@@ -9195,6 +10806,39 @@ console.log("D", tool({ caller: "own page", live: true }));  // D route.js + Tan
 console.log("E", tool({ caller: "browser download" }));  // E route.js
 ```
 
+4. Somebody orders a laptop for 1 EUR
+
+```text
+<form action={buy}>
+    <input type="hidden" name="productId" value="7" />
+    <input type="hidden" name="price" value="999" />
+```
+
+#### 1. Take Only the Wish from the Browser **The facts come from the server**
+
+A hidden field is hidden from the *eyes*, not from the developer tools. Ask for every field: is this a wish or a fact? "I want product 7, twice" is a wish, and only the user can know it. The price, the discount and the owner are facts, and only the server knows them. Read facts from the database, always.
+
+```javascript
+// Approach: the attacker changes both fields. Compare the two servers.
+const products = { 7: { name: "Laptop", price: 999 } };
+const attack = { productId: "7", amount: "1", price: "1" };
+
+const trusting = (form) => ({ product: form.productId, total: Number(form.price) * Number(form.amount) });
+
+function careful(form) {
+    const product = products[form.productId];
+    const amount = Number(form.amount);
+    if (!product) return { error: "Unknown product" };
+    if (!Number.isInteger(amount) || amount < 1 || amount > 10) return { error: "Please choose 1 to 10" };
+    return { product: product.name, total: product.price * amount }; // the price of the browser is never read
+}
+
+console.log("trusting:", trusting(attack));  // trusting: { product: '7', total: 1 }
+console.log("careful: ", careful(attack));  // careful:  { product: 'Laptop', total: 999 }
+console.log("negative:", careful({ ...attack, amount: "-3" }));  // negative: { error: 'Please choose 1 to 10' }
+// Show the price in the form so that people can read it, but do not send it.
+```
+
 <a id="48-next-caching"></a>
 
 ## 48. Next.js Caching & Cache Components
@@ -9214,7 +10858,9 @@ With **Cache Components** (`cacheComponents: true`, the default for new apps), N
 4. **`cacheTag("product-7")`** gives the entry a name.
 5. **`updateTag(tag)`** in a Server Function: expired at once, so users see their own change immediately.
 6. **`revalidateTag(tag, "max")`**: the old value is served one more time while the new one is made in the background. Works in `route.js` too.
-7. **Whatever reads `cookies()`, `headers()` or uncached data needs a `<Suspense>` above it.** Otherwise the build stops with an error.
+7. **Whatever reads `cookies()`, `headers()`, `params`, `searchParams` or uncached data needs a `<Suspense>` above it.** A `loading.js` is one too. Otherwise the build stops with an error.
+
+> **Diagram:** `ppr-anatomy` — One Page, Three Strategies: /products/7. Menu static, product cached, cart as a hole that is filled per visitor.
 
 ```javascript
 // next.config.js
@@ -9259,10 +10905,23 @@ Example 1: /products/7, and what the build says about it
 
 > **Interactive animation:** `rs-ppr`
 
+#### One Word, Three Places
+
+- **`"use cache"`** stores in the memory of the server. On a serverless platform this memory is often gone after the request. What was computed while building stays.
+- **`"use cache: remote"`** stores in a shared cache that all servers can reach, for example Redis. It costs a trip over the network, so use it for slow or limited sources, not for a query of 5 ms.
+- **`"use cache: private"`** may read cookies. The result is not stored on the server between requests, only in the memory of this one browser. Use it when you cannot hand the cookie value in as an argument.
+
+#### What Changed from Version to Version
+
+1. **Version 14:** `fetch` was cached unless you said no. Many old pages were stale by accident.
+2. **Version 15:** `fetch` is no longer cached by default. `params` and `cookies()` become promises.
+3. **Version 16:** Cache Components with `"use cache"`. `middleware.js` becomes `proxy.js`, `revalidateTag` wants a second argument, and `updateTag` and `refresh` are new.
+4. **New apps** have Cache Components switched on. In an old app nothing changes until you set `cacheComponents: true`.
+
 #### When to Use It & How to Approach Problems with It
 
 1. **Go through your page and write static, cached or dynamic next to each part.**
-2. **Error "uncached or runtime data"?** Put a `<Suspense>` around the part, or cache its data.
+2. **Error "Next.js encountered uncached or runtime data during prerendering"?** Put a `<Suspense>` around the part, or cache its data. `export const instant = false` allows a page to block on purpose. Use it only when you can explain why.
 3. **Never read cookies inside `"use cache"`.** Read them outside and pass the value as an argument, and think about who will share the entry.
 4. **Own servers instead of a platform?** The default cache lives in the memory of *one* process. With several servers you need a shared `cacheHandler`.
 
@@ -9402,6 +11061,45 @@ for (const [name, p] of Object.entries(parts)) console.log(name.padEnd(17), plan
 
 > **Interactive animation:** `q-page-plan`
 
+4. A webhook reports a new price. The shop still shows the old one to the next visitor
+
+```text
+// app/api/prices/route.js
+revalidateTag(`product-${id}`, "max");
+The law says: from now on the new price must be shown.
+```
+
+#### 1. `expire: 0` **Nobody may see the old value**
+
+`updateTag` would be right, but it works only in Server Functions, and a webhook ends in `route.js`. The second argument of `revalidateTag` says how long the old value may *still be served*. `"max"` means practically for ever: the next visitor gets the old price while the new one is loaded. `{ expire: 0 }` means not at all.
+
+```jsx
+// app/api/prices/route.js
+import { revalidateTag } from "next/cache";
+
+export async function POST(request) {
+    if (request.headers.get("authorization") !== `Bearer ${process.env.WEBHOOK_SECRET}`) {
+        return new Response("Forbidden", { status: 403 });
+    }
+    const { id } = await request.json();
+    revalidateTag(`product-${id}`, { expire: 0 }); // the next visitor waits and gets the new price
+    return Response.json({ ok: true });
+}
+```
+
+```javascript
+// Approach: a model of the two answers.
+function nextVisitor({ expire }) {
+    const old = "10 EUR", fresh = "12 EUR";
+    return expire === 0 ? { sees: fresh, waits: true } : { sees: old, waits: false };
+}
+console.log('"max":          ', nextVisitor({ expire: Infinity }));  // "max":           { sees: '10 EUR', waits: false }
+console.log("{ expire: 0 }:  ", nextVisitor({ expire: 0 }));  // { expire: 0 }:   { sees: '12 EUR', waits: true }
+// Trade-off: after a big import, thousands of pages would have to be made while visitors wait. Then "max" is better.
+```
+
+- **Remember:** a page that is already open does not change. For that you need polling or a socket ([topic 35](#35-realtime-lists)).
+
 <a id="unit-8"></a>
 
 ## Unit 8 — Production & Toolkit
@@ -9448,6 +11146,12 @@ Example 1: Which tool for which pain?
 > Loading is the drive with the removal van: take less with you, and go in several trips (splitting). Reacting is looking for things in the flat: with 10,000 books in the living room, each step is hard. Put only those on the shelf that you can see right now (virtualising).
 
 > **Interactive animation:** `rs-perf-split`
+
+#### Give the Browser a Chance to Breathe
+
+A click handler that works for 200 ms blocks everything for 200 ms, and INP measures exactly that. If the work cannot be smaller, cut it into pieces and pause in between. `await scheduler.yield()` lets the browser handle clicks and paint, and then goes on with your work first. Older browsers do not have it, so keep a `setTimeout` as a substitute.
+
+React helps you to look: in the *Performance* panel of Chrome, a development build shows its own tracks. *Scheduler* shows which update had which priority, and *Components* shows how long each component rendered and which props had changed.
 
 #### When to Use It & How to Approach Problems with It
 
@@ -9592,6 +11296,47 @@ console.log(html());
 
 > **Interactive animation:** `q-layout-shift`
 
+4. "Select all" in a list of 5,000 rows freezes the page for 250 ms
+
+```text
+const selectAll = () => { rows.forEach(validate); setSelected(rows.map((r) => r.id)); };
+validate takes 0.05 ms per row.
+```
+
+#### 1. Show First, Then Work in Pieces **Longest block 250 -> 50 ms**
+
+INP ends when the browser can paint the next picture. So first give an answer that costs nothing, such as "Checking...", and then do the work in pieces. After each piece let the browser look whether somebody has clicked. The total time stays the same, but the longest *block* becomes short.
+
+```javascript
+// Approach: cut by time, not by number of rows, and measure the longest block.
+const yieldToBrowser = () => globalThis.scheduler?.yield?.() ?? new Promise((r) => setTimeout(r));
+const work = (ms) => { const end = performance.now() + ms; while (performance.now() < end); };
+const rows = Array.from({ length: 5000 }, (_, i) => i);
+
+async function inPieces(items, each, budget = 50) {
+    let longest = 0, start = performance.now();
+    for (const item of items) {
+        each(item);
+        if (performance.now() - start >= budget) {
+            longest = Math.max(longest, performance.now() - start);
+            await yieldToBrowser(); // clicks and painting happen here
+            start = performance.now();
+        }
+    }
+    return Math.max(longest, performance.now() - start);
+}
+
+const start = performance.now();
+rows.forEach(() => work(0.05));
+const block = performance.now() - start;
+console.log("in one go:  blocks for more than 200 ms:", block > 200);  // in one go:  blocks for more than 200 ms: true
+const longest = await inPieces(rows, () => work(0.05));
+console.log("in pieces:  longest block below 100 ms: ", longest < 100);  // in pieces:  longest block below 100 ms:  true
+// Trade-off: the state can change between two pieces. Work on a copy, and stop if the user has left the page.
+```
+
+- **First ask** whether the work is needed at all. Here `validate` could run when the user sends the form, for the selected rows only.
+
 <a id="50-security"></a>
 
 ## 50. Security: XSS, Authentication & Server Function Risks
@@ -9603,14 +11348,14 @@ console.log(html());
 - **Session** `HttpOnly cookie` <!-- great -->
 - **Every Check** `On the server` <!-- great -->
 
-React protects you from the most common attack without your doing anything: text is escaped. But some doors stay open: raw HTML, links with `javascript:`, tokens that every script can read, and since Server Functions also endpoints that you do not see. One sentence covers most of it: **the browser belongs to the user, and everything in it can be changed.**
+React protects you from the most common attack without your doing anything: text is escaped. But some doors stay open: raw HTML, addresses that come from users, tokens that every script can read, and since Server Functions also endpoints that you do not see. One sentence covers most of it: **the browser belongs to the user, and everything in it can be changed.**
 
 1. **XSS** (cross-site scripting): foreign code runs on your page. Cause: unchecked HTML. Cure: escaping, cleaning, a *Content Security Policy*.
 2. **`dangerouslySetInnerHTML` only with cleaned HTML.** Use a library such as DOMPurify.
-3. **Links from users:** allow only `http:`, `https:` and `mailto:`.
+3. **Links from users:** allow only `http:`, `https:` and `mailto:`. React 19 blocks `javascript:` in `href` and `src` by itself. It does not protect `window.location = url`, `window.open(url)`, or a `data:` address.
 4. **Sessions belong into cookies** with `HttpOnly`, `Secure` and `SameSite=Lax`. Everything in `localStorage` can be read by any script on the page.
 5. **Hiding is not protecting.** The admin button may be hidden, but the *server* must refuse.
-6. **Update quickly.** In December 2025 a hole in React Server Components (CVE-2025-55182, rated 10 of 10) let strangers run code on servers. Updating was the only real fix.
+6. **Update quickly.** Twice, in December 2025 and in October 2026, a hole in React Server Components let strangers run code on servers. Updating was the only real fix.
 
 #### Four Attacks, Four Barriers
 
@@ -9619,7 +11364,7 @@ Example 1: What stops what?
 
   attack                              barrier
   <img src=x onerror=steal()>         escaping, DOMPurify, CSP
-  href="javascript:steal()"           list of allowed protocols
+  location = "javascript:steal()"     list of allowed protocols
   form on evil.com posts to you       SameSite cookie + origin check
   POST /orders/8 (not your order)     check the owner on the server
 ```
@@ -9632,6 +11377,41 @@ Example 1: What stops what?
 
 > **Interactive animation:** `rs-xss`
 
+#### The Holes in React Server Components
+
+React itself was considered safe for years. Then the code that reads the requests for Server Functions turned out to be an entrance. It is worth knowing this story, because it shows how such a thing goes on.
+
+1. **3 December 2025, CVE-2025-55182 ("React2Shell"):** a prepared request ran foreign code on the server. No login was needed, and many apps were attacked within days. Rated 10 of 10.
+2. **11 December 2025 to 26 January 2026:** researchers looked closer and found more. Requests that stop the server (CVE-2025-55184, CVE-2025-67779, CVE-2026-23864) and one that shows source code (CVE-2025-55183). The first repairs were incomplete, so people had to update *again*.
+3. **14 October 2026, CVE-2026-126187:** again foreign code on the server, this time through typed arrays in the data of Server Components. It needs an unusual kind of answer from your app, but it was rated critical too. Repaired in React 19.0.9, 19.1.10, 19.2.9 and 19.3.1, and for Next.js 16 in version 16.4.1.
+
+What follows from it:
+
+- **Only the browser?** A Vite app without a React server is not affected by these holes. Its bundle does not contain this code.
+- **A server with Server Components?** Update React *and* the framework on the day of the message. Next.js brings its own copy of the code, so a new `react` alone does not help.
+- **Assume that a secret has leaked** if a server was open for some days: change keys and passwords.
+- **Fewer rights help.** A server process without write access, with a database user that may only do what it must, makes every hole smaller.
+
+#### A Content Security Policy That Works
+
+A CSP is a header that tells the browser which scripts may run. The modern form does not list addresses. It gives every allowed script a random number, the *nonce*, which is new for each request.
+
+```text
+Content-Security-Policy:
+    default-src 'self';
+    script-src 'nonce-R4nd0m' 'strict-dynamic';
+    object-src 'none';
+    base-uri 'none';
+    frame-ancestors 'none'
+```
+
+1. **`'nonce-...'`:** only scripts with this number run. An injected `<script>` does not know it.
+2. **`'strict-dynamic'`:** a script that was allowed may load others. So your code splitting goes on working.
+3. **`frame-ancestors 'none'`:** nobody can show your page inside a frame and catch clicks.
+4. **Start with `Content-Security-Policy-Report-Only`.** The browser then only reports what it would have blocked.
+5. **The price in Next.js:** a new nonce per request means that the page cannot come finished from the CDN. For static pages use hashes instead (`experimental.sri`).
+6. **One step further:** `require-trusted-types-for 'script'` forbids plain text in dangerous places such as `innerHTML`. React works with *Trusted Types* since version 19.3.
+
 #### When to Use It & How to Approach Problems with It
 
 1. **For each input ask:** where does this text appear later? As text, as HTML, as a link, in SQL?
@@ -9641,7 +11421,7 @@ Example 1: What stops what?
 
 ```jsx
 import DOMPurify from "dompurify";
-import { render, html, cleanup } from "./lab";
+import { render, screen, html, cleanup } from "./lab";
 
 const comment = 'Nice! <img src="x" onerror="steal()"> <b>Really</b>';
 
@@ -9655,9 +11435,16 @@ render(<p dangerouslySetInnerHTML={{ __html: purify.sanitize(comment, { ALLOWED_
 console.log("as HTML:  ", html());  // as HTML:   <p>Nice!  <b>Really</b></p>
 cleanup();
 
-const safeUrl = (url) => (["http:", "https:", "mailto:"].includes(new URL(url, "https://shop.example").protocol) ? url : "#");
-console.log("links:    ", safeUrl("/help"), safeUrl("https://react.dev"), safeUrl("javascript:steal()"));
-// links:     /help https://react.dev #
+render(<a href="javascript:steal()">prize</a>); // React 19 replaces the address
+console.log("React:    ", screen.getByText("prize").getAttribute("href").slice(0, 53));
+// React:     javascript:throw new Error('React has blocked a javas
+
+const safeUrl = (text) => {
+    const url = URL.parse(text, "https://shop.example"); // null instead of an error for nonsense
+    return url && ["http:", "https:", "mailto:"].includes(url.protocol) ? url.href : "#";
+};
+console.log("links:    ", safeUrl("/help"), safeUrl("https://react.dev/learn"), safeUrl("javascript:steal()"), safeUrl("https://"));
+// links:     https://shop.example/help https://react.dev/learn # #
 ```
 
 - **Strength — Good default.** Text in JSX cannot become code.
@@ -9751,6 +11538,73 @@ console.log("selected:    ", JSON.stringify(toProfile(dbUser)));  // selected:  
 ```
 
 > **Interactive animation:** `q-leaky-props`
+
+4. After the login the user should go back. An attacker uses this
+
+```text
+https://shop.example/login?next=/orders            the plan
+https://shop.example/login?next=//evil.example     the attack: same shop, same login, then a copy of your page
+Code: navigate or window.location = params.get("next")
+```
+
+#### 1. Accept Only Addresses of Your Own Site **Let the browser rules decide**
+
+This hole is called an *open redirect*. The link begins with your real address, so people trust it. Do not search for bad words with `includes` or `startsWith("/")`: `//evil.example` begins with a slash too, and `/\evil.example` as well. Let `URL` do the reading, exactly as the browser does it, and compare the *origin*.
+
+```javascript
+// Approach: parse like the browser, compare the origin, and keep only the path.
+const origin = "https://shop.example";
+const naive = (next) => (next.startsWith("/") ? next : "/");
+function safeNext(next) {
+    const url = URL.parse(next ?? "/", origin);
+    return url?.origin === origin ? url.pathname + url.search : "/";
+}
+
+for (const next of ["/orders?page=2", "//evil.example", "/\\evil.example", "https://evil.example", "javascript:alert(1)"]) {
+    const target = new URL(naive(next), origin).host;
+    console.log(next.padEnd(21), "| naive goes to", target.padEnd(12), "| safe:", safeNext(next));
+}
+// /orders?page=2        | naive goes to shop.example | safe: /orders?page=2
+// //evil.example        | naive goes to evil.example | safe: /
+// /\evil.example        | naive goes to evil.example | safe: /
+// https://evil.example  | naive goes to shop.example | safe: /
+// javascript:alert(1)   | naive goes to shop.example | safe: /
+// Do the check where the redirect happens. If the server redirects, the check belongs on the server.
+```
+
+5. A security message arrives. Is your app affected?
+
+```text
+Message: remote code execution in React Server Components, repaired in 19.0.9, 19.1.10, 19.2.9, 19.3.1
+Your lockfile: react 19.2.8, next 16.4.0. A second app: react 19.2.8, vite.
+```
+
+#### 1. Which Package, Which Version, Reachable? **3 questions in this order**
+
+Do not panic and do not calm down too early. First: is the dangerous package in the app at all? Second: is the version older than the repaired one *of the same line*? 19.2.8 is newer than 19.0.9 and still not repaired. Third: can a request from outside reach it?
+
+```javascript
+// Approach: compare inside the same line (19.2.x with 19.2.9), and look at the setup.
+const repaired = ["19.0.9", "19.1.10", "19.2.9", "19.3.1"];
+const parts = (version) => version.split(".").map(Number);
+
+function isRepaired(version) {
+    const [major, minor, patch] = parts(version);
+    const line = repaired.map(parts).find((r) => r[0] === major && r[1] === minor);
+    return line ? patch >= line[2] : major > 19 || (major === 19 && minor > 3); // newer lines contain the repair
+}
+function advise({ version, serverComponents }) {
+    if (isRepaired(version)) return "fine";
+    return serverComponents ? "UPDATE NOW: React and the framework" : "not reachable, update with the next release";
+}
+
+console.log("shop: ", advise({ version: "19.2.8", serverComponents: true }));  // shop:  UPDATE NOW: React and the framework
+console.log("admin:", advise({ version: "19.2.8", serverComponents: false }));
+// admin: not reachable, update with the next release
+console.log("text comparison says 19.1.10 < 19.1.9:", "19.1.10" < "19.1.9");
+// text comparison says 19.1.10 < 19.1.9: true
+// In real life: "npm audit", "npm ls react-server-dom-webpack next", and the official message of the framework.
+```
 
 <a id="51-architecture"></a>
 
@@ -9921,6 +11775,42 @@ console.log("10% are part of the 50%:", users.filter((u) => isOn(u, 10)).every((
 
 > **Interactive animation:** `q-rollout`
 
+4. After every release some users see "Failed to fetch dynamically imported module"
+
+```text
+The tab was opened yesterday. The user clicks on "Reports" today.
+The old page asks for reports-a1b2.js, and this file no longer exists.
+```
+
+#### 1. Reload Once, and Only Once **A new page for an old tab**
+
+Keep old files for some days, that is the first repair ([topic 49](#49-performance) explains the splitting). For the rest, catch the failure. The old tab needs the new `index.html`, so a reload repairs it. But if the file is missing for another reason, a reload would run for ever. So remember that you have already tried.
+
+```javascript
+// Approach: Vite reports the failure with the event "vite:preloadError". Allow one reload per minute.
+function onPreloadError({ storage, now, reload, showMessage }) {
+    const last = Number(storage.get("reloaded-at") ?? 0);
+    if (now - last < 60_000) return showMessage("Please check your connection.");
+    storage.set("reloaded-at", now);
+    reload();
+}
+
+const storage = new Map(); // in the browser: sessionStorage with getItem and setItem
+const at = (seconds) => onPreloadError({
+    storage,
+    now: 1_000_000 + seconds * 1000,
+    reload: () => console.log(`${seconds} s: reload`),
+    showMessage: (text) => console.log(`${seconds} s: ${text}`),
+});
+at(0); at(3); at(90);
+// 0 s: reload
+// 3 s: Please check your connection.
+// 90 s: reload
+// In the app: window.addEventListener("vite:preloadError", (event) => { event.preventDefault(); ... });
+```
+
+- **Careful with unsaved text.** If a form is open, show "A new version is available" with a button instead of reloading at once.
+
 <a id="52-case-study"></a>
 
 ## 52. Case Study: A Collaborative Task Board
@@ -9980,6 +11870,8 @@ console.log("changed cards:", next.filter((c, i) => c !== cards[i]).length);  //
 ```
 
 #### Step 4: Architecture
+
+> **Diagram:** `board-layers` — Task Board: What I See = Server State + My Open Moves. server state + my open moves = what I see. A reload replaces only the server state.
 
 ```text
 Example 2: Three flows through one cache
@@ -10177,6 +12069,47 @@ for (const [fear, test] of Object.entries(plan)) console.log(`${fear.padEnd(36)}
 // no mouse, no moving                  -> component test with the keyboard
 ```
 
+5. My card jumps back for a moment while somebody else is working
+
+```text
+I move card 42 to "done". My request is still on its way.
+A message arrives: Bob moved card 7. The app loads the whole board again.
+The server does not know my move yet, so card 42 jumps back to "todo", and then to "done" again.
+```
+
+#### 1. Keep the Open Moves Separate **Board = server state + my open moves**
+
+An optimistic change that is written *into* the server data gets lost with the next reload. Keep two lists instead: what the server says, and my moves that are still open. What you see is calculated from both. The picture: a photo from the server with transparent paper on top. A new photo changes nothing about the paper. When the server confirms a move, its sheet is taken away.
+
+```javascript
+// Approach: derive the view. Nothing has to be restored, whatever arrives in whatever order.
+let server = { 42: "todo", 7: "todo" };
+let open = []; // my moves without an answer
+
+const view = () => open.reduce((board, move) => ({ ...board, [move.id]: move.to }), server);
+const show = (what) => console.log(what.padEnd(24), view());
+
+open = [...open, { key: "m1", id: 42, to: "done" }];
+show("I move 42:");
+server = { 42: "todo", 7: "review" };           // reload because of Bob, without my move
+show("reload because of Bob:");
+server = { 42: "done", 7: "review" };           // the server has saved my move ...
+open = open.filter((m) => m.key !== "m1");      // ... so the sheet is taken away
+show("my move is confirmed:");
+open = [...open, { key: "m2", id: 7, to: "done" }];
+show("I move 7:");
+open = open.filter((m) => m.key !== "m2");      // the server refused it: guests may not move cards
+show("refused:");
+// I move 42:               { '7': 'todo', '42': 'done' }
+// reload because of Bob:   { '7': 'review', '42': 'done' }
+// my move is confirmed:    { '7': 'review', '42': 'done' }
+// I move 7:                { '7': 'done', '42': 'done' }
+// refused:                 { '7': 'review', '42': 'done' }
+// This is what useOptimistic does for one component, and what sync libraries do for whole apps.
+```
+
+> **Interactive animation:** `q-open-moves`
+
 <a id="53-approach"></a>
 
 ## 53. How to Approach Different Kinds of React Problems
@@ -10310,13 +12243,13 @@ The sign "old list after saving" points to type 3. First question: how old may i
 // Approach: compare what the user sees over time.
 const timeline = {
     "nothing": ["old (0 ms)", "saved, still old (200 ms)", "maybe new after a reload"],
-    "invalidate": ["old (0 ms)", "button: saving...", "new (400 ms)"],
+    "invalidate": ["old (0 ms)", "saved, still old (200 ms)", "new (400 ms)"],
     "return the promise": ["old (0 ms)", "button: saving... until the list is new", "new (400 ms)"],
     "optimistic": ["new (0 ms)", "confirmed (400 ms), or back to old on an error"],
 };
 for (const [way, frames] of Object.entries(timeline)) console.log(`${way}: ${frames.join(" -> ")}`);
 // nothing: old (0 ms) -> saved, still old (200 ms) -> maybe new after a reload
-// invalidate: old (0 ms) -> button: saving... -> new (400 ms)
+// invalidate: old (0 ms) -> saved, still old (200 ms) -> new (400 ms)
 // return the promise: old (0 ms) -> button: saving... until the list is new -> new (400 ms)
 // optimistic: new (0 ms) -> confirmed (400 ms), or back to old on an error
 // In TanStack Query: onSuccess: () => client.invalidateQueries(...) with "return", so isPending lasts until the data is new.
@@ -10347,6 +12280,44 @@ console.log("online: ", { queue: queue.length, server });
 ```
 
 > **Interactive animation:** `q-offline`
+
+4. "Design a news feed." You have 40 minutes. How do you use them?
+
+```text
+Posts from people you follow, newest first, images, likes, "3 new posts" at the top.
+The interviewer waits and says nothing.
+```
+
+#### 1. Seven Steps with a Clock **Ask, name, draw, go deep, protect**
+
+The silence is part of the test: they want to see how you order an open question. Use type 8 and keep an eye on the clock. The numbers decide the design, so ask for them first. Then choose *one* hard part and go deep. For a feed this is the list: it grows for ever, and it changes at the top while people read.
+
+```javascript
+// Approach: the plan as data, with the decisions for this feed.
+const plan = [
+    [5, "clarify", "How many posts per day? How live? Phones first? Must Google see it?"],
+    [3, "state", "posts: query cache | open post: URL | draft: form | \"3 new\": calculated"],
+    [5, "API", "GET /feed?after=<cursor>&limit=20, POST /posts/:id/like (sending it twice does no harm)"],
+    [5, "components", "Feed -> Post -> Actions, one <Suspense> per part, one error boundary per post"],
+    [12, "hard part", "cursor pages, virtual list, new posts wait behind a button so nothing jumps"],
+    [5, "failure", "like: optimistic with undo | offline: show the old feed | a broken post hides only itself"],
+    [5, "quality", "LCP: first image with priority | keyboard: next post | test: scroll, like, reload"],
+];
+let minute = 0;
+for (const [minutes, step, notes] of plan) {
+    console.log(`${String(minute).padStart(2)}-${String(minute + minutes).padStart(2)} ${step.padEnd(10)} ${notes}`);
+    minute += minutes;
+}
+//  0- 5 clarify    How many posts per day? How live? Phones first? Must Google see it?
+//  5- 8 state      posts: query cache | open post: URL | draft: form | "3 new": calculated
+//  8-13 API        GET /feed?after=<cursor>&limit=20, POST /posts/:id/like (sending it twice does no harm)
+// 13-18 components Feed -> Post -> Actions, one <Suspense> per part, one error boundary per post
+// 18-30 hard part  cursor pages, virtual list, new posts wait behind a button so nothing jumps
+// 30-35 failure    like: optimistic with undo | offline: show the old feed | a broken post hides only itself
+// 35-40 quality    LCP: first image with priority | keyboard: next post | test: scroll, like, reload
+```
+
+- **Say the trade-off aloud:** "I do not insert new posts by themselves. The reader would lose their place. The price is one more click."
 
 <a id="54-mental-models"></a>
 
@@ -10508,6 +12479,48 @@ for (const q of client.getQueryCache().getAll()) console.log(JSON.stringify(q.qu
 // ["products","list"]     load again
 // ["products","detail",7] load again
 // ["products","detail",8] still fine
+```
+
+3. Draw the picture for a file upload, and find the missing arrow
+
+```text
+Requirement: choose a file, upload with progress, cancel, try again after an error.
+First version: const [loading, setLoading] ... [error, setError] ... [progress, setProgress] ... [done, setDone]
+```
+
+#### 1. States First, Then Arrows **5 states instead of 4 loose values**
+
+"Exactly one at a time" is picture 9, the state machine. Write the states as circles. Then go to each circle and ask: which events can happen *here*? The missing arrows are the bugs that users find: what if the last piece arrives after "cancel"?
+
+```javascript
+// Approach: a table of allowed steps. Whatever is not in it is ignored.
+const machine = {
+    empty: { choose: () => ({ is: "uploading", percent: 0 }) },
+    uploading: {
+        progress: (_, percent) => ({ is: "uploading", percent }),
+        finish: () => ({ is: "done" }),
+        fail: (_, reason) => ({ is: "failed", reason }),
+        cancel: () => ({ is: "empty" }),
+    },
+    failed: { retry: () => ({ is: "uploading", percent: 0 }), cancel: () => ({ is: "empty" }) },
+    done: { choose: () => ({ is: "uploading", percent: 0 }) },
+};
+const step = (state, [event, value]) => machine[state.is][event]?.(state, value) ?? state;
+
+let state = { is: "empty" };
+for (const event of [["choose"], ["progress", 60], ["fail", "offline"], ["retry"], ["cancel"], ["progress", 80], ["finish"]]) {
+    const next = step(state, event);
+    console.log(event.join(" ").padEnd(13), "->", next === state ? "ignored" : next);
+    state = next;
+}
+// choose        -> { is: 'uploading', percent: 0 }
+// progress 60   -> { is: 'uploading', percent: 60 }
+// fail offline  -> { is: 'failed', reason: 'offline' }
+// retry         -> { is: 'uploading', percent: 0 }
+// cancel        -> { is: 'empty' }
+// progress 80   -> ignored
+// finish        -> ignored
+// The reducer of a component can be exactly this function: useReducer(step, { is: "empty" }).
 ```
 
 <a id="55-tips"></a>
@@ -10712,6 +12725,8 @@ Everything to look up, in one place. Read it before an interview, or keep it ope
 13. `useId()`: the same ID on server and browser.
 14. `useSyncExternalStore(subscribe, get)`: connect any store.
 15. `use(promise)`: read a promise, suspends until it is ready.
+16. `use(browser())`: this part is rendered only in the browser.
+17. `useImperativeHandle(ref, make)`: offer a parent a few functions, such as `focus()`, instead of the whole element.
 
 #### When You See X, Use Y
 
@@ -10727,6 +12742,11 @@ Everything to look up, in one place. Read it before an interview, or keep it ope
 10. **Part of the page may fail or wait:** `<ErrorBoundary>` and `<Suspense>`.
 11. **Dialog, menu, combobox:** `<dialog>` or a headless library.
 12. **Personal part on a static page:** `<Suspense>` around it.
+13. **The same check before many loaders:** middleware on the parent route.
+14. **A new price from a webhook:** `revalidateTag(tag, { expire: 0 })`.
+15. **A second tab that most users open:** `<Activity mode="hidden">` prepares it.
+16. **Quick clicks that must all count:** `useActionState`, or the updater function.
+17. **An address from the user:** `URL.parse`, then compare the origin.
 
 #### Immutable Updates
 
@@ -10809,7 +12829,7 @@ export const { selectCount } = cart.selectors;
 
 - `page.js` page, `layout.js` frame, `loading.js` waiting, `error.js` error, `not-found.js` 404, `route.js` endpoint, `proxy.js` before the request.
 - `"use client"` border to the browser, `"use server"` callable functions, `"use cache"` stored result.
-- `cacheLife` how long, `cacheTag` which name, `updateTag` now, `revalidateTag(tag, "max")` in the background.
+- `cacheLife` how long, `cacheTag` which name, `updateTag` now, `revalidateTag(tag, "max")` in the background, `revalidateTag(tag, { expire: 0 })` now, from a webhook.
 
 #### Checklist Before a Release
 
