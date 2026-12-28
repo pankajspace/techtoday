@@ -3836,7 +3836,8 @@ pre.is-collapsible-code.is-code-collapsed .copy-code {
 
 /* Long fact pills wrap on phones instead of being cut off at the screen edge. */
 @media (max-width: 640px) {
-    body:has(#python-course) .meta-strip .big-o {
+    body:has(#python-course) .meta-strip .big-o,
+    body:has(#python-my-course) .meta-strip .big-o {
         border-radius: 8px;
         white-space: normal;
         overflow-wrap: anywhere;

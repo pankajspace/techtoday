@@ -3157,9 +3157,8 @@ print("Calculate tip passed!")  # Calculate tip passed!
                             </div>
                             <div class="worked">
                                 <b>Q2</b>
-                                <p class="worked-q">Write a URL builder function build_query_url(base_url, *paths,
-                                    **params) that accepts a base URL, any number of path segments via *paths, and query
-                                    parameters via **params, returning a cleanly formatted URL.</p>
+                                <p class="worked-q">Write a URL builder function <code>build_query_url(base_url, *paths, **params)</code> that accepts a base URL, any number of path segments via <code>*paths</code>, and query
+                                    parameters via <code>**params</code>, returning a cleanly formatted URL.</p>
                                 <h4 id="13-functions-and-arguments-q2-answer-build-query-url-with-args-and-kwargs" class="theory-subheading">Answer — Build Query URL with *args and **kwargs<a class="headerlink" href="#13-functions-and-arguments-q2-answer-build-query-url-with-args-and-kwargs" title="Permanent link">#</a></h4>
                                 <p>Strip trailing slashes from <code>base_url</code>, join any non-empty
                                             <code>paths</code> with forward slashes, and format sorted <code>params</code> into
@@ -3860,7 +3859,7 @@ print("Inventory item passed!")  # Inventory item passed!
                                 <p class="worked-q">Design a diamond inheritance hierarchy for a smart document workstation
                                     with a base class Device, intermediate classes Scanner and Printer, and a derived class
                                     Copier that inherits from both Scanner and Printer. Implement cooperative multiple
-                                    inheritance using super() and **kwargs so that each class initializes its specific
+                                    inheritance using <code>super()</code> and <code>**kwargs</code> so that each class initializes its specific
                                     attributes properly, the root Device initializer executes exactly once without duplicate
                                     calls, and a cooperative diagnostics method delegates across the entire Method Resolution
                                     Order (MRO).</p>
