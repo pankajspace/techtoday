@@ -657,13 +657,13 @@ VIZ["three-trees"] = {
             [f("app.py", 2), f("README", 1, "is-out")],
             [f("app.py", 2), f("README", 1)],
             [f("app.py", 2), f("README", 1)],
-            "<code>git restore README</code> copies the index over your file. That edit is now gone for good &mdash; there is no reflog for the working tree."
+            "<code>git restore README</code> copies the index over your file. The edit is gone from your disk, and the working tree has no reflog. Here a copy survives only because you ran <code>git add</code> earlier: that blob can still be found with <code>git fsck --lost-found</code>."
         );
         push(
             [f("app.py", 2), f("README", 1)],
             [f("app.py", 2), f("README", 1)],
             [f("app.py", 2), f("README", 1)],
-            "Read every Git command as one question: <em>which of the three trees does it move?</em> That single habit removes most Git confusion."
+            "<b>Conclusion.</b> Read every Git command as one question: <em>which of the three trees does it move?</em> That single habit removes most Git confusion."
         );
         return frames;
     },
@@ -738,7 +738,7 @@ VIZ["content-addressing"] = {
             [["a.txt", "Hello world", "802992c"], ["docs/b.txt", "hello world", "3b18e51"]],
             H,
             [{ text: "3b18e51  blob", cls: "is-done" }, { text: "802992c  blob", cls: "is-done" }],
-            "Blobs hold contents only &mdash; no filename, no path, no timestamp. Filenames live in trees, which is the next object type."
+            "<b>Conclusion.</b> Blobs hold contents only &mdash; no filename, no path, no timestamp. Filenames live in trees, which is the next object type."
         );
         return frames;
     },
@@ -771,9 +771,9 @@ VIZ["object-graph"] = {
             s += boxHTML(210, 180, 140, 34, "b80e322", st("bp"), "print(\"hi\")");
 
             s += boxHTML(390, 110, 130, 34, "eee380d", st("td"), "tree docs/");
-            s += boxHTML(390, 190, 130, 34, "1a1ba4a", st("tr"), "root tree");
+            s += boxHTML(390, 190, 130, 34, "83d44d3", st("tr"), "root tree");
 
-            s += boxHTML(540, 190, 110, 34, "fad3edc", st("c"), "commit");
+            s += boxHTML(540, 190, 110, 34, "e7ffa10", st("c"), "commit");
 
             s += arrowHTML(140, 57, 210, 57, ed("ba"));
             s += arrowHTML(140, 127, 210, 70, ed("ba"));
@@ -792,7 +792,7 @@ VIZ["object-graph"] = {
         build({ act: ["td"], done: ["fa", "fb", "fp", "ba", "bp"] }, "A <b>tree</b> for <code>docs/</code> lists one entry: mode <code>100644</code>, name <code>b.txt</code>, id <code>3b18e51</code>. Names live here, not in blobs.");
         build({ act: ["tr"], done: ["fa", "fb", "fp", "ba", "bp", "td"] }, "The root tree lists <code>a.txt</code>, <code>app.py</code> and the subtree <code>docs</code>. Trees reference trees, so one id names a whole directory structure.");
         build({ act: ["c"], done: ["fa", "fb", "fp", "ba", "bp", "td", "tr"] }, "The <b>commit</b> adds author, committer, message and parent ids on top of one root-tree id. That is the entire format.");
-        build({ act: [], done: ["fa", "fb", "fp", "ba", "bp", "td", "tr", "c"] }, "Every id above is the hash of everything below it. Change one byte in <code>a.txt</code> and the blob, both trees and the commit id all change &mdash; history is tamper-evident by construction.");
+        build({ act: [], done: ["fa", "fb", "fp", "ba", "bp", "td", "tr", "c"] }, "<b>Conclusion.</b> Every id above is the hash of everything below it. Change one byte in <code>a.txt</code> and the blob, both trees and the commit id all change &mdash; history is tamper-evident by construction.");
         return frames;
     },
 };
@@ -895,7 +895,7 @@ VIZ["branch-pointers"] = {
                     { at: "c3", label: "merge base", state: "n-cmp", dy: 62 },
                 ],
             },
-            "<code>c3</code> is the <b>merge base</b>: the newest commit reachable from both tips. Every merge in Git starts by finding it."
+            "<b>Conclusion.</b> <code>c3</code> is the <b>merge base</b>: the newest commit reachable from both tips. Every merge in Git starts by finding it."
         );
         return frames;
     },
@@ -966,7 +966,7 @@ VIZ["detached-head"] = {
                 [...spine, ["x9", "b2"]],
                 [{ at: "d4", label: "main", dy: -58 }]
             ),
-            note: "Unreachable is not deleted. <code>git reflog</code> still lists <code>x9</code>, and the object survives until <code>git gc</code> prunes it &mdash; about two weeks by default.",
+            note: "Unreachable is not deleted. <code>git reflog</code> still lists <code>x9</code>, and this entry protects the commit for about 30 days. After that <code>git gc</code> waits two more weeks before it deletes the object.",
         });
         frames.push({
             stage: dagHTML(
@@ -979,7 +979,7 @@ VIZ["detached-head"] = {
                     { at: "x9", label: "rescue", state: "n-done", dy: -46 },
                 ]
             ),
-            note: "<code>git branch rescue x9</code> gives the commit a name and it is reachable again. Detached HEAD is only dangerous if you never learn <code>reflog</code>.",
+            note: "<b>Conclusion.</b> <code>git branch rescue x9</code> gives the commit a name and it is reachable again. Detached HEAD is only dangerous if you never learn <code>reflog</code>.",
         });
         return frames;
     },
@@ -1015,7 +1015,7 @@ VIZ["four-diffs"] = {
         draw("w", "i", "git diff", "<code>git diff</code> with no arguments compares the <b>working tree against the index</b>: what you changed but have not staged.");
         draw("i", "h", "git diff --staged", "<code>git diff --staged</code> (or <code>--cached</code>) compares the <b>index against HEAD</b>: exactly what your next commit will contain.");
         draw("w", "h", "git diff HEAD", "<code>git diff HEAD</code> compares the <b>working tree against HEAD</b>: everything you have changed, staged or not.");
-        draw(null, null, "git diff main...feature", "A fourth form takes no working tree at all: <code>git diff A..B</code> compares two commits, and <code>A...B</code> compares B against the merge base &mdash; which is what a pull request shows you.");
+        draw(null, null, "git diff main...feature", "<b>Conclusion.</b> Name the two trees and you know the command. A fourth form takes no working tree at all: <code>git diff A..B</code> compares two commits, and <code>A...B</code> compares B against the merge base &mdash; which is what a pull request shows you.");
         return frames;
     },
 };
@@ -1067,18 +1067,18 @@ VIZ["reset-modes"] = {
             push("a1", "n-act", ["v3", "is-done"], ["v3", "is-done"], ["v1", ""], "That is the squash trick: <code>git reset --soft main~2 &amp;&amp; git commit</code> collapses two commits into one, losing nothing.");
         } else if (mode === "mixed") {
             push("a1", "n-act", ["v3", "is-done"], ["v1", "is-act"], ["v1", ""], "<code>--mixed</code> also rewrites the index to match HEAD. Your changes survive on disk but are now <b>unstaged</b>.");
-            push("a1", "n-act", ["v3", "is-done"], ["v1", ""], ["v1", ""], "This is the default, and the safe one: files on disk are never touched, so nothing you typed can be lost.");
+            push("a1", "n-act", ["v3", "is-done"], ["v1", ""], ["v1", ""], "This is the default, and the safe one: files on disk are not touched, so what you typed is still there.");
         } else {
             push("a1", "n-act", ["v3", ""], ["v1", "is-act"], ["v1", ""], "<code>--hard</code> rewrites the index&hellip;");
             push("a1", "n-act", ["v1", "is-out"], ["v1", ""], ["v1", ""], "&hellip;and then overwrites your <b>working tree</b>. Version 3 is gone from disk. If it was never committed or stashed, no reflog can bring it back.");
-            push("a1", "n-act", ["v1", ""], ["v1", ""], ["v1", ""], "<code>--hard</code> is the only Git command that routinely destroys work. Commit or <code>git stash</code> first, every time.");
+            push("a1", "n-act", ["v1", ""], ["v1", ""], ["v1", ""], "<code>--hard</code>, <code>git restore</code> and <code>git clean</code> are the everyday commands that destroy uncommitted work. Commit or <code>git stash</code> first, or use <code>git reset --keep</code>, which stops when it would overwrite local edits.");
         }
         frames.push({
             stage:
                 dagHTML(W, H, commits.map((c) => ({ ...c, state: c.id === "a1" ? "n-act" : "n-out" })), edges, [
                     { at: "a1", label: "main", state: "n-act", dy: -58 },
-                ]) + trees(["v?", ""], ["v?", ""], ["v1", ""]),
-            note: "In every mode the <em>commits</em> survive: <code>git reflog</code> shows <code>c3</code> and <code>git reset --hard c3</code> undoes the undo.",
+                ]) + trees([mode === "hard" ? "v1" : "v3", ""], [mode === "soft" ? "v3" : "v1", ""], ["v1", ""]),
+            note: "<b>Conclusion.</b> In every mode the <em>commits</em> survive: <code>git reflog</code> shows <code>c3</code> and <code>git reset --hard c3</code> undoes the undo.",
         });
         return frames;
     },
@@ -1138,7 +1138,7 @@ VIZ["revert-flow"] = {
             [...edges, ["e5", "d4"]],
             [{ at: "e5", label: "main", dy: -58 }],
             "",
-            "Reverting a <em>merge</em> needs <code>-m 1</code> to say which parent is the mainline &mdash; and re-merging that branch later will silently skip the reverted changes until you revert the revert."
+            "<b>Conclusion.</b> Reverting a <em>merge</em> needs <code>-m 1</code> to say which parent is the mainline &mdash; and re-merging that branch later will silently skip the reverted changes until you revert the revert."
         );
         return frames;
     },
@@ -1194,7 +1194,7 @@ VIZ["merge-types"] = {
                     { at: "d4", label: "main", dy: -58 },
                     { at: "d4", label: "feature", dy: 40 },
                 ]),
-                note: "The history is now perfectly linear, and nothing records that a branch ever existed. Use <code>--no-ff</code> when that record matters.",
+                note: "<b>Conclusion.</b> The history is now perfectly linear, and nothing records that a branch ever existed. Use <code>--no-ff</code> when that record matters.",
             });
             return frames;
         }
@@ -1258,7 +1258,7 @@ VIZ["merge-types"] = {
                     [...ed, ["m6", "c3"], ["m6", "y5"]],
                     [{ at: "m6", label: "main", dy: 48 }, { at: "y5", label: "feature", dy: -48 }]
                 ),
-                note: "Nothing was rewritten: every original commit keeps its id. That is why merging is always safe on shared branches.",
+                note: "<b>Conclusion.</b> Nothing was rewritten: every original commit keeps its id. That is why merging is always safe on shared branches.",
             });
             return frames;
         }
@@ -1309,7 +1309,7 @@ VIZ["merge-types"] = {
                 [...ffEd, ["m6", "b2"], ["m6", "y5"]],
                 [{ at: "m6", label: "main", dy: 48 }]
             ),
-            note: "The cost is a noisier graph. Teams usually pick one policy repo-wide with <code>merge.ff</code> rather than deciding per merge.",
+            note: "<b>Conclusion.</b> The cost is a noisier graph. Teams usually pick one policy repo-wide with <code>merge.ff</code> rather than deciding per merge.",
         });
         return frames;
     },
@@ -1356,7 +1356,7 @@ VIZ["merge-conflict"] = {
             "Meanwhile the index holds <b>three</b> entries for that path instead of one. That is literally what &lsquo;unmerged&rsquo; means &mdash; see it with <code>git ls-files -u</code>."
         );
         push(
-            codeHTML(["server:", "  timeout: 30", "  retries: 3"], { 1: "is-act" }),
+            codeHTML(["server:", "  timeout: 45", "  retries: 3"], { 1: "is-act" }),
             "You edit the file into the answer you actually want. Resolution is a human decision, not a command &mdash; often neither side verbatim."
         );
         push(
@@ -1373,7 +1373,7 @@ VIZ["merge-conflict"] = {
                 { title: "Index", items: [{ text: "config.yml", cls: "is-done" }] },
                 { title: "HEAD", items: [{ text: "merge commit", cls: "is-done" }] },
             ]),
-            "<code>git commit</code> finishes the merge. If you would rather walk away, <code>git merge --abort</code> restores the pre-merge state exactly."
+            "<code>git commit</code> finishes the merge. If you would rather walk away, <code>git merge --abort</code> takes you back to the state before the merge."
         );
         push(
             codeHTML(
@@ -1381,11 +1381,11 @@ VIZ["merge-conflict"] = {
                     "$ git checkout --ours   config.yml   # keep my whole file",
                     "$ git checkout --theirs config.yml   # keep their whole file",
                     "$ git checkout --merge  config.yml   # put the markers back",
-                    "$ git rerere              # remember this resolution for next time",
+                    "$ git config rerere.enabled true      # remember resolutions from now on",
                 ],
                 { 3: "is-done" }
             ),
-            "Escape hatches worth knowing. <code>rerere</code> is the one people miss: enable it once and Git replays your resolution every time the same conflict reappears."
+            "<b>Conclusion.</b> A conflict is a question, and your edited file plus <code>git add</code> is the answer. Of the commands above, <code>rerere</code> is the one people miss: enable it once and Git replays your resolution every time the same conflict reappears."
         );
         return frames;
     },
@@ -1455,7 +1455,7 @@ VIZ["rebase-vs-merge"] = {
                     [...topo, ...featEd, ["m6", "y5"], ["m6", "c3"]],
                     [{ at: "c3", label: "main", dy: 46 }, { at: "m6", label: "feature", dy: -50 }]
                 ),
-                note: "Cost: the graph now forks and rejoins, and a conflict has to be solved once for the whole branch. Benefit: the history is a true record of what happened.",
+                note: "<b>Conclusion.</b> Cost: the graph now forks and rejoins, and a conflict has to be solved once for the whole branch. Benefit: the history is a true record of what happened.",
             });
             return frames;
         }
@@ -1515,7 +1515,7 @@ VIZ["rebase-vs-merge"] = {
                 [...topo, ["x4'", "c3"], ["y5'", "x4'"]],
                 [{ at: "c3", label: "main", dy: 46 }, { at: "y5'", label: "feature", dy: 46 }]
             ),
-            note: "The golden rule in one line: <b>rebase your own unpushed work, merge everything else.</b>",
+            note: "<b>Conclusion.</b> The golden rule in one line: <b>rebase commits that only you use, merge or revert everything that others already have.</b>",
         });
         return frames;
     },
@@ -1567,7 +1567,7 @@ VIZ["interactive-rebase"] = {
                 ],
                 { 1: "is-act", 2: "is-out", 3: "is-act" }
             ),
-            note: "You edit the verbs. Deleting a line deletes the commit &mdash; that is the one surprise that catches people out.",
+            note: "You edit the verbs. Deleting a line deletes the commit without a question, unless you set <code>rebase.missingCommitsCheck = error</code>.",
         });
         frames.push({
             stage: dagHTML(
@@ -1626,13 +1626,13 @@ VIZ["interactive-rebase"] = {
             stage: codeHTML(
                 [
                     "$ git commit --fixup=b2        # marks a commit as a fix for b2",
-                    "$ git rebase -i --autosquash a1  # orders and folds it automatically",
+                    "$ git rebase --autosquash a1     # orders and folds it (Git 2.44+ without -i)",
                     "$ git rebase --abort           # nothing happened, at any point",
                     "$ git reflog                    # the old commits are still listed",
                 ],
                 { 0: "is-act", 1: "is-act" }
             ),
-            note: "In practice you rarely edit the list by hand: <code>--fixup</code> plus <code>--autosquash</code> does it for you. And an interactive rebase is abortable until the moment it finishes.",
+            note: "<b>Conclusion.</b> In practice you rarely edit the list by hand: <code>--fixup</code> plus <code>--autosquash</code> does it for you. And an interactive rebase is abortable until the moment it finishes.",
         });
         return frames;
     },
@@ -1721,7 +1721,7 @@ VIZ["rebase-onto"] = {
                 "# move the last 3 commits of this branch onto release",
                 "git rebase --onto release HEAD~3 feature",
             ], { 1: "is-done", 4: "is-done" }),
-            note: "The same three-argument shape solves &lsquo;drop a commit from the middle&rsquo; and &lsquo;move the last N commits elsewhere&rsquo;. Learn this form and you rarely need cherry-pick loops.",
+            note: "<b>Conclusion.</b> The same three-argument shape solves &lsquo;drop a commit from the middle&rsquo; and &lsquo;move the last N commits elsewhere&rsquo;. Learn this form and you rarely need cherry-pick loops.",
         });
         return frames;
     },
@@ -1792,7 +1792,7 @@ VIZ["cherry-pick"] = {
                 "git cherry-pick -n y4           # apply but do not commit",
                 "git cherry                      # list commits not yet upstream",
             ], { 2: "is-done" }),
-            note: "Use <code>-x</code> on release branches: the trailer it adds is how a future maintainer works out where a backport came from. Cherry-picking dozens of commits is a sign you wanted <code>rebase --onto</code>.",
+            note: "<b>Conclusion.</b> Use <code>-x</code> on release branches: the trailer it adds is how a future maintainer works out where a backport came from. Cherry-picking dozens of commits is a sign you wanted <code>rebase --onto</code>.",
         });
         return frames;
     },
@@ -1816,12 +1816,12 @@ VIZ["stash-flow"] = {
 
         push([{ text: "app.py edited", cls: "is-act" }, { text: "new.py untracked", cls: "is-ghost" }], [], "Half-finished work on disk, and an urgent bug arrives on another branch. Switching now would carry the mess with you.");
         push([{ text: "app.py edited", cls: "is-act" }, { text: "new.py untracked", cls: "is-ghost" }], [], "<code>git stash push -m \"wip parser\"</code>. Git makes real commit objects for the index and the working tree, then resets you to HEAD.");
-        push([], [{ text: "stash@{0} wip parser", cls: "is-act" }], "Clean tree. The stash is a <b>stack</b> under <code>refs/stash</code>, and <code>stash@{0}</code> is the newest entry. Note <code>new.py</code> was <em>not</em> stashed &mdash; untracked files need <code>-u</code>.");
-        push([{ text: "hotfix edit", cls: "is-cmp" }], [{ text: "stash@{0} wip parser" }], "You fix the bug, commit, and come back. A second <code>git stash</code> would push onto the same stack as <code>stash@{0}</code>, demoting this one to <code>stash@{1}</code>.");
-        push([{ text: "app.py edited", cls: "is-done" }], [{ text: "stash@{0} wip parser" }], "<code>git stash apply</code> replays the change onto your working tree and <b>keeps</b> the entry &mdash; safe if the apply conflicts.");
-        push([{ text: "app.py edited", cls: "is-done" }], [{ text: "stash@{0}", cls: "is-out" }], "<code>git stash pop</code> is apply plus drop. If it conflicts, the entry is kept, which surprises people who expect it gone.");
-        push([{ text: "app.py edited", cls: "is-done" }], [], "Useful flags: <code>-u</code> includes untracked files, <code>-p</code> stashes hunks interactively, <code>git stash branch fix</code> creates a branch from the entry when the base has moved on.");
-        push([{ text: "app.py edited" }], [], "Stashes are unreachable commits with no branch, so <code>git stash clear</code> throws away work that only <code>git fsck --unreachable</code> can find. Prefer a real throwaway branch for anything you care about.");
+        push([{ text: "new.py untracked", cls: "is-ghost" }], [{ text: "stash@{0} wip parser", cls: "is-act" }], "The tracked file is back to HEAD. The stash is a <b>stack</b> under <code>refs/stash</code>, and <code>stash@{0}</code> is the newest entry. But look: <code>new.py</code> was <em>not</em> stashed and is still on disk. Untracked files need <code>-u</code>.");
+        push([{ text: "hotfix edit", cls: "is-cmp" }, { text: "new.py untracked", cls: "is-ghost" }], [{ text: "stash@{0} wip parser" }], "You fix the bug, commit, and come back. A second <code>git stash</code> would push onto the same stack as <code>stash@{0}</code>, demoting this one to <code>stash@{1}</code>.");
+        push([{ text: "app.py edited", cls: "is-done" }, { text: "new.py untracked", cls: "is-ghost" }], [{ text: "stash@{0} wip parser" }], "<code>git stash apply</code> replays the change onto your working tree and <b>keeps</b> the entry &mdash; safe if the apply conflicts.");
+        push([{ text: "app.py edited", cls: "is-done" }, { text: "new.py untracked", cls: "is-ghost" }], [{ text: "stash@{0}", cls: "is-out" }], "<code>git stash pop</code> is apply plus drop. If it conflicts, the entry is kept, which surprises people who expect it gone.");
+        push([{ text: "app.py edited", cls: "is-done" }, { text: "new.py untracked", cls: "is-ghost" }], [], "Useful flags: <code>-u</code> includes untracked files, <code>-p</code> stashes hunks interactively, <code>git stash branch fix</code> creates a branch from the entry when the base has moved on.");
+        push([{ text: "app.py edited" }, { text: "new.py untracked", cls: "is-ghost" }], [], "<b>Conclusion.</b> A stash is a commit that only the stash list points to. After <code>drop</code> or <code>clear</code>, only <code>git fsck --unreachable</code> can still find it. Use a real branch for anything you care about.");
         return frames;
     },
 };
@@ -1845,12 +1845,12 @@ VIZ["reflog-rescue"] = {
         });
         frames.push({
             stage: dagHTML(W, H, row({ c3: "n-out", d4: "n-out" }), ed, [{ at: "b2", label: "main", state: "n-act", dy: -58 }]),
-            note: "You type <code>HEAD~3</code> instead. Two commits are now unreferenced, the working tree matches <code>b2</code>, and <code>git log</code> shows no sign of them.",
+            note: "You type <code>HEAD~2</code> instead. Two commits are now unreferenced, the working tree matches <code>b2</code>, and <code>git log</code> shows no sign of them.",
         });
         frames.push({
             stage: codeHTML([
                 "$ git reflog",
-                "b2  HEAD@{0}: reset: moving to HEAD~3",
+                "b2  HEAD@{0}: reset: moving to HEAD~2",
                 "d4  HEAD@{1}: commit: add retry logic",
                 "c3  HEAD@{2}: commit: extract client",
                 "b2  HEAD@{3}: commit: parse config",
@@ -1859,7 +1859,7 @@ VIZ["reflog-rescue"] = {
         });
         frames.push({
             stage: dagHTML(W, H, row({ d4: "n-done" }), ed, [{ at: "d4", label: "main", state: "n-done", dy: -58 }]),
-            note: "<code>git reset --hard HEAD@{1}</code> puts the branch back. Total elapsed time: about fifteen seconds.",
+            note: "<code>git reset --hard HEAD@{1}</code> puts the branch back. Nothing had to be written again.",
         });
         frames.push({
             stage: codeHTML([
@@ -1868,7 +1868,7 @@ VIZ["reflog-rescue"] = {
                 "git branch rescue d4           # give an orphan commit a name",
                 "git fsck --lost-found          # objects even the reflog forgot",
             ], { 1: "is-done", 2: "is-done" }),
-            note: "Caveats that matter: the reflog is <b>local only</b> (it is never cloned or pushed), entries expire after 90 days (30 for unreachable ones), and it cannot recover uncommitted, unstaged edits.",
+            note: "<b>Conclusion.</b> If it was committed, the reflog can bring it back. The limits: the reflog is <b>local only</b> (it is never cloned or pushed), entries expire after 90 days (30 for unreachable ones), and it cannot recover uncommitted, unstaged edits.",
         });
         return frames;
     },
@@ -1897,7 +1897,7 @@ VIZ["remote-model"] = {
         push([{ text: "c4" }], [{ text: "c5" }], [{ text: "c5" }], "Now <code>git status</code> can tell the truth: <em>diverged, 1 and 1</em>. <code>git log --oneline main..origin/main</code> shows exactly what arrived.");
         push([{ text: "m6", cls: "is-done" }], [{ text: "c5" }], [{ text: "c5" }], "<code>git merge origin/main</code> (or <code>rebase</code>) reconciles locally. Still nothing has been sent anywhere.");
         push([{ text: "m6" }], [{ text: "m6", cls: "is-done" }], [{ text: "m6", cls: "is-done" }], "<code>git push</code> uploads and, if the server accepts, updates <code>origin/main</code> to match. <code>origin/main</code> only ever moves on fetch or a successful push.");
-        push([{ text: "m6" }], [{ text: "m6" }], [{ text: "m6" }], "So <code>origin/main</code> is not the server &mdash; it is your last known photograph of it. Treat it as read-only and half of remote confusion disappears.");
+        push([{ text: "m6" }], [{ text: "m6" }], [{ text: "m6" }], "<b>Conclusion.</b> So <code>origin/main</code> is not the server &mdash; it is your last known photograph of it. Treat it as read-only and half of remote confusion disappears.");
         return frames;
     },
 };
@@ -1951,7 +1951,7 @@ VIZ["fetch-pull-push"] = {
             });
             frames.push({
                 stage: start([{ at: "c3", label: "main", dy: 40 }, { at: "d4", label: "origin/main", dy: -50 }], {}),
-                note: "This is why <code>git fetch &amp;&amp; git log --oneline HEAD..origin/main</code> is the right way to start the day: look before you integrate.",
+                note: "<b>Conclusion.</b> This is why <code>git fetch &amp;&amp; git log --oneline HEAD..origin/main</code> is the right way to start the day: look before you integrate.",
             });
             return frames;
         }
@@ -1983,7 +1983,7 @@ VIZ["fetch-pull-push"] = {
                     [...ed, ["m5", "c3", "e-done"], ["m5", "d4", "e-done"]],
                     [{ at: "m5", label: "main", state: "n-done", dy: 40 }, { at: "m5", label: "origin/main", state: "n-done", dy: -50 }]
                 ),
-                note: "Now your tip contains theirs, the push fast-forwards the server, and Git updates <code>origin/main</code> to match. If you truly must overwrite, <code>--force-with-lease</code> refuses unless the server is still where you last saw it.",
+                note: "<b>Conclusion.</b> Fetch, integrate, push again. Now your tip contains theirs, the push fast-forwards the server, and Git updates <code>origin/main</code> to match. If you truly must overwrite, <code>--force-with-lease</code> refuses unless the server is still where you last saw it.",
             });
             return frames;
         }
@@ -2046,7 +2046,7 @@ VIZ["fetch-pull-push"] = {
                 "git config --global pull.rebase true # rebase local work on pull",
                 "git fetch && git log --oneline HEAD..@{u}   # look before you leap",
             ], { 2: "is-done" }),
-            note: "Pick a policy explicitly. Modern Git refuses to run a bare <code>git pull</code> on diverged branches until you do &mdash; that warning is a feature.",
+            note: "<b>Conclusion.</b> Pick a policy explicitly. Modern Git refuses to run a bare <code>git pull</code> on diverged branches until you do &mdash; that warning is a feature.",
         });
         return frames;
     },
@@ -2065,12 +2065,12 @@ VIZ["bisect"] = {
         push({}, {}, "Sixteen commits since the last release, and the test suite passes on <code>c1</code> but fails on <code>c16</code>. Somewhere in between, something broke.");
         push({ 0: "is-done", 15: "is-out" }, { 0: "good", 15: "bad" }, "<code>git bisect start; git bisect good c1; git bisect bad c16</code>. Two known points define the search window.");
         push({ 0: "is-done", 15: "is-out", 7: "is-active" }, { 0: "good", 15: "bad", 7: "test" }, "Git checks out the middle commit, <code>c8</code>, and hands your working tree to you. One test now eliminates half the range.");
-        push({ 0: "is-done", 7: "is-done", 15: "is-out" }, { 7: "good", 15: "bad" }, "It passes, so you run <code>git bisect good</code>. Everything at or before <code>c8</code> is cleared &mdash; eight candidates gone in one step.");
+        push({ 0: "is-done", 7: "is-done", 15: "is-out" }, { 7: "good", 15: "bad" }, "It passes, so you run <code>git bisect good</code>. Everything up to <code>c8</code> is cleared: seven of the fifteen unknown commits are gone in one step.");
         push({ 7: "is-done", 15: "is-out", 11: "is-active" }, { 7: "good", 15: "bad", 11: "test" }, "Git jumps to <code>c12</code>. Note it never asks about commits it has already ruled out.");
         push({ 7: "is-done", 11: "is-out", 15: "is-out" }, { 7: "good", 11: "bad" }, "It fails: <code>git bisect bad</code>. The window is now <code>c9</code>&ndash;<code>c12</code>.");
-        push({ 7: "is-done", 9: "is-active", 11: "is-out" }, { 9: "test", 11: "bad" }, "Two more rounds narrow it to a single commit. Sixteen candidates take <code>log2(16) = 4</code> tests; ten thousand take fourteen.");
+        push({ 7: "is-done", 9: "is-active", 11: "is-out" }, { 9: "test", 11: "bad" }, "Next is <code>c10</code>, which passes, and then <code>c11</code>, which fails. Four tests were enough for fifteen unknown commits. Ten thousand commits need about fourteen.");
         push({ 10: "is-out" }, { 10: "first bad" }, "<code>c11 is the first bad commit</code>. Git prints the full commit &mdash; author, message, diff &mdash; and <code>git bisect reset</code> returns you to where you started.");
-        push({ 10: "is-out" }, { 10: "first bad" }, "The real win is automation: <code>git bisect run ./test.sh</code>. Exit 0 means good, 1&ndash;124 means bad, <b>125 means skip</b> this commit &mdash; use it when a commit will not build.");
+        push({ 10: "is-out" }, { 10: "first bad" }, "<b>Conclusion.</b> Each test halves the range, and <code>git bisect run ./test.sh</code> does it alone. Exit 0 means good, <b>125 means skip</b> (use it when a commit does not build), and 1&ndash;127 means bad.");
         return frames;
     },
 };
@@ -2123,7 +2123,7 @@ VIZ["branching-strategies"] = {
                     { label: "releases", marks: [{ at: 0.3, label: "deploy", state: "n-done" }, { at: 0.6, label: "deploy", state: "n-done" }, { at: 0.9, label: "deploy", state: "n-done" }] },
                 ],
                 1,
-                "Main is always releasable, so deploying is a routine event rather than an operation. This is the pattern the DORA research associates with the highest performers."
+                "<b>Conclusion.</b> Main is always releasable, so deploying is a routine event rather than an operation. This is the pattern the DORA research associates with the highest performers."
             );
             return frames;
         }
@@ -2154,7 +2154,7 @@ VIZ["branching-strategies"] = {
                     { label: "feature/y", marks: [{ at: 0.35, label: "PR", state: "n-cmp", width: 0.3 }] },
                 ],
                 1,
-                "The failure mode is branch age: a PR open for two weeks is a merge conflict with a countdown timer. Keep them small enough to review in one sitting."
+                "<b>Conclusion.</b> The failure mode is branch age: a PR open for two weeks is a merge conflict with a countdown timer. Keep them small enough to review in one sitting."
             );
             return frames;
         }
@@ -2194,7 +2194,7 @@ VIZ["branching-strategies"] = {
                 { label: "hotfix/*", marks: [{ at: 0.85, label: "hotfix", state: "n-out", width: 0.1 }] },
             ],
             1,
-            "<code>hotfix/*</code> branches off <code>main</code> and also merges to both. Git Flow fits versioned software with supported releases; for a web service shipped daily it is mostly overhead."
+            "<b>Conclusion.</b> <code>hotfix/*</code> branches off <code>main</code> and also merges to both. Git Flow fits versioned software with supported releases; for a web service shipped daily it is mostly overhead."
         );
         return frames;
     },
@@ -2220,16 +2220,16 @@ VIZ["packfile"] = {
             { text: "3b18e51 blob 14 KB" },
             { text: "802992c blob 14 KB" },
             { text: "a042389 blob 14 KB" },
-            { text: "1a1ba4a tree" },
+            { text: "83d44d3 tree" },
         ];
 
         push(loose4, [], "Each commit stores a <em>complete</em> snapshot, so editing one line of a 14&nbsp;KB file writes another whole 14&nbsp;KB blob. Naively that is ruinous.");
         push(loose4, [], "First saving grace: every loose object is zlib-compressed on the way to disk. Text typically shrinks by two thirds before anything clever happens.");
         push(loose4.map((o) => ({ ...o, cls: "is-act" })), [], "<code>git gc</code> &mdash; run automatically after enough loose objects accumulate &mdash; collects them into a single packfile.");
-        push([], [{ text: "pack-a1b2 (3 objects)", cls: "is-done" }, { text: "3b18e51 full", cls: "is-done" }, { text: "802992c delta", cls: "is-cmp" }, { text: "a042389 delta", cls: "is-cmp" }], "Inside the pack, similar objects are stored as <b>deltas</b> against each other: one full copy plus tiny difference records.");
-        push([], [{ text: "pack-a1b2.pack", cls: "is-done" }, { text: "pack-a1b2.idx", cls: "is-done" }], "A sibling <code>.idx</code> file maps each object id to an offset, so lookup stays O(1) even though the data is a delta chain.");
-        push([], [{ text: "pack-a1b2.pack", cls: "is-done" }, { text: "pack-a1b2.idx", cls: "is-done" }], "Crucially the delta pairing is chosen by <em>similarity and size</em>, not by commit order. A rename is cheap because the content matches, which is also how Git detects renames it never recorded.");
-        push([{ text: "new commits", cls: "is-act" }], [{ text: "pack-a1b2.pack", cls: "is-done" }], "New work lands loose again and is repacked later. <code>git count-objects -vH</code> shows the split; <code>git gc --aggressive</code> repacks from scratch and is rarely worth the time.");
+        push([], [{ text: "pack-a1b2 (4 objects)", cls: "is-done" }, { text: "3b18e51 full", cls: "is-done" }, { text: "802992c delta", cls: "is-cmp" }, { text: "a042389 delta", cls: "is-cmp" }, { text: "83d44d3 tree", cls: "is-done" }], "Inside the pack, similar objects are stored as <b>deltas</b> against each other: one full copy plus tiny difference records.");
+        push([], [{ text: "pack-a1b2.pack", cls: "is-done" }, { text: "pack-a1b2.idx", cls: "is-done" }], "A sibling <code>.idx</code> file maps each object id to an offset, so Git finds an object with a short binary search and does not have to read the pack from the start.");
+        push([], [{ text: "pack-a1b2.pack", cls: "is-done" }, { text: "pack-a1b2.idx", cls: "is-done" }], "Crucially the delta pairing is chosen by <em>similarity and size</em>, not by commit order. The full copy is usually the newest version, because files tend to grow.");
+        push([{ text: "new commits", cls: "is-act" }], [{ text: "pack-a1b2.pack", cls: "is-done" }], "<b>Conclusion.</b> Snapshots in the model, deltas on disk. New work lands loose again and is repacked later. <code>git count-objects -vH</code> shows the split; <code>git gc --aggressive</code> repacks from scratch and is rarely worth the time.");
         return frames;
     },
 };
@@ -2325,6 +2325,66 @@ VIZ["worktrees-flow"] = {
             [],
             "<b>Conclusion.</b> Run <code>git worktree remove ../wt-hotfix</code> and return to your refactor untouched — zero stashing, zero duplicate clones."
         );
+        return frames;
+    },
+};
+
+/* ---- 24. force-with-lease and the background fetch ---- */
+
+VIZ["lease-race"] = {
+    title: "--force-with-lease against a background fetch",
+    legend: [["lg-act", "just moved"], ["lg-done", "safe"], ["lg-out", "in danger"], ["lg-idle", "unchanged"]],
+    build() {
+        const frames = [];
+        const push = (local, tracking, server, note) =>
+            frames.push({
+                stage: panesHTML([
+                    { title: "feat (yours)", items: local },
+                    { title: "origin/feat (your copy)", items: tracking },
+                    { title: "feat on the server", items: server },
+                ]),
+                note,
+            });
+
+        push([{ text: "c3" }], [{ text: "c3" }], [{ text: "c3" }], "Your branch is pushed. All three places point to <code>c3</code>.");
+        push([{ text: "c3'", cls: "is-act" }], [{ text: "c3" }], [{ text: "c3" }], "You rebase. Your branch now has the new commit <code>c3'</code>, so the next push must be a force-push.");
+        push([{ text: "c3'" }], [{ text: "c3" }], [{ text: "c3" }, { text: "d4 by Bob", cls: "is-act" }], "At the same time Bob pushes <code>d4</code> to your branch. You do not know this.");
+        push([{ text: "c3'" }], [{ text: "c3", cls: "is-act" }], [{ text: "c3" }, { text: "d4 by Bob", cls: "is-done" }], "<code>git push --force-with-lease</code> now asks the server: &lsquo;is <code>feat</code> still at <code>c3</code>?&rsquo; It is not. The push is rejected with <em>stale info</em>, and <code>d4</code> is safe.");
+        push([{ text: "c3'" }], [{ text: "c3" }, { text: "d4 by Bob", cls: "is-act" }], [{ text: "c3" }, { text: "d4 by Bob" }], "Another day, the same race, but your IDE runs <code>git fetch</code> in the background. <code>origin/feat</code> silently moves to <code>d4</code>. You have still not looked at it.");
+        push([{ text: "c3'" }], [{ text: "d4 by Bob" }], [{ text: "d4 by Bob", cls: "is-out" }], "Now the question is &lsquo;is <code>feat</code> still at <code>d4</code>?&rsquo; Yes, it is. The lease is satisfied, and the push would delete Bob's commit.");
+        push([{ text: "reflog: c3, c3'", cls: "is-act" }], [{ text: "d4 by Bob", cls: "is-act" }], [{ text: "d4 by Bob", cls: "is-done" }], "<code>--force-if-includes</code> adds a second check: was <code>d4</code> ever part of your local branch? The reflog of <code>feat</code> knows only <code>c3</code> and <code>c3'</code>. Rejected: <em>remote ref updated since checkout</em>.");
+        push([{ text: "c3' + d4'", cls: "is-done" }], [{ text: "c3' + d4'", cls: "is-done" }], [{ text: "c3' + d4'", cls: "is-done" }], "<b>Conclusion.</b> The lease protects against pushes that your computer has not seen; <code>--force-if-includes</code> protects against pushes that <em>you</em> have not seen. Use both, take <code>d4</code> into your branch, and push again.");
+        return frames;
+    },
+};
+
+/* ---- 25. Blobless partial clone ---- */
+
+VIZ["partial-clone"] = {
+    title: "Blobless clone: file contents arrive when you need them",
+    legend: [["lg-act", "downloading"], ["lg-done", "on your disk"], ["lg-cmp", "only on the server"], ["lg-idle", "idle"]],
+    build() {
+        const frames = [];
+        const names = ["f v1", "f v2", "f v3", "f v4 (HEAD)"];
+        const push = (graph, blobs, cmd, note) =>
+            frames.push({
+                stage:
+                    codeHTML([cmd], { 0: "is-act" }) +
+                    panesHTML([
+                        { title: "Commits and folder lists", items: [{ text: "4 commits", cls: graph }, { text: "their trees", cls: graph }] },
+                        { title: "Contents of f on your disk", items: names.filter((n, i) => blobs[i]).map((n) => ({ text: n, cls: blobs[names.indexOf(n)] })), empty: "nothing yet" },
+                        { title: "Contents only on the server", items: names.filter((n, i) => !blobs[i]).map((n) => ({ text: n, cls: "is-cmp" })), empty: "none" },
+                    ]),
+                note,
+            });
+
+        push("is-act", ["", "", "", ""], "git clone --filter=blob:none <url>", "The clone asks for all commits and all folder lists, but for no file contents. This part is small, also when the project is 20 years old.");
+        push("is-done", ["", "", "", "is-act"], "(checkout at the end of the clone)", "To fill your folder, Git now downloads the contents of the newest versions, all in one request.");
+        push("is-done", ["", "", "", "is-done"], "git log --oneline -- f", "The history of a file needs only commits and trees. It works offline and fast.");
+        push("is-done", ["", "", "is-act", "is-done"], "git show HEAD~1:f", "An old version is missing, so Git fetches this one file and keeps it. You notice only a short pause.");
+        push("is-done", ["is-act", "is-act", "is-done", "is-done"], "git blame f", "<code>blame</code> needs the old versions too. They are fetched one after another. For a file with 500 versions that means a long wait.");
+        push("is-done", ["is-done", "is-done", "is-done", "is-done"], "git backfill", "<code>git backfill</code> (Git 2.49+) downloads the missing contents in large packages. Run it once before a day of history research, or before you travel.");
+        push("is-done", ["is-done", "is-done", "is-done", "is-done"], "git blame f     # now without the network", "<b>Conclusion.</b> A blobless clone has the complete history and gets contents on demand. The clone is fast; commands that read old contents pay later, unless you fill the gap with <code>backfill</code>.");
         return frames;
     },
 };
