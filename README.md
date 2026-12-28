@@ -141,7 +141,7 @@ projects/techtoday/
     ├── react-stack/             ← react-stack-courses.html catalog + course (Basic + Advanced, 56 topics incl. 1 case study)
     ├── software-architecture/   ← software-architecture-courses.html catalog + course (Basic + Advanced, 60 topics incl. 8 case studies)
     ├── web-performance/         ← web-performance-courses.html catalog + course (Basic + Advanced, 52 topics incl. 1 case study)
-    └── web-security/            ← web-security-courses.html catalog + defensive course (Basic + Advanced, 22 topics incl. 1 case study)
+    └── web-security/            ← web-security-courses.html catalog + defensive course (Basic + Advanced, 34 topics incl. 1 case study)
 ```
 
 ---

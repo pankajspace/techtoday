@@ -3,6 +3,32 @@
    Page chrome, syntax highlighting, language tabs and the animation engine.
    ========================================================================== */
 
+/* -------------------------------------------------- links to moved topics */
+
+/* Topics 13 to 22 became 25 to 34; old links and bookmarks still work. */
+const MOVED_TOPICS = {
+    "13-threat-modelling": "25-threat-modelling",
+    "14-supply-chain": "26-supply-chain",
+    "15-pipeline": "27-pipeline",
+    "16-logging": "28-logging",
+    "17-fail-closed": "29-fail-closed",
+    "18-incident-response": "30-incident-response",
+    "19-review-playbook": "31-review-playbook",
+    "20-mental-models": "32-mental-models",
+    "21-tips": "33-tips",
+    "22-cheat-sheet": "34-cheat-sheet",
+};
+
+const followMovedTopic = () => {
+    const old = Object.keys(MOVED_TOPICS).find((id) => window.location.hash.includes(id));
+    if (!old) return;
+    const hash = window.location.hash.replace(old, MOVED_TOPICS[old]);
+    window.history.replaceState(null, "", hash);
+};
+
+followMovedTopic();
+window.addEventListener("hashchange", followMovedTopic); // registered first, so it runs before the other handlers
+
 /* ------------------------------------------------------------------ chrome */
 
 const progress = document.querySelector(".progress");

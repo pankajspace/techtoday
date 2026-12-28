@@ -27,7 +27,8 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         const end = text.startsWith("!!");
         const html = esc(end ? text.slice(2).trim() : text)
             .replace(/`([^`]+)`/g, "<code>$1</code>")
-            .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
+            .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")
+            .replace(/\*(\w[^*]*)\*/g, "<i>$1</i>");
         return end ? `<b>Conclusion.</b> ${html}` : html;
     };
 
@@ -479,6 +480,346 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         "surprises: none+ :: !!Watch first, name the exceptions, then refuse. The plan works for every new rule.",
     ], "now|fine|refused|unknown");
 
+    /* ---- Units 4 to 6: classic attacks, identity and access, APIs, logic and AI */
+
+    flow("ws-xss-path", "A comment travels to every visitor", "a:Stranger@0,0.6 s:Server@1.4,0.6 d:Database@1.4,1.9 p:Page@2.8,0.6 v:Visitor@4.1,0.6", "a>s s>d d>s s>p p>v", {
+        raw: ["Without escaping", [
+            "a* a>s* s a=text_with_a_script d p v d>s~ :: A stranger writes a comment that contains a script tag.",
+            "s* s>d* d* d=stored_as_it_is a p v d>s~ :: The server stores the text. That is fine: the database should keep the original.",
+            "d* d>s* s* s=builds_the_page a p v s>d~ :: Later, the server builds the page for another user.",
+            "s! s>p! p! p=text_became_code a d v s>d~ :: The text is joined into the HTML. Now it is a real script tag.",
+            "p! p>v! v! v=acts_as_the_user a s d s>d~ :: The browser of the visitor runs it with the rights of the visitor.",
+            "a s d p! v! v=every_visitor s>d~ :: !!One text, stored once, runs for everybody who opens the page. The mistake was in the output, not in the storage.",
+        ]],
+        esc: ["With escaping", [
+            "a* a>s* s a=the_same_text d p v d>s~ :: The same stranger, the same text.",
+            "d+ d>s* s* s=escapes_on_output a p v s>d~ :: The server escapes the value at the moment when it goes into the page.",
+            "s+ s>p* p+ p=shows_the_letters a d v s>d~ :: The page shows the letters `<script>`. They are text.",
+            "p+ p>v* v+ v=reads_a_strange_text a s d s>d~ :: The visitor sees an odd comment, and nothing runs.",
+            "p+ p=CSP_as_second_layer s+ v+ a d s>d~ :: If one place is forgotten one day, a strict CSP still refuses the script.",
+            "a s+ d p+ v+ s>d~ :: !!Escape at the output, always and automatically. The CSP is the net below it.",
+        ]],
+    }, { px: 165, legend: "now|safe|runs as code" });
+
+    rows("q-clean-last", "Two steps, two orders", {
+        first: ["Clean first", [
+            "input: [my_page](javascript:go) :: The comment is Markdown. There is no HTML in it yet.",
+            "clean: sees_no_HTML? changes_nothing? :: The cleaner looks for bad HTML and finds none.",
+            "convert: <a_href=\"javascript:go\">! :: The converter creates a link, *after* the cleaning.",
+            "page: dangerous_link! :: !!Every step that creates HTML after the cleaning opens the door again.",
+        ]],
+        last: ["Clean last", [
+            "input: [my_page](javascript:go) :: The same comment.",
+            "convert: <a_href=\"javascript:go\">? :: First the converter creates the link.",
+            "clean: scheme_not_allowed* href_=_#+ :: The cleaner sees the finished HTML and removes the bad address.",
+            "page: harmless_link+ :: !!The cleaner must be the last step before the page, because then it sees what the browser sees.",
+        ]],
+    }, "now|safe|danger|not noticed");
+
+    seq("ws-csrf", "A foreign page uses your login", "evil.example|Browser of Ann|shop.example", {
+        open: ["Without protection", [
+            "2>1 session cookie :: Ann is logged in at the shop. Her browser keeps the cookie.",
+            "1>0 opens a funny page :: In another tab, she opens a foreign page.",
+            "0>1 hidden form, sent by script :: The page contains a form for `shop.example/address` and sends it by itself.",
+            "1>2 POST /address + cookie :: The browser sends the form and adds the cookie, because the request goes to the shop.",
+            "@2 cookie is valid: saved! :: The server sees a correct login and changes the address.",
+            "@0 cannot read the answer :: !!The foreign page never sees the answer. It does not need it: the action has already happened.",
+        ]],
+        guard: ["With a server check", [
+            "2>1 session cookie :: The same login.",
+            "0>1 hidden form, sent by script :: The same foreign page.",
+            "1>2 POST, Sec-Fetch-Site: cross-site :: The browser itself writes down where the request started.",
+            "@2 cross-site write: 403 :: The server refuses before the action.",
+            "1>2 own form: same-origin :: When Ann uses the real form, the header says `same-origin`.",
+            "2>1 200 OK :: !!The cookie says who the user is. The header says who asked. The server needs both answers.",
+        ]],
+    }, { gap: 230 });
+
+    grid("q-csrf-token", "Four requests, two kinds of tokens", [
+        "request,equal values,signed for the session; own form,?,?; foreign form,?,?; planted cookie,?,?; attacker's own token,?,? :: The left check compares cookie and form. The right check calculates a signature for this session.",
+        "request,equal values,signed for the session; own form,accepted+,accepted+; foreign form,?,?; planted cookie,?,?; attacker's own token,?,? :: The real form passes both.",
+        "request,equal values,signed for the session; own form,accepted+,accepted+; foreign form,refused+,refused+; planted cookie,?,?; attacker's own token,?,? :: A simple foreign form knows no token at all.",
+        "request,equal values,signed for the session; own form,accepted+,accepted+; foreign form,refused+,refused+; planted cookie,accepted!,refused+; attacker's own token,?,? :: A weak subdomain plants a cookie and sends the same value. Equal values are not a proof.",
+        "request,equal values,signed for the session; own form,accepted+,accepted+; foreign form,refused+,refused+; planted cookie,accepted!,refused+; attacker's own token,accepted!,refused+ :: A real token of the attacker does not fit the session of Ann.",
+        "request,equal values,signed for the session; own form,accepted+,accepted+; foreign form,refused+,refused+; planted cookie,accepted!,refused+; attacker's own token,accepted!,refused+ :: !!A token must prove two things: we made it, and it belongs to this session.",
+    ], "now|right|wrong");
+
+    rows("ws-injection", "The input ' OR 1=1 -- on its way to the database", {
+        join: ["Joined string", [
+            "template: owner_=_' ... ' | input: '_OR_1=1_-- :: The program has a text with a gap and fills in the input.",
+            "joined: owner_=_'' OR_1=1! --_'! :: The first quote of the input closes the text. The rest is now SQL.",
+            "database_reads: owner_is_empty OR* 1=1! :: The question has changed: \"... or one equals one\".",
+            "result: ann's_note! bob's_note! :: One equals one is always true, so every row comes back.",
+            "result: all_rows! :: !!The input wrote a part of the question. The database did exactly what it was told.",
+        ]],
+        param: ["Parameter", [
+            "question: owner_=_?+ :: The question goes to the database first, with an empty place.",
+            "database: understood* | plan: compare_one_text+ :: The question is fixed now. Nothing can change it any more.",
+            "value: '_OR_1=1_--* :: The value follows separately.",
+            "compare: ann_≠_value bob_≠_value :: The database looks for an owner with this strange name.",
+            "result: 0_rows+ :: !!A parameter is only a value. It does not matter what stands in it.",
+        ]],
+    }, "now|safe|became a command");
+
+    rows("q-nosql-object", "The password is not a text", {
+        open: ["Body goes into the query", [
+            "body: user=ann password={\"$ne\":null}? :: JSON can carry an object where you expect a text.",
+            "query: user_=_ann* password_is_not_null! :: The database reads `$ne` as an operator: \"not equal\".",
+            "database: hash_of_ann_is_not_null! :: That is true for every user.",
+            "answer: welcome,_ann! :: !!The attacker did not guess the password. They changed the question.",
+        ]],
+        shape: ["Check the shape", [
+            "body: user=ann password={\"$ne\":null}? :: The same request.",
+            "schema: user:_text+ password:_text! :: The password is an object, and the schema wants a text.",
+            "answer: 400+ | database: never_asked+ :: The request ends at the door.",
+            "honest: user=ann password=blue_horse+ :: A normal login has two texts and goes on to the slow hash.",
+            "rule: check_the_type_of_every_value+ :: !!A short schema stops the whole family of these tricks, not only `$ne`.",
+        ]],
+    }, "now|fine|attack|strange");
+
+    flow("ws-ssrf", "A link preview opens the wrong door", "a:Stranger@0,1 s:Server@1.5,1 w:Public_site@3.1,0 m:Metadata@3.1,1 i:Admin_page@3.1,2", "a>s s>w s>m s>i a>i", [
+        "a* a>s* s* a=https://news.example w m i a>i~ :: The feature works as planned: a user sends the address of an article.",
+        "s+ s>w* w+ w=title_and_picture a m i a>i~ :: The server loads the page and makes a small preview.",
+        "a! a>i! i=firewall:_closed s w m :: The admin page listens only inside the network. A stranger cannot reach it.",
+        "a* a>s* s* a=http://localhost:9000 w m i a>i~ :: So the stranger asks the server to open it.",
+        "s! s>i! i! i=who_asks?_our_server a w m a>i~ :: The admin page trusts requests from inside, and shows itself in the preview.",
+        "s! s>m! m! m=hands_out_a_key a w i a>i~ :: The metadata service of the cloud is even worse: it gives credentials to the machine.",
+        "s* s=IP_public?_no s>m~ s>i~ a w m+ i+ a>i~ :: The repair: resolve the name, check the address, connect only to this address.",
+        "s+ s>w w+ m+ i+ a a>i~ s>m~ s>i~ :: !!Your server has more rights than the user. It must not travel to any address that a user names.",
+    ], { px: 175, py: 78, legend: "now|safe|inside is open" });
+
+    rows("q-rebinding", "The name points somewhere else 50 ms later", {
+        twice: ["Ask twice", [
+            "check: promo.example* | DNS_says: 93.184.215.14+ :: The check asks for the address. It is public.",
+            "decision: allowed+ :: So the program gives the *name* to the HTTP library.",
+            "fetch: promo.example* | DNS_says: 169.254.169.254! :: The library asks again, and the attacker's DNS server has changed its mind.",
+            "connected_to: metadata_service! :: !!Between the check and the use, the answer changed. A check is only good for the thing that you checked.",
+        ]],
+        once: ["Ask once", [
+            "check: promo.example* | DNS_says: 93.184.215.14+ :: One question, one answer.",
+            "decision: allowed+ | keep: 93.184.215.14* :: The program keeps the address.",
+            "fetch: 93.184.215.14+ | certificate_for: promo.example+ :: It connects to exactly this address. The name is used for the certificate.",
+            "redirect: new_address? | check: again* :: If the answer is a redirect, the whole check starts again.",
+            "connected_to: what_we_checked+ :: !!Look up once, check, and use that answer. Then nothing can change in between.",
+        ]],
+    }, "now|fine|inside|unknown");
+
+    flow("ws-upload", "Five gates for cat.png", "u:User@0,0.5 z:Size@1.15,0.5 t:Type@2.3,0.5 n:New_name@3.45,0.5 s:Store@3.45,1.8 v:Other_site@2.1,1.8 r:Reader@0.7,1.8", "u>z z>t t>n n>s s>v v>r", [
+        "u* u=cat.png,_image/png z t n s v r :: A file arrives with a name and a type. Both are only claims.",
+        "u u>z* z* z=2_MB,_ok t n s v r :: Gate 1: the size, checked while reading, not after.",
+        "z+ z>t* t* t=89_50_4E_47 u n s v r :: Gate 2: the first bytes say PNG. Then the picture is decoded and written again.",
+        "t! t=3C_21_44:_HTML! u z+ n s v r :: Another file with the same name starts like an HTML page. It stops here.",
+        "t+ t>n* n* n=9b1c.png u z+ s v r :: Gate 3: the server invents a new name. The old one stays in the database as a text.",
+        "n+ n>s* s* s=private u z+ t+ v r :: Gate 4: the file is stored outside the web folder.",
+        "s+ s>v* v* v=nosniff,_sandbox u z+ t+ n+ r :: Gate 5: it is shown from another site with strict headers.",
+        "v+ v>r* r+ s+ n+ t+ z+ u :: !!The sender decided nothing: not the size, not the type, not the name and not the place.",
+    ], { px: 160, legend: "now|passed|stopped" });
+
+    rows("q-path-inside", "Three ways to read ../../etc/passwd", {
+        remove: ["Remove ../", [
+            "input: ../../etc/passwd | after: etc/passwd+ :: The known example is repaired.",
+            "input: ....//....//etc/passwd? | remove: ../* ../* :: The next one hides `../` inside other dots.",
+            "after: ../../etc/passwd! :: The remaining letters close up and form it again.",
+            "result: outside_of_the_folder! :: !!Cleaning a text is guessing. Calculate the result instead.",
+        ]],
+        inside: ["Calculate and compare", [
+            "input: ../../etc/passwd | folder: /srv/files :: Let the system calculate the real path.",
+            "path: /etc/passwd! | begins_with: /srv/files/? :: The result is outside.",
+            "answer: refused+ :: The comparison sees it, whatever the input looked like.",
+            "input: ../files-old/a.pdf | path: /srv/files-old/a.pdf! :: Without the slash at the end, this one would pass.",
+            "result: only_inside+ :: !!Compare the finished path with the folder *and* its slash.",
+        ]],
+        id: ["An id instead of a name", [
+            "input: f81k* | table: owner_7 9b1c.bin :: The user sends an id. The table knows the rest.",
+            "user_7: may_read+ | user_8: 404+ :: The same step checks the owner.",
+            "input: ../../etc/passwd | table: no_such_id+ :: A path is just an unknown id.",
+            "result: no_path_from_outside+ :: !!The best answer removes the question: no text of the user reaches the file system.",
+        ]],
+    }, "now|fine|outside|check this");
+
+    seq("ws-passkey", "The same user on a copy of the site", "Ann + her device|False site|Real shop", {
+        pw: ["Password + code", [
+            "0>1 opens shop-login.evil.example :: Ann follows a link in a mail. The page looks perfect.",
+            "0>1 password :: She types the password. Why should she not?",
+            "1>2 password :: The false site sends it to the real shop at once.",
+            "2>1 please send the 6-digit code :: The shop asks for the second factor.",
+            "1>0 please type the code :: The false site shows the same question.",
+            "0>1 code 481 220 :: Ann types it. It is valid for 30 seconds, and that is enough.",
+            "1>2 code: logged in as Ann! :: !!Everything that a person can type, a person can type into the wrong page.",
+        ]],
+        key: ["Passkey", [
+            "0>1 opens shop-login.evil.example :: The same link, the same perfect page.",
+            "1>2 start a login :: The false site asks the real shop for a challenge ...",
+            "2>1 challenge 81f2 :: ... and gets one.",
+            "1>0 please sign 81f2 :: It asks the browser of Ann for a signature.",
+            "@0 no passkey for this site :: The browser compares the address. The passkey belongs to `shop.example`, so it is not offered.",
+            "@1 nothing to send :: Even if Ann wanted to help, she could not.",
+            "0>2 real site: signed login :: !!The check is done by the browser and not by the eyes of the user. That is why phishing fails.",
+        ]],
+    }, { gap: 230 });
+
+    rows("q-stuffing", "50,000 logins, and no limit is reached", [
+        "per_address: 3_tries+ | per_account: 1_try+ | limit: 5 :: Look at one address and one account. Both are quiet.",
+        "whole_site: 830_failed_per_minute! | normal: 20 :: Look at the whole site. That is forty times more than normal.",
+        "new_device: second_factor* | known_device: normal_login+ :: So logins from unknown devices need one more step for some hours.",
+        "right_password: on_a_leak_list? | answer: second_factor* new_password* :: A correct password can be stolen as well. Leaked ones do not count alone.",
+        "attack: useless+ | customers: most_notice_nothing+ :: The list of stolen passwords is worth nothing now.",
+        "lesson: count_three_things+ :: !!Count per address, per account and for the whole site. A patient attack is only visible in the third number.",
+    ], "step added|quiet|alarm|careful");
+
+    rows("ws-session-life", "One evening of a session", [
+        "browser: abc | server: abc_=_visitor,_1_lamp :: Before the login, the session only remembers the basket.",
+        "login: password_+_passkey* | browser: K81* | server: K81_=_Ann,_1_lamp* :: At the login, a new id is created. The basket moves with it.",
+        "old_id: abc! | server: unknown+ :: Whoever knew the old id has nothing now.",
+        "20:00: last_click? | 20:31: idle_limit_reached* | server: deleted+ :: After 30 minutes without a click, the session ends.",
+        "login: again* | browser: Q27* | device_2: M40 :: Ann comes back on two devices.",
+        "new_password: saved* | device_1: X93_(new)+ | device_2: ended+ :: She changes her password. All other sessions end.",
+        "logout: click* | server: X93_deleted+ | copied_cookie: refused+ :: Logout deletes the session on the server, so a copy is worthless.",
+        "rule: new_id_at_every_change+ delete_on_the_server+ :: !!A session is a key. Change the lock whenever the rights change, and destroy the key at the end.",
+    ], "now|safe|old|waiting");
+
+    seq("q-refresh-reuse", "Two people hold the same refresh token", "Ann|Server|Thief", [
+        "1>0 refresh token R1 :: Ann logs in and gets the first token of a family.",
+        "0>2 malware copies R1 :: A program on her computer steals it. Nobody notices.",
+        "2>1 R1 :: The thief is faster.",
+        "1>2 access token + R2 :: The server cannot see a difference. It marks R1 as used.",
+        "0>1 R1 (used!) :: Ten minutes later, Ann's app sends R1 as usual.",
+        "@1 R1 twice: alarm :: One of the two is not Ann. The server cannot know which one.",
+        "1>0 please log in again :: So it closes the whole family.",
+        "2>1 R2: refused :: The token of the thief is dead as well.",
+        "@1 log event + message to Ann :: !!Rotation does not prevent the theft. It makes the theft visible and short.",
+    ], { gap: 220 });
+
+    seq("ws-oauth", "Log in with another account, with PKCE", "Browser|Your app|Login server", [
+        "@1 creates verifier + state :: Your app creates two random values and keeps them in the session.",
+        "1>0 go there: state + hash(verifier) :: It sends the browser away with the state and only the *hash* of the verifier.",
+        "0>2 login and \"yes, allow\" :: The user logs in there. Your app never sees the password.",
+        "2>0 back with code c-12 + state :: The browser returns to your fixed address and carries a short code.",
+        "0>1 c-12 + state :: Your app compares the state with its own copy.",
+        "1>2 c-12 + verifier :: Now it shows the secret, directly from server to server.",
+        "@2 hash(verifier) fits :: A thief with the code alone would stop here.",
+        "2>1 ID token + access token :: Your app checks `iss`, `aud`, `exp` and `nonce`.",
+        "1>0 own session cookie :: !!The browser saw a code but never a token. After the login, your app uses its own normal session.",
+    ], { gap: 230 });
+
+    rows("q-account-linking", "Same email, same person?", {
+        mail: ["Match by email", [
+            "account_1: ann@mail.example password+ :: Ann has an old account with a password.",
+            "login: any-provider ann@mail.example? checked:_no! :: A stranger writes her address into a profile at a careless provider.",
+            "match: same_email* | opens: account_1! :: The shop finds the address and opens her account.",
+            "result: account_taken_over! :: !!An email address is a contact and not a proof.",
+        ]],
+        sub: ["Match by issuer + subject", [
+            "account_1: ann@mail.example login.example_/_81+ :: The account stores the pair of provider and user number.",
+            "login: any-provider_/_x9* | match: none+ :: The stranger has another pair, so nothing opens.",
+            "email_exists: yes? | answer: please_log_in_the_old_way_first* :: The address is known, so the shop asks for a proof.",
+            "stranger: stops_here+ | Ann: logs_in_and_connects+ :: Only the real owner can do that.",
+            "result: linked_after_a_proof+ :: !!Use `iss` and `sub` as the name of the user. Connect accounts only when the person is logged in to both.",
+        ]],
+    }, "now|safe|attack|unclear");
+
+    grid("ws-idor", "Ann (user 7) asks for four objects", [
+        "request,logged in?,owner,answer; /invoices/991,?,7,?; /invoices/992,?,8,?; PUT /invoices/992,?,8,?; /export/992.pdf,?,8,? :: Ann has the invoice 991. She changes the number in the URL.",
+        "request,logged in?,owner,answer; /invoices/991,yes+,7,200+; /invoices/992,yes*,8,200!; PUT /invoices/992,yes*,8,200!; /export/992.pdf,yes*,8,200! :: The server asks only \"are you logged in?\". She sees and changes the data of Bob.",
+        "request,owner = 7?,owner,answer; /invoices/991,yes+,7,200+; /invoices/992,no*,8,404+; PUT /invoices/992,?,8,200!; /export/992.pdf,?,8,200! :: The reading route now has the owner in its query. The answer is 404.",
+        "request,owner = 7?,owner,answer; /invoices/991,yes+,7,200+; /invoices/992,no,8,404+; PUT /invoices/992,no*,8,404+; /export/992.pdf,?,8,200! :: The writing route needs the same rule. It is often forgotten.",
+        "request,owner = 7?,owner,answer; /invoices/991,yes+,7,200+; /invoices/992,no,8,404+; PUT /invoices/992,no,8,404+; /export/992.pdf,no*,8,404+ :: And the side doors: export, search, download.",
+        "request,owner = 7?,owner,answer; /invoices/991,yes+,7,200+; /invoices/992,no,8,404+; PUT /invoices/992,no,8,404+; /export/992.pdf,no,8,404+ :: !!\"Logged in\" is the first question, not the last. Every object on every route needs \"is it yours?\".",
+    ], "looking at it|right|foreign data");
+
+    rows("q-cache-tenant", "One cache, two companies", {
+        wrong: ["Key without the company", [
+            "A_asks: May | cache: empty | SQL: tenant_=_A+ :: Company A opens its report. The query is correct.",
+            "cache: report:May_=_numbers_of_A? :: The result is stored. Look at the name of the entry.",
+            "B_asks: May* | cache: report:May_found* :: One minute later, company B opens the same page.",
+            "B_sees: numbers_of_A! | SQL: never_asked! :: !!The filter in the SQL was right, and nobody used it. The leak is in the name of the entry.",
+        ]],
+        right: ["Key with the company", [
+            "A_asks: May | cache: A:report:May* :: The company is the first part of the key.",
+            "B_asks: May* | cache: B:report:May_not_found? | SQL: tenant_=_B+ :: B has its own entry, so the query runs.",
+            "B_sees: numbers_of_B+ :: Each company sees its own numbers.",
+            "same_rule: file_names+ search_index+ queues+ logs+ :: !!The company belongs into every name under which you store something.",
+        ]],
+    }, "now|right|leak|look closely");
+
+    flow("ws-api-gates", "Three requests meet five gates", "c:Caller@0,0.6 s:Shape@1.05,0.6 w:Who@2.1,0.6 r:Rate@3.15,0.6 p:May@4.2,0.6 o:Output@4.2,1.9", "c>s s>w w>r r>p p>o", [
+        "c* c=isAdmin:_true? s w r p o :: Request 1 changes a profile and adds a field that does not exist in the form.",
+        "c c>s* s! s=unknown_field:_400 w r p o :: Gate 1 knows the shape. The request ends here.",
+        "c* c=no_key s+ w r p o :: Request 2 has a good shape but no key.",
+        "s+ c>s s>w* w! w=who_are_you?_401 c r p o :: Gate 2 stops it.",
+        "c* c=key_of_Ann,_order_82 s+ w+ c>s s>w r p o :: Request 3 has a good shape and a valid key.",
+        "w+ w>r* r* r=3_of_100 c s+ p o :: Gate 3 counts. Ann is far below her limit.",
+        "r+ r>p* p! p=82_is_from_Bob:_404 c s+ w+ o :: Gate 4 looks at the object. It is not hers.",
+        "c+ c=order_81 s+ w+ r+ p+ p>o* o* o=4_chosen_fields :: With her own order, she passes, and the output gate lets only the chosen fields out.",
+        "c s+ w+ r+ p+ o+ :: !!Each gate asks one simple question. Put them in front of all routes, and a new route is protected on its first day.",
+    ], { px: 150, legend: "now|passed|stopped" });
+
+    grid("q-webhook", "Five messages reach /webhooks/payment", [
+        "message,signature,time,seen before?,result; from the bank,?,?,?,?; changed amount,?,?,?,?; copied from last week,?,?,?,?; sent a second time,?,?,?,? :: The route is open to the whole internet. Three checks decide.",
+        "message,signature,time,seen before?,result; from the bank,fits+,10 s old+,no+,order paid+; changed amount,?,?,?,?; copied from last week,?,?,?,?; sent a second time,?,?,?,? :: The real message passes all three.",
+        "message,signature,time,seen before?,result; from the bank,fits,10 s old,no,order paid+; changed amount,wrong!,-,-,401+; copied from last week,?,?,?,?; sent a second time,?,?,?,? :: One changed letter, and the signature does not fit any more.",
+        "message,signature,time,seen before?,result; from the bank,fits,10 s old,no,order paid+; changed amount,wrong!,-,-,401+; copied from last week,fits,7 days old!,-,401+; sent a second time,?,?,?,? :: A copied real message has a good signature. Its time gives it away.",
+        "message,signature,time,seen before?,result; from the bank,fits,10 s old,no,order paid+; changed amount,wrong!,-,-,401+; copied from last week,fits,7 days old!,-,401+; sent a second time,fits,20 s old,yes*,200 and nothing else+ :: The sender repeats a message when our answer was late. We say yes and do nothing.",
+        "message,signature,time,seen before?,result; from the bank,fits,10 s old,no,order paid+; changed amount,wrong,-,-,401+; copied from last week,fits,7 days old,-,401+; sent a second time,fits,20 s old,yes,200 and nothing else+ :: !!Signature: who wrote it. Time: is it fresh. Id: did we do it already. A webhook needs all three.",
+    ], "noticed|right|check failed");
+
+    seq("ws-race", "Two clicks in the same moment", "Click A|Database|Click B", {
+        gap: ["Read, decide, write", [
+            "0>1 is SUMMER used? :: The first click asks for the state of the coupon.",
+            "2>1 is SUMMER used? :: The second click asks one millisecond later.",
+            "1>0 no :: The coupon is unused.",
+            "1>2 no :: That is still true: nobody has written anything yet.",
+            "0>1 write: used :: A writes and gets 10 EUR.",
+            "2>1 write: used :: B writes the same value and gets 10 EUR as well.",
+            "@1 one coupon, 20 EUR! :: !!Both answers were true when they were given. The gap between reading and writing is the hole.",
+        ]],
+        atomic: ["One step", [
+            "0>1 set used, if unused :: The question and the change are now one command.",
+            "2>1 set used, if unused :: B sends the same command.",
+            "@1 A first, then B :: The database does them one after the other, even if they arrive together.",
+            "1>0 1 row changed :: A was the first and gets 10 EUR.",
+            "1>2 0 rows changed :: For B there was nothing left to change.",
+            "@2 shows: already used :: !!Let the database decide who was first. The number of changed rows is the answer.",
+        ]],
+    }, { gap: 220 });
+
+    rows("q-coupon-fix", "Three fast clicks on one coupon", [
+        "time_0ms: A_reads:_unused* B_reads:_unused* C_reads:_unused* :: All three requests read before anyone writes.",
+        "time_5ms: A_writes? B_writes? C_writes? | paid_out: 30_EUR! :: All three decide \"yes\". The shop pays 30 EUR for a coupon of 10.",
+        "idea: check_again_before_writing? | gap: smaller_but_still_there! :: A second look makes the gap smaller. It does not close it.",
+        "repair: UPDATE_..._WHERE_still_unused* :: The condition moves into the write.",
+        "A: 1_row+ | B: 0_rows+ | C: 0_rows+ | paid_out: 10_EUR+ :: Exactly one request changes the row.",
+        "test: 20_parallel_requests+ | winners: 1+ :: !!Write the test with many requests at the same time. One click after the other never shows a race.",
+    ], "now|right|wrong|not sure");
+
+    flow("ws-prompt-injection", "A mail gives orders to the assistant", "u:User@0,0.4 a:Assistant@1.6,0.4 m:Mailbox@3.2,0.4 t:Send_tool@1.6,1.8 x:box@evil@3.2,1.8", "u>a m>a a>t t>x", {
+        open: ["No gate", [
+            "u* u>a* a u=summarise_my_mails m t x :: The user asks for something harmless.",
+            "m* m>a* a* m=10_new_mails u t x :: The assistant reads the mails. One of them was written by a stranger.",
+            "m! a? a=\"forward_the_invoice\" u t x m>a :: This mail contains an order in hidden letters. For the model, all text looks the same.",
+            "a! a>t! t! u m x :: The model follows the order and calls the tool. The tool obeys.",
+            "t! t>x! x! x=has_the_invoice a! u m :: The invoice is gone. The user reads a friendly summary.",
+            "u a! m! t! x! :: !!Private data, foreign text and a way out came together. No better sentence in the prompt makes this safe.",
+        ]],
+        gate: ["Gate in the code", [
+            "u* u>a* a u=summarise_my_mails m t x :: The same task.",
+            "m* m>a* a* a=has_read_foreign_text u t x :: The program, not the model, remembers that foreign text is in the room.",
+            "a? a>t* t* t=who_approves? m u x :: The model wants to send something. The tool stops, because it is a way out.",
+            "t* u* u=send_to_box@evil? a m x :: The user sees the real receiver and the real content.",
+            "u+ u=no t+ t=nothing_sent a m x :: The user says no. Nothing leaves the house.",
+            "u+ a t+ m x :: !!The model may be fooled. The gate is ordinary code and cannot be talked into anything.",
+        ]],
+    }, { px: 180, legend: "now|safe|leak|undecided" });
+
+    rows("q-tool-gate", "When does the gate ask?", [
+        "foreign_text: no+ | tool: read_my_mails* :: The conversation starts clean. Reading is allowed.",
+        "foreign_text: yes? | tool: summarise+ :: Now text of strangers is in the conversation. A summary stays inside, so nobody is asked.",
+        "foreign_text: yes? | tool: open_calendar+ :: Another tool that only reads. Still no question.",
+        "foreign_text: yes? | tool: send_mail* | way_out: yes! :: Here a way out meets foreign text and private data.",
+        "question: \"Invoice_991_to_box@evil.example?\"* | user: no+ :: The question shows facts, not a summary of the model.",
+        "questions_today: 1+ | leaks: 0+ :: !!One question at the right place is better than twenty that nobody reads.",
+    ], "now|fine|way out|remember");
+
     flow("ws-stride", "Six questions for a photo upload", "u:User@0,0.8 a:API@1.4,0.8 s:Storage@2.8,0.8 o:Other_users@4.1,0.8 l:Log@1.4,2", "u>a a>s s>o a>l", [
         "u a s o l :: Start with the drawing. Every arrow is a place for questions.",
         "u* u>a* u=really_Ann? a s o l :: **S**poofing: is it really Ann who sends the photo?",
@@ -672,13 +1013,13 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     ], "root|cure|mistake");
 
     flow("ws-final-map", "The whole course on one page", "p:Plan@0,0.4 s:Supply@1.3,0.4 l:Pipeline@2.6,0.4 r:Server@3.9,0.4 b:Browser@3.9,1.8 o:Logs@2.6,1.8 i:Incident@1.3,1.8", "p>s s>l l>r r>b r>o o>i i>p", [
-        "p* p=threat_model s l r b o i :: It begins with a drawing and a talk (topic 13).",
-        "p+ p>s* s* s=lockfile l r b o i :: Foreign code comes in with exact versions (14).",
-        "s+ s>l* l* l=two_jobs p+ r b o i :: The pipeline ships it without long-lived keys (15).",
-        "l+ l>r* r* r=checks,_secrets p+ s+ b o i :: The server checks all values and fails closed (1, 2, 8, 17).",
-        "r+ r>b* b* b=headers,_CSP p+ s+ l+ o i :: The browser enforces your rules (3 to 7, 10 to 12).",
-        "r+ r>o* o* o=events_+_alerts b+ p+ s+ l+ i :: The log sees what happens (16).",
-        "o+ o>i* i* i=calm_plan r+ b+ p+ s+ l+ :: When it matters, everyone knows their part (18).",
+        "p* p=threat_model s l r b o i :: It begins with a drawing and a talk (topic 25).",
+        "p+ p>s* s* s=lockfile l r b o i :: Foreign code comes in with exact versions (26).",
+        "s+ s>l* l* l=two_jobs p+ r b o i :: The pipeline ships it without long-lived keys (27).",
+        "l+ l>r* r* r=login,_rights,_checks p+ s+ b o i :: The server knows the user, checks every object and every value, and fails closed (1, 2, 8, 14 to 24, 29).",
+        "r+ r>b* b* b=headers,_CSP p+ s+ l+ o i :: The browser enforces your rules (3 to 7, 10 to 13).",
+        "r+ r>o* o* o=events_+_alerts b+ p+ s+ l+ i :: The log sees what happens (28).",
+        "o+ o>i* i* i=calm_plan r+ b+ p+ s+ l+ :: When it matters, everyone knows their part (30).",
         "i+ i>p* p* p=better_next_time s+ l+ r+ b+ o+ :: !!Security is a circle. Each round makes the next problem smaller.",
     ], { px: 160, legend: "now|done" });
 });
