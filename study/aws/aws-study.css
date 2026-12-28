@@ -4263,3 +4263,11 @@ details.extra[open] {
         max-width: none;
     }
 }
+
+/* Keep the question text clear of the open/close button in the top right corner */
+.worked.is-collapsible::before {
+    content: "";
+    float: right;
+    width: 34px;
+    height: 24px;
+}
