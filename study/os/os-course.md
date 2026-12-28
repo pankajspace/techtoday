@@ -95,7 +95,7 @@ The privilege boundary that makes an operating system possible, and how the OS t
 
 ## 1. What an Operating System Actually Does
 
-- **Syscall round trip** `~1–2 µs` <!-- ok -->
+- **Syscall round trip** `~0.1–1 µs` <!-- ok -->
 - **Ordinary function call** `~1 ns` <!-- great -->
 - **Context switch** `~1–5 µs` <!-- ok -->
 - **Page fault from SSD** `~100 µs` <!-- bad -->
@@ -112,12 +112,12 @@ Two facts follow immediately. First, the kernel is not "always running" — it i
 
 > **Interactive animation:** `syscall` — rendered by the page script in the HTML version.
 
-Look at the latency strip at the top and most performance advice you have ever read becomes obvious. A syscall is a thousand function calls. That is why buffered I/O exists, why `io_uring` exists, why logging line-by-line to a file is slow, and why a chatty microservice is slower than a monolith doing the same work.
+Look at the latency strip at the top and most performance advice you have ever read becomes obvious. Even a trivial syscall costs as much as a hundred function calls, and one that does real work costs thousands. That is why buffered I/O exists, why `io_uring` exists, why logging line-by-line to a file is slow, and why a chatty microservice is slower than a monolith doing the same work.
 
 ```python
 import os
 
-# Each of these crosses into the kernel via a system call (or vDSO fast path)
+# Each of these crosses into the kernel via a real system call
 pid = os.getpid()
 ppid = os.getppid()
 print(type(pid).__name__, ppid > 0)   # int True
@@ -140,7 +140,7 @@ Everything in this course is one of four illusions, each hiding one scarce physi
 4. **The thread** — Hides waiting. Blocking on I/O stops one thread, not the machine.
 
 - **Strength — total isolation and portability** — Every program gets a clean virtual machine; a buggy process cannot scribble over another's memory or talk directly to the SSD.
-- **Weakness — boundary overhead** — Crossing from user mode to kernel mode flushes pipelines and costs microseconds; doing it per byte destroys throughput.
+- **Weakness — boundary overhead** — Crossing from user mode to kernel mode stalls the pipeline and costs hundreds of nanoseconds; doing it per byte destroys throughput.
 
 > **Tip**
 >
@@ -154,7 +154,7 @@ Everything in this course is one of four illusions, each hiding one scarce physi
 
 *Why is `write()` of 1 byte in a loop 1,000 times dramatically slower than one `write()` of 1,000 bytes?*
 
-Every `write()` syscall traps from user mode (ring 3) into kernel mode (ring 0), validates the file descriptor and buffer pointer, copies bytes into the page cache, and returns. Doing that 1,000 times pays the ~1–2 µs privilege-crossing tax 1,000 times instead of once. Standard libraries (`stdio` in C, `BufferedWriter` in Python) batch small writes in user-space RAM and flush them in one syscall.
+Every `write()` syscall traps from user mode (ring 3) into kernel mode (ring 0), validates the file descriptor and buffer pointer, copies bytes into the page cache, and returns. Doing that 1,000 times pays the privilege-crossing tax (~0.1–1 µs) 1,000 times instead of once. Standard libraries (`stdio` in C, `BufferedWriter` in Python) batch small writes in user-space RAM and flush them in one syscall.
 
 **Answer — measuring buffered vs unbuffered writes**
 
@@ -175,6 +175,24 @@ print("final size:", os.path.getsize(path))   # final size: 1000
 os.unlink(path)
 ```
 
+```javascript
+const fs = require("node:fs");
+const path = "/tmp/os_buf_demo.bin";
+
+let fd = fs.openSync(path, "w");
+for (let i = 0; i < 1000; i++) fs.writeSync(fd, "x");   // 1000 syscalls
+fs.closeSync(fd);
+
+fd = fs.openSync(path, "w");
+const chunks = [];
+for (let i = 0; i < 1000; i++) chunks.push("x");        // stays in user space
+fs.writeSync(fd, chunks.join(""));                      // 1 syscall
+fs.closeSync(fd);
+
+console.log("final size:", fs.statSync(path).size);     // final size: 1000
+fs.unlinkSync(path);
+```
+
 ```bash
 # Count syscalls made by a command on Linux:
 strace -c echo hello
@@ -182,6 +200,12 @@ strace -c echo hello
 #  42.10    0.000080          16         5           mmap
 #  ...
 ```
+
+**Interview question**
+
+*Is the operating system the same thing as the kernel?*
+
+No. The **kernel** is the part that runs in privileged mode: scheduler, memory manager, file systems, drivers. The **operating system** is the kernel plus everything shipped around it: the C library, shell, init system and utilities. That is why Ubuntu and Alpine are different operating systems with the same Linux kernel, and why a container can hold "Ubuntu" while running on a Fedora host — it brings the files and borrows the kernel.
 
 <a id="2-processes"></a>
 
@@ -232,7 +256,7 @@ The gap between the two calls is the payoff. In that window the child is still t
 
 > **Interview**
 >
-> **"Isn't copying the whole address space on `fork` ruinously expensive?"** It would be, so it does not happen. `fork` copies the page *table* and marks every page read-only in both processes; the first write to a page traps and copies just that page. A `fork` of a 4 GB Redis costs kilobytes. You will meet Copy-on-Write in §6.
+> **"Isn't copying the whole address space on `fork` ruinously expensive?"** It would be, so it does not happen. `fork` copies the page *table* and marks every page read-only in both processes; the first write to a page traps and copies just that page. A `fork` of a 4 GB Redis copies about 8 MB of page tables, not 4 GB of data — milliseconds rather than seconds. You will meet Copy-on-Write in [§6](#6-virtual-memory-and-paging).
 
 **Interview question**
 
@@ -255,6 +279,18 @@ else:
     _, status = os.waitpid(pid, 0)
     # hello from child
     print("child exited with", os.WEXITSTATUS(status))   # child exited with 0
+```
+
+```javascript
+const { spawn } = require("node:child_process");
+
+// spawn() does fork + exec for you, and libuv calls waitpid() when SIGCHLD
+// arrives - so Node never leaves a zombie behind.
+const child = spawn("echo", ["hello from child"], { stdio: "inherit" });
+
+child.on("exit", (code) => console.log("child exited with", code));
+// hello from child
+// child exited with 0
 ```
 
 ```c
@@ -282,6 +318,12 @@ int main(void) {
     return 0;
 }
 ```
+
+**Interview question**
+
+*What survives `exec`, and why does that matter?*
+
+The PID, the parent, the working directory, the user IDs and every open file descriptor not marked close-on-exec. The memory does not. This is what makes `ls > out.txt` work: the shell's child opens the file and moves it to descriptor 1 *before* calling `exec`, and `ls` simply writes to descriptor 1 without knowing it is a file. It also has a security side: a descriptor you forgot to mark close-on-exec leaks into every program you start.
 
 <a id="3-threads"></a>
 
@@ -312,7 +354,7 @@ A process bundles two unrelated things: a container of resources, and a thing th
 
 *Two threads each increment a shared counter 100,000 times. What is the final value, and how do you guarantee 200,000?*
 
-Without a lock, almost never 200,000. `counter += 1` is not one instruction — it is load, add, store, and a thread can be preempted between any two of them. Both threads read the same old value, both add one, both write the same new value, and one increment vanishes. Wrapping the critical section in a mutex makes the three steps indivisible.
+Without a lock, anything up to 200,000 — and usually less. `counter += 1` is not one instruction — it is load, add, store, and a thread can be preempted between any two of them. Both threads read the same old value, both add one, both write the same new value, and one increment vanishes. Wrapping the critical section in a mutex makes the three steps indivisible. **Do not trust a passing test here:** CPython 3.10+ happens to switch threads only at loop ends and function calls, so this exact loop often prints 200,000 without a lock. Add a function call to it, use a free-threaded build, or write it in C or JavaScript, and the updates vanish.
 
 **Answer — the race, and the fix**
 
@@ -332,6 +374,30 @@ threads = [threading.Thread(target=bump_safe) for _ in range(2)]
 for t in threads: t.start()
 for t in threads: t.join()
 print(counter)                    # 200000
+```
+
+```javascript
+const { Worker, isMainThread, workerData } = require("node:worker_threads");
+const LOOPS = 2_000_000;             // enough for both threads to overlap
+
+if (isMainThread) {
+    // One SharedArrayBuffer = one page of memory both threads really share.
+    const shared = new Int32Array(new SharedArrayBuffer(8));
+    const run = () => new Promise((done) =>
+        new Worker(__filename, { workerData: shared }).on("exit", done));
+
+    Promise.all([run(), run()]).then(() => {
+        console.log("plain ++ :", shared[0]);
+        console.log("Atomics  :", shared[1]);
+    });
+} else {
+    for (let i = 0; i < LOOPS; i++) {
+        workerData[0]++;                     // load, add, store: updates get lost
+        Atomics.add(workerData, 1, 1);       // one indivisible instruction
+    }
+}
+// plain ++ : 2280446     <- lost updates; a different wrong answer every run
+// Atomics  : 4000000
 ```
 
 ```c
@@ -361,6 +427,12 @@ int main(void) {
 }
 ```
 
+**Interview question**
+
+*When would you choose processes over threads?*
+
+When a failure must stay contained or the parts do not trust each other. Browsers give each site its own process so that a crash or an exploit in one page cannot read another. PostgreSQL uses a process per connection for the same reason. Choose threads when the work shares a lot of data and changes it often. In Python and Node there is a further reason: one interpreter runs your code on one core at a time, so CPU-bound work needs extra processes or workers either way.
+
 <a id="4-cpu-scheduling"></a>
 
 ## 4. CPU Scheduling
@@ -387,9 +459,10 @@ Change the picker and nothing else, and the same four jobs finish in a completel
 | SJF / SRTF | the shortest remaining burst | provably the best average wait | you cannot know burst lengths; long jobs starve |
 | Round robin | next in the queue, for one quantum | interactivity — everyone runs soon | quantum too small: all switching, no work |
 | Priority | the most important arrived job | real-time and latency-critical work | starvation, unless you add ageing |
-| MLFQ / CFS | whoever is furthest behind their fair share | mixed real workloads with no hints | needs tuning; can be gamed by yielding early |
+| MLFQ | the highest non-empty queue; heavy users sink | learning behaviour with no hints | needs tuning; can be gamed by yielding early |
+| Fair share (CFS / EEVDF) | whoever is furthest behind their fair share | mixed real workloads, many tenants | no hard deadlines — use a real-time class for those |
 
-Real systems do not use any of the textbook four directly. Linux's CFS — and its successor EEVDF (covered in depth in §23) — tracks how much CPU time each task has received relative to its weight and always runs the one that has fallen furthest behind. There is no fixed quantum: the slice shrinks as the number of runnable tasks grows, so latency stays bounded.
+Real systems do not use any of the textbook four directly. Linux's CFS — and its successor EEVDF (covered in depth in [§23](#23-mlfq-and-linux-cfs-eevdf)) — tracks how much CPU time each task has received relative to its weight and always runs the one that has fallen furthest behind. There is no fixed quantum: the slice shrinks as the number of runnable tasks grows, so latency stays bounded.
 
 ```python
 # Compare average wait time of FCFS vs SJF for the same 3 jobs (all arriving at t=0)
@@ -404,6 +477,22 @@ def avg_wait(order):
 
 print("FCFS avg wait:", avg_wait(jobs))                        # FCFS avg wait: 6.0
 print("SJF  avg wait:", avg_wait(sorted(jobs, key=lambda x: x[1])))  # SJF  avg wait: 2.0
+```
+
+```javascript
+const jobs = [["A", 8], ["B", 2], ["C", 2]];   // [name, burst], all arrive at t=0
+
+const avgWait = (order) => {
+    let clock = 0, waited = 0;
+    for (const [, burst] of order) {
+        waited += clock;                       // this job waited until now
+        clock += burst;
+    }
+    return waited / order.length;
+};
+
+console.log("FCFS avg wait:", avgWait(jobs));                                  // FCFS avg wait: 6
+console.log("SJF  avg wait:", avgWait(jobs.toSorted((a, b) => a[1] - b[1])));  // SJF  avg wait: 2
 ```
 
 - **Strength — fair sharing without cooperation** — Preemptive scheduling guarantees no runaway loop can freeze the machine.
@@ -436,6 +525,12 @@ vmstat 1 2
 #  1  0      0 412040 120400 982100    0    0     2    14   45  112  8  2 90  0  0
 ```
 
+**Interview question**
+
+*A round-robin scheduler can use a 1 ms or a 100 ms quantum. What does each choice cost?*
+
+With 1 ms everyone runs soon, but if a switch costs 5 µs plus cold caches, a noticeable part of the machine is spent switching. With 100 ms the overhead vanishes, but the tenth task in the queue waits almost a full second for its first turn, and typing feels broken. The quantum trades **throughput** against **response time**. Real systems settle on a few milliseconds, and let tasks that sleep a lot jump ahead so that interactive work feels instant.
+
 ---
 
 <a id="unit-2"></a>
@@ -462,32 +557,37 @@ Every process sees the same layout: code at the bottom, then initialised data, t
 
 ```text
 high addresses
-                ┌────────────────────────┐
-                │ kernel (not yours)     │ ← same in every process, unreachable in user mode
-                ├────────────────────────┤
-                │ stack ↓                │ ← locals, return addresses; grows down
-                │                        │
-                │ (unmapped gap)         │ ← touch this and you get SIGSEGV
-                │                        │
-                │ heap ↑                 │ ← malloc / new; grows up
-                ├────────────────────────┤
-                │ .bss (zeroed globals)  │
-                │ .data (initialised)    │
-                │ .text (your code)      │ ← read-only and executable
-                └────────────────────────┘
-                low addresses (0x0 deliberately unmapped, so *NULL faults)
+┌────────────────────────┐
+│ kernel (not yours)     │ ← same in every process, unreachable in user mode
+├────────────────────────┤
+│ stack ↓                │ ← locals, return addresses; grows down
+│                        │
+│ (unmapped gap)         │ ← touch this and you get SIGSEGV
+│                        │
+│ heap ↑                 │ ← malloc / new; grows up
+├────────────────────────┤
+│ .bss (zeroed globals)  │
+│ .data (initialised)    │
+│ .text (your code)      │ ← read-only and executable
+└────────────────────────┘
+low addresses (0x0 deliberately unmapped, so *NULL faults)
 ```
 
-Why not just hand each process a real, contiguous slab of physical RAM? People tried. The result is **external fragmentation**: free memory exists, but in holes too small for the next request. Instead, the OS chops everything into fixed-size pages so contiguity is never required (we revisit segmentation and fragmentation in detail in §29).
+Why not just hand each process a real, contiguous slab of physical RAM? People tried. The result is **external fragmentation**: free memory exists, but in holes too small for the next request. Instead, the OS chops everything into fixed-size pages so contiguity is never required (we revisit segmentation and fragmentation in detail in [§29](#29-segmentation-and-fragmentation)).
 
 ```python
-# Inspecting virtual address layout in Python: stack vs heap vs code
-def demo():
-    local_list = [1, 2, 3]            # object on the heap; reference on the stack
-    print("same address space:", id(local_list) > 0)   # same address space: True
-    print("pointer width (bytes):", (0).bit_length() or 8)  # pointer width (bytes): 8
+# Read our own address space from /proc and check the picture above (Linux)
+import struct
 
-demo()
+regions = {}
+for line in open("/proc/self/maps"):
+    span, name = line.split()[0], line.split()[-1]
+    start, end = (int(x, 16) for x in span.split("-"))
+    regions.setdefault(name, start)
+
+print("pointer width (bytes):", struct.calcsize("P"))              # pointer width (bytes): 8
+print("heap below stack:", regions["[heap]"] < regions["[stack]"]) # heap below stack: True
+print("page 0 mapped:", 0 in regions.values())                     # page 0 mapped: False
 ```
 
 - **Strength — clean protection per region** — `.text` is read-only and executable; the stack and heap are non-executable (NX), blocking basic code-injection exploits.
@@ -512,6 +612,12 @@ head -5 /proc/self/maps
 # 55a8f2c02000-55a8f2c07000 r-xp 00002000 08:01 131074  /usr/bin/head
 # ...
 ```
+
+**Interview question**
+
+*Where does each of these live: a local variable, a `malloc`ed buffer, a global set to 5, a global left unset, and a string literal?*
+
+In order: the stack, the heap, `.data`, `.bss` and read-only data. The difference between the middle two is worth knowing: `.bss` takes no space in the executable, because the file only records its *size* and the kernel supplies zeroed pages. So `int a[1000000];` barely changes the size of a binary, while `int a[1000000] = {1};` adds 4 MB. Writing to a string literal crashes because its page is mapped read-only.
 
 <a id="6-virtual-memory-and-paging"></a>
 
@@ -557,7 +663,7 @@ When a page table entry says `valid = 0`, the hardware traps to the kernel. Begi
 > **Interactive animation:** `copy-on-write` — rendered by the page script in the HTML version.
 
 - **Strength — zero external fragmentation and instant `fork()`** — Any free physical frame fits any virtual page, and Copy-on-Write lets processes share gigabytes until written.
-- **Weakness — translation overhead and thrashing** — A TLB miss triggers a multi-level memory walk (§30), and overcommitting RAM causes constant disk faults (§33).
+- **Weakness — translation overhead and thrashing** — A TLB miss triggers a multi-level memory walk ([§30](#30-page-tables-and-tlb)), and overcommitting RAM causes constant disk faults ([§33](#33-thrashing-and-working-set)).
 
 > **Warning**
 >
@@ -600,6 +706,12 @@ pidstat -r -p $$ 1 1
 # 12:00:01  UID   PID  minflt/s  majflt/s     VSZ     RSS  %MEM  Command
 # 12:00:02 1000  1024      0.00      0.00   12480    5120  0.03  bash
 ```
+
+**Interview question**
+
+*Two processes both print the address `0x5000` and different values. How is that possible, and how could they see the same value?*
+
+Each process has its own page table, so `0x5000` leads to a different physical frame in each. The address means nothing outside the process that printed it, which is also why sending a pointer over a socket is useless. To share a value, both page tables must point at the same frame: call `mmap` with `MAP_SHARED`, or use POSIX shared memory. The two processes may even see that shared frame at *different* virtual addresses.
 
 <a id="7-memory-hierarchy"></a>
 
@@ -656,6 +768,12 @@ lscpu | grep -i cache
 # L3 cache:                        16 MiB (1 instance)
 ```
 
+**Interview question**
+
+*An array and a linked list hold the same million integers. Both sums are O(n). Why is the array many times faster?*
+
+Sixteen 4-byte integers fit in one 64-byte cache line, so the array misses at most once per sixteen elements, and the prefetcher sees the pattern and hides most of those too. Each list node is somewhere else in memory, so nearly every step can be a miss of around 100 ns. The CPU also cannot start the next load until the current one returns, because the address of the next node is *inside* the node it is waiting for.
+
 ---
 
 <a id="unit-3"></a>
@@ -693,7 +811,7 @@ A **race condition** is any situation where the result depends on timing. The ca
 
 > **Tip**
 >
-> A mutex that is contended puts the loser to *sleep*, which costs a syscall and a context switch — perhaps 2 µs. A spinlock burns the CPU instead. Modern Linux mutexes (`futex`, §25) stay entirely in user space when uncontended and only enter the kernel on contention.
+> A mutex that is contended puts the loser to *sleep*, which costs a syscall and a context switch — perhaps 2 µs. A spinlock burns the CPU instead. Modern Linux mutexes (`futex`, [§25](#25-locks-internals)) stay entirely in user space when uncontended and only enter the kernel on contention.
 
 ```python
 import queue, threading
@@ -774,6 +892,12 @@ int main(void) {
 }
 ```
 
+**Interview question**
+
+*Thread A holds a mutex and is preempted. What happens to the threads that want it?*
+
+They wait, even though nobody is doing useful work inside the critical section. The mutex stays locked while its owner is off the CPU; being descheduled does not release it. If a hundred threads queue up behind it, each hand-off then costs a wake-up and a switch, and throughput can stay low long after the original pause (a *lock convoy*). This is the real reason for the advice to keep critical sections short: the shorter they are, the less likely it is that a preemption lands inside one.
+
 <a id="9-deadlock"></a>
 
 ## 9. Deadlock
@@ -823,7 +947,7 @@ print("ordered:", transfer(lock_b, lock_a))   # ordered: ok
 
 *How do you debug a deadlocked production service, and what are the four classic strategies for dealing with deadlock?*
 
-First capture a thread dump to see the wait-for cycle. The four strategies are: (1) **Prevention** — break one Coffman condition (e.g., global lock ordering breaks circular wait); (2) **Avoidance** — Banker's algorithm checks safety before granting (§28); (3) **Detection & recovery** — let it happen, find the cycle, abort a victim (used by databases); (4) **Ostrich algorithm** — ignore rare deadlocks and let the operator restart (used by general-purpose OSes).
+First capture a thread dump to see the wait-for cycle. The four strategies are: (1) **Prevention** — break one Coffman condition (e.g., global lock ordering breaks circular wait); (2) **Avoidance** — Banker's algorithm checks safety before granting ([§28](#28-deadlock-handling)); (3) **Detection & recovery** — let it happen, find the cycle, abort a victim (used by databases); (4) **Ostrich algorithm** — ignore rare deadlocks and let the operator restart (used by general-purpose OSes).
 
 **Answer — deadlock-free lock acquisition with `try_lock` backoff**
 
@@ -844,6 +968,12 @@ def acquire_both(first, second):
 
 print(acquire_both(a, b))         # acquired both
 ```
+
+**Interview question**
+
+*Two threads each call `transfer(x, y)`, locking `x` then `y`. One moves A→B and the other B→A. What happens, and what is the smallest fix?*
+
+Each can take its first lock and then wait forever for the other's: a deadlock, even though both run *the same code*. That is the trap: "always lock the source first" sounds like an ordering but is not one, because the source differs per call. The smallest fix is to order by something fixed, such as the account ID: lock the smaller ID first, whichever direction the money moves.
 
 <a id="10-ipc-basics"></a>
 
@@ -904,7 +1034,7 @@ import os
 
 r, w = os.pipe()
 
-if os.fork() == 0:                # child 1: becomes `echo`
+if os.fork() == 0:                # child 1: becomes `printf`
     os.close(r)
     os.dup2(w, 1)                 # stdout -> pipe write end
     os.close(w)
@@ -918,14 +1048,20 @@ if os.fork() == 0:                # child 2: becomes `wc -l`
 
 os.close(r); os.close(w)          # ESSENTIAL: let wc see EOF
 os.wait(); os.wait()
-#        3
+# 3
 ```
 
 ```bash
 # The same pipeline via the shell:
 printf "a\nb\nc\n" | wc -l
-#        3
+# 3
 ```
+
+**Interview question**
+
+*What happens if you write to a pipe or socket whose reader has gone?*
+
+The kernel sends you `SIGPIPE`, whose default action is to kill the process — silently, with no error message. It is a feature in a shell: in `yes | head -1`, `head` exits and `SIGPIPE` stops `yes`. In a server it is a disaster, because one client closing its browser would stop the whole service. Servers therefore ignore the signal and handle the `EPIPE` error from `write` instead. Node, Python and Go do this for you; in C you must do it yourself.
 
 ---
 
@@ -1016,6 +1152,12 @@ lsof +L1
 : > /proc/1234/fd/7
 ```
 
+**Interview question**
+
+*What is the difference between a hard link and a symbolic link?*
+
+A **hard link** is a second name for the same inode. Both names are equal, deleting one leaves the other working, and it cannot cross file systems because inode numbers have meaning only within one. A **symbolic link** is a small file containing a *path*. It can point anywhere, including to another disk or to something that does not exist, and it breaks when the target is moved. A quick test: edit the file through a hard link and nothing can tell which name you used.
+
 <a id="12-io-and-interrupts"></a>
 
 ## 12. I/O & Interrupts
@@ -1044,7 +1186,7 @@ Devices are thousands to millions of times slower than the CPU, so the OS never 
 
 1. **Blocking** — One thread per connection. Simple, and the thread sleeps for free — but 10,000 connections means 10,000 stacks and heavy scheduler overhead.
 2. **Non-blocking + readiness (`epoll` / `kqueue`)** — Ask the kernel "which of these 10,000 descriptors are ready now?", then do only that work on one thread.
-3. **Completion-based (`io_uring` / IOCP)** — Submit operations into a shared ring buffer and collect completions with almost zero syscalls (§41).
+3. **Completion-based (`io_uring` / IOCP)** — Submit operations into a shared ring buffer and collect completions with almost zero syscalls ([§41](#41-io-subsystem)).
 
 ```python
 import os, selectors
@@ -1067,7 +1209,7 @@ sel.close(); os.close(r); os.close(w)
 
 > **Warning**
 >
-> **Spinning-disk intuition does not apply to SSDs.** On an HDD, elevator scheduling reorders requests to minimise arm seek time; on an NVMe SSD there is no arm, so the right Linux I/O scheduler is usually `none` (§42).
+> **Spinning-disk intuition does not apply to SSDs.** On an HDD, elevator scheduling reorders requests to minimise arm seek time; on an NVMe SSD there is no arm, so the right Linux I/O scheduler is usually `none` ([§42](#42-disks-ssds-and-io-scheduling)).
 
 **Interview question**
 
@@ -1084,6 +1226,12 @@ head -4 /proc/interrupts
 #   0:         42          0   IO-APIC   2-edge      timer
 #  29:     184210      92104   PCI-MSI   nvme0q1
 ```
+
+**Interview question**
+
+*Why does reading a file with async code in Node still use threads?*
+
+Because readiness tells you nothing about files. For a socket, `epoll` reports when data has arrived. A regular file is *always* reported as ready, and the read then blocks anyway if the page is not cached. So libuv gives file operations to a small pool of threads that are allowed to block, and calls you back when they finish. Network I/O uses no such threads. `io_uring` is the first Linux interface that treats both the same way ([§41](#41-io-subsystem)).
 
 <a id="13-vms-and-containers"></a>
 
@@ -1152,8 +1300,8 @@ A container is not a lightweight VM. It is an ordinary Linux process with three 
 3. **Union file system (OverlayFS)** — layered, copy-on-write images: share read-only layers and copy a file only when written.
 
 ```bash
-# Create an isolated PID + mount namespace on Linux without Docker:
-unshare --fork --pid --mount-proc bash -c 'echo "My PID inside namespace: $$"'
+# Create an isolated PID + mount namespace on Linux without Docker (needs root):
+sudo unshare --fork --pid --mount-proc bash -c 'echo "My PID inside namespace: $$"'
 # My PID inside namespace: 1
 ```
 
@@ -1162,19 +1310,20 @@ unshare --fork --pid --mount-proc bash -c 'echo "My PID inside namespace: $$"'
 
 > **Warning**
 >
-> **Exit code 137 means the Linux OOM killer sent `SIGKILL` (signal 9).** Check `dmesg -T | grep -i oom` or the container's cgroup memory limit rather than looking for an unhandled exception in your application logs.
+> **Exit code 137 means the process died from `SIGKILL` (128 + 9) — usually, but not always, the OOM killer.** `docker stop` running out of patience and a plain `kill -9` look identical. Check `docker inspect` for `OOMKilled`, or `dmesg -T | grep -i oom`, rather than looking for an exception in your application logs.
 
 **Interview question**
 
 *Why is a container not a security boundary in the same way a VM is?*
 
-Because every container on a host makes syscalls directly to the *same host kernel*. One kernel vulnerability reachable through a syscall is a route out of every container on that machine. A VM guest would have to break its guest kernel *and* escape the hypervisor. That is why Firecracker microVMs, Kata Containers, and gVisor exist for untrusted multi-tenant workloads (§44).
+Because every container on a host makes syscalls directly to the *same host kernel*. One kernel vulnerability reachable through a syscall is a route out of every container on that machine. A VM guest would have to break its guest kernel *and* escape the hypervisor. That is why Firecracker microVMs, Kata Containers, and gVisor exist for untrusted multi-tenant workloads ([§44](#44-virtualisation-and-containers-internals)).
 
 **Answer — inspecting a container's namespaces and cgroup limit on Linux**
 
 ```bash
 # List the namespaces a process belongs to:
 ls -l /proc/self/ns | head -4
+# total 0
 # lrwxrwxrwx 1 root root 0 cgroup -> cgroup:[4026531835]
 # lrwxrwxrwx 1 root root 0 ipc    -> ipc:[4026532241]
 # lrwxrwxrwx 1 root root 0 mnt    -> mnt:[4026532239]
@@ -1184,6 +1333,12 @@ cat /sys/fs/cgroup/memory.max
 # 536870912
 ```
 
+**Interview question**
+
+*Why can you not run a Windows container on a Linux host?*
+
+A container has no kernel of its own. Its programs make system calls directly to the host, and a Windows program makes Windows system calls that Linux does not implement. Docker Desktop on a Mac or on Windows gets round this by quietly running a small Linux **virtual machine** and starting your Linux containers inside it. The same reasoning explains `exec format error`: the image was built for another CPU type, such as ARM on an x86 host.
+
 <a id="14-basic-recap"></a>
 
 ## 14. Basic Recap
@@ -1192,7 +1347,7 @@ You now have the complete everyday mental model of an operating system. Every me
 
 | Mechanism | Hides | Core trick | Main cost |
 | --- | --- | --- | --- |
-| **System call** | Hardware privileges | Trap from ring 3 to ring 0 | `~1–2 µs` boundary crossing |
+| **System call** | Hardware privileges | Trap from ring 3 to ring 0 | `~0.1–1 µs` boundary crossing |
 | **Process** | Few CPUs | Save/restore PCB; separate address space | Switch cost & memory per process |
 | **Thread** | Waiting on I/O | Share address space; private stack | No isolation; race conditions |
 | **Scheduler** | The run queue | Preempt on timer; track fair share | Cold caches after switch |
@@ -1253,20 +1408,19 @@ All three funnel through the same machinery: the CPU saves a little state, switc
 
 ```text
 user code running
-                │
-                ├── syscall instruction ──┐
-                ├── page fault ───────────┤
-                └── timer interrupt ──────┤
-                ▼
-                ┌────────────────────────────────┐
-                │ hardware: push pc + flags │
-                │ switch to kernel stack │
-                │ set mode = kernel │
-                │ jump to table[vector] │ ← the table was installed at boot
-                └────────────────────────────────┘
-                │
-                ▼
-                kernel handler runs, then iret/sysret back
+   │
+   ├── syscall instruction ──┐
+   ├── page fault ───────────┤
+   └── timer interrupt ──────┤
+                             ▼
+            ┌────────────────────────────────┐
+            │ hardware: save pc + flags      │
+            │ set mode = kernel              │
+            │ switch to the kernel stack     │
+            │ jump to the registered handler │ ← installed by the kernel at boot
+            └────────────────┬───────────────┘
+                             ▼
+            kernel handler runs, then iret/sysret back
 ```
 
 <a id="15-2-the-trap-table"></a>
@@ -1278,6 +1432,43 @@ At boot, before any user code exists, the kernel fills in the **interrupt descri
 > **Warning**
 >
 > The kernel switches to a **separate kernel stack** on every entry, and it must. If the handler ran on the user stack, a program could shrink that stack to nothing, trap, and make the kernel fault while trying to save state — or simply read the kernel's saved data afterwards. Each thread therefore has two stacks: one for user code, one for kernel code.
+
+<a id="15-3-the-timer-how-the-kernel-gets-the-cpu-back"></a>
+
+### 15.3 The timer: how the kernel gets the CPU back
+
+A program stuck in `while (true) {}` never makes a system call, so what stops it? **The timer interrupt.** Before returning to user mode, the kernel arms a hardware timer. When it fires, the CPU traps into the kernel whether the program likes it or not, and the scheduler can choose somebody else. Preemptive multitasking rests entirely on that one device — and on user code being unable to switch it off.
+
+1. **The tick** — a periodic interrupt, 100 to 1,000 times a second depending on the kernel's `HZ` setting. It charges CPU time to the running task and asks whether its turn is over.
+2. **Tickless idle** — an idle core has nothing to account for, so the kernel stops its tick and lets it sleep deeply. This is a large part of laptop battery life.
+3. **High-resolution timers** — `nanosleep` and `epoll_wait` timeouts program the hardware for an exact moment instead of waiting for the next tick. Your thread still wakes slightly late: a 1 ms sleep is a promise of *at least* 1 ms.
+
+The kernel also keeps more than one clock, and mixing them up is a common bug. `CLOCK_REALTIME` is the wall clock and **can jump**, because time synchronisation adjusts it. `CLOCK_MONOTONIC` only moves forward.
+
+**Timestamps versus durations**
+
+```javascript
+// Wall clock: may jump backwards or forwards (NTP, an admin, a VM resume).
+const stamp = Date.now();                       // right for "when did it happen?"
+
+// Monotonic clock: only ever moves forward. Right for "how long did it take?"
+const start = process.hrtime.bigint();
+for (let i = 0; i < 1e6; i++);                  // the work being measured
+const ns = process.hrtime.bigint() - start;
+
+console.log("elapsed is never negative:", ns >= 0n);   // elapsed is never negative: true
+console.log("timestamp digits:", String(stamp).length); // timestamp digits: 13
+```
+
+> **Warning**
+>
+> **Never measure a duration or a timeout with the wall clock.** If the clock is corrected backwards in the middle, the elapsed time is negative, the timeout never fires, or a lock lease appears valid long after it expired. Use the monotonic clock for *how long* and the wall clock only for *when*.
+
+**Interview question**
+
+*What exactly stops a program from jumping into the middle of a kernel function?*
+
+Two independent checks. First, the kernel's pages are marked *supervisor-only* in the page table (or are not mapped at all under page-table isolation), so a plain `jmp` to a kernel address faults before a single instruction runs. Second, the only instructions that raise privilege — `syscall`, `int`, or an exception — take their destination from a register or table that only ring 0 can write. The program chooses the *request number*; the kernel chooses the *entry point*, and validates every argument from there. Remove either check and the other is worthless.
 
 <a id="16-system-calls-internals"></a>
 
@@ -1331,7 +1522,7 @@ if fd == -1:
 
 ### 16.2 Why the cost matters so much
 
-A syscall round trip is roughly `1–2 µs` — about a thousand times an ordinary function call. Worse, since Meltdown and Spectre the mitigations (page-table isolation, speculation barriers) roughly doubled it on many CPUs. That single number is the origin of:
+A trivial syscall costs roughly `100 ns` on a recent CPU, and one that does real work, such as a small `write`, runs from a few hundred nanoseconds to `1 µs`. That is hundreds to thousands of ordinary function calls. CPUs that need the software fixes for Meltdown and Spectre (page-table isolation, speculation barriers) pay several times more per crossing. That single number is the origin of:
 
 - **Buffered I/O** — `stdio`, `BufferedWriter`: batch a few kilobytes so one `write` replaces a thousand.
 - **Vectored I/O** — `readv`/`writev`: several buffers, one crossing.
@@ -1343,7 +1534,7 @@ A syscall round trip is roughly `1–2 µs` — about a thousand times an ordina
 
 *How much does one unbuffered write per line actually cost?*
 
-Write a million lines two ways and count the syscalls. The buffered version issues roughly `total_bytes / 4096` calls; the unbuffered version issues one per line. The wall-clock difference is almost entirely boundary crossings, not the disk — the data goes to the page cache either way.
+Write 200,000 lines two ways and count the syscalls. The buffered version issues roughly `total_bytes / buffer_size` calls; the unbuffered version issues one per line. The wall-clock difference is almost entirely boundary crossings, not the disk — the data goes to the page cache either way.
 
 **Counting the crossings**
 
@@ -1361,7 +1552,7 @@ for _ in range(N):
 os.close(fd)
 print("unbuffered", round(time.perf_counter() - t, 3), "s")
 
-# 2. Buffered: the library batches into ~4 KB chunks.
+# 2. Buffered: the library batches into 4-8 KB chunks (128 KB in Python 3.14+).
 t = time.perf_counter()
 with open("/tmp/buffered", "wb") as f:
     for _ in range(N):
@@ -1373,10 +1564,11 @@ print("buffered  ", round(time.perf_counter() - t, 3), "s")
 # Count syscalls by name for any command:
 strace -c -f python3 write_test.py
 
-# Typical shape of the output - note the call counts, not the times:
+# Typical shape of the output, running each half on its own.
+# Note the call counts, not the times:
 # % time     seconds  usecs/call     calls    errors syscall
-#  98.12    0.412000          2     200000           write
-#   0.51    0.002100          2       1000           write   (buffered run)
+#  98.12    0.412000          2    200000           write     <- unbuffered
+#  12.40    0.002100          2       977           write     <- buffered
 
 # Per-second syscall rate of a running process:
 perf stat -e 'syscalls:sys_enter_write' -p <pid> sleep 5
@@ -1404,7 +1596,13 @@ Linux is monolithic but *modular*: drivers load and unload at runtime as `.ko` f
 
 > **Tip**
 >
-> The argument has quietly been settled by a third option: run the risky code in user space with a *fast* path back into the kernel. `FUSE` puts file systems in user space, `DPDK` and `io_uring` move I/O out of the syscall path, and **eBPF** lets you run verified, sandboxed programs *inside* the kernel without being able to crash it. eBPF is the most interesting thing to happen to kernel architecture in twenty years: safe extensibility without a mode switch.
+> Much of the argument has been side-stepped by a third option: move work across the boundary *safely*. `FUSE` puts file systems in user space, `DPDK` and `io_uring` move I/O out of the syscall path, and **eBPF** lets you run verified, sandboxed programs *inside* the kernel without being able to crash it. Since Linux 6.12 even the CPU scheduler can be written this way (`sched_ext`): safe extensibility without a mode switch or a kernel patch.
+
+**Interview question**
+
+*A buggy graphics driver crashes. What happens on Linux, and what would happen on a microkernel?*
+
+On Linux the driver runs in ring 0 and shares one address space with the scheduler, the file systems and everything else. A bad pointer triggers a kernel *oops*; if it happened in an interrupt handler or held a critical lock, the machine panics, and if it silently corrupted memory the crash appears later in unrelated code. On a microkernel the driver is an ordinary process: it segfaults, a supervisor restarts it, and clients see a failed request. The price is that every driver call becomes a message between processes instead of a function call. Linux narrows the gap from its own side — drivers in Rust rule out whole classes of memory bug, and eBPF code is verified before it is allowed to load.
 
 <a id="18-boot-sequence"></a>
 
@@ -1422,7 +1620,7 @@ Each handoff exists because of a bootstrapping problem. The CPU can only start a
 
 > **Key idea**
 >
-> The pattern — "load something smarter than me, then get out of the way" — is worth recognising because it recurs everywhere: dynamic linkers, JIT compilers, container runtimes, and the two-stage `fork`/`exec` you will meet in §19.
+> The pattern — "load something smarter than me, then get out of the way" — is worth recognising because it recurs everywhere: dynamic linkers, JIT compilers, container runtimes, and the two-stage `fork`/`exec` you will meet in [§19](#19-process-internals-fork-exec).
 
 <a id="18-2-pid-1"></a>
 
@@ -1451,6 +1649,26 @@ ps -eo pid,ppid,comm | awk '$2 == 2 || $1 == 2' | head
 bash -c 'sleep 60 & echo child $!; exit' ; sleep 1 ; ps -o pid,ppid,comm -C sleep
 ```
 
+**Interview question**
+
+*`docker stop` on your service always takes ten seconds and then kills it. Why?*
+
+`docker stop` sends `SIGTERM`, waits ten seconds, then sends `SIGKILL`. Your process is PID 1 in its namespace, and the kernel treats PID 1 specially: signals whose action is still the *default* are ignored, so a `SIGTERM` nobody handles does nothing at all. The usual trigger is the shell form `CMD npm start`, where PID 1 is a shell or a package-manager wrapper that never passes the signal on to your app.
+
+**The fix, in order of preference**
+
+```bash
+# 1. Exec form: your program itself is PID 1 and receives the signal...
+#      CMD ["node", "server.js"]
+#    ...and it must install a SIGTERM handler (see §37).
+
+# 2. Or let a tiny init be PID 1. It forwards signals and reaps zombies.
+docker run --init my-image
+
+# Check who PID 1 really is inside the container:
+docker exec my-container cat /proc/1/cmdline | tr '\0' ' '
+```
+
 ---
 
 <a id="unit-6"></a>
@@ -1463,39 +1681,39 @@ Inside the PCB, fork/exec/wait edge cases, context-switch costs, thread models, 
 
 ## 19. Process Internals: fork, exec, wait & Zombies
 
-In §15 you saw the five process states and basic `fork`/`exec`. Here is what lives inside the kernel's Process Control Block (`task_struct`), why `D` (uninterruptible sleep) state cannot be killed, and the exact mechanics of `fork`, `exec`, `wait`, zombies and orphans.
+In [§2](#2-processes) you saw the five process states and basic `fork`/`exec`. Here is what lives inside the kernel's Process Control Block (`task_struct`), why `D` (uninterruptible sleep) state cannot be killed, and the exact mechanics of `fork`, `exec`, `wait`, zombies and orphans.
 
 A process is the unit the kernel schedules resources onto and enforces isolation between. Concretely it is a bundle of five things:
 
 1. An **address space** — the page table that defines which memory it can reach.
-2. A **thread of execution** — registers, program counter, kernel stack. (Possibly several; see §21.)
+2. A **thread of execution** — registers, program counter, kernel stack. (Possibly several; see [§21](#21-thread-models).)
 3. A **file descriptor table** — small integers mapping to open files, sockets, pipes.
 4. **Credentials** — user and group IDs, capabilities, namespaces, cgroup membership.
 5. **Accounting and relationships** — PID, parent, children, CPU time used, signal handlers, exit status.
 
-All of it lives in one kernel structure, the **process control block**. On Linux this is `struct task_struct`, which is around 3–7 KB and, characteristically, has one for every *thread* rather than every process — threads share pointers to the address space and descriptor table instead of having their own.
+All of it lives in one kernel structure, the **process control block**. On Linux this is `struct task_struct`, which is several kilobytes and, characteristically, exists once for every *thread* rather than every process — threads share pointers to the address space and descriptor table instead of having their own.
 
 ```text
-struct task_struct {
-                pid_t pid, tgid; // tgid is the "process id" userspace sees
-                volatile long state; // running / interruptible / uninterruptible ...
-                struct mm_struct *mm; // address space - SHARED between threads
-                struct files_struct *files; // fd table - SHARED between threads
-                struct signal_struct *signal; // signal handlers - SHARED
-                struct thread_struct thread; // saved registers - PRIVATE
-                void *stack; // kernel stack - PRIVATE
-                struct task_struct *parent;
-                struct list_head children, sibling;
-                struct sched_entity se; // the scheduler's bookkeeping
-                const struct cred *cred; // uid, gid, capabilities
-                struct nsproxy *nsproxy; // namespaces - the container knob
-                ...
-                };
+struct task_struct {                 // heavily simplified
+    pid_t pid, tgid;                 // tgid is the "process id" userspace sees
+    unsigned int __state;            // running / interruptible / uninterruptible ...
+    struct mm_struct *mm;            // address space         - SHARED between threads
+    struct files_struct *files;      // fd table              - SHARED between threads
+    struct signal_struct *signal;    // process-wide signals  - SHARED between threads
+    struct thread_struct thread;     // saved registers       - PRIVATE
+    void *stack;                     // kernel stack          - PRIVATE
+    struct task_struct *parent;
+    struct list_head children, sibling;
+    struct sched_entity se;          // the scheduler's bookkeeping
+    const struct cred *cred;         // uid, gid, capabilities
+    struct nsproxy *nsproxy;         // namespaces - the container knob
+    ...
+};
 ```
 
 > **Key idea**
 >
-> Read that structure and the whole rest of the course is visible in outline. `mm` is §37–34. `files` is §38. `se` is §30–24. `signal` is §37. `nsproxy` is §44. A process is simply the sum of those pointers.
+> Read that structure and the whole rest of the course is visible in outline. `mm` is [§29–34](#29-segmentation-and-fragmentation). `files` is [§38](#38-vfs-and-descriptors). `se` is [§22–24](#22-scheduling-metrics-and-algorithms). `signal` is [§37](#37-signals). `nsproxy` is [§44](#44-virtualisation-and-containers-internals). A process is simply the sum of those pointers.
 
 <a id="19-1-the-descriptor-table"></a>
 
@@ -1529,9 +1747,12 @@ print("open fds ", sorted(int(fd) for fd in os.listdir("/proc/self/fd")))
 
 # Descriptors are inherited across fork() and (unless CLOEXEC) across exec().
 # This is exactly how shell redirection survives into a program that
-# knows nothing about it.
+# knows nothing about it. Python marks everything it opens CLOEXEC, so its
+# files do NOT leak into child programs unless you ask for it.
 f = open("/tmp/out", "w")
-print("fd number:", f.fileno(), "close-on-exec:", os.get_inheritable(f.fileno()))
+print("close-on-exec:", not os.get_inheritable(f.fileno()))   # close-on-exec: True
+os.set_inheritable(f.fileno(), True)                          # now exec() keeps it
+print("close-on-exec:", not os.get_inheritable(f.fileno()))   # close-on-exec: False
 ```
 
 The textbook model has five states. Linux adds a couple of distinctions that matter enormously in practice.
@@ -1542,13 +1763,13 @@ The textbook model has five states. Linux adds a couple of distinctions that mat
 | --- | --- | --- | --- |
 | `R` | running or runnable | on a CPU, or queued waiting for one | `ps` cannot distinguish the two — use run-queue length |
 | `S` | interruptible sleep | waiting for an event; signals can wake it | normal blocking: sockets, sleeps, condition variables |
-| `D` | uninterruptible sleep | in the middle of I/O; cannot be signalled | almost always disk or NFS. `kill -9` will not work |
+| `D` | uninterruptible sleep | in the middle of I/O; ordinary signals are ignored | almost always disk or NFS. `kill -9` usually has no effect until the I/O ends |
 | `T` | stopped | `SIGSTOP`, or under a debugger | Ctrl-Z, or someone attached `gdb` |
 | `Z` | zombie | exited; exit status not yet collected | the parent is not calling `wait` |
 
 > **Warning**
 >
-> **`D` state is the single most useful diagnostic in Linux.** A process stuck there is inside a driver, holding kernel resources, and cannot be killed — not even with `SIGKILL` — because there is no safe point to unwind from. Many processes in `D` plus a climbing load average with idle CPUs is the classic signature of a failing disk or a hung network file system. Load average on Linux counts `D` as well as `R`, which is why it can read 40 on a machine doing nothing.
+> **`D` state is the single most useful diagnostic in Linux.** A process stuck there is inside a driver, holding kernel resources, and normally cannot be killed — not even with `SIGKILL` — because there is no safe point to unwind from. (Newer code, including NFS, uses a *killable* variant that does accept a fatal signal.) Many processes in `D` plus a climbing load average with idle CPUs is the classic signature of a failing disk or a hung network file system. Load average on Linux counts `D` as well as `R`, which is why it can read 40 on a machine doing nothing.
 
 <a id="19-2-what-load-average-actually-measures"></a>
 
@@ -1574,7 +1795,7 @@ cat /proc/pressure/io
 cat /proc/pressure/memory
 ```
 
-Unix separates "make a new process" from "run a new program". Almost every other system combines them (Windows' `CreateProcess` takes seventeen parameters for exactly this reason). The separation looks wasteful and is in fact the source of most of Unix's composability.
+Unix separates "make a new process" from "run a new program". Almost every other system combines them (Windows' `CreateProcess` takes ten parameters, one of them a structure with eighteen more fields, for exactly this reason). The separation looks wasteful and is in fact the source of most of Unix's composability.
 
 > **Interactive animation:** `fork-exec` — rendered by the page script in the HTML version.
 
@@ -1593,7 +1814,7 @@ Unix separates "make a new process" from "run a new program". Almost every other
 
 > **Warning**
 >
-> **Forking a multithreaded process is a minefield.** Only the calling thread exists in the child, but all the memory — including mutexes other threads were holding — is duplicated in place. If another thread held the `malloc` arena lock at the moment of the fork, the child deadlocks the first time it allocates. POSIX's answer is that between `fork` and `exec` you may only call *async-signal-safe* functions. In practice: fork early, before you start threads, or use `posix_spawn`/`vfork` which never return to your code at all.
+> **Forking a multithreaded process is a minefield.** Only the calling thread exists in the child, but all the memory — including mutexes other threads were holding — is duplicated in place. If another thread held the `malloc` arena lock at the moment of the fork, the child deadlocks the first time it allocates. POSIX's answer is that between `fork` and `exec` you may only call *async-signal-safe* functions. In practice: fork early, before you start threads, or use `posix_spawn`, which runs none of your code in the child at all.
 
 <a id="19-4-exec-replaces-it-does-not-create"></a>
 
@@ -1683,6 +1904,61 @@ int main(void) {
 - **Orphan** — Parent died first. The child is re-parented to PID 1 (or the nearest `PR_SET_CHILD_SUBREAPER` ancestor), which reaps it. Harmless.
 - **The fix** — Either `wait` properly, or handle `SIGCHLD`, or explicitly set `SIGCHLD` to `SIG_IGN` so the kernel reaps for you.
 
+<a id="19-6-from-file-to-running-program-elf-and-the-dynamic-linker"></a>
+
+### 19.6 From file to running program: ELF and the dynamic linker
+
+`exec` does not copy an executable into memory. It reads the **ELF** header, which lists *segments*, and maps each one with the right permissions: code read-execute, constants read-only, data read-write. Pages are then loaded on demand ([§31](#31-demand-paging-and-mmap)). For most programs that is only half the job, because `printf` is not in the file; it lives in `libc.so`.
+
+1. **The kernel maps two files** — your program, and the *interpreter* named inside it, `ld-linux.so`. It starts the interpreter first.
+2. **The dynamic linker** reads the list of needed libraries, finds each one (`RPATH`, `LD_LIBRARY_PATH`, then the system cache) and maps it.
+3. **Relocation** — it fills in the addresses that were unknown at build time, stored in a table called the **GOT**. Calls into libraries go through small stubs, the **PLT**, which jump via that table.
+4. **It jumps to your entry point**, which sets up the C runtime and finally calls `main`.
+
+Because a library's code is read-only and file-backed, one physical copy serves every process that uses it. That is the reason shared libraries exist, along with being able to patch OpenSSL once instead of rebuilding every program.
+
+**Looking inside a binary**
+
+```bash
+file /bin/ls                      # dynamically linked, interpreter /lib64/ld-linux-x86-64.so.2
+ldd /bin/ls                       # which libraries, and where they were found
+readelf -l /bin/ls | grep LOAD    # the segments the kernel will map
+
+# "No such file or directory" for a file that plainly EXISTS usually means its
+# interpreter is missing - for example a glibc binary in an Alpine (musl) image:
+readelf -l ./app | grep interpreter
+
+# Watch the linker search:
+LD_DEBUG=libs ./app 2>&1 | head
+```
+
+> **Tip**
+>
+> A **static** binary carries its libraries inside it, so it has no interpreter and no dependencies. That is why Go services can ship in an empty `FROM scratch` image. The price is that a security fix in a library means rebuilding every program that contains it.
+
+**Interview question**
+
+*How many processes exist after `fork(); fork(); fork();`, and how many lines does it print if each then prints one?*
+
+Eight of each. Every `fork` returns in *every* process that reached it, so the count doubles each time: 1 → 2 → 4 → 8, seven of them new. In general `n` consecutive forks give `2ⁿ` processes. The follow-up trap is `fork() && fork()`: the child of the first call gets `0`, so it skips the second. Only the original parent forks again, which leaves 3 processes, not 4.
+
+**Eight processes, eight bytes**
+
+```python
+import os, sys
+
+for _ in range(3):
+    os.fork()                       # every live process runs this line
+
+os.write(1, b"x")                   # one byte from each process
+try:
+    while True:
+        os.wait()                   # reap our children, whoever we are
+except ChildProcessError:
+    pass
+# xxxxxxxx
+```
+
 <a id="20-context-switching"></a>
 
 ## 20. Context Switching
@@ -1697,7 +1973,7 @@ A context switch is the mechanism that makes the CPU illusion possible: save eno
 
 1. **Hardware, automatically** — program counter, flags, stack pointer, privilege level. Pushed by the trap itself.
 2. **Kernel, explicitly** — general-purpose registers into the PCB.
-3. **Lazily, if needed** — floating-point and vector registers (AVX-512 state alone is over 2 KB). The kernel marks them unavailable and only saves them if the new task actually uses them.
+3. **Vector state** — floating-point and SIMD registers (AVX-512 state alone is over 2 KB), saved with `xsave`. Kernels used to do this *lazily*, only when the next task touched them, until 2018's LazyFP attack showed that the stale registers could be read speculatively. Linux now switches them eagerly.
 4. **Address space** — write the new page-table base to `cr3`. This is the expensive part.
 
 <a id="20-2-the-cost-you-cannot-see"></a>
@@ -1821,7 +2097,10 @@ def with_processes():
     [p.start() for p in ps]; [p.join() for p in ps]
 
 timed("4 threads", with_threads)     # no faster in CPython: the GIL
-timed("4 processes", with_processes) # ~4x faster on 4+ cores
+timed("4 processes", with_processes) # ~3-4x faster on 4+ cores
+# serial                 0.44s
+# 4 threads              0.44s      <- a free-threaded build (3.13t+) does scale
+# 4 processes            0.13s
 
 # The lesson generalises beyond Python: threads help only when the
 # runtime AND the workload both allow real parallelism.
@@ -1833,20 +2112,21 @@ print("cores:", os.cpu_count())
 #include <stdio.h>
 #include <sched.h>
 #include <pthread.h>
+#include <unistd.h>
 
 /* Thread-local storage: per-thread data with no locking at all.
    Anything you can keep here costs nothing to synchronise. */
 static __thread long local_count = 0;
 
 static void *work(void *arg) {
-    for (long i = 0; i < 10000000; i++) local_count++;   /* no lock needed */
-
-    /* Pin this thread to one core to avoid migration and keep caches warm. */
+    /* Pin this thread to one core BEFORE the work starts, so it never
+       migrates and its caches stay warm. */
     cpu_set_t set;
     CPU_ZERO(&set);
     CPU_SET((long)arg % sysconf(_SC_NPROCESSORS_ONLN), &set);
     pthread_setaffinity_np(pthread_self(), sizeof set, &set);
 
+    for (long i = 0; i < 10000000; i++) local_count++;   /* no lock needed */
     return (void *)local_count;
 }
 
@@ -1857,9 +2137,31 @@ int main(void) {
     for (int i = 0; i < 4; i++) {
         void *r; pthread_join(t[i], &r); total += (long)r;
     }
-    printf("%ld\n", total);
+    printf("%ld\n", total);          /* 40000000 */
     return 0;
 }
+```
+
+**Interview question**
+
+*Your Node.js service hashes passwords with `crypto.pbkdf2`. Under load, unrelated file reads become slow. Why?*
+
+JavaScript runs on one thread, but `fs`, `dns.lookup`, `zlib` and the async `crypto` calls are handed to libuv's pool of worker threads — **four** by default. Four slow hashes occupy all four, so a `readFile` that needs 50 µs waits behind them. This is the shared-pool anti-pattern above in its most common disguise. Move CPU-heavy work to its own `worker_threads` pool, or raise `UV_THREADPOOL_SIZE` towards the core count. Network sockets are not affected: they go through `epoll`, not the pool.
+
+**Watching the pool saturate**
+
+```javascript
+const crypto = require("node:crypto");
+const start = performance.now();
+
+// pbkdf2 runs on libuv's worker threads, which number FOUR by default.
+for (let i = 1; i <= 8; i++) {
+    crypto.pbkdf2("pw", "salt", 400_000, 64, "sha512", () =>
+        console.log(`job ${i} done at ${Math.round(performance.now() - start)} ms`));
+}
+// With 4+ cores, jobs 1-4 finish together (~185 ms here) and jobs 5-8 need as
+// long again (~370 ms): the second four were QUEUED, not running.
+//   UV_THREADPOOL_SIZE=8 node pool.js   -> one wave, if you have 8 cores
 ```
 
 <a id="22-scheduling-metrics-and-algorithms"></a>
@@ -1888,11 +2190,11 @@ Before comparing algorithms you need to be able to say what "better" means, beca
 Real processes alternate between CPU bursts and I/O waits, and the *ratio* is what a good scheduler exploits. An **I/O-bound** process computes for a few hundred microseconds then blocks; a **CPU-bound** process runs until preempted. Boosting the I/O-bound one is nearly free — it will hand the CPU back almost immediately — and keeps devices busy. Every practical scheduler since the 1960s does some version of this.
 
 ```text
-CPU-bound: [██████████████████████] preempted, requeued
-                I/O-bound: [█] wait [█] wait [█] wait [█] wait
-                ↑
-                give this one priority: it returns the CPU immediately,
-                and meanwhile the disk is doing work in parallel
+CPU-bound:  [██████████████████████] preempted, requeued
+I/O-bound:  [█] wait [█] wait [█] wait [█] wait
+             ↑
+             give this one priority: it returns the CPU immediately,
+             and meanwhile the disk is doing work in parallel
 ```
 
 Change the picking rule and nothing else, and the same jobs produce very different numbers. Step through each policy below on identical input.
@@ -1909,18 +2211,18 @@ Run jobs in arrival order, to completion. Non-preemptive, trivially fair, imposs
 
 ### 22.3 Shortest job first, and its preemptive twin
 
-SJF is *provably optimal* for average waiting time among non-preemptive schedulers — an exchange argument shows any other order can be improved by swapping an adjacent longer-before-shorter pair. SRTF, its preemptive version, is optimal overall. Both are unimplementable for two reasons: you cannot know a job's burst length in advance, and a steady stream of short jobs starves the long ones forever.
+SJF is *provably optimal* for average waiting time when all the jobs are available at the start — an exchange argument shows any other order can be improved by swapping an adjacent longer-before-shorter pair. SRTF, its preemptive version, stays optimal even when jobs arrive over time. Both are unimplementable for two reasons: you cannot know a job's burst length in advance, and a steady stream of short jobs starves the long ones forever.
 
 Real systems *estimate* the next burst from history with an exponential average:
 
 ```text
 τ(n+1) = α · t(n) + (1 − α) · τ(n)
 
-                t(n) = the burst that just happened
-                τ(n) = what we predicted last time
-                α = 0.5 typically — recent history counts, old history decays
+t(n) = the burst that just happened
+τ(n) = what we predicted last time
+α    = 0.5 typically — recent history counts, old history decays
 
-                This is just an EWMA, and it is the same idea behind TCP's RTT estimate.
+This is just an EWMA, and it is the same idea behind TCP's RTT estimate.
 ```
 
 <a id="22-4-round-robin"></a>
@@ -1991,6 +2293,52 @@ spec = [("P1", 0, 4, 2), ("P2", 1, 3, 1), ("P3", 2, 3, 3), ("P4", 3, 2, 1)]
 for p in ("fcfs", "sjf", "rr", "priority"):
     line, avg = run(p, spec)
     print(f"{p:9} {line}  avg wait {avg:.2f}")
+# fcfs      P1P1P1P1P2P2P2P3P3P3P4P4  avg wait 3.75
+# sjf       P1P1P1P1P4P4P2P2P2P3P3P3  avg wait 3.25
+# rr        P1P1P2P2P3P3P1P1P4P4P2P3  avg wait 5.75
+# priority  P1P1P1P1P2P2P2P4P4P3P3P3  avg wait 3.50
+```
+
+```javascript
+function run(policy, spec, quantum = 2) {
+    const jobs = spec.map(([name, arrive, burst, prio]) =>
+        ({ name, arrive, burst, prio, left: burst, done: 0, in: false }));
+    const ready = [], timeline = [];
+    let t = 0;
+
+    const admit = () => jobs.forEach((j) => {
+        if (!j.in && j.arrive <= t) { j.in = true; ready.push(j); }
+    });
+    const takeMin = (key) =>                    // first job with the smallest key
+        ready.splice(ready.reduce((best, j, i) => (j[key] < ready[best][key] ? i : best), 0), 1)[0];
+
+    while (jobs.some((j) => j.left)) {
+        admit();
+        if (!ready.length) { timeline.push("."); t++; continue; }
+
+        const job = policy === "sjf" ? takeMin("left")        // the ONLY line
+            : policy === "priority" ? takeMin("prio")         // that differs
+            : ready.shift();                                  // fcfs and rr
+
+        const slice = policy === "rr" ? Math.min(quantum, job.left) : job.left;
+        for (let i = 0; i < slice; i++) timeline.push(job.name);
+        job.left -= slice; t += slice;
+        admit();                                              // arrivals during the slice
+        if (job.left) ready.push(job); else job.done = t;
+    }
+    const wait = jobs.reduce((sum, j) => sum + j.done - j.arrive - j.burst, 0);
+    return [timeline.join(""), (wait / jobs.length).toFixed(2)];
+}
+
+const spec = [["1", 0, 4, 2], ["2", 1, 3, 1], ["3", 2, 3, 3], ["4", 3, 2, 1]];
+for (const p of ["fcfs", "sjf", "rr", "priority"]) {
+    const [line, avg] = run(p, spec);
+    console.log(p.padEnd(9), line, " avg wait", avg);
+}
+// fcfs      111122233344  avg wait 3.75
+// sjf       111144222333  avg wait 3.25
+// rr        112233114423  avg wait 5.75
+// priority  111122244333  avg wait 3.50
 ```
 
 ```bash
@@ -2014,7 +2362,7 @@ chrt -p <pid>
 
 ## 23. MLFQ and the Linux Scheduler (CFS / EEVDF)
 
-Every algorithm in §22 needs information you do not have. The **multilevel feedback queue** is the classic answer: *learn* each job's behaviour by watching it.
+Every algorithm in [§22](#22-scheduling-metrics-and-algorithms) needs information you do not have. The **multilevel feedback queue** is the classic answer: *learn* each job's behaviour by watching it.
 
 1. Several queues, each with a priority and its own quantum. Higher priority, shorter quantum.
 2. New jobs enter at the **top** — optimism: assume it is short and interactive.
@@ -2030,25 +2378,61 @@ Rule 5 is not optional. Without it, a long-running job that becomes interactive 
 
 Linux replaced heuristic priority juggling with a single idea. Track `vruntime` — virtual runtime — for every task: the CPU time it has received, divided by its weight. Always run the task with the smallest `vruntime`. That is the entire algorithm.
 
-- **No fixed quantum** — The slice is `period / nr_running`, so with more tasks everyone gets shorter turns and latency stays bounded.
+- **No fixed quantum** — The slice is `period / nr_running`, so with more tasks everyone gets shorter turns and latency stays bounded (down to a minimum slice, below which switching would dominate).
 - **Nice becomes weight** — Each nice level changes weight by ~1.25×, so nice 0 versus nice 5 is roughly a 3:1 CPU split rather than an absolute ordering.
 - **Sleepers get a bonus** — A waking task's `vruntime` is clamped near the minimum so it runs almost immediately — this is what makes interactive tasks feel instant without any "interactivity heuristic".
 - **Red-black tree** — Tasks are ordered by `vruntime`; picking the next one is the leftmost node, `O(log n)` to update and `O(1)` to read.
-- **Group scheduling** — Fairness applies per cgroup first, then within it — which is exactly how container CPU limits are enforced.
+- **Group scheduling** — Fairness applies per cgroup first, then within it. That is what container CPU *shares* (`cpu.weight`) are. A CPU *limit* (`cpu.max`) is a separate mechanism: a quota per period that freezes the whole group once it is spent, even on an idle machine.
 
 > **Tip**
 >
-> Since Linux 6.6, CFS has been replaced by **EEVDF** (Earliest Eligible Virtual Deadline First). It keeps `vruntime` fairness but adds a per-task deadline derived from a requested latency, so a task can ask for shorter, more frequent slices without asking for a larger *share*. In other words: latency and throughput become separate knobs, which CFS conflated.
+> Since Linux 6.6, CFS has been replaced by **EEVDF** (Earliest Eligible Virtual Deadline First). It keeps `vruntime` fairness but adds a per-task deadline derived from a requested latency, so a task can ask for shorter, more frequent slices without asking for a larger *share*. In other words: latency and throughput become separate knobs, which CFS conflated. Two more recent changes are worth knowing: Linux 6.12 merged full real-time preemption (`PREEMPT_RT`), and `sched_ext`, which lets you load a custom scheduler written in eBPF.
 
 <a id="23-2-real-time-classes"></a>
 
 ### 23.2 Real-time classes
 
-Linux runs several scheduling classes in strict order: `SCHED_DEADLINE` beats `SCHED_FIFO` and `SCHED_RR`, which beat `SCHED_OTHER`, which beats `SCHED_BATCH` and `SCHED_IDLE`. A `SCHED_FIFO` task runs until it blocks or yields — so an infinite loop at real-time priority will hang that core, which is why the kernel reserves a small percentage of time for non-real-time work by default.
+Linux runs several scheduling classes in strict order: `SCHED_DEADLINE` beats `SCHED_FIFO` and `SCHED_RR`, which beat everything in the fair class. Inside that class sit `SCHED_OTHER` (the default), `SCHED_BATCH` (the same share, but it does not preempt others when it wakes) and `SCHED_IDLE` (a tiny weight, for work that should only use spare time). A `SCHED_FIFO` task runs until it blocks or yields — so an infinite loop at real-time priority will hang that core, which is why the kernel reserves 5% of the time for non-real-time work by default.
 
 > **Interview**
 >
 > **"What is the difference between nice and real-time priority?"** Nice is a *weight* within the fair-share class: a nice −20 task gets a bigger slice but a nice 19 task still runs. Real-time priority is *absolute*: a `SCHED_FIFO` task at priority 1 completely starves every `SCHED_OTHER` task regardless of their nice values. They are not two ends of one scale.
+
+<a id="23-3-watching-fairness-happen"></a>
+
+### 23.3 Watching fairness happen
+
+The animation runs the real rule on two tasks with different weights. Watch the bill, not the clock: both tasks run for the same 1 ms at a time, but the lighter one is charged three times as much for it.
+
+> **Interactive animation:** `vruntime` — rendered by the page script in the HTML version.
+
+**Interview question**
+
+*Two CPU-bound tasks share one core, one at nice 0 and one at nice 5. What split do they get, and why?*
+
+Roughly 75% and 25%. Nice values map to weights — 1024 for nice 0, 335 for nice 5 — and a fair scheduler shares the CPU in proportion to weight: `1024 / (1024 + 335) ≈ 75%`. The mechanism is simply that the lighter task's `vruntime` advances about three times faster for the same real time, so it stops being the smallest sooner. Note what nice does *not* do: if the nice 0 task sleeps, the nice 5 task gets the whole core.
+
+**CFS in twenty lines**
+
+```javascript
+// CFS in miniature: run whoever has the smallest vruntime, then charge them
+// for the time - scaled DOWN by their weight.
+const WEIGHT = { "nice 0": 1024, "nice 5": 335 };     // from the kernel's own table
+const tasks = Object.entries(WEIGHT).map(([name, weight]) =>
+    ({ name, weight, vruntime: 0, cpu: 0 }));
+
+for (let ms = 0; ms < 1000; ms++) {
+    const next = tasks.reduce((a, b) => (b.vruntime < a.vruntime ? b : a));
+    next.cpu += 1;                                    // it really ran for 1 ms
+    next.vruntime += 1024 / next.weight;              // but is billed by weight
+}
+
+for (const t of tasks) {
+    console.log(t.name, "cpu:", t.cpu, "ms  vruntime:", t.vruntime.toFixed(0));
+}
+// nice 0 cpu: 753 ms  vruntime: 753
+// nice 5 cpu: 247 ms  vruntime: 755      <- a 3:1 CPU split, equal vruntime
+```
 
 <a id="24-multiprocessor-scheduling"></a>
 
@@ -2066,20 +2450,19 @@ Every modern kernel uses per-CPU queues plus balancing, and the balancing is whe
 ### 24.1 Affinity, topology and NUMA
 
 ```text
-socket 0 socket 1
-                ┌──────────────────────────┐ ┌──────────────────────────┐
-                │ core0 core1 core2 core3 │ │ core4 core5 core6 core7 │
-                │ └──L2─┘ └──L2─┘ │ │ └──L2─┘ └──L2─┘ │
-                │ └────── L3 ──────┘ │ │ └────── L3 ──────┘ │
-                └─────────┬────────────────┘ └────────────┬─────────────┘
-                │ │
-                ┌────┴─────┐ ┌────┴─────┐
-                │ DRAM 0 │◀── interconnect ──▶│ DRAM 1 │
-                └──────────┘ └──────────┘
-                local: ~100 ns remote: ~150-200 ns
+         socket 0                                  socket 1
+┌─────────────────────────┐               ┌─────────────────────────┐
+│ core0 core1 core2 core3 │               │ core4 core5 core6 core7 │
+│ L1+L2 L1+L2 L1+L2 L1+L2 │               │ L1+L2 L1+L2 L1+L2 L1+L2 │
+│ └────── shared L3 ────┘ │               │ └────── shared L3 ────┘ │
+└────────────┬────────────┘               └────────────┬────────────┘
+        ┌────┴─────┐                              ┌────┴─────┐
+        │  DRAM 0  │◀─────── interconnect ───────▶│  DRAM 1  │
+        └──────────┘                              └──────────┘
+        local: ~100 ns                            remote: ~150-200 ns
 
-                Moving a task within an L2 group is nearly free.
-                Moving it across sockets costs cache AND makes its memory remote.
+Moving a task between cores that share an L3 costs a cold L1 and L2.
+Moving it across sockets loses every cache AND makes its memory remote.
 ```
 
 On a **NUMA** machine memory is attached to sockets, so a task moved across sockets keeps accessing memory that is now remote — permanently slower until the pages are migrated too. Linux therefore has *scheduling domains* mirroring the topology and balances aggressively within a domain, reluctantly across one.
@@ -2121,11 +2504,18 @@ print("after pinning:", sorted(os.sched_getaffinity(0)))
 # cgroup quota may allow far less. Sizing a thread pool from cpu_count()
 # inside a container is a classic and expensive mistake.
 try:
-    quota = int(open("/sys/fs/cgroup/cpu.max").read().split()[0])
-    print("cgroup cpu quota:", quota)
-except (FileNotFoundError, ValueError):
-    pass
+    quota, period = open("/sys/fs/cgroup/cpu.max").read().split()
+    if quota != "max":                       # "max" = no limit
+        print("cgroup cpu limit:", int(quota) / int(period), "cores")
+except FileNotFoundError:
+    pass                                     # not cgroup v2
 ```
+
+**Interview question**
+
+*A service gets slower after moving from an 8-core machine to a 2-socket, 64-core one. What do you check first?*
+
+Three things, in this order. **Remote memory:** if threads run on both sockets but the heap was first touched on one, half of all misses cross the interconnect — `numastat -p` shows it. **Shared cache lines:** a lock or counter bouncing between 64 cores costs far more than between 8, and more still across sockets. **Pool sizing:** thread pools derived from the core count just grew eightfold, and so did contention. A quick experiment separates them: run `numactl --cpunodebind=0 --membind=0 ./service`. If one socket is *faster* than two, the problem is locality or sharing, not a lack of CPU.
 
 ---
 
@@ -2139,7 +2529,7 @@ Atomics, memory ordering, spinlocks and futexes, semaphores and condition variab
 
 ## 25. Locks Under the Hood
 
-In §19 you used mutexes to stop data races. Here is why races happen at the CPU instruction and memory-ordering level, and how hardware atomics, spinlocks, and Linux `futex` build real locks.
+In [§8](#8-synchronisation) you used mutexes to stop data races. Here is why races happen at the CPU instruction and memory-ordering level, and how hardware atomics, spinlocks, and Linux `futex` build real locks.
 
 Concurrency is about *structure* — several logical activities in flight. Parallelism is about *execution* — several things happening at the same instant. You can have concurrency on one core, and the bugs are identical either way, because both allow interleavings your sequential reasoning did not consider.
 
@@ -2218,8 +2608,8 @@ import threading, itertools
 counter = itertools.count()          # thread-safe by design
 next(counter)                        # a genuinely atomic increment
 
-# This is NOT safe, GIL or not - it is three bytecodes with a
-# preemption point between them:
+# This is NOT safe, GIL or not - it is load, add, store, and nothing in
+# the language promises that a switch cannot happen in between:
 shared = 0
 def unsafe():
     global shared
@@ -2232,8 +2622,8 @@ def safe():
     with lock:
         shared += 1
 
-# Detect the problem rather than reasoning about it: run under
-# `python -X dev` or use a thread sanitiser in C/C++/Go/Rust.
+# Detect the problem rather than reasoning about it: compile C/C++ with
+# -fsanitize=thread, and run Go tests with -race. Python has no equivalent.
 ```
 
 A lock is a way to make a region of code behave as though it were a single instruction, from the point of view of other threads. Building one correctly requires hardware help.
@@ -2244,17 +2634,17 @@ A lock is a way to make a region of code behave as though it were a single instr
 
 ```text
 Naive, and broken:
-                while (flag == 1) ; // two threads can both pass this test
-                flag = 1; // ...and both reach here
+    while (flag == 1) ;                   // two threads can both pass this test
+    flag = 1;                             // ...and both reach here
 
-                Correct, using test-and-set (one indivisible instruction):
-                while (test_and_set(&flag) == 1) ; // atomically read old value AND set to 1
-                // critical section // only the thread that read 0 gets in
-                flag = 0;
+Correct, using test-and-set (one indivisible instruction):
+    while (test_and_set(&flag) == 1) ;    // atomically read old value AND set to 1
+    // critical section                   // only the thread that read 0 gets in
+    flag = 0;                             // a release store
 
-                That spins. To sleep instead, the kernel must be involved - which is
-                what a futex is: spin briefly in user space, and only enter the kernel
-                if the lock is actually contended.
+That spins. To sleep instead, the kernel must be involved - which is
+what a futex is: try in user space first, and only enter the kernel
+if the lock is actually contended.
 ```
 
 | Lock type | On contention | Uncontended cost | Use when |
@@ -2279,6 +2669,59 @@ Naive, and broken:
 - **Use scoped acquisition** — `with lock:`, RAII, `defer`. Manual unlock plus an early return or an exception is the most common leak.
 - **Do not use an RW lock reflexively** — It has more bookkeeping than a mutex, and with short sections the extra cost exceeds what the extra parallelism buys.
 - **Do not roll your own lock-free structure** — Correct lock-free code needs precise memory ordering and hits problems like ABA. Use a reviewed library.
+
+<a id="25-5-rcu-reading-without-a-lock"></a>
+
+### 25.5 RCU: reading without a lock
+
+The fastest lock is the one you never take. **Read-copy-update** serves data that is read constantly and changed rarely, such as routing tables or the list of mounted file systems.
+
+1. **Read** — readers follow a pointer and use whatever it points at. No lock and no shared write, so a thousand cores can read without slowing each other down.
+2. **Copy** — a writer never edits in place. It copies the structure and changes the copy.
+3. **Update** — it publishes the copy by swapping one pointer atomically. New readers see the new version; readers already inside keep the old one, complete and consistent.
+4. **Reclaim** — the old version is freed only after a *grace period*, once every reader that could have seen it has finished.
+
+The cost lands entirely on writers, and readers may briefly see slightly old data. You can use the same idea in application code: keep configuration in an immutable object and replace the reference. A garbage collector handles the grace period for you.
+
+**Interview question**
+
+*Build a mutex that costs no system call when uncontended.*
+
+Keep the lock state in shared memory and change it with compare-and-swap. If the swap succeeds you own the lock and the kernel never knew. Only when it fails do you ask the kernel to put you to sleep — and you pass along the value you expect to see, so that if the holder unlocks in between, the sleep returns immediately instead of losing the wakeup. That "sleep only if it still equals X" is the entire idea behind Linux's `futex`, and JavaScript exposes the same primitive as `Atomics.wait` and `Atomics.notify`.
+
+This version is correct but wakes someone on every unlock. Production mutexes add a third state, *locked with waiters*, so that an uncontended unlock is also free.
+
+**A futex-style lock**
+
+```javascript
+const { Worker, isMainThread, workerData: mem } = require("node:worker_threads");
+const LOCK = 0, COUNT = 1;                 // slots in the shared Int32Array
+
+function lock(m) {
+    // 0 = free, 1 = held. Fast path: one compare-and-swap, no kernel at all.
+    while (Atomics.compareExchange(m, LOCK, 0, 1) !== 0) {
+        Atomics.wait(m, LOCK, 1);          // slow path: sleep while it is still 1
+    }
+}
+function unlock(m) {
+    Atomics.store(m, LOCK, 0);
+    Atomics.notify(m, LOCK, 1);            // wake one sleeper
+}
+
+if (isMainThread) {
+    const m = new Int32Array(new SharedArrayBuffer(8));
+    const workers = [1, 2, 3, 4].map(() => new Promise((done) =>
+        new Worker(__filename, { workerData: m }).on("exit", done)));
+    Promise.all(workers).then(() => console.log("counter:", m[COUNT]));
+} else {
+    for (let i = 0; i < 50_000; i++) {
+        lock(mem);
+        mem[COUNT]++;                      // plain ++ is safe: we hold the lock
+        unlock(mem);
+    }
+}
+// counter: 200000
+```
 
 <a id="26-semaphores-and-condvars"></a>
 
@@ -2376,6 +2819,47 @@ int q_get(queue_t *q) {
 }
 ```
 
+**Interview question**
+
+*Your database allows 3 connections, and 10 requests arrive at once. Which primitive do you want, and what goes wrong if a query throws?*
+
+A counting semaphore initialised to 3: "at most N at a time" is precisely its definition. The classic failure is the leaked permit. If the code between `acquire` and `release` throws, that permit is never returned, and after three such errors the service hangs forever while looking perfectly idle. Release in a `finally` block, always.
+
+**A semaphore that never exceeds its limit**
+
+```javascript
+class Semaphore {
+    constructor(permits) { this.permits = permits; this.waiters = []; }
+    async acquire() {
+        if (this.permits > 0) { this.permits--; return; }
+        await new Promise((wake) => this.waiters.push(wake));   // sleep in FIFO order
+    }
+    release() {
+        const wake = this.waiters.shift();
+        if (wake) wake();                  // hand the permit straight to a waiter
+        else this.permits++;               // nobody waiting: put it back
+    }
+}
+
+const pool = new Semaphore(3);             // e.g. three database connections
+let active = 0, peak = 0;
+
+async function query() {
+    await pool.acquire();
+    try {
+        peak = Math.max(peak, ++active);
+        await new Promise((r) => setTimeout(r, 5));             // the slow part
+    } finally {
+        active--;
+        pool.release();                    // finally: or an exception leaks it
+    }
+}
+
+Promise.all(Array.from({ length: 10 }, query))
+    .then(() => console.log("10 queries, peak in flight:", peak));
+// 10 queries, peak in flight: 3
+```
+
 <a id="27-classic-synchronisation-problems"></a>
 
 ## 27. Classic Synchronisation Problems
@@ -2386,7 +2870,7 @@ These four are not academic exercises. Each isolates one failure mode you will m
 
 ### 27.1 Producer–consumer
 
-Covered in §26. The lesson is **back-pressure**: a bounded buffer converts a throughput mismatch into a blocked producer instead of an out-of-memory kill. Every thread pool, message queue and socket backlog is this problem.
+Covered in [§26](#26-semaphores-and-condvars). The lesson is **back-pressure**: a bounded buffer converts a throughput mismatch into a blocked producer instead of an out-of-memory kill. Every thread pool, message queue and socket backlog is this problem.
 
 <a id="27-2-readers-writers"></a>
 
@@ -2478,6 +2962,12 @@ int main(void) {
 }
 ```
 
+**Interview question**
+
+*You guard a cache with a reader–writer lock. Under heavy traffic, updates stop happening. What is wrong?*
+
+Writer starvation. With a reader-preferring lock, a new reader may join while other readers hold it; if reads overlap continuously, the reader count never reaches zero and the writer waits forever. Glibc's `pthread_rwlock_t` prefers readers by default, so this is not hypothetical. Three fixes, simplest first: use a plain mutex if the critical section is short, choose a writer-preferring or fair lock, or stop locking readers at all — build a new immutable copy and swap one pointer to it, which is what RCU does inside the kernel.
+
 <a id="28-deadlock-handling"></a>
 
 ## 28. Deadlock Prevention, Avoidance & Detection
@@ -2503,7 +2993,7 @@ Rather than preventing a condition, grant each request only if the resulting sta
 
 ### 28.2 Detection and recovery
 
-Let deadlock happen, then find cycles in the wait-for graph periodically and break one by killing or rolling back a victim. Databases do exactly this — when PostgreSQL returns *"deadlock detected"* it has run a cycle check and aborted the cheapest transaction. It works there because transactions are already designed to be retryable, which is the property that makes recovery acceptable.
+Let deadlock happen, then find cycles in the wait-for graph periodically and break one by killing or rolling back a victim. Databases do exactly this — when PostgreSQL returns *"deadlock detected"* it has run a cycle check and aborted the transaction that noticed the cycle. (MySQL's InnoDB picks the one with the least work to undo.) It works there because transactions are already designed to be retryable, which is the property that makes recovery acceptable.
 
 > **Warning**
 >
@@ -2566,6 +3056,43 @@ def transfer_trylock(src, dst):
         time.sleep(random.uniform(0, 0.005))   # randomise, or you livelock
 ```
 
+**Interview question**
+
+*Given which thread waits for which, how do you detect a deadlock?*
+
+Draw the **wait-for graph**: an edge from T1 to T2 means T1 is blocked on something T2 holds. When each resource has a single owner, a cycle in that graph is exactly a deadlock, so detection is ordinary depth-first cycle finding. Notice T4 in the example: it is stuck too, but it is not *in* the cycle, so killing it would fix nothing. The victim must come from the cycle itself.
+
+**Finding the cycle**
+
+```javascript
+// waitsFor[x] = the threads x is blocked on. A cycle in this graph IS a deadlock.
+function findCycle(waitsFor) {
+    const state = {};                              // undefined | "open" | "done"
+    const path = [];
+    const visit = (node) => {
+        if (state[node] === "open") return [...path.slice(path.indexOf(node)), node];
+        if (state[node] === "done") return null;
+        state[node] = "open"; path.push(node);
+        for (const next of waitsFor[node] ?? []) {
+            const cycle = visit(next);
+            if (cycle) return cycle;
+        }
+        state[node] = "done"; path.pop();
+        return null;
+    };
+    for (const node of Object.keys(waitsFor)) {
+        const cycle = visit(node);
+        if (cycle) return cycle;
+    }
+    return null;
+}
+
+console.log(findCycle({ T1: ["T2"], T2: ["T3"], T3: ["T1"], T4: ["T1"] }));
+// [ 'T1', 'T2', 'T3', 'T1' ]
+console.log(findCycle({ T1: ["T2"], T2: ["T3"], T4: ["T3"] }));
+// null
+```
+
 ---
 
 <a id="unit-8"></a>
@@ -2601,11 +3128,11 @@ What it does not solve is allocation. Each process still needs one contiguous ph
 - **External** — Free memory exists but is split into pieces smaller than the request. The disease of variable-size contiguous allocation.
 - **Internal** — You round the request up to a fixed unit and waste the remainder. The price of fixed-size allocation — a 1-byte file still occupies a 4 KB page.
 
-You can have one or the other. Fixed-size units eliminate external fragmentation by construction, at the cost of a little internal waste. On a 4 KB page the expected waste is 2 KB per allocation — a rounding error against the benefit.
+You can have one or the other. Fixed-size units eliminate external fragmentation by construction, at the cost of a little internal waste. With 4 KB pages the expected waste is 2 KB per memory *region* — half of its last page — a rounding error against the benefit.
 
 > **Key idea**
 >
-> That trade is the pivot of memory management. **Stop requiring contiguity, chop everything into equal pages, and let a table hide the scattering.** Everything from §29 onward is working out the consequences.
+> That trade is the pivot of memory management. **Stop requiring contiguity, chop everything into equal pages, and let a table hide the scattering.** Everything from here to [§33](#33-thrashing-and-working-set) is working out the consequences.
 
 <a id="29-3-segmentation-variable-size-semantically-meaningful"></a>
 
@@ -2661,7 +3188,6 @@ total = collections.Counter()
 for line in open("/proc/self/maps"):
     start, end = (int(x, 16) for x in line.split()[0].split("-"))
     flags = line.split()[1]
-    name = line.split()[-1] if line.count(" ") > 5 else "[anon]"
     perms[flags] += 1
     total[flags] += end - start
 
@@ -2672,6 +3198,12 @@ for flag, count in perms.most_common():
 # Anything rwxp is a red flag: writable AND executable memory is how
 # exploits turn a buffer overflow into code execution.
 ```
+
+**Interview question**
+
+*A system has 500 MB free, yet an allocation of 2 MB fails. How is that possible?*
+
+External fragmentation: the free memory is in pieces smaller than the request. For ordinary processes this cannot happen, because paging lets any free 4 KB frame back any page. It still happens when *physically contiguous* memory is needed — a 2 MB huge page, or a buffer for a device without an IOMMU. Look at `/proc/buddyinfo`: plenty of blocks in the left columns and zeros on the right is the signature. The kernel's remedy is **compaction**, moving pages aside to build a large run, and that is where the latency spikes blamed on huge pages come from.
 
 <a id="30-page-tables-and-tlb"></a>
 
@@ -2690,19 +3222,20 @@ A multi-level table exploits the sparseness. Split the page number into chunks a
 ```text
 x86-64, 4-level, 4 KB pages:
 
-                63 48 47 39 38 30 29 21 20 12 11 0
-                ┌────────┬─────────┬─────────┬─────────┬─────────┬────────────┐
-                │ unused │ PML4 │ PDPT │ PD │ PT │ offset │
-                │ (sign) │ 9 bits │ 9 bits │ 9 bits │ 9 bits │ 12 bits │
-                └────────┴─────────┴─────────┴─────────┴─────────┴────────────┘
-                │ │ │ │ └─▶ byte in page
-                │ │ │ └───▶ 512 entries → the frame
-                │ │ └─────────▶ 512 entries, or a 2 MB huge page here
-                │ └───────────────▶ 512 entries, or a 1 GB huge page here
-                └─────────────────────▶ 512 entries; cr3 points at this table
+ 63      48 47     39 38     30 29     21 20     12 11          0
+┌──────────┬─────────┬─────────┬─────────┬─────────┬────────────┐
+│  unused  │  PML4   │  PDPT   │   PD    │   PT    │   offset   │
+│  (sign)  │ 9 bits  │ 9 bits  │ 9 bits  │ 9 bits  │  12 bits   │
+└──────────┴────┬────┴────┬────┴────┬────┴────┬────┴─────┬──────┘
+                │         │         │         │          └─▶ byte within the page
+                │         │         │         └─▶ 512 entries → the frame
+                │         │         └─▶ 512 entries, or a 2 MB huge page here
+                │         └─▶ 512 entries, or a 1 GB huge page here
+                └─▶ 512 entries; cr3 points at this table
 
-                A minimal process: 4 tables × 4 KB = 16 KB, not 512 GB.
-                Cost: a TLB miss now needs FOUR memory accesses, not one.
+A minimal process: 4 tables × 4 KB = 16 KB, not 512 GB.
+Cost: a TLB miss now needs FOUR memory accesses, not one.
+Recent server CPUs add a fifth level: 57-bit addresses, 64 PB per process.
 ```
 
 <a id="30-2-what-is-in-an-entry"></a>
@@ -2721,7 +3254,7 @@ x86-64, 4-level, 4 KB pages:
 
 ### 30.3 The TLB is what makes it viable
 
-Four memory accesses per translation would make every load five times slower. The **translation lookaside buffer** is a small, fully-associative cache of recent translations — typically 64 entries for L1 and 1000–2000 for L2 — with a hit rate above 99% on normal code. A hit costs essentially nothing; a miss costs the walk.
+Four memory accesses per translation would make every load five times slower. The **translation lookaside buffer** is a small cache of recent translations — typically 64–128 entries at the first level and 1,500–3,000 at the second — with a hit rate above 99% on normal code. A hit costs essentially nothing; a miss costs the walk.
 
 | Event | Cost | Handled by |
 | --- | --- | --- |
@@ -2753,37 +3286,66 @@ grep -E 'AnonHugePages|Rss' /proc/<pid>/smaps_rollup
 ```
 
 ```c
+#define _GNU_SOURCE
 #include <stdio.h>
-#include <stdlib.h>
+#include <stdint.h>
 #include <sys/mman.h>
 #include <time.h>
 
 #define GB (1024UL * 1024 * 1024)
 
-/* Random access over a large region is dominated by TLB misses, not by
-   the memory latency people usually blame. Compare with and without
-   huge pages to see the translation cost on its own. */
-static double walk(char *p, size_t n, int huge) {
-    if (huge) madvise(p, n, MADV_HUGEPAGE);
+/* Random single-byte reads across 2 GB: nearly every one is a TLB miss.
+   Each run gets its OWN fresh mapping - madvise() after the pages are already
+   faulted in does not convert them, so reusing one mapping measures nothing. */
+static double walk(size_t n, int advice) {
+    char *p = mmap(NULL, n, PROT_READ | PROT_WRITE,
+                   MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    if (p == MAP_FAILED) { perror("mmap"); return -1; }
+    madvise(p, n, advice);                              /* BEFORE first touch */
     for (size_t i = 0; i < n; i += 4096) p[i] = 1;      /* fault it all in */
 
     struct timespec a, b;
+    uint64_t x = 88172645463325252ULL;                  /* xorshift: cheap RNG */
+    long sum = 0;
     clock_gettime(CLOCK_MONOTONIC, &a);
-    volatile long sum = 0;
-    for (int r = 0; r < 20000000; r++)
-        sum += p[(rand() % (n / 4096)) * 4096];          /* one page each */
+    for (int r = 0; r < 20000000; r++) {
+        x ^= x << 13; x ^= x >> 7; x ^= x << 17;
+        sum += p[x % n];
+    }
     clock_gettime(CLOCK_MONOTONIC, &b);
+    munmap(p, n);
+    volatile long keep = sum; (void)keep;               /* do not optimise away */
     return (b.tv_sec - a.tv_sec) + (b.tv_nsec - a.tv_nsec) / 1e9;
 }
 
 int main(void) {
-    size_t n = 2 * GB;
-    char *p = mmap(NULL, n, PROT_READ | PROT_WRITE,
-                   MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-    printf("4K pages : %.2f s\n", walk(p, n, 0));
-    printf("2M pages : %.2f s\n", walk(p, n, 1));
+    printf("4K pages : %.2f s\n", walk(2 * GB, MADV_NOHUGEPAGE));   /* 0.45 s */
+    printf("2M pages : %.2f s\n", walk(2 * GB, MADV_HUGEPAGE));     /* 0.31 s */
     return 0;
 }
+```
+
+**Interview question**
+
+*Split the address `0x7ffd4a1b0123` the way the hardware does. How many memory reads does a TLB miss cost?*
+
+Take the 48 bits as 9 + 9 + 9 + 9 + 12. Each 9-bit chunk is an index into a table of 512 entries, and the last 12 bits pass through as the offset. So a miss costs up to four reads before your own load even begins. In practice the upper levels are nearly always held in the CPU's page-walk caches, leaving one or two. Inside a virtual machine every one of those steps is itself a guest address needing translation, which raises the worst case to 24 reads — the main reason huge pages matter so much to VMs.
+
+**Doing the split by hand**
+
+```javascript
+// Split a 48-bit x86-64 address exactly the way the page walker does:
+// 9 + 9 + 9 + 9 bits of table index, then 12 bits of offset.
+function split(address) {
+    const index = (shift) => Number((address >> shift) & 0x1ffn);
+    return {
+        pml4: index(39n), pdpt: index(30n), pd: index(21n), pt: index(12n),
+        offset: Number(address & 0xfffn),
+    };
+}
+
+console.log(split(0x7ffd4a1b0123n));
+// { pml4: 255, pdpt: 501, pd: 80, pt: 432, offset: 291 }
 ```
 
 <a id="31-demand-paging-and-mmap"></a>
@@ -2797,7 +3359,7 @@ Once translation exists, a page need not be in memory at all. Clear the valid bi
 ### 31.1 What happens on a fault
 
 1. The MMU finds `valid = 0` (or a permission violation) and traps. The faulting address is left in `cr2`.
-2. The kernel looks the address up in the process's VMA list. **No VMA covers it** → `SIGSEGV`. Done.
+2. The kernel looks the address up among the process's VMAs (a tree, so the lookup is `O(log n)`). **No VMA covers it** → `SIGSEGV`. Done.
 3. A VMA covers it, so the access is legal. Which kind of fault is it?
 
    - Anonymous, never touched → allocate a zeroed frame. *Minor fault.*
@@ -2872,6 +3434,12 @@ cat /sys/fs/cgroup/memory.max
 cat /sys/fs/cgroup/memory.events      # oom_kill counter lives here
 ```
 
+**Interview question**
+
+*A process has mapped a 10 GB file, but its RSS is 200 MB. Then RSS climbs to 6 GB and nobody calls it a leak. Why?*
+
+`mmap` creates only the mapping; pages enter RSS when they are touched, so 200 MB means 200 MB of the file has been read so far. The later 6 GB is page cache that happens to be mapped into this process. It is *clean* and file-backed, so under memory pressure the kernel can drop it instantly without writing anything. What you should worry about is **anonymous** memory, which has nowhere to go but swap. `/proc/PID/status` separates the two as `RssFile` and `RssAnon` — alert on the second.
+
 <a id="32-page-replacement"></a>
 
 ## 32. Page Replacement Algorithms
@@ -2903,7 +3471,41 @@ Not LRU, and not one list. Linux keeps **active** and **inactive** lists for fil
 
 > **Tip**
 >
-> `swappiness` (0–200, default 60) is the balance between those two lists, not an on/off switch for swap. Setting it to 1 tells the kernel to strongly prefer dropping file cache over swapping anonymous memory — sensible for a database with its own cache, harmful for a machine with lots of idle anonymous memory that would be better on disk. Setting it to 0 does *not* disable swap; it just makes the kernel wait until it is desperate.
+> `swappiness` (0–200, default 60) is the balance between those two lists, not an on/off switch for swap. Setting it to 1 tells the kernel to strongly prefer dropping file cache over swapping anonymous memory — sensible for a database with its own cache, harmful for a machine with lots of idle anonymous memory that would be better on disk. Setting it to 0 does *not* disable swap; it just makes the kernel wait until it is desperate. Kernels since 6.1 also offer **MGLRU**, which replaces the two lists with several generations and wastes less CPU on scanning; many distributions switch it on (`/sys/kernel/mm/lru_gen/enabled`).
+
+**Interview question**
+
+*Show that giving FIFO more memory can cause more page faults.*
+
+Use the reference string `1 2 3 4 1 2 5 1 2 3 4 5`. With three frames FIFO faults 9 times; with four it faults 10. LRU on the same string improves from 10 to 8, as you would expect. The difference is the *stack property*: the pages LRU keeps in three frames are always a subset of those it keeps in four, so extra memory can only help. FIFO's evictions depend on load order, which itself changes with the number of frames.
+
+**Reproducing Belady's anomaly**
+
+```javascript
+function faults(policy, refs, frames) {
+    const resident = [];                            // front = next victim
+    let count = 0;
+    for (const page of refs) {
+        const at = resident.indexOf(page);
+        if (at !== -1) {                            // hit
+            if (policy === "lru") resident.push(...resident.splice(at, 1));
+            continue;                               // FIFO ignores hits entirely
+        }
+        count++;
+        if (resident.length === frames) resident.shift();
+        resident.push(page);
+    }
+    return count;
+}
+
+const refs = [1, 2, 3, 4, 1, 2, 5, 1, 2, 3, 4, 5];
+for (const policy of ["fifo", "lru"]) {
+    console.log(policy, "3 frames:", faults(policy, refs, 3),
+                " 4 frames:", faults(policy, refs, 4));
+}
+// fifo 3 frames: 9  4 frames: 10     <- MORE memory, MORE faults
+// lru 3 frames: 10  4 frames: 8
+```
 
 <a id="33-thrashing-and-working-set"></a>
 
@@ -2913,15 +3515,16 @@ The **working set** of a process is the set of pages it has referenced in the la
 
 ```text
 throughput
-                │ ▁▄████████▇▆
-                │ ▁▄██ ▔▔▔▔▔▔▔▚▖
-                │ ▄██ ▚▖ ← the cliff: working sets no
-                │ ██ ▚▄▄▖ longer fit in RAM
-                │██ ▔▔▔▔▔▔▔▔▔▔
-                └────────────────────────────────────────────────▶ degree of multiprogramming
+    │              ▄▄██████▄▄
+    │          ▄▄██          ██
+    │       ▄██                ██   ← the cliff: the working sets
+    │     ▄█                     █▄   no longer fit in RAM
+    │   ▄█                         ▀█▄▄▄
+    │ ▄█                                ▀▀▀▀▀▀▀▀
+    └──────────────────────────────────────────────▶ degree of multiprogramming
 
-                Adding one more process past the cliff makes the whole machine slower.
-                This is why admission control beats "just run more workers".
+Adding one more process past the cliff makes the whole machine slower.
+This is why admission control beats "just run more workers".
 ```
 
 The failure mode is vicious because the obvious response makes it worse. Throughput drops, so a naive autoscaler or connection pool adds more workers, which increases the total working set, which increases paging. The only real fixes are to **reduce the number of concurrent processes** (admission control), reduce each one's footprint, or add memory.
@@ -2950,6 +3553,30 @@ for f in /proc/*/status; do
 done | sort -k2 -rn | head
 ```
 
+**Interview question**
+
+*How rare must page faults be for paging to be invisible?*
+
+Far rarer than intuition suggests. RAM costs about 100 ns and a major fault about 100 µs, a factor of 1,000. So **one fault in every thousand accesses already halves your speed**, and one in a hundred makes the program eleven times slower. That steepness is why thrashing feels like a cliff rather than a slope: a small overshoot in working-set size moves the fault rate by orders of magnitude.
+
+**Effective access time**
+
+```javascript
+const RAM = 100;                 // ns per memory access
+const FAULT = 100_000;           // ns to service a major fault from an SSD
+
+const effective = (faultRate) => (1 - faultRate) * RAM + faultRate * FAULT;
+
+for (const oneIn of [1_000_000, 10_000, 1_000, 100]) {
+    const ns = effective(1 / oneIn);
+    console.log(`1 fault per ${oneIn}: ${ns.toFixed(1)} ns, ${(ns / RAM).toFixed(1)}x slower`);
+}
+// 1 fault per 1000000: 100.1 ns, 1.0x slower
+// 1 fault per 10000: 110.0 ns, 1.1x slower
+// 1 fault per 1000: 199.9 ns, 2.0x slower
+// 1 fault per 100: 1099.0 ns, 11.0x slower
+```
+
 <a id="34-memory-allocators"></a>
 
 ## 34. Memory Allocators
@@ -2969,7 +3596,7 @@ The kernel hands out pages. Programs want arbitrary byte counts. Something has t
 
 > **Warning**
 >
-> **`free()` usually does not return memory to the OS.** The block goes back on a free list for reuse. This is why RSS often looks like a ratchet: it grows and never falls, even though the program is not leaking. The mechanism is fine — reusing a page is far cheaper than unmapping and re-faulting it — but it makes "memory usage" a misleading metric. Compare `malloc_stats()` or jemalloc's arena stats with RSS before declaring a leak.
+> **`free()` usually does not return memory to the OS.** The block goes back on a free list for reuse, and the heap can only shrink from its top, so one small live block up there pins everything below it. This is why RSS often looks like a ratchet: it grows and never falls, even though the program is not leaking. The mechanism is fine — reusing a page is far cheaper than unmapping and re-faulting it — but it makes "memory usage" a misleading metric. Compare `malloc_stats()` or jemalloc's arena stats with RSS before declaring a leak.
 
 <a id="34-2-in-the-kernel-buddy-and-slab"></a>
 
@@ -2978,7 +3605,7 @@ The kernel hands out pages. Programs want arbitrary byte counts. Something has t
 The kernel cannot page itself out and cannot afford fragmentation, so it uses two cooperating allocators:
 
 1. **The buddy allocator** hands out physically contiguous power-of-two runs of pages. Splitting a block in half produces two "buddies"; when both are free they merge back, which keeps large contiguous runs available. Visible in `/proc/buddyinfo`.
-2. **The slab allocator** sits on top for the many small, same-sized kernel objects (`task_struct`, `inode`, `dentry`). It keeps caches of pre-initialised objects, so allocating one is a pointer pop, and there is no fragmentation because every object in a cache is identical. Visible in `/proc/slabinfo` and `slabtop`.
+2. **The slab allocator** sits on top for the many small, same-sized kernel objects (`task_struct`, `inode`, `dentry`). It keeps caches of pre-initialised objects, so allocating one is a pointer pop, and there is no external fragmentation inside a cache because every object is the same size. (Of the three historical versions only **SLUB** remains, since Linux 6.8.) Visible in `/proc/slabinfo` and `slabtop`.
 
 **Where the memory went**
 
@@ -3003,38 +3630,108 @@ MALLOC_ARENA_MAX=2 ./program        # cap glibc arenas in a container
 ```c
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <malloc.h>
 
-/* Demonstrates that free() returns memory to the allocator, not the OS -
-   except for large blocks, which came from mmap and go straight back. */
+/* free() returns memory to the ALLOCATOR. The kernel only gets it back when
+   the block was mmap'd, or when it sits at the very top of the heap. */
 static long rss_kb(void) {
-    long v = 0; char k[64];
+    char line[256];
+    long kb = 0;
     FILE *f = fopen("/proc/self/status", "r");
-    while (fscanf(f, "%63s %ld", k, &v) == 2)
-        if (!strcmp(k, "VmRSS:")) break;
-    fclose(f);
-    return v;
+    while (f && fgets(line, sizeof line, f))
+        if (sscanf(line, "VmRSS: %ld", &kb) == 1) break;
+    if (f) fclose(f);
+    return kb;
 }
 
 int main(void) {
-    printf("start          %ld kB\n", rss_kb());
+    enum { N = 100000 };
+    static char *small[N];
+    printf("start          %6ld kB\n", rss_kb());
 
-    void *small[100000];
-    for (int i = 0; i < 100000; i++) small[i] = malloc(1000);
-    printf("100k x 1 kB    %ld kB\n", rss_kb());
-    for (int i = 0; i < 100000; i++) free(small[i]);
-    printf("after free     %ld kB   <- barely moves\n", rss_kb());
+    for (int i = 0; i < N; i++) memset(small[i] = malloc(1000), 1, 1000);
+    printf("100k x 1 kB    %6ld kB\n", rss_kb());
 
-    void *big = malloc(200 * 1024 * 1024);   /* > mmap threshold */
-    ((char *)big)[0] = 1;
-    printf("one 200 MB     %ld kB\n", rss_kb());
+    /* Free all but the LAST block. That one survivor pins the heap top. */
+    for (int i = 0; i < N - 1; i++) free(small[i]);
+    printf("free 99,999    %6ld kB   <- barely moves\n", rss_kb());
+
+    malloc_trim(0);                          /* madvise() the free pages away */
+    printf("malloc_trim    %6ld kB   <- now the kernel has them\n", rss_kb());
+
+    size_t big_size = 200UL * 1024 * 1024;   /* above the mmap threshold */
+    char *big = malloc(big_size);
+    memset(big, 1, big_size);                /* touch it, or RSS will not move */
+    printf("one 200 MB     %6ld kB\n", rss_kb());
     free(big);
-    printf("after free     %ld kB   <- returned, it was mmap'd\n", rss_kb());
-
-    malloc_trim(0);                          /* ask glibc to give some back */
-    printf("after trim     %ld kB\n", rss_kb());
+    printf("free it        %6ld kB   <- munmap'd, gone at once\n", rss_kb());
+    free(small[N - 1]);
     return 0;
 }
+/* start            1404 kB
+   100k x 1 kB    100892 kB
+   free 99,999    100892 kB   <- barely moves
+   malloc_trim      2468 kB   <- now the kernel has them
+   one 200 MB     207272 kB
+   free it          2468 kB   <- munmap'd, gone at once */
+```
+
+<a id="34-3-splitting-and-merging-step-by-step"></a>
+
+### 34.3 Splitting and merging, step by step
+
+The buddy allocator is easier to see than to describe. Follow one free block of 16 pages as it is split for small requests and then put back together.
+
+> **Interactive animation:** `buddy` — rendered by the page script in the HTML version.
+
+**Interview question**
+
+*How does the buddy allocator find a block's neighbour to merge with, without searching?*
+
+By flipping one bit. A block of `2ᵏ` pages always starts at a multiple of `2ᵏ`, so the block it was split from is identified by `start XOR 2ᵏ`. On free, compute the buddy, check whether it is also free at the same size, merge, and repeat one level up. Allocation splits downwards and freeing merges upwards, each in at most `log₂` steps. The cost is internal fragmentation: a request for 5 pages receives 8.
+
+**A working buddy allocator**
+
+```javascript
+// A buddy allocator over 2^maxOrder pages. free[k] holds the start page of
+// every free block of 2^k pages.
+class Buddy {
+    constructor(maxOrder) {
+        this.maxOrder = maxOrder;
+        this.free = Array.from({ length: maxOrder + 1 }, () => new Set());
+        this.free[maxOrder].add(0);
+    }
+    alloc(order) {
+        let k = order;
+        while (k <= this.maxOrder && !this.free[k].size) k++;   // smallest that fits
+        if (k > this.maxOrder) return null;
+        const [start] = this.free[k];
+        this.free[k].delete(start);
+        while (k > order) this.free[--k].add(start + 2 ** k);   // split, keep the left half
+        return start;
+    }
+    release(start, order) {
+        while (order < this.maxOrder) {
+            const buddy = start ^ (2 ** order);                 // flip ONE bit
+            if (!this.free[order].delete(buddy)) break;         // buddy busy: stop
+            start = Math.min(start, buddy);                     // merge and go up
+            order++;
+        }
+        this.free[order].add(start);
+    }
+    toString() { return this.free.map((s, k) => `${2 ** k}:[${[...s]}]`).join(" "); }
+}
+
+const mem = new Buddy(4);                       // 16 pages, one free block
+const a = mem.alloc(0), b = mem.alloc(1);       // 1 page, then 2 pages
+console.log("a =", a, " b =", b);
+console.log(String(mem));
+mem.release(a, 0); mem.release(b, 1);
+console.log(String(mem));
+// a = 0  b = 2
+// 1:[1] 2:[] 4:[4] 8:[8] 16:[]        <- the 16 was split 8, 4, 2, 1
+// 1:[] 2:[] 4:[] 8:[] 16:[0]          <- and merged all the way back
 ```
 
 <a id="35-cpu-caches-and-coherence"></a>
@@ -3111,6 +3808,41 @@ os.close(fd)
 os.unlink(PATH)
 ```
 
+**Interview question**
+
+*Two threads increment two different counters and never touch each other's data. Why is the program eight times slower than it should be?*
+
+False sharing. Coherence works on 64-byte lines, not on variables. If both counters sit in one line, each write must first take exclusive ownership of that line, invalidating the copy in the other core. The line then ping-pongs between them, and every increment becomes a cache miss. Move the counters at least 64 bytes apart — 128 is safer, because some prefetchers fetch lines in pairs — and the interference disappears with no change to the logic.
+
+**Same work, different spacing**
+
+```javascript
+const { Worker, isMainThread, workerData } = require("node:worker_threads");
+const LOOPS = 20_000_000;
+
+if (!isMainThread) {
+    const { shared, slot } = workerData;
+    for (let i = 0; i < LOOPS; i++) Atomics.add(shared, slot, 1);
+    process.exit(0);
+}
+
+// Two threads, two DIFFERENT counters. Only the distance between them changes.
+async function time(label, slotB) {
+    const shared = new Int32Array(new SharedArrayBuffer(1024));
+    const start = performance.now();
+    await Promise.all([0, slotB].map((slot) => new Promise((done) =>
+        new Worker(__filename, { workerData: { shared, slot } }).on("exit", done))));
+    console.log(label, Math.round(performance.now() - start), "ms");
+}
+
+(async () => {
+    await time("same cache line (4 bytes apart)  :", 1);
+    await time("separate lines  (256 bytes apart):", 64);
+})();
+// same cache line (4 bytes apart)  : 2055 ms
+// separate lines  (256 bytes apart): 240 ms      (4-core x86 VM; ratio varies)
+```
+
 ---
 
 <a id="unit-9"></a>
@@ -3141,7 +3873,7 @@ Isolation is the point of a process, so communication must be explicit. The mech
 
 A pipe is a fixed-size kernel buffer (64 KB by default) with a read end and a write end. Its behaviour encodes two important rules: a writer blocks when the buffer is full — back-pressure again — and a reader sees end-of-file only when the *last* write descriptor closes. Forgetting to close the parent's copy of the write end is the classic reason a pipeline hangs forever.
 
-Writing more than `PIPE_BUF` (4096 bytes) at once is not atomic, so concurrent writers can interleave mid-message. This is exactly why multi-process logging to one file produces occasional mangled lines.
+Writing more than `PIPE_BUF` (4096 bytes) at once is not atomic, so concurrent writers can interleave mid-message. This is exactly why several processes sharing one pipe to a log collector produce occasional mangled lines.
 
 <a id="36-2-shared-memory"></a>
 
@@ -3186,6 +3918,7 @@ if __name__ == "__main__":
 #include <fcntl.h>
 #include <unistd.h>
 #include <sys/mman.h>
+#include <sys/wait.h>
 #include <pthread.h>
 
 typedef struct {
@@ -3228,18 +3961,24 @@ int main(void) {
 >
 > **"Which IPC would you choose?"** Default to a Unix domain socket: bidirectional, connection-oriented, works with `epoll`, and it can pass file descriptors between processes — a genuinely unique capability that underpins privilege separation in browsers and `systemd` socket activation. Reach for shared memory only when you have measured that the copy is your bottleneck, because you inherit the entire synchronisation problem.
 
+**Interview question**
+
+*A parent and child exchange data through two pipes, and with large messages both hang. What happened?*
+
+A pipe deadlock. The parent writes a large request while the child, having produced a large reply, is blocked writing it. Each pipe holds only 64 KB, so both writers are asleep waiting for a reader that is itself asleep in `write`. With small messages everything fits in the buffers and the bug is invisible, which is why it survives testing. Always drain the output *while* writing the input: a second thread, non-blocking descriptors with `epoll`, or a helper that does it for you such as Python's `subprocess.communicate()`.
+
 <a id="37-signals"></a>
 
 ## 37. Signals
 
-A signal is a software interrupt delivered to a process: one small integer, no payload, arriving at an arbitrary point in execution. It is the oldest IPC mechanism in Unix and by far the most misunderstood.
+A signal is a software interrupt delivered to a process: one small integer, arriving at an arbitrary point in execution. Standard signals do not queue either — five `SIGCHLD`s sent while one is pending arrive as one, which is why a handler must call `waitpid` in a loop. It is the oldest IPC mechanism in Unix and by far the most misunderstood.
 
 | Signal | Default | Catchable | Meaning |
 | --- | --- | --- | --- |
 | `SIGTERM` (15) | terminate | yes | polite "please stop" — what orchestrators send first |
 | `SIGKILL` (9) | terminate | **no** | the kernel removes you; no cleanup, no handler |
 | `SIGINT` (2) | terminate | yes | Ctrl-C from the terminal |
-| `SIGSEGV` (11) | core dump | yes | you touched an address with no mapping |
+| `SIGSEGV` (11) | core dump | yes | you touched an address you may not: unmapped, or the wrong permission |
 | `SIGPIPE` (13) | terminate | yes | wrote to a pipe or socket with no reader |
 | `SIGCHLD` (17) | ignore | yes | a child stopped or exited — reap it here |
 | `SIGSTOP` (19) | stop | **no** | freeze; only `SIGCONT` resumes |
@@ -3302,13 +4041,49 @@ int main(void) {
     sigaction(SIGINT, &sa, NULL);
     signal(SIGPIPE, SIG_IGN);            /* handle EPIPE in code instead */
 
+    /* The obvious loop, while (!stop) pause();, has a lost wakeup: a signal
+       landing between the test and the pause() is missed and we sleep forever.
+       So block the signals, and let sigsuspend() unblock + sleep atomically -
+       the same reason a condition variable takes the mutex (see section 26). */
+    sigset_t block, old;
+    sigemptyset(&block);
+    sigaddset(&block, SIGTERM);
+    sigaddset(&block, SIGINT);
+    sigprocmask(SIG_BLOCK, &block, &old);
+
     while (!stop) {
-        pause();                         /* sleep until a signal arrives */
+        sigsuspend(&old);
     }
+    sigprocmask(SIG_SETMASK, &old, NULL);
 
     printf("clean shutdown\n");          /* safe here - not in the handler */
     return 0;
 }
+```
+
+**Interview question**
+
+*Implement graceful shutdown for an HTTP server. In what order must things happen?*
+
+On `SIGTERM`: stop accepting new connections, let in-flight requests finish, close idle keep-alive connections (otherwise they hold the server open), flush, then exit. Add a deadline shorter than the orchestrator's — Kubernetes allows 30 seconds and `docker stop` allows 10 — so that *you* decide what to do with a stuck request instead of `SIGKILL` deciding for you.
+
+**Draining a Node.js server**
+
+```javascript
+const http = require("node:http");
+const server = http.createServer((req, res) => setTimeout(() => res.end("ok\n"), 200));
+server.listen(0);
+
+process.once("SIGTERM", () => {
+    console.log("SIGTERM: draining");
+    server.close(() => console.log("last request done, exiting"));   // stop accepting
+    server.closeIdleConnections();                    // automatic since Node 19
+    setTimeout(() => process.exit(1), 8000).unref();  // safety net, before the SIGKILL
+});
+
+setTimeout(() => process.kill(process.pid, "SIGTERM"), 100);   // simulate the orchestrator
+// SIGTERM: draining
+// last request done, exiting
 ```
 
 <a id="38-vfs-and-descriptors"></a>
@@ -3322,20 +4097,22 @@ int main(void) {
 ### 38.1 The three levels
 
 ```text
-per-process system-wide per-file-system
-                descriptor table open file table inode table
-                ┌─────────────┐ ┌──────────────────┐ ┌──────────────┐
-                │ 0 ──────────┼────┐ │ offset: 4096 │ │ inode 8421 │
-                │ 1 ──────────┼──┐ └──▶│ flags: O_RDWR │───▶│ size, mode │
-                │ 2 ──────────┼──┘ │ refcount: 2 │ │ uid, times │
-                │ 3 ──────────┼───────▶│ offset: 0 │───▶│ block ptrs │
-                └─────────────┘ │ flags: O_RDONLY │ └──────────────┘
-                └──────────────────┘ ▲
-                └── two open() calls make two
-                entries pointing at ONE inode
+per-process            system-wide                    per-file-system
+descriptor table       open file table                inode table
+┌─────────┐            ┌───────────────────┐          ┌──────────────┐
+│ 0 ──────┼───────────▶│ offset: 0         │─────────▶│ inode 12     │
+├─────────┤            │ flags:  O_RDONLY  │          │ (the tty)    │
+│ 1 ──────┼─────┐      ├───────────────────┤          ├──────────────┤
+├─────────┤     ├─────▶│ offset: 4096      │─────────▶│ inode 8421   │
+│ 2 ──────┼─────┘      │ flags:  O_WRONLY  │          │ size, mode   │
+├─────────┤            │ refcount: 2       │          │ uid, times   │
+│ 3 ──────┼─────┐      ├───────────────────┤     ┌───▶│ block ptrs   │
+└─────────┘     └─────▶│ offset: 0         │─────┘    └──────────────┘
+                       │ flags:  O_RDONLY  │
+                       └───────────────────┘
 
-                dup2(1, 2) -> fds 1 and 2 share ONE entry, so they share the OFFSET.
-                open() twice -> separate entries, independent offsets, same file.
+dup2(1, 2)   → fds 1 and 2 share ONE entry, so they share the OFFSET.
+open() twice → separate entries, independent offsets, same inode.
 ```
 
 Every behaviour you have wondered about falls out of that picture. Redirecting both stdout and stderr with `>file 2>&1` makes them share an offset so their output interleaves correctly; `>file 2>file` creates two entries with independent offsets and they overwrite each other. A child inherits descriptors after `fork`, so parent and child share the offset — and appending safely from several processes needs `O_APPEND`, which makes seek-and-write atomic in the kernel.
@@ -3357,14 +4134,16 @@ A directory's contents are (name → inode number) pairs. The name is not in the
 import os, tempfile
 
 # Two opens = two offsets. dup = one offset shared.
-a = os.open("/etc/hostname", os.O_RDONLY)
-b = os.open("/etc/hostname", os.O_RDONLY)
+a = os.open("/etc/passwd", os.O_RDONLY)
+b = os.open("/etc/passwd", os.O_RDONLY)
 c = os.dup(a)
 os.read(a, 4)
-print("a:", os.lseek(a, 0, os.SEEK_CUR),
-      "b:", os.lseek(b, 0, os.SEEK_CUR),      # 0  - independent
-      "c:", os.lseek(c, 0, os.SEEK_CUR))      # 4  - shares a's entry
-[os.close(fd) for fd in (a, b, c)]
+for name, fd in (("a", a), ("b", b), ("c", c)):
+    print(name, "offset:", os.lseek(fd, 0, os.SEEK_CUR))
+    os.close(fd)
+# a offset: 4
+# b offset: 0      <- independent open file entry
+# c offset: 4      <- shares a's entry
 
 # The only safe way to replace a config file: write a temp file in the
 # SAME directory, fsync it, then rename. rename() is atomic, so a reader
@@ -3378,12 +4157,14 @@ def atomic_write(path, data):
             f.flush()
             os.fsync(f.fileno())          # the data is now durable
         os.replace(tmp, path)             # atomic swap of the name
-        dirfd = os.open(d, os.O_RDONLY)   # and make the RENAME durable too
-        os.fsync(dirfd)
-        os.close(dirfd)
     except BaseException:
-        os.unlink(tmp)
+        os.unlink(tmp)                    # failed before the swap: clean up
         raise
+    dirfd = os.open(d, os.O_RDONLY)       # now make the RENAME durable too
+    try:
+        os.fsync(dirfd)
+    finally:
+        os.close(dirfd)
 
 atomic_write("/tmp/config.json", '{"ok": true}')
 ```
@@ -3407,6 +4188,23 @@ cat /proc/<pid>/limits | grep 'open files'
 ls /proc/<pid>/fd | wc -l
 ```
 
+**Interview question**
+
+*What is the difference between `cmd >log 2>&1` and `cmd 2>&1 >log`?*
+
+Redirections are applied left to right, and each is just an `open` or a `dup2` on the descriptor table. In the first, fd 1 is pointed at the file, then fd 2 is made a copy of fd 1 — both go to the file and share one offset. In the second, fd 2 is copied from fd 1 *while fd 1 is still the terminal*, and only then is fd 1 moved to the file. Errors stay on the screen. `2>&1` means "copy where fd 1 points right now", not "follow fd 1 from here on".
+
+**Seeing both**
+
+```bash
+sh -c 'echo out; echo err >&2' >log 2>&1 ; cat log
+# out
+# err
+sh -c 'echo out; echo err >&2' 2>&1 >log ; cat log
+# err        <- straight to the terminal
+# out        <- only stdout reached the file
+```
+
 <a id="39-file-system-implementation"></a>
 
 ## 39. File System Implementation
@@ -3415,16 +4213,18 @@ A disk offers fixed-size blocks at numeric addresses. A file system builds named
 
 ```text
 ┌────────┬──────────────┬──────────────┬───────────────┬────────────────────────┐
-                │ boot │ super block │ inode bitmap │ inode table │ data blocks │
-                │ block │ (geometry, │ + data │ (one entry │ (file contents and │
-                │ │ block size, │ bitmap │ per file) │ directory entries) │
-                │ │ counts) │ (free maps) │ │ │
-                └────────┴──────────────┴──────────────┴───────────────┴────────────────────────┘
+│ boot   │ super block  │ inode bitmap │ inode table   │ data blocks            │
+│ block  │ (geometry,   │ + data       │ (one entry    │ (file contents and     │
+│        │  block size, │ bitmap       │  per file)    │  directory entries)    │
+│        │  counts)     │ (free maps)  │               │                        │
+└────────┴──────────────┴──────────────┴───────────────┴────────────────────────┘
 
-                Reading /home/pankaj/notes.txt costs, cold:
-                inode of / → data of / → inode of home → data of home →
-                inode of pankaj → data of pankaj → inode of notes.txt → data
-                = 8 disk reads for one open(). Hence the dentry cache.
+Reading /home/pankaj/notes.txt costs, cold:
+  inode of /      → data of /
+  inode of home   → data of home
+  inode of pankaj → data of pankaj
+  inode of notes.txt → its first data block
+= 8 disk reads to open one file and read one byte. Hence the dentry cache.
 ```
 
 > **Interactive animation:** `inode` — rendered by the page script in the HTML version.
@@ -3445,6 +4245,41 @@ A disk offers fixed-size blocks at numeric addresses. A file system builds named
 Linux supports dozens of file systems behind one API through the **virtual file system**: an abstract set of objects (superblock, inode, dentry, file) with operation tables that each concrete file system fills in. `read()` calls `file->f_op->read_iter()`, and whether that lands in ext4, NFS, procfs or FUSE is invisible to your program. It is straightforward object-oriented dispatch written in C, and it is what lets `/proc` pretend to be files that do not exist.
 
 The **dentry cache** sits in front of it, memoising path components so the eight-read walk above happens once rather than on every `open`. This cache is frequently the largest slab consumer on a busy file server.
+
+**Interview question**
+
+*With 4 KB blocks and 12 direct pointers, how large can a file be, and what does reading byte 1,000,000 cost?*
+
+One 4 KB block holds 1,024 four-byte pointers. So the limits are 48 KB through direct pointers, about 4 MB more with single indirection, 4 GB with double and 4 TB with triple. Byte 1,000,000 is in block 244, which needs one indirect block: two reads, or one when the indirect block is cached. A disk can also have gigabytes free and still refuse to create a file: with a fixed inode table, millions of tiny files exhaust the *inodes* first. `df -i` shows it.
+
+**Walking the pointer tree**
+
+```javascript
+const BLOCK = 4096, PER_BLOCK = BLOCK / 4;          // 1024 four-byte pointers
+
+// How many index blocks must be read before the data block at this offset?
+function locate(offset) {
+    let n = Math.floor(offset / BLOCK);
+    if (n < 12) return `direct[${n}]`;
+    n -= 12;
+    if (n < PER_BLOCK) return `single -> [${n}]`;
+    n -= PER_BLOCK;
+    if (n < PER_BLOCK ** 2) return `double -> [${Math.floor(n / PER_BLOCK)}] -> [${n % PER_BLOCK}]`;
+    n -= PER_BLOCK ** 2;
+    return `triple -> [${Math.floor(n / PER_BLOCK ** 2)}] -> ...`;
+}
+
+for (const offset of [0, 1_000_000, 100 * 1024 ** 2, 10 * 1024 ** 3]) {
+    console.log(String(offset).padEnd(12), locate(offset));
+}
+const maxBlocks = 12 + PER_BLOCK + PER_BLOCK ** 2 + PER_BLOCK ** 3;
+console.log("max file:", (maxBlocks * BLOCK / 1024 ** 4).toFixed(2), "TiB");
+// 0            direct[0]
+// 1000000      single -> [232]
+// 104857600    double -> [23] -> [1012]
+// 10737418240  triple -> [1] -> ...
+// max file: 4.00 TiB
+```
 
 <a id="40-crash-consistency-and-journalling"></a>
 
@@ -3527,6 +4362,46 @@ grep -E 'Dirty|Writeback' /proc/meminfo
 sudo iotop -o                            # which process is flushing?
 ```
 
+<a id="40-3-a-crash-at-every-possible-moment"></a>
+
+### 40.3 A crash at every possible moment
+
+This is one append to a file, with the power cut at each point in turn. The question to ask at every step is: *is there a commit record?* That alone decides the outcome.
+
+> **Interactive animation:** `journal` — rendered by the page script in the HTML version.
+
+**Interview question**
+
+*Power fails halfway through a journalled update. Walk through the recovery.*
+
+On mount, the file system scans the log. A transaction with a commit record is replayed in full; one without is discarded as though it had never started. Replay must be **idempotent**, because power can fail *during recovery* too — so records say "set this block to X", never "add one to this counter". The commit record is written only after the rest of the transaction is safely on disk, which is what the flush barriers around it are for.
+
+**Recovery in one loop**
+
+```javascript
+// Replay a write-ahead log after a crash: redo what was committed, ignore the rest.
+function recover(disk, log) {
+    const committed = new Set(log.filter((r) => r.op === "commit").map((r) => r.tx));
+    for (const r of log) {
+        if (r.op === "set" && committed.has(r.tx)) disk[r.key] = r.value;   // redo
+    }
+    return disk;
+}
+
+const log = [
+    { tx: 1, op: "set", key: "bitmap[7]", value: 1 },
+    { tx: 1, op: "set", key: "inode.ptr", value: 7 },
+    { tx: 1, op: "commit" },
+    { tx: 2, op: "set", key: "bitmap[8]", value: 1 },     // power failed here:
+];                                                        // no commit for tx 2
+
+const once = recover({ "bitmap[7]": 1 }, log);            // tx 1 was half applied
+console.log(once);
+console.log(JSON.stringify(recover({ ...once }, log)) === JSON.stringify(once));
+// { 'bitmap[7]': 1, 'inode.ptr': 7 }      <- tx 1 finished, tx 2 never happened
+// true                                    <- replaying twice changes nothing
+```
+
 <a id="41-io-subsystem"></a>
 
 ## 41. The I/O Subsystem & Async I/O
@@ -3545,13 +4420,13 @@ Devices are between a thousand and a billion times slower than the CPU, so the e
 
 > **Key idea**
 >
-> DMA is also why an `fsync` is not enough on its own and why IOMMUs exist: a device writing directly into physical memory can, without an IOMMU, write *anywhere*. That is a security boundary problem, and it is why Thunderbolt DMA attacks were possible and why VMs need IOMMU support for device passthrough.
+> DMA is also why IOMMUs exist: a device writes directly into physical memory, so without an IOMMU to translate and check its addresses it can write *anywhere*. That is a security boundary problem, and it is why Thunderbolt DMA attacks were possible and why VMs need IOMMU support for device passthrough.
 
 <a id="41-2-top-and-bottom-halves"></a>
 
 ### 41.2 Top and bottom halves
 
-An interrupt handler runs with interrupts disabled on its core, so it must be short or it delays every other device. Linux therefore splits handling: the **top half** acknowledges the device and schedules work; the **bottom half** (softirq, tasklet, or a kernel thread) does the real processing later with interrupts enabled. Under extreme load even this is too expensive, so network drivers switch to **NAPI** polling — the one case where busy-waiting is correct, because at that rate there is always another packet.
+An interrupt handler runs with interrupts disabled on its core, so it must be short or it delays every other device. Linux therefore splits handling: the **top half** acknowledges the device and schedules work; the **bottom half** (a softirq, workqueue or threaded handler) does the real processing later with interrupts enabled. Under extreme load even this is too expensive, so network drivers switch to **NAPI** polling — the one case where busy-waiting is correct, because at that rate there is always another packet.
 
 <a id="41-3-the-four-i-o-models"></a>
 
@@ -3562,7 +4437,7 @@ An interrupt handler runs with interrupts disabled on its core, so it must be sh
 | Blocking | the thread sleeps | 1 | hundreds of connections |
 | `select`/`poll` | pass the whole set every call | 1 + O(n) scan | ~1000, then the scan dominates |
 | `epoll`/`kqueue` | the kernel keeps the set; you get ready ones | ~1 per batch | hundreds of thousands |
-| `io_uring`/IOCP | shared submission and completion rings | **0 in steady state** | millions of ops/sec |
+| `io_uring`/IOCP | shared submission and completion rings | **1 per batch, 0 with kernel polling (`SQPOLL`)** | millions of ops/sec |
 
 **An epoll event loop**
 
@@ -3602,6 +4477,23 @@ while True:
 # many-to-one thread model's flaw, rediscovered.
 ```
 
+```javascript
+const net = require("node:net");
+
+// Node IS an event loop: libuv sits on epoll_wait() (kqueue on macOS) and calls
+// your callbacks only for the sockets that are ready.
+const server = net.createServer((socket) => {
+    socket.on("error", () => {});                    // client vanished: not fatal
+    socket.on("data", () =>
+        socket.end("HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok"));
+});
+
+server.listen(8080, "127.0.0.1", () => console.log("listening on 8080"));
+
+// The same cardinal rule applies: one JSON.parse of a huge body, or one
+// readFileSync, freezes every connection until it returns.
+```
+
 ```bash
 # Which I/O model is a process using? Look at what it blocks in.
 strace -c -p <pid>              # epoll_wait? io_uring_enter? read?
@@ -3618,6 +4510,47 @@ iostat -xz 1
 sudo iotop -oPa
 sudo biolatency-bpfcc 10 1     # latency histogram, from eBPF
 ```
+
+<a id="41-4-zero-copy-not-moving-the-data-at-all"></a>
+
+### 41.4 Zero-copy: not moving the data at all
+
+Serving a file the obvious way — `read` into a buffer, then `write` it to a socket — copies the bytes twice with the CPU and crosses the boundary twice for every chunk, although your program never looks at the contents.
+
+```text
+read + write:  disk ─DMA→ page cache ─CPU→ your buffer ─CPU→ socket buffer ─DMA→ NIC
+sendfile:      disk ─DMA→ page cache ───────────────────────────────────────DMA→ NIC
+```
+
+1. **`sendfile`** — "send this file to that socket". The bytes never enter user space. This is how nginx serves static files and how Kafka feeds its consumers.
+2. **`splice`** — the same idea between any descriptor and a pipe, used by proxies.
+3. **`mmap` + `write`** — removes one copy, but pays in page faults.
+4. **`MSG_ZEROCOPY`** — sends straight from your own memory. Worth it only for large messages, because the kernel must pin the pages and tell you when it has finished.
+
+The catch: zero-copy works only if nobody has to *change* the bytes. Encrypting or compressing in user space brings the copies back, which is why kernel TLS (`kTLS`) was invented.
+
+**In application code, stream before you optimise**
+
+```javascript
+const fs = require("node:fs");
+const http = require("node:http");
+const { pipeline } = require("node:stream");
+
+http.createServer((req, res) => {
+    // Wrong: readFile() holds the WHOLE file in memory, once per client.
+    //   fs.readFile("big.iso", (err, data) => res.end(data));
+
+    // Right: 64 KB at a time. pipeline() stops reading while the socket is full
+    // (back-pressure) and closes the file if the client disconnects.
+    pipeline(fs.createReadStream("big.iso"), res, () => {});
+}).listen(8080);
+```
+
+**Interview question**
+
+*When does `io_uring` beat `epoll`, and when is it not worth it?*
+
+They answer different questions. `epoll` says "this descriptor is *ready*, now make a syscall"; `io_uring` says "this operation is *finished*, here is the result". That gives `io_uring` two real advantages: it batches many operations into one crossing, and it works for **ordinary files**, which `epoll` cannot handle because a file always claims to be ready and then blocks. It shines for storage engines and proxies doing hundreds of thousands of operations per second. For a typical web service the database dominates and you will not measure a difference. Check your platform too: because of its record of kernel vulnerabilities, Docker's default seccomp profile blocks it.
 
 <a id="42-disks-ssds-and-io-scheduling"></a>
 
@@ -3645,7 +4578,7 @@ The flash translation layer therefore never overwrites: it writes the new data e
 
 |   | HDD | SATA SSD | NVMe SSD |
 | --- | --- | --- | --- |
-| Random read latency | ~10 ms | ~100 µs | ~20 µs |
+| Random read latency | ~10 ms | ~100–150 µs | ~60–100 µs |
 | Random IOPS | ~100 | ~90,000 | ~1,000,000 |
 | Sequential vs random | 100× difference | ~2× difference | ~2× difference |
 | Right I/O scheduler | `bfq` / `mq-deadline` | `mq-deadline` | `none` |
@@ -3677,6 +4610,71 @@ sudo systemctl status fstrim.timer
 lsblk --discard                              # DISC-GRAN non-zero = supported
 ```
 
+<a id="42-3-raid-many-disks-acting-as-one"></a>
+
+### 42.3 RAID: many disks acting as one
+
+One disk is slow and will eventually die. RAID combines several, and each level is a different answer to "how much space will you give up, and for what?"
+
+1. **RAID 0 (striping)** — spreads blocks over all disks. Full capacity, fastest, and **any** single failure loses everything.
+2. **RAID 1 (mirroring)** — every block is written twice. Half the capacity, fast reads, simple recovery.
+3. **RAID 5 (single parity)** — survives one failure and costs one disk of space. Small writes are slow: each one must read the old data and old parity, then write both back.
+4. **RAID 6 (double parity)** — survives two failures. Preferred for large disks, where a rebuild takes many hours and a second failure in that window is a real possibility.
+5. **RAID 10 (mirrored, then striped)** — half the capacity, with no parity penalty. The usual choice for databases.
+
+**How parity brings a dead disk back**
+
+```javascript
+// RAID 5 parity is XOR. Lose any ONE disk and XOR of the rest rebuilds it.
+const disks = [0b1011, 0b0110, 0b1100];
+const parity = disks.reduce((a, b) => a ^ b);
+const rebuilt = disks[0] ^ disks[2] ^ parity;          // disk 1 has died
+
+console.log("parity :", parity.toString(2).padStart(4, "0"));   // parity : 0001
+console.log("rebuilt:", rebuilt.toString(2).padStart(4, "0"));  // rebuilt: 0110
+```
+
+> **Warning**
+>
+> **RAID is not a backup.** It protects against one thing, a disk dying. An accidental `rm -rf`, ransomware or a corrupting bug is mirrored to every disk instantly and perfectly.
+
+**Interview question**
+
+*The disk head is at track 53, and 98, 183, 37, 122, 124, 65, 67 and 14 are queued. How far does it travel under FCFS, SSTF and LOOK?*
+
+FCFS travels 477 tracks, SSTF 236 and LOOK 299. SSTF wins on distance here but can starve requests far from the head. LOOK sweeps up to the last request, turns round and sweeps back, so every request has a bounded wait — which is why the elevator family is what kernels actually shipped. On an SSD the question has no meaning, because there is no head to move.
+
+**Computing the travel**
+
+```javascript
+const travel = (start, order) =>
+    order.reduce(([sum, at], t) => [sum + Math.abs(t - at), t], [0, start])[0];
+
+const policies = {
+    fcfs: (head, q) => q,
+    sstf: (head, q) => {
+        const left = [...q], order = [];
+        while (left.length) {
+            left.sort((a, b) => Math.abs(a - head) - Math.abs(b - head));
+            order.push(head = left.shift());                  // nearest one next
+        }
+        return order;
+    },
+    look: (head, q) => {                                      // up, then back down
+        const s = q.toSorted((a, b) => a - b);
+        return [...s.filter((t) => t >= head), ...s.filter((t) => t < head).reverse()];
+    },
+};
+
+const queue = [98, 183, 37, 122, 124, 65, 67, 14];
+for (const [name, order] of Object.entries(policies)) {
+    console.log(name, travel(53, order(53, queue)), "tracks");
+}
+// fcfs 477 tracks
+// sstf 236 tracks
+// look 299 tracks
+```
+
 ---
 
 <a id="unit-10"></a>
@@ -3695,13 +4693,13 @@ Linux security primitives, hypervisors and container internals, systematic Linux
 
 ### 43.1 The layers, from hardware up
 
-1. **Privilege rings** — user code cannot execute privileged instructions (§15).
+1. **Privilege rings** — user code cannot execute privileged instructions ([§15](#15-kernel-mode-and-traps)).
 2. **Page permissions** — read/write/execute and user/supervisor per page. W^X means no page is both writable and executable, which turns most memory-corruption bugs into crashes rather than code execution.
 3. **Users, groups and file modes** — the classic discretionary model. Coarse, but it is what everything else is built on.
 4. **Capabilities** — split root's powers into ~40 pieces so a web server can bind port 80 (`CAP_NET_BIND_SERVICE`) without being able to load kernel modules.
-5. **Mandatory access control** — SELinux and AppArmor add a policy the file owner cannot override.
-6. **seccomp** — restrict a process to a whitelist of syscalls. This is the single most effective sandboxing tool available, and what container runtimes and browsers rely on.
-7. **Namespaces and cgroups** — change what a process can see and how much it can use (§44).
+5. **Mandatory access control** — SELinux and AppArmor add a policy the file owner cannot override. **Landlock** offers a lighter version that any unprivileged program can apply to itself.
+6. **seccomp** — restrict a process to an allowlist of syscalls. This is one of the most effective sandboxing tools available, and what container runtimes and browsers rely on.
+7. **Namespaces and cgroups** — change what a process can see and how much it can use ([§44](#44-virtualisation-and-containers-internals)).
 
 <a id="43-2-why-exploitation-got-harder"></a>
 
@@ -3724,7 +4722,11 @@ def drop_privileges(uid, gid):
     os.setgroups([])
     os.setgid(gid)          # gid BEFORE uid, or you lose the right to do it
     os.setuid(uid)
-    assert os.setuid not in (0,) and os.getuid() == uid
+    try:
+        os.setuid(0)        # prove it: getting root back must FAIL
+    except PermissionError:
+        return
+    raise RuntimeError("still able to regain root")
 
 # 2. Bound the damage a bug can do.
 resource.setrlimit(resource.RLIMIT_NOFILE, (1024, 1024))
@@ -3762,6 +4764,12 @@ grep Seccomp /proc/<pid>/status
 #   SystemCallFilter=@system-service     MemoryMax=512M
 ```
 
+**Interview question**
+
+*An attacker gains code execution inside your image-processing service. Which defences limit the damage, and in what order would you add them?*
+
+Assume the bug exists and shrink what it can reach. **1.** Run as an unprivileged user with every capability dropped, which costs nothing. **2.** Set `no_new_privs`, so no setuid binary can hand privilege back. **3.** Apply a seccomp allowlist: an image decoder needs neither `socket` nor `execve`, and without them there is no reverse shell. **4.** Give it a read-only root file system and no network namespace access. **5.** For untrusted input at scale, put it in a microVM so that a kernel bug is not game over. ASLR, NX and stack canaries make the *first* step harder, but they never limit what happens after it.
+
 <a id="44-virtualisation-and-containers-internals"></a>
 
 ## 44. Virtualisation & Containers Under the Hood
@@ -3774,7 +4782,7 @@ Virtualisation applies the OS's own trick one level up: give each guest the illu
 
 A virtual machine monitor multiplexes real hardware among guest kernels. The hard part is that a guest kernel expects to execute privileged instructions. Three solutions were tried in order:
 
-1. **Trap-and-emulate** — run the guest deprivileged and emulate each trapping instruction. Classic x86 broke this: seventeen instructions failed silently instead of trapping.
+1. **Trap-and-emulate** — run the guest deprivileged and emulate each trapping instruction. Classic x86 broke this: seventeen sensitive instructions failed to trap when run without privilege; some silently did nothing.
 2. **Binary translation** (VMware) — rewrite the guest kernel's instruction stream on the fly. Ingenious and complex.
 3. **Hardware assist** (Intel VT-x, AMD-V) — add a genuine "guest mode" so privileged instructions trap properly, plus *nested paging* (EPT) so guest-virtual → guest-physical → host-physical translation happens in hardware. This is what everything uses now.
 
@@ -3786,7 +4794,7 @@ A container is an ordinary process with three kernel features applied. There is 
 
 - **Namespaces — what it can see** — PID, mount, network, user, UTS, IPC, cgroup, time. Created by passing `CLONE_NEW*` flags to the same `clone()` that makes threads.
 - **cgroups — what it can use** — CPU weight and quota, memory limit, I/O bandwidth, PID count. Exceeding the memory limit means an OOM kill scoped to the container.
-- **Union file system — what it reads** — Layered, copy-on-write images. Read-only layers shared between containers; writes copy the file up. The same lazy-copy idea as §31, at file granularity.
+- **Union file system — what it reads** — Layered, copy-on-write images. Read-only layers shared between containers; writes copy the file up. The same lazy-copy idea as [§31](#31-demand-paging-and-mmap), at file granularity.
 
 > **Warning**
 >
@@ -3844,6 +4852,51 @@ print("memory limit (bytes)         :", mem)
 # collectively get half a core - all switching, no throughput.
 workers = max(1, int(cpus or os.cpu_count()))
 print("threads to start             :", workers)
+```
+
+<a id="44-3-what-docker-run-actually-does"></a>
+
+### 44.3 What `docker run` actually does
+
+Nothing here is new. It is the list of mechanisms from this course, in order:
+
+1. **Prepare the files** — unpack the image layers and stack them with OverlayFS, adding one empty writable layer on top ([§31](#31-demand-paging-and-mmap)'s copy-on-write, for files).
+2. **Create the cgroup** — make a directory under `/sys/fs/cgroup` and write the CPU, memory and PID limits into it.
+3. **`clone` with namespace flags** — the new process gets its own view of PIDs, mounts, network, hostname and IPC ([§19](#19-process-internals-fork-exec)).
+4. **Connect the network** — create a virtual cable (a `veth` pair) with one end in the container and the other on a bridge on the host.
+5. **`pivot_root`** — make the prepared directory the new `/`, and drop the old one so that it cannot be reached.
+6. **Lock it down** — drop capabilities, set `no_new_privs`, load the seccomp filter ([§43](#43-protection-and-security)).
+7. **`exec` your command** — which becomes PID 1.
+
+The order matters: everything privileged happens *before* the `exec`, in exactly the gap between creating a process and running a program that [§2](#2-processes) pointed out.
+
+**Interview question**
+
+*A container limited to 2 CPUs runs on a 64-core host with terrible tail latency, yet average CPU is only 60%. What is happening?*
+
+CPU quota throttling. A limit of 2 CPUs means 200 ms of CPU time per 100 ms period, shared by *all* threads. A runtime that sees 64 cores and starts 64 threads can burn the whole budget in about 3 ms, after which every thread is frozen for the remaining 97 ms. Averages look healthy because the freezes are averaged in. Confirm it with `nr_throttled` in `cpu.stat`, then size the pools from the quota rather than from the host.
+
+**Sizing from the quota**
+
+```javascript
+const fs = require("node:fs");
+const os = require("node:os");
+
+function cgroupCpus() {
+    try {
+        const [quota, period] = fs.readFileSync("/sys/fs/cgroup/cpu.max", "utf8").trim().split(" ");
+        return quota === "max" ? null : Number(quota) / Number(period);
+    } catch {
+        return null;                                 // not cgroup v2, or no limit file
+    }
+}
+
+const quota = cgroupCpus();
+console.log("host cores      :", os.cpus().length);
+console.log("cgroup quota    :", quota);
+console.log("workers to start:", Math.max(1, Math.floor(quota ?? os.availableParallelism())));
+// On a 4-core host with no limit:   host cores 4, quota null, workers 4
+// In `docker run --cpus 2` there:   host cores 4, quota 2,    workers 2
 ```
 
 <a id="45-linux-performance-debugging"></a>
@@ -3926,6 +4979,21 @@ sudo bpftrace -e 'tracepoint:syscalls:sys_enter_openat { @[comm] = count(); }'
 sudo bpftrace -e 'kprobe:vfs_read { @bytes = hist(arg2); }'
 ```
 
+**Interview question**
+
+*A request takes 2 seconds, but a CPU profile shows only 30 ms of work. How do you find the other 1.97 seconds?*
+
+A CPU profiler samples only threads that are *running*, so by definition it cannot see waiting. Work outward from the thread. First its state: `S` means it is waiting on a socket, lock or timer; `D` means storage; `R` means it is queued for a core, so check the run queue and cgroup throttling. Then find out *what* it waits for: `strace -T` prints the time spent in each syscall, and an off-CPU flame graph shows the stacks that led there. A long `futex` is a lock or an empty queue; a long `recvfrom` is somebody else's service.
+
+**Finding the wait**
+
+```bash
+strace -f -T -p <pid> -e trace=network,futex,read 2>&1 | awk -F'<' '$NF+0 > 0.1'
+# [pid 812] recvfrom(14, "HTTP/1.1 200"..., 8192, 0, NULL, NULL) = 512 <1.941022>
+# fd 14 took 1.94 s to answer. Who is on the other end?
+ss -tnp | grep 'pid=812,fd=14'
+```
+
 <a id="46-cheat-sheet"></a>
 
 ## 46. Cheat Sheet
@@ -3942,7 +5010,7 @@ sudo bpftrace -e 'kprobe:vfs_read { @bytes = hist(arg2); }'
 | Mutex lock/unlock, uncontended | `20 ns` | 20 seconds |
 | Main memory reference | `100 ns` | 1.5 minutes |
 | Compress 1 KB with Snappy | `2 µs` | 33 minutes |
-| System call | `1–2 µs` | ~25 minutes |
+| System call | `0.1–1 µs` | 2–16 minutes |
 | Context switch | `1–5 µs` | ~1 hour |
 | Send 1 KB over 1 Gbps | `10 µs` | 3 hours |
 | SSD random read | `100 µs` | 1 day |
@@ -3981,6 +5049,35 @@ sudo bpftrace -e 'kprobe:vfs_read { @bytes = hist(arg2); }'
 | `/sys/fs/cgroup/*` | the limits that actually apply to you |
 | `/sys/block/DEV/queue/*` | rotational, scheduler, read-ahead, queue depth |
 
+<a id="46-4-which-tool-answers-which-question"></a>
+
+### 46.4 Which tool answers which question
+
+1. **What is it doing right now?** — `top -H` for threads, `strace -p PID` for system calls, `cat /proc/PID/stack` for a stuck task (needs root).
+2. **Where does the CPU time go?** — `perf top`, `perf record -g`, then a flame graph.
+3. **Where does the waiting time go?** — `strace -T`, `offcputime`, a thread dump.
+4. **Who is using the memory?** — `free -h` for the machine, `smaps_rollup` for one process, `slabtop` for the kernel.
+5. **Who is using the disk?** — `iostat -xz 1` for the device, `iotop -o` for the process, `biolatency` for the spread.
+6. **Who has this file or port open?** — `lsof FILE`, `ss -tlnp`.
+7. **Was it killed, and why?** — `dmesg -T`, `journalctl -k`, `memory.events`.
+8. **Is the container being throttled?** — `cpu.stat`: compare `nr_throttled` with `nr_periods`.
+
+<a id="46-5-words-that-are-easy-to-confuse"></a>
+
+### 46.5 Words that are easy to confuse
+
+1. **Concurrency / parallelism** — many tasks in progress / many tasks running at the same instant.
+2. **Mode switch / context switch** — same process, higher privilege / a different process or thread.
+3. **Page / frame / block** — a unit of virtual memory / a unit of physical memory / a unit of disk.
+4. **Minor / major fault** — the data was already in RAM / it had to come from disk.
+5. **VSZ / RSS / PSS** — promised / resident / resident with shared pages divided fairly.
+6. **Paging / swapping** — moving single pages / historically, moving whole processes. Today people say both and mean pages.
+7. **Zombie / orphan** — dead but not yet reaped / alive, but its parent is dead.
+8. **Mutex / binary semaphore** — has an owner / has none.
+9. **Deadlock / livelock / starvation** — nobody moves / everybody moves and nobody progresses / one never gets a turn.
+10. **Buffer / cache** — smooths out a speed difference / keeps a copy in case it is needed again.
+11. **`write` returned / `fsync` returned** — it is in RAM / it is on the disk.
+
 <a id="47-pattern-recognition-playbook"></a>
 
 ## 47. Pattern-Recognition Playbook
@@ -3989,22 +5086,22 @@ Symptom on the left, the mechanism from this course on the right. Most productio
 
 | Symptom | Almost certainly | Confirm with |
 | --- | --- | --- |
-| High latency, CPUs idle | blocked on I/O, a lock, or a downstream call (§19, §25) | `ps` state, off-CPU profile, thread dump |
-| High CPU, low throughput | cache misses, lock contention, or GC (§25, §35) | `perf stat`, `perf top` |
-| Load average huge, CPUs idle | tasks stuck in `D` state — storage (§19) | `ps -eo stat,wchan`, `iostat` |
-| Everything freezes, disk at 100% | thrashing (§33) | `vmstat` si/so, `/proc/pressure/memory` |
-| Killed with exit code 137 | OOM killer or a cgroup memory limit (§31, §44) | `dmesg`, `memory.events` |
-| RSS grows and never falls | allocator free lists, not necessarily a leak (§34) | `malloc_stats`, `smaps_rollup`, valgrind |
-| `df` full but `du` small | deleted files still held open (§38) | `lsof +L1` |
-| "Too many open files" | descriptor leak or a low `RLIMIT_NOFILE` (§19) | `ls /proc/PID/fd \| wc -l` |
-| Data lost after a power cut | no `fsync`, or no directory `fsync` (§40) | read the write path; `strace -e fsync` |
-| Wrong answers only under load | a data race (§25) | thread sanitiser; look for unlocked shared state |
-| Hangs, no CPU used | deadlock (§28) | thread dump — two threads, two locks, opposite order |
-| Spins at 100%, no progress | livelock or a busy-wait loop (§28) | `perf top` shows the retry loop |
-| Slow only after container start | cold page cache, or cgroup CPU throttling (§35, §44) | `cpu.stat` `nr_throttled` |
-| p99 spikes on an idle SSD | flash garbage collection, or THP compaction (§30, §42) | `biolatency`, THP setting |
-| Slow on a big machine only | NUMA remote memory or cross-socket migration (§24) | `numastat`, `perf stat -e node-load-misses` |
-| `%steal` above zero | the hypervisor is descheduling your vCPU (§44) | `mpstat -P ALL` — not your problem to fix |
+| High latency, CPUs idle | blocked on I/O, a lock, or a downstream call ([§19](#19-process-internals-fork-exec), [§25](#25-locks-internals)) | `ps` state, off-CPU profile, thread dump |
+| High CPU, low throughput | cache misses, lock contention, or GC ([§25](#25-locks-internals), [§35](#35-cpu-caches-and-coherence)) | `perf stat`, `perf top` |
+| Load average huge, CPUs idle | tasks stuck in `D` state — storage ([§19](#19-process-internals-fork-exec)) | `ps -eo stat,wchan`, `iostat` |
+| Everything freezes, disk at 100% | thrashing ([§33](#33-thrashing-and-working-set)) | `vmstat` si/so, `/proc/pressure/memory` |
+| Killed with exit code 137 | OOM killer or a cgroup memory limit ([§31](#31-demand-paging-and-mmap), [§44](#44-virtualisation-and-containers-internals)) | `dmesg`, `memory.events` |
+| RSS grows and never falls | allocator free lists, not necessarily a leak ([§34](#34-memory-allocators)) | `malloc_stats`, `smaps_rollup`, valgrind |
+| `df` full but `du` small | deleted files still held open ([§38](#38-vfs-and-descriptors)) | `lsof +L1` |
+| "Too many open files" | descriptor leak or a low `RLIMIT_NOFILE` ([§19](#19-process-internals-fork-exec)) | `ls /proc/PID/fd \| wc -l` |
+| Data lost after a power cut | no `fsync`, or no directory `fsync` ([§40](#40-crash-consistency-and-journalling)) | read the write path; `strace -e fsync` |
+| Wrong answers only under load | a data race ([§25](#25-locks-internals)) | thread sanitiser; look for unlocked shared state |
+| Hangs, no CPU used | deadlock ([§28](#28-deadlock-handling)) | thread dump — two threads, two locks, opposite order |
+| Spins at 100%, no progress | livelock or a busy-wait loop ([§28](#28-deadlock-handling)) | `perf top` shows the retry loop |
+| Slow only after container start | cold page cache, or cgroup CPU throttling ([§35](#35-cpu-caches-and-coherence), [§44](#44-virtualisation-and-containers-internals)) | `cpu.stat` `nr_throttled` |
+| p99 spikes on an idle SSD | flash garbage collection, or THP compaction ([§30](#30-page-tables-and-tlb), [§42](#42-disks-ssds-and-io-scheduling)) | `biolatency`, THP setting |
+| Slow on a big machine only | NUMA remote memory or cross-socket migration ([§24](#24-multiprocessor-scheduling)) | `numastat`, `perf stat -e node-load-misses` |
+| `%steal` above zero | the hypervisor is descheduling your vCPU ([§44](#44-virtualisation-and-containers-internals)) | `mpstat -P ALL` — not your problem to fix |
 
 <a id="47-1-the-three-moves-behind-every-mechanism"></a>
 
@@ -4018,6 +5115,58 @@ Symptom on the left, the mechanism from this course on the right. Most productio
 >
 > Meet an unfamiliar mechanism and ask which of the three it is. Then ask what it costs, because all three have the same shape of bill: indirection costs a lookup, caching costs staleness, laziness costs a spike at the worst moment. Every "surprising" OS behaviour in this course is one of those three bills arriving.
 
+<a id="47-2-how-to-approach-an-unfamiliar-os-problem"></a>
+
+### 47.2 How to approach an unfamiliar OS problem
+
+1. **Name the resource.** CPU, memory, disk, network or a lock. If you cannot say which, measuring that is the first job.
+2. **Decide: running or waiting?** Look at the thread state. This one question halves the search space, and it picks your tool: a CPU profiler for running, a thread dump or an off-CPU profile for waiting.
+3. **Find the queue.** Latency is nearly always time spent in a queue: the run queue, a device queue, a lock's waiters, a connection pool. Find the longest one.
+4. **Ask who holds what is being waited for.** Follow the chain until you reach something that is running, or a cycle.
+5. **Predict before you change.** "If I am right, `nr_throttled` stops rising." A fix whose effect you did not predict has taught you nothing, and may only have moved the queue.
+
+**A first guess in code**
+
+```javascript
+const os = require("node:os");
+
+const load = os.loadavg()[0], cores = os.availableParallelism();
+const freeRatio = os.freemem() / os.totalmem();      // Node reads MemAvailable on Linux
+
+const verdict =
+    load / cores > 1 ? "CPU queue or D-state tasks: check vmstat r and b"
+    : freeRatio < 0.05 ? "memory is nearly gone: check PSI and swap"
+    : "machine is idle: the wait is in a lock, a socket or a pool";
+
+console.log(verdict);
+// machine is idle: the wait is in a lock, a socket or a pool     (on a quiet machine)
+```
+
+<a id="47-3-what-to-draw-for-each-kind-of-problem"></a>
+
+### 47.3 What to draw for each kind of problem
+
+1. **Races and locks** — a timeline with one row per thread and one column per step, plus a bottom row for what memory holds. *Invariant:* at most one thread is inside the critical section in any column.
+2. **Deadlock** — circles for threads, squares for locks, arrows for "holds" and "wants". *Invariant:* no cycle, no deadlock.
+3. **Scheduling** — a strip of time cells labelled with the running job, and the ready queue underneath. *Invariant:* the CPU is never idle while the queue is not empty.
+4. **Memory** — two columns, virtual pages and physical frames, with arrows between them. *Invariant:* one arrow per valid page, and any number of arrows may meet at a shared frame.
+5. **Files and descriptors** — three columns: descriptors, open files, inodes. *Invariant:* the offset lives in the middle column.
+6. **Crash safety** — the list of writes in order, with a line drawn after each one. *Invariant:* every line leaves a state you can recover from.
+
+<a id="47-4-myths-worth-unlearning"></a>
+
+### 47.4 Myths worth unlearning
+
+1. **"Free memory is good."** Unused RAM is wasted RAM. Watch `MemAvailable`.
+2. **"High load means a busy CPU."** On Linux it also counts tasks stuck on storage.
+3. **"More threads make it faster."** Only until the cores are full. After that they add switching and contention.
+4. **"The write succeeded, so the data is safe."** It is in the page cache. Only `fsync` makes a promise.
+5. **"`kill -9` always works."** Not on a task in `D` state, and not on a zombie, which is already dead.
+6. **"A container is a small VM."** It is a process with a restricted view, using the host's kernel.
+7. **"`malloc` failed means out of memory."** On Linux `malloc` usually succeeds. The failure arrives later, as an OOM kill.
+8. **"Atomic means ordered."** An atomic counter does not publish the data next to it. Ordering is a separate request: acquire and release.
+9. **"It passed the tests, so there is no race."** Tests explore a handful of the interleavings that production will find.
+
 <a id="48-where-to-go-next"></a>
 
 ## 48. Where to Go Next
@@ -4030,12 +5179,12 @@ Reading about this material does not stick. Building small pieces of it does. Th
 
 ### 48.1 Six projects, in order
 
-1. **A shell.** `fork`, `exec`, `wait`, then pipes with `pipe` and `dup2`, then redirection, then background jobs and `SIGCHLD`. You will get the descriptor-closing bug and learn more from it than from this page. *Covers §19, §19, §36, §37, §38.*
-2. **A thread pool with a bounded queue.** Mutex plus two condition variables, graceful shutdown, and a deliberate test that would fail without the loop around `wait`. *Covers §33–27.*
-3. **A memory allocator.** Start with `sbrk` and a free list, add splitting and coalescing, then size classes. Measure fragmentation against `malloc`. *Covers §29, §34.*
-4. **A scheduler simulator.** Implement FCFS, SJF, RR, priority and MLFQ over the same workload and plot the metrics from §22. Then add I/O bursts and watch which policies cope. *Covers §30–23.*
-5. **A page-replacement simulator.** FIFO, LRU, Clock and Optimal on a real trace (`valgrind --tool=lackey` will produce one). Reproduce Belady's anomaly deliberately. *Covers §39–33.*
-6. **A user-space file system with FUSE.** Inodes, directories, and a block allocator. Then kill it mid-write and see exactly why journalling exists. *Covers §46–40.*
+1. **A shell.** `fork`, `exec`, `wait`, then pipes with `pipe` and `dup2`, then redirection, then background jobs and `SIGCHLD`. You will get the descriptor-closing bug and learn more from it than from this page. *Covers [§19](#19-process-internals-fork-exec), [§36](#36-ipc-internals), [§37](#37-signals), [§38](#38-vfs-and-descriptors).*
+2. **A thread pool with a bounded queue.** Mutex plus two condition variables, graceful shutdown, and a deliberate test that would fail without the loop around `wait`. *Covers [§25–27](#25-locks-internals).*
+3. **A memory allocator.** Start with `sbrk` and a free list, add splitting and coalescing, then size classes. Measure fragmentation against `malloc`. *Covers [§29](#29-segmentation-and-fragmentation), [§34](#34-memory-allocators).*
+4. **A scheduler simulator.** Implement FCFS, SJF, RR, priority and MLFQ over the same workload and plot the metrics from [§22](#22-scheduling-metrics-and-algorithms). Then add I/O bursts and watch which policies cope. *Covers [§22–23](#22-scheduling-metrics-and-algorithms).*
+5. **A page-replacement simulator.** FIFO, LRU, Clock and Optimal on a real trace (`valgrind --tool=lackey` will produce one). Reproduce Belady's anomaly deliberately. *Covers [§32–33](#32-page-replacement).*
+6. **A user-space file system with FUSE.** Inodes, directories, and a block allocator. Then kill it mid-write and see exactly why journalling exists. *Covers [§38–40](#38-vfs-and-descriptors).*
 
 <a id="48-2-then-look-at-your-own-machine"></a>
 
@@ -4051,7 +5200,7 @@ Reading about this material does not stick. Building small pieces of it does. Th
 ### 48.3 Going deeper
 
 1. 📘 [Operating Systems: Three Easy Pieces](https://pages.cs.wisc.edu/~remzi/OSTEP/) — free, and the clearest book on this material. Virtualisation, then concurrency, then persistence.
-2. 🧪 [MIT 6.1810 and xv6](https://pdos.csail.mit.edu/6.828/) — a complete Unix kernel you can read in a weekend, with labs that make you implement page tables, a scheduler and a file system.
+2. 🧪 [MIT 6.1810 and xv6](https://pdos.csail.mit.edu/6.1810/) — a complete Unix kernel you can read in a weekend, with labs that make you implement page tables, a scheduler and a file system.
 3. 🐧 [LWN's kernel index](https://lwn.net/Kernel/Index/) — how the ideas here are actually evolving: EEVDF, MGLRU, io_uring, folios.
 4. 🔍 [Brendan Gregg — Linux performance](https://www.brendangregg.com/linuxperf.html) — the USE method, flame graphs, and the eBPF toolkit.
 5. 📖 [man7.org](https://man7.org/linux/man-pages/) — the manual pages are the specification, and section 2 and 7 are far better written than their reputation suggests.
@@ -4059,7 +5208,7 @@ Reading about this material does not stick. Building small pieces of it does. Th
 
 > **Key idea**
 >
-> If you remember one thing from forty sections: **the operating system is not magic, it is a set of trades somebody made on your behalf.** Learn what each one bought and what it cost, and the machine stops being mysterious — it becomes a system you can reason about, and occasionally out-argue.
+> If you remember one thing from these forty-eight sections: **the operating system is not magic, it is a set of trades somebody made on your behalf.** Learn what each one bought and what it cost, and the machine stops being mysterious — it becomes a system you can reason about, and occasionally out-argue.
 
 > *"Those who do not understand Unix are condemned to reinvent it, poorly."* — Henry Spencer
 

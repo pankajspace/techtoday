@@ -472,7 +472,7 @@ VIZ["syscall"] = {
             },
             {
                 stage: draw({ app: "n-done", libc: "n-done", trap: "n-done", handler: "n-done", sys: "n-done", drv: "n-done", down: "e-done", up: "e-done", e1: "e-done", e2: "e-done", e3: "e-done", e4: "e-done" }),
-                note: "Even when the data was already in the page cache, the boundary crossing alone costs roughly <code>1-2 µs</code>. That is why high-throughput software batches: <code>readv</code>, <code>sendmmsg</code>, <code>io_uring</code> — one crossing, many operations.",
+                note: "Even when the data was already in the page cache, the boundary crossing alone costs roughly <code>0.1-1 µs</code>. That is why high-throughput software batches: <code>readv</code>, <code>sendmmsg</code>, <code>io_uring</code> — one crossing, many operations.",
             },
         ];
     },
@@ -725,7 +725,7 @@ VIZ["scheduling"] = {
                 else marks[i] = "is-done";
             });
             tags[slice.from] = `t=${slice.from}`;
-            const rest = slice.left > 0 ? ` It still has <code>${slice.left}</code> units left, so it goes to the back of the queue.` : " It finishes here.";
+            const rest = slice.left > 0 ? ` It still has <code>${slice.left}</code> unit${slice.left === 1 ? "" : "s"} left, so it goes to the back of the queue.` : " It finishes here.";
             frames.push({
                 stage: cellsHTML(view, marks, tags),
                 note: `Decision ${n + 1}: ${slice.why}. It holds the CPU from <code>${slice.from}</code> to <code>${slice.to}</code>.${slice.id === "--" ? "" : rest}`,
@@ -1060,7 +1060,7 @@ VIZ["copy-on-write"] = {
             },
             {
                 stage: draw({ childExists: true, parent: { 0: "n-done", 1: "n-done", 2: "n-done" }, child: { 0: "n-act", 1: "n-act", 2: "n-act" }, frames: { 0: "n-done", 1: "n-done", 2: "n-done" }, pedge: { 0: "e-done", 1: "e-done", 2: "e-done" }, cedge: { 0: "e-act", 1: "e-act", 2: "e-act" }, caption: "fork() copied the table, not the data" }),
-                note: "<code>fork()</code> runs. The kernel copies the <em>page table</em> — a few kilobytes — and points every child entry at the parent's existing frames. No user data has been copied at all.",
+                note: "<code>fork()</code> runs. The kernel copies the <em>page table</em> — tiny next to the data, about 2 MB per GB — and points every child entry at the parent's existing frames. No user data has been copied at all.",
             },
             {
                 stage: draw({ childExists: true, parent: { 0: "n-cmp", 1: "n-cmp", 2: "n-cmp" }, child: { 0: "n-cmp", 1: "n-cmp", 2: "n-cmp" }, pflag: { 0: "ro", 1: "ro", 2: "ro" }, cflag: { 0: "ro", 1: "ro", 2: "ro" }, frames: { 0: "n-done", 1: "n-done", 2: "n-done" }, pedge: { 0: "e-done", 1: "e-done", 2: "e-done" }, cedge: { 0: "e-done", 1: "e-done", 2: "e-done" }, caption: "every shared page is marked read-only" }),
@@ -1709,6 +1709,200 @@ VIZ["boot-sequence"] = {
             "Services come up in dependency order and a login prompt appears. Note the shape of the whole sequence: each stage's only job is to load something more capable than itself and get out of the way.",
         ];
         return notes.map((note, i) => ({ stage: draw(i), note }));
+    },
+};
+
+/* ---- 19. Fair scheduling by virtual runtime ---- */
+
+VIZ["vruntime"] = {
+    title: "Fair scheduling: always run the smallest vruntime",
+    legend: [["lg-act", "running this millisecond"], ["lg-done", "past slices"], ["lg-idle", "waiting"]],
+    build() {
+        const SLOTS = 12;
+        const tasks = [
+            { name: "A", nice: "nice 0", weight: 1024, vruntime: 0, cpu: 0 },
+            { name: "B", nice: "nice 5", weight: 335, vruntime: 0, cpu: 0 },
+        ];
+        const line = new Array(SLOTS).fill("");
+        const draw = (running, slot) => {
+            const marks = {};
+            line.forEach((v, i) => {
+                marks[i] = v === "" ? "is-ghost" : i === slot ? "is-active" : "is-done";
+            });
+            let s = "";
+            tasks.forEach((t, i) => {
+                const y = 14 + i * 58;
+                const on = t.name === running;
+                s += boxHTML(10, y, 120, 36, `${t.name} (${t.nice})`, on ? "n-act" : "n-idle");
+                s += `<rect x="150" y="${y + 6}" width="${Math.max(4, t.vruntime * 34)}" height="24" rx="5" class="${on ? "n-act" : "n-idle"}" stroke-width="2"/>`;
+                s += capHTML(150, y + 48, `vruntime ${t.vruntime.toFixed(1)}   ·   real CPU ${t.cpu} ms`, "start");
+            });
+            return cellsHTML(clone(line), marks) + svgHTML(560, 130, s);
+        };
+
+        const frames = [
+            {
+                stage: draw("", -1),
+                note: "Two tasks that both want the CPU all the time. <code>A</code> has weight <code>1024</code> and <code>B</code>, being nicer, has <code>335</code>. The cells are milliseconds; the bars are <code>vruntime</code>, the bill each task has run up.",
+            },
+        ];
+        for (let ms = 0; ms < SLOTS; ms++) {
+            const [a, b] = tasks;
+            const tie = a.vruntime === b.vruntime;
+            const next = b.vruntime < a.vruntime ? b : a;
+            const before = next.vruntime;
+            const charge = 1024 / next.weight;
+            next.vruntime += charge;
+            next.cpu += 1;
+            line[ms] = next.name;
+            const why = tie
+                ? `Both bills are equal, so either may go. Take <code>${next.name}</code>.`
+                : `<code>${next.name}</code> has the smallest vruntime (${before.toFixed(1)}), so it runs.`;
+            frames.push({
+                stage: draw(next.name, ms),
+                note: `${why} It uses 1 ms of real time and is charged <code>1024 / ${next.weight} = ${charge.toFixed(1)}</code>.`,
+            });
+        }
+        frames.push({
+            stage: draw("", -1),
+            note: `<strong>Result:</strong> A ran for ${tasks[0].cpu} ms and B for ${tasks[1].cpu} ms — the 3:1 ratio of their weights — while their vruntimes stayed almost level. Nobody computed a ratio and nobody starved. It falls out of one rule: run whoever has the smallest bill.`,
+        });
+        return frames;
+    },
+};
+
+/* ---- 20. The buddy allocator ---- */
+
+VIZ["buddy"] = {
+    title: "Buddy allocator: split on the way down, merge on the way up",
+    legend: [["lg-act", "just changed"], ["lg-done", "allocated"], ["lg-idle", "free, labelled with its block size"]],
+    build() {
+        const N = 16;
+        let blocks = [{ start: 0, size: N, owner: null }];
+        const frames = [];
+        const snap = (note, changed = []) => {
+            const cells = [], marks = {}, tags = {};
+            blocks.forEach((b) => {
+                for (let i = b.start; i < b.start + b.size; i++) {
+                    cells[i] = b.owner || b.size;
+                    marks[i] = changed.includes(b.start) ? "is-active" : b.owner ? "is-done" : "";
+                }
+                tags[b.start] = "&#x25BC;";
+            });
+            frames.push({ stage: cellsHTML(cells, marks, tags), note });
+        };
+        const alloc = (owner, pages) => {
+            const size = 2 ** Math.ceil(Math.log2(pages));
+            const free = blocks.filter((b) => !b.owner && b.size >= size).sort((a, b) => a.size - b.size || a.start - b.start);
+            let block = free[0];
+            snap(`<code>${owner}</code> asks for ${pages} page${pages > 1 ? "s" : ""}${size === pages ? "" : `, rounded up to <code>${size}</code>`}. The smallest free block that fits has <code>${block.size}</code> pages, starting at page ${block.start}.`, [block.start]);
+            while (block.size > size) {
+                const half = block.size / 2;
+                const right = { start: block.start + half, size: half, owner: null };
+                block.size = half;
+                blocks.splice(blocks.indexOf(block) + 1, 0, right);
+                snap(`Too big, so split it into two buddies of <code>${half}</code>: one at page ${block.start}, one at page ${right.start}.`, [block.start, right.start]);
+            }
+            block.owner = owner;
+            snap(size === pages
+                ? `An exact fit. <code>${owner}</code> gets page${size > 1 ? "s" : ""} ${block.start}${size > 1 ? `-${block.start + size - 1}` : ""}.`
+                : `<code>${owner}</code> gets pages ${block.start}-${block.start + size - 1} and wastes ${size - pages}. That is <strong>internal</strong> fragmentation, the price of powers of two.`, [block.start]);
+        };
+        const release = (owner) => {
+            let block = blocks.find((b) => b.owner === owner);
+            block.owner = null;
+            snap(`<code>${owner}</code> is freed. Now look for its buddy: <code>${block.start} XOR ${block.size} = ${block.start ^ block.size}</code>.`, [block.start]);
+            while (block.size < N) {
+                const at = block.start ^ block.size;
+                const buddy = blocks.find((b) => b.start === at);
+                if (buddy.owner || buddy.size !== block.size) {
+                    snap(`The buddy at page ${at} is not a free block of the same size, so merging stops here.`, [block.start]);
+                    return;
+                }
+                blocks = blocks.filter((b) => b !== buddy && b !== block);
+                block = { start: Math.min(at, block.start), size: block.size * 2, owner: null };
+                blocks.push(block);
+                blocks.sort((a, b) => a.start - b.start);
+                snap(`The buddy at page ${at} is free too. Merge them into one block of <code>${block.size}</code> starting at page ${block.start}.`, [block.start]);
+            }
+        };
+
+        snap("Sixteen free pages held as a single block. Every block has a power-of-two size, and the &#x25BC; marks where each one begins.");
+        alloc("A", 1);
+        alloc("B", 2);
+        alloc("C", 3);
+        release("A");
+        release("B");
+        release("C");
+        snap("<strong>Result:</strong> back to one block of 16. No list was ever searched for a neighbour — flipping one bit of the address finds it. That is why both operations take at most <code>log2(n)</code> steps.");
+        return frames;
+    },
+};
+
+/* ---- 21. Journalling, crashed at every point ---- */
+
+VIZ["journal"] = {
+    title: "Appending one block, with a crash after every write",
+    legend: [["lg-done", "safely on disk"], ["lg-out", "lost in the crash"], ["lg-act", "the commit record"]],
+    build() {
+        const steps = [
+            ["data block", "final place"],
+            ["log: inode", "journal"],
+            ["log: bitmap", "journal"],
+            ["COMMIT", "journal"],
+            ["inode", "final place"],
+            ["bitmap", "final place"],
+        ];
+        const W = 680;
+        const draw = (done, crashed, verdict, good) => {
+            let s = "";
+            steps.forEach(([label, where], i) => {
+                const x = 8 + i * 112;
+                const state = i < done ? (i === 3 ? "n-act" : "n-done") : crashed ? "n-out" : "n-idle";
+                s += capHTML(x + 52, 18, `write ${i + 1}`);
+                s += boxHTML(x, 30, 104, 44, label, state, where);
+            });
+            if (crashed) {
+                const x = 4 + done * 112;
+                s += `<line x1="${x}" y1="22" x2="${x}" y2="96" stroke="#ff6b6b" stroke-width="3" stroke-dasharray="6 4"/>`;
+            }
+            if (verdict) s += boxHTML(120, 122, 440, 40, verdict, good ? "n-done" : "n-cmp");
+            return svgHTML(W, 176, s);
+        };
+        return [
+            {
+                stage: draw(0, false),
+                note: "Ordered mode, the ext4 default. The data goes to its final place first. Then the metadata changes are written to the <strong>journal</strong> and sealed with a commit record. Only after that are the real inode and bitmap touched.",
+            },
+            {
+                stage: draw(1, true, "no commit: file unchanged", false),
+                note: "<strong>Crash after write 1.</strong> The new data is on disk but nothing points at it, and the bitmap still calls that block free. The file is exactly as it was before the append.",
+            },
+            {
+                stage: draw(2, true, "no commit: log entry ignored", false),
+                note: "<strong>Crash after write 2.</strong> The journal holds half a transaction. Recovery finds no commit record, so it throws the entry away. Half a plan is never carried out.",
+            },
+            {
+                stage: draw(3, true, "no commit: log entry ignored", false),
+                note: "<strong>Crash after write 3.</strong> Every change is in the log, but it was never sealed. The disk may have reordered the writes, so without the commit record nothing in the log can be trusted. Still ignored.",
+            },
+            {
+                stage: draw(4, true, "committed: replay the log", true),
+                note: "<strong>Crash after write 4.</strong> This is the turning point. The real inode and bitmap have not changed at all, yet the append <strong>will</strong> survive, because recovery reads the sealed entry and performs both writes itself.",
+            },
+            {
+                stage: draw(5, true, "committed: replay the log", true),
+                note: "<strong>Crash after write 5.</strong> The inode is updated and the bitmap is not. Without a journal this is the dangerous case: the same block could be given to two files. Recovery replays <em>both</em> writes, and writing the inode a second time does no harm.",
+            },
+            {
+                stage: draw(6, true, "complete: replay changes nothing", true),
+                note: "<strong>Crash after write 6.</strong> Everything is in place. The entry may be replayed again if its journal space was not yet released, and the result is identical.",
+            },
+            {
+                stage: draw(6, false, "one record decides everything", true),
+                note: "<strong>Result:</strong> at every possible crash point the append either happened completely or did not happen at all. The commit record is one small write that a disk performs atomically, and it turns six separate writes into a single yes-or-no event. Databases use exactly the same trick.",
+            },
+        ];
     },
 };
 
