@@ -1,0 +1,63 @@
+/* Keeps the self-contained AI Bootcamp pages inside the screen on phones.
+   Each page has its own inline styles; this file is linked after them. */
+
+/* Long code, paths and URLs may break instead of widening the page. */
+body {
+    overflow-wrap: break-word;
+}
+
+code,
+.file,
+p > a,
+li > a {
+    overflow-wrap: anywhere;
+}
+
+/* Inside tables, "anywhere" would squeeze a column to one letter per line. */
+td code,
+th code {
+    overflow-wrap: break-word;
+}
+
+/* Grid items refuse to shrink below their content by default, so one long
+   line of code stretches the whole column. Let them shrink; <pre> scrolls. */
+.grid2 > *,
+.grid3 > *,
+.grid4 > *,
+.twocol > *,
+.step > *,
+.parts > *,
+.facts > *,
+.quiz > *,
+.quiz .opts > *,
+.topbar > .wrap {
+    min-width: 0;
+}
+
+@media (max-width: 640px) {
+    .step,
+    .parts,
+    .facts {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .parts dt code {
+        white-space: normal;
+    }
+
+    /* Long course names in the header are shortened rather than overflowing. */
+    .tt-site-nav {
+        gap: 12px;
+    }
+
+    .tt-site-brand {
+        flex: none;
+    }
+
+    .tt-site-nav .nav-back-link {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+}

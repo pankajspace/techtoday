@@ -137,6 +137,7 @@ main{padding:28px 0 80px;min-width:0}
 .stat{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
 .stat b{display:block;font:700 1.45rem var(--serif)}
 .stat span{color:var(--muted);font-size:.85rem}
+@media (max-width:400px){.hero-grid{grid-template-columns:1fr 1fr}}
 /* ---------- callouts ---------- */
 .callout{border-radius:var(--radius);padding:13px 16px 12px 16px;margin:1.1em 0;border:1px solid transparent;position:relative}
 .callout>.ct{font:700 .78rem var(--sans);text-transform:uppercase;letter-spacing:.08em;margin-bottom:.2em;display:flex;gap:6px;align-items:center}
@@ -236,6 +237,7 @@ footer{max-width:860px;margin:0 auto;padding:30px 0 60px;color:var(--muted);font
     .tt-site-header ~ .shell .side { top: 0; height: 100vh; }
   }
 </style>
+<link rel="stylesheet" href="ai-bootcamp-mobile.css">
 </head>
 <body>
 <header class="tt-site-header">
