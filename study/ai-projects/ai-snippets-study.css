@@ -1756,8 +1756,8 @@ details.extra[open] {
         position: sticky;
         top: 53px;
         max-height: none;
-        margin: 0 -20px 8px;
-        padding: 0 20px;
+        margin: 0 -5.55% 8px;
+        padding: 0 5.55%;
         overflow: visible;
         background: var(--page);
         border-right: 0;
@@ -3307,4 +3307,19 @@ details.extra[open] {
 .worked .question-desc .ascii {
     white-space: pre-wrap;
     overflow-wrap: break-word;
+}
+
+/* The layout is wider on phones, so the topic menu needs a smaller gutter. */
+@media (max-width: 640px) {
+    .topic-menu {
+        margin: 0 -4.34% 8px;
+        padding: 0 4.34%;
+    }
+}
+
+@media (max-width: 480px) {
+    .topic-menu {
+        margin: 0 -2.63% 8px;
+        padding: 0 2.63%;
+    }
 }
