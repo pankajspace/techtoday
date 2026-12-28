@@ -1,0 +1,242 @@
+/* ==========================================================================
+   HTML & CSS Course - whiteboard SVG diagrams
+   Fills every <div class="cs-diagram" data-cs-diagram="key"></div>.
+   Same visual language as study/dsa/dsa-my-diagrams.js. No dependencies.
+   ========================================================================== */
+(() => {
+    const F = 'font-family="ui-monospace,SFMono-Regular,Consolas,monospace"';
+    const C = { bg: "#0d1116", text: "#f3f8fc", muted: "#94a0ad" };
+    /* One-letter colour key -> [stroke/label colour, fill, marker name] */
+    const P = {
+        b: ["#8cc8ff", "rgba(140,200,255,0.12)", "blue"],
+        a: ["#e0af68", "rgba(224,175,104,0.12)", "amber"],
+        g: ["#73c991", "rgba(115,201,145,0.14)", "green"],
+        p: ["#c586c0", "rgba(197,134,192,0.12)", "purple"],
+        r: ["#f7768e", "rgba(247,118,142,0.12)", "red"],
+        s: ["#8ea0b5", C.bg, "slate"],
+    };
+    const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+    /* ---- primitives */
+    const box = (x, y, w, h, k = "b", rx = 7, sw = 1.6) =>
+        `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${P[k][1]}" stroke="${P[k][0]}" stroke-width="${sw}"/>`;
+    const txt = (x, y, s, fill = C.text, size = 11, anchor = "middle") =>
+        `<text x="${x}" y="${y}" fill="${fill}" ${F} font-size="${size}" font-weight="700" text-anchor="${anchor}">${esc(s)}</text>`;
+    /* Free text. k: "" muted, "w" white, or a colour key */
+    const note = (x, y, s, k = "", anchor = "start", size = 10.4) => txt(x, y, s, k === "w" ? C.text : k ? P[k][0] : C.muted, size, anchor);
+    const mid = (x, y, s, k = "", size = 10.4) => note(x, y, s, k, "middle", size);
+    /* Box with one centred label, or a label and a coloured sub-label */
+    const card = (x, y, w, h, label, k = "b", size = 11.5) => box(x, y, w, h, k) + txt(x + w / 2, y + h / 2 + 4, label, k === "s" ? C.muted : C.text, size);
+    const card2 = (x, y, w, h, label, sub, k = "b") =>
+        box(x, y, w, h, k, 9, 1.8) + txt(x + w / 2, y + h / 2 - 3, label, C.text, 11.2) + txt(x + w / 2, y + h / 2 + 12, sub, P[k][0], 9.4);
+    /* Titled region that groups other shapes */
+    const panel = (x, y, w, h, title, k = "b") =>
+        box(x, y, w, h, k, 10) + txt(x + w / 2, y + 21, title, P[k][0], 10.6) +
+        `<line x1="${x + 12}" y1="${y + 30}" x2="${x + w - 12}" y2="${y + 30}" stroke="${P[k][0]}" stroke-opacity="0.35"/>`;
+    const pill = (x, y, w, h, label, k = "b", size = 10.6) => box(x, y, w, h, k, 7, 1.4) + txt(x + w / 2, y + h / 2 + 4, label, P[k][0], size);
+
+    /* ---- connectors: leave a 4px gap before the target box */
+    const seg = (x1, y1, x2, y2, k = "s", dash = "", sw = 1.6) =>
+        `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${P[k][0]}" stroke-width="${sw}"${dash ? ` stroke-dasharray="${dash}"` : ""}/>`;
+    const arr = (x1, y1, x2, y2, k = "s", dash = "") => seg(x1, y1, x2, y2, k, dash, 1.8).replace("/>", ` marker-end="url(#arr-${P[k][2]})"/>`);
+    const curve = (d, k = "g", dash = "") =>
+        `<path d="${d}" fill="none" stroke="${P[k][0]}" stroke-width="1.8"${dash ? ` stroke-dasharray="${dash}"` : ""} marker-end="url(#arr-${P[k][2]})"/>`;
+
+    /* ---- composites */
+    /* Row of cells. opts: { k, hl: { index: colour }, idx: show indices above, h } */
+    const cells = (list, x, y, cw, { k = "b", hl = {}, idx = false, h = 32 } = {}) =>
+        list.map((v, i) => card(x + i * cw, y, cw - 6, h, v, hl[i] || k, 11.8) + (idx ? mid(x + i * cw + (cw - 6) / 2, y - 7, i, "", 9.4) : "")).join("");
+    /* nodes: { id: [x, y, label, colour] }, edges: [[from, to, colour, dash]] */
+    const net = (nodes, edges, directed = false, r = 18) => edges.map(([a, b, k = "s", dash = ""]) => {
+        const [x1, y1] = nodes[a], [x2, y2] = nodes[b];
+        const d = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / d, uy = (y2 - y1) / d;
+        return (directed ? arr : seg)(x1 + ux * r, y1 + uy * r, x2 - ux * (r + (directed ? 4 : 0)), y2 - uy * (r + (directed ? 4 : 0)), k, dash);
+    }).join("") + Object.values(nodes).map(([x, y, label, k = "b"]) =>
+        `<circle cx="${x}" cy="${y}" r="${r}" fill="${P[k][1]}" stroke="${P[k][0]}" stroke-width="1.8"/>` + txt(x, y + 4, label, C.text, 11.4)).join("");
+
+    /* ---- frame: 720 wide, arrow markers with unique ids, takeaway strip at the bottom */
+    let uid = 0;
+    const diagram = (title, H, draw, takeaway, k = "b") => ({
+        title,
+        render() {
+            const id = `dg${++uid}-arr-`;
+            const defs = Object.values(P).map(([col, , name]) =>
+                `<marker id="arr-${name}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="${col}"/></marker>`).join("");
+            const inner = `<defs>${defs}</defs>` + draw() + pill(18, H - 44, 684, 32, takeaway, k);
+            return `<svg viewBox="0 0 720 ${H}" width="720" height="${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(`${title}. ${takeaway}`)}">` +
+                inner.replace(/id="arr-/g, `id="${id}`).replace(/url\(#arr-/g, `url(#${id}`) + "</svg>";
+        },
+    });
+
+    const DIAGRAMS = {
+        "pipeline-cost": diagram("What You Change Decides Which Stages Run Again", 244, () => {
+            const cols = ["Style", "Layout", "Paint", "Composite"];
+            let s = cols.map((c, i) => mid(268 + i * 124, 24, c, "w", 11.5)).join("");
+            [["width: 320px", "a", [1, 1, 1, 1]], ["color: teal", "a", [1, 0, 1, 1]], ["transform: ...", "g", [1, 0, 0, 1]]].forEach(([label, k, run], r) => {
+                const y = 38 + r * 52;
+                s += card(24, y, 150, 38, label, "b") + arr(176, y + 19, 208, y + 19, "s");
+                run.forEach((on, i) => { s += card(212 + i * 124, y, 112, 38, on ? "runs" : "skipped", on ? k : "s", 11); });
+            });
+            return s;
+        }, "Animate transform and opacity: layout and paint of the page are not repeated", "g"),
+
+        "cascade-filter": diagram("The Cascade Removes Losers Step by Step Until One Rule Is Left", 292, () => {
+            const rules = [["#nav a", "in @layer base", 118], ["nav a.link", "(0, 1, 2)", 268], [".nav .link", "(0, 2, 0)", 418], [".menu .link", "(0, 2, 0), later", 568]];
+            let s = rules.map(([a, b, x]) => card2(x, 14, 134, 44, a, b, "b")).join("");
+            const step = (y, name, marks) => note(20, y + 21, name, "p") + marks.map((m, i) => {
+                const x = rules[i][2];
+                return m === 1 ? arr(x + 67, y - 12, x + 67, y - 3, "a") + card(x, y, 134, 32, "stays", "a", 11) : m === 0 ? arr(x + 67, y - 12, x + 67, y - 3, "s") + card(x, y, 134, 32, "out", "r", 11) : "";
+            }).join("");
+            s += step(74, "1. layers", [0, 1, 1, 1]) + step(122, "2. weight", [2, 0, 1, 1]) + step(170, "3. order", [2, 2, 0, 1]);
+            return s + arr(635, 204, 635, 212, "g") + mid(635, 228, "winner", "g", 11.5);
+        }, "The ID in @layer base loses first: layers are compared before specificity", "p"),
+
+        "box-sizing": diagram("width: 300px Means Two Different Things", 262, () => {
+            const side = (x, title, k, outer, inner, sum) => {
+                let s = panel(x, 12, 336, 196, title, k);
+                const w = outer * 0.84, bx = x + 168 - w / 2;
+                s += box(bx, 60, w, 92, "a", 3, 2) + mid(x + 168, 74, "padding 20 + border 2", "a", 9.6);
+                s += box(bx + 18, 82, w - 36, 50, "b", 3) + mid(x + 168, 111, `content ${inner}px`, "w", 11.4);
+                return s + seg(bx, 166, bx + w, 166, k) + seg(bx, 161, bx, 171, k) + seg(bx + w, 161, bx + w, 171, k) + mid(x + 168, 188, sum, k, 11);
+            };
+            return side(14, "content-box (default)", "r", 344, 300, "300 + 40 + 4 = 344px on screen") + side(370, "border-box", "g", 300, 256, "300px on screen, content shrinks");
+        }, "border-box: the number you write is the size you see", "g"),
+
+        "viewport-heights": diagram("100vh Ignores the Browser Bar, 100dvh Does Not", 336, () => {
+            const phone = (x, title, k, fits, msg) => {
+                let s = panel(x, 12, 336, 268, title, k) + box(x + 24, 54, 130, 178, "s", 12, 2);
+                s += box(x + 32, 62, 114, fits ? 88 : 122, "b", 4) + mid(x + 89, fits ? 110 : 126, "messages");
+                s += box(x + 24, 192, 130, 40, "s", 8) + mid(x + 89, 216, "browser bar");
+                s += box(x + 32, fits ? 156 : 240, 114, 28, fits ? "g" : "r", 4, 2) + mid(x + 89, fits ? 174 : 258, "Send", fits ? "g" : "r", 11);
+                return s + msg.map((m, i) => note(x + 172, 92 + i * 24, m, i === 2 ? k : "")).join("") + (fits ? "" : note(x + 172, 258, "← below the screen", "r"));
+            };
+            return phone(14, "height: 100vh", "r", false, ["measured without", "the browser bar", "input is hidden"]) +
+                phone(370, "height: 100dvh", "g", true, ["measured with", "the bar on screen", "input is visible"]);
+        }, "svh: bar visible  •  lvh: bar hidden  •  dvh: whatever is true right now", "p"),
+
+        "containing-block": diagram("An Absolute Box Climbs Up to the First Positioned Ancestor", 288, () => {
+            let s = box(20, 14, 452, 214, "s", 8) + note(34, 34, "main { position: static }");
+            s += box(48, 48, 396, 164, "g", 8, 2.2) + note(62, 68, "article.card { position: relative }", "g");
+            s += box(76, 84, 330, 104, "s", 8) + note(90, 104, "div.body { position: static }");
+            s += card(360, 54, 72, 26, "badge", "a", 11);
+            s += curve("M 396 84 C 396 150, 330 150, 330 132", "a", "5 4").replace(/ marker-end="[^"]*"/, "") + box(296, 122, 66, 26, "s", 5) + mid(329, 139, "in HTML", "", 9.8);
+            s += note(492, 70, "1. div.body: static, skip") + note(492, 100, "2. article: relative", "g") + note(492, 118, "   stop, measure from here", "g") + note(492, 152, "top: 8px; right: 8px", "a") + note(492, 170, "counts from the inner", "") + note(492, 186, "edge of the card border", "");
+            return s;
+        }, "No positioned ancestor at all: the box is placed relative to the whole page", "p"),
+
+        "flex-basis-compare": diagram("flex: 1 Makes Equal Tabs, flex: auto Keeps Content Differences", 268, () => {
+            const row = (y, title, parts) => note(24, y, title, "p", "start", 11) + parts.map(([x, w, label, k]) => box(24 + x * 1.1, y + 12, w * 1.1 - 4, 44, k, 5) + mid(24 + x * 1.1 + w * 0.55 - 2, y + 38, label, "w", 11)).join("");
+            let s = row(28, "flex: 1  (start from 0, share 600px)", [[0, 300, "Home: 300px", "g"], [300, 300, "Security settings: 300px", "g"]]);
+            s += row(122, "flex: auto  (start from content 60 and 240, share the rest: 300px)", [[0, 210, "Home: 60 + 150 = 210px", "a"], [210, 390, "Security settings: 240 + 150 = 390px", "a"]]);
+            return s + note(24, 208, "same container: 600px, same two items");
+        }, "Same grow factor, different start: the basis decides who ends up larger", "p"),
+
+        "autofill-autofit": diagram("Two Cards in 960px: auto-fill Keeps Empty Columns, auto-fit Closes Them", 262, () => {
+            const u = 0.7, x0 = 24;
+            const row = (y, title, tracks) => { let x = x0; return note(x0, y, title, "p", "start", 11) + tracks.map(([w, label, k]) => { const r = box(x, y + 12, w * u, 56, k, 5) + mid(x + w * u / 2, y + 45, label, k === "s" ? "" : "w", 11); x += (w + 16) * u; return r; }).join(""); };
+            return row(28, "repeat(auto-fill, minmax(220px, 1fr))", [[228, "card 1: 228px", "b"], [228, "card 2: 228px", "b"], [228, "empty", "s"], [228, "empty", "s"]]) +
+                row(126, "repeat(auto-fit, minmax(220px, 1fr))", [[472, "card 1: 472px", "g"], [472, "card 2: 472px", "g"]]);
+        }, "4 columns fit: 4 × 220 + 3 × 16 = 928px. With 4 or more cards both rows look the same", "p"),
+
+        "overlay-choice": diagram("Dialog, Popover or Details? Three Questions Are Enough", 300, () => {
+            let s = card(24, 26, 270, 38, "Must the user answer first?", "p", 11.4) + arr(296, 45, 410, 45, "g") + mid(352, 37, "yes", "g") + card2(414, 22, 282, 46, "<dialog> + showModal()", "page behind it is inert, Escape closes", "g");
+            s += arr(159, 66, 159, 96, "s") + note(168, 86, "no") + card(24, 100, 270, 38, "Does it float over the page?", "p", 11.4) + arr(296, 119, 410, 119, "g") + mid(352, 111, "yes", "g") + card2(414, 96, 282, 46, "popover", "menu, tooltip: a click outside closes it", "g");
+            s += arr(159, 140, 159, 170, "s") + note(168, 160, "no") + card(24, 174, 270, 38, "Does it open in the text flow?", "p", 11.4) + arr(296, 193, 410, 193, "g") + mid(352, 185, "yes", "g") + card2(414, 170, 282, 46, "<details>", "FAQ, filters: pushes content down", "g");
+            return s;
+        }, "Dialog and popover live in the Top Layer: no z-index and no overflow can hide them", "p"),
+
+        "layer-inversion": diagram("!important Turns the Layer Order Upside Down", 312, () => {
+            const side = (x, title, items) => panel(x, 12, 336, 244, title, "p") + items.map(([l, k], i) => card(x + 40, 54 + i * 38, 256, 30, l, k, 11)).join("") + arr(x + 20, 236, x + 20, 56, "a");
+            return side(14, "normal   (top wins)", [["style attribute", "g"], ["unlayered CSS", "b"], ["@layer utilities", "b"], ["@layer components", "b"], ["@layer reset", "s"]]) +
+                side(370, "!important   (top wins)", [["style attribute", "g"], ["@layer reset", "a"], ["@layer components", "a"], ["@layer utilities", "a"], ["unlayered CSS", "s"]]);
+        }, "Declared order: @layer reset, components, utilities;", "p"),
+
+        "stacking-tree": diagram("z-index 99999 Loses Because It Is Compared Only Inside Its Own Card", 288, () => {
+            let s = card2(270, 14, 180, 44, "page", "root stacking context", "s") + arr(310, 60, 190, 90, "s") + arr(410, 60, 530, 90, "s");
+            s += card2(70, 94, 240, 46, "card A", "transform → own context, level 0", "r") + card2(410, 94, 240, 46, "card B", "z-index: 1", "g");
+            s += arr(190, 142, 190, 168, "s") + card2(90, 172, 200, 46, "tooltip", "z-index: 99999", "a");
+            s += seg(312, 117, 406, 117, "p", "5 4") + mid(359, 108, "0 < 1", "p", 11.5) + mid(530, 166, "paints over card A", "g") + mid(530, 184, "and everything inside it", "g");
+            return s;
+        }, "Compare the parents first: 99999 never meets 1. A popover leaves this tree completely", "p"),
+
+        "subgrid-rows": diagram("subgrid: The Cards Share the Row Heights of Their Parent", 292, () => {
+            const cards = (x, rows, k) => rows.map((hs, c) => { let y = 52; return hs.map((h, r) => { const b = card(x + 20 + c * 152, y, 140, h, ["title", "text", "price"][r], [k, "b", "s"][r], 10.8); y += h + 6; return b; }).join(""); }).join("");
+            let s = panel(14, 12, 336, 226, "separate grids", "r") + cards(14, [[28, 60, 28], [66, 60, 28]], "r") + panel(370, 12, 336, 226, "grid-template-rows: subgrid", "g") + cards(370, [[66, 60, 28], [66, 60, 28]], "g");
+            return s + mid(182, 230, "text starts at different heights", "r") + mid(538, 230, "every row lines up", "g");
+        }, "Card: grid-row: span 3 + display: grid + grid-template-rows: subgrid", "g"),
+
+        "container-query": diagram("One Screen, Two Slots: Only a Container Query Sees the Difference", 296, () => {
+            let s = box(20, 14, 680, 226, "s", 10) + note(34, 34, "browser window: 1440px, so @media (width >= 48rem) is true for both cards");
+            s += box(38, 48, 420, 176, "b", 8) + note(52, 68, "main slot: 860px", "b") + card(58, 84, 110, 116, "image", "g") + box(176, 84, 262, 116, "g", 7) + mid(307, 136, "title and text beside it", "w", 11) + mid(307, 156, "860px >= 420px", "g");
+            s += box(476, 48, 206, 176, "b", 8) + note(490, 68, "sidebar slot: 280px", "b") + card(496, 80, 166, 58, "image", "a") + box(496, 144, 166, 56, "a", 7) + mid(579, 168, "title below", "w", 11) + mid(579, 186, "280px < 420px", "a");
+            return s;
+        }, "container-type goes on the slot, the @container rule styles the card inside it", "p"),
+
+        "position-area": diagram("position-area: Nine Cells Around the Button", 312, () => {
+            let s = "";
+            const cx = [24, 172, 320], cy = [18, 98, 178];
+            const lab = [["block-start", "inline-start"], ["block-start", ""], ["block-start", "inline-end"], ["", "inline-start"], null, ["", "inline-end"], ["block-end", "inline-start"], null, null];
+            lab.forEach((l, i) => { if (l) { const x = cx[i % 3], y = cy[Math.floor(i / 3)]; s += box(x, y, 140, 72, "s", 5) + mid(x + 70, y + 32, l[0] || "center") + mid(x + 70, y + 50, l[1] || "center"); } });
+            s += card2(172, 98, 140, 72, "button", "the anchor", "p") + box(172, 178, 288, 72, "g", 5, 2.2) + mid(316, 206, "menu", "w", 12) + mid(316, 228, "block-end span-inline-end", "g");
+            s += note(480, 60, "no room below?", "a") + note(480, 80, "flip-block moves the", "") + note(480, 96, "menu to the top row", "") + arr(500, 210, 500, 112, "a") + note(512, 200, "span-inline-end:", "g") + note(512, 216, "center + end cell", "g");
+            return s;
+        }, "The gap is a normal margin: margin-block: 6px works in both directions", "p"),
+
+        "discrete-timeline": diagram("Closing a Dialog: display and overlay Must Wait for the Fade", 292, () => {
+            const x0 = 150, w = 400, row = (y, name, ok) => note(20, y + 20, name, "w", "start", 11) + ok;
+            let s = mid(x0, 22, "0ms") + mid(x0 + w, 22, "200ms") + seg(x0, 30, x0, 232, "s", "3 5") + seg(x0 + w, 30, x0 + w, 232, "s", "3 5");
+            s += row(38, "opacity", `<path d="M ${x0} 40 L ${x0 + w} 68 L ${x0} 68 z" fill="${P.b[1]}" stroke="${P.b[0]}" stroke-width="1.6"/>` + note(x0 + w + 12, 58, "1 → 0", "b"));
+            s += row(86, "display", card(x0, 90, w, 26, "block  (allow-discrete)", "g", 11) + note(x0 + w + 12, 107, "then none", "g"));
+            s += row(128, "overlay", card(x0, 132, w, 26, "stays in the Top Layer", "g", 11) + note(x0 + w + 12, 149, "then leaves", "g"));
+            s += row(184, "without it", card(x0, 188, 14, 26, "", "r", 11) + note(x0 + 26, 205, "display: none at 0ms, nothing is left to fade", "r"));
+            return s;
+        }, "Opening needs the other half: @starting-style gives opacity a value to start from", "p"),
+
+        "view-timeline": diagram("animation-timeline: view() Follows the Card Through the Window", 322, () => {
+            let s = box(20, 62, 680, 150, "s", 6, 2.2) + note(30, 80, "visible area of the scroll container");
+            [[60, 214, "a", "entry 0%"], [220, 164, "a", "entry 100%"], [430, 62, "g", "exit 0%"], [590, 12, "g", "exit 100%"]].forEach(([x, y, k, l]) => { s += box(x, y, 84, 46, k, 5, 2) + mid(x + 42, y + 20, "card", "w", 11) + mid(x + 42, y + 36, l, k, 9.8); });
+            s += arr(148, 232, 214, 196, "a") + arr(308, 180, 424, 96, "s") + arr(518, 78, 584, 44, "g");
+            return s + note(170, 236, "entering", "a") + note(520, 100, "leaving", "g") + mid(436, 164, "fully visible", "", 10.4);
+        }, "cover = from entry 0% to exit 100%. Scroll back and the animation runs backwards", "p"),
+
+        "layout-thrashing": diagram("Mixing Reads and Writes Forces One Layout per Item", 272, () => {
+            let s = note(24, 28, "read, write, read, write", "r", "start", 11);
+            const cell = (x, y, w, l, k) => card(x, y, w, 34, l, k, 10.4);
+            [0, 1, 2].forEach((i) => { const x = 24 + i * 224; s += cell(x, 38, 50, "read", "b") + cell(x + 54, 38, 54, "write", "a") + (i < 2 ? cell(x + 112, 38, 106, "forced layout", "r") : cell(x + 112, 38, 106, "...", "s")); });
+            s += note(24, 112, "first all reads, then all writes", "g", "start", 11);
+            ["read", "read", "read"].forEach((l, i) => { s += cell(24 + i * 58, 122, 54, l, "b"); });
+            ["write", "write", "write"].forEach((l, i) => { s += cell(206 + i * 60, 122, 56, l, "a"); });
+            s += cell(394, 122, 120, "one layout", "g") + arr(516, 139, 552, 139, "s") + note(560, 143, "frame painted");
+            return s + note(24, 192, "150 items: 149 forced layouts in the first loop, 0 in the second");
+        }, "offsetHeight after a style change cannot wait: the browser must calculate now", "p"),
+
+        "token-tiers": diagram("Themes Change Only the Middle Row of Design Tokens", 304, () => {
+            let s = note(20, 44, "1. primitive", "", "start", 11) + note(20, 134, "2. semantic", "a", "start", 11) + note(20, 224, "3. component", "", "start", 11);
+            s += card2(150, 18, 150, 46, "--teal-700", "#0f766e", "b") + card2(330, 18, 150, 46, "--teal-400", "#2dd4bf", "b") + card2(510, 18, 150, 46, "--slate-900", "#0f172a", "b");
+            s += card2(150, 108, 330, 46, "--accent-action", "light: teal-700, dark: teal-400", "a") + card2(510, 108, 150, 46, "--surface-card", "dark: slate-900", "a");
+            s += arr(225, 66, 225, 104, "s") + arr(405, 66, 405, 104, "s") + arr(585, 66, 585, 104, "s") + arr(315, 156, 315, 194, "s") + arr(585, 156, 585, 194, "s");
+            return s + card2(150, 198, 330, 46, ".btn background", "var(--btn-bg, var(--accent-action))", "g") + card2(510, 198, 150, 46, ".card background", "var(--surface-card)", "g");
+        }, "Components never use a primitive directly, so a new theme needs no component change", "g"),
+
+        "shadow-boundary": diagram("What Crosses the Shadow DOM Boundary", 296, () => {
+            let s = panel(20, 12, 250, 226, "page CSS", "b") + box(450, 12, 250, 226, "p", 10) + txt(575, 33, "inside <acme-card>", P.p[0], 10.6);
+            [["button { color: red }", "r", 0], ["font, color (inherited)", "g", 1], ["--card-accent: teal", "g", 1], ["::part(cta) { ... }", "g", 1]].forEach(([l, k, ok], i) => {
+                const y = 54 + i * 46;
+                s += card(36, y, 218, 32, l, k === "r" ? "r" : "b", 11) + arr(258, y + 16, ok ? 462 : 352, y + 16, k, ok ? "" : "5 4");
+                s += ok ? card(466, y, 218, 32, ["", "text looks like the page", "var(--card-accent)", "<button part=\"cta\">"][i], "g", 11) : note(362, y + 20, "blocked", "r") + card(466, y, 218, 32, "<button> unchanged", "s", 11);
+            });
+            return s + seg(440, 20, 440, 230, "p", "6 5");
+        }, "The component decides what is open: custom properties and named parts", "p"),
+    };
+
+    /* Node: export for check-diagrams.js. Browser: fill the placeholders. */
+    if (typeof document === "undefined") {
+        module.exports = DIAGRAMS;
+        return;
+    }
+    document.querySelectorAll(".cs-diagram[data-cs-diagram]").forEach((el) => {
+        const spec = DIAGRAMS[el.dataset.csDiagram];
+        if (!spec) return console.error(`Unknown diagram: ${el.dataset.csDiagram}`);
+        el.innerHTML = `<div class="cs-diagram-title">${esc(spec.title)}</div><div class="cs-diagram-stage">${spec.render()}</div>`;
+    });
+})();
