@@ -1,7 +1,7 @@
 <!--
 Source: data-structures-course.html
 Title: Data Structures Course | TechToday
-Description: How every core data structure works inside and how to build it: arrays, strings, linked lists, stacks, queues, hash maps, trees, AVL trees, heaps, tries, graphs, union-find, Fenwick and segment trees, and structures built from other structures. 110 implementation questions in JavaScript and Python.
+Description: How every core data structure works inside and how to build it: arrays, strings, linked lists, stacks, queues, hash maps, trees, AVL trees, heaps, tries, graphs, union-find, Fenwick and segment trees, and structures built from other structures. 127 implementation questions in JavaScript and Python.
 Theme-color: #0b0d10
 Stylesheets: dsa-study.css, ../../site-header.css
 Scripts: dsa-a2z-walk.js, dsa-my-viz.js, dsa-my-advanced-viz.js, dsa-my-diagrams.js, dsa-108-diagrams.js, dsa-study.js
@@ -17,7 +17,7 @@ Navigation: [TechToday](../../index.html) · [← DSA Courses](dsa-courses.html)
 
 # Data Structures
 
-This course shows how data structures work inside and how to build them: how each one stores its values, what each operation costs, and how to implement, change and check it. It has 18 topics and 110 questions, all about the structures themselves. Problems that only *use* a structure are in the other courses, such as the [DSA My All Course](dsa-my-advanced-course.md) and the [DSA 108 Course](dsa-108-course.md).
+This course shows how data structures work inside and how to build them: how each one stores its values, what each operation costs, and how to implement, change and check it. It has 22 topics and 127 questions, all about the structures themselves. Problems that only *use* a structure are in the other courses, such as the [DSA My All Course](dsa-my-advanced-course.md) and the [DSA 108 Course](dsa-108-course.md).
 
 <a id="table-of-contents"></a>
 
@@ -30,31 +30,35 @@ This course shows how data structures work inside and how to build them: how eac
 3. [Strings](#3-strings)
 4. [Linked Lists](#4-linked-lists)
 5. [Doubly and Circular Linked Lists](#5-doubly-and-circular-linked-lists)
-6. [Stacks](#6-stacks)
-7. [Queues and Deques](#7-queues-and-deques)
+6. [Skip Lists](#6-skip-lists)
+7. [Stacks](#7-stacks)
+8. [Queues and Deques](#8-queues-and-deques)
 
 ### Unit 2 — Hash-Based Structures
 
-8. [Hash Maps and Sets](#8-hash-maps-and-sets)
+9. [Hash Maps and Sets](#9-hash-maps-and-sets)
 
 ### Unit 3 — Trees
 
-9. [Binary Trees](#9-binary-trees)
-10. [Binary Search Trees](#10-binary-search-trees)
-11. [Heaps and Priority Queues](#11-heaps-and-priority-queues)
-12. [Tries](#12-tries)
+10. [Binary Trees](#10-binary-trees)
+11. [Binary Search Trees](#11-binary-search-trees)
+12. [B-Trees](#12-b-trees)
+13. [Heaps and Priority Queues](#13-heaps-and-priority-queues)
+14. [Tries](#14-tries)
 
 ### Unit 4 — Graphs, Sets and Range Structures
 
-13. [Graphs](#13-graphs)
-14. [Union-Find (Disjoint Sets)](#14-union-find-disjoint-sets)
-15. [Fenwick Tree (Binary Indexed Tree)](#15-fenwick-tree-binary-indexed-tree)
-16. [Segment Tree](#16-segment-tree)
+15. [Graphs](#15-graphs)
+16. [Union-Find (Disjoint Sets)](#16-union-find-disjoint-sets)
+17. [Fenwick Tree (Binary Indexed Tree)](#17-fenwick-tree-binary-indexed-tree)
+18. [Segment Tree](#18-segment-tree)
+19. [Sparse Tables](#19-sparse-tables)
+20. [Interval Trees](#20-interval-trees)
 
 ### Unit 5 — Quick Reference
 
-17. [Mental Models and Pitfalls](#17-mental-models-and-pitfalls)
-18. [Cheat Sheet](#18-cheat-sheet)
+21. [Mental Models and Pitfalls](#21-mental-models-and-pitfalls)
+22. [Cheat Sheet](#22-cheat-sheet)
 
 ---
 
@@ -62,7 +66,7 @@ This course shows how data structures work inside and how to build them: how eac
 
 ## Unit 1 — Linear Structures
 
-Values in a row: how arrays, strings, linked lists, stacks and queues store them, and what each change costs.
+Values in a row: how arrays, strings, linked lists, skip lists, stacks and queues store them, and what each change costs.
 
 ---
 
@@ -210,6 +214,113 @@ print(numbers, "capacity", numbers.capacity)  # 10 20 30 capacity 4
 numbers.insert_at(1, 15)
 print(numbers)  # 10 15 20 30
 print(numbers.remove_at(0), numbers)  # 10 15 20 30
+```
+
+<a id="1-arrays-q2"></a>
+
+#### Q2. Bitset From Scratch
+
+Store `N` yes-or-no flags in as little memory as possible. Support `add`, `remove`, `toggle`, `has` and `count`.
+
+**How it works**
+
+1. One 32-bit number holds 32 flags. So flag `i` lives in word `i / 32` (rounded down), at bit `i % 32`.
+2. `i >> 5` is the same as dividing by 32, and `i & 31` is the same as the remainder.
+3. The **mask** `1 << bit` has a single 1. OR switches the flag on, AND with the inverted mask switches it off, XOR changes it.
+4. To count the flags, remove the lowest 1-bit with `word & (word - 1)` until the word is 0.
+5. Two sets can be joined 32 flags at a time. This makes a bitset much faster than a normal set for small whole numbers.
+
+<a id="1-arrays-q2-32-flags-in-every-number"></a>
+
+##### 1. 32 Flags in Every Number **T(1) per flag, S(N / 32)**
+
+```javascript
+class Bitset {
+    constructor(size) {
+        this.words = new Uint32Array(Math.ceil(size / 32));
+    }
+    add(i) {
+        this.words[i >> 5] |= 1 << (i & 31);
+    }
+    remove(i) {
+        this.words[i >> 5] &= ~(1 << (i & 31));
+    }
+    toggle(i) {
+        this.words[i >> 5] ^= 1 << (i & 31);
+    }
+    has(i) {
+        return (this.words[i >> 5] & (1 << (i & 31))) !== 0;
+    }
+    count() {
+        let total = 0;
+        for (let word of this.words) {
+            while (word !== 0) {
+                word &= word - 1; // removes the lowest 1-bit
+                total++;
+            }
+        }
+        return total;
+    }
+    // adds all flags of another bitset of the same size
+    union(other) {
+        for (let w = 0; w < this.words.length; w++) this.words[w] |= other.words[w];
+    }
+}
+
+const seats = new Bitset(100);
+[3, 31, 32, 99].forEach((i) => seats.add(i));
+console.log(seats.has(31), seats.has(33), seats.count());  // true false 4
+seats.remove(3);
+seats.toggle(33);
+console.log(seats.has(3), seats.has(33), seats.count());  // false true 4
+const more = new Bitset(100);
+[32, 50].forEach((i) => more.add(i));
+seats.union(more);
+console.log(seats.count(), seats.words.length);  // 5 4
+```
+
+```python
+class Bitset:
+    def __init__(self, size):
+        self.words = [0] * ((size + 31) // 32)
+
+    def add(self, i):
+        self.words[i >> 5] |= 1 << (i & 31)
+
+    def remove(self, i):
+        self.words[i >> 5] &= ~(1 << (i & 31))
+
+    def toggle(self, i):
+        self.words[i >> 5] ^= 1 << (i & 31)
+
+    def has(self, i):
+        return (self.words[i >> 5] & (1 << (i & 31))) != 0
+
+    def count(self):
+        total = 0
+        for word in self.words:
+            while word:
+                word &= word - 1  # removes the lowest 1-bit
+                total += 1
+        return total
+
+    # adds all flags of another bitset of the same size
+    def union(self, other):
+        for w in range(len(self.words)):
+            self.words[w] |= other.words[w]
+
+seats = Bitset(100)
+for i in [3, 31, 32, 99]:
+    seats.add(i)
+print(seats.has(31), seats.has(33), seats.count())  # True False 4
+seats.remove(3)
+seats.toggle(33)
+print(seats.has(3), seats.has(33), seats.count())  # False True 4
+more = Bitset(100)
+for i in [32, 50]:
+    more.add(i)
+seats.union(more)
+print(seats.count(), len(seats.words))  # 5 4
 ```
 
 ### Operations and Transformations
@@ -886,6 +997,125 @@ print_anti_diagonal([[1, 2, 3], [4, 5, 6], [7, 8, 9]])  # 3 5 7
 
 > **Interactive animation:** `my-t08-q05`
 
+<a id="2-2d-arrays-matrices-q6"></a>
+
+#### Q6. Sparse Matrix
+
+Store a very large matrix in which almost every value is 0. Support `get`, `set`, `transpose` and `multiply`.
+
+**How it works**
+
+1. A normal 2D array needs `rows × columns` cells, even if nearly all of them hold 0.
+2. Keep one map per row, from the column to the value. A cell that is missing counts as 0.
+3. Setting a cell to 0 must **delete** the entry. Otherwise the zeros fill the memory again.
+4. To multiply, visit only the stored values. The value at `(r, k)` meets the stored values in row `k` of the second matrix, and all other products are 0.
+
+<a id="2-2d-arrays-matrices-q6-store-only-the-values-that-are-not-zero"></a>
+
+##### 1. Store Only the Values That Are Not Zero **T(1) per cell, S(K) for K non-zero values**
+
+```javascript
+class SparseMatrix {
+    constructor(rows, cols) {
+        this.rows = rows;
+        this.cols = cols;
+        this.data = new Map(); // row -> Map(column -> value)
+    }
+    get(r, c) {
+        return this.data.get(r)?.get(c) ?? 0;
+    }
+    set(r, c, value) {
+        if (value !== 0) {
+            if (!this.data.has(r)) this.data.set(r, new Map());
+            this.data.get(r).set(c, value);
+        } else if (this.data.has(r)) {
+            this.data.get(r).delete(c); // a zero is never stored
+            if (this.data.get(r).size === 0) this.data.delete(r);
+        }
+    }
+    transpose() {
+        const result = new SparseMatrix(this.cols, this.rows);
+        for (const [r, row] of this.data) {
+            for (const [c, value] of row) result.set(c, r, value);
+        }
+        return result;
+    }
+    multiply(other) {
+        const result = new SparseMatrix(this.rows, other.cols);
+        for (const [r, row] of this.data) {
+            for (const [k, a] of row) {
+                for (const [c, b] of other.data.get(k) ?? []) result.set(r, c, result.get(r, c) + a * b);
+            }
+        }
+        return result;
+    }
+    stored() {
+        let count = 0;
+        for (const row of this.data.values()) count += row.size;
+        return count;
+    }
+}
+
+const a = new SparseMatrix(1000, 1000);
+a.set(0, 2, 5);
+a.set(999, 0, 3);
+a.set(4, 4, 7);
+a.set(4, 4, 0);
+console.log(a.get(0, 2), a.get(4, 4), a.stored());  // 5 0 2
+const t = a.transpose();
+console.log(t.get(2, 0), t.get(0, 999));  // 5 3
+const product = a.multiply(t);
+console.log(product.get(0, 0), product.get(999, 999), product.stored());  // 25 9 2
+```
+
+```python
+class SparseMatrix:
+    def __init__(self, rows, cols):
+        self.rows = rows
+        self.cols = cols
+        self.data = {}  # row -> {column: value}
+
+    def get(self, r, c):
+        return self.data.get(r, {}).get(c, 0)
+
+    def set(self, r, c, value):
+        if value != 0:
+            self.data.setdefault(r, {})[c] = value
+        elif r in self.data:
+            self.data[r].pop(c, None)  # a zero is never stored
+            if not self.data[r]:
+                del self.data[r]
+
+    def transpose(self):
+        result = SparseMatrix(self.cols, self.rows)
+        for r, row in self.data.items():
+            for c, value in row.items():
+                result.set(c, r, value)
+        return result
+
+    def multiply(self, other):
+        result = SparseMatrix(self.rows, other.cols)
+        for r, row in self.data.items():
+            for k, a in row.items():
+                for c, b in other.data.get(k, {}).items():
+                    result.set(r, c, result.get(r, c) + a * b)
+        return result
+
+    def stored(self):
+        return sum(len(row) for row in self.data.values())
+
+a = SparseMatrix(1000, 1000)
+a.set(0, 2, 5)
+a.set(999, 0, 3)
+a.set(4, 4, 7)
+a.set(4, 4, 0)
+print(a.get(0, 2), a.get(4, 4), a.stored())  # 5 0 2
+t = a.transpose()
+print(t.get(2, 0), t.get(0, 999))  # 5 3
+product = a.multiply(t)
+print(product.get(0, 0), product.get(999, 999), product.stored())  # 25 9 2
+```
+
 ### Operations and Transformations
 
 <a id="2-2d-arrays-matrices-op1"></a>
@@ -1201,9 +1431,101 @@ print(sumMatrices([[1, 2, 3], [4, 5, 6], [7, 8, 9]], [[9, 8, 7], [6, 5, 4], [3, 
 
 <a id="3-strings-q1"></a>
 
-#### Q1. Toggle the Case of Each Character
+#### Q1. String Builder From Scratch
 
-<a id="3-strings-q1-string-methods"></a>
+Build a text that can be changed: `append`, `setAt`, `deleteLast`, `reverse` and `toString`.
+
+**How it works**
+
+1. Strings in JavaScript, Python and Java cannot be changed. Every change makes a **new** string and copies the characters.
+2. Adding `N` characters one by one to such a string can therefore cost `O(N^2)` in total.
+3. A string builder keeps the characters in a dynamic array. Adding at the end costs `O(1)` on average.
+4. Only `toString` creates the real string, once, in `O(N)`.
+5. JavaScript engines and Python often speed up `text += part` behind the scenes, but the language does not promise it. In Java, use `StringBuilder`.
+
+<a id="3-strings-q1-collect-characters-join-once"></a>
+
+##### 1. Collect Characters, Join Once **T(1) amortised per character, S(N)**
+
+```javascript
+class StringBuilder {
+    constructor(text = "") {
+        this.chars = [];
+        this.append(text);
+    }
+    append(text) {
+        for (const char of text) this.chars.push(char);
+        return this; // so that calls can be chained
+    }
+    setAt(index, char) {
+        this.chars[index] = char;
+        return this;
+    }
+    deleteLast(count = 1) {
+        this.chars.length = Math.max(0, this.chars.length - count);
+        return this;
+    }
+    reverse() {
+        for (let i = 0, j = this.chars.length - 1; i < j; i++, j--) {
+            [this.chars[i], this.chars[j]] = [this.chars[j], this.chars[i]];
+        }
+        return this;
+    }
+    toString() {
+        return this.chars.join("");
+    }
+}
+
+const builder = new StringBuilder("cat");
+builder.append("alog").setAt(0, "C");
+console.log(builder.toString());  // Catalog
+builder.deleteLast(4).append("s");
+console.log(builder.toString());  // Cats
+console.log(builder.reverse().toString());  // staC
+```
+
+```python
+class StringBuilder:
+    def __init__(self, text=""):
+        self.chars = []
+        self.append(text)
+
+    def append(self, text):
+        self.chars.extend(text)
+        return self  # so that calls can be chained
+
+    def set_at(self, index, char):
+        self.chars[index] = char
+        return self
+
+    def delete_last(self, count=1):
+        del self.chars[max(0, len(self.chars) - count):]
+        return self
+
+    def reverse(self):
+        i, j = 0, len(self.chars) - 1
+        while i < j:
+            self.chars[i], self.chars[j] = self.chars[j], self.chars[i]
+            i += 1
+            j -= 1
+        return self
+
+    def to_string(self):
+        return "".join(self.chars)
+
+builder = StringBuilder("cat")
+builder.append("alog").set_at(0, "C")
+print(builder.to_string())  # Catalog
+builder.delete_last(4).append("s")
+print(builder.to_string())  # Cats
+print(builder.reverse().to_string())  # staC
+```
+
+<a id="3-strings-q2"></a>
+
+#### Q2. Toggle the Case of Each Character
+
+<a id="3-strings-q2-string-methods"></a>
 
 ##### 1. String Methods **T(N), S(N)**
 
@@ -1285,7 +1607,7 @@ def toggleCaseString(str):
 # Space Complexity Explanation : Allocates the auxiliary result list of N characters plus the newly returned toggled string of length N.
 ```
 
-<a id="3-strings-q1-bit-manipulation"></a>
+<a id="3-strings-q2-bit-manipulation"></a>
 
 ##### 2. Bit Manipulation **T(N), S(N)**
 
@@ -1363,11 +1685,11 @@ def toggleCaseString(str):
 
 > **Interactive animation:** `adv-t10-q01`
 
-<a id="3-strings-q2"></a>
+<a id="3-strings-q3"></a>
 
-#### Q2. Reverse a String
+#### Q3. Reverse a String
 
-<a id="3-strings-q2-string-methods"></a>
+<a id="3-strings-q3-string-methods"></a>
 
 ##### 1. String Methods **T(N), S(N)**
 
@@ -1434,11 +1756,11 @@ def reverseString(str):
 
 > **Interactive animation:** `adv-t10-q03`
 
-<a id="3-strings-q3"></a>
+<a id="3-strings-q4"></a>
 
-#### Q3. Reverse the Words of a Sentence
+#### Q4. Reverse the Words of a Sentence
 
-<a id="3-strings-q3-string-methods"></a>
+<a id="3-strings-q4-string-methods"></a>
 
 ##### 1. String Methods **T(N), S(N)**
 
@@ -1505,11 +1827,11 @@ def reverseSentence(str):
 
 > **Interactive animation:** `adv-t10-q04`
 
-<a id="3-strings-q4"></a>
+<a id="3-strings-q5"></a>
 
-#### Q4. Count the Occurrences of a Substring
+#### Q5. Count the Occurrences of a Substring
 
-<a id="3-strings-q4-string-methods"></a>
+<a id="3-strings-q5-string-methods"></a>
 
 ##### 1. String Methods **T(N × M), S(M)**
 
@@ -6954,9 +7276,206 @@ print(a.next.value, c.prev.value)  # 3 1
 
 ---
 
-<a id="6-stacks"></a>
+<a id="6-skip-lists"></a>
 
-## 6. Stacks
+## 6. Skip Lists
+
+### Theory
+
+- **Search** `O(log N) average` <!-- great -->
+- **Insert or delete** `O(log N) average` <!-- great -->
+- **Read in sorted order** `O(N)` <!-- ok -->
+- **Worst case, very unlikely** `O(N)` <!-- bad -->
+
+A **skip list** is a sorted linked list with **express lanes**. A normal sorted list must be walked node by node. The lanes above it skip many nodes at once, so a search takes `O(log N)` steps on average, like in a balanced search tree.
+
+1. **Level 0** holds all values in sorted order.
+2. **Each higher level** holds about half of the values of the level below.
+3. **A search** starts at the top left. It goes right while the next value is still smaller, then one level down.
+4. **Chance keeps it balanced.** For every new value a coin decides how many levels it gets. No rotations are needed.
+5. **The invariant**: a value on level `k` is also on all levels below `k`.
+
+```text
+level 2   head ----------------> 30 ----------------> end
+level 1   head ------> 20 -----> 30 ------> 50 -----> end
+level 0   head -> 10 -> 20 -> 30 -> 40 -> 50 -> 60 -> end
+
+search 50
+level 2   head -> 30, then the end: go down
+level 1   next is 50, not smaller: go down
+level 0   30 -> 40, next is 50: found
+```
+
+<a id="6-skip-lists-skip-list-or-balanced-tree"></a>
+
+#### Skip list or balanced tree?
+
+1. **Skip list**: much shorter code, and a range of values is read by walking along level 0. Redis uses it for its sorted sets.
+2. **Balanced tree**: `O(log N)` is guaranteed, not only likely.
+3. **Memory**: with a fair coin, a node has two references on average.
+
+> **Warning**
+>
+> Before you insert or delete, remember the last node **on every level**. If you change only level 0, the upper lanes lead to the wrong nodes.
+
+### Implementation
+
+<a id="6-skip-lists-q1"></a>
+
+#### Q1. Skip List: Insert, Search, Delete
+
+Keep numbers sorted in linked lists so that searching, inserting and deleting take `O(log N)` on average.
+
+**How it works**
+
+1. Every node has an array `next`. `next[0]` leads to the next node on the ground level, `next[1]` to the next node one level higher, and so on.
+2. `pathTo(value)` starts at the highest level. It walks right while the next value is smaller, then goes one level down. On each level it remembers the last node before the place of `value`.
+3. **Insert**: throw a coin to choose the height of the new node. Then connect it on each of its levels, right behind the remembered nodes.
+4. **Delete**: on each level, let the remembered node jump over the deleted one.
+5. The ground level is a normal sorted list, so a range of values can be read by walking right.
+
+<a id="6-skip-lists-q1-walk-right-then-down"></a>
+
+##### 1. Walk Right, Then Down **T(log N) average, S(N)**
+
+```javascript
+class SkipNode {
+    constructor(value, height) {
+        this.value = value;
+        this.next = new Array(height).fill(null); // one reference per level
+    }
+}
+
+class SkipList {
+    constructor(maxHeight = 16) {
+        this.maxHeight = maxHeight;
+        this.head = new SkipNode(-Infinity, maxHeight);
+    }
+    // the last node before value, for each level
+    pathTo(value) {
+        const path = new Array(this.maxHeight);
+        let node = this.head;
+        for (let level = this.maxHeight - 1; level >= 0; level--) {
+            while (node.next[level] && node.next[level].value < value) node = node.next[level];
+            path[level] = node;
+        }
+        return path;
+    }
+    has(value) {
+        return this.pathTo(value)[0].next[0]?.value === value;
+    }
+    insert(value) {
+        const path = this.pathTo(value);
+        if (path[0].next[0]?.value === value) return false; // no duplicates
+        let height = 1;
+        while (height < this.maxHeight && Math.random() < 0.5) height++; // throw a coin
+        const node = new SkipNode(value, height);
+        for (let level = 0; level < height; level++) {
+            node.next[level] = path[level].next[level];
+            path[level].next[level] = node;
+        }
+        return true;
+    }
+    delete(value) {
+        const path = this.pathTo(value);
+        const node = path[0].next[0];
+        if (!node || node.value !== value) return false;
+        for (let level = 0; level < node.next.length; level++) path[level].next[level] = node.next[level];
+        return true;
+    }
+    // all values from low to high, both included
+    range(low, high) {
+        const values = [];
+        let node = this.pathTo(low)[0].next[0];
+        while (node && node.value <= high) {
+            values.push(node.value);
+            node = node.next[0];
+        }
+        return values;
+    }
+}
+
+const list = new SkipList();
+[50, 10, 40, 20, 30].forEach((value) => list.insert(value));
+console.log(list.range(0, 100).join(" "));  // 10 20 30 40 50
+console.log(list.has(40), list.has(45), list.insert(20));  // true false false
+console.log(list.delete(30), list.delete(30));  // true false
+console.log(list.range(15, 45).join(" "));  // 20 40
+```
+
+```python
+import random
+
+class SkipNode:
+    def __init__(self, value, height):
+        self.value = value
+        self.next = [None] * height  # one reference per level
+
+class SkipList:
+    def __init__(self, max_height=16):
+        self.max_height = max_height
+        self.head = SkipNode(float("-inf"), max_height)
+
+    # the last node before value, for each level
+    def path_to(self, value):
+        path = [None] * self.max_height
+        node = self.head
+        for level in range(self.max_height - 1, -1, -1):
+            while node.next[level] and node.next[level].value < value:
+                node = node.next[level]
+            path[level] = node
+        return path
+
+    def has(self, value):
+        node = self.path_to(value)[0].next[0]
+        return node is not None and node.value == value
+
+    def insert(self, value):
+        path = self.path_to(value)
+        after = path[0].next[0]
+        if after and after.value == value:
+            return False  # no duplicates
+        height = 1
+        while height < self.max_height and random.random() < 0.5:  # throw a coin
+            height += 1
+        node = SkipNode(value, height)
+        for level in range(height):
+            node.next[level] = path[level].next[level]
+            path[level].next[level] = node
+        return True
+
+    def delete(self, value):
+        path = self.path_to(value)
+        node = path[0].next[0]
+        if node is None or node.value != value:
+            return False
+        for level in range(len(node.next)):
+            path[level].next[level] = node.next[level]
+        return True
+
+    # all values from low to high, both included
+    def range(self, low, high):
+        values = []
+        node = self.path_to(low)[0].next[0]
+        while node and node.value <= high:
+            values.append(node.value)
+            node = node.next[0]
+        return values
+
+numbers = SkipList()
+for value in [50, 10, 40, 20, 30]:
+    numbers.insert(value)
+print(*numbers.range(0, 100))  # 10 20 30 40 50
+print(numbers.has(40), numbers.has(45), numbers.insert(20))  # True False False
+print(numbers.delete(30), numbers.delete(30))  # True False
+print(*numbers.range(15, 45))  # 20 40
+```
+
+---
+
+<a id="7-stacks"></a>
+
+## 7. Stacks
 
 ### Theory
 
@@ -6972,7 +7491,7 @@ A **stack** is a list that you may touch at one end only, called the **top**. Yo
 3. **The order** that follows is **LIFO**: last in, first out. The newest element leaves first, the oldest one leaves last.
 4. **The invariant**: from bottom to top, the elements stand in the order in which they arrived. So the top is always the newest element that has not been removed yet.
 
-<a id="6-stacks-the-four-operations-and-their-cost"></a>
+<a id="7-stacks-the-four-operations-and-their-cost"></a>
 
 #### The four operations and their cost
 
@@ -7033,7 +7552,7 @@ print(reverse_with_stack([3, 8, 5]))  # [5, 8, 3]
 
 > **Interactive animation:** `code 08-c1`
 
-<a id="6-stacks-what-lifo-is-good-for"></a>
+<a id="7-stacks-what-lifo-is-good-for"></a>
 
 #### What LIFO is good for
 
@@ -7043,7 +7562,7 @@ print(reverse_with_stack([3, 8, 5]))  # [5, 8, 3]
 4. **Remembering the previous survivor.** When elements can cancel each other, the top is the nearest element that has not been cancelled.
 5. **Monotonic stacks.** A stack that is kept sorted on purpose answers "next larger" and "previous smaller" questions in one pass.
 
-<a id="6-stacks-the-call-stack-recursion-is-a-stack"></a>
+<a id="7-stacks-the-call-stack-recursion-is-a-stack"></a>
 
 #### The call stack: recursion is a stack
 
@@ -7128,11 +7647,11 @@ print([factorial_recursive(4), factorial_iterative(4)])  # [24, 24]
 
 ### Implementation
 
-<a id="6-stacks-q1"></a>
+<a id="7-stacks-q1"></a>
 
 #### Q1. Stack on a Fixed-Size Array
 
-<a id="6-stacks-q1-fixed-capacity-array-stack"></a>
+<a id="7-stacks-q1-fixed-capacity-array-stack"></a>
 
 ##### 1. Fixed-Capacity Array Stack **T(1), S(1)**
 
@@ -7274,11 +7793,11 @@ print(stack.peek())  # 50
 
 > **Interactive animation:** `my-t35-q01`
 
-<a id="6-stacks-q2"></a>
+<a id="7-stacks-q2"></a>
 
 #### Q2. Stack on a Dynamic Array
 
-<a id="6-stacks-q2-dynamic-array-stack"></a>
+<a id="7-stacks-q2-dynamic-array-stack"></a>
 
 ##### 1. Dynamic Array Stack **T(1), S(N)**
 
@@ -7396,11 +7915,11 @@ print(stack.peek())  # 50
 
 > **Interactive animation:** `my-t35-q02`
 
-<a id="6-stacks-q3"></a>
+<a id="7-stacks-q3"></a>
 
 #### Q3. Stack on a Linked List
 
-<a id="6-stacks-q3-push-and-pop-at-the-head"></a>
+<a id="7-stacks-q3-push-and-pop-at-the-head"></a>
 
 ##### 1. Push and Pop at the Head **T(1), S(N)**
 
@@ -7534,13 +8053,83 @@ print(stack.size())  # 1
 
 > **Interactive animation:** `adv-t32-q01`
 
+<a id="7-stacks-q4"></a>
+
+#### Q4. Monotonic Stack
+
+Build a stack whose values never grow from bottom to top. When a value is pushed, report the nearest **larger or equal** value before it.
+
+**How it works**
+
+1. Before a push, remove all smaller values from the top. They stand behind the new, larger value and can never be an answer again.
+2. What is on top afterwards is the nearest value to the left that is not smaller. If the stack is empty, there is none.
+3. One push can remove many values. But each value is pushed once and removed at most once, so `N` pushes cost `O(N)` together.
+4. Turn the comparison round, and the stack finds the nearest smaller value.
+5. It is the structure behind "next greater element", "daily temperatures" and "largest rectangle in a histogram".
+
+<a id="7-stacks-q4-remove-smaller-values-before-each-push"></a>
+
+##### 1. Remove Smaller Values Before Each Push **T(1) amortised, S(N)**
+
+```javascript
+class MonotonicStack {
+    constructor() {
+        this.items = [];
+    }
+    // returns the nearest value before it that is not smaller, or null
+    push(value) {
+        while (this.items.length > 0 && this.items.at(-1) < value) this.items.pop();
+        const nearest = this.items.length > 0 ? this.items.at(-1) : null;
+        this.items.push(value);
+        return nearest;
+    }
+    pop() {
+        return this.items.pop() ?? null;
+    }
+    peek() {
+        return this.items.at(-1) ?? null;
+    }
+}
+
+const stack = new MonotonicStack();
+console.log([7, 3, 5, 4, 9, 6].map((value) => stack.push(value) ?? "none").join(" "));  // none 7 7 5 none 9
+console.log(stack.items.join(" "));  // 9 6
+console.log(stack.pop(), stack.peek());  // 6 9
+```
+
+```python
+class MonotonicStack:
+    def __init__(self):
+        self.items = []
+
+    # returns the nearest value before it that is not smaller, or None
+    def push(self, value):
+        while self.items and self.items[-1] < value:
+            self.items.pop()
+        nearest = self.items[-1] if self.items else None
+        self.items.append(value)
+        return nearest
+
+    def pop(self):
+        return self.items.pop() if self.items else None
+
+    def peek(self):
+        return self.items[-1] if self.items else None
+
+stack = MonotonicStack()
+nearest = [stack.push(value) for value in [7, 3, 5, 4, 9, 6]]
+print(*["none" if value is None else value for value in nearest])  # none 7 7 5 none 9
+print(*stack.items)  # 9 6
+print(stack.pop(), stack.peek())  # 6 9
+```
+
 ### Operations and Transformations
 
-<a id="6-stacks-op1"></a>
+<a id="7-stacks-op1"></a>
 
 #### Q1. Sort a Stack With Another Stack
 
-<a id="6-stacks-op1-auxiliary-stack"></a>
+<a id="7-stacks-op1-auxiliary-stack"></a>
 
 ##### 1. Auxiliary Stack **T(N^2), S(N)**
 
@@ -7649,13 +8238,13 @@ def sortStack(input):
 
 ---
 
-<a id="7-queues-and-deques"></a>
+<a id="8-queues-and-deques"></a>
 
-## 7. Queues and Deques
+## 8. Queues and Deques
 
 ### Theory
 
-<a id="7-queues-and-deques-queue-definition"></a>
+<a id="8-queues-and-deques-queue-definition"></a>
 
 #### Queue Definition
 
@@ -7666,7 +8255,7 @@ def sortStack(input):
 
 > **Diagram:** `dm88-queue-linked-list` — Queue (FIFO) — Leave From the Head, Join at the Tail.
 
-<a id="7-queues-and-deques-two-relatives-queue-and-deque"></a>
+<a id="8-queues-and-deques-two-relatives-queue-and-deque"></a>
 
 #### Two relatives: queue and deque
 
@@ -7677,7 +8266,7 @@ def sortStack(input):
 
 > **Diagram:** `st-queue-deque` — Three Structures, Three Sets of Doors. Stack: in and out at the top. Queue: in at the back, out at the front. Deque: in and out at both ends.
 
-<a id="7-queues-and-deques-queue-deque-complexity-patterns"></a>
+<a id="8-queues-and-deques-queue-deque-complexity-patterns"></a>
 
 #### Queue & Deque Complexity Patterns
 
@@ -7689,11 +8278,11 @@ def sortStack(input):
 
 ### Implementation
 
-<a id="7-queues-and-deques-q1"></a>
+<a id="8-queues-and-deques-q1"></a>
 
 #### Q1. Queue Implementation
 
-<a id="7-queues-and-deques-q1-array-with-a-moving-front"></a>
+<a id="8-queues-and-deques-q1-array-with-a-moving-front"></a>
 
 ##### 1. Array With a Moving Front **T(1), S(N)**
 
@@ -7810,7 +8399,7 @@ print(queue.dequeue(), queue.dequeue(), queue.is_empty())  # 1 2 True
 # Space Complexity : O(N)
 ```
 
-<a id="7-queues-and-deques-q1-singly-linked-list-with-a-tail-pointer"></a>
+<a id="8-queues-and-deques-q1-singly-linked-list-with-a-tail-pointer"></a>
 
 ##### 2. Singly Linked List With a Tail Pointer **T(1), S(N)**
 
@@ -7989,7 +8578,7 @@ print(q.dequeue(), q.dequeue(), q.size())  # 10 20 2
 
 > **Interactive animation:** `my-t36-q01`
 
-<a id="7-queues-and-deques-q2"></a>
+<a id="8-queues-and-deques-q2"></a>
 
 #### Q2. Circular Queue (Ring Buffer)
 
@@ -8002,7 +8591,7 @@ Implement a queue with a fixed capacity `K` on one array. Places that became fre
 3. `dequeue` moves `front` one step and lowers `size`. No value is shifted.
 4. With `size` stored, full (`size === capacity`) and empty (`size === 0`) are easy to tell apart. With two indexes alone they look the same.
 
-<a id="7-queues-and-deques-q2-front-index-and-size"></a>
+<a id="8-queues-and-deques-q2-front-index-and-size"></a>
 
 ##### 1. Front Index and Size **T(1) per operation, S(K)**
 
@@ -8084,11 +8673,11 @@ print(*queue.cells, "front", queue.front)  # 4 2 3 front 1
 print(queue.dequeue(), queue.dequeue(), queue.dequeue(), queue.dequeue())  # 2 3 4 None
 ```
 
-<a id="7-queues-and-deques-q3"></a>
+<a id="8-queues-and-deques-q3"></a>
 
 #### Q3. Double-Ended Queue (Deque) Implementation
 
-<a id="7-queues-and-deques-q3-doubly-linked-list"></a>
+<a id="8-queues-and-deques-q3-doubly-linked-list"></a>
 
 ##### 1. Doubly Linked List **T(1), S(N)**
 
@@ -8353,6 +8942,111 @@ dq.enqueueRear(15)
 
 > **Interactive animation:** `my-t36-q05`
 
+<a id="8-queues-and-deques-q4"></a>
+
+#### Q4. Monotonic Queue
+
+Build a queue that also returns its **largest** value in `O(1)`. It is the structure behind "maximum of every window of size `K`".
+
+**How it works**
+
+1. A value that is followed by a larger one can never be the maximum again: it leaves the queue earlier and is smaller.
+2. So before you add a value, remove all smaller values at the back. What remains gets smaller from front to back, and the maximum is always at the front.
+3. Removed values must still count as part of the queue. So give each value a running number, and count how many have left.
+4. `dequeue` removes the front only if its number says that it is the oldest value.
+5. Each value is added once and removed once at most. That gives `O(1)` on average.
+
+<a id="8-queues-and-deques-q4-drop-smaller-values-at-the-back"></a>
+
+##### 1. Drop Smaller Values at the Back **T(1) amortised, S(K)**
+
+```javascript
+class MonotonicQueue {
+    constructor() {
+        this.items = []; // pairs [value, number], values never grow
+        this.front = 0; // index of the first valid pair
+        this.added = 0;
+        this.removed = 0;
+    }
+    enqueue(value) {
+        while (this.items.length > this.front && this.items.at(-1)[0] < value) this.items.pop();
+        this.items.push([value, this.added]);
+        this.added++;
+    }
+    dequeue() {
+        if (this.removed === this.added) return; // empty
+        if (this.items[this.front][1] === this.removed) this.front++; // the maximum itself leaves
+        this.removed++;
+    }
+    max() {
+        return this.removed === this.added ? null : this.items[this.front][0];
+    }
+}
+
+function windowMaximums(values, k) {
+    const queue = new MonotonicQueue(), result = [];
+    values.forEach((value, i) => {
+        queue.enqueue(value);
+        if (i >= k) queue.dequeue(); // the oldest value leaves the window
+        if (i >= k - 1) result.push(queue.max());
+    });
+    return result;
+}
+
+const queue = new MonotonicQueue();
+[4, 9, 2, 5].forEach((value) => queue.enqueue(value));
+console.log(queue.max());  // 9
+queue.dequeue(); // 4 leaves
+queue.dequeue(); // 9 leaves
+console.log(queue.max());  // 5
+console.log(windowMaximums([1, 3, 2, 0, 5, 4], 3).join(" "));  // 3 3 5 5
+```
+
+```python
+from collections import deque
+
+class MonotonicQueue:
+    def __init__(self):
+        self.items = deque()  # pairs (value, number), values never grow
+        self.added = 0
+        self.removed = 0
+
+    def enqueue(self, value):
+        while self.items and self.items[-1][0] < value:
+            self.items.pop()
+        self.items.append((value, self.added))
+        self.added += 1
+
+    def dequeue(self):
+        if self.removed == self.added:
+            return  # empty
+        if self.items[0][1] == self.removed:
+            self.items.popleft()  # the maximum itself leaves
+        self.removed += 1
+
+    def max(self):
+        return None if self.removed == self.added else self.items[0][0]
+
+def window_maximums(values, k):
+    queue, result = MonotonicQueue(), []
+    for i, value in enumerate(values):
+        queue.enqueue(value)
+        if i >= k:
+            queue.dequeue()  # the oldest value leaves the window
+        if i >= k - 1:
+            result.append(queue.max())
+    return result
+
+queue = MonotonicQueue()
+for value in [4, 9, 2, 5]:
+    queue.enqueue(value)
+print(queue.max())  # 9
+queue.dequeue()  # 4 leaves
+queue.dequeue()  # 9 leaves
+print(queue.max())  # 5
+print(*window_maximums([1, 3, 2, 0, 5, 4], 3))  # 3 3 5 5
+```
+
 ---
 
 <a id="unit-2"></a>
@@ -8363,9 +9057,9 @@ Hash maps and hash sets: how a key becomes a place, and what happens when two ke
 
 ---
 
-<a id="8-hash-maps-and-sets"></a>
+<a id="9-hash-maps-and-sets"></a>
 
-## 8. Hash Maps and Sets
+## 9. Hash Maps and Sets
 
 ### Theory
 
@@ -8383,7 +9077,7 @@ A **hash map** stores **key → value** pairs and finds the value of a key witho
 
 > **Diagram:** `hm-lookup` — A List Is Searched, a Map Is Asked. To find the price of "plum", the list compares fig, mango, cherry, kiwi, plum: 5 checks. The map goes from the key "plum" straight to 3.
 
-<a id="8-hash-maps-and-sets-how-the-key-becomes-a-place"></a>
+<a id="9-hash-maps-and-sets-how-the-key-becomes-a-place"></a>
 
 #### How the key becomes a place
 
@@ -8481,7 +9175,7 @@ print(shop())  # [3, 7, None]
 
 > **Interactive animation:** `code 02-c1`
 
-<a id="8-hash-maps-and-sets-what-the-operations-cost"></a>
+<a id="9-hash-maps-and-sets-what-the-operations-cost"></a>
 
 #### What the operations cost
 
@@ -8494,7 +9188,7 @@ print(shop())  # [3, 7, None]
 5. **Why the worst case is linear.** With a poor hash function many keys fall into the same bucket. In the extreme all `N` entries share one bucket, and finding a key means a linear search through all of them. The toy hash above is that bad: every four-letter word collides.
 6. **What to say in an interview.** Count each operation as `O(1)` and add "on average, assuming a good hash function". That is the normal convention, and the extra words show that you know the limit.
 
-<a id="8-hash-maps-and-sets-how-collisions-are-handled"></a>
+<a id="9-hash-maps-and-sets-how-collisions-are-handled"></a>
 
 #### How collisions are handled
 
@@ -8505,7 +9199,7 @@ There are two families of solutions:
 
 > **Diagram:** `hm-chaining` — Two Ways to Store Two Keys With the Same Place. "kiwi" and "plum" both compute to slot 4. Chaining keeps both in a list at slot 4. Open addressing puts "plum" into the next free slot, which is 0 after wrapping around.
 
-<a id="8-hash-maps-and-sets-load-factor-and-rehashing"></a>
+<a id="9-hash-maps-and-sets-load-factor-and-rehashing"></a>
 
 #### Load factor and rehashing
 
@@ -8518,7 +9212,7 @@ There are two families of solutions:
 
 You rarely write these parts yourself, but hash functions, collision handling and load factors explain why the structure is fast, and interviewers like to ask about them.
 
-<a id="8-hash-maps-and-sets-hash-map-or-hash-set"></a>
+<a id="9-hash-maps-and-sets-hash-map-or-hash-set"></a>
 
 #### Hash map or hash set?
 
@@ -8573,7 +9267,7 @@ print(first_repeat_and_counts(["tea", "milk", "tea", "jam", "tea"]))  # ['tea', 
 >
 > On paper, draw a table with two columns, `key` and `value`, next to the array. Move a finger along the array, and before you write a row, read the question aloud: "is the key I need already in the table?".
 
-<a id="8-hash-maps-and-sets-where-it-is-used-the-cache-of-a-web-browser"></a>
+<a id="9-hash-maps-and-sets-where-it-is-used-the-cache-of-a-web-browser"></a>
 
 #### Where it is used: the cache of a web browser
 
@@ -8584,7 +9278,7 @@ print(first_repeat_and_counts(["tea", "milk", "tea", "jam", "tea"]))  # ['tea', 
 
 > **Diagram:** `hm-cache` — The Browser Asks Its Map Before It Asks the Network. The address `/logo.png` is a hit: the saved copy is used. `/new.css` is a miss: it is downloaded and then stored under its address.
 
-<a id="8-hash-maps-and-sets-hashmap-operations"></a>
+<a id="9-hash-maps-and-sets-hashmap-operations"></a>
 
 #### HashMap Operations
 
@@ -8597,7 +9291,7 @@ print(first_repeat_and_counts(["tea", "milk", "tea", "jam", "tea"]))  # ['tea', 
 
 > **Diagram:** `dm82-hashmap-frequency` — HashMap — Each Key Stores a Value (Counting "banana").
 
-<a id="8-hash-maps-and-sets-hashset-operations"></a>
+<a id="9-hash-maps-and-sets-hashset-operations"></a>
 
 #### HashSet Operations
 
@@ -8609,7 +9303,7 @@ print(first_repeat_and_counts(["tea", "milk", "tea", "jam", "tea"]))  # ['tea', 
 
 > **Diagram:** `dm81-hashset-lookup` — HashSet — has(7) Jumps Straight to One Bucket.
 
-<a id="8-hash-maps-and-sets-direct-address-table-dat-hashing"></a>
+<a id="9-hash-maps-and-sets-direct-address-table-dat-hashing"></a>
 
 #### Direct Address Table (DAT) & Hashing
 
@@ -8621,7 +9315,7 @@ print(first_repeat_and_counts(["tea", "milk", "tea", "jam", "tea"]))  # ['tea', 
 
 > **Diagram:** `dm26-hashing-collisions` — Hash Table Collision Resolution Techniques.
 
-<a id="8-hash-maps-and-sets-complexity-breakdown-dat-vs-separate-chaining-hash-map"></a>
+<a id="9-hash-maps-and-sets-complexity-breakdown-dat-vs-separate-chaining-hash-map"></a>
 
 #### Complexity Breakdown (DAT vs Separate-Chaining Hash Map)
 
@@ -8646,7 +9340,7 @@ print(first_repeat_and_counts(["tea", "milk", "tea", "jam", "tea"]))  # ['tea', 
 >
 > Keys are compared differently in the two languages. A JavaScript `Map` or `Set` compares arrays and objects **by reference**, so `set.has([1, 2])` is `false` even after `set.add([1, 2])`. Use a text key such as `"1,2"`. In Python a list cannot be a key at all; use a tuple. Do not use a plain JavaScript object as a map for numbers either: it changes every key to text.
 
-<a id="8-hash-maps-and-sets-further-reading"></a>
+<a id="9-hash-maps-and-sets-further-reading"></a>
 
 #### Further reading
 
@@ -8656,11 +9350,11 @@ print(first_repeat_and_counts(["tea", "milk", "tea", "jam", "tea"]))  # ['tea', 
 
 ### Implementation
 
-<a id="8-hash-maps-and-sets-q1"></a>
+<a id="9-hash-maps-and-sets-q1"></a>
 
 #### Q1. Hash Map Implementation
 
-<a id="8-hash-maps-and-sets-q1-array-of-linked-lists"></a>
+<a id="9-hash-maps-and-sets-q1-array-of-linked-lists"></a>
 
 ##### 1. Array of Linked lists **T(1), S(N + B)**
 
@@ -9218,7 +9912,7 @@ for key, val in hash_map:
 # Space Complexity Explanation : Stores B = self.capacity bucket pointers in self.buckets plus n chained Node instances (O(n) auxiliary space when capacity B grows proportionally to n; keySet allocates an O(n) output list when called).
 ```
 
-<a id="8-hash-maps-and-sets-q1-optimized-hash-map-rehashing-built-in-dict"></a>
+<a id="9-hash-maps-and-sets-q1-optimized-hash-map-rehashing-built-in-dict"></a>
 
 ##### 2. Optimized Hash Map (Rehashing / Built-in Dict) **T(1), S(N)**
 
@@ -9379,7 +10073,7 @@ print(grid.get((1, 2)))  # tuple key
 
 > **Interactive animation:** `my-t44-q02`
 
-<a id="8-hash-maps-and-sets-q2"></a>
+<a id="9-hash-maps-and-sets-q2"></a>
 
 #### Q2. Hash Map With Open Addressing
 
@@ -9392,7 +10086,7 @@ Build a hash map with number keys that stores all entries directly in one array,
 3. A deleted cell must not become empty again. It would cut the path to keys that were placed behind it. So leave a **deleted mark**, which a search walks over.
 4. The array must never be full, or a search for a missing key would not end. Here it doubles when half of the cells are used, marks included.
 
-<a id="8-hash-maps-and-sets-q2-linear-probing-and-deleted-marks"></a>
+<a id="9-hash-maps-and-sets-q2-linear-probing-and-deleted-marks"></a>
 
 ##### 1. Linear Probing and Deleted Marks **T(1) average, S(N)**
 
@@ -9517,7 +10211,7 @@ numbers.set(9, "NINE")
 print(numbers.get(9), numbers.size)  # NINE 1
 ```
 
-<a id="8-hash-maps-and-sets-q3"></a>
+<a id="9-hash-maps-and-sets-q3"></a>
 
 #### Q3. Hash Set From Scratch
 
@@ -9530,7 +10224,7 @@ Build a set of strings with `add`, `has` and `delete`, without using a built-in 
 3. The **load factor** is `size / buckets`. When it passes 0.75, double the number of buckets.
 4. After doubling, every key must be placed again, because the remainder changes with the number of buckets.
 
-<a id="8-hash-maps-and-sets-q3-buckets-with-chaining-and-rehashing"></a>
+<a id="9-hash-maps-and-sets-q3-buckets-with-chaining-and-rehashing"></a>
 
 ##### 1. Buckets With Chaining and Rehashing **T(1) average, S(N)**
 
@@ -9624,11 +10318,202 @@ print(names.size, len(names.buckets))  # 4 8
 print(names.delete("bee"), names.has("bee"), names.has("cat"))  # True False True
 ```
 
-<a id="8-hash-maps-and-sets-q4"></a>
+<a id="9-hash-maps-and-sets-q4"></a>
 
-#### Q4. Does the Element Exist? Many Queries
+#### Q4. Multiset (Counter)
 
-<a id="8-hash-maps-and-sets-q4-dat-direct-address-table"></a>
+Build a set that may hold the same value several times. Support `add`, `remove`, `count` and `intersection`. It is also called a **bag** or a **counter**.
+
+**How it works**
+
+1. A hash map stores how often each value is present. The value itself is stored only once.
+2. When a count reaches 0, delete the entry. Then the number of entries is always the number of **different** values.
+3. `size` counts all values with their repetitions.
+4. The intersection keeps the **smaller** of the two counts.
+5. Python has it built in as `collections.Counter`. JavaScript has none, so you build it with a `Map`.
+
+<a id="9-hash-maps-and-sets-q4-hash-map-from-value-to-count"></a>
+
+##### 1. Hash Map From Value to Count **T(1) average, S(D) for D different values**
+
+```javascript
+class Multiset {
+    constructor(values = []) {
+        this.counts = new Map();
+        this.size = 0;
+        for (const value of values) this.add(value);
+    }
+    add(value, times = 1) {
+        this.counts.set(value, this.count(value) + times);
+        this.size += times;
+    }
+    // removes one copy
+    remove(value) {
+        const count = this.count(value);
+        if (count === 0) return false;
+        if (count === 1) this.counts.delete(value);
+        else this.counts.set(value, count - 1);
+        this.size--;
+        return true;
+    }
+    count(value) {
+        return this.counts.get(value) ?? 0;
+    }
+    intersection(other) {
+        const result = new Multiset();
+        for (const [value, count] of this.counts) {
+            const common = Math.min(count, other.count(value));
+            if (common > 0) result.add(value, common);
+        }
+        return result;
+    }
+}
+
+const letters = new Multiset("banana");
+console.log(letters.count("a"), letters.count("x"), letters.size, letters.counts.size);  // 3 0 6 3
+letters.remove("b");
+console.log(letters.remove("b"), letters.size, letters.counts.size);  // false 5 2
+const common = letters.intersection(new Multiset("cabana"));
+console.log(common.count("a"), common.count("n"), common.size);  // 3 1 4
+```
+
+```python
+class Multiset:
+    def __init__(self, values=()):
+        self.counts = {}
+        self.size = 0
+        for value in values:
+            self.add(value)
+
+    def add(self, value, times=1):
+        self.counts[value] = self.count(value) + times
+        self.size += times
+
+    # removes one copy
+    def remove(self, value):
+        count = self.count(value)
+        if count == 0:
+            return False
+        if count == 1:
+            del self.counts[value]
+        else:
+            self.counts[value] = count - 1
+        self.size -= 1
+        return True
+
+    def count(self, value):
+        return self.counts.get(value, 0)
+
+    def intersection(self, other):
+        result = Multiset()
+        for value, count in self.counts.items():
+            common = min(count, other.count(value))
+            if common > 0:
+                result.add(value, common)
+        return result
+
+letters = Multiset("banana")
+print(letters.count("a"), letters.count("x"), letters.size, len(letters.counts))  # 3 0 6 3
+letters.remove("b")
+print(letters.remove("b"), letters.size, len(letters.counts))  # False 5 2
+common = letters.intersection(Multiset("cabana"))
+print(common.count("a"), common.count("n"), common.size)  # 3 1 4
+```
+
+<a id="9-hash-maps-and-sets-q5"></a>
+
+#### Q5. Bloom Filter
+
+Answer "have I seen this value?" with very little memory. A rare wrong "yes" is allowed, a wrong "no" is not.
+
+**How it works**
+
+1. Start with `M` cells that are all 0. To add a value, compute `K` positions with hash functions and set these cells to 1.
+2. To check a value, look at its `K` positions. If one of them is 0, the value was **certainly never added**. If all are 1, it was **probably** added.
+3. A wrong "yes" happens when other values have set the same cells. More cells make it rarer. About 10 bits per value and 7 hashes give roughly 1 % wrong answers.
+4. Two hash values are enough for all `K` positions: use `h1 + i * h2`.
+5. You cannot delete a value, because its cells may also belong to others.
+6. Databases use it to skip files that cannot contain a key. The code uses one byte per cell to stay short. A bitset needs only one bit.
+
+<a id="9-hash-maps-and-sets-q5-several-hashes-one-row-of-bits"></a>
+
+##### 1. Several Hashes, One Row of Bits **T(K) per operation, S(M) bits**
+
+```javascript
+class BloomFilter {
+    constructor(cells, hashes) {
+        this.cells = new Uint8Array(cells);
+        this.hashes = hashes;
+    }
+    // FNV-1a: mixes each character into a 32-bit number
+    hash(text, start) {
+        let h = start;
+        for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+        return h >>> 0; // as a number without a sign
+    }
+    positions(text) {
+        const h1 = this.hash(text, 2166136261);
+        const h2 = this.hash(text, 84696351) | 1; // odd, so never 0
+        const result = [];
+        for (let i = 0; i < this.hashes; i++) result.push((h1 + i * (h2 >>> 0)) % this.cells.length);
+        return result;
+    }
+    add(text) {
+        for (const p of this.positions(text)) this.cells[p] = 1;
+    }
+    mayContain(text) {
+        return this.positions(text).every((p) => this.cells[p] === 1);
+    }
+}
+
+const seen = new BloomFilter(1000, 7);
+for (let i = 0; i < 100; i++) seen.add("user" + i);
+console.log(seen.mayContain("user0"), seen.mayContain("user99"));  // true true
+console.log(seen.mayContain("guest"));  // false
+let wrong = 0;
+for (let i = 0; i < 1000; i++) if (seen.mayContain("other" + i)) wrong++;
+console.log(wrong + " wrong answers in 1000 questions");  // 7 wrong answers in 1000 questions
+```
+
+```python
+class BloomFilter:
+    def __init__(self, cells, hashes):
+        self.cells = bytearray(cells)
+        self.hashes = hashes
+
+    # FNV-1a: mixes each character into a 32-bit number
+    def hash(self, text, start):
+        h = start
+        for char in text:
+            h = ((h ^ ord(char)) * 16777619) & 0xFFFFFFFF
+        return h
+
+    def positions(self, text):
+        h1 = self.hash(text, 2166136261)
+        h2 = self.hash(text, 84696351) | 1  # odd, so never 0
+        return [(h1 + i * h2) % len(self.cells) for i in range(self.hashes)]
+
+    def add(self, text):
+        for p in self.positions(text):
+            self.cells[p] = 1
+
+    def may_contain(self, text):
+        return all(self.cells[p] for p in self.positions(text))
+
+seen = BloomFilter(1000, 7)
+for i in range(100):
+    seen.add("user" + str(i))
+print(seen.may_contain("user0"), seen.may_contain("user99"))  # True True
+print(seen.may_contain("guest"))  # False
+wrong = sum(seen.may_contain("other" + str(i)) for i in range(1000))
+print(str(wrong) + " wrong answers in 1000 questions")  # 7 wrong answers in 1000 questions
+```
+
+<a id="9-hash-maps-and-sets-q6"></a>
+
+#### Q6. Does the Element Exist? Many Queries
+
+<a id="9-hash-maps-and-sets-q6-dat-direct-address-table"></a>
 
 ##### 1. DAT (Direct Address Table) **T(N + M + Q), S(M)**
 
@@ -9731,7 +10616,7 @@ print(check_elements_dat(arr, queries))  # [True, False, False, True]
 # Space Complexity: O(M) auxiliary - The table has M + 1 slots, where M = max(arr), plus O(Q) for the returned list.
 ```
 
-<a id="8-hash-maps-and-sets-q4-hash-set"></a>
+<a id="9-hash-maps-and-sets-q6-hash-set"></a>
 
 ##### 2. Hash Set **T(N + Q), S(N)**
 
@@ -9815,13 +10700,13 @@ print(check_elements_set(arr, queries))  # [True, False, False, True]
 
 ## Unit 3 — Trees
 
-Binary trees, search trees, heaps and tries: every node leads to smaller trees below it.
+Binary trees, search trees, B-trees, heaps and tries: every node leads to smaller trees below it.
 
 ---
 
-<a id="9-binary-trees"></a>
+<a id="10-binary-trees"></a>
 
-## 9. Binary Trees
+## 10. Binary Trees
 
 ### Theory
 
@@ -9839,7 +10724,7 @@ In this topic `N` is the number of nodes, `H` is the height, and `W` is the numb
 3. **Edges point down.** A node knows its children, but normally not its parent. To get information back up, you **return** it from a function.
 4. **The invariant that makes trees easy**: the left child and the right child are themselves roots of smaller trees. Whatever is true for the whole tree can be asked again for each part.
 
-<a id="9-binary-trees-the-words-you-need"></a>
+<a id="10-binary-trees-the-words-you-need"></a>
 
 #### The words you need
 
@@ -9859,7 +10744,7 @@ In this topic `N` is the number of nodes, `H` is the height, and `W` is the numb
 >
 > Books disagree about height. Some count edges, so a single node has height 0. This topic counts nodes, because then "no tree" is 0 and the recursive rule stays short: `height = 1 + max(left height, right height)`. In an interview, say which definition you use.
 
-<a id="9-binary-trees-depth-first-search-dfs"></a>
+<a id="10-binary-trees-depth-first-search-dfs"></a>
 
 #### Depth-first search (DFS)
 
@@ -9958,7 +10843,7 @@ print(three_orders(build([7, 3, 9, 1, 5, 8])))  # ['7 3 1 5 9 8', '1 3 5 7 8 9',
 
 > **Interactive animation:** `code 12-c1`
 
-<a id="9-binary-trees-why-recursion-works-on-a-tree"></a>
+<a id="10-binary-trees-why-recursion-works-on-a-tree"></a>
 
 #### Why recursion works on a tree
 
@@ -9970,7 +10855,7 @@ print(three_orders(build([7, 3, 9, 1, 5, 8])))  # ['7 3 1 5 9 8', '1 3 5 7 8 9',
 
 > **Diagram:** `tr-bubble` — Each Call Returns One Answer About Its Own Subtree. Heights in the tree 7 → (3 → 1, 5), (9 → 8): leaves return 1, nodes 3 and 9 return 2, and 7 returns 1 + max(2, 2) = 3.
 
-<a id="9-binary-trees-breadth-first-search-bfs"></a>
+<a id="10-binary-trees-breadth-first-search-bfs"></a>
 
 #### Breadth-first search (BFS)
 
@@ -10077,7 +10962,7 @@ print(levels(build([7, 3, 9, 1, 5, 8])))  # [[7], [3, 9], [1, 5, 8]]
 
 > **Interactive animation:** `code 12-c2`
 
-<a id="9-binary-trees-what-the-traversals-cost"></a>
+<a id="10-binary-trees-what-the-traversals-cost"></a>
 
 #### What the traversals cost
 
@@ -10104,7 +10989,7 @@ print(levels(build([7, 3, 9, 1, 5, 8])))  # [[7], [3, 9], [1, 5, 8]]
 >
 > On paper, draw the tree and write next to each node, in a second colour, the **value its call returns**. Fill in the leaves first and work upwards. For BFS draw the queue as a row under the tree and put a bar `|` where each level ends.
 
-<a id="9-binary-trees-where-it-is-used-file-systems"></a>
+<a id="10-binary-trees-where-it-is-used-file-systems"></a>
 
 #### Where it is used: file systems
 
@@ -10113,7 +10998,7 @@ print(levels(build([7, 3, 9, 1, 5, 8])))  # [[7], [3, 9], [1, 5, 8]]
 3. A file path such as `/home/ana/notes.txt` is the route from the root to a leaf. Opening it means one step down per name, so the cost depends on the depth and not on how many files the disk holds.
 4. "How large is this folder?" is a **postorder** DFS: the size of a folder is known only after the sizes of everything inside it. Clicking through folders is simply walking along the edges.
 
-<a id="9-binary-trees-types-of-binary-trees"></a>
+<a id="10-binary-trees-types-of-binary-trees"></a>
 
 #### Types of Binary Trees
 
@@ -10125,7 +11010,7 @@ print(levels(build([7, 3, 9, 1, 5, 8])))  # [[7], [3, 9], [1, 5, 8]]
 
 > **Diagram:** `th-tree-types` — Types of Binary Trees.
 
-<a id="9-binary-trees-binary-tree-traversal-complexities"></a>
+<a id="10-binary-trees-binary-tree-traversal-complexities"></a>
 
 #### Binary Tree Traversal Complexities
 
@@ -10136,7 +11021,7 @@ print(levels(build([7, 3, 9, 1, 5, 8])))  # [[7], [3, 9], [1, 5, 8]]
 
 > **Diagram:** `th-tree-orders` — Four Ways to Visit a Tree.
 
-<a id="9-binary-trees-tree-recursion-strategy"></a>
+<a id="10-binary-trees-tree-recursion-strategy"></a>
 
 #### Tree Recursion Strategy
 
@@ -10145,7 +11030,7 @@ print(levels(build([7, 3, 9, 1, 5, 8])))  # [[7], [3, 9], [1, 5, 8]]
 
 > **Diagram:** `th-tree-answers-up` — Answers From Below — Height and Diameter in One Pass.
 
-<a id="9-binary-trees-morris-inorder-traversal"></a>
+<a id="10-binary-trees-morris-inorder-traversal"></a>
 
 #### Morris Inorder Traversal
 
@@ -10206,11 +11091,173 @@ Space Complexity: O(1) auxiliary (tree is restored to its exact original state u
 
 ### Implementation
 
-<a id="9-binary-trees-q1"></a>
+<a id="10-binary-trees-q1"></a>
 
-#### Q1. Preorder Traversal
+#### Q1. Binary Tree Class
 
-<a id="9-binary-trees-q1-recursive-dfs-root-left-right"></a>
+Build a binary tree class with `insert`, `has`, `height`, `levels` and `delete`. The values have no order.
+
+**How it works**
+
+1. A node holds a value and two references, `left` and `right`. The tree itself only stores the root.
+2. **Insert**: visit the nodes level by level and use the first free place. So the tree stays complete and as flat as possible.
+3. **Delete**: copy the value of the **last** node over the deleted value, then remove the last node. No gap appears.
+4. The height is found by recursion: 1 plus the height of the taller side.
+5. A queue visits the levels from top to bottom. An index marks its front, because `shift()` would move all elements.
+
+<a id="10-binary-trees-q1-fill-the-levels-with-a-queue"></a>
+
+##### 1. Fill the Levels With a Queue **T(N) per operation, S(W) for the widest level**
+
+```javascript
+class TreeNode {
+    constructor(value) {
+        this.value = value;
+        this.left = null;
+        this.right = null;
+    }
+}
+
+class BinaryTree {
+    constructor(values = []) {
+        this.root = null;
+        for (const value of values) this.insert(value);
+    }
+    // all nodes, level by level
+    nodes() {
+        const queue = this.root ? [this.root] : [];
+        for (let front = 0; front < queue.length; front++) {
+            const node = queue[front];
+            if (node.left) queue.push(node.left);
+            if (node.right) queue.push(node.right);
+        }
+        return queue;
+    }
+    insert(value) {
+        const node = new TreeNode(value);
+        if (!this.root) {
+            this.root = node;
+            return;
+        }
+        const parent = this.nodes().find((n) => !n.left || !n.right);
+        if (!parent.left) parent.left = node;
+        else parent.right = node;
+    }
+    has(value) {
+        return this.nodes().some((node) => node.value === value);
+    }
+    height(node = this.root) {
+        return node ? 1 + Math.max(this.height(node.left), this.height(node.right)) : 0;
+    }
+    levels() {
+        const result = [];
+        let level = this.root ? [this.root] : [];
+        while (level.length) {
+            result.push(level.map((node) => node.value));
+            level = level.flatMap((node) => [node.left, node.right]).filter(Boolean);
+        }
+        return result;
+    }
+    delete(value) {
+        const nodes = this.nodes();
+        const target = nodes.find((node) => node.value === value);
+        if (!target) return false;
+        const last = nodes.at(-1);
+        target.value = last.value;
+        if (last === this.root) this.root = null;
+        for (const node of nodes) {
+            if (node.left === last) node.left = null;
+            if (node.right === last) node.right = null;
+        }
+        return true;
+    }
+}
+
+const tree = new BinaryTree([1, 2, 3, 4, 5, 6]);
+console.log(tree.levels().map((level) => level.join(" ")).join(" | "));  // 1 | 2 3 | 4 5 6
+console.log(tree.height(), tree.has(5), tree.has(9));  // 3 true false
+tree.delete(2);
+console.log(tree.levels().map((level) => level.join(" ")).join(" | "));  // 1 | 6 3 | 4 5
+```
+
+```python
+class TreeNode:
+    def __init__(self, value):
+        self.value = value
+        self.left = None
+        self.right = None
+
+class BinaryTree:
+    def __init__(self, values=()):
+        self.root = None
+        for value in values:
+            self.insert(value)
+
+    # all nodes, level by level
+    def nodes(self):
+        queue = [self.root] if self.root else []
+        for node in queue:  # the list grows while we walk through it
+            if node.left:
+                queue.append(node.left)
+            if node.right:
+                queue.append(node.right)
+        return queue
+
+    def insert(self, value):
+        node = TreeNode(value)
+        if self.root is None:
+            self.root = node
+            return
+        parent = next(n for n in self.nodes() if not n.left or not n.right)
+        if not parent.left:
+            parent.left = node
+        else:
+            parent.right = node
+
+    def has(self, value):
+        return any(node.value == value for node in self.nodes())
+
+    def height(self):
+        def walk(node):
+            return 1 + max(walk(node.left), walk(node.right)) if node else 0
+        return walk(self.root)
+
+    def levels(self):
+        result = []
+        level = [self.root] if self.root else []
+        while level:
+            result.append([node.value for node in level])
+            level = [child for node in level for child in (node.left, node.right) if child]
+        return result
+
+    def delete(self, value):
+        nodes = self.nodes()
+        target = next((node for node in nodes if node.value == value), None)
+        if target is None:
+            return False
+        last = nodes[-1]
+        target.value = last.value
+        if last is self.root:
+            self.root = None
+        for node in nodes:
+            if node.left is last:
+                node.left = None
+            if node.right is last:
+                node.right = None
+        return True
+
+tree = BinaryTree([1, 2, 3, 4, 5, 6])
+print(" | ".join(" ".join(map(str, level)) for level in tree.levels()))  # 1 | 2 3 | 4 5 6
+print(tree.height(), tree.has(5), tree.has(9))  # 3 True False
+tree.delete(2)
+print(" | ".join(" ".join(map(str, level)) for level in tree.levels()))  # 1 | 6 3 | 4 5
+```
+
+<a id="10-binary-trees-q2"></a>
+
+#### Q2. Preorder Traversal
+
+<a id="10-binary-trees-q2-recursive-dfs-root-left-right"></a>
 
 ##### 1. Recursive DFS (Root → Left → Right) **T(N), S(H)**
 
@@ -10264,11 +11311,11 @@ print()
 
 > **Interactive animation:** `my-t37-q01`
 
-<a id="9-binary-trees-q2"></a>
+<a id="10-binary-trees-q3"></a>
 
-#### Q2. Inorder Traversal
+#### Q3. Inorder Traversal
 
-<a id="9-binary-trees-q2-recursive-dfs-left-root-right"></a>
+<a id="10-binary-trees-q3-recursive-dfs-left-root-right"></a>
 
 ##### 1. Recursive DFS (Left → Root → Right) **T(N), S(H)**
 
@@ -10341,11 +11388,11 @@ print()
 
 > **Interactive animation:** `my-t37-q02`
 
-<a id="9-binary-trees-q3"></a>
+<a id="10-binary-trees-q4"></a>
 
-#### Q3. Postorder Traversal
+#### Q4. Postorder Traversal
 
-<a id="9-binary-trees-q3-recursive-dfs-left-right-root"></a>
+<a id="10-binary-trees-q4-recursive-dfs-left-right-root"></a>
 
 ##### 1. Recursive DFS (Left → Right → Root) **T(N), S(H)**
 
@@ -10418,11 +11465,11 @@ print()
 
 > **Interactive animation:** `my-t37-q03`
 
-<a id="9-binary-trees-q4"></a>
+<a id="10-binary-trees-q5"></a>
 
-#### Q4. Iterative Inorder Traversal
+#### Q5. Iterative Inorder Traversal
 
-<a id="9-binary-trees-q4-stack"></a>
+<a id="10-binary-trees-q5-stack"></a>
 
 ##### 1. Stack **T(N), S(H)**
 
@@ -10545,11 +11592,11 @@ print(iterative_in_order(root))  # [4, 2, 5, 1, 6, 3, 7]
 
 > **Interactive animation:** `my-t37-q04`
 
-<a id="9-binary-trees-q5"></a>
+<a id="10-binary-trees-q6"></a>
 
-#### Q5. Iterative Level-Order Traversal
+#### Q6. Iterative Level-Order Traversal
 
-<a id="9-binary-trees-q5-queue"></a>
+<a id="10-binary-trees-q6-queue"></a>
 
 ##### 1. Queue **T(N^2), S(W)**
 
@@ -10652,9 +11699,9 @@ print(level_order(root))  # [1, 2, 3, 4, 5, 6, 7]
 
 > **Interactive animation:** `my-t37-q05`
 
-<a id="9-binary-trees-q6"></a>
+<a id="10-binary-trees-q7"></a>
 
-#### Q6. Morris Inorder Traversal
+#### Q7. Morris Inorder Traversal
 
 ```text
 Morris Inorder Traversal — Threading Mechanism:
@@ -10691,7 +11738,7 @@ Inorder Traversal Output:
 Space Complexity: O(1) auxiliary (tree is restored to its exact original state upon completion)
 ```
 
-<a id="9-binary-trees-q6-iterative-inorder-traversal-without-stack"></a>
+<a id="10-binary-trees-q7-iterative-inorder-traversal-without-stack"></a>
 
 ##### 1. Iterative Inorder Traversal without Stack **T(N), S(1)**
 
@@ -10892,13 +11939,140 @@ print(morris_inorder(root))  # [10, 30, 40, 45, 50, 60, 65, 80, 90]
 
 > **Interactive animation:** `my-t43-q02`
 
+<a id="10-binary-trees-q8"></a>
+
+#### Q8. N-ary Tree
+
+Build a tree in which a node can have any number of children, such as folders on a disk or replies to a comment.
+
+**How it works**
+
+1. Instead of `left` and `right`, each node holds a **list** of children.
+2. The walks stay the same as in a binary tree. Only "left, then right" becomes a loop over all children.
+3. **Add** needs the parent. Find it first, then append the new node to its list.
+4. **Remove** takes a node out of the list of its parent. Its whole subtree disappears with it.
+5. There is no inorder walk, because there is no middle between many children.
+
+<a id="10-binary-trees-q8-a-list-of-children-in-every-node"></a>
+
+##### 1. A List of Children in Every Node **T(N) per search, S(N)**
+
+```javascript
+class TreeNode {
+    constructor(value) {
+        this.value = value;
+        this.children = [];
+    }
+}
+
+class NaryTree {
+    constructor(rootValue) {
+        this.root = new TreeNode(rootValue);
+    }
+    find(value, node = this.root) {
+        if (node.value === value) return node;
+        for (const child of node.children) {
+            const found = this.find(value, child);
+            if (found) return found;
+        }
+        return null;
+    }
+    add(parentValue, value) {
+        const parent = this.find(parentValue);
+        if (!parent) return false;
+        parent.children.push(new TreeNode(value));
+        return true;
+    }
+    // removes the first match below the root, with everything under it
+    remove(value, node = this.root) {
+        const index = node.children.findIndex((child) => child.value === value);
+        if (index >= 0) {
+            node.children.splice(index, 1);
+            return true;
+        }
+        return node.children.some((child) => this.remove(value, child));
+    }
+    preorder(node = this.root) {
+        return [node.value, ...node.children.flatMap((child) => this.preorder(child))];
+    }
+    height(node = this.root) {
+        return 1 + Math.max(0, ...node.children.map((child) => this.height(child)));
+    }
+}
+
+const disk = new NaryTree("home");
+disk.add("home", "photos");
+disk.add("home", "music");
+disk.add("photos", "2025");
+disk.add("photos", "2026");
+disk.add("2026", "summer");
+console.log(disk.preorder().join(" "));  // home photos 2025 2026 summer music
+console.log(disk.height(), disk.add("videos", "new"));  // 4 false
+console.log(disk.remove("2026"), disk.preorder().join(" "));  // true home photos 2025 music
+```
+
+```python
+class TreeNode:
+    def __init__(self, value):
+        self.value = value
+        self.children = []
+
+class NaryTree:
+    def __init__(self, root_value):
+        self.root = TreeNode(root_value)
+
+    def find(self, value, node=None):
+        node = node or self.root
+        if node.value == value:
+            return node
+        for child in node.children:
+            found = self.find(value, child)
+            if found:
+                return found
+        return None
+
+    def add(self, parent_value, value):
+        parent = self.find(parent_value)
+        if parent is None:
+            return False
+        parent.children.append(TreeNode(value))
+        return True
+
+    # removes the first match below the root, with everything under it
+    def remove(self, value, node=None):
+        node = node or self.root
+        for index, child in enumerate(node.children):
+            if child.value == value:
+                node.children.pop(index)
+                return True
+        return any(self.remove(value, child) for child in node.children)
+
+    def preorder(self, node=None):
+        node = node or self.root
+        return [node.value] + [v for child in node.children for v in self.preorder(child)]
+
+    def height(self, node=None):
+        node = node or self.root
+        return 1 + max((self.height(child) for child in node.children), default=0)
+
+disk = NaryTree("home")
+disk.add("home", "photos")
+disk.add("home", "music")
+disk.add("photos", "2025")
+disk.add("photos", "2026")
+disk.add("2026", "summer")
+print(*disk.preorder())  # home photos 2025 2026 summer music
+print(disk.height(), disk.add("videos", "new"))  # 4 False
+print(disk.remove("2026"), *disk.preorder())  # True home photos 2025 music
+```
+
 ### Operations and Transformations
 
-<a id="9-binary-trees-op1"></a>
+<a id="10-binary-trees-op1"></a>
 
 #### Q1. Height of a Binary Tree, Counted in Edges
 
-<a id="9-binary-trees-op1-recursion"></a>
+<a id="10-binary-trees-op1-recursion"></a>
 
 ##### 1. Recursion **T(N), S(N)**
 
@@ -10983,11 +12157,11 @@ print(height_in_edges(root))  # 2
 
 > **Interactive animation:** `my-t43-q09`
 
-<a id="9-binary-trees-op2"></a>
+<a id="10-binary-trees-op2"></a>
 
 #### Q2. Height of a Binary Tree, Counted in Nodes
 
-<a id="9-binary-trees-op2-recursion"></a>
+<a id="10-binary-trees-op2-recursion"></a>
 
 ##### 1. Recursion **T(N), S(N)**
 
@@ -11071,11 +12245,11 @@ print(height_in_nodes(root))  # 3
 
 > **Interactive animation:** `my-t43-q10`
 
-<a id="9-binary-trees-op3"></a>
+<a id="10-binary-trees-op3"></a>
 
 #### Q3. Diameter of a Binary Tree
 
-<a id="9-binary-trees-op3-top-down-height-recomputation-brute-force"></a>
+<a id="10-binary-trees-op3-top-down-height-recomputation-brute-force"></a>
 
 ##### 1. Top-Down Height Recomputation (Brute Force) **T(N^2), S(H)**
 
@@ -11283,7 +12457,7 @@ print(diameter(TreeNode(1)))  # 0
 
 > **Interactive animation:** `my-t43-q11`
 
-<a id="9-binary-trees-op3-single-pass-post-order-dfs"></a>
+<a id="10-binary-trees-op3-single-pass-post-order-dfs"></a>
 
 ##### 2. Single-Pass Post-Order DFS **T(N), S(H)**
 
@@ -11455,7 +12629,7 @@ print(diameter_of_binary_tree(None))  # 0
 
 > **Interactive animation:** `adv-t46-q01`
 
-<a id="9-binary-trees-op4"></a>
+<a id="10-binary-trees-op4"></a>
 
 #### Q4. Balanced Binary Tree Validation
 
@@ -11483,7 +12657,7 @@ A binary tree is **height-balanced** when at **every** node the heights of the l
 
 > **Diagram:** `tr-balanced` — One Unbalanced Node Is Enough, Even When the Root Looks Fine. In 6 → (4 → 2 → 1), (9 → 8, 10): node 4 has heights 2 and 0 and returns -1; node 6 would accept 3 and 2, but it receives -1.
 
-<a id="9-binary-trees-op4-measure-the-heights-again-at-every-node"></a>
+<a id="10-binary-trees-op4-measure-the-heights-again-at-every-node"></a>
 
 ##### 1. Measure the heights again at every node **T(N × H), S(H)**
 
@@ -11572,7 +12746,7 @@ print(is_balanced(build([6, 4, 9, 2, 5, 8, 10, 1])))  # True
 # Space Complexity: O(H) - the call stack
 ```
 
-<a id="9-binary-trees-op4-one-pass-return-the-height-or-1"></a>
+<a id="10-binary-trees-op4-one-pass-return-the-height-or-1"></a>
 
 ##### 2. One pass: return the height or -1 **T(N), S(H)**
 
@@ -11688,11 +12862,11 @@ print(is_balanced(build([1, 2, 2, 3, None, None, 3, 4, None, None, 4])))  # Fals
 
 > **Interactive animation:** `code 12-q2`
 
-<a id="9-binary-trees-op5"></a>
+<a id="10-binary-trees-op5"></a>
 
 #### Q5. Identical Binary Trees
 
-<a id="9-binary-trees-op5-walk-both-trees-together"></a>
+<a id="10-binary-trees-op5-walk-both-trees-together"></a>
 
 ##### 1. Walk Both Trees Together **T(min(N, M)), S(min(H1, H2))**
 
@@ -11839,7 +13013,7 @@ print(are_identical(TreeNode(1, TreeNode(2)), TreeNode(1, None, TreeNode(2))))  
 
 > **Interactive animation:** `adv-t46-q02`
 
-<a id="9-binary-trees-op6"></a>
+<a id="10-binary-trees-op6"></a>
 
 #### Q6. Invert Binary Tree
 
@@ -11864,7 +13038,7 @@ levels: [4, 9, 2, null, 6, 7, 3]   ->   [4, 2, 9, 3, 7, 6]
 
 > **Diagram:** `tr-invert` — Swap Whole Subtrees, Then Repeat Inside Each One. Tree 4 → (9 → right 6), (2 → 7, 3): swapping at 4 moves 9 together with its 6; the swaps at 2 and 9 finish the mirror.
 
-<a id="9-binary-trees-op6-recursive-dfs"></a>
+<a id="10-binary-trees-op6-recursive-dfs"></a>
 
 ##### 1. Recursive DFS **T(N), S(H)**
 
@@ -11974,7 +13148,7 @@ print(show(invert_tree(build([1, 2, None, 3]))))  # [1, None, 2, None, 3]
 # Space Complexity: O(H) - the call stack; O(N) if the tree is a chain
 ```
 
-<a id="9-binary-trees-op6-iterative-dfs-with-your-own-stack"></a>
+<a id="10-binary-trees-op6-iterative-dfs-with-your-own-stack"></a>
 
 ##### 2. Iterative DFS with your own stack **T(N), S(H)**
 
@@ -12119,7 +13293,7 @@ print(show(invert_tree(build([1, 2, None, 3]))))  # [1, None, 2, None, 3]
 
 > **Interactive animation:** `code 12-q1`
 
-<a id="9-binary-trees-op7"></a>
+<a id="10-binary-trees-op7"></a>
 
 #### Q7. Binary Tree Symmetry
 
@@ -12150,7 +13324,7 @@ Return whether a binary tree is symmetric around a vertical line through its roo
 
 > **Diagram:** `tr-symmetry` — Mirror Partners: Outer with Outer, Inner with Inner. In 6 → 3 → (1, 8) and 6 → 3 → (8, 1): the left 1 is compared with the right 1, and the left 8 with the right 8.
 
-<a id="9-binary-trees-op7-invert-one-half-and-compare"></a>
+<a id="10-binary-trees-op7-invert-one-half-and-compare"></a>
 
 ##### 1. Invert one half and compare **T(N), S(H)**
 
@@ -12250,7 +13424,7 @@ print(is_symmetric(build([1, 2, 2, None, 3, None, 3])))  # False
 # Space Complexity: O(H) - the call stack
 ```
 
-<a id="9-binary-trees-op7-walk-both-halves-as-mirror-images"></a>
+<a id="10-binary-trees-op7-walk-both-halves-as-mirror-images"></a>
 
 ##### 2. Walk both halves as mirror images **T(N), S(H)**
 
@@ -12367,11 +13541,11 @@ print(is_symmetric(build([1, 2, 2, 3, 4, 3, 4])))  # False
 
 > **Interactive animation:** `code 12-q9`
 
-<a id="9-binary-trees-op8"></a>
+<a id="10-binary-trees-op8"></a>
 
 #### Q8. Connect Each Node to Its Right Neighbour (Next Pointer)
 
-<a id="9-binary-trees-op8-iterative-level-order-threading-o-1-auxiliary-space"></a>
+<a id="10-binary-trees-op8-iterative-level-order-threading-o-1-auxiliary-space"></a>
 
 ##### 1. Iterative Level-Order Threading (O(1) Auxiliary Space) **T(N), S(1)**
 
@@ -12603,7 +13777,7 @@ print(levels(connect(root)))  # [[1], [2, 3], [4, 5, 6, 7]]
 # Space Complexity : O(1)
 ```
 
-<a id="9-binary-trees-op8-level-order-with-a-queue"></a>
+<a id="10-binary-trees-op8-level-order-with-a-queue"></a>
 
 ##### 2. Level Order With a Queue **T(N^2), S(W)**
 
@@ -12813,11 +13987,11 @@ print(root.next, root.left.next.data, root.left.right.next.data)  # None 3 6
 
 > **Interactive animation:** `my-t43-q13`
 
-<a id="9-binary-trees-op9"></a>
+<a id="10-binary-trees-op9"></a>
 
 #### Q9. Flatten a Binary Tree to a Linked List
 
-<a id="9-binary-trees-op9-hang-the-left-subtree-into-the-right-spine"></a>
+<a id="10-binary-trees-op9-hang-the-left-subtree-into-the-right-spine"></a>
 
 ##### 1. Hang the Left Subtree Into the Right Spine **T(N), S(1)**
 
@@ -12980,7 +14154,7 @@ print(right_spine(ex2))  # [1, 2, 3, 4, 5, 6]
 
 > **Interactive animation:** `adv-t48-q02`
 
-<a id="9-binary-trees-op10"></a>
+<a id="10-binary-trees-op10"></a>
 
 #### Q10. Build Binary Tree From Preorder and Inorder Traversals
 
@@ -13008,7 +14182,7 @@ inorder  = [7, 1, 4, 6, 2, 3]      ->       /   \
 
 > **Diagram:** `tr-build-split` — Preorder Names the Root, Inorder Splits the Rest. Root 4: inorder [7, 1 | 4 | 6, 2, 3], so 7 and 1 go left, and 6, 2, 3 go right.
 
-<a id="9-binary-trees-op10-search-and-cut-the-arrays"></a>
+<a id="10-binary-trees-op10-search-and-cut-the-arrays"></a>
 
 ##### 1. Search and cut the arrays **T(N^2), S(N^2)**
 
@@ -13094,7 +14268,7 @@ print(show(build_tree([], [])))  # []
 # Space Complexity: O(N^2) - in a chain all the copies are alive at the same time
 ```
 
-<a id="9-binary-trees-op10-ranges-and-a-hash-map"></a>
+<a id="10-binary-trees-op10-ranges-and-a-hash-map"></a>
 
 ##### 2. Ranges and a hash map **T(N), S(N)**
 
@@ -13220,11 +14394,11 @@ print(show(build_tree([2, 1, 3], [1, 2, 3])))  # [2, 1, 3]
 
 > **Interactive animation:** `code 12-q7`
 
-<a id="9-binary-trees-op11"></a>
+<a id="10-binary-trees-op11"></a>
 
 #### Q11. Build a Binary Tree From Inorder and Postorder
 
-<a id="9-binary-trees-op11-root-is-the-last-postorder-value"></a>
+<a id="10-binary-trees-op11-root-is-the-last-postorder-value"></a>
 
 ##### 1. Root Is the Last Postorder Value **T(N^2), S(H)**
 
@@ -13380,7 +14554,7 @@ print(preorder(root))  # [1, 2, 4, 5, 7, 3, 6]
 
 > **Interactive animation:** `adv-t36-q04`
 
-<a id="9-binary-trees-op12"></a>
+<a id="10-binary-trees-op12"></a>
 
 #### Q12. Serialize and Deserialize a Binary Tree
 
@@ -13404,7 +14578,7 @@ You need two functions. `serialize` turns a binary tree into a string. `deserial
 
 > **Diagram:** `tr-serialize` — Without the Empty Places, One Text Fits Many Trees. "6,2" does not say on which side 2 stands. With marks, 6,2,#,4,#,#,9,7,#,#,# fits only one tree.
 
-<a id="9-binary-trees-op12-preorder-with-marks-for-empty-places"></a>
+<a id="10-binary-trees-op12-preorder-with-marks-for-empty-places"></a>
 
 ##### 1. Preorder with marks for empty places **T(N), S(N)**
 
@@ -13576,7 +14750,7 @@ print(show(deserialize(serialize(build([1, 2, None, 3])))))  # [1, 2, None, 3]
 2. **BFS** (level by level): the root is the first entry, as in preorder. Rebuild with a queue: each node takes the next two entries as its children. See version 3.
 3. **Inorder** (left, node, right): the root is somewhere in the middle, and so is the root of every subtree. Even `#` marks do not help: a root 1 with right child 2 and a root 2 with left child 1 both give `#,1,#,2,#`. It is not impossible, but you must write **more** into the text, for example the depth of each node or which value is the root of each part.
 
-<a id="9-binary-trees-op12-postorder-read-backwards"></a>
+<a id="10-binary-trees-op12-postorder-read-backwards"></a>
 
 ##### 2. Postorder, read backwards **T(N), S(N)**
 
@@ -13724,7 +14898,7 @@ print(show(deserialize(serialize(build([1, 2, None, 3])))))  # [1, 2, None, 3]
 # Space Complexity: O(N) - the list of parts, plus O(H) for the call stack
 ```
 
-<a id="9-binary-trees-op12-bfs-level-by-level"></a>
+<a id="10-binary-trees-op12-bfs-level-by-level"></a>
 
 ##### 3. BFS, level by level **T(N), S(N)**
 
@@ -13894,13 +15068,13 @@ print(show(deserialize(serialize(build([1, 2, None, 3])))))  # [1, 2, None, 3]
 
 ---
 
-<a id="10-binary-search-trees"></a>
+<a id="11-binary-search-trees"></a>
 
-## 10. Binary Search Trees
+## 11. Binary Search Trees
 
 ### Theory
 
-<a id="10-binary-search-trees-binary-search-tree-bst"></a>
+<a id="11-binary-search-trees-binary-search-tree-bst"></a>
 
 #### Binary Search Tree (BST)
 
@@ -13911,7 +15085,7 @@ print(show(deserialize(serialize(build([1, 2, None, 3])))))  # [1, 2, None, 3]
 
 > **Diagram:** `dm18-bst-valid-vs-invalid` — Valid BST vs Invalid BST (Ancestor-Bound Trap!).
 
-<a id="10-binary-search-trees-bst-operation-complexities"></a>
+<a id="11-binary-search-trees-bst-operation-complexities"></a>
 
 #### BST Operation Complexities
 
@@ -13921,7 +15095,7 @@ print(show(deserialize(serialize(build([1, 2, None, 3])))))  # [1, 2, None, 3]
 
 > **Diagram:** `th-bst-search` — BST Search — One Comparison Drops a Whole Subtree.
 
-<a id="10-binary-search-trees-bst-inorder-property"></a>
+<a id="11-binary-search-trees-bst-inorder-property"></a>
 
 #### BST Inorder Property
 
@@ -13931,11 +15105,11 @@ print(show(deserialize(serialize(build([1, 2, None, 3])))))  # [1, 2, None, 3]
 
 ### Implementation
 
-<a id="10-binary-search-trees-q1"></a>
+<a id="11-binary-search-trees-q1"></a>
 
 #### Q1. Insert a Value
 
-<a id="10-binary-search-trees-q1-iterative-approach"></a>
+<a id="11-binary-search-trees-q1-iterative-approach"></a>
 
 ##### 1. Iterative Approach **T(H), S(1)**
 
@@ -14045,11 +15219,11 @@ print(in_order(root), root.right.left.val)  # [1, 2, 3, 4, 5, 7] 5
 
 > **Interactive animation:** `my-t38-q02`
 
-<a id="10-binary-search-trees-q2"></a>
+<a id="11-binary-search-trees-q2"></a>
 
 #### Q2. Search in a Binary Search Tree
 
-<a id="10-binary-search-trees-q2-recursive-approach"></a>
+<a id="11-binary-search-trees-q2-recursive-approach"></a>
 
 ##### 1. Recursive Approach **T(H), S(H)**
 
@@ -14141,11 +15315,11 @@ rootRecursive = TreeNode(4, TreeNode(2, TreeNode(1), TreeNode(3)), TreeNode(7))
 
 > **Interactive animation:** `my-t38-q01`
 
-<a id="10-binary-search-trees-q3"></a>
+<a id="11-binary-search-trees-q3"></a>
 
 #### Q3. Smallest Value
 
-<a id="10-binary-search-trees-q3-recursive-approach"></a>
+<a id="11-binary-search-trees-q3-recursive-approach"></a>
 
 ##### 1. Recursive Approach **T(H), S(H)**
 
@@ -14245,11 +15419,11 @@ rootSmallest2 = TreeNode(4, None, TreeNode(7))
 
 > **Interactive animation:** `my-t38-q03`
 
-<a id="10-binary-search-trees-q4"></a>
+<a id="11-binary-search-trees-q4"></a>
 
 #### Q4. Largest Value
 
-<a id="10-binary-search-trees-q4-recursive-approach"></a>
+<a id="11-binary-search-trees-q4-recursive-approach"></a>
 
 ##### 1. Recursive Approach **T(H), S(H)**
 
@@ -14332,11 +15506,11 @@ rootLargest = TreeNode(4, TreeNode(2, TreeNode(1), TreeNode(3)), TreeNode(7))
 
 > **Interactive animation:** `my-t38-q04`
 
-<a id="10-binary-search-trees-q5"></a>
+<a id="11-binary-search-trees-q5"></a>
 
 #### Q5. Delete a Value
 
-<a id="10-binary-search-trees-q5-recursive-approach"></a>
+<a id="11-binary-search-trees-q5-recursive-approach"></a>
 
 ##### 1. Recursive Approach **T(H), S(H)**
 
@@ -14523,11 +15697,11 @@ print(in_order(root), root.val)  # [1, 2, 3, 7] 3
 
 > **Interactive animation:** `my-t38-q05`
 
-<a id="10-binary-search-trees-q6"></a>
+<a id="11-binary-search-trees-q6"></a>
 
 #### Q6. Build a Balanced Search Tree From a Sorted Array
 
-<a id="10-binary-search-trees-q6-divide-conquer-midpoint-root"></a>
+<a id="11-binary-search-trees-q6-divide-conquer-midpoint-root"></a>
 
 ##### 1. Divide & Conquer (Midpoint Root) **T(N), S(log N)**
 
@@ -14663,7 +15837,7 @@ print(preorder(construct_bst([1, 2, 3, 4, 5, 6, 7])))  # [4, 2, 1, 3, 6, 5, 7]
 
 > **Interactive animation:** `my-t38-q06`
 
-<a id="10-binary-search-trees-q7"></a>
+<a id="11-binary-search-trees-q7"></a>
 
 #### Q7. AVL Tree: A Search Tree That Balances Itself
 
@@ -14676,7 +15850,7 @@ Insert values into a binary search tree so that it never becomes a long chain, w
 3. A **rotation** repairs it. The heavier child moves up, the node moves down, and one subtree changes its parent. The sorted order stays the same.
 4. If the heavy child leans to the other side, rotate the child first. So there are four cases: left-left, right-right, left-right and right-left.
 
-<a id="10-binary-search-trees-q7-rotate-on-the-way-back-up"></a>
+<a id="11-binary-search-trees-q7-rotate-on-the-way-back-up"></a>
 
 ##### 1. Rotate on the Way Back Up **T(log N) per insert, S(log N)**
 
@@ -14809,9 +15983,215 @@ for value in [30, 10, 20]:  # left-right case
 print(root.value, root.left.value, root.right.value)  # 20 10 30
 ```
 
+<a id="11-binary-search-trees-q8"></a>
+
+#### Q8. Red-Black Tree
+
+Insert values into a binary search tree and keep it balanced with colours. `TreeMap` in Java is built this way, and usually `std::map` in C++ too.
+
+**How it works**
+
+1. Every node is red or black. **Rule 1**: the root is black. **Rule 2**: a red node never has a red child. **Rule 3**: every path from the root down to an empty place passes the same number of black nodes.
+2. So the longest path is at most twice as long as the shortest one, and a search stays `O(log N)`.
+3. A new node is **red**. That never breaks rule 3, but its parent may be red too.
+4. **The uncle is red**: make the parent and the uncle black and the grandparent red. Then check again from the grandparent.
+5. **The uncle is black or missing**: rotate. If the node, its parent and its grandparent form a bend, rotate the parent first. Then rotate the grandparent and swap the two colours.
+6. Compared with an AVL tree it is a little less flat, but it needs fewer rotations. AVL is slightly better for many searches, red-black for many changes.
+
+<a id="11-binary-search-trees-q8-recolour-or-rotate-after-each-insertion"></a>
+
+##### 1. Recolour or Rotate After Each Insertion **T(log N) per insert, S(N)**
+
+```javascript
+class Node {
+    constructor(value, parent) {
+        this.value = value;
+        this.parent = parent;
+        this.child = [null, null]; // 0 = left, 1 = right
+        this.red = true;
+    }
+}
+
+class RedBlackTree {
+    constructor() {
+        this.root = null;
+    }
+    has(value) {
+        let node = this.root;
+        while (node && node.value !== value) node = node.child[value < node.value ? 0 : 1];
+        return node !== null;
+    }
+    insert(value) {
+        let parent = null, node = this.root, side = 0;
+        while (node) {
+            if (value === node.value) return false; // no duplicates
+            parent = node;
+            side = value < node.value ? 0 : 1;
+            node = node.child[side];
+        }
+        const added = new Node(value, parent);
+        if (parent) parent.child[side] = added;
+        else this.root = added;
+        this.repair(added);
+        return true;
+    }
+    repair(node) {
+        while (node.parent?.red) {
+            let parent = node.parent;
+            const grand = parent.parent; // exists, because a red node is never the root
+            const side = parent === grand.child[0] ? 0 : 1;
+            const uncle = grand.child[1 - side];
+            if (uncle?.red) {
+                parent.red = uncle.red = false;
+                grand.red = true;
+                node = grand; // the problem may have moved up
+                continue;
+            }
+            if (node === parent.child[1 - side]) { // a bend: make it straight
+                this.rotate(parent, side);
+                parent = node;
+            }
+            parent.red = false;
+            grand.red = true;
+            this.rotate(grand, 1 - side);
+            break;
+        }
+        this.root.red = false;
+    }
+    // node moves down to the given side, its other child takes its place
+    rotate(node, side) {
+        const top = node.child[1 - side];
+        node.child[1 - side] = top.child[side];
+        if (top.child[side]) top.child[side].parent = node;
+        top.parent = node.parent;
+        if (!node.parent) this.root = top;
+        else node.parent.child[node === node.parent.child[0] ? 0 : 1] = top;
+        top.child[side] = node;
+        node.parent = top;
+    }
+    // black nodes on every path, or -1 if a rule is broken
+    blackHeight(node = this.root) {
+        if (!node) return 0;
+        const left = this.blackHeight(node.child[0]), right = this.blackHeight(node.child[1]);
+        const redPair = node.red && (node.child[0]?.red || node.child[1]?.red);
+        return left < 0 || left !== right || redPair ? -1 : left + (node.red ? 0 : 1);
+    }
+    height(node = this.root) {
+        return node ? 1 + Math.max(this.height(node.child[0]), this.height(node.child[1])) : 0;
+    }
+}
+
+const tree = new RedBlackTree();
+for (let value = 1; value <= 15; value++) tree.insert(value); // a plain tree would be a chain of 15
+console.log(tree.root.value, tree.height(), tree.blackHeight());  // 4 6 3
+console.log(tree.has(9), tree.has(16), tree.insert(9));  // true false false
+const bend = new RedBlackTree();
+[30, 10, 20].forEach((value) => bend.insert(value));
+console.log(bend.root.value, bend.root.red, bend.root.child[0].red);  // 20 false true
+```
+
+```python
+class Node:
+    def __init__(self, value, parent):
+        self.value = value
+        self.parent = parent
+        self.child = [None, None]  # 0 = left, 1 = right
+        self.red = True
+
+def is_red(node):
+    return node is not None and node.red
+
+class RedBlackTree:
+    def __init__(self):
+        self.root = None
+
+    def has(self, value):
+        node = self.root
+        while node and node.value != value:
+            node = node.child[0 if value < node.value else 1]
+        return node is not None
+
+    def insert(self, value):
+        parent, node, side = None, self.root, 0
+        while node:
+            if value == node.value:
+                return False  # no duplicates
+            parent = node
+            side = 0 if value < node.value else 1
+            node = node.child[side]
+        added = Node(value, parent)
+        if parent:
+            parent.child[side] = added
+        else:
+            self.root = added
+        self.repair(added)
+        return True
+
+    def repair(self, node):
+        while is_red(node.parent):
+            parent = node.parent
+            grand = parent.parent  # exists, because a red node is never the root
+            side = 0 if parent is grand.child[0] else 1
+            uncle = grand.child[1 - side]
+            if is_red(uncle):
+                parent.red = uncle.red = False
+                grand.red = True
+                node = grand  # the problem may have moved up
+                continue
+            if node is parent.child[1 - side]:  # a bend: make it straight
+                self.rotate(parent, side)
+                parent = node
+            parent.red = False
+            grand.red = True
+            self.rotate(grand, 1 - side)
+            break
+        self.root.red = False
+
+    # node moves down to the given side, its other child takes its place
+    def rotate(self, node, side):
+        top = node.child[1 - side]
+        node.child[1 - side] = top.child[side]
+        if top.child[side]:
+            top.child[side].parent = node
+        top.parent = node.parent
+        if node.parent is None:
+            self.root = top
+        else:
+            node.parent.child[0 if node is node.parent.child[0] else 1] = top
+        top.child[side] = node
+        node.parent = top
+
+    # black nodes on every path, or -1 if a rule is broken
+    def black_height(self):
+        def walk(node):
+            if node is None:
+                return 0
+            left, right = walk(node.child[0]), walk(node.child[1])
+            red_pair = node.red and (is_red(node.child[0]) or is_red(node.child[1]))
+            if left < 0 or left != right or red_pair:
+                return -1
+            return left + (0 if node.red else 1)
+        return walk(self.root)
+
+    def height(self):
+        def walk(node):
+            return 1 + max(walk(node.child[0]), walk(node.child[1])) if node else 0
+        return walk(self.root)
+
+tree = RedBlackTree()
+for value in range(1, 16):  # a plain tree would be a chain of 15
+    tree.insert(value)
+print(tree.root.value, tree.height(), tree.black_height())  # 4 6 3
+print(tree.has(9), tree.has(16), tree.insert(9))  # True False False
+bend = RedBlackTree()
+for value in [30, 10, 20]:
+    bend.insert(value)
+print(bend.root.value, bend.root.red, bend.root.child[0].red)  # 20 False True
+```
+
 ### Operations and Transformations
 
-<a id="10-binary-search-trees-op1"></a>
+<a id="11-binary-search-trees-op1"></a>
 
 #### Q1. Binary Search Tree Validation
 
@@ -14843,7 +16223,7 @@ Equal values are not allowed on either side.
 
 > **Diagram:** `tr-bst-bounds` — Every Step Down Narrows the Allowed Range. 8 allows (-∞, +∞); 4 allows (-∞, 8); 12 allows (8, +∞); the place of 6 allows (8, 12), so 6 fails.
 
-<a id="10-binary-search-trees-op1-pass-the-allowed-range-down"></a>
+<a id="11-binary-search-trees-op1-pass-the-allowed-range-down"></a>
 
 ##### 1. Pass the allowed range down **T(N), S(H)**
 
@@ -14968,7 +16348,7 @@ check 8 in (-∞, +∞): fine             8
 
 Two things are worth noticing. The calls start at the root, but the **results** begin at the bottom and bubble up. And 12 and 8 return `false` although their own values are inside their ranges: a node answers for its **whole subtree**.
 
-<a id="10-binary-search-trees-op1-inorder-must-be-strictly-increasing"></a>
+<a id="11-binary-search-trees-op1-inorder-must-be-strictly-increasing"></a>
 
 ##### 2. Inorder must be strictly increasing **T(N), S(H)**
 
@@ -15076,11 +16456,11 @@ print(is_valid_bst(build([2, None, 2])))  # False
 
 > **Interactive animation:** `code 12-q5`
 
-<a id="10-binary-search-trees-op2"></a>
+<a id="11-binary-search-trees-op2"></a>
 
 #### Q2. Does Every Node Have Only One Child?
 
-<a id="10-binary-search-trees-op2-narrow-the-allowed-range"></a>
+<a id="11-binary-search-trees-op2-narrow-the-allowed-range"></a>
 
 ##### 1. Narrow the Allowed Range **T(N), S(1)**
 
@@ -15229,7 +16609,7 @@ def checkOneChildPreorder(A):
 
 > **Interactive animation:** `adv-t35-q06`
 
-<a id="10-binary-search-trees-op3"></a>
+<a id="11-binary-search-trees-op3"></a>
 
 #### Q3. Kth Smallest Number in a Binary Search Tree
 
@@ -15257,7 +16637,7 @@ k = 4   -> 7     sorted: 2, 4, 5, 7, 9, 10, 11, 15
 
 > **Diagram:** `tr-kth` — Inorder Is a Sorted List You Can Stop Reading. For k = 4 the walk visits 2, 4, 5, 7 and stops; 9, 10, 11 and 15 are never processed.
 
-<a id="10-binary-search-trees-op3-collect-everything-and-sort"></a>
+<a id="11-binary-search-trees-op3-collect-everything-and-sort"></a>
 
 ##### 1. Collect everything and sort **T(N log N), S(N)**
 
@@ -15344,7 +16724,7 @@ print(kth_smallest(build([9, 4, 11, 2, 7, 10, 15, None, None, 5]), 4))  # 7
 # Space Complexity: O(N) - the list of values
 ```
 
-<a id="10-binary-search-trees-op3-recursive-inorder-traversal"></a>
+<a id="11-binary-search-trees-op3-recursive-inorder-traversal"></a>
 
 ##### 2. Recursive inorder traversal **T(N), S(N)**
 
@@ -15439,7 +16819,7 @@ print(kth_smallest(build([3, 2, None, 1]), 3))  # 3
 >
 > A popular short form returns a new list from every call: `inorder(left) + [val] + inorder(right)`. It is correct, but each `+` copies all values of the subtree, so a value is copied once for each of its ancestors. The total is `O(N × H)`: about `N log N` in a balanced tree and `O(N^2)` in a chain. One shared list avoids this.
 
-<a id="10-binary-search-trees-op3-iterative-inorder-stop-at-k"></a>
+<a id="11-binary-search-trees-op3-iterative-inorder-stop-at-k"></a>
 
 ##### 3. Iterative inorder, stop at k **T(H + K), S(H)**
 
@@ -15562,11 +16942,11 @@ print(kth_smallest(build([1, None, 2, None, 3]), 2))  # 2
 
 > **Interactive animation:** `code 12-q11`
 
-<a id="10-binary-search-trees-op4"></a>
+<a id="11-binary-search-trees-op4"></a>
 
 #### Q4. Recover a Search Tree With Two Swapped Nodes
 
-<a id="10-binary-search-trees-op4-morris-traversal"></a>
+<a id="11-binary-search-trees-op4-morris-traversal"></a>
 
 ##### 1. Morris Traversal **T(N), S(1)**
 
@@ -15818,9 +17198,234 @@ print(in_order(root))  # [1, 2, 3, 4]
 
 ---
 
-<a id="11-heaps-and-priority-queues"></a>
+<a id="12-b-trees"></a>
 
-## 11. Heaps and Priority Queues
+## 12. B-Trees
+
+### Theory
+
+- **Search** `O(log N)` <!-- great -->
+- **Insert or delete** `O(log N)` <!-- great -->
+- **Blocks read from disk** `very few` <!-- great -->
+- **Code** `long` <!-- bad -->
+
+A **B-tree** is a balanced search tree whose nodes hold **many** keys. It is made for data on a disk. Reading from a disk is slow, and it always delivers a whole block. So one node fills one block, and the tree stays very flat.
+
+1. **The keys in a node are sorted.** A node with `k` keys has `k + 1` children, one for each gap between the keys and one at each end.
+2. **Nodes are never too empty.** With minimum degree `t`, every node except the root holds `t - 1` to `2t - 1` keys.
+3. **All leaves are on the same level.** The tree grows at the root, not at the leaves.
+4. **Example**: with 1000 children per node, three levels already lead to a billion places.
+
+```text
+                 [ 20 | 60 ]
+              /       |       \
+      [ 5 | 12 ]  [ 30 | 45 ]  [ 70 | 90 ]
+       below 20    20 to 60     above 60
+```
+
+<a id="12-b-trees-b-tree-or-b-tree"></a>
+
+#### B-tree or B+ tree?
+
+1. **B-tree**: a value can be stored in every node.
+2. **B+ tree**: all values are in the leaves, and the leaves are linked like a list. The inner nodes only show the way.
+3. So a B+ tree reads a **range** by walking along the leaves. Most database indexes work this way.
+
+<a id="12-b-trees-deleting-a-key"></a>
+
+#### Deleting a key
+
+1. **In a leaf with enough keys**: just remove it.
+2. **In an inner node**: replace it with the next smaller key, which is in a leaf, and delete that one there.
+3. **A node becomes too empty**: borrow a key from a neighbour through the parent. If the neighbour has none to spare, merge the two nodes.
+
+> **Tip**
+>
+> In a small tree in memory, a red-black tree is the usual choice. A B-tree wins when reading a node is much slower than searching inside it.
+
+### Implementation
+
+<a id="12-b-trees-q1"></a>
+
+#### Q1. B-Tree: Search and Insert
+
+Build a B-tree with minimum degree `t`: a node holds up to `2t - 1` sorted keys, and every node except the root holds at least `t - 1`.
+
+**How it works**
+
+1. **Search**: in each node, find the first key that is not smaller. Either it is the wanted key, or it shows which child to visit.
+2. **Insert** always happens in a leaf. Walk down and split every full node **before** you enter it. So the parent always has room for one more key.
+3. **Split**: the middle key moves up into the parent. The keys on its right move to a new node.
+4. If the root is full, create a new root above it first. This is the only way in which the tree gets higher, so all leaves stay on the same level.
+
+<a id="12-b-trees-q1-split-full-nodes-on-the-way-down"></a>
+
+##### 1. Split Full Nodes on the Way Down **T(log N) per operation, S(N)**
+
+```javascript
+class BTreeNode {
+    constructor() {
+        this.keys = [];
+        this.children = []; // empty in a leaf
+    }
+}
+
+class BTree {
+    constructor(t) {
+        this.t = t; // minimum degree, at least 2
+        this.root = new BTreeNode();
+    }
+    // index of the first key that is not smaller
+    place(node, key) {
+        let i = 0;
+        while (i < node.keys.length && node.keys[i] < key) i++;
+        return i;
+    }
+    has(key) {
+        let node = this.root;
+        while (true) {
+            const i = this.place(node, key);
+            if (node.keys[i] === key) return true;
+            if (node.children.length === 0) return false;
+            node = node.children[i];
+        }
+    }
+    isFull(node) {
+        return node.keys.length === 2 * this.t - 1;
+    }
+    splitChild(parent, i) {
+        const left = parent.children[i], right = new BTreeNode();
+        right.keys = left.keys.splice(this.t); // the last t - 1 keys
+        right.children = left.children.splice(this.t);
+        parent.keys.splice(i, 0, left.keys.pop()); // the middle key moves up
+        parent.children.splice(i + 1, 0, right);
+    }
+    insert(key) {
+        if (this.has(key)) return false;
+        if (this.isFull(this.root)) {
+            const newRoot = new BTreeNode();
+            newRoot.children.push(this.root);
+            this.root = newRoot;
+            this.splitChild(newRoot, 0);
+        }
+        let node = this.root;
+        while (node.children.length > 0) {
+            let i = this.place(node, key);
+            if (this.isFull(node.children[i])) {
+                this.splitChild(node, i);
+                if (key > node.keys[i]) i++; // which half?
+            }
+            node = node.children[i];
+        }
+        node.keys.splice(this.place(node, key), 0, key);
+        return true;
+    }
+    // one text per level, nodes in brackets
+    levels() {
+        const lines = [];
+        let level = [this.root];
+        while (level.length > 0) {
+            lines.push(level.map((node) => "[" + node.keys.join(" ") + "]").join(" "));
+            level = level.flatMap((node) => node.children);
+        }
+        return lines;
+    }
+}
+
+const tree = new BTree(2); // 1 to 3 keys per node
+[10, 20, 30, 40, 50, 60, 70, 80].forEach((key) => tree.insert(key));
+console.log(tree.levels().join("  /  "));  // [20 40 60]  /  [10] [30] [50] [70 80]
+tree.insert(25);
+tree.insert(90);
+tree.insert(100);
+console.log(tree.levels().join("  /  "));  // [40]  /  [20] [60 80]  /  [10] [25 30] [50] [70] [90 100]
+console.log(tree.has(70), tree.has(75), tree.insert(70));  // true false false
+```
+
+```python
+class BTreeNode:
+    def __init__(self):
+        self.keys = []
+        self.children = []  # empty in a leaf
+
+class BTree:
+    def __init__(self, t):
+        self.t = t  # minimum degree, at least 2
+        self.root = BTreeNode()
+
+    # index of the first key that is not smaller
+    def place(self, node, key):
+        i = 0
+        while i < len(node.keys) and node.keys[i] < key:
+            i += 1
+        return i
+
+    def has(self, key):
+        node = self.root
+        while True:
+            i = self.place(node, key)
+            if i < len(node.keys) and node.keys[i] == key:
+                return True
+            if not node.children:
+                return False
+            node = node.children[i]
+
+    def is_full(self, node):
+        return len(node.keys) == 2 * self.t - 1
+
+    def split_child(self, parent, i):
+        t = self.t
+        left, right = parent.children[i], BTreeNode()
+        middle = left.keys[t - 1]
+        left.keys, right.keys = left.keys[:t - 1], left.keys[t:]
+        left.children, right.children = left.children[:t], left.children[t:]
+        parent.keys.insert(i, middle)  # the middle key moves up
+        parent.children.insert(i + 1, right)
+
+    def insert(self, key):
+        if self.has(key):
+            return False
+        if self.is_full(self.root):
+            new_root = BTreeNode()
+            new_root.children.append(self.root)
+            self.root = new_root
+            self.split_child(new_root, 0)
+        node = self.root
+        while node.children:
+            i = self.place(node, key)
+            if self.is_full(node.children[i]):
+                self.split_child(node, i)
+                if key > node.keys[i]:  # which half?
+                    i += 1
+            node = node.children[i]
+        node.keys.insert(self.place(node, key), key)
+        return True
+
+    # one text per level, nodes in brackets
+    def levels(self):
+        lines = []
+        level = [self.root]
+        while level:
+            lines.append(" ".join("[" + " ".join(map(str, node.keys)) + "]" for node in level))
+            level = [child for node in level for child in node.children]
+        return lines
+
+tree = BTree(2)  # 1 to 3 keys per node
+for key in [10, 20, 30, 40, 50, 60, 70, 80]:
+    tree.insert(key)
+print("  /  ".join(tree.levels()))  # [20 40 60]  /  [10] [30] [50] [70 80]
+tree.insert(25)
+tree.insert(90)
+tree.insert(100)
+print("  /  ".join(tree.levels()))  # [40]  /  [20] [60 80]  /  [10] [25 30] [50] [70] [90 100]
+print(tree.has(70), tree.has(75), tree.insert(70))  # True False False
+```
+
+---
+
+<a id="13-heaps-and-priority-queues"></a>
+
+## 13. Heaps and Priority Queues
 
 ### Theory
 
@@ -15839,7 +17444,7 @@ A **heap** keeps a changing collection of elements and always has the **most imp
 
 > **Diagram:** `hp-min-max` — Same Values, Two Priorities. For 3, 6, 4, 9, 8, 10: the min-heap has 3 at the root and every parent is at most its children; the max-heap has 10 at the root and every parent is at least its children.
 
-<a id="11-heaps-and-priority-queues-a-tree-that-lives-in-an-array"></a>
+<a id="13-heaps-and-priority-queues-a-tree-that-lives-in-an-array"></a>
 
 #### A tree that lives in an array
 
@@ -15851,7 +17456,7 @@ A **heap** keeps a changing collection of elements and always has the **most imp
 
 > **Diagram:** `hp-array` — The Tree Is Only a Way to Read the Array. Array `[3, 6, 4, 9, 8, 10]`: index 1 holds 6, its parent is at index 0, its children are at index 3 and 4 (9 and 8).
 
-<a id="11-heaps-and-priority-queues-how-push-and-pop-repair-the-heap"></a>
+<a id="13-heaps-and-priority-queues-how-push-and-pop-repair-the-heap"></a>
 
 #### How push and pop repair the heap
 
@@ -15971,7 +17576,7 @@ print(heap.pop(), heap.items)  # 3 [4, 6, 10, 9, 8]
 
 > **Interactive animation:** `code 09-c1`
 
-<a id="11-heaps-and-priority-queues-what-each-operation-costs"></a>
+<a id="13-heaps-and-priority-queues-what-each-operation-costs"></a>
 
 #### What each operation costs
 
@@ -15985,7 +17590,7 @@ Why is heapify `O(N)` and not `O(N log N)`? Because most elements are close to t
 
 > **Diagram:** `hp-heapify` — Most Elements Are Near the Bottom and Barely Move. With 15 elements: 8 leaves sink 0 levels, 4 sink at most 1, 2 at most 2, 1 at most 3. In total at most 11 swaps.
 
-<a id="11-heaps-and-priority-queues-priority-queues-and-your-own-order"></a>
+<a id="13-heaps-and-priority-queues-priority-queues-and-your-own-order"></a>
 
 #### Priority queues and your own order
 
@@ -16091,7 +17696,7 @@ tasks = [
 print(run_order(tasks))  # ['keyboard', 'mouse', 'music', 'backup']
 ```
 
-<a id="11-heaps-and-priority-queues-where-it-is-used-task-scheduling"></a>
+<a id="13-heaps-and-priority-queues-where-it-is-used-task-scheduling"></a>
 
 #### Where it is used: task scheduling
 
@@ -16108,7 +17713,7 @@ print(run_order(tasks))  # ['keyboard', 'mouse', 'music', 'backup']
 >
 > On paper, draw the heap as a tree, not as an array. For a push, write the value in the next free place of the last level and let it climb. For a pop, cross out the root, move the last value up, and let it sink toward the smaller child. If you draw two heaps, turn the max-heap upside down, so that the two tops face each other.
 
-<a id="11-heaps-and-priority-queues-heap-data-structure"></a>
+<a id="13-heaps-and-priority-queues-heap-data-structure"></a>
 
 #### Heap Data Structure
 
@@ -16118,7 +17723,7 @@ print(run_order(tasks))  # ['keyboard', 'mouse', 'music', 'backup']
 
 > **Diagram:** `dm28-heap-properties` — Binary Heap Properties — Complete Binary Tree + Min-Heap vs Max-Heap Order.
 
-<a id="11-heaps-and-priority-queues-array-representation-index-formulas"></a>
+<a id="13-heaps-and-priority-queues-array-representation-index-formulas"></a>
 
 #### Array Representation & Index Formulas
 
@@ -16130,7 +17735,7 @@ For 0-indexed array representation:
 
 > **Diagram:** `dm31-minheap-tree` — Min-Heap Tree (After Heapify) — Root = 1.
 
-<a id="11-heaps-and-priority-queues-heap-operations-complexities"></a>
+<a id="13-heaps-and-priority-queues-heap-operations-complexities"></a>
 
 #### Heap Operations & Complexities
 
@@ -16140,7 +17745,7 @@ For 0-indexed array representation:
 4. **Build Heap (Floyd's Bottom-Up `heapify`)**: Sift down from the last non-leaf node `⌊N / 2⌋ - 1` to `0` in `O(N)` time and `O(1)` in-place auxiliary space (faster than `N` repeated insertions in `O(N log N)` time).
 5. **Storage Space**: Storing `N` elements in the backing array takes `O(N)` space; iterative heapify operations use `O(1)` auxiliary space (whereas recursive heapify uses `O(log N)` call-stack space).
 
-<a id="11-heaps-and-priority-queues-heap-sort"></a>
+<a id="13-heaps-and-priority-queues-heap-sort"></a>
 
 #### Heap Sort
 
@@ -16166,7 +17771,7 @@ For 0-indexed array representation:
 >
 > In Python, tuples with equal first fields are compared by the next field. If that field is an object without an order, such as a list node, you get a `TypeError`. Put a unique number between them: `(value, index, node)`.
 
-<a id="11-heaps-and-priority-queues-further-reading"></a>
+<a id="13-heaps-and-priority-queues-further-reading"></a>
 
 #### Further reading
 
@@ -16175,11 +17780,11 @@ For 0-indexed array representation:
 
 ### Implementation
 
-<a id="11-heaps-and-priority-queues-q1"></a>
+<a id="13-heaps-and-priority-queues-q1"></a>
 
 #### Q1. Min-Heap Class
 
-<a id="11-heaps-and-priority-queues-q1-array-backed-min-heap-class"></a>
+<a id="13-heaps-and-priority-queues-q1-array-backed-min-heap-class"></a>
 
 ##### 1. Array-Backed Min-Heap Class **T(log N), S(N)**
 
@@ -16403,11 +18008,11 @@ minHeap.insert(4)
 
 > **Interactive animation:** `my-t47-q03`
 
-<a id="11-heaps-and-priority-queues-q2"></a>
+<a id="13-heaps-and-priority-queues-q2"></a>
 
 #### Q2. Max-Heap Class
 
-<a id="11-heaps-and-priority-queues-q2-negated-min-heap-max-heap-class"></a>
+<a id="13-heaps-and-priority-queues-q2-negated-min-heap-max-heap-class"></a>
 
 ##### 1. Negated Min-Heap / Max-Heap Class **T(log N), S(N)**
 
@@ -16639,11 +18244,11 @@ maxHeap.insert(5)
 
 > **Interactive animation:** `my-t47-q04`
 
-<a id="11-heaps-and-priority-queues-q3"></a>
+<a id="13-heaps-and-priority-queues-q3"></a>
 
 #### Q3. Insert Into a Min-Heap
 
-<a id="11-heaps-and-priority-queues-q3-up-heapify-min"></a>
+<a id="13-heaps-and-priority-queues-q3-up-heapify-min"></a>
 
 ##### 1. Up-Heapify-Min **T(log N), S(1)**
 
@@ -16769,11 +18374,11 @@ print(heap)  # [5, 10, 20, 25, 12, 24, 22, 35, 94, 13]
 
 > **Interactive animation:** `my-t47-q01`
 
-<a id="11-heaps-and-priority-queues-q4"></a>
+<a id="13-heaps-and-priority-queues-q4"></a>
 
 #### Q4. Extract the Minimum
 
-<a id="11-heaps-and-priority-queues-q4-down-heapify-min"></a>
+<a id="13-heaps-and-priority-queues-q4-down-heapify-min"></a>
 
 ##### 1. Down-Heapify-Min **T(log N), S(1)**
 
@@ -16970,11 +18575,11 @@ print(heap)  # [4, 6, 5, 11, 20, 7, 8]
 
 > **Interactive animation:** `my-t47-q02`
 
-<a id="11-heaps-and-priority-queues-q5"></a>
+<a id="13-heaps-and-priority-queues-q5"></a>
 
 #### Q5. Build a Min-Heap From an Array
 
-<a id="11-heaps-and-priority-queues-q5-down-heapify-min"></a>
+<a id="13-heaps-and-priority-queues-q5-down-heapify-min"></a>
 
 ##### 1. Down-Heapify-Min **T(N), S(1)**
 
@@ -17149,11 +18754,11 @@ print(values)  # [1, 3, 8, 6, 12, 19, 15, 10, 7]
 
 > **Interactive animation:** `my-t48-q01`
 
-<a id="11-heaps-and-priority-queues-q6"></a>
+<a id="13-heaps-and-priority-queues-q6"></a>
 
 #### Q6. Build a Max-Heap From an Array
 
-<a id="11-heaps-and-priority-queues-q6-down-heapify-max"></a>
+<a id="13-heaps-and-priority-queues-q6-down-heapify-max"></a>
 
 ##### 1. Down-Heapify-Max **T(N), S(1)**
 
@@ -17302,11 +18907,11 @@ print(values)  # [19, 12, 15, 7, 10, 1, 8, 3, 6]
 
 > **Interactive animation:** `my-t48-q02`
 
-<a id="11-heaps-and-priority-queues-q7"></a>
+<a id="13-heaps-and-priority-queues-q7"></a>
 
 #### Q7. Priority Queue
 
-<a id="11-heaps-and-priority-queues-q7-min-heap"></a>
+<a id="13-heaps-and-priority-queues-q7-min-heap"></a>
 
 ##### 1. Min-Heap **T(log N), S(N)**
 
@@ -17563,7 +19168,7 @@ pq.add(5, 5)
 
 ### Operations and Transformations
 
-<a id="11-heaps-and-priority-queues-op1"></a>
+<a id="13-heaps-and-priority-queues-op1"></a>
 
 #### Q1. Is This Array a Min-Heap?
 
@@ -17575,7 +19180,7 @@ Check whether an array is a valid min-heap.
 2. Every value except the root has a parent at `(i - 1) / 2`, rounded down. No value may be smaller than its parent.
 3. If this holds for every pair, it holds along every path, so the root is the smallest value of all.
 
-<a id="11-heaps-and-priority-queues-op1-compare-every-child-with-its-parent"></a>
+<a id="13-heaps-and-priority-queues-op1-compare-every-child-with-its-parent"></a>
 
 ##### 1. Compare Every Child With Its Parent **T(N), S(1)**
 
@@ -17605,11 +19210,11 @@ print(is_min_heap([2, 4, 5, 3, 6, 7]))  # False
 print(is_min_heap([]))  # True
 ```
 
-<a id="11-heaps-and-priority-queues-op2"></a>
+<a id="13-heaps-and-priority-queues-op2"></a>
 
 #### Q2. Heap Queries
 
-<a id="11-heaps-and-priority-queues-op2-min-heap"></a>
+<a id="13-heaps-and-priority-queues-op2-min-heap"></a>
 
 ##### 1. Min-Heap **T(N log N), S(N)**
 
@@ -17810,11 +19415,11 @@ def heapQueries(A):
 
 > **Interactive animation:** `my-t47-q08`
 
-<a id="11-heaps-and-priority-queues-op3"></a>
+<a id="13-heaps-and-priority-queues-op3"></a>
 
 #### Q3. Heap Sort
 
-<a id="11-heaps-and-priority-queues-op3-heap-sort"></a>
+<a id="13-heaps-and-priority-queues-op3-heap-sort"></a>
 
 ##### 1. Heap Sort **T(N log N), S(1)**
 
@@ -17991,9 +19596,9 @@ print(heap_sort([5, 3, 8, 1, 9, 2]))  # [1, 2, 3, 5, 8, 9]
 
 ---
 
-<a id="12-tries"></a>
+<a id="14-tries"></a>
 
-## 12. Tries
+## 14. Tries
 
 ### Theory
 
@@ -18013,7 +19618,7 @@ Store the word `cart` as a chain of nodes: `c → a → r → t`. Now add `cat`.
 
 > **Diagram:** `tri-share` — Words That Begin Alike Share Their Nodes. car, cart, cat, do and dog have 15 letters in total, but the trie needs only 8 nodes below the root. The nodes of r, both t, o and g mark the end of a word.
 
-<a id="12-tries-what-a-trie-node-stores"></a>
+<a id="14-tries-what-a-trie-node-stores"></a>
 
 #### What a trie node stores
 
@@ -18073,7 +19678,7 @@ insert(root, "cab")
 print([i for i in range(26) if root.children[i]][0])  # 2
 ```
 
-<a id="12-tries-the-operations-and-their-cost"></a>
+<a id="14-tries-the-operations-and-their-cost"></a>
 
 #### The operations and their cost
 
@@ -18086,7 +19691,7 @@ All operations start at the root and take one step per letter. The number of sto
 
 With a hash map each step takes `O(1)` time on average, with an array always.
 
-<a id="12-tries-collecting-all-words-with-a-prefix"></a>
+<a id="14-tries-collecting-all-words-with-a-prefix"></a>
 
 #### Collecting all words with a prefix
 
@@ -18192,7 +19797,7 @@ print(suggest(words, "x"))  # []
 
 > **Interactive animation:** `code 13-c1`
 
-<a id="12-tries-deleting-a-word"></a>
+<a id="14-tries-deleting-a-word"></a>
 
 #### Deleting a word
 
@@ -18302,7 +19907,7 @@ print(r.end, len(r.children))  # True 0
 >
 > On paper, draw the root as an empty circle, write one letter in each node, and draw a **double circle** where a word ends. For a search, put your finger on the root and move it one letter at a time.
 
-<a id="12-tries-where-it-is-used-autocomplete"></a>
+<a id="14-tries-where-it-is-used-autocomplete"></a>
 
 #### Where it is used: autocomplete
 
@@ -18323,7 +19928,7 @@ print(r.end, len(r.children))  # True 0
 
 ### Implementation
 
-<a id="12-tries-q1"></a>
+<a id="14-tries-q1"></a>
 
 #### Q1. Design a Trie
 
@@ -18361,7 +19966,7 @@ search("car")        true
 
 > **Diagram:** `tri-search-vs-prefix` — Same Walk, Different Last Check. With cart and dog stored, both walks for "car" reach r; search looks at the marker and says no, hasPrefix says yes.
 
-<a id="12-tries-q1-a-hash-set-of-words"></a>
+<a id="14-tries-q1-a-hash-set-of-words"></a>
 
 ##### 1. A hash set of words **T(N × K), S(N × K)**
 
@@ -18432,7 +20037,7 @@ print(trie.search("car"))  # True
 # Space Complexity: O(N * K) - every word is stored completely
 ```
 
-<a id="12-tries-q1-a-trie-with-hash-maps"></a>
+<a id="14-tries-q1-a-trie-with-hash-maps"></a>
 
 ##### 2. A trie with hash maps **T(K), S(K)**
 
@@ -18563,9 +20168,287 @@ print(Trie().search("a"), Trie().has_prefix("a"))  # False False
 
 > **Interactive animation:** `code 13-q1`
 
+<a id="14-tries-q2"></a>
+
+#### Q2. Compressed Trie (Radix Tree)
+
+Build a trie that needs far fewer nodes. Support `insert`, `has` and `startsWith`.
+
+**How it works**
+
+1. In a normal trie, a long word makes a chain of nodes with one child each. A compressed trie puts the whole chain on **one edge**.
+2. Two edges of the same node never start with the same character. So the first character is enough to choose the edge.
+3. **Insert**: compare the rest of the word with the text on the edge. If only a part matches, **split** the edge there with a new node in the middle.
+4. A split adds one node, and the rest of the word adds one more. So `W` words need at most `2W` nodes and the root, however long the words are.
+5. Routers and some databases use radix trees to find the longest matching prefix.
+
+<a id="14-tries-q2-whole-pieces-of-text-on-the-edges"></a>
+
+##### 1. Whole Pieces of Text on the Edges **T(L) per word, S(W) nodes for W words**
+
+```javascript
+class RadixNode {
+    constructor(isWord = false) {
+        this.isWord = isWord;
+        this.edges = new Map(); // first character -> { text, node }
+    }
+}
+
+const commonLength = (a, b) => {
+    let i = 0;
+    while (i < a.length && i < b.length && a[i] === b[i]) i++;
+    return i;
+};
+
+class RadixTree {
+    constructor() {
+        this.root = new RadixNode();
+    }
+    insert(word) {
+        let node = this.root, rest = word;
+        while (rest !== "") {
+            const edge = node.edges.get(rest[0]);
+            if (!edge) {
+                node.edges.set(rest[0], { text: rest, node: new RadixNode(true) });
+                return;
+            }
+            const length = commonLength(rest, edge.text);
+            if (length < edge.text.length) { // split the edge
+                const middle = new RadixNode();
+                middle.edges.set(edge.text[length], { text: edge.text.slice(length), node: edge.node });
+                edge.text = edge.text.slice(0, length);
+                edge.node = middle;
+            }
+            node = edge.node;
+            rest = rest.slice(length);
+        }
+        node.isWord = true;
+    }
+    has(word) {
+        let node = this.root, rest = word;
+        while (rest !== "") {
+            const edge = node.edges.get(rest[0]);
+            if (!edge || !rest.startsWith(edge.text)) return false;
+            node = edge.node;
+            rest = rest.slice(edge.text.length);
+        }
+        return node.isWord;
+    }
+    startsWith(prefix) {
+        let node = this.root, rest = prefix;
+        while (rest !== "") {
+            const edge = node.edges.get(rest[0]);
+            if (!edge) return false;
+            if (edge.text.startsWith(rest)) return true; // the prefix ends on this edge
+            if (!rest.startsWith(edge.text)) return false;
+            node = edge.node;
+            rest = rest.slice(edge.text.length);
+        }
+        return true;
+    }
+    countNodes(node = this.root) {
+        let count = 1;
+        for (const edge of node.edges.values()) count += this.countNodes(edge.node);
+        return count;
+    }
+}
+
+const tree = new RadixTree();
+["romane", "romanus", "romulus", "rom"].forEach((word) => tree.insert(word));
+console.log([...tree.root.edges.values()].map((edge) => edge.text).join(" "), tree.countNodes());  // rom 6
+console.log(tree.has("romanus"), tree.has("roman"), tree.has("rom"));  // true false true
+console.log(tree.startsWith("roma"), tree.startsWith("romx"));  // true false
+```
+
+```python
+class RadixNode:
+    def __init__(self, is_word=False):
+        self.is_word = is_word
+        self.edges = {}  # first character -> [text, node]
+
+def common_length(a, b):
+    i = 0
+    while i < len(a) and i < len(b) and a[i] == b[i]:
+        i += 1
+    return i
+
+class RadixTree:
+    def __init__(self):
+        self.root = RadixNode()
+
+    def insert(self, word):
+        node, rest = self.root, word
+        while rest:
+            edge = node.edges.get(rest[0])
+            if edge is None:
+                node.edges[rest[0]] = [rest, RadixNode(True)]
+                return
+            text, below = edge
+            length = common_length(rest, text)
+            if length < len(text):  # split the edge
+                middle = RadixNode()
+                middle.edges[text[length]] = [text[length:], below]
+                edge[0], edge[1] = text[:length], middle
+            node = edge[1]
+            rest = rest[length:]
+        node.is_word = True
+
+    def has(self, word):
+        node, rest = self.root, word
+        while rest:
+            edge = node.edges.get(rest[0])
+            if edge is None or not rest.startswith(edge[0]):
+                return False
+            node = edge[1]
+            rest = rest[len(edge[0]):]
+        return node.is_word
+
+    def starts_with(self, prefix):
+        node, rest = self.root, prefix
+        while rest:
+            edge = node.edges.get(rest[0])
+            if edge is None:
+                return False
+            if edge[0].startswith(rest):
+                return True  # the prefix ends on this edge
+            if not rest.startswith(edge[0]):
+                return False
+            node = edge[1]
+            rest = rest[len(edge[0]):]
+        return True
+
+    def count_nodes(self):
+        def walk(node):
+            return 1 + sum(walk(below) for text, below in node.edges.values())
+        return walk(self.root)
+
+tree = RadixTree()
+for word in ["romane", "romanus", "romulus", "rom"]:
+    tree.insert(word)
+print(*[text for text, node in tree.root.edges.values()], tree.count_nodes())  # rom 6
+print(tree.has("romanus"), tree.has("roman"), tree.has("rom"))  # True False True
+print(tree.starts_with("roma"), tree.starts_with("romx"))  # True False
+```
+
+<a id="14-tries-q3"></a>
+
+#### Q3. Binary Trie
+
+Store numbers bit by bit in a trie. Support `insert`, `remove` and `maxXor(x)`, the largest XOR of `x` with a stored number.
+
+**How it works**
+
+1. Every number is a "word" of `B` bits, from the highest bit to the lowest. All numbers get the same length, so shorter ones start with zeros.
+2. Each node counts how many numbers pass through it. Removing a number only lowers these counts.
+3. XOR gives 1 where two bits are **different**. So at every level, `maxXor` prefers the child with the opposite bit, if a number is stored there.
+4. Starting with the highest bit is right, because one higher bit is worth more than all lower bits together.
+
+<a id="14-tries-q3-two-children-bit-0-and-bit-1"></a>
+
+##### 1. Two Children: Bit 0 and Bit 1 **T(B) per number with B bits, S(N × B)**
+
+```javascript
+class BinaryTrie {
+    constructor(bits = 30) {
+        this.bits = bits; // up to 30 keeps the JavaScript bit operators safe
+        this.root = { child: [null, null], count: 0 };
+    }
+    insert(number) {
+        let node = this.root;
+        node.count++;
+        for (let b = this.bits - 1; b >= 0; b--) {
+            const bit = (number >> b) & 1;
+            node.child[bit] ??= { child: [null, null], count: 0 };
+            node = node.child[bit];
+            node.count++;
+        }
+    }
+    // the number must be stored
+    remove(number) {
+        let node = this.root;
+        node.count--;
+        for (let b = this.bits - 1; b >= 0; b--) {
+            node = node.child[(number >> b) & 1];
+            node.count--;
+        }
+    }
+    maxXor(number) {
+        if (this.root.count === 0) return null;
+        let node = this.root, result = 0;
+        for (let b = this.bits - 1; b >= 0; b--) {
+            const bit = (number >> b) & 1;
+            if (node.child[1 - bit]?.count > 0) { // a different bit gives a 1
+                result |= 1 << b;
+                node = node.child[1 - bit];
+            } else {
+                node = node.child[bit];
+            }
+        }
+        return result;
+    }
+}
+
+const trie = new BinaryTrie(5);
+[3, 10, 5, 25, 2, 8].forEach((number) => trie.insert(number));
+console.log(trie.maxXor(5));  // 28
+trie.remove(25);
+console.log(trie.maxXor(5));  // 15
+```
+
+```python
+class TrieNode:
+    def __init__(self):
+        self.child = [None, None]
+        self.count = 0
+
+class BinaryTrie:
+    def __init__(self, bits=30):
+        self.bits = bits
+        self.root = TrieNode()
+
+    def insert(self, number):
+        node = self.root
+        node.count += 1
+        for b in range(self.bits - 1, -1, -1):
+            bit = (number >> b) & 1
+            if node.child[bit] is None:
+                node.child[bit] = TrieNode()
+            node = node.child[bit]
+            node.count += 1
+
+    # the number must be stored
+    def remove(self, number):
+        node = self.root
+        node.count -= 1
+        for b in range(self.bits - 1, -1, -1):
+            node = node.child[(number >> b) & 1]
+            node.count -= 1
+
+    def max_xor(self, number):
+        if self.root.count == 0:
+            return None
+        node, result = self.root, 0
+        for b in range(self.bits - 1, -1, -1):
+            bit = (number >> b) & 1
+            other = node.child[1 - bit]
+            if other and other.count > 0:  # a different bit gives a 1
+                result |= 1 << b
+                node = other
+            else:
+                node = node.child[bit]
+        return result
+
+trie = BinaryTrie(5)
+for number in [3, 10, 5, 25, 2, 8]:
+    trie.insert(number)
+print(trie.max_xor(5))  # 28
+trie.remove(25)
+print(trie.max_xor(5))  # 15
+```
+
 ### Operations and Transformations
 
-<a id="12-tries-op1"></a>
+<a id="14-tries-op1"></a>
 
 #### Q1. Insert and Search Words with Wildcards
 
@@ -18593,7 +20476,7 @@ search(".ot")     true      "cot"
 
 > **Diagram:** `tri-wildcard` — A Dot Tries Every Child, a Letter Tries One. Search ".ot" with bat, cold and cot stored: the branch b has no o and stops; the branch c finds o, then t with an end marker.
 
-<a id="12-tries-op1-compare-with-every-stored-word"></a>
+<a id="14-tries-op1-compare-with-every-stored-word"></a>
 
 ##### 1. Compare with every stored word **T(N × K), S(N × K)**
 
@@ -18673,7 +20556,7 @@ print(store.search(".ot"))  # True
 # Space Complexity: O(N * K) - all words are stored completely
 ```
 
-<a id="12-tries-op1-a-trie-with-a-branching-search"></a>
+<a id="14-tries-op1-a-trie-with-a-branching-search"></a>
 
 ##### 2. A trie with a branching search **T(K) or T(26^K), S(K)**
 
@@ -18817,13 +20700,13 @@ print(store.search("..x"), store.search("b..."))  # False False
 
 ## Unit 4 — Graphs, Sets and Range Structures
 
-Graphs with their traversals, union-find for groups that merge, and two trees for ranges that change.
+Graphs with their traversals, union-find for groups that merge, and four structures that answer questions about ranges.
 
 ---
 
-<a id="13-graphs"></a>
+<a id="15-graphs"></a>
 
-## 13. Graphs
+## 15. Graphs
 
 ### Theory
 
@@ -18847,7 +20730,7 @@ And these rules hold for every algorithm that walks through a graph:
 3. **One start reaches one component.** If the graph may have several, start again from every node that is still unmarked.
 4. **The invariant**: every marked node is reachable from the start, and every edge that leaves the finished area leads to a node that is still waiting. When nothing is waiting, everything reachable has been found.
 
-<a id="13-graphs-three-properties-to-check-first"></a>
+<a id="15-graphs-three-properties-to-check-first"></a>
 
 #### Three properties to check first
 
@@ -18857,7 +20740,7 @@ And these rules hold for every algorithm that walks through a graph:
 
 > **Diagram:** `gr-kinds` — Three Questions Before You Choose an Algorithm. The same four nodes drawn three times: with arrows (0→1, 0→2, 1→3, 2→3), with weights (4, 1, 2, 7), and with the cycle 0-1-2 marked.
 
-<a id="13-graphs-three-ways-to-store-a-graph"></a>
+<a id="15-graphs-three-ways-to-store-a-graph"></a>
 
 #### Three ways to store a graph
 
@@ -18927,7 +20810,7 @@ print(matrix[3])  # [0, 1, 1, 0, 1]
 print([node.val for node in nodes[3].neighbors])  # [1, 2, 4]
 ```
 
-<a id="13-graphs-depth-first-search-follow-one-path-to-its-end"></a>
+<a id="15-graphs-depth-first-search-follow-one-path-to-its-end"></a>
 
 #### Depth-first search: follow one path to its end
 
@@ -18963,7 +20846,7 @@ print(dfs(0, [[1, 2], [0, 3], [0, 3], [1, 2, 4], [3]], {}))  # [0, 1, 3, 2, 4]
 
 > **Interactive animation:** `code 14-c1`
 
-<a id="13-graphs-breadth-first-search-spread-out-in-rings"></a>
+<a id="15-graphs-breadth-first-search-spread-out-in-rings"></a>
 
 #### Breadth-first search: spread out in rings
 
@@ -19030,7 +20913,7 @@ print(bfs(0, [[1, 2], [0, 3], [0, 3], [1, 2, 4], [3]]))  # [0, 1, 2, 3, 4]
 >
 > Deep recursion has limits: Python stops at about 1,000 nested calls by default, and JavaScript at roughly 10,000. For large inputs use BFS, or DFS with your own stack. Also note that `queue.shift()` in JavaScript can cost `O(N)` on a long array. The solutions below collect the next ring in a new array instead, which avoids it.
 
-<a id="13-graphs-a-matrix-is-a-graph-in-disguise"></a>
+<a id="15-graphs-a-matrix-is-a-graph-in-disguise"></a>
 
 #### A matrix is a graph in disguise
 
@@ -19049,7 +20932,7 @@ print(bfs(0, [[1, 2], [0, 3], [0, 3], [1, 2, 4], [3]]))  # [0, 1, 2, 3, 4]
 >
 > On paper, draw the circles and lines first, even for a grid or a list of words. Put a cross on each visited node, and keep the waiting nodes in a row beside the drawing: take them from the right end for DFS, from the left end for BFS.
 
-<a id="13-graphs-where-it-is-used-social-networks"></a>
+<a id="15-graphs-where-it-is-used-social-networks"></a>
 
 #### Where it is used: social networks
 
@@ -19060,7 +20943,7 @@ print(bfs(0, [[1, 2], [0, 3], [0, 3], [1, 2, 4], [3]]))  # [0, 1, 2, 3, 4]
 
 > **Diagram:** `gr-social` — Contact Suggestions Are the Second BFS Ring. Ada knows Ben and Cleo; both know Dev, only Cleo knows Eli. Dev is suggested first with 2 shared contacts, Eli has 1.
 
-<a id="13-graphs-graph-fundamentals"></a>
+<a id="15-graphs-graph-fundamentals"></a>
 
 #### Graph Fundamentals
 
@@ -19069,7 +20952,7 @@ print(bfs(0, [[1, 2], [0, 3], [0, 3], [1, 2, 4], [3]]))  # [0, 1, 2, 3, 4]
 
 > **Diagram:** `dm52-graph-intro` — Graph Structure — Vertices (Nodes) & Edges (Connections).
 
-<a id="13-graphs-graph-representations"></a>
+<a id="15-graphs-graph-representations"></a>
 
 #### Graph Representations
 
@@ -19078,7 +20961,7 @@ print(bfs(0, [[1, 2], [0, 3], [0, 3], [1, 2, 4], [3]]))  # [0, 1, 2, 3, 4]
 
 > **Diagram:** `dm65-graph-repr-1` — Sample 6-Vertex Undirected Graph (For Adjacency Representation).
 
-<a id="13-graphs-dfs-directed-cycle-detection"></a>
+<a id="15-graphs-dfs-directed-cycle-detection"></a>
 
 #### DFS & Directed Cycle Detection
 
@@ -19098,11 +20981,11 @@ print(bfs(0, [[1, 2], [0, 3], [0, 3], [1, 2, 4], [3]]))  # [0, 1, 2, 3, 4]
 
 ### Implementation
 
-<a id="13-graphs-q1"></a>
+<a id="15-graphs-q1"></a>
 
 #### Q1. Store a Graph
 
-<a id="13-graphs-q1-adjacency-matrix"></a>
+<a id="15-graphs-q1-adjacency-matrix"></a>
 
 ##### 1. Adjacency Matrix **T(V^2 + E), S(V^2)**
 
@@ -19172,7 +21055,7 @@ print(graph[1][3], graph[1][6])  # 1 0
 # Space Complexity : O(V^2)
 ```
 
-<a id="13-graphs-q1-adjacency-list"></a>
+<a id="15-graphs-q1-adjacency-list"></a>
 
 ##### 2. Adjacency List **T(V + E), S(V + E)**
 
@@ -19256,7 +21139,7 @@ print(graph[3])  # [(1, 7), (4, 9)]
 
 > **Interactive animation:** `my-t52-q01`
 
-<a id="13-graphs-q2"></a>
+<a id="15-graphs-q2"></a>
 
 #### Q2. Graph Class
 
@@ -19268,7 +21151,7 @@ Build an undirected graph that can change: add and remove nodes and edges, and a
 2. An undirected edge is stored twice, once at each end. Every change must touch both ends, or the graph contradicts itself.
 3. To remove a node, first remove it from the sets of its neighbours, then delete its own entry. This costs `O(degree)`.
 
-<a id="13-graphs-q2-map-of-neighbour-sets"></a>
+<a id="15-graphs-q2-map-of-neighbour-sets"></a>
 
 ##### 1. Map of Neighbour Sets **T(1) per edge, S(N + E)**
 
@@ -19361,11 +21244,11 @@ graph.remove_node("C")
 print(len(graph.neighbours), graph.has_edge("A", "C"))  # 2 False
 ```
 
-<a id="13-graphs-q3"></a>
+<a id="15-graphs-q3"></a>
 
 #### Q3. Depth-First Traversal of an Undirected Graph
 
-<a id="13-graphs-q3-depth-first-search-recursive"></a>
+<a id="15-graphs-q3-depth-first-search-recursive"></a>
 
 ##### 1. Depth First Search (Recursive) **T(V + E), S(V)**
 
@@ -19479,11 +21362,11 @@ print(Graph(7, edges).traverse())  # [0, 1, 2, 4, 3, 5, 6]
 
 > **Interactive animation:** `my-t52-q03`
 
-<a id="13-graphs-q4"></a>
+<a id="15-graphs-q4"></a>
 
 #### Q4. Breadth-First Traversal
 
-<a id="13-graphs-q4-queue-and-visited-array"></a>
+<a id="15-graphs-q4-queue-and-visited-array"></a>
 
 ##### 1. Queue and Visited Array **T(V^2 + E), S(V)**
 
@@ -19607,11 +21490,11 @@ print(breadth_first_search(graph, 3))  # [(3, 0), (1, 1), (2, 1), (4, 1), (5, 1)
 
 ### Operations and Transformations
 
-<a id="13-graphs-op1"></a>
+<a id="15-graphs-op1"></a>
 
 #### Q1. Is There a Path in a Directed Graph?
 
-<a id="13-graphs-op1-bfs-dfs"></a>
+<a id="15-graphs-op1-bfs-dfs"></a>
 
 ##### 1. BFS | DFS **T(A + M), S(A + M)**
 
@@ -19724,11 +21607,11 @@ print(has_path(5, [[1, 2], [2, 3], [3, 4], [4, 5]]))  # 1
 
 > **Interactive animation:** `my-t52-q06`
 
-<a id="13-graphs-op2"></a>
+<a id="15-graphs-op2"></a>
 
 #### Q2. Detect a Cycle in a Directed Graph
 
-<a id="13-graphs-op2-dfs-with-visited-recursion-stack"></a>
+<a id="15-graphs-op2-dfs-with-visited-recursion-stack"></a>
 
 ##### 1. DFS with Visited & Recursion Stack **T(V + E), S(V + E)**
 
@@ -19861,7 +21744,7 @@ print(has_cycle(5, [[0, 1], [0, 2], [1, 3], [1, 4], [2, 3]]))  # False
 
 > **Interactive animation:** `my-t52-q04`
 
-<a id="13-graphs-op3"></a>
+<a id="15-graphs-op3"></a>
 
 #### Q3. Bipartite Graph Validation
 
@@ -19886,7 +21769,7 @@ graph = [[1, 2], [0, 2], [0, 1]]                   -> false     a triangle
 
 > **Diagram:** `gr-bipartite` — An Even Cycle Works, an Odd Cycle Breaks. Going round 4 nodes the colours fit when you return to the start. Going round 5 nodes, node 4 needs the colour that its neighbour 0 already has.
 
-<a id="13-graphs-op3-dfs-that-alternates-two-colours"></a>
+<a id="15-graphs-op3-dfs-that-alternates-two-colours"></a>
 
 ##### 1. DFS that alternates two colours **T(N + E), S(N)**
 
@@ -19963,7 +21846,7 @@ print(bipartite_graph_validation([[1], [0], [3, 4], [2, 4], [2, 3]]))  # False
 # Space Complexity: O(N) - the colours, and up to N nested calls
 ```
 
-<a id="13-graphs-op3-bfs-that-alternates-two-colours"></a>
+<a id="15-graphs-op3-bfs-that-alternates-two-colours"></a>
 
 ##### 2. BFS that alternates two colours **T(N + E), S(N)**
 
@@ -20036,7 +21919,7 @@ print(bipartite_graph_validation([[1], [0], [3, 4], [2, 4], [2, 3]]))  # False
 
 > **Interactive animation:** `code 14-q4`
 
-<a id="13-graphs-op4"></a>
+<a id="15-graphs-op4"></a>
 
 #### Q4. Graph Deep Copy
 
@@ -20061,7 +21944,7 @@ copy:      the same picture, made of four new nodes
 
 > **Diagram:** `gr-clone-map` — The Map Turns "Clone It" into "Clone It Once". While node 4 is copied, 2 is already in the map and its clone is reused; 3 is not, so it is created and stored.
 
-<a id="13-graphs-op4-dfs-with-a-map-of-clones"></a>
+<a id="15-graphs-op4-dfs-with-a-map-of-clones"></a>
 
 ##### 1. DFS with a map of clones **T(N + E), S(N)**
 
@@ -20185,7 +22068,7 @@ print(show(graph_deep_copy(build(3, [[1, 2], [2, 3], [1, 3]]))))  # 1:2,3 2:1,3 
 # Space Complexity: O(N) - the map and up to N nested calls (the copy itself is O(N + E))
 ```
 
-<a id="13-graphs-op4-bfs-with-a-map-of-clones"></a>
+<a id="15-graphs-op4-bfs-with-a-map-of-clones"></a>
 
 ##### 2. BFS with a map of clones **T(N + E), S(N)**
 
@@ -20313,9 +22196,9 @@ print(show(graph_deep_copy(build(1, []))))  # 1:
 
 ---
 
-<a id="14-union-find-disjoint-sets"></a>
+<a id="16-union-find-disjoint-sets"></a>
 
-## 14. Union-Find (Disjoint Sets)
+## 16. Union-Find (Disjoint Sets)
 
 ### Theory
 
@@ -20331,7 +22214,7 @@ print(show(graph_deep_copy(build(1, []))))  # 1:
 3. **`union(a, b)`** finds both roots and points one of them to the other. One arrow changes and two groups are one.
 4. **The invariant**: two elements are in the same group exactly when `find` returns the same root for both.
 
-<a id="14-union-find-disjoint-sets-two-changes-that-keep-the-trees-flat"></a>
+<a id="16-union-find-disjoint-sets-two-changes-that-keep-the-trees-flat"></a>
 
 #### Two changes that keep the trees flat
 
@@ -20339,7 +22222,7 @@ print(show(graph_deep_copy(build(1, []))))  # 1:
 2. **Path compression**: when `find` has reached the root, it points every element on the way directly to it. The next search takes one step.
 3. With both, an operation costs `O(α(N))` on average. `α` grows so slowly that people call it constant.
 
-<a id="14-union-find-disjoint-sets-the-code-to-remember"></a>
+<a id="16-union-find-disjoint-sets-the-code-to-remember"></a>
 
 #### The code to remember
 
@@ -20394,7 +22277,7 @@ g = Groups(4)
 print(g.union(0, 1), g.union(1, 0), g.find(2) == g.find(3))  # True False False
 ```
 
-<a id="14-union-find-disjoint-sets-when-to-use-it"></a>
+<a id="16-union-find-disjoint-sets-when-to-use-it"></a>
 
 #### When to use it
 
@@ -20407,7 +22290,7 @@ print(g.union(0, 1), g.union(1, 0), g.find(2) == g.find(3))  # True False False
 >
 > Always connect the two **roots**, never the two elements themselves.
 
-<a id="14-union-find-disjoint-sets-further-reading"></a>
+<a id="16-union-find-disjoint-sets-further-reading"></a>
 
 #### Further reading
 
@@ -20415,7 +22298,7 @@ print(g.union(0, 1), g.union(1, 0), g.find(2) == g.find(3))  # True False False
 
 ### Implementation
 
-<a id="14-union-find-disjoint-sets-q1"></a>
+<a id="16-union-find-disjoint-sets-q1"></a>
 
 #### Q1. Merging Communities
 
@@ -20449,7 +22332,7 @@ getCommunitySize(5)   -> 1
 
 > **Diagram:** `gr-union-size` — Attach the Small Group and Few People Move Down. Group A has 4 members, group B has 2. Attach B under A: 2 people get one step further. Attach A under B: 4 people do.
 
-<a id="14-union-find-disjoint-sets-q1-one-label-for-each-person"></a>
+<a id="16-union-find-disjoint-sets-q1-one-label-for-each-person"></a>
 
 ##### 1. One label for each person **T(N), S(N)**
 
@@ -20524,7 +22407,7 @@ print(people.get_community_size(2), people.get_community_size(5))  # 4 1
 # Space Complexity: O(N) - two arrays
 ```
 
-<a id="14-union-find-disjoint-sets-q1-parent-pointers-no-optimisation"></a>
+<a id="16-union-find-disjoint-sets-q1-parent-pointers-no-optimisation"></a>
 
 ##### 2. Parent pointers, no optimisation **T(N), S(N)**
 
@@ -20607,7 +22490,7 @@ print(people.get_community_size(2), people.get_community_size(5))  # 4 1
 # Space Complexity: O(N) - two arrays, and up to N nested calls of find
 ```
 
-<a id="14-union-find-disjoint-sets-q1-union-by-size-and-path-compression"></a>
+<a id="16-union-find-disjoint-sets-q1-union-by-size-and-path-compression"></a>
 
 ##### 3. Union by size and path compression **T(1) amortised, S(N)**
 
@@ -20763,9 +22646,9 @@ print(row.get_community_size(500))  # 1000
 
 ---
 
-<a id="15-fenwick-tree-binary-indexed-tree"></a>
+<a id="17-fenwick-tree-binary-indexed-tree"></a>
 
-## 15. Fenwick Tree (Binary Indexed Tree)
+## 17. Fenwick Tree (Binary Indexed Tree)
 
 ### Theory
 
@@ -20796,7 +22679,7 @@ tree[8]     [                             ]
 query(7) = tree[7] + tree[6] + tree[4]
 ```
 
-<a id="15-fenwick-tree-binary-indexed-tree-the-code-to-remember"></a>
+<a id="17-fenwick-tree-binary-indexed-tree-the-code-to-remember"></a>
 
 #### The code to remember
 
@@ -20861,7 +22744,7 @@ print(tree.query(3))  # 16
 print(tree.query(4) - tree.query(1))  # 14
 ```
 
-<a id="15-fenwick-tree-binary-indexed-tree-when-to-use-it"></a>
+<a id="17-fenwick-tree-binary-indexed-tree-when-to-use-it"></a>
 
 #### When to use it
 
@@ -20871,7 +22754,7 @@ print(tree.query(4) - tree.query(1))  # 14
 
 ### Implementation
 
-<a id="15-fenwick-tree-binary-indexed-tree-q1"></a>
+<a id="17-fenwick-tree-binary-indexed-tree-q1"></a>
 
 #### Q1. Fenwick Tree With Set and Range Sum
 
@@ -20883,7 +22766,7 @@ Extend the Fenwick tree from the theory: build it from an array in `O(N)`, set a
 2. The tree can only **add**. To set a value, keep a copy of the array and add the difference between the new and the old value.
 3. A range from `l` to `r` is the prefix up to `r` minus the prefix before `l`.
 
-<a id="15-fenwick-tree-binary-indexed-tree-q1-build-in-one-pass"></a>
+<a id="17-fenwick-tree-binary-indexed-tree-q1-build-in-one-pass"></a>
 
 ##### 1. Build in One Pass **T(N) build, T(log N) per operation, S(N)**
 
@@ -20958,9 +22841,9 @@ print(sums.range(1, 3), sums.range(0, 4))  # 13 20
 
 ---
 
-<a id="16-segment-tree"></a>
+<a id="18-segment-tree"></a>
 
-## 16. Segment Tree
+## 18. Segment Tree
 
 ### Theory
 
@@ -20987,17 +22870,17 @@ minimum of [5, 2, 8, 1]
    [4] 5  [5] 2  [6] 8  [7] 1      leaves: index + 4
 ```
 
-<a id="16-segment-tree-segment-tree-or-fenwick-tree"></a>
+<a id="18-segment-tree-segment-tree-or-fenwick-tree"></a>
 
 #### Segment tree or Fenwick tree?
 
 1. **Fenwick tree**: shorter code and half the memory. Good for sums, because a sum can be subtracted again.
 2. **Segment tree**: also for minimum, maximum and greatest common divisor, where nothing can be subtracted.
-3. **Lazy propagation** extends a segment tree so that a whole range can be changed in `O(log N)`. A node keeps a note of the change and passes it to its children only when somebody visits them.
+3. **Lazy propagation** extends a segment tree so that a whole range can be changed in `O(log N)`. A node keeps a note of the change and passes it to its children only when somebody visits them. See [Q2](#18-segment-tree-q2).
 
 ### Implementation
 
-<a id="16-segment-tree-q1"></a>
+<a id="18-segment-tree-q1"></a>
 
 #### Q1. Segment Tree: Build, Update, Query
 
@@ -21011,7 +22894,7 @@ Build a tree over an array that returns the minimum of any range and allows sing
 4. A query starts with both ends of the range on the leaf level and moves up. It takes a node when the parent would cover too much: a left end that is a right child, or a right end that is a left child.
 5. Change `combine` and `neutral`, and the same tree returns sums or maximums.
 
-<a id="16-segment-tree-q1-one-array-from-the-leaves-up"></a>
+<a id="18-segment-tree-q1-one-array-from-the-leaves-up"></a>
 
 ##### 1. One Array, From the Leaves Up **T(N) build, T(log N) per operation, S(N)**
 
@@ -21092,6 +22975,415 @@ total = SegmentTree([5, 2, 8, 1], lambda a, b: a + b, 0)
 print(total.query(1, 3))  # 11
 ```
 
+<a id="18-segment-tree-q2"></a>
+
+#### Q2. Segment Tree With Lazy Propagation
+
+Extend the segment tree so that a whole **range** can be changed at once: `add(left, right, delta)` and `sum(left, right)`.
+
+**How it works**
+
+1. Changing every leaf in a range would cost `O(N)`. Instead, stop at nodes whose range lies completely inside.
+2. At such a node, correct its sum at once: `delta` times the number of values. Then leave a **note** for its children.
+3. Before an operation goes below a node, it passes the note on to both children and clears it. This is called **push down**.
+4. The invariant: the sum in a node is always correct for its range, except for the notes in the nodes above it.
+
+<a id="18-segment-tree-q2-leave-a-note-and-pass-it-on-later"></a>
+
+##### 1. Leave a Note and Pass It On Later **T(log N) per operation, S(N)**
+
+```javascript
+class LazySegmentTree {
+    constructor(values) {
+        this.n = values.length;
+        this.sums = new Array(4 * this.n).fill(0);
+        this.notes = new Array(4 * this.n).fill(0);
+        this.build(values, 1, 0, this.n - 1);
+    }
+    build(values, node, from, to) {
+        if (from === to) {
+            this.sums[node] = values[from];
+            return;
+        }
+        const mid = (from + to) >> 1;
+        this.build(values, 2 * node, from, mid);
+        this.build(values, 2 * node + 1, mid + 1, to);
+        this.sums[node] = this.sums[2 * node] + this.sums[2 * node + 1];
+    }
+    // the whole range of this node grows by delta
+    apply(node, from, to, delta) {
+        this.sums[node] += delta * (to - from + 1);
+        this.notes[node] += delta;
+    }
+    pushDown(node, from, to) {
+        const mid = (from + to) >> 1;
+        this.apply(2 * node, from, mid, this.notes[node]);
+        this.apply(2 * node + 1, mid + 1, to, this.notes[node]);
+        this.notes[node] = 0;
+    }
+    // left and right are both included
+    add(left, right, delta, node = 1, from = 0, to = this.n - 1) {
+        if (right < from || to < left) return; // outside
+        if (left <= from && to <= right) { // completely inside
+            this.apply(node, from, to, delta);
+            return;
+        }
+        this.pushDown(node, from, to);
+        const mid = (from + to) >> 1;
+        this.add(left, right, delta, 2 * node, from, mid);
+        this.add(left, right, delta, 2 * node + 1, mid + 1, to);
+        this.sums[node] = this.sums[2 * node] + this.sums[2 * node + 1];
+    }
+    sum(left, right, node = 1, from = 0, to = this.n - 1) {
+        if (right < from || to < left) return 0;
+        if (left <= from && to <= right) return this.sums[node];
+        this.pushDown(node, from, to);
+        const mid = (from + to) >> 1;
+        return this.sum(left, right, 2 * node, from, mid) + this.sum(left, right, 2 * node + 1, mid + 1, to);
+    }
+}
+
+const tree = new LazySegmentTree([1, 2, 3, 4, 5, 6]);
+console.log(tree.sum(0, 5), tree.sum(1, 3));  // 21 9
+tree.add(1, 4, 10);
+console.log(tree.sum(0, 5), tree.sum(1, 3), tree.sum(4, 4));  // 61 39 15
+tree.add(0, 5, -1);
+console.log(tree.sum(0, 5), tree.sum(0, 0));  // 55 0
+```
+
+```python
+class LazySegmentTree:
+    def __init__(self, values):
+        self.n = len(values)
+        self.sums = [0] * (4 * self.n)
+        self.notes = [0] * (4 * self.n)
+        self.build(values, 1, 0, self.n - 1)
+
+    def build(self, values, node, start, end):
+        if start == end:
+            self.sums[node] = values[start]
+            return
+        mid = (start + end) // 2
+        self.build(values, 2 * node, start, mid)
+        self.build(values, 2 * node + 1, mid + 1, end)
+        self.sums[node] = self.sums[2 * node] + self.sums[2 * node + 1]
+
+    # the whole range of this node grows by delta
+    def apply(self, node, start, end, delta):
+        self.sums[node] += delta * (end - start + 1)
+        self.notes[node] += delta
+
+    def push_down(self, node, start, end):
+        mid = (start + end) // 2
+        self.apply(2 * node, start, mid, self.notes[node])
+        self.apply(2 * node + 1, mid + 1, end, self.notes[node])
+        self.notes[node] = 0
+
+    # left and right are both included
+    def add(self, left, right, delta, node=1, start=0, end=None):
+        if end is None:
+            end = self.n - 1
+        if right < start or end < left:
+            return  # outside
+        if left <= start and end <= right:  # completely inside
+            self.apply(node, start, end, delta)
+            return
+        self.push_down(node, start, end)
+        mid = (start + end) // 2
+        self.add(left, right, delta, 2 * node, start, mid)
+        self.add(left, right, delta, 2 * node + 1, mid + 1, end)
+        self.sums[node] = self.sums[2 * node] + self.sums[2 * node + 1]
+
+    def sum(self, left, right, node=1, start=0, end=None):
+        if end is None:
+            end = self.n - 1
+        if right < start or end < left:
+            return 0
+        if left <= start and end <= right:
+            return self.sums[node]
+        self.push_down(node, start, end)
+        mid = (start + end) // 2
+        return self.sum(left, right, 2 * node, start, mid) + self.sum(left, right, 2 * node + 1, mid + 1, end)
+
+tree = LazySegmentTree([1, 2, 3, 4, 5, 6])
+print(tree.sum(0, 5), tree.sum(1, 3))  # 21 9
+tree.add(1, 4, 10)
+print(tree.sum(0, 5), tree.sum(1, 3), tree.sum(4, 4))  # 61 39 15
+tree.add(0, 5, -1)
+print(tree.sum(0, 5), tree.sum(0, 0))  # 55 0
+```
+
+---
+
+<a id="19-sparse-tables"></a>
+
+## 19. Sparse Tables
+
+### Theory
+
+- **Query** `O(1)` <!-- great -->
+- **Build** `O(N log N)` <!-- ok -->
+- **Extra space** `O(N log N)` <!-- ok -->
+- **Change a value** `build again` <!-- bad -->
+
+A **sparse table** answers "what is the minimum of this range?" in `O(1)`. It works for arrays that **never change**. All blocks whose length is a power of two are computed in advance.
+
+1. **Row `k`** holds the answer for every block of length `2^k`.
+2. **Build**: one block of length 8 is two blocks of length 4, and so on.
+3. **Query**: two blocks cover every range, one from the left end and one up to the right end. They may overlap.
+4. **The condition**: seeing a value twice must not change the answer. That is true for minimum, maximum and greatest common divisor, but not for sums.
+
+```text
+index        0  1  2  3  4  5  6  7
+value        5  2  4  7  6  3  1  9
+
+minimum of 1 to 6 (length 6, largest block 4)
+block 1 to 4   [2  4  7  6]             minimum 2
+block 3 to 6         [7  6  3  1]       minimum 1
+answer                                  minimum 1
+```
+
+<a id="19-sparse-tables-which-range-structure"></a>
+
+#### Which range structure?
+
+1. **Only sums, no changes**: a prefix sum array is enough.
+2. **Minimum or maximum, no changes**: sparse table.
+3. **Sums, single values change**: Fenwick tree.
+4. **Everything else, or whole ranges change**: segment tree.
+
+### Implementation
+
+<a id="19-sparse-tables-q1"></a>
+
+#### Q1. Sparse Table for Range Minimum
+
+Prepare an array that never changes, so that the minimum of any range is found in `O(1)`.
+
+**How it works**
+
+1. Level `k` stores the minimum of every block with the length `2^k`. Level 0 is the array itself.
+2. A block of level `k` consists of two neighbouring blocks of level `k - 1`. So each level is computed from the one before.
+3. **Query**: take the largest power of two that fits into the range. One block starts at the left end, one block ends at the right end. Together they cover the whole range.
+4. The two blocks may overlap. For a minimum this does not matter, because a value that is seen twice changes nothing.
+
+<a id="19-sparse-tables-q1-blocks-with-a-length-of-1-2-4-8"></a>
+
+##### 1. Blocks With a Length of 1, 2, 4, 8, ... **T(N log N) build, T(1) query, S(N log N)**
+
+```javascript
+class SparseTable {
+    constructor(values) {
+        this.levels = [values.slice()];
+        for (let half = 1; 2 * half <= values.length; half *= 2) {
+            const before = this.levels.at(-1), level = [];
+            for (let i = 0; i + 2 * half <= values.length; i++) {
+                level.push(Math.min(before[i], before[i + half]));
+            }
+            this.levels.push(level);
+        }
+    }
+    // left and right are both included
+    min(left, right) {
+        const k = 31 - Math.clz32(right - left + 1); // largest k with 2^k <= length
+        return Math.min(this.levels[k][left], this.levels[k][right - (1 << k) + 1]);
+    }
+}
+
+const table = new SparseTable([5, 2, 4, 7, 6, 3, 1, 9]);
+console.log(table.levels.length, table.levels[1].join(" "));  // 4 2 2 4 6 3 1 1
+console.log(table.min(0, 2), table.min(2, 5), table.min(3, 3), table.min(0, 7));  // 2 3 7 1
+```
+
+```python
+class SparseTable:
+    def __init__(self, values):
+        self.levels = [values[:]]
+        half = 1
+        while 2 * half <= len(values):
+            before = self.levels[-1]
+            self.levels.append([min(before[i], before[i + half]) for i in range(len(values) - 2 * half + 1)])
+            half *= 2
+
+    # left and right are both included
+    def min(self, left, right):
+        k = (right - left + 1).bit_length() - 1  # largest k with 2^k <= length
+        level = self.levels[k]
+        return min(level[left], level[right - (1 << k) + 1])
+
+table = SparseTable([5, 2, 4, 7, 6, 3, 1, 9])
+print(len(table.levels), *table.levels[1])  # 4 2 2 4 6 3 1 1
+print(table.min(0, 2), table.min(2, 5), table.min(3, 3), table.min(0, 7))  # 2 3 7 1
+```
+
+---
+
+<a id="20-interval-trees"></a>
+
+## 20. Interval Trees
+
+### Theory
+
+- **Insert** `O(log N) if balanced` <!-- great -->
+- **Find one overlap** `O(log N) if balanced` <!-- great -->
+- **Without balancing** `O(N) worst case` <!-- bad -->
+- **Extra space** `O(N)` <!-- ok -->
+
+An **interval tree** stores pairs of start and end, for example meetings. It quickly finds the stored intervals that **overlap** a given one, without comparing it with all of them.
+
+1. **The order**: it is a binary search tree, sorted by the start of the intervals.
+2. **The extra value**: each node knows the latest end in its subtree, called `maxEnd`.
+3. **What it is good for**: if `maxEnd` is not after the start of the question, the whole subtree is over before and can be skipped.
+4. **Two intervals overlap** when `a.start < b.end` and `b.start < a.end`.
+
+```text
+                 [10, 12)  maxEnd 18
+                /                  \
+      [8, 9)  maxEnd 9        [14, 18)  maxEnd 18
+                              /               \
+                  [11, 13)  maxEnd 13    [16, 17)  maxEnd 17
+```
+
+<a id="20-interval-trees-when-to-use-it"></a>
+
+#### When to use it
+
+1. Intervals are **added while you ask**: calendars, bookings, reserved memory.
+2. All intervals are known from the start and you ask only once? Then **sort them** by start instead.
+3. Intervals that never overlap each other can live in a normal **search tree**. Only the two neighbours of the new one must be checked.
+
+> **Warning**
+>
+> Decide first whether the end belongs to the interval. If it does, use `<=` in the comparison, because then `[1, 3]` and `[3, 5]` overlap.
+
+### Implementation
+
+<a id="20-interval-trees-q1"></a>
+
+#### Q1. Interval Tree: Insert and Find Overlaps
+
+Store intervals `[start, end)` and find all that overlap a given one. The end does not belong to the interval, so `[1, 3)` and `[3, 5)` do not overlap.
+
+**How it works**
+
+1. Use a binary search tree, ordered by `start`.
+2. Every node also stores `maxEnd`, the **latest end** in its whole subtree. Correct it on the way down of each insertion.
+3. Two intervals overlap when each one starts before the other one ends.
+4. **Skip a subtree** if its `maxEnd` is not after the start of the question: everything in it is over before.
+5. **Skip the right side** if the node itself starts at or after the end of the question: everything there starts even later.
+6. This tree is not balanced. In practice, add `maxEnd` to an AVL or red-black tree, so that the height `H` stays `O(log N)`.
+
+<a id="20-interval-trees-q1-search-tree-that-knows-the-latest-end"></a>
+
+##### 1. Search Tree That Knows the Latest End **T(H + K) for K matches at best, S(N)**
+
+```javascript
+class IntervalNode {
+    constructor(start, end) {
+        this.start = start;
+        this.end = end;
+        this.maxEnd = end; // latest end in this subtree
+        this.left = null;
+        this.right = null;
+    }
+}
+
+class IntervalTree {
+    constructor() {
+        this.root = null;
+    }
+    insert(start, end) {
+        const added = new IntervalNode(start, end);
+        if (!this.root) {
+            this.root = added;
+            return;
+        }
+        let node = this.root;
+        while (true) {
+            node.maxEnd = Math.max(node.maxEnd, end);
+            const side = start < node.start ? "left" : "right";
+            if (!node[side]) {
+                node[side] = added;
+                return;
+            }
+            node = node[side];
+        }
+    }
+    // all stored intervals that overlap [start, end), sorted by start
+    overlaps(start, end, node = this.root, result = []) {
+        if (!node || node.maxEnd <= start) return result; // everything here is over before
+        this.overlaps(start, end, node.left, result);
+        if (node.start < end) {
+            if (start < node.end) result.push([node.start, node.end]);
+            this.overlaps(start, end, node.right, result);
+        }
+        return result;
+    }
+}
+
+const calendar = new IntervalTree();
+[[10, 12], [8, 9], [14, 18], [11, 13], [16, 17]].forEach(([start, end]) => calendar.insert(start, end));
+const show = (intervals) => intervals.map(([start, end]) => start + "-" + end).join(" ") || "free";
+console.log(show(calendar.overlaps(11, 15)));  // 10-12 11-13 14-18
+console.log(show(calendar.overlaps(9, 10)));  // free
+console.log(show(calendar.overlaps(17, 20)), calendar.root.maxEnd);  // 14-18 18
+```
+
+```python
+class IntervalNode:
+    def __init__(self, start, end):
+        self.start = start
+        self.end = end
+        self.max_end = end  # latest end in this subtree
+        self.left = None
+        self.right = None
+
+class IntervalTree:
+    def __init__(self):
+        self.root = None
+
+    def insert(self, start, end):
+        added = IntervalNode(start, end)
+        if self.root is None:
+            self.root = added
+            return
+        node = self.root
+        while True:
+            node.max_end = max(node.max_end, end)
+            side = "left" if start < node.start else "right"
+            if getattr(node, side) is None:
+                setattr(node, side, added)
+                return
+            node = getattr(node, side)
+
+    # all stored intervals that overlap [start, end), sorted by start
+    def overlaps(self, start, end):
+        result = []
+
+        def walk(node):
+            if node is None or node.max_end <= start:
+                return  # everything here is over before
+            walk(node.left)
+            if node.start < end:
+                if start < node.end:
+                    result.append((node.start, node.end))
+                walk(node.right)
+
+        walk(self.root)
+        return result
+
+calendar = IntervalTree()
+for start, end in [(10, 12), (8, 9), (14, 18), (11, 13), (16, 17)]:
+    calendar.insert(start, end)
+
+def show(intervals):
+    return " ".join(str(start) + "-" + str(end) for start, end in intervals) or "free"
+
+print(show(calendar.overlaps(11, 15)))  # 10-12 11-13 14-18
+print(show(calendar.overlaps(9, 10)))  # free
+print(show(calendar.overlaps(17, 20)), calendar.root.max_end)  # 14-18 18
+```
+
 ---
 
 <a id="unit-5"></a>
@@ -21102,15 +23394,15 @@ Pictures, common mistakes and costs to look up.
 
 ---
 
-<a id="17-mental-models-and-pitfalls"></a>
+<a id="21-mental-models-and-pitfalls"></a>
 
-## 17. Mental Models and Pitfalls
+## 21. Mental Models and Pitfalls
 
 ### Theory
 
 Most mistakes happen because the picture in your head is vague. For each structure there is a drawing that shows its state completely. Draw it, mark what is **settled**, and write down the one sentence that stays true.
 
-<a id="17-mental-models-and-pitfalls-pictures-for-stacks-queues-heaps-and-hash-maps"></a>
+<a id="21-mental-models-and-pitfalls-pictures-for-stacks-queues-heaps-and-hash-maps"></a>
 
 #### Pictures for stacks, queues, heaps and hash maps
 
@@ -21119,7 +23411,7 @@ Most mistakes happen because the picture in your head is vague. For each structu
 3. **Heap**: a tree in which only the top is known. *Invariant: no child beats its parent.* Brothers have no order.
 4. **Hash map**: a row of drawers. The hash names the drawer, and inside it you still compare the keys.
 
-<a id="17-mental-models-and-pitfalls-pictures-for-linked-data"></a>
+<a id="21-mental-models-and-pitfalls-pictures-for-linked-data"></a>
 
 #### Pictures for linked data
 
@@ -21131,7 +23423,7 @@ Most mistakes happen because the picture in your head is vague. For each structu
 
 > **Diagram:** `mm-report` — One Tree Node Asks Two Questions and Gives One Report. Balanced-tree check: left reports height 2, right reports height 1, the node reports 3.
 
-<a id="17-mental-models-and-pitfalls-pictures-for-exploring-a-graph"></a>
+<a id="21-mental-models-and-pitfalls-pictures-for-exploring-a-graph"></a>
 
 #### Pictures for exploring a graph
 
@@ -21156,7 +23448,7 @@ Most mistakes happen because the picture in your head is vague. For each structu
 >
 > Draw an example that is large enough to show the problem: five to eight elements, one duplicate, and one value that breaks the pattern. With three elements, nearly every wrong idea works.
 
-<a id="17-mental-models-and-pitfalls-edge-cases-to-run-every-time"></a>
+<a id="21-mental-models-and-pitfalls-edge-cases-to-run-every-time"></a>
 
 #### Edge cases to run every time
 
@@ -21168,7 +23460,7 @@ Most mistakes happen because the picture in your head is vague. For each structu
 6. **Graphs**: no edges, two separate parts, a cycle, an edge from a node to itself, the start equals the goal.
 7. **Matrices**: one row, one column, one cell, not square.
 
-<a id="17-mental-models-and-pitfalls-javascript-traps"></a>
+<a id="21-mental-models-and-pitfalls-javascript-traps"></a>
 
 #### JavaScript traps
 
@@ -21177,7 +23469,7 @@ Most mistakes happen because the picture in your head is vague. For each structu
 3. `Array(3).fill([])` puts the **same** array into each slot. Use `Array.from({ length: 3 }, () => [])`.
 4. Arrays and objects are compared by reference. As a key in a `Map` or `Set`, use text or a number, such as `` `${r},${c}` `` or `r * cols + c`.
 
-<a id="17-mental-models-and-pitfalls-python-traps"></a>
+<a id="21-mental-models-and-pitfalls-python-traps"></a>
 
 #### Python traps
 
@@ -21187,7 +23479,7 @@ Most mistakes happen because the picture in your head is vague. For each structu
 4. The recursion limit is about 1,000 calls. A tree with 10,000 left children needs an explicit stack.
 5. A default argument such as `seen=set()` is created once and shared by all calls. Use `None` and create it inside.
 
-<a id="17-mental-models-and-pitfalls-common-mistakes-and-their-repair"></a>
+<a id="21-mental-models-and-pitfalls-common-mistakes-and-their-repair"></a>
 
 #### Common mistakes and their repair
 
@@ -21197,15 +23489,15 @@ Most mistakes happen because the picture in your head is vague. For each structu
 
 ---
 
-<a id="18-cheat-sheet"></a>
+<a id="22-cheat-sheet"></a>
 
-## 18. Cheat Sheet
+## 22. Cheat Sheet
 
 ### Theory
 
 One page to scan before an interview: costs, how to choose a structure, and an index of all questions in this course.
 
-<a id="18-cheat-sheet-costs-of-the-data-structures"></a>
+<a id="22-cheat-sheet-costs-of-the-data-structures"></a>
 
 #### Costs of the data structures
 
@@ -21218,22 +23510,29 @@ One page to scan before an interview: costs, how to choose a structure, and an i
 7. **Trie**: insert and find `O(L)` for a word of length `L`, whatever the number of words.
 8. **Union-find** (with path compression and union by size): practically `O(1)` per operation.
 9. **Graph** with `N` nodes and `E` edges: adjacency list `O(N + E)` space, matrix `O(N^2)` space; DFS and BFS `O(N + E)` on a list.
-10. **Fenwick tree**: change one value `O(log N)`; sum of a prefix `O(log N)`. **Segment tree**: the same for sums, minimums and maximums of any range.
+10. **Fenwick tree**: change one value `O(log N)`; sum of a prefix `O(log N)`. **Segment tree**: the same for sums, minimums and maximums of any range. With lazy propagation, a whole range also changes in `O(log N)`.
+11. **Skip list**: search, insert and delete `O(log N)` on average. **Red-black tree, AVL tree, B-tree**: `O(log N)` guaranteed.
+12. **Sparse table**: build `O(N log N)`; minimum of a range `O(1)`; no changes.
+13. **Bloom filter** with `K` hashes: add and check `O(K)`. A "no" is certain, a "yes" is only probable.
 
-<a id="18-cheat-sheet-which-structure-fits"></a>
+<a id="22-cheat-sheet-which-structure-fits"></a>
 
 #### Which structure fits?
 
-1. "Pair, duplicate, count, group" in **unsorted** data → [hash map or set](#8-hash-maps-and-sets).
-2. "Top `K`", "k-th largest", "merge `K` sorted", "median of a stream" → [heap](#11-heaps-and-priority-queues).
-3. "Prefix of a word, dictionary, autocomplete, wildcard" → [trie](#12-tries).
+1. "Pair, duplicate, count, group" in **unsorted** data → [hash map or set](#9-hash-maps-and-sets).
+2. "Top `K`", "k-th largest", "merge `K` sorted", "median of a stream" → [heap](#13-heaps-and-priority-queues).
+3. "Prefix of a word, dictionary, autocomplete, wildcard" → [trie](#14-tries).
 4. "Insert and remove at a place I already hold" → [doubly linked list](#5-doubly-and-circular-linked-lists). "Read position i" → [array](#1-arrays).
-5. "Who is connected to whom?" → [graph](#13-graphs). "Are these two in the same group?", while groups merge → [union-find](#14-union-find-disjoint-sets).
-6. "Newest first" → [stack](#6-stacks). "Oldest first" → [queue](#7-queues-and-deques). "Both ends" → deque.
-7. "Smallest or largest key", "range of keys", "in sorted order" while the data changes → [binary search tree](#10-binary-search-trees).
-8. "Sum of a range" while single values change → [Fenwick tree](#15-fenwick-tree-binary-indexed-tree). Minimum or maximum of a range → [segment tree](#16-segment-tree).
+5. "Who is connected to whom?" → [graph](#15-graphs). "Are these two in the same group?", while groups merge → [union-find](#16-union-find-disjoint-sets).
+6. "Newest first" → [stack](#7-stacks). "Oldest first" → [queue](#8-queues-and-deques). "Both ends" → deque.
+7. "Smallest or largest key", "range of keys", "in sorted order" while the data changes → [binary search tree](#11-binary-search-trees).
+8. "Sum of a range" while single values change → [Fenwick tree](#17-fenwick-tree-binary-indexed-tree). Minimum or maximum of a range → [segment tree](#18-segment-tree), or [sparse table](#19-sparse-tables) if nothing changes.
+9. "Which intervals overlap this one?" → [interval tree](#20-interval-trees).
+10. "Next larger value" → monotonic stack ([Q4 of Stacks, Implementation](#7-stacks-q4)). "Maximum of each window" → monotonic queue ([Q4 of Queues and Deques](#8-queues-and-deques-q4)).
+11. "Have I probably seen this?" with little memory → Bloom filter ([Q5 of Hash Maps and Sets](#9-hash-maps-and-sets-q5)).
+12. "Sorted keys on a disk" → [B-tree](#12-b-trees).
 
-<a id="18-cheat-sheet-words-that-are-easy-to-confuse"></a>
+<a id="22-cheat-sheet-words-that-are-easy-to-confuse"></a>
 
 #### Words that are easy to confuse
 
@@ -21243,7 +23542,7 @@ One page to scan before an interview: costs, how to choose a structure, and an i
 4. **Amortised** `O(1)`: a single step may be expensive, but the total over `N` steps is `O(N)`.
 5. **Directed acyclic graph (DAG)**: arrows and no cycles. Only such a graph has a topological order.
 
-<a id="18-cheat-sheet-index-of-all-questions"></a>
+<a id="22-cheat-sheet-index-of-all-questions"></a>
 
 #### Index of all questions
 
@@ -21252,6 +23551,7 @@ The cost is that of the last approach shown in each question. Open the link to s
 - **[Arrays](#1-arrays)**
   - Implementation
     1. [Dynamic Array From Scratch](#1-arrays-q1) `T(1) amortised append, S(N)`
+    2. [Bitset From Scratch](#1-arrays-q2) `T(1) per flag, S(N / 32)`
   - Operations and Transformations
     1. [Count the Occurrences of an Element (Linear Search)](#1-arrays-op1) `T(N), S(1)`
     2. [Reverse an Array](#1-arrays-op2) `T(N), S(1)`
@@ -21264,16 +23564,18 @@ The cost is that of the last approach shown in each question. Open the link to s
     3. [Column-Wise Sum](#2-2d-arrays-matrices-q3) `T(N × M), S(1)`
     4. [Print the Main Diagonal of a Square Matrix](#2-2d-arrays-matrices-q4) `T(N), S(1)`
     5. [Print the Anti-Diagonal of a Square Matrix](#2-2d-arrays-matrices-q5) `T(N), S(1)`
+    6. [Sparse Matrix](#2-2d-arrays-matrices-q6) `T(1) per cell, S(K) for K non-zero values`
   - Operations and Transformations
     1. [Transpose a Square Matrix](#2-2d-arrays-matrices-op1) `T(N^2), S(1)`
     2. [Rotate a Matrix by 90 Degrees Clockwise](#2-2d-arrays-matrices-op2) `T(N^2), S(1)`
     3. [Add Two Matrices](#2-2d-arrays-matrices-op3) `T(N × M), S(N × M)`
 - **[Strings](#3-strings)**
   - Implementation
-    1. [Toggle the Case of Each Character](#3-strings-q1) `T(N), S(N)`
-    2. [Reverse a String](#3-strings-q2) `T(N), S(N)`
-    3. [Reverse the Words of a Sentence](#3-strings-q3) `T(N), S(N)`
-    4. [Count the Occurrences of a Substring](#3-strings-q4) `T(N × M), S(M)`
+    1. [String Builder From Scratch](#3-strings-q1) `T(1) amortised per character, S(N)`
+    2. [Toggle the Case of Each Character](#3-strings-q2) `T(N), S(N)`
+    3. [Reverse a String](#3-strings-q3) `T(N), S(N)`
+    4. [Reverse the Words of a Sentence](#3-strings-q4) `T(N), S(N)`
+    5. [Count the Occurrences of a Substring](#3-strings-q5) `T(N × M), S(M)`
   - Operations and Transformations
     1. [Is the Given Substring a Palindrome?](#3-strings-op1) `T(N), S(1)`
 - **[Linked Lists](#4-linked-lists)**
@@ -21311,94 +23613,116 @@ The cost is that of the last approach shown in each question. Open the link to s
   - Operations and Transformations
     1. [Insert a Node Just Before the Tail](#5-doubly-and-circular-linked-lists-op1) `T(1), S(1)`
     2. [Delete a Node From a Doubly Linked List](#5-doubly-and-circular-linked-lists-op2) `T(1), S(1)`
-- **[Stacks](#6-stacks)**
+- **[Skip Lists](#6-skip-lists)**
   - Implementation
-    1. [Stack on a Fixed-Size Array](#6-stacks-q1) `T(1), S(1)`
-    2. [Stack on a Dynamic Array](#6-stacks-q2) `T(1), S(N)`
-    3. [Stack on a Linked List](#6-stacks-q3) `T(1), S(N)`
+    1. [Skip List: Insert, Search, Delete](#6-skip-lists-q1) `T(log N) average, S(N)`
+- **[Stacks](#7-stacks)**
+  - Implementation
+    1. [Stack on a Fixed-Size Array](#7-stacks-q1) `T(1), S(1)`
+    2. [Stack on a Dynamic Array](#7-stacks-q2) `T(1), S(N)`
+    3. [Stack on a Linked List](#7-stacks-q3) `T(1), S(N)`
+    4. [Monotonic Stack](#7-stacks-q4) `T(1) amortised, S(N)`
   - Operations and Transformations
-    1. [Sort a Stack With Another Stack](#6-stacks-op1) `T(N^2), S(N)`
-- **[Queues and Deques](#7-queues-and-deques)**
+    1. [Sort a Stack With Another Stack](#7-stacks-op1) `T(N^2), S(N)`
+- **[Queues and Deques](#8-queues-and-deques)**
   - Implementation
-    1. [Queue Implementation](#7-queues-and-deques-q1) `T(1), S(N)`
-    2. [Circular Queue (Ring Buffer)](#7-queues-and-deques-q2) `T(1) per operation, S(K)`
-    3. [Double-Ended Queue (Deque) Implementation](#7-queues-and-deques-q3) `T(1), S(N)`
-- **[Hash Maps and Sets](#8-hash-maps-and-sets)**
+    1. [Queue Implementation](#8-queues-and-deques-q1) `T(1), S(N)`
+    2. [Circular Queue (Ring Buffer)](#8-queues-and-deques-q2) `T(1) per operation, S(K)`
+    3. [Double-Ended Queue (Deque) Implementation](#8-queues-and-deques-q3) `T(1), S(N)`
+    4. [Monotonic Queue](#8-queues-and-deques-q4) `T(1) amortised, S(K)`
+- **[Hash Maps and Sets](#9-hash-maps-and-sets)**
   - Implementation
-    1. [Hash Map Implementation](#8-hash-maps-and-sets-q1) `T(1), S(N)`
-    2. [Hash Map With Open Addressing](#8-hash-maps-and-sets-q2) `T(1) average, S(N)`
-    3. [Hash Set From Scratch](#8-hash-maps-and-sets-q3) `T(1) average, S(N)`
-    4. [Does the Element Exist? Many Queries](#8-hash-maps-and-sets-q4) `T(N + Q), S(N)`
-- **[Binary Trees](#9-binary-trees)**
+    1. [Hash Map Implementation](#9-hash-maps-and-sets-q1) `T(1), S(N)`
+    2. [Hash Map With Open Addressing](#9-hash-maps-and-sets-q2) `T(1) average, S(N)`
+    3. [Hash Set From Scratch](#9-hash-maps-and-sets-q3) `T(1) average, S(N)`
+    4. [Multiset (Counter)](#9-hash-maps-and-sets-q4) `T(1) average, S(D) for D different values`
+    5. [Bloom Filter](#9-hash-maps-and-sets-q5) `T(K) per operation, S(M) bits`
+    6. [Does the Element Exist? Many Queries](#9-hash-maps-and-sets-q6) `T(N + Q), S(N)`
+- **[Binary Trees](#10-binary-trees)**
   - Implementation
-    1. [Preorder Traversal](#9-binary-trees-q1) `T(N), S(H)`
-    2. [Inorder Traversal](#9-binary-trees-q2) `T(N), S(H)`
-    3. [Postorder Traversal](#9-binary-trees-q3) `T(N), S(H)`
-    4. [Iterative Inorder Traversal](#9-binary-trees-q4) `T(N), S(H)`
-    5. [Iterative Level-Order Traversal](#9-binary-trees-q5) `T(N^2), S(W)`
-    6. [Morris Inorder Traversal](#9-binary-trees-q6) `T(N), S(1)`
+    1. [Binary Tree Class](#10-binary-trees-q1) `T(N) per operation, S(W) for the widest level`
+    2. [Preorder Traversal](#10-binary-trees-q2) `T(N), S(H)`
+    3. [Inorder Traversal](#10-binary-trees-q3) `T(N), S(H)`
+    4. [Postorder Traversal](#10-binary-trees-q4) `T(N), S(H)`
+    5. [Iterative Inorder Traversal](#10-binary-trees-q5) `T(N), S(H)`
+    6. [Iterative Level-Order Traversal](#10-binary-trees-q6) `T(N^2), S(W)`
+    7. [Morris Inorder Traversal](#10-binary-trees-q7) `T(N), S(1)`
+    8. [N-ary Tree](#10-binary-trees-q8) `T(N) per search, S(N)`
   - Operations and Transformations
-    1. [Height of a Binary Tree, Counted in Edges](#9-binary-trees-op1) `T(N), S(N)`
-    2. [Height of a Binary Tree, Counted in Nodes](#9-binary-trees-op2) `T(N), S(N)`
-    3. [Diameter of a Binary Tree](#9-binary-trees-op3) `T(N), S(H)`
-    4. [Balanced Binary Tree Validation](#9-binary-trees-op4) `T(N), S(H)`
-    5. [Identical Binary Trees](#9-binary-trees-op5) `T(min(N, M)), S(min(H1, H2))`
-    6. [Invert Binary Tree](#9-binary-trees-op6) `T(N), S(H)`
-    7. [Binary Tree Symmetry](#9-binary-trees-op7) `T(N), S(H)`
-    8. [Connect Each Node to Its Right Neighbour (Next Pointer)](#9-binary-trees-op8) `T(N^2), S(W)`
-    9. [Flatten a Binary Tree to a Linked List](#9-binary-trees-op9) `T(N), S(1)`
-    10. [Build Binary Tree From Preorder and Inorder Traversals](#9-binary-trees-op10) `T(N), S(N)`
-    11. [Build a Binary Tree From Inorder and Postorder](#9-binary-trees-op11) `T(N^2), S(H)`
-    12. [Serialize and Deserialize a Binary Tree](#9-binary-trees-op12) `T(N), S(N)`
-- **[Binary Search Trees](#10-binary-search-trees)**
+    1. [Height of a Binary Tree, Counted in Edges](#10-binary-trees-op1) `T(N), S(N)`
+    2. [Height of a Binary Tree, Counted in Nodes](#10-binary-trees-op2) `T(N), S(N)`
+    3. [Diameter of a Binary Tree](#10-binary-trees-op3) `T(N), S(H)`
+    4. [Balanced Binary Tree Validation](#10-binary-trees-op4) `T(N), S(H)`
+    5. [Identical Binary Trees](#10-binary-trees-op5) `T(min(N, M)), S(min(H1, H2))`
+    6. [Invert Binary Tree](#10-binary-trees-op6) `T(N), S(H)`
+    7. [Binary Tree Symmetry](#10-binary-trees-op7) `T(N), S(H)`
+    8. [Connect Each Node to Its Right Neighbour (Next Pointer)](#10-binary-trees-op8) `T(N^2), S(W)`
+    9. [Flatten a Binary Tree to a Linked List](#10-binary-trees-op9) `T(N), S(1)`
+    10. [Build Binary Tree From Preorder and Inorder Traversals](#10-binary-trees-op10) `T(N), S(N)`
+    11. [Build a Binary Tree From Inorder and Postorder](#10-binary-trees-op11) `T(N^2), S(H)`
+    12. [Serialize and Deserialize a Binary Tree](#10-binary-trees-op12) `T(N), S(N)`
+- **[Binary Search Trees](#11-binary-search-trees)**
   - Implementation
-    1. [Insert a Value](#10-binary-search-trees-q1) `T(H), S(1)`
-    2. [Search in a Binary Search Tree](#10-binary-search-trees-q2) `T(H), S(H)`
-    3. [Smallest Value](#10-binary-search-trees-q3) `T(H), S(H)`
-    4. [Largest Value](#10-binary-search-trees-q4) `T(H), S(H)`
-    5. [Delete a Value](#10-binary-search-trees-q5) `T(H), S(H)`
-    6. [Build a Balanced Search Tree From a Sorted Array](#10-binary-search-trees-q6) `T(N), S(log N)`
-    7. [AVL Tree: A Search Tree That Balances Itself](#10-binary-search-trees-q7) `T(log N) per insert, S(log N)`
+    1. [Insert a Value](#11-binary-search-trees-q1) `T(H), S(1)`
+    2. [Search in a Binary Search Tree](#11-binary-search-trees-q2) `T(H), S(H)`
+    3. [Smallest Value](#11-binary-search-trees-q3) `T(H), S(H)`
+    4. [Largest Value](#11-binary-search-trees-q4) `T(H), S(H)`
+    5. [Delete a Value](#11-binary-search-trees-q5) `T(H), S(H)`
+    6. [Build a Balanced Search Tree From a Sorted Array](#11-binary-search-trees-q6) `T(N), S(log N)`
+    7. [AVL Tree: A Search Tree That Balances Itself](#11-binary-search-trees-q7) `T(log N) per insert, S(log N)`
+    8. [Red-Black Tree](#11-binary-search-trees-q8) `T(log N) per insert, S(N)`
   - Operations and Transformations
-    1. [Binary Search Tree Validation](#10-binary-search-trees-op1) `T(N), S(H)`
-    2. [Does Every Node Have Only One Child?](#10-binary-search-trees-op2) `T(N), S(1)`
-    3. [Kth Smallest Number in a Binary Search Tree](#10-binary-search-trees-op3) `T(H + K), S(H)`
-    4. [Recover a Search Tree With Two Swapped Nodes](#10-binary-search-trees-op4) `T(N), S(1)`
-- **[Heaps and Priority Queues](#11-heaps-and-priority-queues)**
+    1. [Binary Search Tree Validation](#11-binary-search-trees-op1) `T(N), S(H)`
+    2. [Does Every Node Have Only One Child?](#11-binary-search-trees-op2) `T(N), S(1)`
+    3. [Kth Smallest Number in a Binary Search Tree](#11-binary-search-trees-op3) `T(H + K), S(H)`
+    4. [Recover a Search Tree With Two Swapped Nodes](#11-binary-search-trees-op4) `T(N), S(1)`
+- **[B-Trees](#12-b-trees)**
   - Implementation
-    1. [Min-Heap Class](#11-heaps-and-priority-queues-q1) `T(log N), S(N)`
-    2. [Max-Heap Class](#11-heaps-and-priority-queues-q2) `T(log N), S(N)`
-    3. [Insert Into a Min-Heap](#11-heaps-and-priority-queues-q3) `T(log N), S(1)`
-    4. [Extract the Minimum](#11-heaps-and-priority-queues-q4) `T(log N), S(1)`
-    5. [Build a Min-Heap From an Array](#11-heaps-and-priority-queues-q5) `T(N), S(1)`
-    6. [Build a Max-Heap From an Array](#11-heaps-and-priority-queues-q6) `T(N), S(1)`
-    7. [Priority Queue](#11-heaps-and-priority-queues-q7) `T(log N), S(N)`
+    1. [B-Tree: Search and Insert](#12-b-trees-q1) `T(log N) per operation, S(N)`
+- **[Heaps and Priority Queues](#13-heaps-and-priority-queues)**
+  - Implementation
+    1. [Min-Heap Class](#13-heaps-and-priority-queues-q1) `T(log N), S(N)`
+    2. [Max-Heap Class](#13-heaps-and-priority-queues-q2) `T(log N), S(N)`
+    3. [Insert Into a Min-Heap](#13-heaps-and-priority-queues-q3) `T(log N), S(1)`
+    4. [Extract the Minimum](#13-heaps-and-priority-queues-q4) `T(log N), S(1)`
+    5. [Build a Min-Heap From an Array](#13-heaps-and-priority-queues-q5) `T(N), S(1)`
+    6. [Build a Max-Heap From an Array](#13-heaps-and-priority-queues-q6) `T(N), S(1)`
+    7. [Priority Queue](#13-heaps-and-priority-queues-q7) `T(log N), S(N)`
   - Operations and Transformations
-    1. [Is This Array a Min-Heap?](#11-heaps-and-priority-queues-op1) `T(N), S(1)`
-    2. [Heap Queries](#11-heaps-and-priority-queues-op2) `T(N log N), S(N)`
-    3. [Heap Sort](#11-heaps-and-priority-queues-op3) `T(N log N), S(1)`
-- **[Tries](#12-tries)**
+    1. [Is This Array a Min-Heap?](#13-heaps-and-priority-queues-op1) `T(N), S(1)`
+    2. [Heap Queries](#13-heaps-and-priority-queues-op2) `T(N log N), S(N)`
+    3. [Heap Sort](#13-heaps-and-priority-queues-op3) `T(N log N), S(1)`
+- **[Tries](#14-tries)**
   - Implementation
-    1. [Design a Trie](#12-tries-q1) `T(K), S(K)`
+    1. [Design a Trie](#14-tries-q1) `T(K), S(K)`
+    2. [Compressed Trie (Radix Tree)](#14-tries-q2) `T(L) per word, S(W) nodes for W words`
+    3. [Binary Trie](#14-tries-q3) `T(B) per number with B bits, S(N × B)`
   - Operations and Transformations
-    1. [Insert and Search Words with Wildcards](#12-tries-op1) `T(K) or T(26^K), S(K)`
-- **[Graphs](#13-graphs)**
+    1. [Insert and Search Words with Wildcards](#14-tries-op1) `T(K) or T(26^K), S(K)`
+- **[Graphs](#15-graphs)**
   - Implementation
-    1. [Store a Graph](#13-graphs-q1) `T(V + E), S(V + E)`
-    2. [Graph Class](#13-graphs-q2) `T(1) per edge, S(N + E)`
-    3. [Depth-First Traversal of an Undirected Graph](#13-graphs-q3) `T(V + E), S(V)`
-    4. [Breadth-First Traversal](#13-graphs-q4) `T(V^2 + E), S(V)`
+    1. [Store a Graph](#15-graphs-q1) `T(V + E), S(V + E)`
+    2. [Graph Class](#15-graphs-q2) `T(1) per edge, S(N + E)`
+    3. [Depth-First Traversal of an Undirected Graph](#15-graphs-q3) `T(V + E), S(V)`
+    4. [Breadth-First Traversal](#15-graphs-q4) `T(V^2 + E), S(V)`
   - Operations and Transformations
-    1. [Is There a Path in a Directed Graph?](#13-graphs-op1) `T(A + M), S(A + M)`
-    2. [Detect a Cycle in a Directed Graph](#13-graphs-op2) `T(V + E), S(V + E)`
-    3. [Bipartite Graph Validation](#13-graphs-op3) `T(N + E), S(N)`
-    4. [Graph Deep Copy](#13-graphs-op4) `T(N + E), S(N)`
-- **[Union-Find (Disjoint Sets)](#14-union-find-disjoint-sets)**
+    1. [Is There a Path in a Directed Graph?](#15-graphs-op1) `T(A + M), S(A + M)`
+    2. [Detect a Cycle in a Directed Graph](#15-graphs-op2) `T(V + E), S(V + E)`
+    3. [Bipartite Graph Validation](#15-graphs-op3) `T(N + E), S(N)`
+    4. [Graph Deep Copy](#15-graphs-op4) `T(N + E), S(N)`
+- **[Union-Find (Disjoint Sets)](#16-union-find-disjoint-sets)**
   - Implementation
-    1. [Merging Communities](#14-union-find-disjoint-sets-q1) `T(1) amortised, S(N)`
-- **[Fenwick Tree (Binary Indexed Tree)](#15-fenwick-tree-binary-indexed-tree)**
+    1. [Merging Communities](#16-union-find-disjoint-sets-q1) `T(1) amortised, S(N)`
+- **[Fenwick Tree (Binary Indexed Tree)](#17-fenwick-tree-binary-indexed-tree)**
   - Implementation
-    1. [Fenwick Tree With Set and Range Sum](#15-fenwick-tree-binary-indexed-tree-q1) `T(N) build, T(log N) per operation, S(N)`
-- **[Segment Tree](#16-segment-tree)**
+    1. [Fenwick Tree With Set and Range Sum](#17-fenwick-tree-binary-indexed-tree-q1) `T(N) build, T(log N) per operation, S(N)`
+- **[Segment Tree](#18-segment-tree)**
   - Implementation
-    1. [Segment Tree: Build, Update, Query](#16-segment-tree-q1) `T(N) build, T(log N) per operation, S(N)`
+    1. [Segment Tree: Build, Update, Query](#18-segment-tree-q1) `T(N) build, T(log N) per operation, S(N)`
+    2. [Segment Tree With Lazy Propagation](#18-segment-tree-q2) `T(log N) per operation, S(N)`
+- **[Sparse Tables](#19-sparse-tables)**
+  - Implementation
+    1. [Sparse Table for Range Minimum](#19-sparse-tables-q1) `T(N log N) build, T(1) query, S(N log N)`
+- **[Interval Trees](#20-interval-trees)**
+  - Implementation
+    1. [Interval Tree: Insert and Find Overlaps](#20-interval-trees-q1) `T(H + K) for K matches at best, S(N)`
