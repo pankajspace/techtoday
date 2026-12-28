@@ -47,17 +47,17 @@ The 75 questions of the Grind 75 study plan in the original order: 8 weeks with 
 
 [Start learning →](dsa-108-course.html)
 
-### Data Structures Course
-
-How every data structure works inside and how to build it: 22 topics and 130 implementation questions — arrays, bitsets, strings, linked lists, skip lists, stacks, queues, hash maps, Bloom filters, binary, AVL and red-black trees, B-trees, heaps, tries, graphs, union-find, Fenwick, segment and interval trees, and sparse tables, in JavaScript and Python.
-
-[Start learning →](data-structures-course.html)
-
 ### Recursion Course
 
 44 topics (139 questions, 188 animations) — covering call stacks, Leap of Faith, trees, backtracking, N-Queens, graph DFS, Master Theorem, memoization-to-DP, trampolines, and playbooks.
 
 [Start learning →](recursion/recursion-course.html)
+
+### Data Structures Course
+
+How every data structure works inside and how to build it: 22 topics and 130 implementation questions — arrays, bitsets, strings, linked lists, skip lists, stacks, queues, hash maps, Bloom filters, binary, AVL and red-black trees, B-trees, heaps, tries, graphs, union-find, Fenwick, segment and interval trees, and sparse tables, in JavaScript and Python.
+
+[Start learning →](data-structures-course.html)
 
 ### DSA A2Z Course
 
