@@ -3992,3 +3992,333 @@ details.extra[open] {
     white-space: pre-wrap;
     overflow-wrap: break-word;
 }
+
+/* Whiteboard SVG diagram cards */
+.cs-diagram {
+    margin: 18px 0;
+    padding: 14px 16px 16px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+}
+
+.cs-diagram-title {
+    margin: 0 0 10px;
+    color: var(--accent-bright);
+    font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.cs-diagram-stage {
+    padding: 12px 6px;
+    overflow-x: auto;
+    background: var(--code);
+    border: 1px solid var(--line-soft);
+    border-radius: 8px;
+}
+
+.cs-diagram-stage svg {
+    display: block;
+    margin: 0 auto;
+    max-width: 100%;
+    height: auto;
+}
+
+/* Phones: keep diagrams at full size so labels stay readable, and swipe inside the box */
+@media (max-width: 700px) {
+    .cs-diagram {
+        padding: 12px 10px;
+    }
+
+    .cs-diagram-title::after {
+        content: "Swipe to see it all \2192";
+        display: block;
+        margin-top: 4px;
+        color: var(--muted);
+        font-size: 11px;
+        font-weight: 400;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .cs-diagram-stage {
+        overscroll-behavior-x: contain;
+    }
+
+    .cs-diagram-stage svg {
+        max-width: none;
+    }
+}
+/* === TIGHT BOX SPACING START === */
+/* Less margin and padding around every box, so the content itself gets the room. */
+@media (min-width: 961px) {
+    main.study-layout,
+    .study-layout.study-layout {
+        gap: 12px;
+        width: 98.4%;
+        max-width: 1760px;
+        padding: 6px 0 40px;
+    }
+
+    .study-layout.study-layout .study {
+        padding: 10px 0 0;
+    }
+
+    .study-layout.study-layout > .topic-menu {
+        padding: 10px 8px 14px 0;
+    }
+}
+
+.study .lede {
+    margin: 0 0 10px;
+}
+
+.study .course-toolbar {
+    margin: 6px 0 4px;
+    padding: 4px 8px;
+}
+
+.study .course-toolbar-actions {
+    margin: 0 0 6px;
+}
+
+.study .level-group {
+    margin: 8px 0 12px;
+    padding-left: 6px;
+}
+
+.study .level-divider {
+    margin: 0 0 6px;
+    padding: 8px 10px 7px;
+}
+
+.study .unit-divider {
+    margin: 8px 0 4px;
+    padding: 5px 8px;
+}
+
+.study .topic-section {
+    margin: 4px 0;
+}
+
+.study .topic-section > .topic-header {
+    padding: 6px 9px;
+}
+
+.study .topic-section > .topic-content {
+    padding: 2px 5px 5px;
+}
+
+.study .topic-content > .part-section {
+    margin: 3px 0;
+}
+
+.study .part-section > .part-header {
+    padding: 4px 8px;
+}
+
+.study .part-section > .part-body,
+.study .part-section:has(.ind-theory) > .part-body,
+.study .part-body[id$="-theory"] {
+    margin: 2px 0 2px 2px;
+    padding: 5px 2px 4px 7px;
+}
+
+.study .part-body > p,
+.study .theory-block-body > p,
+.study .solution-body > p {
+    margin: 0 0 8px;
+}
+
+/* Theory concept cards and their rows */
+.study .theory-block {
+    margin: 5px 0;
+}
+
+.study .theory-block-head,
+.study .theory-block > .theory-subheading {
+    padding-top: 4px;
+    padding-bottom: 4px;
+}
+
+.study .theory-block > .theory-block-body,
+.study .theory-block-body {
+    padding: 5px 6px;
+}
+
+.study .part-body ol.theory-ordered-list,
+.study .part-body[id$="-theory"] ol.theory-ordered-list,
+.study .part-body[id$="-theory"] > ol,
+.study .part-body[id$="-theory"] .theory-block-body > ol,
+.study .part-body ul.theory-list {
+    gap: 3px;
+    margin: 4px 0 6px;
+}
+
+.study .part-body[id$="-theory"] ol.theory-ordered-list > li,
+.study .part-body[id$="-theory"] > ol > li,
+.study .part-body[id$="-theory"] .theory-block-body > ol > li {
+    padding: 4px 8px 4px 34px;
+}
+
+.study .part-body[id$="-theory"] ol.theory-ordered-list > li::before,
+.study .part-body[id$="-theory"] > ol > li::before,
+.study .part-body[id$="-theory"] .theory-block-body > ol > li::before {
+    left: 6px;
+    top: 4px;
+}
+
+.study .part-body[id$="-theory"] ul.theory-list > li,
+.study .part-body[id$="-theory"] > ul:not(.meta-strip):not(.card-grid) > li,
+.study .part-body[id$="-theory"] .theory-block-body > ul:not(.meta-strip):not(.card-grid) > li {
+    padding: 4px 8px 4px 20px;
+}
+
+/* Callouts, analogies, examples and cards */
+.study .part-body .callout,
+.study .part-body .analogy,
+.study .part-body .ascii,
+.study .part-body .card-grid,
+.study .part-body figure {
+    margin-top: 5px;
+    margin-bottom: 5px;
+}
+
+.study .part-body .analogy,
+.study .part-body .ascii {
+    padding: 6px 8px;
+}
+
+.study .part-body .callout {
+    padding-top: 6px;
+    padding-bottom: 6px;
+}
+
+.study .part-body .card-grid > li {
+    padding: 5px 8px;
+}
+
+.study .part-body .meta-strip {
+    margin: 0 0 6px;
+}
+
+/* Worked questions and their solutions */
+.study .part-body > .worked,
+.study .worked {
+    margin: 4px 0;
+    padding: 5px 7px;
+}
+
+.study .worked .question-desc {
+    margin: 2px 0 5px;
+}
+
+.study .worked .solution-title-toggle {
+    margin-top: 4px;
+    padding: 3px 7px;
+}
+
+.study .worked .solution-body {
+    margin-bottom: 4px;
+    padding: 5px 6px 6px;
+}
+
+.study .part-body .code-tabs {
+    margin-top: 6px;
+}
+
+.study .part-body pre:not(.mermaid) {
+    margin-top: 6px;
+    margin-bottom: 6px;
+}
+
+.study .part-body .code-tabs pre:not(.mermaid),
+.study .part-body pre.is-collapsible-code {
+    margin-top: 0;
+    margin-bottom: 0;
+}
+
+.study .part-body pre:not(.mermaid):not(.is-collapsible-code) {
+    padding: 10px 12px;
+}
+
+/* Animations */
+.study .viz {
+    margin: 5px 0;
+    padding: 5px 6px;
+}
+
+.study .viz > .viz-head,
+.study .viz .viz-head {
+    margin-bottom: 7px;
+}
+
+.study .viz.is-collapsed > .viz-head,
+.study .viz.is-collapsed .viz-head {
+    margin-bottom: 0;
+}
+
+.study .viz .viz-controls {
+    margin: 0 0 6px;
+}
+
+.study .viz .viz-stage {
+    padding: 9px 4px;
+}
+
+.study .viz .viz-note {
+    margin-top: 6px;
+    padding: 6px 9px;
+}
+
+/* Whiteboard diagrams and architecture figures */
+.study .cs-diagram {
+    margin: 7px 0;
+    padding: 7px 7px 8px;
+}
+
+.study .cs-diagram-title {
+    margin: 0 0 6px;
+}
+
+.study .cs-diagram-stage {
+    padding: 8px 4px;
+}
+
+@media (max-width: 700px) {
+    .study .cs-diagram {
+        padding: 6px 5px 7px;
+    }
+
+    .study .cs-diagram-stage {
+        padding: 6px 2px;
+    }
+
+    .study .level-group {
+        padding-left: 4px;
+    }
+
+    .study .topic-section > .topic-content {
+        padding: 2px 3px 4px;
+    }
+
+    .study .part-section > .part-body,
+    .study .part-section:has(.ind-theory) > .part-body,
+    .study .part-body[id$="-theory"] {
+        margin-left: 1px;
+        padding: 4px 1px 4px 5px;
+    }
+
+    .study .part-body > .worked,
+    .study .worked {
+        padding: 5px 5px;
+    }
+
+    .study .viz {
+        padding: 5px 4px;
+    }
+}
+/* === TIGHT BOX SPACING END === */

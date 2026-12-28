@@ -4,7 +4,7 @@ Title: Low Level Design Course | TechToday
 Description: A complete Low Level Design (LLD) course from Basic foundations (Parnas information hiding, Ousterhout deep modules, GRASP, UML, DDD aggregates, type-driven design, Design by Contract, SOLID, API design, hexagonal boundaries, Vending Machine, Parking Lot, Board Game Engine) to Advanced depth (concurrency primitives, lock striping, CAS, idempotency, backpressure, resilience, Cache, Rate Limiter, Logging, Scheduler, Pub/Sub, Rules Engine, Elevator, Movie Booking, Interval Reservations, Ride-Hailing, Food Delivery, Splitwise, Double-Entry Ledger, Chess, File System, testability, refactoring, playbooks and cheat sheet) with 111 worked questions, class diagrams, interactive animations and runnable Python and JavaScript code.
 Theme-color: #0b0d10
 Stylesheets: lld-study.css, ../../site-header.css
-Scripts: lld-viz.js, lld-study.js
+Scripts: lld-viz.js, lld-diagrams.js, lld-study.js
 Back-href: lld-courses.html
 Back-label: Low Level Design Courses
 Footer: Low Level Design Course

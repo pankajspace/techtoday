@@ -4,7 +4,7 @@ Title: Software Architecture Course | TechToday
 Description: A complete Software Architecture course: Basic covers trade-offs, architectural drivers, quality scenarios, coupling and cohesion, bounded contexts, layered, modular monolith, microservices and event-driven styles, C4 diagrams and ADRs; Advanced covers architecture quanta, tactics, every major style, service granularity, data ownership, contracts, sagas, fitness functions, risk evaluation, legacy modernisation, team topologies and eight case studies, plus playbooks, 40 practice tasks and a cheat sheet, with interactive animations and runnable Python and JavaScript code.
 Theme-color: #0b0d10
 Stylesheets: software-architecture-study.css, ../../site-header.css
-Scripts: software-architecture-diagrams.js, software-architecture-viz.js, software-architecture-study.js
+Scripts: software-architecture-diagrams.js, software-architecture-viz.js, software-architecture-whiteboard-diagrams.js, software-architecture-study.js
 Back-href: software-architecture-courses.html
 Back-label: Software Architecture Courses
 Footer: Software Architecture Course

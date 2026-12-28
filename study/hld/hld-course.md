@@ -4,7 +4,7 @@ Title: High Level Design Course | TechToday
 Description: A complete High Level Design (system design) course: Basic covers requirements, estimation, latency and availability math, load balancing, stateless scaling, APIs, datastores, caching, queues, replication, sharding and a full URL shortener design; Advanced covers consistency, consensus, resharding, sagas, streams, overload, cells, multi-region, SLOs, 21 case studies from news feed and payments to LLM serving, a key-value store and a stock exchange, plus playbooks and a cheat sheet, with interactive animations and runnable Python and JavaScript code.
 Theme-color: #0b0d10
 Stylesheets: hld-study.css, ../../site-header.css
-Scripts: hld-diagrams.js, hld-viz.js, hld-study.js
+Scripts: hld-diagrams.js, hld-viz.js, hld-whiteboard-diagrams.js, hld-study.js
 Back-href: hld-courses.html
 Back-label: High Level Design Courses
 Footer: High Level Design Course

@@ -4,7 +4,7 @@ Title: Operating Systems Course | TechToday
 Description: A complete Operating Systems course from Basic mental models to Advanced kernel internals — processes, threads, scheduling, virtual memory, concurrency, IPC, file systems, I/O, security, containers and Linux performance debugging with interactive animations and runnable code.
 Theme-color: #0b0d10
 Stylesheets: os-study.css, ../../site-header.css
-Scripts: os-study.js
+Scripts: os-diagrams.js, os-study.js
 -->
 
 Navigation: [TechToday](../../index.html) · [← OS Courses](os-courses.html)

@@ -3,7 +3,7 @@ Source: javascript-course.html
 Title: JavaScript Course | TechToday
 Description: A complete JavaScript course from everyday fundamentals (types, scope, arrays, functions, async/await, modules, DOM) to engine internals, closures, prototypes, Proxy & Reflect, the event loop, Web Workers, Node.js, and testing.
 Stylesheets: javascript-study.css, ../../../site-header.css
-Scripts: javascript-study.js
+Scripts: javascript-diagrams.js, javascript-study.js
 -->
 
 <a id="javascript-course"></a>

@@ -4,7 +4,7 @@ Title: Computer Networking Course | TechToday
 Description: A complete Computer Networking course from Basic mental models to Advanced protocol internals — Ethernet, ARP, IPv4 and IPv6, subnetting, routing, OSPF and BGP, NAT, DHCP, UDP and TCP internals, DNS, HTTP/1.1 through HTTP/3, TLS, load balancing, CDNs, cloud networking, security and performance debugging.
 Theme-color: #0b0d10
 Stylesheets: networking-study.css, ../../site-header.css
-Scripts: networking-study.js
+Scripts: networking-diagrams.js, networking-study.js
 -->
 
 Navigation: [TechToday](../../index.html) · [← Networking Courses](networking-courses.html)

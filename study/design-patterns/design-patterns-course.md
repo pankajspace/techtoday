@@ -4,7 +4,7 @@ Title: Design Patterns Course | TechToday
 Description: A complete Design Patterns course from Basic everyday patterns (coupling, composition, Singleton, DI, Factory Method, Builder, Adapter, Facade, Decorator, Strategy, Observer, Command, State) to Advanced depth (UML, SOLID, all 23 Gang of Four patterns, Repository and Unit of Work, functional patterns, anti-patterns, refactoring and testability) with interactive animations and runnable Python and TypeScript code.
 Theme-color: #0b0d10
 Stylesheets: design-patterns-study.css, ../../site-header.css
-Scripts: design-patterns-study.js
+Scripts: design-patterns-diagrams.js, design-patterns-study.js
 -->
 
 Navigation: [TechToday](../../index.html) · [← Design Patterns Courses](design-patterns-courses.html)
