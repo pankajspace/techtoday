@@ -4161,3 +4161,12 @@ details.extra[open] {
     white-space: pre-wrap;
     overflow-wrap: break-word;
 }
+
+/* Long fact pills wrap on phones instead of being cut off at the screen edge. */
+@media (max-width: 640px) {
+    .level-group .meta-strip .big-o {
+        border-radius: 8px;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+}

@@ -13,7 +13,7 @@ Deep-dive language internals, runtime architectures, OOP patterns & asynchronous
 
 ### Python Course
 
-42 topics (16 Basic, 26 Advanced) — covering core syntax, collections, functions, OOP, CPython internals, descriptors, generators, decorators, typing, asyncio, GIL concurrency, and testing.
+42 topics (16 Basic, 26 Advanced) and 113 worked questions — covering core syntax, collections, functions, OOP, CPython internals, descriptors, generators, decorators, typing, asyncio, GIL concurrency, and testing.
 
 [Start learning →](python/python-course.html)
 
@@ -25,7 +25,7 @@ Fast-track Python essentials covering variables, types, loops, collections, comp
 
 ### JavaScript Course
 
-46 topics (16 Basic, 30 Advanced) — covering types, scope, closures, prototypes, classes, Proxy, generators, promises, the event loop, DOM, fetch, Web Workers, Node.js, and performance.
+46 topics (16 Basic, 30 Advanced) and 110 worked questions — covering types, scope, closures, prototypes, classes, Proxy, generators, promises, the event loop, DOM, fetch, Web Workers, Node.js, and performance.
 
 [Start learning →](javascript/javascript-course.html)
 

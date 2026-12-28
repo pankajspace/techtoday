@@ -10,7 +10,7 @@ Scripts: javascript-study.js
 
 # JavaScript
 
-This course runs from everyday JavaScript fundamentals to engine internals and production engineering on one page. Start with **Basic** (Topics 1–16) to become productive in browsers and Node.js, then continue into **Advanced** (Topics 17–46) once the everyday syntax feels natural. Press **Play** on the interactive animations to watch each mechanism step through in real time.
+This course runs from everyday JavaScript fundamentals to engine internals and production engineering on one page. Start with **Basic** (Topics 1–16) to become productive in browsers and Node.js, then continue into **Advanced** (Topics 17–46) once the everyday syntax feels natural. Every teaching topic ends with worked questions, so try to answer before you open the solution. Press **Play** on the interactive animations to watch each mechanism step through in real time. The code was run with Node.js 26; features that are newer than Node.js 22 are marked.
 
 <a id="table-of-contents"></a>
 
@@ -88,7 +88,7 @@ How JavaScript executes, how values and variables behave, and how to control pro
 
 - **Execution model** `Single-threaded + event loop` <!-- great -->
 - **Typing** `Dynamic & weakly typed` <!-- ok -->
-- **Specification** `ECMAScript (ES2024/ES2025)` <!-- good -->
+- **Specification** `ECMAScript, a new edition every June (ES2026)` <!-- good -->
 - **Global object** `globalThis` <!-- great -->
 
 JavaScript is a high-level, garbage-collected, dynamically typed language defined by the **ECMAScript** specification. A crucial mental distinction makes the rest of the language immediately legible: the **engine** (such as V8 in Chrome/Node.js, SpiderMonkey in Firefox, or JavaScriptCore in Safari) only executes pure ECMAScript — variables, functions, objects, Promises, and garbage collection. Everything that touches the outside world (`fetch`, `setTimeout`, the DOM, `fs`, sockets) is provided by the **runtime** (the browser, Node.js, Deno, or Bun) wrapping that engine.
@@ -106,7 +106,7 @@ JavaScript is a high-level, garbage-collected, dynamically typed language define
 |  Event Loop + Task & Microtask Queues                      |
 |  +------------------------------------------------------+  |
 |  |           JavaScript Engine (e.g. V8)                |  |
-|  |   Parser -> Ignition Bytecode -> TurboFan JIT        |  |
+|  |   Parser -> Bytecode -> JIT-compiled machine code    |  |
 |  |   Call Stack  +  Heap (Objects & Garbage Collector)  |  |
 |  +------------------------------------------------------+  |
 +------------------------------------------------------------+
@@ -135,11 +135,48 @@ node app.js
 >
 > Classic `<script>` tags run in sloppy mode where assigning to an undeclared variable silently creates a global property. Always use ES modules (`<script type="module">` or `"type": "module"` in `package.json`), which enable `"use strict"` automatically.
 
+### What happens to your code before it runs
+
+1. **Parse:** the engine reads the text and builds a syntax tree. A syntax error stops the whole file here, before any line runs.
+2. **Compile to bytecode:** a compact form that starts quickly.
+3. **Run and watch:** the engine counts which functions run often and which types they see.
+4. **Compile hot code to machine code:** the just-in-time (JIT) compiler assumes the types stay the same. If a function suddenly gets a different type, the engine throws the fast version away and falls back. That is called **deoptimisation**.
+
+### What each yearly edition added
+
+JavaScript gets a new edition every June. You do not need to memorise the years, but these names appear in job interviews and release notes:
+
+1. **ES2015 (ES6):** `let` / `const`, arrow functions, classes, modules, promises, destructuring.
+2. **ES2017–ES2020:** `async` / `await`, object spread, `?.` and `??`, `BigInt`, dynamic `import()`.
+3. **ES2022–ES2023:** `#private` fields, top-level `await`, `.at()`, `Error.cause`, `.toSorted()`.
+4. **ES2024:** `Object.groupBy()`, `Promise.withResolvers()`, the regex `v` flag.
+5. **ES2025:** iterator helpers, `Set` methods such as `.union()`, `RegExp.escape()`, `Promise.try()`, JSON modules.
+6. **ES2026:** `Map.prototype.getOrInsert()`, `Array.fromAsync()`, `Error.isError()`, `Math.sumPrecise()`, base64 for `Uint8Array`.
+7. **Finished, planned for ES2027:** `Temporal` dates and `using` for automatic cleanup.
+
+> **Tip**
+>
+> A feature in the standard is not automatically in your users' browsers. Check the compatibility table on MDN, and test with `typeof` before you use something new.
+
 **Interview question**
 
 *What is the difference between ECMAScript, V8, and Node.js?*
 
 ECMAScript is the written language specification maintained by TC39. V8 is a C++ engine that implements ECMAScript (parsing, bytecode interpretation, JIT compilation, and garbage collection). Node.js is a server-side runtime that embeds V8 alongside `libuv` (an event loop and OS thread pool) and APIs like `fs`, `http`, and `process` that do not exist in ECMAScript itself.
+
+**Interview question**
+
+*JavaScript is single-threaded. How can it download three files at the same time?*
+
+Your **code** runs on one thread, but the waiting does not. The runtime hands network work to the browser or the operating system, which can handle many downloads at once. When data arrives, the runtime puts a callback in a queue and your single thread picks it up. So waiting happens in parallel, and running JavaScript does not.
+
+```javascript
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const start = Date.now();
+await Promise.all([wait(50), wait(50), wait(50)]);
+console.log(Date.now() - start < 120);   // true
+```
 
 <a id="2-values-and-types"></a>
 
@@ -150,7 +187,7 @@ ECMAScript is the written language specification maintained by TC39. V8 is a C++
 - **Historic bug** `typeof null === "object"` <!-- bad -->
 - **Array check** `Array.isArray(x)` <!-- great -->
 
-In JavaScript, **values have types, variables do not**. A variable can hold a number now and a string later. Every value falls into one of two worlds: the **7 primitives** (`string`, `number`, `bigint`, `boolean`, `undefined`, `symbol`, `null`), which are immutable and copied by value, and **objects** (plain objects, arrays, functions, dates, maps, sets, regexes), which are mutable and passed by reference.
+In JavaScript, **values have types, variables do not**. A variable can hold a number now and a string later. Every value falls into one of two worlds: the **7 primitives** (`string`, `number`, `bigint`, `boolean`, `undefined`, `symbol`, `null`), which are immutable, and **objects** (plain objects, arrays, functions, dates, maps, sets, regexes), which are mutable. Assigning or passing an object copies the **reference**, not the object, so two variables can lead to the same object.
 
 > **Analogy** 🎬
 >
@@ -187,7 +224,21 @@ console.log(Array.isArray([1, 2]), Array.isArray({}));
 
 > **Warning**
 >
-> `undefined` means "not yet assigned" (the engine's default for missing arguments, uninitialized variables, and missing object properties). `null` means "intentionally empty" (a value you explicitly set). Never assign `undefined` manually when you mean "no value" — use `null`.
+> `undefined` means "not yet assigned" (the engine's default for missing arguments, uninitialized variables, and missing object properties). `null` means "intentionally empty" (a value you explicitly set). To say "no value on purpose", prefer `null`, so readers can tell it apart from "nobody set this".
+
+### Converting between types on purpose
+
+Convert explicitly, so the reader can see it. The three functions you need are `Number()`, `String()` and `Boolean()`.
+
+```javascript
+console.log(Number("42"), Number(""), Number("4x"));      // 42 0 NaN
+console.log(Number(null), Number(undefined));             // 0 NaN
+console.log(String(null), String([1, 2]), String({}));    // null 1,2 [object Object]
+console.log(Boolean("0"), Boolean(""), Boolean([]));      // true false true
+
+// + joins when either side is a string; the other operators convert to numbers
+console.log("5" + 3, "5" - 3, 1 + 2 + "3");               // 53 2 33
+```
 
 **Interview question**
 
@@ -204,6 +255,35 @@ console.log(isPlainObject({ a: 1 }));  // true
 console.log(isPlainObject(null));      // false
 console.log(isPlainObject([1, 2]));    // false
 console.log(isPlainObject("hi"));      // false
+```
+
+**Interview question**
+
+*A function changes its parameter. When does the caller see the change?*
+
+The function receives a copy of the **reference**. Changing a property goes through that reference to the shared object, so the caller sees it. Assigning a new value to the parameter only points the local variable somewhere else.
+
+```javascript
+function rename(user) {
+  user.name = "Grace";      // changes the shared object
+  user = { name: "Zoe" };   // moves the local variable only
+}
+
+const person = { name: "Ada" };
+rename(person);
+console.log(person.name);   // Grace
+```
+
+**Interview question**
+
+*What is the difference between `"hi"` and `new String("hi")`?*
+
+The first is a primitive and the second is an object that wraps one. Two wrapper objects are never equal, and a wrapper around `false` is truthy. Never write `new String`, `new Number` or `new Boolean`. Calling them **without** `new` is fine and converts a value.
+
+```javascript
+console.log(typeof "hi", typeof new String("hi"));    // string object
+console.log(new String("hi") === new String("hi"));   // false
+console.log(Boolean(new Boolean(false)));             // true
 ```
 
 <a id="3-variables-and-scope"></a>
@@ -262,6 +342,46 @@ for (let i = 0; i < 3; i++) {
 console.log(fns.map((fn) => fn()));   // [ 0, 1, 2 ]
 ```
 
+**Interview question**
+
+*What does this print, and why does it not print the outer value?*
+
+The inner `const` belongs to the whole block, including the lines above it. From the start of the block, `price` means the inner variable, which has no value yet. So reading it throws, although an outer `price` exists.
+
+```javascript
+const price = 10;
+try {
+  console.log(price);
+  const discount = price;
+} catch (err) {
+  console.log(err.name);
+}
+// 10
+
+try {
+  console.log(cost);        // the block's own `cost`, still in the TDZ
+  const cost = 5;
+} catch (err) {
+  console.log(err.name);    // ReferenceError
+}
+```
+
+**Interview question**
+
+*What is the difference between `undefined`, "not defined" and the Temporal Dead Zone?*
+
+1. **`undefined`** is a value. The variable exists and nothing was assigned.
+2. **"x is not defined"** is a `ReferenceError`: no such variable exists in any scope.
+3. **"Cannot access 'x' before initialization"** is also a `ReferenceError`: the variable exists, but its `let`, `const` or `class` line has not run yet.
+
+```javascript
+let empty;
+console.log(empty);              // undefined
+console.log(typeof notDeclared); // undefined
+
+try { notDeclared; } catch (err) { console.log(err.message); }   // notDeclared is not defined
+```
+
 <a id="4-operators-and-equality"></a>
 
 ## 4. Operators, Truthiness & the Two Equalities
@@ -303,6 +423,22 @@ console.log(cfg.retry?.count, cfg.timeout?.ms);   // 0 undefined
 >
 > `NaN === NaN` is `false` — `NaN` is the only value in JavaScript not equal to itself. Always test for it with `Number.isNaN(x)` (not the global `isNaN(x)`, which coerces `"hello"` to `NaN` and returns `true`).
 
+### Logical assignment
+
+`??=`, `||=` and `&&=` assign only when the left side asks for it. `??=` is the one you will use most: fill in a value only if it is missing.
+
+```javascript
+const options = { retries: 0, name: "" };
+options.retries ??= 3;       // 0 is a real value, keep it
+options.timeout ??= 5000;    // missing, so set it
+options.name ||= "guest";    // empty text counts as missing here
+console.log(options);        // { retries: 0, name: 'guest', timeout: 5000 }
+```
+
+> **Warning**
+>
+> `a?.b.c` protects only against `a` being missing. If `a` exists but `a.b` does not, it still throws. Write `a?.b?.c` when either one can be missing. Do not add `?.` everywhere: it hides the bug when a value should always be there.
+
 **Interview question**
 
 *When is `x == null` actually idiomatic in JavaScript, and why?*
@@ -315,6 +451,28 @@ console.log(checkNullish(null));       // true
 console.log(checkNullish(undefined));  // true
 console.log(checkNullish(0));          // false
 console.log(checkNullish(""));         // false
+```
+
+**Interview question**
+
+*Predict each line: `[] + []`, `[] == false`, `null >= 0`, `null == 0`.*
+
+An array turns into text by joining its items, so `[] + []` is an empty string, and `[] == false` compares `0` with `0`. For `null`, the operators `>` `<` `>=` `<=` convert it to `0`, but `==` has a special rule: `null` equals only `null` and `undefined`. The lesson is not to learn the table, but to use `===` and convert values yourself.
+
+```javascript
+console.log(JSON.stringify([] + []));   // ""
+console.log([] == false);               // true
+console.log(null >= 0, null == 0);      // true false
+```
+
+**Interview question**
+
+*What does `a && b` return?*
+
+It returns one of the two **values**, not a boolean: `a` if `a` is falsy, otherwise `b`. This is why `items.length && <List/>` shows a `0` on the page in React. Write `items.length > 0 && ...`.
+
+```javascript
+console.log(0 && "shown", 5 && "shown");   // 0 shown
 ```
 
 <a id="5-strings-and-numbers"></a>
@@ -355,6 +513,22 @@ console.log(9007199254740991n + 2n);                   // 9007199254740993n
 >
 > Never mix `BigInt` and `number` in the same arithmetic expression (`1n + 1` throws `TypeError: Cannot mix BigInt and other types`). Explicitly convert with `Number(x)` or `BigInt(x)`.
 
+### String methods worth knowing
+
+```javascript
+const file = "report-2026.pdf";
+console.log(file.at(-1), file.slice(-4));               // f .pdf
+console.log(file.slice(0, 6), file.indexOf("-"));       // report 6
+console.log("7".padStart(3, "0"), "=".repeat(5));       // 007 =====
+console.log("a-b-a".replace("a", "x"));                 // x-b-a
+console.log("a-b-a".replaceAll("a", "x"));              // x-b-x
+
+// Sort words the way people expect
+const words = ["Zoe", "ada", "Élan"];
+console.log(words.toSorted());                                // [ 'Zoe', 'ada', 'Élan' ]
+console.log(words.toSorted((a, b) => a.localeCompare(b)));    // [ 'ada', 'Élan', 'Zoe' ]
+```
+
 **Interview question**
 
 *Why should you pass radix `10` to `parseInt(str, 10)`, or prefer `Number(str)`?*
@@ -365,6 +539,31 @@ console.log(9007199254740991n + 2n);                   // 9007199254740993n
 console.log(parseInt("42px", 10));  // 42
 console.log(Number("42px"));        // NaN
 console.log(Number("  42  "));      // 42
+```
+
+**Interview question**
+
+*Why does `"👍".length` return 2, and how do you count characters correctly?*
+
+`.length` counts UTF-16 units, and characters outside the basic range need two. Spreading a string walks over whole code points. Some emoji are several code points joined together, so `Intl.Segmenter` is the right tool when you must count what the user sees.
+
+```javascript
+console.log("👍".length, [..."👍"].length);   // 2 1
+
+const count = (text) => [...new Intl.Segmenter("en").segment(text)].length;
+console.log([..."👨‍👩‍👧"].length, count("👨‍👩‍👧"));     // 5 1
+```
+
+**Interview question**
+
+*Why does `(1.005).toFixed(2)` give `"1.00"` instead of `"1.01"`?*
+
+The number 1.005 cannot be stored exactly in binary. The stored value is slightly smaller, so it rounds down. Keep money in whole cents, and format it only for display.
+
+```javascript
+console.log((1.005).toFixed(2));       // 1.00
+const cents = 1999 * 3;
+console.log((cents / 100).toFixed(2)); // 59.97
 ```
 
 <a id="6-control-flow-and-loops"></a>
@@ -406,7 +605,32 @@ for (const [k, v] of Object.entries(obj)) {
 
 > **Warning**
 >
-> Never use `for...in` on an array: it yields string indices (`"0"`, `"1"`), visits inherited enumerable properties, and does not guarantee numeric order in older engines. Use `for...of` or `.entries()` instead.
+> Never use `for...in` on an array: it yields string indices (`"0"`, `"1"`), and it also visits inherited enumerable properties and any extra properties someone added to the array. Use `for...of` or `.entries()` instead.
+
+### Which loop should you choose?
+
+1. **Make a new array:** `map` or `filter`.
+2. **Do something for each item, maybe stop early, maybe `await`:** `for...of`.
+3. **Need the index too:** `for (const [i, item] of items.entries())`.
+4. **Go through an object:** `for (const [key, value] of Object.entries(obj))`.
+5. **Repeat until something changes:** `while`.
+
+```javascript
+for (const [i, name] of ["Ana", "Bob"].entries()) {
+  console.log(i, name);
+}
+// 0 Ana
+// 1 Bob
+
+// A label lets you leave two loops at once
+const grid = [[1, 2], [3, 4]];
+search: for (const row of grid) {
+  for (const cell of row) {
+    if (cell === 2) break search;
+    console.log("checked", cell);   // checked 1
+  }
+}
+```
 
 **Interview question**
 
@@ -419,6 +643,45 @@ const firstEven = [1, 3, 4, 6].find((n) => n % 2 === 0);
 console.log(firstEven);   // 4
 ```
 
+**Interview question**
+
+*Rewrite a long `switch` that only maps one value to another.*
+
+Use an object as a lookup table. Check with `Object.hasOwn` so that a key like `"constructor"` from the user does not find something on the prototype.
+
+```javascript
+const MESSAGES = { 404: "Not found", 500: "Server error" };
+const describe = (code) =>
+  Object.hasOwn(MESSAGES, code) ? MESSAGES[code] : "Unknown";
+
+console.log(describe(404), "/", describe(418), "/", describe("constructor"));
+// Not found / Unknown / Unknown
+```
+
+**Interview question**
+
+*Why do two different `case` blocks complain that a variable "has already been declared"?*
+
+All cases of one `switch` share **one** block, so two `const result` lines clash. Give each case its own braces.
+
+```javascript
+function area(shape) {
+  switch (shape.type) {
+    case "square": {
+      const side = shape.size;
+      return side * side;
+    }
+    case "circle": {
+      const side = shape.size;       // no clash: separate block
+      return Math.round(Math.PI * side * side);
+    }
+    default:
+      throw new TypeError(`Unknown shape: ${shape.type}`);
+  }
+}
+console.log(area({ type: "square", size: 3 }), area({ type: "circle", size: 1 }));   // 9 3
+```
+
 <a id="unit-2"></a>
 
 ## Unit 2 — Objects, Arrays & Functions
@@ -429,12 +692,12 @@ The three building blocks of every JavaScript codebase: reference-based objects,
 
 ## 7. Objects & References
 
-- **Lookup** `O(1)` average hash/hidden-class <!-- great -->
+- **Lookup** `O(1)` on average <!-- great -->
 - **Equality** Compared by reference, not value <!-- ok -->
 - **Keys** Strings or Symbols <!-- good -->
 - **Iteration** `Object.keys / values / entries` <!-- great -->
 
-An object is an unordered collection of key-value pairs where keys are strings (or Symbols) and values can be anything — including other objects and functions. Variables do not hold objects directly; they hold a **reference** (pointer) to the object in heap memory. Assigning an object to another variable copies the reference, so both variables point to the exact same object.
+An object is a collection of key-value pairs where keys are strings (or Symbols) and values can be anything — including other objects and functions. Variables do not hold objects directly; they hold a **reference** (pointer) to the object in heap memory. Assigning an object to another variable copies the reference, so both variables point to the exact same object.
 
 > **Analogy** 🎬
 >
@@ -465,6 +728,30 @@ console.log(Object.keys(account));     // [ 'name', 'role', 'can_admin' ]
 >
 > Use dot notation (`obj.name`) for static identifiers and bracket notation (`obj[dynamicKey]`) when the key is in a variable or contains spaces/hyphens. `obj.key` always looks up the literal property `"key"`, never the variable `key`.
 
+### In which order do keys come out?
+
+The order is defined, and it is not always the order you wrote:
+
+1. Keys that look like whole numbers come first, from small to large.
+2. Then all other string keys, in the order they were added.
+3. Then symbols, in the order they were added.
+
+```javascript
+const scores = { b: 1, 10: "ten", a: 2, 2: "two" };
+console.log(Object.keys(scores));         // [ '2', '10', 'b', 'a' ]
+
+// Checking for a key
+const user = { name: "Ada", email: undefined };
+console.log("email" in user, user.email); // true undefined
+console.log(Object.hasOwn(user, "phone")); // false
+delete user.email;
+console.log(user);                        // { name: 'Ada' }
+```
+
+> **Tip**
+>
+> If the order matters and the keys are numeric ids, use a `Map` or an array of pairs. A `Map` always keeps insertion order.
+
 **Interview question**
 
 *What does `{ a: 1 } === { a: 1 }` evaluate to, and how do you compare two objects by value?*
@@ -478,6 +765,37 @@ const sameShallow = (o1, o2) => {
 };
 console.log(sameShallow({ a: 1 }, { a: 1 }));  // true
 console.log(sameShallow({ a: 1 }, { a: 2 }));  // false
+```
+
+**Interview question**
+
+*Turn an array of users into an object keyed by id, and transform all values of an object.*
+
+`Object.fromEntries` is the opposite of `Object.entries`. Together they let you use array methods on objects.
+
+```javascript
+const users = [{ id: 7, name: "Ada" }, { id: 9, name: "Lin" }];
+const byId = Object.fromEntries(users.map((u) => [u.id, u.name]));
+console.log(byId);     // { '7': 'Ada', '9': 'Lin' }
+
+const prices = { tea: 2, cake: 5 };
+const doubled = Object.fromEntries(
+  Object.entries(prices).map(([item, price]) => [item, price * 2])
+);
+console.log(doubled);  // { tea: 4, cake: 10 }
+```
+
+**Interview question**
+
+*What is the value of `cache[key]` when `key` is an object?*
+
+Object keys are always strings or symbols, so the object is turned into the text `"[object Object]"`. Every object lands on the same key and overwrites the last one. Use a `Map`, which keeps the object itself as the key.
+
+```javascript
+const cache = {};
+cache[{ id: 1 }] = "first";
+cache[{ id: 2 }] = "second";
+console.log(cache);   // { '[object Object]': 'second' }
 ```
 
 <a id="8-arrays-and-methods"></a>
@@ -523,6 +841,22 @@ console.log(grouped);
 >
 > `[10, 2, 30].sort()` converts elements to **strings** and sorts lexicographically (`[10, 2, 30]`), AND mutates the original array in place! Always pass a numeric comparator `(a, b) => a - b` and prefer `.toSorted((a, b) => a - b)`.
 
+### Changes the array, or returns a new one?
+
+1. **Change the array in place:** `push`, `pop`, `shift`, `unshift`, `splice`, `sort`, `reverse`, `fill`.
+2. **Return something new:** `map`, `filter`, `slice`, `concat`, `flat`, `flatMap`, `toSorted`, `toReversed`, `toSpliced`, `with`.
+3. **Return one answer:** `find`, `findLast`, `indexOf`, `includes`, `some`, `every`, `reduce`, `at`.
+
+Adding or removing at the **end** is fast. Doing it at the front (`shift`, `unshift`) moves every other item, which is `O(n)`.
+
+```javascript
+const nums = [1, 2, 3];
+console.log(nums.push(4), nums);          // 4 [ 1, 2, 3, 4 ]
+console.log(nums.with(0, 99), nums.at(-1)); // [ 99, 2, 3, 4 ] 4
+console.log([[1, 2], [3]].flat());        // [ 1, 2, 3 ]
+console.log(Array.from({ length: 3 }, (_, i) => i * i)); // [ 0, 1, 4 ]
+```
+
 **Interview question**
 
 *Why does `[10, 2, 30, 4].sort()` return `[10, 2, 30, 4]` instead of `[2, 4, 10, 30]`?*
@@ -532,6 +866,45 @@ Without a comparator function, `Array.prototype.sort` converts each element to a
 ```javascript
 console.log([10, 2, 30, 4].toSorted());                  // [ 10, 2, 30, 4 ]
 console.log([10, 2, 30, 4].toSorted((a, b) => a - b));   // [ 2, 4, 10, 30 ]
+```
+
+**Interview question**
+
+*Split an array into chunks of a given size.*
+
+Move forward by `size` and take a slice each time. `slice` stops at the end by itself, so the last chunk may be shorter and needs no special case.
+
+```javascript
+function chunk(items, size) {
+  const out = [];
+  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
+  return out;
+}
+
+console.log(chunk([1, 2, 3, 4, 5], 2));   // [ [ 1, 2 ], [ 3, 4 ], [ 5 ] ]
+```
+
+**Interview question**
+
+*Why does `["1", "2", "3"].map(parseInt)` return `[1, NaN, NaN]`?*
+
+`map` calls its function with **three** arguments: the item, the index and the array. `parseInt` takes a radix as its second argument, so it receives `parseInt("2", 1)` and `parseInt("3", 2)`, which are not valid. Wrap the call, or use `Number`.
+
+```javascript
+console.log(["1", "2", "3"].map(parseInt));   // [ 1, NaN, NaN ]
+console.log(["1", "2", "3"].map(Number));     // [ 1, 2, 3 ]
+```
+
+**Interview question**
+
+*Remove duplicate objects by id.*
+
+A `Set` does not help, because two objects with the same content are still different objects. Build a `Map` from id to item. Later items replace earlier ones.
+
+```javascript
+const items = [{ id: 1, v: "old" }, { id: 2, v: "x" }, { id: 1, v: "new" }];
+const unique = [...new Map(items.map((item) => [item.id, item])).values()];
+console.log(unique);   // [ { id: 1, v: 'new' }, { id: 2, v: 'x' } ]
 ```
 
 <a id="9-functions-and-arrows"></a>
@@ -568,6 +941,24 @@ console.log(sumAll(1, 2, 3, 4));      // 10
 >
 > Returning an object literal directly from an arrow function requires parentheses: `() => ({ id: 1 })`. Writing `() => { id: 1 }` is parsed as a function block with a label `id:` and returns `undefined`!
 
+### Functions that take or return functions
+
+A function that receives another function, or returns one, is called a **higher-order function**. It lets you write the repeated part once and pass in the part that changes.
+
+```javascript
+const multiplyBy = (factor) => (n) => n * factor;
+const double = multiplyBy(2);
+console.log(double(21), [1, 2, 3].map(multiplyBy(10)));   // 42 [ 10, 20, 30 ]
+
+const pipe = (...fns) => (value) => fns.reduce((acc, fn) => fn(acc), value);
+const slugify = pipe(
+  (s) => s.trim(),
+  (s) => s.toLowerCase(),
+  (s) => s.replaceAll(" ", "-")
+);
+console.log(slugify("  Hello Big World "));               // hello-big-world
+```
+
 **Interview question**
 
 *What is the difference between a function declaration and a function expression (or arrow function) when called before its line in the file?*
@@ -582,6 +973,32 @@ function declared() { return "works before its line"; }
 const expr = () => "only after assignment";
 console.log(expr());       // only after assignment
 ```
+
+**Interview question**
+
+*Is a default parameter created once or on every call?*
+
+On every call that needs it. That is different from Python, where a default list is shared between calls. A default can also use the parameters before it.
+
+```javascript
+function add(item, list = []) {
+  list.push(item);
+  return list;
+}
+console.log(add(1), add(2));          // [ 1 ] [ 2 ]
+
+const box = (w, h = w) => `${w}x${h}`;
+console.log(box(3), box(3, 5), box(3, null));   // 3x3 3x5 3xnull
+```
+
+**Interview question**
+
+*When should you not use an arrow function?*
+
+1. As an object method that needs `this` (§20).
+2. As a constructor, because `new` does not work with it.
+3. As a generator, because there is no arrow form of `function*`.
+4. As a DOM listener in which you want `this` to be the element. Better still, use `event.currentTarget` and avoid the question.
 
 <a id="10-destructuring-rest-spread"></a>
 
@@ -639,6 +1056,34 @@ const { password, ...safeUser } = user;
 console.log(safeUser);   // { id: 7, name: 'Mia' }
 ```
 
+**Interview question**
+
+*Update a nested value without changing the original object.*
+
+Copy every level on the path to the change and share the rest. The parts you did not touch stay the **same** objects, so libraries like React can see quickly what changed.
+
+```javascript
+const state = { user: { name: "Ada", address: { city: "Pune" } }, theme: "dark" };
+
+const next = {
+  ...state,
+  user: { ...state.user, address: { ...state.user.address, city: "Oslo" } },
+};
+console.log(state.user.address.city, next.user.address.city);   // Pune Oslo
+console.log(next.user === state.user);                          // false
+```
+
+**Interview question**
+
+*Does a default in destructuring apply to `null`?*
+
+No. Defaults apply only to `undefined`. An API that sends `null` for missing fields will get past your default, so use `??` after destructuring.
+
+```javascript
+const { limit = 10, page = 1 } = { limit: null };
+console.log(limit, page, limit ?? 10);   // null 1 10
+```
+
 <a id="11-errors-and-exceptions"></a>
 
 ## 11. Errors & Exception Handling
@@ -679,6 +1124,37 @@ console.log(wrapped.message, "<-", wrapped.cause.message);
 >
 > Never swallow errors with an empty `catch {}` block unless you explicitly intend to ignore a specific failure (like probing whether `localStorage` is available). Silent catches turn five-minute bugs into five-hour mysteries.
 
+### Your own error classes
+
+Create a class when callers must react **differently** to different failures. Check with `instanceof` or a stable `code`, never by comparing the message text, because messages change.
+
+```javascript
+class HttpError extends Error {
+  constructor(status, options) {
+    super(`Request failed with ${status}`, options);
+    this.name = "HttpError";
+    this.status = status;
+  }
+}
+
+function load(status) {
+  if (status >= 400) throw new HttpError(status);
+  return "data";
+}
+
+try {
+  load(404);
+} catch (err) {
+  if (!(err instanceof HttpError)) throw err;   // not ours: pass it on
+  console.log(err.name, err.status, err.message);
+}
+// HttpError 404 Request failed with 404
+```
+
+> **Tip**
+>
+> `catch` receives **anything** that was thrown, even a string. Code that must handle unknown values can use `Error.isError(value)` (ES2026), which also works for errors from another iframe, where `instanceof` fails.
+
 **Interview question**
 
 *What happens if a `finally` block executes a `return` statement while an error was thrown in `try`?*
@@ -694,6 +1170,24 @@ function tricky() {
   }
 }
 console.log(tricky());   // swallowed!
+```
+
+**Interview question**
+
+*Why does this `try` / `catch` not catch the error?*
+
+The callback runs later, when the `try` block is long gone from the call stack. Put the `try` inside the callback, or turn the timer into a promise and `await` it.
+
+```javascript
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Wrong: try { setTimeout(() => { throw new Error("late"); }, 10); } catch {}
+try {
+  await wait(10);
+  throw new Error("late");
+} catch (err) {
+  console.log("caught:", err.message);   // caught: late
+}
 ```
 
 <a id="unit-3"></a>
@@ -747,11 +1241,77 @@ loadDashboard();
 >
 > Forgetting `await` before a Promise-returning function means you hold a `Promise { <pending> }` object instead of its resolved value — and any rejection escapes your `try`/`catch` block!
 
+### From callbacks to `await`
+
+The same three steps, written in the two styles you will meet. Both do exactly the same work.
+
+```javascript
+const getUser = async (id) => ({ id, name: "Ada" });
+const getPosts = async (user) => [`${user.name}'s post`];
+
+// 1. Promise chain
+getUser(1)
+  .then((user) => getPosts(user))
+  .then((posts) => console.log("chain:", posts[0]))   // chain: Ada's post
+  .catch((err) => console.error(err));
+
+// 2. async / await
+const user = await getUser(1);
+const posts = await getPosts(user);
+console.log("await:", posts[0]);                       // await: Ada's post
+```
+
 **Interview question**
 
 *Why is `const a = await fetchA(); const b = await fetchB();` slower than `const [a, b] = await Promise.all([fetchA(), fetchB()]);`?*
 
 In the first version, `fetchB()` does not even *start* until `fetchA()` finishes — total time is `time(A) + time(B)`. With `Promise.all()`, both requests launch concurrently, so total time is `max(time(A), time(B))`.
+
+**Interview question**
+
+*Show the difference between waiting one by one and waiting together.*
+
+The promise starts working when you **create** it, not when you `await` it. Create both first, then wait for both.
+
+```javascript
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const time = async (fn) => {
+  const start = performance.now();
+  await fn();
+  return performance.now() - start;
+};
+
+const oneByOne = await time(async () => { await wait(50); await wait(50); });
+const together = await time(async () => { await Promise.all([wait(50), wait(50)]); });
+console.log(oneByOne > 95, together < 90);   // true true
+```
+
+**Interview question**
+
+*Write `retry(fn, times)` that tries an async function again when it fails.*
+
+Loop, return on success, and remember the last error. In real code add a growing delay between tries, and retry only errors that can go away, such as a timeout. A `400 Bad Request` will fail every time.
+
+```javascript
+async function retry(fn, times, delayMs = 0) {
+  let lastError;
+  for (let attempt = 1; attempt <= times; attempt++) {
+    try {
+      return await fn(attempt);
+    } catch (err) {
+      lastError = err;
+      await new Promise((r) => setTimeout(r, delayMs * 2 ** (attempt - 1)));
+    }
+  }
+  throw lastError;
+}
+
+const result = await retry(async (attempt) => {
+  if (attempt < 3) throw new Error("not yet");
+  return `worked on try ${attempt}`;
+}, 5);
+console.log(result);   // worked on try 3
+```
 
 <a id="13-modules-basics"></a>
 
@@ -796,11 +1356,38 @@ console.log(double(5), area(2).toFixed(2), PI);
 >
 > Prefer **named exports** over default exports in most files: named exports enforce consistent spelling across the codebase, auto-import cleanly in IDEs, and make refactoring painless.
 
+### More ways to import and export
+
+```javascript
+// Rename while importing or exporting
+import { area as circleArea } from "./math.js";
+import * as math from "./math.js";          // everything, as one object
+
+// index.js: collect exports so callers need one import path
+export { area, PI } from "./math.js";
+export { default as double } from "./math.js";
+
+// JSON modules (ES2025): the `with` part is required
+import config from "./config.json" with { type: "json" };
+```
+
 **Interview question**
 
 *What is the difference between `import { foo } from "./mod.js"` and `import foo from "./mod.js"`?*
 
 Curly braces `{ foo }` import a **named export** whose exact exported identifier is `foo` (you can rename it with `as`). Without braces, `import foo` imports the module's **default export**, and you can choose any local variable name you like.
+
+**Interview question**
+
+*Two files import the same module. Does its code run twice?*
+
+No. A module runs once, and every importer gets the same instance. That makes a module a natural place for one shared object, such as a database pool. It also means tests can affect each other through state kept in a module.
+
+**Interview question**
+
+*You see `SyntaxError: Cannot use import statement outside a module`. What is wrong?*
+
+The file is being loaded as a classic script. In the browser, add `type="module"` to the `<script>` tag. In Node.js, set `"type": "module"` in `package.json`, or name the file `.mjs`.
 
 <a id="14-dom-and-events-basics"></a>
 
@@ -842,11 +1429,54 @@ list.addEventListener("click", (event) => {
 >
 > `event.preventDefault()` stops the browser's default action (such as submitting a form or following a link), while `event.stopPropagation()` stops the event from bubbling to parent listeners. The two are completely independent.
 
+### Creating elements and reading a form
+
+```javascript
+// Browser code
+const form = document.querySelector("#signup");
+
+form.addEventListener("submit", (event) => {
+  event.preventDefault();                          // stay on the page
+  const data = Object.fromEntries(new FormData(form));
+
+  const item = document.createElement("li");
+  item.textContent = data.name;                    // safe: treated as text
+  item.dataset.id = "42";                          // becomes data-id="42"
+  document.querySelector("#people").append(item);
+  form.reset();
+});
+```
+
+1. Listen for `submit` on the **form**, not for `click` on the button. Then the Enter key works too.
+2. `FormData` uses the `name` attribute of each input. An input without a `name` is left out.
+3. `append` adds at the end, `prepend` at the start, `replaceWith` swaps an element, and `remove` deletes it.
+
 **Interview question**
 
 *What is the difference between `event.target` and `event.currentTarget` inside an event listener?*
 
 `event.target` is the deepest element where the event originally occurred (e.g., an `<span>` icon inside a `<button>`). `event.currentTarget` is the element to which the currently executing `addEventListener` was attached (e.g., the `<ul>` or `<button>`).
+
+**Interview question**
+
+*You add a click listener to every row, but rows added later do not react. How do you fix it?*
+
+The listeners were attached to the rows that existed at that moment. Put **one** listener on the parent. Clicks bubble up to it from every row, including new ones.
+
+```javascript
+// Browser code
+document.querySelector("#rows").addEventListener("click", (event) => {
+  const button = event.target.closest("button[data-action='delete']");
+  if (!button) return;
+  button.closest("li").remove();
+});
+```
+
+**Interview question**
+
+*A script in the `<head>` gets `null` from `querySelector`. Why?*
+
+The script ran before the browser had read the rest of the page. Add `defer` to the tag, or use `type="module"`, which is deferred by default. Both run after the HTML has been parsed.
 
 <a id="15-fetch-and-json"></a>
 
@@ -896,11 +1526,75 @@ async function createTask(title) {
 >
 > `JSON.parse()` throws a `SyntaxError` on invalid JSON (such as an HTML error page returned by a misconfigured server). Always verify `res.ok` before calling `res.json()`, and wrap untrusted `JSON.parse()` calls in `try`/`catch`.
 
+### Building URLs safely
+
+Never glue user input into a URL by hand. `URL` and `URLSearchParams` escape spaces, `&` and other special characters for you.
+
+```javascript
+const url = new URL("https://api.example.com/search");
+url.searchParams.set("q", "tea & cake");
+url.searchParams.set("page", 2);
+console.log(url.href);
+// https://api.example.com/search?q=tea+%26+cake&page=2
+
+console.log(new URLSearchParams("?tag=js&tag=css").getAll("tag"));   // [ 'js', 'css' ]
+```
+
+### What the status code tells you
+
+1. **2xx:** it worked. `204` has no body, so do not call `res.json()`.
+2. **4xx:** your request is wrong. `401` means sign in, `403` means not allowed, `404` means not found, and `429` means slow down.
+3. **5xx:** the server failed. Trying again later may help.
+
 **Interview question**
 
 *Why does `fetch()` require two `await` calls (`const res = await fetch(url); const data = await res.json();`)?*
 
 The first `await` resolves as soon as the server sends the HTTP status line and headers — before the response body has finished streaming over the network. That lets you inspect `res.status` or `res.headers` immediately (or stream large bodies) before deciding whether to buffer and parse the body with `res.json()`.
+
+**Interview question**
+
+*Write a small `getJson` helper that handles bad statuses, timeouts and invalid JSON.*
+
+Keep all the checks in one place, so that every caller gets either data or a clear error. The example starts a tiny local server, so you can run it as it is in Node.js.
+
+```javascript
+import { createServer } from "node:http";
+
+async function getJson(url, { timeout = 5000 } = {}) {
+  const res = await fetch(url, { signal: AbortSignal.timeout(timeout) });
+  if (!res.ok) throw new Error(`HTTP ${res.status} for ${new URL(url).pathname}`);
+  return res.status === 204 ? null : res.json();
+}
+
+const server = createServer((req, res) => {
+  if (req.url === "/ok") return res.end('{"ok":true}');
+  if (req.url === "/slow") return;             // never answers
+  res.writeHead(500).end("oops");
+});
+await new Promise((resolve) => server.listen(0, resolve));
+const base = `http://localhost:${server.address().port}`;
+
+console.log(await getJson(`${base}/ok`));                                       // { ok: true }
+await getJson(`${base}/bad`).catch((e) => console.log(e.message));              // HTTP 500 for /bad
+await getJson(`${base}/slow`, { timeout: 50 }).catch((e) => console.log(e.name)); // TimeoutError
+server.closeAllConnections();
+server.close();
+```
+
+**Interview question**
+
+*What does `JSON.stringify` do with a `Date`, `undefined`, `NaN` and a `Map`?*
+
+A date becomes a string and stays a string when you parse it. `undefined` disappears from objects and becomes `null` in arrays. `NaN` becomes `null`. A `Map` becomes `{}`, so convert it with `Object.fromEntries` first.
+
+```javascript
+const data = { when: new Date(0), gone: undefined, bad: NaN, map: new Map([["a", 1]]) };
+console.log(JSON.stringify(data));
+// {"when":"1970-01-01T00:00:00.000Z","bad":null,"map":{}}
+console.log(JSON.stringify([undefined, 1]));                    // [null,1]
+console.log(JSON.stringify(Object.fromEntries(data.map)));      // {"a":1}
+```
 
 <a id="16-basic-recap"></a>
 
@@ -922,6 +1616,16 @@ Before moving into **Advanced**, here is the entire Basic toolkit compressed int
 - Build interactive browser features and fetch data from JSON APIs without callback hell.
 
 Ready to look under the hood? **Advanced (Topics 17–46)** takes apart the engine: execution contexts, closures, `this`, prototypes, `Proxy`, generators, the event loop, Web Workers, garbage collection, Node.js internals, testing, and production patterns.
+
+### Three small projects to try before Advanced
+
+1. **To-do list in the browser:** add, tick and delete items with one delegated listener, and save them in `localStorage`. Uses §8, §10 and §14.
+2. **Weather lookup:** a form that calls a public JSON API and shows loading, error and empty states. Uses §11, §12 and §15.
+3. **Word counter in Node.js:** read a text file and print the ten most common words. Uses §5, §7 and §13.
+
+> **Key idea**
+>
+> Finish one of these without looking at a solution. The place where you get stuck tells you which topic to read again.
 
 <a id="advanced"></a>
 
@@ -954,7 +1658,7 @@ In §1 you saw that ES modules enable strict mode automatically. Under the hood,
 
 ### The three ASI traps
 
-1. **Restricted productions (`return`, `throw`, `break`, `continue`):** A newline immediately after `return` forces a semicolon right after `return`, turning the next line into unreachable code.
+1. **Restricted productions (`return`, `break`, `continue`, `yield`):** A newline immediately after `return` forces a semicolon right after `return`, turning the next line into unreachable code. A newline after `throw` is a `SyntaxError`, because `throw` always needs a value.
 2. **Leading `(`, `[`, `` ` ``, `/`, `+`, `-`:** If a statement has no trailing semicolon and the next line begins with `[` or `(`, the parser reads it as property access or a function call on the previous line!
 3. **Postfix `++` / `--`:** A newline before `++` splits the statement (`a\n++b` parses as `a; ++b;`).
 
@@ -991,6 +1695,17 @@ Without a semicolon after `1`, the parser joins the two lines into `const x = 1[
 
 1. Assigning to an undeclared variable throws `ReferenceError` instead of creating a global property. 2. Assigning to a non-writable property or deleting a non-configurable property throws `TypeError` instead of failing silently. 3. Standalone function calls have `this === undefined` instead of silently binding `this` to `globalThis`.
 
+**Interview question**
+
+*Why does `{}.toString()` at the start of a line fail, while `({}).toString()` works?*
+
+At the start of a statement, `{` opens a **block**, not an object. Brackets around it force an expression. The same rule explains `(function () { ... })()` and `() => ({ id: 1 })`.
+
+```javascript
+console.log(({}).toString());                        // [object Object]
+console.log((function () { return "ran at once"; })());   // ran at once
+```
+
 <a id="18-execution-contexts-and-call-stack"></a>
 
 ## 18. Execution Contexts & the Call Stack
@@ -998,7 +1713,7 @@ Without a semicolon after `1`, the parser joins the two lines into `const x = 1[
 - **Call stack** LIFO stack of execution contexts <!-- great -->
 - **Two phases** Creation (hoist + env) → Execution <!-- good -->
 - **Stack overflow** `RangeError: Maximum call stack size exceeded` <!-- bad -->
-- **Thread count** Exactly 1 call stack per JS realm <!-- ok -->
+- **Thread count** Exactly 1 call stack per thread (agent) <!-- ok -->
 
 Whenever the engine runs a script or invokes a function, it pushes a new **Execution Context** onto the **Call Stack**. Each execution context is created in two phases: during the **Creation Phase**, the engine allocates a Lexical Environment, registers `var` bindings (initialized to `undefined`), registers `let`/`const` bindings (uninitialized in the TDZ), hoists function declarations, and determines `this`. During the **Execution Phase**, it runs bytecode line by line. When the function returns, its frame pops off the stack.
 
@@ -1042,6 +1757,29 @@ Even though ES6 specified Proper Tail Calls in strict mode, V8 (Chrome and Node.
 *Why does a `setTimeout(fn, 0)` callback never interrupt a currently running synchronous loop?*
 
 Because JavaScript has run-to-completion semantics on its single call stack. The event loop can only push a queued callback onto the call stack once the stack is completely empty.
+
+**Interview question**
+
+*Your recursive tree walk crashes on very deep data. Rewrite it without recursion.*
+
+Keep your own stack in an array. The array lives on the heap, so its size is limited by memory and not by the call stack.
+
+```javascript
+function depthOf(root) {
+  let deepest = 0;
+  const stack = [[root, 1]];
+  while (stack.length) {
+    const [node, depth] = stack.pop();
+    deepest = Math.max(deepest, depth);
+    for (const child of node.children ?? []) stack.push([child, depth + 1]);
+  }
+  return deepest;
+}
+
+let tree = {};
+for (let i = 0; i < 200_000; i++) tree = { children: [tree] };
+console.log(depthOf(tree));   // 200001
+```
 
 <a id="19-scope-chain-and-closures"></a>
 
@@ -1117,6 +1855,27 @@ console.log(init(3), init(99));   // 30 30
 
 Modern engines like V8 perform **scope analysis** and only allocate a Context slot for variables actually referenced by at least one inner closure — so `huge` is normally collected. However, if *any* sibling closure in the same scope references `huge` (or if `eval()` is present), the shared context keeps `huge` alive for all closures in that scope!
 
+**Interview question**
+
+*Write `memoize(fn)` and name its weak points.*
+
+Store results in a `Map` that only the returned function can see. The weak points: the cache grows without limit, and `JSON.stringify` as a key fails for functions, cycles and objects whose keys are in a different order.
+
+```javascript
+function memoize(fn) {
+  const cache = new Map();
+  return (...args) => {
+    const key = JSON.stringify(args);
+    if (!cache.has(key)) cache.set(key, fn(...args));
+    return cache.get(key);
+  };
+}
+
+let calls = 0;
+const slowSquare = memoize((n) => { calls++; return n * n; });
+console.log(slowSquare(9), slowSquare(9), "calls:", calls);   // 81 81 calls: 1
+```
+
 <a id="20-this-binding"></a>
 
 ## 20. `this` — The Four Binding Rules
@@ -1181,6 +1940,26 @@ An object literal `{ ... }` does **not** create a lexical scope! So the arrow fu
 *What is the difference between `call`, `apply`, and `bind`?*
 
 `call` and `apply` invoke the function immediately with the specified `this` (`call` takes comma-separated arguments, `apply` takes an array of arguments). `bind` does **not** invoke the function — it returns a new function with `this` (and optional leading arguments) permanently bound.
+
+**Interview question**
+
+*Predict the output of each call.*
+
+Ask one question for every call: "what is directly left of the dot, at the moment of the call?" The nested arrow function has no `this` of its own, so it uses the one from `team()`.
+
+```javascript
+const club = {
+  name: "Chess",
+  members: ["Ana", "Bob"],
+  title() { return this?.name; },
+  team() { return this.members.map((m) => `${m}@${this.name}`); },
+};
+
+const other = { name: "Go", title: club.title };
+const { title } = club;
+console.log(club.title(), other.title(), title());   // Chess Go undefined
+console.log(club.team());                            // [ 'Ana@Chess', 'Bob@Chess' ]
+```
 
 <a id="unit-5"></a>
 
@@ -1247,6 +2026,28 @@ console.log(box.value);                      // 25
 
 Because `length` is defined on arrays with `enumerable: false`. `Object.keys()` only returns own **enumerable** string keys, whereas `Object.getOwnPropertyNames([10, 20])` returns `['0', '1', 'length']`.
 
+**Interview question**
+
+*Write `deepFreeze`, and say when you would not use it.*
+
+Freeze the children first, then the object. Skip values that are already frozen, which also stops endless loops on circular data. Freezing large data costs time, so many teams do it only in development and rely on not mutating in production.
+
+```javascript
+function deepFreeze(value) {
+  if (value === null || typeof value !== "object" || Object.isFrozen(value)) return value;
+  Object.freeze(value);
+  Object.values(value).forEach(deepFreeze);
+  return value;
+}
+
+const config = deepFreeze({ db: { host: "localhost" } });
+try {
+  config.db.host = "evil";
+} catch (err) {
+  console.log(err.name, config.db.host);   // TypeError localhost
+}
+```
+
 <a id="22-prototypes-and-chain"></a>
 
 ## 22. Prototypes & the Prototype Chain
@@ -1256,7 +2057,7 @@ Because `length` is defined on arrays with `enumerable: false`. `Object.keys()` 
 - **Own check** `Object.hasOwn(obj, key)` (ES2022) <!-- great -->
 - **Avoid** Mutating `__proto__` at runtime (deoptimizes V8) <!-- bad -->
 
-JavaScript does not copy methods onto every instance like classical class-based languages. Instead, every object holds a hidden internal link called **`[[Prototype]]`** pointing to another object (or `null` at the top of the chain). When you read `dev.greet()`, the engine checks `dev` first; if not found, it follows `[[Prototype]]` to `proto`, then `Object.prototype`, and finally `null` (returning `undefined`). Writing `dev.x = 1`, by contrast, always creates or updates an **own property** directly on `dev`.
+JavaScript does not copy methods onto every instance like classical class-based languages. Instead, every object holds a hidden internal link called **`[[Prototype]]`** pointing to another object (or `null` at the top of the chain). When you read `dev.greet()`, the engine checks `dev` first; if not found, it follows `[[Prototype]]` to `proto`, then `Object.prototype`, and finally `null` (returning `undefined`). Writing `dev.x = 1`, by contrast, normally creates or updates an **own property** directly on `dev`. There are two exceptions: if the chain has a **setter** for `x`, that setter runs instead, and if it has a **read-only** `x`, the write fails (a `TypeError` in strict mode).
 
 > **Analogy** 🎬
 >
@@ -1284,6 +2085,20 @@ console.log(Object.getPrototypeOf(dev) === proto);         // true
 >
 > Distinguish **`Fn.prototype`** (the object that becomes the `[[Prototype]]` of instances created by `new Fn()`) from **`Object.getPrototypeOf(fn)`** (the function object's own prototype, which is `Function.prototype`).
 
+### How `instanceof` decides
+
+`value instanceof Class` walks up the prototype chain of `value` and looks for `Class.prototype`. It asks about **links**, not about who created the object. That is why it fails for objects from another iframe, which has its own `Array` and its own `Error`.
+
+```javascript
+class Animal {}
+class Dog extends Animal {}
+const rex = new Dog();
+
+console.log(rex instanceof Dog, rex instanceof Animal);       // true true
+console.log(Animal.prototype.isPrototypeOf(rex));             // true
+console.log(Object.create(null) instanceof Object);           // false
+```
+
 **Interview question**
 
 *What four steps happen when you execute `new Person("Ada")`?*
@@ -1296,6 +2111,26 @@ console.log(Object.getPrototypeOf(dev) === proto);         // true
 
 If `obj` was created with `Object.create(null)` (like `Object.groupBy()` returns), `obj.hasOwnProperty` does not exist and throws a `TypeError`. `Object.hasOwn(obj, key)` is a static method that works safely on every object, including null-prototype objects.
 
+**Interview question**
+
+*Write your own version of `new`.*
+
+This shows that `new` is only four small steps.
+
+```javascript
+function create(Constructor, ...args) {
+  const obj = Object.create(Constructor.prototype);   // 1 and 2: new object, linked
+  const result = Constructor.apply(obj, args);        // 3: run with this = obj
+  return result !== null && typeof result === "object" ? result : obj;   // 4
+}
+
+function Person(name) { this.name = name; }
+Person.prototype.hi = function () { return `Hi, ${this.name}`; };
+
+const p = create(Person, "Ada");
+console.log(p.hi(), p instanceof Person);   // Hi, Ada true
+```
+
 <a id="23-classes-and-private-fields"></a>
 
 ## 23. Classes, Inheritance & Private Fields
@@ -1303,7 +2138,7 @@ If `obj` was created with `Object.create(null)` (like `Object.groupBy()` returns
 - **Under the hood** Syntactic sugar over prototypes + `constructor` <!-- great -->
 - **Private fields** `#balance` (hard engine-enforced privacy) <!-- great -->
 - **Inheritance** `extends` + `super()` before `this` <!-- good -->
-- **Hoisting** Classes are in the TDZ (not hoisted) <!-- ok -->
+- **Hoisting** Name is hoisted but in the TDZ, like let <!-- ok -->
 
 ES6 `class` syntax is a clean, readable layer over JavaScript's prototype system — methods declared inside `class Account` live on `Account.prototype` (shared by all instances, non-enumerable), while class fields live on each instance. Modern JavaScript also adds **true private fields and methods (`#balance`)**, enforced by the engine itself: accessing `acc.#balance` outside the class is a compile-time `SyntaxError`, and private fields never appear in `Object.keys()` or `JSON.stringify()`.
 
@@ -1337,11 +2172,98 @@ console.log(acc.owner, acc.balance, Object.keys(acc));
 >
 > Class bodies always run in **strict mode**, class methods are **non-enumerable**, and calling a class without `new` throws a `TypeError` (unlike legacy constructor functions).
 
+### In which order does a new object get built?
+
+> **Interactive animation:** `class-init-order` — rendered by the page script in the HTML version.
+
+The parent is built completely before the fields of the child exist. So a parent constructor that calls an overridden method will see the child's fields as `undefined`.
+
+```javascript
+class Base {
+  constructor() { this.describe(); }
+  describe() { console.log("base"); }
+}
+class Child extends Base {
+  label = "ready";
+  describe() { console.log("label is", this.label); }
+}
+new Child();                         // label is undefined
+console.log(new Child().label);
+// label is undefined
+// ready
+```
+
+> **Warning**
+>
+> Do not call methods that a subclass can override from a constructor. Build the object first, then call `start()` or a static factory method.
+
+### Static members and private helpers
+
+1. **`static`** members belong to the class itself: `Temperature.fromF(212)`. They suit factory methods and constants.
+2. **`static { ... }`** blocks run once, when the class is created.
+3. **`#name in obj`** checks whether an object really was built by this class.
+4. **Getters** compute a value on every read, and **setters** can check a value before storing it.
+
+```javascript
+class Temperature {
+  static #count = 0;
+  #celsius;
+  constructor(celsius) { this.#celsius = celsius; Temperature.#count++; }
+  static fromF(f) { return new Temperature(((f - 32) * 5) / 9); }
+  static get count() { return Temperature.#count; }
+  static isTemperature(x) { return typeof x === "object" && x !== null && #celsius in x; }
+  get celsius() { return this.#celsius; }
+}
+
+const t = Temperature.fromF(212);
+console.log(t.celsius, Temperature.count);                                       // 100 1
+console.log(Temperature.isTemperature(t), Temperature.isTemperature({ celsius: 1 }));   // true false
+```
+
 **Interview question**
 
 *Can a subclass access a parent class's `#privateField`?*
 
 No! `#privateField` is strictly private to the lexical class body that declared it — not even subclasses can read it. Expose a getter/setter or a protected convention if subclasses need controlled access.
+
+**Interview question**
+
+*You pass `counter.increment` as a callback and get "Cannot read private member". Why?*
+
+The method was detached from its object, so `this` is `undefined`. Pass an arrow function, or declare the method as an arrow **field**. The field costs one function per instance, while a normal method is shared.
+
+```javascript
+class Counter {
+  #n = 0;
+  increment() { return ++this.#n; }
+  incrementBound = () => ++this.#n;
+}
+const counter = new Counter();
+const run = (fn) => { try { return fn(); } catch (err) { return err.name; } };
+
+console.log(run(counter.increment));            // TypeError
+console.log(run(() => counter.increment()));    // 1
+console.log(run(counter.incrementBound));       // 2
+```
+
+**Interview question**
+
+*Share behaviour between classes that have no common parent.*
+
+Use composition, or a **mixin**: a function that takes a class and returns a subclass with extra methods.
+
+```javascript
+const Timestamped = (Base) => class extends Base {
+  createdAt = 0;
+  age(now) { return now - this.createdAt; }
+};
+
+class Note { text = "hi"; }
+class Photo { size = 3; }
+const TimedNote = Timestamped(Note);
+const TimedPhoto = Timestamped(Photo);
+console.log(new TimedNote().age(5), new TimedNote().text, new TimedPhoto().size);   // 5 hi 3
+```
 
 <a id="24-copying-and-immutability"></a>
 
@@ -1391,6 +2313,42 @@ console.log(Object.is(NaN, NaN), Object.is(+0, -0));   // true false
 *What happens if you pass an object containing a function to `structuredClone()`?*
 
 `structuredClone()` throws a `DataCloneError` (`DOMException`), because functions and closures cannot be serialized by the structured clone algorithm. Strip or rebuild functions separately if you need to clone a hybrid object.
+
+**Interview question**
+
+*What does `structuredClone` lose when you copy an instance of your own class?*
+
+It copies the public data, but the result is a plain object: the prototype, the methods and the private fields are gone. Getters become plain values. Give the class its own `clone()` method instead.
+
+```javascript
+class Point {
+  constructor(x, y) { this.x = x; this.y = y; }
+  length() { return Math.hypot(this.x, this.y); }
+  clone() { return new Point(this.x, this.y); }
+}
+const p = new Point(3, 4);
+console.log(structuredClone(p) instanceof Point, p.clone().length());   // false 5
+```
+
+**Interview question**
+
+*Write `deepEqual(a, b)` for plain objects, arrays and primitives.*
+
+`Object.is` settles primitives, including `NaN`. For objects, compare the number of keys and then each key. For real code use `isDeepStrictEqual` from `node:util` or a tested library, which also handles `Map`, `Date` and cycles.
+
+```javascript
+function deepEqual(a, b) {
+  if (Object.is(a, b)) return true;
+  if (typeof a !== "object" || typeof b !== "object" || !a || !b) return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length &&
+    keys.every((k) => Object.hasOwn(b, k) && deepEqual(a[k], b[k]));
+}
+
+console.log(deepEqual({ a: [1, { b: NaN }] }, { a: [1, { b: NaN }] }));   // true
+console.log(deepEqual([1, 2], { 0: 1, 1: 2 }));                          // false
+```
 
 <a id="25-proxy-and-reflect"></a>
 
@@ -1462,6 +2420,42 @@ const letters = negArray(["a", "b", "c"]);
 console.log(letters[-1], letters[-2]);   // c b
 ```
 
+**Interview question**
+
+*Build a tiny reactive object: run a function again whenever a value it uses changes.*
+
+This is the idea behind Vue. The `get` trap records **who** is reading, and the `set` trap runs those readers again.
+
+```javascript
+let activeEffect = null;
+
+function reactive(target) {
+  const readers = new Map();                       // key -> functions that read it
+  return new Proxy(target, {
+    get(obj, key, receiver) {
+      if (activeEffect) {
+        if (!readers.has(key)) readers.set(key, new Set());
+        readers.get(key).add(activeEffect);
+      }
+      return Reflect.get(obj, key, receiver);
+    },
+    set(obj, key, value, receiver) {
+      const ok = Reflect.set(obj, key, value, receiver);
+      readers.get(key)?.forEach((fn) => fn());
+      return ok;
+    },
+  });
+}
+function effect(fn) { activeEffect = fn; fn(); activeEffect = null; }
+
+const state = reactive({ count: 1, name: "x" });
+effect(() => console.log("count is", state.count));
+state.count = 2;
+state.name = "y";        // nobody reads name, so nothing runs
+// count is 1
+// count is 2
+```
+
 <a id="unit-6"></a>
 
 ## Unit 6 — Built-in Collections, Iteration & Data
@@ -1474,7 +2468,7 @@ Moving beyond plain objects and arrays: hash collections, unique symbols, lazy g
 
 - **`Map`** Any key type, `O(1)` size, insertion-ordered <!-- great -->
 - **`Set`** Unique values + ES2025 `union`/`intersection`/`difference` <!-- great -->
-- **`WeakMap` / `WeakSet`** Object keys held weakly (no GC leaks) <!-- great -->
+- **`WeakMap` / `WeakSet`** Keys held weakly (no GC leaks) <!-- great -->
 - **Equality** SameValueZero (`NaN` matches `NaN`) <!-- good -->
 
 Plain objects `{}` only accept string or symbol keys and suffer from prototype collisions (`"toString"`, `"constructor"`). **`Map`** is a true hash map: any value (including objects or functions) can be a key, `.size` is `O(1)`, and frequent insertions/deletions are optimized by engines. **`Set`** stores unique values with `O(1)` `.has()` lookup, and ES2025 added mathematical set operations (`.union()`, `.intersection()`, `.difference()`, `.symmetricDifference()`, `.isSubsetOf()`). **`WeakMap`** and **`WeakSet`** hold object keys *weakly*: once no other reference to a key object exists, the garbage collector automatically frees both the key and its associated entry — ideal for attaching metadata or caches to DOM nodes without leaking memory.
@@ -1506,6 +2500,26 @@ console.log([...a.union(b)], [...a.intersection(b)], [...a.difference(b)]);
 >
 > When should you choose a plain object `{}` over `Map`? Use `{}` for fixed-shape records that need `JSON.stringify()` or destructuring. Use `Map` for dynamic key-value tables with frequent adds/deletes, non-string keys, or untrusted user-supplied keys.
 
+### Grouping and filling in missing entries
+
+`Map.groupBy` groups by any key, including objects. `getOrInsert` and `getOrInsertComputed` (ES2026) replace the usual "check, then set" lines. On older engines, write the check yourself.
+
+```javascript
+const orders = [
+  { city: "Oslo", total: 5 }, { city: "Pune", total: 9 }, { city: "Oslo", total: 2 },
+];
+const byCity = Map.groupBy(orders, (order) => order.city);
+console.log([...byCity].map(([city, list]) => `${city}:${list.length}`));   // [ 'Oslo:2', 'Pune:1' ]
+
+const index = new Map();
+for (const word of ["apple", "avocado", "banana"]) {
+  // ES2026: index.getOrInsertComputed(word[0], () => []).push(word);
+  if (!index.has(word[0])) index.set(word[0], []);
+  index.get(word[0]).push(word);
+}
+console.log(Object.fromEntries(index));   // { a: [ 'apple', 'avocado' ], b: [ 'banana' ] }
+```
+
 **Interview question**
 
 *How do you deduplicate an array of primitives in one line while preserving insertion order?*
@@ -1514,6 +2528,41 @@ Pass the array to `new Set(arr)` and spread it back into an array: `[...new Set(
 
 ```javascript
 console.log([...new Set([3, 1, 2, 1, 3])]);   // [ 3, 1, 2 ]
+```
+
+**Interview question**
+
+*Build an LRU cache (drops the least recently used item) with a `Map`.*
+
+A `Map` remembers insertion order. Deleting a key and setting it again moves it to the end, so the first key is always the oldest. Every step is `O(1)`.
+
+```javascript
+class LRU {
+  #items = new Map();
+  constructor(capacity) { this.capacity = capacity; }
+  get(key) {
+    if (!this.#items.has(key)) return undefined;
+    const value = this.#items.get(key);
+    this.#items.delete(key);
+    this.#items.set(key, value);          // now the newest
+    return value;
+  }
+  set(key, value) {
+    this.#items.delete(key);
+    this.#items.set(key, value);
+    if (this.#items.size > this.capacity) {
+      this.#items.delete(this.#items.keys().next().value);
+    }
+  }
+  keys() { return [...this.#items.keys()]; }
+}
+
+const cache = new LRU(2);
+cache.set("a", 1);
+cache.set("b", 2);
+cache.get("a");
+cache.set("c", 3);
+console.log(cache.keys());   // [ 'a', 'c' ]
 ```
 
 <a id="27-symbols"></a>
@@ -1560,11 +2609,50 @@ console.log([...range]);                  // [ 1, 2, 3 ]
 >
 > `Symbol("foo")` creates a brand-new unique symbol every time; `Symbol.for("foo")` looks up `"foo"` in the global symbol registry and returns the *same* symbol across modules and iframes/realms.
 
+### `using`: automatic cleanup
+
+`using` calls the object's `[Symbol.dispose]()` method when the block ends, even after an error or an early `return`. It is the JavaScript version of Python's `with`. For async cleanup there is `await using` with `[Symbol.asyncDispose]()`. It is planned for ES2027 and already works in Node.js 24+, Chromium browsers and TypeScript.
+
+```javascript
+const openFile = (name) => {
+  console.log("open", name);
+  return { name, [Symbol.dispose]() { console.log("close", name); } };
+};
+
+{
+  using a = openFile("a.txt");
+  using b = openFile("b.txt");
+  console.log("working with", a.name, b.name);
+}
+// open a.txt
+// open b.txt
+// working with a.txt b.txt
+// close b.txt
+// close a.txt
+```
+
 **Interview question**
 
 *Why doesn't `JSON.stringify({ [Symbol("a")]: 1, b: 2 })` include the symbol property?*
 
 JSON only supports string keys. By specification, `JSON.stringify` completely skips all symbol-keyed properties (just as it skips `undefined` and function values).
+
+**Interview question**
+
+*Make a `Money` object that works in both `${money}` and `money * 2`.*
+
+`[Symbol.toPrimitive](hint)` is called for every conversion. The hint says what the operation wants: `"string"`, `"number"` or `"default"`.
+
+```javascript
+class Money {
+  constructor(cents) { this.cents = cents; }
+  [Symbol.toPrimitive](hint) {
+    return hint === "string" ? `$${(this.cents / 100).toFixed(2)}` : this.cents;
+  }
+}
+const price = new Money(1250);
+console.log(`${price}`, price * 2, price > new Money(999));   // $12.50 2500 true
+```
 
 <a id="28-iterators-and-generators"></a>
 
@@ -1604,6 +2692,35 @@ console.log(gen.next().value, gen.next().value, gen.next().value);
 >
 > Generators support **two-way communication**: passing an argument into `gen.next(val)` injects `val` as the result of the *currently paused* `yield` expression! (That exact mechanism is how `async`/`await` was originally transpiled before native support existed.)
 
+### Iterator helpers (ES2025)
+
+Iterators now have their own `map`, `filter`, `take`, `drop`, `flatMap` and `toArray`. They are **lazy**: each item travels through the whole chain before the next one starts, and `take(2)` stops everything after two results. The array versions would build a full array at every step.
+
+> **Interactive animation:** `iterator-helpers` — rendered by the page script in the HTML version.
+
+```javascript
+function* numbers() {
+  let n = 1;
+  while (true) { console.log("make", n); yield n++; }
+}
+
+const result = numbers()
+  .filter((n) => n % 2 === 0)
+  .map((n) => n * n)
+  .take(2)
+  .toArray();
+console.log(result);
+// make 1
+// make 2
+// make 3
+// make 4
+// [ 4, 16 ]
+
+// Maps and Sets give you iterators, so no spread is needed
+const ages = new Map([["Ana", 31], ["Bob", 17]]);
+console.log(ages.entries().filter(([, age]) => age >= 18).map(([name]) => name).toArray());   // [ 'Ana' ]
+```
+
 **Interview question**
 
 *Write a generator `take(iterable, n)` that lazily yields at most `n` items from any iterable (including an infinite generator).*
@@ -1622,6 +2739,52 @@ function* naturals() { let n = 1; while (true) yield n++; }
 console.log([...take(naturals(), 4)]);   // [ 1, 2, 3, 4 ]
 ```
 
+**Interview question**
+
+*Walk a tree in order with a generator.*
+
+`yield*` hands over to another generator. The code reads like the definition: left side, this node, right side.
+
+```javascript
+function* inOrder(node) {
+  if (!node) return;
+  yield* inOrder(node.left);
+  yield node.value;
+  yield* inOrder(node.right);
+}
+
+const tree = {
+  value: 5,
+  left: { value: 2, left: { value: 1 }, right: { value: 4 } },
+  right: { value: 8 },
+};
+console.log([...inOrder(tree)]);                             // [ 1, 2, 4, 5, 8 ]
+console.log(inOrder(tree).find((v) => v > 2));               // 4
+```
+
+**Interview question**
+
+*What happens to a generator when a `for...of` loop stops early?*
+
+The loop calls the iterator's `return()` method. The generator finishes at its paused `yield`, and its `finally` block runs. So cleanup code in `finally` is safe even when the caller uses `break`.
+
+```javascript
+function* rows() {
+  try {
+    yield 1;
+    yield 2;
+  } finally {
+    console.log("closed");
+  }
+}
+for (const row of rows()) {
+  console.log(row);
+  break;
+}
+// 1
+// closed
+```
+
 <a id="29-numbers-bigint-typedarrays"></a>
 
 ## 29. Numbers, Floating Point, `BigInt` & TypedArrays
@@ -1631,7 +2794,7 @@ console.log([...take(naturals(), 4)]);   // [ 1, 2, 3, 4 ]
 - **Raw memory** `ArrayBuffer` (fixed byte block) <!-- great -->
 - **Typed views** `Uint8Array`, `Int32Array`, `Float64Array`, `DataView` <!-- great -->
 
-In §5 you saw `0.1 + 0.2 !== 0.3`. When comparing computed floats, check `Math.abs(a - b) < Number.EPSILON` (or scale integers). When working with raw binary data — network packets, WebGL textures, audio buffers, images, cryptography, or file streams — regular JS arrays are too slow and memory-heavy because they store boxed 64-bit values. **TypedArrays** give you C-like contiguous memory: allocate raw bytes with `new ArrayBuffer(n)` and read/write them through fixed-width views like `Uint8Array` (unsigned 8-bit bytes, wrapping mod 256) or `Float32Array`, or use `DataView` when you need explicit endianness control.
+In §5 you saw `0.1 + 0.2 !== 0.3`. When comparing computed floats, check that the difference is tiny **for the size of the numbers**. `Math.abs(a - b) < Number.EPSILON` works only for values around 1, because larger numbers have larger gaps between them. For money, use integers. When working with raw binary data — network packets, WebGL textures, audio buffers, images, cryptography, or file streams — regular JS arrays are a poor fit, because an array can hold any mix of values and gives you no control over how each number is laid out in memory. **TypedArrays** give you C-like contiguous memory: allocate raw bytes with `new ArrayBuffer(n)` and read/write them through fixed-width views like `Uint8Array` (unsigned 8-bit bytes, wrapping mod 256) or `Float32Array`, or use `DataView` when you need explicit endianness control.
 
 > **Analogy** 🎬
 >
@@ -1640,8 +2803,11 @@ In §5 you saw `0.1 + 0.2 !== 0.3`. When comparing computed floats, check `Math.
 > An `ArrayBuffer` is a raw slab of bytes you cannot touch directly. `Uint8Array`, `Int32Array`, and `Float64Array` are different cookie cutters pressed onto that *same* slab — letting you read the exact same memory as 1-byte unsigned integers, 4-byte signed integers, or 8-byte floats.
 
 ```javascript
-// Safe float comparison with Number.EPSILON
-console.log(Math.abs((0.1 + 0.2) - 0.3) < Number.EPSILON);   // true
+// Compare floats with a tolerance that grows with the numbers
+const nearlyEqual = (a, b) =>
+  Math.abs(a - b) <= Number.EPSILON * Math.max(1, Math.abs(a), Math.abs(b));
+console.log(nearlyEqual(0.1 + 0.2, 0.3));                    // true
+console.log(nearlyEqual(1000.1 + 1000.2, 2000.3));           // true
 
 // Contiguous binary memory with ArrayBuffer + Uint8Array
 const buf = new ArrayBuffer(4);
@@ -1663,6 +2829,31 @@ console.log(bytes[0], bytes[1], bytes.byteLength);           // 255 0 4
 *What is the difference between `Uint8Array` and `Uint8ClampedArray`?*
 
 When you assign `256` or `-5` to a `Uint8Array`, it wraps around modulo 256 (`0` and `251`). `Uint8ClampedArray` (used by HTML `<canvas>` pixel `ImageData`) clamps out-of-range values to `0` and `255`, preventing colour wraparound glitches.
+
+**Interview question**
+
+*Add up `0.1` ten times. Why is the result not 1, and what can you do?*
+
+Every addition rounds a little, and the small errors add up. Use whole units such as cents where you can. ES2026 adds `Math.sumPrecise(list)`, which adds a list of floats and rounds only once at the end. Check support before you rely on it.
+
+```javascript
+const tenths = Array(10).fill(0.1);
+console.log(tenths.reduce((a, b) => a + b, 0));                          // 0.9999999999999999
+console.log(tenths.reduce((sum, n) => sum + Math.round(n * 100), 0) / 100);   // 1
+```
+
+**Interview question**
+
+*Why do you need `DataView` when you already have typed arrays?*
+
+A typed array uses the byte order of the machine, which is little-endian almost everywhere. Network formats usually use big-endian. `DataView` lets you choose the order for each read, and read different types from any position.
+
+```javascript
+const view = new DataView(new ArrayBuffer(4));
+view.setUint16(0, 258);                              // big-endian by default: bytes 1, 2
+console.log(view.getUint8(0), view.getUint8(1));     // 1 2
+console.log(view.getUint16(0), view.getUint16(0, true));   // 258 513
+```
 
 <a id="30-regular-expressions"></a>
 
@@ -1704,11 +2895,45 @@ console.log([..."a1 b22 c333".matchAll(/\d+/g)].map((x) => x[0]));
 >
 > Why does `const re = /foo/g; console.log(re.test("foo"), re.test("foo"));` print `true false`? Because the `g` (global) flag advances `re.lastIndex` to `3` after the first match, so the second `.test()` starts searching at index `3` and fails (which then resets `lastIndex` to `0`). Never put `/g` on a regex used only with `.test()`.
 
+### The flags, and escaping user input
+
+1. **`g`** find all, **`i`** ignore case, **`m`** make `^` and `$` match at each line, **`s`** let `.` match a newline.
+2. **`y`** (sticky) match only exactly at `lastIndex`. Hand-written tokenizers use it.
+3. **`d`** also return the start and end position of each group.
+4. **`v`** full Unicode support plus set operations inside `[...]`. It replaces `u`.
+
+When part of a pattern comes from the user, escape it with `RegExp.escape()` (ES2025). Otherwise a search for `c++` or `.` means something else, or throws.
+
+```javascript
+const escapeRegExp = (text) =>
+  RegExp.escape?.(text) ?? text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+const highlight = (text, term) =>
+  text.replace(new RegExp(escapeRegExp(term), "gi"), (hit) => `[${hit}]`);
+console.log(highlight("C++ and c++ and cc", "c++"));   // [C++] and [c++] and cc
+
+const m = "id=42".match(/id=(\d+)/d);
+console.log(m[1], m.indices[1]);                        // 42 [ 3, 5 ]
+console.log("2026-12-08".replace(/(\d+)-(\d+)-(\d+)/, "$3/$2/$1"));   // 08/12/2026
+```
+
 **Interview question**
 
 *What is the difference between greedy (`.*`) and lazy (`.*?`) quantifiers?*
 
 Greedy `.*` consumes as many characters as possible and backtracks only if needed (`"<b>hi</b><b>ok</b>".match(/<b>.*<\/b>/)[0]` matches the *entire* string). Lazy `.*?` stops at the *first* possible closing match (`"<b>hi</b>"`).
+
+**Interview question**
+
+*Add thousands separators to a number with a regex, then say what you would really use.*
+
+A lookahead finds every position that is followed by groups of exactly three digits. It inserts a comma without consuming anything. In real code use `Intl.NumberFormat`, which also knows that other countries write numbers differently.
+
+```javascript
+const withCommas = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, ",");
+console.log(withCommas(1234567));                              // 1,234,567
+console.log(new Intl.NumberFormat("de-DE").format(1234567));   // 1.234.567
+```
 
 <a id="31-dates-json-intl"></a>
 
@@ -1719,7 +2944,7 @@ Greedy `.*` consumes as many characters as possible and backtracks only if neede
 - **JSON hooks** `replacer`, `reviver`, and `toJSON()` <!-- good -->
 - **Legacy quirk** `Date` months are 0-indexed (`0 = Jan`, `11 = Dec`) <!-- bad -->
 
-JavaScript's built-in `Date` wraps a single UTC millisecond timestamp since `1970-01-01T00:00:00Z`, but its mutable API and 0-indexed months (`new Date(2026, 0, 1)` is January!) are notorious footguns. Store and transmit timestamps as UTC ISO 8601 strings (`toISOString()`) or epoch milliseconds (`Date.now()`), and format them for humans with the built-in **`Intl`** namespace — which handles timezones, currencies, plurals, and locale-aware sorting with zero external dependencies. (The upcoming **`Temporal`** API is standardizing immutable, timezone-safe dates across engines.)
+JavaScript's built-in `Date` wraps a single UTC millisecond timestamp since `1970-01-01T00:00:00Z`, but its mutable API and 0-indexed months (`new Date(2026, 0, 1)` is January!) are notorious footguns. Store and transmit timestamps as UTC ISO 8601 strings (`toISOString()`) or epoch milliseconds (`Date.now()`), and format them for humans with the built-in **`Intl`** namespace — which handles timezones, currencies, plurals, and locale-aware sorting with zero external dependencies. (The newer **`Temporal`** API fixes these problems; see below.)
 
 > **Analogy** 🎬
 >
@@ -1744,11 +2969,74 @@ console.log(json);                                    // {"a":1}
 ```
 
 - **Best practice — Use `Intl.NumberFormat` and `Intl.DateTimeFormat` instead of hand-rolled formatting** They handle locale separators, timezones (`timeZone: "Asia/Kolkata"`), and daylight saving rules accurately.
-- **Anti-pattern — Parsing non-ISO date strings with `new Date("12/08/2026")`** Browser and locale interpretations differ (MM/DD vs DD/MM), and date-only ISO strings (`"2026-12-08"`) parse as UTC midnight while date-time without `Z` parses as local time!
+- **Anti-pattern — Parsing non-ISO date strings with `new Date("12/08/2026")`** The specification leaves this format to each engine, and in practice it is read as month/day, which surprises readers who write day/month. Also, date-only ISO strings (`"2026-12-08"`) parse as UTC midnight while date-time without `Z` parses as local time!
 
 > **Interview**
 >
 > If an object defines a `toJSON()` method (like `Date.prototype.toJSON` does), `JSON.stringify()` calls it automatically before serializing the object.
+
+### `Temporal`: the modern date API
+
+`Temporal` has a separate type for each idea, its values never change, and months start at 1. It is finished and planned for ES2027. Node.js 26 and the newest versions of Chrome, Firefox and Safari have it, and a polyfill (`@js-temporal/polyfill`) covers older ones.
+
+1. **`Temporal.Instant`** is an exact moment, like a timestamp.
+2. **`Temporal.PlainDate`** is a date without a time, such as a birthday.
+3. **`Temporal.ZonedDateTime`** is a moment in a named time zone. It handles clock changes for you.
+4. **`Temporal.Duration`** is a length of time.
+
+```javascript
+if (globalThis.Temporal) {                              // needs Node.js 26+ or a recent browser
+  const date = Temporal.PlainDate.from("2026-01-31");
+  console.log(date.add({ months: 1 }).toString());      // 2026-02-28
+  console.log(date.until("2026-03-02").days);           // 30
+
+  const start = Temporal.ZonedDateTime.from("2026-03-07T12:00[America/New_York]");
+  const next = start.add({ days: 1 });
+  console.log(next.toString());                         // 2026-03-08T12:00:00-04:00[America/New_York]
+  console.log(start.until(next, { largestUnit: "hours" }).hours);   // 23
+}
+```
+
+### `Intl` beyond money
+
+```javascript
+const utc = new Date("2026-12-08T12:00:00Z");
+const inZone = (timeZone) =>
+  new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone }).format(utc);
+console.log(inZone("Asia/Kolkata"));                    // 8 Dec 2026, 17:30
+
+const ago = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
+console.log(ago.format(-1, "day"), "/", ago.format(3, "week"));       // yesterday / in 3 weeks
+console.log(new Intl.ListFormat("en").format(["tea", "milk", "cake"]));   // tea, milk, and cake
+console.log(new Intl.PluralRules("en", { type: "ordinal" }).select(2));   // two
+```
+
+**Interview question**
+
+*Add one month to 31 January with `Date`. What goes wrong?*
+
+`Date` has no 31 February, so it rolls over into March. If you want the last day of the month, use day `0` of the month after, which means "the day before the first". Creating the dates in UTC also avoids surprises with time zones.
+
+```javascript
+const d = new Date(Date.UTC(2026, 0, 31));
+d.setUTCMonth(1);
+console.log(d.toISOString().slice(0, 10));                    // 2026-03-03
+
+const lastDay = (year, month) => new Date(Date.UTC(year, month, 0)).getUTCDate();
+console.log(lastDay(2026, 2), lastDay(2028, 2));              // 28 29
+```
+
+**Interview question**
+
+*Users west of London see a birthday one day early. Why?*
+
+`new Date("2026-12-08")` means midnight **UTC**. In New York that moment is still the evening of 7 December. A birthday is a date, not a moment. Keep it as text or a `PlainDate`, or format it with `timeZone: "UTC"`.
+
+```javascript
+const birthday = new Date("2026-12-08");
+const show = (timeZone) => birthday.toLocaleDateString("en-US", { timeZone });
+console.log(show("America/New_York"), show("UTC"));   // 12/7/2026 12/8/2026
+```
 
 <a id="unit-7"></a>
 
@@ -1799,6 +3087,49 @@ setTimeout(() => console.log(order.join(", ")), 20);
 
 No — `0` is a **minimum delay**, not a guarantee. The callback is queued as a macrotask and can only execute after the current synchronous stack empties, all microtasks drain, and any earlier queued macrotasks finish (plus browsers clamp nested `setTimeout` chains beyond depth 5 to at least 4 ms).
 
+**Interview question**
+
+*In which order are these lines printed?*
+
+Run the synchronous code first: `A`, then `B` (the executor runs at once), then `E`. Now empty the microtask queue: `C`, then `D`, which was added while `C` ran. The timer comes last.
+
+```javascript
+console.log("A");
+setTimeout(() => console.log("timer"), 0);
+new Promise((resolve) => { console.log("B"); resolve(); })
+  .then(() => {
+    console.log("C");
+    queueMicrotask(() => console.log("D"));
+  });
+console.log("E");
+// A
+// B
+// E
+// C
+// D
+// timer
+```
+
+**Interview question**
+
+*A loop over 100,000 items freezes the page. How do you keep the page responsive without a Worker?*
+
+Work in small slices and give control back between them. A **macrotask** lets the browser handle clicks and paint. A microtask (`await null`) does not, because the microtask queue is emptied before painting. Newer browsers also offer `scheduler.yield()` for this.
+
+```javascript
+const pause = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+async function sumInSlices(items, size = 25_000) {
+  let total = 0;
+  for (let i = 0; i < items.length; i++) {
+    total += items[i];
+    if (i > 0 && i % size === 0) await pause();   // the page can react here
+  }
+  return total;
+}
+console.log(await sumInSlices(Array(100_000).fill(1)));   // 100000
+```
+
 <a id="33-callbacks-and-ioc"></a>
 
 ## 33. Callbacks & Inversion of Control
@@ -1836,6 +3167,27 @@ readAsync(7).then((res) => console.log(res));   // record-7
 > **Interview**
 >
 > Why did Promises fix Inversion of Control? Because the Promise specification guarantees: 1. Settling is **immutable** (calling `resolve()` twice ignores the second call). 2. `.then()` handlers **always** run asynchronously in a microtask (never synchronously — zero Zalgo). 3. Synchronous exceptions thrown inside the executor or `.then()` automatically become rejections.
+
+**Interview question**
+
+*Write your own `promisify` for callbacks of the form `(err, data)`.*
+
+Return a new function that adds the callback as the last argument and settles a promise from it. Keep `this`, so that it also works for methods.
+
+```javascript
+const promisify = (fn) => function (...args) {
+  return new Promise((resolve, reject) => {
+    fn.call(this, ...args, (err, data) => (err ? reject(err) : resolve(data)));
+  });
+};
+
+const divide = (a, b, cb) =>
+  setTimeout(() => (b === 0 ? cb(new Error("divide by zero")) : cb(null, a / b)), 1);
+
+const divideAsync = promisify(divide);
+console.log(await divideAsync(10, 4));                             // 2.5
+await divideAsync(1, 0).catch((err) => console.log(err.message));  // divide by zero
+```
 
 <a id="34-promises-in-depth"></a>
 
@@ -1877,11 +3229,52 @@ Promise.resolve(1)
 >
 > What is the difference between `p.then(onOk, onErr)` and `p.then(onOk).catch(onErr)`? In the first form, if `onOk` itself throws an error, `onErr` will **not** catch it! In the second form, `.catch(onErr)` catches rejections from *both* `p` and `onOk`.
 
+### Starting a chain safely with `Promise.try`
+
+You often have a function that may be synchronous or asynchronous, and may throw at once. `Promise.try(fn)` (ES2025) turns all of those cases into one promise. On older engines, `new Promise((resolve) => resolve(fn()))` does the same.
+
+```javascript
+const attempt = (fn) =>
+  Promise.try ? Promise.try(fn) : new Promise((resolve) => resolve(fn()));
+
+console.log(await attempt(() => 1));                                    // 1
+console.log(await attempt(async () => 2));                              // 2
+console.log(await attempt(() => JSON.parse("{")).catch((e) => e.name)); // SyntaxError
+```
+
 **Interview question**
 
 *Why does `new Promise((resolve) => { resolve(1); resolve(2); throw new Error("ignored"); })` still fulfill with `1`?*
 
 A Promise settles **at most once**. The first `resolve(1)` locks its state to `fulfilled` with value `1`; every subsequent `resolve`, `reject`, or `throw` inside the executor is silently ignored.
+
+**Interview question**
+
+*Implement `Promise.all` yourself.*
+
+Keep one slot per input so that the results stay in the **input** order, whatever finishes first. Count how many are still open. Do not forget the empty list, which must resolve at once.
+
+```javascript
+function all(promises) {
+  return new Promise((resolve, reject) => {
+    const list = [...promises];
+    const results = Array(list.length);
+    let open = list.length;
+    if (open === 0) return resolve(results);
+    list.forEach((p, i) => {
+      Promise.resolve(p).then((value) => {
+        results[i] = value;
+        if (--open === 0) resolve(results);
+      }, reject);
+    });
+  });
+}
+
+const later = (value, ms) => new Promise((r) => setTimeout(() => r(value), ms));
+console.log(await all([later("slow", 20), "plain", later("fast", 1)]));   // [ 'slow', 'plain', 'fast' ]
+console.log(await all([]));                                               // []
+await all([later(1, 5), Promise.reject(new Error("no"))]).catch((e) => console.log(e.message));   // no
+```
 
 <a id="35-async-await-internals"></a>
 
@@ -1936,6 +3329,43 @@ buggyCatch().catch((e) => console.log("buggy:", e.message)); // buggy: boom
 *Why does `[1, 2, 3].forEach(async (n) => { await work(n); })` finish before any `work(n)` completes?*
 
 `Array.prototype.forEach` ignores the Promises returned by its `async` callback and never awaits them. Use `for (const n of [1, 2, 3]) await work(n)` for sequential execution, or `await Promise.all([1, 2, 3].map(work))` for parallel execution.
+
+**Interview question**
+
+*In which order does this print, and which line surprises most people?*
+
+An `async` function runs **synchronously** until its first `await`. So `2` is printed before `3`. Everything after the `await` becomes a microtask.
+
+```javascript
+async function work() {
+  console.log(2);
+  await null;
+  console.log(4);
+}
+console.log(1);
+work();
+console.log(3);
+// 1
+// 2
+// 3
+// 4
+```
+
+**Interview question**
+
+*You start two requests and await them one after the other. If the second fails first, Node.js may exit. Why?*
+
+While you wait for the first promise, nobody is handling the second. If it rejects in that time, it counts as an **unhandled rejection**, which ends a Node.js process. Pass both to `Promise.all`, or to `Promise.allSettled`, right away. Then both have a handler from the start.
+
+```javascript
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const slow = async () => { await wait(20); return "ok"; };
+const failsFast = async () => { throw new Error("early failure"); };
+
+// Risky: const a = slow(); const b = failsFast(); await a; await b;
+const results = await Promise.allSettled([slow(), failsFast()]);
+console.log(results.map((r) => r.value ?? r.reason.message));   // [ 'ok', 'early failure' ]
+```
 
 <a id="36-concurrency-and-cancellation"></a>
 
@@ -1997,6 +3427,82 @@ async function* chunks() {
 >
 > `AbortController` doesn't magically kill a running JS function — it flips `signal.aborted = true` and fires the `"abort"` event. Cooperative APIs (`fetch`, `addEventListener`, Node `fs`/`timers`) listen for that signal and cancel their underlying work cleanly.
 
+### The stale response problem
+
+A user types "ja" and then "java". Two requests start, and nothing promises that they finish in the same order. If the answer for "ja" arrives last, it overwrites the right one. Cancel the old request whenever a new one starts.
+
+> **Interactive animation:** `stale-fetch` — rendered by the page script in the HTML version.
+
+```javascript
+// A fake search: the shorter the query, the slower the answer
+const search = (query, signal) => new Promise((resolve, reject) => {
+  const timer = setTimeout(() => resolve(`results for ${query}`), 40 / query.length);
+  signal.addEventListener("abort", () => { clearTimeout(timer); reject(signal.reason); });
+});
+
+let current;
+async function onType(query) {
+  current?.abort();                          // the older request is no longer needed
+  const controller = (current = new AbortController());
+  try {
+    console.log(await search(query, controller.signal));
+  } catch (err) {
+    if (err.name !== "AbortError") throw err;
+    console.log("cancelled:", query);
+  }
+}
+await Promise.all([onType("ja"), onType("java")]);
+// cancelled: ja
+// results for java
+```
+
+**Interview question**
+
+*Run many async jobs with at most `limit` running at once.*
+
+Start `limit` workers that all take jobs from the same list. JavaScript runs one piece of code at a time, so two workers can never take the same index.
+
+```javascript
+async function mapLimit(items, limit, fn) {
+  const results = Array(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      results[i] = await fn(items[i], i);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return results;
+}
+
+let running = 0, peak = 0;
+const out = await mapLimit([1, 2, 3, 4, 5], 2, async (n) => {
+  peak = Math.max(peak, ++running);
+  await new Promise((r) => setTimeout(r, 5));
+  running--;
+  return n * 10;
+});
+console.log(out, "peak:", peak);   // [ 10, 20, 30, 40, 50 ] peak: 2
+```
+
+**Interview question**
+
+*Let a request stop on a timeout **or** when the user clicks Cancel.*
+
+`AbortSignal.any` combines several signals. The reason tells you which one fired: a timeout has the name `TimeoutError`, and a manual cancel has the name `AbortError`.
+
+```javascript
+const user = new AbortController();
+const signal = AbortSignal.any([user.signal, AbortSignal.timeout(10)]);
+
+await new Promise((resolve) => {
+  const keepAlive = setTimeout(() => {}, 1000);   // Node.js would exit without open work
+  signal.addEventListener("abort", () => { clearTimeout(keepAlive); resolve(); });
+});
+console.log(signal.reason.name);   // TimeoutError
+```
+
 <a id="37-web-workers"></a>
 
 ## 37. Web Workers & Off-Thread Parallelism
@@ -2048,6 +3554,71 @@ self.onmessage = (event) => {
 >
 > When *can* two JS threads share memory directly? With **`SharedArrayBuffer`** paired with **`Atomics`** (`Atomics.add`, `Atomics.wait`, `Atomics.notify`), which requires cross-origin isolation headers (`COOP` + `COEP`) in browsers to mitigate Spectre side-channel attacks.
 
+### The same idea in Node.js
+
+This file runs as it is. The main thread starts the worker with its own source file, sends one number and waits for the answer.
+
+```javascript
+import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
+
+const countPrimes = (max) => {
+  let count = 0;
+  for (let n = 2; n <= max; n++) {
+    let prime = true;
+    for (let d = 2; d * d <= n; d++) if (n % d === 0) { prime = false; break; }
+    if (prime) count++;
+  }
+  return count;
+};
+
+if (isMainThread) {
+  const worker = new Worker(new URL(import.meta.url), { workerData: 50_000 });
+  worker.on("message", (count) => console.log("primes:", count));   // primes: 5133
+  worker.on("error", (err) => console.error("worker failed:", err));
+} else {
+  parentPort.postMessage(countPrimes(workerData));
+}
+```
+
+**Interview question**
+
+*A Worker made your code slower. How is that possible?*
+
+You pay for starting the thread and for copying the data both ways. If the job takes 2 ms, the overhead is larger than the work. Workers pay off when the calculation takes longer than about one frame (16 ms) and the data is small or can be **transferred**. Keep a pool of workers alive and measure both versions.
+
+**Interview question**
+
+*How do you know which answer belongs to which request when a Worker handles many?*
+
+`postMessage` has no built-in replies. Send an `id` with each request, keep the `resolve` functions in a `Map`, and have the worker send the same `id` back.
+
+```javascript
+class Client {
+  #pending = new Map();
+  #nextId = 1;
+  constructor(port) {
+    this.port = port;
+    port.onmessage = ({ data }) => {
+      this.#pending.get(data.id)(data.result);
+      this.#pending.delete(data.id);
+    };
+  }
+  call(value) {
+    const id = this.#nextId++;
+    return new Promise((resolve) => {
+      this.#pending.set(id, resolve);
+      this.port.postMessage({ id, value });
+    });
+  }
+}
+
+const { port1, port2 } = new MessageChannel();       // stands in for a Worker
+port2.onmessage = ({ data }) => port2.postMessage({ id: data.id, result: data.value * 2 });
+const client = new Client(port1);
+console.log(await Promise.all([client.call(1), client.call(21)]));   // [ 2, 42 ]
+port1.close();
+```
+
 <a id="unit-8"></a>
 
 ## Unit 8 — Modules, Memory, Runtimes & Production Mastery
@@ -2065,8 +3636,8 @@ Shipping, profiling, testing, and scaling real JavaScript systems across browser
 
 In §13 you learned everyday `import`/`export` syntax. Under the hood, **ES Modules (ESM)** and Node's legacy **CommonJS (CJS)** work in fundamentally different ways:
 
-1. **Resolution timing:** ESM parses the entire module graph *before* executing any line of code (Construction → Instantiation → Evaluation), enabling static tree-shaking and top-level `await`. CommonJS runs `require()` dynamically at runtime on the exact line it appears.
-2. **Bindings vs copies:** ESM exports **live read-only bindings** — if module A increments an exported `let count`, module B immediately reads the updated value. CommonJS `module.exports` copies primitive values at `require()` time.
+1. **Loading:** ESM parses the entire module graph *before* executing any line of code (Construction → Instantiation → Evaluation), enabling static tree-shaking and top-level `await`. CommonJS runs `require()` dynamically at runtime on the exact line it appears.
+2. **Bindings vs copies:** ESM exports **live read-only bindings** — if module A increments an exported `let count`, module B immediately reads the updated value. With CommonJS, `const { count } = require("./a")` copies the value once and never sees later changes (reading `a.count` through the exports object does see them).
 3. **Code splitting:** Dynamic `import("./chart.js")` returns a Promise that loads a module lazily on demand — keeping initial page load bundles tiny.
 
 > **Interactive animation:** `module-graph` — rendered by the page script in the HTML version.
@@ -2080,12 +3651,54 @@ async function exportPdf(data) {
 // pdf-renderer.js is never downloaded or parsed until exportPdf() is called
 ```
 
-- **Best practice — Author new Node.js and browser packages in ESM (`"type": "module"`)** Every modern runtime (browsers, Node 20+, Deno, Bun) supports ESM natively.
+- **Best practice — Author new Node.js and browser packages in ESM (`"type": "module"`)** Every modern runtime (browsers, Node.js, Deno, Bun) supports ESM natively.
 - **Anti-pattern — Circular module dependencies with top-level side effects** While ESM handles circular references via live bindings, reading an imported `const` before the other module finishes evaluating throws a TDZ `ReferenceError`. Extract shared code into a third leaf module.
 
 > **Interview**
 >
 > Modules are **singletons**: importing `./config.js` from 20 different files executes `./config.js` *exactly once* and hands every importer the same module namespace object.
+
+### Using both module systems in Node.js
+
+1. **ESM can import CommonJS.** `import pkg from "old-lib"` gives you `module.exports`.
+2. **CommonJS can now `require()` an ES module** in current Node.js versions (22.12 and later), as long as that module has no top-level `await`. Before that you had to use dynamic `import()`.
+3. **`__dirname` does not exist in ESM.** Use `import.meta.dirname` and `import.meta.filename`.
+4. **The `exports` field** in `package.json` decides which files of a package other people may import.
+
+```javascript
+import { createRequire } from "node:module";
+import path from "node:path";
+
+console.log(typeof import.meta.dirname, path.isAbsolute(import.meta.filename));   // string true
+console.log(typeof __dirname, typeof require);                                    // undefined undefined
+
+const require2 = createRequire(import.meta.url);      // a require() for ES modules
+console.log(require2("node:os").EOL.length > 0);      // true
+```
+
+**Interview question**
+
+*What does "live binding" mean? Show it.*
+
+The importer does not get a copy of the value. It gets a read-only view of the exporter's variable. When the exporter changes it, the importer sees the new value. The example builds a small module from text, so it fits in one file.
+
+```javascript
+const source = "export let count = 0; export const add = () => { count++; };";
+const counter = await import(`data:text/javascript,${encodeURIComponent(source)}`);
+
+console.log(counter.count);   // 0
+counter.add();
+console.log(counter.count);   // 1
+try { counter.count = 5; } catch (err) { console.log(err.name); }   // TypeError
+```
+
+**Interview question**
+
+*Tree-shaking does not remove code you never use. What are the usual reasons?*
+
+1. The package ships CommonJS, so the bundler cannot know what is used.
+2. A module has **side effects**: it changes something global when it loads, so removing it could break the app. A package can promise the opposite with `"sideEffects": false`.
+3. You import one big object (`import _ from "lodash"`) instead of named functions.
 
 <a id="39-memory-and-gc"></a>
 
@@ -2127,6 +3740,51 @@ ac.abort();
 > **Interview**
 >
 > Why did Mark-and-Sweep replace Reference Counting in modern engines? Reference counting cannot collect **circular references** (`a.ref = b; b.ref = a`) when both become unreachable from roots. Mark-and-Sweep handles cycles effortlessly because neither `a` nor `b` is reachable from any root.
+
+### `WeakRef` and `FinalizationRegistry`
+
+A `WeakRef` points to an object without keeping it alive. A `FinalizationRegistry` can call you **some time** after an object is gone, or never. Use them only for optional work such as trimming a cache. Never close a file or save data this way.
+
+```javascript
+let big = { size: 1_000_000 };
+const ref = new WeakRef(big);
+console.log(ref.deref()?.size);   // 1000000
+big = null;                       // from now on, deref() may return undefined
+```
+
+**Interview question**
+
+*Memory grows a little each time a user opens and closes a dialog. How do you find the cause?*
+
+1. Open DevTools → Memory and take a heap snapshot.
+2. Open and close the dialog ten times, then take a second snapshot.
+3. Choose **Comparison** and sort by the number of new objects. Things that appear exactly ten times are your suspects.
+4. Look at **Retainers**. This path shows who still holds the object: often a listener on `window`, a timer, or an array in a module.
+
+**Interview question**
+
+*This cache leaks. Fix it in two different ways.*
+
+`const cache = new Map()` with user objects as keys keeps every user forever. If entries belong to an object, use a `WeakMap`: the entry goes away with its object. If keys are strings, set a maximum size and drop the oldest entry, as in §26.
+
+```javascript
+const permissions = new WeakMap();
+function getPermissions(user) {
+  if (!permissions.has(user)) permissions.set(user, ["read"]);
+  return permissions.get(user);
+}
+
+const user = { id: 1 };
+console.log(getPermissions(user) === getPermissions(user));   // true
+
+const recent = new Map();
+function remember(key, value, max = 2) {
+  recent.set(key, value);
+  if (recent.size > max) recent.delete(recent.keys().next().value);
+}
+["a", "b", "c"].forEach((k) => remember(k, 1));
+console.log([...recent.keys()]);                              // [ 'b', 'c' ]
+```
 
 <a id="40-dom-and-fetch-in-depth"></a>
 
@@ -2177,6 +3835,63 @@ async function streamText(url) {
 >
 > What is **CORS** (Cross-Origin Resource Sharing)? It is a *browser-enforced* security policy that blocks JavaScript on `https://app.example.com` from reading responses from `https://api.other.com` unless the server explicitly sends `Access-Control-Allow-Origin`. CORS never blocks server-to-server `fetch()` in Node.js.
 
+### What a style change costs
+
+The browser works through these steps: **Style → Layout → Paint → Composite**. How early you enter decides the price.
+
+1. Changing `width`, `top` or the text runs **all** steps, starting with layout.
+2. Changing `color` or `box-shadow` skips layout but still paints.
+3. Changing `transform` or `opacity` can go straight to the composite step on the GPU. Use these two for animations.
+
+**Interview question**
+
+*This loop is slow. Why, and how do you fix it?*
+
+Reading `offsetWidth` after writing a style forces the browser to calculate the layout **inside** the loop, once per item. Do all reads first, then all writes, so the layout is calculated once.
+
+```javascript
+// Browser code
+const boxes = [...document.querySelectorAll(".box")];
+
+// Slow: write, read, write, read ...
+// for (const box of boxes) box.style.width = box.offsetWidth + 10 + "px";
+
+// Fast: read everything, then write everything
+const widths = boxes.map((box) => box.offsetWidth);
+boxes.forEach((box, i) => { box.style.width = `${widths[i] + 10}px`; });
+```
+
+**Interview question**
+
+*Load more items when the user reaches the end of a list.*
+
+Put an empty element at the end and watch it with an `IntersectionObserver`. The `rootMargin` starts loading a little before it becomes visible. The observer reports only **changes**, so if the new items do not push the element off the screen, it stays silent. Observing the element again asks for a fresh report.
+
+```javascript
+// Browser code
+const sentinel = document.querySelector("#end-of-list");
+let page = 1;
+let loading = false;
+
+const observer = new IntersectionObserver(async ([entry]) => {
+  if (!entry.isIntersecting || loading) return;
+  loading = true;
+  const items = await loadPage(page++);        // your own function
+  renderItems(document.querySelector("#list"), items);
+  loading = false;
+  observer.unobserve(sentinel);
+  if (items.length > 0) observer.observe(sentinel);   // still visible? then load again
+}, { rootMargin: "300px" });
+
+observer.observe(sentinel);
+```
+
+**Interview question**
+
+*The browser sends an `OPTIONS` request before your `POST`. Why?*
+
+It is a CORS **preflight**. For cross-origin requests that a plain HTML form could not send, the browser first asks the server for permission. A JSON `Content-Type`, an `Authorization` header, or the methods `PUT` and `DELETE` all trigger it. The server must answer with the matching `Access-Control-Allow-*` headers, and `Access-Control-Max-Age` lets the browser remember the answer.
+
 <a id="41-nodejs-essentials"></a>
 
 ## 41. Node.js Essentials
@@ -2208,7 +3923,106 @@ bus.emit("order", "ORD-42");
 
 > **Interview**
 >
-> In Node.js, `process.nextTick()` callbacks run **even before** `Promise.then()` microtasks at the end of each phase. Prefer `queueMicrotask()` for portable cross-runtime code unless you specifically need Node's `nextTick` semantics.
+> In Node.js callbacks and CommonJS files, `process.nextTick()` callbacks run **before** `Promise.then()` microtasks. At the top level of an ES module the order can be reversed, because the module body may itself run inside a microtask (it always does after a top-level `await`). Do not write code that depends on this order. Prefer `queueMicrotask()` for portable cross-runtime code unless you specifically need Node's `nextTick` semantics.
+
+### Which Node.js version should you use?
+
+Use a version in **LTS** (long-term support). Even-numbered releases become LTS in the October after they appear and get fixes for about three years in total. At the end of 2026, versions 22, 24 and 26 are supported, and 26 is the newest LTS. From version 27 on, there is one major release a year, and every one becomes LTS.
+
+### Streams in practice
+
+A stream passes a large file through memory in small pieces. When the writer is slower than the reader, `pipeline` pauses the reader. That is **backpressure**.
+
+> **Interactive animation:** `stream-backpressure` — rendered by the page script in the HTML version.
+
+```javascript
+import { createReadStream, createWriteStream } from "node:fs";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { pipeline } from "node:stream/promises";
+
+const dir = await mkdtemp(path.join(tmpdir(), "demo-"));
+await writeFile(path.join(dir, "in.txt"), "error one\nerror two\n");
+
+await pipeline(
+  createReadStream(path.join(dir, "in.txt"), "utf8"),
+  async function* (chunks) {
+    for await (const chunk of chunks) yield chunk.toUpperCase();
+  },
+  createWriteStream(path.join(dir, "out.txt"))
+);
+
+console.log((await readFile(path.join(dir, "out.txt"), "utf8")).split("\n")[0]);   // ERROR ONE
+await rm(dir, { recursive: true });
+```
+
+**Interview question**
+
+*Count the lines that contain "ERROR" in a file larger than memory.*
+
+`readline` gives you one line at a time from a stream. Do not split the chunks yourself, because a chunk can end in the middle of a line.
+
+```javascript
+import readline from "node:readline";
+import { Readable } from "node:stream";
+
+async function countErrors(stream) {
+  let count = 0;
+  for await (const line of readline.createInterface({ input: stream })) {
+    if (line.includes("ERROR")) count++;
+  }
+  return count;
+}
+
+// In real code: createReadStream("app.log")
+const fake = Readable.from(["INFO ok\nERR", "OR disk\nERROR net\n"]);
+console.log(await countErrors(fake));   // 2
+```
+
+**Interview question**
+
+*How do you shut down a Node.js server without dropping requests?*
+
+When the platform wants to stop your process it sends `SIGTERM`. Stop accepting new connections, finish the open requests, close the database, and then exit. Set a time limit in case a request hangs.
+
+```javascript
+import { createServer } from "node:http";
+
+const server = createServer((req, res) => res.end("ok"));
+await new Promise((resolve) => server.listen(0, resolve));
+
+process.once("SIGTERM", () => {
+  console.log("stopping");
+  const limit = setTimeout(() => process.exit(1), 10_000);
+  server.close(() => {               // called when all open requests are done
+    clearTimeout(limit);
+    console.log("closed cleanly");
+  });
+});
+
+process.emit("SIGTERM");             // simulate the signal for this example
+// stopping
+// closed cleanly
+```
+
+**Interview question**
+
+*Where should secrets and settings live in a Node.js app?*
+
+In environment variables, never in the code. Node.js can read a local file with `node --env-file=.env app.js`. Check all required values once at start-up, so a missing one stops the app at once with a clear message instead of failing later.
+
+```javascript
+function readConfig(env) {
+  const missing = ["DATABASE_URL", "API_KEY"].filter((name) => !env[name]);
+  if (missing.length) throw new Error(`Missing settings: ${missing.join(", ")}`);
+  return { databaseUrl: env.DATABASE_URL, port: Number(env.PORT ?? 3000) };
+}
+
+console.log(readConfig({ DATABASE_URL: "db://x", API_KEY: "k" }).port);   // 3000
+try { readConfig({}); } catch (err) { console.log(err.message); }
+// Missing settings: DATABASE_URL, API_KEY
+```
 
 <a id="42-tooling-testing-debugging"></a>
 
@@ -2245,6 +4059,84 @@ node --inspect-brk app.js
 >
 > What is the difference between `dependencies`, `devDependencies`, and `peerDependencies` in `package.json`? `dependencies` are required at runtime in production; `devDependencies` (linters, test runners, TypeScript, Vite) are only needed during development/build; `peerDependencies` declare a host library (like React) that the consuming app must provide so only one copy exists.
 
+### A real test file
+
+```javascript
+// price.test.js: run it with `node --test`
+import assert from "node:assert/strict";
+import { describe, it, mock } from "node:test";
+
+const total = (items) => items.reduce((sum, i) => sum + i.price * i.qty, 0);
+
+async function loadTotal(fetchCart) {
+  const cart = await fetchCart();
+  if (!cart.length) throw new Error("empty cart");
+  return total(cart);
+}
+
+describe("loadTotal", () => {
+  it("adds up price times quantity", async () => {
+    const fetchCart = mock.fn(async () => [{ price: 5, qty: 2 }, { price: 1, qty: 3 }]);
+    assert.equal(await loadTotal(fetchCart), 13);
+    assert.equal(fetchCart.mock.callCount(), 1);
+  });
+
+  it("rejects an empty cart", async () => {
+    await assert.rejects(loadTotal(async () => []), /empty cart/);
+  });
+});
+```
+
+### Running TypeScript without a build step
+
+Current Node.js versions can run a `.ts` file directly: `node app.ts`. Node.js only **removes** the types and does not check them, so keep `tsc --noEmit` in your CI. Features that need real code generation, such as `enum`, are not supported in this mode.
+
+### What the version signs mean in `package.json`
+
+1. `^1.4.2` allows `1.4.2` up to, but not including, `2.0.0`. This is the default.
+2. `~1.4.2` allows only bug fixes: `1.4.x`.
+3. `^0.4.2` is stricter: below version 1, the caret stays inside `0.4.x`.
+4. `npm ci` installs exactly what the lockfile says. Use it in CI and in Docker builds.
+
+**Interview question**
+
+*Test a `debounce` function without waiting for real time.*
+
+Replace the timers with fake ones and move the clock forward yourself. The test is fast and always gives the same result.
+
+```javascript
+import assert from "node:assert/strict";
+import { mock } from "node:test";
+
+function debounce(fn, ms) {
+  let timer;
+  return (...args) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => fn(...args), ms);
+  };
+}
+
+mock.timers.enable({ apis: ["setTimeout"] });
+const save = mock.fn();
+const debounced = debounce(save, 1000);
+
+debounced("a");
+mock.timers.tick(999);
+debounced("b");                       // the clock starts again
+mock.timers.tick(999);
+assert.equal(save.mock.callCount(), 0);
+mock.timers.tick(1);
+assert.deepEqual(save.mock.calls[0].arguments, ["b"]);
+console.log("debounce works");        // debounce works
+mock.timers.reset();
+```
+
+**Interview question**
+
+*Which tests should you write first when a project has none?*
+
+Start where a bug costs the most and the logic is easy to call: price calculations, permissions, parsing. Add one or two end-to-end tests for the main path, such as "sign in and buy". From then on, write a test for every bug **before** you fix it. A project full of tests that only repeat the code is slower to change and no safer.
+
 <a id="43-performance-patterns"></a>
 
 ## 43. Performance Patterns & Pitfalls
@@ -2254,7 +4146,7 @@ node --inspect-brk app.js
 - **V8 shapes** Keep object property shapes consistent (monomorphic) <!-- good -->
 - **Rule #1** Measure with Profiler / DevTools before optimizing <!-- great -->
 
-Two rate-limiting patterns appear in almost every frontend and backend JS codebase: **debounce** (reset a timer on every event and run only after the user *stops* typing for `ms` milliseconds) and **throttle** (run at most once every `ms` milliseconds while events stream continuously). At the engine level, V8 compiles hot functions with **Hidden Classes (Shapes)** and **Inline Caches**: initializing all properties of an object in the same order in its constructor keeps lookups monomorphic and blazingly fast, whereas `delete obj.prop` converts the object into a slow dictionary-mode hash map.
+Two rate-limiting patterns appear in almost every frontend and backend JS codebase: **debounce** (reset a timer on every event and run only after the user *stops* typing for `ms` milliseconds) and **throttle** (run at most once every `ms` milliseconds while events stream continuously). At the engine level, V8 compiles hot functions with **Hidden Classes (Shapes)** and **Inline Caches**: initializing all properties of an object in the same order in its constructor keeps lookups monomorphic and blazingly fast, whereas `delete obj.prop` can turn the object into a slower dictionary-mode hash map.
 
 > **Analogy** 🎬
 >
@@ -2281,11 +4173,69 @@ log("c");
 ```
 
 - **Best practice — Profile first, optimize the hot 5%** Use Chrome Performance tab or `node --cpu-prof` to find the actual bottleneck instead of micro-optimizing cold code.
-- **Anti-pattern — Using `delete obj.key` on hot objects** Set `obj.key = undefined` or build a new object with rest destructuring instead — `delete` deoptimizes V8's hidden class into slow dictionary mode.
+- **Anti-pattern — Using `delete obj.key` on hot objects** `delete` can push an object into slow dictionary mode. In hot code, set `obj.key = undefined` or build a new object with rest destructuring. For a table whose keys come and go, use a `Map`.
 
 > **Interview**
 >
 > Be ready to write both `debounce(fn, ms)` and `throttle(fn, ms)` from scratch in 10 lines — and explain when to choose each (search-as-you-type = debounce; scroll progress bar or game fire button = throttle).
+
+### Throttle
+
+Debounce waits for silence. Throttle runs **now** and then ignores calls until the time has passed. This version also runs once more at the end, so the last value is never lost.
+
+```javascript
+function throttle(fn, ms) {
+  let waiting = false;
+  let lastArgs = null;
+  return function run(...args) {
+    if (waiting) { lastArgs = args; return; }
+    fn.apply(this, args);
+    waiting = true;
+    setTimeout(() => {
+      waiting = false;
+      if (lastArgs) { const next = lastArgs; lastArgs = null; run.apply(this, next); }
+    }, ms);
+  };
+}
+
+const log = throttle((x) => console.log("throttled:", x), 20);
+[1, 2, 3, 4].forEach((n) => log(n));
+// throttled: 1
+// throttled: 4
+```
+
+### Where the time really goes
+
+1. **Network first.** One request saved beats any change to a loop. Send less JavaScript, and compress and cache it.
+2. **Then the algorithm.** A `find` inside a `map` is `O(n²)`. Build a `Map` first.
+3. **Then the DOM.** Avoid layout thrashing (§40), and render only the rows that are visible.
+4. **Engine details last.** Object shapes matter only in code that runs millions of times.
+
+**Interview question**
+
+*Join two lists of 10,000 items by id. Your version takes seconds. Fix it.*
+
+`users.find(...)` inside `orders.map(...)` scans the users again for every order, so 10,000 × 10,000 comparisons. Build a `Map` once, and each lookup is `O(1)`.
+
+```javascript
+const users = Array.from({ length: 10_000 }, (_, id) => ({ id, name: `user${id}` }));
+const orders = Array.from({ length: 10_000 }, (_, i) => ({ userId: 9_999 - i }));
+
+const userById = new Map(users.map((u) => [u.id, u]));            // O(n), once
+const joined = orders.map((o) => ({ ...o, name: userById.get(o.userId).name }));
+console.log(joined[0], joined.length);   // { userId: 9999, name: 'user9999' } 10000
+```
+
+**Interview question**
+
+*What is wrong with `items.reduce((acc, x) => ({ ...acc, [x.id]: x }), {})`?*
+
+The spread copies the whole result again for every item, so the work grows with the square of the list. Change the accumulator, which is safe because nobody else can see it, or use `Object.fromEntries`.
+
+```javascript
+const items = [{ id: "a", n: 1 }, { id: "b", n: 2 }];
+console.log(Object.fromEntries(items.map((x) => [x.id, x.n])));   // { a: 1, b: 2 }
+```
 
 <a id="44-cheat-sheet"></a>
 
@@ -2305,6 +4255,8 @@ A one-screen reference for the rules you reach for every week:
 10. **Cancellation & Streams:** `new AbortController()`, `AbortSignal.timeout(ms)`, `for await (const chunk of stream)`.
 11. **Collections:** `Map` (dynamic key-value), `Set` (unique values + `.union`/`.intersection`/`.difference`), `WeakMap` (object metadata without leaks).
 12. **Modules:** Static `import { a } from "./mod.js"` / `export function a() {}`; lazy `await import("./heavy.js")`.
+13. **Lazy Iterators (ES2025):** `iterator.filter(fn).map(fn).take(n).toArray()` works on generators, `map.entries()` and `set.values()`.
+14. **Newest Additions:** `RegExp.escape(text)`, `Promise.try(fn)` (ES2025); `map.getOrInsert(key, value)`, `Error.isError(x)` (ES2026); `Temporal` and `using` (ES2027).
 
 <a id="45-decision-playbook"></a>
 
@@ -2320,18 +4272,54 @@ When you hit a recurring design problem, reach for the matching tool:
 6. **Deep-cloning nested state (including `Date`, `Map`, `Set`, cycles)?** Reach for `structuredClone(obj)`.
 7. **Intercepting reads/writes across unknown or dynamic property names?** Reach for `Proxy` + `Reflect`.
 8. **Generating a lazy or infinite sequence without allocating an array?** Reach for a generator (`function*` + `yield`).
-9. **Running independent async requests together?** Reach for `Promise.all()` (or `Promise.allSettled()` if partial failures are OK).
+9. **Running independent async requests together?** Reach for `Promise.all()` (or `Promise.allSettled()` if partial failures are OK). For hundreds of them, use a concurrency limit (§36).
 10. **Cancelling stale `fetch()` requests, timeouts, or groups of event listeners?** Reach for `AbortController` / `AbortSignal.timeout(ms)`.
 11. **Handling clicks on a dynamic list of 1,000 items?** Reach for **event delegation** (one listener on the parent + `e.target.closest(...)`).
 12. **Heavy CPU computation freezing a browser UI or Node.js server?** Reach for a **Web Worker** (browser) or `node:worker_threads` (Node) with Transferable `ArrayBuffer`s.
 13. **Processing a multi-gigabyte file in Node.js?** Reach for `stream/promises` `pipeline()` — never `fs.readFile()`.
 14. **Rate-limiting a search box vs a scroll handler?** Reach for **debounce** for search-as-you-type and **throttle** for continuous scroll/resize updates.
 
+### How to approach a JavaScript problem
+
+1. **Restate it with an example.** Write one input and its exact output. Add an empty input and one odd case.
+2. **Decide: value, event or time?** Changing data needs array methods. Reacting to a user needs events. Waiting needs promises.
+3. **Choose the data structure.** Lookups need a `Map`, unique values a `Set`, ordered data an array.
+4. **Write the simple version** and run it.
+5. **Ask what can go wrong.** Empty list, `null`, a rejected promise, a double click, answers in the wrong order.
+6. **Only then make it faster**, and measure before and after.
+
+### What to draw for each kind of problem
+
+1. **References:** variables on the left, objects on the right, arrows between them. Two arrows to one object explain most surprise changes.
+2. **Closures:** a box for each scope, with an arrow to the box around it.
+3. **Async order:** three columns called *stack*, *microtasks* and *tasks*. Move each line of code through them.
+4. **Prototype lookups:** a chain of boxes that ends in `null`.
+
+### Error messages, translated
+
+1. **`Cannot read properties of undefined (reading 'x')`** — the thing **before** `.x` is missing. Often data has not loaded yet.
+2. **`x is not a function`** — the name exists but holds something else. Common causes: a default import used as a named one, or a missing semicolon (§17).
+3. **`x is not iterable`** — you used spread, `for...of` or destructuring on `undefined` or a plain object.
+4. **`Assignment to constant variable`** — use `let`, or change the content instead of the variable.
+5. **`Unexpected token '<', "<!DOCTYPE "... is not valid JSON`** — the server sent an HTML page, usually an error page. Check `res.ok` and the URL.
+6. **`Converting circular structure to JSON`** — the object contains itself. Pick the fields you need.
+7. **`blocked by CORS policy`** — the **server** must allow your origin. You cannot fix it in the browser code (§40).
+8. **`Maximum call stack size exceeded`** — recursion without an end, or two setters calling each other (§18).
+
+### Common myths
+
+1. **"`const` makes a value unchangeable."** It only stops you from assigning the variable again (§3).
+2. **"`async` makes code run in another thread."** It only lets other code run while you wait (§35).
+3. **"`setTimeout(fn, 0)` runs at once."** It runs after the current code and all microtasks (§32).
+4. **"Arrow functions are just shorter functions."** They have no own `this`, no `arguments`, and no `new` (§9).
+5. **"`for` loops are always faster, so avoid `map`."** The difference rarely matters. Choose the clearer one and measure hot code.
+6. **"Classes are a new object system."** They are built on prototypes (§23).
+
 <a id="46-where-to-go-next"></a>
 
 ## 46. Where to Go Next
 
-1. [Programming Languages Catalog](../programming-languages.html) — return to the TechToday Programming Languages hub for Python and more.
+1. [Programming Languages Catalog](../programming-languages.html) — return to the TechToday Programming Languages hub for the Python courses.
 2. [MDN Web Docs — JavaScript](https://developer.mozilla.org/en-US/docs/Web/JavaScript) — the authoritative reference for every built-in method, Web API, and compatibility table.
 3. [The Modern JavaScript Tutorial (javascript.info)](https://javascript.info/) — deep, well-tested explanations and interactive exercises across the language and browser APIs.
-4. [TC39 ECMAScript Specification & Proposals](https://tc39.es/) — follow upcoming JavaScript features moving from Stage 1 to Stage 4 (such as `Temporal` and explicit resource management `using`).
+4. [TC39 ECMAScript Specification & Proposals](https://tc39.es/) — follow upcoming JavaScript features moving from Stage 1 to Stage 4 (`Temporal` and explicit resource management with `using` are already finished and planned for ES2027).

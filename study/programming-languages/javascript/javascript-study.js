@@ -1742,6 +1742,145 @@ VIZ["web-worker"] = {
         return f;
     },
 };
+/* ---- 22. Order in which a derived object is built ---- */
+VIZ["class-init-order"] = {
+    title: "new Child(): what runs first?",
+    legend: [["lg-act", "running now"], ["lg-done", "already set"], ["lg-out", "not set yet"]],
+    build() {
+        const src = ["class Base {", "  id = 1;", "  constructor() { this.describe(); }", "}", "class Child extends Base {", "  label = 'ready';", "  constructor() {", "    super();", "    this.extra = true;", "  }", "  describe() { log(this.label); }", "}", "new Child();"];
+        const f = (lines, items, note) => ({
+            stage: `<div class="vstack">${codeHTML(src, lines)}${panesHTML([{ title: "The new object", items, empty: "does not exist yet" }])}</div>`,
+            note,
+        });
+        const id = { text: "id: 1", cls: "is-done" };
+        const label = { text: "label: 'ready'", cls: "is-done" };
+        return [
+            f({ 12: "is-act" }, [], "<code>new Child()</code> calls the constructor of <code>Child</code>. There is no <code>this</code> yet."),
+            f({ 7: "is-act" }, [], "The first thing it must do is call <code>super()</code>, which goes up to <code>Base</code>."),
+            f({ 1: "is-act" }, [{ text: "id: 1", cls: "is-act" }], "The object is created, and the <b>fields of Base</b> are set first."),
+            f({ 2: "is-act" }, [id, { text: "label: undefined", cls: "is-out" }], "Next, the constructor body of <code>Base</code> runs. It calls <code>this.describe()</code>, and the object is a <code>Child</code>, so the child's version runs."),
+            f({ 10: "is-out" }, [id, { text: "label: undefined", cls: "is-out" }], "The trap: <code>label</code> is not set yet, so this prints <code>undefined</code>."),
+            f({ 5: "is-act" }, [id, { text: "label: 'ready'", cls: "is-act" }], "Only when <code>super()</code> returns are the <b>fields of Child</b> set."),
+            f({ 8: "is-act" }, [id, label, { text: "extra: true", cls: "is-act" }], "Finally the rest of the child's constructor runs."),
+            f({ 12: "is-done" }, [id, label, { text: "extra: true", cls: "is-done" }], "<b>Conclusion.</b> The order is: parent fields, parent constructor, child fields, child constructor. So never call a method that can be overridden from a constructor."),
+        ];
+    },
+};
+
+/* ---- 23. Lazy iterator helpers vs eager array methods ---- */
+VIZ["iterator-helpers"] = {
+    title: "filter → map → take(2): one item at a time, or one step at a time?",
+    legend: [["lg-act", "working on"], ["lg-done", "in the result"], ["lg-out", "filtered out"], ["lg-idle", "not touched"]],
+    options: [
+        { value: "lazy", label: "Iterator helpers (lazy)" },
+        { value: "eager", label: "Array methods (eager)" },
+    ],
+    build(option) {
+        const src = [1, 2, 3, 4, 5, 6];
+        const f = (a, b, c, d, note) => ({
+            stage: panesHTML([
+                { title: "Source", items: src.map((n) => ({ text: String(n), cls: a[n] || "" })) },
+                { title: "filter: even?", items: b, empty: "nothing" },
+                { title: "map: n × n", items: c, empty: "nothing" },
+                { title: "take(2)", items: d, empty: "nothing" },
+            ]),
+            note,
+        });
+        const it = (text, cls) => ({ text, cls });
+        if (option === "eager") {
+            const all = Object.fromEntries(src.map((n) => [n, "is-act"]));
+            return [
+                f({}, [], [], [], "<code>src.filter(...).map(...).slice(0, 2)</code> finishes each step for <b>all</b> items before the next step starts."),
+                f(all, [it("2", "is-done"), it("4", "is-done"), it("6", "is-done")], [], [], "<code>filter</code> checks all 6 numbers and builds a new array with 3 items."),
+                f({}, [it("2"), it("4"), it("6")], [it("4", "is-done"), it("16", "is-done"), it("36", "is-act")], [], "<code>map</code> builds a second array. It also computes <code>36</code>, which nobody needs."),
+                f({}, [it("2"), it("4"), it("6")], [it("4"), it("16"), it("36", "is-out")], [it("4", "is-done"), it("16", "is-done")], "<code>slice</code> keeps two and throws the last one away."),
+                f({}, [], [], [it("4", "is-done"), it("16", "is-done")], "<b>Conclusion.</b> Array methods are fine for normal lists. They cannot handle an endless source, and they do extra work when you need only a few results."),
+            ];
+        }
+        return [
+            f({}, [], [], [], "Nothing has run yet. The helpers only describe the work. <code>toArray()</code> starts asking for values."),
+            f({ 1: "is-act" }, [it("1 → no", "is-out")], [], [], "The source makes <code>1</code>. The filter rejects it, so it goes no further."),
+            f({ 1: "is-out", 2: "is-act" }, [it("2 → yes", "is-done")], [it("4", "is-act")], [it("4", "is-done")], "<code>2</code> passes and travels through the <b>whole</b> chain at once. First result: <code>4</code>."),
+            f({ 1: "is-out", 2: "is-done", 3: "is-act" }, [it("3 → no", "is-out")], [], [it("4", "is-done")], "<code>3</code> is rejected."),
+            f({ 1: "is-out", 2: "is-done", 3: "is-out", 4: "is-act" }, [it("4 → yes", "is-done")], [it("16", "is-act")], [it("4", "is-done"), it("16", "is-done")], "<code>4</code> passes and becomes <code>16</code>. That is the second result."),
+            f({ 1: "is-out", 2: "is-done", 3: "is-out", 4: "is-done" }, [], [], [it("4", "is-done"), it("16", "is-done")], "<b>Conclusion.</b> <code>take(2)</code> is satisfied, so <code>5</code> and <code>6</code> are never made. No arrays in between, and even an endless source works."),
+        ];
+    },
+};
+
+/* ---- 24. A late response overwrites a newer one ---- */
+VIZ["stale-fetch"] = {
+    title: "Search box: the slow old answer against the fast new one",
+    legend: [["lg-act", "request in progress"], ["lg-done", "answer shown"], ["lg-out", "wrong or cancelled"]],
+    options: [
+        { value: "bug", label: "Without cancelling" },
+        { value: "fix", label: "With AbortController" },
+    ],
+    build(option) {
+        const fixed = option === "fix";
+        const ticks = [{ at: 0, label: "0" }, { at: 0.25, label: "100ms" }, { at: 0.5, label: "200ms" }, { at: 0.75, label: "300ms" }, { at: 1, label: "400ms" }];
+        const f = (now, first, second, screen, cls, note) => ({
+            stage: `<div class="vstack">${timelineHTML(640, [{ label: "\"ja\"", marks: first }, { label: "\"java\"", marks: second }], ticks, now)}${panesHTML([{ title: "On the screen", items: screen ? [{ text: screen, cls }] : [], empty: "nothing yet" }])}</div>`,
+            note,
+        });
+        const bar = (at, width, label, state) => [{ at, width, label, state }];
+        const start = f(0.05, bar(0.05, 0.05, "", "n-act"), [], "", "", "The user types <code>ja</code>. Request 1 starts, and this one will be slow.");
+        if (fixed) {
+            return [
+                start,
+                f(0.25, bar(0.05, 0.2, "aborted", "n-out"), bar(0.25, 0.04, "", "n-act"), "", "", "The user types <code>java</code>. Before request 2 starts, <code>controller.abort()</code> cancels request 1."),
+                f(0.5, bar(0.05, 0.2, "aborted", "n-out"), bar(0.25, 0.25, "done", "n-done"), "results for java", "is-done", "Request 2 answers, and the screen shows the right results."),
+                f(0.9, bar(0.05, 0.2, "aborted", "n-out"), bar(0.25, 0.25, "done", "n-done"), "results for java", "is-done", "Request 1 can never arrive. Its promise rejected with an <code>AbortError</code>, which the code ignores on purpose."),
+                f(0.9, bar(0.05, 0.2, "aborted", "n-out"), bar(0.25, 0.25, "done", "n-done"), "results for java", "is-done", "<b>Conclusion.</b> Cancel the previous request before you start a new one. It keeps the screen correct and also saves bandwidth."),
+            ];
+        }
+        return [
+            start,
+            f(0.25, bar(0.05, 0.2, "waiting", "n-act"), bar(0.25, 0.04, "", "n-act"), "", "", "The user goes on and types <code>java</code>. Request 2 starts while request 1 is still running."),
+            f(0.5, bar(0.05, 0.45, "waiting", "n-act"), bar(0.25, 0.25, "done", "n-done"), "results for java", "is-done", "Request 2 is faster. The screen shows the right results, for now."),
+            f(0.9, bar(0.05, 0.85, "done, too late", "n-out"), bar(0.25, 0.25, "done", "n-done"), "results for ja", "is-out", "Request 1 arrives last and overwrites them. The box says <code>java</code>, but the list shows results for <code>ja</code>."),
+            f(0.9, bar(0.05, 0.85, "done, too late", "n-out"), bar(0.25, 0.25, "done", "n-done"), "results for ja", "is-out", "<b>Conclusion.</b> Requests do not finish in the order you sent them. This bug is rare on a fast laptop and common on a phone."),
+        ];
+    },
+};
+
+/* ---- 25. Stream backpressure ---- */
+VIZ["stream-backpressure"] = {
+    title: "pipeline(): a fast reader and a slow writer",
+    legend: [["lg-act", "moving"], ["lg-cmp", "in the buffer"], ["lg-done", "written"], ["lg-out", "paused or full"]],
+    options: [
+        { value: "stream", label: "Stream with backpressure" },
+        { value: "all", label: "readFile: everything at once" },
+    ],
+    build(option) {
+        const f = (file, buffer, out, note, state = "") => ({
+            stage: panesHTML([
+                { title: `Reader${state ? ` (${state})` : ""}`, items: file, empty: "file is finished" },
+                { title: "Memory", items: buffer, empty: "empty" },
+                { title: "Writer (slow)", items: out, empty: "nothing yet" },
+            ]),
+            note,
+        });
+        const c = (nums, cls) => nums.map((n) => ({ text: `chunk ${n}`, cls }));
+        if (option === "all") {
+            return [
+                f(c([1, 2, 3, 4, 5], ""), [], [], "<code>await readFile('big.log')</code> must finish before you see the first byte."),
+                f([], c([1, 2, 3, 4, 5], "is-out"), [], "The whole file sits in memory. With a 5 GB file, the process fails."),
+                f([], c([2, 3, 4, 5], "is-out"), c([1], "is-done"), "Only now does writing start."),
+                f([], [], c([1, 2, 3, 4, 5], "is-done"), "<b>Conclusion.</b> <code>readFile</code> is simple and right for small files. Its memory use grows with the size of the file."),
+            ];
+        }
+        return [
+            f(c([1, 2, 3, 4, 5], ""), [], [], "The file has five chunks. The buffer has room for two."),
+            f(c([2, 3, 4, 5], ""), c([1], "is-act"), [], "The reader puts chunk 1 into memory, and the writer starts on it.", "reading"),
+            f(c([4, 5], ""), c([2, 3], "is-cmp"), c([1], "is-done"), "The reader is faster than the writer. The buffer is now full.", "reading"),
+            f(c([4, 5], "is-out"), c([2, 3], "is-out"), c([1], "is-done"), "<b>Backpressure:</b> <code>pipeline</code> tells the reader to wait. Nothing more enters memory.", "paused"),
+            f(c([5], ""), c([3, 4], "is-cmp"), c([1, 2], "is-done"), "The writer finishes chunk 2 and there is room again, so the reader continues.", "reading"),
+            f([], [], c([1, 2, 3, 4, 5], "is-done"), "<b>Conclusion.</b> Memory never holds more than a few chunks, whatever the size of the file. The slowest part sets the speed."),
+        ];
+    },
+};
+
 /* ------------------------------------------------------------ viz player */
 
 const mountViz = (root) => {

@@ -8,7 +8,7 @@ Description: A complete Python course from everyday fundamentals (variables, col
 
 # Python
 
-This course runs from everyday Python fundamentals to CPython internals and production engineering on one page. Start with **Basic** (Topics 1–16) to get productive quickly, then move into **Advanced** (Topics 17–42) once the core syntax feels natural. Press **Play** on the interactive animations to watch each mechanism step through in real time.
+This course runs from everyday Python fundamentals to CPython internals and production engineering on one page. Start with **Basic** (Topics 1–16) to get productive quickly, then move into **Advanced** (Topics 17–42) once the core syntax feels natural. Every teaching topic ends with worked questions, so try to answer before you open the solution. Press **Play** on the interactive animations to watch each mechanism step through in real time. The code was run with Python 3.14.
 
 <a id="table-of-contents"></a>
 
@@ -99,7 +99,7 @@ Python uses **indentation** (4 spaces by convention, PEP 8) instead of `{ }` bra
 
 ```bash
 python3 --version
-# Python 3.12.3
+# Python 3.14.6
 python3 hello.py
 # Hello, Python!
 ```
@@ -121,6 +121,21 @@ print(greet.__doc__)     # Return a friendly greeting.
 >
 > Never mix tabs and spaces in the same file — Python 3 raises `TabError: inconsistent use of tabs and spaces in indentation`. Configure your editor to insert 4 spaces per Tab.
 
+### Which Python version should you use?
+
+Python ships one feature release every October, and each one gets about five years of fixes. Use the newest version your libraries support, and declare it in `pyproject.toml` (§37). These are the versions whose features this course uses:
+
+1. **3.10:** `match` / `case`, `int | None` type syntax, `zip(strict=True)`.
+2. **3.11:** noticeably faster interpreter, `asyncio.TaskGroup`, `except*`, `StrEnum`, precise error locations in tracebacks.
+3. **3.12:** `def first[T](...)` generics, any quotes inside f-strings, `itertools.batched`.
+4. **3.13:** new interactive REPL, experimental free-threaded build.
+5. **3.14:** template strings (`t"..."`), annotations evaluated only when needed, free-threaded build officially supported.
+6. **3.15:** UTF-8 as the default text encoding, `lazy import`, built-in `frozendict`.
+
+> **Tip**
+>
+> Check the version inside a script with `sys.version_info >= (3, 12)`. Compare tuples, not strings: as text, `"3.9"` is greater than `"3.12"`.
+
 **Interview question**
 
 *Is Python interpreted or compiled, and what are `.pyc` files in `__pycache__`?*
@@ -134,14 +149,29 @@ def add_one(n):
     return n + 1
 
 print(add_one(5))   # 6
-# Inspecting the bytecode CPython actually executes:
+# Inspecting the bytecode CPython actually executes
+# (Python 3.14; opcode names change between versions):
 dis.dis(add_one)
-#   4           0 RESUME                   0
+# 3           RESUME                   0
 #
-#   5           2 LOAD_FAST                0 (n)
-#               4 LOAD_CONST               1 (1)
-#               6 BINARY_OP                0 (+)
-#              10 RETURN_VALUE
+# 4           LOAD_FAST_BORROW         0 (n)
+#             LOAD_SMALL_INT           1
+#             BINARY_OP                0 (+)
+#             RETURN_VALUE
+```
+
+**Interview question**
+
+*What is the difference between Python and CPython?*
+
+**Python** is the language: its syntax and rules. **CPython** is the most widely used program that runs it, written in C, and it is what you get from python.org. Others exist, such as **PyPy**, which has a strong just-in-time compiler. Details like reference counting, the GIL and small-integer caching belong to CPython, not to the language, so correct code should not depend on them.
+
+```python
+import sys
+
+print(sys.version_info >= (3, 10))   # True
+print("3.9" > "3.12")                # True
+print((3, 9) > (3, 12))              # False
 ```
 
 <a id="2-variables-and-types"></a>
@@ -185,6 +215,28 @@ print(str(42) + "px")                          # 42px
 >
 > Always check `None` with `is None` / `is not None`, never `== None` (a custom object can override `__eq__` and return `True` for `None`). And remember `0.1 + 0.2 == 0.3` is `False` in binary floating point — use `math.isclose()` or `decimal.Decimal` for money.
 
+### Converting between types
+
+Python never guesses a conversion for you, so you call the type you want. Three results surprise beginners:
+
+1. `int(3.9)` **cuts off** the decimals and gives `3`. It does not round.
+2. `round(2.5)` gives `2`, because ties go to the nearest **even** number.
+3. `bool("0")` is `True`, because any non-empty string is truthy.
+
+```python
+from decimal import Decimal
+import math
+
+print(int(3.9), int(-3.9), round(2.5), round(3.5))   # 3 -3 2 4
+print(int("ff", 16), bin(10), hex(255))              # 255 0b1010 0xff
+
+# Floats are binary, so compare with a tolerance; use Decimal for money
+print(0.1 + 0.2 == 0.3, math.isclose(0.1 + 0.2, 0.3))   # False True
+print(Decimal("0.10") + Decimal("0.20"))                # 0.30
+
+int("3.9")   # ValueError: invalid literal for int() with base 10: '3.9'
+```
+
 **Interview question**
 
 *What does the following code print, and why do the two cases behave differently?*
@@ -201,6 +253,38 @@ x = [1, 2]
 y = x
 y.append(3)
 print(x, y)   # [1, 2, 3] [1, 2, 3]
+```
+
+**Interview question**
+
+*Why is `Decimal(0.1)` different from `Decimal("0.1")`?*
+
+`0.1` is already a rounded binary float before `Decimal` sees it, so `Decimal(0.1)` faithfully copies the rounding error. The string `"0.1"` has no error to copy. Always build `Decimal` values from strings or integers.
+
+```python
+from decimal import Decimal
+
+print(Decimal("0.1") * 3 == Decimal("0.3"))   # True
+print(Decimal(0.1) == Decimal("0.1"))         # False
+```
+
+**Interview question**
+
+*If you pass a list to a function and the function changes it, does the caller see the change?*
+
+It depends on whether the function **mutates** the object or **rebinds** its own name. The parameter starts as a second label on the caller's object. `items.append()` changes that shared object. `items = [...]` only moves the function's own label to a new object.
+
+```python
+def mutate(items):
+    items.append(99)      # changes the shared list
+
+def rebind(items):
+    items = [0]           # moves the local label only
+
+nums = [1, 2]
+mutate(nums)
+rebind(nums)
+print(nums)   # [1, 2, 99]
 ```
 
 <a id="3-operators"></a>
@@ -254,15 +338,67 @@ if (n := len(data)) > 3:
 >
 > Never use `is` to compare numbers or strings (`x is 1000` can be `False` even when `x == 1000`). Use `is` strictly for singletons like `None` (`x is None`) or when you genuinely want to test whether two variables point to the exact same object in memory.
 
+### Precedence you need to remember
+
+When several operators meet, Python applies them in a fixed order. You only need a few rules, and brackets for everything else:
+
+1. `**` binds tighter than a minus sign on its left, so `-2 ** 2` is `-4`.
+2. `*`, `/`, `//` and `%` come before `+` and `-`.
+3. Comparisons come before `not`, then `and`, then `or`.
+4. `x == 1 or 2` does **not** mean "x is 1 or 2". It means `(x == 1) or 2`, which is always truthy. Write `x in (1, 2)`.
+
+```python
+print(-2 ** 2, (-2) ** 2)        # -4 4
+print(True or False and False)   # True
+
+x = 5
+print(bool(x == 1 or 2))         # True
+print(x in (1, 2))               # False
+
+# divmod gives the quotient and the remainder together
+minutes, seconds = divmod(135, 60)
+print(minutes, seconds)          # 2 15
+```
+
 **Interview question**
 
 *Why does `bool("False")` evaluate to `True`, and what values are falsy in Python?*
 
-In Python, truthiness is based on whether a value is "empty" or zero, not on its English meaning. The falsy built-in values are `False`, `None`, numeric zero (`0`, `0.0`, `0j`), and any empty collection (`""`, `[]`, `()`, `{}`, `set()`). Because `"False"` is a non-empty string of length 5, it is truthy.
+In Python, truthiness is based on whether a value is "empty" or zero, not on its English meaning. The falsy built-in values are `False`, `None`, numeric zero (`0`, `0.0`, `0j`, `Decimal(0)`), and any empty collection (`""`, `b""`, `[]`, `()`, `{}`, `set()`, `range(0)`). Because `"False"` is a non-empty string of length 5, it is truthy.
 
 ```python
 values = [0, "", [], {}, None, False, "False", [0]]
 print([bool(v) for v in values])   # [False, False, False, False, False, False, True, True]
+```
+
+**Interview question**
+
+*Why is `-7 // 2` equal to `-4`, and what is `-7 % 2`?*
+
+`//` rounds down, towards negative infinity, so `-3.5` becomes `-4`. The remainder is chosen so that `(a // b) * b + a % b == a` always holds, which gives `-7 % 2 == 1`. The result of `%` always takes the sign of the right-hand side. That is useful for wrapping round, because `(i - 1) % n` is never negative.
+
+```python
+print(-7 // 2, -7 % 2)              # -4 1
+print((-7 // 2) * 2 + (-7 % 2))     # -7
+
+days = ["Mon", "Tue", "Wed"]
+print(days[(0 - 1) % len(days)])    # Wed
+```
+
+**Interview question**
+
+*What does `a = b = []` do, and why is it risky?*
+
+It creates **one** list and gives it two names, so a change through one name shows up in the other. Create two lists if you want two lists.
+
+```python
+a = b = []
+a.append(1)
+print(b)        # [1]
+
+c, d = [], []
+c.append(1)
+print(d)        # []
 ```
 
 <a id="4-strings"></a>
@@ -307,6 +443,30 @@ print(f"{qty=}, {price=}")             # qty=3, price=19.5
 >
 > Calling `text.strip()` without reassigning does nothing to `text` because strings are immutable. Always capture the result: `text = text.strip()`. Also, `"a".join(...)` takes an iterable of strings — passing ints raises `TypeError`.
 
+### Format specs worth memorising
+
+After the colon in an f-string comes a small formatting language. The general shape is `{value:fill align width , .precision type}`.
+
+1. `:.2f` keeps two decimals, `:,` adds thousands separators, and `:.1%` shows a percentage.
+2. `:>8`, `:<8` and `:^8` align right, left and centre in 8 columns.
+3. `:05d` pads with zeros, and `:b` and `:x` show binary and hexadecimal.
+4. `!r` shows the `repr()` of a value, which makes hidden spaces and quotes visible.
+
+```python
+total = 1234567.891
+print(f"{total:,.2f}")            # 1,234,567.89
+print(f"{0.1234:.1%}")            # 12.3%
+print(f"{42:05d} {255:b} {255:x}")   # 00042 11111111 ff
+
+for name, qty in [("tea", 3), ("coffee", 12)]:
+    print(f"|{name:<8}|{qty:>4}|")
+# |tea     |   3|
+# |coffee  |  12|
+
+value = "hi "
+print(f"{value!r}")               # 'hi '
+```
+
 **Interview question**
 
 *How do you reverse a string and check if a phrase is a palindrome ignoring case and spaces?*
@@ -320,6 +480,38 @@ def is_palindrome(text):
 
 print(is_palindrome("A man, a plan, a canal: Panama"))   # True
 print(is_palindrome("Python"))                            # False
+```
+
+**Interview question**
+
+*Find the first character that appears only once in a string.*
+
+Count every character in one pass, then walk the string again and return the first one with a count of 1. Two passes over `n` characters is still `O(n)`.
+
+```python
+from collections import Counter
+
+def first_unique(text):
+    counts = Counter(text)
+    for ch in text:
+        if counts[ch] == 1:
+            return ch
+    return None
+
+print(first_unique("swiss"))   # w
+print(first_unique("aabb"))    # None
+```
+
+**Interview question**
+
+*What is the difference between `split()` and `split(" ")`?*
+
+With no argument, `split()` cuts on any run of whitespace and drops empty pieces. `split(" ")` cuts at **every single space**, so double spaces create empty strings. For user input you almost always want `split()`.
+
+```python
+text = "  a  b "
+print(text.split())      # ['a', 'b']
+print(text.split(" "))   # ['', '', 'a', '', 'b', '']
 ```
 
 <a id="5-control-flow"></a>
@@ -400,6 +592,45 @@ print(can_checkout({"verified": True}, ["book"]))   # ready
 print(can_checkout({"verified": True}, []))         # empty_cart
 ```
 
+**Interview question**
+
+*Write FizzBuzz, and explain why the order of the checks matters.*
+
+Only the first true branch runs, so the most specific case must come first. If you test `n % 3` before `n % 15`, the number 15 prints `Fizz` and never reaches `FizzBuzz`.
+
+```python
+def fizzbuzz(n):
+    if n % 15 == 0:
+        return "FizzBuzz"
+    if n % 3 == 0:
+        return "Fizz"
+    if n % 5 == 0:
+        return "Buzz"
+    return str(n)
+
+print([fizzbuzz(n) for n in (1, 3, 5, 15)])   # ['1', 'Fizz', 'Buzz', 'FizzBuzz']
+```
+
+**Interview question**
+
+*When is a dictionary better than a long `if` / `elif` chain?*
+
+Use a dictionary when every branch only maps one value to another value or to a function. The data then sits in one place, and adding a case is one new line. Keep `if` / `elif` when the conditions are ranges or tests that differ from each other.
+
+```python
+import operator
+
+OPS = {"+": operator.add, "-": operator.sub, "*": operator.mul}
+
+def calculate(a, symbol, b):
+    if symbol not in OPS:
+        raise ValueError(f"unknown operator: {symbol}")
+    return OPS[symbol](a, b)
+
+print(calculate(6, "*", 7))   # 42
+calculate(1, "?", 2)          # ValueError: unknown operator: ?
+```
+
 <a id="6-loops"></a>
 
 ## 6. Loops & Iteration
@@ -452,6 +683,24 @@ else:
 >
 > Never add or remove elements from a `list` or `dict` while iterating over it directly — you will skip elements or raise `RuntimeError: dictionary changed size during iteration`. Iterate over a copy (`items[:]`) or build a new filtered collection instead.
 
+### `range`, `reversed` and `while`
+
+1. `range(stop)`, `range(start, stop)` and `range(start, stop, step)` never include `stop`. A `range` stores only those three numbers, so `range(10**9)` uses almost no memory.
+2. `reversed(seq)` walks backwards without making a copy.
+3. Use `while` when you do not know how many rounds you need, for example "repeat until the number is small enough".
+
+```python
+print(list(range(2, 10, 3)))         # [2, 5, 8]
+print(list(range(3, 0, -1)))         # [3, 2, 1]
+print(999 in range(0, 10**9, 3))     # True
+
+n, steps = 40, 0
+while n > 1:
+    n //= 2
+    steps += 1
+print(steps)                         # 5
+```
+
 **Interview question**
 
 *Why does removing items from a list while iterating over it skip elements, and how do you fix it?*
@@ -463,6 +712,38 @@ nums = [1, 2, 3, 4, 5, 6]
 # Safe: build a new list with only odd numbers
 odds = [n for n in nums if n % 2 != 0]
 print(odds)   # [1, 3, 5]
+```
+
+**Interview question**
+
+*How do you leave two nested loops at once?*
+
+`break` only leaves the inner loop. The cleanest answer is to put the loops in a function and `return`. The result then has a name, and no flag variable is needed.
+
+```python
+def find(grid, target):
+    for r, row in enumerate(grid):
+        for c, value in enumerate(row):
+            if value == target:
+                return r, c
+    return None
+
+print(find([[1, 2], [3, 4]], 3))   # (1, 0)
+print(find([[1, 2], [3, 4]], 9))   # None
+```
+
+**Interview question**
+
+*Two lists should have the same length. How do you catch the mistake when they do not?*
+
+Pass `strict=True` to `zip()`. Without it, the extra items are dropped silently and your totals are simply wrong.
+
+```python
+names = ["Ana", "Bob", "Cy"]
+ages = [30, 25]
+
+print(list(zip(names, ages)))           # [('Ana', 30), ('Bob', 25)]
+list(zip(names, ages, strict=True))     # ValueError: zip() argument 2 is shorter than argument 1
 ```
 
 <a id="unit-2"></a>
@@ -518,6 +799,23 @@ print(type(single).__name__, type(not_a_tuple).__name__)   # tuple int
 >
 > Never write `grid = [[0] * 3] * 3` to make a 2D matrix — all three rows point to the **exact same** inner list, so `grid[0][0] = 1` changes all three rows. Use a comprehension: `grid = [[0] * 3 for _ in range(3)]`.
 
+### Sorting with a key
+
+`sort()` and `sorted()` accept a `key` function. Python calls it once per item and compares the results instead of the items. Return a **tuple** to sort by several fields, and negate a number to reverse only that field.
+
+> **Interactive animation:** `python-sorting` — rendered by the page script in the HTML version.
+
+```python
+people = [("Ana", 30), ("Bob", 25), ("Cy", 30)]
+
+# Oldest first; for equal ages, by name
+print(sorted(people, key=lambda p: (-p[1], p[0])))
+# [('Ana', 30), ('Cy', 30), ('Bob', 25)]
+
+print(sorted(["b", "A", "c"], key=str.lower))   # ['A', 'b', 'c']
+print(max(people, key=lambda p: len(p[0])))     # ('Ana', 30)
+```
+
 **Interview question**
 
 *Can you mutate a list stored inside a tuple? What happens when you try `t[0].append(3)`?*
@@ -529,6 +827,37 @@ t = ([1, 2], "ok")
 t[0].append(3)
 print(t)        # ([1, 2, 3], 'ok')
 hash(t)         # TypeError: unhashable type: 'list'
+```
+
+**Interview question**
+
+*Remove duplicates from a list but keep the original order.*
+
+`set()` removes duplicates but loses the order. Dictionary keys are unique **and** remember insertion order, so `dict.fromkeys()` does both in `O(n)`.
+
+```python
+items = [3, 1, 3, 2, 1]
+print(list(dict.fromkeys(items)))   # [3, 1, 2]
+```
+
+**Interview question**
+
+*Merge overlapping intervals such as `[[1, 3], [2, 6], [8, 10]]`.*
+
+Sort by start time. Then any interval that overlaps must overlap the **last** merged one, so a single comparison is enough. Sorting dominates the cost: `O(n log n)`.
+
+```python
+def merge(intervals):
+    merged = []
+    for start, end in sorted(intervals):
+        if merged and start <= merged[-1][1]:
+            merged[-1][1] = max(merged[-1][1], end)
+        else:
+            merged.append([start, end])
+    return merged
+
+print(merge([[1, 3], [2, 6], [8, 10]]))   # [[1, 6], [8, 10]]
+print(merge([[1, 9], [2, 3]]))            # [[1, 9]]
 ```
 
 <a id="8-dicts-and-sets"></a>
@@ -581,6 +910,30 @@ print(sorted(a ^ b))   # [1, 2, 4, 5]
 >
 > `{}` creates an empty **`dict`**, not a `set`. Always write `set()` for an empty set. Also, `d[key]` raises `KeyError` on missing keys — use `d.get(key, default)` when a key may be absent.
 
+### Sets in action
+
+A set answers "is it there?" without scanning, and compares whole groups in one expression.
+
+> **Interactive animation:** `set-operations` — rendered by the page script in the HTML version.
+
+```python
+required = {"name", "email"}
+form = {"name": "Ana", "age": 30}
+
+print(required - form.keys())            # {'email'}
+print(required <= {"name", "email", "x"})  # True
+
+# setdefault: read the value, or store a default first
+index = {}
+for word in ["apple", "avocado", "banana"]:
+    index.setdefault(word[0], []).append(word)
+print(index)   # {'a': ['apple', 'avocado'], 'b': ['banana']}
+```
+
+> **Tip**
+>
+> Python 3.15 adds a built-in `frozendict`: a dictionary that cannot change and can be used as a key. On older versions, `types.MappingProxyType(d)` gives you a read-only **view** of a normal dictionary.
+
 **Interview question**
 
 *Given a list of integers and a target sum, return the indices of two numbers that add up to the target in `O(n)` time.*
@@ -600,6 +953,38 @@ def two_sum(nums, target):
 print(two_sum([2, 7, 11, 15], 9))   # [0, 1]
 ```
 
+**Interview question**
+
+*Group words that are anagrams of each other.*
+
+Anagrams have the same letters, so their sorted letters are identical. Use that as the dictionary key. A list cannot be a key, so turn it into a string or a tuple.
+
+```python
+from collections import defaultdict
+
+def group_anagrams(words):
+    groups = defaultdict(list)
+    for word in words:
+        groups["".join(sorted(word))].append(word)
+    return list(groups.values())
+
+print(group_anagrams(["eat", "tea", "tan", "ate", "nat"]))
+# [['eat', 'tea', 'ate'], ['tan', 'nat']]
+```
+
+**Interview question**
+
+*Why can a tuple be a dictionary key but a list cannot?*
+
+The dictionary uses the key's hash to choose a slot. If the key could change later, its hash would change too, and Python would look in the wrong slot. So mutable built-ins refuse to be hashed. A tuple works only if **everything inside it** is hashable.
+
+```python
+seats = {("A", 1): "Ana"}
+print(seats[("A", 1)])     # Ana
+
+seats[["A", 2]] = "Bob"    # TypeError: cannot use 'list' as a dict key (unhashable type: 'list')
+```
+
 <a id="9-comprehensions"></a>
 
 ## 9. Comprehensions
@@ -609,7 +994,7 @@ print(two_sum([2, 7, 11, 15], 9))   # [0, 1]
 - **Set** `{expr for x in src}` <!-- good -->
 - **Readability** `Max 2 clauses` <!-- good -->
 
-Comprehensions build a new `list`, `dict`, or `set` by transforming and filtering an iterable in a single declarative expression. They are not just shorter than an equivalent `for` loop with `.append()` — they run faster in CPython because the `LIST_APPEND` bytecode avoids looking up the `.append` method on every iteration.
+Comprehensions build a new `list`, `dict`, or `set` by transforming and filtering an iterable in a single declarative expression. They are not just shorter than an equivalent `for` loop with `.append()` — they usually run a little faster in CPython because the `LIST_APPEND` bytecode appends directly, without calling the `.append` method on every iteration.
 
 > **Analogy** 🎬
 >
@@ -664,6 +1049,33 @@ by_port = {port: name for name, port in ports.items()}
 print(by_port)   # {80: 'http', 443: 'https', 22: 'ssh'}
 ```
 
+**Interview question**
+
+*Transpose a matrix (turn rows into columns) in one line.*
+
+`zip(*matrix)` passes every row as a separate argument, so `zip` hands back the first items together, then the second items, and so on. Those groups are the columns.
+
+```python
+matrix = [[1, 2, 3], [4, 5, 6]]
+print([list(col) for col in zip(*matrix)])   # [[1, 4], [2, 5], [3, 6]]
+```
+
+**Interview question**
+
+*What is the difference between `[x if x > 0 else 0 for x in xs]` and `[x for x in xs if x > 0]`?*
+
+The first one **changes** values, so the result has the same length. The second one **filters** values, so the result can be shorter. An `if ... else` before `for` is part of the expression; an `if` after `for` is a gate.
+
+```python
+xs = [3, -1, 5]
+print([x if x > 0 else 0 for x in xs])   # [3, 0, 5]
+print([x for x in xs if x > 0])          # [3, 5]
+```
+
+> **Tip**
+>
+> Python 3.15 also allows unpacking inside a comprehension: `[*row for row in matrix]` flattens one level, the same as `[x for row in matrix for x in row]`.
+
 <a id="10-functions"></a>
 
 ## 10. Functions
@@ -713,6 +1125,22 @@ print([u["name"] for u in by_age])          # ['Ana', 'Bob']
 > Never use a mutable object (`[]`, `{}`) as a default parameter value. Default values are evaluated **once** when `def` executes, not on each call. Always use `None` as the sentinel:
 > `def add(item, bucket=None): bucket = [] if bucket is None else bucket`.
 
+### Writing a function people can use
+
+1. **Do one job.** If the name needs an "and", split the function.
+2. **Return, do not print.** A returned value can be tested, stored and reused.
+3. **Return one kind of thing.** If a result may be missing, return `None` or raise an exception, and say which in the docstring.
+4. **Do not change your arguments** unless the name makes it obvious. Return a new value instead.
+
+```python
+def with_tax(prices, rate):
+    """Return new prices including tax. The input list is not changed."""
+    return [round(p * (1 + rate), 2) for p in prices]
+
+prices = [10, 20]
+print(with_tax(prices, 0.2), prices)   # [12.0, 24.0] [10, 20]
+```
+
 **Interview question**
 
 *What does this buggy function print on two consecutive calls, and how do you fix it?*
@@ -735,6 +1163,46 @@ def good_append(val, items=None):
 
 print(good_append(1))   # [1]
 print(good_append(2))   # [2]
+```
+
+**Interview question**
+
+*Write a recursive function that sums a nested list, and name its limit.*
+
+A recursive function needs a **base case** that stops and a step that makes the problem smaller. Here a plain number is the base case. Python allows about 1,000 nested calls by default, so use an explicit stack for very deep data.
+
+```python
+def deep_sum(data):
+    total = 0
+    for item in data:
+        total += deep_sum(item) if isinstance(item, list) else item
+    return total
+
+def deep_sum_stack(data):
+    total, stack = 0, [data]
+    while stack:
+        item = stack.pop()
+        if isinstance(item, list):
+            stack.extend(item)
+        else:
+            total += item
+    return total
+
+nested = [1, [2, [3, 4]], 5]
+print(deep_sum(nested), deep_sum_stack(nested))   # 15 15
+```
+
+**Interview question**
+
+*What does this print: `def f(x): x + 1` followed by `print(f(2))`?*
+
+It prints `None`. The function computes `3` and throws it away, because there is no `return`. This is one of the most common beginner bugs.
+
+```python
+def f(x):
+    x + 1
+
+print(f(2))   # None
 ```
 
 <a id="unit-3"></a>
@@ -799,6 +1267,24 @@ print(acct.currency)   # USD
 >
 > Never define a mutable default like `tags = []` as a class attribute if each instance needs its own list — mutating `a.tags.append("x")` mutates `b.tags` too. Initialize per-instance mutables inside `__init__` (`self.tags = []`).
 
+### Class attribute or instance attribute?
+
+Reading `obj.name` looks at the object first and then at its class. **Writing** `obj.name = ...` always creates or updates the attribute on the object itself. The class stays unchanged.
+
+```python
+class Dog:
+    legs = 4            # one value, shared through the class
+
+a, b = Dog(), Dog()
+a.legs = 3              # creates a new attribute on a only
+print(a.legs, b.legs, Dog.legs)   # 3 4 4
+print(a.__dict__, b.__dict__)     # {'legs': 3} {}
+```
+
+> **Key idea**
+>
+> Use class attributes for constants and defaults that never change per object. Put everything else in `__init__`.
+
 **Interview question**
 
 *What is the difference between `__str__` and `__repr__`?*
@@ -816,6 +1302,56 @@ class Point:
 
 p = Point(3, 4)
 print(str(p), repr(p))   # (3, 4) Point(3, 4)
+```
+
+**Interview question**
+
+*Build a `Stack` class with `push`, `pop`, `peek` and a length.*
+
+Keep a private list and expose only the operations a stack should have. The user of the class cannot insert into the middle by accident, and you can change the storage later.
+
+```python
+class Stack:
+    def __init__(self):
+        self._items = []
+
+    def push(self, item):
+        self._items.append(item)
+
+    def pop(self):
+        if not self._items:
+            raise IndexError("pop from an empty stack")
+        return self._items.pop()
+
+    def peek(self):
+        return self._items[-1] if self._items else None
+
+    def __len__(self):
+        return len(self._items)
+
+s = Stack()
+s.push("a")
+s.push("b")
+print(s.pop(), s.peek(), len(s))   # b a 1
+```
+
+**Interview question**
+
+*When should you not write a class?*
+
+If there is no state to keep between calls, a function is simpler. If there is only data and no behaviour, use a `dict`, a tuple or a dataclass (§25). A class with just `__init__` and one method is usually a function in disguise.
+
+```python
+class Greeter:                       # more ceremony than needed
+    def __init__(self, name):
+        self.name = name
+    def greet(self):
+        return f"Hi, {self.name}"
+
+def greet(name):                     # same result
+    return f"Hi, {name}"
+
+print(Greeter("Ana").greet() == greet("Ana"))   # True
 ```
 
 <a id="12-error-handling"></a>
@@ -875,6 +1411,40 @@ except InsufficientFundsError as err:
 >
 > Never write a bare `except: pass`. Always catch the narrowest exception you actually know how to handle (`except (ValueError, KeyError) as err:`), and at minimum use `except Exception:` if you must log and re-raise (`raise`).
 
+### How to read a traceback
+
+Read it from the **bottom up**. The last line says what went wrong. The lines above it show the path to that point, with the most recent call last. Start at the lowest line that is in **your** file, not in a library.
+
+```text
+Traceback (most recent call last):
+  File "shop.py", line 12, in <module>      <- 3. where it started
+    print(total(cart))
+  File "shop.py", line 7, in total          <- 2. your code: look here
+    return sum(item["price"] for item in cart)
+KeyError: 'price'                           <- 1. read this first
+```
+
+### Raising from another error
+
+When you turn a low-level error into one that your callers understand, write `raise NewError(...) from err`. Python then keeps the original as `__cause__` and shows both in the traceback.
+
+```python
+class ConfigError(Exception):
+    """The settings are missing or wrong."""
+
+def read_port(cfg):
+    try:
+        return int(cfg["port"])
+    except (KeyError, ValueError) as err:
+        raise ConfigError("port is missing or not a number") from err
+
+try:
+    read_port({"port": "abc"})
+except ConfigError as err:
+    print(err)                          # port is missing or not a number
+    print(type(err.__cause__).__name__)   # ValueError
+```
+
 **Interview question**
 
 *When does the `else` block of a `try` statement execute, and why not just put that code at the end of `try`?*
@@ -892,6 +1462,41 @@ def load_int(mapping, key):
 
 print(load_int({"n": "42"}, "n"))   # 42
 print(load_int({}, "n"))            # 0
+```
+
+**Interview question**
+
+*What is the difference between `raise` and `raise err` inside an `except` block?*
+
+A bare `raise` sends the current exception on as it is, and it is the normal choice. `raise err` raises the same object but adds the current line to its traceback, which is noise. Use `raise Other(...) from err` when you want to change the type.
+
+```python
+def load():
+    try:
+        return 1 / 0
+    except ZeroDivisionError:
+        print("logging the failure")
+        raise               # same exception, clean traceback
+
+load()
+# logging the failure
+# ZeroDivisionError: division by zero
+```
+
+**Interview question**
+
+*What does this function return, and why is it a trap?*
+
+It returns `"finally"`, and the error disappears. A `return` inside `finally` replaces both the earlier return value and any exception on its way out. Python 3.14 even prints a `SyntaxWarning` for it. Use `finally` for cleanup only.
+
+```python
+def trap():
+    try:
+        return 1 / 0
+    finally:
+        return "finally"
+
+print(trap())   # finally
 ```
 
 <a id="13-modules-and-imports"></a>
@@ -935,6 +1540,19 @@ if __name__ == "__main__":
 >
 > Avoid `from module import *` in production code — it pollutes your namespace, makes it impossible for readers (or linters) to tell where a name came from, and can silently overwrite existing names.
 
+### What happens on `import`
+
+> **Interactive animation:** `python-import-pipeline` — rendered by the page script in the HTML version.
+
+Inside a package you can write imports in two ways:
+
+1. **Absolute:** `from shop.cart import total`. It is clear and works from anywhere. Prefer it.
+2. **Relative:** `from .cart import total`. It is short, but works only when the file runs as part of the package. Running that file directly fails with `ImportError: attempted relative import with no known parent package`. Run it with `python3 -m shop.checkout` instead.
+
+> **Tip**
+>
+> Heavy imports slow down start-up. You can move a rarely used import inside the function that needs it. Python 3.15 adds a cleaner way: `lazy import pandas` at the top of the file loads the module only when you first use the name.
+
 **Interview question**
 
 *Why does `if __name__ == "__main__":` matter when writing reusable modules?*
@@ -950,6 +1568,27 @@ def add_tax(amount, rate=0.08):
 if __name__ == "__main__":
     print(add_tax(100))   # 108.0
 ```
+
+**Interview question**
+
+*You edit `helpers.py` while the REPL is open and import it again, but nothing changes. Why?*
+
+The second `import` finds the module in `sys.modules` and does not run the file again. Restart the interpreter, or use `importlib.reload(helpers)` while experimenting. Names you imported earlier with `from helpers import x` still point at the old object even after a reload.
+
+```python
+import sys
+import math
+import math as again
+
+print(math is again)           # True
+print("math" in sys.modules)   # True
+```
+
+**Interview question**
+
+*You name your script `random.py` and `random.randint` stops working. What happened?*
+
+The folder of the script comes first in `sys.path`, so `import random` finds **your** file instead of the standard library. The error is `AttributeError: module 'random' has no attribute 'randint'`, and recent versions add a hint to rename the file. Print `module.__file__` whenever an import looks wrong.
 
 <a id="14-file-io"></a>
 
@@ -990,11 +1629,38 @@ with tempfile.TemporaryDirectory() as tmp:
 ```
 
 - **Strength — Line-by-line streaming** Iterating `for line in f:` reads one line at a time, letting you process a 10 GB log file in a few megabytes of RAM.
-- **Weakness — Platform default encodings** Omitting `encoding="utf-8"` uses the OS locale (often CP1252 on Windows), causing `UnicodeDecodeError` on non-ASCII text.
+- **Weakness — Platform default encodings** Up to Python 3.14, omitting `encoding="utf-8"` uses the OS locale (often CP1252 on Windows), causing `UnicodeDecodeError` or garbled non-ASCII text. Python 3.15 makes UTF-8 the default everywhere, but passing it explicitly is still the safe habit.
 
 > **Warning**
 >
 > Opening an existing file with mode `"w"` **immediately truncates it to zero bytes**. Use `"a"` to append, or `"x"` to fail safely if the file already exists.
+
+### File modes and the `Path` methods you use most
+
+1. `"r"` reads, `"w"` replaces the whole file, `"a"` adds to the end, and `"x"` creates the file but fails if it exists.
+2. Add `"b"` for bytes (images, zip files). Then you must not pass `encoding`.
+3. `Path.read_text()` and `Path.write_text()` open and close the file for you. Use them for small files.
+4. `Path.glob("*.csv")` finds files, `path.exists()` checks, and `path.mkdir(parents=True, exist_ok=True)` creates folders safely.
+
+```python
+import csv
+import tempfile
+from pathlib import Path
+
+with tempfile.TemporaryDirectory() as tmp:
+    folder = Path(tmp) / "reports" / "2026"
+    folder.mkdir(parents=True, exist_ok=True)
+
+    target = folder / "sales.csv"
+    with target.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.writer(f)
+        writer.writerow(["city", "amount"])
+        writer.writerow(["New York, NY", 120])   # the comma is quoted for you
+
+    print([p.name for p in Path(tmp).rglob("*.csv")])   # ['sales.csv']
+    print(target.read_text(encoding="utf-8").splitlines()[1])   # "New York, NY",120
+    print(target.stem, target.suffix)                   # sales .csv
+```
 
 **Interview question**
 
@@ -1009,6 +1675,41 @@ import io
 fake_log = io.StringIO("INFO start\nERROR disk full\nINFO retry\nERROR timeout\n")
 error_count = sum(1 for line in fake_log if "ERROR" in line)
 print(error_count)   # 2
+```
+
+**Interview question**
+
+*Find the three most common words in a large text file.*
+
+Read line by line so memory stays small, and update one `Counter`. Memory now depends on the number of **different** words, not on the size of the file.
+
+```python
+import io
+from collections import Counter
+
+def top_words(lines, k):
+    counts = Counter()
+    for line in lines:
+        counts.update(line.lower().split())
+    return counts.most_common(k)
+
+text = io.StringIO("the cat and the dog\nthe cat sat\n")
+print(top_words(text, 2))   # [('the', 3), ('cat', 2)]
+```
+
+**Interview question**
+
+*Why does reading a file twice give an empty result the second time?*
+
+A file object remembers its position. After the first read the position is at the end. Go back with `f.seek(0)`, or keep the first result in a variable.
+
+```python
+import io
+
+f = io.StringIO("hello")
+print(repr(f.read()), repr(f.read()))   # 'hello' ''
+f.seek(0)
+print(f.read())                         # hello
 ```
 
 <a id="15-virtual-environments"></a>
@@ -1053,11 +1754,49 @@ pip install -r requirements.txt
 >
 > Add `.venv/` to `.gitignore` immediately. Virtual environments are OS- and path-specific and hundreds of megabytes large — commit `requirements.txt` or `pyproject.toml`, never `.venv/`.
 
+### What isolation looks like
+
+> **Interactive animation:** `venv-isolation` — rendered by the page script in the HTML version.
+
+### The error `externally-managed-environment`
+
+On many Linux systems and with Homebrew, `pip install` outside a virtual environment now stops with `error: externally-managed-environment`. The operating system uses that Python itself, and your packages could break it. Do not force it with `--break-system-packages`. Create a `.venv`, or use `pipx install <tool>` for command-line tools.
+
+### The same steps with `uv`
+
+`uv` is a fast tool that creates the environment, installs packages, writes a lockfile and can even download Python itself.
+
+```bash
+uv init shop && cd shop      # new project with a pyproject.toml
+uv add requests              # install and record the dependency
+uv run python main.py        # run inside .venv, no activation needed
+uv sync                      # recreate the exact environment elsewhere
+uvx ruff check .             # run a tool without installing it in the project
+```
+
 **Interview question**
 
 *Why do experienced Python developers often run `python3 -m pip install ...` instead of bare `pip install ...`?*
 
 On machines with multiple Python versions, the `pip` executable on your `PATH` can point to a different interpreter than `python3`. Running `python3 -m pip` guarantees packages install into the exact `python3` interpreter you are running.
+
+**Interview question**
+
+*`requirements.txt` or `pyproject.toml`: which one should list your dependencies?*
+
+Put the packages you **use directly**, with loose ranges, in `pyproject.toml`. Put the **exact versions of everything**, including indirect packages, in a lockfile such as `uv.lock` or a generated `requirements.txt`. The first says what you need. The second makes every install identical.
+
+**Interview question**
+
+*`pip install requests` worked, but `import requests` says `ModuleNotFoundError`. How do you find the cause?*
+
+`pip` and `python3` are almost certainly two different installations. Ask each one where it lives, then install with the interpreter you actually run.
+
+```bash
+python3 -c "import sys; print(sys.executable)"   # which Python runs your code
+python3 -m pip --version                         # which site-packages this pip writes to
+python3 -m pip install requests                  # now they match
+```
 
 <a id="16-basic-recap"></a>
 
@@ -1082,6 +1821,16 @@ If you have mastered Topics 1–15, you already have the everyday toolkit used i
 3. Structure multi-file projects with functions, classes, custom exceptions, and isolated virtual environments.
 4. Move into **Level 2 — Advanced** to understand CPython internals, descriptors, generators, decorators, static typing, `asyncio`, concurrency, and testing.
 
+### Three small projects to try before Advanced
+
+1. **Expense tracker:** read a CSV file, total the amounts per category, and print an aligned table. Uses §4, §8 and §14.
+2. **Log summary:** stream a log file, count each level, and list the five most common errors. Uses §6, §8 and §12.
+3. **To-do command:** `todo add "buy milk"`, `todo list` and `todo done 2`, saved as JSON. Uses §10, §11 and §14.
+
+> **Key idea**
+>
+> Finish one of these without looking at a solution. If you get stuck, the place where you stop tells you which topic to read again.
+
 <a id="advanced"></a>
 
 ## Advanced
@@ -1103,7 +1852,7 @@ How CPython allocates and frees objects, resolves variable scopes, binds argumen
 - **Identity** `id(obj)` (heap address) <!-- good -->
 - **Memory trim** `__slots__` removes `__dict__` <!-- great -->
 
-In §2 you saw that variables are sticky labels pointing to objects. Under the hood in CPython, **every value is a heap-allocated C struct (`PyObject`)** carrying a reference count (`ob_refcnt`), a pointer to its type (`ob_type`), and its payload. When `ob_refcnt` drops to zero, CPython frees the object **immediately**. Because reference counting alone cannot free **reference cycles** (`a.other = b; b.other = a`), CPython also runs a **generational cyclic garbage collector** (`gc`) that periodically scans container objects in generations 0, 1, and 2.
+In §2 you saw that variables are sticky labels pointing to objects. Under the hood in CPython, **every value is a heap-allocated C struct (`PyObject`)** carrying a reference count (`ob_refcnt`), a pointer to its type (`ob_type`), and its payload. When `ob_refcnt` drops to zero, CPython frees the object **immediately**. (A few objects that live for the whole program, such as `None`, `True` and small integers, are **immortal** since Python 3.12: their count never changes.) Because reference counting alone cannot free **reference cycles** (`a.other = b; b.other = a`), CPython also runs a **generational cyclic garbage collector** (`gc`) that periodically scans container objects in generations 0, 1, and 2.
 
 > **Analogy** 🎬
 >
@@ -1177,6 +1926,30 @@ s.z = 3   # AttributeError: 'SlottedPoint' object has no attribute 'z' and no __
 >
 > Interviewers frequently ask why `a = 256; b = 256; a is b` is `True` while `a = 257; b = 257` may be `False` across REPL lines (small integer caching), and how CPython frees circular references (the generational cyclic GC, not reference counting).
 
+### Finding what uses your memory
+
+1. `sys.getsizeof(obj)` measures one object only, **not** the objects it points to. A list of a million strings looks small.
+2. `tracemalloc` shows which **lines** of your code allocated the memory. Take one snapshot before and one after, then compare them.
+3. A `weakref` points to an object without keeping it alive. Use `weakref.WeakValueDictionary` for a cache that should not stop objects from being freed.
+
+```python
+import sys
+import weakref
+
+print(sys.getsizeof([]) < sys.getsizeof([0] * 100))   # True
+print(sys.getsizeof(["x" * 1_000_000]) < 100)         # True
+
+class Image:
+    pass
+
+cache = weakref.WeakValueDictionary()
+img = Image()
+cache["logo"] = img
+print("logo" in cache)   # True
+del img                  # last strong reference is gone
+print("logo" in cache)   # False
+```
+
 **Interview question**
 
 *Why should you never rely on `__del__` to close files or database connections?*
@@ -1209,6 +1982,28 @@ import copy, threading
 
 lock = threading.Lock()
 copy.deepcopy(lock)   # TypeError: cannot pickle '_thread.lock' object
+```
+
+**Interview question**
+
+*A long-running service grows by 50 MB every hour. How do you find the leak?*
+
+In Python, a "leak" is nearly always an object that something still points to. The usual suspects are module-level dictionaries used as caches, `@lru_cache(maxsize=None)`, lists that only grow, and callbacks that are never removed. Compare two `tracemalloc` snapshots to find the line that allocates, then find who keeps the reference.
+
+```python
+import tracemalloc
+
+store = []                            # the "leak": it only ever grows
+
+tracemalloc.start()
+before = tracemalloc.take_snapshot()
+for _ in range(1000):
+    store.append(bytes(2000))
+after = tracemalloc.take_snapshot()
+
+top = after.compare_to(before, "lineno")[0]
+print(top.size_diff > 1_000_000)      # True
+tracemalloc.stop()
 ```
 
 <a id="18-scope-and-closures"></a>
@@ -1283,6 +2078,20 @@ print([fn() for fn in fixed_fns])   # [0, 1, 2]
 >
 > The late-binding loop closure (`[lambda: i for i in range(3)]`) is one of the most common Python interview questions. Explain that closures capture **variables (cells)**, not values — so all three lambdas look up the same `i` cell when called, which holds `2` after the loop finishes.
 
+### Class bodies are not part of the chain
+
+Methods do **not** see names from the class body as plain variables. The lookup jumps from the function straight to the enclosing *function* or the module. Inside a method, write `self.name` or `ClassName.name`.
+
+```python
+class Shop:
+    tax = 0.2
+
+    def price(self, net):
+        return net * (1 + self.tax)   # plain `tax` would raise NameError
+
+print(Shop().price(100))   # 120.0
+```
+
 **Interview question**
 
 *Why does `[fn() for fn in [lambda: i for i in range(3)]]` print `[2, 2, 2]`, and what are two ways to fix it?*
@@ -1309,6 +2118,31 @@ def safe_names(items):
     return result
 
 print(safe_names((1, 2, 3)))   # [1, 2, 3]
+```
+
+**Interview question**
+
+*Write a `memoize` function with a closure.*
+
+The dictionary lives in the enclosing function, so it survives between calls and nobody outside can touch it. `functools.cache` does the same job and is what you would use in real code.
+
+```python
+def memoize(fn):
+    cache = {}
+    def wrapper(*args):
+        if args not in cache:
+            cache[args] = fn(*args)
+        return cache[args]
+    return wrapper
+
+calls = []
+
+@memoize
+def square(n):
+    calls.append(n)
+    return n * n
+
+print(square(4), square(4), calls)   # 16 16 [4]
 ```
 
 <a id="19-advanced-functions"></a>
@@ -1353,7 +2187,16 @@ opts = {"retries": 2, "dry_run": True}
 print(request(*args, **opts)["query"])   # {'dry_run': True}
 
 # Edge case: passing a positional-only parameter by keyword fails
-request(method="GET", url="/items")   # TypeError: request() got some positional-only arguments passed as keyword arguments: 'method, url'
+def area(width, height, /):
+    return width * height
+
+area(width=3, height=4)
+# TypeError: area() got some positional-only arguments passed as keyword arguments: 'width, height'
+
+# With **query in the signature, those names land in query instead,
+# so Python reports the positional slots as missing:
+request(method="GET", url="/items")
+# TypeError: request() missing 2 required positional arguments: 'method' and 'url'
 ```
 
 ### `functools.partial` and `singledispatch`
@@ -1415,6 +2258,24 @@ def call_and_log(fn, *args, **kwargs):
     return f"{fn.__name__} -> {result}"
 
 print(call_and_log(round, 3.14159, ndigits=2))   # round -> 3.14
+```
+
+**Interview question**
+
+*`None` is a valid value for your parameter. How do you tell "not passed" from "passed `None`"?*
+
+Create a private marker object that no caller can pass by accident, and compare it with `is`. Python 3.15 has a built-in `sentinel` type for exactly this. A plain `object()` works on every version.
+
+```python
+_MISSING = object()
+
+def update_user(user, *, nickname=_MISSING):
+    if nickname is not _MISSING:
+        user["nickname"] = nickname      # None means "clear it"
+    return user
+
+print(update_user({"nickname": "Ace"}))                  # {'nickname': 'Ace'}
+print(update_user({"nickname": "Ace"}, nickname=None))   # {'nickname': None}
 ```
 
 <a id="20-unpacking-and-matching"></a>
@@ -1495,7 +2356,7 @@ Notice a subtle rule: **mapping patterns ignore extra keys** (`"ts": 999` above 
 
 *How do you swap two variables or rotate three variables in Python without a temporary variable?*
 
-Tuple packing and unpacking evaluate the entire right-hand side into a tuple before binding the left-hand targets, so swaps happen atomically in one line.
+Tuple packing and unpacking evaluate the entire right-hand side into a tuple before binding the left-hand targets, so no value is overwritten before it is read.
 
 ```python
 a, b, c = 1, 2, 3
@@ -1518,6 +2379,28 @@ def inspect_payload(p):
             return "no id"
 
 print(inspect_payload({"id": 7, "role": "dev", "active": True}))   # id=7, extra_keys=['active', 'role']
+```
+
+**Interview question**
+
+*Evaluate a small expression tree such as `("+", 1, ("*", 2, 3))` with `match`.*
+
+Pattern matching works best on nested data with a tag. Each `case` states the shape and names its parts, and the recursion follows the structure of the data.
+
+```python
+def evaluate(node):
+    match node:
+        case int() | float():
+            return node
+        case ("+", left, right):
+            return evaluate(left) + evaluate(right)
+        case ("*", left, right):
+            return evaluate(left) * evaluate(right)
+        case _:
+            raise ValueError(f"unknown node: {node!r}")
+
+print(evaluate(("+", 1, ("*", 2, 3))))   # 7
+evaluate(("?", 1))                       # ValueError: unknown node: ('?', 1)
 ```
 
 <a id="21-strings-and-encoding"></a>
@@ -1571,11 +2454,43 @@ Because `str` is immutable, building a string with `out += chunk` in a loop can 
 >
 > Interviewers often ask: "What is the difference between `str` and `bytes` in Python 3, and why does `len('café'.encode('utf-8'))` equal `5` while `len('café')` is `4`?" Because `'é'` (`U+00E9`) is 1 Unicode code point in `str`, which UTF-8 encodes as 2 bytes (`\xc3\xa9`).
 
+### Same text, different code points
+
+`é` can be stored as one code point, or as `e` followed by a combining accent. The two look the same on screen but are not equal. Normalise both sides with `unicodedata.normalize("NFC", text)` before you compare or store text. To ignore case, use `casefold()`, which handles more languages than `lower()`.
+
+```python
+import unicodedata
+
+one = "caf\u00e9"
+two = "cafe\u0301"
+print(one == two, len(one), len(two))                 # False 4 5
+print(unicodedata.normalize("NFC", two) == one)       # True
+print("Straße".casefold() == "STRASSE".casefold())    # True
+```
+
+### Template strings (Python 3.14+)
+
+An f-string gives you finished text. A **t-string** gives you a `Template` object that still knows which parts were typed by you and which were inserted. A library can then escape the inserted values, which is what you need to build HTML or SQL safely.
+
+```python
+from html import escape
+from string.templatelib import Interpolation
+
+def html(template):
+    parts = []
+    for part in template:
+        parts.append(escape(str(part.value)) if isinstance(part, Interpolation) else part)
+    return "".join(parts)
+
+name = "<script>"
+print(html(t"<p>Hello {name}</p>"))   # <p>Hello &lt;script&gt;</p>
+```
+
 **Interview question**
 
 *How do you safely decode bytes from an untrusted network source that might contain invalid UTF-8 sequences?*
 
-Pass `errors="replace"` (substitutes ``) or `errors="ignore"` to `.decode("utf-8", errors="replace")` so malformed bytes don't crash your parser with `UnicodeDecodeError`.
+Pass `errors="replace"` (substitutes the replacement character `�`, `U+FFFD`) or `errors="ignore"` to `.decode("utf-8", errors="replace")` so malformed bytes don't crash your parser with `UnicodeDecodeError`.
 
 ```python
 corrupt = b"ok-\xff-end"
@@ -1591,6 +2506,18 @@ Raw strings treat backslashes as literal characters — essential for regexes (`
 ```python
 pattern = r"\d{3}-\d{4}"
 print(pattern, len(pattern))   # \d{3}-\d{4} 11
+```
+
+**Interview question**
+
+*`len()` of an emoji gives 5 or 7. Is that a bug?*
+
+No. `len()` counts code points, and many emoji are several code points joined together. A family emoji is made of separate people joined by an invisible character called a *zero-width joiner*. If you must count what a person sees, use a library such as `regex` with the pattern `\X`.
+
+```python
+family = "\U0001F468\u200D\U0001F469\u200D\U0001F467"   # man + joiner + woman + joiner + girl
+print(len(family))                    # 5
+print(len(family.encode("utf-8")))    # 18
 ```
 
 <a id="unit-5"></a>
@@ -1687,6 +2614,34 @@ Notifier()   # TypeError: Can't instantiate abstract class Notifier without an i
 >
 > Interviewers love asking the difference between `@classmethod` and `@staticmethod`: `@classmethod` receives `cls` so `Subclass.from_str(...)` returns an instance of `Subclass`, whereas `@staticmethod` hardcodes or ignores the class and cannot participate in subclass polymorphism.
 
+### How a class is created
+
+`class` is a statement that runs. Python executes the body, collects the names in a dictionary, and calls a **metaclass** (normally `type`) to build the class object. Creating an instance is another call, with two steps.
+
+> **Interactive animation:** `class-creation` — rendered by the page script in the HTML version.
+
+1. **`__new__(cls, ...)`** creates the empty object. You need it only for immutable types (a subclass of `str` or `tuple`) and similar special cases.
+2. **`__init__(self, ...)`** fills the object in. This is where nearly all your code belongs.
+3. **`__init_subclass__(cls, ...)`** runs on the parent every time someone subclasses it. It covers most jobs that used to need a metaclass, such as registering plugins.
+
+```python
+class Exporter:
+    registry = {}
+
+    def __init_subclass__(cls, *, fmt, **kwargs):
+        super().__init_subclass__(**kwargs)
+        Exporter.registry[fmt] = cls
+
+class CsvExporter(Exporter, fmt="csv"):
+    pass
+
+class JsonExporter(Exporter, fmt="json"):
+    pass
+
+print(sorted(Exporter.registry))                      # ['csv', 'json']
+print(type(CsvExporter), type(CsvExporter()).__name__)   # <class 'type'> CsvExporter
+```
+
 **Interview question**
 
 *Why does calling `Parent.__init__(self)` directly break cooperative multiple inheritance?*
@@ -1729,6 +2684,32 @@ class Secret:
 
 s = Secret()
 print(s._Secret__code)   # 42
+```
+
+**Interview question**
+
+*Replace inheritance with composition in this case: "a report that can be saved to disk or to the cloud".*
+
+With inheritance you would need a class for every combination (`DiskReport`, `CloudReport`, `CloudPdfReport`...). With composition the report **has a** storage object. You can mix any report with any storage, and pass a fake one in tests.
+
+```python
+class MemoryStorage:
+    def __init__(self):
+        self.files = {}
+
+    def save(self, name, text):
+        self.files[name] = text
+
+class Report:
+    def __init__(self, storage):
+        self.storage = storage          # any object with a save() method
+
+    def publish(self):
+        self.storage.save("report.txt", "total: 42")
+
+storage = MemoryStorage()
+Report(storage).publish()
+print(storage.files)   # {'report.txt': 'total: 42'}
 ```
 
 <a id="23-dunder-methods"></a>
@@ -1837,6 +2818,33 @@ class Multiplier:
 
 double = Multiplier(2)
 print(double(21), callable(double))   # 42 True
+```
+
+**Interview question**
+
+*Your `__add__` works for `money + 5` but `sum(list_of_money)` fails. Why?*
+
+`sum()` starts from `0`, so its first step is `0 + money`. The `int` does not know your class and returns `NotImplemented`, so Python tries `money.__radd__(0)`. Define `__radd__`, or give `sum()` a proper start value.
+
+```python
+class Money:
+    def __init__(self, cents):
+        self.cents = cents
+
+    def __add__(self, other):
+        if isinstance(other, Money):
+            return Money(self.cents + other.cents)
+        if other == 0:                  # the start value of sum()
+            return self
+        return NotImplemented
+
+    __radd__ = __add__
+
+    def __repr__(self):
+        return f"Money({self.cents})"
+
+print(sum([Money(100), Money(250)]))   # Money(350)
+Money(100) + "x"   # TypeError: unsupported operand type(s) for +: 'Money' and 'str'
 ```
 
 <a id="24-descriptors"></a>
@@ -1952,6 +2960,38 @@ class Box:
 print(isinstance(Box.label, Tag), Box().label)   # True instance-val
 ```
 
+**Interview question**
+
+*Write a small `lazy` descriptor that computes a value once, like `cached_property`.*
+
+Define only `__get__`, which makes it a **non-data** descriptor. After the first access, store the result in the instance `__dict__` under the same name. From then on the instance value wins, and the descriptor is not called again.
+
+```python
+class lazy:
+    def __init__(self, fn):
+        self.fn = fn
+
+    def __set_name__(self, owner, name):
+        self.name = name
+
+    def __get__(self, obj, objtype=None):
+        if obj is None:
+            return self
+        value = obj.__dict__[self.name] = self.fn(obj)
+        return value
+
+class Page:
+    @lazy
+    def words(self):
+        print("counting...")
+        return 3
+
+p = Page()
+print(p.words, p.words)
+# counting...
+# 3 3
+```
+
 <a id="25-dataclasses-and-enums"></a>
 
 ## 25. Dataclasses & Enums
@@ -1961,7 +3001,7 @@ print(isinstance(Box.label, Tag), Box().label)   # True instance-val
 - **Mutable field** `field(default_factory=list)` <!-- great -->
 - **`Enum`** Type-safe fixed constants <!-- great -->
 
-Writing repetitive `__init__`, `__repr__`, and `__eq__` methods for data-holding classes is noisy and error-prone. `@dataclass` (Python 3.7+) generates them automatically from type annotations, with zero runtime overhead. Pair it with `Enum` / `StrEnum` (3.11+) to replace fragile magic strings and integer codes with self-documenting, iterable constants.
+Writing repetitive `__init__`, `__repr__`, and `__eq__` methods for data-holding classes is noisy and error-prone. `@dataclass` (Python 3.7+) generates them automatically from type annotations when the class is created; after that, calling them costs the same as hand-written methods. Pair it with `Enum` / `StrEnum` (3.11+) to replace fragile magic strings and integer codes with self-documenting, iterable constants.
 
 > **Analogy** 🎬
 >
@@ -1976,17 +3016,18 @@ from dataclasses import dataclass, field, asdict, replace
 
 @dataclass(frozen=True, slots=True)
 class Money:
-    amount: float
+    cents: int                    # whole cents: never store money as float (§2)
     currency: str = "USD"
 
     def __post_init__(self):
-        if self.amount < 0:
-            raise ValueError("amount cannot be negative")
+        if self.cents < 0:
+            raise ValueError("cents cannot be negative")
 
-m1 = Money(19.99)
-m2 = replace(m1, amount=29.99)   # clean copy with one field changed
-print(m1, m2)                     # Money(amount=19.99, currency='USD') Money(amount=29.99, currency='USD')
-print(asdict(m1))                 # {'amount': 19.99, 'currency': 'USD'}
+m1 = Money(1999)
+m2 = replace(m1, cents=2999)      # clean copy with one field changed
+print(m1)                         # Money(cents=1999, currency='USD')
+print(m2)                         # Money(cents=2999, currency='USD')
+print(asdict(m1))                 # {'cents': 1999, 'currency': 'USD'}
 
 # Mutable defaults MUST use default_factory (dataclass rejects bare [])
 @dataclass
@@ -1999,7 +3040,7 @@ c1.items.append("book")
 print(c1.items, c2.items)         # ['book'] []
 
 # Edge case: mutating a frozen dataclass raises FrozenInstanceError
-m1.amount = 0   # FrozenInstanceError: cannot assign to field 'amount'
+m1.cents = 0   # FrozenInstanceError: cannot assign to field 'cents'
 ```
 
 ### `Enum`, `IntEnum`, `StrEnum`, and `auto()`
@@ -2030,6 +3071,33 @@ print(Role("editor") is Role.EDITOR)       # True
 > **Interview**
 >
 > Interviewers often ask: "How do you validate or normalize fields in a `frozen=True` dataclass inside `__post_init__`?" You can read attributes normally, and if you need to normalize one, use `object.__setattr__(self, "field", normalized_val)`.
+
+### More dataclass and enum options
+
+1. **`kw_only=True`** forces callers to name every field. It also lets a subclass add required fields after optional ones.
+2. **`order=True`** adds `<`, `<=`, `>` and `>=`, comparing the fields from top to bottom.
+3. **`field(compare=False)`** leaves a field out of `==` and ordering. **`field(repr=False)`** hides secrets from logs.
+4. **`Flag`** is an enum whose members can be combined with `|`, which suits permissions.
+
+```python
+from dataclasses import dataclass, field
+from enum import Flag, auto
+
+@dataclass(order=True)
+class Task:
+    priority: int
+    name: str = field(compare=False)
+
+print(min(Task(2, "ship"), Task(1, "test")).name)   # test
+
+class Permission(Flag):
+    READ = auto()
+    WRITE = auto()
+    DELETE = auto()
+
+mine = Permission.READ | Permission.WRITE
+print(Permission.WRITE in mine, Permission.DELETE in mine)   # True False
+```
 
 **Interview question**
 
@@ -2063,6 +3131,30 @@ class Status(Enum):
     DONE = 2
 
 print(Status.PENDING.name, Status.PENDING.value)   # PENDING 1
+```
+
+**Interview question**
+
+*`NamedTuple`, `dataclass` or `dict`: how do you choose?*
+
+A `NamedTuple` **is** a tuple, so it unpacks, has a fixed order, and compares equal to a plain tuple. That is handy for small return values and surprising for domain objects. A dataclass is a real class with its own identity and options. A `dict` fits data whose keys are only known at run time.
+
+```python
+from typing import NamedTuple
+from dataclasses import dataclass
+
+class PointT(NamedTuple):
+    x: int
+    y: int
+
+@dataclass(frozen=True)
+class PointD:
+    x: int
+    y: int
+
+x, y = PointT(1, 2)
+print(x, y, PointT(1, 2) == (1, 2))   # 1 2 True
+print(PointD(1, 2) == (1, 2))         # False
 ```
 
 <a id="unit-6"></a>
@@ -2139,6 +3231,36 @@ next(gen)   # StopIteration:
 >
 > Know the difference between an **iterable** (has `__iter__`, e.g. `list`, can produce fresh iterators repeatedly) and an **iterator** (has both `__iter__` returning `self` and `__next__`, single-use). Every iterator is an iterable, but not every iterable is an iterator.
 
+### Pipelines, `send()` and `close()`
+
+Small generators connect like pipes. Each one pulls a single item from the one before it, so nothing is stored in between. A generator can also **receive** values: `gen.send(value)` resumes it, and the paused `yield` expression returns that value. `gen.close()` stops it early and still runs its `finally` block.
+
+```python
+def read(lines):
+    for line in lines:
+        yield line.strip()
+
+def only(level, lines):
+    return (line for line in lines if line.startswith(level))
+
+log = ["ERROR disk\n", "INFO ok\n", "ERROR net\n"]
+print(list(only("ERROR", read(log))))   # ['ERROR disk', 'ERROR net']
+
+def running_average():
+    total = count = 0
+    average = None
+    while True:
+        value = yield average
+        total += value
+        count += 1
+        average = total / count
+
+avg = running_average()
+next(avg)                               # run to the first yield
+print(avg.send(10), avg.send(20))       # 10.0 15.0
+avg.close()
+```
+
 **Interview question**
 
 *Write a lazy `chunked(iterable, size)` generator that yields slices of length `size` from any iterable (including generators).*
@@ -2166,6 +3288,41 @@ Combine `next()` with a generator expression and a default second argument. It s
 users = [{"id": 1, "active": False}, {"id": 2, "active": True}, {"id": 3, "active": True}]
 first_active = next((u["id"] for u in users if u["active"]), None)
 print(first_active)   # 2
+```
+
+**Interview question**
+
+*Write an iterable class whose object can be looped over many times.*
+
+Put the loop state in a **generator method**, not on the object. `__iter__` written with `yield` returns a fresh iterator for every loop. If `__iter__` returns `self` instead, the second loop finds nothing left.
+
+```python
+class Countdown:
+    def __init__(self, start):
+        self.start = start
+
+    def __iter__(self):
+        n = self.start
+        while n > 0:
+            yield n
+            n -= 1
+
+c = Countdown(3)
+print(list(c), list(c))   # [3, 2, 1] [3, 2, 1]
+```
+
+**Interview question**
+
+*Merge several sorted streams into one sorted stream without loading them all.*
+
+`heapq.merge` keeps only the next item of each stream in a small heap. Memory depends on the number of streams, not on their length. This is how you combine sorted log files that are larger than RAM.
+
+```python
+from heapq import merge
+
+a = iter([1, 4, 9])
+b = iter([2, 3, 10])
+print(list(merge(a, b)))   # [1, 2, 3, 4, 9, 10]
 ```
 
 <a id="27-decorators"></a>
@@ -2243,6 +3400,30 @@ When two decorators are stacked, the **bottom** one wraps `fn` first:
 >
 > Interviewers often ask why `@lru_cache` on an instance method can cause a **memory leak**: the cache lives on the function (class level) and stores `(self, ...)` keys, keeping every instance alive forever! Use `@functools.cached_property` or cache a standalone/static helper instead.
 
+### Keeping the types of a decorated function
+
+A wrapper typed as `Callable[..., Any]` makes the type checker forget the real signature. `ParamSpec` (written `**P` since Python 3.12) carries the parameters through, so callers still get completion and errors.
+
+```python
+from collections.abc import Callable
+from functools import wraps
+
+def logged[**P, R](fn: Callable[P, R]) -> Callable[P, R]:
+    @wraps(fn)
+    def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
+        print(f"calling {fn.__name__}")
+        return fn(*args, **kwargs)
+    return wrapper
+
+@logged
+def add(a: int, b: int) -> int:
+    return a + b
+
+print(add(2, 3))
+# calling add
+# 5
+```
+
 **Interview question**
 
 *Write a `@retry(max_attempts=3)` decorator that retries a function when it raises `ValueError`.*
@@ -2297,6 +3478,40 @@ def core():
     return "x"
 
 print(core())   # A(B(x))
+```
+
+**Interview question**
+
+*Write a decorator that works both as `@timed` and as `@timed(label="db")`.*
+
+When it is used without brackets, Python passes the function as the first argument. When it is used with brackets, the first argument is missing. Test for that, and use `partial` to wait for the function.
+
+```python
+from functools import partial, wraps
+
+def timed(fn=None, *, label=None):
+    if fn is None:
+        return partial(timed, label=label)
+    name = label or fn.__name__
+
+    @wraps(fn)
+    def wrapper(*args, **kwargs):
+        print(f"[{name}] start")
+        return fn(*args, **kwargs)
+    return wrapper
+
+@timed
+def a():
+    return 1
+
+@timed(label="db")
+def b():
+    return 2
+
+print(a() + b())
+# [a] start
+# [db] start
+# 3
 ```
 
 <a id="28-context-managers"></a>
@@ -2395,6 +3610,41 @@ print(all(s.closed for s in streams))   # True
 
 `__aenter__` and `__aexit__` (or `@contextlib.asynccontextmanager`), used with `async with` for async network clients, connection pools, and `asyncio.TaskGroup`.
 
+**Interview question**
+
+*Write an async context manager that commits on success and rolls back on error.*
+
+The shape is the same as the normal version, with `async def` and `async with`. The `else` block runs only when the body finished without an error.
+
+```python
+import asyncio
+from contextlib import asynccontextmanager
+
+@asynccontextmanager
+async def transaction(log):
+    log.append("begin")
+    try:
+        yield
+    except Exception:
+        log.append("rollback")
+        raise
+    else:
+        log.append("commit")
+
+async def main():
+    log = []
+    async with transaction(log):
+        pass
+    try:
+        async with transaction(log):
+            raise ValueError("bad data")
+    except ValueError:
+        pass
+    return log
+
+print(asyncio.run(main()))   # ['begin', 'commit', 'begin', 'rollback']
+```
+
 <a id="29-functional-tools"></a>
 
 ## 29. Functional Tools: `map`, `filter`, `reduce` & `functools`
@@ -2451,6 +3701,37 @@ In Python 3, `map()` returns a lazy `map` iterator (not a `list`), so it doesn't
 ```python
 m = map(int, ["1", "2"])
 print(next(m), next(m))   # 1 2
+```
+
+**Interview question**
+
+*Write `compose(f, g, h)` so that `compose(f, g, h)(x)` equals `f(g(h(x)))`.*
+
+Use `reduce` over the functions from right to left. This is one of the few places where `reduce` reads better than a loop.
+
+```python
+from functools import reduce
+
+def compose(*fns):
+    return lambda x: reduce(lambda value, fn: fn(value), reversed(fns), x)
+
+clean = compose(str.title, str.strip)
+print(clean("  ada lovelace "))   # Ada Lovelace
+```
+
+**Interview question**
+
+*Find the three cheapest products without sorting the whole list.*
+
+`heapq.nsmallest(k, items, key=...)` keeps only `k` candidates while it scans. That is `O(n log k)` instead of `O(n log n)`. For a small list, `sorted(...)[:3]` is just as good and more familiar.
+
+```python
+from heapq import nsmallest
+from operator import itemgetter
+
+products = [("pen", 2), ("bag", 40), ("cup", 7), ("cap", 12)]
+print(nsmallest(3, products, key=itemgetter(1)))
+# [('pen', 2), ('cup', 7), ('cap', 12)]
 ```
 
 <a id="30-type-hints"></a>
@@ -2519,6 +3800,42 @@ Because CPython does not enforce type hints at runtime, passing an `int` where `
 >
 > Know `Protocol` vs `ABC`: an `ABC` requires explicit inheritance (**nominal typing**), whereas a `Protocol` accepts *any* class that implements the required methods (**structural / duck typing**), matching Python's philosophy even for third-party classes you don't own.
 
+### Generics step by step
+
+> **Interactive animation:** `generics-typevar` — rendered by the page script in the HTML version.
+
+### Narrowing: how a checker follows your `if`
+
+After `if user is None: return`, the checker knows that `user` is not `None` on the lines below. The same happens with `isinstance()` and with comparisons to `Literal` values. This is called **narrowing**. `assert_never` uses it to prove that you handled every case.
+
+```python
+from typing import Literal, assert_never
+
+Status = Literal["open", "closed"]
+
+def label(status: Status) -> str:
+    if status == "open":
+        return "Open"
+    elif status == "closed":
+        return "Closed"
+    else:
+        assert_never(status)   # the checker complains here if you add a new status
+
+print(label("open"))   # Open
+```
+
+### Annotations since Python 3.14
+
+Annotations are no longer evaluated when the function or class is defined. They are computed only when something asks for them. You can now refer to a class that is defined later without quotes, and without `from __future__ import annotations`.
+
+```python
+class Node:
+    def __init__(self, next_node: Node | None = None):   # no quotes needed on 3.14+
+        self.next_node = next_node
+
+print(Node(Node()).next_node is not None)   # True
+```
+
 **Interview question**
 
 *What is the difference between `Any` and `object` in Python type hints?*
@@ -2532,6 +3849,34 @@ def describe_obj(val: object) -> str:
     return f"other({type(val).__name__})"
 
 print(describe_obj("hello"), describe_obj(42))   # str(len=5) other(int)
+```
+
+**Interview question**
+
+*Does `def f(name: str = None)` mean the argument is optional?*
+
+It has a default, so you may leave it out, but the **type** is wrong: `None` is not a `str`. Write `name: str | None = None`. The two ideas are separate. "Has a default" is about calling the function, and `| None` is about which values are allowed.
+
+```python
+def greet(name: str | None = None) -> str:
+    return f"Hi, {name or 'stranger'}"
+
+print(greet(), greet("Ana"))   # Hi, stranger Hi, Ana
+```
+
+**Interview question**
+
+*Why does a checker reject passing `list[bool]` where `list[int]` is expected, although `bool` is a kind of `int`?*
+
+Because the function could append `5` to your list of booleans. A type that can be written to must match exactly, which is called being **invariant**. If the function only reads, ask for `Sequence[int]` or `Iterable[int]`. They accept both.
+
+```python
+from collections.abc import Iterable
+
+def total(values: Iterable[int]) -> int:   # reads only, so it accepts more
+    return sum(values)
+
+print(total([True, True]), total((1, 2)), total({3, 4}))   # 2 3 7
 ```
 
 <a id="unit-7"></a>
@@ -2615,6 +3960,30 @@ print(list(it.combinations(["A", "B", "C"], 2)))   # [('A', 'B'), ('A', 'C'), ('
 >
 > For BFS (breadth-first search) or sliding windows in coding interviews, **always** use `collections.deque` (`popleft()` is `O(1)`), never `list.pop(0)` (`O(n)` turns an `O(V + E)` BFS into `O(V²)`).
 
+### `heapq` and `bisect`: order without a full sort
+
+A **heap** always gives you the smallest item in `O(1)` and removes it in `O(log n)`. **`bisect`** finds a position in a sorted list by halving the range.
+
+> **Interactive animation:** `heap-top-k` — rendered by the page script in the HTML version.
+
+```python
+import heapq
+from bisect import bisect_right
+from itertools import accumulate, batched, pairwise
+
+tasks = [(3, "email"), (1, "fix outage"), (2, "review")]
+heapq.heapify(tasks)
+print(heapq.heappop(tasks))              # (1, 'fix outage')
+
+# Grade lookup: which band does the score fall into?
+bands, grades = [60, 70, 80, 90], "FDCBA"
+print([grades[bisect_right(bands, s)] for s in (59, 70, 95)])   # ['F', 'C', 'A']
+
+print(list(accumulate([1, 2, 3, 4])))                 # [1, 3, 6, 10]
+print([b - a for a, b in pairwise([10, 13, 11])])     # [3, -2]
+print(list(batched("ABCDE", 2)))                      # [('A', 'B'), ('C', 'D'), ('E',)]
+```
+
 **Interview question**
 
 *Why can `defaultdict(list)` cause a subtle bug if you check a missing key with `d[k]` instead of `k in d`?*
@@ -2626,6 +3995,61 @@ from collections import defaultdict
 d = defaultdict(list)
 _ = d["ghost"]
 print(dict(d))   # {'ghost': []}
+```
+
+**Interview question**
+
+*Build an LRU cache (drops the least recently used item) with `OrderedDict`.*
+
+`move_to_end` marks an item as fresh, and `popitem(last=False)` removes the oldest. Both are `O(1)`.
+
+```python
+from collections import OrderedDict
+
+class LRU:
+    def __init__(self, capacity):
+        self.capacity = capacity
+        self.items = OrderedDict()
+
+    def get(self, key):
+        if key not in self.items:
+            return None
+        self.items.move_to_end(key)
+        return self.items[key]
+
+    def put(self, key, value):
+        self.items[key] = value
+        self.items.move_to_end(key)
+        if len(self.items) > self.capacity:
+            self.items.popitem(last=False)
+
+cache = LRU(2)
+cache.put("a", 1)
+cache.put("b", 2)
+cache.get("a")          # "a" is now the freshest
+cache.put("c", 3)       # drops "b"
+print(list(cache.items))   # ['a', 'c']
+```
+
+**Interview question**
+
+*Keep the `k` largest numbers from a stream of unknown length.*
+
+Keep a **min**-heap of size `k`. Its smallest item is the one to beat, so each new number needs one comparison and at most one `O(log k)` swap.
+
+```python
+import heapq
+
+def top_k(stream, k):
+    heap = []
+    for n in stream:
+        if len(heap) < k:
+            heapq.heappush(heap, n)
+        elif n > heap[0]:
+            heapq.heapreplace(heap, n)
+    return sorted(heap, reverse=True)
+
+print(top_k(iter([5, 1, 9, 3, 7]), 3))   # [9, 7, 5]
 ```
 
 <a id="32-regular-expressions"></a>
@@ -2680,6 +4104,32 @@ Nested quantifiers like `r"(a+)+b"` on `"aaaaaaaaaaaaaaaaaaaaaaaa!"` explore `2^
 >
 > Interviewers often test `re.match` vs `re.search` vs `re.fullmatch`, and greedy (`.*`) vs lazy (`.*?`) matching. Remember: for validating an entire field (like an email or ID), use `re.fullmatch()` rather than `re.match()`, which ignores trailing garbage!
 
+### Pattern pieces you use every week
+
+1. `\d` digit, `\w` letter, digit or `_`, `\s` whitespace. The capital letter means the opposite: `\D`, `\W`, `\S`.
+2. `+` one or more, `*` zero or more, `?` optional, `{2,4}` between two and four.
+3. `^` start, `$` end, `\b` word boundary. With `re.MULTILINE`, `^` and `$` also match at every line.
+4. `[abc]` one of these, `[^abc]` none of these, `(?:...)` a group you do not want to capture.
+5. `re.VERBOSE` lets you spread a pattern over several lines with comments.
+
+```python
+import re
+
+PHONE = re.compile(r"""
+    (?P<area>\d{3})     # area code
+    [-.\s]?             # optional separator
+    (?P<number>\d{4})   # local number
+""", re.VERBOSE)
+print(PHONE.search("call 555-1234 now").groupdict())   # {'area': '555', 'number': '1234'}
+
+print(re.split(r"[,;]\s*", "a, b;c"))                  # ['a', 'b', 'c']
+print(re.sub(r"(\w+)@(\w+)", r"\2 at \1", "me@home"))  # home at me
+```
+
+> **Tip**
+>
+> Since Python 3.11 you can write **possessive** quantifiers such as `a++`, and atomic groups `(?>...)`. They never give characters back, so they stop runaway backtracking.
+
 **Interview question**
 
 *Extract all `#hashtags` from a social post without capturing trailing punctuation.*
@@ -2691,6 +4141,36 @@ import re
 
 post = "Learning #Python3 and #asyncio! #clean_code."
 print(re.findall(r"#(\w+)", post))   # ['Python3', 'asyncio', 'clean_code']
+```
+
+**Interview question**
+
+*Hide the middle of every email address in a text.*
+
+Capture what you want to keep and rebuild the match with a function. Keep the pattern simple: a regex can find things that look like email addresses, but only a confirmation email proves that an address is real.
+
+```python
+import re
+
+EMAIL = re.compile(r"\b(\w)[\w.+-]*@([\w-]+\.[\w.-]+)\b")
+
+def mask(text):
+    return EMAIL.sub(lambda m: f"{m[1]}***@{m[2]}", text)
+
+print(mask("Write to ana.lee@example.com today"))   # Write to a***@example.com today
+```
+
+**Interview question**
+
+*Why does `re.findall(r"(ab)+", "ababab")` return `['ab']` instead of the whole match?*
+
+When the pattern has a capturing group, `findall` returns the **group**, and a repeated group keeps only its last round. Use a non-capturing group, or `finditer` with `.group(0)`.
+
+```python
+import re
+
+print(re.findall(r"(ab)+", "ababab"))     # ['ab']
+print(re.findall(r"(?:ab)+", "ababab"))   # ['ababab']
 ```
 
 <a id="33-datetime"></a>
@@ -2744,6 +4224,26 @@ Never measure latency with `time.time()` — NTP clock adjustments can jump it b
 >
 > If asked how to handle timestamps in a global backend: (1) always call `datetime.now(timezone.utc)`, (2) serialize as ISO 8601 with offset (`+00:00` or `Z`), (3) never mix naive and aware datetimes, and (4) use `time.perf_counter()` for durations.
 
+### The daylight-saving trap
+
+Adding a `timedelta` to an aware local time moves the **clock on the wall**, not the real elapsed time. On the day the clocks change, "one day later" can be 23 or 25 real hours. For elapsed time, convert to UTC first. For "same time tomorrow", local arithmetic is what you want.
+
+```python
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
+
+ny = ZoneInfo("America/New_York")
+start = datetime(2026, 3, 7, 12, 0, tzinfo=ny)     # clocks go forward that night
+same_clock = start + timedelta(days=1)
+print(same_clock.isoformat())                      # 2026-03-08T12:00:00-04:00
+
+real = same_clock.astimezone(timezone.utc) - start.astimezone(timezone.utc)
+print(real)                                        # 23:00:00
+
+# Subtracting two times in the SAME zone ignores the change
+print(same_clock - start)                          # 1 day, 0:00:00
+```
+
 **Interview question**
 
 *Why did Python 3.12 deprecate `datetime.utcnow()`?*
@@ -2755,6 +4255,40 @@ from datetime import datetime, timezone
 
 now_utc = datetime.now(timezone.utc)
 print(now_utc.tzinfo is timezone.utc)   # True
+```
+
+**Interview question**
+
+*Work out a person's age from their birthday.*
+
+Subtract the years, then take one off if this year's birthday has not happened yet. Comparing `(month, day)` tuples handles that in one line. Dividing the number of days by 365 drifts because of leap years.
+
+```python
+from datetime import date
+
+def age(born, today):
+    return today.year - born.year - ((today.month, today.day) < (born.month, born.day))
+
+print(age(date(2000, 12, 31), date(2026, 12, 30)))   # 25
+print(age(date(2000, 12, 31), date(2026, 12, 31)))   # 26
+```
+
+**Interview question**
+
+*A meeting is every Monday at 09:00 in London. Should you store it in UTC?*
+
+No. Past events belong in UTC, but a **future local time** should be stored as the local time plus the zone name (`Europe/London`). The offset changes twice a year, and governments sometimes change the rules. Work out the UTC moment only when you need the next occurrence.
+
+```python
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
+
+london = ZoneInfo("Europe/London")
+for month in (1, 7):
+    local = datetime(2026, month, 5, 9, 0, tzinfo=london)
+    print(local.astimezone(timezone.utc).strftime("%H:%M UTC"))
+# 09:00 UTC
+# 08:00 UTC
 ```
 
 <a id="34-files-serialization-logging"></a>
@@ -2822,6 +4356,44 @@ print(log_stream.getvalue().strip())               # INFO orders.service: Proces
 >
 > Two classic production questions: (1) Why should you never `pickle.loads()` user input? (Arbitrary code execution via `__reduce__`.) (2) Why use `logger.info("id=%s", x)` over f-strings in hot paths? (Lazy formatting avoids building strings for filtered-out log levels.)
 
+### Where a log record goes
+
+> **Interactive animation:** `logging-pipeline` — rendered by the page script in the HTML version.
+
+### `sqlite3`: a real database in the standard library
+
+SQLite stores a whole database in one file and needs no server. Always pass values with `?` placeholders. Building SQL with an f-string opens the door to SQL injection.
+
+```python
+import sqlite3
+
+db = sqlite3.connect(":memory:")
+db.execute("CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT)")
+
+with db:   # commits on success, rolls back on error (it does not close the connection)
+    db.executemany("INSERT INTO users (name) VALUES (?)", [("Ana",), ("Bob",)])
+
+name = "Ana' OR '1'='1"       # a hostile value stays a plain value
+print(db.execute("SELECT * FROM users WHERE name = ?", (name,)).fetchall())   # []
+print(db.execute("SELECT name FROM users ORDER BY id").fetchall())            # [('Ana',), ('Bob',)]
+db.close()
+```
+
+### Running other programs
+
+Use `subprocess.run` with a **list** of arguments. `check=True` turns a failure into an exception, and `timeout` stops a program that hangs. Avoid `shell=True` with any text you did not write yourself.
+
+```python
+import subprocess
+import sys
+
+result = subprocess.run(
+    [sys.executable, "-c", "print('hello from a child')"],
+    capture_output=True, text=True, check=True, timeout=10,
+)
+print(result.stdout.strip(), result.returncode)   # hello from a child 0
+```
+
 **Interview question**
 
 *How do you write a file atomically so readers never see a half-written file if the process crashes?*
@@ -2840,6 +4412,56 @@ with tempfile.TemporaryDirectory() as d:
     print(target.read_text(encoding="utf-8"))   # {"ok": true}
 ```
 
+**Interview question**
+
+*You have a 20 GB file of JSON records. Why is one big JSON array a bad format, and what is better?*
+
+`json.load` must read the whole array before it gives you anything. With **JSON Lines** (one object per line) you can stream it, append to it, and skip one broken line without losing the rest.
+
+```python
+import io
+import json
+
+stream = io.StringIO('{"id": 1, "ok": true}\nnot json\n{"id": 2, "ok": false}\n')
+
+def records(lines):
+    for number, line in enumerate(lines, start=1):
+        try:
+            yield json.loads(line)
+        except json.JSONDecodeError:
+            print(f"skipping line {number}")
+
+print([r["id"] for r in records(stream)])
+# skipping line 2
+# [1, 2]
+```
+
+**Interview question**
+
+*How do you log an exception with its full traceback?*
+
+Call `logger.exception("message")` inside the `except` block. It logs at `ERROR` level and adds the traceback. `logger.error(str(err))` loses the line numbers you need.
+
+```python
+import io
+import logging
+
+buf = io.StringIO()
+log = logging.getLogger("demo.exc")
+log.addHandler(logging.StreamHandler(buf))
+log.propagate = False
+
+try:
+    {}["missing"]
+except KeyError:
+    log.exception("lookup failed")
+
+lines = buf.getvalue().splitlines()
+print(lines[0])    # lookup failed
+print(lines[1])    # Traceback (most recent call last):
+print(lines[-1])   # KeyError: 'missing'
+```
+
 <a id="unit-8"></a>
 
 ## Unit 8 — Concurrency, Tooling & Production Mastery
@@ -2855,7 +4477,7 @@ Async I/O, threads vs processes and the GIL, modern packaging and linting, `pyte
 - **Structured** `asyncio.TaskGroup` (3.11+) / `gather` <!-- great -->
 - **Cardinal sin** Blocking the event loop (`time.sleep`) <!-- bad -->
 
-`asyncio` runs thousands of concurrent I/O operations on **one OS thread** using a cooperative **event loop**. Calling an `async def` function returns a **coroutine object** (it doesn't run yet!). Only when you `await` it or schedule it as a `Task` does it execute; every `await` yields control back to the event loop so other tasks can make progress while waiting on sockets or timers.
+`asyncio` runs thousands of concurrent I/O operations on **one OS thread** using a cooperative **event loop**. Calling an `async def` function returns a **coroutine object** (it doesn't run yet!). Only when you `await` it or schedule it as a `Task` does it execute. When an `await` has to **wait** (on a socket, a timer, another task), control goes back to the event loop so other tasks can make progress. An `await` on something that is already finished does not pause at all, so a long loop of such awaits can still starve other tasks.
 
 > **Analogy** 🎬
 >
@@ -2909,6 +4531,39 @@ asyncio.run(main())
 >
 > Interviewers often ask: "What happens if you call `time.sleep(5)` inside an `async def` endpoint in FastAPI/asyncio?" It freezes the entire event loop thread for 5 seconds, stalling every other concurrent request. Always use `await asyncio.sleep(5)` or `await asyncio.to_thread(...)`.
 
+### Cancellation and queues
+
+Cancelling a task raises `asyncio.CancelledError` at its current `await`. Clean up in `finally`, and let the error continue. Swallowing it makes the task impossible to stop. For steady work, start a fixed number of workers that read from an `asyncio.Queue`. The queue's `maxsize` slows the producer down when the workers fall behind.
+
+```python
+import asyncio
+
+async def worker(queue, done):
+    while True:
+        item = await queue.get()
+        try:
+            done.append(item * 10)
+        finally:
+            queue.task_done()
+
+async def main():
+    queue, done = asyncio.Queue(maxsize=2), []
+    workers = [asyncio.create_task(worker(queue, done)) for _ in range(3)]
+    for n in range(5):
+        await queue.put(n)         # waits while the queue is full
+    await queue.join()             # every item has been handled
+    for w in workers:
+        w.cancel()
+    await asyncio.gather(*workers, return_exceptions=True)
+    print(sorted(done))            # [0, 10, 20, 30, 40]
+
+asyncio.run(main())
+```
+
+> **Warning**
+>
+> Keep a reference to every task you start with `asyncio.create_task()`. The event loop holds only a weak reference, so a task that nobody points to can disappear before it finishes. A `TaskGroup` does this for you.
+
 **Interview question**
 
 *Why does `asyncio.TaskGroup` improve over `asyncio.gather`?*
@@ -2928,6 +4583,63 @@ async def demo_timeout():
 print(asyncio.run(demo_timeout()))   # timed out cleanly
 ```
 
+**Interview question**
+
+*Fetch 6 pages with at most 2 requests running at the same time.*
+
+A `Semaphore` is a counter of free places. Each task takes one before it starts and gives it back at the end. The example records the highest number of tasks that ever ran together.
+
+> **Interactive animation:** `asyncio-semaphore` — rendered by the page script in the HTML version.
+
+```python
+import asyncio
+
+async def main():
+    limit = asyncio.Semaphore(2)
+    running = peak = 0
+
+    async def fetch(page):
+        nonlocal running, peak
+        async with limit:
+            running += 1
+            peak = max(peak, running)
+            await asyncio.sleep(0.01)   # stands for the network call
+            running -= 1
+            return page
+
+    pages = await asyncio.gather(*(fetch(p) for p in range(6)))
+    print(pages, "peak:", peak)         # [0, 1, 2, 3, 4, 5] peak: 2
+
+asyncio.run(main())
+```
+
+**Interview question**
+
+*This code is `async` but still slow: `for url in urls: await fetch(url)`. Why?*
+
+Each `await` finishes before the next request starts, so the waits add up. `async` only gives you the **chance** to run things together. You must start several tasks, with `gather` or a `TaskGroup`, before you wait for them.
+
+```python
+import asyncio
+import time
+
+async def fetch(_):
+    await asyncio.sleep(0.05)
+
+async def main():
+    t0 = time.perf_counter()
+    for i in range(4):
+        await fetch(i)
+    one_by_one = time.perf_counter() - t0
+
+    t0 = time.perf_counter()
+    await asyncio.gather(*(fetch(i) for i in range(4)))
+    together = time.perf_counter() - t0
+    print(one_by_one > 0.19, together < 0.15)   # True True
+
+asyncio.run(main())
+```
+
 <a id="36-concurrency-and-gil"></a>
 
 ## 36. Threading, Multiprocessing & the GIL
@@ -2935,9 +4647,9 @@ print(asyncio.run(demo_timeout()))   # timed out cleanly
 - **GIL** One thread executes Python bytecode at a time <!-- bad -->
 - **I/O-bound** `ThreadPoolExecutor` / `asyncio` <!-- great -->
 - **CPU-bound** `ProcessPoolExecutor` / C extensions <!-- great -->
-- **3.13+ note** Experimental free-threaded (`--disable-gil`) <!-- ok -->
+- **3.14+ note** Free-threaded build is supported, but optional <!-- ok -->
 
-In standard CPython, the **Global Interpreter Lock (GIL)** is a mutex that allows only **one thread at a time** to execute Python bytecode (protecting CPython's reference-counting memory management). Crucially, CPython **releases the GIL during blocking I/O** (sockets, disk, `time.sleep`) and in many C libraries (`numpy`, `hashlib`, `zlib`). That is why `threading` speeds up I/O-bound workloads dramatically, while CPU-bound pure-Python loops need `multiprocessing` (separate OS processes, each with its own Python interpreter and GIL). *(Python 3.13 introduced an experimental free-threaded build without the GIL, PEP 703, still maturing across the ecosystem.)*
+In standard CPython, the **Global Interpreter Lock (GIL)** is a mutex that allows only **one thread at a time** to execute Python bytecode (protecting CPython's reference-counting memory management). Crucially, CPython **releases the GIL during blocking I/O** (sockets, disk, `time.sleep`) and in many C libraries (`numpy`, `hashlib`, `zlib`). That is why `threading` speeds up I/O-bound workloads dramatically, while CPU-bound pure-Python loops need `multiprocessing` (separate OS processes, each with its own Python interpreter and GIL). *(Python 3.13 added an experimental **free-threaded** build without the GIL, PEP 703. Python 3.14 made it officially supported, but it is still a separate, optional build: the normal `python3` you install has a GIL.)*
 
 > **Analogy** 🎬
 >
@@ -2983,13 +4695,102 @@ print(results, counter)   # [100, 100, 100, 100] 400
 
 > **Interview**
 >
-> Never say "the GIL makes Python thread-safe"! The GIL only protects CPython's internal memory structures, **not** your application invariants. Bytecode switching can happen between `LOAD_GLOBAL` and `STORE_GLOBAL` in `counter += 1`, causing lost updates without a `Lock`.
+> Never say "the GIL makes Python thread-safe"! The GIL only protects CPython's internal memory structures, **not** your application invariants. `counter += 1` is several bytecode steps (load, add, store), and Python makes no promise that a thread switch cannot happen between them. Exactly where CPython switches changes from version to version, so a race may stay hidden for years and then lose updates. Use a `Lock`.
+
+### Watch the three tools work
+
+> **Interactive animation:** `thread-pool-io` — rendered by the page script in the HTML version.
+
+> **Interactive animation:** `process-pool-cpu` — rendered by the page script in the HTML version.
+
+> **Interactive animation:** `lock-and-queue` — rendered by the page script in the HTML version.
+
+### Beyond the GIL: two newer options
+
+1. **Free-threaded build (3.13+, supported since 3.14):** a separate build, often named `python3.14t`, in which threads really run Python code in parallel. Single-threaded code runs a little slower, and C extensions must support it. Your own locks matter **more** here, not less.
+2. **Subinterpreters (3.14+):** `concurrent.futures.InterpreterPoolExecutor` runs work in separate interpreters inside one process. Each one has its own GIL, so CPU work runs in parallel, and starting one is cheaper than starting a process. Data still has to be copied between them.
+
+```python
+import sys
+
+# True on the normal build, False on a free-threaded build with the GIL off
+print(sys._is_gil_enabled())   # True
+```
 
 **Interview question**
 
-*Why must `multiprocessing` code on Windows and macOS be placed inside `if __name__ == "__main__":`?*
+*Why must `multiprocessing` code be placed inside `if __name__ == "__main__":`?*
 
-Windows and macOS use the `spawn` start method, which launches a fresh Python interpreter and **imports** your main module in each worker process. Without the `__name__ == "__main__"` guard, every worker would recursively spawn more workers in a fork bomb (raising `RuntimeError`).
+Windows and macOS use the `spawn` start method, and Linux uses `forkserver` since Python 3.14 (it used `fork` before). With both, each worker process starts clean and **imports** your main module. Without the guard, every worker would try to start more workers while importing, so Python stops it with a `RuntimeError`. The guard also means scripts that only worked on Linux because of `fork` now need it everywhere.
+
+```python
+from concurrent.futures import ProcessPoolExecutor
+
+def cube(n):              # must be a top-level function so it can be pickled
+    return n ** 3
+
+def main():
+    with ProcessPoolExecutor(max_workers=2) as pool:
+        return list(pool.map(cube, [1, 2, 3]))
+
+if __name__ == "__main__":
+    print(main())         # [1, 8, 27]
+```
+
+**Interview question**
+
+*Two threads each need two locks. How can they block each other forever, and how do you prevent it?*
+
+Thread 1 holds A and waits for B, while thread 2 holds B and waits for A. That is a **deadlock**. The simplest cure is one fixed order for taking locks everywhere. Here the order is the account id.
+
+```python
+from concurrent.futures import ThreadPoolExecutor
+from threading import Lock
+
+class Account:
+    def __init__(self, id, balance):
+        self.id, self.balance, self.lock = id, balance, Lock()
+
+def transfer(src, dst, amount):
+    first, second = sorted((src, dst), key=lambda acc: acc.id)
+    with first.lock, second.lock:       # always the lower id first
+        src.balance -= amount
+        dst.balance += amount
+
+a, b = Account(1, 1000), Account(2, 1000)
+with ThreadPoolExecutor(4) as pool:
+    for _ in range(100):
+        pool.submit(transfer, a, b, 1)
+        pool.submit(transfer, b, a, 1)
+print(a.balance, b.balance)   # 1000 1000
+```
+
+**Interview question**
+
+*You `submit()` a job to a pool, it fails, and nothing is printed. Where did the error go?*
+
+It is stored in the `Future` and raised only when you ask for the result. Always call `result()`, for example while looping over `as_completed()`.
+
+```python
+from concurrent.futures import ThreadPoolExecutor, as_completed
+
+def work(n):
+    if n == 2:
+        raise ValueError("bad input")
+    return n * 10
+
+with ThreadPoolExecutor() as pool:
+    futures = {pool.submit(work, n): n for n in (1, 2)}
+    report = {}
+    for fut in as_completed(futures):
+        n = futures[fut]
+        try:
+            report[n] = fut.result()
+        except ValueError as err:
+            report[n] = f"failed: {err}"
+
+print(sorted(report.items()))   # [(1, 10), (2, 'failed: bad input')]
+```
 
 <a id="37-packaging-and-tooling"></a>
 
@@ -3022,7 +4823,7 @@ requires-python = ">=3.11"
 dependencies = ["httpx>=0.27", "pydantic>=2.7"]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0", "ruff>=0.6", "mypy>=1.11"]
+dev = ["pytest>=8.0", "ruff>=0.6", "mypy>=1.11"]   # see also: dependency groups, below
 
 [tool.ruff]
 line-length = 100
@@ -3056,11 +4857,72 @@ When `a.py` imports `b.py` and `b.py` imports `a.py`, Python raises `ImportError
 >
 > Know the difference between **application** vs **library** dependency pinning: libraries specify flexible lower bounds (`httpx>=0.27,<1.0`) so they stay compatible with consumers, while deployable applications pin exact hashes/versions in a lockfile for reproducible builds.
 
+### A project layout that works
+
+```text
+order-service/
+├── pyproject.toml        <- metadata, dependencies, tool settings
+├── uv.lock               <- exact versions (commit this for an application)
+├── README.md
+├── src/
+│   └── order_service/    <- import name: underscores, not dashes
+│       ├── __init__.py
+│       ├── __main__.py   <- runs with: python -m order_service
+│       └── pricing.py
+└── tests/
+    └── test_pricing.py
+```
+
+### Development-only packages
+
+`[project.optional-dependencies]` creates extras that **users** can install, such as `pip install order-service[postgres]`. Tools that only developers need belong in a **dependency group** (PEP 735). It is never published with your package.
+
+```toml
+[dependency-groups]
+dev = ["pytest>=8.0", "ruff>=0.6", "mypy>=1.11"]
+
+[project.scripts]
+orders = "order_service.cli:main"   # installs an `orders` command
+```
+
+```bash
+uv sync                    # installs the project and the dev group
+uv run orders --help
+pip install --group dev    # the same group with pip 25.1 or newer
+```
+
+### A command-line interface with `argparse`
+
+```python
+import argparse
+
+def build_parser():
+    parser = argparse.ArgumentParser(prog="orders")
+    parser.add_argument("city")
+    parser.add_argument("--limit", type=int, default=10)
+    parser.add_argument("--verbose", action="store_true")
+    return parser
+
+args = build_parser().parse_args(["Pune", "--limit", "3"])
+print(args.city, args.limit, args.verbose)   # Pune 3 False
+```
+
 **Interview question**
 
 *What does `pip install -e .` (editable install) do?*
 
 Instead of copying your package files into `.venv/lib/python.../site-packages/`, an editable install links directly to your working `src/` directory. Edits you save to `.py` files take effect immediately when running tests or scripts without re-installing.
+
+**Interview question**
+
+*What do `>=2.1`, `==2.1.*`, `~=2.1` and `~=2.1.3` allow?*
+
+1. `>=2.1` allows any newer version, including 3.0, which may break you.
+2. `==2.1.*` allows any 2.1 release.
+3. `~=2.1` means `>=2.1, <3.0`: the same major version.
+4. `~=2.1.3` means `>=2.1.3, <2.2`: bug fixes only.
+
+For a library, avoid upper limits unless you know that a version breaks you. Every limit makes conflicts more likely for the people who install it.
 
 <a id="38-testing-and-debugging"></a>
 
@@ -3140,11 +5002,84 @@ def test_invalid_raises():
 >
 > The #1 `unittest.mock.patch` gotcha interviewers ask: "Why didn't `patch('module_a.func')` intercept the call in `module_b`?" Because `module_b` already executed `from module_a import func`, binding its own reference! Always patch the name **where it is used** (`patch('module_b.func')`).
 
+### Built-in fixtures and tools worth knowing
+
+1. **`tmp_path`** gives each test its own empty folder, as a `Path`.
+2. **`monkeypatch`** changes an attribute or an environment variable and restores it afterwards.
+3. **`capsys`** captures printed output, and **`caplog`** captures log records.
+4. **`pytest -x --lf`** stops at the first failure and reruns only the tests that failed last time.
+5. **`pytest --cov=src`** (from the `pytest-cov` plugin) shows lines that no test ran. High coverage does not prove that the checks are good.
+6. **Hypothesis** generates inputs for you and shrinks a failure to its smallest example.
+
+```python
+# tests/test_config.py
+import pytest
+
+def load_token(env):
+    return env["API_TOKEN"].strip()
+
+def save_note(folder, text):
+    path = folder / "note.txt"
+    path.write_text(text, encoding="utf-8")
+    return path
+
+def test_save_note(tmp_path):
+    assert save_note(tmp_path, "hi").read_text(encoding="utf-8") == "hi"
+
+def test_token_is_trimmed(monkeypatch):
+    import os
+    monkeypatch.setenv("API_TOKEN", " abc \n")
+    assert load_token(os.environ) == "abc"
+
+def test_greeting(capsys):
+    print("hello")
+    assert capsys.readouterr().out == "hello\n"
+```
+
 **Interview question**
 
 *How do you test that a function raises a specific exception with a specific message in `pytest`?*
 
 Use `with pytest.raises(ValueError, match="expected substring"):` — if no exception is raised (or the message doesn't match), the test fails immediately.
+
+**Interview question**
+
+*How do you test code that depends on the current time?*
+
+Do not call `datetime.now()` deep inside the logic. Accept the time as an argument, so the test can pass any moment it likes. The same idea works for random numbers and for network clients.
+
+```python
+from datetime import datetime, timedelta, timezone
+
+def is_expired(created, *, ttl=timedelta(hours=1), now=None):
+    now = now or datetime.now(timezone.utc)
+    return now - created > ttl
+
+t0 = datetime(2026, 1, 1, 12, 0, tzinfo=timezone.utc)
+print(is_expired(t0, now=t0 + timedelta(minutes=59)))   # False
+print(is_expired(t0, now=t0 + timedelta(minutes=61)))   # True
+```
+
+**Interview question**
+
+*Test that a function retries after a failure, without a real network.*
+
+Give the mock's `side_effect` a list. Each call takes the next item, and an exception in the list is raised.
+
+```python
+from unittest.mock import Mock
+
+def fetch_with_retry(get, attempts=3):
+    for attempt in range(1, attempts + 1):
+        try:
+            return get()
+        except ConnectionError:
+            if attempt == attempts:
+                raise
+
+get = Mock(side_effect=[ConnectionError("down"), ConnectionError("down"), "ok"])
+print(fetch_with_retry(get), get.call_count)   # ok 3
+```
 
 <a id="39-pythonic-idioms"></a>
 
@@ -3198,17 +5133,59 @@ print(timeout)   # 30
 >
 > Be ready to name the top 5 Python pitfalls from memory: (1) mutable default arguments (`def f(x=[])`), (2) late-binding closures in loops, (3) `[[0]*3]*3` shared-row aliasing, (4) mutating a list/dict while iterating, and (5) using `is` instead of `==` for values.
 
+### A speed-up order that works
+
+1. **Measure.** Run `cProfile` and find the function that takes the time.
+2. **Fix the algorithm.** Turn a scan inside a loop into a `set` or `dict` lookup. This is usually the biggest win.
+3. **Do less I/O.** Send one query instead of 500, and read a file once.
+4. **Use built-ins.** `sum`, `sorted`, `str.join` and `Counter` loop in C.
+5. **Cache** results that repeat, with `functools.lru_cache`.
+6. **Only then** use NumPy, several processes, or a compiled extension.
+
+### Common myths
+
+1. **"Python passes by reference."** It passes the object itself. The function can change the object, but it cannot rebind your variable (§2).
+2. **"The GIL means threads are useless."** Threads help whenever the program waits for the network or the disk (§36).
+3. **"`is` is a faster `==`."** They answer different questions (§3).
+4. **"Type hints make Python faster or safer at run time."** Python ignores them while running (§30).
+5. **"Tuples are just constant lists."** They also work as records and as dictionary keys (§7).
+6. **"`del x` frees the memory."** It removes one name. The object goes away when nothing points to it (§17).
+
 **Interview question**
 
 *What sorting algorithm does Python's `sorted()` / `list.sort()` use, and is it stable?*
 
-Python uses **Timsort** — a hybrid of Merge Sort and Insertion Sort invented by Tim Peters. It runs in `O(n log n)` worst-case, `O(n)` on already-sorted or nearly-sorted data, and is **guaranteed stable** (equal keys preserve their original relative order, which lets you sort by secondary key first and primary key second).
+Python uses **Timsort** — a hybrid of Merge Sort and Insertion Sort invented by Tim Peters (since Python 3.11 it picks which runs to merge with the **Powersort** strategy). It runs in `O(n log n)` worst-case, `O(n)` on already-sorted or nearly-sorted data, and is **guaranteed stable** (equal keys preserve their original relative order, which lets you sort by secondary key first and primary key second).
 
 ```python
 items = [("b", 2), ("a", 2), ("c", 1)]
 # Stable sort: ties on item[1] preserve ("b", 2) before ("a", 2)
 print(sorted(items, key=lambda x: x[1]))   # [('c', 1), ('b', 2), ('a', 2)]
 ```
+
+**Interview question**
+
+*This function is slow for large inputs. Explain why and fix it.*
+
+`x in second` scans the whole list for every `x`, so the work is `O(n × m)`. Turn the second list into a set once, and each check becomes `O(1)` on average. The total is `O(n + m)`, and the order of the first list is kept.
+
+```python
+def common_slow(first, second):
+    return [x for x in first if x in second]
+
+def common_fast(first, second):
+    lookup = set(second)
+    return [x for x in first if x in lookup]
+
+a, b = list(range(0, 3000, 2)), list(range(0, 3000, 3))
+print(common_slow(a, b) == common_fast(a, b), len(common_fast(a, b)))   # True 500
+```
+
+**Interview question**
+
+*Name the Python feature that replaces each of these patterns: manual index, manual close, manual counting, manual swap.*
+
+`enumerate`, `with`, `Counter`, and tuple unpacking. Code reviewers look for these because each one removes a common kind of bug: an index off by one, a file left open, a missing first count, and a value overwritten too early.
 
 <a id="40-cheat-sheet"></a>
 
@@ -3234,9 +5211,9 @@ print(sorted(items, key=lambda x: x[1]))   # [('c', 1), ('b', 2), ('a', 2)]
 
 ### Stdlib, Concurrency & CLI
 
-1. **Stdlib:** `pathlib.Path`, `collections` (`Counter`, `defaultdict`, `deque`), `itertools` (`islice`, `chain`, `groupby`), `re.compile(r"...")`, `datetime.now(timezone.utc)`, `ZoneInfo`, `logging.getLogger(__name__)`.
+1. **Stdlib:** `pathlib.Path`, `collections` (`Counter`, `defaultdict`, `deque`), `itertools` (`islice`, `chain`, `groupby`), `heapq` (`nsmallest`, `merge`), `bisect`, `re.compile(r"...")`, `datetime.now(timezone.utc)`, `ZoneInfo`, `logging.getLogger(__name__)`.
 2. **Concurrency:** `asyncio.run(main())`, `asyncio.TaskGroup`, `await asyncio.to_thread(sync_fn)` · `ThreadPoolExecutor` (I/O) · `ProcessPoolExecutor` (CPU).
-3. **CLI:** `python3 -m venv .venv` · `pip install -e ".[dev]"` · `ruff check --fix . && ruff format .` · `mypy src/` · `pytest -q` · `python3 -m cProfile -s cumtime app.py`.
+3. **CLI:** `python3 -m venv .venv` · `pip install -e ".[dev]"` · `uv sync` · `uv run pytest` · `ruff check --fix . && ruff format .` · `mypy src/` · `pytest -q` · `python3 -m cProfile -s cumtime app.py`.
 
 <a id="41-decision-playbook"></a>
 
@@ -3260,11 +5237,47 @@ print(sorted(items, key=lambda x: x[1]))   # [('c', 1), ('b', 2), ('a', 2)]
 14. **Need timestamps across users/servers:** Reach for `datetime.now(timezone.utc)` + `zoneinfo.ZoneInfo` at the display edge, and `time.perf_counter()` for elapsed durations.
 15. **Need to serialize data across untrusted boundaries:** Reach for `json` (never `pickle`).
 
+### How to approach a Python problem
+
+1. **Restate it with an example.** Write one input and its exact output. Add an empty input and one odd case.
+2. **Choose the data structure first.** Looking things up points to `dict` or `set`. Keeping order points to `list`. Taking from both ends points to `deque`. Always needing the smallest points to `heapq`.
+3. **Write the simple version.** A clear `O(n²)` answer that works beats a clever one that does not.
+4. **Find the repeated work.** Ask "what do I compute again and again?" and store it.
+5. **Check the edges.** Empty, one item, duplicates, negative numbers, `None`, and very large input.
+6. **Clean up.** Good names, small functions, and a test for each bug you met.
+
+### What to draw for each kind of problem
+
+1. **Aliasing bugs:** names on the left, objects on the right, arrows between them. Two arrows to one box explain most "why did it change?" questions.
+2. **Recursion:** the call tree, with the base cases at the bottom.
+3. **Generators and `asyncio`:** one lane per task on a timeline. Mark where each one pauses.
+4. **Inheritance:** the MRO as a flat list from left to right.
+
+### Error messages, translated
+
+1. **`TypeError: 'NoneType' object is not subscriptable`** — a function returned `None`. Often you forgot `return`, or kept the result of `list.sort()`.
+2. **`TypeError: 'list' object is not callable`** — you named a variable `list`, or wrote `items(0)` instead of `items[0]`.
+3. **`UnboundLocalError`** — you assign to the name somewhere in this function, so Python treats it as local (§18).
+4. **`AttributeError: partially initialized module ...`** — a circular import, or your file has the same name as a library (§13).
+5. **`RuntimeError: dictionary changed size during iteration`** — loop over `list(d)` instead (§6).
+6. **`RuntimeWarning: coroutine ... was never awaited`** — you called an async function without `await` (§35).
+7. **`UnicodeDecodeError`** — the bytes are not in the encoding you asked for (§21).
+8. **`RecursionError`** — the base case is missing or is never reached (§10).
+
+### When you are stuck: a debugging checklist
+
+1. Read the last line of the traceback, then the lowest line in your own code.
+2. Print `type(x)` and `repr(x)`. Many bugs are a string where you expected a number, or a hidden space.
+3. Make the input smaller until the bug nearly disappears. The last thing you removed is the clue.
+4. Put `breakpoint()` just before the failing line and look around.
+5. Check that the file you edit is the file that runs: `print(__file__)`.
+6. Write a test that fails because of the bug, then fix it.
+
 <a id="42-where-to-go-next"></a>
 
 ## 42. Where to Go Next
 
-1. [Programming Languages Catalog](../programming-languages.html) — Browse Python My Course, JavaScript courses, and related language deep dives on TechToday.
+1. [Programming Languages Catalog](../programming-languages.html) — Browse the other Python and JavaScript courses on TechToday.
 2. [Official Python Documentation](https://docs.python.org/3/) — Authoritative reference for the Language Reference, Data Model (`3.3`), and Standard Library.
-3. [Python Enhancement Proposals (PEPs)](https://peps.python.org/) — Read the design rationale behind PEP 8 (Style), PEP 484 (Type Hints), PEP 634 (Pattern Matching), and PEP 703 (Free-Threaded CPython).
+3. [Python Enhancement Proposals (PEPs)](https://peps.python.org/) — Read the design rationale behind PEP 8 (Style), PEP 484 (Type Hints), PEP 634 (Pattern Matching), PEP 703 (Free-Threaded CPython), PEP 750 (Template Strings), and PEP 810 (Lazy Imports).
 4. [CPython Developer's Guide](https://devguide.python.org/) — Dive into CPython's C internals, bytecode compiler, memory allocator, and contribution workflow.

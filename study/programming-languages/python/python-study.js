@@ -2579,6 +2579,106 @@ VIZ["generics-typevar"] = {
 };
 
 
+/* ---- 40. How a class and an instance are created ---- */
+VIZ["class-creation"] = {
+    title: "class Dog(Animal): from statement to instance",
+    legend: [["lg-act", "running now"], ["lg-done", "exists"], ["lg-idle", "not reached"]],
+    build() {
+        const src = ["class Animal:", "    def __init_subclass__(cls): register(cls)", "", "class Dog(Animal):", "    def __init__(self, name):", "        self.name = name", "", "rex = Dog('Rex')"];
+        const f = (line, objects, note) => ({
+            stage: stackHTML(codeHTML(src, line), panesHTML([{ title: "Objects in memory", items: objects, empty: "nothing yet" }])),
+            note,
+        });
+        const animal = { text: "class Animal", cls: "is-done" };
+        const dog = { text: "class Dog  (type: type)", cls: "is-done" };
+        return [
+            f({ 0: "is-act", 1: "is-act" }, [{ text: "class Animal", cls: "is-act" }], "Python runs the <code>class</code> statement like any other line, and builds a class object."),
+            f({ 4: "is-act", 5: "is-act" }, [animal, { text: "namespace {'__init__': <function>}", cls: "is-act" }], "For <code>Dog</code>, the body runs first. Its names are collected in a plain dictionary."),
+            f({ 3: "is-act" }, [animal, { text: "class Dog  (type: type)", cls: "is-act" }], "Then Python calls the metaclass: <code>type('Dog', (Animal,), namespace)</code>. The result is bound to the name <code>Dog</code>."),
+            f({ 1: "is-act" }, [animal, dog, { text: "registry: [Dog]", cls: "is-act" }], "The parent is told about its new subclass through <code>__init_subclass__</code>. Plugin systems use this hook."),
+            f({ 7: "is-act" }, [animal, dog, { text: "registry: [Dog]", cls: "is-done" }, { text: "empty Dog object", cls: "is-act" }], "<code>Dog('Rex')</code> first calls <code>__new__</code>, which creates an <b>empty</b> instance."),
+            f({ 5: "is-act" }, [animal, dog, { text: "registry: [Dog]", cls: "is-done" }, { text: "rex  {'name': 'Rex'}", cls: "is-done" }], "<code>__init__</code> then fills it in."),
+            f({ 7: "is-done" }, [animal, dog, { text: "registry: [Dog]", cls: "is-done" }, { text: "rex  {'name': 'Rex'}", cls: "is-done" }], "<b>Conclusion.</b> A class is an object made by <code>type</code>. Write <code>__init__</code> almost always, <code>__init_subclass__</code> for plugins, and <code>__new__</code> only for immutable types."),
+        ];
+    },
+};
+
+/* ---- 41. Keeping the k largest items with a min-heap ---- */
+VIZ["heap-top-k"] = {
+    title: "The 3 largest numbers of a stream, with a min-heap",
+    legend: [["lg-act", "new number"], ["lg-cmp", "smallest: the one to beat"], ["lg-done", "kept"], ["lg-out", "dropped"]],
+    build() {
+        const stream = [5, 1, 9, 3, 7, 2];
+        const k = 3;
+        const frames = [];
+        let kept = [];
+        const show = (i, note, marks = {}, done = false) => {
+            const streamMarks = {};
+            stream.forEach((_, j) => (streamMarks[j] = j < i ? "is-dim" : j === i ? "is-active" : ""));
+            frames.push({
+                stage: stackHTML(
+                    rowHTML("stream", []) + cellsHTML(stream, streamMarks),
+                    rowHTML("heap (sorted view)", []) + (kept.length ? cellsHTML(kept, marks, done ? {} : { 0: "min" }) : '<div class="pane-empty">empty</div>')
+                ),
+                note,
+            });
+        };
+        show(-1, "We want the 3 largest numbers but do not know how long the stream is. We keep at most 3 numbers.");
+        stream.forEach((n, i) => {
+            if (kept.length < k) {
+                kept = [...kept, n].sort((a, b) => a - b);
+                show(i, `The heap has room, so <code>${n}</code> goes in.`, { [kept.indexOf(n)]: "is-done" });
+            } else if (n > kept[0]) {
+                const out = kept[0];
+                show(i, `<code>${n}</code> is larger than the smallest kept number, <code>${out}</code>. So <code>${out}</code> leaves.`, { 0: "is-out" });
+                kept = [...kept.slice(1), n].sort((a, b) => a - b);
+                show(i, `<code>heapreplace</code> swaps them in <code>O(log k)</code>. The new number to beat is <code>${kept[0]}</code>.`, { [kept.indexOf(n)]: "is-done", 0: kept.indexOf(n) === 0 ? "is-done" : "is-cmp" });
+            } else {
+                show(i, `<code>${n}</code> is not larger than <code>${kept[0]}</code>. One comparison is enough to ignore it.`, { 0: "is-cmp" });
+            }
+        });
+        show(stream.length, "<b>Conclusion.</b> A <b>min</b>-heap of size <code>k</code> finds the <b>largest</b> items in <code>O(n log k)</code> time and <code>O(k)</code> memory.", { 0: "is-done", 1: "is-done", 2: "is-done" }, true);
+        return frames;
+    },
+};
+
+/* ---- 42. asyncio.Semaphore limits how many tasks run at once ---- */
+VIZ["asyncio-semaphore"] = {
+    title: "Semaphore(2): six downloads, two at a time",
+    legend: [["lg-act", "running, holds a place"], ["lg-cmp", "waiting for a place"], ["lg-done", "finished"]],
+    options: [
+        { value: "limit", label: "With Semaphore(2)" },
+        { value: "none", label: "No limit" },
+    ],
+    build(option) {
+        const pages = ["page 0", "page 1", "page 2", "page 3", "page 4", "page 5"];
+        const view = (running, done, note, max) => ({
+            stage: panesHTML([
+                { title: "Waiting", items: pages.filter((_, i) => !running.includes(i) && !done.includes(i)).map((t) => ({ text: t, cls: "is-cmp" })), empty: "nobody" },
+                { title: `Running (${running.length}${max ? ` of ${max}` : ""})`, items: running.map((i) => ({ text: pages[i], cls: "is-act" })), empty: "nobody" },
+                { title: "Finished", items: done.map((i) => ({ text: pages[i], cls: "is-done" })), empty: "none yet" },
+            ]),
+            note,
+        });
+        if (option === "none") {
+            return [
+                view([], [], "<code>gather</code> receives six tasks and nothing limits them."),
+                view([0, 1, 2, 3, 4, 5], [], "All six requests start at once. Six is harmless, but with 5,000 URLs the server blocks you or you run out of connections."),
+                view([], [0, 1, 2, 3, 4, 5], "They all finish after one waiting time."),
+                view([], [0, 1, 2, 3, 4, 5], "<b>Conclusion.</b> No limit is the fastest choice for a handful of tasks and a dangerous one for thousands."),
+            ];
+        }
+        return [
+            view([], [], "Six tasks are created. The semaphore has <b>2</b> free places.", 2),
+            view([0, 1], [], "Pages 0 and 1 take the two places at <code>async with limit:</code>. The other four pause there.", 2),
+            view([1, 2], [0], "Page 0 finishes and leaves the block, which gives its place back. Page 2 takes it at once.", 2),
+            view([2, 3], [0, 1], "Page 1 finishes, so page 3 starts. There are never more than two running.", 2),
+            view([4, 5], [0, 1, 2, 3], "The same thing happens for the last two pages.", 2),
+            view([], [0, 1, 2, 3, 4, 5], "<b>Conclusion.</b> <code>async with semaphore:</code> puts an upper limit on the work in progress. Choose the number to suit the server, not your code.", 2),
+        ];
+    },
+};
+
 /* ------------------------------------------------------------ viz player */
 
 const mountViz = (root) => {
