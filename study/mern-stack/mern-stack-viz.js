@@ -578,8 +578,8 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     bars("q-comments", "MB read for one page view", {
         embed: ["All comments embedded", [
             "5_comments=0.01* :: A normal post. Perfect.",
-            "5_comments=0.01 1,000=0.24* :: A busy one. Still fine.",
-            "5_comments=0.01 1,000=0.24 20,000=4.7! :: A famous one: 5 MB are read to show 3 comments.",
+            "5_comments=0.01 1,000=0.23* :: A busy one. Still fine.",
+            "5_comments=0.01 1,000=0.23 20,000=4.7! :: A famous one: 5 MB are read to show 3 comments.",
             "20,000=4.7! 68,000=16! :: At about 68,000 the document reaches 16 MB. The next comment **cannot be saved**.",
             "68,000=16! :: !!A list without an upper limit does not belong inside a document.",
         ]],
@@ -743,6 +743,17 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             "cookie: safe+ :: !!HttpOnly does not stop the script. It keeps the damage small and short.",
         ]],
     }, "trying|safe|stolen / blocked|still possible");
+
+    rows("q-password-upgrade", "From SHA-256 to a slow hash, without knowing the password", [
+        "database: sha256(pw)! | job: | login: :: The old hash is fast to calculate, so it is also fast to guess.",
+        "database: sha256(pw)! | job: reads_the_hash* | login: :: Tonight a job reads each old hash. It does not need the password.",
+        "database: sha256(pw)! | job: slow(sha256(pw))* | login: :: It calculates the slow hash **of the old hash**.",
+        "database: slow(sha256(pw))+ | job: done+ | login: :: From now on, every account is protected, also those of people who never come back.",
+        "database: slow(sha256(pw))+ | login: password_is_here* :: Weeks later, Ann logs in. For a moment, the server knows her password.",
+        "database: slow(sha256(pw))+ | login: slow(sha256(typed))+ :: The word in front of the hash says how to check it. It matches.",
+        "database: slow(pw)+ | login: renewed* :: While the password is there, the server saves a clean slow hash.",
+        "database: slow(pw)+ | login: ok+ :: !!Wrap the old hash at once, renew it at the next login. Nobody has to choose a new password.",
+    ], "now|safe|weak");
 
     flow("mern-deploy", "One service for client and API", "b:Browser@0,0.9 h:HTTPS_proxy@1.35,0.9 e:Express@2.75,0.9 s:dist/_files@4.15,0 m:Atlas@4.15,1.8", "b>h h>e e>s e>m", [
         "b h e s m e=node_server.js :: One Node process, one folder with built files, one managed database.",
@@ -1112,6 +1123,28 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         ]],
     }, { gap: 230 });
 
+    seq("q-write-skew", "Two doctors leave at the same moment", "Ann's transaction|Database|Bob's transaction", {
+        skew: ["Read others, write yourself", [
+            "0>1 who else is on duty? :: Ann's transaction begins with a picture of the data.",
+            "2>1 who else is on duty? :: Bob's transaction begins a moment later, with the same picture.",
+            "1>0 bob :: Ann sees Bob. She may leave.",
+            "1>2 ann :: Bob sees Ann. He may leave, too.",
+            "0>1 ann: onDuty = false :: Ann changes **her** document.",
+            "2>1 bob: onDuty = false :: Bob changes **his** document. Two different documents, so MongoDB sees no conflict.",
+            "@1 on duty: nobody :: !!Both decisions were right for the old picture. Together they break the rule.",
+        ]],
+        guard: ["Both write to the shift", [
+            "@1 shift: onDuty 2 :: The number of people is now a field of its own.",
+            "0>1 shift: 2 becomes 1, if > 1 :: Ann's transaction changes the shift.",
+            "2>1 shift: change it, if > 1 :: Bob's transaction wants to change **the same** document.",
+            "1>2 WriteConflict :: MongoDB notices it. Bob's function starts again.",
+            "0>1 commit :: Ann is gone. The shift says 1.",
+            "2>1 shift: change it, if > 1 :: Bob's second attempt sees the new number.",
+            "1>2 matched: 0 :: 1 is not greater than 1.",
+            "@2 must stay :: !!A rule about several documents needs one document that everybody must touch.",
+        ]],
+    }, { gap: 250 });
+
     flow("mern-replica-set", "The primary dies", "c:Your_app@0,0.9 p:Member_A@1.6,0.9 q:Member_B@3.2,0 r:Member_C@3.2,1.8", "c>p p>q p>r c>q q>r", [
         "c p+ q r p=PRIMARY q=secondary r=secondary c>q~ q>r~ :: Three servers with the same data. A is the primary.",
         "c* c>p* p* q r p=order_7 q=secondary r=secondary c>q~ q>r~ :: All writes go to A.",
@@ -1408,6 +1441,21 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         "2>1 ID token: sub 1098, email :: Google checks everything and answers who Ann is.",
         "@1 find or create user 1098 :: Your server finds the user by `sub`.",
         "1>0 Set-Cookie: sid=8f3a :: !!At the end stands your own, normal session. Google was only the witness.",
+    ], { gap: 260 });
+
+    seq("mern-passkey", "A passkey: register once, then log in", "Phone|Browser|Your server", [
+        "1>2 I want a passkey :: Ann is logged in and clicks \"Add a passkey\".",
+        "2>1 challenge c1 :: The server sends a random number and remembers it.",
+        "1>0 create a key for shop.example :: The browser adds the domain itself. The page cannot lie about it.",
+        "@0 fingerprint, new key pair :: The private key never leaves the phone or the password manager.",
+        "0>1 public key + signature over c1 :: Only the public half goes out.",
+        "1>2 public key, signed c1 :: The server checks challenge and domain, and stores the public key.",
+        "1>2 log in, please :: Another day. Ann does not type anything, not even her name.",
+        "2>1 challenge c2 :: A new number, so an old answer is worthless.",
+        "1>0 who has a key for shop.example? :: On shop-example.evil, the phone would find no key. That is why passkeys cannot be phished.",
+        "0>1 signature over c2 :: After the fingerprint, the phone signs.",
+        "1>2 key id + signature :: The server looks up the public key and checks the signature.",
+        "2>1 Set-Cookie: sid :: !!The server never had a secret that somebody could steal. At the end stands your normal session.",
     ], { gap: 260 });
 
     seq("q-oauth-state", "The link of the attacker", "Attacker|Ann's browser|Your server", {

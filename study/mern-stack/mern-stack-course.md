@@ -4,7 +4,7 @@ Title: MERN Stack Course | TechToday
 Description: A complete MERN course built around one online bookshop: Basic covers Node.js, async JavaScript, REST, Express 5, middleware, validation, MongoDB, Mongoose, data modelling, React with an API, login and deployment; Advanced covers the event loop, streams, workers, aggregation, indexes and explain, transactions, replication, sharding, JWT and refresh rotation, OAuth and passkeys, API security, uploads, TanStack Query, SSE and Socket.IO, Redis, queues, testing, observability, Docker, CI/CD, scaling and a checkout case study, plus playbooks and a cheat sheet, with interactive animations and runnable JavaScript code.
 Theme-color: #0b0d10
 Stylesheets: mern-stack-study.css, ../../site-header.css
-Scripts: mern-stack-viz.js, mern-stack-study.js
+Scripts: mern-stack-diagrams.js, mern-stack-viz.js, mern-stack-study.js
 Back-href: mern-stack-courses.html
 Back-label: MERN Stack Courses
 Footer: MERN Stack Course
@@ -16,7 +16,7 @@ Navigation: [TechToday](../../index.html) · [← MERN Stack Courses](mern-stack
 
 # MERN Stack
 
-MERN is four tools that together make a complete web app: MongoDB stores the data, Express and Node.js answer requests, and React draws the page. The whole course builds one app, an online bookshop. Start with **Basic** (18 topics) to build and deploy a full app with login, then continue to **Advanced** (38 topics) for how Node and MongoDB work inside, production-ready APIs, security, real time, caching, queues, testing and operations, a checkout case study and a problem-solving toolkit. The examples use Node.js 26, Express 5, MongoDB 8, Mongoose 9 and React 19, and their output comes from real runs. Expand any topic, solution or animation to explore it step by step.
+MERN is four tools that together make a complete web app: MongoDB stores the data, Express and Node.js answer requests, and React draws the page. The whole course builds one app, an online bookshop. Start with **Basic** (18 topics) to build and deploy a full app with login, then continue to **Advanced** (38 topics) for how Node and MongoDB work inside, production-ready APIs, security, real time, caching, queues, testing and operations, a checkout case study and a problem-solving toolkit. The examples use Node.js 26, Express 5, MongoDB 9, Mongoose 9 and React 19, and their output comes from real runs. The database examples were run on MongoDB 8.0 as well. Expand any topic, solution or animation to explore it step by step.
 
 <a id="table-of-contents"></a>
 
@@ -118,6 +118,8 @@ What each letter of MERN does, how a click travels through all of them, and the 
 3. **JSON is the common language.** The browser and the server exchange text in JSON format. MongoDB stores documents that look almost the same.
 4. **The server is the only place you can trust.** Anyone can change the code in their own browser. Rules that matter must be checked on the server.
 5. **The parts are replaceable.** You can swap React or MongoDB for something else and keep the rest. The idea of client, API and database stays.
+
+> **Diagram:** `three-programs` — Three programs: the server is the only door to the data. Browser (React) → JSON over HTTP → server (Express in Node.js: who? valid? allowed?) → BSON → MongoDB. The direct way from the browser to the database does not exist.
 
 #### The Path of One Click
 
@@ -281,16 +283,17 @@ A MERN project is **two small projects in one folder**: `client` is a React app,
 mkdir bookshop && cd bookshop
 
 # 1. the database, as a replica set with one member (needed for transactions later)
-docker run -d --name mongo -p 27017:27017 mongo:8 --replSet rs0
+docker run -d --name mongo -p 27017:27017 mongo:9.0 --replSet rs0
+until docker exec mongo mongosh --quiet --eval 'db.hello().ok'; do sleep 1; done   # wait until it answers
 docker exec mongo mongosh --quiet --eval 'rs.initiate({ _id: "rs0", members: [{ _id: 0, host: "127.0.0.1:27017" }] })'
 
 # 2. the server
 mkdir server && cd server && npm init -y && npm pkg set type=module
-npm install express mongoose mongodb zod
+npm install express mongoose mongodb@7 zod   # mongodb: the same major version that Mongoose uses
 cd ..
 
 # 3. the client
-npm create vite@latest client -- --template react
+npm create vite@latest client -- --template react --no-interactive
 cd client && npm install
 ```
 
@@ -320,7 +323,10 @@ import { app } from "./app.js";
 const { MONGO_URL, PORT = 3000 } = process.env;
 
 await mongoose.connect(MONGO_URL);
-app.listen(PORT, () => console.log(`API ready on http://localhost:${PORT}`));
+app.listen(PORT, (error) => {
+    if (error) throw error;  // Express 5 reports a busy port here. Without this line you read "API ready"
+    console.log(`API ready on http://localhost:${PORT}`);
+});
 ```
 
 ```json
@@ -332,6 +338,23 @@ app.listen(PORT, () => console.log(`API ready on http://localhost:${PORT}`));
   }
 }
 ```
+
+#### Two Drivers in One Project
+
+Mongoose brings its own copy of the MongoDB driver: version 7 for Mongoose 9. A plain `npm install mongodb` gives you the newest driver, version 8. Each works alone, but they do not accept each other's `ObjectId`.
+
+```text
+Example 2: The error when both versions meet
+
+  import { ObjectId } from "mongodb";                     version 8
+  await Order.create({ customer: new ObjectId() });       Mongoose with version 7
+
+  BSONVersionError: Unsupported BSON version, bson types must be from bson 7.x.x
+```
+
+1. **Look with `npm ls mongodb`.** Every line should show the same major version.
+2. **Install the version that Mongoose uses,** as in the commands above: `mongodb@7`.
+3. **Or install no second driver at all.** Mongoose hands out its own: `mongoose.Types.ObjectId` and `mongoose.mongo.MongoClient`.
 
 #### Running the Examples of This Course
 
@@ -598,6 +621,23 @@ console.log(good);  // { PORT: 8080, MONGO_URL: 'mongodb://localhost/shop', DEBU
 
 const bad = Config.safeParse({ PORT: "abc" });
 console.log(bad.error.issues.map((i) => i.path[0]));  // [ 'PORT', 'MONGO_URL' ]
+```
+
+#### Packages Are Code from Strangers
+
+A package can run a script while it is being installed, with all your rights on the computer. This is how the worm "Shai-Hulud" spread through npm in 2025: it stole access keys and published itself in the packages of its victims. Four habits help.
+
+1. **Install from the lock file.** `npm ci` takes exactly the versions that you have tested.
+2. **Do not let packages run scripts.** Since npm 12 (July 2026), install scripts are skipped unless you allow them. npm shows a list of the skipped ones. Your decisions are saved in `package.json` under `allowScripts`, so commit them.
+3. **Wait a few days.** Most evil versions are found quickly. With `min-release-age`, npm ignores versions that are too young.
+4. **Need less.** The package you do not install cannot attack you.
+
+```bash
+npm ci                                                 # exactly the versions of the lock file
+npm audit                                              # known security holes in your packages
+npm install-scripts ls                                 # which packages would like to run a script?
+npm install-scripts approve bcrypt                     # allow it for this package, in this version
+npm config set min-release-age 3 --location=project    # ignore versions younger than 3 days
 ```
 
 > **Analogy** 🎬
@@ -1124,7 +1164,7 @@ console.log((await call(app, "GET /api/books/dune/reviews?page=2")).body);
 #### New in Express 5
 
 1. **Errors in `async` handlers are caught.** They go to the error handler ([topic 8](#8-validation-errors)). In Express 4 you needed a wrapper.
-2. **Wildcards need a name.** Write `/*path` instead of `*`, and `/books{/:id}` instead of `/books/:id?`.
+2. **Wildcards need a name.** Write `/*path` instead of `*`, and `/books{/:id}` instead of `/books/:id?`. `/*path` needs at least one character after the slash. If the start page `/` should match too, write `/{*path}`.
 3. **`req.query` is read-only** and simpler: `?a[b]=1` is no longer turned into an object.
 4. **`req.body` is `undefined`** if nothing was parsed. It used to be `{}`.
 
@@ -1261,6 +1301,8 @@ console.log(listOptions({ page: ["1", "2"] }));  // { page: 1, sort: 'title', sk
 3. **Middleware can add data.** `req.user = ...` in one function is available in all later ones.
 4. **It can be local or global.** `app.use(fn)` runs for everything, `app.use("/admin", fn)` for one part, and `app.get(path, fn, handler)` for one route.
 5. **Four parameters mean error handler.** Express counts them: `(err, req, res, next)`.
+
+> **Diagram:** `middleware-line` — One line of functions, two ways out. `DELETE /books/7` → json() → findUser → requireAdmin → handler → 204 for Ann the admin. For Bob the customer, requireAdmin answers 403, and the handler never runs.
 
 ```javascript
 import express from "express";
@@ -1578,7 +1620,7 @@ Example 1: The path of an error
 
 #### When to Use It & How to Approach Problems with It
 
-1. **Any route that writes?** It needs a schema. Also check `params` and `query`.
+1. **Any route that writes?** It needs a schema. Also check `params` and `query`. In Express 5 you cannot overwrite `req.query`, so put the checked values somewhere else, for example into `res.locals.query`.
 2. **The same `try`/`catch` in every handler?** Delete them. Throw, and let the error handler answer. Catch only where you can do something useful, such as trying again.
 3. **Which HTTP status?** Decide where you throw, not in the error handler.
 
@@ -2038,6 +2080,53 @@ console.log(await users.findOne({ email: body.email, token: { $eq: body.token } 
 
 > **Interactive animation:** `q-nosql-injection`
 
+3. Change one line inside an array, and only the right one
+
+```text
+{ _id: "o1", lines: [ { book: "dune", qty: 1, sent: false },
+                      { book: "emma", qty: 2, sent: false },
+                      { book: "dune", qty: 5, sent: true  } ] }
+Set the quantity of all Dune lines that were not sent yet to 3.
+```
+
+#### 1. The Positional $ **Only the first match**
+
+`lines.$` stands for *the first element that the filter found*. And without `$elemMatch`, "first" can even be another element than you think. If two lines should change, one stays as it was.
+
+```javascript
+// Approach: three lines, two of them should change.
+import { freshDb } from "./lab.js";
+const orders = (await freshDb()).collection("orders");
+await orders.insertOne({ _id: "o1", lines: [{ book: "dune", qty: 1, sent: false }, { book: "emma", qty: 2, sent: false }, { book: "dune", qty: 8, sent: false }] });
+
+await orders.updateOne(
+    { _id: "o1", lines: { $elemMatch: { book: "dune", sent: false } } },
+    { $set: { "lines.$.qty": 3 } },
+);
+console.log((await orders.findOne()).lines.map((l) => `${l.book} ${l.qty}`));  // [ 'dune 3', 'emma 2', 'dune 8' ]
+// Trade-off: short, and right if only one element can match, for example an element with its own ID.
+```
+
+#### 2. arrayFilters **Every match, exactly described**
+
+Give the element a name of your choice, here `line`, and describe it in `arrayFilters`. MongoDB then changes *all* elements that fit the description, in one atomic step.
+
+```javascript
+// Approach: a name for the element, and a filter for that name.
+import { freshDb } from "./lab.js";
+const orders = (await freshDb()).collection("orders");
+await orders.insertOne({ _id: "o1", lines: [{ book: "dune", qty: 1, sent: false }, { book: "emma", qty: 2, sent: false }, { book: "dune", qty: 5, sent: true }, { book: "dune", qty: 8, sent: false }] });
+
+await orders.updateOne(
+    { _id: "o1" },
+    { $set: { "lines.$[line].qty": 3 } },
+    { arrayFilters: [{ "line.book": "dune", "line.sent": false }] },
+);
+console.log((await orders.findOne()).lines.map((l) => `${l.book} ${l.qty}${l.sent ? " sent" : ""}`));
+// [ 'dune 3', 'emma 2', 'dune 5 sent', 'dune 3' ]
+// Trade-off: the filter for the document and the filter for the elements are two things. Check both.
+```
+
 <a id="11-mongoose"></a>
 
 ## 11. Mongoose: Schemas & Models
@@ -2259,6 +2348,8 @@ In a relational database you split the data first and think about queries later.
 3. **Never embed a list without an upper limit.** A document may have 16 MB, and long arrays are slow much earlier.
 4. **Copy what must not change later.** An order keeps the price of that day, even if the book gets more expensive.
 5. **Keep a small copy of what you always show.** The author's name inside the book saves a second query. The rest of the author stays in its own document.
+
+> **Diagram:** `embed-or-reference` — One order page, two ways to store it. Embedded: the order holds address and lines, one read. Referenced: the order holds only `customerId: "ann"`, a second read brings the customer, and a new email is changed in one place.
 
 ```javascript
 import { freshDb } from "./lab.js";
@@ -2661,6 +2752,8 @@ React calls the API with `fetch`. In development there is a catch: the page come
 4. **`fetch` rejects only if there is no answer at all.** A 404 or 500 is an answer. You must check `response.ok`.
 5. **Cookies across origins** need two settings: `credentials: "include"` in the browser and `credentials: true` on the server.
 
+> **Diagram:** `proxy-or-cors` — Two ways from the page to the API. Proxy: the page on :5173 asks :5173/api, Vite passes it on to :3000, so there is one origin. CORS: the page asks :3000 directly, the browser sends OPTIONS first and shows the answer only if the server allows it.
+
 ```javascript
 // client/vite.config.js - the browser only ever sees localhost:5173
 import { defineConfig } from "vite";
@@ -2842,6 +2935,62 @@ console.log("with cors:", await allowed(withCors));  // with cors: GET,HEAD,PUT,
 ```
 
 > **Interactive animation:** `q-preflight`
+
+3. The page shows a spinner for ever, although the server is running
+
+```text
+fetch("/api/books") has no time limit of its own.
+The mobile network is gone for 30 seconds, or the server never answers.
+```
+
+#### 1. A Time Limit for Every Call **AbortSignal.timeout**
+
+`fetch` gives up only when the browser or a proxy cuts the connection, and that can take minutes. Give each call a limit, and turn it into a message that the user understands.
+
+```javascript
+// Approach: one signal with a time limit, one error for "no answer in time".
+import { createServer } from "node:http";
+import { listen } from "./lab.js";
+const { url } = await listen(createServer(() => {}));  // a server that never answers
+
+async function get(path, { timeoutMs = 8000 } = {}) {
+    try {
+        return await fetch(url + path, { signal: AbortSignal.timeout(timeoutMs) });
+    } catch (error) {
+        throw new Error(error.name === "TimeoutError" ? "The server does not answer. Please try again." : "No connection.");
+    }
+}
+console.log(await get("/api/books", { timeoutMs: 50 }).catch((e) => e.message));
+// The server does not answer. Please try again.
+// Trade-off: the server may still finish the work. "No answer" does not mean "nothing happened".
+```
+
+#### 2. Try Again, but Only What May Be Repeated **GET yes, POST with a key**
+
+A second attempt often helps with short breaks. Do it automatically only for requests that are idempotent ([topic 5](#5-http-rest)). For a `POST`, you need an idempotency key first ([topic 35](#35-api-design)).
+
+```javascript
+// Approach: the first two answers get lost. Count what arrives at the server.
+import { sleep } from "./lab.js";
+let arrived = 0;
+const unreliable = async () => { if (++arrived < 3) throw new TypeError("fetch failed"); return "200 books"; };
+
+async function withRetry(method, send, tries = 3) {
+    const repeatable = ["GET", "HEAD", "PUT", "DELETE"].includes(method);
+    for (let i = 1; ; i++) {
+        try { return await send(); }
+        catch (error) {
+            if (!repeatable || i === tries) return `gave up after ${i}: ${error.message}`;
+            await sleep(2 ** i * 5);  // in real life: 1 s, 2 s, plus a random part
+        }
+    }
+}
+console.log("GET: ", await withRetry("GET", unreliable), "| arrived:", arrived);  // GET:  200 books | arrived: 3
+arrived = 0;
+console.log("POST:", await withRetry("POST", unreliable), "| arrived:", arrived);
+// POST: gave up after 1: fetch failed | arrived: 1
+// Trade-off: TanStack Query already retries queries three times and mutations never. Do not add a second loop around it.
+```
 
 <a id="15-crud-feature"></a>
 
@@ -3103,6 +3252,8 @@ HTTP forgets everything, so after the login the browser needs a **proof** that i
 4. **`Secure`**: only over HTTPS. **`SameSite=Lax`**: other websites cannot send it along with their `POST` requests.
 5. **Logout deletes the session on the server.** Then a stolen cookie is worthless too.
 
+> **Diagram:** `session-cookie` — Login once, then a number is enough. Lanes: browser, server, database. Password → slow hash compared → session 8f3a stored for ann → cookie → GET /orders with the cookie → look up 8f3a → ann. Logout deletes the entry.
+
 ```javascript
 import { randomBytes, scrypt as scryptCb, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
@@ -3125,6 +3276,44 @@ console.log(stored.length, stored === (await hashPassword("correct horse")));  /
 console.log(await checkPassword("correct horse", stored), await checkPassword("wrong", stored));
 // true false
 ```
+
+#### Argon2id, the First Choice Today
+
+OWASP recommends **Argon2id** first, and scrypt where Argon2id is not available. For years you needed a package for it. Now it is built into `node:crypto` (since version 24.7). Write the settings in front of the hash. Then you can raise them later, and old hashes still work.
+
+```javascript
+import { argon2, randomBytes, timingSafeEqual } from "node:crypto";
+import { promisify } from "node:util";
+const run = promisify(argon2);
+const NOW = { memory: 19_456, passes: 2, parallelism: 1 };       // 19 MB of memory, two rounds: the OWASP minimum
+
+async function hashPassword(password, { memory, passes, parallelism } = NOW) {
+    const nonce = randomBytes(16);                                // the salt is called nonce here
+    const hash = await run("argon2id", { message: password, nonce, memory, passes, parallelism, tagLength: 32 });
+    return ["argon2id", memory, passes, parallelism, nonce.toString("hex"), hash.toString("hex")].join("$");
+}
+
+async function checkPassword(password, stored) {
+    const [, memory, passes, parallelism, nonce, hash] = stored.split("$");
+    const again = await run("argon2id", {
+        message: password, nonce: Buffer.from(nonce, "hex"), tagLength: 32,
+        memory: Number(memory), passes: Number(passes), parallelism: Number(parallelism),
+    });
+    return timingSafeEqual(Buffer.from(hash, "hex"), again);
+}
+
+const stored = await hashPassword("correct horse battery staple");
+console.log(stored.split("$").slice(0, 4).join("$"));  // argon2id$19456$2$1
+console.log(await checkPassword("correct horse battery staple", stored), await checkPassword("wrong", stored));
+// true false
+```
+
+Rules for the password itself have changed as well. These come from the American standards office NIST:
+
+1. **Length counts, not special characters.** At least 15 characters if the password is the only proof, and at least 8 if there is a second factor. Allow long ones, 64 characters and more.
+2. **No forced change every 90 days.** It only leads to `Summer2026!`. Demand a new password when there are signs that the old one was stolen.
+3. **Refuse passwords from known leaks.** The service "Have I Been Pwned" can check this without learning the password.
+4. **Allow pasting.** Password managers need it.
 
 #### Login, Session, Logout
 
@@ -3158,7 +3347,7 @@ app.post("/login", async (req, res) => {
 });
 app.post("/logout", async (req, res) => {
     await sessions.deleteOne({ _id: req.cookies.sid });
-    res.clearCookie("sid").sendStatus(204);
+    res.clearCookie("sid", COOKIE).sendStatus(204);  // the same settings, or the browser may keep it
 });
 app.get("/me", (req, res) => (req.userId ? res.json({ userId: req.userId }) : res.sendStatus(401)));
 
@@ -3181,7 +3370,8 @@ Example 1: What an attacker finds in a stolen database
   plain text           log in as everyone, also on other sites
   SHA-256              try billions of guesses per second
   SHA-256 + salt       still billions, one user at a time
-  scrypt / Argon2id    a handful of guesses per second, each needs 128 MB of memory
+  scrypt / Argon2id    a few guesses per second and CPU core, and each one needs
+                       a lot of memory (Argon2id 19 MB, scrypt 128 MB)
 ```
 
 > **Analogy** 🎬
@@ -3268,6 +3458,56 @@ for (const [name, perSecond] of Object.entries(speed)) {
 
 - **Tip:** scrypt runs on Node's background threads, so it does not block other requests. There are only four by default, though.
 
+3. Old accounts have SHA-256 hashes. Move them to a slow hash
+
+```text
+users: { email: "ann@x.io", passwordHash: "sha256:..." }     200,000 accounts
+Nobody knows the passwords, so you cannot hash them again.
+```
+
+#### 1. Wait for the Next Login **Weak hashes stay for years**
+
+At the login, the password is there for a moment. Check it with the old method and save it with the new one. It works, but the accounts of people who never come back keep the weak hash. If the database is stolen, exactly these are lost.
+
+```javascript
+// Approach: count what is still weak after some months.
+const accounts = 200_000, activeShare = 0.35;
+const stillWeak = Math.round(accounts * (1 - activeShare));
+console.log("weak hashes left:", stillWeak);  // weak hashes left: 130000
+// Trade-off: simple. Then delete or lock the old hashes of the inactive accounts after a fixed date.
+```
+
+#### 2. Wrap Now, Renew Later **All safe on the first day**
+
+You have the old hash. So calculate the slow hash *of the old hash*, tonight, for all accounts. At the next login, replace the double hash by a clean one. The word in front of the hash says which kind it is.
+
+```javascript
+// Approach: two kinds of hashes, told apart by their name.
+import { createHash, scryptSync, timingSafeEqual } from "node:crypto";
+const sha = (text) => createHash("sha256").update(text).digest("hex");
+const slow = (text, salt) => scryptSync(text, salt, 32).toString("hex");  // small settings, only for this demo
+const same = (a, b) => timingSafeEqual(Buffer.from(a), Buffer.from(b));
+
+const user = { salt: "random-salt-of-ann", passwordHash: `sha256:${sha("correct horse")}` };
+
+function wrap(u) {                                  // the job of tonight, needs no password
+    u.passwordHash = `slow(sha256):${slow(u.passwordHash.split(":")[1], u.salt)}`;
+}
+function login(u, password) {
+    const [kind, hash] = u.passwordHash.split(":");
+    const ok = same(hash, slow(kind === "slow" ? password : sha(password), u.salt));
+    if (ok && kind !== "slow") u.passwordHash = `slow:${slow(password, u.salt)}`;  // renew quietly
+    return ok;
+}
+wrap(user);
+console.log(user.passwordHash.split(":")[0], login(user, "wrong"), user.passwordHash.split(":")[0]);
+// slow(sha256) false slow(sha256)
+console.log(login(user, "correct horse"), user.passwordHash.split(":")[0], login(user, "correct horse"));  // true slow true
+// Trade-off: two kinds of hashes for a while. The same trick raises the settings of Argon2id later.
+```
+
+> **Interactive animation:** `q-password-upgrade`
+
 <a id="17-deploy"></a>
 
 ## 17. Your First Deployment
@@ -3282,7 +3522,7 @@ for (const [name, perSecond] of Object.entries(speed)) {
 **Deployment** means that your app runs on a computer that is always on and reachable by everyone. The simplest shape for a MERN app is **one origin**: Express delivers the built React files *and* the API. The database runs as a managed service such as MongoDB Atlas, which makes backups and updates for you.
 
 1. **Build the client once.** `npm run build` creates `client/dist`: HTML, CSS and JavaScript with a fingerprint in the file name.
-2. **Express serves these files**, and for every unknown path it sends `index.html`, so that React Router can take over.
+2. **Express serves these files**, and for every unknown path it sends `index.html`, so that React Router can take over. The pattern is `/{*path}`. With `/*path` the start page `/` would give 404.
 3. **API routes come first.** An unknown `/api/...` address must give a JSON 404, not the HTML page.
 4. **Settings come from the hosting service**, not from files: `MONGO_URL`, `SESSION_SECRET`, `NODE_ENV=production`.
 5. **A health check** is an address like `/health` that says "I am alive". The hosting service restarts your app if it stops answering.
@@ -3307,16 +3547,19 @@ app.get("/api/books", (req, res) => res.json(["Dune"]));
 app.use("/api", (req, res) => res.status(404).json({ error: "No such address" }));
 
 app.use("/assets", express.static(path.join(dist, "assets"), { immutable: true, maxAge: "1y" }));
-app.get("/*path", (req, res) => res.set("Cache-Control", "no-cache").sendFile(path.join(dist, "index.html")));
+app.use("/assets", (req, res) => res.sendStatus(404));       // an old file name must not get the HTML page
+app.get("/{*path}", (req, res) => res.set("Cache-Control", "no-cache").sendFile(path.join(dist, "index.html")));
 
-for (const url of ["/api/books", "/api/nope", "/books/dune", "/assets/app-a1b2.js"]) {
+for (const url of ["/api/books", "/api/nope", "/", "/books/dune", "/assets/app-a1b2.js", "/assets/old.js"]) {
     const r = await call(app, `GET ${url}`);
     console.log(url, r.status, r.headers.get("content-type").split(";")[0], "|", r.headers.get("cache-control"));
 }
 // /api/books 200 application/json | null
 // /api/nope 404 application/json | null
+// / 200 text/html | no-cache
 // /books/dune 200 text/html | no-cache
 // /assets/app-a1b2.js 200 text/javascript | public, max-age=31536000, immutable
+// /assets/old.js 404 text/plain | null
 ```
 
 #### Why the Cache Settings Differ
@@ -3510,6 +3753,8 @@ The **event loop** is the endless loop that Node runs in. In each round it asks:
 3. **Microtasks go first.** After each callback, Node empties two queues before it continues: first `process.nextTick`, then finished promises.
 4. **The network needs no threads.** The operating system reports which connections have data. That is why 10,000 open connections are fine.
 5. **Some work uses the thread pool:** files, `dns.lookup`, `scrypt`, `zlib`. There are 4 threads by default (`UV_THREADPOOL_SIZE`).
+
+> **Diagram:** `event-loop-round` — One round of the loop. timers → poll → check → close, and back to timers. After every single callback, Node empties process.nextTick first and finished promises second. Files, DNS and scrypt run in 4 pool threads and report back in the poll phase.
 
 ```javascript
 import { readFile } from "node:fs";
@@ -3991,7 +4236,7 @@ With `node:cluster`, a primary process starts one copy of your server per CPU co
 4. **Can the user wait at all?** If not, answer 202 at once and do the work in a job.
 
 - **Strength — Real parallel work.** Four cores calculate four things at the same time.
-- **Strength — Protection.** If a worker crashes, the server goes on.
+- **Strength — Protection.** If a worker crashes, the server goes on, as long as you listen to its `error` event. Without that listener, the error ends the whole process.
 - **Weakness — Copies cost time.** Sending 100 MB of objects back and forth can take longer than the work.
 - **Weakness — More complex.** Errors, timeouts and shutdown are your job.
 
@@ -4170,6 +4415,26 @@ Example 1: Healthy or leaking?
          low points stay level       /  |/  |/  |     low points rise
 ```
 
+#### Numbers You Should Know from a Running Process
+
+`process.memoryUsage()` has several values, and they tell different stories. If only one of them grows, you know where to look.
+
+1. **`heapUsed`**: your JavaScript objects. It rises: look for a leak with heap snapshots.
+2. **`external` and `arrayBuffers`**: buffers outside the heap, for example files and images. They rise: look for uploads that are kept in memory. A heap snapshot shows them only as tiny objects.
+3. **`rss`**: everything that the operating system has given to the process. This is the number that the container limit is about.
+
+```javascript
+const mb = (n) => Math.round(n / 1e6);
+globalThis.gc();
+const before = process.memoryUsage();
+const upload = Buffer.alloc(50_000_000, 1);  // a file of 50 MB in memory
+const after = process.memoryUsage();
+
+console.log("heap:", mb(after.heapUsed - before.heapUsed), "MB");  // heap: 0 MB
+console.log("arrayBuffers:", mb(after.arrayBuffers - before.arrayBuffers), "MB, bytes:", upload.length);
+// arrayBuffers: 50 MB, bytes: 50000000
+```
+
 > **Analogy** 🎬
 >
 > **Picture it — a flat with a helpful cleaner**
@@ -4190,7 +4455,7 @@ Example 1: Healthy or leaking?
 
 > **Warning**
 >
-> Containers have a memory limit that Node may not hit in time. Set `--max-old-space-size` to about 75 % of the limit, or the system kills the process without an error message.
+> A container has a memory limit. If the heap grows beyond it, the system kills the process without an error message. So give Node a lower limit of its own: `--max-old-space-size-percentage=75` uses 75 % of the memory of the container. In older versions, write the number of megabytes with `--max-old-space-size`.
 
 ### Questions
 
@@ -4569,6 +4834,35 @@ for (const [name, stages] of Object.entries({ A: [S, M, L], B: [M, L, S], C: [M,
 // Trade-off: here B even gives the right answer by chance, because the index is already sorted. Never rely on that.
 ```
 
+4. The chart has holes: days without orders are missing
+
+```text
+orders on 5, 6 and 9 January.   $group by day gives three lines.
+The chart needs five: 5, 6, 7, 8, 9, with zero for the empty days.
+```
+
+#### 1. Groups Exist Only for Documents **$densify and $fill**
+
+`$group` builds groups from documents. Where there is no document, there is no group. `$densify` adds the missing steps between the first and the last date, and `$fill` gives them a value.
+
+```javascript
+// Approach: group by day, then fill the gaps inside the database.
+import { freshDb } from "./lab.js";
+const orders = (await freshDb()).collection("orders");
+await orders.insertMany(["05", "05", "06", "09"].map((day) => ({ at: new Date(`2026-01-${day}T10:00:00Z`) })));
+
+const perDay = await orders.aggregate([
+    { $group: { _id: { $dateTrunc: { date: "$at", unit: "day" } }, orders: { $sum: 1 } } },
+    { $densify: { field: "_id", range: { step: 1, unit: "day", bounds: "full" } } },
+    { $fill: { output: { orders: { value: 0 } } } },
+    { $sort: { _id: 1 } },
+]).toArray();
+console.log(perDay.map((d) => `${d._id.getUTCDate()}: ${d.orders}`));  // [ '5: 2', '6: 1', '7: 0', '8: 0', '9: 1' ]
+// Trade-off: "full" starts at the first order. For a fixed month, give two dates as bounds.
+```
+
+- **Warning:** a "day" depends on the time zone. `$dateTrunc` cuts in UTC, so an order at 00:30 in Berlin counts for the day before. Add `timezone: "Europe/Berlin"`.
+
 <a id="24-lookup"></a>
 
 ## 24. $lookup, Facets & Window Functions
@@ -4614,7 +4908,7 @@ console.log(await db.collection("books").aggregate([
 ```javascript
 import { freshDb } from "./lab.js";
 const books = (await freshDb()).collection("books");
-await books.insertMany(["dune", "emma", "ubik", "momo", "solaris"].map((t, i) => ({ _id: t, format: i % 2 ? "ebook" : "paper", price: 5 + i })));
+await books.insertMany(["dune", "emma", "ubik", "momo", "solaris"].map((t, i) => ({ _id: t, format: i % 3 ? "paper" : "ebook", price: 5 + i })));
 
 const [page] = await books.aggregate([
     { $match: { price: { $gte: 6 } } },
@@ -4627,7 +4921,7 @@ const [page] = await books.aggregate([
 console.log(page);
 // {
 //   items: [ { _id: 'emma', price: 6 }, { _id: 'ubik', price: 7 } ],
-//   byFormat: [ { _id: 'paper', count: 2 }, { _id: 'ebook', count: 2 } ],
+//   byFormat: [ { _id: 'paper', count: 3 }, { _id: 'ebook', count: 1 } ],
 //   total: [ { n: 4 } ]
 // }
 ```
@@ -4841,6 +5135,8 @@ An **index** is a sorted list of some fields, with a pointer to each document. W
 4. **ESR:** first the fields with **E**quality, then the field for the **S**ort, then the **R**ange.
 5. **Each index costs.** Every write must update it, and it should fit into memory. Unused indexes are pure cost.
 
+> **Diagram:** `esr-order` — The same query with two indexes. Query: status = paid, total > 100, newest first, limit 2. Index { status, at, total }: read 3 entries, stop after 2 hits. Index { status, total, at }: read all 4 hits, then sort in memory.
+
 ```javascript
 import { freshDb } from "./lab.js";
 const orders = (await freshDb()).collection("orders");
@@ -5031,6 +5327,37 @@ console.log("collation index:", await keys(users.find({ email: "USER42@x.io" }).
 // collation index: 1
 // Trade-off: with a collation, every query must name the same collation, or the index is not used.
 ```
+
+4. Several states, newest first. Is $in an equality or a range?
+
+```text
+find({ status: { $in: ["open", "paid"] } }).sort({ at: -1 }).limit(20)
+find({ status: { $ne: "done" } }).sort({ at: -1 }).limit(20)
+Index: { status: 1, at: -1 }
+```
+
+#### 1. A Short List Behaves Like Equality **One walk per value**
+
+For each value in `$in`, MongoDB walks through its own part of the index. Each part is already sorted by date, so the parts only have to be *merged*, like two sorted piles of cards. The stage is called `SORT_MERGE`. `$ne` is different: it is a range over everything else, and the result must be sorted.
+
+```javascript
+// Approach: the same question, asked in two ways. Compare entries read and the kind of sorting.
+import { freshDb } from "./lab.js";
+const orders = (await freshDb()).collection("orders");
+await orders.insertMany(Array.from({ length: 10_000 }, (_, i) => ({ status: ["open", "paid", "done"][i % 3], at: i })));
+await orders.createIndex({ status: 1, at: -1 });
+
+const look = async (label, filter) => {
+    const plan = await orders.find(filter).sort({ at: -1 }).limit(20).explain("executionStats");
+    const sort = JSON.stringify(plan.queryPlanner.winningPlan).match(/"SORT\w*"/)[0];
+    console.log(label, "| entries read:", plan.executionStats.totalKeysExamined, "|", sort);
+};
+await look("$in ", { status: { $in: ["open", "paid"] } });  // $in  | entries read: 21 | "SORT_MERGE"
+await look("$ne ", { status: { $ne: "done" } });  // $ne  | entries read: 6668 | "SORT"
+// Trade-off: with a long $in list (hundreds of values), merging gets expensive, and MongoDB sorts in memory after all.
+```
+
+- **Rule:** name the values that you want. "Everything except" can hardly use an index, "one of these three" can.
 
 <a id="26-explain"></a>
 
@@ -5265,6 +5592,30 @@ console.log(upgrade({ _id: 2, v: 2, name: { first: "Bob", last: "Ray" } }));
 // { _id: 2, v: 2, name: { first: 'Bob', last: 'Ray' } }
 ```
 
+#### Let the Database Check Too: $jsonSchema
+
+Zod checks requests, and Mongoose checks what your app writes. Neither sees a script, a second service, or a colleague in `mongosh`. A **validator** is a rule of the collection itself. It holds for everyone.
+
+```javascript
+import { freshDb } from "./lab.js";
+const db = await freshDb();
+const rules = { $jsonSchema: {
+    required: ["title", "cents"],
+    properties: { title: { bsonType: "string" }, cents: { bsonType: "int", minimum: 0 } },
+} };
+await db.collection("books").insertOne({ _id: "old", title: "Emma" });  // from the time before the rules
+await db.command({ collMod: "books", validator: rules, validationLevel: "moderate", validationAction: "error" });
+
+const attempt = (promise) => promise.then(() => "ok", (e) => `${e.code} ${e.errInfo.details.schemaRulesNotSatisfied[0].operatorName}`);
+console.log(await attempt(db.collection("books").insertOne({ title: "Dune", cents: 950 })));  // ok
+console.log(await attempt(db.collection("books").insertOne({ title: "Ubik", cents: -5 })));  // 121 properties
+console.log(await attempt(db.collection("books").updateOne({ _id: "old" }, { $set: { title: "Emma (new)" } })));  // ok
+```
+
+- **`validationLevel: "moderate"`** leaves old documents alone that already break the rules. Without it, the last line would fail.
+- **`validationAction: "warn"`** only writes into the server log. Start with it on an existing collection, look at the log for a week, and then switch to `"error"`.
+- **Keep the rules few and simple:** required fields and types. The details belong into the app, where the messages are friendlier.
+
 #### Anti-Patterns
 
 1. **Unbounded arrays.** The list of all orders in the customer.
@@ -5435,6 +5786,8 @@ A change is **atomic** if it happens completely or not at all. In MongoDB, each 
 4. **`withTransaction` tries again** when two transactions get in each other's way. So its function can run more than once.
 5. **Keep it short.** By default, a transaction is stopped after 60 seconds, and locked documents make others wait.
 
+> **Diagram:** `all-or-nothing` — Bob orders Dune and Emma. Inside the transaction: Dune 3 → 2, then Emma is sold out, so the function throws. Everyone outside sees Dune 3 the whole time. Nothing was half done.
+
 ```javascript
 import { freshDb } from "./lab.js";
 const db = await freshDb();
@@ -5550,7 +5903,8 @@ const transfer = (from, to, cents, crash) => db.client.withSession((session) => 
     const taken = await accounts.updateOne({ _id: from, cents: { $gte: cents } }, { $inc: { cents: -cents } }, { session });
     if (!taken.modifiedCount) throw new Error("not enough money");
     if (crash) throw new Error("power failure");
-    await accounts.updateOne({ _id: to }, { $inc: { cents } }, { session });
+    const given = await accounts.updateOne({ _id: to }, { $inc: { cents } }, { session });
+    if (!given.modifiedCount) throw new Error("unknown receiver");  // or the money would vanish after all
 }));
 
 await transfer("ann", "bob", 1000, true).catch(() => {});
@@ -5559,6 +5913,7 @@ console.log("after the crash:", await accounts.find().toArray());
 await transfer("ann", "bob", 1000);
 console.log("after success:  ", await accounts.find().toArray());
 // after success:   [ { _id: 'ann', cents: 500 }, { _id: 'bob', cents: 1200 } ]
+console.log("typing error:   ", await transfer("ann", "bbo", 100).catch((e) => e.message));  // typing error:    unknown receiver
 // Trade-off: a few milliseconds more. For money there is nothing to discuss.
 ```
 
@@ -5624,6 +5979,63 @@ console.log({ C: needsTransaction({ documents: 4, halfIsHarmful: true }), D: nee
 // Trade-off: "a little late" must really be acceptable. Ask the people who use the data.
 ```
 
+4. Both doctors go home. Why did the transaction not stop it?
+
+```text
+Rule: at least one person stays on duty.     On duty: ann, bob
+Ann and Bob click "I am leaving" at the same moment. Each runs in a transaction:
+   1. count the others on duty      2. if there is somebody, leave
+```
+
+#### 1. Each Transaction Looks at an Old Picture **Write skew**
+
+A transaction sees a **snapshot**: the data as it was at the beginning. Both see the other one on duty, and both leave. There is no conflict, because they change *different* documents. MongoDB only notices when two transactions write to the *same* document. This gap is called **write skew**.
+
+```javascript
+// Approach: both transactions run at the same time, and both succeed.
+import { freshDb, sleep } from "./lab.js";
+const db = await freshDb();
+const staff = db.collection("staff");
+await staff.insertMany([{ _id: "ann", onDuty: true }, { _id: "bob", onDuty: true }]);
+
+const leave = (who) => db.client.withSession((session) => session.withTransaction(async () => {
+    const others = await staff.countDocuments({ onDuty: true, _id: { $ne: who } }, { session });
+    await sleep(30);
+    if (others === 0) return "must stay";
+    await staff.updateOne({ _id: who }, { $set: { onDuty: false } }, { session });
+    return "gone";
+}));
+console.log(await Promise.all([leave("ann"), leave("bob")]), "| on duty:", await staff.countDocuments({ onDuty: true }));
+// [ 'gone', 'gone' ] | on duty: 0
+// Trade-off: none, this is simply wrong. A transaction does not protect a rule about documents that you only read.
+```
+
+#### 2. Make the Rule One Document **Now there is a conflict**
+
+Write something that both must touch: here a counter of the shift. Now both transactions change the same document. The second one gets a conflict, starts again, sees the new picture and stays. Often you then do not even need the transaction.
+
+```javascript
+// Approach: the number of people on duty is a field, and the rule is in the filter.
+import { freshDb, sleep } from "./lab.js";
+const db = await freshDb();
+const staff = db.collection("staff"), shifts = db.collection("shifts");
+await staff.insertMany([{ _id: "ann", onDuty: true }, { _id: "bob", onDuty: true }]);
+await shifts.insertOne({ _id: "night", onDuty: 2 });
+
+const leave = (who) => db.client.withSession((session) => session.withTransaction(async () => {
+    const shift = await shifts.updateOne({ _id: "night", onDuty: { $gt: 1 } }, { $inc: { onDuty: -1 } }, { session });
+    await sleep(30);
+    if (!shift.modifiedCount) return "must stay";
+    await staff.updateOne({ _id: who }, { $set: { onDuty: false } }, { session });
+    return "gone";
+}));
+console.log((await Promise.all([leave("ann"), leave("bob")])).sort(), "| on duty:", await staff.countDocuments({ onDuty: true }));
+// [ 'gone', 'must stay' ] | on duty: 1
+// Trade-off: a counter that must be kept right. Whoever changes "onDuty" must go through this function.
+```
+
+> **Interactive animation:** `q-write-skew`
+
 <a id="29-replication"></a>
 
 ## 29. Replica Sets, Read & Write Concerns
@@ -5642,6 +6054,8 @@ One database server will fail one day. A **replica set** is a group of usually t
 3. **Write concern** says when a write counts as done. `w: 1` means the primary has it. `w: "majority"` means that most members have it, so it survives a failover.
 4. **Read preference** says who answers: `primary` (default, always fresh) or `secondary` (maybe old).
 5. **An election needs a majority.** With three members, one may fail. Two members are no better than one.
+
+> **Diagram:** `write-concern` — The primary dies right after the write. w: 1 → only A has order 7 → A dies → B becomes primary without it → lost. w: "majority" → A and B have it → A dies → B becomes primary with it → safe.
 
 ```javascript
 import { MongoClient } from "mongodb";
@@ -5671,6 +6085,27 @@ Example 1: The primary dies right after the write
                                                                 (rolled back)
   w: "majority"   primary + 1 secondary have it -> "ok"      -> primary dies
                   the new primary is one that has it         -> nothing is lost
+```
+
+#### Majority Does Not Mean "Visible Everywhere"
+
+`w: "majority"` promises that a write will not get lost. It does not promise that every secondary already *shows* it. Since MongoDB 8.0, the difference is larger: a secondary confirms as soon as the change is in its oplog. It applies the change to the data a moment later. This made writes faster.
+
+1. **Reading from the primary?** You always see your own write. This is the default, and nothing changes for you.
+2. **Reading from a secondary right after writing?** You may see the old value, even after `w: "majority"`.
+3. **You need both, a secondary and your own writes?** Use a session with **causal consistency**. The session remembers the time of your write, and the secondary waits until it has got that far.
+
+```javascript
+import { freshDb } from "./lab.js";
+const db = await freshDb();
+const people = db.collection("people");
+
+const city = await db.client.withSession({ causalConsistency: true }, async (session) => {
+    await people.insertOne({ _id: "ann", city: "Bonn" }, { session, writeConcern: { w: "majority" } });
+    const ann = await people.findOne({ _id: "ann" }, { session, readPreference: "secondaryPreferred", readConcern: { level: "majority" } });
+    return ann.city;
+});
+console.log(city);  // Bonn
 ```
 
 #### What Your Code Must Do
@@ -5805,6 +6240,8 @@ A replica set copies *all* data to each member. If the data or the write load is
 4. **Keys that always grow are dangerous.** Dates and ObjectIds send all new documents to the same shard. A **hashed** key spreads them out.
 5. **Try everything else first.** Indexes, a better model, a larger machine, an archive for old data. One machine can handle a lot.
 
+> **Diagram:** `shard-key-routing` — find({ customer: "ann" }) with two shard keys. Key customer: mongos asks shard 1 only. Key _id hashed: mongos asks all three shards and waits for the slowest.
+
 ```javascript
 import { createHash } from "node:crypto";
 const SHARDS = 3;
@@ -5841,9 +6278,9 @@ Example 1: Orders. Most frequent query: "my orders"
 
 ```javascript
 // In mongosh, connected to mongos
-sh.enableSharding("shop");
+db = db.getSiblingDB("shop");
 db.orders.createIndex({ customerId: 1, _id: 1 });
-sh.shardCollection("shop.orders", { customerId: 1, _id: 1 });
+sh.shardCollection("shop.orders", { customerId: 1, _id: 1 });   // since 6.0 without sh.enableSharding()
 db.orders.getShardDistribution();
 ```
 
@@ -6051,7 +6488,7 @@ Example 1: What lean() leaves out
 1. **`GET` routes:** `.lean()` as the default. **Forms and rules:** full documents.
 2. **`populate` of large lists?** Name the fields and set a `limit`. For filters on the other collection you need `$lookup`.
 3. **Side effects such as sending mail in a hook?** Better in the code of the use case, where everybody sees it ([topic 34](#34-architecture)).
-4. **In production:** `autoIndex: false`, and create indexes with `Model.syncIndexes()` or a migration, not at the start of every server.
+4. **In production:** `autoIndex: false`, and create indexes in a migration ([topic 49](#49-cicd)), not at the start of every server. Be careful with `Model.syncIndexes()`: it also **deletes** every index that is not in the schema. `Model.createIndexes()` only adds.
 
 - **Strength — Less code for defaults, conversion and rules.**
 - **Strength — `lean()` gives the speed back where you need it.**
@@ -6103,15 +6540,17 @@ The hook only watches `save`. Any other way around it writes plain text. For som
 
 ```javascript
 // Approach: the schema has only passwordHash, and one method that fills it.
-import { randomBytes, scryptSync } from "node:crypto";
+import { randomBytes, scrypt } from "node:crypto";
+import { promisify } from "node:util";
 import { freshMongoose } from "./lab.js";
+const hash = (plain, salt) => promisify(scrypt)(plain, salt, 32, { N: 2 ** 17, r: 8, p: 1, maxmem: 256 * 2 ** 20 });
 const mongoose = await freshMongoose();
 
 const schema = new mongoose.Schema({ email: String, passwordHash: { type: String, select: false } }, {
     methods: {
         async setPassword(plain) {
             const salt = randomBytes(16);
-            this.passwordHash = `${salt.toString("hex")}:${scryptSync(plain, salt, 32).toString("hex")}`;
+            this.passwordHash = `${salt.toString("hex")}:${(await hash(plain, salt)).toString("hex")}`;
             await this.save();
         },
     },
@@ -6158,8 +6597,60 @@ app.get("/books/:id", async (req, res) => {
 console.log(await call(app, `GET /books/${id}`));  // { status: 200, body: 'Dune' }
 console.log(await call(app, "GET /books/abc"));  // { status: 404, body: { error: 'Not found' } }
 console.log((await call(app, `GET /books/${"0".repeat(24)}`)).status);  // 404
-// Trade-off: isValidObjectId() also accepts any text with 12 characters. isObjectIdOrHexString() is stricter.
+// Trade-off: none. In older versions, isValidObjectId() also accepted any text with 12 characters. This one never did.
 ```
+
+4. Import 10,000 books from a supplier's file, every night
+
+```text
+Each line: { isbn, title, cents }.   New books must be created, known ones updated.
+for (const row of rows) { const b = await Book.findOne({ isbn: row.isbn }); ...; await b.save(); }
+```
+
+#### 1. One Document at a Time **20,000 trips**
+
+Each line needs one trip to read and one to write. With 1 ms per trip, that is 20 seconds, and if the process stops in the middle, nobody knows how far it got.
+
+```javascript
+// Approach: count the trips.
+const rows = 10_000, tripMs = 1;
+console.log("trips:", rows * 2, "| seconds:", (rows * 2 * tripMs) / 1000);  // trips: 20000 | seconds: 20
+// Trade-off: all hooks and rules of save() run. For a few dozen documents this is fine.
+```
+
+#### 2. bulkWrite with Upsert **10 trips, and repeatable**
+
+Send the *instructions* in packets of 1,000. `upsert` creates what is missing, and the unique index on `isbn` guarantees that nothing is created twice. The import is **idempotent**: if it stops, simply start it again.
+
+```javascript
+// Approach: upsert by the natural key, in packets.
+import { freshMongoose } from "./lab.js";
+const mongoose = await freshMongoose();
+const Book = mongoose.model("Book", new mongoose.Schema({
+    isbn: { type: String, unique: true }, title: String, cents: { type: Number, min: 0 },
+}, { timestamps: true }));
+await Book.init();
+await Book.create({ isbn: "0", title: "Old title", cents: 100 });
+
+async function importBooks(rows, size = 1000) {
+    const total = { created: 0, changed: 0, trips: 0 };
+    for (let i = 0; i < rows.length; i += size) {
+        const result = await Book.bulkWrite(rows.slice(i, i + size).map(({ isbn, ...fields }) => ({
+            updateOne: { filter: { isbn }, update: { $set: fields }, upsert: true, timestamps: false },
+        })), { ordered: false });                       // one bad line does not stop the others
+        total.created += result.upsertedCount;
+        total.changed += result.modifiedCount;
+        total.trips++;
+    }
+    return total;
+}
+const file = Array.from({ length: 10_000 }, (_, i) => ({ isbn: String(i), title: `Book ${i}`, cents: 900 }));
+console.log("first run: ", await importBooks(file));  // first run:  { created: 9999, changed: 1, trips: 10 }
+console.log("second run:", await importBooks(file));  // second run: { created: 0, changed: 0, trips: 10 }
+// Trade-off: save hooks do not run, and min: 0 is not checked. So check each row with Zod before it goes into a packet.
+```
+
+- **Tip:** the second run changes nothing, because MongoDB does not write a document whose values are already the same. With `timestamps: true`, each run would set `updatedAt` and so write all 10,000 again.
 
 <a id="32-search-streams"></a>
 
@@ -6176,7 +6667,7 @@ Three abilities that make MongoDB more than a store. **Search** finds documents 
 
 1. **`$regex` is not a search engine.** `/dune/i` reads all entries, and it finds neither "dunes" for "dune's" nor the best hit first.
 2. **A text index** knows whole words and word stems. It is simple and available everywhere.
-3. **MongoDB Search** (`$search`) is based on Lucene. It handles typos, suggestions while typing, and facets. It runs in Atlas, and for self-managed servers as a separate process called `mongot`.
+3. **MongoDB Search** (`$search`) is based on Lucene. It handles typos, suggestions while typing, and facets. It runs in Atlas. Since 2026 it is also a finished feature for your own servers (version 8.2 and newer), as a separate process called `mongot`.
 4. **Vectors:** an AI model turns a text into a list of numbers, an **embedding**. Similar meanings get similar numbers. `$vectorSearch` finds the nearest ones.
 5. **A change stream reads the oplog.** It needs a replica set and can continue after an interruption with a **resume token**.
 
@@ -6218,6 +6709,36 @@ db.books.aggregate([
     { $vectorSearch: { index: "vec", path: "embedding", queryVector: await embed("sand and big animals"), numCandidates: 200, limit: 10 } },
 ]);
 ```
+
+#### Two Result Lists, One Ranking
+
+Words and vectors find different things. **Hybrid search** asks both and merges the two lists. But the points of both searches cannot be compared: 3.75 from the text search says nothing beside 0.81 from the vector search. So use the *place* instead of the points. This method is called **reciprocal rank fusion**: each list gives `1 / (60 + place)`, and the sums decide.
+
+```javascript
+import { freshDb } from "./lab.js";
+const books = (await freshDb()).collection("books");
+
+// 1. The idea, in plain JavaScript
+const byWords = ["dune", "desert-cooking", "sand-castles"];    // the order of $search
+const byMeaning = ["solaris", "dune", "red-mars"];             // the order of $vectorSearch
+function fuse(...lists) {
+    const points = new Map();
+    for (const list of lists) list.forEach((id, i) => points.set(id, (points.get(id) ?? 0) + 1 / (60 + i + 1)));
+    return [...points].sort((a, b) => b[1] - a[1]).map(([id]) => id);
+}
+console.log(fuse(byWords, byMeaning));
+// [ 'dune', 'solaris', 'desert-cooking', 'sand-castles', 'red-mars' ]
+
+// 2. The same inside the database: any two sorted pipelines can be merged, not only searches
+await books.insertMany([{ _id: "dune", sold: 90, stars: 4.8 }, { _id: "emma", sold: 10, stars: 4.9 }, { _id: "ubik", sold: 95, stars: 3.1 }, { _id: "momo", sold: 20, stars: 4.0 }]);
+console.log((await books.aggregate([
+    { $rankFusion: { input: { pipelines: { popular: [{ $sort: { sold: -1 } }], loved: [{ $sort: { stars: -1 } }] } } } },
+    { $limit: 2 },
+]).toArray()).map((b) => b._id));
+// [ 'dune', 'emma' ]
+```
+
+"Dune" wins in the first list because it is in both. The second part was run on MongoDB 9. A self-managed 8.0 server refuses the stage `$rankFusion`.
 
 #### Change Streams
 
@@ -6262,7 +6783,7 @@ Example 1: Which tool for which question
 
 1. **Start small.** For an admin list, a prefix regex or a text index is enough.
 2. **Search is a central feature of your product?** Use `$search`, or a special engine such as Elasticsearch, Typesense or Meilisearch.
-3. **"By meaning" or an AI assistant over your own texts?** Vector search. In practice, combining both kinds (**hybrid search**) gives the best hits.
+3. **"By meaning" or an AI assistant over your own texts?** Vector search. In practice, combining both kinds (**hybrid search**) gives the best hits. The stage `$rankFusion` does this in one query.
 4. **Other systems must follow your data** (search index, cache, live pages)? Change streams, so that no code path can forget to report something.
 
 - **Strength — No second system to keep in step, if you use the built-in tools.**
@@ -6648,6 +7169,8 @@ In a small app everything stands in the route handler. With forty routes this be
 4. **Dependencies are passed in.** The service *gets* its repository as a parameter. In a test it gets a simple object instead.
 5. **Folders by feature,** not by kind. `orders/` contains the route, service, repository and test of the orders.
 
+> **Diagram:** `layers-inwards` — The rules stand in the middle. Route, nightly job and test all call the service. The service calls a repository that was passed in: the real one with MongoDB or a fake one in the test.
+
 ```javascript
 import express from "express";
 import { call, freshDb } from "./lab.js";
@@ -6660,6 +7183,7 @@ const createOrderService = ({ books, orders }) => ({
     async place(customerId, lines) {
         if (!lines.length) throw new DomainError("EMPTY_ORDER", "An order needs at least one book");
         const found = await books.findMany(lines.map((l) => l.bookId));
+        if (lines.some((l) => !found.has(l.bookId))) throw new DomainError("UNKNOWN_BOOK", "This book does not exist");
         const cents = lines.reduce((sum, l) => sum + found.get(l.bookId).cents * l.qty, 0);
         const shipping = cents >= 3000 ? 0 : 490;
         return orders.add({ customerId, lines, cents, shipping });
@@ -6673,7 +7197,7 @@ const createRepositories = (db) => ({
 });
 
 // orders/routes.js - translates between HTTP and the service
-const STATUS = { EMPTY_ORDER: 400 };
+const STATUS = { EMPTY_ORDER: 400, UNKNOWN_BOOK: 400 };
 const createApp = (service) => {
     const app = express();
     app.use(express.json());
@@ -6692,6 +7216,8 @@ console.log(ok.status, ok.body.cents, ok.body.shipping);  // 201 1900 490
 console.log(await call(app, "POST /orders", { lines: [] }));
 // { status: 400, body: { error: 'An order needs at least one book' } }
 ```
+
+The service relies on clean input. In the real app, the route checks the body with a Zod schema first ([topic 8](#8-validation-errors)). Above all, `qty` must be a whole number of at least 1. [Topic 52](#52-case-study) shows what happens otherwise.
 
 ```text
 Example 1: Folders by feature
@@ -6845,6 +7371,8 @@ An API is a promise. Once others use it, you cannot simply change it. This topic
 4. **An idempotency key** makes `POST` repeatable. The client invents an ID for the *intention*, and the server does the work only once.
 5. **Adding is safe, removing and renaming is not.** New fields do not disturb old clients.
 
+> **Diagram:** `cursor-or-offset` — A new book H arrives between page 1 and page 2. Page 1 was G F E. Offset: skip 3 gives E D C, and E appears twice. Cursor: "after E" gives D C B.
+
 ```javascript
 import express from "express";
 import { call, freshDb } from "./lab.js";
@@ -6890,6 +7418,48 @@ Example 1: Why it is needed
   App    "Did it work?"  tries again, same key  --->  key is known: no second order,
          <---  201 with the FIRST order               give back the stored answer
 ```
+
+#### One Error Shape for All
+
+The React client needs *one* function that can show every error. So every error must look the same. There is a standard for it, RFC 9457, called **Problem Details**. It has five fields, and you may add your own.
+
+```javascript
+import express from "express";
+import { randomUUID } from "node:crypto";
+import { call } from "./lab.js";
+
+class Problem extends Error {
+    constructor(status, type, title, extra = {}) { super(title); Object.assign(this, { status, type, extra }); }
+}
+const app = express();
+app.get("/books/:id", () => { throw new Problem(404, "book-not-found", "This book does not exist"); });
+app.post("/books", () => { throw new Problem(400, "invalid-input", "Please check your input", { fields: { price: "Must be above 0" } }); });
+app.get("/bug", () => { null.title; });
+
+app.use((err, req, res, next) => {
+    if (res.headersSent) return next(err);
+    const known = err instanceof Problem;
+    const problem = known ? err : new Problem(500, "internal", "Something went wrong");
+    const instance = randomUUID();                                 // the visitor can tell you this number
+    if (!known) console.log("log:", err.message);
+    res.status(problem.status).type("application/problem+json").json({
+        type: `https://shop.example/problems/${problem.type}`, title: problem.message, status: problem.status, instance, ...problem.extra,
+    });
+});
+
+for (const line of ["GET /books/x", "POST /books", "GET /bug"]) {
+    const { status, body } = await call(app, line);
+    console.log(status, body.type.split("/").at(-1), "|", body.title, "|", body.fields ?? "no fields");
+}
+// 404 book-not-found | This book does not exist | no fields
+// 400 invalid-input | Please check your input | { price: 'Must be above 0' }
+// log: Cannot read properties of null (reading 'title')
+// 500 internal | Something went wrong | no fields
+```
+
+1. **`type`** is for programs. The client decides by it, never by the text.
+2. **`title`** is for people. You may translate it or write it better at any time.
+3. **`instance`** connects the message on the screen with the line in your log.
 
 #### Growing Without Breaking
 
@@ -6997,7 +7567,7 @@ console.log("retry later:", await call(app, "POST /orders", {}, headers), "| ord
 // Trade-off: one more write per order. Delete old keys after a day with a TTL index.
 ```
 
-- **Warning:** if the process dies while the state is `running`, the key is stuck. Give it a time limit, or write the key and the order in one transaction.
+- **Warning:** if the process dies while the state is `running`, the key is stuck. Give it a time limit, or write the key and the order in one transaction. And a key belongs to one user: store the user ID with it, and compare it, or a stranger with the same key reads somebody else's order. If the same key comes with a *different* body, answer 422.
 
 > **Interactive animation:** `q-idempotency`
 
@@ -7027,6 +7597,50 @@ for (const [phase, view] of Object.entries(phases)) console.log(phase, "| old ap
 // Trade-off: a double field for months. Compared with a broken app on 50,000 phones, that is cheap.
 ```
 
+4. Two admins save the same book. Refuse the second one with plain HTTP
+
+```text
+GET  /books/dune      200, ETag: "v7"
+PUT  /books/dune      If-Match: "v7"
+The server has to notice that somebody else has saved in between.
+```
+
+#### 1. ETag and If-Match **412 instead of a lost change**
+
+An **ETag** is a short name for one version of the answer. The client sends it back with `If-Match`: "change this only if it is still version 7". This is the version number from [topic 15](#15-crud-feature), but in a form that every HTTP client knows. A missing header gets `428 Precondition Required`.
+
+```javascript
+// Approach: the version from the header goes into the filter of the update.
+import express from "express";
+import { call, freshDb } from "./lab.js";
+const books = (await freshDb()).collection("books");
+await books.insertOne({ _id: "dune", title: "Dun", version: 7 });
+
+const app = express();
+app.use(express.json());
+app.get("/books/:id", async (req, res) => {
+    const book = await books.findOne({ _id: req.params.id });
+    book ? res.set("ETag", `"v${book.version}"`).json({ title: book.title }) : res.sendStatus(404);
+});
+app.put("/books/:id", async (req, res) => {
+    const version = Number(req.get("If-Match")?.match(/^"v(\d+)"$/)?.[1]);
+    if (!version) return res.status(428).json({ error: "Please send If-Match" });
+    const saved = await books.updateOne({ _id: req.params.id, version }, { $set: { title: String(req.body.title) }, $inc: { version: 1 } });
+    if (!saved.modifiedCount) return res.status(412).json({ error: "Somebody else has changed this book" });
+    res.set("ETag", `"v${version + 1}"`).sendStatus(204);
+});
+
+const etag = (await call(app, "GET /books/dune")).headers.get("etag");
+const save = (title, headers) => call(app, "PUT /books/dune", { title }, headers).then((r) => r.status);
+console.log("ETag:", etag, "| Ann:", await save("Dune", { "If-Match": etag }), "| Bob:", await save("DUNE!", { "If-Match": etag }));
+// ETag: "v7" | Ann: 204 | Bob: 412
+console.log("without the header:", await save("oops"), "|", await books.findOne());
+// without the header: 428 | { _id: 'dune', title: 'Dune', version: 8 }
+// Trade-off: every client must send the header. For an API with only your own page, the version in the body is enough.
+```
+
+- **Tip:** ETags also save traffic. Express adds one to each JSON answer by itself. The browser asks again with `If-None-Match`, and if nothing has changed, it gets `304` without a body. The query in the database still runs, though.
+
 <a id="36-sessions-jwt"></a>
 
 ## 36. Sessions, JWT & Refresh Token Rotation
@@ -7045,6 +7659,8 @@ There are two ways to prove who you are. With a **session** ([topic 16](#16-logi
 3. **A refresh token** fetches new access tokens. It is long-lived, is stored in the database, and is used **only once**: each use gives a new one (**rotation**).
 4. **Reuse means theft.** If an old refresh token appears again, two people have it. Then end the whole family of tokens.
 5. **For one web app with one server, sessions are simpler and safer.** JWTs make sense when many services must check a token.
+
+> **Diagram:** `refresh-family` — A stolen refresh token betrays itself. Login gives R1. Ann uses R1 and gets R2. The thief uses R1 a second time, so the server ends the whole family: R1 and R2 are worthless.
 
 ```javascript
 import { createHmac, timingSafeEqual } from "node:crypto";
@@ -7070,6 +7686,31 @@ const forged = `${h}.${b64({ sub: "ann", role: "admin", exp: 9999 })}.${s}`;
 console.log(verify(token, "s3cret", 900).role, "|", verify(forged, "s3cret", 900), "|", verify(token, "s3cret", 2000));
 // customer | bad signature | expired
 ```
+
+#### Checking a Token That Somebody Else Has Signed
+
+With several services, one of them signs with a **private key**, and all others check with the **public key**. They fetch it from an address such as `/.well-known/jwks.json`. A valid signature alone is not enough. Check two more fields: `iss` (who made this token?) and `aud` (for whom?).
+
+```javascript
+import { SignJWT, createLocalJWKSet, exportJWK, generateKeyPair, jwtVerify } from "jose";
+
+// The login service has the private key and publishes the public one.
+const { publicKey, privateKey } = await generateKeyPair("ES256");
+const jwks = { keys: [{ ...(await exportJWK(publicKey)), kid: "2026-01", alg: "ES256" }] };
+const issue = (audience) => new SignJWT({ scope: "orders:read" })
+    .setProtectedHeader({ alg: "ES256", kid: "2026-01" })
+    .setSubject("ann").setIssuer("https://login.shop.example").setAudience(audience).setExpirationTime("10m").sign(privateKey);
+
+// The order service. In real life: createRemoteJWKSet(new URL("https://login.shop.example/.well-known/jwks.json"))
+const keys = createLocalJWKSet(jwks);
+const check = (token) => jwtVerify(token, keys, { issuer: "https://login.shop.example", audience: "orders-api", algorithms: ["ES256"] })
+    .then(({ payload }) => `${payload.sub} may ${payload.scope}`, (error) => error.message);
+
+console.log(await check(await issue("orders-api")));  // ann may orders:read
+console.log(await check(await issue("newsletter-api")));  // unexpected "aud" claim value
+```
+
+The second token is real and correctly signed. But it was made for the newsletter service. Without the check of `aud`, a token from a harmless service would open the important one. The field `kid` names the key, so that you can change keys without logging everybody out: publish the new one first, and remove the old one when its last token has expired.
 
 #### Rotation with Theft Detection
 
@@ -7257,7 +7898,7 @@ console.log(token.length, "characters ->", small.length);  // 147 characters -> 
 - **Top Risk** `Missing ownership check` <!-- bad -->
 - **Rule** `Deny by default` <!-- great -->
 
-Logging in proves *who* someone is. **Authorization** decides *what they may do*. Broken access control has been number one in the OWASP Top 10 since 2021, and the typical mistake is simple: the route checks that you are logged in, but not that the order is *yours*.
+Logging in proves *who* someone is. **Authorization** decides *what they may do*. Broken access control has been number one in the OWASP Top 10 since 2021, also in the newest edition of 2025, and the typical mistake is simple: the route checks that you are logged in, but not that the order is *yours*.
 
 1. **Roles (RBAC):** groups with fixed rights, such as customer, editor, admin. Good for areas of an app.
 2. **Ownership:** you may edit *your own* review. A role cannot express this. You need the object.
@@ -7458,6 +8099,8 @@ console.log(withRights({ id: "mia", role: "moderator" }, { id: 1, author: "ann" 
 4. **PKCE** binds the code to the browser that began. A stolen code is useless without the `code_verifier`.
 5. **At the end you create your own session** ([topic 16](#16-login)). Google's tokens are not the session of your app.
 
+> **Diagram:** `oauth-code-flow` — Sign in with Google in six steps. The browser carries only the code. The tokens travel directly between your server and Google. At the end stands your own session cookie.
+
 ```javascript
 import { createHash, randomBytes } from "node:crypto";
 
@@ -7523,6 +8166,72 @@ Example 1: A login with a passkey
 ```
 
 Nothing secret is stored on your server. And because the key belongs to one domain, a fake website gets nothing: passkeys cannot be phished. Use the package `@simplewebauthn/server`.
+
+#### Passkeys in Code
+
+Four small routes are enough: two to register a passkey and two to log in. Each time, the server first makes a **challenge** and then checks the signed answer. This code was tested with a virtual passkey device in Chromium.
+
+```javascript
+import { generateRegistrationOptions, verifyRegistrationResponse, generateAuthenticationOptions, verifyAuthenticationResponse } from "@simplewebauthn/server";
+const rpID = "shop.example", origin = "https://shop.example";      // on your computer: "localhost" and "http://localhost:5173"
+const check = { expectedOrigin: origin, expectedRPID: rpID, requireUserVerification: true };
+
+// Register: only for a user who is logged in
+app.post("/passkeys/options", requireLogin, async (req, res) => {
+    const options = await generateRegistrationOptions({
+        rpName: "Bookshop", rpID, userName: req.user.email,
+        authenticatorSelection: { residentKey: "required", userVerification: "required" },
+    });
+    req.session.challenge = options.challenge;
+    res.json(options);
+});
+app.post("/passkeys", requireLogin, async (req, res) => {
+    const { verified, registrationInfo } = await verifyRegistrationResponse({ response: req.body, expectedChallenge: req.session.challenge, ...check });
+    if (!verified) return res.sendStatus(400);
+    const { id, publicKey, counter } = registrationInfo.credential;
+    await passkeys.insertOne({ _id: id, userId: req.user.id, publicKey: Buffer.from(publicKey), counter });
+    res.sendStatus(201);
+});
+
+// Log in: nobody has to type a name, because the device knows which passkeys belong to this website
+app.post("/login/options", async (req, res) => {
+    const options = await generateAuthenticationOptions({ rpID, userVerification: "required" });
+    req.session.challenge = options.challenge;
+    res.json(options);
+});
+app.post("/login/passkey", async (req, res) => {
+    const passkey = await passkeys.findOne({ _id: String(req.body.id) });
+    if (!passkey) return res.sendStatus(401);
+    const { verified, authenticationInfo } = await verifyAuthenticationResponse({
+        response: req.body, expectedChallenge: req.session.challenge, ...check,
+        credential: { id: passkey._id, publicKey: new Uint8Array(passkey.publicKey.buffer), counter: passkey.counter },
+    });
+    if (!verified) return res.sendStatus(401);
+    await passkeys.updateOne({ _id: passkey._id }, { $set: { counter: authenticationInfo.newCounter } });
+    await startSession(res, passkey.userId);                       // our own cookie, as always
+    res.sendStatus(204);
+});
+```
+
+```javascript
+// In the browser: npm install @simplewebauthn/browser
+import { startAuthentication, startRegistration } from "@simplewebauthn/browser";
+
+export async function addPasskey() {
+    const optionsJSON = await api("/passkeys/options", { method: "POST" });
+    await api("/passkeys", { method: "POST", body: await startRegistration({ optionsJSON }) });
+}
+export async function loginWithPasskey() {
+    const optionsJSON = await api("/login/options", { method: "POST" });
+    await api("/login/passkey", { method: "POST", body: await startAuthentication({ optionsJSON }) });
+}
+```
+
+1. **Use each challenge once.** Delete it from the session after the check, and let it expire after a few minutes.
+2. **Allow several passkeys per user:** phone, laptop, security key.
+3. **Plan for a lost device.** Most passkeys are synchronised by Apple, Google or a password manager, but not all. Offer a second way in, for example a link by email, and treat it with the same care.
+
+> **Interactive animation:** `mern-passkey`
 
 > **Analogy** 🎬
 >
@@ -7651,7 +8360,7 @@ Security is not one big wall but many small, boring habits. This topic goes thro
 3. **CSRF:** a foreign page sends a form to your server, and the browser adds the cookie. *Habit: `SameSite` cookies and an origin check.*
 4. **Brute force:** thousands of passwords per minute. *Habit: rate limits per IP address and per account.*
 5. **SSRF:** your server fetches an address that a user gave it, and it is an internal one. *Habit: allow only known hosts.*
-6. **Supply chain:** an npm package turns evil. *Habit: few packages, `npm ci`, updates with a delay, no install scripts without need.*
+6. **Supply chain:** an npm package turns evil. *Habit: few packages, `npm ci`, updates with a delay, no install scripts without need ([topic 3](#3-node-essentials)).*
 
 ```javascript
 import express from "express";
@@ -7711,7 +8420,7 @@ console.log(html());
 // <article><p>&lt;img src=x onerror="steal()"&gt;Great book</p><a href="#">Homepage</a></article>
 ```
 
-- React escapes text. It does **not** protect `dangerouslySetInnerHTML` and addresses that begin with `javascript:` in every case, so check links yourself.
+- React escapes text, and since version 19 it also blocks addresses that begin with `javascript:`. It does **not** protect `dangerouslySetInnerHTML`. Check links from users anyway: `data:` addresses and links to fake login pages still get through.
 - If you must show HTML from users, clean it with `DOMPurify`, on output and not only on input.
 
 ```text
@@ -7847,6 +8556,50 @@ for (const u of ["https://news.example/a", "http://169.254.169.254/x", "https://
 // Trade-off: a name can change between check and request, and redirects need the same check. IPv6 too. For high risk, use a separate proxy.
 ```
 
+4. One request with 30 letters stops the server for seconds
+
+```text
+const NAME = /^(\w+\s?)*$/;
+if (!NAME.test(req.body.name)) return res.sendStatus(400);
+Body: { "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa!" }
+```
+
+#### 1. Look for a Repetition Inside a Repetition **ReDoS**
+
+`(\w+\s?)*` can split "aaaa" in many ways: 4, 3+1, 2+2, 1+3 and so on. If the text does not match in the end, the engine tries them *all*. Each additional letter doubles the work. During this time the event loop stands still for everybody ([topic 19](#19-event-loop)). The attack is called **ReDoS**.
+
+```javascript
+// Approach: measure two lengths and compare. Then test a pattern without the inner choice.
+const time = (pattern, n) => {
+    const text = "a".repeat(n) + "!";
+    const start = performance.now();
+    pattern.test(text);
+    return performance.now() - start;
+};
+const evil = /^(\w+\s?)*$/, good = /^\w+(\s\w+)*\s?$/;
+time(evil, 20);  // warm up
+console.log("4 letters more, more than 5 times slower:", time(evil, 27) / time(evil, 23) > 5);
+// 4 letters more, more than 5 times slower: true
+console.log("good pattern, 100,000 letters, under 50 ms:", time(good, 100_000) < 50);
+// good pattern, 100,000 letters, under 50 ms: true
+// Trade-off: the good pattern is a little longer. It leaves only one way to read each text.
+```
+
+#### 2. Limit the Length First **A second belt**
+
+Nobody checks every pattern in every package. A short upper limit in the schema helps against all of them: 80 characters for a name. But note: 30 letters were enough for the bad pattern. So the limit is the second layer, not the first.
+
+```javascript
+// Approach: length before pattern, and a check without any regular expression where possible.
+import { z } from "zod";
+const Name = z.string().trim().min(1).max(80).refine((s) => !/[<>{}]/.test(s), "Please use letters only");
+
+console.log(Name.safeParse("Ann Lee").success, Name.safeParse("a".repeat(5000)).success);  // true false
+// Trade-off: the pattern /[<>{}]/ has no repetition at all, so it cannot get slow. Prefer simple tests like this one.
+```
+
+- **Tip:** also search for user input that *becomes* a pattern: `new RegExp(req.query.q)` or `{ $regex: req.query.q }`. Use `RegExp.escape()` or a prefix range ([topic 32](#32-search-streams)).
+
 <a id="40-uploads"></a>
 
 ## 40. File Uploads & Object Storage
@@ -7865,6 +8618,8 @@ Images, PDFs and videos do not belong in MongoDB and not on the disk of the serv
 3. **Never use the name of the user.** `../../app.js` is also a name. Create your own random key.
 4. **The `Content-Type` is a claim.** Look at the first bytes (**magic numbers**) of the file.
 5. **Limits before everything:** size, number, type, and who may upload at all.
+
+> **Diagram:** `two-upload-ways` — 200 uploads of 100 MB. Through the server: every byte passes through Node, up to 20 GB in memory. Presigned: the server signs a permission, the browser sends the file directly to the storage, and Node carries 0 MB.
 
 ```javascript
 import express from "express";
@@ -7901,17 +8656,23 @@ console.log(await send(new Uint8Array(2000), "huge.png"));
 
 #### Direct Upload with a Presigned URL
 
-Your server signs: "Whoever has this address may put exactly this file at this place within five minutes." Then the browser sends the bytes directly to the storage. This needs a storage account and was **not run** here.
+Your server signs: "Whoever has this address may put a file of exactly this size and type at this place within five minutes." Then the browser sends the bytes directly to the storage. The upload needs a storage account and was **not run** here. The signing itself was tested.
 
 ```javascript
 import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-const s3 = new S3Client({ region: "eu-central-1" });
+const s3 = new S3Client({
+    region: "eu-central-1",
+    requestChecksumCalculation: "WHEN_REQUIRED",                   // or the address demands the checksum of an empty file
+});
 
 app.post("/uploads", requireLogin, validate(NewUpload), async (req, res) => {
     const { size, type } = req.body;                               // schema: at most 5 MB, only image types
     const key = `incoming/${req.userId}/${randomUUID()}`;
-    const url = await getSignedUrl(s3, new PutObjectCommand({ Bucket: "shop", Key: key, ContentType: type, ContentLength: size }), { expiresIn: 300 });
+    const url = await getSignedUrl(s3, new PutObjectCommand({ Bucket: "shop", Key: key, ContentType: type, ContentLength: size }), {
+        expiresIn: 300,
+        signableHeaders: new Set(["content-type"]),                 // without this, the type is not part of the signature
+    });
     await files.insertOne({ _id: key, owner: req.userId, state: "waiting", createdAt: new Date() });
     res.status(201).json({ key, url });
 });
@@ -8279,6 +9040,53 @@ for (const [name, c] of Object.entries(cases)) console.log(name, "->", optimisti
 // Trade-off: for all others, a disabled button with a small spinner is honest and simple.
 ```
 
+4. Load more books at the end of the list
+
+```text
+API: GET /books?cursor=...  ->  { items: [...], next: "..." or null }      (topic 35)
+The page shows the first ones and a button "More".
+```
+
+#### 1. useInfiniteQuery **A list of pages**
+
+One cache entry holds *all loaded pages*. You tell the query how it finds the next cursor, and it knows by itself whether there is more. If the entry is renewed later, all pages are loaded again one after the other, so that nothing appears twice.
+
+```jsx
+// Approach: the cursor of the last page is the parameter for the next one.
+import { QueryClient, QueryClientProvider, useInfiniteQuery } from "@tanstack/react-query";
+import { render, screen, user } from "./ui.js";
+
+const ALL = ["Dune", "Emma", "Ubik", "Momo", "Solaris"];
+const fetchBooks = async (cursor) => ({ items: ALL.slice(cursor, cursor + 2), next: cursor + 2 < ALL.length ? cursor + 2 : null });
+
+function Books() {
+    const { data, hasNextPage, fetchNextPage, isFetchingNextPage } = useInfiniteQuery({
+        queryKey: ["books"],
+        queryFn: ({ pageParam }) => fetchBooks(pageParam),
+        initialPageParam: 0,
+        getNextPageParam: (lastPage) => lastPage.next,       // null means: this was the last page
+    });
+    return (
+        <>
+            <ul>{data?.pages.flatMap((page) => page.items).map((title) => <li key={title}>{title}</li>)}</ul>
+            {hasNextPage && <button disabled={isFetchingNextPage} onClick={() => fetchNextPage()}>More</button>}
+        </>
+    );
+}
+const shown = () => screen.getAllByRole("listitem").map((li) => li.textContent).join(" ");
+
+render(<QueryClientProvider client={new QueryClient()}><Books /></QueryClientProvider>);
+await screen.findByText("Emma");
+console.log(shown());  // Dune Emma
+await user.click(screen.getByText("More"));
+await screen.findByText("Momo");
+await user.click(screen.getByText("More"));
+await screen.findByText("Solaris");
+console.log(shown(), "| button left:", screen.queryByText("More") !== null);
+// Dune Emma Ubik Momo Solaris | button left: false
+// Trade-off: after 50 pages, renewing loads 50 pages. Limit it with maxPages, or show only what is visible (virtual list).
+```
+
 <a id="42-realtime"></a>
 
 ## 42. Real Time: Polling, SSE & Socket.IO
@@ -8297,6 +9105,8 @@ HTTP only answers when it is asked. For a live order status, a chat or a dashboa
 3. **WebSocket:** a permanent connection in both directions. **Socket.IO** is built on it and adds rooms, reconnection and confirmations.
 4. **The connection belongs to *one* server process.** If you have several, they must tell each other about events: Redis pub/sub, or a change stream in each process.
 5. **Every live connection breaks sometimes.** After a reconnection, the client must be able to catch up.
+
+> **Diagram:** `pubsub-two-servers` — Ann is on server 1, Bob on server 2. Ann's message → server 1 publishes → Redis channel → server 1 and server 2 → Ann and Bob. Without Redis, server 1 reaches only Ann.
 
 ```javascript
 import express from "express";
@@ -8341,6 +9151,13 @@ publish("shipped");                                                // nobody is 
 const second = await open(2, 1);
 console.log("after reconnecting:", await second.seen);  // after reconnecting: [ 'id: 3 "shipped"' ]
 ```
+
+#### Four Traps of Open Connections
+
+1. **Six per browser.** With HTTP/1.1, a browser opens at most six connections to one server, for all tabs together. Six tabs with SSE, and the seventh page does not load at all. HTTP/2 or HTTP/3 solves this, so switch it on at your proxy.
+2. **Silence kills.** Many proxies close a connection on which nothing happens for about a minute. Send a comment line, `: ping`, every 20 seconds. The browser ignores it.
+3. **A proxy collects the answer.** Some proxies wait until they have a larger block. Then the events arrive late and all at once. Switch the buffer off, for nginx with the header `X-Accel-Buffering: no`. The package `compression` must also leave this route alone.
+4. **WebSockets ignore CORS.** Any website can open a WebSocket to your server, and the browser sends the cookies along if they are allowed. Check the `Origin` header yourself. In Socket.IO, pass a function as `allowRequest`.
 
 #### Socket.IO: Rooms and Confirmations
 
@@ -8529,6 +9346,8 @@ console.log("SSE:", sse);  // SSE: { openConnections: 10000, messagesPerSecond: 
 4. **Name keys clearly:** `book:dune:v2`. With the version in the name, a new release does not read old shapes.
 5. **The cache may disappear at any time.** Your app must also work without it, only slower.
 
+> **Diagram:** `cache-write-order` — Price from 9 to 12, and a reader comes in between. Delete first, then write: the reader puts 9 back into the cache, and it stays. Write first, then delete: the next reader fetches 12.
+
 ```javascript
 import { createClient } from "redis";
 import { freshDb } from "./lab.js";
@@ -8568,8 +9387,7 @@ const p = `t${process.pid}:`;
 // 1. Rate limit shared by all servers: count per minute
 async function allowed(ip, limit) {
     const k = `${p}rate:${ip}`;
-    const count = await redis.incr(k);
-    if (count === 1) await redis.expire(k, 60);
+    const [count] = await redis.multi().incr(k).expire(k, 60, "NX").exec();  // both or nothing; NX: only if it has no expiry yet
     return count <= limit;
 }
 console.log([await allowed("1.2.3.4", 2), await allowed("1.2.3.4", 2), await allowed("1.2.3.4", 2)]);
@@ -8594,6 +9412,38 @@ Example 1: Where a response can be cached
   Process       a Map with a limit (LRU)         fastest, but each server has its own
   MongoDB       its own memory (working set)     you get this without doing anything
 ```
+
+#### Give the Lock Back Safely
+
+The lock above disappears after 5 seconds. What if the work takes 7? Then server 2 gets the lock, and server 1 deletes it at the end, although it does not belong to server 1 any more. So delete only *your own* lock. Comparing and deleting must be one step. A small Lua script does this, because Redis runs it without interruption.
+
+```javascript
+import { createClient } from "redis";
+import { randomUUID } from "node:crypto";
+import { sleep } from "./lab.js";
+const redis = await createClient().connect();
+const key = `t${process.pid}:lock:report`;
+const RELEASE = `if redis.call("get", KEYS[1]) == ARGV[1] then return redis.call("del", KEYS[1]) end return 0`;
+
+async function withLock(ms, work) {
+    const owner = randomUUID();                                    // proves later that the lock is mine
+    if (!(await redis.set(key, owner, { NX: true, PX: ms }))) return "busy";
+    try { return await work(); }
+    finally {
+        const mine = await redis.eval(RELEASE, { keys: [key], arguments: [owner] });
+        if (!mine) console.log("warning: the lock ran out before the work was done");
+    }
+}
+const slow = withLock(30, () => sleep(80).then(() => "slow job done"));
+await sleep(50);                                                   // the first lock has already expired
+const second = withLock(200, () => sleep(60).then(() => "second job done"));
+console.log(await slow);
+// warning: the lock ran out before the work was done
+// slow job done
+console.log(await withLock(200, () => "third job done"), "|", await second);  // busy | second job done
+```
+
+The third one is refused correctly: the slow job did not delete the lock of the second. But look closely: for a while, *two* jobs ran at the same time. A lock with an expiry time is good against double work, not against wrong data. For money and stock, the rule belongs into the database ([topic 28](#28-transactions)).
 
 > **Analogy** 🎬
 >
@@ -8749,6 +9599,8 @@ Sending an email takes 500 ms, creating an invoice 3 seconds, converting a video
 4. **Retry with backoff:** after an error, wait 1, 2, 4, 8 seconds. After the last attempt, the job lands in the list of failed jobs, where a human looks at it.
 5. **At least once:** if a worker dies after the work but before the confirmation, the job runs again. So every job must be **idempotent**.
 
+> **Diagram:** `outbox` — The order and the note are saved together. One transaction writes the order and the note mail-o1. A relay carries the note into the queue, and a worker sends the mail. If the server dies at any point, the note is still there.
+
 ```javascript
 import { Queue, QueueEvents, Worker } from "bullmq";
 const connection = { host: "127.0.0.1", port: 6379, maxRetriesPerRequest: null };
@@ -8791,14 +9643,14 @@ await db.createCollection("orders"); await db.createCollection("outbox");
 
 const placeOrder = (id) => db.client.withSession((session) => session.withTransaction(async () => {
     await db.collection("orders").insertOne({ _id: id }, { session });
-    await db.collection("outbox").insertOne({ _id: `mail:${id}`, type: "confirmation", orderId: id, state: "new" }, { session });
+    await db.collection("outbox").insertOne({ _id: `mail-${id}`, type: "confirmation", orderId: id, state: "new" }, { session });
 }));
 
 const sent = new Set();
 async function relay() {                                            // runs every second, or on a change stream
     let note;
     while ((note = await db.collection("outbox").findOneAndUpdate({ state: "new" }, { $set: { state: "taken", takenAt: new Date() } }))) {
-        sent.add(note._id);                                         // queue.add(..., { jobId: note._id }) avoids duplicates
+        sent.add(note._id);                                         // queue.add(..., { jobId: note._id }): no duplicates (BullMQ allows no ":" in it)
         await db.collection("outbox").updateOne({ _id: note._id }, { $set: { state: "done" } });
     }
 }
@@ -8807,7 +9659,7 @@ console.log("before:", await db.collection("outbox").countDocuments({ state: "ne
 // before: 2 notes
 await relay(); await relay();
 console.log("sent:", [...sent], "| open:", await db.collection("outbox").countDocuments({ state: { $ne: "done" } }));
-// sent: [ 'mail:o1', 'mail:o2' ] | open: 0
+// sent: [ 'mail-o1', 'mail-o2' ] | open: 0
 ```
 
 ```text
@@ -8819,6 +9671,29 @@ Example 1: The life of a job
                                  |
                                  +-- last attempt failed -> failed   (alarm, a human looks)
 ```
+
+#### Every Night at Three, and Only Once
+
+Three servers start, and each one plans the nightly job. That is no problem, because a **job scheduler** has a name: the second and the third call only confirm what is already there. The same idea works for single jobs. If you give a job an ID, a second job with this ID is not added.
+
+```javascript
+import { Queue } from "bullmq";
+const connection = { host: "127.0.0.1", port: 6379, maxRetriesPerRequest: null };
+const queue = new Queue(`night-${process.pid}`, { connection });
+
+// three servers start at the same time
+await Promise.all(["s1", "s2", "s3"].map(() =>
+    queue.upsertJobScheduler("nightly-report", { pattern: "0 0 3 * * *", tz: "Europe/Berlin" }, { name: "report" })));
+console.log("schedulers:", (await queue.getJobSchedulers()).length, "| planned jobs:", await queue.getDelayedCount());
+// schedulers: 1 | planned jobs: 1
+
+// a double click adds the same mail twice
+for (let i = 0; i < 2; i++) await queue.add("mail", { orderId: "o1" }, { jobId: "confirmation-o1" });
+console.log("waiting mails:", await queue.getWaitingCount());  // waiting mails: 1
+await queue.obliterate({ force: true });
+```
+
+Write down the time zone. Without `tz`, "three o'clock" is the time of the server, usually UTC. And remember that the ID protects only as long as the job is still stored: after `removeOnComplete`, the same ID is accepted again.
 
 > **Analogy** 🎬
 >
@@ -9218,6 +10093,37 @@ node --test
 # ℹ fail 0
 ```
 
+#### The Two Files Behind This Test
+
+To run the test above, you need the app and the connection. Notice that `createApp` starts nothing: no `listen`, no `connect`. The test decides which database and which mailer it gets.
+
+```javascript
+// app.js - everything the app needs comes in as a parameter
+import express from "express";
+
+export function createApp({ db, mailer }) {
+    const app = express();
+    app.use(express.json());
+    app.post("/orders", async (req, res) => {
+        const book = await db.collection("books").findOneAndUpdate(
+            { _id: String(req.body.bookId), stock: { $gt: 0 } }, { $inc: { stock: -1 } });
+        if (!book) return res.status(409).json({ error: "Sold out" });
+        await db.collection("orders").insertOne({ bookId: book._id, cents: book.cents });
+        await mailer.send({ subject: `Your order: ${book._id}` });
+        res.status(201).json({ cents: book.cents });
+    });
+    return app;
+}
+```
+
+```javascript
+// db.js (for the tests) - each test process has its own database
+import { MongoClient } from "mongodb";
+
+export const client = await new MongoClient(process.env.MONGO_URL ?? "mongodb://127.0.0.1:27017/?replicaSet=rs0").connect();
+export const db = client.db(`test_${process.pid}`);
+```
+
 #### What Belongs in Which Kind of Test
 
 ```text
@@ -9425,7 +10331,7 @@ console.log(rest, err.type, err.message);
 
 ```javascript
 import express from "express";
-import client from "prom-client";
+import client from "@prometheus-io/client";  // until 2026 this package was called prom-client
 import { call, sleep } from "./lab.js";
 
 const duration = new client.Histogram({
@@ -9434,7 +10340,7 @@ const duration = new client.Histogram({
 const app = express();
 app.use((req, res, next) => {
     const end = duration.startTimer();
-    res.on("finish", () => end({ method: req.method, route: req.route?.path ?? "none", status: res.statusCode }));
+    res.on("finish", () => end({ method: req.method, route: req.route ? req.baseUrl + req.route.path : "none", status: res.statusCode }));
     next();
 });
 app.get("/books/:id", async (req, res) => { await sleep(req.params.id === "slow" ? 100 : 1); res.json({}); });
@@ -9450,7 +10356,7 @@ console.log(text.split("\n").filter((l) => /bucket|count/.test(l)).join("\n"));
 // http_request_seconds_count{method="GET",route="/books/:id",status="200"} 3
 ```
 
-The label is the *pattern* `/books/:id`, not the address. Otherwise each book creates its own time series, and your metrics server runs out of memory.
+The label is the *pattern* `/books/:id`, not the address. (`req.baseUrl` adds the beginning if the route is in a router.) Otherwise each book creates its own time series, and your metrics server runs out of memory.
 
 ```text
 Example 1: From alarm to cause in three steps
@@ -9462,6 +10368,30 @@ Example 1: From alarm to cause in three steps
              |- insert order          9 ms
   log      requestId r-88: "payment: retry 3, timeout"        WHY
 ```
+
+#### Traces with ES Modules: One File More
+
+**OpenTelemetry** connects itself to Express and to the MongoDB driver at the moment when they are loaded. With `require` this works by itself. With `import`, Node needs a small file that is loaded *first*. If you forget it, there is no error message: you only see network connections, and no routes and no queries.
+
+```javascript
+// otel.js - loaded before everything else
+import { register } from "node:module";
+register("@opentelemetry/instrumentation/hook.mjs", import.meta.url);        // lets it look into ES modules
+await import("@opentelemetry/auto-instrumentations-node/register");
+```
+
+```bash
+npm install @opentelemetry/api @opentelemetry/auto-instrumentations-node @opentelemetry/instrumentation
+export OTEL_SERVICE_NAME=shop OTEL_TRACES_EXPORTER=console     # later: otlp, to send them to a tracing service
+node --import ./otel.js src/server.js
+
+# One request GET /books/dune, as a tree (shortened, from a real run):
+#   GET /books/:id                        express and http
+#     request handler - /books/:id        your function
+#       find books                        the query in MongoDB
+```
+
+Node 26 prints a note that `module.register()` is deprecated. The support for ES modules in OpenTelemetry is still marked as experimental, so look at its README before you copy this file.
 
 > **Analogy** 🎬
 >
@@ -9645,7 +10575,7 @@ services:
       mongo: { condition: service_healthy }
       redis: { condition: service_started }
   mongo:
-    image: mongo:8
+    image: mongo:9.0
     command: ["--replSet", "rs0", "--bind_ip_all"]
     volumes: ["mongo-data:/data/db"]
     healthcheck:
@@ -9798,19 +10728,22 @@ console.log("in the image:    ", layers.flatMap((l) => Object.keys(l.add ?? {}))
 4. **Migrations** follow "expand, migrate, contract" ([topic 27](#27-schema-patterns)): first add, then convert, and only at the end remove.
 5. **Going back must always be possible.** So never delete a field in the same release that stops using it.
 
+> **Diagram:** `graceful-stop` — A container stops without losing a request. SIGTERM at 0 s → /ready answers 503 → the balancer notices at 5 s → no new connections at 8 s → running requests finish → database closed → exit at 10 s.
+
 ```yaml
 name: ci
-on: [push]
+on: [push, pull_request]
+permissions: { contents: read }          # the job may read the code and nothing else
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: 26, cache: npm }
       - name: MongoDB as a replica set
         run: |
-          docker run -d --name mongo -p 27017:27017 mongo:8 --replSet rs0
+          docker run -d --name mongo -p 27017:27017 mongo:9.0 --replSet rs0
           until docker exec mongo mongosh --quiet --eval 'db.hello().ok'; do sleep 1; done
           docker exec mongo mongosh --quiet --eval 'rs.initiate({ _id: "rs0", members: [{ _id: 0, host: "127.0.0.1:27017" }] })'
       - run: npm ci
@@ -10023,6 +10956,48 @@ console.log("expand first: ", ["old", "tolerant"].flatMap((s) => ["old", "both"]
 // Trade-off: three small releases instead of one. Each of them can be taken back without any loss.
 ```
 
+4. Show the new checkout to 10 % of the customers
+
+```text
+if (Math.random() < 0.1) newCheckout() else oldCheckout()
+Complaints: "The page looks different on every click."
+```
+
+#### 1. Throw the Dice Once per Request **Flickering**
+
+Each request decides again. The same customer sees the new page, then the old one, then the new one. And after an error, you cannot say which version it was.
+
+```javascript
+// Approach: one customer, ten clicks, a fixed list of "random" numbers.
+const dice = [0.05, 0.4, 0.8, 0.02, 0.6, 0.9, 0.09, 0.3, 0.7, 0.5];
+const seen = dice.map((d) => (d < 0.1 ? "new" : "old"));
+let changes = 0;
+seen.forEach((v, i) => { if (i && v !== seen[i - 1]) changes++; });
+console.log(seen.join(" "), "| changes:", changes);  // new old old new old old new old old old | changes: 5
+// Trade-off: good enough for things that nobody sees, for example a sample of traces.
+```
+
+#### 2. A Bucket from the User ID **The same answer every time**
+
+Calculate a number from 0 to 99 from the name of the flag and the ID of the user. It is always the same, and no database is needed. If you raise the share from 10 to 50, all of the first 10 % stay in the group.
+
+```javascript
+// Approach: hash, bucket, compare.
+import { createHash } from "node:crypto";
+const bucket = (flag, userId) => createHash("sha256").update(`${flag}:${userId}`).digest().readUInt32BE(0) % 100;
+const isOn = (flag, userId, percent) => bucket(flag, userId) < percent;
+
+const users = Array.from({ length: 10_000 }, (_, i) => `u${i}`);
+const at10 = users.filter((u) => isOn("new-checkout", u, 10));
+const at50 = users.filter((u) => isOn("new-checkout", u, 50));
+console.log(at10.length, at50.length, "| nobody falls out:", at10.every((u) => at50.includes(u)));
+// 1059 5037 | nobody falls out: true
+console.log("switched off at once:", users.filter((u) => isOn("new-checkout", u, 0)).length);  // switched off at once: 0
+// Trade-off: read the percentage from the database or a flag service, not from the code. Only then is the switch faster than a release.
+```
+
+- **Tip:** a flag is a debt. Write down a date on which the old way and the flag are removed.
+
 <a id="50-scaling"></a>
 
 ## 50. Scaling: Pools, Replicas & Load
@@ -10041,6 +11016,8 @@ An app becomes slow when *one* resource is full: CPU of the server, connections 
 3. **Little's law:** requests in progress = requests per second × duration. 200 per second × 0.1 s = 20 at the same time.
 4. **The connection pool** limits how many queries run at once per process (default 100). If it is full, requests wait, and your code does not see why.
 5. **Backpressure for the whole system:** it is better to refuse some requests quickly (503) than to answer all of them too late.
+
+> **Diagram:** `narrow-bridge` — The smallest number decides. Server 2,000 requests per second, pool of 5 connections at 50 ms: 100 per second, database 5,000 per second. An index (5 ms) makes the pool ten times wider: 1,000 per second.
 
 ```javascript
 // How large must the pool be? And how many connections does the database see?
@@ -10073,7 +11050,7 @@ await client.connect();
 const books = client.db(`lab_${process.pid}`).collection("books");
 await books.insertOne({ _id: "dune" });
 
-const slow = () => books.findOne({ $where: "sleep(300) || true" });     // holds a connection for 300 ms
+const slow = () => books.findOne({ $where: "sleep(300) || true" });     // holds a connection for 300 ms (only for this demo)
 const fast = () => books.findOne({ _id: "dune" });                      // needs less than 1 ms
 const results = await Promise.allSettled([slow(), slow(), fast()]);     // two connections, three queries
 console.log(results.map((r) => (r.status === "fulfilled" ? "ok" : r.reason.name)));
@@ -10219,6 +11196,41 @@ console.log("200:", codes.filter((c) => c === 200).length, "| 503:", codes.filte
 ```
 
 > **Interactive animation:** `q-shedding`
+
+4. The user has left long ago, and the query is still running
+
+```text
+GET /report starts a query of 40 seconds. The browser gives up after 10 and tries again. And again.
+Soon the database works on six copies of a report that nobody will read.
+```
+
+#### 1. Every Query Gets a Limit **maxTimeMS**
+
+If a client gives up, MongoDB does not know it. With `maxTimeMS`, the *database* stops the work. Choose the limit a little shorter than the patience of whoever is waiting. Then the inner part always gives up first, and no work is left behind.
+
+```javascript
+// Approach: a limit inside the database, and a clear answer outside.
+import express from "express";
+import { call, freshDb } from "./lab.js";
+const books = (await freshDb()).collection("books");
+await books.insertOne({ _id: "dune" });
+
+const app = express();
+app.get("/report", async (req, res) => {
+    const slow = { $where: "sleep(3000) || true" };                      // stands for a heavy report
+    res.json(await books.find(slow).maxTimeMS(100).toArray());
+});
+app.use((err, req, res, next) => {
+    if (err.codeName === "MaxTimeMSExpired") return res.status(503).set("Retry-After", "60").json({ error: "The report takes too long" });
+    res.sendStatus(500);
+});
+const start = performance.now();
+console.log(await call(app, "GET /report"), "| stopped early:", performance.now() - start < 2500);
+// { status: 503, body: { error: 'The report takes too long' } } | stopped early: true
+// Trade-off: a legitimate long report also fails. It belongs into a background job anyway (topic 44).
+```
+
+- **Rule:** the limits get shorter from the outside to the inside: browser 10 s, server 8 s, database 5 s.
 
 <a id="51-debugging"></a>
 
@@ -10445,6 +11457,8 @@ The checkout is the most interesting part of a shop: money, stock, a foreign ser
 4. If the payment does not come, the books go back into the shop.
 5. The customer sees the state live and gets exactly one confirmation by email.
 
+> **Diagram:** `checkout-crash-points` — Four small steps, and each may be repeated. Reserve (key k1) → pay → webhook sets paid and leaves a note → mail. Below each arrow stands what happens if the process dies there.
+
 #### The States of an Order
 
 ```text
@@ -10472,12 +11486,16 @@ await books.insertMany([{ _id: "dune", cents: 950, stock: 1 }, { _id: "emma", ce
 await db.createCollection("orders");
 
 class CheckoutError extends Error {}
+const sameCustomer = (order, customer) => {
+    if (order.customer !== customer) throw new CheckoutError("this key belongs to another order");  // never show it to a stranger
+    return order;
+};
 
 async function reserve({ key, customer, cart, now }) {
     try {
         return await db.client.withSession((session) => session.withTransaction(async () => {
             const existing = await orders.findOne({ _id: key }, { session });
-            if (existing) return existing;                              // the same key again: the same order
+            if (existing) return sameCustomer(existing, customer);      // the same key again: the same order
             const order = { _id: key, customer, state: "reserved", lines: [], cents: 0, reservedUntil: new Date(now + 15 * 60_000) };
             for (const { bookId, qty } of cart) {
                 const book = await books.findOneAndUpdate({ _id: bookId, stock: { $gte: qty } }, { $inc: { stock: -qty } }, { session });
@@ -10489,7 +11507,7 @@ async function reserve({ key, customer, cart, now }) {
             return order;
         }));
     } catch (error) {
-        if (error.code === 11000) return orders.findOne({ _id: key });  // the other click was a little faster
+        if (error.code === 11000) return sameCustomer(await orders.findOne({ _id: key }), customer);  // the other click was faster
         throw error;
     }
 }
@@ -10535,7 +11553,7 @@ app.post("/webhooks/payment", express.raw({ type: "application/json" }), async (
     const { orderId, cents } = JSON.parse(req.body);
     await db.client.withSession((session) => session.withTransaction(async () => {
         const paid = await orders.updateOne({ _id: orderId, state: "reserved", cents }, { $set: { state: "paid" } }, { session });
-        if (paid.modifiedCount) await db.collection("outbox").insertOne({ _id: `mail:${orderId}`, state: "new" }, { session });
+        if (paid.modifiedCount) await db.collection("outbox").insertOne({ _id: `mail-${orderId}`, state: "new" }, { session });
     }));
     res.sendStatus(200);                                                     // also for repetitions, or it comes again
 });
@@ -10565,14 +11583,17 @@ await orders.insertMany([
 
 async function cancelExpired(now) {                                          // a job, once per minute
     const expired = await orders.find({ state: "reserved", reservedUntil: { $lt: new Date(now) } }).toArray();
+    let cancelled = 0;
     for (const order of expired) {
-        await db.client.withSession((session) => session.withTransaction(async () => {
+        const done = await db.client.withSession((session) => session.withTransaction(async () => {
             const changed = await orders.updateOne({ _id: order._id, state: "reserved" }, { $set: { state: "cancelled" } }, { session });
-            if (!changed.modifiedCount) return;                              // paid in the meantime
+            if (!changed.modifiedCount) return false;                        // paid in the meantime
             for (const line of order.lines) await books.updateOne({ _id: line.bookId }, { $inc: { stock: line.qty } }, { session });
+            return true;
         }));
+        if (done) cancelled++;
     }
-    return expired.length;
+    return cancelled;
 }
 console.log("cancelled:", await cancelExpired(t0 + 60_000), "| second run:", await cancelExpired(t0 + 60_000));
 // cancelled: 1 | second run: 0
@@ -10707,6 +11728,89 @@ console.log(await waitForFinal({ sleep: async (s) => { waited += s; } }), "| ask
 // Trade-off: a delay of a second or two. In TanStack Query this is refetchInterval as a function.
 ```
 
+4. An order for minus 40.50 euros
+
+```text
+POST /orders  { "cart": [ { "bookId": "emma", "qty": 1 }, { "bookId": "dune", "qty": -5 } ] }
+Emma costs 7.00, Dune 9.50.  The price really comes from the database. What went wrong?
+```
+
+#### 1. The Quantity Is Input Too **7.00 - 47.50 = -40.50, and more stock**
+
+The team was proud: "nobody can send us a wrong price". But the price is multiplied by a number from the browser. A negative quantity lowers the total, and `$inc: { stock: -qty }` even *adds* five books to the stock. The rule `stock >= -5` is always true.
+
+```javascript
+// Approach: calculate what reserve() from step 1 would do.
+const books = { emma: { cents: 700, stock: 5 }, dune: { cents: 950, stock: 1 } };
+const cart = [{ bookId: "emma", qty: 1 }, { bookId: "dune", qty: -5 }];
+
+let cents = 0;
+for (const { bookId, qty } of cart) {
+    const book = books[bookId];
+    if (book.stock < qty) throw new Error("sold out");  // 1 < -5 is false: no error
+    book.stock -= qty;
+    cents += book.cents * qty;
+}
+console.log(cents, books.dune.stock);  // -4050 6
+// Trade-off: every number from outside needs a type, a lower limit and an upper limit.
+```
+
+#### 2. A Schema with Limits **400 at the door**
+
+Whole number, at least 1, at most 20. A limit for the number of lines, and each book only once. Then the rest of the code may rely on it. As a second layer, the service refuses a total that is not positive.
+
+```javascript
+// Approach: describe a cart that makes sense.
+import { z } from "zod";
+const Cart = z.array(z.strictObject({ bookId: z.string().max(40), qty: z.number().int().min(1).max(20) }))
+    .min(1).max(50)
+    .refine((lines) => new Set(lines.map((l) => l.bookId)).size === lines.length, "Each book only once");
+
+const test = (cart) => { const r = Cart.safeParse(cart); return r.success ? "ok" : `400 ${r.error.issues[0].path.join(".")}`; };
+console.log(test([{ bookId: "emma", qty: 1 }, { bookId: "dune", qty: 2 }]));  // ok
+console.log(test([{ bookId: "emma", qty: 1 }, { bookId: "dune", qty: -5 }]), "|", test([{ bookId: "dune", qty: 0.5 }]), "|", test([]));
+// 400 1.qty | 400 0.qty | 400 
+// Trade-off: a library that orders 30 copies is refused as well. Give large customers their own way.
+```
+
+5. The customer pays in minute 16. The order was cancelled in minute 15
+
+```text
+Webhook: { orderId: "k1", cents: 2350 }       Order k1: state "cancelled", the books are back in the shop.
+The update with state: "reserved" matches nothing, and the server answers 200. The money is gone.
+```
+
+#### 1. A Way Back for the Money **refund_due as a state**
+
+"Nothing matched" has several reasons, and only one is harmless: the same webhook a second time. So look at the order when nothing matched. If it is cancelled, note a refund in the outbox. The unique `_id` of the note makes sure that a repeated webhook does not pay back twice.
+
+```javascript
+// Approach: one function for the webhook, called four times.
+import { freshDb } from "./lab.js";
+const db = await freshDb();
+const orders = db.collection("orders"), outbox = db.collection("outbox");
+await db.createCollection("outbox");
+await orders.insertMany([{ _id: "k1", state: "cancelled", cents: 2350 }, { _id: "k2", state: "reserved", cents: 700 }]);
+
+const onPaid = ({ orderId, cents }) => db.client.withSession((session) => session.withTransaction(async () => {
+    const note = (_id, type) => outbox.updateOne({ _id }, { $setOnInsert: { type, orderId, cents, state: "new" } }, { upsert: true, session });
+    const paid = await orders.updateOne({ _id: orderId, state: "reserved", cents }, { $set: { state: "paid" } }, { session });
+    if (paid.modifiedCount) { await note(`mail-${orderId}`, "confirmation"); return "paid"; }
+
+    const order = await orders.findOne({ _id: orderId }, { session });
+    if (order?.state === "paid" && order.cents === cents) return "known already";
+    await note(`refund-${orderId}`, "refund");                    // cancelled, wrong amount or unknown order
+    return "refund";
+}));
+const late = { orderId: "k1", cents: 2350 }, normal = { orderId: "k2", cents: 700 };
+console.log([await onPaid(normal), await onPaid(normal), await onPaid(late), await onPaid(late)]);
+// [ 'paid', 'known already', 'refund', 'refund' ]
+console.log((await outbox.find().sort({ _id: 1 }).toArray()).map((n) => `${n._id} ${n.cents}`));  // [ 'mail-k2 700', 'refund-k1 2350' ]
+// Trade-off: the friendlier way is to reserve the books again if they are still there. It is also one more case to test.
+```
+
+- **Tip:** reduce the problem at the source. Let the payment page expire after 14 minutes, one minute before the reservation. The refund is then only for the rare rest.
+
 <a id="unit-10"></a>
 
 ## Unit 10 — Problem-Solving Toolkit
@@ -10779,6 +11883,21 @@ Most tasks in a MERN app belong to one of eight kinds. If you recognise the kind
 
 - **Signals:** growth, an announced campaign.
 - **Steps:** load test → find the narrowest place → stateless servers → indexes → cache → queue → sharding last ([topic 50](#50-scaling)).
+
+#### Practice: Ten Tasks for the Bookshop
+
+Build them in this order. The sentence after the arrow says when you are done.
+
+1. **Reviews** with list, form and delete button → a second user cannot delete them, not even with `curl`.
+2. **Search by title** with suggestions → `explain` shows that only the hits are read.
+3. **Wishlist** → a double click changes nothing, and two tabs show the same.
+4. **Cart** that survives a restart of the server → stop the process in the middle, and the cart is still there.
+5. **Sign-up and login** with rate limits → the 11th wrong attempt gets 429.
+6. **Upload of a cover** → an HTML file with the name `cover.png` is refused.
+7. **Order with stock** → 50 requests at the same time for 10 books give exactly 10 orders.
+8. **Confirmation email** through a queue → stop the worker, order, start it again: one email arrives.
+9. **Order status, live** → it still works with two server processes, and after switching the Wi-Fi off and on.
+10. **Release without interruption** → `npx autocannon` runs during a deployment and reports no error.
 
 #### How Changed Conditions Change the Solution
 
@@ -10969,6 +12088,17 @@ These rules come from things that go wrong again and again. They are short on pu
 19. **`setInterval` for jobs with several servers** → a scheduler in the queue ([topic 44](#44-jobs)).
 20. **Mocked database in tests** → a real one ([topic 46](#46-testing)).
 
+#### Six Traps of the Newest Versions
+
+These come from the versions of 2025 and 2026. Older articles and AI assistants often still show the old way.
+
+1. **"API ready", but the port is in use** → Express 5 passes the error to the callback of `listen`. Check it ([topic 2](#2-setup)).
+2. **The start page gives 404** → `/*path` does not match `/`. Write `/{*path}` ([topic 17](#17-deploy)).
+3. **`BSONVersionError`** → two major versions of the MongoDB driver in one project ([topic 2](#2-setup)).
+4. **A package cannot find its own program file after the installation** → npm 12 did not run its install script. Look at `npm install-scripts ls` ([topic 3](#3-node-essentials)).
+5. **`next is not a function` in a Mongoose hook** → version 9 has no `next` in `pre` hooks any more. Use `async` functions ([topic 31](#31-mongoose-depth)).
+6. **An index has disappeared after a release** → somebody called `syncIndexes()`, and it deletes what is not in the schema ([topic 31](#31-mongoose-depth)).
+
 #### Debugging Shortcuts
 
 1. **"Cannot read properties of undefined (reading 'map')"** → the first drawing has no data yet. Handle the loading state.
@@ -11142,7 +12272,7 @@ const add = useMutation({
 1. **Memory access in the process:** under 0.001 ms. **Redis in the same network:** about 0.5 ms.
 2. **MongoDB by `_id`:** about 1 ms. **Collection scan over a million documents:** about a second.
 3. **Trip inside a region:** 1 ms. **Europe to the USA and back:** about 100 ms.
-4. **scrypt or Argon2id for a password:** 100 to 500 ms, on purpose.
+4. **scrypt or Argon2id for a password:** 30 to 500 ms, on purpose.
 5. **MongoDB document:** at most 16 MB. **Pool of the driver:** 100 connections. **Transaction:** 60 seconds.
 6. **Node:** 4 threads in the pool, one thread for your JavaScript.
 7. **One day has 86,400 seconds.** So a million requests per day are only about 12 per second.
