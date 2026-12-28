@@ -7,9 +7,9 @@
     <meta name="theme-color" content="#0b0d10" />
     <title>Data Structures Course | TechToday</title>
     <meta name="description"
-        content="How every core data structure works inside and how to build it: arrays, strings, linked lists, stacks, queues, hash maps, trees, AVL trees, heaps, tries, graphs, union-find, Fenwick and segment trees, and structures built from other structures. 119 implementation questions in JavaScript and Python." />
+        content="How every core data structure works inside and how to build it: arrays, strings, linked lists, stacks, queues, hash maps, trees, AVL trees, heaps, tries, graphs, union-find, Fenwick and segment trees, and structures built from other structures. 110 implementation questions in JavaScript and Python." />
     <link rel="icon" href="../../logo.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="dsa-study.css?v=20261230" />
+    <link rel="stylesheet" href="dsa-study.css?v=20261231" />
     <link rel="stylesheet" href="../../site-header.css" />
 </head>
 
@@ -58,13 +58,13 @@
         <script>if (window.matchMedia("(min-width: 961px)").matches) document.querySelector(".topic-menu .topic-menu-panel").open = true;</script>
         <article class="study">
             <h1 id="data-structures-course">Data Structures<a class="headerlink" href="#data-structures-course" title="Permanent link">#</a></h1>
-            <p class="lede">This course shows how data structures work inside and how to build them: how each one stores its values, what each operation costs, and how to implement, change and check it. It has 18 topics and 119 questions, all about the structures themselves. Problems that only <em>use</em> a structure are in the other courses, such as the <a href="dsa-my-advanced-course.html">DSA My All Course</a> and the <a href="dsa-108-course.html">DSA 108 Course</a>.</p>
+            <p class="lede">This course shows how data structures work inside and how to build them: how each one stores its values, what each operation costs, and how to implement, change and check it. It has 18 topics and 110 questions, all about the structures themselves. Problems that only <em>use</em> a structure are in the other courses, such as the <a href="dsa-my-advanced-course.html">DSA My All Course</a> and the <a href="dsa-108-course.html">DSA 108 Course</a>.</p>
 
             <div class="course-toolbar">
                 <div class="course-toolbar-info">
                     <span>18 Topics</span>
                     <span class="dot">&bull;</span>
-                    <span>119 Implementation Questions in JavaScript and Python</span>
+                    <span>110 Implementation Questions in JavaScript and Python</span>
                 </div>
             </div>
             <div class="course-toolbar-actions">
@@ -1768,7 +1768,7 @@ print(edit_list())  # [2, 5, 9]
 <li>Inserting and removing need the node <strong>before</strong> the place. The head has no such node, so it would need special code.</li>
 <li>Put an artificial node in front: <code>dummy.next = head</code>. Now every real node has a predecessor, and one rule covers all cases.</li>
 <li>At the end return <code>dummy.next</code>, not <code>head</code>: the old head may have been removed.</li>
-<li>A doubly linked list often gets two of them, one at each end. Then inserting and removing never have to check for <code>null</code> (Q6 of Hash Maps and Sets does this).</li>
+<li>A doubly linked list often gets two of them, one at each end. Then inserting and removing never have to check for <code>null</code> (Q1 of Doubly and Circular Linked Lists, Implementation does this).</li>
 </ol>
 <div class="cs-diagram" data-cs-diagram="ll-dummy"></div>
 <div class="analogy"><span class="analogy-icon">🗺️</span><div class="analogy-body"><b>Picture it — a treasure hunt through a town</b><p>Each hiding place holds a small gift and a note with the address of the next place. You know only the first address. You cannot jump to the fifth gift; you must follow the notes. To add a stop, you write one new note and correct one old one. No gift has to move. But if you throw away a note before copying the address on it, the rest of the hunt is gone for good.</p><p>On paper, draw circles for the nodes and arrows between them. Draw each variable (<code>curr</code>, <code>prev</code>, <code>dummy</code>) as a small label with its own arrow to a node. For each line of code, erase exactly one arrow and draw one. If a circle has no arrow and no label pointing to it any more, you have lost it.</p></div></div>
@@ -6145,9 +6145,9 @@ print(to_array(flatten_list(build([[1, [3, 4]], [2, [5]]]))))  # [1, 2, 3, 4, 5]
 <li>The price is one more reference for each node, and two more arrows to update in every change.</li>
 </ol>
 <div class="cs-diagram" data-cs-diagram="ll-doubly"></div>
-<h4 id="5-doubly-and-circular-linked-lists-doubly-linked-list-and-lru-cache-complexities" class="theory-subheading">Doubly Linked List and LRU Cache Complexities<a class="headerlink" href="#5-doubly-and-circular-linked-lists-doubly-linked-list-and-lru-cache-complexities" title="Permanent link">#</a></h4>
+<h4 id="5-doubly-and-circular-linked-lists-doubly-linked-list-complexities" class="theory-subheading">Doubly Linked List Complexities<a class="headerlink" href="#5-doubly-and-circular-linked-lists-doubly-linked-list-complexities" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list">
-<li><strong>Doubly Linked List Direct Updates &amp; LRU Cache</strong>: Given a direct node or <code>tail</code> reference, inserting or deleting in a doubly linked list updates <code>prev</code>/<code>next</code> pointers in <code>O(1)</code> time and <code>O(1)</code> auxiliary space; pairing a Hash Map (<code>key -&gt; node</code>) with a sentinel-bounded DLL delivers <code>O(1)</code> average time per <code>get</code>/<code>put</code> in <code>O(capacity)</code> space.</li>
+<li><strong>Doubly Linked List Direct Updates</strong>: Given a direct node or <code>tail</code> reference, inserting or deleting in a doubly linked list updates <code>prev</code>/<code>next</code> pointers in <code>O(1)</code> time and <code>O(1)</code> auxiliary space.</li>
 </ol>
 <div class="cs-diagram" data-cs-diagram="th-doubly-list"></div>
 <h4 id="5-doubly-and-circular-linked-lists-where-it-is-used-a-music-playlist" class="theory-subheading">Where it is used: a music playlist<a class="headerlink" href="#5-doubly-and-circular-linked-lists-where-it-is-used-a-music-playlist" title="Permanent link">#</a></h4>
@@ -6828,7 +6828,7 @@ print([factorial_recursive(4), factorial_iterative(4)])  # [24, 24]
 <div class="part-section is-collapsed" id="6-stacks-implementation">
 <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-6-stacks-implementation">
 <div class="part-header-left"><span class="part-indicator ind-assignments"></span><h3 class="part-heading">Implementation<a class="headerlink" href="#6-stacks-implementation" title="Permanent link">#</a></h3></div>
-<div class="part-header-right"><span class="part-counter">4</span><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+<div class="part-header-right"><span class="part-counter">3</span><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
 </div>
 <div class="part-body" id="body-6-stacks-implementation">
 <div class="worked" id="6-stacks-q1">
@@ -7225,147 +7225,6 @@ print(stack.size())  # 1
 </div>
 <div class="viz" data-viz="adv-t32-q01"></div>
 </div>
-<div class="worked" id="6-stacks-q4">
-<b>Q4</b>
-<p class="worked-q">Min Stack From Two Stacks</p>
-<p>Build a stack with <code>push</code>, <code>pop</code>, <code>top</code> and <code>getMin</code>, each in <code>O(1)</code>. A second stack holds the minimums: its top is always the smallest value of the whole main stack.</p>
-<ul class="card-grid">
-<li class="is-good"><b>Advantage</b> The smallest value is known in <code>O(1)</code> at every moment, also after a pop. A single variable for the minimum is not enough, because it cannot go back to the previous minimum.</li>
-<li class="is-good"><b>Where it helps</b> Any search that takes steps back and must always know the best value so far. It is also the building block of the min queue in the next topic.</li>
-<li class="is-bad"><b>Price</b> Up to twice the memory.</li>
-</ul>
-<h4 id="6-stacks-q4-remember-the-minimum" class="theory-subheading">1. Remember the Minimum <span class="sol-complexity">T(1), S(N)</span><a class="headerlink" href="#6-stacks-q4-remember-the-minimum" title="Permanent link">#</a></h4>
-<div class="code-tabs">
-<div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
-// Input 1 : push(1)
-// Output 1 : -2 1 2
-//
-// Input 2 : getMin()
-// Output 2 : -1 -1
-
-// Constraints
-// 1 &lt;= Number of function calls &lt;= 10^6
-
-// solution
-class MinStack {
-    constructor() {
-        // Initialize the main data stack to store all elements
-        this.stack = [];
-        // Initialize a secondary stack to track the minimum values at each state
-        this.minStack = [];
-    }
-
-    push(x) {
-        // Debugging: view current state of both stacks before pushing
-
-        // Add the new element to the main stack
-        this.stack.push(x);
-
-        // If minStack is empty OR the new value 'x' is less than or equal to current minimum,
-        // it means we have found a new minimum for this stack depth. Push it to minStack.
-        if (this.minStack.length === 0 || x &lt;= this.getMin()) {
-            this.minStack.push(x);
-        }
-    }
-
-    pop() {
-        // Debugging: view current state of both stacks before popping
-
-        // Safety check: if the stack is already empty, there is nothing to pop
-        if (this.stack.length === 0) return;
-
-        // Remove the top element from the main stack and store it in a constant
-        const poppedElement = this.stack.pop();
-
-        // If the element we just removed was the current minimum (top of minStack),
-        // we must also remove it from minStack to revert to the previous minimum.
-        if (poppedElement === this.getMin()) {
-            this.minStack.pop();
-        }
-    }
-
-    top() {
-        // If stack has elements, return the last element (top); otherwise, return -1
-        return this.stack.length &gt; 0 ? this.stack[this.stack.length - 1] : -1;
-    }
-
-    getMin() {
-        // If minStack has elements, return the top element (the current minimum); otherwise, return -1
-        return this.minStack.length &gt; 0 ? this.minStack[this.minStack.length - 1] : -1;
-    }
-}
-
-const minStack = new MinStack();
-minStack.push(1);       // stack: [1], minStack: [1]
-minStack.push(2);       // stack: [1, 2], minStack: [1] (2 is not &lt;= 1)
-minStack.push(-2);      // stack: [1, 2, -2], minStack: [1, -2] (-2 is &lt;= 1)
-
-minStack.pop();        // -2 is popped from stack; since -2 === min, it's popped from minStack too.
-
-minStack.pop();        // 2 is popped from stack; 2 !== min (1), so minStack stays [1].
-
-minStack.pop();        // 1 is popped from stack; since 1 === min, minStack becomes [].
-
-minStack.pop();        // No-op (empty)
-
-const demo = new MinStack();
-[5, 3, 8].forEach((x) =&gt; demo.push(x));
-console.log(demo.top(), demo.getMin());  // 8 3
-demo.pop();
-demo.pop();
-console.log(demo.top(), demo.getMin());  // 5 5
-
-// Time Complexity : O(1) amortized for push; O(1) for pop, top, and getMin
-// Time Complexity Explanation : push appends to this.stack and conditionally this.minStack in amortized O(1) time, while pop, top, and getMin only access or pop the last array element in O(1) time.
-// Space Complexity : O(N)
-// Space Complexity Explanation : Storing N elements uses O(N) total space across this.stack (size N) and this.minStack (up to size N when elements arrive in non-increasing order), with O(1) auxiliary space per method call.
-</code></pre></div>
-<div class="tab-pane" data-lang="python"><pre><code data-lang="python">
-# Input 1 : push(1)
-# Output 1 : -2 1 2
-#
-# Input 2 : getMin()
-# Output 2 : -1 -1
-
-# Constraints
-# 1 &lt;= Number of function calls &lt;= 10^6
-
-# solution
-class MinStack:
-    def __init__(self):
-        self.stack = []
-        self.min_stack = []  # its top is the minimum of the whole stack
-
-    def push(self, x):
-        self.stack.append(x)
-        if not self.min_stack or x &lt;= self.min_stack[-1]:
-            self.min_stack.append(x)
-
-    def pop(self):
-        if self.stack and self.stack.pop() == self.min_stack[-1]:
-            self.min_stack.pop()
-
-    def top(self):
-        return self.stack[-1] if self.stack else -1
-
-    def get_min(self):
-        return self.min_stack[-1] if self.min_stack else -1
-
-stack = MinStack()
-for value in [5, 3, 8, 3]:
-    stack.push(value)
-print(stack.top(), stack.get_min())  # 3 3
-stack.pop()
-stack.pop()
-stack.pop()
-print(stack.top(), stack.get_min())  # 5 5
-
-# Time Complexity : O(1) amortized for push; O(1) for pop, top, and getMin
-# Space Complexity : O(N)
-</code></pre></div>
-</div>
-<div class="viz" data-viz="adv-t31-q05"></div>
-</div>
 </div>
 </div>
 <div class="part-section is-collapsed" id="6-stacks-questions">
@@ -7513,7 +7372,6 @@ def sortStack(input):
 <h4 id="7-queues-and-deques-queue-deque-complexity-patterns" class="theory-subheading">Queue &amp; Deque Complexity Patterns<a class="headerlink" href="#7-queues-and-deques-queue-deque-complexity-patterns" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list">
 <li><strong>Circular Array / Two-Pointer Array / Linked List Queue (<code>head</code> &amp; <code>tail</code>)</strong>: All core operations (<code>enqueue</code>, <code>dequeue</code>, <code>front</code>, <code>isEmpty</code>, <code>size</code>) run in <code>O(1)</code> time and <code>O(1)</code> auxiliary space (<code>O(N)</code> storage for <code>N</code> items). By contrast, calling naive <code>Array.shift()</code> (JS) or <code>list.pop(0)</code> (Python) shifts all remaining items in <code>O(N)</code> time per dequeue.</li>
-<li><strong>Queue using Two Stacks (Push-Efficient / Lazy Transfer)</strong>: <code>enqueue</code> pushes onto <code>stackIn</code> in <code>O(1)</code> time; <code>dequeue</code> and <code>front</code> transfer <code>stackIn</code> to <code>stackOut</code> only when <code>stackOut</code> is empty, achieving <code>O(1)</code> amortized time (<code>O(N)</code> worst-case single transfer) and <code>O(N)</code> total space.</li>
 <li><strong>Queue using Stack (Pop-Efficient / Eager Reversal)</strong>: <code>enqueue</code> pours all <code>N</code> elements into a temporary stack and back in <code>O(N)</code> time and <code>O(N)</code> auxiliary space so that <code>dequeue</code> and <code>front</code> run in <code>O(1)</code> worst-case time.</li>
 <li><strong>Doubly Ended Queue (Deque via Doubly Linked List)</strong>: Supports <code>O(1)</code> insertion and deletion at both front and rear (<code>enqueueFront</code>, <code>enqueueRear</code>, <code>dequeueFront</code>, <code>dequeueRear</code>, <code>front</code>, <code>rear</code>) using <code>O(N)</code> node storage.</li>
 </ol>
@@ -7523,7 +7381,7 @@ def sortStack(input):
 <div class="part-section is-collapsed" id="7-queues-and-deques-implementation">
 <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-7-queues-and-deques-implementation">
 <div class="part-header-left"><span class="part-indicator ind-assignments"></span><h3 class="part-heading">Implementation<a class="headerlink" href="#7-queues-and-deques-implementation" title="Permanent link">#</a></h3></div>
-<div class="part-header-right"><span class="part-counter">5</span><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+<div class="part-header-right"><span class="part-counter">3</span><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
 </div>
 <div class="part-body" id="body-7-queues-and-deques-implementation">
 <div class="worked" id="7-queues-and-deques-q1">
@@ -8175,315 +8033,6 @@ dq.enqueueRear(15)
 </div>
 <div class="viz" data-viz="my-t36-q05"></div>
 </div>
-<div class="worked" id="7-queues-and-deques-q4">
-<b>Q4</b>
-<p class="worked-q">Queue From Two Stacks</p>
-<p>Build a queue with these operations, using <strong>only stacks</strong> to store the data:</p>
-<ol class="theory-ordered-list">
-<li><code>enqueue(x)</code>: add the integer <code>x</code> at the end of the queue.</li>
-<li><code>dequeue()</code>: remove the element at the front and return it.</li>
-<li><code>peek()</code>: return the element at the front without removing it.</li>
-</ol>
-<p><code>dequeue</code> and <code>peek</code> are only called when the queue is not empty.</p>
-<div class="ascii">enqueue(5), enqueue(8), peek() -&gt; 5, dequeue() -&gt; 5, enqueue(2), dequeue() -&gt; 8</div>
-<ul class="card-grid">
-<li class="is-good"><b>Advantage</b> A dequeue costs <code>O(1)</code> on average, with nothing but two plain arrays. In JavaScript, <code>array.shift()</code> on a single array costs <code>O(N)</code>.</li>
-<li class="is-good"><b>Where it helps</b> Languages and libraries that only offer a stack, and queues in functional programming, where data is never changed in place.</li>
-<li class="is-bad"><b>Price</b> One single dequeue can cost <code>O(N)</code>, when all values are moved to the outbox.</li>
-</ul>
-<p><strong>How to think about it</strong></p>
-<ol class="theory-ordered-list">
-<li>The two structures differ in <strong>who leaves first</strong>. A queue is first in, first out. A stack is last in, first out.</li>
-<li>Try with <strong>one</strong> stack. After <code>enqueue(5)</code>, <code>enqueue(8)</code>, <code>enqueue(2)</code> the stack holds <code>5 8 2</code> with 2 on top. The queue wants 5, and 5 is at the very bottom.</li>
-<li>To reach it, take everything off and keep it somewhere for a moment. What kind of storage fits? The values are put away in the order 2, 8 and must come back in the order 8, 2. Last in, first out: the helper is a <strong>stack</strong> too, so the rule "only stacks" is kept.</li>
-<li>This works but it is slow: every <code>dequeue</code> moves all elements out and back in.</li>
-<li>Now stop in the middle and look at the helper stack <strong>before</strong> you move anything back. Pouring one stack into another <strong>reverses</strong> it, so the oldest element is on top, the second oldest below it, and so on. That is exactly queue order. Moving them back would destroy it, only to rebuild it at the next call.</li>
-<li>So leave them there. Give each stack one job: <code>inbox</code> receives new elements, <code>outbox</code> hands out the oldest ones.</li>
-<li>When <code>outbox</code> is empty, pour the whole <code>inbox</code> into it. When <code>outbox</code> is <strong>not</strong> empty, do not pour: its elements are all older than those in <code>inbox</code>, and new ones on top would jump the queue.</li>
-</ol>
-<div class="cs-diagram" data-cs-diagram="st-two-stacks"></div>
-<h4 id="7-queues-and-deques-q4-one-main-stack-and-a-temporary-one" class="theory-subheading">1. One main stack and a temporary one <span class="sol-complexity">T(N) per dequeue, S(N)</span><a class="headerlink" href="#7-queues-and-deques-q4-one-main-stack-and-a-temporary-one" title="Permanent link">#</a></h4>
-<p>Pour everything into <code>temp</code>, take the last one, and pour the rest back.</p>
-<div class="code-tabs">
-<div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
-// Approach: One main stack and a temporary one
-class Queue {
-    constructor() {
-        this.stack = [];
-    }
-
-    enqueue(x) {
-        this.stack.push(x);
-    }
-
-    dequeue() {
-        const temp = [];
-        while (this.stack.length &gt; 1) temp.push(this.stack.pop());
-        // only the oldest element is left
-        const front = this.stack.pop();
-        // put the others back in their old order
-        while (temp.length &gt; 0) this.stack.push(temp.pop());
-        return front;
-    }
-
-    peek() {
-        const temp = [];
-        while (this.stack.length &gt; 1) temp.push(this.stack.pop());
-        const front = this.stack.at(-1);
-        while (temp.length &gt; 0) this.stack.push(temp.pop());
-        return front;
-    }
-}
-
-const queue = new Queue();
-queue.enqueue(5);
-queue.enqueue(8);
-console.log(queue.peek());  // 5
-console.log(queue.dequeue());  // 5
-queue.enqueue(2);
-console.log(queue.dequeue());  // 8
-
-// Time Complexity: O(1) for enqueue, O(N) for dequeue and peek - all elements move out and back
-// Space Complexity: O(N) - the elements of the queue
-</code></pre></div>
-<div class="tab-pane" data-lang="python"><pre><code data-lang="python">
-# Approach: One main stack and a temporary one
-class Queue:
-    def __init__(self):
-        self.stack = []
-
-    def enqueue(self, x):
-        self.stack.append(x)
-
-    def dequeue(self):
-        temp = []
-        while len(self.stack) &gt; 1:
-            temp.append(self.stack.pop())
-        # only the oldest element is left
-        front = self.stack.pop()
-        # put the others back in their old order
-        while temp:
-            self.stack.append(temp.pop())
-        return front
-
-    def peek(self):
-        temp = []
-        while len(self.stack) &gt; 1:
-            temp.append(self.stack.pop())
-        front = self.stack[-1]
-        while temp:
-            self.stack.append(temp.pop())
-        return front
-
-queue = Queue()
-queue.enqueue(5)
-queue.enqueue(8)
-print(queue.peek())  # 5
-print(queue.dequeue())  # 5
-queue.enqueue(2)
-print(queue.dequeue())  # 8
-
-# Time Complexity: O(1) for enqueue, O(N) for dequeue and peek - all elements move out and back
-# Space Complexity: O(N) - the elements of the queue
-</code></pre></div>
-</div>
-<h4 id="7-queues-and-deques-q4-an-inbox-and-an-outbox" class="theory-subheading">2. An inbox and an outbox <span class="sol-complexity">T(1) amortized, S(N)</span><a class="headerlink" href="#7-queues-and-deques-q4-an-inbox-and-an-outbox" title="Permanent link">#</a></h4>
-<ol class="theory-ordered-list">
-<li><code>enqueue</code> always pushes on <code>inbox</code>.</li>
-<li><code>dequeue</code> and <code>peek</code> both need the oldest element on top of <code>outbox</code>. That shared step gets its own method, <code>refill</code>, so it is written only once.</li>
-<li><code>refill</code> pours only if <code>outbox</code> is empty. The top of <code>outbox</code> is then the <strong>oldest</strong> element of the whole queue.</li>
-<li>The only difference between the two operations is that <code>dequeue</code> pops the top and <code>peek</code> just reads it.</li>
-</ol>
-<div class="ascii">call         inbox (top right)   outbox (top right)   result
-enqueue(5)   5                   -
-enqueue(8)   5 8                 -
-dequeue()    -                   8                    5      8 and 5 are poured, 5 is popped
-enqueue(2)   2                   8
-dequeue()    2                   -                    8      no pouring needed
-dequeue()    -                   -                    2      outbox was empty: poured again</div>
-<div class="code-tabs">
-<div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
-// Approach: An inbox and an outbox
-class Queue {
-    constructor() {
-        this.inbox = [];
-        this.outbox = [];
-    }
-
-    enqueue(x) {
-        this.inbox.push(x);
-    }
-
-    refill() {
-        // older elements must leave before anything new is poured
-        if (this.outbox.length &gt; 0) return;
-        while (this.inbox.length &gt; 0) {
-            // pouring reverses the order: the oldest ends on top
-            this.outbox.push(this.inbox.pop());
-        }
-    }
-
-    dequeue() {
-        this.refill();
-        return this.outbox.pop();
-    }
-
-    peek() {
-        this.refill();
-        return this.outbox.at(-1);
-    }
-}
-
-const queue = new Queue();
-queue.enqueue(5);
-queue.enqueue(8);
-console.log(queue.peek());  // 5
-console.log(queue.dequeue());  // 5
-queue.enqueue(2);
-console.log(queue.dequeue());  // 8
-console.log(queue.dequeue());  // 2
-queue.enqueue(4);
-queue.enqueue(4);
-console.log(queue.peek(), queue.peek());  // 4 4
-console.log(queue.dequeue(), queue.dequeue());  // 4 4
-
-// Time Complexity: O(1) for enqueue, amortized O(1) for dequeue and peek - each element is poured once
-// Space Complexity: O(N) - the two stacks together hold each element once
-</code></pre></div>
-<div class="tab-pane" data-lang="python"><pre><code data-lang="python">
-# Approach: An inbox and an outbox
-class Queue:
-    def __init__(self):
-        self.inbox = []
-        self.outbox = []
-
-    def enqueue(self, x):
-        self.inbox.append(x)
-
-    def refill(self):
-        # older elements must leave before anything new is poured
-        if self.outbox:
-            return
-        while self.inbox:
-            # pouring reverses the order: the oldest ends on top
-            self.outbox.append(self.inbox.pop())
-
-    def dequeue(self):
-        self.refill()
-        return self.outbox.pop()
-
-    def peek(self):
-        self.refill()
-        return self.outbox[-1]
-
-queue = Queue()
-queue.enqueue(5)
-queue.enqueue(8)
-print(queue.peek())  # 5
-print(queue.dequeue())  # 5
-queue.enqueue(2)
-print(queue.dequeue())  # 8
-print(queue.dequeue())  # 2
-queue.enqueue(4)
-queue.enqueue(4)
-print(queue.peek(), queue.peek())  # 4 4
-print(queue.dequeue(), queue.dequeue())  # 4 4
-
-# Time Complexity: O(1) for enqueue, amortized O(1) for dequeue and peek - each element is poured once
-# Space Complexity: O(N) - the two stacks together hold each element once
-</code></pre></div>
-</div>
-<div class="callout callout-key"><p><strong>Amortized</strong> means: the average cost per operation over a long sequence. One <code>dequeue</code> can be expensive, <code>O(N)</code>, when <code>N</code> elements are poured. But follow <strong>one element</strong> through its life: pushed on <code>inbox</code>, popped from it, pushed on <code>outbox</code>, popped from it. That is at most four constant steps, ever. So <code>N</code> elements cause at most <code>4N</code> steps in total, no matter in which order the calls come, and the average per call is <code>O(1)</code>.</p></div>
-<div class="callout callout-interview"><p>Approach 1 cannot use the same argument: there an element is moved out and back at <strong>every</strong> <code>dequeue</code>, so it can move <code>N</code> times. Also ask what an empty queue should do. Here it cannot happen, but in real code you would return <code>null</code> or <code>None</code>, or throw an error.</p></div>
-<div class="viz" data-walk="08-q5" data-title="Implement a Queue Using Stacks: step by step"></div>
-</div>
-<div class="worked" id="7-queues-and-deques-q5">
-<b>Q5</b>
-<p class="worked-q">Min Queue From Two Min Stacks</p>
-<p>Build a queue that also returns its smallest value in <code>O(1)</code>.</p>
-<ul class="card-grid">
-<li class="is-good"><b>Advantage</b> A queue with its minimum in <code>O(1)</code>. A plain queue would have to look at all values after each dequeue.</li>
-<li class="is-good"><b>Where it helps</b> The minimum of the last <code>K</code> measurements in a stream, however fast new ones arrive.</li>
-<li class="is-bad"><b>Price</b> Two numbers are stored for each value, and one single dequeue can cost <code>O(N)</code>.</li>
-</ul>
-<p><strong>How it works</strong></p>
-<ol class="theory-ordered-list">
-<li>A stack can store the minimum of everything below next to each value. A queue cannot do this directly, because its <strong>oldest</strong> value leaves first and may take the minimum with it.</li>
-<li>Build the queue from two stacks, an inbox and an outbox, and let both store pairs of value and minimum.</li>
-<li>When the outbox is empty, move all pairs over. The values turn round, and each minimum is computed again for the new order.</li>
-<li>The minimum of the queue is the smaller one of the two minimums on top.</li>
-</ol>
-<h4 id="7-queues-and-deques-q5-every-stack-entry-remembers-its-minimum" class="theory-subheading">1. Every Stack Entry Remembers Its Minimum <span class="sol-complexity">T(1) amortised, S(N)</span><a class="headerlink" href="#7-queues-and-deques-q5-every-stack-entry-remembers-its-minimum" title="Permanent link">#</a></h4>
-<div class="code-tabs">
-<div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
-class MinQueue {
-    constructor() {
-        this.inbox = []; // pairs [value, minimum of this value and all below]
-        this.outbox = [];
-    }
-    pushTo(stack, value) {
-        const below = stack.length ? stack.at(-1)[1] : Infinity;
-        stack.push([value, Math.min(value, below)]);
-    }
-    enqueue(value) {
-        this.pushTo(this.inbox, value);
-    }
-    dequeue() {
-        if (this.outbox.length === 0) {
-            while (this.inbox.length) this.pushTo(this.outbox, this.inbox.pop()[0]);
-        }
-        return this.outbox.length ? this.outbox.pop()[0] : null;
-    }
-    min() {
-        const a = this.inbox.length ? this.inbox.at(-1)[1] : Infinity;
-        const b = this.outbox.length ? this.outbox.at(-1)[1] : Infinity;
-        return Math.min(a, b);
-    }
-}
-
-const queue = new MinQueue();
-[4, 2, 7, 5].forEach((value) =&gt; queue.enqueue(value));
-console.log(queue.min());  // 2
-console.log(queue.dequeue(), queue.min());  // 4 2
-console.log(queue.dequeue(), queue.min());  // 2 5
-queue.enqueue(1);
-console.log(queue.min());  // 1
-</code></pre></div>
-<div class="tab-pane" data-lang="python"><pre><code data-lang="python">
-class MinQueue:
-    def __init__(self):
-        self.inbox = []  # pairs (value, minimum of this value and all below)
-        self.outbox = []
-
-    def push_to(self, stack, value):
-        below = stack[-1][1] if stack else float("inf")
-        stack.append((value, min(value, below)))
-
-    def enqueue(self, value):
-        self.push_to(self.inbox, value)
-
-    def dequeue(self):
-        if not self.outbox:
-            while self.inbox:
-                self.push_to(self.outbox, self.inbox.pop()[0])
-        return self.outbox.pop()[0] if self.outbox else None
-
-    def min(self):
-        a = self.inbox[-1][1] if self.inbox else float("inf")
-        b = self.outbox[-1][1] if self.outbox else float("inf")
-        return min(a, b)
-
-queue = MinQueue()
-for value in [4, 2, 7, 5]:
-    queue.enqueue(value)
-print(queue.min())  # 2
-print(queue.dequeue(), queue.min())  # 4 2
-print(queue.dequeue(), queue.min())  # 2 5
-queue.enqueue(1)
-print(queue.min())  # 1
-</code></pre></div>
-</div>
-</div>
 </div>
 </div>
 </div>
@@ -8741,191 +8290,13 @@ print(first_repeat_and_counts(["tea", "milk", "tea", "jam", "tea"]))  # ['tea', 
 <div class="part-section is-collapsed" id="8-hash-maps-and-sets-implementation">
 <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-8-hash-maps-and-sets-implementation">
 <div class="part-header-left"><span class="part-indicator ind-assignments"></span><h3 class="part-heading">Implementation<a class="headerlink" href="#8-hash-maps-and-sets-implementation" title="Permanent link">#</a></h3></div>
-<div class="part-header-right"><span class="part-counter">8</span><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+<div class="part-header-right"><span class="part-counter">4</span><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
 </div>
 <div class="part-body" id="body-8-hash-maps-and-sets-implementation">
 <div class="worked" id="8-hash-maps-and-sets-q1">
 <b>Q1</b>
-<p class="worked-q">Does the Element Exist? Many Queries</p>
-<h4 id="8-hash-maps-and-sets-q1-dat-direct-address-table" class="theory-subheading">1. DAT (Direct Address Table) <span class="sol-complexity">T(N + M + Q), S(M)</span><a class="headerlink" href="#8-hash-maps-and-sets-q1-dat-direct-address-table" title="Permanent link">#</a></h4>
-<div class="code-tabs">
-<div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
-// Input 1 : arr = [2, 4, 11, 15, 6, 8, 14, 9], queries = [4, 10, 17, 14]
-// Output 1 : [true, false, false, true]
-// Explanation 1 : 4 and 14 are in arr; 10 and 17 are not.
-//
-// Constraints
-// 1 &lt;= N, Q &lt;= 10^5
-// 0 &lt;= arr[i] &lt;= 10^6 (a DAT needs non-negative, reasonably small values)
-
-// solution
-/*
- * Checks membership for a batch of queries using a Direct Address Table (DAT).
- *
- * Algorithm Explanation:
- * 1. Find the range: get the maximum value in `arr` to size the table.
- * 2. Create the DAT: allocate an array of maxVal + 1 slots filled with 0.
- * 3. Mark: for every element x, set dat[x] = 1 (the value itself is the index).
- * 4. Query: q exists only if dat[q] === 1. An index outside the table reads as
- *    undefined, so negative or too-large queries correctly give false.
- *
- * Note: Works only for non-negative integers, and wastes space when maxVal is
- * much larger than the number of elements.
- */
-function checkElementsDat(arr, queries) {
-    // Step 1: Find the largest value (-1 if arr is empty, giving an empty table)
-    let maxVal = -1;
-    for (const x of arr) {
-        if (x &gt; maxVal) maxVal = x;
-    }
-
-    // Step 2: Create a table with indices 0..maxVal, all marked absent
-    const dat = new Array(maxVal + 1).fill(0);
-
-    // Step 3: Mark each element as present at its own index
-    for (const x of arr) {
-        dat[x] = 1;
-    }
-
-    // Step 4: Answer each query with a direct index lookup
-    return queries.map((q) =&gt; dat[q] === 1);
-}
-
-// Test Case:
-const arr = [2, 4, 11, 15, 6, 8, 14, 9];
-const queries = [4, 10, 17, 14];
-console.log(checkElementsDat(arr, queries)); // [ true, false, false, true ]
-
-// Time Complexity: O(N + M + Q) - Finding maxVal and marking elements take O(N), allocating the table takes O(M), and Q lookups take O(1) each.
-// Space Complexity: O(M) auxiliary - The table has M + 1 slots, where M = max(arr), plus O(Q) for the returned array.
-</code></pre></div>
-<div class="tab-pane" data-lang="python"><pre><code data-lang="python">
-# Input 1 : arr = [2, 4, 11, 15, 6, 8, 14, 9], queries = [4, 10, 17, 14]
-# Output 1 : [True, False, False, True]
-# Explanation 1 : 4 and 14 are in arr; 10 and 17 are not.
-#
-# Constraints
-# 1 &lt;= N, Q &lt;= 10^5
-# 0 &lt;= arr[i] &lt;= 10^6 (a DAT needs non-negative, reasonably small values)
-
-# solution
-# Checks membership for a batch of queries using a Direct Address Table (DAT).
-#
-# Algorithm Explanation:
-# 1. Find the range: get the maximum value in `arr` to size the table.
-# 2. Create the DAT: allocate a list of `max_val + 1` slots filled with 0.
-# 3. Mark: for every element x, set dat[x] = 1 (the value itself is the index).
-# 4. Query: q exists only if it is inside the table range and dat[q] == 1.
-#
-# Note: Works only for non-negative integers, and wastes space when max_val is
-# much larger than the number of elements.
-def check_elements_dat(arr, queries):
-    # Step 1: Find the largest value (-1 if arr is empty, giving an empty table)
-    max_val = max(arr, default=-1)
-
-    # Step 2: Create a table with indices 0..max_val, all marked absent
-    dat = [0] * (max_val + 1)
-
-    # Step 3: Mark each element as present at its own index
-    for x in arr:
-        dat[x] = 1
-
-    # Step 4: Answer each query with a direct index lookup.
-    # The range check avoids an IndexError for large q, and stops a negative q
-    # from wrapping around to the end of the Python list.
-    result = []
-    for q in queries:
-        result.append(0 &lt;= q &lt;= max_val and dat[q] == 1)
-    return result
-
-# Test Case:
-arr = [2, 4, 11, 15, 6, 8, 14, 9]
-queries = [4, 10, 17, 14]
-print(check_elements_dat(arr, queries))  # [True, False, False, True]
-
-# Time Complexity: O(N + M + Q) - Finding max_val and marking elements take O(N), allocating the table takes O(M), and Q lookups take O(1) each.
-# Space Complexity: O(M) auxiliary - The table has M + 1 slots, where M = max(arr), plus O(Q) for the returned list.
-</code></pre></div>
-</div>
-<h4 id="8-hash-maps-and-sets-q1-hash-set" class="theory-subheading">2. Hash Set <span class="sol-complexity">T(N + Q), S(N)</span><a class="headerlink" href="#8-hash-maps-and-sets-q1-hash-set" title="Permanent link">#</a></h4>
-<div class="code-tabs">
-<div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
-// Input 1 : arr = [2, 4, 11, 15, 6, 8, 14, 9], queries = [4, 10, 17, 14]
-// Output 1 : [true, false, false, true]
-// Explanation 1 : 4 and 14 are in arr; 10 and 17 are not.
-//
-// Constraints
-// 1 &lt;= N, Q &lt;= 10^5
-// -10^9 &lt;= arr[i] &lt;= 10^9
-
-// solution
-/*
- * Checks membership for a batch of queries using a hash set.
- *
- * Algorithm Explanation:
- * 1. Pre-process: put every element of `arr` into a Set (backed by a hash table).
- * 2. Query: test elementsSet.has(q), which takes O(1) average time, instead of
- *    scanning `arr` in O(N) for every query.
- *
- * Note: Unlike a DAT, a Set also handles negative and very large values, and its
- * space depends on the number of distinct elements, not on the maximum value.
- */
-function checkElementsSet(arr, queries) {
-    // Step 1: Build a hash set from arr
-    const elementsSet = new Set(arr);
-
-    // Step 2: Look up each query in the set
-    return queries.map((q) =&gt; elementsSet.has(q));
-}
-
-// Test Case:
-const arr = [2, 4, 11, 15, 6, 8, 14, 9];
-const queries = [4, 10, 17, 14];
-console.log(checkElementsSet(arr, queries)); // [ true, false, false, true ]
-
-// Time Complexity: O(N + Q) average - Building the Set takes O(N) and each of the Q lookups takes O(1) on average (O(N) each in the worst case if all keys collide).
-// Space Complexity: O(N) auxiliary - The Set stores up to N distinct elements, plus O(Q) for the returned array.
-</code></pre></div>
-<div class="tab-pane" data-lang="python"><pre><code data-lang="python">
-# Input 1 : arr = [2, 4, 11, 15, 6, 8, 14, 9], queries = [4, 10, 17, 14]
-# Output 1 : [True, False, False, True]
-# Explanation 1 : 4 and 14 are in arr; 10 and 17 are not.
-#
-# Constraints
-# 1 &lt;= N, Q &lt;= 10^5
-# -10^9 &lt;= arr[i] &lt;= 10^9
-
-# solution
-# Checks membership for a batch of queries using a hash set.
-#
-# Algorithm Explanation:
-# 1. Pre-process: put every element of `arr` into a set (backed by a hash table).
-# 2. Query: test `q in elements_set`, which takes O(1) average time, instead of
-#    scanning `arr` in O(N) for every query.
-# Note: Unlike a DAT, a set also handles negative and very large values, and its
-# space depends on the number of distinct elements, not on the maximum value.
-def check_elements_set(arr, queries):
-    # Step 1: Build a hash set from arr
-    elements_set = set(arr)
-
-    # Step 2: Look up each query in the set
-    return [q in elements_set for q in queries]
-
-# Test Case:
-arr = [2, 4, 11, 15, 6, 8, 14, 9]
-queries = [4, 10, 17, 14]
-print(check_elements_set(arr, queries))  # [True, False, False, True]
-
-# Time Complexity: O(N + Q) average - Building the set takes O(N) and each of the Q lookups takes O(1) on average (O(N) each in the worst case if all keys collide).
-# Space Complexity: O(N) auxiliary - The set stores up to N distinct elements, plus O(Q) for the returned list.
-</code></pre></div>
-</div>
-<div class="viz" data-viz="my-t44-q01"></div>
-</div>
-<div class="worked" id="8-hash-maps-and-sets-q2">
-<b>Q2</b>
 <p class="worked-q">Hash Map Implementation</p>
-<h4 id="8-hash-maps-and-sets-q2-array-of-linked-lists" class="theory-subheading">1. Array of Linked lists <span class="sol-complexity">T(1), S(N + B)</span><a class="headerlink" href="#8-hash-maps-and-sets-q2-array-of-linked-lists" title="Permanent link">#</a></h4>
+<h4 id="8-hash-maps-and-sets-q1-array-of-linked-lists" class="theory-subheading">1. Array of Linked lists <span class="sol-complexity">T(1), S(N + B)</span><a class="headerlink" href="#8-hash-maps-and-sets-q1-array-of-linked-lists" title="Permanent link">#</a></h4>
 <div class="code-tabs">
 <div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
 // Constraints
@@ -9480,7 +8851,7 @@ for key, val in hash_map:
 # Space Complexity Explanation : Stores B = self.capacity bucket pointers in self.buckets plus n chained Node instances (O(n) auxiliary space when capacity B grows proportionally to n; keySet allocates an O(n) output list when called).
 </code></pre></div>
 </div>
-<h4 id="8-hash-maps-and-sets-q2-optimized-hash-map-rehashing-built-in-dict" class="theory-subheading">2. Optimized Hash Map (Rehashing / Built-in Dict) <span class="sol-complexity">T(1), S(N)</span><a class="headerlink" href="#8-hash-maps-and-sets-q2-optimized-hash-map-rehashing-built-in-dict" title="Permanent link">#</a></h4>
+<h4 id="8-hash-maps-and-sets-q1-optimized-hash-map-rehashing-built-in-dict" class="theory-subheading">2. Optimized Hash Map (Rehashing / Built-in Dict) <span class="sol-complexity">T(1), S(N)</span><a class="headerlink" href="#8-hash-maps-and-sets-q1-optimized-hash-map-rehashing-built-in-dict" title="Permanent link">#</a></h4>
 <div class="code-tabs">
 <div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
 /*
@@ -9638,8 +9009,8 @@ print(grid.get((1, 2)))  # tuple key
 </div>
 <div class="viz" data-viz="my-t44-q02"></div>
 </div>
-<div class="worked" id="8-hash-maps-and-sets-q3">
-<b>Q3</b>
+<div class="worked" id="8-hash-maps-and-sets-q2">
+<b>Q2</b>
 <p class="worked-q">Hash Map With Open Addressing</p>
 <p>Build a hash map with number keys that stores all entries directly in one array, without lists in the cells.</p>
 <p><strong>How it works</strong></p>
@@ -9649,7 +9020,7 @@ print(grid.get((1, 2)))  # tuple key
 <li>A deleted cell must not become empty again. It would cut the path to keys that were placed behind it. So leave a <strong>deleted mark</strong>, which a search walks over.</li>
 <li>The array must never be full, or a search for a missing key would not end. Here it doubles when half of the cells are used, marks included.</li>
 </ol>
-<h4 id="8-hash-maps-and-sets-q3-linear-probing-and-deleted-marks" class="theory-subheading">1. Linear Probing and Deleted Marks <span class="sol-complexity">T(1) average, S(N)</span><a class="headerlink" href="#8-hash-maps-and-sets-q3-linear-probing-and-deleted-marks" title="Permanent link">#</a></h4>
+<h4 id="8-hash-maps-and-sets-q2-linear-probing-and-deleted-marks" class="theory-subheading">1. Linear Probing and Deleted Marks <span class="sol-complexity">T(1) average, S(N)</span><a class="headerlink" href="#8-hash-maps-and-sets-q2-linear-probing-and-deleted-marks" title="Permanent link">#</a></h4>
 <div class="code-tabs">
 <div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
 const DELETED = Symbol("deleted");
@@ -9772,8 +9143,8 @@ print(numbers.get(9), numbers.size)  # NINE 1
 </code></pre></div>
 </div>
 </div>
-<div class="worked" id="8-hash-maps-and-sets-q4">
-<b>Q4</b>
+<div class="worked" id="8-hash-maps-and-sets-q3">
+<b>Q3</b>
 <p class="worked-q">Hash Set From Scratch</p>
 <p>Build a set of strings with <code>add</code>, <code>has</code> and <code>delete</code>, without using a built-in set or map.</p>
 <p><strong>How it works</strong></p>
@@ -9783,7 +9154,7 @@ print(numbers.get(9), numbers.size)  # NINE 1
 <li>The <strong>load factor</strong> is <code>size / buckets</code>. When it passes 0.75, double the number of buckets.</li>
 <li>After doubling, every key must be placed again, because the remainder changes with the number of buckets.</li>
 </ol>
-<h4 id="8-hash-maps-and-sets-q4-buckets-with-chaining-and-rehashing" class="theory-subheading">1. Buckets With Chaining and Rehashing <span class="sol-complexity">T(1) average, S(N)</span><a class="headerlink" href="#8-hash-maps-and-sets-q4-buckets-with-chaining-and-rehashing" title="Permanent link">#</a></h4>
+<h4 id="8-hash-maps-and-sets-q3-buckets-with-chaining-and-rehashing" class="theory-subheading">1. Buckets With Chaining and Rehashing <span class="sol-complexity">T(1) average, S(N)</span><a class="headerlink" href="#8-hash-maps-and-sets-q3-buckets-with-chaining-and-rehashing" title="Permanent link">#</a></h4>
 <div class="code-tabs">
 <div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
 class HashSet {
@@ -9875,730 +9246,183 @@ print(names.delete("bee"), names.has("bee"), names.has("cat"))  # True False Tru
 </code></pre></div>
 </div>
 </div>
-<div class="worked" id="8-hash-maps-and-sets-q5">
-<b>Q5</b>
-<p class="worked-q">Linked Hash Map From a Hash Map and a Doubly Linked List</p>
-<p>Build a map that finds a key in <code>O(1)</code> and also returns its keys in the order in which they were added.</p>
-<ul class="card-grid">
-<li class="is-good"><b>Advantage</b> Two abilities at once: find by key in <code>O(1)</code> and read in the order of insertion. A hash map alone gives no order, a list alone needs <code>O(N)</code> to find a key.</li>
-<li class="is-good"><b>Where it helps</b> Settings and JSON objects whose order must stay the same, and the base of an LRU cache.</li>
-<li class="is-bad"><b>Price</b> Two more references for each entry.</li>
-</ul>
-<p><strong>How it works</strong></p>
-<ol class="theory-ordered-list">
-<li>The hash map leads from a key to a <strong>node</strong> of the list. The node holds the key and the value.</li>
-<li>The doubly linked list holds the nodes in the order of insertion. New nodes go to the end.</li>
-<li>To delete, find the node with the map and connect its two neighbours. No search in the list is needed.</li>
-<li>Changing the value of an existing key keeps its place.</li>
-<li>JavaScript's <code>Map</code> and Python's <code>dict</code> already keep this order. Java's <code>LinkedHashMap</code> is built in exactly this way.</li>
-</ol>
-<h4 id="8-hash-maps-and-sets-q5-the-map-points-to-list-nodes" class="theory-subheading">1. The Map Points to List Nodes <span class="sol-complexity">T(1) average, S(N)</span><a class="headerlink" href="#8-hash-maps-and-sets-q5-the-map-points-to-list-nodes" title="Permanent link">#</a></h4>
+<div class="worked" id="8-hash-maps-and-sets-q4">
+<b>Q4</b>
+<p class="worked-q">Does the Element Exist? Many Queries</p>
+<h4 id="8-hash-maps-and-sets-q4-dat-direct-address-table" class="theory-subheading">1. DAT (Direct Address Table) <span class="sol-complexity">T(N + M + Q), S(M)</span><a class="headerlink" href="#8-hash-maps-and-sets-q4-dat-direct-address-table" title="Permanent link">#</a></h4>
 <div class="code-tabs">
 <div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
-class LinkedHashMap {
-    constructor() {
-        this.nodes = new Map(); // key -&gt; node; its own order is not used
-        this.first = { prev: null, next: null }; // two dummy nodes
-        this.last = { prev: this.first, next: null };
-        this.first.next = this.last;
+// Input 1 : arr = [2, 4, 11, 15, 6, 8, 14, 9], queries = [4, 10, 17, 14]
+// Output 1 : [true, false, false, true]
+// Explanation 1 : 4 and 14 are in arr; 10 and 17 are not.
+//
+// Constraints
+// 1 &lt;= N, Q &lt;= 10^5
+// 0 &lt;= arr[i] &lt;= 10^6 (a DAT needs non-negative, reasonably small values)
+
+// solution
+/*
+ * Checks membership for a batch of queries using a Direct Address Table (DAT).
+ *
+ * Algorithm Explanation:
+ * 1. Find the range: get the maximum value in `arr` to size the table.
+ * 2. Create the DAT: allocate an array of maxVal + 1 slots filled with 0.
+ * 3. Mark: for every element x, set dat[x] = 1 (the value itself is the index).
+ * 4. Query: q exists only if dat[q] === 1. An index outside the table reads as
+ *    undefined, so negative or too-large queries correctly give false.
+ *
+ * Note: Works only for non-negative integers, and wastes space when maxVal is
+ * much larger than the number of elements.
+ */
+function checkElementsDat(arr, queries) {
+    // Step 1: Find the largest value (-1 if arr is empty, giving an empty table)
+    let maxVal = -1;
+    for (const x of arr) {
+        if (x &gt; maxVal) maxVal = x;
     }
-    set(key, value) {
-        if (this.nodes.has(key)) {
-            this.nodes.get(key).value = value; // the place stays the same
-            return;
-        }
-        const node = { key, value, prev: this.last.prev, next: this.last };
-        node.prev.next = node;
-        this.last.prev = node;
-        this.nodes.set(key, node);
+
+    // Step 2: Create a table with indices 0..maxVal, all marked absent
+    const dat = new Array(maxVal + 1).fill(0);
+
+    // Step 3: Mark each element as present at its own index
+    for (const x of arr) {
+        dat[x] = 1;
     }
-    get(key) {
-        return this.nodes.has(key) ? this.nodes.get(key).value : null;
-    }
-    delete(key) {
-        const node = this.nodes.get(key);
-        if (!node) return false;
-        node.prev.next = node.next;
-        node.next.prev = node.prev;
-        return this.nodes.delete(key);
-    }
-    keys() {
-        const keys = [];
-        for (let node = this.first.next; node !== this.last; node = node.next) keys.push(node.key);
-        return keys;
-    }
+
+    // Step 4: Answer each query with a direct index lookup
+    return queries.map((q) =&gt; dat[q] === 1);
 }
 
-const map = new LinkedHashMap();
-map.set("pear", 3);
-map.set("apple", 5);
-map.set("fig", 1);
-map.set("pear", 9);
-console.log(map.keys().join(" "), map.get("pear"));  // pear apple fig 9
-console.log(map.delete("apple"), map.keys().join(" "));  // true pear fig
-map.set("apple", 2);
-console.log(map.keys().join(" "));  // pear fig apple
+// Test Case:
+const arr = [2, 4, 11, 15, 6, 8, 14, 9];
+const queries = [4, 10, 17, 14];
+console.log(checkElementsDat(arr, queries)); // [ true, false, false, true ]
+
+// Time Complexity: O(N + M + Q) - Finding maxVal and marking elements take O(N), allocating the table takes O(M), and Q lookups take O(1) each.
+// Space Complexity: O(M) auxiliary - The table has M + 1 slots, where M = max(arr), plus O(Q) for the returned array.
 </code></pre></div>
 <div class="tab-pane" data-lang="python"><pre><code data-lang="python">
-class Node:
-    def __init__(self, key=None, value=None):
-        self.key = key
-        self.value = value
-        self.prev = None
-        self.next = None
+# Input 1 : arr = [2, 4, 11, 15, 6, 8, 14, 9], queries = [4, 10, 17, 14]
+# Output 1 : [True, False, False, True]
+# Explanation 1 : 4 and 14 are in arr; 10 and 17 are not.
+#
+# Constraints
+# 1 &lt;= N, Q &lt;= 10^5
+# 0 &lt;= arr[i] &lt;= 10^6 (a DAT needs non-negative, reasonably small values)
 
-class LinkedHashMap:
-    def __init__(self):
-        self.nodes = {}  # key -&gt; node; its own order is not used
-        self.first, self.last = Node(), Node()  # two dummy nodes
-        self.first.next = self.last
-        self.last.prev = self.first
+# solution
+# Checks membership for a batch of queries using a Direct Address Table (DAT).
+#
+# Algorithm Explanation:
+# 1. Find the range: get the maximum value in `arr` to size the table.
+# 2. Create the DAT: allocate a list of `max_val + 1` slots filled with 0.
+# 3. Mark: for every element x, set dat[x] = 1 (the value itself is the index).
+# 4. Query: q exists only if it is inside the table range and dat[q] == 1.
+#
+# Note: Works only for non-negative integers, and wastes space when max_val is
+# much larger than the number of elements.
+def check_elements_dat(arr, queries):
+    # Step 1: Find the largest value (-1 if arr is empty, giving an empty table)
+    max_val = max(arr, default=-1)
 
-    def set(self, key, value):
-        if key in self.nodes:
-            self.nodes[key].value = value  # the place stays the same
-            return
-        node = Node(key, value)
-        node.prev, node.next = self.last.prev, self.last
-        node.prev.next = node
-        self.last.prev = node
-        self.nodes[key] = node
+    # Step 2: Create a table with indices 0..max_val, all marked absent
+    dat = [0] * (max_val + 1)
 
-    def get(self, key):
-        return self.nodes[key].value if key in self.nodes else None
+    # Step 3: Mark each element as present at its own index
+    for x in arr:
+        dat[x] = 1
 
-    def delete(self, key):
-        node = self.nodes.pop(key, None)
-        if node is None:
-            return False
-        node.prev.next = node.next
-        node.next.prev = node.prev
-        return True
+    # Step 4: Answer each query with a direct index lookup.
+    # The range check avoids an IndexError for large q, and stops a negative q
+    # from wrapping around to the end of the Python list.
+    result = []
+    for q in queries:
+        result.append(0 &lt;= q &lt;= max_val and dat[q] == 1)
+    return result
 
-    def keys(self):
-        keys, node = [], self.first.next
-        while node is not self.last:
-            keys.append(node.key)
-            node = node.next
-        return keys
+# Test Case:
+arr = [2, 4, 11, 15, 6, 8, 14, 9]
+queries = [4, 10, 17, 14]
+print(check_elements_dat(arr, queries))  # [True, False, False, True]
 
-fruits = LinkedHashMap()
-fruits.set("pear", 3)
-fruits.set("apple", 5)
-fruits.set("fig", 1)
-fruits.set("pear", 9)
-print(*fruits.keys(), fruits.get("pear"))  # pear apple fig 9
-print(fruits.delete("apple"), *fruits.keys())  # True pear fig
-fruits.set("apple", 2)
-print(*fruits.keys())  # pear fig apple
+# Time Complexity: O(N + M + Q) - Finding max_val and marking elements take O(N), allocating the table takes O(M), and Q lookups take O(1) each.
+# Space Complexity: O(M) auxiliary - The table has M + 1 slots, where M = max(arr), plus O(Q) for the returned list.
 </code></pre></div>
 </div>
-</div>
-<div class="worked" id="8-hash-maps-and-sets-q6">
-<b>Q6</b>
-<p class="worked-q">LRU Cache From a Hash Map and a Doubly Linked List</p>
-<p>An LRU cache has a fixed number of places. When it is full, it throws out the entry that was <strong>used least recently</strong>. Design a class with these operations:</p>
-<ol class="theory-ordered-list">
-<li><code>LRUCache(capacity)</code> creates an empty cache with room for <code>capacity</code> entries.</li>
-<li><code>get(key)</code> returns the value of the key, or -1 if the key is not in the cache.</li>
-<li><code>put(key, value)</code> stores the pair. If the key exists already, its value is replaced. If a new key makes the cache too full, the least recently used entry is removed.</li>
-</ol>
-<p>Both <code>get</code> and <code>put</code> count as a use of the key. Keys, values and the capacity are positive integers.</p>
-<div class="ascii">capacity = 3          order: oldest → newest
-put(5, 50)            5
-put(8, 80)            5, 8
-put(3, 30)            5, 8, 3
-get(5)   -&gt; 50        8, 3, 5        a read makes 5 the newest
-put(9, 90)            3, 5, 9        full: 8 is the oldest and leaves
-get(8)   -&gt; -1        3, 5, 9
-put(3, 33)            5, 9, 3        known key: new value, nobody leaves
-get(3)   -&gt; 33        5, 9, 3</div>
-<ul class="card-grid">
-<li class="is-good"><b>Advantage</b> <code>get</code> and <code>put</code> are both <code>O(1)</code>, and the entry to remove is always known. A hash map alone would have to search all entries for the oldest one.</li>
-<li class="is-good"><b>Where it helps</b> Browser caches, database pages, images in an app.</li>
-<li class="is-bad"><b>Price</b> The entry is stored in two structures, and both must change together.</li>
-</ul>
-<p><strong>How to think about it</strong></p>
-<p>In a design question, first collect the actions that the data must support. Then choose the structures. Keep the entries in a row, oldest on the left and newest on the right, and look at what happens there:</p>
-<ol class="theory-ordered-list">
-<li><code>put</code> with a full cache <strong>removes the entry at the oldest end</strong>.</li>
-<li><code>put</code> <strong>adds an entry at the newest end</strong>.</li>
-<li><code>get</code> <strong>moves an entry from anywhere to the newest end</strong>.</li>
-<li><code>get</code> must <strong>find the value of a key</strong>.</li>
-</ol>
-<p>Now check which structure makes each action <code>O(1)</code>:</p>
-<ol class="theory-ordered-list">
-<li><strong>Actions 1 and 2</strong> need cheap work at both ends. A linked list does that without shifting anything.</li>
-<li><strong>Singly or doubly linked?</strong> At the head both are fine. But removing a node needs the node before it. In a singly linked list you would have to walk there, <code>O(N)</code>, even with a reference to the last node. In a doubly linked list each node knows its predecessor. So take the <strong>doubly linked list</strong>.</li>
-<li><strong>Action 3</strong> takes a node out of the middle. With a reference to the node that is <code>O(1)</code>. But who gives you the reference? Walking through the list to find the key is <code>O(N)</code>.</li>
-<li><strong>Action 4</strong> asks for the same thing: from a key to its entry. That is the job of a <strong>hash map</strong>. Its values are not the numbers but the <strong>nodes</strong> of the list.</li>
-</ol>
-<p>Neither structure is enough alone. The map finds but knows no order. The list knows the order but cannot find. Together they do everything in <code>O(1)</code>.</p>
-<div class="cs-diagram" data-cs-diagram="ll-lru"></div>
-<div class="cs-diagram" data-cs-diagram="ll-lru-ops"></div>
-<h4 id="8-hash-maps-and-sets-q6-a-plain-array-in-order-of-use" class="theory-subheading">1. A plain array in order of use <span class="sol-complexity">T(N) per operation, S(N)</span><a class="headerlink" href="#8-hash-maps-and-sets-q6-a-plain-array-in-order-of-use" title="Permanent link">#</a></h4>
-<p>Store the pairs in an array, oldest first. Every operation has to search for the key, and removing from the middle shifts the rest. It is correct and easy to test, and it shows which two actions are slow.</p>
+<h4 id="8-hash-maps-and-sets-q4-hash-set" class="theory-subheading">2. Hash Set <span class="sol-complexity">T(N + Q), S(N)</span><a class="headerlink" href="#8-hash-maps-and-sets-q4-hash-set" title="Permanent link">#</a></h4>
 <div class="code-tabs">
 <div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
-// Approach: A plain array in order of use
-class LRUCache {
-    constructor(capacity) {
-        this.capacity = capacity;
-        this.items = []; // [key, value], oldest first
-    }
+// Input 1 : arr = [2, 4, 11, 15, 6, 8, 14, 9], queries = [4, 10, 17, 14]
+// Output 1 : [true, false, false, true]
+// Explanation 1 : 4 and 14 are in arr; 10 and 17 are not.
+//
+// Constraints
+// 1 &lt;= N, Q &lt;= 10^5
+// -10^9 &lt;= arr[i] &lt;= 10^9
 
-    get(key) {
-        const i = this.items.findIndex((item) =&gt; item[0] === key);
-        if (i === -1) return -1;
-        // take the pair out and put it at the newest end
-        const [item] = this.items.splice(i, 1);
-        this.items.push(item);
-        return item[1];
-    }
+// solution
+/*
+ * Checks membership for a batch of queries using a hash set.
+ *
+ * Algorithm Explanation:
+ * 1. Pre-process: put every element of `arr` into a Set (backed by a hash table).
+ * 2. Query: test elementsSet.has(q), which takes O(1) average time, instead of
+ *    scanning `arr` in O(N) for every query.
+ *
+ * Note: Unlike a DAT, a Set also handles negative and very large values, and its
+ * space depends on the number of distinct elements, not on the maximum value.
+ */
+function checkElementsSet(arr, queries) {
+    // Step 1: Build a hash set from arr
+    const elementsSet = new Set(arr);
 
-    put(key, value) {
-        const i = this.items.findIndex((item) =&gt; item[0] === key);
-        if (i !== -1) this.items.splice(i, 1);
-        // full: the first pair is the oldest one
-        else if (this.items.length === this.capacity) this.items.shift();
-        this.items.push([key, value]);
-    }
+    // Step 2: Look up each query in the set
+    return queries.map((q) =&gt; elementsSet.has(q));
 }
 
-const cache = new LRUCache(3);
-cache.put(5, 50);
-cache.put(8, 80);
-cache.put(3, 30);
-console.log(cache.get(5));  // 50
-cache.put(9, 90);
-console.log(cache.get(8));  // -1
+// Test Case:
+const arr = [2, 4, 11, 15, 6, 8, 14, 9];
+const queries = [4, 10, 17, 14];
+console.log(checkElementsSet(arr, queries)); // [ true, false, false, true ]
 
-// Time Complexity: O(N) - each operation searches and shifts the array (N = capacity)
-// Space Complexity: O(N) - one pair for each entry
+// Time Complexity: O(N + Q) average - Building the Set takes O(N) and each of the Q lookups takes O(1) on average (O(N) each in the worst case if all keys collide).
+// Space Complexity: O(N) auxiliary - The Set stores up to N distinct elements, plus O(Q) for the returned array.
 </code></pre></div>
 <div class="tab-pane" data-lang="python"><pre><code data-lang="python">
-# Approach: A plain array in order of use
-class LRUCache:
-    def __init__(self, capacity):
-        self.capacity = capacity
-        self.items = []  # [key, value], oldest first
+# Input 1 : arr = [2, 4, 11, 15, 6, 8, 14, 9], queries = [4, 10, 17, 14]
+# Output 1 : [True, False, False, True]
+# Explanation 1 : 4 and 14 are in arr; 10 and 17 are not.
+#
+# Constraints
+# 1 &lt;= N, Q &lt;= 10^5
+# -10^9 &lt;= arr[i] &lt;= 10^9
 
-    def find(self, key):
-        for i in range(len(self.items)):
-            if self.items[i][0] == key:
-                return i
-        return -1
+# solution
+# Checks membership for a batch of queries using a hash set.
+#
+# Algorithm Explanation:
+# 1. Pre-process: put every element of `arr` into a set (backed by a hash table).
+# 2. Query: test `q in elements_set`, which takes O(1) average time, instead of
+#    scanning `arr` in O(N) for every query.
+# Note: Unlike a DAT, a set also handles negative and very large values, and its
+# space depends on the number of distinct elements, not on the maximum value.
+def check_elements_set(arr, queries):
+    # Step 1: Build a hash set from arr
+    elements_set = set(arr)
 
-    def get(self, key):
-        i = self.find(key)
-        if i == -1:
-            return -1
-        # take the pair out and put it at the newest end
-        item = self.items.pop(i)
-        self.items.append(item)
-        return item[1]
+    # Step 2: Look up each query in the set
+    return [q in elements_set for q in queries]
 
-    def put(self, key, value):
-        i = self.find(key)
-        if i != -1:
-            self.items.pop(i)
-        # full: the first pair is the oldest one
-        elif len(self.items) == self.capacity:
-            self.items.pop(0)
-        self.items.append([key, value])
+# Test Case:
+arr = [2, 4, 11, 15, 6, 8, 14, 9]
+queries = [4, 10, 17, 14]
+print(check_elements_set(arr, queries))  # [True, False, False, True]
 
-cache = LRUCache(3)
-cache.put(5, 50)
-cache.put(8, 80)
-cache.put(3, 30)
-print(cache.get(5))  # 50
-cache.put(9, 90)
-print(cache.get(8))  # -1
-
-# Time Complexity: O(N) - each operation searches and shifts the array (N = capacity)
-# Space Complexity: O(N) - one pair for each entry
+# Time Complexity: O(N + Q) average - Building the set takes O(N) and each of the Q lookups takes O(1) on average (O(N) each in the worst case if all keys collide).
+# Space Complexity: O(N) auxiliary - The set stores up to N distinct elements, plus O(Q) for the returned list.
 </code></pre></div>
 </div>
-<h4 id="8-hash-maps-and-sets-q6-a-map-that-remembers-the-order" class="theory-subheading">2. A map that remembers the order <span class="sol-complexity">T(1), S(N)</span><a class="headerlink" href="#8-hash-maps-and-sets-q6-a-map-that-remembers-the-order" title="Permanent link">#</a></h4>
-<p>Both languages have a map that keeps the order of insertion. Delete a key and insert it again, and it moves to the newest end. The first key of the map is always the oldest one. Python's <code>OrderedDict</code> has methods for exactly this.</p>
-<p>This is what you would use in daily work. In an interview, mention it, and expect to be asked for the version without it, because the built-in structure hides the interesting part: inside <code>OrderedDict</code> there is a hash map and a doubly linked list.</p>
-<div class="code-tabs">
-<div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
-// Approach: A map that remembers the order
-class LRUCache {
-    constructor(capacity) {
-        this.capacity = capacity;
-        this.items = new Map(); // the first key is the oldest
-    }
-
-    get(key) {
-        if (!this.items.has(key)) return -1;
-        const value = this.items.get(key);
-        // delete and insert again: now it is the newest key
-        this.items.delete(key);
-        this.items.set(key, value);
-        return value;
-    }
-
-    put(key, value) {
-        this.items.delete(key);
-        this.items.set(key, value);
-        if (this.items.size &gt; this.capacity) {
-            const [oldest] = this.items.keys();
-            this.items.delete(oldest);
-        }
-    }
-}
-
-const cache = new LRUCache(3);
-cache.put(5, 50);
-cache.put(8, 80);
-cache.put(3, 30);
-console.log(cache.get(5));  // 50
-cache.put(9, 90);
-console.log(cache.get(8));  // -1
-
-// Time Complexity: O(1) - a few map operations on average
-// Space Complexity: O(N) - one entry for each key, N = capacity
-</code></pre></div>
-<div class="tab-pane" data-lang="python"><pre><code data-lang="python">
-# Approach: A map that remembers the order
-from collections import OrderedDict
-
-class LRUCache:
-    def __init__(self, capacity):
-        self.capacity = capacity
-        self.items = OrderedDict()  # the first key is the oldest
-
-    def get(self, key):
-        if key not in self.items:
-            return -1
-        # now it is the newest key
-        self.items.move_to_end(key)
-        return self.items[key]
-
-    def put(self, key, value):
-        self.items[key] = value
-        self.items.move_to_end(key)
-        if len(self.items) &gt; self.capacity:
-            # remove the first pair, the oldest one
-            self.items.popitem(last=False)
-
-cache = LRUCache(3)
-cache.put(5, 50)
-cache.put(8, 80)
-cache.put(3, 30)
-print(cache.get(5))  # 50
-cache.put(9, 90)
-print(cache.get(8))  # -1
-
-# Time Complexity: O(1) - a few map operations on average
-# Space Complexity: O(N) - one entry for each key, N = capacity
-</code></pre></div>
-</div>
-<h4 id="8-hash-maps-and-sets-q6-hash-map-and-doubly-linked-list" class="theory-subheading">3. Hash map and doubly linked list <span class="sol-complexity">T(1), S(N)</span><a class="headerlink" href="#8-hash-maps-and-sets-q6-hash-map-and-doubly-linked-list" title="Permanent link">#</a></h4>
-<p>Two dummy nodes, <code>head</code> and <code>tail</code>, stay in the list forever. The real nodes stand between them. So every real node always has a neighbour on both sides, and the helpers need no checks for <code>null</code>. The <strong>oldest</strong> entry is <code>head.next</code>, the <strong>newest</strong> is <code>tail.prev</code>.</p>
-<p>Two small helpers do all the arrow work:</p>
-<ol class="theory-ordered-list">
-<li><code>unlink(node)</code>: let the two neighbours point to each other. Two arrows change.</li>
-<li><code>append(node)</code>: put the node between <code>tail.prev</code> and <code>tail</code>. Four arrows change: two of the new node first, then one of the old last node and one of <code>tail</code>. Keep the old last node in a variable <code>last</code>, because <code>tail.prev</code> is overwritten.</li>
-</ol>
-<div class="cs-diagram" data-cs-diagram="ll-append"></div>
-<p><code>get(key)</code>:</p>
-<ol class="theory-ordered-list">
-<li>The key is not in the map → return -1.</li>
-<li>Otherwise unlink its node, append it at the newest end, and return its value.</li>
-</ol>
-<p><code>put(key, value)</code>:</p>
-<ol class="theory-ordered-list">
-<li>If the key exists, unlink its old node.</li>
-<li>Create a new node and store it in the map. For a known key this replaces the old node.</li>
-<li>If the map now holds more than <code>capacity</code> keys, remove the oldest: unlink <code>head.next</code> <strong>and</strong> delete its key from the map.</li>
-<li>Append the new node.</li>
-</ol>
-<p>Each node stores its <strong>key</strong> as well as its value. Step 3 is the reason: when you evict a node, you must know which key to delete from the map.</p>
-<p>The tests cover the main example, a capacity of 1, updating a key in a full cache, and a key that comes back after it was evicted.</p>
-<div class="code-tabs">
-<div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
-// Approach: Hash map and doubly linked list
-// helper: a node that knows both neighbours, and its own key
-class Node {
-    constructor(key, val) {
-        this.key = key;
-        this.val = val;
-        this.prev = null;
-        this.next = null;
-    }
-}
-
-class LRUCache {
-    constructor(capacity) {
-        this.capacity = capacity;
-        this.nodes = new Map(); // key -&gt; node
-        // two dummies: every real node has two neighbours
-        this.head = new Node(0, "head");
-        this.tail = new Node(0, "tail");
-        this.head.next = this.tail;
-        this.tail.prev = this.head;
-    }
-
-    get(key) {
-        if (!this.nodes.has(key)) return -1;
-        const node = this.nodes.get(key);
-        // a read counts as a use: move the node to the newest end
-        this.unlink(node);
-        this.append(node);
-        return node.val;
-    }
-
-    put(key, value) {
-        if (this.nodes.has(key)) this.unlink(this.nodes.get(key));
-        const node = new Node(key, value);
-        this.nodes.set(key, node);
-        if (this.nodes.size &gt; this.capacity) {
-            // the oldest node is the first one behind the head dummy
-            const oldest = this.head.next;
-            this.unlink(oldest);
-            this.nodes.delete(oldest.key);
-        }
-        this.append(node);
-    }
-
-    unlink(node) {
-        // the neighbours point to each other, past the node
-        node.prev.next = node.next;
-        node.next.prev = node.prev;
-    }
-
-    append(node) {
-        const last = this.tail.prev;
-        // first the arrows of the new node, then those of its neighbours
-        node.prev = last;
-        node.next = this.tail;
-        last.next = node;
-        this.tail.prev = node;
-    }
-}
-
-const cache = new LRUCache(3);
-cache.put(5, 50);
-cache.put(8, 80);
-cache.put(3, 30);
-console.log(cache.get(5));  // 50
-cache.put(9, 90);
-console.log(cache.get(8));  // -1
-cache.put(3, 33);
-console.log(cache.get(3));  // 33
-cache.put(8, 88);
-console.log([cache.get(5), cache.get(9), cache.get(8)]);  // [ -1, 90, 88 ]
-
-const tiny = new LRUCache(1);
-tiny.put(1, 10);
-tiny.put(1, 11);
-console.log(tiny.get(1));  // 11
-tiny.put(2, 20);
-console.log([tiny.get(1), tiny.get(2)]);  // [ -1, 20 ]
-
-// Time Complexity: O(1) - map operations on average, and at most six arrows
-// Space Complexity: O(N) - one map entry and one node for each key, N = capacity
-</code></pre></div>
-<div class="tab-pane" data-lang="python"><pre><code data-lang="python">
-# Approach: Hash map and doubly linked list
-# helper: a node that knows both neighbours, and its own key
-class Node:
-    def __init__(self, key, val):
-        self.key = key
-        self.val = val
-        self.prev = None
-        self.next = None
-
-class LRUCache:
-    def __init__(self, capacity):
-        self.capacity = capacity
-        self.nodes = {}  # key -&gt; node
-        # two dummies: every real node has two neighbours
-        self.head = Node(0, "head")
-        self.tail = Node(0, "tail")
-        self.head.next = self.tail
-        self.tail.prev = self.head
-
-    def get(self, key):
-        if key not in self.nodes:
-            return -1
-        node = self.nodes[key]
-        # a read counts as a use: move the node to the newest end
-        self.unlink(node)
-        self.append(node)
-        return node.val
-
-    def put(self, key, value):
-        if key in self.nodes:
-            self.unlink(self.nodes[key])
-        node = Node(key, value)
-        self.nodes[key] = node
-        if len(self.nodes) &gt; self.capacity:
-            # the oldest node is the first one behind the head dummy
-            oldest = self.head.next
-            self.unlink(oldest)
-            del self.nodes[oldest.key]
-        self.append(node)
-
-    def unlink(self, node):
-        # the neighbours point to each other, past the node
-        node.prev.next = node.next
-        node.next.prev = node.prev
-
-    def append(self, node):
-        last = self.tail.prev
-        # first the arrows of the new node, then those of its neighbours
-        node.prev = last
-        node.next = self.tail
-        last.next = node
-        self.tail.prev = node
-
-cache = LRUCache(3)
-cache.put(5, 50)
-cache.put(8, 80)
-cache.put(3, 30)
-print(cache.get(5))  # 50
-cache.put(9, 90)
-print(cache.get(8))  # -1
-cache.put(3, 33)
-print(cache.get(3))  # 33
-cache.put(8, 88)
-print([cache.get(5), cache.get(9), cache.get(8)])  # [-1, 90, 88]
-
-tiny = LRUCache(1)
-tiny.put(1, 10)
-tiny.put(1, 11)
-print(tiny.get(1))  # 11
-tiny.put(2, 20)
-print([tiny.get(1), tiny.get(2)])  # [-1, 20]
-
-# Time Complexity: O(1) - map operations on average, and at most six arrows
-# Space Complexity: O(N) - one map entry and one node for each key, N = capacity
-</code></pre></div>
-</div>
-<div class="callout callout-warn"><p>Always change the list <strong>and</strong> the map together. The typical bug is to unlink the oldest node and forget its key in the map. Then <code>get</code> finds a node that is no longer in the list, returns an old value, and links the dead node back in.</p></div>
-<div class="callout callout-warn"><p>LRU means least <strong>recently</strong> used, not least <strong>often</strong> used. An entry that was read a thousand times yesterday goes before one that was read once a minute ago. A cache that counts uses is called LFU, and it is a different problem.</p></div>
-<div class="callout callout-interview"><p>Sometimes no single data structure can do everything you need. Then list the operations, write next to each one the structure that makes it fast, and ask whether two structures can <strong>share the same objects</strong>. Here the map points into the list. A map with an array (random element in <code>O(1)</code>) or a map with a heap (a priority that changes) are other examples of the same idea.</p></div>
-<div class="viz" data-walk="04-q4" data-title="LRU Cache: step by step"></div>
-</div>
-<div class="worked" id="8-hash-maps-and-sets-q7">
-<b>Q7</b>
-<p class="worked-q">LFU Cache From Hash Maps and Ordered Groups</p>
-<p>Build a cache with a fixed capacity. When it is full, remove the entry that was used <strong>least often</strong>. If several are equal, remove the one that was not used for the longest time.</p>
-<ul class="card-grid">
-<li class="is-good"><b>Advantage</b> The least used entry is found in <code>O(1)</code>, without a scan or a sort. Compared with LRU, one recent use does not protect an entry that is hardly ever needed.</li>
-<li class="is-good"><b>Where it helps</b> Caches in which a few entries stay popular for a long time.</li>
-<li class="is-bad"><b>Price</b> More bookkeeping than LRU, and old favourites leave slowly.</li>
-</ul>
-<p><strong>How it works</strong></p>
-<ol class="theory-ordered-list">
-<li>One map finds an entry by its key: value and number of uses.</li>
-<li>A second map leads from a count to all keys with this count, <strong>in the order of their last use</strong>. JavaScript's <code>Map</code> and Python's <code>dict</code> keep the order of insertion, so they can play this role. Inside, they connect a hash table with an ordered list.</li>
-<li>Every use moves a key from group <code>c</code> to the end of group <code>c + 1</code>.</li>
-<li><code>least</code> stores the smallest count. It grows by 1 when its group becomes empty after a use, and it is 1 again after every new entry.</li>
-</ol>
-<h4 id="8-hash-maps-and-sets-q7-hash-maps-and-one-ordered-group-per-count" class="theory-subheading">1. Hash Maps and One Ordered Group per Count <span class="sol-complexity">T(1), S(N)</span><a class="headerlink" href="#8-hash-maps-and-sets-q7-hash-maps-and-one-ordered-group-per-count" title="Permanent link">#</a></h4>
-<div class="code-tabs">
-<div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
-class LFUCache {
-    constructor(capacity) {
-        this.capacity = capacity;
-        this.entries = new Map(); // key -&gt; { value, count }
-        this.groups = new Map(); // count -&gt; keys, oldest use first
-        this.least = 0;
-    }
-    addToGroup(key, count) {
-        if (!this.groups.has(count)) this.groups.set(count, new Map());
-        this.groups.get(count).set(key, true);
-    }
-    touch(key) {
-        const entry = this.entries.get(key);
-        const group = this.groups.get(entry.count);
-        group.delete(key);
-        if (group.size === 0) {
-            this.groups.delete(entry.count);
-            if (this.least === entry.count) this.least++;
-        }
-        entry.count++;
-        this.addToGroup(key, entry.count);
-    }
-    get(key) {
-        if (!this.entries.has(key)) return -1;
-        this.touch(key);
-        return this.entries.get(key).value;
-    }
-    put(key, value) {
-        if (this.capacity === 0) return;
-        if (this.entries.has(key)) {
-            this.entries.get(key).value = value;
-            this.touch(key);
-            return;
-        }
-        if (this.entries.size === this.capacity) {
-            const group = this.groups.get(this.least);
-            const oldest = group.keys().next().value; // first key: used longest ago
-            group.delete(oldest);
-            this.entries.delete(oldest);
-        }
-        this.entries.set(key, { value, count: 1 });
-        this.addToGroup(key, 1);
-        this.least = 1;
-    }
-}
-
-const cache = new LFUCache(2);
-cache.put("a", 1);
-cache.put("b", 2);
-console.log(cache.get("a"));  // 1
-cache.put("c", 3); // b was used once, a twice: b leaves
-console.log(cache.get("b"), cache.get("c"));  // -1 3
-cache.put("d", 4); // a and c were used twice, a longer ago: a leaves
-console.log(cache.get("a"), cache.get("c"), cache.get("d"));  // -1 3 4
-</code></pre></div>
-<div class="tab-pane" data-lang="python"><pre><code data-lang="python">
-class LFUCache:
-    def __init__(self, capacity):
-        self.capacity = capacity
-        self.entries = {}  # key -&gt; [value, count]
-        self.groups = {}  # count -&gt; keys, oldest use first
-        self.least = 0
-
-    def add_to_group(self, key, count):
-        self.groups.setdefault(count, {})[key] = True
-
-    def touch(self, key):
-        entry = self.entries[key]
-        count = entry[1]
-        del self.groups[count][key]
-        if not self.groups[count]:
-            del self.groups[count]
-            if self.least == count:
-                self.least += 1
-        entry[1] += 1
-        self.add_to_group(key, entry[1])
-
-    def get(self, key):
-        if key not in self.entries:
-            return -1
-        self.touch(key)
-        return self.entries[key][0]
-
-    def put(self, key, value):
-        if self.capacity == 0:
-            return
-        if key in self.entries:
-            self.entries[key][0] = value
-            self.touch(key)
-            return
-        if len(self.entries) == self.capacity:
-            group = self.groups[self.least]
-            oldest = next(iter(group))  # first key: used longest ago
-            del group[oldest]
-            del self.entries[oldest]
-        self.entries[key] = [value, 1]
-        self.add_to_group(key, 1)
-        self.least = 1
-
-cache = LFUCache(2)
-cache.put("a", 1)
-cache.put("b", 2)
-print(cache.get("a"))  # 1
-cache.put("c", 3)  # b was used once, a twice: b leaves
-print(cache.get("b"), cache.get("c"))  # -1 3
-cache.put("d", 4)  # a and c were used twice, a longer ago: a leaves
-print(cache.get("a"), cache.get("c"), cache.get("d"))  # -1 3 4
-</code></pre></div>
-</div>
-</div>
-<div class="worked" id="8-hash-maps-and-sets-q8">
-<b>Q8</b>
-<p class="worked-q">Random Set From an Array and a Hash Map</p>
-<p>Build a set with <code>insert</code>, <code>remove</code> and <code>getRandom</code>, each in <code>O(1)</code> on average. Every stored value must be equally likely.</p>
-<ul class="card-grid">
-<li class="is-good"><b>Advantage</b> Insert, remove and a fair random pick, all in <code>O(1)</code>. A hash set cannot pick by position, and an array cannot find or remove a value quickly.</li>
-<li class="is-good"><b>Where it helps</b> Random players, songs or servers from a group that keeps changing.</li>
-<li class="is-bad"><b>Price</b> Every value is stored twice, and the order of the values is lost.</li>
-</ul>
-<p><strong>How it works</strong></p>
-<ol class="theory-ordered-list">
-<li>A hash set alone has no positions, so it cannot pick a random element quickly. An array can, but searching and removing in it costs <code>O(N)</code>.</li>
-<li>Use both: the array holds the values, and the map stores the <strong>index</strong> of each value in the array.</li>
-<li>Removing from the end of an array is <code>O(1)</code>. So copy the last value over the removed one, correct its index in the map, and drop the last cell.</li>
-</ol>
-<h4 id="8-hash-maps-and-sets-q8-dynamic-array-and-hash-map" class="theory-subheading">1. Dynamic Array and Hash Map <span class="sol-complexity">T(1) average, S(N)</span><a class="headerlink" href="#8-hash-maps-and-sets-q8-dynamic-array-and-hash-map" title="Permanent link">#</a></h4>
-<div class="code-tabs">
-<div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
-class RandomSet {
-    constructor() {
-        this.values = [];
-        this.indexOf = new Map();
-    }
-    insert(value) {
-        if (this.indexOf.has(value)) return false;
-        this.indexOf.set(value, this.values.length);
-        this.values.push(value);
-        return true;
-    }
-    remove(value) {
-        if (!this.indexOf.has(value)) return false;
-        const index = this.indexOf.get(value);
-        const last = this.values.at(-1);
-        this.values[index] = last; // the last value fills the hole
-        this.indexOf.set(last, index);
-        this.values.pop();
-        this.indexOf.delete(value); // at the end, in case value was the last one
-        return true;
-    }
-    getRandom() {
-        return this.values[Math.floor(Math.random() * this.values.length)];
-    }
-}
-
-const set = new RandomSet();
-console.log(set.insert(10), set.insert(20), set.insert(30), set.insert(20));  // true true true false
-console.log(set.remove(10), set.remove(10));  // true false
-console.log(set.values.join(" "), "index of 30:", set.indexOf.get(30));  // 30 20 index of 30: 0
-console.log([20, 30].includes(set.getRandom()));  // true
-</code></pre></div>
-<div class="tab-pane" data-lang="python"><pre><code data-lang="python">
-import random
-
-class RandomSet:
-    def __init__(self):
-        self.values = []
-        self.index_of = {}
-
-    def insert(self, value):
-        if value in self.index_of:
-            return False
-        self.index_of[value] = len(self.values)
-        self.values.append(value)
-        return True
-
-    def remove(self, value):
-        if value not in self.index_of:
-            return False
-        index = self.index_of[value]
-        last = self.values[-1]
-        self.values[index] = last  # the last value fills the hole
-        self.index_of[last] = index
-        self.values.pop()
-        del self.index_of[value]  # at the end, in case value was the last one
-        return True
-
-    def get_random(self):
-        return random.choice(self.values)
-
-numbers = RandomSet()
-print(numbers.insert(10), numbers.insert(20), numbers.insert(30), numbers.insert(20))  # True True True False
-print(numbers.remove(10), numbers.remove(10))  # True False
-print(*numbers.values, "index of 30:", numbers.index_of[30])  # 30 20 index of 30: 0
-print(numbers.get_random() in [20, 30])  # True
-</code></pre></div>
-</div>
+<div class="viz" data-viz="my-t44-q01"></div>
 </div>
 </div>
 </div>
@@ -14527,283 +13351,8 @@ print(show(deserialize(serialize(build([1, 2, None, 3])))))  # [1, 2, None, 3]
 <div class="part-body" id="body-10-binary-search-trees-implementation">
 <div class="worked" id="10-binary-search-trees-q1">
 <b>Q1</b>
-<p class="worked-q">Search in a Binary Search Tree</p>
-<h4 id="10-binary-search-trees-q1-recursive-approach" class="theory-subheading">1. Recursive Approach <span class="sol-complexity">T(H), S(H)</span><a class="headerlink" href="#10-binary-search-trees-q1-recursive-approach" title="Permanent link">#</a></h4>
-<div class="code-tabs">
-<div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
-// Input 1 : searchInBSTRecursive(rootRecursive, 2)
-// Output 1 : true
-//
-// Input 2 : searchInBSTRecursive(rootRecursive, 5)
-// Output 2 : false
-
-// Constraints
-// 1 &lt;= N &lt;= 10^5
-// 1 &lt;= A[i] &lt;= 10^9
-
-// solution
-// Recursive approach to search in BST
-class TreeNode {
-  constructor(val = 0, left = null, right = null) {
-    this.val = val;
-    this.left = left;
-    this.right = right;
-  }
-}
-
-function searchInBSTRecursive(root, k) {
-  if (root === null) {
-    return false; // Base case: value not found
-  }
-
-  if (root.val === k) {
-    return true; // Value found
-  } else if (k &lt; root.val) {
-    return searchInBSTRecursive(root.left, k); // Search in left subtree
-  } else {
-    return searchInBSTRecursive(root.right, k); // Search in right subtree
-  }
-}
-
-const rootRecursive = new TreeNode(4, new TreeNode(2, new TreeNode(1), new TreeNode(3)), new TreeNode(7));
-
-// Test Case 1 : console.log(searchInBSTRecursive(rootRecursive, 2)); // Expected: true
-// Test Case 2 : console.log(searchInBSTRecursive(rootRecursive, 5)); // Expected: false
-
-// Time Complexity : O(H)
-// Time Complexity Explanation : searchInBSTRecursive compares k with root.val and recurses into only one child at each level, taking O(H) time where H is tree height (O(log N) balanced, O(N) skewed).
-// Space Complexity : O(H)
-// Space Complexity Explanation : Recursive searchInBSTRecursive calls consume up to O(H) call-stack auxiliary space along the root-to-leaf path (O(log N) balanced, O(N) skewed).
-</code></pre></div>
-<div class="tab-pane" data-lang="python"><pre><code data-lang="python">
-# Input 1 : searchInBSTRecursive(rootRecursive, 2)
-# Output 1 : true
-#
-# Input 2 : searchInBSTRecursive(rootRecursive, 5)
-# Output 2 : false
-
-# Constraints
-# 1 &lt;= N &lt;= 10^5
-# 1 &lt;= A[i] &lt;= 10^9
-
-# solution
-
-class TreeNode:
-    def __init__(self, val=0, left=None, right=None):
-        self.val = val
-        self.left = left
-        self.right = right
-
-def searchInBSTRecursive(root, k):
-    if root == None:
-        return False
-    if root.val == k:
-        return True
-    elif (k &lt; root.val):
-        return searchInBSTRecursive(root.left, k)
-    else:
-        return searchInBSTRecursive(root.right, k)
-
-rootRecursive = TreeNode(4, TreeNode(2, TreeNode(1), TreeNode(3)), TreeNode(7))
-
-# Test Case 1 : print(searchInBSTRecursive(rootRecursive, 2)); // Expected: true
-# Test Case 2 : print(searchInBSTRecursive(rootRecursive, 5)); // Expected: false
-
-# Time Complexity : O(H)
-# Time Complexity Explanation : searchInBSTRecursive descends at most one branch per level from root toward a leaf, visiting at most O(H) nodes where H is tree height (O(log N) balanced, O(N) skewed).
-# Space Complexity : O(H)
-# Space Complexity Explanation : Recursive calls to searchInBSTRecursive allocate up to O(H) call-stack frames along the root-to-leaf search path (O(log N) balanced, O(N) skewed).
-</code></pre></div>
-</div>
-<div class="viz" data-viz="my-t38-q01"></div>
-</div>
-<div class="worked" id="10-binary-search-trees-q2">
-<b>Q2</b>
-<p class="worked-q">Smallest Value</p>
-<h4 id="10-binary-search-trees-q2-recursive-approach" class="theory-subheading">1. Recursive Approach <span class="sol-complexity">T(H), S(H)</span><a class="headerlink" href="#10-binary-search-trees-q2-recursive-approach" title="Permanent link">#</a></h4>
-<div class="code-tabs">
-<div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
-// Input 1 : findSmallestInBSTRecursive(rootSmallest)
-// Output 1 : 1
-//
-// Input 2 : findSmallestInBSTRecursive(rootSmallest2)
-// Output 2 : 4
-
-// Constraints
-// 1 &lt;= N &lt;= 10^5
-// 1 &lt;= A[i] &lt;= 10^9
-
-// solution
-// Recursive approach to find the smallest value in BST
-
-class TreeNode {
-    constructor(val = 0, left = null, right = null) {
-        this.val = val;
-        this.left = left;
-        this.right = right;
-    }
-}
-
-function findSmallestInBSTRecursive(root) {
-    // Base Case 1: Empty tree
-    if (root === null) {
-        return null;
-    }
-
-    // Base Case 2: If there is no left child, we have found the smallest value (current node)
-    if (root.left === null) {
-        return root.val;
-    }
-
-    // Recursive Step: The smallest value must be in the left subtree
-    return findSmallestInBSTRecursive(root.left);
-}
-
-const rootSmallest = new TreeNode(4, new TreeNode(2, new TreeNode(1), new TreeNode(3)), new TreeNode(7));
-//      4
-//     / \
-//    2   7
-//   / \
-//  1   3
-
-const rootSmallest2 = new TreeNode(4, null, new TreeNode(7));
-
-// Test Case 1 : console.log(findSmallestInBSTRecursive(rootSmallest)); // Expected: 1
-// Test Case 2 : console.log(findSmallestInBSTRecursive(rootSmallest2)); // Expected: 4
-
-// Time Complexity : O(H)
-// Time Complexity Explanation : findSmallestInBSTRecursive follows root.left down the leftmost branch until root.left is null, visiting at most O(H) nodes (O(log N) balanced, O(N) left-skewed).
-// Space Complexity : O(H)
-// Space Complexity Explanation : Recursive calls down root.left consume up to O(H) call-stack frames, where H is tree height (O(log N) balanced, O(N) left-skewed).
-</code></pre></div>
-<div class="tab-pane" data-lang="python"><pre><code data-lang="python">
-# Input 1 : findSmallestInBSTRecursive(rootSmallest)
-# Output 1 : 1
-#
-# Input 2 : findSmallestInBSTRecursive(rootSmallest2)
-# Output 2 : 4
-
-# Constraints
-# 1 &lt;= N &lt;= 10^5
-# 1 &lt;= A[i] &lt;= 10^9
-
-# solution
-
-class TreeNode:
-    def __init__(self, val=0, left=None, right=None):
-        self.val = val
-        self.left = left
-        self.right = right
-
-def findSmallestInBSTRecursive(root):
-    if root == None:
-        return None
-    if root.left == None:
-        return root.val
-    return findSmallestInBSTRecursive(root.left)
-
-rootSmallest = TreeNode(4, TreeNode(2, TreeNode(1), TreeNode(3)), TreeNode(7))
-
-rootSmallest2 = TreeNode(4, None, TreeNode(7))
-
-# Test Case 1 : print(findSmallestInBSTRecursive(rootSmallest)); // Expected: 1
-# Test Case 2 : print(findSmallestInBSTRecursive(rootSmallest2)); // Expected: 4
-
-# Time Complexity : O(H)
-# Time Complexity Explanation : findSmallestInBSTRecursive follows root.left pointers down the leftmost spine until root.left is None, visiting at most O(H) nodes (O(log N) balanced, O(N) left-skewed).
-# Space Complexity : O(H)
-# Space Complexity Explanation : Recursion along root.left builds up to O(H) stack frames on the call stack, where H is tree height (O(log N) balanced, O(N) left-skewed).
-</code></pre></div>
-</div>
-<div class="viz" data-viz="my-t38-q03"></div>
-</div>
-<div class="worked" id="10-binary-search-trees-q3">
-<b>Q3</b>
-<p class="worked-q">Largest Value</p>
-<h4 id="10-binary-search-trees-q3-recursive-approach" class="theory-subheading">1. Recursive Approach <span class="sol-complexity">T(H), S(H)</span><a class="headerlink" href="#10-binary-search-trees-q3-recursive-approach" title="Permanent link">#</a></h4>
-<div class="code-tabs">
-<div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
-// Input 1 : findLargestInBSTRecursive(rootLargest)
-// Output 1 : 7
-
-// Constraints
-// 1 &lt;= N &lt;= 10^5
-// 1 &lt;= A[i] &lt;= 10^9
-
-// solution
-// Recursive approach to find the largest value in BST
-
-class TreeNode {
-  constructor(val = 0, left = null, right = null) {
-    this.val = val;
-    this.left = left;
-    this.right = right;
-  }
-}
-
-function findLargestInBSTRecursive(root) {
-  // Base Case 1: Empty tree
-  if (root === null) {
-    return null;
-  }
-
-  // Base Case 2: If there is no right child, we found the largest value
-  if (root.right === null) {
-    return root.val;
-  }
-
-  // Recursive Step: The largest value must be in the right subtree
-  return findLargestInBSTRecursive(root.right);
-}
-
-const rootLargest = new TreeNode(4, new TreeNode(2, new TreeNode(1), new TreeNode(3)), new TreeNode(7));
-
-// Test Case 1 : console.log(findLargestInBSTRecursive(rootLargest)); // Expected: 7
-
-// Time Complexity : O(H)
-// Time Complexity Explanation : findLargestInBSTRecursive follows root.right down the rightmost branch until root.right is null, visiting at most O(H) nodes (O(log N) balanced, O(N) right-skewed).
-// Space Complexity : O(H)
-// Space Complexity Explanation : Recursive calls down root.right allocate up to O(H) call-stack frames, where H is tree height (O(log N) balanced, O(N) right-skewed).
-</code></pre></div>
-<div class="tab-pane" data-lang="python"><pre><code data-lang="python">
-# Input 1 : findLargestInBSTRecursive(rootLargest)
-# Output 1 : 7
-
-# Constraints
-# 1 &lt;= N &lt;= 10^5
-# 1 &lt;= A[i] &lt;= 10^9
-
-# solution
-
-class TreeNode:
-    def __init__(self, val=0, left=None, right=None):
-        self.val = val
-        self.left = left
-        self.right = right
-
-def findLargestInBSTRecursive(root):
-    if root == None:
-        return None
-    if root.right == None:
-        return root.val
-    return findLargestInBSTRecursive(root.right)
-
-rootLargest = TreeNode(4, TreeNode(2, TreeNode(1), TreeNode(3)), TreeNode(7))
-
-# Test Case 1 : print(findLargestInBSTRecursive(rootLargest)); // Expected: 7
-
-# Time Complexity : O(H)
-# Time Complexity Explanation : findLargestInBSTRecursive follows root.right pointers down the rightmost spine until root.right is None, visiting at most O(H) nodes (O(log N) balanced, O(N) right-skewed).
-# Space Complexity : O(H)
-# Space Complexity Explanation : Recursion along root.right consumes up to O(H) call-stack frames, where H is tree height (O(log N) balanced, O(N) right-skewed).
-</code></pre></div>
-</div>
-<div class="viz" data-viz="my-t38-q04"></div>
-</div>
-<div class="worked" id="10-binary-search-trees-q4">
-<b>Q4</b>
 <p class="worked-q">Insert a Value</p>
-<h4 id="10-binary-search-trees-q4-iterative-approach" class="theory-subheading">1. Iterative Approach <span class="sol-complexity">T(H), S(1)</span><a class="headerlink" href="#10-binary-search-trees-q4-iterative-approach" title="Permanent link">#</a></h4>
+<h4 id="10-binary-search-trees-q1-iterative-approach" class="theory-subheading">1. Iterative Approach <span class="sol-complexity">T(H), S(1)</span><a class="headerlink" href="#10-binary-search-trees-q1-iterative-approach" title="Permanent link">#</a></h4>
 <div class="code-tabs">
 <div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
 // Constraints
@@ -14909,6 +13458,281 @@ print(in_order(root), root.right.left.val)  # [1, 2, 3, 4, 5, 7] 5
 </code></pre></div>
 </div>
 <div class="viz" data-viz="my-t38-q02"></div>
+</div>
+<div class="worked" id="10-binary-search-trees-q2">
+<b>Q2</b>
+<p class="worked-q">Search in a Binary Search Tree</p>
+<h4 id="10-binary-search-trees-q2-recursive-approach" class="theory-subheading">1. Recursive Approach <span class="sol-complexity">T(H), S(H)</span><a class="headerlink" href="#10-binary-search-trees-q2-recursive-approach" title="Permanent link">#</a></h4>
+<div class="code-tabs">
+<div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
+// Input 1 : searchInBSTRecursive(rootRecursive, 2)
+// Output 1 : true
+//
+// Input 2 : searchInBSTRecursive(rootRecursive, 5)
+// Output 2 : false
+
+// Constraints
+// 1 &lt;= N &lt;= 10^5
+// 1 &lt;= A[i] &lt;= 10^9
+
+// solution
+// Recursive approach to search in BST
+class TreeNode {
+  constructor(val = 0, left = null, right = null) {
+    this.val = val;
+    this.left = left;
+    this.right = right;
+  }
+}
+
+function searchInBSTRecursive(root, k) {
+  if (root === null) {
+    return false; // Base case: value not found
+  }
+
+  if (root.val === k) {
+    return true; // Value found
+  } else if (k &lt; root.val) {
+    return searchInBSTRecursive(root.left, k); // Search in left subtree
+  } else {
+    return searchInBSTRecursive(root.right, k); // Search in right subtree
+  }
+}
+
+const rootRecursive = new TreeNode(4, new TreeNode(2, new TreeNode(1), new TreeNode(3)), new TreeNode(7));
+
+// Test Case 1 : console.log(searchInBSTRecursive(rootRecursive, 2)); // Expected: true
+// Test Case 2 : console.log(searchInBSTRecursive(rootRecursive, 5)); // Expected: false
+
+// Time Complexity : O(H)
+// Time Complexity Explanation : searchInBSTRecursive compares k with root.val and recurses into only one child at each level, taking O(H) time where H is tree height (O(log N) balanced, O(N) skewed).
+// Space Complexity : O(H)
+// Space Complexity Explanation : Recursive searchInBSTRecursive calls consume up to O(H) call-stack auxiliary space along the root-to-leaf path (O(log N) balanced, O(N) skewed).
+</code></pre></div>
+<div class="tab-pane" data-lang="python"><pre><code data-lang="python">
+# Input 1 : searchInBSTRecursive(rootRecursive, 2)
+# Output 1 : true
+#
+# Input 2 : searchInBSTRecursive(rootRecursive, 5)
+# Output 2 : false
+
+# Constraints
+# 1 &lt;= N &lt;= 10^5
+# 1 &lt;= A[i] &lt;= 10^9
+
+# solution
+
+class TreeNode:
+    def __init__(self, val=0, left=None, right=None):
+        self.val = val
+        self.left = left
+        self.right = right
+
+def searchInBSTRecursive(root, k):
+    if root == None:
+        return False
+    if root.val == k:
+        return True
+    elif (k &lt; root.val):
+        return searchInBSTRecursive(root.left, k)
+    else:
+        return searchInBSTRecursive(root.right, k)
+
+rootRecursive = TreeNode(4, TreeNode(2, TreeNode(1), TreeNode(3)), TreeNode(7))
+
+# Test Case 1 : print(searchInBSTRecursive(rootRecursive, 2)); // Expected: true
+# Test Case 2 : print(searchInBSTRecursive(rootRecursive, 5)); // Expected: false
+
+# Time Complexity : O(H)
+# Time Complexity Explanation : searchInBSTRecursive descends at most one branch per level from root toward a leaf, visiting at most O(H) nodes where H is tree height (O(log N) balanced, O(N) skewed).
+# Space Complexity : O(H)
+# Space Complexity Explanation : Recursive calls to searchInBSTRecursive allocate up to O(H) call-stack frames along the root-to-leaf search path (O(log N) balanced, O(N) skewed).
+</code></pre></div>
+</div>
+<div class="viz" data-viz="my-t38-q01"></div>
+</div>
+<div class="worked" id="10-binary-search-trees-q3">
+<b>Q3</b>
+<p class="worked-q">Smallest Value</p>
+<h4 id="10-binary-search-trees-q3-recursive-approach" class="theory-subheading">1. Recursive Approach <span class="sol-complexity">T(H), S(H)</span><a class="headerlink" href="#10-binary-search-trees-q3-recursive-approach" title="Permanent link">#</a></h4>
+<div class="code-tabs">
+<div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
+// Input 1 : findSmallestInBSTRecursive(rootSmallest)
+// Output 1 : 1
+//
+// Input 2 : findSmallestInBSTRecursive(rootSmallest2)
+// Output 2 : 4
+
+// Constraints
+// 1 &lt;= N &lt;= 10^5
+// 1 &lt;= A[i] &lt;= 10^9
+
+// solution
+// Recursive approach to find the smallest value in BST
+
+class TreeNode {
+    constructor(val = 0, left = null, right = null) {
+        this.val = val;
+        this.left = left;
+        this.right = right;
+    }
+}
+
+function findSmallestInBSTRecursive(root) {
+    // Base Case 1: Empty tree
+    if (root === null) {
+        return null;
+    }
+
+    // Base Case 2: If there is no left child, we have found the smallest value (current node)
+    if (root.left === null) {
+        return root.val;
+    }
+
+    // Recursive Step: The smallest value must be in the left subtree
+    return findSmallestInBSTRecursive(root.left);
+}
+
+const rootSmallest = new TreeNode(4, new TreeNode(2, new TreeNode(1), new TreeNode(3)), new TreeNode(7));
+//      4
+//     / \
+//    2   7
+//   / \
+//  1   3
+
+const rootSmallest2 = new TreeNode(4, null, new TreeNode(7));
+
+// Test Case 1 : console.log(findSmallestInBSTRecursive(rootSmallest)); // Expected: 1
+// Test Case 2 : console.log(findSmallestInBSTRecursive(rootSmallest2)); // Expected: 4
+
+// Time Complexity : O(H)
+// Time Complexity Explanation : findSmallestInBSTRecursive follows root.left down the leftmost branch until root.left is null, visiting at most O(H) nodes (O(log N) balanced, O(N) left-skewed).
+// Space Complexity : O(H)
+// Space Complexity Explanation : Recursive calls down root.left consume up to O(H) call-stack frames, where H is tree height (O(log N) balanced, O(N) left-skewed).
+</code></pre></div>
+<div class="tab-pane" data-lang="python"><pre><code data-lang="python">
+# Input 1 : findSmallestInBSTRecursive(rootSmallest)
+# Output 1 : 1
+#
+# Input 2 : findSmallestInBSTRecursive(rootSmallest2)
+# Output 2 : 4
+
+# Constraints
+# 1 &lt;= N &lt;= 10^5
+# 1 &lt;= A[i] &lt;= 10^9
+
+# solution
+
+class TreeNode:
+    def __init__(self, val=0, left=None, right=None):
+        self.val = val
+        self.left = left
+        self.right = right
+
+def findSmallestInBSTRecursive(root):
+    if root == None:
+        return None
+    if root.left == None:
+        return root.val
+    return findSmallestInBSTRecursive(root.left)
+
+rootSmallest = TreeNode(4, TreeNode(2, TreeNode(1), TreeNode(3)), TreeNode(7))
+
+rootSmallest2 = TreeNode(4, None, TreeNode(7))
+
+# Test Case 1 : print(findSmallestInBSTRecursive(rootSmallest)); // Expected: 1
+# Test Case 2 : print(findSmallestInBSTRecursive(rootSmallest2)); // Expected: 4
+
+# Time Complexity : O(H)
+# Time Complexity Explanation : findSmallestInBSTRecursive follows root.left pointers down the leftmost spine until root.left is None, visiting at most O(H) nodes (O(log N) balanced, O(N) left-skewed).
+# Space Complexity : O(H)
+# Space Complexity Explanation : Recursion along root.left builds up to O(H) stack frames on the call stack, where H is tree height (O(log N) balanced, O(N) left-skewed).
+</code></pre></div>
+</div>
+<div class="viz" data-viz="my-t38-q03"></div>
+</div>
+<div class="worked" id="10-binary-search-trees-q4">
+<b>Q4</b>
+<p class="worked-q">Largest Value</p>
+<h4 id="10-binary-search-trees-q4-recursive-approach" class="theory-subheading">1. Recursive Approach <span class="sol-complexity">T(H), S(H)</span><a class="headerlink" href="#10-binary-search-trees-q4-recursive-approach" title="Permanent link">#</a></h4>
+<div class="code-tabs">
+<div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
+// Input 1 : findLargestInBSTRecursive(rootLargest)
+// Output 1 : 7
+
+// Constraints
+// 1 &lt;= N &lt;= 10^5
+// 1 &lt;= A[i] &lt;= 10^9
+
+// solution
+// Recursive approach to find the largest value in BST
+
+class TreeNode {
+  constructor(val = 0, left = null, right = null) {
+    this.val = val;
+    this.left = left;
+    this.right = right;
+  }
+}
+
+function findLargestInBSTRecursive(root) {
+  // Base Case 1: Empty tree
+  if (root === null) {
+    return null;
+  }
+
+  // Base Case 2: If there is no right child, we found the largest value
+  if (root.right === null) {
+    return root.val;
+  }
+
+  // Recursive Step: The largest value must be in the right subtree
+  return findLargestInBSTRecursive(root.right);
+}
+
+const rootLargest = new TreeNode(4, new TreeNode(2, new TreeNode(1), new TreeNode(3)), new TreeNode(7));
+
+// Test Case 1 : console.log(findLargestInBSTRecursive(rootLargest)); // Expected: 7
+
+// Time Complexity : O(H)
+// Time Complexity Explanation : findLargestInBSTRecursive follows root.right down the rightmost branch until root.right is null, visiting at most O(H) nodes (O(log N) balanced, O(N) right-skewed).
+// Space Complexity : O(H)
+// Space Complexity Explanation : Recursive calls down root.right allocate up to O(H) call-stack frames, where H is tree height (O(log N) balanced, O(N) right-skewed).
+</code></pre></div>
+<div class="tab-pane" data-lang="python"><pre><code data-lang="python">
+# Input 1 : findLargestInBSTRecursive(rootLargest)
+# Output 1 : 7
+
+# Constraints
+# 1 &lt;= N &lt;= 10^5
+# 1 &lt;= A[i] &lt;= 10^9
+
+# solution
+
+class TreeNode:
+    def __init__(self, val=0, left=None, right=None):
+        self.val = val
+        self.left = left
+        self.right = right
+
+def findLargestInBSTRecursive(root):
+    if root == None:
+        return None
+    if root.right == None:
+        return root.val
+    return findLargestInBSTRecursive(root.right)
+
+rootLargest = TreeNode(4, TreeNode(2, TreeNode(1), TreeNode(3)), TreeNode(7))
+
+# Test Case 1 : print(findLargestInBSTRecursive(rootLargest)); // Expected: 7
+
+# Time Complexity : O(H)
+# Time Complexity Explanation : findLargestInBSTRecursive follows root.right pointers down the rightmost spine until root.right is None, visiting at most O(H) nodes (O(log N) balanced, O(N) right-skewed).
+# Space Complexity : O(H)
+# Space Complexity Explanation : Recursion along root.right consumes up to O(H) call-stack frames, where H is tree height (O(log N) balanced, O(N) right-skewed).
+</code></pre></div>
+</div>
+<div class="viz" data-viz="my-t38-q04"></div>
 </div>
 <div class="worked" id="10-binary-search-trees-q5">
 <b>Q5</b>
@@ -16649,660 +15473,13 @@ print(run_order(tasks))  # ['keyboard', 'mouse', 'music', 'backup']
 <div class="part-section is-collapsed" id="11-heaps-and-priority-queues-implementation">
 <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-11-heaps-and-priority-queues-implementation">
 <div class="part-header-left"><span class="part-indicator ind-assignments"></span><h3 class="part-heading">Implementation<a class="headerlink" href="#11-heaps-and-priority-queues-implementation" title="Permanent link">#</a></h3></div>
-<div class="part-header-right"><span class="part-counter">9</span><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+<div class="part-header-right"><span class="part-counter">7</span><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
 </div>
 <div class="part-body" id="body-11-heaps-and-priority-queues-implementation">
 <div class="worked" id="11-heaps-and-priority-queues-q1">
 <b>Q1</b>
-<p class="worked-q">Insert Into a Min-Heap</p>
-<h4 id="11-heaps-and-priority-queues-q1-up-heapify-min" class="theory-subheading">1. Up-Heapify-Min <span class="sol-complexity">T(log N), S(1)</span><a class="headerlink" href="#11-heaps-and-priority-queues-q1-up-heapify-min" title="Permanent link">#</a></h4>
-<div class="code-tabs">
-<div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
-// Constraints
-// 1 &lt;= N &lt;= 10^5
-// 1 &lt;= A[i] &lt;= 10^9
-
-// solution
-// Insertion in Min-Heap
-/*
- * Algorithm Explanation:
- * * This code implements the insertion operation for a Min-Heap data structure.
- * * A Min-Heap is a complete binary tree where the value of each node is smaller than or equal to the values of its children.
- * * The heap is represented as an array where for any node at index 'i':
- * - The left child is at index: 2*i + 1
- * - The right child is at index: 2*i + 2
- * - The parent is at index: floor((i - 1) / 2)
- *
- * The insertion algorithm follows these steps:
- * 1. Insertion: The new element is initially added to the end of the array (the bottom-rightmost available spot in the tree).
- * 2. Up-Heapify (Bubble Up): To restore the Min-Heap property:
- * - Compare the newly added element with its parent.
- * - If the new element is smaller than the parent, swap them.
- * - Repeat this process, moving up the tree, until the element is either larger than its parent or reaches the root.
- */
-
-// Heap array
-const heap = [];
-
-// Insert element into min-heap
-function insert(ele) {
-    // Add element to end (O(1) amortized)
-    // Push the new element to the last index of the array.
-    heap.push(ele);
-    // Restore heap property (O(log n))
-    // Call the helper function to fix the order if the new element is smaller than its parent.
-    upheapify();
-}
-
-// Restore heap order by moving last element up
-function upheapify() {
-    let i = heap.length - 1; // start from last index
-    // Initialize the pointer 'i' to the index of the newly inserted element.
-
-    // Continue the loop as long as the current node is not the root (index 0).
-    while (i &gt; 0) {
-        // Calculate the parent's index using the formula (current_index - 1) / 2.
-        const parent = Math.floor((i - 1) / 2); // parent index
-
-        // Check if the parent's value is greater than the current child's value for min-heap property.
-        if (heap[parent] &gt; heap[i]) {
-            // If true, the Min-Heap property is violated.
-            // Swap the current node with its parent to restore order.
-            [heap[i], heap[parent]] = [heap[parent], heap[i]];
-
-            // Move the pointer 'i' up to the parent's index to continue checking up the tree.
-            i = parent; // move up
-        } else {
-            // If the parent is smaller or equal, the heap property is satisfied.
-            // We break out of the loop.
-            break;
-        }
-    }
-}
-
-insert(5);
-insert(12);
-insert(20);
-insert(25);
-insert(13);
-insert(24);
-insert(22);
-insert(35);
-insert(94);
-insert(10); // Causes swaps to bubble up from the bottom to index 1.
-
-// Expected: [5, 10, 20, 25, 12, 24, 22, 35, 94, 13]
-
-/*
- * Time Complexity: O(log N) per insert
- * - The height of a complete binary tree with N nodes is floor(log2 N).
- * - In the worst case (inserting a new minimum), upheapify traverses from leaf to root in O(log N) swaps.
- * Space Complexity: O(1) auxiliary per insert (O(N) to store N elements in the heap array).
- */
-
-console.log(heap);  // [ 5, 10, 20, 25, 12, 24, 22, 35, 94, 13 ]
-
-// Time Complexity : O(log N)
-// Time Complexity Explanation : Per insert(ele), heap.push(ele) is O(1) amortized and upheapify() swaps upward along parent = Math.floor((i - 1) / 2) at most O(log N) levels for a heap of N elements.
-// Space Complexity : O(1) auxiliary (O(N) heap storage)
-// Space Complexity Explanation : Iterative upheapify() uses only scalar variables i and parent (O(1) auxiliary space per insertion), while the heap array holds N elements in O(N) space.
-</code></pre></div>
-<div class="tab-pane" data-lang="python"><pre><code data-lang="python">
-# Constraints
-# 1 &lt;= N &lt;= 10^5
-# 1 &lt;= A[i] &lt;= 10^9
-
-# solution
-heap = []
-
-def insert(value):
-    heap.append(value)  # next free place of the last level
-    up_heapify()
-
-def up_heapify():
-    child = len(heap) - 1
-    while child &gt; 0:
-        parent = (child - 1) // 2
-        if heap[parent] &lt;= heap[child]:
-            break
-        heap[parent], heap[child] = heap[child], heap[parent]
-        child = parent
-
-for value in [5, 12, 20, 25, 13, 24, 22, 35, 94, 10]:
-    insert(value)
-print(heap)  # [5, 10, 20, 25, 12, 24, 22, 35, 94, 13]
-
-# Time Complexity : O(log N)
-# Space Complexity : O(1) auxiliary (O(N) heap storage)
-</code></pre></div>
-</div>
-<div class="viz" data-viz="my-t47-q01"></div>
-</div>
-<div class="worked" id="11-heaps-and-priority-queues-q2">
-<b>Q2</b>
-<p class="worked-q">Extract the Minimum</p>
-<h4 id="11-heaps-and-priority-queues-q2-down-heapify-min" class="theory-subheading">1. Down-Heapify-Min <span class="sol-complexity">T(log N), S(1)</span><a class="headerlink" href="#11-heaps-and-priority-queues-q2-down-heapify-min" title="Permanent link">#</a></h4>
-<div class="code-tabs">
-<div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
-// Constraints
-// 1 &lt;= N &lt;= 10^5
-// 1 &lt;= A[i] &lt;= 10^9
-
-// solution
-// Removal in Min-Heap
-/*
- * ==========================================
- * ALGORITHM EXPLANATION: MIN-HEAP REMOVAL
- * ==========================================
- * The goal is to remove the root element (the minimum value) while maintaining
- * the Min-Heap property (parent &lt;= children).
- * * 1. Check Empty: If the heap is empty, return undefined.
- * 2. Save Root: Store the value at index 0 (the minimum) to return later.
- * 3. Swap &amp; Pop:
- * - Swap the root (index 0) with the last element in the array.
- * - Remove the last element (which is now the old root) from the array.
- * - This effectively deletes the root but leaves the new root (formerly the last leaf)
- * in the wrong position.
- * 4. Downheapify (Bubble Down):
- * - Start at the new root (index 0).
- * - Compare the current node with its left and right children.
- * - Find the smallest index among the Current, Left Child, and Right Child.
- * - If the Current node is NOT the smallest, swap it with the smallest child.
- * - Update the current index to the child's index and repeat.
- * - Stop when the current node is smaller than both children or no children exist.
- * 5. Return: Return the saved root value.
- * ==========================================
- */
-
-// Heap Removal in Min-Heap
-
-// Heap array
-// We are initializing the heap with some unordered data for the sake of the variable declaration,
-// but in the test case below, we will push sorted/valid heap data to simulate a real scenario.
-const heap = [];
-
-// Remove and return the min element (root)
-function remove() {
-    // Edge Case: If the heap is empty, there is nothing to remove.
-    if (heap.length === 0) return undefined;
-
-    // The minimum element in a Min-Heap is always at index 0.
-    const min = heap[0];
-
-    // Swap root with last element
-    // We move the last leaf to the root position to preserve the Complete Binary Tree structure before re-balancing.
-    const lastIndex = heap.length - 1;
-    [heap[0], heap[lastIndex]] = [heap[lastIndex], heap[0]];
-
-    // Remove last element
-    // Now that the minimum element is at the end, we simply pop it off.
-    heap.pop();
-
-    // Restore heap property
-    // The element currently at index 0 is likely too large to be the root,
-    // so we sink it down to its correct position.
-    downheapify();
-
-    // Return the original minimum value we saved earlier.
-    return min;
-}
-
-// Downheapify from root
-// This function iteratively moves the node at index 0 down until the heap property is restored.
-function downheapify() {
-    let i = 0; // Start at the root index
-    const n = heap.length; // Cache the length of the heap
-
-    // Loop as long as the current node 'i' has at least a left child.
-    // In a complete binary tree, if a node has no left child, it is a leaf.
-    const leftIndex = 2 * i + 1;
-    while (leftIndex &lt; n) { // while left child exists
-
-        // Assume the current node 'i' is the smallest to start with.
-        let minIndex = i;
-
-        // Calculate child indices
-        const left = 2 * i + 1;
-        const right = 2 * i + 2;
-
-        // Compare with Left Child:
-        // Check if left child exists AND is smaller than the current smallest (parent).
-        if (left &lt; n &amp;&amp; heap[left] &lt; heap[minIndex]) {
-            minIndex = left; // Update minIndex to left child
-        }
-
-        // Compare with Right Child:
-        // Check if right child exists AND is smaller than the current smallest
-        // (which could be the parent or the left child at this point).
-        if (right &lt; n &amp;&amp; heap[right] &lt; heap[minIndex]) {
-            minIndex = right; // Update minIndex to right child
-        }
-
-        // If the smallest value is NOT the current parent 'i', we need to swap.
-        if (minIndex !== i) {
-            // Swap the current node with the smaller child to push the larger value down.
-            [heap[i], heap[minIndex]] = [heap[minIndex], heap[i]];
-
-            // Move our pointer 'i' to the child's index to continue checking down the tree.
-            i = minIndex;
-        } else {
-            // If minIndex is still 'i', the parent is smaller than both children.
-            // The heap property is satisfied. Break the loop.
-            break;
-        }
-    }
-}
-
-// Adding elements to simulate a valid Min-Heap state before removal.
-// Heap representation: [2, 4, 5, 11, 6, 7, 8, 20]
-// Tree view:
-//        2
-//      /   \
-//     4     5
-//    / \   / \
-//   11  6 7   8
-//  /
-// 20
-heap.push(2, 4, 5, 11, 6, 7, 8, 20);
-
-// Expected output after removing 2 and rebalancing:
-// 1. Swap 2 and 20 -&gt; [20, 4, 5, 11, 6, 7, 8, 2]
-// 2. Pop 2 -&gt; [20, 4, 5, 11, 6, 7, 8]
-// 3. Downheapify 20:
-//    - 20 &gt; 4 (swap with left) -&gt; [4, 20, 5, 11, 6, 7, 8]
-//    - 20 &gt; 6 (swap with right child of index 1) -&gt; [4, 6, 5, 11, 20, 7, 8]
-//    - Heap Property restored.
-
-/*
- * ==========================================
- * COMPLEXITY ANALYSIS
- * ==========================================
- * * Time Complexity: O(log N)
- * - The remove() operation involves swapping elements and running downheapify().
- * - downheapify() traverses the height of the binary tree.
- * - Since a binary heap is a complete binary tree, the height is log N.
- * - Therefore, the time taken is proportional to the height: O(log N).
- * * Space Complexity: O(1)
- * - The downheapify() function is implemented iteratively using a while loop.
- * - It only uses a constant amount of extra space variables (i, n, minIndex, left, right).
- * - No recursion stack or auxiliary data structures are used.
- * ==========================================
- */
-
-console.log(remove(), heap);  // 2 [ 4, 6, 5, 11, 20, 7, 8 ]
-
-// Time Complexity : O(log N)
-// Time Complexity Explanation : remove() swaps index 0 with lastIndex and pops in O(1), then iterative downheapify() compares left/right children and sinks at most O(log N) tree levels.
-// Space Complexity : O(1)
-// Space Complexity Explanation : Iterative downheapify() operates in-place on heap using only scalar variables (min, lastIndex, i, n, leftIndex, minIndex, left, right).
-</code></pre></div>
-<div class="tab-pane" data-lang="python"><pre><code data-lang="python">
-# Constraints
-# 1 &lt;= N &lt;= 10^5
-# 1 &lt;= A[i] &lt;= 10^9
-
-# solution
-heap = [2, 4, 5, 11, 6, 7, 8, 20]
-
-def remove():
-    if not heap:
-        return None
-    smallest = heap[0]
-    last = heap.pop()
-    if heap:
-        heap[0] = last  # the last value moves to the root and sinks
-        down_heapify()
-    return smallest
-
-def down_heapify():
-    parent = 0
-    while True:
-        smallest = parent
-        for child in (2 * parent + 1, 2 * parent + 2):
-            if child &lt; len(heap) and heap[child] &lt; heap[smallest]:
-                smallest = child
-        if smallest == parent:
-            return
-        heap[parent], heap[smallest] = heap[smallest], heap[parent]
-        parent = smallest
-
-print(remove())  # 2
-print(heap)  # [4, 6, 5, 11, 20, 7, 8]
-
-# Time Complexity : O(log N)
-# Space Complexity : O(1)
-</code></pre></div>
-</div>
-<div class="viz" data-viz="my-t47-q02"></div>
-</div>
-<div class="worked" id="11-heaps-and-priority-queues-q3">
-<b>Q3</b>
-<p class="worked-q">Build a Min-Heap From an Array</p>
-<h4 id="11-heaps-and-priority-queues-q3-down-heapify-min" class="theory-subheading">1. Down-Heapify-Min <span class="sol-complexity">T(N), S(1)</span><a class="headerlink" href="#11-heaps-and-priority-queues-q3-down-heapify-min" title="Permanent link">#</a></h4>
-<div class="code-tabs">
-<div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
-// Constraints
-// 1 &lt;= N &lt;= 10^5
-// 1 &lt;= A[i] &lt;= 10^9
-
-// solution
-/**
- * ==========================================
- * ALGORITHM EXPLANATION: BUILD MIN-HEAP
- * ==========================================
- * * 1. CONCEPT:
- * A Min-Heap is a complete binary tree where the value of every node is less than
- * or equal to the values of its children. In an array representation:
- * - For a node at index i:
- * - Left Child is at index: 2*i + 1
- * - Right Child is at index: 2*i + 2
- * - Parent is at index: floor((i-1) / 2)
- * * 2. BUILDING THE HEAP (Floyd's Algorithm):
- * Rather than inserting elements one by one (which takes O(n log n)), we optimize
- * by treating the existing array as a heap that needs fixing.
- * * - We iterate backwards from the last non-leaf node up to the root (index 0).
- * - Leaf nodes (the bottom half of the array) already satisfy the heap property
- * trivially because they have no children.
- * - For every internal node, we perform a "sift-down" (or down-heapify) operation.
- * * 3. DOWN-HEAPIFY (SIFT-DOWN):
- * This process pushes a node down the tree until it sits in a valid position
- * relative to its descendants.
- * - Compare the current node with its left and right children.
- * - Find the smallest value among the three (parent, left, right).
- * - If the parent is not the smallest, swap it with the smallest child.
- * - Repeat the process at the new child position until the heap property is restored
- * or the node becomes a leaf.
- * * 4. RESULT:
- * The array is transformed in-place into a valid Min-Heap.
- * The smallest element is guaranteed to be at index 0.
- */
-
-/**
- * Index helpers for array-heap representation
- */
-// Calculate the parent index of a given child index i
-// Note: This helper is provided for completeness but not strictly used in the build/down-heap process
-const parent = (i) =&gt; Math.floor((i - 1) / 2);
-
-// Calculate the left child index of a given parent index i
-// Formula: 2*i + 1 maps the 0-indexed array to binary tree structure
-const left = (i) =&gt; 2 * i + 1;
-
-// Calculate the right child index of a given parent index i
-// Formula: 2*i + 2 maps the 0-indexed array to binary tree structure
-const right = (i) =&gt; 2 * i + 2;
-
-/**
- * In-place build of a MIN-HEAP from array `arr`
- * Time:  O(n)  |  Space: O(1)
- */
-function buildMinHeap(arr) {
-    const n = arr.length; // Get the total number of elements
-
-    // Start from the last non-leaf node and push violations down
-    // Nodes from index n/2 to n-1 are leaves and are already trivial heaps.
-    // We calculate the start index using floor((n - 2) / 2) effectively finding the parent of the last element.
-    const lastNonLeaf = Math.floor((n - 2) / 2);
-    for (let i = lastNonLeaf; i &gt;= 0; i--) {
-
-        // Fix the min-heap property for subtree rooted at i.
-        // As we move backwards (i--), we ensure that every subtree we visit becomes a valid heap.
-        downHeapifyMin(arr, i, n);
-    }
-
-    return arr; // convenient chaining, though array is modified by reference
-}
-
-/**
- * Sift-down for MIN-HEAP in range [0, heapSize)
- */
-function downHeapifyMin(arr, i, heapSize) {
-    // We use a while loop for an iterative approach to save stack space (vs recursion)
-    while (true) {
-        let smallest = i; // Assume current node (root of this subtree) is the smallest
-        const leftChildIndex = left(i), rightChildIndex = right(i); // Calculate children indices using helpers
-
-        // Check if left child exists (leftChildIndex &lt; heapSize) AND if it is smaller than the current smallest
-        // If true, the left child is the new candidate for smallest
-        if (leftChildIndex &lt; heapSize &amp;&amp; arr[leftChildIndex] &lt; arr[smallest]) smallest = leftChildIndex;
-
-        // Check if right child exists (rightChildIndex &lt; heapSize) AND if it is smaller than the current smallest
-        // If true, the right child is the new candidate for smallest
-        if (rightChildIndex &lt; heapSize &amp;&amp; arr[rightChildIndex] &lt; arr[smallest]) smallest = rightChildIndex;
-
-        // If the smallest is still the current node, the heap property is satisfied for this node
-        // No further updates are needed for this path
-        if (smallest === i) break;
-
-        // Swap the current node with the smallest child to fix violation.
-        // This pushes the larger value down and brings the smaller value up.
-        [arr[i], arr[smallest]] = [arr[smallest], arr[i]];
-
-        // Move current index to the child's position (where we just swapped)
-        // to continue sifting down the element we just pushed down.
-        i = smallest;
-    }
-}
-
-// Initial unsorted array
-const input = [8, 10, 1, 6, 12, 19, 15, 3, 7];
-
-// Build MIN-HEAP
-const minHeapArr = [...input]; // Create a shallow copy to preserve input for comparison
-buildMinHeap(minHeapArr); // Transform array into min-heap in-place
-
-// Output the result
-// Expected Output: [ 1, 3, 8, 6, 12, 19, 15, 10, 7 ] (or similar valid heap structure)
-
-/**
- * ==========================================
- * COMPLEXITY ANALYSIS
- * ==========================================
- * * 1. TIME COMPLEXITY: O(n)
- * - The `downHeapifyMin` function takes O(h) time, where h is the height of the node.
- * - In `buildMinHeap`, we run this for n/2 nodes.
- * - However, most nodes are near the bottom (height 0 or 1). Only the root is at max height.
- * - The sum of heights in a complete binary tree converges to O(n) (specifically bounded by 2n).
- * - Therefore, building a heap is a linear time operation, strictly more efficient than O(n log n).
- * * 2. SPACE COMPLEXITY: O(1)
- * - The algorithm heapifies the array in-place.
- * - We use an iterative `while` loop in `downHeapifyMin` instead of recursion,
- * so there is no additional call stack memory overhead.
- * - Only a few auxiliary variables (smallest, leftChildIndex, rightChildIndex) are used.
- */
-
-// Test Case 1 : console.log("MIN-HEAP (array):", minHeapArr); // Expected: [ 1, 3, 8, 6, 12, 19, 15, 10, 7 ] (or similar valid heap structure)
-
-// Time Complexity : O(N)
-// Time Complexity Explanation : Bottom-up buildMinHeap invokes downHeapifyMin from Math.floor((n - 2) / 2) down to 0; the sum of node heights in a complete binary tree is bounded by O(N).
-// Space Complexity : O(1)
-// Space Complexity Explanation : Mutates arr in-place using an iterative while (true) loop in downHeapifyMin and scalar index variables (smallest, leftChildIndex, rightChildIndex).
-</code></pre></div>
-<div class="tab-pane" data-lang="python"><pre><code data-lang="python">
-# Constraints
-# 1 &lt;= N &lt;= 10^5
-# 1 &lt;= A[i] &lt;= 10^9
-
-# solution
-def build_min_heap(arr):
-    # start at the last node that has a child
-    for i in range(len(arr) // 2 - 1, -1, -1):
-        down_heapify_min(arr, i, len(arr))
-
-def down_heapify_min(arr, i, size):
-    while True:
-        smallest = i
-        for child in (2 * i + 1, 2 * i + 2):
-            if child &lt; size and arr[child] &lt; arr[smallest]:
-                smallest = child
-        if smallest == i:
-            return
-        arr[i], arr[smallest] = arr[smallest], arr[i]
-        i = smallest
-
-values = [8, 10, 1, 6, 12, 19, 15, 3, 7]
-build_min_heap(values)
-print(values)  # [1, 3, 8, 6, 12, 19, 15, 10, 7]
-
-# Time Complexity : O(N)
-# Space Complexity : O(1)
-</code></pre></div>
-</div>
-<div class="viz" data-viz="my-t48-q01"></div>
-</div>
-<div class="worked" id="11-heaps-and-priority-queues-q4">
-<b>Q4</b>
-<p class="worked-q">Build a Max-Heap From an Array</p>
-<h4 id="11-heaps-and-priority-queues-q4-down-heapify-max" class="theory-subheading">1. Down-Heapify-Max <span class="sol-complexity">T(N), S(1)</span><a class="headerlink" href="#11-heaps-and-priority-queues-q4-down-heapify-max" title="Permanent link">#</a></h4>
-<div class="code-tabs">
-<div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
-// Constraints
-// 1 &lt;= N &lt;= 10^5
-// 1 &lt;= A[i] &lt;= 10^9
-
-// solution
-/*
- * ALGORITHM EXPLANATION:
- * 1. Build Heap (Bottom-Up Approach):
- * - We treat the input array as a Complete Binary Tree.
- * - Leaf nodes (the bottom layer) already satisfy the heap property trivially because they have no children.
- * - We start fixing the heap property from the *last non-leaf node* up to the root (index 0).
- * - The index of the last non-leaf node is calculated as floor((n - 2) / 2).
- *
- * 2. Down-Heapify (Sift-Down):
- * - This function ensures the subtree rooted at a specific index 'i' satisfies the Max-Heap property.
- * - It compares the node at 'i' with its left and right children.
- * - If the node is smaller than the largest of its children, it is swapped with that child.
- * - The process continues iteratively at the new position of the node until it is larger than its children or becomes a leaf.
- *
- * This method is generally preferred over inserting elements one by one because it runs in O(n) time.
- */
-
-/**
- * Index helpers for array-heap representation
- */
-// Calculate the parent index of a given child index i
-const parent = (i) =&gt; Math.floor((i - 1) / 2);
-// Calculate the left child index of a given parent index i
-const left = (i) =&gt; 2 * i + 1;
-// Calculate the right child index of a given parent index i
-const right = (i) =&gt; 2 * i + 2;
-
-/**
- * In-place build of a MAX-HEAP from array `arr`
- * Time:  O(n)  |  Space: O(1)
- */
-function buildMaxHeap(arr) {
-    const n = arr.length; // Get the total number of elements
-
-    // Iterate from the last non-leaf node up to the root.
-    // We start at floor((n - 2) / 2) because indices greater than this are leaf nodes
-    // and do not need to be heapified downwards.
-    const lastNonLeaf = Math.floor((n - 2) / 2);
-    for (let i = lastNonLeaf; i &gt;= 0; i--) {
-        // Apply the sift-down logic to the current node 'i' to ensure the subtree
-        // rooted at 'i' follows max-heap rules.
-        downHeapifyMax(arr, i, n); // Fix the max-heap property for subtree at i
-    }
-
-    return arr; // Return the mutated array which is now a valid max-heap
-}
-
-/**
- * Sift-down for MAX-HEAP in range [0, heapSize)
- */
-function downHeapifyMax(arr, i, heapSize) {
-    // Loop indefinitely; we will break out manually when the heap property is satisfied
-    // or we hit the bottom of the tree.
-    while (true) {
-        let largest = i; // Assume current node is the largest
-        const leftChildIndex = left(i), rightChildIndex = right(i); // Calculate children indices using helper functions
-
-        // Check if the left child exists (leftChildIndex &lt; heapSize) AND if it is greater than the current largest node.
-        // If true, update 'largest' to point to the left child index.
-        if (leftChildIndex &lt; heapSize &amp;&amp; arr[leftChildIndex] &gt; arr[largest]) largest = leftChildIndex;
-
-        // Check if the right child exists (rightChildIndex &lt; heapSize) AND if it is greater than the current largest node.
-        // If true, update 'largest' to point to the right child index.
-        if (rightChildIndex &lt; heapSize &amp;&amp; arr[rightChildIndex] &gt; arr[largest]) largest = rightChildIndex;
-
-        // If the largest index is still the original 'i', it means the parent is larger
-        // than both children (or it has no children). The heap property is satisfied.
-        if (largest === i) break;
-
-        // Swap the current node (arr[i]) with the largest child (arr[largest]).
-        // This moves the smaller value down the tree.
-        [arr[i], arr[largest]] = [arr[largest], arr[i]];
-
-        // Update 'i' to the 'largest' index.
-        // We must now continue sifting down from this new position to ensure
-        // the node fits in its new subtree.
-        i = largest;
-    }
-}
-
-// Initial unsorted array
-const input = [8, 10, 1, 6, 12, 19, 15, 3, 7];
-
-// Build MAX-HEAP
-const maxHeapArr = [...input]; // Create a shallow copy using spread syntax to avoid mutating original 'input'
-buildMaxHeap(maxHeapArr); // Transform array into max-heap in-place
-// Expected Output: [ 19, 12, 15, 7, 10, 1, 8, 3, 6 ] (Structure may vary slightly depending on swaps, but root must be 19)
-
-/*
- * COMPLEXITY ANALYSIS:
- * * Time Complexity: O(n)
- * - Although heapify is O(log n), buildMaxHeap performs fewer operations for nodes
- * closer to the bottom. The mathematical summation converges to O(n) (linear time).
- * * Space Complexity: O(1)
- * - The algorithm builds the max-heap in-place.
- * - The iterative implementation of downHeapifyMax avoids the stack space overhead
- * of recursion.
- */
-
-// Test Case 1 : console.log("MAX-HEAP (array):", maxHeapArr); // Expected: [ 19, 12, 15, 7, 10, 1, 8, 3, 6 ] (Structure may vary slightly depending on swaps, but root must be 19)
-
-// Time Complexity : O(N)
-// Time Complexity Explanation : buildMaxHeap iterates from Math.floor((n - 2) / 2) down to 0 calling downHeapifyMax; summing O(h) sift-down steps over all internal nodes takes O(N) linear time.
-// Space Complexity : O(1)
-// Space Complexity Explanation : Builds the max-heap in-place with an iterative while (true) sift-down loop and constant scalar variables (largest, leftChildIndex, rightChildIndex).
-</code></pre></div>
-<div class="tab-pane" data-lang="python"><pre><code data-lang="python">
-# Constraints
-# 1 &lt;= N &lt;= 10^5
-# 1 &lt;= A[i] &lt;= 10^9
-
-# solution
-def build_max_heap(arr):
-    # start at the last node that has a child
-    for i in range(len(arr) // 2 - 1, -1, -1):
-        down_heapify_max(arr, i, len(arr))
-
-def down_heapify_max(arr, i, size):
-    while True:
-        largest = i
-        for child in (2 * i + 1, 2 * i + 2):
-            if child &lt; size and arr[child] &gt; arr[largest]:
-                largest = child
-        if largest == i:
-            return
-        arr[i], arr[largest] = arr[largest], arr[i]
-        i = largest
-
-values = [8, 10, 1, 6, 12, 19, 15, 3, 7]
-build_max_heap(values)
-print(values)  # [19, 12, 15, 7, 10, 1, 8, 3, 6]
-
-# Time Complexity : O(N)
-# Space Complexity : O(1)
-</code></pre></div>
-</div>
-<div class="viz" data-viz="my-t48-q02"></div>
-</div>
-<div class="worked" id="11-heaps-and-priority-queues-q5">
-<b>Q5</b>
 <p class="worked-q">Min-Heap Class</p>
-<h4 id="11-heaps-and-priority-queues-q5-array-backed-min-heap-class" class="theory-subheading">1. Array-Backed Min-Heap Class <span class="sol-complexity">T(log N), S(N)</span><a class="headerlink" href="#11-heaps-and-priority-queues-q5-array-backed-min-heap-class" title="Permanent link">#</a></h4>
+<h4 id="11-heaps-and-priority-queues-q1-array-backed-min-heap-class" class="theory-subheading">1. Array-Backed Min-Heap Class <span class="sol-complexity">T(log N), S(N)</span><a class="headerlink" href="#11-heaps-and-priority-queues-q1-array-backed-min-heap-class" title="Permanent link">#</a></h4>
 <div class="code-tabs">
 <div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
 // Input 1 : minHeap.peek()
@@ -17523,10 +15700,10 @@ minHeap.insert(4)
 </div>
 <div class="viz" data-viz="my-t47-q03"></div>
 </div>
-<div class="worked" id="11-heaps-and-priority-queues-q6">
-<b>Q6</b>
+<div class="worked" id="11-heaps-and-priority-queues-q2">
+<b>Q2</b>
 <p class="worked-q">Max-Heap Class</p>
-<h4 id="11-heaps-and-priority-queues-q6-negated-min-heap-max-heap-class" class="theory-subheading">1. Negated Min-Heap / Max-Heap Class <span class="sol-complexity">T(log N), S(N)</span><a class="headerlink" href="#11-heaps-and-priority-queues-q6-negated-min-heap-max-heap-class" title="Permanent link">#</a></h4>
+<h4 id="11-heaps-and-priority-queues-q2-negated-min-heap-max-heap-class" class="theory-subheading">1. Negated Min-Heap / Max-Heap Class <span class="sol-complexity">T(log N), S(N)</span><a class="headerlink" href="#11-heaps-and-priority-queues-q2-negated-min-heap-max-heap-class" title="Permanent link">#</a></h4>
 <div class="code-tabs">
 <div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
 // Input 1 : maxHeap.peek()
@@ -17754,6 +15931,653 @@ maxHeap.insert(5)
 </code></pre></div>
 </div>
 <div class="viz" data-viz="my-t47-q04"></div>
+</div>
+<div class="worked" id="11-heaps-and-priority-queues-q3">
+<b>Q3</b>
+<p class="worked-q">Insert Into a Min-Heap</p>
+<h4 id="11-heaps-and-priority-queues-q3-up-heapify-min" class="theory-subheading">1. Up-Heapify-Min <span class="sol-complexity">T(log N), S(1)</span><a class="headerlink" href="#11-heaps-and-priority-queues-q3-up-heapify-min" title="Permanent link">#</a></h4>
+<div class="code-tabs">
+<div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
+// Constraints
+// 1 &lt;= N &lt;= 10^5
+// 1 &lt;= A[i] &lt;= 10^9
+
+// solution
+// Insertion in Min-Heap
+/*
+ * Algorithm Explanation:
+ * * This code implements the insertion operation for a Min-Heap data structure.
+ * * A Min-Heap is a complete binary tree where the value of each node is smaller than or equal to the values of its children.
+ * * The heap is represented as an array where for any node at index 'i':
+ * - The left child is at index: 2*i + 1
+ * - The right child is at index: 2*i + 2
+ * - The parent is at index: floor((i - 1) / 2)
+ *
+ * The insertion algorithm follows these steps:
+ * 1. Insertion: The new element is initially added to the end of the array (the bottom-rightmost available spot in the tree).
+ * 2. Up-Heapify (Bubble Up): To restore the Min-Heap property:
+ * - Compare the newly added element with its parent.
+ * - If the new element is smaller than the parent, swap them.
+ * - Repeat this process, moving up the tree, until the element is either larger than its parent or reaches the root.
+ */
+
+// Heap array
+const heap = [];
+
+// Insert element into min-heap
+function insert(ele) {
+    // Add element to end (O(1) amortized)
+    // Push the new element to the last index of the array.
+    heap.push(ele);
+    // Restore heap property (O(log n))
+    // Call the helper function to fix the order if the new element is smaller than its parent.
+    upheapify();
+}
+
+// Restore heap order by moving last element up
+function upheapify() {
+    let i = heap.length - 1; // start from last index
+    // Initialize the pointer 'i' to the index of the newly inserted element.
+
+    // Continue the loop as long as the current node is not the root (index 0).
+    while (i &gt; 0) {
+        // Calculate the parent's index using the formula (current_index - 1) / 2.
+        const parent = Math.floor((i - 1) / 2); // parent index
+
+        // Check if the parent's value is greater than the current child's value for min-heap property.
+        if (heap[parent] &gt; heap[i]) {
+            // If true, the Min-Heap property is violated.
+            // Swap the current node with its parent to restore order.
+            [heap[i], heap[parent]] = [heap[parent], heap[i]];
+
+            // Move the pointer 'i' up to the parent's index to continue checking up the tree.
+            i = parent; // move up
+        } else {
+            // If the parent is smaller or equal, the heap property is satisfied.
+            // We break out of the loop.
+            break;
+        }
+    }
+}
+
+insert(5);
+insert(12);
+insert(20);
+insert(25);
+insert(13);
+insert(24);
+insert(22);
+insert(35);
+insert(94);
+insert(10); // Causes swaps to bubble up from the bottom to index 1.
+
+// Expected: [5, 10, 20, 25, 12, 24, 22, 35, 94, 13]
+
+/*
+ * Time Complexity: O(log N) per insert
+ * - The height of a complete binary tree with N nodes is floor(log2 N).
+ * - In the worst case (inserting a new minimum), upheapify traverses from leaf to root in O(log N) swaps.
+ * Space Complexity: O(1) auxiliary per insert (O(N) to store N elements in the heap array).
+ */
+
+console.log(heap);  // [ 5, 10, 20, 25, 12, 24, 22, 35, 94, 13 ]
+
+// Time Complexity : O(log N)
+// Time Complexity Explanation : Per insert(ele), heap.push(ele) is O(1) amortized and upheapify() swaps upward along parent = Math.floor((i - 1) / 2) at most O(log N) levels for a heap of N elements.
+// Space Complexity : O(1) auxiliary (O(N) heap storage)
+// Space Complexity Explanation : Iterative upheapify() uses only scalar variables i and parent (O(1) auxiliary space per insertion), while the heap array holds N elements in O(N) space.
+</code></pre></div>
+<div class="tab-pane" data-lang="python"><pre><code data-lang="python">
+# Constraints
+# 1 &lt;= N &lt;= 10^5
+# 1 &lt;= A[i] &lt;= 10^9
+
+# solution
+heap = []
+
+def insert(value):
+    heap.append(value)  # next free place of the last level
+    up_heapify()
+
+def up_heapify():
+    child = len(heap) - 1
+    while child &gt; 0:
+        parent = (child - 1) // 2
+        if heap[parent] &lt;= heap[child]:
+            break
+        heap[parent], heap[child] = heap[child], heap[parent]
+        child = parent
+
+for value in [5, 12, 20, 25, 13, 24, 22, 35, 94, 10]:
+    insert(value)
+print(heap)  # [5, 10, 20, 25, 12, 24, 22, 35, 94, 13]
+
+# Time Complexity : O(log N)
+# Space Complexity : O(1) auxiliary (O(N) heap storage)
+</code></pre></div>
+</div>
+<div class="viz" data-viz="my-t47-q01"></div>
+</div>
+<div class="worked" id="11-heaps-and-priority-queues-q4">
+<b>Q4</b>
+<p class="worked-q">Extract the Minimum</p>
+<h4 id="11-heaps-and-priority-queues-q4-down-heapify-min" class="theory-subheading">1. Down-Heapify-Min <span class="sol-complexity">T(log N), S(1)</span><a class="headerlink" href="#11-heaps-and-priority-queues-q4-down-heapify-min" title="Permanent link">#</a></h4>
+<div class="code-tabs">
+<div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
+// Constraints
+// 1 &lt;= N &lt;= 10^5
+// 1 &lt;= A[i] &lt;= 10^9
+
+// solution
+// Removal in Min-Heap
+/*
+ * ==========================================
+ * ALGORITHM EXPLANATION: MIN-HEAP REMOVAL
+ * ==========================================
+ * The goal is to remove the root element (the minimum value) while maintaining
+ * the Min-Heap property (parent &lt;= children).
+ * * 1. Check Empty: If the heap is empty, return undefined.
+ * 2. Save Root: Store the value at index 0 (the minimum) to return later.
+ * 3. Swap &amp; Pop:
+ * - Swap the root (index 0) with the last element in the array.
+ * - Remove the last element (which is now the old root) from the array.
+ * - This effectively deletes the root but leaves the new root (formerly the last leaf)
+ * in the wrong position.
+ * 4. Downheapify (Bubble Down):
+ * - Start at the new root (index 0).
+ * - Compare the current node with its left and right children.
+ * - Find the smallest index among the Current, Left Child, and Right Child.
+ * - If the Current node is NOT the smallest, swap it with the smallest child.
+ * - Update the current index to the child's index and repeat.
+ * - Stop when the current node is smaller than both children or no children exist.
+ * 5. Return: Return the saved root value.
+ * ==========================================
+ */
+
+// Heap Removal in Min-Heap
+
+// Heap array
+// We are initializing the heap with some unordered data for the sake of the variable declaration,
+// but in the test case below, we will push sorted/valid heap data to simulate a real scenario.
+const heap = [];
+
+// Remove and return the min element (root)
+function remove() {
+    // Edge Case: If the heap is empty, there is nothing to remove.
+    if (heap.length === 0) return undefined;
+
+    // The minimum element in a Min-Heap is always at index 0.
+    const min = heap[0];
+
+    // Swap root with last element
+    // We move the last leaf to the root position to preserve the Complete Binary Tree structure before re-balancing.
+    const lastIndex = heap.length - 1;
+    [heap[0], heap[lastIndex]] = [heap[lastIndex], heap[0]];
+
+    // Remove last element
+    // Now that the minimum element is at the end, we simply pop it off.
+    heap.pop();
+
+    // Restore heap property
+    // The element currently at index 0 is likely too large to be the root,
+    // so we sink it down to its correct position.
+    downheapify();
+
+    // Return the original minimum value we saved earlier.
+    return min;
+}
+
+// Downheapify from root
+// This function iteratively moves the node at index 0 down until the heap property is restored.
+function downheapify() {
+    let i = 0; // Start at the root index
+    const n = heap.length; // Cache the length of the heap
+
+    // Loop as long as the current node 'i' has at least a left child.
+    // In a complete binary tree, if a node has no left child, it is a leaf.
+    const leftIndex = 2 * i + 1;
+    while (leftIndex &lt; n) { // while left child exists
+
+        // Assume the current node 'i' is the smallest to start with.
+        let minIndex = i;
+
+        // Calculate child indices
+        const left = 2 * i + 1;
+        const right = 2 * i + 2;
+
+        // Compare with Left Child:
+        // Check if left child exists AND is smaller than the current smallest (parent).
+        if (left &lt; n &amp;&amp; heap[left] &lt; heap[minIndex]) {
+            minIndex = left; // Update minIndex to left child
+        }
+
+        // Compare with Right Child:
+        // Check if right child exists AND is smaller than the current smallest
+        // (which could be the parent or the left child at this point).
+        if (right &lt; n &amp;&amp; heap[right] &lt; heap[minIndex]) {
+            minIndex = right; // Update minIndex to right child
+        }
+
+        // If the smallest value is NOT the current parent 'i', we need to swap.
+        if (minIndex !== i) {
+            // Swap the current node with the smaller child to push the larger value down.
+            [heap[i], heap[minIndex]] = [heap[minIndex], heap[i]];
+
+            // Move our pointer 'i' to the child's index to continue checking down the tree.
+            i = minIndex;
+        } else {
+            // If minIndex is still 'i', the parent is smaller than both children.
+            // The heap property is satisfied. Break the loop.
+            break;
+        }
+    }
+}
+
+// Adding elements to simulate a valid Min-Heap state before removal.
+// Heap representation: [2, 4, 5, 11, 6, 7, 8, 20]
+// Tree view:
+//        2
+//      /   \
+//     4     5
+//    / \   / \
+//   11  6 7   8
+//  /
+// 20
+heap.push(2, 4, 5, 11, 6, 7, 8, 20);
+
+// Expected output after removing 2 and rebalancing:
+// 1. Swap 2 and 20 -&gt; [20, 4, 5, 11, 6, 7, 8, 2]
+// 2. Pop 2 -&gt; [20, 4, 5, 11, 6, 7, 8]
+// 3. Downheapify 20:
+//    - 20 &gt; 4 (swap with left) -&gt; [4, 20, 5, 11, 6, 7, 8]
+//    - 20 &gt; 6 (swap with right child of index 1) -&gt; [4, 6, 5, 11, 20, 7, 8]
+//    - Heap Property restored.
+
+/*
+ * ==========================================
+ * COMPLEXITY ANALYSIS
+ * ==========================================
+ * * Time Complexity: O(log N)
+ * - The remove() operation involves swapping elements and running downheapify().
+ * - downheapify() traverses the height of the binary tree.
+ * - Since a binary heap is a complete binary tree, the height is log N.
+ * - Therefore, the time taken is proportional to the height: O(log N).
+ * * Space Complexity: O(1)
+ * - The downheapify() function is implemented iteratively using a while loop.
+ * - It only uses a constant amount of extra space variables (i, n, minIndex, left, right).
+ * - No recursion stack or auxiliary data structures are used.
+ * ==========================================
+ */
+
+console.log(remove(), heap);  // 2 [ 4, 6, 5, 11, 20, 7, 8 ]
+
+// Time Complexity : O(log N)
+// Time Complexity Explanation : remove() swaps index 0 with lastIndex and pops in O(1), then iterative downheapify() compares left/right children and sinks at most O(log N) tree levels.
+// Space Complexity : O(1)
+// Space Complexity Explanation : Iterative downheapify() operates in-place on heap using only scalar variables (min, lastIndex, i, n, leftIndex, minIndex, left, right).
+</code></pre></div>
+<div class="tab-pane" data-lang="python"><pre><code data-lang="python">
+# Constraints
+# 1 &lt;= N &lt;= 10^5
+# 1 &lt;= A[i] &lt;= 10^9
+
+# solution
+heap = [2, 4, 5, 11, 6, 7, 8, 20]
+
+def remove():
+    if not heap:
+        return None
+    smallest = heap[0]
+    last = heap.pop()
+    if heap:
+        heap[0] = last  # the last value moves to the root and sinks
+        down_heapify()
+    return smallest
+
+def down_heapify():
+    parent = 0
+    while True:
+        smallest = parent
+        for child in (2 * parent + 1, 2 * parent + 2):
+            if child &lt; len(heap) and heap[child] &lt; heap[smallest]:
+                smallest = child
+        if smallest == parent:
+            return
+        heap[parent], heap[smallest] = heap[smallest], heap[parent]
+        parent = smallest
+
+print(remove())  # 2
+print(heap)  # [4, 6, 5, 11, 20, 7, 8]
+
+# Time Complexity : O(log N)
+# Space Complexity : O(1)
+</code></pre></div>
+</div>
+<div class="viz" data-viz="my-t47-q02"></div>
+</div>
+<div class="worked" id="11-heaps-and-priority-queues-q5">
+<b>Q5</b>
+<p class="worked-q">Build a Min-Heap From an Array</p>
+<h4 id="11-heaps-and-priority-queues-q5-down-heapify-min" class="theory-subheading">1. Down-Heapify-Min <span class="sol-complexity">T(N), S(1)</span><a class="headerlink" href="#11-heaps-and-priority-queues-q5-down-heapify-min" title="Permanent link">#</a></h4>
+<div class="code-tabs">
+<div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
+// Constraints
+// 1 &lt;= N &lt;= 10^5
+// 1 &lt;= A[i] &lt;= 10^9
+
+// solution
+/**
+ * ==========================================
+ * ALGORITHM EXPLANATION: BUILD MIN-HEAP
+ * ==========================================
+ * * 1. CONCEPT:
+ * A Min-Heap is a complete binary tree where the value of every node is less than
+ * or equal to the values of its children. In an array representation:
+ * - For a node at index i:
+ * - Left Child is at index: 2*i + 1
+ * - Right Child is at index: 2*i + 2
+ * - Parent is at index: floor((i-1) / 2)
+ * * 2. BUILDING THE HEAP (Floyd's Algorithm):
+ * Rather than inserting elements one by one (which takes O(n log n)), we optimize
+ * by treating the existing array as a heap that needs fixing.
+ * * - We iterate backwards from the last non-leaf node up to the root (index 0).
+ * - Leaf nodes (the bottom half of the array) already satisfy the heap property
+ * trivially because they have no children.
+ * - For every internal node, we perform a "sift-down" (or down-heapify) operation.
+ * * 3. DOWN-HEAPIFY (SIFT-DOWN):
+ * This process pushes a node down the tree until it sits in a valid position
+ * relative to its descendants.
+ * - Compare the current node with its left and right children.
+ * - Find the smallest value among the three (parent, left, right).
+ * - If the parent is not the smallest, swap it with the smallest child.
+ * - Repeat the process at the new child position until the heap property is restored
+ * or the node becomes a leaf.
+ * * 4. RESULT:
+ * The array is transformed in-place into a valid Min-Heap.
+ * The smallest element is guaranteed to be at index 0.
+ */
+
+/**
+ * Index helpers for array-heap representation
+ */
+// Calculate the parent index of a given child index i
+// Note: This helper is provided for completeness but not strictly used in the build/down-heap process
+const parent = (i) =&gt; Math.floor((i - 1) / 2);
+
+// Calculate the left child index of a given parent index i
+// Formula: 2*i + 1 maps the 0-indexed array to binary tree structure
+const left = (i) =&gt; 2 * i + 1;
+
+// Calculate the right child index of a given parent index i
+// Formula: 2*i + 2 maps the 0-indexed array to binary tree structure
+const right = (i) =&gt; 2 * i + 2;
+
+/**
+ * In-place build of a MIN-HEAP from array `arr`
+ * Time:  O(n)  |  Space: O(1)
+ */
+function buildMinHeap(arr) {
+    const n = arr.length; // Get the total number of elements
+
+    // Start from the last non-leaf node and push violations down
+    // Nodes from index n/2 to n-1 are leaves and are already trivial heaps.
+    // We calculate the start index using floor((n - 2) / 2) effectively finding the parent of the last element.
+    const lastNonLeaf = Math.floor((n - 2) / 2);
+    for (let i = lastNonLeaf; i &gt;= 0; i--) {
+
+        // Fix the min-heap property for subtree rooted at i.
+        // As we move backwards (i--), we ensure that every subtree we visit becomes a valid heap.
+        downHeapifyMin(arr, i, n);
+    }
+
+    return arr; // convenient chaining, though array is modified by reference
+}
+
+/**
+ * Sift-down for MIN-HEAP in range [0, heapSize)
+ */
+function downHeapifyMin(arr, i, heapSize) {
+    // We use a while loop for an iterative approach to save stack space (vs recursion)
+    while (true) {
+        let smallest = i; // Assume current node (root of this subtree) is the smallest
+        const leftChildIndex = left(i), rightChildIndex = right(i); // Calculate children indices using helpers
+
+        // Check if left child exists (leftChildIndex &lt; heapSize) AND if it is smaller than the current smallest
+        // If true, the left child is the new candidate for smallest
+        if (leftChildIndex &lt; heapSize &amp;&amp; arr[leftChildIndex] &lt; arr[smallest]) smallest = leftChildIndex;
+
+        // Check if right child exists (rightChildIndex &lt; heapSize) AND if it is smaller than the current smallest
+        // If true, the right child is the new candidate for smallest
+        if (rightChildIndex &lt; heapSize &amp;&amp; arr[rightChildIndex] &lt; arr[smallest]) smallest = rightChildIndex;
+
+        // If the smallest is still the current node, the heap property is satisfied for this node
+        // No further updates are needed for this path
+        if (smallest === i) break;
+
+        // Swap the current node with the smallest child to fix violation.
+        // This pushes the larger value down and brings the smaller value up.
+        [arr[i], arr[smallest]] = [arr[smallest], arr[i]];
+
+        // Move current index to the child's position (where we just swapped)
+        // to continue sifting down the element we just pushed down.
+        i = smallest;
+    }
+}
+
+// Initial unsorted array
+const input = [8, 10, 1, 6, 12, 19, 15, 3, 7];
+
+// Build MIN-HEAP
+const minHeapArr = [...input]; // Create a shallow copy to preserve input for comparison
+buildMinHeap(minHeapArr); // Transform array into min-heap in-place
+
+// Output the result
+// Expected Output: [ 1, 3, 8, 6, 12, 19, 15, 10, 7 ] (or similar valid heap structure)
+
+/**
+ * ==========================================
+ * COMPLEXITY ANALYSIS
+ * ==========================================
+ * * 1. TIME COMPLEXITY: O(n)
+ * - The `downHeapifyMin` function takes O(h) time, where h is the height of the node.
+ * - In `buildMinHeap`, we run this for n/2 nodes.
+ * - However, most nodes are near the bottom (height 0 or 1). Only the root is at max height.
+ * - The sum of heights in a complete binary tree converges to O(n) (specifically bounded by 2n).
+ * - Therefore, building a heap is a linear time operation, strictly more efficient than O(n log n).
+ * * 2. SPACE COMPLEXITY: O(1)
+ * - The algorithm heapifies the array in-place.
+ * - We use an iterative `while` loop in `downHeapifyMin` instead of recursion,
+ * so there is no additional call stack memory overhead.
+ * - Only a few auxiliary variables (smallest, leftChildIndex, rightChildIndex) are used.
+ */
+
+// Test Case 1 : console.log("MIN-HEAP (array):", minHeapArr); // Expected: [ 1, 3, 8, 6, 12, 19, 15, 10, 7 ] (or similar valid heap structure)
+
+// Time Complexity : O(N)
+// Time Complexity Explanation : Bottom-up buildMinHeap invokes downHeapifyMin from Math.floor((n - 2) / 2) down to 0; the sum of node heights in a complete binary tree is bounded by O(N).
+// Space Complexity : O(1)
+// Space Complexity Explanation : Mutates arr in-place using an iterative while (true) loop in downHeapifyMin and scalar index variables (smallest, leftChildIndex, rightChildIndex).
+</code></pre></div>
+<div class="tab-pane" data-lang="python"><pre><code data-lang="python">
+# Constraints
+# 1 &lt;= N &lt;= 10^5
+# 1 &lt;= A[i] &lt;= 10^9
+
+# solution
+def build_min_heap(arr):
+    # start at the last node that has a child
+    for i in range(len(arr) // 2 - 1, -1, -1):
+        down_heapify_min(arr, i, len(arr))
+
+def down_heapify_min(arr, i, size):
+    while True:
+        smallest = i
+        for child in (2 * i + 1, 2 * i + 2):
+            if child &lt; size and arr[child] &lt; arr[smallest]:
+                smallest = child
+        if smallest == i:
+            return
+        arr[i], arr[smallest] = arr[smallest], arr[i]
+        i = smallest
+
+values = [8, 10, 1, 6, 12, 19, 15, 3, 7]
+build_min_heap(values)
+print(values)  # [1, 3, 8, 6, 12, 19, 15, 10, 7]
+
+# Time Complexity : O(N)
+# Space Complexity : O(1)
+</code></pre></div>
+</div>
+<div class="viz" data-viz="my-t48-q01"></div>
+</div>
+<div class="worked" id="11-heaps-and-priority-queues-q6">
+<b>Q6</b>
+<p class="worked-q">Build a Max-Heap From an Array</p>
+<h4 id="11-heaps-and-priority-queues-q6-down-heapify-max" class="theory-subheading">1. Down-Heapify-Max <span class="sol-complexity">T(N), S(1)</span><a class="headerlink" href="#11-heaps-and-priority-queues-q6-down-heapify-max" title="Permanent link">#</a></h4>
+<div class="code-tabs">
+<div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
+// Constraints
+// 1 &lt;= N &lt;= 10^5
+// 1 &lt;= A[i] &lt;= 10^9
+
+// solution
+/*
+ * ALGORITHM EXPLANATION:
+ * 1. Build Heap (Bottom-Up Approach):
+ * - We treat the input array as a Complete Binary Tree.
+ * - Leaf nodes (the bottom layer) already satisfy the heap property trivially because they have no children.
+ * - We start fixing the heap property from the *last non-leaf node* up to the root (index 0).
+ * - The index of the last non-leaf node is calculated as floor((n - 2) / 2).
+ *
+ * 2. Down-Heapify (Sift-Down):
+ * - This function ensures the subtree rooted at a specific index 'i' satisfies the Max-Heap property.
+ * - It compares the node at 'i' with its left and right children.
+ * - If the node is smaller than the largest of its children, it is swapped with that child.
+ * - The process continues iteratively at the new position of the node until it is larger than its children or becomes a leaf.
+ *
+ * This method is generally preferred over inserting elements one by one because it runs in O(n) time.
+ */
+
+/**
+ * Index helpers for array-heap representation
+ */
+// Calculate the parent index of a given child index i
+const parent = (i) =&gt; Math.floor((i - 1) / 2);
+// Calculate the left child index of a given parent index i
+const left = (i) =&gt; 2 * i + 1;
+// Calculate the right child index of a given parent index i
+const right = (i) =&gt; 2 * i + 2;
+
+/**
+ * In-place build of a MAX-HEAP from array `arr`
+ * Time:  O(n)  |  Space: O(1)
+ */
+function buildMaxHeap(arr) {
+    const n = arr.length; // Get the total number of elements
+
+    // Iterate from the last non-leaf node up to the root.
+    // We start at floor((n - 2) / 2) because indices greater than this are leaf nodes
+    // and do not need to be heapified downwards.
+    const lastNonLeaf = Math.floor((n - 2) / 2);
+    for (let i = lastNonLeaf; i &gt;= 0; i--) {
+        // Apply the sift-down logic to the current node 'i' to ensure the subtree
+        // rooted at 'i' follows max-heap rules.
+        downHeapifyMax(arr, i, n); // Fix the max-heap property for subtree at i
+    }
+
+    return arr; // Return the mutated array which is now a valid max-heap
+}
+
+/**
+ * Sift-down for MAX-HEAP in range [0, heapSize)
+ */
+function downHeapifyMax(arr, i, heapSize) {
+    // Loop indefinitely; we will break out manually when the heap property is satisfied
+    // or we hit the bottom of the tree.
+    while (true) {
+        let largest = i; // Assume current node is the largest
+        const leftChildIndex = left(i), rightChildIndex = right(i); // Calculate children indices using helper functions
+
+        // Check if the left child exists (leftChildIndex &lt; heapSize) AND if it is greater than the current largest node.
+        // If true, update 'largest' to point to the left child index.
+        if (leftChildIndex &lt; heapSize &amp;&amp; arr[leftChildIndex] &gt; arr[largest]) largest = leftChildIndex;
+
+        // Check if the right child exists (rightChildIndex &lt; heapSize) AND if it is greater than the current largest node.
+        // If true, update 'largest' to point to the right child index.
+        if (rightChildIndex &lt; heapSize &amp;&amp; arr[rightChildIndex] &gt; arr[largest]) largest = rightChildIndex;
+
+        // If the largest index is still the original 'i', it means the parent is larger
+        // than both children (or it has no children). The heap property is satisfied.
+        if (largest === i) break;
+
+        // Swap the current node (arr[i]) with the largest child (arr[largest]).
+        // This moves the smaller value down the tree.
+        [arr[i], arr[largest]] = [arr[largest], arr[i]];
+
+        // Update 'i' to the 'largest' index.
+        // We must now continue sifting down from this new position to ensure
+        // the node fits in its new subtree.
+        i = largest;
+    }
+}
+
+// Initial unsorted array
+const input = [8, 10, 1, 6, 12, 19, 15, 3, 7];
+
+// Build MAX-HEAP
+const maxHeapArr = [...input]; // Create a shallow copy using spread syntax to avoid mutating original 'input'
+buildMaxHeap(maxHeapArr); // Transform array into max-heap in-place
+// Expected Output: [ 19, 12, 15, 7, 10, 1, 8, 3, 6 ] (Structure may vary slightly depending on swaps, but root must be 19)
+
+/*
+ * COMPLEXITY ANALYSIS:
+ * * Time Complexity: O(n)
+ * - Although heapify is O(log n), buildMaxHeap performs fewer operations for nodes
+ * closer to the bottom. The mathematical summation converges to O(n) (linear time).
+ * * Space Complexity: O(1)
+ * - The algorithm builds the max-heap in-place.
+ * - The iterative implementation of downHeapifyMax avoids the stack space overhead
+ * of recursion.
+ */
+
+// Test Case 1 : console.log("MAX-HEAP (array):", maxHeapArr); // Expected: [ 19, 12, 15, 7, 10, 1, 8, 3, 6 ] (Structure may vary slightly depending on swaps, but root must be 19)
+
+// Time Complexity : O(N)
+// Time Complexity Explanation : buildMaxHeap iterates from Math.floor((n - 2) / 2) down to 0 calling downHeapifyMax; summing O(h) sift-down steps over all internal nodes takes O(N) linear time.
+// Space Complexity : O(1)
+// Space Complexity Explanation : Builds the max-heap in-place with an iterative while (true) sift-down loop and constant scalar variables (largest, leftChildIndex, rightChildIndex).
+</code></pre></div>
+<div class="tab-pane" data-lang="python"><pre><code data-lang="python">
+# Constraints
+# 1 &lt;= N &lt;= 10^5
+# 1 &lt;= A[i] &lt;= 10^9
+
+# solution
+def build_max_heap(arr):
+    # start at the last node that has a child
+    for i in range(len(arr) // 2 - 1, -1, -1):
+        down_heapify_max(arr, i, len(arr))
+
+def down_heapify_max(arr, i, size):
+    while True:
+        largest = i
+        for child in (2 * i + 1, 2 * i + 2):
+            if child &lt; size and arr[child] &gt; arr[largest]:
+                largest = child
+        if largest == i:
+            return
+        arr[i], arr[largest] = arr[largest], arr[i]
+        i = largest
+
+values = [8, 10, 1, 6, 12, 19, 15, 3, 7]
+build_max_heap(values)
+print(values)  # [19, 12, 15, 7, 10, 1, 8, 3, 6]
+
+# Time Complexity : O(N)
+# Space Complexity : O(1)
+</code></pre></div>
+</div>
+<div class="viz" data-viz="my-t48-q02"></div>
 </div>
 <div class="worked" id="11-heaps-and-priority-queues-q7">
 <b>Q7</b>
@@ -18009,414 +16833,6 @@ pq.add(5, 5)
 </code></pre></div>
 </div>
 <div class="viz" data-viz="adv-t49-q01"></div>
-</div>
-<div class="worked" id="11-heaps-and-priority-queues-q8">
-<b>Q8</b>
-<p class="worked-q">Indexed Priority Queue From a Heap and a Hash Map</p>
-<p>Build a priority queue whose entries can be changed after they were added. Each key has a priority, and the smallest priority leaves first.</p>
-<ul class="card-grid">
-<li class="is-good"><b>Advantage</b> The priority of any entry can change in <code>O(log N)</code>. In a plain heap, finding the entry alone costs <code>O(N)</code>.</li>
-<li class="is-good"><b>Where it helps</b> Task schedulers, and Dijkstra's algorithm, which then keeps only one entry per node.</li>
-<li class="is-bad"><b>Price</b> A hash map in addition, and every swap must update two positions.</li>
-</ul>
-<p><strong>How it works</strong></p>
-<ol class="theory-ordered-list">
-<li>A heap only knows its top. To change another entry, it would have to search all <code>N</code> cells first.</li>
-<li>A hash map stores the <strong>position</strong> of every key in the heap array. Now each entry is found in <code>O(1)</code>.</li>
-<li>After a change, the entry climbs or sinks as usual, which costs <code>O(log N)</code>.</li>
-<li>Every swap in the heap must also update the two positions in the map. Do both in one method, <code>swap</code>, and nowhere else.</li>
-</ol>
-<h4 id="11-heaps-and-priority-queues-q8-the-map-knows-every-position" class="theory-subheading">1. The Map Knows Every Position <span class="sol-complexity">T(log N) per change, S(N)</span><a class="headerlink" href="#11-heaps-and-priority-queues-q8-the-map-knows-every-position" title="Permanent link">#</a></h4>
-<div class="code-tabs">
-<div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
-class IndexedPriorityQueue {
-    constructor() {
-        this.heap = []; // pairs [key, priority]
-        this.position = new Map(); // key -&gt; index in the heap
-    }
-    swap(i, j) {
-        [this.heap[i], this.heap[j]] = [this.heap[j], this.heap[i]];
-        this.position.set(this.heap[i][0], i);
-        this.position.set(this.heap[j][0], j);
-    }
-    climb(i) {
-        while (i &gt; 0) {
-            const parent = (i - 1) &gt;&gt; 1;
-            if (this.heap[parent][1] &lt;= this.heap[i][1]) break;
-            this.swap(i, parent);
-            i = parent;
-        }
-    }
-    sink(i) {
-        while (true) {
-            let smallest = i;
-            for (const child of [2 * i + 1, 2 * i + 2]) {
-                if (child &lt; this.heap.length &amp;&amp; this.heap[child][1] &lt; this.heap[smallest][1]) smallest = child;
-            }
-            if (smallest === i) return;
-            this.swap(i, smallest);
-            i = smallest;
-        }
-    }
-    // adds a key, or changes its priority
-    set(key, priority) {
-        if (!this.position.has(key)) {
-            this.heap.push([key, priority]);
-            this.position.set(key, this.heap.length - 1);
-        }
-        const i = this.position.get(key);
-        this.heap[i][1] = priority;
-        this.climb(i);
-        this.sink(this.position.get(key));
-    }
-    pop() {
-        if (this.heap.length === 0) return null;
-        this.swap(0, this.heap.length - 1);
-        const [key] = this.heap.pop();
-        this.position.delete(key);
-        this.sink(0);
-        return key;
-    }
-}
-
-const jobs = new IndexedPriorityQueue();
-jobs.set("mail", 5);
-jobs.set("backup", 8);
-jobs.set("report", 3);
-jobs.set("backup", 1); // suddenly urgent
-console.log(jobs.pop());  // backup
-jobs.set("report", 9); // can wait
-console.log(jobs.pop(), jobs.pop(), jobs.pop());  // mail report null
-</code></pre></div>
-<div class="tab-pane" data-lang="python"><pre><code data-lang="python">
-class IndexedPriorityQueue:
-    def __init__(self):
-        self.heap = []  # pairs [key, priority]
-        self.position = {}  # key -&gt; index in the heap
-
-    def swap(self, i, j):
-        self.heap[i], self.heap[j] = self.heap[j], self.heap[i]
-        self.position[self.heap[i][0]] = i
-        self.position[self.heap[j][0]] = j
-
-    def climb(self, i):
-        while i &gt; 0:
-            parent = (i - 1) // 2
-            if self.heap[parent][1] &lt;= self.heap[i][1]:
-                break
-            self.swap(i, parent)
-            i = parent
-
-    def sink(self, i):
-        while True:
-            smallest = i
-            for child in (2 * i + 1, 2 * i + 2):
-                if child &lt; len(self.heap) and self.heap[child][1] &lt; self.heap[smallest][1]:
-                    smallest = child
-            if smallest == i:
-                return
-            self.swap(i, smallest)
-            i = smallest
-
-    # adds a key, or changes its priority
-    def set(self, key, priority):
-        if key not in self.position:
-            self.heap.append([key, priority])
-            self.position[key] = len(self.heap) - 1
-        i = self.position[key]
-        self.heap[i][1] = priority
-        self.climb(i)
-        self.sink(self.position[key])
-
-    def pop(self):
-        if not self.heap:
-            return None
-        self.swap(0, len(self.heap) - 1)
-        key = self.heap.pop()[0]
-        del self.position[key]
-        self.sink(0)
-        return key
-
-jobs = IndexedPriorityQueue()
-jobs.set("mail", 5)
-jobs.set("backup", 8)
-jobs.set("report", 3)
-jobs.set("backup", 1)  # suddenly urgent
-print(jobs.pop())  # backup
-jobs.set("report", 9)  # can wait
-print(jobs.pop(), jobs.pop(), jobs.pop())  # mail report None
-</code></pre></div>
-</div>
-</div>
-<div class="worked" id="11-heaps-and-priority-queues-q9">
-<b>Q9</b>
-<p class="worked-q">Running Median From Two Heaps</p>
-<p>Integers arrive one after the other. Build a data structure with two operations:</p>
-<ol class="theory-ordered-list">
-<li><code>add(num)</code>: take in the next integer.</li>
-<li><code>getMedian()</code>: return the median of everything added until now.</li>
-</ol>
-<p>The <strong>median</strong> is the middle value of the sorted numbers. With an even count there are two middle values, and the median is their average. At least one number has been added before <code>getMedian</code> is called.</p>
-<div class="ascii">add(7), add(2)   sorted: 2 7        getMedian() -&gt; 4.5
-add(9)           sorted: 2 7 9      getMedian() -&gt; 7
-add(4)           sorted: 2 4 7 9    getMedian() -&gt; 5.5</div>
-<ul class="card-grid">
-<li class="is-good"><b>Advantage</b> The median is ready in <code>O(1)</code>, and a new number costs <code>O(log N)</code>. A sorted array gives the median quickly too, but needs <code>O(N)</code> for each insertion.</li>
-<li class="is-good"><b>Where it helps</b> Live statistics, such as the median response time of a server.</li>
-<li class="is-bad"><b>Price</b> Only the middle is known. For other ranks you need another structure.</li>
-</ul>
-<p><strong>How to think about it</strong></p>
-<ol class="theory-ordered-list">
-<li>The median belongs to the <strong>sorted</strong> order, but the numbers come in any order. Sorting again for every question is expensive.</li>
-<li>Do you really need everything sorted? No. For <code>2 4 7 9</code> it is enough to know that 4 and 7 stand in the middle. The order of the others does not matter.</li>
-<li>What describes the two middle values? Cut the sorted numbers in half. The first one is the <strong>largest of the lower half</strong>, the second one is the <strong>smallest of the upper half</strong>.</li>
-<li>"Largest of a group" and "smallest of a group", while numbers keep coming: that is a <strong>max-heap</strong> for the lower half and a <strong>min-heap</strong> for the upper half. Their two tops face each other in the middle.</li>
-<li>With an odd count there is one middle value. Decide once where it lives: here the <strong>lower</strong> half may have one element more, so the median is then its top.</li>
-<li>Two rules must hold after every <code>add</code>:<ol class="theory-ordered-list">
-<li><strong>Order</strong>: every value in the lower half is smaller than or equal to every value in the upper half. It is enough that the top of <code>lower</code> is at most the top of <code>upper</code>.</li>
-<li><strong>Size</strong>: both halves have the same size, or <code>lower</code> has exactly one more.</li>
-</ol></li>
-<li>To add a number, first take care of rule 1: if it is at most the top of <code>lower</code>, it belongs there, otherwise into <code>upper</code>. Then repair rule 2: if one side became too large, move its <strong>top</strong> to the other side. The top is the value next to the middle, so the move cannot break rule 1.</li>
-</ol>
-<div class="cs-diagram" data-cs-diagram="hp-median"></div>
-<div class="cs-diagram" data-cs-diagram="hp-median-balance"></div>
-<h4 id="11-heaps-and-priority-queues-q9-keep-a-sorted-array" class="theory-subheading">1. Keep a sorted array <span class="sol-complexity">add T(N), median T(1), S(N)</span><a class="headerlink" href="#11-heaps-and-priority-queues-q9-keep-a-sorted-array" title="Permanent link">#</a></h4>
-<p>Find the place with binary search and insert the number there. The median can be read directly, but each insertion shifts up to <code>N</code> elements.</p>
-<div class="code-tabs">
-<div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
-// Approach: Keep a sorted array
-class MedianStream {
-    constructor() {
-        this.nums = [];
-    }
-
-    add(num) {
-        let low = 0, high = this.nums.length;
-        while (low &lt; high) {
-            const mid = Math.floor((low + high) / 2);
-            if (this.nums[mid] &lt; num) low = mid + 1;
-            else high = mid;
-        }
-        // everything behind this place moves one step
-        this.nums.splice(low, 0, num);
-    }
-
-    getMedian() {
-        const mid = Math.floor(this.nums.length / 2);
-        if (this.nums.length % 2 === 1) return this.nums[mid];
-        return (this.nums[mid - 1] + this.nums[mid]) / 2;
-    }
-}
-
-const stream = new MedianStream();
-stream.add(7);
-stream.add(2);
-console.log(stream.getMedian());  // 4.5
-stream.add(9);
-console.log(stream.getMedian());  // 7
-stream.add(4);
-console.log(stream.getMedian());  // 5.5
-
-// Time Complexity: O(N) for add - the search is O(log N), the insertion is O(N); O(1) for getMedian
-// Space Complexity: O(N) - all numbers
-</code></pre></div>
-<div class="tab-pane" data-lang="python"><pre><code data-lang="python">
-# Approach: Keep a sorted array
-class MedianStream:
-    def __init__(self):
-        self.nums = []
-
-    def add(self, num):
-        low, high = 0, len(self.nums)
-        while low &lt; high:
-            mid = (low + high) // 2
-            if self.nums[mid] &lt; num:
-                low = mid + 1
-            else:
-                high = mid
-        # everything behind this place moves one step
-        self.nums.insert(low, num)
-
-    def get_median(self):
-        mid = len(self.nums) // 2
-        if len(self.nums) % 2 == 1:
-            return self.nums[mid]
-        return (self.nums[mid - 1] + self.nums[mid]) / 2
-
-stream = MedianStream()
-stream.add(7)
-stream.add(2)
-print(stream.get_median())  # 4.5
-stream.add(9)
-print(stream.get_median())  # 7
-stream.add(4)
-print(stream.get_median())  # 5.5
-
-# Time Complexity: O(N) for add - the search is O(log N), the insertion is O(N); O(1) for getMedian
-# Space Complexity: O(N) - all numbers
-</code></pre></div>
-</div>
-<h4 id="11-heaps-and-priority-queues-q9-two-heaps-that-meet-in-the-middle" class="theory-subheading">2. Two heaps that meet in the middle <span class="sol-complexity">add T(log N), median T(1), S(N)</span><a class="headerlink" href="#11-heaps-and-priority-queues-q9-two-heaps-that-meet-in-the-middle" title="Permanent link">#</a></h4>
-<ol class="theory-ordered-list">
-<li><strong>Choose the side.</strong> <code>lower</code> is empty, or <code>num</code> is at most its top → <code>lower</code>. Otherwise → <code>upper</code>.</li>
-<li><strong>Balance.</strong> If <code>lower</code> has two more elements than <code>upper</code>, move its top to <code>upper</code>. If <code>upper</code> has more elements than <code>lower</code>, move its top to <code>lower</code>.</li>
-<li><strong>Median.</strong> Same size → average of the two tops. Otherwise → the top of <code>lower</code>.</li>
-</ol>
-<p>In Python <code>lower</code> stores the <strong>negative</strong> numbers, because <code>heapq</code> only offers min-heaps: the largest number has the smallest negative. So every value that enters or leaves <code>lower</code> gets a minus sign.</p>
-<p>The tests cover a single number, rising and falling input, equal numbers, and negative numbers.</p>
-<div class="code-tabs">
-<div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
-// Approach: Two heaps that meet in the middle
-// helper: a binary heap, less(a, b) tells which one leaves first
-class Heap {
-    constructor(less, items = []) {
-        this.less = less;
-        this.items = items;
-        for (let i = items.length &gt;&gt; 1; i &gt;= 0; i--) this.down(i);
-    }
-    get size() { return this.items.length; }
-    peek() { return this.items[0]; }
-    push(x) {
-        const a = this.items;
-        let i = a.push(x) - 1;
-        while (i &gt; 0) {
-            const parent = (i - 1) &gt;&gt; 1;
-            if (!this.less(a[i], a[parent])) break;
-            [a[i], a[parent]] = [a[parent], a[i]];
-            i = parent;
-        }
-    }
-    pop() {
-        const a = this.items, top = a[0], last = a.pop();
-        if (a.length &gt; 0) {
-            a[0] = last;
-            this.down(0);
-        }
-        return top;
-    }
-    down(i) {
-        const a = this.items;
-        while (2 * i + 1 &lt; a.length) {
-            let c = 2 * i + 1;
-            if (c + 1 &lt; a.length &amp;&amp; this.less(a[c + 1], a[c])) c++;
-            if (!this.less(a[c], a[i])) break;
-            [a[i], a[c]] = [a[c], a[i]];
-            i = c;
-        }
-    }
-}
-
-class MedianStream {
-    constructor() {
-        this.lower = new Heap((a, b) =&gt; a &gt; b); // max-heap: the smaller half
-        this.upper = new Heap((a, b) =&gt; a &lt; b); // min-heap: the larger half
-    }
-
-    add(num) {
-        if (this.lower.size === 0 || num &lt;= this.lower.peek()) {
-            this.lower.push(num);
-        } else {
-            this.upper.push(num);
-        }
-        if (this.lower.size &gt; this.upper.size + 1) {
-            // lower is too large: its largest value changes sides
-            this.upper.push(this.lower.pop());
-        } else if (this.upper.size &gt; this.lower.size) {
-            // upper may never be larger: its smallest value changes sides
-            this.lower.push(this.upper.pop());
-        }
-    }
-
-    getMedian() {
-        // odd count: the extra value is the middle one
-        if (this.lower.size &gt; this.upper.size) return this.lower.peek();
-        return (this.lower.peek() + this.upper.peek()) / 2;
-    }
-}
-
-// helper: the median after each number
-const medians = (nums) =&gt; {
-    const stream = new MedianStream();
-    return nums.map((num) =&gt; {
-        stream.add(num);
-        return stream.getMedian();
-    });
-};
-
-const stream = new MedianStream();
-stream.add(7);
-stream.add(2);
-console.log(stream.getMedian());  // 4.5
-stream.add(9);
-console.log(stream.getMedian());  // 7
-stream.add(4);
-console.log(stream.getMedian());  // 5.5
-console.log(medians([5]));  // [ 5 ]
-console.log(medians([1, 2, 3, 4]));  // [ 1, 1.5, 2, 2.5 ]
-console.log(medians([4, 3, 2, 1]));  // [ 4, 3.5, 3, 2.5 ]
-console.log(medians([6, 6, 6]));  // [ 6, 6, 6 ]
-console.log(medians([-5, 3, -2]));  // [ -5, -1, -2 ]
-
-// Time Complexity: O(log N) for add - at most two pushes and one pop; O(1) for getMedian
-// Space Complexity: O(N) - the two heaps together hold every number once
-</code></pre></div>
-<div class="tab-pane" data-lang="python"><pre><code data-lang="python">
-# Approach: Two heaps that meet in the middle
-import heapq
-
-class MedianStream:
-    def __init__(self):
-        self.lower = []  # max-heap of the smaller half, stored as negatives
-        self.upper = []  # min-heap of the larger half
-
-    def add(self, num):
-        if not self.lower or num &lt;= -self.lower[0]:
-            heapq.heappush(self.lower, -num)
-        else:
-            heapq.heappush(self.upper, num)
-        if len(self.lower) &gt; len(self.upper) + 1:
-            # lower is too large: its largest value changes sides
-            heapq.heappush(self.upper, -heapq.heappop(self.lower))
-        elif len(self.upper) &gt; len(self.lower):
-            # upper may never be larger: its smallest value changes sides
-            heapq.heappush(self.lower, -heapq.heappop(self.upper))
-
-    def get_median(self):
-        # odd count: the extra value is the middle one
-        if len(self.lower) &gt; len(self.upper):
-            return -self.lower[0]
-        return (-self.lower[0] + self.upper[0]) / 2
-
-# helper: the median after each number
-def medians(nums):
-    stream = MedianStream()
-    out = []
-    for num in nums:
-        stream.add(num)
-        out.append(stream.get_median())
-    return out
-
-stream = MedianStream()
-stream.add(7)
-stream.add(2)
-print(stream.get_median())  # 4.5
-stream.add(9)
-print(stream.get_median())  # 7
-stream.add(4)
-print(stream.get_median())  # 5.5
-print(medians([5]))  # [5]
-print(medians([1, 2, 3, 4]))  # [1, 1.5, 2, 2.5]
-print(medians([4, 3, 2, 1]))  # [4, 3.5, 3, 2.5]
-print(medians([6, 6, 6]))  # [6, 6.0, 6]
-print(medians([-5, 3, -2]))  # [-5, -1.0, -2]
-
-# Time Complexity: O(log N) for add - at most two pushes and one pop; O(1) for getMedian
-# Space Complexity: O(N) - the two heaps together hold every number once
-</code></pre></div>
-</div>
-<div class="callout callout-tip"><p>There is always only <strong>one</strong> median. With an even count, the two middle values are not medians themselves; they are the two numbers from which the median is calculated.</p></div>
-<div class="callout callout-warn"><p>Check where a number belongs <strong>before</strong> you balance, and compare with the top of <code>lower</code>, not with the last median. And never move an arbitrary element between the heaps: only the top of a heap is next to the middle.</p></div>
-<div class="viz" data-walk="09-q3" data-title="Median of an Integer Stream: step by step"></div>
 </div>
 </div>
 </div>
@@ -21924,20 +20340,6 @@ print(total.query(1, 3))  # 11
 <li>"Smallest or largest key", "range of keys", "in sorted order" while the data changes → <a href="#10-binary-search-trees">binary search tree</a>.</li>
 <li>"Sum of a range" while single values change → <a href="#15-fenwick-tree-binary-indexed-tree">Fenwick tree</a>. Minimum or maximum of a range → <a href="#16-segment-tree">segment tree</a>.</li>
 </ol>
-<h4 id="18-cheat-sheet-structures-built-from-other-structures" class="theory-subheading">Structures built from other structures<a class="headerlink" href="#18-cheat-sheet-structures-built-from-other-structures" title="Permanent link">#</a></h4>
-<p>If you need two operations that no single structure offers, build one from another, or let two work together. Each question shows the advantage and the price.</p>
-<ol class="theory-ordered-list">
-<li><strong>Stack + stack = min stack</strong> (<a href="#6-stacks-q4">Q4 of Stacks, Implementation</a>): the smallest value in <code>O(1)</code>.</li>
-<li><strong>Stack + stack = queue</strong> (<a href="#7-queues-and-deques-q4">Q4 of Queues and Deques</a>): dequeue in <code>O(1)</code> on average.</li>
-<li><strong>Min stack + min stack = min queue</strong> (<a href="#7-queues-and-deques-q5">Q5 of Queues and Deques</a>): the smallest value of a queue in <code>O(1)</code>.</li>
-<li><strong>Hash map + doubly linked list = linked hash map</strong> (<a href="#8-hash-maps-and-sets-q5">Q5 of Hash Maps and Sets</a>): find by key, and keep the order.</li>
-<li><strong>Hash map + doubly linked list = LRU cache</strong> (<a href="#8-hash-maps-and-sets-q6">Q6 of Hash Maps and Sets</a>): the entry used longest ago in <code>O(1)</code>.</li>
-<li><strong>Hash maps + ordered groups = LFU cache</strong> (<a href="#8-hash-maps-and-sets-q7">Q7 of Hash Maps and Sets</a>): the least used entry in <code>O(1)</code>.</li>
-<li><strong>Array + hash map = random set</strong> (<a href="#8-hash-maps-and-sets-q8">Q8 of Hash Maps and Sets</a>): insert, remove and random pick in <code>O(1)</code>.</li>
-<li><strong>Heap + hash map = indexed priority queue</strong> (<a href="#11-heaps-and-priority-queues-q8">Q8 of Heaps and Priority Queues, Implementation</a>): change any priority in <code>O(log N)</code>.</li>
-<li><strong>Max-heap + min-heap = running median</strong> (<a href="#11-heaps-and-priority-queues-q9">Q9 of Heaps and Priority Queues, Implementation</a>): the median in <code>O(1)</code>.</li>
-</ol>
-<div class="callout callout-warn"><p>Two structures that hold the same data must change <strong>together</strong>, in one method. If one of them misses a change, they contradict each other.</p></div>
 <h4 id="18-cheat-sheet-words-that-are-easy-to-confuse" class="theory-subheading">Words that are easy to confuse<a class="headerlink" href="#18-cheat-sheet-words-that-are-easy-to-confuse" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list">
 <li><strong>Subarray / substring</strong>: neighbours, in order. <strong>Subsequence</strong>: in order, gaps allowed. <strong>Subset</strong>: order does not matter.</li>
@@ -22031,7 +20433,6 @@ print(total.query(1, 3))  # 11
 <li><a href="#6-stacks-q1">Stack on a Fixed-Size Array</a> <code>T(1), S(1)</code></li>
 <li><a href="#6-stacks-q2">Stack on a Dynamic Array</a> <code>T(1), S(N)</code></li>
 <li><a href="#6-stacks-q3">Stack on a Linked List</a> <code>T(1), S(N)</code></li>
-<li><a href="#6-stacks-q4">Min Stack From Two Stacks</a> <code>T(1), S(N)</code></li>
 </ol></li>
 <li>Operations and Transformations<ol class="theory-ordered-list">
 <li><a href="#6-stacks-op1">Sort a Stack With Another Stack</a> <code>T(N^2), S(N)</code></li>
@@ -22042,20 +20443,14 @@ print(total.query(1, 3))  # 11
 <li><a href="#7-queues-and-deques-q1">Queue Implementation</a> <code>T(1), S(N)</code></li>
 <li><a href="#7-queues-and-deques-q2">Circular Queue (Ring Buffer)</a> <code>T(1) per operation, S(K)</code></li>
 <li><a href="#7-queues-and-deques-q3">Double-Ended Queue (Deque) Implementation</a> <code>T(1), S(N)</code></li>
-<li><a href="#7-queues-and-deques-q4">Queue From Two Stacks</a> <code>T(1) amortized, S(N)</code></li>
-<li><a href="#7-queues-and-deques-q5">Min Queue From Two Min Stacks</a> <code>T(1) amortised, S(N)</code></li>
 </ol></li>
 </ul></li>
 <li><strong><a href="#8-hash-maps-and-sets">Hash Maps and Sets</a></strong><ul class="theory-list">
 <li>Implementation<ol class="theory-ordered-list">
-<li><a href="#8-hash-maps-and-sets-q1">Does the Element Exist? Many Queries</a> <code>T(N + Q), S(N)</code></li>
-<li><a href="#8-hash-maps-and-sets-q2">Hash Map Implementation</a> <code>T(1), S(N)</code></li>
-<li><a href="#8-hash-maps-and-sets-q3">Hash Map With Open Addressing</a> <code>T(1) average, S(N)</code></li>
-<li><a href="#8-hash-maps-and-sets-q4">Hash Set From Scratch</a> <code>T(1) average, S(N)</code></li>
-<li><a href="#8-hash-maps-and-sets-q5">Linked Hash Map From a Hash Map and a Doubly Linked List</a> <code>T(1) average, S(N)</code></li>
-<li><a href="#8-hash-maps-and-sets-q6">LRU Cache From a Hash Map and a Doubly Linked List</a> <code>T(1), S(N)</code></li>
-<li><a href="#8-hash-maps-and-sets-q7">LFU Cache From Hash Maps and Ordered Groups</a> <code>T(1), S(N)</code></li>
-<li><a href="#8-hash-maps-and-sets-q8">Random Set From an Array and a Hash Map</a> <code>T(1) average, S(N)</code></li>
+<li><a href="#8-hash-maps-and-sets-q1">Hash Map Implementation</a> <code>T(1), S(N)</code></li>
+<li><a href="#8-hash-maps-and-sets-q2">Hash Map With Open Addressing</a> <code>T(1) average, S(N)</code></li>
+<li><a href="#8-hash-maps-and-sets-q3">Hash Set From Scratch</a> <code>T(1) average, S(N)</code></li>
+<li><a href="#8-hash-maps-and-sets-q4">Does the Element Exist? Many Queries</a> <code>T(N + Q), S(N)</code></li>
 </ol></li>
 </ul></li>
 <li><strong><a href="#9-binary-trees">Binary Trees</a></strong><ul class="theory-list">
@@ -22084,10 +20479,10 @@ print(total.query(1, 3))  # 11
 </ul></li>
 <li><strong><a href="#10-binary-search-trees">Binary Search Trees</a></strong><ul class="theory-list">
 <li>Implementation<ol class="theory-ordered-list">
-<li><a href="#10-binary-search-trees-q1">Search in a Binary Search Tree</a> <code>T(H), S(H)</code></li>
-<li><a href="#10-binary-search-trees-q2">Smallest Value</a> <code>T(H), S(H)</code></li>
-<li><a href="#10-binary-search-trees-q3">Largest Value</a> <code>T(H), S(H)</code></li>
-<li><a href="#10-binary-search-trees-q4">Insert a Value</a> <code>T(H), S(1)</code></li>
+<li><a href="#10-binary-search-trees-q1">Insert a Value</a> <code>T(H), S(1)</code></li>
+<li><a href="#10-binary-search-trees-q2">Search in a Binary Search Tree</a> <code>T(H), S(H)</code></li>
+<li><a href="#10-binary-search-trees-q3">Smallest Value</a> <code>T(H), S(H)</code></li>
+<li><a href="#10-binary-search-trees-q4">Largest Value</a> <code>T(H), S(H)</code></li>
 <li><a href="#10-binary-search-trees-q5">Delete a Value</a> <code>T(H), S(H)</code></li>
 <li><a href="#10-binary-search-trees-q6">Build a Balanced Search Tree From a Sorted Array</a> <code>T(N), S(log N)</code></li>
 <li><a href="#10-binary-search-trees-q7">AVL Tree: A Search Tree That Balances Itself</a> <code>T(log N) per insert, S(log N)</code></li>
@@ -22101,15 +20496,13 @@ print(total.query(1, 3))  # 11
 </ul></li>
 <li><strong><a href="#11-heaps-and-priority-queues">Heaps and Priority Queues</a></strong><ul class="theory-list">
 <li>Implementation<ol class="theory-ordered-list">
-<li><a href="#11-heaps-and-priority-queues-q1">Insert Into a Min-Heap</a> <code>T(log N), S(1)</code></li>
-<li><a href="#11-heaps-and-priority-queues-q2">Extract the Minimum</a> <code>T(log N), S(1)</code></li>
-<li><a href="#11-heaps-and-priority-queues-q3">Build a Min-Heap From an Array</a> <code>T(N), S(1)</code></li>
-<li><a href="#11-heaps-and-priority-queues-q4">Build a Max-Heap From an Array</a> <code>T(N), S(1)</code></li>
-<li><a href="#11-heaps-and-priority-queues-q5">Min-Heap Class</a> <code>T(log N), S(N)</code></li>
-<li><a href="#11-heaps-and-priority-queues-q6">Max-Heap Class</a> <code>T(log N), S(N)</code></li>
+<li><a href="#11-heaps-and-priority-queues-q1">Min-Heap Class</a> <code>T(log N), S(N)</code></li>
+<li><a href="#11-heaps-and-priority-queues-q2">Max-Heap Class</a> <code>T(log N), S(N)</code></li>
+<li><a href="#11-heaps-and-priority-queues-q3">Insert Into a Min-Heap</a> <code>T(log N), S(1)</code></li>
+<li><a href="#11-heaps-and-priority-queues-q4">Extract the Minimum</a> <code>T(log N), S(1)</code></li>
+<li><a href="#11-heaps-and-priority-queues-q5">Build a Min-Heap From an Array</a> <code>T(N), S(1)</code></li>
+<li><a href="#11-heaps-and-priority-queues-q6">Build a Max-Heap From an Array</a> <code>T(N), S(1)</code></li>
 <li><a href="#11-heaps-and-priority-queues-q7">Priority Queue</a> <code>T(log N), S(N)</code></li>
-<li><a href="#11-heaps-and-priority-queues-q8">Indexed Priority Queue From a Heap and a Hash Map</a> <code>T(log N) per change, S(N)</code></li>
-<li><a href="#11-heaps-and-priority-queues-q9">Running Median From Two Heaps</a> <code>add T(log N), median T(1), S(N)</code></li>
 </ol></li>
 <li>Operations and Transformations<ol class="theory-ordered-list">
 <li><a href="#11-heaps-and-priority-queues-op1">Is This Array a Min-Heap?</a> <code>T(N), S(1)</code></li>
@@ -22168,7 +20561,7 @@ print(total.query(1, 3))  # 11
     <script src="dsa-my-viz.js" defer></script>
     <script src="dsa-my-advanced-viz.js" defer></script>
     <script src="dsa-my-diagrams.js?v=20261226b" defer></script>
-    <script src="dsa-108-diagrams.js?v=20261230" defer></script>
+    <script src="dsa-108-diagrams.js?v=20261231" defer></script>
     <script src="dsa-study.js" defer></script>
 </body>
 
