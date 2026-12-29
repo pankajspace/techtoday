@@ -4,7 +4,7 @@ Title: Design Patterns Course | TechToday
 Description: A complete Design Patterns course from Basic everyday patterns (coupling, composition, Singleton, DI, Factory Method, Builder, Adapter, Facade, Decorator, Strategy, Observer, Command, State) to Advanced depth (UML, SOLID, all 23 Gang of Four patterns, Repository and Unit of Work, functional patterns, anti-patterns, refactoring and testability) with interactive animations and runnable Python and TypeScript code.
 Theme-color: #0b0d10
 Stylesheets: design-patterns-study.css, ../../site-header.css
-Scripts: design-patterns-diagrams.js, design-patterns-study.js
+Scripts: design-patterns-diagrams.js, design-patterns-viz.js, design-patterns-study.js
 -->
 
 Navigation: [TechToday](../../index.html) · [← Design Patterns Courses](design-patterns-courses.html)
@@ -83,6 +83,8 @@ What design patterns actually are, why coupling is the bill every change pays, a
 
 ## 1. What a Design Pattern Is
 
+### Theory
+
 - **Patterns in the GoF catalog** `23` <!-- ok -->
 - **Creational** `5` <!-- good -->
 - **Structural** `7` <!-- good -->
@@ -106,7 +108,7 @@ The idea came from architecture, not software. In *A Pattern Language* (1977), t
 
 <a id="1-1-anatomy"></a>
 
-### The anatomy of a pattern
+#### The anatomy of a pattern
 
 Every GoF pattern is described with the same headings, and those headings are what make a pattern more than a code snippet. The most useful ones are *intent* and *consequences*. Intent tells you whether the pattern fits your problem. Consequences tell you what it will cost.
 
@@ -134,7 +136,7 @@ The book sorts the patterns two ways. **Purpose** asks what the pattern is *for*
 
 <a id="1-2-pattern-vs-other-things"></a>
 
-### Patterns, idioms, algorithms and architectures
+#### Patterns, idioms, algorithms and architectures
 
 | Term | Scale | Example | Is it code? |
 | --- | --- | --- | --- |
@@ -150,7 +152,7 @@ The book sorts the patterns two ways. **Purpose** asks what the pattern is *for*
 
 <a id="1-3-how-to-study-one-pattern"></a>
 
-### How to study one pattern
+#### How to study one pattern
 
 Reading 23 definitions in a row doesn't stick. Take each pattern through the same five steps, in this order:
 
@@ -164,13 +166,17 @@ Reading 23 definitions in a row doesn't stick. Take each pattern through the sam
 >
 > The structure diagrams in this course use the standard notation from section 16. The short version: a **hollow triangle** points at a parent or an interface, a **diamond** sits on the object that holds the other one, and a **dashed line** is a weaker link, such as "creates" or "implements".
 
-**Interview question**
+> **Tip**
+>
+> When you describe a design, **name the pattern and the roles**. "`PricingRule` is the Strategy, and `Checkout` is the Context" tells a reviewer which parts are meant to vary and which are meant to stay fixed. A class called `PricingManager` tells them nothing. Names are the cheapest documentation you'll ever write.
 
-*Name the design pattern behind each of these everyday lines of code.*
+### Questions
+
+1. Name the design pattern behind each of these everyday lines of code.
+
+#### 1. Classify by Intent **Intent over syntax**
 
 Classify each one by its **intent**, not by its syntax. **1** passes a swappable algorithm into `sort`, so it's **Strategy**. **2** returns a wrapper with the same call signature that adds caching, so it's **Decorator**; because it also decides whether the real function runs at all, it's a caching **Proxy** too. **3** walks a collection without knowing how it's stored, so it's **Iterator**. **4** registers a callback that runs when something happens, so it's **Observer**. **5** returns the same shared object for the same key every time. Python's documentation guarantees that repeated `getLogger()` calls with the same name return the same `Logger`. That's a keyed registry of shared instances, sometimes called a *Multiton*, and closely related to **Flyweight**. **6** isn't a GoF pattern at all. It's the *Execute Around* idiom, also called RAII: setup and teardown wrapped around a block of code by the language. The point of the exercise is that you already use patterns every day. Learning their names lets you talk about them, and see when a design is missing one.
-
-**The code to classify**
 
 ```python
 import functools
@@ -178,10 +184,8 @@ import logging
 
 orders.sort(key=lambda o: o.total)                       # 1
 
-
 @functools.lru_cache(maxsize=1024)                       # 2
 def exchange_rate(currency: str) -> float: ...
-
 
 for line in open("orders.csv"):                          # 3
     print(line)
@@ -213,25 +217,27 @@ const key = Symbol.for("payments");                     // 5: same symbol for th
 }
 ```
 
-> **Tip**
->
-> When you describe a design, **name the pattern and the roles**. "`PricingRule` is the Strategy, and `Checkout` is the Context" tells a reviewer which parts are meant to vary and which are meant to stay fixed. A class called `PricingManager` tells them nothing. Names are the cheapest documentation you'll ever write.
+2. Same class diagram: what makes Strategy, State and Bridge differ?
 
-**Interview question**
+Strategy, State and Bridge have almost the same class diagram. If the structure is the same, what makes them different patterns?
 
-*Strategy, State and Bridge have almost the same class diagram. If the structure is the same, what makes them different patterns?*
+#### 1. Compare Intent, Not Shape **Who swaps the object**
 
 The **intent**. A pattern is a problem plus a solution, not a shape. In all three, one object holds another behind an interface. Ask *who changes the held object, and why*. In **Strategy**, someone outside picks an algorithm. In **State**, the object replaces it itself as its lifecycle moves on. In **Bridge**, both sides are whole hierarchies that were split on purpose so each can grow. The name you choose tells the next reader which kind of change to expect, and that is the information the diagram alone can't give.
 
-**Interview question**
+3. A teammate asks for more design patterns. What do you answer?
 
-*A teammate says "we should use more design patterns in this codebase". What do you answer?*
+A teammate says "we should use more design patterns in this codebase". What do you answer?
+
+#### 1. Start From the Pain **Cheaper change is the goal**
 
 Ask which **change** is painful today. "More patterns" isn't a goal; cheaper change is. If the answer is concrete, such as "every new payment provider touches nine files", then a pattern is a reasonable tool, and you can say which one. If there's no concrete pain, adding patterns only adds indirection. A good team rule is: name the change you want to make cheap, show the last two times it was expensive, and then choose the smallest design that fixes it, which is often a function.
 
 <a id="2-coupling-and-cohesion"></a>
 
 ## 2. Coupling, Cohesion & Change
+
+### Theory
 
 - **Goal for coupling** `low, and explicit` <!-- great -->
 - **Goal for cohesion** `high: one reason to change` <!-- great -->
@@ -252,7 +258,7 @@ Ask which **change** is painful today. "More patterns" isn't a goal; cheaper cha
 
 <a id="2-1-kinds-of-coupling"></a>
 
-### Kinds of coupling, from worst to best
+#### Kinds of coupling, from worst to best
 
 Not all coupling is equal. The classic list orders it by how much one module knows about another's internals. The first rows are the ones patterns help remove.
 
@@ -271,7 +277,7 @@ A finer-grained vocabulary is **connascence**, from Meilir Page-Jones. Two piece
 
 <a id="2-2-kinds-of-cohesion"></a>
 
-### Cohesion
+#### Cohesion
 
 The worst kind of cohesion is *coincidental*: a `utils.py` whose functions share nothing but a file. Next comes *logical* cohesion, where things are grouped because they're the same kind of thing, such as "all the validators". Then *temporal* cohesion, where things happen at the same time, like everything in `on_startup()`. The best kind is **functional** cohesion: every part of the module contributes to one well-defined job. A practical test is to describe the module in one sentence without using "and". "Calculates shipping cost" passes. "Validates the order and sends the email and updates stock" doesn't.
 
@@ -282,13 +288,19 @@ The worst kind of cohesion is *coincidental*: a `utils.py` whose functions share
 - **Weakness — decoupling has a price.** Every interface adds a layer of indirection. Coupling isn't evil. *Unnecessary* coupling across a line that changes often is.
 - **Weakness — removing duplication can add coupling.** Merging two similar functions that change for different reasons couples them. When one requirement changes, the shared function grows a flag.
 
-**Interview question**
+> **Warning**
+>
+> **Don't deduplicate code that changes for different reasons.** Two functions that look the same today but serve different business rules aren't duplicates. They're coincidentally similar. Merge them, and the first divergent requirement adds a flag, which brings back control coupling. Sandi Metz put it well: *"duplication is far cheaper than the wrong abstraction."* Wait until you've seen the same change needed in several places before you extract the shared part.
 
-*A function `export(rows, fmt, compress=False, legacy_dates=False)` has eleven call sites, each passing a different mix of flags. What's wrong with it, and how would you fix it?*
+### Questions
+
+1. Fix an `export` function with a growing list of flags
+
+A function `export(rows, fmt, compress=False, legacy_dates=False)` has eleven call sites, each passing a different mix of flags. What's wrong with it, and how would you fix it?
+
+#### 1. From Flags to Composition **One job per function**
 
 It's **control coupling**. Every caller has to know the function's internal decision tree to choose the right flags. Every new requirement adds another flag, and the number of combinations to test doubles each time. The function also has low cohesion: date formatting, serialisation and compression are three jobs that change for three different reasons. The fix is to split it into small functions that each do one job, and let callers *compose* them. The callers already know what they want, so they might as well say it directly. If formats must be chosen at runtime, say from a config file, a registry of serialiser functions (a Strategy) replaces the `fmt` string. Notice that the new code has *more* functions but *less* coupling, because no caller depends on a branch it doesn't use.
-
-**Answer — from flags to composition**
 
 ```python
 import csv
@@ -309,11 +321,9 @@ def export(rows, fmt="csv", compress=False, legacy_dates=False):
         raise ValueError(f"unknown format {fmt!r}")
     return gzip.compress(data) if compress else data
 
-
 # After: one job per function. Callers compose exactly what they need.
 def legacy_dates(rows: list[dict]) -> list[dict]:
     return [{**r, "date": r["date"].strftime("%d/%m/%Y")} for r in rows]
-
 
 def to_csv(rows: list[dict]) -> bytes:
     buffer = io.StringIO()
@@ -322,10 +332,8 @@ def to_csv(rows: list[dict]) -> bytes:
     writer.writerows(rows)
     return buffer.getvalue().encode()
 
-
 def to_json(rows: list[dict]) -> bytes:
     return json.dumps(rows, default=str).encode()
-
 
 SERIALISERS = {"csv": to_csv, "json": to_json}  # only where the choice is runtime data
 
@@ -372,27 +380,19 @@ const nightly = gzipSync(toCsv(legacyDatesOf(rows))); // the old exportRows(rows
 const apiBody = SERIALISERS.json(rows); // the old exportRows(rows, "json")
 ```
 
-> **Warning**
->
-> **Don't deduplicate code that changes for different reasons.** Two functions that look the same today but serve different business rules aren't duplicates. They're coincidentally similar. Merge them, and the first divergent requirement adds a flag, which brings back control coupling. Sandi Metz put it well: *"duplication is far cheaper than the wrong abstraction."* Wait until you've seen the same change needed in several places before you extract the shared part.
+2. What is wrong with `order.customer.address.country.vat_rate`, and how do you fix it?
 
-**Interview question**
-
-*What is wrong with `order.customer.address.country.vat_rate`, and how do you fix it?*
+#### 1. Ask, Don't Dig **Knows four classes**
 
 This line knows the shape of **four** classes. Rename a field in `Address`, or let a customer have two addresses, and this line breaks along with every other line like it. The guideline is called the **Law of Demeter**: talk to your direct collaborators, not to their insides. The fix is to ask the nearest object for what you actually want, and let each object answer with its own knowledge. Don't take it too literally. Chains over plain data, or fluent chains that return the same kind of object, are fine.
-
-**Answer — ask, don't dig**
 
 ```python
 from dataclasses import dataclass
 from decimal import Decimal
 
-
 @dataclass(frozen=True)
 class Address:
     country: str
-
 
 @dataclass(frozen=True)
 class Customer:
@@ -401,9 +401,7 @@ class Customer:
     def tax_country(self) -> str:  # hides where the country is stored
         return self.address.country
 
-
 VAT = {"DE": Decimal("0.19"), "FR": Decimal("0.20")}
-
 
 @dataclass(frozen=True)
 class Order:
@@ -413,7 +411,6 @@ class Order:
     def total(self) -> Decimal:  # callers ask for the total, not for the parts
         rate = VAT.get(self.customer.tax_country(), Decimal("0"))
         return (self.net * (1 + rate)).quantize(Decimal("0.01"))
-
 
 print(Order(Customer(Address("DE")), Decimal("100")).total())  # 119.00
 ```
@@ -447,15 +444,19 @@ class Order {
 console.log(new Order(new Customer(new Address("DE")), 10_000).totalCents()); // 11900
 ```
 
-**Interview question**
+3. Is a team using an event bus now "fully decoupled"?
 
-*A team replaces direct calls between services with an event bus and says they are now "fully decoupled". Are they?*
+A team replaces direct calls between services with an event bus and says they are now "fully decoupled". Are they?
+
+#### 1. Find the Shared Contract **Not fully decoupled**
 
 No. They removed one kind of coupling and kept another. The publisher no longer knows *who* reacts or *when*, which is a real gain. But both sides still share the **event's name, fields and meaning**. Rename `total_cents`, or change it from net to gross, and every consumer breaks, now without a compiler error. The flow also becomes harder to follow, because no line of code says "and then the invoice is created". So treat events as a public contract: give them a schema and a version, add fields instead of changing them, and document who listens.
 
 <a id="3-composition-and-delegation"></a>
 
 ## 3. Composition, Delegation & Inheritance
+
+### Theory
 
 - **Inheritance couples you to** `the parent's internals` <!-- bad -->
 - **Composition couples you to** `the collaborator's interface` <!-- great -->
@@ -476,7 +477,7 @@ Inheritance does two jobs at once, and most of its problems come from mixing the
 
 <a id="3-1-fragile-base-class"></a>
 
-### The fragile base class problem
+#### The fragile base class problem
 
 Joshua Bloch made the classic example famous in *Effective Java*: a set that counts how many items were ever added. Override both `add` and `add_all` to count, and the count comes out double. The parent's `add_all` happens to call `add` internally, so each item is counted twice. The subclass is correct only for one particular version of the parent's private implementation. If the parent's author later changes `add_all` to append directly, which is a harmless optimisation from the parent's point of view, the subclass breaks the other way. A base class is **fragile** when you can't safely change its implementation without reading every subclass.
 
@@ -499,7 +500,6 @@ class Collection:
     def __len__(self) -> int:
         return len(self._items)
 
-
 class CountingCollection(Collection):  # inheritance: depends on that detail
     def __init__(self) -> None:
         super().__init__()
@@ -514,11 +514,9 @@ class CountingCollection(Collection):  # inheritance: depends on that detail
         self.added += len(items)
         super().add_all(items)  # ...which calls our add() again
 
-
 broken = CountingCollection()
 broken.add_all(["a", "b", "c"])
 print(broken.added)  # 6, not 3
-
 
 class CountingWrapper:  # composition: depends only on the public interface
     def __init__(self, inner: Collection) -> None:
@@ -536,7 +534,6 @@ class CountingWrapper:  # composition: depends only on the public interface
 
     def __len__(self) -> int:
         return len(self._inner)
-
 
 fixed = CountingWrapper(Collection())
 fixed.add_all(["a", "b", "c"])
@@ -609,7 +606,7 @@ console.log(fixed.added); // 3, whatever Collection.addAll does inside
 
 <a id="3-2-mixins-and-multiple-inheritance"></a>
 
-### Mixins and multiple inheritance
+#### Mixins and multiple inheritance
 
 Python supports multiple inheritance and resolves method lookups using the **C3 linearisation**, which you can inspect as `Class.__mro__`. `super()` follows that order, not "the parent", which is what makes cooperative *mixins* work: small classes that each add one capability, like `JsonMixin` or `TimestampMixin`, combined into one class. TypeScript classes have single inheritance only. The usual mixin technique there is a function that takes a class and returns a subclass of it, `const Timestamped = <B extends Ctor>(Base: B) => class extends Base { ... }`. Mixins are still inheritance, so the fragile-base-class risk still applies. Keep them small, stateless where possible, and independent of each other.
 
@@ -620,32 +617,34 @@ Python supports multiple inheritance and resolves method lookups using the **C3 
 - **Weakness — delegation means forwarding code.** Every method you want to expose needs a one-line forwarder. In TypeScript there's no shortcut. In Python, `__getattr__` can forward automatically, with a catch (see below).
 - **Weakness — inheritance is sometimes simply right.** A framework base class *designed* for extension, with documented hooks, is the cheapest correct design. Fighting it with composition only adds code.
 
-**Interview question**
+> **Warning**
+>
+> Python's `__getattr__` looks like free delegation: define it to return `getattr(self._inner, name)` and every method is forwarded. **It doesn't forward special methods.** `len(wrapper)`, `for x in wrapper`, `wrapper == other` and `wrapper[0]` look up `__len__`, `__iter__`, `__eq__` and `__getitem__` on the *type*, skipping `__getattr__` entirely. So the wrapper quietly isn't a collection any more. Either define the dunder methods you need explicitly, or subclass a base like `collections.UserList` that already does.
 
-*When is inheritance the right choice? Give concrete criteria, and show a base class that is designed to be extended.*
+### Questions
+
+1. When is inheritance the right choice?
+
+When is inheritance the right choice? Give concrete criteria, and show a base class that is designed to be extended.
+
+#### 1. Inheritance Done on Purpose **Shallow, designed hooks**
 
 Use inheritance when **all** of these hold. **One:** the subclass really *is* a kind of the parent in every context, and LSP holds, so it can be used anywhere the parent can. **Two:** the parent is **designed for extension**. Its author decided which methods subclasses may override (the *hooks*), documented when they're called, and doesn't call overridable methods in surprising places. **Three:** the hierarchy stays **shallow**, one or two levels deep. **Four:** you need polymorphism *and* shared behaviour together, which an interface alone can't give you. Exception hierarchies satisfy all four. So do framework classes like `unittest.TestCase` and HTTP handler base classes. A base designed for extension usually looks like a Template Method (section 25): one public method that subclasses don't override, which calls protected hooks that they do.
-
-**Answer — inheritance done on purpose**
 
 ```python
 from abc import ABC, abstractmethod
 from typing import final
 
-
 class PaymentError(Exception):  # exception hierarchies: the classic good case
     """Base for every payment failure; callers can catch this one type."""
-
 
 class CardDeclined(PaymentError):
     def __init__(self, reason: str) -> None:
         super().__init__(f"card declined: {reason}")
         self.reason = reason
 
-
 class ProviderUnavailable(PaymentError):
     retryable = True
-
 
 class Importer(ABC):
     """Designed for extension: one fixed algorithm, documented hooks."""
@@ -713,30 +712,24 @@ export abstract class Importer {
 }
 ```
 
-> **Warning**
->
-> Python's `__getattr__` looks like free delegation: define it to return `getattr(self._inner, name)` and every method is forwarded. **It doesn't forward special methods.** `len(wrapper)`, `for x in wrapper`, `wrapper == other` and `wrapper[0]` look up `__len__`, `__iter__`, `__eq__` and `__getitem__` on the *type*, skipping `__getattr__` entirely. So the wrapper quietly isn't a collection any more. Either define the dunder methods you need explicitly, or subclass a base like `collections.UserList` that already does.
+2. A `Stack` inherits from `list`. What is wrong?
 
-**Interview question**
+A `Stack` class inherits from the built-in list so it gets storage for free. What is wrong, and what does the composed version look like?
 
-*A `Stack` class inherits from the built-in list so it gets storage for free. What is wrong, and what does the composed version look like?*
+#### 1. Hold the List **Only stack operations**
 
 A stack promises one thing: last in, first out. By inheriting from a list it also **publishes** `insert`, `sort`, indexing and everything else, so any caller can break that promise. That's inheritance used for convenience, not because a stack *is* a list. With composition the list becomes a private detail. The class exposes only the operations a stack should have, and you can change the storage later without touching a caller.
-
-**Answer — hold the list, don't be the list**
 
 ```python
 class LeakyStack(list):
     def push(self, item):
         self.append(item)
 
-
 leaky = LeakyStack()
 leaky.push("a")
 leaky.push("b")
 leaky.insert(0, "oops")  # allowed, and it breaks the stack's promise
 print(leaky)             # ['oops', 'a', 'b']
-
 
 class Stack[T]:
     def __init__(self) -> None:
@@ -750,7 +743,6 @@ class Stack[T]:
 
     def __len__(self) -> int:
         return len(self._items)
-
 
 stack = Stack[str]()
 stack.push("a")
@@ -790,33 +782,29 @@ console.log(stack.pop(), stack.size); // b 1
 console.log("unshift" in stack); // false
 ```
 
-**Interview question**
+3. Two mixins override `save()`. In what order do they run?
 
-*Two mixins both override `save()`. In what order do they run, and how do you find out without guessing?*
+Two mixins both override `save()`. In what order do they run, and how do you find out without guessing?
+
+#### 1. Print the Order **Read the MRO**
 
 In Python the order is the class's **MRO**, which you can print with `__mro__`. Each mixin calls `super().save()`, and `super()` means "the next class in that list", not "my parent". So the first mixin written in the class header is the outermost layer. In TypeScript a mixin is a function that returns a subclass, so the order is simply the nesting of the calls, and the outermost call runs first. In both languages the order is visible in **one line** of code. That line is where a reader should look first.
-
-**Answer — print the order, then trust it**
 
 ```python
 class Model:
     def save(self) -> list[str]:
         return ["write row"]
 
-
 class Validated:
     def save(self) -> list[str]:
         return ["validate", *super().save()]
-
 
 class Audited:
     def save(self) -> list[str]:
         return ["audit", *super().save()]
 
-
 class Invoice(Validated, Audited, Model):
     pass
-
 
 print([c.__name__ for c in Invoice.__mro__])  # ['Invoice', 'Validated', 'Audited', 'Model', 'object']
 print(Invoice().save())                       # ['validate', 'audit', 'write row']
@@ -860,6 +848,8 @@ The four object-creation tools you meet every week: Singleton, Dependency Inject
 
 ## 4. Singleton
 
+### Theory
+
 - **Instances per process** `exactly one` <!-- ok -->
 - **Python's built-in singleton** `the module` <!-- good -->
 - **Thread-safe lazy creation needs** `a lock, checked twice` <!-- ok -->
@@ -877,7 +867,7 @@ The four object-creation tools you meet every week: Singleton, Dependency Inject
 
 <a id="4-1-implementations"></a>
 
-### Six ways to get one instance
+#### Six ways to get one instance
 
 | Technique | Language | Lazy? | Notes |
 | --- | --- | --- | --- |
@@ -899,10 +889,8 @@ import os
 import threading
 from typing import ClassVar
 
-
 def load_settings() -> dict[str, str]:
     return {"region": os.environ.get("REGION", "eu-west-1")}
-
 
 class Settings:
     _instance: ClassVar["Settings | None"] = None
@@ -923,7 +911,6 @@ class Settings:
     def reset_for_tests(cls) -> None:
         with cls._lock:
             cls._instance = None
-
 
 # The idiomatic alternative: the module itself is the singleton.
 # settings.py
@@ -970,7 +957,7 @@ export class Settings {
 
 <a id="4-2-structure-and-when-to-use-it"></a>
 
-### Structure, and when to use it
+#### Structure, and when to use it
 
 > **Structure diagram:** `singleton` — Both clients reach the same object through a global access point. That hidden dashed arrow is the cost. *(Drawn by the page script in the HTML version.)*
 
@@ -980,17 +967,22 @@ export class Settings {
 4. **Skip it when** the object holds per-user or per-request data. Shared state plus concurrency means one user sees another user's data.
 5. **You have already used it in** Python modules, `logging.getLogger()`, and the `window` object in a browser.
 
-**Interview question**
+> **Warning**
+>
+> **"One instance" really means "one per module object", and a program can load the same module twice.** In Node, two versions of a package in `node_modules`, or a package bundled twice, each get their own module-level singleton, so "the" event bus or registry quietly splits in two. In Python, running `python app/config.py` loads that file as `__main__`, and a later `import app.config` loads it *again* under its real name. The same thing happens if the file is reachable as both `config` and `app.config` through `sys.path`. If identity matters, put the singleton in a module that is never run as a script, and check for duplicate packages with `npm ls <pkg>`.
 
-*Implement a lazily initialised singleton database client in an async TypeScript service, where the first request triggers the connection. What race condition do most implementations have, and how do you fix it?*
+### Questions
+
+1. Build a lazy database client singleton without a race
+
+Implement a lazily initialised singleton database client in an async TypeScript service, where the first request triggers the connection. What race condition do most implementations have, and how do you fix it?
+
+#### 1. Cache the In-Flight Creation **Store the promise**
 
 The naive version checks `if (!client) client = await connect()`. JavaScript has no threads here, but it does have **interleaving at every `await`**. Two requests arrive together. Both see `client` as undefined, both call `connect()`, and both `await`. Now there are two connection pools, and one of them is never closed. The fix is to **cache the promise, not the result**. The first caller stores the pending `connect()` promise, and every later caller, including ones that arrive while it's still connecting, awaits *the same promise*. If the connection attempt fails, clear the cached promise so the next caller can retry, instead of every future caller inheriting the same rejection forever. Python's `asyncio` has the same race, and the same fix: share one task, or hold an `asyncio.Lock` while creating.
 
-**Answer — cache the in-flight creation**
-
 ```python
 import asyncio
-
 
 class Database:
     @classmethod
@@ -998,9 +990,7 @@ class Database:
         await asyncio.sleep(0.1)  # stands in for the real handshake
         return cls()
 
-
 _db_task: asyncio.Task | None = None
-
 
 async def get_db(url: str) -> Database:
     global _db_task
@@ -1012,11 +1002,9 @@ async def get_db(url: str) -> Database:
         _db_task = None  # a failed attempt must not be cached forever
         raise
 
-
 async def main() -> None:
     a, b = await asyncio.gather(get_db("postgres://..."), get_db("postgres://..."))
     assert a is b  # both callers got the one connection
-
 
 asyncio.run(main())
 ```
@@ -1044,17 +1032,11 @@ const [a, b] = await Promise.all([getDb("postgres://..."), getDb("postgres://...
 console.assert(a === b); // both callers got the one connection
 ```
 
-> **Warning**
->
-> **"One instance" really means "one per module object", and a program can load the same module twice.** In Node, two versions of a package in `node_modules`, or a package bundled twice, each get their own module-level singleton, so "the" event bus or registry quietly splits in two. In Python, running `python app/config.py` loads that file as `__main__`, and a later `import app.config` loads it *again* under its real name. The same thing happens if the file is reachable as both `config` and `app.config` through `sys.path`. If identity matters, put the singleton in a module that is never run as a script, and check for duplicate packages with `npm ls <pkg>`.
+2. This Python singleton uses `__new__`. Why does its counter go back to zero?
 
-**Interview question**
-
-*This Python singleton uses `__new__`. Why does its counter go back to zero?*
+#### 1. Module-Level Object **`__init__` runs every call**
 
 `Settings()` always runs **two** steps: `__new__` returns the object, then `__init__` runs on whatever came back, as long as it is an instance of the class. `__new__` hands out the same object each time, but `__init__` still runs on **every** call and resets the fields. That's the trap in the `__new__` row of the table above. The simplest cure is not to be clever: create one object at module level. JavaScript has a similar trap in another place. A constructor that returns an existing instance works, but readers see `new` and expect a new object, so a static accessor is clearer.
-
-**Answer — the reset, and the plain alternative**
 
 ```python
 class Settings:
@@ -1068,17 +1050,14 @@ class Settings:
     def __init__(self):
         self.reads = 0  # runs on every Settings() call
 
-
 first = Settings()
 first.reads = 5
 second = Settings()
 print(first is second, first.reads)  # True 0
 
-
 class PlainSettings:
     def __init__(self) -> None:
         self.reads = 0
-
 
 settings = PlainSettings()  # one object, made once, in its own module
 settings.reads = 5
@@ -1104,9 +1083,11 @@ console.log(Settings.get() === Settings.get(), Settings.get().reads); // true 5
 export const settings = { reads: 0 };
 ```
 
-**Interview question**
+3. Decide which of these objects should be a single shared instance
 
-*For each of these, is one shared instance right: a logger, the current user, a database pool, a random number generator, a shopping cart?*
+For each of these, is one shared instance right: a logger, the current user, a database pool, a random number generator, a shopping cart?
+
+#### 1. Judge State and Scope **Not for current user**
 
 1. **Logger: yes.** It's stateless from the caller's point of view, and every library already works that way.
 2. **Current user: no.** It differs per request. Pass it as an argument, or keep it in request-scoped context such as `contextvars` or `AsyncLocalStorage`.
@@ -1117,6 +1098,8 @@ export const settings = { reads: 0 };
 <a id="5-dependency-injection"></a>
 
 ## 5. Dependency Injection & Inversion of Control
+
+### Theory
 
 - **Forms of injection** `constructor · setter · parameter` <!-- ok -->
 - **The best default** `constructor injection` <!-- great -->
@@ -1131,7 +1114,7 @@ There are three forms. **Constructor injection** passes collaborators as constru
 
 <a id="5-1-composition-root"></a>
 
-### The composition root, and containers
+#### The composition root, and containers
 
 Every application with DI has a **composition root**: one place, as close to the program's entry point as possible, where the concrete objects are created and wired together. That's the only place that names concrete classes. In a small or medium application, writing the wiring by hand, known as *pure DI*, is perfectly good. It's ordinary code that the type checker can verify. A **DI container** automates the wiring. You register how to build each type and how long each instance should live, and the container resolves whole object graphs on demand. FastAPI's `Depends`, NestJS providers, InversifyJS and .NET's built-in container are all examples.
 
@@ -1156,12 +1139,10 @@ from typing import Any, Callable, TypeVar
 
 T = TypeVar("T")
 
-
 class Lifetime(Enum):
     SINGLETON = "singleton"
     SCOPED = "scoped"
     TRANSIENT = "transient"
-
 
 class Container:
     def __init__(self) -> None:
@@ -1173,7 +1154,6 @@ class Container:
 
     def scope(self) -> "Scope":
         return Scope(self)
-
 
 class Scope:
     """One per request. Scoped instances live here; singletons live on the container."""
@@ -1207,27 +1187,22 @@ class Scope:
             cache[token] = instance
         return instance
 
-
 # --- wiring an application -----------------------------------------------------
 class Database:
     def __init__(self, url: str) -> None:
         self.url = url
 
-
 class Clock:
     def now(self) -> float:
         return time.time()
-
 
 class UnitOfWork:
     def __init__(self, db: Database) -> None:
         self.db = db
 
-
 class OrderService:
     def __init__(self, uow: UnitOfWork, clock: Clock) -> None:
         self.uow, self.clock = uow, clock
-
 
 container = Container()
 container.register(Database, lambda s: Database("postgres://orders"), Lifetime.SINGLETON)
@@ -1330,29 +1305,30 @@ console.assert(a.uow.db === c.uow.db); // singleton: shared by everyone
 - **Weakness — containers add magic.** Auto-wiring by type or decorator moves wiring errors from compile time to startup, and makes "where does this come from?" harder to answer.
 - **Weakness — DI can't fix a design that needs too many collaborators.** It only makes them visible. A constructor with nine parameters is a class with too many jobs.
 
-**Interview question**
+> **Warning**
+>
+> **A service locator is a singleton with better marketing.** `ServiceLocator.get(OrderRepository)` called from inside a class *looks* like DI, because it uses a container. But the dependency is still hidden inside method bodies rather than declared in the constructor, so you're back to everything section 4 warned about. Mark Seemann's rule of thumb: the container should be referenced **only from the composition root**. If application code asks the container for things, it's a locator.
 
-*What is a captive dependency, and how would a container detect it?*
+### Questions
+
+1. What is a captive dependency, and how would a container detect it?
+
+#### 1. Inject a Factory **Lifetime mismatch**
 
 A **captive dependency** is a longer-lived object holding on to a shorter-lived one. The classic case is a *singleton* that receives a *scoped* object, such as a per-request database session, in its constructor. The singleton is created once, during the first request, so it captures *that request's* session and keeps it for the life of the process. Every later request then talks through a session that belongs to a finished request. That leads to stale data, "session is closed" errors, or, worst of all, data from one user's transaction leaking into another's. A container can detect it while it resolves the graph. It keeps the chain of types currently being built, and if a scoped type is requested while any singleton is in that chain, it fails at startup, as the `resolve` method above does. The fix is to make the outer object scoped too, or to have the singleton depend on a **factory** and open a fresh scoped object per call.
-
-**Answer — the failure, and the factory fix**
 
 ```python
 from typing import Callable
 
-
 class PricingCache:  # wrong: a singleton that holds a request's unit of work
     def __init__(self, uow: UnitOfWork) -> None:
         self.uow = uow
-
 
 container.register(PricingCache, lambda s: PricingCache(s.resolve(UnitOfWork)), Lifetime.SINGLETON)
 try:
     container.scope().resolve(PricingCache)
 except RuntimeError as err:
     print(err)  # captive dependency: singleton PricingCache would keep scoped UnitOfWork alive forever
-
 
 class SafePricingCache:  # right: depends on a factory and opens a fresh unit of work per call
     def __init__(self, new_uow: Callable[[], UnitOfWork]) -> None:
@@ -1364,7 +1340,6 @@ class SafePricingCache:  # right: depends on a factory and opens a fresh unit of
             uow = self._new_uow()  # short-lived, never stored
             self._prices[sku] = len(uow.db.url) + len(sku)  # stands in for a real query
         return self._prices[sku]
-
 
 container.register(
     SafePricingCache,
@@ -1406,23 +1381,18 @@ container.register(SafePricingCache, () => new SafePricingCache(() => container.
 console.log(container.scope().resolve(SafePricingCache).price("A-17"));
 ```
 
-> **Warning**
->
-> **A service locator is a singleton with better marketing.** `ServiceLocator.get(OrderRepository)` called from inside a class *looks* like DI, because it uses a container. But the dependency is still hidden inside method bodies rather than declared in the constructor, so you're back to everything section 4 warned about. Mark Seemann's rule of thumb: the container should be referenced **only from the composition root**. If application code asks the container for things, it's a locator.
+2. Make a function that reads the clock and randomness testable
 
-**Interview question**
+This function can only be tested at certain times of day: it calls the system clock and a random generator inside. Make it testable without a framework.
 
-*This function can only be tested at certain times of day: it calls the system clock and a random generator inside. Make it testable without a framework.*
+#### 1. Inputs as Parameters **No framework needed**
 
 The clock and the random generator are **hidden inputs**. Dependency injection makes them visible: take them as parameters, with the real ones as defaults. Production code doesn't change at all, and a test passes fixed values. You don't need a container, an interface or a mocking library for this. A function that takes a function is the smallest form of DI.
-
-**Answer — turn hidden inputs into parameters**
 
 ```python
 import random
 from collections.abc import Callable
 from datetime import datetime, time
-
 
 def greeting(
     name: str,
@@ -1431,7 +1401,6 @@ def greeting(
 ) -> str:
     part = "morning" if now().time() < time(12) else "afternoon"
     return pick([f"Good {part}, {name}", f"Hello {name}, have a nice {part}"])
-
 
 # The test controls both inputs, so the result is always the same.
 at_nine = lambda: datetime(2026, 5, 4, 9, 0)
@@ -1455,15 +1424,17 @@ const atNine: Clock = () => new Date(2026, 4, 4, 9, 0);
 console.log(greeting("Mia", atNine, (options) => options[0])); // Good morning, Mia
 ```
 
-**Interview question**
+3. When is a DI container worth it, and when is wiring by hand better?
 
-*When is a DI container worth it, and when is wiring by hand better?*
+#### 1. Start Wiring by Hand **Container for lifetimes**
 
 Start by hand. A `main()` with twenty lines of constructor calls is easy to read, the type checker verifies it, and "go to definition" works. A container starts to pay for itself when you have **lifetimes** to manage, such as one session per request, or a graph so large that hand wiring needs constant merging. Your framework may also decide for you: FastAPI, NestJS and .NET already include one. The warning sign is needing the container in a unit test. If you can't build a class with a plain constructor call, the container is hiding a design problem.
 
 <a id="6-factory-method"></a>
 
 ## 6. Factory Method
+
+### Theory
 
 - **Scope** `class: uses inheritance` <!-- ok -->
 - **Who picks the concrete product** `a subclass` <!-- ok -->
@@ -1478,7 +1449,7 @@ It's the creational twin of Template Method (section 25). The base class's algor
 
 <a id="6-1-three-things-called-factory"></a>
 
-### Three different things called "factory"
+#### Three different things called "factory"
 
 | Name | What it is | Example |
 | --- | --- | --- |
@@ -1507,14 +1478,12 @@ import json
 from abc import ABC, abstractmethod
 from typing import Iterable
 
-
 class RowWriter(ABC):
     @abstractmethod
     def write(self, row: dict) -> None: ...
 
     @abstractmethod
     def getvalue(self) -> bytes: ...
-
 
 class CsvWriter(RowWriter):
     def __init__(self) -> None:
@@ -1530,7 +1499,6 @@ class CsvWriter(RowWriter):
     def getvalue(self) -> bytes:
         return self._buffer.getvalue().encode()
 
-
 class JsonLinesWriter(RowWriter):
     def __init__(self) -> None:
         self._lines: list[str] = []
@@ -1540,7 +1508,6 @@ class JsonLinesWriter(RowWriter):
 
     def getvalue(self) -> bytes:
         return ("\n".join(self._lines) + "\n").encode()
-
 
 class ReportJob(ABC):
     def run(self, rows: Iterable[dict]) -> bytes:
@@ -1555,11 +1522,9 @@ class ReportJob(ABC):
     def transform(self, row: dict) -> dict:  # a second, optional hook
         return row
 
-
 class CsvReportJob(ReportJob):
     def create_writer(self) -> RowWriter:
         return CsvWriter()
-
 
 class JsonLinesReportJob(ReportJob):
     def create_writer(self) -> RowWriter:
@@ -1567,7 +1532,6 @@ class JsonLinesReportJob(ReportJob):
 
     def transform(self, row: dict) -> dict:
         return {**row, "exported": True}
-
 
 rows = [{"sku": "A-17", "qty": 2}, {"sku": "B-02", "qty": 1}]
 print(CsvReportJob().run(rows).decode())
@@ -1662,7 +1626,7 @@ console.log(new JsonLinesReportJob().run(rows));
 
 <a id="6-2-structure-and-when-to-use-it"></a>
 
-### Structure, and when to use it
+#### Structure, and when to use it
 
 > **Structure diagram:** `factory-method` — The creator's algorithm works with the Product interface. Each subclass decides which product is created. *(Drawn by the page script in the HTML version. A green outline marks the part you add or swap.)*
 
@@ -1672,18 +1636,23 @@ console.log(new JsonLinesReportJob().run(rows));
 4. **Skip it when** there is one product and no second one in sight. Call the constructor.
 5. **You have already used it in** Django's `get_queryset()`, and `socketserver`'s `finish_request()`, which builds the request handler.
 
-**Interview question**
+> **Warning**
+>
+> **Never call a factory method, or any other overridable method, from the base class constructor.** In TypeScript and JavaScript, a subclass's field initialisers run *after* `super()` returns. So when the base constructor calls an overridden method, that method sees the subclass's fields as `undefined`. In the example above, a `createConnection` called from `HttpClient`'s constructor would read `this.ca` before it was set. Python has the same trap if a subclass sets its attributes after calling `super().__init__()`. Create products lazily, on first use, as `get()` does here.
 
-*Your `HttpClient` base class creates `Connection` objects internally. A team needs connections that trust a custom certificate authority. How do you allow that without editing `HttpClient`, and what's the composition alternative?*
+### Questions
+
+1. Let a team change how `HttpClient` creates connections
+
+Your `HttpClient` base class creates `Connection` objects internally. A team needs connections that trust a custom certificate authority. How do you allow that without editing `HttpClient`, and what's the composition alternative?
+
+#### 1. Override or Inject a Factory **No edits to `HttpClient`**
 
 The inheritance answer is a **factory method**. `HttpClient` calls `self.create_connection(host)` wherever it needs a connection, and the default implementation returns a plain `Connection`. The team subclasses it as `CustomCaHttpClient` and overrides only that one method. The composition answer, usually the better one in Python and TypeScript, is to **inject a factory**: a constructor parameter `connection_factory`, defaulting to the plain `Connection` constructor. Callers pass a function that builds the special connection, with no subclass needed, and the choice can differ per instance. Choose inheritance when the subclass also overrides other hooks. Choose injection when picking the product is the only variation.
-
-**Answer — both versions side by side**
 
 ```python
 import ssl
 from typing import Callable
-
 
 class Connection:
     def __init__(self, host: str, context: ssl.SSLContext | None = None) -> None:
@@ -1692,7 +1661,6 @@ class Connection:
 
     def send(self, request: bytes) -> bytes:
         return b"HTTP/1.1 200 OK"  # real socket work elided
-
 
 # 1. Factory Method: a subclass overrides one hook.
 class HttpClient:
@@ -1703,14 +1671,12 @@ class HttpClient:
     def create_connection(self, host: str) -> Connection:
         return Connection(host)
 
-
 class CustomCaHttpClient(HttpClient):
     def __init__(self, ca_file: str) -> None:
         self._context = ssl.create_default_context(cafile=ca_file)
 
     def create_connection(self, host: str) -> Connection:
         return Connection(host, self._context)
-
 
 # 2. Composition: inject the factory; no subclass at all.
 class InjectedHttpClient:
@@ -1719,7 +1685,6 @@ class InjectedHttpClient:
 
     def get(self, host: str, path: str) -> bytes:
         return self._connect(host).send(f"GET {path} HTTP/1.1\r\nHost: {host}\r\n\r\n".encode())
-
 
 internal_ctx = ssl.create_default_context(cafile="/etc/ssl/internal-ca.pem")
 client = InjectedHttpClient(lambda host: Connection(host, internal_ctx))
@@ -1773,24 +1738,19 @@ const internalCa = readFileSync("/etc/ssl/internal-ca.pem");
 const client = new InjectedHttpClient((host) => new Connection(host, internalCa));
 ```
 
-> **Warning**
->
-> **Never call a factory method, or any other overridable method, from the base class constructor.** In TypeScript and JavaScript, a subclass's field initialisers run *after* `super()` returns. So when the base constructor calls an overridden method, that method sees the subclass's fields as `undefined`. In the example above, a `createConnection` called from `HttpClient`'s constructor would read `this.ca` before it was set. Python has the same trap if a subclass sets its attributes after calling `super().__init__()`. Create products lazily, on first use, as `get()` does here.
+2. Replace an exporter `if` chain with a self-registering registry
 
-**Interview question**
+Exporters are chosen by file extension, and every new format means editing one long `if` chain. Write a registry that new formats can join by themselves.
 
-*Exporters are chosen by file extension, and every new format means editing one long `if` chain. Write a registry that new formats can join by themselves.*
+#### 1. Self-Registering Factory **One new file per format**
 
 A **registry** is a dictionary from a key to a constructor. Each exporter registers itself where it's defined, so adding a format is one new file and no edits elsewhere. Two details make it production-ready. An unknown key should fail with the list of valid keys, because that error message will be read at 2 a.m. And registering the same key twice should fail loudly instead of silently replacing the first one.
-
-**Answer — a self-registering factory**
 
 ```python
 from collections.abc import Callable
 
 Exporter = Callable[[list[dict]], str]
 EXPORTERS: dict[str, Exporter] = {}
-
 
 def exporter(extension: str):
     def register(fn: Exporter) -> Exporter:
@@ -1800,16 +1760,13 @@ def exporter(extension: str):
         return fn
     return register
 
-
 @exporter("csv")
 def to_csv(rows: list[dict]) -> str:
     return "\n".join(",".join(map(str, r.values())) for r in rows)
 
-
 @exporter("txt")
 def to_text(rows: list[dict]) -> str:
     return "\n".join(" | ".join(map(str, r.values())) for r in rows)
-
 
 def make_exporter(filename: str) -> Exporter:
     extension = filename.rsplit(".", 1)[-1]
@@ -1817,7 +1774,6 @@ def make_exporter(filename: str) -> Exporter:
         return EXPORTERS[extension]
     except KeyError:
         raise ValueError(f"no exporter for {extension!r}, known: {sorted(EXPORTERS)}") from None
-
 
 print(make_exporter("out.txt")([{"sku": "A-17", "qty": 2}]))  # A-17 | 2
 try:
@@ -1855,17 +1811,16 @@ try {
 }
 ```
 
-**Interview question**
+3. Create a `Report` that needs network data before it is usable
 
-*A `Report` object needs data from the network before it is usable, but a constructor can't `await`. How do you create it safely?*
+A `Report` object needs data from the network before it is usable, but a constructor can't `await`. How do you create it safely?
+
+#### 1. Async Static Factory **No half-loaded objects**
 
 Use a **static factory method**. The constructor stays private and only stores finished values. The factory does the slow work, checks the result, and then calls the constructor. Nobody can ever hold a half-loaded object. The common alternative, a public constructor plus an `init()` method, is worse: every caller must remember to call `init()`, and the object is broken until they do.
 
-**Answer — an async static factory**
-
 ```python
 import asyncio
-
 
 class Report:
     def __init__(self, rows: list[int]) -> None:
@@ -1881,10 +1836,8 @@ class Report:
     def total(self) -> int:
         return sum(self.rows)
 
-
 async def fake_fetch() -> list[int]:
     return [3, 4, 5]
-
 
 report = asyncio.run(Report.load(fake_fetch))
 print(report.total())  # 12
@@ -1914,6 +1867,8 @@ console.log(report.total()); // 12
 
 ## 7. Builder
 
+### Theory
+
 - **GoF intent** `same steps, different representations` <!-- ok -->
 - **Everyday use** `readable, validated construction` <!-- good -->
 - **Test data builders** `defaults plus overrides` <!-- great -->
@@ -1939,14 +1894,12 @@ Builder is best known for its everyday job: building a complex object step by st
 import html
 from typing import Protocol
 
-
 class ReportBuilder(Protocol):
     def title(self, text: str) -> None: ...
     def section(self, heading: str) -> None: ...
     def table(self, rows: list[dict]) -> None: ...
     def note(self, text: str) -> None: ...
     def result(self) -> str: ...
-
 
 class MarkdownBuilder:
     def __init__(self) -> None:
@@ -1970,7 +1923,6 @@ class MarkdownBuilder:
     def result(self) -> str:
         return "\n".join(self._parts)
 
-
 class HtmlBuilder:
     def __init__(self) -> None:
         self._parts: list[str] = []
@@ -1993,7 +1945,6 @@ class HtmlBuilder:
     def result(self) -> str:
         return "\n".join(self._parts)
 
-
 class ReportDirector:
     """Knows the order of the steps; knows nothing about any format."""
 
@@ -2003,7 +1954,6 @@ class ReportDirector:
         builder.table(sales)
         builder.note(f"{len(sales)} regions reported")
         return builder.result()
-
 
 sales = [{"region": "EU", "total": 1200}, {"region": "US <West>", "total": 900}]
 print(ReportDirector().build(MarkdownBuilder(), sales))
@@ -2110,7 +2060,7 @@ console.log(new ReportDirector().build(new HtmlBuilder(), sales));
 
 <a id="7-1-structure-and-when-to-use-it"></a>
 
-### Structure, and when to use it
+#### Structure, and when to use it
 
 > **Structure diagram:** `builder` — The director owns the order of the steps. Each builder turns the same steps into a different result. *(Drawn by the page script in the HTML version. A green outline marks the part you add or swap.)*
 
@@ -2120,26 +2070,30 @@ console.log(new ReportDirector().build(new HtmlBuilder(), sales));
 4. **Skip it when** named arguments or an options object already read well. That covers most small classes.
 5. **You have already used it in** SQLAlchemy's `select(...).where(...).limit(...)`, `URLSearchParams`, and `argparse.ArgumentParser`.
 
-**Interview question**
+> **Tip**
+>
+> For small immutable objects you often don't need a builder class at all. **`dataclasses.replace(obj, status="shipped")`** in Python and **`{ ...obj, status: "shipped" }`** in TypeScript give you "copy with changes" for free, and that covers most of what test builders do. Keep a builder class for when you need *defaults that live in one place*, *validation across several fields*, or *domain-named steps* like `.with_line()` that do more than set one field.
 
-*Tests in your codebase each build an `Order` with fifteen fields, and most tests care about only one or two of them. Write a test data builder that fixes this, and make it safe to reuse.*
+### Questions
+
+1. Write a reusable test data builder for a fifteen-field `Order`
+
+Tests in your codebase each build an `Order` with fifteen fields, and most tests care about only one or two of them. Write a test data builder that fixes this, and make it safe to reuse.
+
+#### 1. Immutable Test Data Builder **Tests state what matters**
 
 This is the **test data builder** that Nat Pryce described, and it may be the most valuable use of Builder in a real codebase. The builder starts with *valid, boring defaults* for every field, so a test only states what it cares about: `an_order().with_status("shipped").build()`. That makes each test say *why* it exists. When `Order` gains a sixteenth field, only the builder's defaults change, not two hundred tests. The "safe to reuse" part matters. If each `with_` method returned `self` after mutating it, a shared base builder would leak changes between tests. So make every step return a **new builder** (copy-on-write). Python's `dataclasses.replace` and TypeScript's object spread make that a one-liner per step.
-
-**Answer — an immutable test data builder**
 
 ```python
 from dataclasses import dataclass, field, replace
 from datetime import date
 from decimal import Decimal
 
-
 @dataclass(frozen=True)
 class Line:
     sku: str
     qty: int
     price: Decimal
-
 
 @dataclass(frozen=True)
 class Order:
@@ -2149,7 +2103,6 @@ class Order:
     placed_on: date
     lines: tuple[Line, ...]
     currency: str = "GBP"
-
 
 @dataclass(frozen=True)
 class OrderBuilder:
@@ -2175,10 +2128,8 @@ class OrderBuilder:
     def build(self) -> Order:
         return Order(self._id, self._customer, self._status, self._placed_on, self._lines)
 
-
 def an_order() -> OrderBuilder:
     return OrderBuilder()
-
 
 base = an_order().for_customer("vip-7")
 shipped = base.with_status("shipped").build()
@@ -2244,21 +2195,16 @@ const pending = base.build();
 console.assert(pending.status === "pending"); // base was not mutated by the line above
 ```
 
-> **Tip**
->
-> For small immutable objects you often don't need a builder class at all. **`dataclasses.replace(obj, status="shipped")`** in Python and **`{ ...obj, status: "shipped" }`** in TypeScript give you "copy with changes" for free, and that covers most of what test builders do. Keep a builder class for when you need *defaults that live in one place*, *validation across several fields*, or *domain-named steps* like `.with_line()` that do more than set one field.
+2. Make "forgot the table" impossible in a query builder
 
-**Interview question**
+A query must have a table before it can run. How do you make "forgot the table" impossible, rather than an error at runtime?
 
-*A query must have a table before it can run. How do you make "forgot the table" impossible, rather than an error at runtime?*
+#### 1. Required First, Optional Later **Type error, not runtime**
 
 Let each step return a **different type** that offers only the next legal steps. This is called a *step builder*. The first object has no `build()` at all, so calling it too early is a type error in the editor. In Python the same idea is usually simpler: make the required value a normal argument, and reserve the chained methods for the optional parts. That is the general rule. **Required things belong in the constructor; optional things belong in the steps.**
 
-**Answer — required first, optional later**
-
 ```python
 from dataclasses import dataclass, replace
-
 
 @dataclass(frozen=True)
 class Query:
@@ -2277,7 +2223,6 @@ class Query:
         if self.filters:
             text += " WHERE " + " AND ".join(self.filters)
         return text + (f" LIMIT {self.row_limit}" if self.row_limit else "")
-
 
 base = Query("orders").where("status = 'open'")
 print(base.limit(10).sql())  # SELECT * FROM orders WHERE status = 'open' LIMIT 10
@@ -2313,9 +2258,9 @@ console.log(query.from("orders").where("status = 'open'").limit(10).sql());
 // query.sql(); // compile error: Property 'sql' does not exist on type 'NeedsTable'
 ```
 
-**Interview question**
+3. Builder, options object or named arguments: how do you choose?
 
-*Builder, options object or named arguments: how do you choose?*
+#### 1. Default to the Built-In **Builder only when needed**
 
 1. **Named arguments (Python) or an options object (TypeScript)** are the default. They're built in, readable, and need no extra class.
 2. **A builder with steps** is better when the object grows over time, for example when filters are added in a loop or in different functions.
@@ -2333,6 +2278,8 @@ Wrapping, simplifying and layering existing objects without rewriting them: Adap
 <a id="8-adapter"></a>
 
 ## 8. Adapter
+
+### Theory
 
 - **Object adapter** `holds the adaptee` <!-- great -->
 - **Class adapter** `inherits from the adaptee` <!-- ok -->
@@ -2362,21 +2309,17 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Protocol
 
-
 # --- the Target: our interface, our units (integer cents), our errors ----------
 class CardDeclined(Exception):
     pass
-
 
 @dataclass(frozen=True)
 class Charge:
     reference: str
     amount_cents: int
 
-
 class PaymentGateway(Protocol):
     def charge(self, amount_cents: int, currency: str) -> Charge: ...
-
 
 # --- the Adaptee: a legacy client with a different shape ------------------------
 class LegacyPayClient:
@@ -2385,7 +2328,6 @@ class LegacyPayClient:
         if amount > 10_000:
             return {"status": "DECLINED", "why": "limit"}
         return {"status": "OK", "ref": f"LP-{int(amount * 100)}"}
-
 
 # --- object adapter: holds the adaptee (the default choice) --------------------
 class LegacyPayAdapter:
@@ -2399,7 +2341,6 @@ class LegacyPayAdapter:
             raise CardDeclined(result.get("why", "unknown"))
         return Charge(reference=result["ref"], amount_cents=amount_cents)
 
-
 # --- class adapter: inherits from the adaptee ----------------------------------
 class LegacyPayClassAdapter(LegacyPayClient):
     def charge(self, amount_cents: int, currency: str) -> Charge:
@@ -2407,7 +2348,6 @@ class LegacyPayClassAdapter(LegacyPayClient):
         if result["status"] != "OK":
             raise CardDeclined(result.get("why", "unknown"))
         return Charge(result["ref"], amount_cents)
-
 
 gateway: PaymentGateway = LegacyPayAdapter(LegacyPayClient())
 print(gateway.charge(4_250, "USD"))  # Charge(reference='LP-4250', amount_cents=4250)
@@ -2467,7 +2407,7 @@ console.log(await gateway.charge(4250, "USD")); // { reference: 'LP-4250', amoun
 
 <a id="8-1-structure-and-when-to-use-it"></a>
 
-### Structure, and when to use it
+#### Structure, and when to use it
 
 > **Structure diagram:** `adapter` — The client only knows the Target. The adapter implements it and translates every call for the adaptee. *(Drawn by the page script in the HTML version. A green outline marks the part you add or swap.)*
 
@@ -2477,18 +2417,23 @@ console.log(await gateway.charge(4250, "USD")); // { reference: 'LP-4250', amoun
 4. **Watch out for** meaning, not just names: units, time zones, rounding, retries and error types.
 5. **You have already used it in** `io.TextIOWrapper`, which makes a byte stream look like a text stream, and `util.promisify` in Node.
 
-**Interview question**
+> **Warning**
+>
+> **The dangerous adapter bugs are about meaning, not method names.** Dollars versus cents, seconds versus milliseconds, 0-based versus 1-based page numbers, local time versus UTC, "inclusive" versus "exclusive" end dates. The code compiles, the call succeeds, and the number is a hundred times wrong. Convert units explicitly, with exact types such as `Decimal` or integer cents rather than floats. Then test the adapter against the real adaptee with a *contract test* (section 37), not just against a mock.
 
-*A legacy library offers `fetch_user(user_id, on_done, on_error)`, calling one of the two callbacks later, possibly from another thread. Adapt it so modern code can write `user = await fetch_user(user_id)`.*
+### Questions
+
+1. Adapt a callback-based `fetch_user` to `async`/`await`
+
+A legacy library offers `fetch_user(user_id, on_done, on_error)`, calling one of the two callbacks later, possibly from another thread. Adapt it so modern code can write `user = await fetch_user(user_id)`.
+
+#### 1. Wrap Callbacks in a Future **Caller just uses `await`**
 
 This adapts an entire API *style*, callbacks, to another, awaitables. The structure is the same: implement the target shape by calling the adaptee. In TypeScript, wrap the call in a `new Promise` whose `resolve` and `reject` *are* the two callbacks. That's what Node's `util.promisify` does for its own callback convention. In Python, create a `Future` on the running event loop, and have the callbacks complete it. If the library calls back **from another thread**, the callbacks must hand the result to the loop with `loop.call_soon_threadsafe`, because asyncio objects aren't thread-safe. Also guard against libraries that call back *twice*: a future can only be completed once, so check `done()` first.
-
-**Answer — adapting callbacks to async/await**
 
 ```python
 import asyncio
 import threading
-
 
 def legacy_fetch_user(user_id: str, on_done, on_error) -> None:
     """The adaptee: calls back later, from its own worker thread."""
@@ -2498,7 +2443,6 @@ def legacy_fetch_user(user_id: str, on_done, on_error) -> None:
         else:
             on_error(ValueError(f"bad id {user_id!r}"))
     threading.Timer(0.05, work).start()
-
 
 async def fetch_user(user_id: str) -> dict:
     """The adapter: the same operation, as a coroutine."""
@@ -2515,7 +2459,6 @@ async def fetch_user(user_id: str) -> dict:
         lambda err: loop.call_soon_threadsafe(settle, future.set_exception, err),
     )
     return await future
-
 
 print(asyncio.run(fetch_user("u-42")))  # {'id': 'u-42', 'name': 'Ana'}
 ```
@@ -2545,17 +2488,13 @@ console.log(await fetchUser("u-42")); // { id: 'u-42', name: 'Ana' }
 console.log(await promisify2(legacyFetchUser)("u-7")); // { id: 'u-7', name: 'Ana' }
 ```
 
-> **Warning**
->
-> **The dangerous adapter bugs are about meaning, not method names.** Dollars versus cents, seconds versus milliseconds, 0-based versus 1-based page numbers, local time versus UTC, "inclusive" versus "exclusive" end dates. The code compiles, the call succeeds, and the number is a hundred times wrong. Convert units explicitly, with exact types such as `Decimal` or integer cents rather than floats. Then test the adapter against the real adaptee with a *contract test* (section 37), not just against a mock.
+2. Put two weather providers behind one interface
 
-**Interview question**
+Two weather providers return different shapes: one gives Fahrenheit in `temp_f`, the other gives a string such as `"21.5C"`. Put both behind one interface.
 
-*Two weather providers return different shapes: one gives Fahrenheit in `temp_f`, the other gives a string such as `"21.5C"`. Put both behind one interface.*
+#### 1. One Target, Two Adapters **Celsius everywhere**
 
 First design the interface **you** want, without looking at either vendor: a function that returns degrees Celsius as a number. Then write one small adapter per vendor that does the translation. The rest of the program compares and displays temperatures without a single `if vendor ==`. A plain function is enough here. An adapter only needs to be a class when it has state, such as a client or a token.
-
-**Answer — one target, two adapters**
 
 ```python
 from collections.abc import Callable
@@ -2563,28 +2502,22 @@ from collections.abc import Callable
 # The target: what our code wants.
 Thermometer = Callable[[str], float]  # city -> degrees Celsius
 
-
 # Two adaptees with different shapes.
 def acme_lookup(city: str) -> dict:
     return {"city": city, "temp_f": 68.0}
 
-
 def zen_lookup(city: str) -> str:
     return "21.5C"
-
 
 # One adapter per vendor.
 def acme_thermometer(city: str) -> float:
     return round((acme_lookup(city)["temp_f"] - 32) * 5 / 9, 1)
 
-
 def zen_thermometer(city: str) -> float:
     return float(zen_lookup(city).removesuffix("C"))
 
-
 def warmest(city: str, sources: list[Thermometer]) -> float:
     return max(source(city) for source in sources)
-
 
 print(acme_thermometer("Oslo"), zen_thermometer("Oslo"))         # 20.0 21.5
 print(warmest("Oslo", [acme_thermometer, zen_thermometer]))      # 21.5
@@ -2608,15 +2541,19 @@ console.log(acmeThermometer("Oslo"), zenThermometer("Oslo")); // 20 21.5
 console.log(warmest("Oslo", [acmeThermometer, zenThermometer])); // 21.5
 ```
 
-**Interview question**
+3. How do you test an adapter?
 
-*How do you test an adapter? Mocking the vendor's SDK seems too easy.*
+How do you test an adapter? Mocking the vendor's SDK seems too easy.
+
+#### 1. Translation and Contract Tests **Mocks are not enough**
 
 It is too easy. A mock only repeats what you *believe* the vendor does. Test an adapter at two levels. First, fast unit tests for the **translation**: recorded real responses go in, and your own types and errors come out. Include the ugly ones, such as a missing field, a declined payment and a timeout. Second, a few **contract tests** (section 37) that run against the vendor's sandbox on a schedule, so you notice when the vendor changes. The rest of the codebase doesn't test against the vendor at all. It uses a fake of *your* interface.
 
 <a id="9-facade"></a>
 
 ## 9. Facade
+
+### Theory
 
 - **Interface it offers** `new, smaller, simpler` <!-- great -->
 - **The subsystem** `still reachable directly` <!-- ok -->
@@ -2647,7 +2584,6 @@ from dataclasses import dataclass
 
 log = logging.getLogger(__name__)
 
-
 # --- the subsystem: useful parts, each with its own interface -----------------
 class ObjectStore:
     def __init__(self) -> None:
@@ -2660,32 +2596,26 @@ class ObjectStore:
     def delete(self, key: str) -> None:
         self.objects.pop(key, None)
 
-
 class Transcoder:
     def to_renditions(self, data: bytes) -> dict[str, bytes]:
         return {"720p": data[: len(data) // 2], "1080p": data}
-
 
 class Thumbnailer:
     def frame_at(self, data: bytes, seconds: float) -> bytes:
         return data[:16]
 
-
 class Cdn:
     def publish(self, keys: list[str]) -> str:
         return f"https://cdn.example.com/{keys[0].split('/')[1]}"
-
 
 class Notifier:
     def followers(self, channel_id: str, url: str) -> None:
         log.info("notify followers of %s: %s", channel_id, url)
 
-
 @dataclass(frozen=True)
 class Published:
     video_id: str
     url: str
-
 
 # --- the facade: one call that owns the order of the steps --------------------
 class VideoPublishing:
@@ -2708,7 +2638,6 @@ class VideoPublishing:
             raise  # never swallow the failure
         self._notifier.followers(channel_id, url)  # only after everything succeeded
         return Published(video_id, url)
-
 
 facade = VideoPublishing(ObjectStore(), Transcoder(), Thumbnailer(), Cdn(), Notifier())
 print(facade.publish("chan-9", "v-123", b"\x00" * 64))
@@ -2794,7 +2723,7 @@ console.log(await facade.publish("chan-9", "v-123", new Uint8Array(64)));
 
 <a id="9-1-structure-and-when-to-use-it"></a>
 
-### Structure, and when to use it
+#### Structure, and when to use it
 
 > **Structure diagram:** `facade` — One call for the client, several calls behind it. The subsystem has no arrow back to the facade. *(Drawn by the page script in the HTML version. A green outline marks the part you add or swap.)*
 
@@ -2804,17 +2733,22 @@ console.log(await facade.publish("chan-9", "v-123", new Uint8Array(64)));
 4. **Keep it thin.** It coordinates calls. Business rules stay in the objects behind it.
 5. **You have already used it in** `subprocess.run()`, `requests.get()`, `fetch()` and `shutil.copytree()`.
 
-**Interview question**
+> **Warning**
+>
+> **A facade that hides failures is worse than no facade.** If step four of five fails, the caller must find out, and the subsystem mustn't be left half-updated. Either clean up what the facade already did, as `publish()` does, or make each step idempotent so the whole call can be safely retried. Catching an exception and returning `None` or `false` from a facade turns a loud, debuggable failure into silent corruption.
 
-*Your `CheckoutFacade` has grown to 40 methods, and three teams edit it every week. What went wrong, and how do you fix it without breaking callers?*
+### Questions
+
+1. Split a 40-method `CheckoutFacade` without breaking callers
+
+Your `CheckoutFacade` has grown to 40 methods, and three teams edit it every week. What went wrong, and how do you fix it without breaking callers?
+
+#### 1. One Class per Use Case **Coordinate, don't decide**
 
 Two things went wrong. First, the facade became the **only door** into the subsystem, so every new capability was added to it, including ones used by a single caller. Second, it started to hold **business rules**, like discount eligibility and stock reservation policy, instead of only coordinating calls. Those rules belong to the domain objects. The fix is to split the facade **by use case**. Each operation, such as `PlaceOrder`, `CancelOrder` or `ApplyCoupon`, becomes its own small application-service class with one public method. Shared rules move down into the domain. The old facade can stay temporarily as a thin layer that delegates to the new classes, so callers migrate one at a time, and it's deleted when nobody uses it.
 
-**Answer — from one big facade to one class per use case**
-
 ```python
 from dataclasses import dataclass
-
 
 # Before: one class, 40 methods, owned by everyone.
 #
@@ -2824,12 +2758,10 @@ from dataclasses import dataclass
 #     def apply_coupon(...): ...     # holds coupon rules itself
 #     ... 37 more ...
 
-
 @dataclass(frozen=True)
 class PlaceOrderCommand:
     cart_id: str
     payment_token: str
-
 
 class PlaceOrder:  # one use case, one public method, one owning team
     def __init__(self, carts, payments, orders) -> None:
@@ -2841,7 +2773,6 @@ class PlaceOrder:  # one use case, one public method, one owning team
         charge = self._payments.charge(cmd.payment_token, cart.total())
         return self._orders.create_from(cart, charge)
 
-
 class CancelOrder:
     def __init__(self, orders, payments) -> None:
         self._orders, self._payments = orders, payments
@@ -2850,7 +2781,6 @@ class CancelOrder:
         order = self._orders.get(order_id)
         order.cancel()  # raises if the order's state forbids it
         self._payments.refund(order.charge_id)
-
 
 class CheckoutFacade:  # temporary: delegates while callers migrate, then deleted
     def __init__(self, place: PlaceOrder, cancel: CancelOrder) -> None:
@@ -2921,17 +2851,13 @@ export class CheckoutFacade {
 }
 ```
 
-> **Warning**
->
-> **A facade that hides failures is worse than no facade.** If step four of five fails, the caller must find out, and the subsystem mustn't be left half-updated. Either clean up what the facade already did, as `publish()` does, or make each step idempotent so the whole call can be safely retried. Catching an exception and returning `None` or `false` from a facade turns a loud, debuggable failure into silent corruption.
+2. Design an e-mail facade with a one-line common case
 
-**Interview question**
+Design a small facade for sending e-mail so that common use is one line, but callers can still reach the parts.
 
-*Design a small facade for sending e-mail so that common use is one line, but callers can still reach the parts.*
+#### 1. Sensible Defaults, Public Parts **Easy and flexible**
 
 A good facade has **sensible defaults** and leaves the parts public. Here `send_mail()` builds the message and hands it to a transport. Most code calls the one-liner. A caller that needs attachments builds the message with `make_message()` and still uses the same transport. The transport is a parameter, so tests don't send anything.
-
-**Answer — easy things easy, hard things possible**
 
 ```python
 from collections.abc import Callable
@@ -2939,18 +2865,15 @@ from email.message import EmailMessage
 
 Transport = Callable[[EmailMessage], None]
 
-
 def make_message(to: str, subject: str, body: str) -> EmailMessage:
     message = EmailMessage()
     message["To"], message["Subject"] = to, subject
     message.set_content(body)
     return message
 
-
 def send_mail(to: str, subject: str, body: str, transport: Transport) -> None:
     """The facade: the common path in one call."""
     transport(make_message(to, subject, body))
-
 
 outbox: list[EmailMessage] = []
 send_mail("mia@example.com", "Hello", "Your order has shipped.", outbox.append)
@@ -2995,15 +2918,17 @@ collect(makeMessage("mia@example.com", "Invoice", "See attachment.", ["invoice.p
 console.log(outbox.map((m) => m.subject).join(", ")); // Hello, Invoice
 ```
 
-**Interview question**
+3. Is an API gateway a facade? Is a service layer?
 
-*Is an API gateway a facade? Is a service layer?*
+#### 1. Same Idea, Different Sizes **Yes, at two scales**
 
 Both apply the same idea at different sizes. A **service layer** is a set of facades inside one program, usually one function per use case. An **API gateway** is a facade across a network: one address in front of many services. The gateway usually also does things a plain facade doesn't, such as authentication, rate limiting and caching, which makes it partly a **proxy** too. The same warning applies at every size. When business rules start to live in the gateway or the service layer, it has stopped being a facade.
 
 <a id="10-decorator"></a>
 
 ## 10. Decorator
+
+### Theory
 
 - **Interface after wrapping** `unchanged` <!-- great -->
 - **Layers** `stack at runtime` <!-- good -->
@@ -3031,11 +2956,9 @@ import hashlib
 import zlib
 from typing import Protocol
 
-
 class Sink(Protocol):  # Component
     def write(self, data: bytes) -> None: ...
     def close(self) -> None: ...
-
 
 class FileSink:  # ConcreteComponent: the real work
     def __init__(self, path: str) -> None:
@@ -3047,7 +2970,6 @@ class FileSink:  # ConcreteComponent: the real work
     def close(self) -> None:
         self._file.close()
 
-
 class SinkDecorator:  # Decorator base: forwards everything by default
     def __init__(self, inner: Sink) -> None:
         self._inner = inner
@@ -3057,7 +2979,6 @@ class SinkDecorator:  # Decorator base: forwards everything by default
 
     def close(self) -> None:
         self._inner.close()
-
 
 class GzipSink(SinkDecorator):
     def __init__(self, inner: Sink) -> None:
@@ -3071,7 +2992,6 @@ class GzipSink(SinkDecorator):
         self._inner.write(self._zip.flush())  # emit the trailer before closing
         super().close()
 
-
 class ChecksumSink(SinkDecorator):
     def __init__(self, inner: Sink) -> None:
         super().__init__(inner)
@@ -3080,7 +3000,6 @@ class ChecksumSink(SinkDecorator):
     def write(self, data: bytes) -> None:
         self.sha256.update(data)
         super().write(data)
-
 
 # Checksum OUTSIDE gzip: hashes the uncompressed CSV the reader will see.
 sink = ChecksumSink(GzipSink(FileSink("orders.csv.gz")))
@@ -3167,7 +3086,7 @@ console.log("csv sha256:", sink.sha256.digest("hex"));  // csv sha256: fb4e9b18d
 
 <a id="10-1-structure-and-when-to-use-it"></a>
 
-### Structure, and when to use it
+#### Structure, and when to use it
 
 > **Structure diagram:** `decorator` — The two arrows from Decorator to Component are the whole pattern: it is a component, and it wraps a component. *(Drawn by the page script in the HTML version. A green outline marks the part you add or swap.)*
 
@@ -3177,19 +3096,24 @@ console.log("csv sha256:", sink.sha256.digest("hex"));  // csv sha256: fb4e9b18d
 4. **Skip it when** the interface has thirty methods. Every wrapper has to forward all of them. Split the interface first.
 5. **You have already used it in** `io.BufferedReader`, `gzip.open()`, Express middleware, and every Python `@decorator`.
 
-**Interview question**
+> **Warning**
+>
+> **A GoF decorator must forward the *whole* interface,** including the methods it doesn't change. That's why the examples above use a forwarding base class. If you hand-write a decorator and forget one method, say `flush()`, then calls to it go nowhere, or raise `AttributeError` only on the code path that uses it. In Python, don't solve this with `__getattr__` forwarding alone, because special methods like `__enter__`, `__iter__` and `__len__` bypass it (section 3).
 
-*Write a `ttl_cache(seconds)` decorator for methods that caches results per instance and per arguments. What goes wrong with the obvious `functools.lru_cache` approach?*
+### Questions
+
+1. Write a `ttl_cache` decorator for methods
+
+Write a `ttl_cache(seconds)` decorator for methods that caches results per instance and per arguments. What goes wrong with the obvious `functools.lru_cache` approach?
+
+#### 1. Per-Instance TTL Cache **No memory leak**
 
 `@functools.lru_cache` on a method looks right, but the cache lives on the *function*, which belongs to the class, and the key includes `self`. So every instance that ever called the method is **kept alive by the cache** until it's evicted. With an unbounded cache, that's never: a memory leak in a long-running service. Linters warn about it (flake8-bugbear's B019). It also can't expire entries by age. The fix is to keep a separate cache **per instance**, stored in a `WeakKeyDictionary` (Python) or a `WeakMap` (TypeScript), so an instance's cache disappears when the instance does. Each entry stores its timestamp, so it can expire. Use a monotonic clock, because wall-clock time can jump backwards. Arguments must be hashable, or serialisable for the key.
-
-**Answer — a per-instance TTL cache decorator**
 
 ```python
 import functools
 import time
 import weakref
-
 
 def ttl_cache(seconds: float):
     def decorate(method):
@@ -3210,7 +3134,6 @@ def ttl_cache(seconds: float):
 
     return decorate
 
-
 class RatesClient:
     def __init__(self) -> None:
         self.calls = 0
@@ -3219,7 +3142,6 @@ class RatesClient:
     def rate(self, currency: str) -> float:
         self.calls += 1
         return {"EUR": 1.08, "JPY": 0.0067}[currency]
-
 
 client = RatesClient()
 client.rate("EUR")
@@ -3264,21 +3186,14 @@ client.rate("EUR");
 console.assert(client.calls === 1); // the second call was served from the cache
 ```
 
-> **Warning**
->
-> **A GoF decorator must forward the *whole* interface,** including the methods it doesn't change. That's why the examples above use a forwarding base class. If you hand-write a decorator and forget one method, say `flush()`, then calls to it go nowhere, or raise `AttributeError` only on the code path that uses it. In Python, don't solve this with `__getattr__` forwarding alone, because special methods like `__enter__`, `__iter__` and `__len__` bypass it (section 3).
+2. What does this print, and why does the order of the two decorators matter?
 
-**Interview question**
-
-*What does this print, and why does the order of the two decorators matter?*
+#### 1. Trace the Wrapping Order **Outside-in, then inside-out**
 
 Decorators are applied **from the bottom up**, so `f` is wrapped by `inner` first and by `outer` last. At call time you enter from the outside: `outer` starts, then `inner`, then the function, and they finish in reverse. TypeScript code usually wraps by calling functions, so the order is the nesting you can see.
 
-**Answer — entered outside-in, finished inside-out**
-
 ```python
 import functools
-
 
 def tag(name):
     def decorate(fn):
@@ -3291,12 +3206,10 @@ def tag(name):
         return wrapper
     return decorate
 
-
 @tag("outer")
 @tag("inner")
 def work():
     print("working")
-
 
 work()
 # outer: start
@@ -3327,9 +3240,11 @@ work();
 // outer: end
 ```
 
-**Interview question**
+3. In what order do you stack a cache, a retry and a timer?
 
-*You wrap an API client with a cache, a retry and a timer. In which order do you stack them?*
+You wrap an API client with a cache, a retry and a timer. In which order do you stack them?
+
+#### 1. Ask What Each Layer Sees **Retry closest to client**
 
 Think about what each layer should **see**. From the outside in, a good default is *timer, cache, retry, client*.
 
@@ -3348,6 +3263,8 @@ Swapping algorithms, broadcasting events, modelling actions and lifecycles — f
 <a id="11-strategy"></a>
 
 ## 11. Strategy
+
+### Theory
 
 - **Participants** `Context · Strategy · ConcreteStrategy` <!-- ok -->
 - **Chosen** `at runtime, from outside` <!-- great -->
@@ -3376,11 +3293,9 @@ import zlib
 from dataclasses import dataclass
 from typing import Callable, Protocol
 
-
 class Compressor(Protocol):  # the Strategy interface
     name: str
     def compress(self, data: bytes) -> bytes: ...
-
 
 @dataclass(frozen=True)
 class Gzip:  # configured strategy: a class earns its keep here
@@ -3390,14 +3305,12 @@ class Gzip:  # configured strategy: a class earns its keep here
     def compress(self, data: bytes) -> bytes:
         return gzip.compress(data, compresslevel=self.level)
 
-
 @dataclass(frozen=True)
 class Identity:
     name: str = "identity"
 
     def compress(self, data: bytes) -> bytes:
         return data
-
 
 # Selection lives in one table, not in the context.
 BY_CONTENT_TYPE: dict[str, Compressor] = {
@@ -3406,7 +3319,6 @@ BY_CONTENT_TYPE: dict[str, Compressor] = {
     "image/png": Identity(),  # already compressed: don't waste CPU
 }
 
-
 class ResponseWriter:  # the Context
     def __init__(self, choose: Callable[[str], Compressor]) -> None:
         self._choose = choose
@@ -3414,7 +3326,6 @@ class ResponseWriter:  # the Context
     def encode(self, body: bytes, content_type: str) -> tuple[str, bytes]:
         strategy = self._choose(content_type)
         return strategy.name, strategy.compress(body)
-
 
 writer = ResponseWriter(lambda ct: BY_CONTENT_TYPE.get(ct, Identity()))
 encoding, payload = writer.encode(b"<p>hello</p>" * 100, "text/html")
@@ -3473,7 +3384,7 @@ console.log(encoding, payload.length);  // gzip 43
 
 <a id="11-1-structure-and-when-to-use-it"></a>
 
-### Structure, and when to use it
+#### Structure, and when to use it
 
 > **Structure diagram:** `strategy` — The context holds one strategy, chosen from outside, and never asks which one it is. *(Drawn by the page script in the HTML version. A green outline marks the part you add or swap.)*
 
@@ -3483,22 +3394,26 @@ console.log(encoding, payload.length);  // gzip 43
 4. **Skip it when** there are two fixed branches that never change. An `if` is easier to read.
 5. **You have already used it in** `sorted(key=...)`, `Array.prototype.sort(compare)`, and pluggable authentication such as Passport.js.
 
-**Interview question**
+> **Warning**
+>
+> **A comparator is a strategy with a contract, and breaking it breaks sorting.** `items.sort((a, b) => a.price > b.price)` is a classic JavaScript bug. The callback returns `true` or `false`, which become `1` or `0` and never a negative number, so the sort gets inconsistent answers and returns a wrongly ordered array, with no error. A comparator must return negative, zero or positive, and must be *consistent*: if `a < b` and `b < c`, then `a < c`. Python avoids the trap by preferring `key=` functions. Do the same in TypeScript: `(a, b) => a.price - b.price`.
 
-*Route each card payment to the cheapest provider that supports its card network and country, and fall back to the next cheapest when a provider is down. Design it with Strategy.*
+### Questions
+
+1. Route card payments to the cheapest provider, with fallback
+
+Route each card payment to the cheapest provider that supports its card network and country, and fall back to the next cheapest when a provider is down. Design it with Strategy.
+
+#### 1. Composed Strategies **Two separate variations**
 
 There are two separate variations here, so use two strategies. Each **provider** is a strategy for *how* to charge, behind one `charge()` interface. The **routing policy** is a strategy for *which* providers to try, and in what order. It's a function from a payment to a ranked list, and you might swap "cheapest first" for "highest approval rate first" in an experiment. The fallback behaviour is itself a strategy that *composes* others: a `FallbackGateway` implements `charge()` by trying each ranked provider until one succeeds. That's the same move as `FreeOver` wrapping another rule (a decorator-like strategy). The checkout only ever sees one `PaymentGateway`. Fall back only on errors that prove the payment was *not* made, such as a refused connection. A decline is a real answer, so stop there. A **timeout** is the dangerous case: the first provider may have taken the money already, and charging a second one can bill the customer twice. Check the first payment's status, using its idempotency key, before you move on.
-
-**Answer — provider strategies, a routing strategy, and a composite fallback**
 
 ```python
 from dataclasses import dataclass
 from typing import Callable, Protocol
 
-
 class ProviderDown(Exception):
     """The provider couldn't be reached: safe to try another one."""
-
 
 @dataclass(frozen=True)
 class Payment:
@@ -3506,21 +3421,17 @@ class Payment:
     network: str  # "visa", "amex", ...
     country: str
 
-
 class Provider(Protocol):
     name: str
     fee_bps: int  # basis points
     networks: frozenset[str]
     def charge(self, payment: Payment) -> str: ...
 
-
 Router = Callable[[Payment, list[Provider]], list[Provider]]
-
 
 def cheapest_first(payment: Payment, providers: list[Provider]) -> list[Provider]:
     eligible = [p for p in providers if payment.network in p.networks]
     return sorted(eligible, key=lambda p: p.fee_bps)
-
 
 class FallbackGateway:  # a strategy composed of strategies
     def __init__(self, providers: list[Provider], route: Router = cheapest_first) -> None:
@@ -3535,7 +3446,6 @@ class FallbackGateway:  # a strategy composed of strategies
                 tried.append(provider.name)  # only "unavailable" moves on to the next one
         raise ProviderDown(f"no provider available (tried {tried or 'none eligible'})")
 
-
 @dataclass
 class FakeProvider:
     name: str
@@ -3547,7 +3457,6 @@ class FakeProvider:
         if not self.up:
             raise ProviderDown(self.name)
         return f"{self.name}:{payment.amount_cents}"
-
 
 gateway = FallbackGateway([
     FakeProvider("acme", 140, frozenset({"visa", "mastercard"}), up=False),
@@ -3609,17 +3518,13 @@ const gateway = new FallbackGateway([fake("acme", 140, ["visa", "mastercard"], f
 console.log(await gateway.charge({ amountCents: 4200, network: "visa", country: "GB" })); // zenpay:4200
 ```
 
-> **Warning**
->
-> **A comparator is a strategy with a contract, and breaking it breaks sorting.** `items.sort((a, b) => a.price > b.price)` is a classic JavaScript bug. The callback returns `true` or `false`, which become `1` or `0` and never a negative number, so the sort gets inconsistent answers and returns a wrongly ordered array, with no error. A comparator must return negative, zero or positive, and must be *consistent*: if `a < b` and `b < c`, then `a < c`. Python avoids the trap by preferring `key=` functions. Do the same in TypeScript: `(a, b) => a.price - b.price`.
+2. Replace a shipping-cost `if` chain with strategies
 
-**Interview question**
+Replace this growing `if` / `elif` chain for shipping costs with strategies, using as little code as possible.
 
-*Replace this growing `if` / `elif` chain for shipping costs with strategies, using as little code as possible.*
+#### 1. Dictionary of Functions **One line per method**
 
 Each branch is a small calculation with the same inputs, so each one can be a **function**. Put them in a dictionary, and the chain becomes a lookup. Adding a method is one line, the list of methods can be shown in a menu, and each rule can be tested on its own. Amounts are whole cents, so nothing is lost to rounding.
-
-**Answer — a dictionary of functions**
 
 ```python
 from collections.abc import Callable
@@ -3632,12 +3537,10 @@ SHIPPING: dict[str, Rule] = {
     "express": lambda grams: 999 + 80 * (grams // 1000),
 }
 
-
 def shipping_cost(method: str, grams: int) -> int:
     if method not in SHIPPING:
         raise ValueError(f"unknown method {method!r}, choose from {sorted(SHIPPING)}")
     return SHIPPING[method](grams)
-
 
 print(shipping_cost("standard", 2500))  # 499
 print(min(SHIPPING, key=lambda m: shipping_cost(m, 2500)))  # pickup
@@ -3659,9 +3562,9 @@ console.log(shippingCost("standard", 2500)); // 499
 // shippingCost("teleport", 1); // compile error: not assignable to parameter of type Method
 ```
 
-**Interview question**
+3. Strategy, State and Template Method all swap behaviour. When do you use which?
 
-*Strategy, State and Template Method all swap behaviour. When do you use which?*
+#### 1. Ask Who Chooses **Outside, itself or subclass**
 
 1. **Strategy:** someone *outside* chooses one algorithm, and it usually stays the same during the call. Strategies don't know about each other.
 2. **State:** the object changes its *own* behaviour as events arrive. States do know about each other, because each one decides what comes next.
@@ -3672,6 +3575,8 @@ A quick test is to ask "who makes the change, and when?". The caller, per call: 
 <a id="12-observer"></a>
 
 ## 12. Observer
+
+### Theory
 
 - **Notification model** `push data, or let them pull` <!-- ok -->
 - **Delivery** `synchronous by default` <!-- bad -->
@@ -3702,7 +3607,6 @@ from typing import Callable, Generic, TypeVar
 
 T = TypeVar("T")
 
-
 class Observable(Generic[T]):
     """Holds a value; notifies observers (push model) when it changes."""
 
@@ -3732,14 +3636,12 @@ class Observable(Generic[T]):
         self._functions.append(fn)
         return lambda: fn in self._functions and self._functions.remove(fn)
 
-
 class PriceBadge:
     def __init__(self, price: Observable[int]) -> None:
         price.subscribe(self.render)  # weakly held: the badge can be garbage-collected
 
     def render(self, old: int, new: int) -> None:
         print(f"badge: {old} -> {new}")
-
 
 price = Observable(999)
 badge = PriceBadge(price)
@@ -3801,7 +3703,7 @@ price.set(799); // nobody is listening any more
 
 <a id="12-1-structure-and-when-to-use-it"></a>
 
-### Structure, and when to use it
+#### Structure, and when to use it
 
 > **Structure diagram:** `observer` — The subject knows only the Observer interface, so new observers don't change it. *(Drawn by the page script in the HTML version. A green outline marks the part you add or swap.)*
 
@@ -3811,20 +3713,25 @@ price.set(799); // nobody is listening any more
 4. **Always plan the end:** who unsubscribes, and when?
 5. **You have already used it in** `addEventListener`, Node's `EventEmitter`, Django signals, and reactive state in Vue or MobX.
 
-**Interview question**
+> **Warning**
+>
+> **`weakref.ref(obj.method)` is dead the moment you create it.** Each `obj.method` access builds a *new* bound-method object, and nothing else refers to that object, so the weak reference to it is cleared immediately and the observer never fires. Use `weakref.WeakMethod(obj.method)`, which holds the instance and the function separately, as `Observable.subscribe` does. In JavaScript, prefer explicit unsubscription, such as an `AbortSignal` or a returned dispose function. `WeakRef` cleanup timing is up to the garbage collector, so code shouldn't depend on it.
 
-*While a subject is notifying its observers, one observer publishes another event on the same bus, and another observer unsubscribes itself. What can go wrong, and how do you make dispatch safe?*
+### Questions
+
+1. Make event dispatch safe when observers change the bus
+
+While a subject is notifying its observers, one observer publishes another event on the same bus, and another observer unsubscribes itself. What can go wrong, and how do you make dispatch safe?
+
+#### 1. Re-Entrancy-Safe Dispatcher **Three hazards handled**
 
 Three things go wrong with naive, re-entrant dispatch. **Ordering:** the nested event is delivered *in the middle* of the outer one, so some observers see event B before they've seen event A. **Mutation during iteration:** an observer that unsubscribes changes the list being looped over, so the next observer can be skipped, or the language raises an error. **Unbounded recursion:** two observers that each publish in response to the other loop until the stack overflows. The fix is a **dispatch queue**. `publish` appends to a queue. If no dispatch is running, it drains the queue in order, and each event is delivered to a *snapshot* of the subscribers taken when it's dispatched. Events published during dispatch wait in the queue, so every observer sees events in the order they were published. A cap on events per drain turns runaway loops into a clear error.
-
-**Answer — a re-entrancy-safe dispatcher**
 
 ```python
 from collections import deque
 from typing import Callable
 
 Handler = Callable[[str, dict], None]
-
 
 class SafeBus:
     MAX_EVENTS_PER_DRAIN = 10_000
@@ -3855,7 +3762,6 @@ class SafeBus:
         finally:
             self._draining = False
             self._queue.clear()
-
 
 bus, seen = SafeBus(), []
 bus.subscribe("a", lambda n, d: (seen.append("A1"), bus.publish("b", {})))
@@ -3910,17 +3816,13 @@ bus.publish("a", {});
 console.log(seen); // ['A1', 'A2', 'B']: every observer saw A before anyone saw B
 ```
 
-> **Warning**
->
-> **`weakref.ref(obj.method)` is dead the moment you create it.** Each `obj.method` access builds a *new* bound-method object, and nothing else refers to that object, so the weak reference to it is cleared immediately and the observer never fires. Use `weakref.WeakMethod(obj.method)`, which holds the instance and the function separately, as `Observable.subscribe` does. In JavaScript, prefer explicit unsubscription, such as an `AbortSignal` or a returned dispose function. `WeakRef` cleanup timing is up to the garbage collector, so code shouldn't depend on it.
+2. Write an event bus where one failing listener doesn't stop others
 
-**Interview question**
+Write a small event bus with `on`, `once` and `emit`, where one failing listener doesn't stop the others.
 
-*Write a small event bus with `on`, `once` and `emit`, where one failing listener doesn't stop the others.*
+#### 1. Copy Listeners, Collect Errors **Everyone gets told**
 
 Three details separate a toy from a usable bus. `on` returns a function that **unsubscribes**, so callers can't lose the reference they need. `emit` loops over a **copy** of the listeners, so a listener can remove itself while it runs. And errors are **collected** and reported after everyone has been told, because one broken listener shouldn't hide the event from the rest. `once` is then just a listener that unsubscribes itself first.
-
-**Answer — on, once, emit**
 
 ```python
 from collections import defaultdict
@@ -3928,7 +3830,6 @@ from collections.abc import Callable
 from typing import Any
 
 Listener = Callable[[Any], object]
-
 
 class EventBus:
     def __init__(self) -> None:
@@ -3952,7 +3853,6 @@ class EventBus:
             except Exception as err:
                 errors.append(err)
         return errors
-
 
 bus = EventBus()
 bus.once("paid", lambda p: print("first payment:", p))
@@ -4013,15 +3913,19 @@ console.log(bus.emit("paid", 20).length, "error");
 bus.emit("paid", 35); // receipt for 35
 ```
 
-**Interview question**
+3. Which reactions to "Order placed" belong in observers?
 
-*"Order placed" should send an e-mail, update stock and give loyalty points. Which of these belong in observers, and which should be direct calls?*
+"Order placed" should send an e-mail, update stock and give loyalty points. Which of these belong in observers, and which should be direct calls?
+
+#### 1. Ask What Failure Means **Stock is a direct call**
 
 Ask what happens if the reaction **fails**. If stock can't be reserved, the order must not be placed, so that step is part of the operation: call it directly, inside the same transaction. The e-mail and the points may arrive a minute later without harm, so they're good observers. They should also run **after** the order is saved, otherwise a customer can get an e-mail for an order that was rolled back (section 33 shows how to make that reliable). In short: *must succeed together* means a direct call, and *should happen eventually* means an event.
 
 <a id="13-command"></a>
 
 ## 13. Command
+
+### Theory
 
 - **Participants** `Command · Receiver · Invoker · Client` <!-- ok -->
 - **Naming** `imperative: ReserveStock` <!-- ok -->
@@ -4047,11 +3951,9 @@ Ask what happens if the reaction **fails**. If stock can't be reserved, the orde
 ```python
 from typing import Protocol
 
-
 class Command(Protocol):
     def execute(self) -> None: ...
     def undo(self) -> None: ...
-
 
 class Wallet:  # receiver
     def __init__(self, balance: int) -> None:
@@ -4065,7 +3967,6 @@ class Wallet:  # receiver
     def credit(self, amount: int) -> None:
         self.balance += amount
 
-
 class Inventory:  # receiver
     def __init__(self, stock: dict[str, int]) -> None:
         self.stock = stock
@@ -4078,7 +3979,6 @@ class Inventory:  # receiver
     def put_back(self, sku: str, qty: int) -> None:
         self.stock[sku] += qty
 
-
 class Debit:
     def __init__(self, wallet: Wallet, amount: int) -> None:
         self.wallet, self.amount = wallet, amount
@@ -4089,7 +3989,6 @@ class Debit:
     def undo(self) -> None:
         self.wallet.credit(self.amount)  # the exact inverse
 
-
 class Reserve:
     def __init__(self, inventory: Inventory, sku: str, qty: int) -> None:
         self.inventory, self.sku, self.qty = inventory, sku, qty
@@ -4099,7 +3998,6 @@ class Reserve:
 
     def undo(self) -> None:
         self.inventory.put_back(self.sku, self.qty)
-
 
 class Macro:
     """A command made of commands: all of them happen, or none do."""
@@ -4122,7 +4020,6 @@ class Macro:
         for step in reversed(self._done):
             step.undo()
         self._done = []
-
 
 wallet, inventory = Wallet(50), Inventory({"A-17": 1})
 purchase = Macro(Debit(wallet, 30), Reserve(inventory, "A-17", 2))  # asks for 2, only 1 in stock
@@ -4212,7 +4109,7 @@ try {
 
 <a id="13-1-structure-and-when-to-use-it"></a>
 
-### Structure, and when to use it
+#### Structure, and when to use it
 
 > **Structure diagram:** `command` — The invoker runs commands without knowing the receiver. The command connects the two. *(Drawn by the page script in the HTML version. A green outline marks the part you add or swap.)*
 
@@ -4222,13 +4119,19 @@ try {
 4. **Decide early** whether the command stays in memory or crosses a process. Across a process it must be plain data.
 5. **You have already used it in** job queues such as Celery and BullMQ, database migrations, and Redux actions.
 
-**Interview question**
+> **Warning**
+>
+> **Commands that hold live object references can't cross a process boundary, and they go stale.** A `Debit(wallet, 30)` holding a `Wallet` object works in memory. Put it on a queue and you'd have to serialise the wallet *as it was*, and replaying it tomorrow would act on yesterday's balance. Commands that leave the process should carry **IDs and values**, like `{"wallet_id": "w-9", "amount": 30}`, and the handler should load the current state when it runs.
 
-*Background jobs are commands put on a queue and run by workers. The queue delivers at least once, so a job can run twice. Design the command format and the handler so retries are safe.*
+### Questions
+
+1. Design job commands and handlers that are safe to retry
+
+Background jobs are commands put on a queue and run by workers. The queue delivers at least once, so a job can run twice. Design the command format and the handler so retries are safe.
+
+#### 1. Plain Data, Idempotent Handlers **At-least-once safe**
 
 First, the command on the queue must be **plain data**, never a pickled object or a closure: a type name, a schema version, the arguments as IDs and values, and a unique **command ID**. Workers look up a handler for the type in a registry. That keeps producers and consumers independent, and lets you deploy new handler code without losing queued jobs. Second, because delivery is at least once, every handler must be **idempotent**. Before doing the work, the handler records the command ID in a table with a *unique constraint*, inside the same database transaction as the work itself. A redelivered command fails that insert and is acknowledged without being run again. Third, distinguish errors: a transient failure is re-raised so the queue retries it, and a permanent one, like a validation error, goes to a dead-letter queue instead of retrying forever.
-
-**Answer — serialisable commands with idempotent handlers**
 
 ```python
 import json
@@ -4238,22 +4141,18 @@ from typing import Callable
 
 HANDLERS: dict[str, Callable[[sqlite3.Connection, dict], None]] = {}
 
-
 def handles(kind: str):
     def register(fn):
         HANDLERS[kind] = fn
         return fn
     return register
 
-
 def make_command(kind: str, **args) -> str:  # what producers put on the queue: plain JSON
     return json.dumps({"id": str(uuid.uuid4()), "kind": kind, "version": 1, "args": args})
-
 
 @handles("grant_credit")
 def grant_credit(db: sqlite3.Connection, args: dict) -> None:
     db.execute("update accounts set credit = credit + ? where id = ?", (args["amount"], args["account_id"]))
-
 
 def run(db: sqlite3.Connection, message: str) -> None:
     command = json.loads(message)
@@ -4263,7 +4162,6 @@ def run(db: sqlite3.Connection, message: str) -> None:
         except sqlite3.IntegrityError:
             return  # already processed: acknowledge and move on
         HANDLERS[command["kind"]](db, command["args"])
-
 
 db = sqlite3.connect(":memory:")
 db.executescript("""
@@ -4315,27 +4213,21 @@ export async function run(db: Db, message: string): Promise<void> {
 }
 ```
 
-> **Warning**
->
-> **Commands that hold live object references can't cross a process boundary, and they go stale.** A `Debit(wallet, 30)` holding a `Wallet` object works in memory. Put it on a queue and you'd have to serialise the wallet *as it was*, and replaying it tomorrow would act on yesterday's balance. Commands that leave the process should carry **IDs and values**, like `{"wallet_id": "w-9", "amount": 30}`, and the handler should load the current state when it runs.
+2. Build undo and redo for a text field with two stacks
 
-**Interview question**
+Build undo and redo for a text field with two stacks. What must happen to the redo stack when the user types something new?
 
-*Build undo and redo for a text field with two stacks. What must happen to the redo stack when the user types something new?*
+#### 1. Two Stacks, One Rule **New typing clears redo**
 
 Doing something moves a command onto the **undo** stack. Undo pops it, reverses it, and pushes it onto the **redo** stack. When the user types something *new*, the redo stack must be **cleared**. Its commands were recorded for a text that no longer exists, so replaying them would corrupt the document. That one line is the bug interviewers look for. The delete command shows a second detail: it has to remember **what it removed**, because "delete 3 characters" can't be reversed without them.
-
-**Answer — two stacks, one rule**
 
 ```python
 from dataclasses import dataclass, field
 from typing import Protocol
 
-
 class Edit(Protocol):
     def apply(self, text: str) -> str: ...
     def revert(self, text: str) -> str: ...
-
 
 @dataclass
 class Insert:
@@ -4346,7 +4238,6 @@ class Insert:
 
     def revert(self, text: str) -> str:
         return text[: -len(self.added)]
-
 
 @dataclass
 class DeleteLast:
@@ -4359,7 +4250,6 @@ class DeleteLast:
 
     def revert(self, text: str) -> str:
         return text + self.removed
-
 
 @dataclass
 class TextField:
@@ -4383,7 +4273,6 @@ class TextField:
             edit = self.redo_stack.pop()
             self.text = edit.apply(self.text)
             self.undo_stack.append(edit)
-
 
 box = TextField()
 box.do(Insert("hello world"))
@@ -4459,15 +4348,19 @@ box.redo(); // nothing to redo
 console.log(box.text); // hello world!
 ```
 
-**Interview question**
+3. When is a command object worth it over a plain function?
 
-*A command with only `execute()` looks like a function. When is the object worth it?*
+A command with only `execute()` looks like a function. When is the object worth it?
+
+#### 1. Need More Than Running **Undo, log or queue**
 
 When you need **more than running it**. A closure can only be called. An object can also be undone, compared, described to a user ("Undo *delete 3 rows*"), given an ID, checked for permission before it runs, merged with the previous one, or turned into JSON for a queue. If none of these apply, pass the function. A useful middle step is a small record that holds a function plus a label.
 
 <a id="14-state"></a>
 
 ## 14. State
+
+### Theory
 
 - **Two implementations** `state classes, or a table` <!-- ok -->
 - **A transition table is** `data you can print and test` <!-- great -->
@@ -4495,20 +4388,17 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Callable
 
-
 class S(Enum):
     TRIALING = "trialing"
     ACTIVE = "active"
     PAST_DUE = "past_due"
     CANCELLED = "cancelled"
 
-
 class E(Enum):
     CONVERT = "convert"
     PAYMENT_FAILED = "payment_failed"
     PAYMENT_SUCCEEDED = "payment_succeeded"
     CANCEL = "cancel"
-
 
 @dataclass
 class Subscription:
@@ -4517,17 +4407,14 @@ class Subscription:
     has_card: bool = False
     log: list[str] = field(default_factory=list)
 
-
 Guard = Callable[[Subscription], bool]
 Action = Callable[[Subscription], None]
-
 
 @dataclass(frozen=True)
 class Transition:
     target: S
     guard: Guard = lambda sub: True
     action: Action = lambda sub: None
-
 
 TABLE: dict[tuple[S, E], Transition] = {
     (S.TRIALING, E.CONVERT): Transition(S.ACTIVE, guard=lambda s: s.has_card, action=lambda s: s.log.append("welcome email")),
@@ -4538,10 +4425,8 @@ TABLE: dict[tuple[S, E], Transition] = {
     (S.PAST_DUE, E.CANCEL): Transition(S.CANCELLED),
 }
 
-
 class InvalidTransition(Exception):
     pass
-
 
 def fire(sub: Subscription, event: E) -> None:
     transition = TABLE.get((sub.state, event))
@@ -4551,7 +4436,6 @@ def fire(sub: Subscription, event: E) -> None:
         raise InvalidTransition(f"guard failed for {event.value} from {sub.state.value}")
     transition.action(sub)
     sub.state = transition.target
-
 
 sub = Subscription("sub-1", has_card=True)
 for event in (E.CONVERT, E.PAYMENT_FAILED, E.PAYMENT_SUCCEEDED, E.CANCEL):
@@ -4614,7 +4498,7 @@ console.log(sub.state, sub.log); // cancelled ['welcome email', 'dunning email',
 
 <a id="14-1-structure-and-when-to-use-it"></a>
 
-### Structure, and when to use it
+#### Structure, and when to use it
 
 > **Structure diagram:** `state` — It looks like Strategy, with one extra arrow: a state knows which state comes next. *(Drawn by the page script in the HTML version. A green outline marks the part you add or swap.)*
 
@@ -4624,21 +4508,25 @@ console.log(sub.state, sub.log); // cancelled ['welcome email', 'dunning email',
 4. **Skip it when** there are two phases and one check. A boolean is honest.
 5. **You have already used it in** TCP connections, a JavaScript `Promise` (pending, fulfilled, rejected), and media players.
 
-**Interview question**
+> **Warning**
+>
+> **Booleans are a state machine with no rules.** An order with `is_paid`, `is_shipped` and `is_cancelled` has eight possible combinations, and most of them are nonsense: shipped but not paid, cancelled and shipped. Every one is still representable, so eventually some code path produces one. Model the lifecycle as **one** state field whose type only allows legal values: a Python `Enum`, or a TypeScript union of string literals. Use a TypeScript *discriminated union* when each state carries different data, such as a tracking number only when shipped. That makes illegal states unrepresentable, so the compiler, not a code review, rejects them.
 
-*Model an order lifecycle: pending → paid → shipped → delivered. An order can be cancelled only before it ships (cancelling a paid order refunds it), and a delivered order can be refunded.*
+### Questions
+
+1. Model an order lifecycle from pending to delivered
+
+Model an order lifecycle: pending → paid → shipped → delivered. An order can be cancelled only before it ships (cancelling a paid order refunds it), and a delivered order can be refunded.
+
+#### 1. One Class per State **Illegal moves rejected**
 
 Draw the diagram first; the code follows from it. Each state class implements only the events that are legal from that state. A base class implements every event as "reject", so an illegal move like shipping an unpaid order fails in one place with a clear message. The rule lives in the *structure*, not in an `if` someone might forget. The `Order` (the *context*) holds the current state, forwards each event to it, and exposes `status` as the state's name for storage. A lookup from name to class rebuilds the state when the order is loaded from the database.
-
-**Answer — an order whose state decides what it can do**
 
 ```python
 from __future__ import annotations
 
-
 class InvalidTransition(Exception):
     pass
-
 
 class OrderState:
     """Every event is illegal unless a state says otherwise."""
@@ -4663,7 +4551,6 @@ class OrderState:
     def _reject(self, event: str) -> None:
         raise InvalidTransition(f"cannot {event} an order that is {self.name}")
 
-
 class Pending(OrderState):
     name = "pending"
 
@@ -4672,7 +4559,6 @@ class Pending(OrderState):
 
     def cancel(self, order: Order) -> None:
         order.transition(Cancelled())
-
 
 class Paid(OrderState):
     name = "paid"
@@ -4684,13 +4570,11 @@ class Paid(OrderState):
     def cancel(self, order: Order) -> None:
         order.transition(Refunded())  # cancelling after payment means refunding
 
-
 class Shipped(OrderState):
     name = "shipped"
 
     def deliver(self, order: Order) -> None:
         order.transition(Delivered())
-
 
 class Delivered(OrderState):
     name = "delivered"
@@ -4698,17 +4582,13 @@ class Delivered(OrderState):
     def refund(self, order: Order) -> None:
         order.transition(Refunded())
 
-
 class Cancelled(OrderState):
     name = "cancelled"
-
 
 class Refunded(OrderState):
     name = "refunded"
 
-
 STATES = {cls.name: cls for cls in (Pending, Paid, Shipped, Delivered, Cancelled, Refunded)}
-
 
 class Order:
     def __init__(self, order_id: str, status: str = "pending") -> None:
@@ -4740,7 +4620,6 @@ class Order:
 
     def refund(self) -> None:
         self._state.refund(self)
-
 
 order = Order("A-1")
 order.pay()
@@ -4861,13 +4740,13 @@ order.ship("1Z999");
 order.cancel(); // InvalidTransition: cannot cancel an order that is shipped
 ```
 
-**Interview question**
+2. How do you test a state machine thoroughly?
 
-*How do you test a state machine thoroughly, so that adding a transition can't silently allow something it shouldn't?*
+How do you test a state machine thoroughly, so that adding a transition can't silently allow something it shouldn't?
+
+#### 1. Exhaustive Pair Testing **S × E pairs**
 
 Test **every pair**, not just the happy path. A machine with *S* states and *E* events has exactly *S × E* `(state, event)` pairs, and each one is either a specified transition or an error. Write the expected behaviour as its own small table in the test, listing only the *legal* pairs and their targets. Then loop over the full cross-product. For legal pairs, assert the new state. For everything else, assert that `InvalidTransition` is raised. Because the test enumerates the whole product, a transition added to the production table without being added to the expected table fails the build. Guards get extra cases, one with the guard true and one with it false. Generating a diagram from the table, for example as Mermaid text, gives reviewers something they can actually check.
-
-**Answer — exhaustive pair testing**
 
 ```python
 import itertools
@@ -4883,7 +4762,6 @@ EXPECTED = {  # the spec, written independently of TABLE
     (S.PAST_DUE, E.CANCEL): S.CANCELLED,
 }
 
-
 @pytest.mark.parametrize("state,event", list(itertools.product(S, E)))
 def test_every_state_event_pair(state: S, event: E) -> None:
     sub = Subscription("t", state=state, has_card=True)
@@ -4894,11 +4772,9 @@ def test_every_state_event_pair(state: S, event: E) -> None:
         with pytest.raises(InvalidTransition):
             fire(sub, event)
 
-
 def test_convert_requires_a_card() -> None:
     with pytest.raises(InvalidTransition, match="guard"):
         fire(Subscription("t", has_card=False), E.CONVERT)
-
 
 def as_mermaid() -> str:  # a diagram generated from the real table, for reviews and docs
     lines = ["stateDiagram-v2"]
@@ -4942,43 +4818,33 @@ describe("subscription state machine", () => {
 });
 ```
 
-> **Warning**
->
-> **Booleans are a state machine with no rules.** An order with `is_paid`, `is_shipped` and `is_cancelled` has eight possible combinations, and most of them are nonsense: shipped but not paid, cancelled and shipped. Every one is still representable, so eventually some code path produces one. Model the lifecycle as **one** state field whose type only allows legal values: a Python `Enum`, or a TypeScript union of string literals. Use a TypeScript *discriminated union* when each state carries different data, such as a tracking number only when shipped. That makes illegal states unrepresentable, so the compiler, not a code review, rejects them.
+3. Model a download so invalid reads cannot be written
 
-**Interview question**
+A download is idle, running, done or failed. Model it so that reading the file before it is done, or the error when there is none, cannot even be written.
 
-*A download is idle, running, done or failed. Model it so that reading the file before it is done, or the error when there is none, cannot even be written.*
+#### 1. One Type per State **Invalid states impossible**
 
 Give each state **its own data**. A single class with an optional `path`, an optional `error` and a `progress` field allows nonsense such as "failed, with a path and 40% progress". With one type per state, the field simply doesn't exist until you've checked which state you're in. In TypeScript this is a *discriminated union*, and the compiler enforces it. In Python, a union of small dataclasses with `match` gives the same shape, checked by mypy or pyright.
-
-**Answer — one type per state**
 
 ```python
 from dataclasses import dataclass
 
-
 @dataclass(frozen=True)
 class Idle: ...
-
 
 @dataclass(frozen=True)
 class Running:
     percent: int
 
-
 @dataclass(frozen=True)
 class Done:
     path: str
-
 
 @dataclass(frozen=True)
 class Failed:
     error: str
 
-
 Download = Idle | Running | Done | Failed
-
 
 def label(state: Download) -> str:
     match state:
@@ -4990,7 +4856,6 @@ def label(state: Download) -> str:
             return f"Open {path}"
         case Failed(error):
             return f"Retry ({error})"
-
 
 states: list[Download] = [Idle(), Running(40), Done("a.zip"), Failed("timeout")]
 for state in states:
@@ -5034,6 +4899,8 @@ console.log(states.map(label).join(" | ")); // Start | 40% | Open a.zip | Retry 
 
 ## 15. Basic Recap
 
+### Theory
+
 - **Core principle** `encapsulate what varies` <!-- great -->
 - **Everyday creational** `Singleton · DI · Factory · Builder` <!-- good -->
 - **Everyday structural** `Adapter · Facade · Decorator` <!-- good -->
@@ -5056,7 +4923,7 @@ You now have the mental models and working code for the core principles and the 
 | Queue, log or undo an action | Command (§13) | Turn a method call into a value with `execute()` / `undo()` |
 | Behaviour changes by lifecycle phase | State (§14) | Replace flag-driven `if/elif` with explicit state transitions |
 
-### You can now…
+#### You can now…
 
 1. **Spot tight coupling in a code review** and introduce a seam (interface or protocol) before a vendor change ripples across twenty files.
 2. **Replace inheritance explosions with composition** when a type varies along two or more independent axes.
@@ -5068,27 +4935,37 @@ You now have the mental models and working code for the core principles and the 
 >
 > If your goal is day-to-day backend or application engineering, stopping after Basic already makes you productive. Continue to **Advanced** when you want formal UML and SOLID foundations, the remaining thirteen GoF patterns (Abstract Factory through Interpreter), Repository and Unit of Work, functional alternatives, anti-patterns, and safe refactoring techniques.
 
-**Interview question**
+### Questions
 
-*Name the pattern: (a) you wrap a payment SDK so your code sees `charge(cents)`; (b) you wrap your own client to log every call; (c) you write one function that calls five services to publish a video.*
+1. Name the pattern behind three kinds of wrapper
+
+Name the pattern: (a) you wrap a payment SDK so your code sees `charge(cents)`; (b) you wrap your own client to log every call; (c) you write one function that calls five services to publish a video.
+
+#### 1. Check the Interface Change **Converted, kept or new**
 
 (a) **Adapter**, because the interface changes to one your code already expects. (b) **Decorator**, because the interface stays the same and behaviour is added. (c) **Facade**, because a new, simpler interface is put in front of many parts. All three are "wrappers", and the question that separates them is always the same: *what happened to the interface?* Converted, kept, or newly invented.
 
-**Interview question**
+2. A `mode` flag is checked in four methods. What should replace it?
 
-*A class has `mode="fast" | "safe"` and checks it in four methods. Nothing changes the mode after the constructor. Strategy, State or two subclasses?*
+A class has `mode="fast" | "safe"` and checks it in four methods. Nothing changes the mode after the constructor. Strategy, State or two subclasses?
+
+#### 1. Pass In a Strategy **Chosen once, outside**
 
 **Strategy**. The behaviour is picked once, from outside, and never changes by itself, so it isn't State. Two subclasses would work until a second option appears, such as `format="json" | "csv"`, and then you need four. Pull the four mode-specific steps into one object with four methods and pass it in. If only *one* of the methods really differs, pass a single function.
 
-**Interview question**
+3. Marketing wants a coupon after each order. What changes first?
 
-*Your handler creates the order, sends an e-mail and writes an audit line. Marketing now wants a coupon too, and next month there will be more. What do you change first?*
+Your handler creates the order, sends an e-mail and writes an audit line. Marketing now wants a coupon too, and next month there will be more. What do you change first?
+
+#### 1. Publish an Event **One small first step**
 
 Keep creating the order as a direct call and publish an `order_placed` event **after** it is saved. Move the e-mail and the coupon to listeners (**Observer**). Before you do that, ask about the audit line. If the law requires it, it must not be lost, so it belongs in the same transaction as the order and not in a listener. The first safe step is small: add the event and move *one* reaction, then stop and look.
 
-**Interview question**
+4. Which of these situations need a pattern?
 
-*Which of these need a pattern: (a) two tax rules that haven't changed in five years; (b) an exporter with one format; (c) a third payment provider arriving next sprint?*
+Which of these need a pattern: (a) two tax rules that haven't changed in five years; (b) an exporter with one format; (c) a third payment provider arriving next sprint?
+
+#### 1. Look for Real Variation **Only the third provider**
 
 Only **(c)**. You have two real cases and a third on the way, so you know what varies, and a `PaymentGateway` interface with one adapter per provider will pay off at once. For **(a)** an `if` is fine, because the code isn't changing. For **(b)** there's nothing to vary yet. Write the exporter as a plain function; turning it into a strategy later takes minutes. Knowing when *not* to use a pattern is the part of this course that saves the most code.
 
@@ -5107,6 +4984,8 @@ The notation for reading class diagrams and the five SOLID principles that expla
 <a id="16-reading-uml"></a>
 
 ## 16. Reading Class Diagrams
+
+### Theory
 
 - **Relationships to know** `6` <!-- good -->
 - **Hollow triangle** `inherits / implements` <!-- ok -->
@@ -5165,7 +5044,7 @@ Three rules make most diagrams easy to read. First, **arrows point towards the t
 
 <a id="16-1-sequence-diagrams"></a>
 
-### Sequence diagrams
+#### Sequence diagrams
 
 Class diagrams show structure. **Sequence diagrams** show behaviour over time. Each object gets a vertical *lifeline*, time flows downwards, and a horizontal arrow is a message, meaning a method call. A solid arrowhead is a synchronous call. A dashed arrow going back is its return. An open arrowhead is an asynchronous message. You'll see sequence diagrams for the behavioural patterns, where *who calls whom, in what order* is the whole point.
 
@@ -5173,9 +5052,17 @@ Class diagrams show structure. **Sequence diagrams** show behaviour over time. E
 
 > **Interactive animation:** `sequence-read` — rendered by the page script in the HTML version.
 
-**Interview question**
+> **Tip**
+>
+> People argue a lot about **aggregation versus composition**, and the argument rarely matters. The useful question is about *lifetime*: who creates the part, and does the part outlive the whole? Delete an order and its lines go too (composition). Delete a team and the players still exist (aggregation). If the answer doesn't affect your design, a plain association line is fine. Most real diagrams use only association, inheritance, realization and dependency.
 
-*Draw the class diagram for this: an Order has one or more OrderLines; each line refers to a Product from the catalogue; an Order is paid with a PaymentMethod, which is either a Card or a Wallet. Then show the code for each relationship.*
+### Questions
+
+1. Draw the class diagram for orders, lines, products and payment
+
+Draw the class diagram for this: an Order has one or more OrderLines; each line refers to a Product from the catalogue; an Order is paid with a PaymentMethod, which is either a Card or a Wallet. Then show the code for each relationship.
+
+#### 1. Follow Each Relationship's Lifetime **Diagram to code**
 
 Go through the nouns and decide how long each relationship lasts. Lines are **created by** the order and mean nothing without it, so that's **composition** (a filled diamond on `Order`, multiplicity `1..*`). Products exist in the catalogue whether or not anyone orders them, so a line **refers to** a product: a plain **association**. `PaymentMethod` is abstract, and `Card` and `Wallet` **inherit** from it, so hollow triangles point up at it. The order **holds** whichever payment method was chosen, which is another association, to the abstract type. That's what lets either kind be used. In code, composition shows up as the whole *constructing* its parts. Association shows up as a field *passed in*.
 
@@ -5188,19 +5075,15 @@ Go through the nouns and decide how long each relationship lasts. Lines are **cr
  OrderLine ──────────▶ Product
 ```
 
-**Answer — each relationship as code**
-
 ```python
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from decimal import Decimal
 
-
 @dataclass(frozen=True)
 class Product:                       # exists independently in the catalogue
     sku: str
     price: Decimal
-
 
 @dataclass(frozen=True)
 class OrderLine:
@@ -5210,11 +5093,9 @@ class OrderLine:
     def subtotal(self) -> Decimal:
         return self.product.price * self.quantity
 
-
 class PaymentMethod(ABC):            # abstract: italic name in UML
     @abstractmethod
     def authorise(self, amount: Decimal) -> str: ...
-
 
 class Card(PaymentMethod):           # inheritance: hollow triangle to the parent
     def __init__(self, token: str) -> None:
@@ -5223,14 +5104,12 @@ class Card(PaymentMethod):           # inheritance: hollow triangle to the paren
     def authorise(self, amount: Decimal) -> str:
         return f"card-auth-{self.token[-4:]}-{amount}"
 
-
 class Wallet(PaymentMethod):
     def __init__(self, wallet_id: str) -> None:
         self.wallet_id = wallet_id
 
     def authorise(self, amount: Decimal) -> str:
         return f"wallet-auth-{self.wallet_id}-{amount}"
-
 
 @dataclass
 class Order:
@@ -5297,13 +5176,11 @@ class Order {
 }
 ```
 
-> **Tip**
->
-> People argue a lot about **aggregation versus composition**, and the argument rarely matters. The useful question is about *lifetime*: who creates the part, and does the part outlive the whole? Delete an order and its lines go too (composition). Delete a team and the players still exist (aggregation). If the answer doesn't affect your design, a plain association line is fine. Most real diagrams use only association, inheritance, realization and dependency.
+2. Which class relationship is it in each of these four cases?
 
-**Interview question**
+Which relationship is it: an engine passed into a car, a chapter created by its book, a function that takes a logger as a parameter, a `Dog` that is an `Animal`?
 
-*Which relationship is it: an engine passed into a car, a chapter created by its book, a function that takes a logger as a parameter, a `Dog` that is an `Animal`?*
+#### 1. Ask About Lifetime and Use **Four different arrows**
 
 1. **Engine passed into the car: aggregation.** The car holds it, but the engine existed before and can outlive the car.
 2. **Chapter created by its book: composition.** The book builds it, and deleting the book deletes the chapter.
@@ -5312,9 +5189,11 @@ class Order {
 
 The code tells you the answer each time: a field set from a parameter, a field built inside, a plain parameter, or a parent class.
 
-**Interview question**
+3. Turn a class diagram into code
 
-*Turn this diagram into code. The key question is where each arrow becomes a field, a parameter or a parent.*
+Turn this diagram into code. The key question is where each arrow becomes a field, a parameter or a parent.
+
+#### 1. Read One Arrow at a Time **Field, parameter or parent**
 
 Read one line at a time. `Cart ◇──▶ PriceRule` is a hollow diamond on `Cart`, so `Cart` has a **field** that is passed in. The star means a **list**. `HalfPrice ┄┄▷ PriceRule` is a dashed line with a hollow triangle, so `HalfPrice` **implements** the interface. `Cart ┄┄> Receipt` is a dashed arrow with no field behind it, so `Cart` only **creates or returns** one.
 
@@ -5326,26 +5205,20 @@ Read one line at a time. `Cart ◇──▶ PriceRule` is a hollow diamond on `C
   Receipt             HalfPrice
 ```
 
-**Answer — each arrow in code**
-
 ```python
 from dataclasses import dataclass
 from typing import Protocol
 
-
 class PriceRule(Protocol):
     def apply(self, cents: int) -> int: ...
-
 
 class HalfPrice:  # dashed line, hollow triangle: implements PriceRule
     def apply(self, cents: int) -> int:
         return cents // 2
 
-
 @dataclass(frozen=True)
 class Receipt:
     total: int
-
 
 class Cart:
     def __init__(self, rules: list[PriceRule]) -> None:
@@ -5355,7 +5228,6 @@ class Cart:
         for rule in self._rules:
             cents = rule.apply(cents)
         return Receipt(cents)  # dashed arrow: created, not stored
-
 
 print(Cart([HalfPrice()]).checkout(1000))  # Receipt(total=500)
 ```
@@ -5393,6 +5265,8 @@ console.log(new Cart([new HalfPrice()]).checkout(1000).total); // 500
 
 ## 17. SOLID I: Single Responsibility & Open/Closed
 
+### Theory
+
 - **SRP: a module answers to** `one actor` <!-- great -->
 - **OCP: add behaviour by** `adding code, not editing it` <!-- great -->
 - **"Open/closed" coined by** `Bertrand Meyer, 1988` <!-- ok -->
@@ -5408,7 +5282,7 @@ The **Open/Closed Principle** (OCP) comes from Bertrand Meyer's *Object-Oriented
 
 <a id="17-1-srp-in-practice"></a>
 
-### SRP in practice: split by actor
+#### SRP in practice: split by actor
 
 The usual SRP violation is a domain class that has also become the place for formatting and persistence. Each of those concerns belongs to a different group of people, changes at a different rate, and needs different things to test it. Splitting them gives each group one file to change. It also means the domain logic can be tested without a database or a PDF library.
 
@@ -5420,7 +5294,6 @@ The usual SRP violation is a domain class that has also become the place for for
 from dataclasses import dataclass
 from decimal import Decimal
 
-
 # Before: finance, design and the DBA all edit this one class.
 #
 # class Invoice:
@@ -5428,12 +5301,10 @@ from decimal import Decimal
 #     def to_pdf(self) -> bytes: ...         # the design team's layout
 #     def save(self, conn) -> None: ...      # the DBA's schema
 
-
 @dataclass(frozen=True)
 class InvoiceLine:
     description: str
     amount: Decimal
-
 
 @dataclass(frozen=True)
 class Invoice:  # finance: the business rules, and nothing else
@@ -5447,12 +5318,10 @@ class Invoice:  # finance: the business rules, and nothing else
     def total(self) -> Decimal:
         return (self.net() * (1 + self.vat_rate)).quantize(Decimal("0.01"))
 
-
 class InvoiceRenderer:  # design: layout changes land here
     def to_text(self, invoice: Invoice) -> str:
         rows = [f"{l.description:<30}{l.amount:>10}" for l in invoice.lines]
         return "\n".join([f"Invoice {invoice.number}", *rows, f"{'Total':<30}{invoice.total():>10}"])
-
 
 class InvoiceRepository:  # the DBA: schema changes land here
     def __init__(self, conn) -> None:
@@ -5516,7 +5385,7 @@ class InvoiceRepository {
 
 <a id="17-2-ocp-in-practice"></a>
 
-### OCP in practice: a list of rules instead of a list of branches
+#### OCP in practice: a list of rules instead of a list of branches
 
 The pricing engine below is *closed* for modification: its loop never changes. It's *open* for extension, because a new promotion is a new class added to the list. That's the same shape as Strategy (section 11), applied to many rules at once.
 
@@ -5527,17 +5396,14 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Iterable, Protocol
 
-
 @dataclass(frozen=True)
 class Order:
     subtotal: Decimal
     items: int
     first_order: bool
 
-
 class DiscountRule(Protocol):
     def amount(self, order: Order) -> Decimal: ...
-
 
 @dataclass(frozen=True)
 class PercentOver:
@@ -5547,14 +5413,12 @@ class PercentOver:
     def amount(self, order: Order) -> Decimal:
         return order.subtotal * self.percent / 100 if order.subtotal >= self.threshold else Decimal("0")
 
-
 @dataclass(frozen=True)
 class FirstOrder:
     flat: Decimal
 
     def amount(self, order: Order) -> Decimal:
         return self.flat if order.first_order else Decimal("0")
-
 
 class PricingEngine:
     """Closed: this loop never changes. Open: pass in more rules."""
@@ -5565,7 +5429,6 @@ class PricingEngine:
     def price(self, order: Order) -> Decimal:
         best = max((rule.amount(order) for rule in self._rules), default=Decimal("0"))
         return max(order.subtotal - best, Decimal("0"))
-
 
 engine = PricingEngine([PercentOver(Decimal("100"), Decimal("10")), FirstOrder(Decimal("15"))])
 print(engine.price(Order(subtotal=Decimal("120"), items=3, first_order=True)))  # 120 - max(12, 15) = 105
@@ -5615,25 +5478,29 @@ console.log(engine.price({ subtotalPence: 12_000, items: 3, firstOrder: true }))
 - **Weakness — SRP can be over-applied.** Splitting a 40-line class into five 8-line classes, each with one caller, scatters one idea across five files.
 - **Weakness — OCP needs a prediction.** You can only close code against the kinds of change you expect. Guess wrong, and the abstraction gets in the way of the change that actually comes.
 
-**Interview question**
+> **Warning**
+>
+> **OCP isn't a rule against editing code.** No design is closed against every change, and trying to make one gives you abstraction everywhere and clarity nowhere. Choose the axes that actually change, such as new payment providers, new promotions or new export formats, and close the code against those. Everything else can stay simple, direct, and editable. When a new kind of change shows up a second time, *then* add the seam.
 
-*An `Employee` class has `calculate_pay()`, used by finance, `report_hours()`, used by operations, and `save()`, used by the database team. Both `calculate_pay` and `report_hours` call a private helper, `regular_hours()`. Finance asks for a change to how regular hours are counted. What goes wrong, and how should the class be split?*
+### Questions
+
+1. Split an `Employee` class that serves three different teams
+
+An `Employee` class has `calculate_pay()`, used by finance, `report_hours()`, used by operations, and `save()`, used by the database team. Both `calculate_pay` and `report_hours` call a private helper, `regular_hours()`. Finance asks for a change to how regular hours are counted. What goes wrong, and how should the class be split?
+
+#### 1. One Class per Actor **Shared data only**
 
 This is Martin's own example. The developer changes `regular_hours()` for finance, and finance's tests pass. But operations' `report_hours()` silently starts reporting different numbers, because it shared the helper. Nobody in operations asked for a change, and nobody on the finance side knew operations depended on it. The cause is **two actors sharing one module**. The fix is to give each actor its own class: a `PayCalculator` and an `HoursReporter`, each with its own copy of the regular-hours rule, which is free to drift. They share only the plain employee *data*. If callers want one convenient object, an `Employee` facade can delegate to both. The apparent duplication is deliberate: the two rules look the same today, but they belong to different people.
-
-**Answer — one class per actor, shared data only**
 
 ```python
 from dataclasses import dataclass
 from decimal import Decimal
-
 
 @dataclass(frozen=True)
 class EmployeeData:  # plain data, no behaviour: safe to share
     id: str
     hourly_rate: Decimal
     hours_by_day: tuple[float, ...]
-
 
 class PayCalculator:  # finance's rules
     def regular_hours(self, e: EmployeeData) -> float:
@@ -5643,14 +5510,12 @@ class PayCalculator:  # finance's rules
         overtime = sum(e.hours_by_day) - self.regular_hours(e)
         return e.hourly_rate * Decimal(str(self.regular_hours(e))) + e.hourly_rate * Decimal("1.5") * Decimal(str(overtime))
 
-
 class HoursReporter:  # operations' rules: free to differ from finance's
     def regular_hours(self, e: EmployeeData) -> float:
         return sum(h for h in e.hours_by_day if h <= 10.0)  # ops: ignore anomalous days
 
     def report_hours(self, e: EmployeeData) -> str:
         return f"{e.id}: {self.regular_hours(e):.1f} regular hours"
-
 
 class EmployeeFacade:  # optional: one entry point that delegates
     def __init__(self, data: EmployeeData) -> None:
@@ -5713,27 +5578,21 @@ class EmployeeFacade {
 }
 ```
 
-> **Warning**
->
-> **OCP isn't a rule against editing code.** No design is closed against every change, and trying to make one gives you abstraction everywhere and clarity nowhere. Choose the axes that actually change, such as new payment providers, new promotions or new export formats, and close the code against those. Everything else can stay simple, direct, and editable. When a new kind of change shows up a second time, *then* add the seam.
+2. Make `total_area` accept new shapes without editing it
 
-**Interview question**
+`total_area(shapes)` checks the type of each shape with `isinstance`. Make it open for new shapes without editing it.
 
-*`total_area(shapes)` checks the type of each shape with `isinstance`. Make it open for new shapes without editing it.*
+#### 1. Ask Each Shape **New shape, new class**
 
 The function must be edited for every new shape because it **knows how each shape works**. Move that knowledge into the shapes: each one gets an `area()` method, and the function only adds up the results. A new shape is now a new class. Notice what this design is *not* closed against. A new **operation**, such as `perimeter()`, now touches every shape. You always choose one axis. If new operations are the likely change, look at Visitor (section 30).
-
-**Answer — ask each shape for its area**
 
 ```python
 import math
 from dataclasses import dataclass
 from typing import Protocol
 
-
 class Shape(Protocol):
     def area(self) -> float: ...
-
 
 @dataclass(frozen=True)
 class Circle:
@@ -5741,7 +5600,6 @@ class Circle:
 
     def area(self) -> float:
         return math.pi * self.r**2
-
 
 @dataclass(frozen=True)
 class Rect:
@@ -5751,10 +5609,8 @@ class Rect:
     def area(self) -> float:
         return self.w * self.h
 
-
 def total_area(shapes: list[Shape]) -> float:  # never edited again
     return sum(s.area() for s in shapes)
-
 
 @dataclass(frozen=True)
 class Triangle:  # added later: one new class, nothing else changes
@@ -5763,7 +5619,6 @@ class Triangle:  # added later: one new class, nothing else changes
 
     def area(self) -> float:
         return self.base * self.h / 2
-
 
 print(round(total_area([Circle(1), Rect(2, 3), Triangle(4, 5)]), 2))  # 19.14
 ```
@@ -5801,15 +5656,17 @@ class Triangle implements Shape {
 console.log(totalArea([new Circle(1), new Rect(2, 3), new Triangle(4, 5)]).toFixed(2)); // 19.14
 ```
 
-**Interview question**
+3. Does a class with ten methods break the Single Responsibility Principle?
 
-*Does a class with ten methods break the Single Responsibility Principle?*
+#### 1. Count Sources of Change **Not by method count**
 
 Not by itself. SRP counts **sources of change**, not methods. A `Money` class with ten arithmetic methods has one reason to change: the rules for money. A class with two methods, `calculate_tax()` and `render_pdf()`, has two, because the finance team and the design team will ask for changes at different times. The practical test is the version history. If unrelated tickets keep editing the same class, it has more than one responsibility, however small it is.
 
 <a id="18-lsp-isp-dip"></a>
 
 ## 18. SOLID II: Liskov, Interface Segregation & Dependency Inversion
+
+### Theory
 
 - **LSP: a subtype must** `keep every promise of its parent` <!-- great -->
 - **ISP: interface size** `what one client needs` <!-- good -->
@@ -5837,16 +5694,13 @@ from datetime import date
 from decimal import Decimal
 from typing import Protocol
 
-
 @dataclass(frozen=True)
 class Sale:
     day: date
     amount: Decimal
 
-
 class ReportStore(Protocol):  # the port: shaped by what the policy needs
     def sales_between(self, start: date, end: date) -> list[Sale]: ...
-
 
 class ReportService:  # high-level policy
     def __init__(self, store: ReportStore) -> None:
@@ -5854,7 +5708,6 @@ class ReportService:  # high-level policy
 
     def weekly_total(self, week_start: date, week_end: date) -> Decimal:
         return sum((s.amount for s in self._store.sales_between(week_start, week_end)), Decimal("0"))
-
 
 # adapters/postgres.py -- depends on the domain, never the other way round.
 class PostgresReportStore:
@@ -5864,7 +5717,6 @@ class PostgresReportStore:
     def sales_between(self, start: date, end: date) -> list[Sale]:
         rows = self._conn.execute("select day, amount from sales where day between %s and %s", (start, end))
         return [Sale(day, Decimal(amount)) for day, amount in rows]
-
 
 class InMemoryReportStore:  # a second adapter: tests and local runs
     def __init__(self, sales: list[Sale]) -> None:
@@ -5923,36 +5775,37 @@ export class InMemoryReportStore implements ReportStore {
 - **Weakness — ISP taken too far makes many tiny interfaces.** Ten one-method interfaces for one class are hard to navigate. Split by real client needs, not by method count.
 - **Weakness — DIP adds a layer.** Each port is an interface plus at least one adapter. For a small script that will only ever talk to one database, that's ceremony.
 
-**Interview question**
+> **Warning**
+>
+> **Dependency inversion and dependency injection are different things.** Injection is a *technique*: an object gets its collaborators from outside, through its constructor. Inversion is about *which way the source-code dependency points*, and *who owns the interface*. You can inject a `PostgresClient` straight into `ReportService`. That's DI, but no inversion, because the policy still imports the detail. DIP is satisfied only when the interface lives with, and is shaped by, the high-level code that uses it.
 
-*A `ReadOnlyList` class extends `list` and overrides `append` to raise an error. Is that an LSP violation? How do Python and TypeScript model read-only collections instead?*
+### Questions
+
+1. Is a `ReadOnlyList` that extends `list` an LSP violation?
+
+A `ReadOnlyList` class extends `list` and overrides `append` to raise an error. Is that an LSP violation? How do Python and TypeScript model read-only collections instead?
+
+#### 1. Read-Only Supertype **Yes, flip the hierarchy**
 
 Yes. Code that accepts a `list` is allowed to call `append`, because that's part of `list`'s contract. Passing it a `ReadOnlyList` makes that code fail at runtime, so `ReadOnlyList` has **strengthened a precondition**: "you may call append" became "you may not". The fix is to flip the hierarchy. The *read-only* interface is the **supertype**, and the mutable one extends it, because a mutable list can do everything a read-only list can, plus more. That's exactly how both standard libraries are built. Python's `collections.abc.Sequence` has no mutating methods, and `MutableSequence` extends it. A function that only reads should accept `Sequence`. In TypeScript, `ReadonlyArray<T>` has no `push`, and a normal `T[]` can be passed anywhere a `readonly T[]` is expected, but not the other way round. This is ISP and LSP working together: callers ask for the narrowest interface they need.
 
-**Answer — the read-only type is the supertype**
-
 ```python
 from collections.abc import MutableSequence, Sequence
-
 
 # LSP violation: a "list" that breaks list's contract.
 class ReadOnlyList(list):
     def append(self, item):
         raise TypeError("read-only")  # callers of list never expected this
 
-
 def add_default(items: list[str]) -> None:
     items.append("default")  # valid for every list... except ReadOnlyList
-
 
 # The standard library's design: read-only is the supertype.
 def total(prices: Sequence[float]) -> float:  # asks only for what it uses
     return sum(prices)
 
-
 def add_tax_line(prices: MutableSequence[float], tax: float) -> None:
     prices.append(tax)  # asks for mutation explicitly
-
 
 assert issubclass(list, MutableSequence) and issubclass(tuple, Sequence)
 assert not issubclass(tuple, MutableSequence)
@@ -5985,34 +5838,26 @@ const frozen: readonly number[] = cart;
 // addTaxLine(frozen, 120);  // compile error: 'push' does not exist on type 'readonly number[]'
 ```
 
-> **Warning**
->
-> **Dependency inversion and dependency injection are different things.** Injection is a *technique*: an object gets its collaborators from outside, through its constructor. Inversion is about *which way the source-code dependency points*, and *who owns the interface*. You can inject a `PostgresClient` straight into `ReportService`. That's DI, but no inversion, because the policy still imports the detail. DIP is satisfied only when the interface lives with, and is shaped by, the high-level code that uses it.
+2. Fix a printer forced to implement `scan()` and `fax()`
 
-**Interview question**
+A cheap printer must implement `scan()` and `fax()` just to satisfy the `Machine` interface, so both raise an error. Fix the design.
 
-*A cheap printer must implement `scan()` and `fax()` just to satisfy the `Machine` interface, so both raise an error. Fix the design.*
+#### 1. One Interface per Capability **Type error, not crash**
 
 This is an **Interface Segregation** problem. The interface describes the richest machine, and poorer ones have to lie. Split it by what a *client* needs: one interface for printing and one for scanning. A class implements as many as it can honour. A function then asks only for the capability it uses, and passing it a machine without that capability becomes a type error instead of a runtime crash.
-
-**Answer — one interface per capability**
 
 ```python
 from typing import Protocol
 
-
 class Printer(Protocol):
     def print_page(self, text: str) -> str: ...
-
 
 class Scanner(Protocol):
     def scan(self) -> str: ...
 
-
 class CheapPrinter:  # honours one promise, and makes no others
     def print_page(self, text: str) -> str:
         return f"printed {text}"
-
 
 class OfficeMachine:  # honours both
     def print_page(self, text: str) -> str:
@@ -6021,14 +5866,11 @@ class OfficeMachine:  # honours both
     def scan(self) -> str:
         return "scanned page"
 
-
 def print_invoice(printer: Printer) -> str:
     return printer.print_page("invoice")
 
-
 def archive(scanner: Scanner) -> str:
     return scanner.scan()
-
 
 print(print_invoice(CheapPrinter()))  # printed invoice
 print(archive(OfficeMachine()))       # scanned page
@@ -6068,9 +5910,11 @@ console.log(archive(new OfficeMachine())); // scanned page
 // archive(new CheapPrinter()); // compile error: Property 'scan' is missing
 ```
 
-**Interview question**
+3. Which of these subclasses break Liskov?
 
-*Which of these subclasses break Liskov: (a) a cache whose `get()` may return `None` when the parent promised to raise; (b) a queue that accepts more types than its parent; (c) a file store that raises `NetworkError` where the parent only raised `NotFound`?*
+Which of these subclasses break Liskov: (a) a cache whose `get()` may return `None` when the parent promised to raise; (b) a queue that accepts more types than its parent; (c) a file store that raises `NetworkError` where the parent only raised `NotFound`?
+
+#### 1. Check the Parent's Promises **Two of three break it**
 
 (a) **Breaks it.** Callers rely on the exception to detect a missing key. Now they receive `None` and fail later, somewhere else. (b) **Fine.** Accepting *more* than the parent is always safe, because every old caller still works. (c) **Breaks it,** because callers handle `NotFound` and nothing else, so the new error escapes. The store should translate it, or the base type should declare a general `StoreError` from the start. The rule to remember: a subtype may **ask for less and promise more**, never the other way round.
 
@@ -6083,6 +5927,8 @@ The remaining creational and structural GoF patterns: Abstract Factory, Prototyp
 <a id="19-abstract-factory"></a>
 
 ## 19. Abstract Factory
+
+### Theory
 
 - **Creates** `a family of matching objects` <!-- great -->
 - **Guarantees** `families are never mixed` <!-- great -->
@@ -6102,26 +5948,21 @@ import os
 from collections import defaultdict, deque
 from typing import Protocol
 
-
 class BlobStore(Protocol):
     def put(self, key: str, data: bytes) -> None: ...
     def get(self, key: str) -> bytes: ...
-
 
 class Queue(Protocol):
     def send(self, body: str) -> None: ...
     def receive(self) -> str | None: ...
 
-
 class SecretStore(Protocol):
     def get(self, name: str) -> str: ...
-
 
 class CloudFactory(Protocol):
     def blob_store(self) -> BlobStore: ...
     def queue(self, name: str) -> Queue: ...
     def secrets(self) -> SecretStore: ...
-
 
 # --- the local family: in memory, for tests and laptops -----------------------
 class InMemoryBlobStore:
@@ -6134,7 +5975,6 @@ class InMemoryBlobStore:
     def get(self, key: str) -> bytes:
         return self._data[key]
 
-
 class InMemoryQueue:
     def __init__(self) -> None:
         self._messages: deque[str] = deque()
@@ -6145,11 +5985,9 @@ class InMemoryQueue:
     def receive(self) -> str | None:
         return self._messages.popleft() if self._messages else None
 
-
 class EnvSecretStore:
     def get(self, name: str) -> str:
         return os.environ[name]
-
 
 class LocalFactory:
     def __init__(self) -> None:
@@ -6165,7 +6003,6 @@ class LocalFactory:
     def secrets(self) -> SecretStore:
         return EnvSecretStore()
 
-
 # --- the AWS family: every product talks to the same account and region -------
 class S3BlobStore:
     def __init__(self, s3, bucket: str) -> None:
@@ -6176,7 +6013,6 @@ class S3BlobStore:
 
     def get(self, key: str) -> bytes:
         return self._s3.get_object(Bucket=self._bucket, Key=key)["Body"].read()
-
 
 class SqsQueue:
     def __init__(self, sqs, url: str) -> None:
@@ -6192,14 +6028,12 @@ class SqsQueue:
         self._sqs.delete_message(QueueUrl=self._url, ReceiptHandle=messages[0]["ReceiptHandle"])
         return messages[0]["Body"]
 
-
 class SecretsManagerStore:
     def __init__(self, client) -> None:
         self._client = client
 
     def get(self, name: str) -> str:
         return self._client.get_secret_value(SecretId=name)["SecretString"]
-
 
 class AwsFactory:
     def __init__(self, session, bucket: str, queue_urls: dict[str, str]) -> None:
@@ -6344,7 +6178,7 @@ export class AwsFactory implements CloudFactory {
 
 <a id="19-1-structure-and-when-to-use-it"></a>
 
-### Structure, and when to use it
+#### Structure, and when to use it
 
 > **Structure diagram:** `abstract-factory` — One factory creates every product of a family, so products from two families never meet. *(Drawn by the page script in the HTML version. A green outline marks the part you add or swap.)*
 
@@ -6354,19 +6188,24 @@ export class AwsFactory implements CloudFactory {
 4. **Expect to pay** when a new *kind* of product appears, because every factory must learn it.
 5. **You have already used it in** Python's DB-API, where one driver module gives you a matching `connect()`, cursor and exception types.
 
-**Interview question**
+> **Tip**
+>
+> In Python and TypeScript, a "family" doesn't have to be a class hierarchy. **A module that exports matching constructors is an abstract factory**: `import storage.local as cloud` versus `import storage.aws as cloud`, where both modules define `blob_store()`, `queue()` and `secrets()`. Use classes when a factory needs its own state, like a shared session, a region or a cache of queues, as both factories above do.
 
-*Where should the choice of factory happen, and how do you stop the rest of the code from creating products some other way?*
+### Questions
+
+1. Where do you choose the factory, and how do you keep it enforced?
+
+Where should the choice of factory happen, and how do you stop the rest of the code from creating products some other way?
+
+#### 1. Choose at the Composition Root **Choose once**
 
 The choice happens **once**, in the composition root, based on configuration such as an environment variable. Everything below that receives a `CloudFactory`, or better, only the specific products it needs, already created. Two habits keep families from being mixed. First, **the concrete product classes aren't imported outside the factory module**. Many teams enforce that with a lint rule or by not exporting the classes. Second, **application code depends on the interfaces** (`BlobStore`, `Queue`), never on `S3BlobStore`. Then the only way to get a queue is from the factory, so the only queues that exist come from the chosen family. Tests use `LocalFactory` and get a full, consistent, in-memory world without touching the network.
-
-**Answer — choosing the family once, at the root**
 
 ```python
 import os
 
 import boto3
-
 
 def build_factory() -> CloudFactory:
     env = os.environ.get("APP_ENV", "local")
@@ -6378,7 +6217,6 @@ def build_factory() -> CloudFactory:
         return AwsFactory(session, bucket=os.environ["BUCKET"], queue_urls=urls)
     raise ValueError(f"unknown APP_ENV {env!r}")
 
-
 class ReceiptService:  # sees only interfaces, built from one family
     def __init__(self, blobs: BlobStore, queue: Queue) -> None:
         self._blobs, self._queue = blobs, queue
@@ -6388,10 +6226,8 @@ class ReceiptService:  # sees only interfaces, built from one family
         self._blobs.put(key, pdf)
         self._queue.send(key)
 
-
 factory = build_factory()
 receipts = ReceiptService(factory.blob_store(), factory.queue("orders"))
-
 
 def test_receipt_is_stored_and_announced() -> None:
     local = LocalFactory()
@@ -6433,28 +6269,22 @@ test("receipt is stored and announced", async () => {
 });
 ```
 
-> **Tip**
->
-> In Python and TypeScript, a "family" doesn't have to be a class hierarchy. **A module that exports matching constructors is an abstract factory**: `import storage.local as cloud` versus `import storage.aws as cloud`, where both modules define `blob_store()`, `queue()` and `secrets()`. Use classes when a factory needs its own state, like a shared session, a region or a cache of queues, as both factories above do.
+2. Do light and dark themes need a factory class hierarchy?
 
-**Interview question**
+A design system has light and dark themes. Buttons, dialogs and inputs must never mix. Do you need a class hierarchy?
 
-*A design system has light and dark themes. Buttons, dialogs and inputs must never mix. Do you need a class hierarchy?*
+#### 1. Object of Functions **No classes needed**
 
 No. The pattern is the **guarantee that things match**, not the classes. An object that maps each product name to a constructor is already an abstract factory. The interface is the set of keys, and the type checker makes sure that every theme provides all of them. If you add a `tooltip`, each incomplete theme fails to compile, which is exactly the reminder you want.
-
-**Answer — a family as an object of functions**
 
 ```python
 from collections.abc import Callable
 from dataclasses import dataclass
 
-
 @dataclass(frozen=True)
 class Theme:  # the abstract factory: every field is required
     button: Callable[[str], str]
     dialog: Callable[[str], str]
-
 
 light = Theme(
     button=lambda text: f"[white button: {text}]",
@@ -6465,10 +6295,8 @@ dark = Theme(
     dialog=lambda text: f"(black dialog: {text})",
 )
 
-
 def confirm_box(theme: Theme) -> str:  # uses one family and cannot mix two
     return theme.dialog("Delete?") + " " + theme.button("Yes")
-
 
 print(confirm_box(dark))  # (black dialog: Delete?) [black button: Yes]
 ```
@@ -6496,9 +6324,11 @@ console.log(confirmBox(dark)); // (black dialog: Delete?) [black button: Yes]
 console.log(confirmBox(light)); // (white dialog: Delete?) [white button: Yes]
 ```
 
-**Interview question**
+3. Factory Method, Abstract Factory, Builder: what does each decide?
 
-*Factory Method, Abstract Factory and Builder are all "creational". What does each one decide?*
+Factory Method, Abstract Factory and Builder are all "creational". What does each one decide?
+
+#### 1. Compare What Each Decides **Class, family or assembly**
 
 1. **Factory Method** decides *which class* one object has. A subclass answers.
 2. **Abstract Factory** decides *which family* a group of objects comes from. One object answers for all of them.
@@ -6509,6 +6339,8 @@ They also combine. An abstract factory is often implemented with one factory met
 <a id="20-prototype"></a>
 
 ## 20. Prototype
+
+### Theory
 
 - **New objects come from** `copying an existing one` <!-- ok -->
 - **A shallow copy shares** `every nested object` <!-- bad -->
@@ -6536,13 +6368,11 @@ import copy
 from dataclasses import dataclass, field
 from typing import ClassVar
 
-
 class TemplateCache:
     """Expensive to build, read-only once built: safe to share between clones."""
 
     def __init__(self, names: list[str]) -> None:
         self.templates = {n: f"<template {n}>" for n in names}
-
 
 @dataclass
 class TenantConfig:
@@ -6562,7 +6392,6 @@ class TenantConfig:
             setattr(clone, name, value if name in self._shared else copy.deepcopy(value, memo))
         return clone
 
-
 class PrototypeRegistry:
     def __init__(self) -> None:
         self._prototypes: dict[str, TenantConfig] = {}
@@ -6575,7 +6404,6 @@ class PrototypeRegistry:
         for attr, value in overrides.items():
             setattr(clone, attr, value)
         return clone
-
 
 shared = TemplateCache(["welcome", "invoice", "reset-password"])
 registry = PrototypeRegistry()
@@ -6651,7 +6479,7 @@ console.assert(acme.templates === shared); // the expensive part is shared on pu
 
 <a id="20-1-structure-and-when-to-use-it"></a>
 
-### Structure, and when to use it
+#### Structure, and when to use it
 
 > **Structure diagram:** `prototype` — The client asks an existing object to copy itself, so it doesn't need to know the class. *(Drawn by the page script in the HTML version. A green outline marks the part you add or swap.)*
 
@@ -6661,13 +6489,19 @@ console.assert(acme.templates === shared); // the expensive part is shared on pu
 4. **Skip it when** the object holds live resources: connections, locks, open files.
 5. **You have already used it in** `dict.copy()`, `dataclasses.replace()`, `structuredClone()`, and "Duplicate" in any design tool.
 
-**Interview question**
+> **Warning**
+>
+> **Deep copy copies too much.** `copy.deepcopy` walks every reference, so a config holding a lock, a database connection or an open file fails with errors like `TypeError: cannot pickle '_thread.lock' object`, or worse, quietly duplicates a resource. JavaScript's `structuredClone` throws a `DataCloneError` on functions, and it returns plain objects for class instances, losing their methods. Decide per field what is copied and what is shared, and write that decision down in a `clone()` or `__deepcopy__` method, as above.
 
-*Each tenant's config is created by copying a template config. After a support engineer turns on a beta flag for one tenant, other tenants start seeing the beta feature too. What happened, and what are two fixes?*
+### Questions
+
+1. A tenant's beta flag shows up for other tenants. Fix it
+
+Each tenant's config is created by copying a template config. After a support engineer turns on a beta flag for one tenant, other tenants start seeing the beta feature too. What happened, and what are two fixes?
+
+#### 1. Deep-Copy Mutable Parts **Shallow copy bug**
 
 The copy was **shallow**. `copy.copy(template)`, `dict(template)`, `{ ...template }` and `Object.assign({}, template)` all create a new *outer* object, but nested dicts and lists are still the *same objects* as the template's. Setting `tenant.features["beta"] = True` writes into the shared `features` dict, which changes the template and every tenant copied from it. The first fix is to **deep-copy** the mutable parts, with `copy.deepcopy` or `structuredClone`, or by copying each nested field yourself as `TenantConfig.clone()` does. The second fix, usually the better one, is to make the config **immutable**. When nothing can be changed in place, sharing is safe, copies are never needed, and "change a flag" becomes "create a new config with a new flags mapping".
-
-**Answer — the bug, and both fixes**
 
 ```python
 import copy
@@ -6687,13 +6521,11 @@ tenant_b = copy.deepcopy(template)
 tenant_b["features"]["beta"] = True
 assert template["features"]["beta"] is False
 
-
 # Fix 2: make the config immutable, so sharing is safe and copies are unnecessary.
 @dataclass(frozen=True)
 class Config:
     plan: str
     features: MappingProxyType  # a read-only view of a dict
-
 
 base = Config("pro", MappingProxyType({"beta": False}))
 tenant_c = replace(base, features=MappingProxyType({**base.features, "beta": True}))
@@ -6727,21 +6559,16 @@ const tenantC: Config = { ...base, features: { ...base.features, beta: true } };
 console.assert(base.features.beta === false && tenantC.features.beta === true);
 ```
 
-> **Warning**
->
-> **Deep copy copies too much.** `copy.deepcopy` walks every reference, so a config holding a lock, a database connection or an open file fails with errors like `TypeError: cannot pickle '_thread.lock' object`, or worse, quietly duplicates a resource. JavaScript's `structuredClone` throws a `DataCloneError` on functions, and it returns plain objects for class instances, losing their methods. Decide per field what is copied and what is shared, and write that decision down in a `clone()` or `__deepcopy__` method, as above.
+2. Write a correct `clone()` for TypeScript and Python
 
-**Interview question**
+You clone a class instance with `structuredClone()` and its methods are gone. In Python, `copy.copy()` keeps the methods but shares a list. Write a correct `clone()` for both.
 
-*You clone a class instance with `structuredClone()` and its methods are gone. In Python, `copy.copy()` keeps the methods but shares a list. Write a correct `clone()` for both.*
+#### 1. A Clone You Control **Choose copy per field**
 
 Generic copy tools know the **data**, not your intent. `structuredClone` copies plain data and drops the class, so methods and private fields disappear. `copy.copy` keeps the class but copies one level only. A `clone()` method written by hand solves both, because it goes through the constructor and decides per field what to copy and what to share. In Python you can hook into the standard tool by defining `__copy__`, so `copy.copy(obj)` does the right thing everywhere.
 
-**Answer — a clone you control**
-
 ```python
 import copy
-
 
 class Playlist:
     def __init__(self, title: str, songs: list[str], cover: bytes) -> None:
@@ -6750,7 +6577,6 @@ class Playlist:
     def __copy__(self) -> "Playlist":
         # songs: copied, because it changes. cover: shared, because bytes can't change.
         return Playlist(self.title, list(self.songs), self.cover)
-
 
 original = Playlist("Focus", ["A", "B"], b"...")
 twin = copy.copy(original)
@@ -6783,15 +6609,17 @@ twin.add("C");
 console.log(original.songs.join(), twin.songs.join()); // A,B A,B,C
 ```
 
-**Interview question**
+3. JavaScript has "prototypes" built in. Is that the Prototype pattern?
 
-*JavaScript has "prototypes" built in. Is that the Prototype pattern?*
+#### 1. Copying Versus Sharing **A relative, not the same**
 
 It's a relative, not the same thing. The **pattern** makes a new object by *copying* a configured one, so afterwards the two are independent. JavaScript's **prototype chain** *shares*: an object that lacks a property looks it up in its prototype, live. Change the prototype later, and every object that didn't override the property sees the change. That's useful for methods, which is why `class` puts them there. It's a trap for mutable data, because pushing into an array found on the prototype changes it for everyone.
 
 <a id="21-bridge"></a>
 
 ## 21. Bridge
+
+### Theory
 
 - **Separates** `abstraction from implementation` <!-- ok -->
 - **Classes for M × N combinations** `M + N` <!-- great -->
@@ -6812,7 +6640,6 @@ You've already met the problem Bridge solves: it's the class explosion from sect
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 
-
 # --- implementor: the platform's primitive operations ---------------------------
 class Channel(ABC):
     max_length: int = 10_000
@@ -6820,11 +6647,9 @@ class Channel(ABC):
     @abstractmethod
     def send(self, to: str, subject: str, body: str) -> None: ...
 
-
 class EmailChannel(Channel):
     def send(self, to: str, subject: str, body: str) -> None:
         print(f"[email] to={to} subject={subject!r}\n{body}")
-
 
 class SmsChannel(Channel):
     max_length = 160
@@ -6832,13 +6657,11 @@ class SmsChannel(Channel):
     def send(self, to: str, subject: str, body: str) -> None:
         print(f"[sms] to={to}: {body}")  # SMS has no subject line
 
-
 class SlackChannel(Channel):
     max_length = 4_000
 
     def send(self, to: str, subject: str, body: str) -> None:
         print(f"[slack] {to}: *{subject}* {body}")
-
 
 # --- abstraction: high-level operations built from the primitives ---------------
 class Notification(ABC):
@@ -6852,12 +6675,10 @@ class Notification(ABC):
     @abstractmethod
     def notify(self, to: str) -> None: ...
 
-
 @dataclass
 class Incident:
     service: str
     summary: str
-
 
 class Alert(Notification):
     def __init__(self, channel: Channel, incident: Incident) -> None:
@@ -6868,7 +6689,6 @@ class Alert(Notification):
         subject = f"ALERT {self.incident.service}"
         self.channel.send(to, subject, self.fit(f"{subject}: {self.incident.summary}"))
 
-
 class Digest(Notification):
     def __init__(self, channel: Channel, items: list[str]) -> None:
         super().__init__(channel)
@@ -6877,7 +6697,6 @@ class Digest(Notification):
     def notify(self, to: str) -> None:
         body = "\n".join(f"- {item}" for item in self.items)
         self.channel.send(to, f"Your digest ({len(self.items)} items)", self.fit(body))
-
 
 Alert(SmsChannel(), Incident("payments", "p99 latency above 2s for 5 minutes")).notify("+44 7700 900123")
 # [sms] to=+44 7700 900123: ALERT payments: p99 latency above 2s for 5 minutes
@@ -6962,7 +6781,7 @@ new Digest(new EmailChannel(), ["3 new orders", "1 refund"]).notify("ops@example
 
 <a id="21-1-structure-and-when-to-use-it"></a>
 
-### Structure, and when to use it
+#### Structure, and when to use it
 
 > **Structure diagram:** `bridge` — Two hierarchies grow separately. The single arrow between them is the bridge. *(Drawn by the page script in the HTML version. A green outline marks the part you add or swap.)*
 
@@ -6972,13 +6791,19 @@ new Digest(new EmailChannel(), ["3 new orders", "1 refund"]).notify("ops@example
 4. **Put the effort** into the small set of primitive operations between the two sides.
 5. **You have already used it in** Python's `logging` (loggers and handlers) and in database toolkits (queries and drivers).
 
-**Interview question**
+> **Tip**
+>
+> The hard part of Bridge is choosing the **primitive operations**. Make them the smallest set every platform can genuinely support, like `send(to, subject, body)` and `max_length`, and keep platform-specific features, such as Slack threads or email attachments, out of the shared interface. If one platform needs a capability others lack, expose it as an optional capability check, like `supports_attachments`, rather than a method that the others implement by throwing.
 
-*Product asks for WhatsApp (1,000-character limit, no subject line) and for a new notification type, `Escalation`, which repeats an alert to a manager. How many classes change in the Bridge design, and how is Bridge different from Strategy and Adapter?*
+### Questions
+
+1. Add WhatsApp and Escalation to a Bridge notification design
+
+Product asks for WhatsApp (1,000-character limit, no subject line) and for a new notification type, `Escalation`, which repeats an alert to a manager. How many classes change in the Bridge design, and how is Bridge different from Strategy and Adapter?
+
+#### 1. Two Additions, No Edits **Zero classes changed**
 
 **Zero existing classes change.** WhatsApp is one new implementor, and `Escalation` is one new abstraction that composes existing behaviour. Both work with everything already there, and that's the whole payoff: two additions instead of the seven a subclass-per-combination design would need. On the comparison: **Strategy** has the same shape, an object holding a swappable collaborator, but the collaborator is one *algorithm* inside one class. **Bridge** splits a whole design into *two hierarchies*, each expected to grow, and connects them through a set of primitives. **Adapter** is the after-the-fact cousin. You use it when two existing interfaces don't fit, whereas Bridge is designed in from the start so that they never have to be adapted.
-
-**Answer — two additions, no edits**
 
 ```python
 class WhatsAppChannel(Channel):  # one new implementor
@@ -6986,7 +6811,6 @@ class WhatsAppChannel(Channel):  # one new implementor
 
     def send(self, to: str, subject: str, body: str) -> None:
         print(f"[whatsapp] {to}: {body}")  # no subject line, like SMS
-
 
 class Escalation(Notification):  # one new abstraction, built from existing ones
     def __init__(self, channel: Channel, alert: Alert, manager: str) -> None:
@@ -6997,7 +6821,6 @@ class Escalation(Notification):  # one new abstraction, built from existing ones
         self.alert.notify(to)
         incident = self.alert.incident
         self.channel.send(self.manager, "Escalated", self.fit(f"Unacknowledged: {incident.service}: {incident.summary}"))
-
 
 alert = Alert(WhatsAppChannel(), Incident("search", "index lag 15 minutes"))
 Escalation(SlackChannel(), alert, manager="@oncall-lead").notify("+44 7700 900456")
@@ -7032,34 +6855,26 @@ const incident = { service: "search", summary: "index lag 15 minutes" };
 new Escalation(new SlackChannel(), new Alert(new WhatsAppChannel(), incident), incident, "@oncall-lead").notify("+44 7700 900456");
 ```
 
-> **Tip**
->
-> The hard part of Bridge is choosing the **primitive operations**. Make them the smallest set every platform can genuinely support, like `send(to, subject, body)` and `max_length`, and keep platform-specific features, such as Slack threads or email attachments, out of the shared interface. If one platform needs a capability others lack, expose it as an optional capability check, like `supports_attachments`, rather than a method that the others implement by throwing.
+2. Make any remote work with any device, then add a party remote
 
-**Interview question**
+Model remote controls and devices so that any remote works with any device. Then add a "party" remote.
 
-*Model remote controls and devices so that any remote works with any device. Then add a "party" remote.*
+#### 1. Separate Features From Primitives **7 classes, not 12**
 
 There are two axes. **Devices** know primitives: power and volume. **Remotes** offer features built from them. The remote holds a device, and that field is the bridge. The party remote is one new class, and it works with every device that exists, including ones written later. Count the classes: 3 remotes and 4 devices need 7 classes. One subclass per pair would need 12.
 
-**Answer — features on one side, primitives on the other**
-
 ```python
 from typing import Protocol
-
 
 class Device(Protocol):  # the implementor: small primitives
     name: str
     volume: int
 
-
 class Tv:
     name, volume = "TV", 10
 
-
 class Radio:
     name, volume = "Radio", 30
-
 
 class Remote:  # the abstraction: features built from the primitives
     def __init__(self, device: Device) -> None:
@@ -7069,12 +6884,10 @@ class Remote:  # the abstraction: features built from the primitives
         self.device.volume = min(100, self.device.volume + 10)
         return f"{self.device.name} at {self.device.volume}"
 
-
 class PartyRemote(Remote):  # one new class, works with every device
     def party(self) -> str:
         self.device.volume = 100
         return f"{self.device.name} at full volume"
-
 
 print(Remote(Tv()).louder())         # TV at 20
 print(PartyRemote(Radio()).party())  # Radio at full volume
@@ -7113,15 +6926,19 @@ console.log(new Remote(tv()).louder()); // TV at 20
 console.log(new PartyRemote(radio()).party()); // Radio at full volume
 ```
 
-**Interview question**
+3. How can you tell a Bridge was needed and never built?
 
-*You open an old codebase. What tells you that a Bridge was needed and never built?*
+You open an old codebase. What tells you that a Bridge was needed and never built?
+
+#### 1. Spot the Combined Names **Three warning signs**
 
 Three signs. **Class names that are combinations**, such as `WindowsDarkButton`, `WindowsLightButton` and `MacDarkButton`. **Multiplying work**: adding one platform means adding one class per theme. **Copied code** between classes that differ in only one of the two words. To fix it, pick the axis with the smaller set of operations and make it an interface, then move one combination over at a time. You don't have to convert everything in one step.
 
 <a id="22-composite"></a>
 
 ## 22. Composite
+
+### Theory
 
 - **Structure** `a part–whole tree` <!-- ok -->
 - **Leaf and group are treated** `identically` <!-- great -->
@@ -7147,7 +6964,6 @@ from typing import Iterator
 
 CENT = Decimal("0.01")
 
-
 class Item(ABC):
     def __init__(self, name: str) -> None:
         self.name = name
@@ -7157,7 +6973,6 @@ class Item(ABC):
 
     @abstractmethod
     def leaves(self) -> Iterator[Product]: ...
-
 
 class Product(Item):  # leaf
     def __init__(self, name: str, price: str) -> None:
@@ -7169,7 +6984,6 @@ class Product(Item):  # leaf
 
     def leaves(self) -> Iterator[Product]:
         yield self
-
 
 class Bundle(Item):  # composite: "safe" design, children only here
     def __init__(self, name: str, discount_percent: int = 0) -> None:
@@ -7194,7 +7008,6 @@ class Bundle(Item):  # composite: "safe" design, children only here
     def leaves(self) -> Iterator[Product]:
         for child in self.children:
             yield from child.leaves()
-
 
 audio = Bundle("Audio", discount_percent=5).add(Product("Headset", "30.00"), Product("Stand", "13.20"))
 kit = Bundle("Starter kit", discount_percent=10).add(Product("Keyboard", "25.00"), audio)
@@ -7266,7 +7079,7 @@ console.log([...kit.leaves()].map((p) => p.name)); // ['Keyboard', 'Headset', 'S
 
 <a id="22-1-structure-and-when-to-use-it"></a>
 
-### Structure, and when to use it
+#### Structure, and when to use it
 
 > **Structure diagram:** `composite` — A composite is a component and also holds components. That loop is what makes a tree. *(Drawn by the page script in the HTML version. A green outline marks the part you add or swap.)*
 
@@ -7276,24 +7089,28 @@ console.log([...kit.leaves()].map((p) => p.name)); // ['Keyboard', 'Headset', 'S
 4. **Protect against** cycles and very deep trees if the data comes from users.
 5. **You have already used it in** the DOM, React component trees, file systems and JSON.
 
-**Interview question**
+> **Warning**
+>
+> **A composite that can contain itself never finishes.** A bundle added to one of its own sub-bundles, a group nested inside its own member group, or a symlink pointing at a parent folder all send a recursive `price()` or `size()` into infinite recursion. Prevent cycles when adding children, as `Bundle.add` does, or detect them while traversing with a visited set, as `total_sizes` does. Do both if the data can come from outside.
 
-*Compute the total size of a directory tree that can be 50,000 levels deep (a generated build artefact). Why does the obvious recursive Composite fail, and what do you do instead?*
+### Questions
+
+1. Total the size of a directory tree 50,000 levels deep
+
+Compute the total size of a directory tree that can be 50,000 levels deep (a generated build artefact). Why does the obvious recursive Composite fail, and what do you do instead?
+
+#### 1. Iterative Post-Order Walk **No stack overflow**
 
 The recursive version, `size = sum(child.size() for child in children)`, uses one stack frame per level. Python's default recursion limit is about 1,000 frames (`sys.getrecursionlimit()`), and a JavaScript engine typically allows around ten thousand frames before throwing `RangeError: Maximum call stack size exceeded`. So a deep but otherwise ordinary tree crashes the program. The fix keeps the Composite *structure* but changes the *traversal*: walk the tree **iteratively, with an explicit stack** that lives on the heap. That needs a post-order traversal, because a folder's size is known only after all its children are. One clean way is two passes. First collect the nodes in pre-order with a stack, then process that list in reverse, which visits every child before its parent. Track visited nodes as well, because real file systems contain symlink cycles.
 
-**Answer — iterative post-order over a composite**
-
 ```python
 from dataclasses import dataclass, field
-
 
 @dataclass(eq=False)
 class Node:
     name: str
     own_bytes: int = 0
     children: list["Node"] = field(default_factory=list)
-
 
 def total_sizes(root: Node) -> dict[int, int]:
     """Size of every subtree, without recursion. Keys are id(node)."""
@@ -7309,7 +7126,6 @@ def total_sizes(root: Node) -> dict[int, int]:
     for node in reversed(order):  # pass 2: every child is finished before its parent
         sizes[id(node)] = node.own_bytes + sum(sizes.get(id(c), 0) for c in node.children)
     return sizes
-
 
 # A chain 50,000 levels deep: recursion would exceed the default limit.
 root = node = Node("d0", 1)
@@ -7359,21 +7175,16 @@ for (let depth = 1; depth < 50_000; depth++) {
 console.log(totalSizes(root).get(root)); // 50000
 ```
 
-> **Warning**
->
-> **A composite that can contain itself never finishes.** A bundle added to one of its own sub-bundles, a group nested inside its own member group, or a symlink pointing at a parent folder all send a recursive `price()` or `size()` into infinite recursion. Prevent cycles when adding children, as `Bundle.add` does, or detect them while traversing with a visited set, as `total_sizes` does. Do both if the data can come from outside.
+2. Check nested group membership that survives a cycle
 
-**Interview question**
+Users can be in groups, and groups can contain groups. Write a check for "does this group contain Mia, directly or indirectly?" that survives a cycle.
 
-*Users can be in groups, and groups can contain groups. Write a check for "does this group contain Mia, directly or indirectly?" that survives a cycle.*
+#### 1. Recursive Check With Visited Set **Cycle safe**
 
 A user and a group answer the same question, "do you contain this name?", so this is a Composite. The user compares names. The group asks its members. Real directories also contain **cycles**, because someone adds group A to B and B to A. Keep a set of groups you've already visited and skip them. `any()` and `some()` stop at the first match, so the check doesn't walk more of the tree than it needs.
 
-**Answer — a recursive check with a visited set**
-
 ```python
 from dataclasses import dataclass, field
-
 
 @dataclass(eq=False)
 class User:
@@ -7381,7 +7192,6 @@ class User:
 
     def contains(self, name: str, seen: set[int]) -> bool:
         return self.name == name
-
 
 @dataclass(eq=False)
 class Group:
@@ -7393,7 +7203,6 @@ class Group:
             return False
         seen.add(id(self))
         return any(member.contains(name, seen) for member in self.members)
-
 
 staff = Group("staff")
 backend = Group("backend", [User("Mia"), staff])  # the cycle
@@ -7435,15 +7244,17 @@ console.log(staff.contains("Mia")); // true
 console.log(staff.contains("Zoe")); // false
 ```
 
-**Interview question**
+3. Should `add(child)` live on every node, or only on groups?
 
-*Should `add(child)` live on every node, or only on groups?*
+#### 1. Keep It on Groups **Type safety wins**
 
 It's a trade between two good things. On **every node**, clients never check types, but calling `add` on a leaf must fail at runtime. On **groups only**, the type checker stops you from adding to a leaf, but a client holding a plain node may have to ask "are you a group?". Choose *groups only* in typed code. Most clients read the tree far more often than they change it, and the code that builds the tree already knows which nodes are groups.
 
 <a id="23-flyweight"></a>
 
 ## 23. Flyweight
+
+### Theory
 
 - **What's shared** `intrinsic, immutable state` <!-- great -->
 - **What the caller supplies** `extrinsic state, per use` <!-- ok -->
@@ -7476,7 +7287,6 @@ With flyweights:    3 MarkerStyle objects × ~24 KB                   ≈ 72 KB
 from dataclasses import dataclass
 from functools import cache
 
-
 @dataclass(frozen=True, slots=True)
 class MarkerStyle:  # flyweight: intrinsic, immutable, shared
     icon: str
@@ -7487,11 +7297,9 @@ class MarkerStyle:  # flyweight: intrinsic, immutable, shared
     def draw(self, lat: float, lon: float, label: str) -> str:  # extrinsic state passed in
         return f"{self.icon}@({lat:.4f},{lon:.4f}) {label} [{self.colour}]"
 
-
 @cache  # the flyweight factory: one object per distinct intrinsic state
 def marker_style(icon: str, colour: str, font: str = "Inter") -> MarkerStyle:
     return MarkerStyle(icon, colour, font, icon_bytes=b"\x89PNG" + b"\x00" * 24_000)
-
 
 @dataclass(slots=True)  # extrinsic state: small, one per marker
 class Marker:
@@ -7499,7 +7307,6 @@ class Marker:
     lon: float
     label: str
     style: MarkerStyle  # a reference, not a copy
-
 
 markers = [
     Marker(51.5 + i * 1e-5, -0.12, f"store {i}", marker_style("pin", "red" if i % 2 else "blue"))
@@ -7561,7 +7368,7 @@ console.log(draw(markers[7].style, markers[7].lat, markers[7].lon, markers[7].la
 
 <a id="23-1-structure-and-when-to-use-it"></a>
 
-### Structure, and when to use it
+#### Structure, and when to use it
 
 > **Structure diagram:** `flyweight` — Clients keep the unique data. The factory hands out one shared flyweight per kind. *(Drawn by the page script in the HTML version. A green outline marks the part you add or swap.)*
 
@@ -7573,7 +7380,7 @@ console.log(draw(markers[7].style, markers[7].lat, markers[7].lon, markers[7].la
 
 <a id="23-2-object-pool-sharing-one-after-another"></a>
 
-### Object pool: sharing one after another
+#### Object pool: sharing one after another
 
 An **object pool** looks similar and solves a different problem. A flyweight is shared by many users **at the same time**, so it must never change. A pooled object is used by **one user at a time**, handed back, and then given to the next one. Pools are for things that are slow to create, such as database connections, threads and large buffers.
 
@@ -7592,7 +7399,6 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from queue import Empty, Queue
 
-
 class Connection:
     created = 0
 
@@ -7603,7 +7409,6 @@ class Connection:
 
     def reset(self) -> None:
         self.in_transaction = False
-
 
 class Pool:
     def __init__(self, size: int) -> None:
@@ -7622,7 +7427,6 @@ class Pool:
         finally:
             conn.reset()         # no leftovers for the next user
             self._free.put(conn)  # runs even if the caller raised
-
 
 pool = Pool(size=1)
 with pool.borrow() as first:
@@ -7679,17 +7483,22 @@ console.log(Connection.created); // 1
 >
 > Don't pool ordinary objects. Creating a small object is very cheap in both languages, and the garbage collector is good at throwing it away. A pool of plain objects is usually slower, and it adds the risk of forgetting a reset.
 
-**Interview question**
+> **Warning**
+>
+> **A flyweight must be immutable, because everyone shares it.** If one marker changes its style object's colour to show it's selected, a hundred thousand markers turn yellow. Freeze flyweights (`frozen=True`, `Object.freeze`) and model per-object variation as extrinsic state. A related Python trap: `a is b` happens to be `True` for small cached integers and interned strings, which tempts people into using `is` for equality. It breaks as soon as a value is outside the cache: `int("5000") is int("5000")` is `False`, although the numbers are equal. Use `==` for values, and `is` only for identity, such as `is None`.
 
-*A map shows two million markers, each an object holding its own icon bitmap, colour, font and coordinates. The browser tab uses 3 GB and stutters when panning. Redesign the data.*
+### Questions
+
+1. Shrink a map of two million markers that uses 3 GB
+
+A map shows two million markers, each an object holding its own icon bitmap, colour, font and coordinates. The browser tab uses 3 GB and stutters when panning. Redesign the data.
+
+#### 1. Shared Styles, Columnar Data **Stop copying bitmaps**
 
 Find the **intrinsic** state: the icon, colour and font repeat across almost every marker, because there are only a handful of marker *kinds*. Make those a few shared, frozen style objects from a factory. That alone removes the bitmaps from two million objects. Then look at the **extrinsic** state: latitude, longitude and a style choice per marker. At two million entries, even small objects carry overhead per object. So store the extrinsic state as **columns** instead of objects: one `Float64Array` of latitudes, one of longitudes, and a `Uint8Array` of style indexes into the style table. That's 17 bytes per marker, and it's cache-friendly to iterate when deciding what's on screen. The flyweights handle what's shared, and the column layout handles what isn't.
 
-**Answer — flyweight styles plus columnar extrinsic state**
-
 ```python
 from array import array
-
 
 class MarkerLayer:
     def __init__(self, styles: list[MarkerStyle]) -> None:
@@ -7707,7 +7516,6 @@ class MarkerLayer:
         for i in range(len(self.lats)):
             if south <= self.lats[i] <= north and west <= self.lons[i] <= east:
                 yield self.lats[i], self.lons[i], self.styles[self.style_ids[i]]
-
 
 layer = MarkerLayer([marker_style("pin", "red"), marker_style("pin", "blue"), marker_style("star", "gold")])
 for i in range(2_000_000):
@@ -7749,13 +7557,9 @@ for (let i = 0; i < 2_000_000; i++) layer.add(51 + (i % 1000) * 1e-3, -1 + Math.
 console.log([...layer.visible(51.2, 51.21, -0.5, -0.49)].length); // markers in one small viewport
 ```
 
-> **Warning**
->
-> **A flyweight must be immutable, because everyone shares it.** If one marker changes its style object's colour to show it's selected, a hundred thousand markers turn yellow. Freeze flyweights (`frozen=True`, `Object.freeze`) and model per-object variation as extrinsic state. A related Python trap: `a is b` happens to be `True` for small cached integers and interned strings, which tempts people into using `is` for equality. It breaks as soon as a value is outside the cache: `int("5000") is int("5000")` is `False`, although the numbers are equal. Use `==` for values, and `is` only for identity, such as `is None`.
+2. Before building a flyweight, how do you estimate what it will save?
 
-**Interview question**
-
-*Before building a flyweight, how do you estimate what it will save?*
+#### 1. Do the Arithmetic First **About 99% here**
 
 Do the arithmetic on paper first. Say one million markers each hold a 2 KB icon, and there are 5 different icons.
 
@@ -7765,9 +7569,9 @@ Do the arithmetic on paper first. Say one million markers each hold a 2 KB icon,
 
 So sharing saves about 99% here, and it's worth it. If the repeated part were 20 bytes and you had 5,000 objects, you'd save 100 KB, and the extra factory wouldn't be worth reading.
 
-**Interview question**
+3. What is the difference between a cache, a flyweight and an object pool?
 
-*What is the difference between a cache, a flyweight and an object pool?*
+#### 1. Ask Who Shares and Why **Reuse, memory or set-up**
 
 1. **Cache:** keeps *results* so you don't compute them again. Entries can be thrown away at any time, and the program still works.
 2. **Flyweight:** keeps *identical immutable objects* so that many users share one copy at the same moment. The goal is memory.
@@ -7778,6 +7582,8 @@ Ask two questions: can two users hold it at the same time, and may it change? Ye
 <a id="24-proxy"></a>
 
 ## 24. Proxy
+
+### Theory
 
 - **Interface** `same as the real subject` <!-- great -->
 - **Kinds** `virtual · protection · remote · caching` <!-- ok -->
@@ -7799,7 +7605,6 @@ from typing import Callable, Generic, TypeVar
 
 T = TypeVar("T")
 
-
 class Report:
     def __init__(self, report_id: str) -> None:
         print(f"loading 40 MB for {report_id}...")  # expensive
@@ -7807,7 +7612,6 @@ class Report:
 
     def export_pdf(self) -> bytes:
         return f"%PDF {self.report_id}".encode()
-
 
 class LazyProxy(Generic[T]):
     """Virtual proxy: creates the real object on first attribute access."""
@@ -7828,7 +7632,6 @@ class LazyProxy(Generic[T]):
     def __class__(self):  # isinstance() also consults __class__, so the proxy passes type checks
         return type(self._real())
 
-
 class ReportAccessProxy:
     """Protection proxy: same interface, checks permission first."""
 
@@ -7839,7 +7642,6 @@ class ReportAccessProxy:
         if "reports:export" not in self._permissions:
             raise PermissionError("missing permission reports:export")
         return self._report.export_pdf()
-
 
 lazy = LazyProxy(lambda: Report("q3-sales"))  # nothing loaded yet
 print(isinstance(lazy, Report))  # loads now, then True
@@ -7913,7 +7715,7 @@ console.log(new ReportAccessProxy(report, new Set(["reports:export"])).exportPdf
 
 <a id="24-1-structure-and-when-to-use-it"></a>
 
-### Structure, and when to use it
+#### Structure, and when to use it
 
 > **Structure diagram:** `proxy` — The proxy and the real subject share an interface. The proxy decides if and when the real one is used. *(Drawn by the page script in the HTML version. A green outline marks the part you add or swap.)*
 
@@ -7925,7 +7727,7 @@ console.log(new ReportAccessProxy(report, new Set(["reports:export"])).exportPdf
 
 <a id="24-2-circuit-breaker-a-proxy-that-protects-a-failing-service"></a>
 
-### Circuit breaker: a proxy that protects a failing service
+#### Circuit breaker: a proxy that protects a failing service
 
 When a service you depend on is down, every call to it waits for a timeout. Requests pile up, and soon *your* service is down too. A **circuit breaker** is a proxy that counts failures and then stops calling for a while. It has three states, just like the State pattern:
 
@@ -7941,10 +7743,8 @@ When a service you depend on is down, every call to it waits for a timeout. Requ
 import time
 from collections.abc import Callable
 
-
 class CircuitOpen(Exception):
     pass
-
 
 class CircuitBreaker:
     def __init__(self, max_failures: int, pause: float, now: Callable[[], float] = time.monotonic) -> None:
@@ -7965,14 +7765,11 @@ class CircuitBreaker:
         self._failures, self._opened_at = 0, None  # success closes it
         return result
 
-
 clock = [0.0]
 breaker = CircuitBreaker(max_failures=2, pause=30, now=lambda: clock[0])
 
-
 def broken() -> str:
     raise ConnectionError("service down")
-
 
 for _ in range(3):
     try:
@@ -8038,35 +7835,37 @@ console.log(await breaker.call(async () => "ok")); // ok
 
 This small version has one gap: several callers that arrive together after the pause all count as trial calls. Production libraries let exactly one through. Combine a breaker with **timeouts** (so a call can't hang) and with **retries that wait longer each time** (so you don't attack a service that is trying to come back). Put the retry *inside* the breaker, and don't retry when the breaker is open.
 
-**Interview question**
+> **Warning**
+>
+> **JavaScript proxies around built-in objects break in a surprising way.** `new Proxy(new Map(), {})` looks like a map, but calling `.get()` on it throws `TypeError: Method Map.prototype.get called on incompatible receiver`. `Map`, `Set`, `Date` and class instances with `#private` fields keep their data in internal slots that only the real object has. Inside the `get` trap, bind methods to the real target, as `lazy()` does with `value.bind(real())`, or don't proxy those types.
 
-*A page lists 50 orders with their customer names and takes two seconds. The ORM's SQL log shows 51 queries. Explain what's happening and fix it.*
+### Questions
+
+1. Fix a page that runs 51 queries to list 50 orders
+
+A page lists 50 orders with their customer names and takes two seconds. The ORM's SQL log shows 51 queries. Explain what's happening and fix it.
+
+#### 1. Eager-Load the Relationships **51 queries down to 2**
 
 This is the **N+1 query problem**, and lazy-loading proxies cause it. The first query loads 50 orders. Each `order.customer` is a virtual proxy, and the template touches `order.customer.name` 50 times, so each access triggers *one more query* to load that customer: 1 + 50 = 51 round trips. Each query is fast, but the latency adds up. The fix is to tell the ORM, **at query time**, which relationships you'll need, so it can load them in bulk. Load them with a `JOIN`, or with one extra `IN (...)` query for all 50 customers at once. In SQLAlchemy that's `selectinload` or `joinedload`, and in Prisma it's `include`. Where you can't change the query, for example in GraphQL resolvers, a *DataLoader* collects the IDs requested in one tick and fetches them in a single batch. As a guardrail, add a test that counts queries per page, or turn on the ORM's warnings for lazy loads.
-
-**Answer — from 51 queries to 2**
 
 ```python
 from sqlalchemy import ForeignKey, String, create_engine, select
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, relationship, selectinload
 
-
 class Base(DeclarativeBase):
     pass
-
 
 class Customer(Base):
     __tablename__ = "customers"
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(80))
 
-
 class Order(Base):
     __tablename__ = "orders"
     id: Mapped[int] = mapped_column(primary_key=True)
     customer_id: Mapped[int] = mapped_column(ForeignKey("customers.id"))
     customer: Mapped[Customer] = relationship()  # lazy="select" by default: a lazy-loading proxy
-
 
 engine = create_engine("sqlite://", echo=True)  # echo shows every query
 Base.metadata.create_all(engine)
@@ -8099,17 +7898,13 @@ const withCustomers = await prisma.order.findMany({ take: 50, include: { custome
 for (const order of withCustomers) console.log(order.id, order.customer.name);
 ```
 
-> **Warning**
->
-> **JavaScript proxies around built-in objects break in a surprising way.** `new Proxy(new Map(), {})` looks like a map, but calling `.get()` on it throws `TypeError: Method Map.prototype.get called on incompatible receiver`. `Map`, `Set`, `Date` and class instances with `#private` fields keep their data in internal slots that only the real object has. Inside the `get` trap, bind methods to the real target, as `lazy()` does with `value.bind(real())`, or don't proxy those types.
+2. Write a generic proxy that records every method call
 
-**Interview question**
+Write a generic proxy that records every method call on any object, without knowing its class.
 
-*Write a generic proxy that records every method call on any object, without knowing its class.*
+#### 1. Intercept Attribute Access **Works on any object**
 
 Both languages can intercept attribute access. In Python, `__getattr__` runs when the proxy doesn't have the attribute itself. It fetches the real method and returns a wrapper that records the call. In JavaScript, a `Proxy` with a `get` trap does the same. Note the `apply` and `bind` details in the TypeScript version: the method must run with the **real object** as `this`, otherwise private fields and built-ins such as `Map` fail.
-
-**Answer — a recording proxy**
 
 ```python
 class Recorder:
@@ -8127,7 +7922,6 @@ class Recorder:
             return value(*args, **kwargs)
 
         return wrapper
-
 
 items = Recorder([3, 1, 2])
 items.append(0)
@@ -8158,9 +7952,11 @@ console.log(scores.get("Mia")); // 7
 console.log(calls.join("; ")); // set(Mia, 7); get(Mia)
 ```
 
-**Interview question**
+3. Is a caching wrapper a Decorator or a Proxy?
 
-*A caching wrapper returns a stored result instead of calling the real object. Is it a Decorator or a Proxy?*
+A caching wrapper returns a stored result instead of calling the real object. Is it a Decorator or a Proxy?
+
+#### 1. Judge by Intent **Proxy**
 
 By structure you can't tell, because both keep the interface and hold the real object. By **intent**, it's a Proxy, because it decides *whether* the real object is reached at all. A Decorator always passes the call on and adds something around it. There's a second difference in who builds the stack. Callers usually **choose** decorators and combine them. A proxy is often put there **without the caller knowing**, and it may even create the real object itself. In a code review the label matters less than one question: can this wrapper skip the real call, and does the caller know that?
 
@@ -8173,6 +7969,8 @@ The remaining behavioural GoF patterns: Template Method, Chain of Responsibility
 <a id="25-template-method"></a>
 
 ## 25. Template Method
+
+### Theory
 
 - **The skeleton lives in** `a base-class method` <!-- ok -->
 - **Subclasses override** `steps and hooks only` <!-- good -->
@@ -8193,7 +7991,6 @@ You meet it constantly. `unittest.TestCase.run` calls `setUp`, the test method a
 import time
 from abc import ABC, abstractmethod
 from typing import Any, Iterable, final
-
 
 class BatchJob(ABC):
     """The skeleton: timing, per-item error isolation and reporting are fixed here."""
@@ -8228,7 +8025,6 @@ class BatchJob(ABC):
     def after(self, ok: int, failed: int) -> None:
         pass
 
-
 class PriceImport(BatchJob):
     def __init__(self, rows: list[str]) -> None:
         self.rows, self.prices = rows, {}
@@ -8242,7 +8038,6 @@ class PriceImport(BatchJob):
 
     def after(self, ok: int, failed: int) -> None:
         print(f"imported {ok} prices, {failed} rejected")
-
 
 print(PriceImport(["A-1,9.99", "bad row", "B-2,4.50"]).run())
 # skipped 'bad row': not enough values to unpack (expected 2, got 1)
@@ -8315,7 +8110,7 @@ console.log(await new PriceImport(["A-1,9.99", "bad row", "B-2,4.50"]).run());
 
 <a id="25-1-structure-and-when-to-use-it"></a>
 
-### Structure, and when to use it
+#### Structure, and when to use it
 
 > **Structure diagram:** `template-method` — The base class fixes the order in run(). Subclasses only fill in the steps. *(Drawn by the page script in the HTML version. A green outline marks the part you add or swap.)*
 
@@ -8325,18 +8120,23 @@ console.log(await new PriceImport(["A-1,9.99", "bad row", "B-2,4.50"]).run());
 4. **Keep the hooks few and named after what they mean,** such as `on_row_failed`, not `hook1`.
 5. **You have already used it in** `unittest.TestCase` (`setUp`, test, `tearDown`) and Django's class-based views.
 
-**Interview question**
+> **Warning**
+>
+> **Overriding the template method itself defeats the pattern.** If a subclass overrides `run()`, the guarantees, such as error isolation and timing, silently disappear for that job. In Python, mark the template with `@typing.final`, which type checkers like mypy and pyright enforce. TypeScript has no `final` keyword, so document it, and keep `run()` free of logic that subclasses might want to change. Put that logic in hooks instead. The opposite mistake is a hook that *must* call `super()` to work. If forgetting `super()` breaks the job, the base class should call that code itself, outside the hook.
 
-*Rewrite `BatchJob` using composition instead of inheritance. When is the inheritance version the better choice?*
+### Questions
+
+1. Rewrite `BatchJob` using composition instead of inheritance
+
+Rewrite `BatchJob` using composition instead of inheritance. When is the inheritance version the better choice?
+
+#### 1. Pass the Steps In **Steps mix freely**
 
 Turn each step into a **parameter**. The skeleton becomes a function, or a small class, that takes `fetch` and `process` as functions and the hooks as optional functions with defaults. That's the "pass the steps" form, which is Strategy applied to every step. Now steps from different jobs can be combined freely, each step can be tested as a plain function, and nothing needs to subclass anything. The inheritance version is still better when the steps **share state**: a subclass's `fetch` and `process` can share fields, such as an open file or a cursor, through `self`, while separate functions would need that state threaded through them. It's also better when a framework *expects* you to subclass, so users can discover the hooks with "go to definition". Use composition when steps vary independently, and inheritance when they form one coherent unit.
-
-**Answer — the same skeleton, with steps passed in**
 
 ```python
 import time
 from typing import Any, Callable, Iterable
-
 
 def run_batch(
     fetch: Callable[[], Iterable[Any]],
@@ -8354,14 +8154,11 @@ def run_batch(
             on_error(item, exc)
     return {"ok": ok, "failed": failed, "ms": round((time.perf_counter() - started) * 1000)}
 
-
 prices: dict[str, int] = {}
-
 
 def store_price(row: str) -> None:
     sku, price = row.split(",")
     prices[sku] = round(float(price) * 100)
-
 
 print(run_batch(lambda: ["A-1,9.99", "bad row", "B-2,4.50"], store_price))
 # skipped 'bad row': not enough values to unpack (expected 2, got 1)
@@ -8401,17 +8198,13 @@ console.log(await runBatch(() => ["A-1,9.99", "bad row", "B-2,4.50"], storePrice
 // { ok: 2, failed: 1, ms: 1 }
 ```
 
-> **Warning**
->
-> **Overriding the template method itself defeats the pattern.** If a subclass overrides `run()`, the guarantees, such as error isolation and timing, silently disappear for that job. In Python, mark the template with `@typing.final`, which type checkers like mypy and pyright enforce. TypeScript has no `final` keyword, so document it, and keep `run()` free of logic that subclasses might want to change. Put that logic in hooks instead. The opposite mistake is a hook that *must* call `super()` to work. If forgetting `super()` breaks the job, the base class should call that code itself, outside the hook.
+2. Design a base class so nobody can forget `super().close()`
 
-**Interview question**
+Every subclass must remember to call `super().close()`, and one forgot. How do you design the base class so that nobody can forget?
 
-*Every subclass must remember to call `super().close()`, and one forgot. How do you design the base class so that nobody can forget?*
+#### 1. The Base Class Calls You **Nothing to remember**
 
 Any rule of the form "remember to call super" will be broken sooner or later. Turn it round. The **base class** owns the public method and does the part that must always happen. It then calls an empty hook that subclasses may fill in. Now there's nothing to remember, because the important work isn't in the overridable method.
-
-**Answer — the base class calls you**
 
 ```python
 class Resource:
@@ -8427,11 +8220,9 @@ class Resource:
     def on_close(self) -> None:
         """Hook: override to add your own clean-up. No super() needed."""
 
-
 class TempFile(Resource):
     def on_close(self) -> None:
         self.log.append("file deleted")
-
 
 resource = TempFile()
 resource.close()
@@ -8466,15 +8257,17 @@ resource.close();
 console.log(resource.log.join(", ")); // file deleted, handle released
 ```
 
-**Interview question**
+3. How do you test a class built with Template Method?
 
-*How do you test a class built with Template Method?*
+#### 1. Test the Two Halves **Skeleton and steps apart**
 
 Test the two halves separately. For the **base class**, write a tiny subclass inside the test that records which steps ran. Then check the order, and check what happens when a step fails. For each **real subclass**, test its steps as ordinary methods with ordinary inputs. You don't need to run the whole template for every subclass, because the base class tests already cover the order. If the steps can't be called on their own, that's a hint that they share too much hidden state.
 
 <a id="26-chain-of-responsibility"></a>
 
 ## 26. Chain of Responsibility
+
+### Theory
 
 - **Classic form** `handle it, or pass it on` <!-- ok -->
 - **Pipeline form** `every handler takes a turn` <!-- ok -->
@@ -8497,13 +8290,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal
 
-
 @dataclass(frozen=True)
 class Expense:
     employee: str
     amount: Decimal
     category: str
-
 
 class Approver:
     def __init__(self, name: str, limit: Decimal, successor: Approver | None = None) -> None:
@@ -8519,18 +8310,15 @@ class Approver:
     def can_approve(self, expense: Expense) -> bool:
         return expense.amount <= self.limit
 
-
 class FinanceDirector(Approver):
     def can_approve(self, expense: Expense) -> bool:  # handlers can apply their own rules
         return expense.category != "gifts" and super().can_approve(expense)
-
 
 def build_chain() -> Approver:
     board = Approver("the board", Decimal("1_000_000"))
     director = FinanceDirector("finance director", Decimal("50_000"), board)
     manager = Approver("manager", Decimal("5_000"), director)
     return Approver("team lead", Decimal("500"), manager)
-
 
 chain = build_chain()
 print(chain.handle(Expense("ana", Decimal("120"), "travel")))      # approved by team lead
@@ -8589,7 +8377,7 @@ console.log(chain.handle({ employee: "ana", amountPence: 1_200_000, category: "g
 
 <a id="26-1-structure-and-when-to-use-it"></a>
 
-### Structure, and when to use it
+#### Structure, and when to use it
 
 > **Structure diagram:** `chain-of-responsibility` — Every handler holds the next one. It handles the request or passes it on. *(Drawn by the page script in the HTML version. A green outline marks the part you add or swap.)*
 
@@ -8599,13 +8387,19 @@ console.log(chain.handle({ employee: "ana", amountPence: 1_200_000, category: "g
 4. **Always finish the chain** with a default, so that nothing disappears silently.
 5. **You have already used it in** Express and Django middleware, DOM event bubbling, and `try` / `except` blocks up the call stack.
 
-**Interview question**
+> **Warning**
+>
+> **In Python's `logging`, the chain causes duplicate log lines.** Records *propagate* up the logger hierarchy and are offered to every logger's handlers on the way. If you add a handler to `logging.getLogger("app.payments")` *and* the root logger has one, every payment message is printed twice. Either attach handlers only at the root, which is the usual approach, or set `propagate = False` on the logger that has its own handler. More generally, any chain where several handlers may act needs a clear rule about whether a handler that acts also stops the request.
 
-*In Express, an error thrown in any middleware skips the remaining normal middleware and goes to error-handling middleware. Implement that behaviour in a small pipeline.*
+### Questions
+
+1. Build a pipeline that routes errors like Express
+
+In Express, an error thrown in any middleware skips the remaining normal middleware and goes to error-handling middleware. Implement that behaviour in a small pipeline.
+
+#### 1. Error-Handling Lane **Errors skip normal steps**
 
 The pipeline has **two kinds of handler**. Express tells them apart by arity: a function with four parameters, `(err, req, res, next)`, is an error handler. The runner walks the list with an index, and *what it's carrying* decides which kind runs next. While there's no error, it calls only normal handlers and skips error handlers. When a normal handler throws, or passes an error to `next`, the runner switches to carrying that error. From then on it skips normal handlers and offers the error to error handlers, each of which can either respond or pass it on. If the error reaches the end of the chain, a final default handler turns it into a 500, so nothing is ever silently swallowed. The version below makes the two kinds explicit instead of counting parameters.
-
-**Answer — a pipeline with an error-handling lane**
 
 ```python
 from typing import Callable
@@ -8615,7 +8409,6 @@ Response = dict
 Next = Callable[..., Response]  # next() continues; next(err) switches to the error lane
 Handler = Callable[[Request, Next], Response]
 ErrorHandler = Callable[[Exception, Request, Next], Response]
-
 
 def pipeline(normal: list[Handler], errors: list[ErrorHandler]) -> Callable[[Request], Response]:
     def handle(request: Request) -> Response:
@@ -8639,22 +8432,18 @@ def pipeline(normal: list[Handler], errors: list[ErrorHandler]) -> Callable[[Req
 
     return handle
 
-
 def parse_json(req: Request, nxt: Next) -> Response:
     if req.get("body") == "{bad":
         raise ValueError("malformed JSON")
     return nxt()
 
-
 def endpoint(req: Request, nxt: Next) -> Response:
     return {"status": 200, "body": "ok"}
-
 
 def bad_request(err: Exception, req: Request, nxt: Next) -> Response:
     if isinstance(err, ValueError):
         return {"status": 400, "body": str(err)}
     return nxt(err)  # not mine: pass it along the error lane
-
 
 app = pipeline([parse_json, endpoint], [bad_request])
 print(app({"body": "{}"}))      # {'status': 200, 'body': 'ok'}
@@ -8703,27 +8492,21 @@ console.log(app({ body: "{}" })); // { status: 200, body: 'ok' }
 console.log(app({ body: "{bad" })); // { status: 400, body: 'malformed JSON' }
 ```
 
-> **Warning**
->
-> **In Python's `logging`, the chain causes duplicate log lines.** Records *propagate* up the logger hierarchy and are offered to every logger's handlers on the way. If you add a handler to `logging.getLogger("app.payments")` *and* the root logger has one, every payment message is printed twice. Either attach handlers only at the root, which is the usual approach, or set `propagate = False` on the logger that has its own handler. More generally, any chain where several handlers may act needs a clear rule about whether a handler that acts also stops the request.
+2. Resolve a setting from four sources as a chain
 
-**Interview question**
+A setting can come from the command line, an environment variable, a config file or a default, in that order. Build it as a chain.
 
-*A setting can come from the command line, an environment variable, a config file or a default, in that order. Build it as a chain.*
+#### 1. First Source That Knows Wins **`0` is a real answer**
 
 Each source is a handler that either **returns a value** or says "not mine". The chain asks them in order and stops at the first answer. The order *is* the business rule, and it's visible in one list. Returning where the value came from is worth the extra line, because "why is this setting 5?" is the question people really ask. Be careful with "empty": `0` and `""` are real answers, so test for `None` or `undefined`, not for truthiness.
-
-**Answer — first source that knows wins**
 
 ```python
 from collections.abc import Callable, Mapping
 
 Source = Callable[[str], str | None]
 
-
 def from_mapping(values: Mapping[str, str]) -> Source:
     return lambda key: values.get(key)
-
 
 def resolve(key: str, chain: list[tuple[str, Source]]) -> tuple[str, str]:
     for name, source in chain:
@@ -8731,7 +8514,6 @@ def resolve(key: str, chain: list[tuple[str, Source]]) -> tuple[str, str]:
         if value is not None:  # "" and "0" are real answers
             return value, name
     raise KeyError(f"no value for {key!r}")  # the end of the chain is explicit
-
 
 chain = [
     ("command line", from_mapping({"port": "9000"})),
@@ -8769,15 +8551,19 @@ console.log(resolve("debug", chain)); // debug="" from environment
 console.log(resolve("host", chain)); // host="localhost" from defaults
 ```
 
-**Interview question**
+3. Is middleware Chain of Responsibility or Decorator?
 
-*Middleware is called a chain, but each piece also wraps the next one. Is it Chain of Responsibility or Decorator?*
+Middleware is called a chain, but each piece also wraps the next one. Is it Chain of Responsibility or Decorator?
+
+#### 1. Look at Both Behaviours **A bit of each**
 
 It has parts of both, and that's normal. Because each middleware receives `next` and can run code **before and after** it, it works like a Decorator around the rest of the pipeline. Because it may decide **not to call** `next`, and answer the request itself, it's also a Chain of Responsibility. The useful point in practice is the shape: the first middleware is the *outermost* layer. It sees the request first and the response last, so error handling and timing belong at the front.
 
 <a id="27-iterator"></a>
 
 ## 27. Iterator & Generators
+
+### Theory
 
 - **Python protocol** `__iter__ · __next__ · StopIteration` <!-- ok -->
 - **JavaScript protocol** `[Symbol.iterator] · next() → {value, done}` <!-- ok -->
@@ -8800,13 +8586,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Iterator
 
-
 @dataclass
 class Node:
     key: int
     left: Node | None = None
     right: Node | None = None
-
 
 class InOrderIterator:
     """An external iterator written by hand: the state is an explicit stack."""
@@ -8830,7 +8614,6 @@ class InOrderIterator:
         self._push_left(node.right)
         return node.key
 
-
 def in_order(node: Node | None) -> Iterator[int]:
     """The same traversal as a generator: the paused frame keeps the state."""
     if node is not None:
@@ -8838,14 +8621,12 @@ def in_order(node: Node | None) -> Iterator[int]:
         yield node.key
         yield from in_order(node.right)
 
-
 class Tree:  # the aggregate: callers iterate without seeing nodes at all
     def __init__(self, root: Node | None) -> None:
         self.root = root
 
     def __iter__(self) -> Iterator[int]:
         return InOrderIterator(self.root)
-
 
 tree = Tree(Node(8, Node(3, Node(1), Node(6)), Node(10, None, Node(14))))
 print(list(tree))                       # [1, 3, 6, 8, 10, 14]
@@ -8914,7 +8695,7 @@ for (const key of tree) {
 
 <a id="27-1-structure-and-when-to-use-it"></a>
 
-### Structure, and when to use it
+#### Structure, and when to use it
 
 > **Structure diagram:** `iterator` — The collection hands out iterators. Each iterator remembers its own position. *(Drawn by the page script in the HTML version. A green outline marks the part you add or swap.)*
 
@@ -8924,17 +8705,22 @@ for (const key of tree) {
 4. **Return a fresh iterator** from each `for` loop, so that two loops don't disturb each other.
 5. **You have already used it in** every `for` loop, `file` objects, `range()`, and the spread operator `[...items]`.
 
-**Interview question**
+> **Warning**
+>
+> **Generators are one-shot.** `customers = all_customers(api)`, then `len(list(customers))`, then a `for` loop over `customers` again: the second pass sees nothing, with no error, because the generator is already exhausted. The same is true of `map`, `filter` and `zip` objects in Python, and of any JavaScript generator. Either materialise once with `list(...)`, or return an *iterable* object whose `__iter__` or `[Symbol.iterator]` creates a fresh iterator each time, like `Tree` above. A related trap: changing a collection while iterating it. Python raises `RuntimeError: dictionary changed size during iteration`, and lists silently skip elements, so iterate over a copy.
 
-*An API returns customers 100 per page with a `next_cursor`. Write an iterator that yields customers one at a time, fetches pages only when needed, and stops making requests as soon as the consumer stops.*
+### Questions
+
+1. Write a lazy iterator over a paginated customer API
+
+An API returns customers 100 per page with a `next_cursor`. Write an iterator that yields customers one at a time, fetches pages only when needed, and stops making requests as soon as the consumer stops.
+
+#### 1. Lazy Pagination Generator **No wasted requests**
 
 A generator is the right tool, because the pagination state, the current cursor, becomes ordinary local variables. Loop: fetch a page, `yield` each customer, and if the response has no `next_cursor`, return. Because generators are lazy, a consumer that breaks out after 30 customers causes exactly **one** request, and pages that are never needed are never fetched. In TypeScript, use an *async generator* consumed with `for await`. The fetch happens at the `await`, and breaking out of the loop calls the generator's `return()`, which ends it cleanly. Add a guard against cursors that repeat, because a buggy API can otherwise send you into an infinite loop.
 
-**Answer — lazy pagination**
-
 ```python
 from typing import Iterator
-
 
 class FakeApi:  # stands in for an HTTP client
     def __init__(self, total: int) -> None:
@@ -8947,7 +8733,6 @@ class FakeApi:  # stands in for an HTTP client
         next_cursor = start + limit if start + limit < self.total else None
         return {"items": items, "next_cursor": next_cursor}
 
-
 def all_customers(api: FakeApi) -> Iterator[dict]:
     cursor, seen = None, set()
     while True:
@@ -8959,7 +8744,6 @@ def all_customers(api: FakeApi) -> Iterator[dict]:
         if cursor in seen:  # a buggy API must not loop us forever
             raise RuntimeError(f"cursor {cursor} repeated")
         seen.add(cursor)
-
 
 api = FakeApi(total=1_000)
 for customer in all_customers(api):
@@ -9000,30 +8784,24 @@ for await (const customer of allCustomers(fakeApi)) {
 console.log(requests); // 1: the other nine pages were never requested
 ```
 
-> **Warning**
->
-> **Generators are one-shot.** `customers = all_customers(api)`, then `len(list(customers))`, then a `for` loop over `customers` again: the second pass sees nothing, with no error, because the generator is already exhausted. The same is true of `map`, `filter` and `zip` objects in Python, and of any JavaScript generator. Either materialise once with `list(...)`, or return an *iterable* object whose `__iter__` or `[Symbol.iterator]` creates a fresh iterator each time, like `Tree` above. A related trap: changing a collection while iterating it. Python raises `RuntimeError: dictionary changed size during iteration`, and lists silently skip elements, so iterate over a copy.
+2. Show that a lazy pipeline reads fewer numbers
 
-**Interview question**
+Show that a lazy pipeline does less work: find the first two even squares in a million numbers, and count how many numbers were read.
 
-*Show that a lazy pipeline does less work: find the first two even squares in a million numbers, and count how many numbers were read.*
+#### 1. Pull Only What You Need **4 reads, not a million**
 
 Each step pulls **one item at a time** from the step before it. When the consumer has two results, it stops asking, and nothing upstream runs again. Only 4 numbers are read, not a million. Written with lists, each step would first process the whole input. The same idea makes it possible to work with endless sources.
-
-**Answer — pull only what you need**
 
 ```python
 from itertools import islice
 
 read = 0
 
-
 def numbers(limit: int):
     global read
     for n in range(1, limit + 1):
         read += 1
         yield n
-
 
 squares = (n * n for n in numbers(1_000_000))
 evens = (s for s in squares if s % 2 == 0)
@@ -9051,9 +8829,9 @@ const evens = numbers(1_000_000)
 console.log(evens.join(", "), "| numbers read:", read); // 4, 16 | numbers read: 4
 ```
 
-**Interview question**
+3. What is the difference between an iterable, an iterator and a generator?
 
-*What is the difference between an iterable, an iterator and a generator?*
+#### 1. Source, Walk and Function **Iterators get used up**
 
 1. An **iterable** can be looped over. It hands out an iterator when asked. Lists, strings and maps are iterables, and you can loop over them many times.
 2. An **iterator** is one walk through the data. It remembers its position and is used up at the end.
@@ -9064,6 +8842,8 @@ The common bug is storing an *iterator* where an *iterable* is expected. The fir
 <a id="28-mediator"></a>
 
 ## 28. Mediator
+
+### Theory
 
 - **Links between N peers** `N, not N(N − 1) / 2` <!-- great -->
 - **What each peer knows** `only the mediator` <!-- great -->
@@ -9085,10 +8865,8 @@ from __future__ import annotations
 
 from typing import Protocol
 
-
 class Mediator(Protocol):
     def changed(self, sender: Field, event: str) -> None: ...
-
 
 class Field:
     def __init__(self, mediator: Mediator, name: str, value: str = "") -> None:
@@ -9098,7 +8876,6 @@ class Field:
     def set(self, value: str) -> None:
         self.value = value
         self._mediator.changed(self, "changed")  # the only thing a field knows
-
 
 class CheckoutForm:  # the mediator: all the "who reacts to what" lives here
     RATES = {"GB": 0.20, "DE": 0.19, "US": 0.0}
@@ -9125,7 +8902,6 @@ class CheckoutForm:  # the mediator: all the "who reacts to what" lives here
         rules = {"GB": lambda p: 5 <= len(p.replace(" ", "")) <= 7, "US": lambda p: p.isdigit() and len(p) == 5}
         valid = rules.get(self.country.value, lambda p: bool(p))(self.postcode.value)
         self.postcode.error = "" if valid else f"not a valid {self.country.value} postcode"
-
 
 form = CheckoutForm()
 form.shipping.set("express")
@@ -9199,7 +8975,7 @@ console.log(form.postcode.error); // not a valid US postcode
 
 <a id="28-1-structure-and-when-to-use-it"></a>
 
-### Structure, and when to use it
+#### Structure, and when to use it
 
 > **Structure diagram:** `mediator` — Colleagues have arrows to the mediator and none to each other. *(Drawn by the page script in the HTML version. A green outline marks the part you add or swap.)*
 
@@ -9209,20 +8985,25 @@ console.log(form.postcode.error); // not a valid US postcode
 4. **Watch its size.** When it grows too big, split it by topic or turn the rules into a table.
 5. **You have already used it in** chat servers, React's "lift the state up", and Redux-style stores.
 
-**Interview question**
+> **Tip**
+>
+> Use a mediator when **several peers interact in both directions** and you want them reusable. Don't use one to put a single relationship behind a hub. If only one object ever reacts to another, a direct call or an Observer subscription is simpler and easier to follow. A mediator is worth it when the alternative is a web of objects that all import each other.
 
-*Your checkout mediator's `changed()` method is now 400 lines of `if sender is ...` branches. How do you keep a mediator manageable?*
+### Questions
+
+1. Tame a 400-line mediator `changed()` method
+
+Your checkout mediator's `changed()` method is now 400 lines of `if sender is ...` branches. How do you keep a mediator manageable?
+
+#### 1. Rule-Table Mediator **One rule per interaction**
 
 Keep the mediator's *role*, being the only place that knows about interactions, but stop writing the interactions as one long method. Turn each interaction into a small, named **rule** that declares *what it listens to* and *what it does*, and make the mediator a dispatcher over a table of rules. A new interaction then becomes a new rule, which is open/closed applied to the mediator itself. Each rule can be tested alone by firing one event at a form. The dispatcher also becomes the natural place for loop protection: track which rules are running, and refuse to re-enter one. If the rules start forming chains of their own, that's a sign the form has a lifecycle, and a state machine (section 14) may describe it better.
-
-**Answer — a rule-table mediator**
 
 ```python
 from collections import defaultdict
 from typing import Callable
 
 Rule = Callable[["RuleForm"], None]
-
 
 class RuleForm:
     def __init__(self) -> None:
@@ -9248,9 +9029,7 @@ class RuleForm:
             finally:
                 self._running.discard(rule)
 
-
 form = RuleForm()
-
 
 @form.on("country")
 def shipping_options(f: RuleForm) -> None:
@@ -9259,11 +9038,9 @@ def shipping_options(f: RuleForm) -> None:
     if f.values["shipping"] not in options:
         f.set("shipping", options[0])
 
-
 @form.on("country")
 def tax_rate(f: RuleForm) -> None:
     f.derived["tax_rate"] = {"GB": 0.20, "DE": 0.19}.get(f.values["country"], 0.0)
-
 
 form.set("shipping", "express")
 form.set("country", "DE")
@@ -9314,17 +9091,13 @@ form.set("country", "DE");
 console.log(form.values.shipping, form.derived); // standard { options: ['standard'], taxRate: 0.19 }
 ```
 
-> **Tip**
->
-> Use a mediator when **several peers interact in both directions** and you want them reusable. Don't use one to put a single relationship behind a hub. If only one object ever reacts to another, a direct call or an Observer subscription is simpler and easier to follow. A mediator is worth it when the alternative is a web of objects that all import each other.
+2. Build a chat room with muting and no member references
 
-**Interview question**
+Build a chat room where members never hold references to each other, and one member can mute another.
 
-*Build a chat room where members never hold references to each other, and one member can mute another.*
+#### 1. The Room Owns the Rules **Members know only room**
 
 The room is the mediator. A member knows only the room and says "send this". The room knows the members and the rules: don't echo to the sender, and respect who has muted whom. Adding a rule such as "admins can write to everyone" changes the room and no member. With direct references, every member would need a copy of every rule.
-
-**Answer — the room owns the rules**
 
 ```python
 class Room:
@@ -9345,7 +9118,6 @@ class Room:
             if name != speaker and (name, speaker) not in self._muted:
                 member.inbox.append(f"{speaker}: {text}")
 
-
 class Member:
     def __init__(self, name: str, room: Room) -> None:
         self.name, self._room = name, room  # knows the room, and nobody else
@@ -9353,7 +9125,6 @@ class Member:
 
     def say(self, text: str) -> None:
         self._room.broadcast(self.name, text)
-
 
 room = Room()
 mia, ben, zoe = room.join("Mia"), room.join("Ben"), room.join("Zoe")
@@ -9406,9 +9177,11 @@ console.log(ben.inbox.join()); // Mia: lunch?
 console.log(zoe.inbox.join()); // Ben: yes!
 ```
 
-**Interview question**
+3. Mediator, Observer and Facade: how do you keep them apart?
 
-*Mediator, Observer and Facade all put something in the middle. How do you keep them apart?*
+Mediator, Observer and Facade all put something in the middle. How do you keep them apart?
+
+#### 1. Ask Who Knows Whom **Where the rules live**
 
 Look at **who knows whom**, and at what the middle object does.
 
@@ -9421,6 +9194,8 @@ They're often combined: a mediator frequently uses events to hear from its parts
 <a id="29-memento"></a>
 
 ## 29. Memento
+
+### Theory
 
 - **Participants** `Originator · Memento · Caretaker` <!-- ok -->
 - **The memento is** `opaque to all but its originator` <!-- great -->
@@ -9443,13 +9218,11 @@ from __future__ import annotations
 from collections import deque
 from dataclasses import dataclass
 
-
 @dataclass(frozen=True, slots=True)
 class _EditorSnapshot:  # the memento: frozen, and private by convention
     text: str
     cursor: int
     selection: tuple[int, int] | None
-
 
 class Editor:  # the originator
     def __init__(self) -> None:
@@ -9474,7 +9247,6 @@ class Editor:  # the originator
     def __repr__(self) -> str:
         return f"Editor({self._text!r}, cursor={self._cursor})"
 
-
 class History:  # the caretaker: stores snapshots, never looks inside
     def __init__(self, editor: Editor, limit: int = 100) -> None:
         self._editor = editor
@@ -9486,7 +9258,6 @@ class History:  # the caretaker: stores snapshots, never looks inside
     def undo(self) -> None:
         if self._undo:
             self._editor.restore(self._undo.pop())
-
 
 editor = Editor()
 history = History(editor, limit=50)
@@ -9573,7 +9344,7 @@ console.log(String(editor)); // Editor("Hello", cursor=5)
 
 <a id="29-1-structure-and-when-to-use-it"></a>
 
-### Structure, and when to use it
+#### Structure, and when to use it
 
 > **Structure diagram:** `memento` — The originator creates and reads the memento. The caretaker only keeps it. *(Drawn by the page script in the HTML version. A green outline marks the part you add or swap.)*
 
@@ -9583,17 +9354,22 @@ console.log(String(editor)); // Editor("Hello", cursor=5)
 4. **Limit the history.** Decide how many snapshots you keep, and merge tiny changes into one step.
 5. **You have already used it in** database savepoints, Git commits, virtual machine snapshots and game saves.
 
-**Interview question**
+> **Warning**
+>
+> **A snapshot that holds mutable objects isn't a snapshot.** If `save()` stores `self._lines` (a list) instead of a copy, every later edit to the list also edits the "saved" state, and undo restores the present instead of the past. Either copy the mutable parts deeply enough when saving, or make the state immutable so that sharing is safe. The `frozen=True` dataclass and `readonly` interfaces above exist precisely to make this mistake hard to write.
 
-*Your design tool snapshots the whole document, 50 MB, before every change, and memory runs out after a few hundred edits. How do you keep snapshot-based undo without copying everything?*
+### Questions
+
+1. Keep snapshot undo without copying a 50 MB document
+
+Your design tool snapshots the whole document, 50 MB, before every change, and memory runs out after a few hundred edits. How do you keep snapshot-based undo without copying everything?
+
+#### 1. Structurally Shared Snapshots **Only changes are new**
 
 Make the document **immutable and structurally shared**. Instead of editing the document in place and copying it to snapshot it, every edit creates a *new* document value that **reuses every part that didn't change**. Move one shape on one page, and the new document is a new root, a new page and a new shape list, all pointing at the same objects as the old document for everything else. A snapshot is then just *a reference to the previous root*: constant time to take, and its memory cost is only the parts that actually changed. Undo means swapping the root reference back. This is how persistent data structures, Git's trees and Redux-style stores make history cheap. Bound the history anyway, and checkpoint per *user action* rather than per mouse-move event.
 
-**Answer — snapshots as references to immutable states**
-
 ```python
 from dataclasses import dataclass, replace
-
 
 @dataclass(frozen=True)
 class Shape:
@@ -9601,24 +9377,20 @@ class Shape:
     x: int
     y: int
 
-
 @dataclass(frozen=True)
 class Page:
     name: str
     shapes: tuple[Shape, ...]
 
-
 @dataclass(frozen=True)
 class Document:
     pages: tuple[Page, ...]
-
 
 def move(doc: Document, page_i: int, shape_id: str, dx: int, dy: int) -> Document:
     page = doc.pages[page_i]
     shapes = tuple(replace(s, x=s.x + dx, y=s.y + dy) if s.id == shape_id else s for s in page.shapes)
     pages = doc.pages[:page_i] + (replace(page, shapes=shapes),) + doc.pages[page_i + 1 :]
     return Document(pages)  # untouched pages and shapes are the SAME objects as before
-
 
 v1 = Document(tuple(Page(f"p{i}", tuple(Shape(f"s{j}", j, j) for j in range(1000))) for i in range(50)))
 history = [v1]  # a snapshot is just a reference
@@ -9666,27 +9438,21 @@ console.log(v2.pages[3].shapes[8] === v1.pages[3].shapes[8]); // true: even unch
 console.log(v2.pages[3].shapes[7].x); // 17
 ```
 
-> **Warning**
->
-> **A snapshot that holds mutable objects isn't a snapshot.** If `save()` stores `self._lines` (a list) instead of a copy, every later edit to the list also edits the "saved" state, and undo restores the present instead of the past. Either copy the mutable parts deeply enough when saving, or make the state immutable so that sharing is safe. The `frozen=True` dataclass and `readonly` interfaces above exist precisely to make this mistake hard to write.
+2. Use one snapshot for both Cancel and Save on a form
 
-**Interview question**
+A form needs a Cancel button that restores what was there when it opened, and a Save button that is only active when something changed. One snapshot can do both. How?
 
-*A form needs a Cancel button that restores what was there when it opened, and a Save button that is only active when something changed. One snapshot can do both. How?*
+#### 1. One Snapshot, Two Features **Nothing extra to copy**
 
 Take a snapshot when the form opens. **Cancel** restores it. **"Has anything changed?"** compares the current state with it. **Save** takes a new snapshot, which becomes the point that the next Cancel returns to. With immutable state the snapshot is just the old value, so there's nothing to copy, and in Python comparing dataclasses is one `!=`.
 
-**Answer — one snapshot, two features**
-
 ```python
 from dataclasses import dataclass, replace
-
 
 @dataclass(frozen=True)
 class Profile:
     name: str
     city: str
-
 
 class ProfileForm:
     def __init__(self, profile: Profile) -> None:
@@ -9704,7 +9470,6 @@ class ProfileForm:
 
     def save(self) -> None:
         self._saved = self.current
-
 
 form = ProfileForm(Profile("Mia", "Oslo"))
 form.edit(city="Rome")
@@ -9758,15 +9523,19 @@ form.cancel();
 console.log(form.current.name); // Mia
 ```
 
-**Interview question**
+3. For image editor undo, commands with inverses or mementos?
 
-*You must add undo to an image editor. Would you use commands with an inverse, or mementos?*
+You must add undo to an image editor. Would you use commands with an inverse, or mementos?
+
+#### 1. Choose per Operation **Use both**
 
 Use **both, per operation**. Moving a layer has a cheap and exact inverse, so store the command: 20 bytes instead of 50 MB. A blur can't be reversed, so store a snapshot, but only of the **area that changed**. Many editors also take a full checkpoint every so often and replay commands from there. The rule is simple. If the inverse is exact and cheap, reverse the operation. If it isn't, restore the state.
 
 <a id="30-visitor"></a>
 
 ## 30. Visitor
+
+### Theory
 
 - **Adding an operation** `one new visitor` <!-- great -->
 - **Adding an element type** `edit every visitor` <!-- bad -->
@@ -9792,7 +9561,6 @@ from typing import Generic, TypeVar
 
 R = TypeVar("R")
 
-
 class Visitor(ABC, Generic[R]):
     @abstractmethod
     def visit_num(self, node: Num) -> R: ...
@@ -9803,11 +9571,9 @@ class Visitor(ABC, Generic[R]):
     @abstractmethod
     def visit_mul(self, node: Mul) -> R: ...
 
-
 class Expr(ABC):
     @abstractmethod
     def accept(self, visitor: Visitor[R]) -> R: ...
-
 
 @dataclass(frozen=True)
 class Num(Expr):
@@ -9815,13 +9581,11 @@ class Num(Expr):
     def accept(self, v: Visitor[R]) -> R:
         return v.visit_num(self)  # second dispatch: on the visitor
 
-
 @dataclass(frozen=True)
 class Var(Expr):
     name: str
     def accept(self, v: Visitor[R]) -> R:
         return v.visit_var(self)
-
 
 @dataclass(frozen=True)
 class Add(Expr):
@@ -9830,14 +9594,12 @@ class Add(Expr):
     def accept(self, v: Visitor[R]) -> R:
         return v.visit_add(self)
 
-
 @dataclass(frozen=True)
 class Mul(Expr):
     left: Expr
     right: Expr
     def accept(self, v: Visitor[R]) -> R:
         return v.visit_mul(self)
-
 
 class Evaluate(Visitor[float]):  # operation 1: no node class was edited to add it
     def __init__(self, env: dict[str, float]) -> None:
@@ -9851,7 +9613,6 @@ class Evaluate(Visitor[float]):  # operation 1: no node class was edited to add 
     def visit_mul(self, n: Mul) -> float:
         return n.left.accept(self) * n.right.accept(self)
 
-
 class Show(Visitor[str]):  # operation 2
     def visit_num(self, n: Num) -> str:
         return f"{n.value:g}"
@@ -9861,7 +9622,6 @@ class Show(Visitor[str]):  # operation 2
         return f"({n.left.accept(self)} + {n.right.accept(self)})"
     def visit_mul(self, n: Mul) -> str:
         return f"{n.left.accept(self)} * {n.right.accept(self)}"
-
 
 expr = Add(Num(2), Mul(Var("x"), Num(3)))  # 2 + x * 3
 print(expr.accept(Show()), "=", expr.accept(Evaluate({"x": 4})))  # (2 + x * 3) = 14.0
@@ -9932,7 +9692,7 @@ console.log(expr.accept(new Show()), "=", expr.accept(new Evaluate({ x: 4 }))); 
 
 <a id="30-1-structure-and-when-to-use-it"></a>
 
-### Structure, and when to use it
+#### Structure, and when to use it
 
 > **Structure diagram:** `visitor` — The element calls back the visitor method for its own type: that is double dispatch. *(Drawn by the page script in the HTML version. A green outline marks the part you add or swap.)*
 
@@ -9942,13 +9702,19 @@ console.log(expr.accept(new Show()), "=", expr.accept(new Evaluate({ x: 4 }))); 
 4. **Let one place do the walking,** so that each operation doesn't repeat the recursion.
 5. **You have already used it in** Python's `ast.NodeVisitor`, Babel plugins and ESLint rules.
 
-**Interview question**
+> **Tip**
+>
+> Choose by **which axis changes more often**. If new *kinds of thing* arrive regularly and the operations are few, keep behaviour on the classes, which is ordinary polymorphism. If the kinds are stable and new *operations* keep arriving, which is typical of compilers, linters, serialisers and report generators, use Visitor or a closed union with pattern matching. Getting this choice wrong is what makes a codebase feel like every change touches twenty files.
 
-*You add a `Neg` (unary minus) node. Show what has to change in the Visitor design, and compare it with a closed union plus pattern matching. Which do modern Python and TypeScript favour?*
+### Questions
+
+1. Add a `Neg` node: Visitor versus a closed union
+
+You add a `Neg` (unary minus) node. Show what has to change in the Visitor design, and compare it with a closed union plus pattern matching. Which do modern Python and TypeScript favour?
+
+#### 1. Exhaustive Closed Union **Every operation checked**
 
 In the Visitor design, you add the `Neg` class with an `accept`, add `visit_neg` to the `Visitor` interface, and then implement it in **every** visitor. The type checker flags each visitor that's missing the method, which is the pattern's safety net. With a **closed union**, such as a TypeScript discriminated union or a Python union of dataclasses, an operation is just a function with a `switch` or `match` over the node type, and there's no `accept` at all. Adding `Neg` means adding it to the union, and an **exhaustiveness check** makes the compiler list every operation that hasn't handled it. That's `never` in TypeScript, or `typing.assert_never` with mypy or pyright in Python. You get the same safety net with less ceremony, and plain data nodes. Modern code in both languages favours the union-plus-match form. Classic Visitor is still useful when the element hierarchy is open to plugins, or when you need to dispatch on classes you don't own.
-
-**Answer — the closed-union version, with an exhaustiveness check**
 
 ```python
 from __future__ import annotations
@@ -9956,30 +9722,24 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import assert_never
 
-
 @dataclass(frozen=True)
 class Num:
     value: float
 
-
 @dataclass(frozen=True)
 class Var:
     name: str
-
 
 @dataclass(frozen=True)
 class Add:
     left: Expr
     right: Expr
 
-
 @dataclass(frozen=True)
 class Neg:  # the new node type
     operand: Expr
 
-
 Expr = Num | Var | Add | Neg
-
 
 def evaluate(e: Expr, env: dict[str, float]) -> float:
     match e:
@@ -9993,7 +9753,6 @@ def evaluate(e: Expr, env: dict[str, float]) -> float:
             return -evaluate(operand, env)
         case _:
             assert_never(e)
-
 
 print(evaluate(Add(Num(2), Neg(Var("x"))), {"x": 5}))  # -3.0
 ```
@@ -10027,49 +9786,39 @@ export function evaluate(e: Expr, env: Record<string, number>): number {
 console.log(evaluate({ kind: "add", left: { kind: "num", value: 2 }, right: { kind: "neg", operand: { kind: "var", name: "x" } } }, { x: 5 })); // -3
 ```
 
-> **Tip**
->
-> Choose by **which axis changes more often**. If new *kinds of thing* arrive regularly and the operations are few, keep behaviour on the classes, which is ordinary polymorphism. If the kinds are stable and new *operations* keep arriving, which is typical of compilers, linters, serialisers and report generators, use Visitor or a closed union with pattern matching. Getting this choice wrong is what makes a codebase feel like every change touches twenty files.
+2. Convert types you don't own into JSON-friendly data
 
-**Interview question**
+You need to turn values of types you don't own, such as dates, sets and decimals, into JSON-friendly data. You can't add an `accept()` method to them. What do you do?
 
-*You need to turn values of types you don't own, such as dates, sets and decimals, into JSON-friendly data. You can't add an `accept()` method to them. What do you do?*
+#### 1. Dispatch From Outside **No `accept()` needed**
 
 Keep the operation **outside** the types and dispatch on the type yourself. Python has this built in: `functools.singledispatch` picks an implementation from the type of the first argument, and other modules can register more types without editing yours. In TypeScript, use a list of "test and convert" pairs, or a `switch` with type guards. Both give you what Visitor is for, a new operation over existing types, without touching the types.
-
-**Answer — dispatch from the outside**
 
 ```python
 from datetime import date
 from decimal import Decimal
 from functools import singledispatch
 
-
 @singledispatch
 def to_json(value):
     raise TypeError(f"cannot convert {type(value).__name__}")
-
 
 @to_json.register
 def _(value: str | int | bool | None):
     return value
 
-
 @to_json.register
 def _(value: date):
     return value.isoformat()
-
 
 @to_json.register
 def _(value: Decimal):
     return str(value)
 
-
 @to_json.register(set)
 @to_json.register(list)
 def _(value):
     return [to_json(item) for item in value]
-
 
 print(to_json([date(2026, 5, 4), Decimal("9.90"), {7}]))  # ['2026-05-04', '9.90', [7]]
 try:
@@ -10093,15 +9842,19 @@ function toJson(value: unknown): Json {
 console.log(JSON.stringify(toJson([new Date("2026-05-04"), 990n, new Set([7])]))); // ["2026-05-04","990",[7]]
 ```
 
-**Interview question**
+3. Why does Visitor need the odd `accept()` method?
 
-*Why does Visitor need the odd `accept()` method? Why not just call `visitor.visit(node)`?*
+Why does Visitor need the odd `accept()` method? Why not just call `visitor.visit(node)`?
+
+#### 1. Double Dispatch **Picks by two types**
 
 Because in most languages a method call picks the code from the type of **one** object: the one before the dot. `visitor.visit(node)` knows the visitor's type, but not which kind of node it received. In Java, overloads are chosen from the *declared* type at compile time, and Python and JavaScript have no overloads at all. `node.accept(visitor)` first picks by node type, and the call inside, `visitor.visit_add(self)`, then picks by visitor type. Two calls, two types: *double dispatch*. Pattern matching looks at the node's type directly, so it doesn't need the trick.
 
 <a id="31-interpreter"></a>
 
 ## 31. Interpreter
+
+### Theory
 
 - **Each grammar rule becomes** `one class` <!-- ok -->
 - **Good for** `small, stable languages` <!-- great -->
@@ -10137,10 +9890,8 @@ from typing import Any, Protocol
 
 OPS = {"==": operator.eq, "!=": operator.ne, ">": operator.gt, ">=": operator.ge, "<": operator.lt, "<=": operator.le}
 
-
 class Rule(Protocol):
     def evaluate(self, ctx: dict[str, Any]) -> bool: ...
-
 
 @dataclass(frozen=True)
 class Cmp:  # terminal expression
@@ -10153,7 +9904,6 @@ class Cmp:  # terminal expression
             return False  # unknown attributes never match
         return OPS[self.op](ctx[self.field], self.value)
 
-
 @dataclass(frozen=True)
 class And:  # non-terminal expressions
     left: Rule
@@ -10161,7 +9911,6 @@ class And:  # non-terminal expressions
 
     def evaluate(self, ctx: dict[str, Any]) -> bool:
         return self.left.evaluate(ctx) and self.right.evaluate(ctx)  # short-circuits
-
 
 @dataclass(frozen=True)
 class Or:
@@ -10171,14 +9920,12 @@ class Or:
     def evaluate(self, ctx: dict[str, Any]) -> bool:
         return self.left.evaluate(ctx) or self.right.evaluate(ctx)
 
-
 @dataclass(frozen=True)
 class Not:
     operand: Rule
 
     def evaluate(self, ctx: dict[str, Any]) -> bool:
         return not self.operand.evaluate(ctx)
-
 
 rule = And(Cmp("plan", "==", "pro"), Or(Cmp("seats", ">", 5), Not(Cmp("trial", "==", True))))
 print(rule.evaluate({"plan": "pro", "seats": 3, "trial": False}))  # True: not on trial
@@ -10242,7 +9989,7 @@ console.log(rule.evaluate({ plan: "pro", seats: 3, trial: true })); // false
 
 <a id="31-1-structure-and-when-to-use-it"></a>
 
-### Structure, and when to use it
+#### Structure, and when to use it
 
 > **Structure diagram:** `interpreter` — Terminal expressions compare values. Nonterminal expressions contain other expressions, as in Composite. *(Drawn by the page script in the HTML version. A green outline marks the part you add or swap.)*
 
@@ -10252,13 +9999,19 @@ console.log(rule.evaluate({ plan: "pro", seats: 3, trial: true })); // false
 4. **Look for an existing language first:** SQL, regular expressions, JSON Logic, or Google's CEL.
 5. **You have already used it in** regular expressions, template engines, SQL, and spreadsheet formulas.
 
-**Interview question**
+> **Warning**
+>
+> **Never evaluate rule text with `eval`, `exec`, `new Function` or a template engine.** Every one of them turns "a rule an admin typed" into "code your server runs". Python's `ast.literal_eval` is safe only for literal values, like numbers, strings and lists, not for expressions with comparisons and field names. Parse a grammar you control into nodes you defined, check field names against an allow-list, and limit the rule's length and nesting depth so a hostile rule can't exhaust memory or the stack.
 
-*Let product managers write feature-flag rules like `plan == "pro" and seats > 5`. Someone suggests evaluating them with `eval`. Explain why not, and write the parser that turns the text into the AST above.*
+### Questions
+
+1. Parse feature-flag rules safely instead of using `eval`
+
+Let product managers write feature-flag rules like `plan == "pro" and seats > 5`. Someone suggests evaluating them with `eval`. Explain why not, and write the parser that turns the text into the AST above.
+
+#### 1. Tokenizer and Recursive Descent **`eval` runs any code**
 
 `eval` executes **arbitrary code** in your process. A "rule" like `__import__("os").system("...")` would run with your service's permissions. Restricting the globals doesn't fix it, because Python's object model lets determined input escape any sandbox you build around `eval`. JavaScript's `eval` and `new Function` have the same problem. A dedicated parser for a **tiny grammar** is safer by construction, because it can only ever produce the node types you defined. It's also *better*: it can validate field names against an allow-list, report errors with positions, and cap length and depth. The parser has two parts. A **tokenizer** uses one regular expression to split the text into tokens. Then a **recursive-descent parser** has one function per grammar rule, and the precedence (`not` binds tighter than `and`, which binds tighter than `or`) comes from which function calls which.
-
-**Answer — tokenizer and recursive-descent parser**
 
 ```python
 import re
@@ -10266,7 +10019,6 @@ from typing import Any
 
 TOKEN = re.compile(r'\s*(?:(\d+(?:\.\d+)?)|"([^"]*)"|(==|!=|>=|<=|>|<)|(\(|\))|([A-Za-z_]\w*))')
 ALLOWED_FIELDS = {"plan", "seats", "trial", "country"}
-
 
 def tokenize(text: str) -> list[tuple[str, Any]]:
     if len(text) > 500:
@@ -10293,7 +10045,6 @@ def tokenize(text: str) -> list[tuple[str, Any]]:
             tokens.append(("field", word))
         pos = m.end()
     return tokens
-
 
 class Parser:
     def __init__(self, text: str) -> None:
@@ -10348,7 +10099,6 @@ class Parser:
         if field not in ALLOWED_FIELDS:
             raise ValueError(f"unknown field {field!r}")
         return Cmp(field, self.take("op"), self.take("value"))
-
 
 rule = Parser('plan == "pro" and (seats > 5 or not trial == true)').parse()
 print(rule.evaluate({"plan": "pro", "seats": 3, "trial": False}))  # True
@@ -10431,23 +10181,18 @@ export function parse(text: string): Rule {
 console.log(parse('plan == "pro" and (seats > 5 or not trial == true)').evaluate({ plan: "pro", seats: 3, trial: false })); // true
 ```
 
-> **Warning**
->
-> **Never evaluate rule text with `eval`, `exec`, `new Function` or a template engine.** Every one of them turns "a rule an admin typed" into "code your server runs". Python's `ast.literal_eval` is safe only for literal values, like numbers, strings and lists, not for expressions with comparisons and field names. Parse a grammar you control into nodes you defined, check field names against an allow-list, and limit the rule's length and nesting depth so a hostile rule can't exhaust memory or the stack.
+2. Evaluate a rule stored as JSON without writing a parser
 
-**Interview question**
+A rule is stored in the database as JSON: `["and", ["==", "plan", "pro"], [">", "seats", 5]]`. Evaluate it safely, without writing a parser.
 
-*A rule is stored in the database as JSON: `["and", ["==", "plan", "pro"], [">", "seats", 5]]`. Evaluate it safely, without writing a parser.*
+#### 1. Operator Dictionary Allow-List **No parsing needed**
 
 JSON already gives you the tree, so there's no text to parse. That's often the best first version of a rule engine, because a form can produce it. Each list is `[operator, ...arguments]`. A dictionary maps operator names to functions, which also works as the **allow-list**: an unknown operator is an error, never code. `and` and `or` get special treatment because they contain other rules.
-
-**Answer — evaluate a nested list**
 
 ```python
 import operator
 
 COMPARE = {"==": operator.eq, "!=": operator.ne, ">": operator.gt, "<": operator.lt}
-
 
 def evaluate(rule: list, facts: dict) -> bool:
     op, *args = rule
@@ -10461,7 +10206,6 @@ def evaluate(rule: list, facts: dict) -> bool:
         raise ValueError(f"unknown operator {op!r}")
     field, expected = args
     return COMPARE[op](facts[field], expected)
-
 
 rule = ["and", ["==", "plan", "pro"], [">", "seats", 5]]
 print(evaluate(rule, {"plan": "pro", "seats": 8}))   # True
@@ -10505,9 +10249,11 @@ console.log(evaluate(rule, { plan: "pro", seats: 8 })); // true
 console.log(evaluate(rule, { plan: "free", seats: 8 })); // false
 ```
 
-**Interview question**
+3. Users want loops in your rule language. What do you do?
 
-*Your rule language has `==`, `>`, `and` and `or`. Users now ask for variables, functions and loops. What do you do?*
+Your rule language has `==`, `>`, `and` and `or`. Users now ask for variables, functions and loops. What do you do?
+
+#### 1. Stop and Ask Why **Avoid building a language**
 
 Stop and change direction. A small expression language is easy to check: every rule ends, and you can show it in a form. With **loops** a rule may never finish, and with **functions** you need error messages, tests, a debugger and documentation. You'd be building a programming language with one customer. First ask what users are trying to achieve, because the need is often one extra operator, such as `in` or `days_since`. If they really need programming, embed an existing language in a sandbox with time and memory limits, and let its authors maintain it.
 
@@ -10520,6 +10266,8 @@ Small domain patterns, Repository and Unit of Work, functional equivalents, anti
 <a id="32-small-patterns"></a>
 
 ## 32. Null Object, Value Object & Specification
+
+### Theory
 
 - **Null Object replaces** `if x is None checks` <!-- good -->
 - **Value Object equality** `by value, not identity` <!-- great -->
@@ -10538,7 +10286,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import ROUND_HALF_EVEN, Decimal
 from typing import Protocol
-
 
 @dataclass(frozen=True)  # immutable; __eq__ and __hash__ compare by value
 class Money:
@@ -10565,10 +10312,8 @@ class Money:
         if other.currency != self.currency:
             raise ValueError(f"can't combine {self.currency} and {other.currency}")
 
-
 class Discount(Protocol):
     def apply(self, price: Money) -> Money: ...
-
 
 @dataclass(frozen=True)
 class PercentOff:
@@ -10577,15 +10322,12 @@ class PercentOff:
     def apply(self, price: Money) -> Money:
         return price - price.times(Decimal(self.percent) / 100)
 
-
 class NoDiscount:  # Null Object: a real Discount that does nothing
     def apply(self, price: Money) -> Money:
         return price
 
-
 def checkout_total(price: Money, discount: Discount = NoDiscount()) -> Money:
     return discount.apply(price)  # no "if discount is not None" anywhere
-
 
 assert Money(Decimal("10"), "GBP") == Money(Decimal("10.00"), "GBP")  # equal by value
 print(checkout_total(Money(Decimal("80"), "GBP"), PercentOff(25)))     # Money(amount=Decimal('60.00'), currency='GBP')
@@ -10659,7 +10401,7 @@ console.log(String(checkoutTotal(Money.of("80", "GBP")))); // 80.00 GBP
 
 <a id="32-1-choosing-how-to-say-nothing-here"></a>
 
-### Choosing how to say "nothing here"
+#### Choosing how to say "nothing here"
 
 Every codebase has to express a missing value. There are four honest ways, and each one tells the caller something different:
 
@@ -10670,13 +10412,19 @@ Every codebase has to express a missing value. There are four honest ways, and e
 
 > **Diagram:** `nothing-here-choice` — "Nothing Here" Has Four Honest Answers — Pick by What Absence Means. bug → raise; caller decides → `None`; doing nothing is right → Null Object; list → `[]`.
 
-**Interview question**
+> **Warning**
+>
+> **A Null Object is right only when "do nothing" is genuinely correct.** `NoDiscount` is fine, because no discount is a legitimate business case. A `NullPaymentGateway` returned when configuration is missing isn't: every checkout would "succeed" without charging anyone. If absence is an *error*, fail loudly at startup. If absence is a *valid choice*, model it as a Null Object. If the caller needs to *know* whether something was there, return an explicit optional value (`None`, `undefined`, a `Result`) and let the type checker force the check.
 
-*A promotion applies to customers who are new or in the gold loyalty tier, and who are not in a sanctioned country. Marketing changes these rules every month. Model them so the rules can be combined, reused and tested on their own.*
+### Questions
+
+1. Model changing promotion rules so they combine and test alone
+
+A promotion applies to customers who are new or in the gold loyalty tier, and who are not in a sanctioned country. Marketing changes these rules every month. Model them so the rules can be combined, reused and tested on their own.
+
+#### 1. Composable Specifications **Rules read like logic**
 
 Each condition is a **Specification**: an object with `is_satisfied_by(customer)`. `IsNew`, `TierAtLeast("gold")` and `CountryIn(sanctioned)` are small, separately testable classes. Combinators *compose* them, so the promotion rule is literally `(IsNew() | TierAtLeast("gold")) & ~CountryIn(SANCTIONED)`. In Python, overload `&`, `|` and `~`, the operators `pandas` and SQLAlchemy also use for combining conditions. TypeScript has no operator overloading, so use `.and()`, `.or()` and `.not()` methods. Marketing's monthly change becomes a new combination of existing specifications. Each spec can also produce a description of itself, which is useful for "why wasn't I eligible?" messages and for logs.
-
-**Answer — composable specifications**
 
 ```python
 from __future__ import annotations
@@ -10684,13 +10432,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, timedelta
 
-
 @dataclass(frozen=True)
 class Customer:
     joined: date
     tier: str
     country: str
-
 
 class Spec:
     def is_satisfied_by(self, c: Customer) -> bool:
@@ -10705,7 +10451,6 @@ class Spec:
     def __invert__(self) -> Spec:
         return Not(self)
 
-
 @dataclass(frozen=True)
 class AllOf(Spec):
     a: Spec
@@ -10713,7 +10458,6 @@ class AllOf(Spec):
 
     def is_satisfied_by(self, c: Customer) -> bool:
         return self.a.is_satisfied_by(c) and self.b.is_satisfied_by(c)
-
 
 @dataclass(frozen=True)
 class AnyOf(Spec):
@@ -10723,7 +10467,6 @@ class AnyOf(Spec):
     def is_satisfied_by(self, c: Customer) -> bool:
         return self.a.is_satisfied_by(c) or self.b.is_satisfied_by(c)
 
-
 @dataclass(frozen=True)
 class Not(Spec):
     inner: Spec
@@ -10731,14 +10474,12 @@ class Not(Spec):
     def is_satisfied_by(self, c: Customer) -> bool:
         return not self.inner.is_satisfied_by(c)
 
-
 @dataclass(frozen=True)
 class IsNew(Spec):
     days: int = 30
 
     def is_satisfied_by(self, c: Customer) -> bool:
         return date.today() - c.joined <= timedelta(days=self.days)
-
 
 @dataclass(frozen=True)
 class TierAtLeast(Spec):
@@ -10748,14 +10489,12 @@ class TierAtLeast(Spec):
     def is_satisfied_by(self, c: Customer) -> bool:
         return self.ORDER.index(c.tier) >= self.ORDER.index(self.tier)
 
-
 @dataclass(frozen=True)
 class CountryIn(Spec):
     countries: frozenset[str]
 
     def is_satisfied_by(self, c: Customer) -> bool:
         return c.country in self.countries
-
 
 SANCTIONED = frozenset({"XX", "YY"})
 eligible = (IsNew() | TierAtLeast("gold")) & ~CountryIn(SANCTIONED)
@@ -10801,21 +10540,16 @@ console.log(eligible.isSatisfiedBy({ joined: new Date("2019-05-01"), tier: "plat
 console.log(eligible.isSatisfiedBy({ joined: new Date(), tier: "basic", country: "XX" })); // false
 ```
 
-> **Warning**
->
-> **A Null Object is right only when "do nothing" is genuinely correct.** `NoDiscount` is fine, because no discount is a legitimate business case. A `NullPaymentGateway` returned when configuration is missing isn't: every checkout would "succeed" without charging anyone. If absence is an *error*, fail loudly at startup. If absence is a *valid choice*, model it as a Null Object. If the caller needs to *know* whether something was there, return an explicit optional value (`None`, `undefined`, a `Result`) and let the type checker force the check.
+2. Fix messy e-mail comparisons with a value object
 
-**Interview question**
+Emails are compared in many places, sometimes in different upper and lower case, and sometimes with spaces. Fix it once with a value object, and use it as a key.
 
-*Emails are compared in many places, sometimes in different upper and lower case, and sometimes with spaces. Fix it once with a value object, and use it as a key.*
+#### 1. Clean Once in the Constructor **Always normalised**
 
 Put the cleaning and the check into the **constructor** of a small type. From then on, every `Email` in the program is valid and normalised, so nobody has to clean it again. In Python a frozen dataclass also gives you equality and hashing by value, so it works as a dictionary key. JavaScript compares objects by **identity**, so two equal `Email` objects are two different `Map` keys. The usual answer is to use the string `email.value` as the key.
 
-**Answer — clean once, trust everywhere**
-
 ```python
 from dataclasses import dataclass
-
 
 @dataclass(frozen=True)
 class Email:
@@ -10826,7 +10560,6 @@ class Email:
         if clean.count("@") != 1 or clean.startswith("@") or clean.endswith("@"):
             raise ValueError(f"not an email address: {self.value!r}")
         object.__setattr__(self, "value", clean)  # the way to set a frozen field
-
 
 visits = {Email("mia@example.com"): 3}
 print(visits[Email("  Mia@Example.com ")])  # 3
@@ -10859,15 +10592,19 @@ const byValue = new Map([[a.value, 3]]);
 console.log(byObject.get(b), byValue.get(b.value)); // undefined 3
 ```
 
-**Interview question**
+3. `null` means both "not found" and "database down". Fix it
 
-*A function returns `null` for "user not found" and also `null` for "database down". What is wrong, and what should it return?*
+A function returns `null` for "user not found" and also `null` for "database down". What is wrong, and what should it return?
+
+#### 1. Separate Absence From Failure **Raise on failure**
 
 Two different facts were squeezed into one value. The caller will show "no such user" while the database is on fire. They need different treatment, so make them different: **not found** is a normal answer, so return `None` or `undefined`. **Database down** is a failure, so raise an error. The test for any return value is: "can the caller do the right thing with only this information?" If the answer is no, the type is hiding something.
 
 <a id="33-repository-and-unit-of-work"></a>
 
 ## 33. Repository & Unit of Work
+
+### Theory
 
 - **A repository looks like** `an in-memory collection` <!-- great -->
 - **One repository per** `aggregate, not per table` <!-- ok -->
@@ -10889,7 +10626,6 @@ import sqlite3
 from dataclasses import dataclass
 from typing import Protocol
 
-
 @dataclass
 class Account:  # a domain object: knows nothing about storage
     id: str
@@ -10903,11 +10639,9 @@ class Account:  # a domain object: knows nothing about storage
     def deposit(self, amount: int) -> None:
         self.balance += amount
 
-
 class AccountRepository(Protocol):  # owned by the domain
     def get(self, account_id: str) -> Account: ...
     def add(self, account: Account) -> None: ...
-
 
 class SqliteAccountRepository:
     def __init__(self, conn: sqlite3.Connection) -> None:
@@ -10935,7 +10669,6 @@ class SqliteAccountRepository:
                 (account.id, account.balance),
             )
 
-
 class UnitOfWork:
     def __init__(self, conn: sqlite3.Connection) -> None:
         self._conn = conn
@@ -10951,13 +10684,11 @@ class UnitOfWork:
     def __exit__(self, exc_type, exc, tb) -> None:
         self._conn.rollback()  # ...nothing: anything not committed is discarded
 
-
 def transfer(uow: UnitOfWork, source: str, target: str, amount: int) -> None:  # a use case
     with uow:
         uow.accounts.get(source).withdraw(amount)
         uow.accounts.get(target).deposit(amount)
         uow.commit()  # both balances change together, or neither does
-
 
 conn = sqlite3.connect(":memory:")
 conn.execute("create table accounts (id text primary key, balance integer not null)")
@@ -11034,7 +10765,7 @@ console.log([...store.values()]); // [{ id: 'a', balance: 70 }, { id: 'b', balan
 
 <a id="33-1-structure-of-a-repository"></a>
 
-### Structure of a repository
+#### Structure of a repository
 
 > **Structure diagram:** `repository` — The use case and the interface belong to the domain. Both implementations point up at the interface. *(Drawn by the page script in the HTML version. A green outline marks the part you add or swap.)*
 
@@ -11042,7 +10773,7 @@ The arrow to look at is the one from the bottom right. `SqlOrders` points **up**
 
 <a id="33-2-the-outbox-commit-the-data-and-the-event-together"></a>
 
-### The outbox: commit the data and the event together
+#### The outbox: commit the data and the event together
 
 Saving an order and publishing "order placed" are two systems: a database and a message broker. No transaction covers both. If you publish first and the commit fails, other services act on an order that doesn't exist. If you commit first and the process crashes before publishing, nobody ever hears about the order.
 
@@ -11068,13 +10799,11 @@ db.executescript("""
     CREATE TABLE outbox (id INTEGER PRIMARY KEY, event TEXT, body TEXT, sent INTEGER DEFAULT 0);
 """)
 
-
 def place_order(order_id: str, total_cents: int) -> None:
     with db:  # one transaction: both rows are written, or neither
         db.execute("INSERT INTO orders VALUES (?, ?)", (order_id, total_cents))
         body = json.dumps({"order_id": order_id, "total_cents": total_cents})
         db.execute("INSERT INTO outbox (event, body) VALUES (?, ?)", ("order_placed", body))
-
 
 def relay(publish) -> int:
     rows = db.execute("SELECT id, event, body FROM outbox WHERE sent = 0 ORDER BY id").fetchall()
@@ -11083,7 +10812,6 @@ def relay(publish) -> int:
         with db:
             db.execute("UPDATE outbox SET sent = 1 WHERE id = ?", (row_id,))
     return len(rows)
-
 
 place_order("A-1", 4200)
 try:
@@ -11151,13 +10879,19 @@ console.log(await relay(async (row) => console.log(row.event, row.orderId)));
 console.log(await relay(async () => {})); // 0
 ```
 
-**Interview question**
+> **Tip**
+>
+> **If you use an ORM, you already have a unit of work.** SQLAlchemy's `Session` and Entity Framework's `DbContext` track changed objects and commit them together. Django's `transaction.atomic()` and Prisma's `$transaction` give you the all-or-nothing part, but you save each object yourself. Wrapping them in your own repository is worth it when you need the **seam**, for fast in-memory tests of business rules or for keeping ORM types out of the domain. Don't add it by reflex. A thin repository over a good ORM is fine. A thick one that re-implements the ORM is a maintenance burden.
 
-*A teammate proposes a generic `Repository[T]` with `find(predicate)`, `find_all()`, `save(entity)` and `delete(entity)` for every table. Is that a good idea?*
+### Questions
+
+1. Is one generic `Repository[T]` for every table a good idea?
+
+A teammate proposes a generic `Repository[T]` with `find(predicate)`, `find_all()`, `save(entity)` and `delete(entity)` for every table. Is that a good idea?
+
+#### 1. Intention-Revealing Repository **Usually not**
 
 Usually not. A generic repository looks reusable, but it gives up what makes the pattern worthwhile. First, `find(predicate)` either **leaks the query language**, so callers pass SQL fragments or ORM expressions and are coupled to the database again, or it loads everything and filters in memory, which works in tests and collapses in production. Second, "one per table" ignores **aggregates**. An `Order` and its `OrderLine`s should be loaded and saved as one unit, with one repository, so their invariants hold. Third, it exposes operations the domain shouldn't use, like deleting an order that has shipped. Prefer **one repository per aggregate**, with **intention-revealing methods** named in the domain's language. Sharing *implementation* code between repositories behind the scenes is fine. Sharing a generic *interface* isn't.
-
-**Answer — from a generic interface to an intention-revealing one**
 
 ```python
 from datetime import date
@@ -11165,13 +10899,11 @@ from typing import Callable, Protocol, TypeVar
 
 T = TypeVar("T")
 
-
 # Leaky: callers decide how to query, and every table looks the same.
 class GenericRepository(Protocol[T]):
     def find(self, predicate: Callable[[T], bool]) -> list[T]: ...  # loads everything, or leaks SQL
     def save(self, entity: T) -> None: ...
     def delete(self, entity: T) -> None: ...  # even for orders that already shipped?
-
 
 # Intention-revealing: one per aggregate, named in the domain's language.
 class OrderRepository(Protocol):
@@ -11206,33 +10938,26 @@ interface OrderRepository {
 }
 ```
 
-> **Tip**
->
-> **If you use an ORM, you already have a unit of work.** SQLAlchemy's `Session` and Entity Framework's `DbContext` track changed objects and commit them together. Django's `transaction.atomic()` and Prisma's `$transaction` give you the all-or-nothing part, but you save each object yourself. Wrapping them in your own repository is worth it when you need the **seam**, for fast in-memory tests of business rules or for keeping ORM types out of the domain. Don't add it by reflex. A thin repository over a good ORM is fine. A thick one that re-implements the ORM is a maintenance burden.
+2. Stop a second save from silently erasing the first
 
-**Interview question**
+Two support agents open the same order. Both change it and both save. The second save silently erases the first. How does a repository prevent that?
 
-*Two support agents open the same order. Both change it and both save. The second save silently erases the first. How does a repository prevent that?*
+#### 1. Optimistic Locking **No lost updates**
 
 This is a **lost update**. The usual cure is **optimistic locking**. Each row has a version number. The repository remembers the version it loaded, and the save says "update this row *only if* the version is still the same". If no row was changed, someone else was faster, and the repository raises an error. The user then sees the new state and decides again. It's called optimistic because nobody waits for a lock. You check at the end, which works well when conflicts are rare.
-
-**Answer — save only if nobody else did**
 
 ```python
 import sqlite3
 from dataclasses import dataclass, replace
 
-
 class StaleOrder(Exception):
     pass
-
 
 @dataclass(frozen=True)
 class Order:
     id: str
     note: str
     version: int
-
 
 class OrderRepository:
     def __init__(self, db: sqlite3.Connection) -> None:
@@ -11249,7 +10974,6 @@ class OrderRepository:
         )
         if cursor.rowcount == 0:  # the version moved on since we loaded it
             raise StaleOrder(f"order {order.id} was changed by someone else")
-
 
 db = sqlite3.connect(":memory:")
 db.execute("CREATE TABLE orders (id TEXT, note TEXT, version INTEGER)")
@@ -11304,15 +11028,19 @@ try {
 console.log(orders.get("A-1").note, orders.get("A-1").version); // call customer 2
 ```
 
-**Interview question**
+3. You load one customer twice and change both. Which change wins?
 
-*Inside one request, you load the same customer twice and change both objects. Which change wins, and what does an identity map do about it?*
+Inside one request, you load the same customer twice and change both objects. Which change wins, and what does an identity map do about it?
+
+#### 1. Identity Map per Request **One object per row**
 
 Without an identity map you have **two objects for one row**. Whichever is saved last wins, and the other change disappears. An **identity map** is a dictionary inside the unit of work, keyed by type and ID. The second load finds the entry and returns the *same* object, so both changes land on it. It also saves a query, but correctness is the main point. Keep it scoped to one request. An identity map that lives longer turns into a cache with stale data.
 
 <a id="34-functional-patterns"></a>
 
 ## 34. Functional Patterns: When Patterns Disappear
+
+### Theory
 
 - **Strategy, Command, Template Method** `become plain functions` <!-- great -->
 - **Pipelines** `compose small functions` <!-- good -->
@@ -11346,24 +11074,19 @@ from typing import Callable, Generic, TypeVar
 A = TypeVar("A")
 E = TypeVar("E")
 
-
 def pipe(*fns: Callable) -> Callable:
     """pipe(f, g, h)(x) == h(g(f(x))): left-to-right composition."""
     return lambda x: reduce(lambda acc, fn: fn(acc), fns, x)
-
 
 @dataclass(frozen=True)
 class Ok(Generic[A]):
     value: A
 
-
 @dataclass(frozen=True)
 class Err(Generic[E]):
     error: E
 
-
 Result = Ok[A] | Err[E]
-
 
 def parse_quantity(text: str) -> Result[int, str]:
     if not text.strip().isdigit():
@@ -11371,14 +11094,12 @@ def parse_quantity(text: str) -> Result[int, str]:
     qty = int(text)
     return Ok(qty) if 1 <= qty <= 99 else Err(f"out of range: {qty}")
 
-
 def describe(result: Result[int, str]) -> str:
     match result:  # the caller must handle both cases: errors are values, not surprises
         case Ok(qty):
             return f"{qty} item(s)"
         case Err(message):
             return f"rejected ({message})"
-
 
 normalise = pipe(str.strip, str.lower, partial(re.sub, r"\s+", "-"))  # partial pre-fills pattern and replacement
 print(normalise("  Summer Sale  "))                                     # summer-sale
@@ -11414,18 +11135,23 @@ console.log(["3", "0", "abc"].map((t) => describe(parseQuantity(t)))); // ['3 it
 - **Weakness — composition can obscure intent.** A chain of twelve anonymous functions is harder to debug than three named steps. Name the stages.
 - **Weakness — errors-as-values spread.** Once one function returns a `Result`, every caller must handle it. That's the point, but it's also friction where exceptions would be simpler.
 
-**Interview question**
+> **Warning**
+>
+> **Point-free cleverness is the functional version of pattern-itis.** `compose(map(prop("total")), filter(complement(propEq("status", "void"))), sortBy(prop("date")))` is a puzzle to anyone who didn't write it, and its stack traces point at library internals. Functional style earns its place by making *data flow* obvious. A list comprehension or a short loop over named helper functions is often clearer than a combinator chain. The aim is code that's easy to change, not code with no loops in it.
 
-*A nightly job loads subscriptions, works out who needs a renewal reminder (7 days before renewal, unless they already got one, and never for cancelled plans), sends emails and records what it sent. It's one 150-line function full of database and email calls, and it has no tests. Restructure it.*
+### Questions
+
+1. Restructure an untested 150-line renewal reminder job
+
+A nightly job loads subscriptions, works out who needs a renewal reminder (7 days before renewal, unless they already got one, and never for cancelled plans), sends emails and records what it sent. It's one 150-line function full of database and email calls, and it has no tests. Restructure it.
+
+#### 1. Functional Core, Imperative Shell **Rules testable as data**
 
 Split it into **decide** and **do**. The *core* is a pure function: `reminders_due(subscriptions, already_sent, today) -> list[Reminder]`. Every business rule, including the 7-day window, the "already sent" check and the cancelled-plan exclusion, lives there and takes plain data, including `today`, so tests never need to fake a clock. The *shell* is a short function that loads subscriptions and the sent log from the database, calls the core, sends each reminder, and records it. Now the rules can be tested exhaustively with plain values, the shell is too simple to hide bugs, and a "dry run" mode is just calling the core and printing its output.
-
-**Answer — functional core, imperative shell**
 
 ```python
 from dataclasses import dataclass
 from datetime import date, timedelta
-
 
 @dataclass(frozen=True)
 class Subscription:
@@ -11434,13 +11160,11 @@ class Subscription:
     renews_on: date
     cancelled: bool
 
-
 @dataclass(frozen=True)
 class Reminder:
     subscription_id: str
     email: str
     renews_on: date
-
 
 # --- the functional core: pure decisions, plain data in and out -----------------
 def reminders_due(subs: list[Subscription], already_sent: set[str], today: date) -> list[Reminder]:
@@ -11451,7 +11175,6 @@ def reminders_due(subs: list[Subscription], already_sent: set[str], today: date)
         if not s.cancelled and today <= s.renews_on <= window_end and s.id not in already_sent
     ]
 
-
 # --- the imperative shell: gathers inputs, calls the core, performs effects -----
 def run_nightly(db, mailer, today: date | None = None) -> int:
     today = today or date.today()
@@ -11460,7 +11183,6 @@ def run_nightly(db, mailer, today: date | None = None) -> int:
         mailer.send(r.email, f"Your plan renews on {r.renews_on:%d %B}")
         db.record_sent(r.subscription_id)
     return len(reminders)
-
 
 def test_core_without_mocks() -> None:
     today = date(2026, 3, 1)
@@ -11526,17 +11248,13 @@ test("core without mocks", () => {
 });
 ```
 
-> **Warning**
->
-> **Point-free cleverness is the functional version of pattern-itis.** `compose(map(prop("total")), filter(complement(propEq("status", "void"))), sortBy(prop("date")))` is a puzzle to anyone who didn't write it, and its stack traces point at library internals. Functional style earns its place by making *data flow* obvious. A list comprehension or a short loop over named helper functions is often clearer than a combinator chain. The aim is code that's easy to change, not code with no loops in it.
+2. Build a middleware stack with one line of `reduce`
 
-**Interview question**
+Middleware, decorators and pipelines are all "wrap a function in a function". Build a middleware stack with one line of `reduce`.
 
-*Middleware, decorators and pipelines are all "wrap a function in a function". Build a middleware stack with one line of `reduce`.*
+#### 1. Compose the Middleware **No classes needed**
 
 A middleware takes the next handler and returns a new handler: `(next) => (request) => response`. Stacking them is function composition. Start with the real handler and wrap it with each middleware, from last to first, so that the first in the list ends up on the outside. No classes and no registration are needed, and the list itself documents the order.
-
-**Answer — compose middleware**
 
 ```python
 from collections.abc import Callable
@@ -11545,7 +11263,6 @@ from functools import reduce
 Handler = Callable[[dict], str]
 Middleware = Callable[[Handler], Handler]
 
-
 def logged(next_: Handler) -> Handler:
     def handle(request: dict) -> str:
         response = next_(request)
@@ -11553,14 +11270,11 @@ def logged(next_: Handler) -> Handler:
         return response
     return handle
 
-
 def require_user(next_: Handler) -> Handler:
     return lambda request: next_(request) if request.get("user") else "401"
 
-
 def build(handler: Handler, stack: list[Middleware]) -> Handler:
     return reduce(lambda inner, wrap: wrap(inner), reversed(stack), handler)
-
 
 app = build(lambda request: f"hello {request['user']}", [logged, require_user])
 app({"path": "/", "user": "Mia"})  # / -> hello Mia
@@ -11591,9 +11305,9 @@ app({ path: "/", user: "Mia" }); // / -> hello Mia
 app({ path: "/admin" }); // /admin -> 401
 ```
 
-**Interview question**
+3. A closure can replace a one-method class. When should you keep the class?
 
-*A closure can replace a one-method class. When should you keep the class?*
+#### 1. Keep Classes for More **Otherwise use a closure**
 
 Keep the class when at least one of these is true:
 
@@ -11607,6 +11321,8 @@ Otherwise prefer the function. Both languages also offer a middle way: a small f
 <a id="35-anti-patterns"></a>
 
 ## 35. Anti-Patterns & Over-Engineering
+
+### Theory
 
 - **The rule of three** `abstract on the third repetition` <!-- good -->
 - **YAGNI** `you aren't gonna need it` <!-- ok -->
@@ -11637,12 +11353,10 @@ Two heuristics keep you between the extremes. **YAGNI**, "you aren't gonna need 
 ```python
 from abc import ABC, abstractmethod
 
-
 # Before: four types, one factory and a provider, to send one kind of email.
 class NotificationStrategy(ABC):
     @abstractmethod
     def send(self, user, message: str) -> None: ...
-
 
 class EmailNotificationStrategy(NotificationStrategy):
     def __init__(self, smtp) -> None:
@@ -11650,7 +11364,6 @@ class EmailNotificationStrategy(NotificationStrategy):
 
     def send(self, user, message: str) -> None:
         self._smtp.send(user.email, message)
-
 
 class NotificationStrategyFactory:
     def __init__(self, smtp) -> None:
@@ -11661,7 +11374,6 @@ class NotificationStrategyFactory:
             return EmailNotificationStrategy(self._smtp)
         raise ValueError(kind)  # the only other kind that has ever existed
 
-
 class NotificationStrategyFactoryProvider:
     factory: NotificationStrategyFactory | None = None
 
@@ -11670,14 +11382,11 @@ class NotificationStrategyFactoryProvider:
         assert cls.factory is not None, "provider not configured"
         return cls.factory
 
-
 # NotificationStrategyFactoryProvider.get().create("email").send(user, "Welcome!")
-
 
 # After: what the requirement actually asks for today.
 def send_welcome(smtp, user) -> None:
     smtp.send(user.email, "Welcome!")
-
 
 # When SMS genuinely arrives, introduce a Notifier protocol THEN, with two real implementations.
 ```
@@ -11727,18 +11436,23 @@ export const sendWelcome = (smtp: { send(to: string, body: string): Promise<void
 - **Weakness — the labels can be misused.** "YAGNI" isn't an argument against *every* seam. A real second implementation, including a test fake, justifies an interface.
 - **Weakness — hindsight bias.** Some abstractions look speculative until the day they're needed. Judge by evidence in the requirements, not by taste.
 
-**Interview question**
+> **Tip**
+>
+> In code review, ask **"what would break if we deleted this layer?"** If the honest answer is "nothing, we'd just call the real thing directly", the layer is speculative. Ask for it to be removed now, and re-added when a second implementation or a real variation shows up. Adding an abstraction later is rarely hard, because your tools find every call site. Living with a wrong abstraction for years is what's expensive.
 
-*Your `Order` class is a bag of fields, and an `OrderService` with 2,000 lines holds every rule: adding lines, applying discounts, cancelling. A bug let someone add a line to a shipped order. What's the anti-pattern, and what does the fix look like?*
+### Questions
+
+1. Fix an `Order` with no behaviour and a 2,000-line service
+
+Your `Order` class is a bag of fields, and an `OrderService` with 2,000 lines holds every rule: adding lines, applying discounts, cancelling. A bug let someone add a line to a shipped order. What's the anti-pattern, and what does the fix look like?
+
+#### 1. Move Rules Into the Object **Anemic domain model**
 
 It's the **anemic domain model**, a name Martin Fowler gave it in 2003. The objects *look* like domain objects, but they have no behaviour, so nothing protects their **invariants**. Any code holding an `Order` can set `status = "cancelled"` or append to `lines` without the checks, and the bug happened because one code path skipped the service. The fix is to move each rule **next to the data it protects**. `Order` gets methods like `add_line()` and `cancel()` that enforce the rules, keeps its fields private or read-only, and *computes* derived values like the total instead of storing them. The service shrinks to coordination: load, call a domain method, save. Now there's exactly one way to add a line, and it always checks the status.
-
-**Answer — from a bag of fields to an object that protects itself**
 
 ```python
 from dataclasses import dataclass
 from decimal import Decimal
-
 
 # Before (anemic): any code can put the order into an invalid state.
 #
@@ -11755,13 +11469,11 @@ from decimal import Decimal
 #         order.lines.append(line)
 #         order.total += line.price * line.qty
 
-
 @dataclass(frozen=True)
 class Line:
     sku: str
     qty: int
     price: Decimal
-
 
 class Order:  # after: the rules live with the data
     def __init__(self, order_id: str) -> None:
@@ -11850,21 +11562,16 @@ export class Order {
 }
 ```
 
-> **Tip**
->
-> In code review, ask **"what would break if we deleted this layer?"** If the honest answer is "nothing, we'd just call the real thing directly", the layer is speculative. Ask for it to be removed now, and re-added when a second implementation or a real variation shows up. Adding an abstraction later is rarely hard, because your tools find every call site. Living with a wrong abstraction for years is what's expensive.
+2. An `InvoicePrinter` method reads six `Customer` fields. Fix it
 
-**Interview question**
+A method in `InvoicePrinter` reads six fields of `Customer` to build an address label. What is the smell, and what is the fix?
 
-*A method in `InvoicePrinter` reads six fields of `Customer` to build an address label. What is the smell, and what is the fix?*
+#### 1. Move Behaviour to the Data **Feature envy**
 
 It's **feature envy**: a method that is more interested in another object's data than in its own. The knowledge of "how to write this customer's address" sits in the printer, so the e-mail module and the export module will each write their own version. Move the method to the data it uses. The printer then asks for the label. Be careful with the opposite mistake. Don't move *printing* into `Customer`. Only the part that is about the customer belongs there.
 
-**Answer — move the behaviour to the data**
-
 ```python
 from dataclasses import dataclass
-
 
 @dataclass(frozen=True)
 class Customer:
@@ -11880,11 +11587,9 @@ class Customer:
             lines.append(self.country)
         return "\n".join(lines)
 
-
 class InvoicePrinter:
     def header(self, customer: Customer) -> str:
         return "INVOICE\n" + customer.address_label(from_country="DE")
-
 
 print(InvoicePrinter().header(Customer("Mia Berg", "Hauptstr. 5", "10115", "Berlin")))
 # INVOICE
@@ -11923,15 +11628,19 @@ console.log(new InvoicePrinter().header(new Customer("Mia Berg", "Hauptstr. 5", 
 // 10115 Berlin
 ```
 
-**Interview question**
+3. Review a pull request with four user-service types for one read
 
-*A pull request adds `IUserService`, `UserServiceImpl`, `UserServiceFactory` and `UserServiceConfig` to read one user by ID. What do you write in the review?*
+A pull request adds `IUserService`, `UserServiceImpl`, `UserServiceFactory` and `UserServiceConfig` to read one user by ID. What do you write in the review?
+
+#### 1. Point to the Requirement **Start with a function**
 
 Be specific and kind, and point to the requirement. For example: "We have one way to load a user and no second one planned. Could we start with a `get_user(id)` function? If we need another source later, adding an interface then is a small change, because our tools will find all the callers." Then check the one good reason for an interface: **do the tests need a fake?** If they do, keep the interface and drop the other three. The goal of the comment is fewer files to read, not winning an argument about patterns.
 
 <a id="36-refactoring-to-patterns"></a>
 
 ## 36. Refactoring Toward Patterns
+
+### Theory
 
 - **Safety net first** `characterisation tests` <!-- great -->
 - **Step size** `small, always green` <!-- great -->
@@ -11977,11 +11686,9 @@ from typing import Protocol
 # Step 4: make cost() and eta_days() delegate through the lookup. Run the tests.
 # Step 5: migrate callers to hold a ShippingMethod object; delete the string functions.
 
-
 class ShippingMethod(Protocol):
     def cost(self, weight_kg: Decimal) -> Decimal: ...
     def eta_days(self) -> int: ...
-
 
 @dataclass(frozen=True)
 class Standard:
@@ -11991,7 +11698,6 @@ class Standard:
     def eta_days(self) -> int:
         return 4
 
-
 @dataclass(frozen=True)
 class Express:
     def cost(self, weight_kg: Decimal) -> Decimal:
@@ -11999,7 +11705,6 @@ class Express:
 
     def eta_days(self) -> int:
         return 1
-
 
 @dataclass(frozen=True)
 class Pickup:
@@ -12009,9 +11714,7 @@ class Pickup:
     def eta_days(self) -> int:
         return 0
 
-
 METHODS: dict[str, ShippingMethod] = {"standard": Standard(), "express": Express(), "pickup": Pickup()}
-
 
 def cost(method: str, weight_kg: Decimal) -> Decimal:  # step 4: the old API delegates, callers unchanged
     return METHODS[method].cost(weight_kg)
@@ -12056,13 +11759,13 @@ export function cost(method: string, weightKg: number): number {
 
 <a id="36-1-watch-the-steps"></a>
 
-### Watch the steps
+#### Watch the steps
 
 > **Interactive animation:** `refactor-steps` — rendered by the page script in the HTML version.
 
 <a id="36-2-replacing-something-big-strangler-fig-and-branch-by-abstraction"></a>
 
-### Replacing something big: strangler fig and branch by abstraction
+#### Replacing something big: strangler fig and branch by abstraction
 
 A refactoring that takes three months can't live on a branch for three months. Two techniques let you replace a large part of a system while you keep releasing:
 
@@ -12074,23 +11777,27 @@ A refactoring that takes three months can't live on a branch for three months. T
 
 Both start with a pattern from this course: a **Facade** in the first case, and an **Adapter** or **Strategy** in the second. The pattern is a temporary tool here, and the last step is to remove what you no longer need.
 
-**Interview question**
+> **Warning**
+>
+> **Never mix a refactoring and a behaviour change in one commit.** A refactoring commit should pass the *unchanged* test suite. That's the proof that it changed only structure. If it also changes behaviour, a reviewer can't tell whether a modified test is intended or a regression being covered up. Refactor, merge, then change behaviour. Kent Beck's phrasing: *"make the change easy (warning: this may be hard), then make the easy change."*
 
-*You inherit a 600-line `calculate_fee()` with nested conditionals on provider, country, currency and amount, and no tests. Product wants a new provider next sprint. How do you change it safely?*
+### Questions
+
+1. Safely change an untested 600-line `calculate_fee()`
+
+You inherit a 600-line `calculate_fee()` with nested conditionals on provider, country, currency and amount, and no tests. Product wants a new provider next sprint. How do you change it safely?
+
+#### 1. Golden Master Test **Pin behaviour first**
 
 Don't start by restructuring. Start by **pinning down current behaviour** with a *golden master* test, a kind of characterisation test. Generate a large, deterministic set of inputs, using a seeded random generator over every provider, country, currency and a spread of amounts including the edges. Run them through the current function, and save the outputs, including exceptions, to a file. The test then reruns those inputs and compares the results with the file. Any behavioural change, intended or not, fails loudly. With that net in place, refactor in small steps, such as extracting a per-provider fee strategy, *without* adding the new provider, with the golden master passing after each step. Only then add the new provider as a new strategy, in a separate commit, and add *its* expected outputs to the golden file deliberately.
-
-**Answer — a golden master test**
 
 ```python
 import json
 import random
 from pathlib import Path
 
-
 def legacy_fee(provider: str, country: str, currency: str, amount: int) -> int:
     ...  # the 600-line function under test
-
 
 def generate_cases(n: int = 2_000, seed: int = 42):
     rng = random.Random(seed)  # seeded: the same inputs on every run
@@ -12103,13 +11810,11 @@ def generate_cases(n: int = 2_000, seed: int = 42):
             "amount": edges[i % len(edges)] if i % 4 == 0 else rng.randint(1, 500_000),
         }
 
-
 def run_case(case: dict) -> dict:
     try:
         return {"fee": legacy_fee(**case)}
     except Exception as exc:  # errors are behaviour too
         return {"error": type(exc).__name__}
-
 
 def test_fees_match_golden_master() -> None:
     golden = Path(__file__).with_name("fees.golden.json")
@@ -12160,13 +11865,11 @@ test("fees match the golden master", () => {
 });
 ```
 
-> **Warning**
->
-> **Never mix a refactoring and a behaviour change in one commit.** A refactoring commit should pass the *unchanged* test suite. That's the proof that it changed only structure. If it also changes behaviour, a reviewer can't tell whether a modified test is intended or a regression being covered up. Refactor, merge, then change behaviour. Kent Beck's phrasing: *"make the change easy (warning: this may be hard), then make the easy change."*
+2. Refactor five functions that take the same four arguments
 
-**Interview question**
+Five functions all take `(start, end, currency, region)`. Refactor them in small, safe steps.
 
-*Five functions all take `(start, end, currency, region)`. Refactor them in small, safe steps.*
+#### 1. Introduce Parameter Object **One commit each**
 
 Four values that always travel together are a missing type. This refactoring is called **Introduce Parameter Object**. Work in steps, and run the tests after each one:
 
@@ -12177,12 +11880,9 @@ Four values that always travel together are a missing type. This refactoring is 
 
 Step 4 is the real reward. The type starts as a bag of values and becomes the home of rules that were copied in five places.
 
-**Answer — a parameter object that attracts behaviour**
-
 ```python
 from dataclasses import dataclass
 from datetime import date
-
 
 @dataclass(frozen=True)
 class ReportScope:
@@ -12199,10 +11899,8 @@ class ReportScope:
     def days(self) -> int:  # this used to be copied in five functions
         return (self.end - self.start).days + 1
 
-
 def revenue_per_day(total_cents: int, scope: ReportScope) -> str:
     return f"{total_cents / 100 / scope.days:.2f} {scope.currency}/day"
-
 
 may = ReportScope(date(2026, 5, 1), date(2026, 5, 31))
 print(may.days)                         # 31
@@ -12236,15 +11934,17 @@ console.log(may.days); // 31
 console.log(revenuePerDay(3_100_000, may)); // 1000.00 EUR/day
 ```
 
-**Interview question**
+3. When should you remove a pattern instead of adding one?
 
-*When should you remove a pattern instead of adding one?*
+#### 1. Remove Unused Variation **Nothing left to hide**
 
 When it no longer hides any **variation**. Typical cases: a Strategy with one strategy left after an experiment ended, a factory that always returns the same class, an Observer with a single listener that never changes, and a Decorator that is always applied. The refactoring has the same rules as going the other way: tests first, then small steps. Replace the call through the interface with a direct call, delete the interface, and rename what remains after what it *does*. Code gets better in both directions.
 
 <a id="37-patterns-and-testing"></a>
 
 ## 37. Patterns and Testability
+
+### Theory
 
 - **A seam is** `a place to change behaviour without editing` <!-- great -->
 - **Test doubles** `dummy · stub · spy · mock · fake` <!-- ok -->
@@ -12264,13 +11964,11 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from unittest.mock import Mock
 
-
 @dataclass
 class User:
     id: str
     email: str
     trial_ends: datetime
-
 
 class TrialReminder:
     def __init__(self, users, mailer, clock, audit_log) -> None:
@@ -12281,7 +11979,6 @@ class TrialReminder:
         if user.trial_ends.date() - self.clock.now().date() == timedelta(days=1):
             self.mailer.send(user.email, "Your trial ends tomorrow")
 
-
 class FixedClock:  # stub: returns a canned answer
     def __init__(self, at: datetime) -> None:
         self.at = at
@@ -12289,14 +11986,12 @@ class FixedClock:  # stub: returns a canned answer
     def now(self) -> datetime:
         return self.at
 
-
 class RecordingMailer:  # spy: records calls for the test to inspect
     def __init__(self) -> None:
         self.sent: list[tuple[str, str]] = []
 
     def send(self, to: str, body: str) -> None:
         self.sent.append((to, body))
-
 
 class InMemoryUsers:  # fake: a working, simplified implementation
     def __init__(self) -> None:
@@ -12308,14 +12003,12 @@ class InMemoryUsers:  # fake: a working, simplified implementation
     def get(self, user_id: str) -> User:
         return self._rows[user_id]
 
-
 def test_reminder_sent_the_day_before_the_trial_ends() -> None:
     users = InMemoryUsers()
     users.add(User("u1", "a@x.io", trial_ends=datetime(2026, 3, 1, 9)))
     mailer = RecordingMailer()
     TrialReminder(users, mailer, FixedClock(datetime(2026, 2, 28, 23)), audit_log=None).run("u1")  # None: a dummy
     assert mailer.sent == [("a@x.io", "Your trial ends tomorrow")]
-
 
 def test_reminder_with_a_mock() -> None:
     users = InMemoryUsers()
@@ -12399,27 +12092,31 @@ test("reminder with a mock", () => {
 
 <a id="37-1-watch-a-contract-test-catch-a-lying-fake"></a>
 
-### Watch a contract test catch a lying fake
+#### Watch a contract test catch a lying fake
 
 > **Interactive animation:** `contract-tests` — rendered by the page script in the HTML version.
 
-**Interview question**
+> **Warning**
+>
+> **Don't mock what you don't own.** That's advice from Steve Freeman and Nat Pryce's *Growing Object-Oriented Software, Guided by Tests*. If your tests mock the AWS SDK or an HTTP library directly, they encode *your guess* about how that library behaves, and they keep passing when the guess is wrong. Wrap the third-party API in an **adapter you own** (section 8). Mock or fake *your adapter* in unit tests, and test the adapter itself against the real service, or a faithful local emulator, in a small set of integration and contract tests.
 
-*Your tests use an in-memory fake of the storage interface, and production uses a database-backed implementation. How do you make sure the fake doesn't drift from the real thing?*
+### Questions
+
+1. Keep an in-memory fake from drifting from the real storage
+
+Your tests use an in-memory fake of the storage interface, and production uses a database-backed implementation. How do you make sure the fake doesn't drift from the real thing?
+
+#### 1. Shared Contract Tests **One suite, every adapter**
 
 Write one suite of **contract tests** against the *interface*, and run that same suite against **every implementation**: the fake and the real adapter. The contract captures the behaviour callers rely on. For example: `get` after `put` returns the same bytes, a missing key raises `KeyNotFound` rather than returning `None`, and `put` overwrites. The real adapter runs the suite in an integration job against a disposable database or container, and the fake runs it in milliseconds. If someone changes the real adapter's behaviour, or adds a fake shortcut that the database doesn't honour, the shared suite fails for whichever one diverged. Then every *other* test that uses the fake inherits that guarantee. In pytest this is a parametrised fixture. In Vitest or Jest it's `describe.each` over factory functions.
-
-**Answer — one contract, every implementation**
 
 ```python
 import sqlite3
 
 import pytest
 
-
 class KeyNotFound(Exception):
     pass
-
 
 class InMemoryStore:
     def __init__(self) -> None:
@@ -12432,7 +12129,6 @@ class InMemoryStore:
         if key not in self._data:
             raise KeyNotFound(key)
         return self._data[key]
-
 
 class SqliteStore:
     def __init__(self, conn: sqlite3.Connection) -> None:
@@ -12448,23 +12144,19 @@ class SqliteStore:
             raise KeyNotFound(key)
         return row[0]
 
-
 @pytest.fixture(params=["memory", "sqlite"])
 def store(request):  # every test below runs once per implementation
     if request.param == "memory":
         return InMemoryStore()
     return SqliteStore(sqlite3.connect(":memory:"))
 
-
 def test_get_returns_what_was_put(store) -> None:
     store.put("a", b"\x00\x01")
     assert store.get("a") == b"\x00\x01"
 
-
 def test_missing_key_raises_key_not_found(store) -> None:
     with pytest.raises(KeyNotFound):
         store.get("nope")
-
 
 def test_put_overwrites(store) -> None:
     store.put("a", b"old")
@@ -12522,26 +12214,20 @@ describe.each(implementations)("Store contract: %s", (_name, create) => {
 });
 ```
 
-> **Warning**
->
-> **Don't mock what you don't own.** That's advice from Steve Freeman and Nat Pryce's *Growing Object-Oriented Software, Guided by Tests*. If your tests mock the AWS SDK or an HTTP library directly, they encode *your guess* about how that library behaves, and they keep passing when the guess is wrong. Wrap the third-party API in an **adapter you own** (section 8). Mock or fake *your adapter* in unit tests, and test the adapter itself against the real service, or a faithful local emulator, in a small set of integration and contract tests.
+2. Test a 15-minute token expiry without waiting
 
-**Interview question**
+A login token expires after 15 minutes. Test that without waiting 15 minutes and without patching the system clock.
 
-*A login token expires after 15 minutes. Test that without waiting 15 minutes and without patching the system clock.*
+#### 1. A Clock You Can Move **Instant, exact edges**
 
 Time is a dependency, so **pass it in**. The class asks an injected `now` function instead of calling the system clock. The test owns a small fake clock and moves it forward by hand. The test is instant, it never fails at midnight, and it can check the exact edge: one second before, and exactly at the limit.
-
-**Answer — a clock you can move**
 
 ```python
 from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
 
-
 def utc_now() -> datetime:
     return datetime.now(timezone.utc)
-
 
 class Token:
     LIFETIME = timedelta(minutes=15)
@@ -12553,7 +12239,6 @@ class Token:
     def valid(self) -> bool:
         return self._now() < self._expires
 
-
 class FakeClock:
     def __init__(self) -> None:
         self.time = datetime(2026, 1, 1, tzinfo=timezone.utc)
@@ -12564,7 +12249,6 @@ class FakeClock:
     def advance(self, **delta: int) -> None:
         self.time += timedelta(**delta)
 
-
 def test_token_expires_after_15_minutes() -> None:
     clock = FakeClock()
     token = Token(now=clock)
@@ -12572,7 +12256,6 @@ def test_token_expires_after_15_minutes() -> None:
     assert token.valid()
     clock.advance(seconds=1)
     assert not token.valid()  # the exact edge
-
 
 test_token_expires_after_15_minutes()
 print("ok")  # ok
@@ -12608,9 +12291,11 @@ testTokenExpiresAfter15Minutes();
 console.log("ok"); // ok
 ```
 
-**Interview question**
+3. Which test doubles for saving an order and sending an e-mail?
 
-*For a function that saves an order and sends an e-mail, which test doubles do you use?*
+For a function that saves an order and sends an e-mail, which test doubles do you use?
+
+#### 1. Match Double to Dependency **Fakes, spies and stubs**
 
 1. **Storage: a fake.** An in-memory repository lets the test check the *result*: is the order there, with the right total?
 2. **E-mail: a spy,** or a fake that collects messages. The e-mail is an effect with no return value, so you check that exactly one was sent, and to whom.
@@ -12629,11 +12314,13 @@ One-page cheat sheet, pattern-recognition playbook, six-week practice roadmap an
 
 ## 38. Cheat Sheet
 
+### Theory
+
 The whole course, compressed for revision. Every row links back to its section through the sidebar.
 
 <a id="38-1-gof-patterns"></a>
 
-### The 23 Gang of Four patterns
+#### The 23 Gang of Four patterns
 
 | Pattern | Kind | Intent in one line | Idiomatic Python / TypeScript |
 | --- | --- | --- | --- |
@@ -12663,7 +12350,7 @@ The whole course, compressed for revision. Every row links back to its section t
 
 <a id="38-2-beyond-gof"></a>
 
-### Beyond the catalogue
+#### Beyond the catalogue
 
 | Pattern | Intent in one line | Section |
 | --- | --- | --- |
@@ -12682,7 +12369,7 @@ The whole course, compressed for revision. Every row links back to its section t
 
 <a id="38-3-same-shape"></a>
 
-### Same shape, different intent
+#### Same shape, different intent
 
 ```text
 A wrapper with the SAME interface as what it wraps
@@ -12712,7 +12399,7 @@ Requests flowing through objects
 
 <a id="38-4-principles"></a>
 
-### The principles underneath
+#### The principles underneath
 
 1. **Encapsulate what varies.** Find the axis of change and put it behind a seam.
 2. **Program to an interface, not an implementation.** Depend on capabilities, not on vendors or concrete classes.
@@ -12732,11 +12419,13 @@ Requests flowing through objects
 
 ## 39. Pattern-Recognition Playbook
 
+### Theory
+
 Patterns are hard to recognise from their names and easy to recognise from their **symptoms**. This playbook starts from what you see in the code or the requirements, and works back to the pattern and the first safe step towards it.
 
 <a id="39-1-symptoms"></a>
 
-### From symptom to pattern
+#### From symptom to pattern
 
 | What you notice | Likely pattern | First safe step |
 | --- | --- | --- |
@@ -12761,7 +12450,7 @@ Patterns are hard to recognise from their names and easy to recognise from their
 
 <a id="39-2-decision-flow"></a>
 
-### Questions that pick the pattern
+#### Questions that pick the pattern
 
 ```text
 Is the problem about CREATING objects?
@@ -12798,7 +12487,7 @@ None of the above, or nothing varies yet? .................. no pattern: write t
 
 <a id="39-3-red-flags"></a>
 
-### Red flags in a code review
+#### Red flags in a code review
 
 1. **An interface with one implementation and no test fake.** Ask what second implementation is expected, and when.
 2. **Class names built from pattern names.** `OrderStrategyFactoryManager` describes the plumbing, not the domain.
@@ -12815,7 +12504,7 @@ None of the above, or nothing varies yet? .................. no pattern: write t
 
 <a id="39-4-how-to-approach-a-design-question"></a>
 
-### How to approach a design question
+#### How to approach a design question
 
 Whether it is an interview or a planning meeting, the same order works. The pattern comes **fourth**, not first.
 
@@ -12832,7 +12521,7 @@ Whether it is an interview or a planning meeting, the same order works. The patt
 
 <a id="39-5-what-to-draw-for-each-kind-of-problem"></a>
 
-### What to draw for each kind of problem
+#### What to draw for each kind of problem
 
 1. **Wrappers** (Adapter, Decorator, Facade, Proxy): nested boxes. Write the interface on the edge of each box. If two edges say the same thing, it's a Decorator or a Proxy.
 2. **Lifecycles** (State): circles and arrows. Then make a grid of every state against every event, and fill in each cell, including "not allowed".
@@ -12843,7 +12532,7 @@ Whether it is an interview or a planning meeting, the same order works. The patt
 
 <a id="39-6-pairs-that-people-mix-up"></a>
 
-### Pairs that people mix up
+#### Pairs that people mix up
 
 1. **Adapter or Facade?** An adapter fits an interface that *already exists*. A facade invents a simpler one.
 2. **Decorator or Proxy?** A decorator adds and always calls through. A proxy decides whether to call at all.
@@ -12854,9 +12543,13 @@ Whether it is an interview or a planning meeting, the same order works. The patt
 7. **Command or Strategy?** A command is *what* to do, and can be stored. A strategy is *how* to do it.
 8. **Memento or Command, for undo?** Restore the old state, or run the opposite operation.
 
-**Interview question**
+### Questions
 
-*Design a notification service: e-mail, SMS and push; users choose their channels; failed sends are retried; marketing can add new message types every week.*
+1. Design a notification service with channels and retries
+
+Design a notification service: e-mail, SMS and push; users choose their channels; failed sends are retried; marketing can add new message types every week.
+
+#### 1. Separate What Changes When **Message types as data**
 
 **What changes?** Message types change weekly, channels change yearly, and user preferences change all the time.
 
@@ -12868,9 +12561,9 @@ Whether it is an interview or a planning meeting, the same order works. The patt
 
 **Left out on purpose:** no Bridge, because message types are data and not a class hierarchy. If they later need behaviour of their own, add it then.
 
-**Interview question**
+2. Design undo for a drawing app with shapes, groups, move, colour and delete.
 
-*Design undo for a drawing app with shapes, groups, move, colour and delete.*
+#### 1. Composite Plus Commands **Two history stacks**
 
 **What changes?** New kinds of shapes and new kinds of edits.
 
@@ -12882,9 +12575,11 @@ Whether it is an interview or a planning meeting, the same order works. The patt
 
 Say the trade-off out loud: commands are small but need an exact inverse, while versions need no inverse but require immutable data everywhere.
 
-**Interview question**
+3. Design a client for a slow, rate-limited, flaky API
 
-*Design a client for a third-party API that is slow, limited to 100 calls a minute, and sometimes down.*
+Design a client for a third-party API that is slow, limited to 100 calls a minute, and sometimes down.
+
+#### 1. Wrap Layers Outwards **100 calls a minute**
 
 Start from the inside and wrap outwards. Every layer has the same interface, so each can be tested alone:
 
@@ -12897,9 +12592,11 @@ Start from the inside and wrap outwards. Every layer has the same interface, so 
 
 The position of the rate limiter deserves a sentence in an interview. If it sits *outside* the retry, repeated attempts aren't counted, and you can go over the limit. Moving it inside, next to the adapter, makes it count every real call. That is why "draw the layers and follow one failing request through them" is worth the two minutes.
 
-**Interview question**
+4. Design a plugin system for third-party export formats
 
-*Design a plugin system: third parties add new export formats to your app without changing your code.*
+Design a plugin system: third parties add new export formats to your app without changing your code.
+
+#### 1. Small Versioned Contract **No core code changes**
 
 1. **Contract:** a small interface with a version number, such as `name`, `extensions` and `export(document) -> bytes`. Keep it tiny, because you can never take anything away again.
 2. **Discovery:** a registry (section 6). In Python, packages announce themselves through *entry points* in `pyproject.toml`. In Node, use a naming rule or a list in the config file.
@@ -12909,9 +12606,11 @@ The position of the rate limiter deserves a sentence in an interview. If it sits
 
 **The honest warning:** a plugin runs with your program's rights. If you don't trust the authors, a separate process or WebAssembly is needed, and that is a much bigger project.
 
-**Interview question**
+5. Which pattern would you use on a 300-line function?
 
-*You are shown a 300-line function in a review and asked, "Which pattern would you use here?" How do you answer?*
+You are shown a 300-line function in a review and asked, "Which pattern would you use here?" How do you answer?
+
+#### 1. Tests First, Then Extract **Pattern comes last**
 
 "I don't know yet" is a good start, followed by a plan. First find the **tests**, or write a few that record what it does today. Then **extract functions** and give each a name, which needs no pattern at all and often solves the whole problem. Only then look for what repeats. The same `if` on a type in several places suggests a Strategy or State. Calls to vendors in the middle of rules suggest an Adapter and a pure core. Nested clean-up suggests a context manager. Naming a pattern before reading the code is the mistake the question is testing for.
 
@@ -12919,11 +12618,13 @@ The position of the rate limiter deserves a sentence in an interview. If it sits
 
 ## 40. Practice Roadmap & Where to Go Next
 
+### Theory
+
 Reading about patterns builds vocabulary. Judgement comes from *applying* them to real code and living with the consequences. This six-week plan alternates reading with deliberate practice, and each week ends with something you can show in a code review.
 
 <a id="40-1-six-weeks"></a>
 
-### Six weeks, one theme a week
+#### Six weeks, one theme a week
 
 1. **Week 1 — Core Principles & Formal Foundations (sections 1–3, 16–18).** Take a large class from your own codebase. List the *actors* who request changes to it (SRP), find one flag argument (control coupling), and draw its class diagram. Exercise: split one class by actor, with tests passing before and after.
 2. **Week 2 — Creational & DI (sections 4–7, 19–20).** Find one `get_instance()` or hidden `new` and replace it with constructor injection, using the three-step migration from section 4. Write a test data builder for your most-used domain object. Exercise: build the toy DI container from section 5 and make it detect a captive dependency.
@@ -12934,7 +12635,7 @@ Reading about patterns builds vocabulary. Judgement comes from *applying* them t
 
 <a id="40-2-katas"></a>
 
-### Refactoring katas worth doing
+#### Refactoring katas worth doing
 
 1. 🏪 [Gilded Rose](https://github.com/emilybache/GildedRose-Refactoring-Kata) — a legendary tangle of nested conditionals. Golden master first, then Strategy or polymorphism. Available in dozens of languages, including Python and TypeScript.
 2. 🦜 [Parrot](https://github.com/emilybache/Parrot-Refactoring-Kata) — a short exercise in replacing a type-code `switch` with polymorphism.
@@ -12943,7 +12644,7 @@ Reading about patterns builds vocabulary. Judgement comes from *applying* them t
 
 <a id="40-3-reading"></a>
 
-### Reading list
+#### Reading list
 
 1. *Design Patterns: Elements of Reusable Object-Oriented Software* — Gamma, Helm, Johnson, Vlissides (1994). The original catalogue. Read chapters 1 and 2 closely, and use the rest as a reference.
 2. *Head First Design Patterns* (2nd edition, 2020) — Freeman and Robson. The friendliest first read, with Java examples that translate easily.
@@ -12955,7 +12656,7 @@ Reading about patterns builds vocabulary. Judgement comes from *applying* them t
 
 <a id="40-4-where-next"></a>
 
-### Where to go next
+#### Where to go next
 
 1. 📚 Browse the [Design Patterns Courses catalog](design-patterns-courses.html).
 2. 🧭 [Refactoring.Guru — Design Patterns](https://refactoring.guru/design-patterns) — an illustrated reference for every GoF pattern, with code in many languages.

@@ -88,6 +88,8 @@ The prerequisite mental model of partial failure, choosing whether to wait for a
 
 ## 1. The Third Outcome & Partial Failure
 
+### Theory
+
 - **In-process call** `~1 ns` <!-- great -->
 - **Same-DC RPC** `~0.5 ms` <!-- good -->
 - **Cross-region RPC** `~70 ms` <!-- ok -->
@@ -121,7 +123,7 @@ print(f"monthly downtime:   {downtime_mins:.1f} min")   # monthly downtime:   17
 
 <a id="1-1-where-the-reply-gets-lost"></a>
 
-### Four places where the reply can get lost
+#### Four places where the reply can get lost
 
 "I got no answer" is one symptom with four causes. The client sees the same thing in all four, but in two of them the money has moved:
 
@@ -148,15 +150,21 @@ Because you cannot tell, a remote write needs a third branch next to "success" a
 >
 > **A timeout is not an error.** A `400` or `409` is an answer: the server looked at the request and refused it. A timeout is *no answer* — the request may never have arrived, may have failed, or may have completely succeeded. A `502` or `504` from a proxy is just as unclear, and even a `500` can arrive after part of the work was saved. Code that reads "no answer" as "it failed" is code that double-charges people.
 
-**Interview question**
+### Questions
 
-*A checkout service calls four downstream microservices synchronously, each with a 99.9% SLA. Product asks why checkout only hit 99.6% availability this month. Explain why and what you would change.*
+1. Explain why checkout availability fell below each service's SLA
+
+A checkout service calls four downstream microservices synchronously, each with a 99.9% SLA. Product asks why checkout only hit 99.6% availability this month. Explain why and what you would change.
+
+#### 1. Cut Non-Critical Dependencies **Availability multiplies**
 
 When calls are chained synchronously, availability multiplies: `0.999^4 = 99.60%`, turning 43 minutes of monthly downtime per service into 172.5 minutes for the user. Latency gets worse too: a request is slow whenever *any* of the four calls is slow, so about 4% of requests (`1 - 0.99^4`) meet at least one p99. The fix is architectural, not tuning timeouts: remove non-critical dependencies (recommendations, analytics, email) from the synchronous request path by publishing an event or degrading gracefully with cached defaults.
 
-**Interview question 2**
+2. A payment call timed out. Why is marking the order FAILED wrong?
 
-*A payment call timed out. A teammate wants to catch the exception, set the order to `FAILED` and show "Please try again". What goes wrong, and what should the code do?*
+A payment call timed out. A teammate wants to catch the exception, set the order to `FAILED` and show "Please try again". What goes wrong, and what should the code do?
+
+#### 1. Treat Timeouts as Unknown **Risk of double charge**
 
 The timeout may hide a charge that succeeded. If the order becomes `FAILED`, the customer pays again with a *new* order, and you now have two charges, one of them without an order. The code must separate "the bank said no" from "I do not know":
 
@@ -220,6 +228,8 @@ On the screen, `UNKNOWN` becomes "We are confirming your payment", not an error 
 
 ## 2. Synchronous vs Asynchronous Communication
 
+### Theory
+
 - **Sync latency** `sum of chain` <!-- ok -->
 - **Sync availability** `product of chain` <!-- bad -->
 - **Async latency** `1 broker write` <!-- great -->
@@ -251,7 +261,7 @@ print("async (user_wait, bg_work):", async_checkout({"charge": 120, "enqueue": 5
 
 <a id="2-1-await-is-not-async-messaging"></a>
 
-### `await` does not make communication asynchronous
+#### `await` does not make communication asynchronous
 
 The word "async" is used for two different things, and mixing them up is a common interview mistake:
 
@@ -276,13 +286,15 @@ Non-blocking code raises the number of requests one server can hold. Only asynch
 >
 > **Do not put a queue in front of a synchronous UX.** If the user stares at a spinner waiting for a worker to finish, you have built a synchronous call with extra hops, worse debugging, and harder backpressure.
 
-**Interview question**
+### Questions
 
-*A user uploads a profile photo. What happens synchronously, and what happens asynchronously?*
+1. Profile photo upload: what is synchronous and what is asynchronous?
+
+A user uploads a profile photo. What happens synchronously, and what happens asynchronously?
+
+#### 1. Synchronous Fast Path, Async Fan-Out **202 Accepted first**
 
 Split by what the user must see before the request can return. They must see that the upload *succeeded* — so storing the original file in object storage, updating the user record to `processing`, and returning `202 Accepted` with the original URL is synchronous. Everything derived from it is asynchronous: generating five thumbnail sizes, running content moderation, stripping EXIF metadata, and notifying followers. The key product decision is the intermediate state: serve the original scaled in CSS or show a shimmer until the thumbnail event lands.
-
-**Answer — synchronous upload fast-path with async fan-out**
 
 ```python
 def upload_photo(user_id, file_bytes, storage, outbox):
@@ -311,9 +323,11 @@ console.log(resp.status, resp.state);   // 202 processing
 console.log("queued events:", outbox.length);   // queued events: 1
 ```
 
-**Interview question 2**
+2. Fix "Order not found" after moving order creation behind a queue
 
-*A team moved "create order" behind a queue. The API now answers in 20 ms, but users who are sent to `/orders/123` often see "Order not found". What happened, and how do you fix it without going back to the slow version?*
+A team moved "create order" behind a queue. The API now answers in 20 ms, but users who are sent to `/orders/123` often see "Order not found". What happened, and how do you fix it without going back to the slow version?
+
+#### 1. Write Pending, Queue Slow Work **One fast local insert**
 
 The API returned before anything the user can look at existed. The row for order 123 is written by a worker, perhaps 300 ms later, and the browser is faster than the worker. The team made the *wrong half* asynchronous.
 
@@ -329,6 +343,8 @@ The rule: everything the *next screen* reads must be committed before you answer
 <a id="3-rest-grpc-graphql"></a>
 
 ## 3. REST, gRPC & GraphQL Essentials
+
+### Theory
 
 - **REST + JSON** `universal edge` <!-- great -->
 - **gRPC + Protobuf** `~4x smaller` <!-- great -->
@@ -430,7 +446,7 @@ query {
 
 <a id="3-1-errors-are-part-of-the-contract"></a>
 
-### Errors are part of the contract
+#### Errors are part of the contract
 
 A caller has to decide by *program*, not by reading a sentence, whether to retry, fix the input, or give up. Each style has its own place for that signal:
 
@@ -462,15 +478,21 @@ A caller has to decide by *program*, not by reading a sentence, whether to retry
 
 > **Interactive animation:** `schema-evolution` — rendered by the page script in the HTML version.
 
-**Interview question**
+### Questions
 
-*You are building a new e-commerce platform with a web storefront, mobile apps, public partner webhooks/APIs, and 12 internal backend services. Which API style goes where?*
+1. Choose an API style for each part of an e-commerce platform
+
+You are building a new e-commerce platform with a web storefront, mobile apps, public partner webhooks/APIs, and 12 internal backend services. Which API style goes where?
+
+#### 1. Match Style to Caller **REST outside, gRPC inside**
 
 Use **REST + JSON** for the public partner API (universal tooling, HTTP caching, no SDK required). Use **gRPC + Protobuf** for internal east-west calls between the 12 backend services (strict contracts, low serialization CPU, built-in deadline propagation, streaming). Put a **GraphQL** (or BFF) aggregation layer at the edge for the web and mobile clients if their screen data shapes diverge rapidly, backed by DataLoader and query-depth limits.
 
-**Interview question 2**
+2. Name four things that `200 OK` with errors in the body breaks
 
-*An API answers every request with `200 OK` and puts problems into the body: `{"success": false, "error": "insufficient funds"}`. Name four things this breaks.*
+An API answers every request with `200 OK` and puts problems into the body: `{"success": false, "error": "insufficient funds"}`. Name four things this breaks.
+
+#### 1. Honour HTTP Status Codes **Failures look like successes**
 
 1. **Retries** — Generic clients, gateways and meshes look at the status code. They will never retry a temporary failure, because it looks like a success.
 2. **Monitoring** — The error-rate graph stays at 0% during an outage. So do the circuit breaker and the load balancer's outlier detection (§22), because both count `5xx`.
@@ -484,6 +506,8 @@ The repair is a status code plus a machine-readable body: `400` invalid input, `
 <a id="4-discovery-and-load-balancing"></a>
 
 ## 4. Service Discovery & Load Balancing Basics
+
+### Theory
 
 - **Discovery** `a freshness problem` <!-- ok -->
 - **Round robin** `counts turns` <!-- ok -->
@@ -540,7 +564,7 @@ console.log("least-conn pick:", pickLeastConn(pool));   // least-conn pick: ord-
 
 <a id="4-1-who-picks-the-instance"></a>
 
-### Who picks the instance?
+#### Who picks the instance?
 
 1. **A load balancer in the middle** (nginx, an AWS ALB, Envoy) — The caller knows one address; the balancer knows the instances. Any client works without changes. The price is one more hop and one more thing that must be highly available.
 2. **The client itself** — The client library gets the full list from discovery and picks. There is no extra hop, but every language needs a good library, and each client sees only its own traffic.
@@ -556,15 +580,21 @@ console.log("least-conn pick:", pickLeastConn(pool));   // least-conn pick: ord-
 >
 > **A shallow `/healthz` that only returns `200 OK` hides broken instances.** If an instance loses its database connection pool or hangs on GC pauses while `/healthz` still succeeds, the load balancer will happily keep feeding it live traffic.
 
-**Interview question**
+### Questions
 
-*Your p50 latency is healthy after a deploy, but p99 tripled. Every instance passes its health check. What is your first hypothesis?*
+1. p99 tripled after a deploy but health checks pass. What do you suspect?
+
+Your p50 latency is healthy after a deploy, but p99 tripled. Every instance passes its health check. What is your first hypothesis?
+
+#### 1. Hunt the Grey Failure **One slow instance**
 
 One instance (or a small subset) is *grey failing* — alive enough to pass a shallow `/healthz`, but slow due to noisy neighbours, CPU throttling, or a degraded connection pool. With round robin, that single instance receives `1/N` of all requests, leaving the median untouched while spiking p99. Check per-instance latency histograms, switch from round robin to least-connections (or EWMA), and add **outlier detection** to eject instances whose latency or error rate diverges from peers.
 
-**Interview question 2**
+2. Every deploy causes a few seconds of 502 errors. Get to zero
 
-*Every time you deploy, users see a few seconds of `502` errors, although old pods stop only after new pods are ready. Why, and how do you get to zero errors?*
+Every time you deploy, users see a few seconds of `502` errors, although old pods stop only after new pods are ready. Why, and how do you get to zero errors?
+
+#### 1. Wait, Then Drain **Sleep before shutdown**
 
 Removing a pod is a race between two things that start at the same moment: the pod receives `SIGTERM`, and the news "do not send traffic to this pod" travels to every load balancer and node. If the process exits first, requests still arrive at a closed port.
 
@@ -610,6 +640,8 @@ Timeouts, retries, idempotency, circuit breakers, bulkheads, and rate limits —
 <a id="5-timeouts-and-deadlines"></a>
 
 ## 5. Timeouts & Deadlines
+
+### Theory
 
 - **No timeout** `wait forever` <!-- bad -->
 - **Per-hop timeout** `wasted work` <!-- ok -->
@@ -658,7 +690,7 @@ console.log(callHop("shipping", 100, 500, 470));    // shipping: ABORTED (only 3
 
 <a id="5-1-timeouts-in-node"></a>
 
-### Timeouts in real client code
+#### Timeouts in real client code
 
 `fetch` has no total timeout of its own, so you must give it a signal. `AbortSignal.timeout(ms)` covers the whole call, including reading the body. `AbortSignal.any` combines it with the signal of your own caller, so that a client that hangs up cancels the work below:
 
@@ -698,15 +730,21 @@ server.close();
 >
 > **Three universal timeout bugs.** First: many HTTP clients (Python `requests`, older JDBC drivers) default to *infinite* timeouts. Second: connect timeout and read timeout are separate knobs; setting only one leaves the other unbounded. Third: an inner timeout larger than an outer timeout is always a bug — the inner call can never beat the outer caller's cutoff.
 
-**Interview question**
+### Questions
 
-*Service A has a 500 ms timeout calling Service B. Service B has a 2,000 ms timeout calling the database. During a DB slowdown, B's CPU spikes to 100% even though A is returning 504s in 500 ms. Why?*
+1. Why does B's CPU hit 100% after A has already given up?
+
+Service A has a 500 ms timeout calling Service B. Service B has a 2,000 ms timeout calling the database. During a DB slowdown, B's CPU spikes to 100% even though A is returning 504s in 500 ms. Why?
+
+#### 1. Propagate the Remaining Budget **A waits only 500 ms**
 
 Service B does not know A gave up at 500 ms. For the remaining 1,500 ms, B keeps holding DB connections, running queries, and serializing responses for a dead socket — while A's retries pile new requests on top. Fix it by propagating A's remaining budget (`grpc-timeout`, or a header of your own such as `X-Request-Timeout-Ms`), cancelling DB queries when the context cancels, and ensuring downstream timeouts are strictly shorter than upstream ones.
 
-**Interview question 2**
+2. How do you choose the timeout for a new dependency?
 
-*You add a new dependency. How do you choose the number for its timeout, and why is "30 seconds, to be safe" the wrong answer?*
+You add a new dependency. How do you choose the number for its timeout, and why is "30 seconds, to be safe" the wrong answer?
+
+#### 1. Bound From Both Sides **p99.9 plus a margin**
 
 A long timeout is not safe: while you wait, you hold a connection, memory and a place in the pool. Choose the number from two sides:
 
@@ -740,6 +778,8 @@ console.log(chooseTimeout(samples, { budgetMs: 500, attempts: 2, pauseMs: 50 }))
 <a id="6-retries-and-backoff"></a>
 
 ## 6. Retries, Exponential Backoff & Jitter
+
+### Theory
 
 - **Immediate retry** `load amplifier` <!-- bad -->
 - **Exponential only** `synchronised waves` <!-- ok -->
@@ -798,7 +838,7 @@ Retries also **multiply across layers**. If your gateway, Service A and Service 
 
 <a id="6-1-should-this-error-be-retried"></a>
 
-### Should this error be retried?
+#### Should this error be retried?
 
 Ask three questions, in this order:
 
@@ -815,13 +855,15 @@ Ask three questions, in this order:
 >
 > **Never retry `400`, `401`, `403`, `404`, or `422`.** The request itself is invalid and will fail identically every time. Retry only network errors, `408`, `429` (honouring `Retry-After`), and `500/502/503/504` — and only if the operation is **idempotent**. Of these, `500` is the weakest candidate: it is often a bug that fails every time, so give it one or two attempts at most.
 
-**Interview question**
+### Questions
 
-*Write a retry helper that implements exponential backoff with full jitter and refuses to retry non-retryable HTTP status codes.*
+1. Write a retry helper with backoff, full jitter and a status guard
+
+Write a retry helper that implements exponential backoff with full jitter and refuses to retry non-retryable HTTP status codes.
+
+#### 1. Full Jitter With Status Guard **Allow-list of status codes**
 
 Check the status code against an explicit allow-list (`408, 429, 500, 502, 503, 504`), honour `Retry-After` if present, compute `window = min(cap, base * 2 ** attempt)`, and sleep `random(0, window)`. Pass the sleep and random functions in as parameters, so that a test can run without waiting and with a fixed result. In the runs below `rand` always returns 0.5.
-
-**Answer — retry helper with full jitter and status guard**
 
 ```python
 import random, time
@@ -871,9 +913,11 @@ console.log(await withRetry(replies({ status: 503 }, { status: 429, retryAfter: 
 console.log(await withRetry(replies({ status: 400 }, { status: 200 }), fake));   // [ 400, 1 ]
 ```
 
-**Interview question 2**
+2. Find the worst case of 4 attempts against a 3 s promise and fix it
 
-*A helper makes up to 4 attempts, each with a 2 s timeout, and full jitter with `base = 0.2 s`. The page has promised an answer within 3 s. What is the worst case, and how do you fix the design?*
+A helper makes up to 4 attempts, each with a 2 s timeout, and full jitter with `base = 0.2 s`. The page has promised an answer within 3 s. What is the worst case, and how do you fix the design?
+
+#### 1. One Overall Deadline **About 2.8 s total**
 
 Add up everything the user may have to wait for:
 
@@ -895,6 +939,8 @@ The user gave up long ago, and three more attempts still hit the slow dependency
 <a id="7-idempotency-keys"></a>
 
 ## 7. Idempotency Keys
+
+### Theory
 
 - **Naturally idempotent** `GET, PUT, DELETE` <!-- great -->
 - **Not safe to retry** `POST charge/send` <!-- bad -->
@@ -959,7 +1005,7 @@ console.log(createCharge("k-101", { amount: 900 }));   // [ 422, 'key reused wit
 
 <a id="7-1-designing-the-key"></a>
 
-### Designing the key
+#### Designing the key
 
 1. **One key per intent.** Create it when the user opens the payment form, or build it from a business id: `order-88:capture`. A business key has a bonus: even a restarted browser produces the same one.
 2. **Send it in the `Idempotency-Key` header.** Stripe and many others use this name. The IETF is writing a standard for it, but in December 2026 it is still a draft, so read your provider's own rules.
@@ -974,15 +1020,19 @@ console.log(createCharge("k-101", { amount: 900 }));   // [ 422, 'key reused wit
 >
 > **Three ways idempotency breaks in practice.** First: generating a new key per *retry attempt* instead of per *user intent* (the key must be minted before the first try). Second: checking with `SELECT` before `INSERT` — two concurrent retries both see nothing and both execute; use a database `UNIQUE` constraint. Third: not hashing the request body, which silently returns the old response if a buggy client reuses a key for a different amount.
 
-**Interview question**
+### Questions
 
-*Why is `UPDATE accounts SET balance = balance - 10` dangerous under retries, and how do you make it safe?*
+1. Why is a balance decrement dangerous under retries? Make it safe
+
+Why is `UPDATE accounts SET balance = balance - 10` dangerous under retries, and how do you make it safe?
+
+#### 1. Idempotency Key in Ledger **Same transaction**
 
 A relative delta is non-idempotent: if the first call commits and the response drops, the retry subtracts another 10. Make it safe either by using an idempotency key inserted atomically into a `ledger_entries (idempotency_key UNIQUE)` table in the same transaction as the balance update, or by deriving balances from an immutable ledger keyed by unique transaction IDs.
 
-**Interview question 2**
+2. Which of these cart calls can be repeated safely without a key?
 
-*Which of these calls can be repeated safely without a key: `PUT /cart/items/42 {"qty": 3}`, `POST /cart/items {"sku": 42}`, `PATCH /cart/items/42 {"add": 1}`, `DELETE /cart/items/42`? The `DELETE` returns `404` the second time. Is it still idempotent?*
+Which of these calls can be repeated safely without a key: `PUT /cart/items/42 {"qty": 3}`, `POST /cart/items {"sku": 42}`, `PATCH /cart/items/42 {"add": 1}`, `DELETE /cart/items/42`? The `DELETE` returns `404` the second time. Is it still idempotent?
 
 ```text
 Call                              After 1 call    After 2 calls    Safe to repeat?
@@ -991,6 +1041,8 @@ POST   new item                   1 line          2 lines          no: creates a
 PATCH  add 1                      qty + 1         qty + 2          no: relative change
 DELETE item 42                    gone            gone             yes: same final state
 ```
+
+#### 1. Compare Server State **Status code may differ**
 
 `DELETE` is idempotent, even though the second answer is `404`. Idempotent means that repeating the request leaves the **server** in the same state. It does not promise the same status code. A client that retries a `DELETE` should therefore treat `404` as "already done".
 
@@ -1001,6 +1053,8 @@ Two more traps. `PUT` is safe against a *repeat*, but not against an *old* reque
 <a id="8-circuit-breakers-and-bulkheads"></a>
 
 ## 8. Circuit Breakers, Bulkheads & Rate Limiting
+
+### Theory
 
 - **Circuit breaker** `fail fast` <!-- great -->
 - **Bulkhead** `isolate pools` <!-- great -->
@@ -1097,7 +1151,7 @@ console.log(cb.call(up, 31));     // ok -> CLOSED
 
 <a id="8-1-token-bucket"></a>
 
-### Rate limiting with a token bucket
+#### Rate limiting with a token bucket
 
 A token bucket needs two numbers per caller: the **capacity** (how large a burst may be) and the **refill rate** (how many requests per second are allowed over time). You do not need a timer that adds tokens. Compute them from the time that has passed since the last request:
 
@@ -1135,15 +1189,21 @@ After the burst, two seconds bring two tokens, one is used, one is left. The cli
 >
 > **Always scope breakers and bulkheads per dependency, and pair every breaker with a fallback.** One shared thread pool or one global breaker turns every minor dependency into a single point of failure.
 
-**Interview question**
+### Questions
 
-*Your recommendations service is down, and now the entire product page is timing out. Walk through the four layers that should have prevented this.*
+1. The recommendations service is down. Stop it breaking the product page
+
+Your recommendations service is down, and now the entire product page is timing out. Walk through the four layers that should have prevented this.
+
+#### 1. Four Layers of Defence **Fallback for non-critical parts**
 
 First, a **short timeout** (e.g. 200 ms) so hanging calls release workers quickly. Second, a **bulkhead** capping recommendations at ~20% of the worker/connection pool so it can never starve checkout or product details. Third, a **circuit breaker** that opens once failure rates spike, stopping traffic to the sick service. Fourth, a **fallback** (cached popular items or hiding the carousel) — because recommendations is a *non-critical* dependency and should be structurally incapable of breaking a critical page.
 
-**Interview question 2**
+2. What limit does a customer get with per-instance rate limiting?
 
-*Each of your 5 API instances limits every customer to 100 requests per second in local memory. What limit does a customer really get, what happens when you scale to 10 instances, and how do you fix it?*
+Each of your 5 API instances limits every customer to 100 requests per second in local memory. What limit does a customer really get, what happens when you scale to 10 instances, and how do you fix it?
+
+#### 1. Shared Counter in Redis **Limit grows with instances**
 
 With an even load balancer, each instance sees one fifth of the traffic, so the customer really gets about **500 per second**. After scaling to 10 instances, it is 1,000 — the limit moved because of *your* deployment. With an uneven balancer, one customer may be blocked at 100 while others get 400.
 
@@ -1164,6 +1224,8 @@ Putting a broker between services, handling duplicates and poison pills, closing
 <a id="9-queues-and-topics"></a>
 
 ## 9. Queues, Topics & Competing Consumers
+
+### Theory
 
 - **Queue** `one consumer gets it` <!-- great -->
 - **Topic** `every subscriber gets it` <!-- good -->
@@ -1218,7 +1280,7 @@ console.log("topic subs:", topicSubs);
 
 <a id="9-1-what-real-brokers-give-you"></a>
 
-### What the common brokers give you
+#### What the common brokers give you
 
 1. **RabbitMQ** — Classic work queues with flexible routing (exchanges and bindings). Use **quorum queues** for replicated data: since version 4.0 the older mirrored classic queues are gone, and a quorum queue drops or dead-letters a message after 20 redeliveries by default.
 2. **Amazon SQS + SNS** — A managed queue and a managed topic. A message a worker has received stays hidden for the *visibility timeout* (30 s by default, 12 h at most) and returns if it is not deleted. Messages up to 1 MiB. FIFO queues keep order per message group.
@@ -1233,15 +1295,21 @@ console.log("topic subs:", topicSubs);
 >
 > **Monitor both queue depth and oldest-message age.** A steady depth of 50 messages looks harmless whether each message takes 20 ms or 20 minutes to process. Oldest-message age tells you immediately when consumers are stalled.
 
-**Interview question**
+### Questions
 
-*You have an `order.placed` event that must trigger billing, warehouse picking, and analytics. Should you use one queue, three queues behind a topic, or a log?*
+1. Choose a queue, three queues behind a topic, or a log
+
+You have an `order.placed` event that must trigger billing, warehouse picking, and analytics. Should you use one queue, three queues behind a topic, or a log?
+
+#### 1. Fan Out per Consumer **Never one shared queue**
 
 Never use a single shared queue — the three services would steal messages from each other. Use either **pub/sub fan-out** (one topic fanning into three per-service queues, such as SNS → SQS) or a **log** (one Kafka topic with three distinct consumer groups). Each service then scales its own competing consumers independently without affecting the others.
 
-**Interview question 2**
+2. Why is every 2-minute SQS video job processed about four times?
 
-*Your workers read from SQS with the default visibility timeout. A video job takes 2 minutes. The logs show that every job is processed about four times, even though nothing crashes. Why?*
+Your workers read from SQS with the default visibility timeout. A video job takes 2 minutes. The logs show that every job is processed about four times, even though nothing crashes. Why?
+
+#### 1. Extend the Visibility Timeout **30 s default is too short**
 
 The queue hides a received message for 30 seconds. The worker is still busy at second 30, so the queue assumes it died and gives the same message to the next worker:
 
@@ -1263,6 +1331,8 @@ The queue hides a received message for 30 seconds. The worker is still busy at s
 <a id="10-delivery-and-ordering"></a>
 
 ## 10. Delivery Guarantees, Ordering & Dead Letters
+
+### Theory
 
 - **At most once** `may lose` <!-- bad -->
 - **At least once** `may duplicate` <!-- great -->
@@ -1348,15 +1418,21 @@ print("dlq:", dlq)   # dlq: ['m1']
 >
 > **Never ask for global ordering.** Global ordering forces a single partition and a single consumer, throwing away horizontal scale. Ask instead: *which entity's events must stay ordered?* Use that entity ID as the partition key.
 
-**Interview question**
+### Questions
 
-*A Kafka consumer crashes every time it reads a malformed JSON message at offset 9,412, halting the entire partition. How do you prevent one bad message from stalling 100,000 good ones?*
+1. Stop one malformed Kafka message from stalling a whole partition
+
+A Kafka consumer crashes every time it reads a malformed JSON message at offset 9,412, halting the entire partition. How do you prevent one bad message from stalling 100,000 good ones?
+
+#### 1. Dead Letter and Commit **Partition keeps moving**
 
 Classify errors into **transient** (network/DB blip → retry with bounded backoff) and **permanent** (deserialization/schema error → never retry in-place). After `N` attempts (or immediately on permanent errors), publish the raw bytes, headers, and stack trace to a **Dead Letter Topic** and commit the offset so the partition advances. Alert on DLQ depth > 0 and provide a redrive tool once the bug is fixed.
 
-**Interview question 2**
+2. Orders ship before payment after adding partitions. What happened?
 
-*Events are keyed by `order_id`. After you raise the topic from 6 to 12 partitions, a few orders are shipped before they are paid. The code did not change. What happened?*
+Events are keyed by `order_id`. After you raise the topic from 6 to 12 partitions, a few orders are shipped before they are paid. The code did not change. What happened?
+
+#### 1. Plan Partition Count Early **About half the keys move**
 
 The partition is `hash(key) % number_of_partitions`. Changing the divisor sends some keys to a new partition, while their older events still wait in the old one. Two consumers now work on the same order at the same time:
 
@@ -1382,6 +1458,8 @@ for (const key of ["ord-42", "ord-43", "ord-44"]) {
 <a id="11-dual-write-and-outbox"></a>
 
 ## 11. The Dual Write Problem & Transactional Outbox
+
+### Theory
 
 - **Dual write** `no correct version` <!-- bad -->
 - **Outbox** `1 DB transaction` <!-- great -->
@@ -1461,7 +1539,7 @@ A separate relay worker (or **Change Data Capture** reading the database write-a
 
 <a id="11-1-what-the-relay-does"></a>
 
-### What the relay does
+#### What the relay does
 
 The relay is a small loop: read unpublished rows, publish them, mark them. The order of the last two steps matters. Publish first, then mark: a crash in between sends the event twice, which consumers can handle. Mark first, then publish, and a crash loses the event, which nobody can repair:
 
@@ -1493,15 +1571,21 @@ console.log("consumer handled:", handled);                  // consumer handled:
 >
 > **Retrying `broker.publish()` after `db.commit()` does NOT fix a dual write.** It narrows the window, but if the pod is killed mid-retry or the broker is down for five minutes, the event is lost forever.
 
-**Interview question**
+### Questions
 
-*Why can't you wrap a Postgres `INSERT` and a Kafka `produce()` in a single `try/except` block to keep them consistent?*
+1. Why can't one try/except keep Postgres and Kafka consistent?
+
+Why can't you wrap a Postgres `INSERT` and a Kafka `produce()` in a single `try/except` block to keep them consistent?
+
+#### 1. Transactional Outbox **One local transaction**
 
 Because `try/except` only catches exceptions inside a live process; it cannot survive a SIGKILL, OOM, or network timeout after the first system commits. If Postgres commits and the pod dies before Kafka acks, the event is lost. If Kafka acks first and Postgres rolls back, downstream services act on phantom data. The **Transactional Outbox** collapses both writes into one local Postgres transaction.
 
-**Interview question 2**
+2. Does publishing to Kafka first solve the dual write?
 
-*A colleague suggests: "Forget the outbox. We publish `OrderPlaced` to Kafka first, and our own service consumes that event and writes the order row." Does this solve the dual write? When would you accept it?*
+A colleague suggests: "Forget the outbox. We publish `OrderPlaced` to Kafka first, and our own service consumes that event and writes the order row." Does this solve the dual write? When would you accept it?
+
+#### 1. Listen to Yourself **No read-your-writes**
 
 Yes, it does. This is called **listen to yourself**. There is only one write in the request, the publish; the database row becomes a consequence of the event. If the consumer crashes, Kafka delivers the event again, so with an idempotent insert the row always appears.
 
@@ -1518,6 +1602,8 @@ Accept it for facts that need no validation: page views, sensor readings, audit 
 <a id="12-sagas"></a>
 
 ## 12. Sagas & Compensating Transactions
+
+### Theory
 
 - **Steps** `local transactions` <!-- great -->
 - **DB rollback** `does not exist` <!-- bad -->
@@ -1588,7 +1674,7 @@ console.log(log.join(" "));
 
 <a id="12-1-three-kinds-of-steps"></a>
 
-### Three kinds of steps
+#### Three kinds of steps
 
 1. **Compensatable steps** come first. They can be undone: reserve stock, hold a seat, authorize a card.
 2. **The pivot** is the last step that may fail for a business reason. Before it, the saga can go back. After it, the saga only goes forward.
@@ -1606,15 +1692,21 @@ The missing letter in a saga is the **I** of ACID: other requests can see a half
 >
 > **Design the compensations first, and put non-compensatable steps last.** Sending an email or dispatching a physical truck cannot be undone. Put irreversible actions after the "pivot transaction" — the point of no return where the workflow must retry forward until it succeeds.
 
-**Interview question**
+### Questions
 
-*In an e-commerce checkout saga (reserve inventory, authorize payment, send confirmation email), what order should the steps run in and why?*
+1. In what order should the checkout saga steps run, and why?
+
+In an e-commerce checkout saga (reserve inventory, authorize payment, send confirmation email), what order should the steps run in and why?
+
+#### 1. Put the Pivot in the Middle **Email goes last**
 
 Put **reserve inventory** first (cheap and easy to release), **charge payment** second, and **send confirmation email** last (it cannot be compensated: you can never un-send an email). Payment is the **pivot**: it is the last step that is allowed to fail for a business reason. If the card is declined, release the stock and stop. Once it succeeds, the saga only goes forward: the email is retried until it is sent, and a mail outage never leads to a refund. Every step and compensation must be idempotent so retries on timeout never double-charge or double-release.
 
-**Interview question 2**
+2. The refund fails while the saga is compensating. What now?
 
-*Step 3 of the saga fails, so the orchestrator starts to compensate. The refund call then fails too. What now?*
+Step 3 of the saga fails, so the orchestrator starts to compensate. The refund call then fails too. What now?
+
+#### 1. Persist and Keep Retrying **Same idempotency key**
 
 A compensation is not allowed to give up, because then the customer has paid for nothing. So it needs different rules from a normal step:
 
@@ -1637,6 +1729,8 @@ Pushing live updates to browsers and mobile apps, handling long-running jobs cle
 <a id="13-polling-sse-websockets"></a>
 
 ## 13. Polling, Server-Sent Events (SSE) & WebSockets
+
+### Theory
 
 - **Polling** `simple, wasteful` <!-- ok -->
 - **Long polling** `push over plain HTTP` <!-- ok -->
@@ -1681,7 +1775,7 @@ console.log(replaySse(1));   // [ 'id: 2\ndata: picked_up\n\n', 'id: 3\ndata: ne
 
 <a id="13-1-what-polling-costs"></a>
 
-### What polling really costs
+#### What polling really costs
 
 Two numbers decide whether polling is good enough. Both follow from the interval:
 
@@ -1703,15 +1797,21 @@ The first case needs a stream. The second is an internal dashboard, and polling 
 >
 > **Proxy buffering breaks SSE in production.** If updates work locally but arrive in sudden bursts in production, nginx or your CDN is buffering the stream. Send `Cache-Control: no-cache` and `X-Accel-Buffering: no`, and disable gzip compression on `text/event-stream`.
 
-**Interview question**
+### Questions
 
-*A food-delivery app shows live order status ("preparing", "picked up", "2 minutes away") to 2 million concurrent users. Would you choose polling, SSE, or WebSockets?*
+1. Choose polling, SSE or WebSockets for live order status
+
+A food-delivery app shows live order status ("preparing", "picked up", "2 minutes away") to 2 million concurrent users. Would you choose polling, SSE, or WebSockets?
+
+#### 1. Server-Sent Events With Resume **One-way traffic only**
 
 Choose **SSE**. Traffic is strictly server → client, so WebSockets add unnecessary protocol complexity (custom heartbeats, acks, reconnect logic), while 5-second polling would create 400,000 req/s of mostly empty responses. Assign each order event a monotonic `id`, keep a short backlog for `Last-Event-ID` resume when phones enter tunnels, fan out across nodes via a pub/sub backplane, send `: keepalive` comments every 15 s, and jitter the `retry:` delay so deploys do not cause a thundering herd.
 
-**Interview question 2**
+2. Pick a channel for five live features and defend each choice
 
-*Pick a channel for each feature and defend it in one sentence: (a) a shared text editor, (b) progress of a file import, (c) a stock ticker on a public page, (d) "new version available, please reload", (e) tokens from a language model.*
+Pick a channel for each feature and defend it in one sentence: (a) a shared text editor, (b) progress of a file import, (c) a stock ticker on a public page, (d) "new version available, please reload", (e) tokens from a language model.
+
+#### 1. Follow the Traffic Direction **WebSocket only for two-way**
 
 1. **(a) Shared editor → WebSocket.** Every key press travels up, and other people's changes travel down, many times per second in both directions.
 2. **(b) Import progress → polling the job resource** every few seconds (§14). It is short, one-way and nobody needs it within 100 ms. SSE is fine if you already have it.
@@ -1726,6 +1826,8 @@ The pattern behind the answers: who sends, how often, how late may it be, and do
 <a id="14-webhooks-and-async-request-reply"></a>
 
 ## 14. Webhooks & Async Request-Reply
+
+### Theory
 
 - **Webhook** `server → server` <!-- ok -->
 - **Retry window** `hours, not ms` <!-- bad -->
@@ -1776,7 +1878,7 @@ console.log(startJob("stmt-2026-u9"));   // [ 202, { jobId: 'job_1', status: 'qu
 
 <a id="14-1-the-whole-conversation"></a>
 
-### The whole conversation on the wire
+#### The whole conversation on the wire
 
 ```text
 -> POST /statements                 Idempotency-Key: stmt-2026-u9
@@ -1805,13 +1907,15 @@ console.log(startJob("stmt-2026-u9"));   // [ 202, { jobId: 'job_1', status: 'qu
 >
 > **Never hold an HTTP request open for a 2-minute job.** The load balancer kills it at 60 s, the user clicks again, and now two expensive jobs run in parallel. Always return `202 Accepted` with an idempotency key and a `Retry-After` header on the status endpoint.
 
-**Interview question**
+### Questions
 
-*A "Download Annual Statement" endpoint takes 3 minutes to generate a PDF, times out at the load balancer, and causes duplicate jobs when users click twice. Redesign it.*
+1. Redesign a 3-minute PDF download that times out
+
+A "Download Annual Statement" endpoint takes 3 minutes to generate a PDF, times out at the load balancer, and causes duplicate jobs when users click twice. Redesign it.
+
+#### 1. Idempotent Job With Status Endpoint **202 instead of waiting**
 
 Split submission from completion: `POST /statements` requires an `Idempotency-Key`, creates a durable job row + outbox event in one transaction, and immediately returns `202 Accepted` with `Location: /jobs/{id}` and `Retry-After: 5`. A background worker builds the PDF and uploads it to object storage. `GET /jobs/{id}` returns progress until done, then responds `303 See Other` pointing to a signed download URL.
-
-**Answer — idempotent job submission + status endpoint**
 
 ```python
 def handle_statement(jobs, idem_key):
@@ -1849,9 +1953,11 @@ Object.assign(jobs["req-9"], { status: "succeeded", file: "/files/stmt-1.pdf" })
 console.log(checkStatus(jobs["req-9"]));       // [ 303, { Location: '/files/stmt-1.pdf' } ]
 ```
 
-**Interview question 2**
+2. The 202 response is lost. How does the client find the job?
 
-*The client sends `POST /statements` and the `202` response gets lost. Now a job is running and the client has no `Location`. How does it find the job?*
+The client sends `POST /statements` and the `202` response gets lost. Now a job is running and the client has no `Location`. How does it find the job?
+
+#### 1. Repeat With the Same Key **No second job**
 
 It repeats the `POST` with the **same `Idempotency-Key`**. The server finds the key, does not start a second job, and returns the same `202` with the same `Location`. This is why the key must be stored on the client *before* the first request: in memory for a page, in the database for a backend job.
 
@@ -1865,11 +1971,13 @@ What does not work is a search such as "give me my latest job". Two tabs or two 
 
 ## 15. Basic Recap
 
+### Theory
+
 Everything in Basic compressed into two quick decision lists you can keep beside your editor.
 
 <a id="basic-pick-a-style"></a>
 
-### Pick a communication style
+#### Pick a communication style
 
 1. **Caller needs the answer right now** — use synchronous RPC (**gRPC** internally, **REST** at the public edge, **GraphQL** for varied UI clients). You accept that latency adds and availability multiplies.
 2. **Caller needs only an acknowledgement** — use a **queue** (competing consumers). You accept eventual consistency and duplicate handling.
@@ -1881,7 +1989,7 @@ Everything in Basic compressed into two quick decision lists you can keep beside
 
 <a id="basic-pick-a-guardrail"></a>
 
-### Pick a reliability guardrail
+#### Pick a reliability guardrail
 
 1. **Calls hang forever** — set explicit **connect + read timeouts** and propagate an absolute **deadline**.
 2. **Transient blips reach users** — **retry with exponential backoff and full jitter** at one layer only, under a retry budget.
@@ -1893,7 +2001,7 @@ Everything in Basic compressed into two quick decision lists you can keep beside
 
 <a id="basic-check-yourself"></a>
 
-### Check yourself
+#### Check yourself
 
 Answer each question in one or two sentences before you go on. The number shows where to look if you hesitate.
 
@@ -1929,6 +2037,8 @@ What actually travels over sockets: coupling dimensions, TCP/HTTP/2/HTTP/3 mecha
 <a id="16-coupling-spectrum"></a>
 
 ## 16. The Coupling Spectrum & Remote Call Semantics
+
+### Theory
 
 - **Temporal** `both up now` <!-- bad -->
 - **Spatial** `knows address` <!-- ok -->
@@ -1976,13 +2086,13 @@ console.log("broker event:", classifyCall({ sharesPayload: true }));
 
 <a id="16-1-rpc-illusion"></a>
 
-### The RPC transparency illusion
+#### The RPC transparency illusion
 
 Early RPC frameworks (CORBA, Java RMI) tried to make remote calls look identical to local method calls. That abstraction leaks catastrophically: a local call never times out after mutating state, never suffers a 200 ms network partition, and never returns a partial byte stream. Modern RPC (gRPC, Connect) embraces explicit contexts, deadlines, and typed status codes so the caller can never forget the wire is there.
 
 <a id="16-2-patterns-side-by-side"></a>
 
-### The patterns side by side
+#### The patterns side by side
 
 ```text
 Pattern                    temporal      spatial        schema   failure
@@ -2005,15 +2115,21 @@ The last line deserves attention. Two services that share a table look decoupled
 >
 > **What interviewers probe:** "You replaced a REST call with Kafka — are the two services now decoupled?" Answer: you removed *temporal* and *spatial* coupling, but **schema coupling** and **semantic coupling** (what `OrderPlaced` means) remain — and are often harder to evolve because you no longer see who reads the topic.
 
-**Interview question**
+### Questions
 
-*Service A publishes an event to Kafka and then blocks polling a Redis key until Service B processes it and writes a result. What coupling did this actually remove?*
+1. What coupling did publishing to Kafka and polling Redis remove?
+
+Service A publishes an event to Kafka and then blocks polling a Redis key until Service B processes it and writes a result. What coupling did this actually remove?
+
+#### 1. Use a Direct Synchronous Call **Almost nothing removed**
 
 Almost none. Spatial coupling is slightly looser, but temporal and failure coupling are still 100% present — if Service B is down or lagging, Service A still times out and fails. Worse, you added broker latency, Redis polling load, and harder tracing. If the caller genuinely cannot proceed without the answer, a direct synchronous RPC with a strict deadline is simpler and faster.
 
-**Interview question 2**
+2. Three services must be released together. Untangle them
 
-*Three "independent" services must always be released together on Friday evening, in a fixed order. Which couplings cause this, and how do you remove them one at a time?*
+Three "independent" services must always be released together on Friday evening, in a fixed order. Which couplings cause this, and how do you remove them one at a time?
+
+#### 1. Remove Couplings One by One **A distributed monolith**
 
 This is a **distributed monolith**: the cost of a network without the benefit of independence. Look for these causes:
 
@@ -2030,6 +2146,8 @@ Start with number 1, because it is cheap and removes most of the Friday problem 
 
 ## 17. Transports Deep Dive: TCP, HTTP/1.1, HTTP/2 & HTTP/3
 
+### Theory
+
 - **HTTP/1.1** `1 req/conn + HoL` <!-- bad -->
 - **HTTP/2** `multiplexed streams` <!-- good -->
 - **HTTP/3 (QUIC)** `UDP, no TCP HoL` <!-- great -->
@@ -2045,7 +2163,7 @@ Every REST, gRPC, and GraphQL call rides on a transport layer whose quirks show 
 
 <a id="17-1-hol-blocking"></a>
 
-### Head-of-line blocking at two layers
+#### Head-of-line blocking at two layers
 
 1. **HTTP/1.1 application HoL** — A connection must finish receiving Response 1 before sending Request 2. Under load, you maintain large connection pools (hundreds of sockets per peer), burning file descriptors and TLS memory.
 2. **HTTP/2 TCP-level HoL** — HTTP/2 multiplexes many logical streams over *one* TCP connection, eliminating application HoL and compressing headers with HPACK. However, TCP delivers an ordered byte stream: a single lost packet stalls *all* multiplexed streams on that socket until retransmitted. Also, L4 load balancers see only one long-lived TCP connection and pin all HTTP/2 traffic to a single backend pod unless you use L7 load balancing!
@@ -2110,7 +2228,7 @@ console.log("HTTP/2:  ", http2Finish([200, 10, 10, 10]));    // HTTP/2:   [ 230,
 
 <a id="17-2-connection-setup-cost"></a>
 
-### What a new connection costs
+#### What a new connection costs
 
 Count round trips (RTT) until the first response byte. With 80 ms to the server:
 
@@ -2133,15 +2251,21 @@ Reused connection                       1 RTT = 80 ms
 >
 > **HTTP/2 + L4 load balancer = hot pods.** When you autoscale a gRPC service behind a Kubernetes ClusterIP (L4) or AWS NLB, new pods receive almost zero traffic because existing clients reuse their pinned HTTP/2 TCP sockets. Fix it with an L7 proxy (Envoy/service mesh), client-side gRPC load balancing, or `MAX_CONNECTION_AGE` on the server to force periodic graceful reconnects.
 
-**Interview question**
+### Questions
 
-*You migrated an internal service from REST/HTTP/1.1 to gRPC/HTTP/2 on Kubernetes. After autoscaling from 4 pods to 12 during peak traffic, the 8 new pods sit at 0% CPU while the original 4 melt down. Why?*
+1. New pods sit idle after moving to gRPC on Kubernetes. Why?
+
+You migrated an internal service from REST/HTTP/1.1 to gRPC/HTTP/2 on Kubernetes. After autoscaling from 4 pods to 12 during peak traffic, the 8 new pods sit at 0% CPU while the original 4 melt down. Why?
+
+#### 1. Balance per Request **Connections never move**
 
 Kubernetes `ClusterIP` services are balanced by kube-proxy rules (`iptables` or `nftables`) at Layer 4, which choose a pod once per TCP connection. HTTP/1.1 opened new connections frequently enough to spread load; HTTP/2 opens one persistent TCP connection per client and multiplexes thousands of RPCs over it. The 8 new pods never get existing connections. Fix it by using a headless service with client-side gRPC round-robin, an L7 mesh/proxy (Envoy), or configuring gRPC `MaxConnectionAge` (e.g. 5 minutes) with jitter so clients smoothly rebalance.
 
-**Interview question 2**
+2. Find why an API behind a load balancer returns rare 502 errors
 
-*A Node.js API runs behind an AWS Application Load Balancer. About one request in a thousand returns `502`, at any time of day, also at low traffic. The application log shows no error and not even the request. What is it?*
+A Node.js API runs behind an AWS Application Load Balancer. About one request in a thousand returns `502`, at any time of day, also at low traffic. The application log shows no error and not even the request. What is it?
+
+#### 1. Align the Idle Timeouts **60 s versus 5 s**
 
 A race between two idle timers. The load balancer keeps connections to your server open and reuses them. By default the ALB closes an idle connection after 60 seconds, but a Node.js HTTP server closes it after only **5 seconds**. Sometimes the load balancer sends a request at the very moment the server closes the socket. The request hits a closed connection, the load balancer answers `502`, and your code never saw anything.
 
@@ -2173,6 +2297,8 @@ The same rule applies to every pair in the chain: CDN → load balancer → prox
 
 ## 18. Serialization Formats: JSON, Protobuf, Avro & FlatBuffers
 
+### Theory
+
 - **JSON** `self-describing text` <!-- ok -->
 - **Protobuf** `tag + varint binary` <!-- great -->
 - **Avro** `schema-less payload` <!-- great -->
@@ -2192,7 +2318,7 @@ In §3 you saw that binary payloads are ~4× smaller than JSON. Here is *how* th
 
 <a id="18-1-varints"></a>
 
-### How Protobuf varints save bytes
+#### How Protobuf varints save bytes
 
 Small integers dominate real payloads (status enums, quantities, field tags). Instead of spending 8 bytes on every `int64`, Protobuf encodes 7 bits per byte and uses the top bit (`0x80`) as a continuation flag:
 
@@ -2235,7 +2361,7 @@ Negative numbers are the exception to "small numbers are small". A negative `int
 
 <a id="18-2-reading-bytes-by-hand"></a>
 
-### Reading a message by hand
+#### Reading a message by hand
 
 Every field starts with one tag: `field number × 8 + wire type`. Wire type 0 is a varint, wire type 2 means "a length follows". That is all you need to read a message without the schema:
 
@@ -2261,15 +2387,21 @@ Eleven bytes, and no field name in them. This also explains two rules from §19:
 >
 > **Never use `float` or `double` for money in any wire format.** Binary floating point cannot represent `0.10` exactly. Serialize money as integer minor units (`int64 total_minor` + `string currency`) or fixed-point decimals.
 
-**Interview question**
+### Questions
 
-*When would you pick Avro over Protobuf, and when would you pick FlatBuffers over both?*
+1. When would you pick Avro or FlatBuffers over Protobuf?
+
+When would you pick Avro over Protobuf, and when would you pick FlatBuffers over both?
+
+#### 1. Match Format to Workload **Streams versus parsing speed**
 
 Pick **Avro** for append-only analytical event streams (Kafka → Parquet/Iceberg) where you already run a Schema Registry and want dynamic schema resolution without generating code for every Hadoop/Spark consumer. Pick **FlatBuffers** (or Cap'n Proto) when parsing latency and GC allocations are the bottleneck — e.g. game servers, high-frequency trading, or reading one field out of a 5 MB cached object without deserializing the whole blob.
 
-**Interview question 2**
+2. A large `int64` id changes in the browser. Which side has the bug?
 
-*A gRPC service returns `order_id` as `int64`. The backend logs show `9007199254740993`, but the web page shows `9007199254740992`, and "open order" returns `404`. Which side has the bug?*
+A gRPC service returns `order_id` as `int64`. The backend logs show `9007199254740993`, but the web page shows `9007199254740992`, and "open order" returns `404`. Which side has the bug?
+
+#### 1. Send 64-Bit Ids as Strings **53-bit precision limit**
 
 The JSON step in the middle. A JavaScript number is a 64-bit float with 53 bits for the integer part, so not every integer above `2^53 - 1` exists:
 
@@ -2293,6 +2425,8 @@ console.log(JSON.parse('{"order_id": "9007199254740993"}').order_id);   // 90071
 
 ## 19. Schema Evolution & Compatibility
 
+### Theory
+
 - **Backward** `new reads old` <!-- great -->
 - **Forward** `old reads new` <!-- good -->
 - **Full** `both directions` <!-- great -->
@@ -2303,7 +2437,7 @@ In a distributed system you can never deploy producers and consumers at the exac
 
 <a id="19-1-compatibility-modes"></a>
 
-### The three compatibility guarantees
+#### The three compatibility guarantees
 
 1. **Backward compatible (new code reads old data)** — Required for Kafka replay and for rolling upgrades where consumers upgrade *first*. Safe changes: add a field with a default (old data does not have it); delete a field (the new reader ignores it).
 2. **Forward compatible (old code reads new data)** — Required when producers upgrade *first* (or mobile apps lag months behind). Safe changes: add a field (old readers skip unknown tags); delete a field only if old readers have a default for it.
@@ -2337,7 +2471,7 @@ console.log(checkBackward(["id", "total"], ["id", "total", "tax_id"], {}));
 
 <a id="19-2-upgrade-order"></a>
 
-### Which side is deployed first?
+#### Which side is deployed first?
 
 1. **BACKWARD** (the usual default of a schema registry) → upgrade **consumers first**. The new reader understands old and new messages; only then may producers switch.
 2. **FORWARD** → upgrade **producers first**. Old readers survive the new messages.
@@ -2351,15 +2485,21 @@ console.log(checkBackward(["id", "total"], ["id", "total", "tax_id"], {}));
 >
 > **Never reuse a deleted Protobuf field number.** An old message sitting in a dead-letter queue or Kafka partition still carries tag `5` as a `string`. If you reuse tag `5` as an `int64`, most parsers see the wrong wire type, treat the field as unknown and leave you with `0` — no error at all. If the old and new types share a wire type (`string` and `bytes`, or `int32` and `bool`), you get a wrong value instead. Always write `reserved 5;`.
 
-**Interview question**
+### Questions
 
-*You need to rename `user_name` (string) to `full_name` (string) on a high-traffic Kafka topic with 14 downstream consumer teams. How do you ship this with zero downtime?*
+1. Rename a Kafka field used by 14 teams with zero downtime
+
+You need to rename `user_name` (string) to `full_name` (string) on a high-traffic Kafka topic with 14 downstream consumer teams. How do you ship this with zero downtime?
+
+#### 1. Expand and Contract Migration **Three deploys**
 
 Run an **Expand-and-Contract** migration across three deploys: (1) Expand the schema by adding optional `full_name` and update producers to dual-write both `user_name` and `full_name`; (2) Migrate all 14 consumer teams to read `full_name` (falling back to `user_name` during replay); (3) Once metrics confirm zero readers depend on `user_name` and retention has aged out old records, stop writing `user_name` and reserve its tag. With Protobuf there is a shortcut worth naming: the binary format carries only the tag number, so renaming the field *in the .proto file* and keeping its tag changes nothing on the wire. It breaks generated code at compile time and every consumer that reads the JSON form, so the shortcut is safe only when all 14 teams read binary messages. In Avro, the reader schema can declare the old name as an `alias`.
 
-**Interview question 2**
+2. Why does a new enum value make an old consumer ship refunded orders?
 
-*You add a new value `REFUNDED` to the `OrderStatus` enum. The schema check is green. After the release, an old consumer starts shipping refunded orders. How is that possible?*
+You add a new value `REFUNDED` to the `OrderStatus` enum. The schema check is green. After the release, an old consumer starts shipping refunded orders. How is that possible?
+
+#### 1. Check Consumer Default Branches **Green check, wrong behaviour**
 
 The check looks at the *encoding*, and the encoding is fine: an enum travels as a number. The old consumer does not know number `4`. What happens next depends on its language and its code:
 
@@ -2379,6 +2519,8 @@ How to prevent it:
 
 ## 20. API Versioning & Deprecation Strategies
 
+### Theory
+
 - **Additive evolution** `default choice` <!-- great -->
 - **URI `/v2/`** `explicit, cacheable` <!-- good -->
 - **Date header** `Stripe-style` <!-- good -->
@@ -2388,7 +2530,7 @@ Versioning is what you reach for when additive schema evolution is no longer eno
 
 <a id="20-1-versioning-styles"></a>
 
-### Comparing the three versioning styles
+#### Comparing the three versioning styles
 
 1. **URI path (`/v1/orders` → `/v2/orders`)** — Dead simple to route, log, cache, and debug in `curl`. Downside: forces a big-bang version bump for the whole resource tree even when one field changes.
 2. **Header / Media-Type (`Accept: application/vnd.orders.v2+json`)** — Keeps URLs clean and RESTful, but harder to test in a browser and easy to break CDN caching if `Vary: Accept` is forgotten.
@@ -2447,15 +2589,19 @@ for (const [name, value] of Object.entries(headers)) console.log(`${name}: ${val
 >
 > **A deprecated version with no telemetry and no sunset date lives forever.** Never ship `v2` without instrumenting `v1` callers by client ID so you know exactly who to email before turning `v1` off.
 
-**Interview question**
+### Questions
 
-*How do you sunset `/v1/orders` when 3% of traffic still calls it and you don't know which partner integrations own those keys?*
+1. Sunset `/v1/orders` while 3% of traffic still calls it
+
+How do you sunset `/v1/orders` when 3% of traffic still calls it and you don't know which partner integrations own those keys?
+
+#### 1. Attribute, Warn, Then Scream Test **90/60/30 days of notice**
 
 First, attribute every `v1` request to an API key / client ID in metrics and logs. Second, attach `Deprecation`, `Sunset`, and `Link` headers to every `v1` response and email the mapped account owners 90/60/30 days out. Third, run announced 15-minute **scream tests** (returning `410 Gone` during business hours with a migration link) so unmonitored scripts surface while engineers are awake, before permanently disabling `v1`.
 
-**Interview question 2**
+2. Which API changes need a new version?
 
-*Which of these changes need a new API version, and which can go into the current one: add an optional response field, add an optional request parameter, rename a field, make a field `null` that was never `null`, reject names longer than 50 characters that were accepted before, change the default page size from 100 to 20, return errors as RFC 9457 instead of a private format?*
+Which of these changes need a new API version, and which can go into the current one: add an optional response field, add an optional request parameter, rename a field, make a field `null` that was never `null`, reject names longer than 50 characters that were accepted before, change the default page size from 100 to 20, return errors as RFC 9457 instead of a private format?
 
 ```text
 Change                                   Breaking?   Why
@@ -2467,6 +2613,8 @@ stricter validation                      YES         requests that worked now fa
 smaller default page size                YES         clients that never page miss 80 rows
 new error format                         YES         error handling is part of the contract
 ```
+
+#### 1. Judge Behaviour, Not Shape **Schema diffs can miss breaks**
 
 The star matters: "additive changes are safe" is true only if clients ignore what they do not know. Say so in the documentation from day one, because strict parsers and generated clients with "fail on unknown field" exist.
 
@@ -2484,6 +2632,8 @@ How REST, gRPC, and GraphQL actually execute under load, smart load-balancing al
 
 ## 21. REST, gRPC & GraphQL Under the Hood
 
+### Theory
+
 - **REST ETags** `304 zero-body` <!-- great -->
 - **gRPC trailers** `status after stream` <!-- good -->
 - **GraphQL DataLoader** `kills N+1` <!-- great -->
@@ -2492,7 +2642,7 @@ In §3 you picked between REST, gRPC, and GraphQL. Here are the internal mechani
 
 <a id="21-1-rest-caching"></a>
 
-### REST: conditional requests and optimistic concurrency
+#### REST: conditional requests and optimistic concurrency
 
 HTTP's secret weapon is conditional semantics: `ETag` + `If-None-Match` lets caches return `304 Not Modified` with zero body bytes, and `If-Match: "v7"` turns a `PUT`/`PATCH` into an atomic compare-and-swap (returning `412 Precondition Failed` if someone modified the resource in between), preventing lost updates without distributed locks.
 
@@ -2509,7 +2659,7 @@ A search whose filter is too long for a URL has a proper method since June 2026:
 
 <a id="21-2-grpc-trailers"></a>
 
-### gRPC: HTTP/2 frames, deadlines, and trailers
+#### gRPC: HTTP/2 frames, deadlines, and trailers
 
 A gRPC call is an HTTP/2 `POST` with `Content-Type: application/grpc`, length-prefixed Protobuf frames (`1-byte compressed flag + 4-byte length + payload`), and a `grpc-timeout` header. Crucially, the real status (`grpc-status: 0` or `4 DEADLINE_EXCEEDED`) arrives in **HTTP/2 trailers** *after* the body — because a streaming RPC can fail halfway through after already sending `200 OK` headers.
 
@@ -2517,7 +2667,7 @@ A gRPC call is an HTTP/2 `POST` with `Content-Type: application/grpc`, length-pr
 
 <a id="21-3-graphql-n-plus-1"></a>
 
-### GraphQL: the N+1 trap and DataLoader batching
+#### GraphQL: the N+1 trap and DataLoader batching
 
 Because GraphQL resolves each field independently, fetching 50 orders and each order's `customer` naively fires 1 query for orders + 50 queries for customers. **DataLoader** collects every `customer_id` requested within a single event-loop tick and issues one batched `WHERE id IN (...)` query:
 
@@ -2585,15 +2735,21 @@ console.log(queries[1]);   // SELECT * FROM customers WHERE id IN (1,2,3)
 >
 > **Never expose an unbounded GraphQL schema to the public internet.** Without query-depth limits, complexity scoring, and DataLoader batching, a 10-line cyclic query (`user { friends { friends { friends { ... } } } }`) will bring down your database in a single HTTP request.
 
-**Interview question**
+### Questions
 
-*Why does gRPC send its status code in HTTP/2 trailers instead of the HTTP status line?*
+1. Why does gRPC send its status code in HTTP/2 trailers?
+
+Why does gRPC send its status code in HTTP/2 trailers instead of the HTTP status line?
+
+#### 1. Status After the Stream **Headers already sent**
 
 In server-streaming or bidirectional-streaming RPCs, the server sends HTTP `200 OK` headers as soon as the stream opens and begins emitting messages. If the database fails on message #400, it is too late to change the HTTP status header — so HTTP/2 **trailers** carry `grpc-status` and `grpc-message` at the very end of the stream.
 
-**Interview question 2**
+2. Explain duplicate and missing orders in a paged list
 
-*An "all orders" list loads 50 rows at a time with `?page=2&size=50`, sorted by newest first. Users report that some orders appear twice while scrolling. Support says other orders never appear. Explain both.*
+An "all orders" list loads 50 rows at a time with `?page=2&size=50`, sorted by newest first. Users report that some orders appear twice while scrolling. Support says other orders never appear. Explain both.
+
+#### 1. Use Cursor Pagination **Offsets shift with inserts**
 
 `page=2` means "skip 50 rows, then give me 50" (`OFFSET 50`). The skip is counted from the *current* top of the list, and the list moves between two requests:
 
@@ -2621,6 +2777,8 @@ Order 8 is shown twice, because the new row pushed it down. When a row is *delet
 
 ## 22. Service Discovery & Load Balancing Internals
 
+### Theory
+
 - **P2C** `O(1) smart pick` <!-- great -->
 - **EWMA** `tracks latency` <!-- great -->
 - **Consistent hash** `1/N remapping` <!-- good -->
@@ -2630,7 +2788,7 @@ In §4 you saw round robin vs least connections. At scale — hundreds of pods, 
 
 <a id="22-1-p2c-ewma"></a>
 
-### Power of Two Choices (P2C) + EWMA
+#### Power of Two Choices (P2C) + EWMA
 
 Instead of scanning all `N` backends (expensive and herd-prone), **Power of Two Choices** picks *two* random healthy instances and routes to whichever has lower load (in-flight count × exponentially weighted moving average latency, **EWMA**). The gain over one random choice is large: when `N` requests are spread over `N` servers, the fullest server gets about `log N / log log N` requests with one random choice, but only about `log log N` with two. Each pick costs `O(1)` and needs no central coordination.
 
@@ -2638,7 +2796,7 @@ Instead of scanning all `N` backends (expensive and herd-prone), **Power of Two 
 
 <a id="22-2-consistent-hashing"></a>
 
-### Consistent hashing with virtual nodes
+#### Consistent hashing with virtual nodes
 
 When backends hold warm in-memory caches or sticky state, hashing `hash(key) % N` invalidates almost every key whenever `N` changes. **Consistent hashing** places both nodes (as 100–200 virtual nodes each to prevent skew) and keys on a ring so adding or removing a node only moves `~1/N` of keys:
 
@@ -2669,7 +2827,7 @@ for vnodes in (1, 150):
 
 <a id="22-3-subsets-zones-slow-start"></a>
 
-### Three details that matter in large fleets
+#### Three details that matter in large fleets
 
 1. **Subsetting** — 300 clients that each connect to 500 servers hold 150,000 connections, most of them idle. Give each client a fixed subset of, for example, 20 servers. Fewer connections, fewer health checks, almost the same balance.
 2. **Zone-aware routing** — Prefer instances in the caller's own availability zone: lower latency, and no charge for traffic between zones. Send traffic across zones only when the local zone has too few healthy instances, or it will be overloaded by its own loyalty.
@@ -2682,15 +2840,21 @@ for vnodes in (1, 150):
 >
 > **Never raise `max_ejection_percent` to 100%.** If a database hiccup makes *all* pods return 500s for 3 seconds, an uncapped outlier detector ejects the whole fleet and keeps it dark during recovery. Keep the default 10%, or go to 30–50% for small pools, where 10% is less than one pod.
 
-**Interview question**
+### Questions
 
-*Explain why Power of Two Choices (P2C) often outperforms global least-connections in a distributed microservices fleet.*
+1. Why does Power of Two Choices often beat least-connections?
+
+Explain why Power of Two Choices (P2C) often outperforms global least-connections in a distributed microservices fleet.
+
+#### 1. Pick the Better of Two **No herd stampede**
 
 Global least-connections requires either a central proxy that sees every request or stale metrics shared across clients; when 200 callers independently pick the "least loaded" pod, they all stampede onto the same newly-booted pod simultaneously. P2C picks two candidates at random per request and chooses the less loaded one, eliminating herd stampedes while still avoiding slow or overloaded pods in `O(1)` time.
 
-**Interview question 2**
+2. Show why adding a fifth cache node with `hash(key) % N` hurts
 
-*A cache fleet chooses its node with `hash(key) % N`. You add a fifth node to the four existing ones at noon. The hit rate drops from 95% to about 20%, and the database nearly dies. Show with numbers why, and what consistent hashing would have done.*
+A cache fleet chooses its node with `hash(key) % N`. You add a fifth node to the four existing ones at noon. The hit rate drops from 95% to about 20%, and the database nearly dies. Show with numbers why, and what consistent hashing would have done.
+
+#### 1. Consistent Hashing Ring **80% of keys move**
 
 When `N` changes from 4 to 5, a key stays only if both remainders are the same. That is true for about one key in five:
 
@@ -2726,6 +2890,8 @@ With `hash % N`, 80% of the keys point to a node that has never seen them. With 
 
 ## 23. API Gateways, BFFs & Service Meshes
 
+### Theory
+
 - **API Gateway** `north-south edge` <!-- great -->
 - **BFF** `per-client shape` <!-- good -->
 - **Service Mesh** `east-west sidecar` <!-- good -->
@@ -2740,7 +2906,7 @@ As your service count grows from 5 to 50, cross-cutting concerns (TLS terminatio
 
 <a id="23-1-gateway-vs-bff-vs-mesh"></a>
 
-### Where each layer belongs
+#### Where each layer belongs
 
 1. **API Gateway (North–South edge)** — Terminates public TLS, validates external JWTs/API keys, enforces per-tenant rate limits, handles CORS, and routes `/orders/*` to internal services. Keep business logic *out* of the gateway so it does not become an untestable monolith.
 2. **Backend for Frontend (BFF)** — A thin aggregation service owned by a frontend team (one for mobile, one for web) that fans out to internal gRPC services and trims payloads for that specific client:
@@ -2757,7 +2923,7 @@ print("full keys:", len(full_product), "mobile keys:", len(mobile_view))   # ful
 
 <a id="23-2-sidecar-ambient-gateway-api"></a>
 
-### Sidecar, ambient mode and the Gateway API
+#### Sidecar, ambient mode and the Gateway API
 
 1. **Sidecar mode** — One proxy per pod. Strong isolation and all L7 features everywhere, but 1,000 pods mean 1,000 proxies to run, and a proxy upgrade means restarting every pod.
 2. **Ambient mode** (Istio, generally available since version 1.24) — The work is split. A small shared proxy per *node*, `ztunnel`, does mTLS and L4 rules for all pods. Only services that need L7 features (HTTP routing, retries, per-path rules) get a **waypoint** proxy, which runs as its own deployment. No sidecars, no pod restarts, far less memory.
@@ -2789,15 +2955,21 @@ spec:
 >
 > **Do not duplicate retries in both the application SDK and the service mesh.** If your HTTP client makes 3 attempts and the Envoy sidecar also makes 3 attempts, you silently re-create a 9× retry storm (§6). Pick *one* owner for retries.
 
-**Interview question**
+### Questions
 
-*A 12-person startup with 6 Node.js services asks if they should adopt Istio for their service mesh. What do you advise?*
+1. Should a 12-person startup with 6 services adopt Istio?
+
+A 12-person startup with 6 Node.js services asks if they should adopt Istio for their service mesh. What do you advise?
+
+#### 1. Shared Client Library First **No mesh for now**
 
 Advise **no** for now. With 6 services in a single language, a shared 200-line internal HTTP/gRPC client library + one API gateway at the edge gives 90% of the benefits (timeouts, tracing, retries) with almost zero operational overhead. Adopt a service mesh when you have polyglot services, strict compliance mandates for automated east-west mTLS rotation, or enough teams that upgrading client libraries across the fleet becomes impossible.
 
-**Interview question 2**
+2. Gateway, BFF, mesh or service: where does each rule belong?
 
-*Put each rule into the gateway, the BFF, the mesh or the service itself: (a) reject requests without a valid token, (b) "a customer may cancel only their own order", (c) combine order, invoice and delivery for the mobile home screen, (d) 600 requests per minute per API key, (e) only `checkout` may call `payments`, (f) retry a failed read once.*
+Put each rule into the gateway, the BFF, the mesh or the service itself: (a) reject requests without a valid token, (b) "a customer may cancel only their own order", (c) combine order, invoice and delivery for the mobile home screen, (d) 600 requests per minute per API key, (e) only `checkout` may call `payments`, (f) retry a failed read once.
+
+#### 1. Place Rules by Knowledge **Ownership stays in service**
 
 1. **(a) Valid token → gateway.** Same rule for all routes, and bad requests never reach your network. The services still check that the token was made for them (§24).
 2. **(b) Own orders only → the service.** Only the order service knows who owns order 7. If this rule sits in the gateway, every internal caller and every new route can walk around it. This is the most common security mistake in the list.
@@ -2813,6 +2985,8 @@ A test for hard cases: *who has to change it, and what do they need to know?* If
 <a id="24-service-security-zero-trust"></a>
 
 ## 24. Service-to-Service Security & Zero Trust
+
+### Theory
 
 - **Perimeter-only** `flat VPC risk` <!-- bad -->
 - **mTLS + SPIFFE** `cryptographic ID` <!-- great -->
@@ -2831,7 +3005,7 @@ Classic architectures relied on "castle-and-moat" security: authenticate at the 
 
 <a id="24-1-mtls-spiffe"></a>
 
-### mTLS, SPIFFE IDs, and Token Delegation
+#### mTLS, SPIFFE IDs, and Token Delegation
 
 1. **Workload Identity (SPIFFE / SPIRE)** — Instead of static API keys in `.env` files, each workload receives a short-lived X.509 certificate (SVID, e.g. 1-hour TTL) whose Subject Alternative Name encodes `spiffe://prod.example/ns/payments/sa/checkout`. Both client and server verify certificates during the TLS handshake (mTLS) and enforce L7 authorization policies (`checkout` may call `POST /charge`, `analytics` may not).
 2. **End-user identity propagation (Token Exchange vs Forwarding)** — Forwarding a user's raw public JWT five hops deep lets any compromised leaf service replay that token and act as the user everywhere. Prefer OAuth 2.0 **Token Exchange (RFC 8693)** to mint a short-lived, audience-scoped (`aud: payments-svc`), least-privilege token for the specific downstream hop.
@@ -2840,7 +3014,7 @@ Classic architectures relied on "castle-and-moat" security: authenticate at the 
 
 <a id="24-2-webhook-hmac-ssrf"></a>
 
-### Signing webhooks and stopping SSRF
+#### Signing webhooks and stopping SSRF
 
 Out-of-band server callbacks have two classic security holes: **spoofing** (an attacker posts fake `payment.succeeded` JSON to your webhook receiver) and **SSRF** (a user registers `http://169.254.169.254/latest/meta-data/` as their webhook URL to steal cloud IAM credentials). Fix spoofing with HMAC-SHA256 signatures over `timestamp + "." + raw_body` verified in **constant time** (plus rejecting timestamps older than 5 minutes to block replays). Fix SSRF by resolving DNS and blocking all non-global IPs (loopback, RFC 1918 private ranges, link-local metadata IPs) at the egress proxy:
 
@@ -2914,15 +3088,21 @@ console.log("93.184.216.34 safe?", isSafeWebhookIp("93.184.216.34"));       // 9
 >
 > **Beware DNS rebinding in SSRF checks.** If you validate `resolve(url)` first and then let `requests.get(url)` resolve DNS a second time, an attacker's DNS server can return a public IP on lookup #1 and `169.254.169.254` on lookup #2. Always pin the validated IP on the actual socket connection (or route all webhooks through a dedicated egress proxy with no access to internal VPC/metadata routes).
 
-**Interview question**
+### Questions
 
-*Your webhook delivery service checks that the user-supplied URL starts with `https://` and does not contain `localhost` or `169.254.169.254`. A penetration tester still reads your AWS IAM role credentials. How did they bypass it, and how do you fix it?*
+1. A tester steals IAM credentials through your webhook URL check
+
+Your webhook delivery service checks that the user-supplied URL starts with `https://` and does not contain `localhost` or `169.254.169.254`. A penetration tester still reads your AWS IAM role credentials. How did they bypass it, and how do you fix it?
+
+#### 1. Isolate the Egress Network **String matching fails**
 
 String-matching URLs is trivially bypassed via HTTP `302` redirects to `http://169.254.169.254`, IPv6/decimal IP encodings (`http://2852039166/`), or a custom domain (`evil.example`) whose DNS A-record points to `169.254.169.254`. Fix it at the network layer: run webhook workers in an isolated egress subnet/proxy with zero route to VPC/metadata IPs, disable automatic redirects (or re-validate every hop), enforce IMDSv2 on cloud instances, and validate the *resolved* IP right before opening the socket.
 
-**Interview question 2**
+2. Why are some valid webhooks rejected as "bad signature"?
 
-*Your receiver verifies webhook signatures. It works for most events, but events with an accented name or with an amount such as `10.0` are rejected as "bad signature". The secret is correct. What is wrong?*
+Your receiver verifies webhook signatures. It works for most events, but events with an accented name or with an amount such as `10.0` are rejected as "bad signature". The secret is correct. What is wrong?
+
+#### 1. Verify the Raw Body **Bytes differ, data same**
 
 The signature covers the exact **bytes** the sender put on the wire. Your framework parsed the JSON, and your code built the text again before hashing. The data is the same, the bytes are not:
 
@@ -2955,6 +3135,8 @@ Tail-latency amplification, hedged requests, metastable retry storms, adaptive c
 
 ## 25. Deadline Propagation, Hedging & Tail Latency
 
+### Theory
+
 - **100-shard fan-out** `63.4% hit p99` <!-- bad -->
 - **Hedged request** `2nd try at p95` <!-- great -->
 - **Extra load** `only ~5%` <!-- good -->
@@ -2980,7 +3162,7 @@ console.log(`100 shards slow prob: ${(fanoutSlowProb(100) * 100).toFixed(1)}%`);
 
 <a id="25-1-hedged-requests"></a>
 
-### Hedged requests and tied requests
+#### Hedged requests and tied requests
 
 When a read call has not responded after the backend's **p95** latency (not after a full timeout), send a duplicate **hedged request** to a different replica and take whichever finishes first, cancelling the loser. Because only the slowest 5% of calls trigger a hedge, the extra load is about 5%, while the tail shrinks a lot. *The Tail at Scale* reports one Google benchmark in which hedging after 10 ms cut the p99.9 from 1,800 ms to 74 ms with 2% more requests.
 
@@ -3025,15 +3207,21 @@ You do not have to write this for gRPC: a `hedgingPolicy` in the service config 
 >
 > **Propagate remaining *duration*, not wall-clock timestamps, across hosts.** Server clocks drift by tens of milliseconds. gRPC's `grpc-timeout` header transmits a relative remaining budget (e.g. `420m` for 420 ms), which the receiver converts using its own local monotonic clock.
 
-**Interview question**
+### Questions
 
-*Your search endpoint queries 40 shards in parallel. Every shard has p50 = 15 ms and p99 = 180 ms, yet the aggregate search p99 is 210 ms and p50 is 85 ms. How do you bring p99 down?*
+1. Bring down the p99 of a search that queries 40 shards
+
+Your search endpoint queries 40 shards in parallel. Every shard has p50 = 15 ms and p99 = 180 ms, yet the aggregate search p99 is 210 ms and p50 is 85 ms. How do you bring p99 down?
+
+#### 1. Hedge and Return Partial Results **5% hedge budget**
 
 Combine three techniques: (1) **Hedged requests** fired at shard p95 (~40 ms) to a secondary replica, gated by a 5% hedge budget; (2) **Partial results** — return the top documents from the 39 shards that answered within 100 ms rather than blocking on the 1 straggler; (3) **Canary/pre-warm** connections and use P2C/EWMA load balancing to avoid GC-paused replicas.
 
-**Interview question 2**
+2. Why did hedging double shard traffic during an incident?
 
-*You turned on hedging with a fixed delay of 40 ms (the p95 on a normal day). During an incident every shard became slow, and the traffic to the shards doubled within a minute. Why, and what was missing?*
+You turned on hedging with a fixed delay of 40 ms (the p95 on a normal day). During an incident every shard became slow, and the traffic to the shards doubled within a minute. Why, and what was missing?
+
+#### 1. Cap With a Hedge Budget **Slowness caused more load**
 
 "Only 5% of the calls are hedged" is true only while 95% of them are faster than 40 ms. In the incident the *median* rose to 300 ms, so nearly 100% of the calls passed the 40 ms mark, and each of them sent a second copy. The shards received twice the load because they were slow, which made them slower.
 
@@ -3052,6 +3240,8 @@ Incident       p50 = 300 ms    100% hedged    load x 2.00
 
 ## 26. Retry Budgets, Adaptive Concurrency & Load Shedding
 
+### Theory
+
 - **Retry budget** `cap at ~10%` <!-- great -->
 - **Little's Law** `L = λ × W` <!-- good -->
 - **AIMD** `+1 ok, ×0.5 slow` <!-- great -->
@@ -3061,7 +3251,7 @@ In §6 you added full jitter to retries. Under a sustained brownout, jitter alon
 
 <a id="26-1-retry-budget-and-aimd"></a>
 
-### Stopping metastable collapse: retry budgets and adaptive concurrency
+#### Stopping metastable collapse: retry budgets and adaptive concurrency
 
 1. **Retry Budgets** — Instead of "3 retries per request", cap total retries across the client at a fixed ratio (e.g. 10% of normal traffic, plus a small minimum per second for low-QPS services). When an outage hits, total load stays bounded at `1.1×` normal instead of `4×` (1 call + 3 retries).
 2. **Adaptive Concurrency (AIMD / Vegas / Gradient)** — Static concurrency limits rot as hardware and traffic change. Borrow TCP's **Additive Increase, Multiplicative Decrease (AIMD)**: track baseline minimum latency; when latency stays near baseline, nudge the concurrency limit up by `+1`; when queueing inflates latency, cut the limit in half and shed excess requests immediately with `503 Service Unavailable`.
@@ -3120,7 +3310,7 @@ console.log("healthy:", aimdLimit(10, 30), "congested:", aimdLimit(10, 140));   
 
 <a id="26-3-littles-law"></a>
 
-### Little's Law: how many requests are inside?
+#### Little's Law: how many requests are inside?
 
 **`L = λ × W`**: the number of requests inside a system (`L`) equals the arrival rate (`λ`, "lambda") times the time each one stays (`W`). It holds for any stable system, whatever the distribution looks like, and it answers most sizing questions:
 
@@ -3134,7 +3324,7 @@ Read the last line again: a dependency that became ten times slower cut your cap
 
 <a id="26-2-priority-shedding"></a>
 
-### Priority-based load shedding and CoDel
+#### Priority-based load shedding and CoDel
 
 When you *must* shed load, do not shed randomly: tag requests by criticality (`CRITICAL`: checkout, `STANDARD`: search, `BATCH`: background sync) and drop `BATCH` first, then `STANDARD`, while preserving 100% of `CRITICAL`. Inside queues, use **CoDel (Controlled Delay)** — drop the *oldest* queued request (LIFO or head-drop) once wait time exceeds a threshold, because the oldest caller has likely already timed out while the newest caller can still succeed.
 
@@ -3145,15 +3335,19 @@ When you *must* shed load, do not shed randomly: tag requests by criticality (`C
 >
 > **FIFO queues make overload worse.** Under sustained saturation, every request sits in a FIFO queue until it is *just* past its timeout, gets processed anyway, and returns to a dead socket — achieving **0% goodput at 100% CPU**. Bounding queue time (CoDel) or switching to LIFO under overload rescues goodput immediately.
 
-**Interview question**
+### Questions
 
-*A 15-second database lock stall caused your API service to saturate. The database recovered 20 minutes ago, yet your API is still stuck at 100% CPU and 95% timeouts. Explain this metastable failure and how to break it.*
+1. The API stays saturated after the database recovers. Break the loop
+
+A 15-second database lock stall caused your API service to saturate. The database recovered 20 minutes ago, yet your API is still stuck at 100% CPU and 95% timeouts. Explain this metastable failure and how to break it.
+
+#### 1. Shed Load to Drain Queues **Metastable failure**
 
 During the 15-second stall, clients timed out and retried, filling the API's queues and connection pools. Once the DB recovered, the API kept spending 100% of its CPU processing *already-timed-out* requests from the back of its FIFO queue while fresh retries refilled the queue — a self-sustaining metastable state. Short-term fix: shed 50% of traffic at the gateway for 30 seconds to drain queues. Permanent fix: propagate deadlines, enforce a 10% retry budget, and add adaptive concurrency + CoDel queue shedding.
 
-**Interview question 2**
+2. A slow database fills the pool. Why does a bigger pool not help?
 
-*An API receives 800 requests per second. Each request needs a database connection for 50 ms. The pool has 100 connections. The database slows down to 500 ms per query. How many requests can you serve, what happens to the rest, and why does a bigger pool not help?*
+An API receives 800 requests per second. Each request needs a database connection for 50 ms. The pool has 100 connections. The database slows down to 500 ms per query. How many requests can you serve, what happens to the rest, and why does a bigger pool not help?
 
 ```text
 Before:  needed = 800/s x 0.05 s =  40 connections     pool 100, fine
@@ -3161,6 +3355,8 @@ After:   needed = 800/s x 0.50 s = 400 connections     pool 100, too small
 Served:  100 connections / 0.50 s = 200 requests/s
 Left:    800 - 200 = 600 requests/s with no connection
 ```
+
+#### 1. Bound the Waiting Queue **600 requests left waiting**
 
 The 600 others wait in the pool's queue. After 10 seconds, 6,000 requests wait, and the newest one needs 30 seconds until it gets a connection. By then its caller is gone, so the database works on answers nobody reads.
 
@@ -3177,6 +3373,8 @@ A pool of 400 would only move the queue into the database. It was slow with 100 
 
 ## 27. Distributed Idempotency & Deduplication Internals
 
+### Theory
+
 - **State machine** `IN_PROGRESS → DONE` <!-- great -->
 - **Concurrent dup** `409 Conflict` <!-- good -->
 - **Crash recovery** `lease TTL` <!-- ok -->
@@ -3185,7 +3383,7 @@ In §7 you enforced idempotency inside a single database transaction. Real payme
 
 <a id="27-1-three-phase-idempotency"></a>
 
-### The three-phase idempotency state machine
+#### The three-phase idempotency state machine
 
 Split the handler into three short phases:
 1. **Claim (TX 1)** — `INSERT INTO idempotency_keys (key, request_hash, state, lease_until) VALUES (...)` with a `UNIQUE(key)` constraint. If a row already exists:
@@ -3249,7 +3447,7 @@ console.log(claim("k1", "h2", 41));   // 422 same key, different body
 
 <a id="27-2-atomic-claim-in-sql"></a>
 
-### The atomic claim in SQL
+#### The atomic claim in SQL
 
 Claim and takeover must be **one** statement. If you `SELECT` first and `INSERT` or `UPDATE` afterwards, two retries can both see "no row" or both see "lease expired". In PostgreSQL:
 
@@ -3273,15 +3471,21 @@ RETURNING key;
 >
 > **Never cache `5xx` transient failures as `COMPLETED` in the idempotency table.** If a downstream 503 gets cached as the permanent response for key `k1`, every future retry of `k1` will replay the 503 forever. Only cache terminal `2xx` (and deterministic `4xx`) outcomes; release the key on retryable `5xx`. Check what your provider does, because the rules differ: Stripe's v1 API saves the first result of a key even when it is a `500` and replays it until the key is removed (at least 24 hours later). There, an unclear `500` is resolved by looking the payment up, not by repeating the key.
 
-**Interview question**
+### Questions
 
-*Your payment handler crashes right after Stripe charges the card, before saving `COMPLETED` to your local idempotency table. Walk through what happens when the client retries 5 seconds later.*
+1. The handler crashes after Stripe charges. What does a retry do?
+
+Your payment handler crashes right after Stripe charges the card, before saving `COMPLETED` to your local idempotency table. Walk through what happens when the client retries 5 seconds later.
+
+#### 1. Lease and Replay the Key **No second charge**
 
 With a 30-second lease, the retry at 5 seconds finds `IN_PROGRESS` and a lease that is still valid, so it gets `409` with `Retry-After`. The first retry *after* the lease ends takes the row over and calls Stripe again with the **exact same `Idempotency-Key`**. Stripe recognizes the key, returns the original `ch_...` charge object without charging a second time, and your handler saves `COMPLETED` and returns `200 OK` to the client.
 
-**Interview question 2**
+2. How long must you keep dedup keys, and how do you delete them?
 
-*Your deduplication table gets 50 million keys per day and is now the biggest table in the database. How long must you keep the keys, and how do you delete them without hurting production?*
+Your deduplication table gets 50 million keys per day and is now the biggest table in the database. How long must you keep the keys, and how do you delete them without hurting production?
+
+#### 1. Partition by Day and Drop **Longest possible repeat window**
 
 **How long** depends on the longest time after which a repeat can still arrive, not on disk space:
 
@@ -3306,6 +3510,8 @@ Take the longest one that applies to this handler. If it is 7 days, with about 1
 <a id="28-breakers-and-health-checks"></a>
 
 ## 28. Circuit Breakers, Health Checks & Failure Detection
+
+### Theory
 
 - **Sliding window** `ring buffer / buckets` <!-- great -->
 - **Liveness** `restart container?` <!-- bad -->
@@ -3347,7 +3553,7 @@ console.log(trips(Array(25).fill([ok, ok, ok, bad]).flat()));                   
 
 <a id="28-1-liveness-vs-readiness"></a>
 
-### Liveness vs Readiness vs Startup probes
+#### Liveness vs Readiness vs Startup probes
 
 1. **Liveness probe** — Answers *"is this process deadlocked and needs a `SIGKILL`?"* **Never** check downstream databases or external APIs in a liveness probe! If Postgres blinks for 5 seconds and your liveness probe checks Postgres, Kubernetes restarts *every* pod in your fleet simultaneously, turning a 5-second blip into a 10-minute cold-start outage.
 2. **Readiness probe** — Answers *"should the load balancer send traffic here right now?"* Safe to check local warm-up, cache load, or critical local pools. Checking a *shared* dependency here is risky too: when it goes down, every pod leaves the load balancer at once and callers get no answer at all.
@@ -3378,15 +3584,21 @@ readinessProbe:                  # "am I warmed up, and am I not shutting down?"
 >
 > **Never put downstream dependency checks inside Kubernetes `livenessProbe`.** A shared downstream outage will make every pod fail liveness at once and trigger a fleet-wide crash loop.
 
-**Interview question**
+### Questions
 
-*During a 10-second Redis failover, all 40 pods of your stateless API entered `CrashLoopBackOff` and stayed down for 8 minutes after Redis recovered. What caused it?*
+1. A Redis failover sends all 40 pods into CrashLoopBackOff. Why?
+
+During a 10-second Redis failover, all 40 pods of your stateless API entered `CrashLoopBackOff` and stayed down for 8 minutes after Redis recovered. What caused it?
+
+#### 1. Keep Liveness Checks Local **Shared dependency killed all**
 
 The API's `livenessProbe` pinged Redis. When Redis failed over, all 40 pods failed liveness and Kubernetes killed them simultaneously. When they restarted, 40 cold JVM/Python processes hit the database and Redis at once, exhausting CPU and failing startup probes repeatedly. Remove Redis from `livenessProbe` (keep liveness strictly local to the process event loop) and handle Redis unavailability via circuit breakers and fallbacks.
 
-**Interview question 2**
+2. Stop a circuit breaker from flapping after a dependency recovers
 
-*A dependency recovered, but your circuit breaker now flips between OPEN and CLOSED every 30 seconds, and each time it closes the dependency falls over again. What is happening, and how do you stop the flapping?*
+A dependency recovered, but your circuit breaker now flips between OPEN and CLOSED every 30 seconds, and each time it closes the dependency falls over again. What is happening, and how do you stop the flapping?
+
+#### 1. Close Step by Step **5%, 20%, then 50%**
 
 The half-open test is too weak and the closing is too sudden. After the cool-down, one trial call reaches an *idle* dependency and succeeds in 20 ms. The breaker closes and sends 100% of the traffic at once, plus everything that waited or was retried. The cold dependency breaks under that wave, and the breaker opens again.
 
@@ -3408,6 +3620,8 @@ Inside append-only logs, Kafka partitions and rebalances, end-to-end backpressur
 
 ## 29. Log-Based Streaming Internals
 
+### Theory
+
 - **Storage** `append-only segments` <!-- great -->
 - **Zero-copy** `sendfile() page cache` <!-- great -->
 - **Max parallelism** `= partition count` <!-- ok -->
@@ -3417,7 +3631,7 @@ In §9 you contrasted queues, topics, and logs. Log brokers (Kafka, Redpanda, Pu
 
 <a id="29-1-partitions-and-rebalances"></a>
 
-### Partitions, consumer groups, and rebalance storms
+#### Partitions, consumer groups, and rebalance storms
 
 Within a consumer group, each partition is assigned to **at most one** consumer at a time. That gives you two hard rules:
 1. Adding more consumers than partitions leaves extra consumers completely idle.
@@ -3455,13 +3669,13 @@ console.log("5 consumers:", assignPartitions(4, ["c1", "c2", "c3", "c4", "c5"]))
 
 <a id="29-2-log-compaction"></a>
 
-### Retention vs log compaction
+#### Retention vs log compaction
 
 Normal topics delete segments by age (e.g. 7 days) or size. **Compacted topics** retain at least the *latest* value for every distinct message key forever (and delete a key when a `null`-value **tombstone** record is published), turning a Kafka topic into a replayable key-value changelog for bootstrapping new service replicas.
 
 <a id="29-3-durability"></a>
 
-### When is a record safe?
+#### When is a record safe?
 
 A partition is copied to several brokers. One copy is the leader, and the copies that keep up form the **in-sync replicas** (ISR). Three settings together decide whether an acknowledged record can be lost:
 
@@ -3480,7 +3694,7 @@ acks = all                    the producer waits until all in-sync replicas have
 
 <a id="29-4-share-groups"></a>
 
-### Share groups: queue behaviour on a Kafka topic
+#### Share groups: queue behaviour on a Kafka topic
 
 A normal consumer group binds a partition to one consumer. A **share group** (production-ready since Kafka 4.2) removes that rule and hands out *records* instead of partitions:
 
@@ -3496,15 +3710,21 @@ A normal consumer group binds a partition to one consumer. A **share group** (pr
 >
 > **A slow consumer handler triggers an infinite rebalance loop.** If `max.poll.records = 500` and each record takes 1 second to call an external API, the batch takes 500 s — exceeding `max.poll.interval.ms` (default 300 s). The consumer leaves the group, the partition goes to another consumer, which also times out, and the same 500 records loop forever. Lower `max.poll.records` and keep processing well under `max.poll.interval.ms`.
 
-**Interview question**
+### Questions
 
-*Your Kafka topic has 12 partitions, 12 consumers, and consumer lag is growing steadily. Scaling from 12 to 24 pods did nothing. Why, and what are your options?*
+1. Scaling consumers from 12 to 24 did nothing for lag. Why?
+
+Your Kafka topic has 12 partitions, 12 consumers, and consumer lag is growing steadily. Scaling from 12 to 24 pods did nothing. Why, and what are your options?
+
+#### 1. Raise Parallelism Past Partitions **12 pods stay idle**
 
 Each partition can only be owned by one consumer in a consumer group, so pods 13–24 are idle. Your options: (1) Increase partition count (note: changing partition count breaks key-to-partition hashing for in-flight ordering, so do it carefully); (2) Parallelize *within* a consumer by partitioning work in-memory by key across worker goroutines/threads while committing offsets only after contiguous sequences finish (the Confluent Parallel Consumer pattern); (3) Optimize batching/I/O per record.
 
-**Interview question 2**
+2. One tenant makes 40% of events and its partition lags. What can you do?
 
-*Orders are keyed by `tenant_id`, so that each customer's events stay in order. One tenant produces 40% of all events. Its partition has a lag of two hours, the other 31 partitions are empty. What are your options?*
+Orders are keyed by `tenant_id`, so that each customer's events stay in order. One tenant produces 40% of all events. Its partition has a lag of two hours, the other 31 partitions are empty. What are your options?
+
+#### 1. Change the Partition Key **Order per order suffices**
 
 More consumers do not help, because one partition is read by one consumer, and more partitions do not help, because one key still goes to one partition. You must change the key or the work per record:
 
@@ -3522,8 +3742,8 @@ console.log(keyFor("acme", "ord-7") === keyFor("acme", "ord-7"));         // tru
 console.log(keyFor("small-shop", "ord-7"));                               // small-shop
 ```
 
-3. **Give the large tenant its own topic** and its own consumers. The others are then safe from it (a bulkhead, §8).
-4. **Work in parallel inside the consumer**, per `order_id`, and commit only up to the oldest unfinished record (§30).
+1. **Give the large tenant its own topic** and its own consumers. The others are then safe from it (a bulkhead, §8).
+2. **Work in parallel inside the consumer**, per `order_id`, and commit only up to the oldest unfinished record (§30).
 
 For the lag that exists now: the old records keep their old key, so let a temporary consumer read them with parallel workers while new events already use the new key.
 
@@ -3532,6 +3752,8 @@ For the lag that exists now: the old records keep their old key, so let a tempor
 <a id="30-delivery-ordering-replay"></a>
 
 ## 30. Delivery Semantics, Partition Ordering & Replay
+
+### Theory
 
 - **Producer idempotence** `PID + seq` <!-- great -->
 - **Kafka EOS** `inside Kafka only` <!-- ok -->
@@ -3583,7 +3805,7 @@ console.log(consumeCredit("ev-1", 50));   // [ 150, 'deduped' ]
 
 <a id="30-1-replay-traps"></a>
 
-### Safe replay and non-blocking retries
+#### Safe replay and non-blocking retries
 
 1. **Retry topics (delayed tiers)** — Instead of sleeping inside a Kafka consumer (which stalls the partition), publish transient failures to `orders.retry.1m` → `orders.retry.10m` → `orders.dlq`. Separate consumers drain each retry topic after its delay, keeping the main partition moving at full speed.
 2. **Side-effect guards during replay** — Replaying last Tuesday's events to rebuild a search index is great — unless the same topic also triggers "Send welcome email". Separate state-building projections from external side-effect consumers, or gate side effects on event age/dedupe tables.
@@ -3597,15 +3819,21 @@ console.log(consumeCredit("ev-1", 50));   // [ 150, 'deduped' ]
 >
 > **Never rely on `enable.auto.commit = true` for critical data.** With auto-commit (every 5 s by default), calling `poll()` again tells the client that everything from the previous `poll()` is finished. That is true for a loop that processes each batch completely before it polls again. It is false as soon as you hand records to a thread pool or start promises you do not await: offsets are committed for work that is still running, and a crash loses it (*at-most-once*, silently). Disable auto-commit and commit offsets explicitly after the durable writes succeed.
 
-**Interview question**
+### Questions
 
-*A team enabled Kafka `isolation.level=read_committed` and `enable.idempotence=true`, believing their payment consumer now has end-to-end exactly-once processing with Stripe. Why are customers still getting double-charged occasionally?*
+1. Why do customers get double-charged despite Kafka exactly-once?
+
+A team enabled Kafka `isolation.level=read_committed` and `enable.idempotence=true`, believing their payment consumer now has end-to-end exactly-once processing with Stripe. Why are customers still getting double-charged occasionally?
+
+#### 1. Pass an Idempotency Key **Stripe is outside Kafka**
 
 Kafka's transactional EOS only spans writes *inside* Kafka. Stripe is an external system outside the Kafka transaction: if the consumer calls Stripe (succeeds) and crashes before committing its Kafka offset, the next consumer reads the same offset and calls Stripe again. Fix it by passing `event_id` (or `order_id`) as Stripe's `Idempotency-Key`.
 
-**Interview question 2**
+2. With 8 parallel workers, which Kafka offset may you commit?
 
-*To go faster, your consumer handles the records of one partition with 8 parallel workers. Records 100 to 104 are in progress. 103 and 104 finish first. Which offset may you commit, and what happens if you commit "the newest finished one"?*
+To go faster, your consumer handles the records of one partition with 8 parallel workers. Records 100 to 104 are in progress. 103 and 104 finish first. Which offset may you commit, and what happens if you commit "the newest finished one"?
+
+#### 1. Commit Up to First Gap **At-least-once delivery**
 
 Kafka stores **one number** per partition: "everything before this offset is done". If you commit 105 because 104 is finished, you also declare 100, 101 and 102 finished. A crash now loses them without any error. You may commit only up to the first gap:
 
@@ -3636,6 +3864,8 @@ console.log(tracker.done(101));                      // 105
 
 ## 31. Backpressure & End-to-End Flow Control
 
+### Theory
+
 - **TCP window** `kernel flow control` <!-- great -->
 - **Reactive streams** `pull-based credits` <!-- great -->
 - **Unbounded buffer** `OOM time bomb` <!-- bad -->
@@ -3644,7 +3874,7 @@ In §10 you bounded queues to avoid OOM. **Backpressure** is the protocol by whi
 
 <a id="31-1-flow-control-mechanisms"></a>
 
-### How flow control works across layers
+#### How flow control works across layers
 
 1. **TCP Receive Window (`rwnd`)** — When a server stops calling `read()` on its socket, the kernel receive buffer fills and advertises `rwnd = 0`. The sender's kernel pauses transmission and blocks `write()`.
 2. **HTTP/2 & gRPC per-stream windows** — Because many streams share one TCP socket, HTTP/2 runs a second credit window (`WINDOW_UPDATE` frames) per stream so one slow stream does not freeze sibling streams.
@@ -3695,15 +3925,21 @@ console.log(s.send("c"));                             // SENT(c, rem=0)
 >
 > **Watch out for hidden unbounded buffers in async frameworks.** Starting an untracked `asyncio.create_task()`, an unawaited promise or a goroutine per message, or pushing onto an `asyncio.Queue()` without a `maxsize`, breaks backpressure immediately — the loop keeps pulling from the socket/broker while RAM climbs to OOM. Always bound concurrency, for example with `asyncio.Semaphore(max_in_flight)`. (A Go buffered channel is safe here: it has a fixed size, and a send blocks when it is full.)
 
-**Interview question**
+### Questions
 
-*Your Node.js Kafka consumer uses `forEach` with unawaited async calls to process messages faster. Under a traffic spike, the pod OOM-kills every 4 minutes. Why?*
+1. A consumer with unawaited calls keeps running out of memory. Why?
+
+Your Node.js Kafka consumer uses `forEach` with unawaited async calls to process messages faster. Under a traffic spike, the pod OOM-kills every 4 minutes. Why?
+
+#### 1. Bounded Concurrency With Pause **Pause when full**
 
 Firing unawaited promises inside the message callback returns control to the Kafka consumer immediately, telling it the consumer is ready for more batches. Thousands of in-flight HTTP/DB promises pile up in V8 heap memory until OOM — and worse, offsets get committed before promises finish. Fix it by awaiting bounded concurrency (e.g. a worker pool of size 16) and pausing partition consumption (`consumer.pause()`) when the in-flight queue hits its high-water mark.
 
-**Interview question 2**
+2. Why does copying a large export to a slow phone exhaust memory?
 
-*A Node.js service copies a 10 GB export from storage to a client with `source.on("data", (chunk) => client.write(chunk))`. On fast connections it is fine. With a slow phone, the process grows to 4 GB and dies. Why, and what is the one-line fix?*
+A Node.js service copies a 10 GB export from storage to a client with `source.on("data", (chunk) => client.write(chunk))`. On fast connections it is fine. With a slow phone, the process grows to 4 GB and dies. Why, and what is the one-line fix?
+
+#### 1. Respect Backpressure With Pipeline **`write()` never blocks**
 
 `write()` never blocks. It returns `false` to say "my buffer is full, please wait", and this code ignores the answer. The source reads at disk speed, the phone takes 1 MB per second, and the difference stays in memory. A small experiment shows the signal:
 
@@ -3742,6 +3978,8 @@ The same signal exists in other places: `ws.bufferedAmount` for WebSockets (§38
 
 ## 32. Transactional Outbox, CDC & Debezium Internals
 
+### Theory
+
 - **Polling relay** `SKIP LOCKED` <!-- good -->
 - **WAL CDC** `Debezium tailing` <!-- great -->
 - **Cleanup** `prune / partition` <!-- ok -->
@@ -3750,7 +3988,7 @@ In §11 you solved the dual-write problem with the Transactional Outbox. In prod
 
 <a id="32-1-polling-vs-wal"></a>
 
-### Polling Publisher vs WAL-Based CDC (Debezium)
+#### Polling Publisher vs WAL-Based CDC (Debezium)
 
 1. **Polling Publisher** — Simple to operate (no extra infra). Run multiple relay replicas safely using Postgres `FOR UPDATE SKIP LOCKED` so workers never fight over the same rows:
 
@@ -3777,7 +4015,7 @@ print("claimed unlocked rows:", claimed)   # claimed unlocked rows: [2, 3]
 
 <a id="32-2-relay-and-order"></a>
 
-### Does the relay keep the order?
+#### Does the relay keep the order?
 
 Not automatically. Two effects can change the order of events:
 
@@ -3795,7 +4033,7 @@ Ways to keep the order per entity:
 
 <a id="32-3-debezium-outbox-config"></a>
 
-### A Debezium outbox connector
+#### A Debezium outbox connector
 
 Debezium reads the outbox table from the log, and its *outbox event router* turns each row into a clean event: the column `aggregatetype` chooses the topic, `aggregateid` becomes the message key (so the order per entity is kept), and `payload` becomes the body:
 
@@ -3826,15 +4064,21 @@ By default, a row with `aggregatetype = 'order'` goes to the topic `outbox.event
 >
 > **Never expose raw internal database tables directly via CDC as a public API.** If you stream every `UPDATE` on your `orders` table straight to 10 teams, you can never refactor a column or normalize a table without breaking everyone. Use CDC specifically on a dedicated **outbox table** whose payload is a clean, versioned domain event.
 
-**Interview question**
+### Questions
 
-*You adopted Debezium on Postgres for your outbox table. Over the weekend, Kafka had a 6-hour outage and your primary Postgres database crashed with "No space left on device" even though table sizes barely grew. What happened?*
+1. Why did a Kafka outage fill the Postgres disk?
+
+You adopted Debezium on Postgres for your outbox table. Over the weekend, Kafka had a 6-hour outage and your primary Postgres database crashed with "No space left on device" even though table sizes barely grew. What happened?
+
+#### 1. Cap the Replication Slot **WAL kept for 6 hours**
 
 Because Kafka was unreachable, Debezium stopped advancing its Postgres logical replication slot LSN. Postgres retained every WAL segment generated during those 6 hours so Debezium wouldn't miss data — filling the disk. Prevent this by setting `max_slot_wal_keep_size` in Postgres (above that size the slot is invalidated and the database survives), alerting on replication slot lag (bytes retained), and keeping a runbook to drop and re-snapshot a lost slot. PostgreSQL 18 adds a time limit too, `idle_replication_slot_timeout`, for slots nobody reads any more. Both settings trade a dead connector for a living database, so the alert must fire well before the limit.
 
-**Interview question 2**
+2. Explain out-of-order parcel mails after scaling the outbox relay
 
-*You scale the outbox relay from one replica to four to get more throughput. A day later, a few customers get "Your parcel has been delivered" before "Your parcel is on its way". Nothing is lost and nothing is duplicated. Explain it and give two fixes.*
+You scale the outbox relay from one replica to four to get more throughput. A day later, a few customers get "Your parcel has been delivered" before "Your parcel is on its way". Nothing is lost and nothing is duplicated. Explain it and give two fixes.
+
+#### 1. Split Work by Key **No ordering promise**
 
 Four workers claim different batches with `FOR UPDATE SKIP LOCKED`. The event "shipped" was in worker 1's batch, "delivered" in worker 3's batch, and worker 3 was a second faster. The clause protects you from *double* work. It never promised an *order*.
 
@@ -3850,13 +4094,15 @@ LIMIT 100
 FOR UPDATE SKIP LOCKED;
 ```
 
-2. **Order in the consumer**: each event carries the version of the order. The mail service keeps the last version it handled and ignores older ones. For the customer, a missing "on its way" mail is much better than a mail in the wrong order.
+1. **Order in the consumer**: each event carries the version of the order. The mail service keeps the last version it handled and ignores older ones. For the customer, a missing "on its way" mail is much better than a mail in the wrong order.
 
 Changing the number of workers changes the split, so stop all workers before you start them with a new number, as with partitions in §10. If one machine cannot publish fast enough, that is a good moment to move to CDC.
 
 <a id="33-eda-and-cqrs"></a>
 
 ## 33. Event-Driven Architecture, CQRS & Read Models
+
+### Theory
 
 - **Notification** `tiny, callback needed` <!-- ok -->
 - **State transfer** `autonomous consumer` <!-- great -->
@@ -3869,7 +4115,7 @@ Teams often say "we're event-driven" while meaning very different things. Martin
 
 <a id="33-1-cqrs"></a>
 
-### CQRS & Read Models
+#### CQRS & Read Models
 
 **Command Query Responsibility Segregation (CQRS)** splits the write database (normalized Postgres optimized for transactional integrity) from one or more **read models** (Elasticsearch for full-text search, Redis for sub-millisecond lookups, ClickHouse for dashboards) updated asynchronously by projecting domain events:
 
@@ -3909,7 +4155,7 @@ console.log(readModel.get("o1"));   // { total: 55, status: 'cancelled' }
 
 <a id="33-2-event-envelope"></a>
 
-### The envelope around every event
+#### The envelope around every event
 
 The payload changes from event to event, but every consumer needs the same few facts around it: which event is this, who sent it, when did it happen? **CloudEvents**, a CNCF standard, gives these fields fixed names, so gateways, brokers and libraries can read them without knowing your payload:
 
@@ -3933,7 +4179,7 @@ The payload changes from event to event, but every consumer needs the same few f
 
 <a id="33-3-event-sourcing-in-ten-lines"></a>
 
-### Event sourcing in a few lines
+#### Event sourcing in a few lines
 
 With event sourcing, the list of events *is* the database. You change an order by adding an event, and you read it by folding its events. The one rule that keeps it correct is the **expected version**: two writers that both read version 2 cannot both add event number 3:
 
@@ -3967,15 +4213,19 @@ Long streams get a **snapshot** every few hundred events, so that a read starts 
 >
 > **Solve read-your-own-writes explicitly when using CQRS.** Return the new entity version/state directly in the `POST`/`PATCH` response (and update client UI state optimistically), or pass a monotonic `min_version` token so the read endpoint waits briefly or falls back to the primary if the projection lags behind.
 
-**Interview question**
+### Questions
 
-*When should you NOT use Event Sourcing?*
+1. When should you NOT use Event Sourcing?
+
+#### 1. Reserve It for History Domains **Overkill for simple CRUD**
 
 Do not use Event Sourcing for standard CRUD apps where only current state matters, where schemas churn weekly, or where GDPR "right to erasure" requires deleting user PII cleanly (erasing fields inside an immutable append-only log requires crypto-shredding per-user encryption keys). Reserve Event Sourcing for domains where history *is* the product — financial ledgers, medical/compliance audit trails, and collaborative document state.
 
-**Interview question 2**
+2. Repair a wrong search read model without taking search offline
 
-*Your search read model has a bug: it stored prices without tax for three weeks. The events are correct and still in the log. How do you repair the index without taking search offline?*
+Your search read model has a bug: it stored prices without tax for three weeks. The events are correct and still in the log. How do you repair the index without taking search offline?
+
+#### 1. Rebuild Beside and Replay **Version 1 keeps serving**
 
 Do not repair rows one by one. A read model can be thrown away, so build a **second one next to it**:
 
@@ -3993,6 +4243,8 @@ Two things to check before you start. Is the whole history really in the log? Wi
 
 ## 34. Sagas, Two-Phase Commit & Durable Execution
 
+### Theory
+
 - **2PC** `blocks on crash` <!-- bad -->
 - **Saga** `compensating steps` <!-- good -->
 - **Durable Execution** `replay from log` <!-- great -->
@@ -4001,7 +4253,7 @@ In §12 you built a Saga with compensating transactions. Now compare it against 
 
 <a id="34-1-two-phase-commit"></a>
 
-### Why Two-Phase Commit (2PC) rarely survives microservices
+#### Why Two-Phase Commit (2PC) rarely survives microservices
 
 2PC splits a commit into **Phase 1 (Prepare)** — every participant acquires locks, writes to its WAL, and votes YES/NO — and **Phase 2 (Commit/Abort)**. It guarantees atomicity, *until the coordinator crashes right after participants vote YES*: every participant must hold row locks indefinitely waiting for the coordinator's decision (a blocking protocol). Across heterogeneous microservices and third-party APIs (Stripe does not support XA 2PC), 2PC is unworkable.
 
@@ -4011,7 +4263,7 @@ In §12 you built a Saga with compensating transactions. Now compare it against 
 
 <a id="34-2-durable-execution"></a>
 
-### Durable Execution: Sagas without hand-rolled state machines
+#### Durable Execution: Sagas without hand-rolled state machines
 
 Hand-rolling a Saga orchestrator requires building your own database state tables, retry timers, crash recovery loops, and dead-letter sweeps. **Durable Execution** engines (like Temporal or Restate) turn ordinary sequential code into a crash-proof distributed workflow: every side effect (**activity**) is recorded in an append-only history log. If the worker crashes mid-workflow, another worker replays the function from line 1, feeding cached results back for already-completed activities and resuming live execution at the exact next step!
 
@@ -4063,7 +4315,7 @@ console.log("actually executed:", executed);      // actually executed: [ 'ship'
 
 <a id="34-3-choosing-a-coordinator"></a>
 
-### Choosing between them
+#### Choosing between them
 
 1. **One database is enough** → a normal transaction. Moving two tables back into one service is often the best distributed transaction.
 2. **Two resources that both support prepare/commit, in one system you operate** (for example two databases, or a database and a JMS queue) → 2PC is possible. Accept the blocking.
@@ -4078,15 +4330,21 @@ console.log("actually executed:", executed);      // actually executed: [ 'ship'
 >
 > **Activities in durable execution are still at-least-once.** If an activity finishes charging a card and the worker dies before reporting completion to the workflow engine, the engine will retry the activity — so every activity still needs an **idempotency key** (e.g. `workflow_id + activity_id`).
 
-**Interview question**
+### Questions
 
-*Why must durable workflow code avoid calling `time.time()` or `uuid.uuid4()` directly outside of an activity?*
+1. Why must durable workflow code avoid `time.time()` and `uuid4()`?
+
+Why must durable workflow code avoid calling `time.time()` or `uuid.uuid4()` directly outside of an activity?
+
+#### 1. Keep Replay Deterministic **History must match**
 
 Because recovery works by **replaying** the workflow function from the beginning against its recorded event history. If a branch depends on `time.time()` or generates a fresh `uuid4()` during replay, the replayed execution can take a different branch or issue a different command than what is in the history log, causing a non-determinism error. Durable engines provide deterministic replacements (in Temporal's Python SDK, `workflow.now()` and `workflow.uuid4()`) that return the same value on every replay.
 
-**Interview question 2**
+2. Why do waiting workflows fail after you add a new activity?
 
-*10,000 order workflows are waiting for "delivery confirmed". You deploy a new version that calls a new activity `fraudCheck` between `reserve` and `charge`. Many of the waiting workflows now stop with a "non-determinism" error. Why, and how do you change workflow code safely?*
+10,000 order workflows are waiting for "delivery confirmed". You deploy a new version that calls a new activity `fraudCheck` between `reserve` and `charge`. Many of the waiting workflows now stop with a "non-determinism" error. Why, and how do you change workflow code safely?
+
+#### 1. Guard Changes With Patch Markers **Replay meets old history**
 
 When a waiting workflow continues, the engine replays its code from the first line and compares each step with the recorded history. The history says "step 2 was `charge`", the new code asks for `fraudCheck` as step 2:
 
@@ -4118,6 +4376,8 @@ console.log(replay(["reserve", "fraudCheck", "charge", "ship"]));
 
 ## 35. Service Composition & Distributed Caching
 
+### Theory
+
 - **Scatter-Gather** `parallel fan-out` <!-- good -->
 - **Claim Check** `pointer in queue` <!-- great -->
 - **Singleflight** `coalesce misses` <!-- great -->
@@ -4129,7 +4389,7 @@ When one business action must assemble data from multiple services or move large
 
 <a id="35-1-composition-patterns"></a>
 
-### Scatter-Gather, Aggregator, and Claim Check
+#### Scatter-Gather, Aggregator, and Claim Check
 
 1. **Scatter-Gather / Aggregator** — Fan out parallel requests (e.g. querying 5 airline pricing services), set a strict overall deadline, and return partial results from whichever responders finish in time.
 2. **Claim Check** — Brokers are built for small messages. Kafka refuses a record batch above about 1 MB by default, SQS stops at 1 MiB (it was 256 KiB until August 2025), and RabbitMQ 4 at 16 MiB by default. Raising a limit only moves the pain into replication, memory and slow consumers. Upload the large file to S3/GCS and put only the small **claim check** (`{ "s3_uri": "s3://bucket/inv-42.pdf", "sha256": "..." }`) onto the queue.
@@ -4138,7 +4398,7 @@ When one business action must assemble data from multiple services or move large
 
 <a id="35-2-cache-stampede"></a>
 
-### Stopping cache stampedes (Thundering Herd)
+#### Stopping cache stampedes (Thundering Herd)
 
 When a hot cached key expires (or a service restarts with a cold cache), 500 concurrent requests miss the cache at the exact same millisecond and all 500 slam the database simultaneously:
 
@@ -4202,7 +4462,7 @@ console.log(results.length, "callers,", dbHits, "query, still in flight:", inFli
 
 <a id="35-3-stale-set-race"></a>
 
-### The race that leaves old data in the cache
+#### The race that leaves old data in the cache
 
 Cache-aside ("read the cache, on a miss read the database and fill the cache; on a write, update the database and delete the key") has one small hole:
 
@@ -4228,15 +4488,21 @@ The window is tiny, but at 10,000 requests per second it will be hit. Defences, 
 >
 > **Never store large binary blobs inside Kafka or Redis Pub/Sub messages.** Use the Claim Check pattern (object storage + signed pointer) to keep broker latency low and replication fast.
 
-**Interview question**
+### Questions
 
-*Every day at 00:00 UTC your homepage cache expires and your Postgres CPU pegs at 100% for 90 seconds. Give two immediate fixes.*
+1. Your homepage cache expiry pegs Postgres at midnight. Give two fixes
+
+Every day at 00:00 UTC your homepage cache expires and your Postgres CPU pegs at 100% for 90 seconds. Give two immediate fixes.
+
+#### 1. Jitter and Request Coalescing **One refresh per key**
 
 First, add **random TTL jitter** (e.g. `±15%`) so keys expire gradually instead of simultaneously. Second, add **singleflight coalescing** (or probabilistic early expiration / stale-while-revalidate) so only one worker refreshes an expired key while concurrent readers either share that single in-flight fetch or receive the stale value during the 20 ms refresh.
 
-**Interview question 2**
+2. A product page shows an old price on busy days. Find the bug
 
-*A product page shows the old price for up to an hour after a price change, but only for a few products and only on busy days. The code deletes the cache key after every update. Find the bug.*
+A product page shows the old price for up to an hour after a price change, but only for a few products and only on busy days. The code deletes the cache key after every update. Find the bug.
+
+#### 1. Version the Cache Writes **Read races the delete**
 
 Deleting the key is not enough when a reader is in the middle of a miss. The reader loaded the old price *before* the update and stores it *after* the delete, as in the race above. "Only on busy days" fits: the more reads per second, the more often one of them is in that window. "Up to an hour" is the TTL.
 
@@ -4257,6 +4523,8 @@ Production details of long polling cursors, SSE resumption without gaps, WebSock
 <a id="36-polling-and-long-polling"></a>
 
 ## 36. Polling, Long Polling & Cursor Design
+
+### Theory
 
 - **Conditional GET** `ETag → 304` <!-- great -->
 - **Cursor** `monotonic ID` <!-- great -->
@@ -4297,7 +4565,7 @@ console.log(pollSince(103, "v103", "v103"));   // [ 304, null, 103 ]
 
 <a id="36-1-ids-are-not-commit-order"></a>
 
-### Why an auto-increment id can also skip rows
+#### Why an auto-increment id can also skip rows
 
 A cursor on an auto-increment id looks perfect: unique, growing, no clock. But the database gives out the id when the row is *inserted*, and the row becomes visible when its transaction *commits*. The two orders can differ:
 
@@ -4334,15 +4602,21 @@ LIMIT 100;
 >
 > **Set long-poll server hold time strictly shorter than the load balancer idle timeout.** If your ALB idle timeout is 60 seconds, hold long polls for at most 25–45 seconds and return an empty `200`/`204` with the current cursor so the client cleanly re-polls instead of hitting a `504 Gateway Timeout`.
 
-**Interview question**
+### Questions
 
-*Why do timestamp cursors (`?since=2026-05-01T12:00:00Z`) silently drop events in distributed systems?*
+1. Why do timestamp cursors silently drop events?
+
+Why do timestamp cursors (`?since=2026-05-01T12:00:00Z`) silently drop events in distributed systems?
+
+#### 1. Commit-Ordered Cursor **Late commits get skipped**
 
 Two events can commit within the same millisecond, or an older transaction with an earlier timestamp can commit *after* a newer transaction has already been read by the poller. Use a number that is assigned in *commit order* instead: a Kafka offset, or the log position of a CDC event. A plain `BIGSERIAL` id fixes the "same millisecond" problem but not the second one, because the id is handed out before the commit (see "Why an auto-increment id can also skip rows").
 
-**Interview question 2**
+2. A partner's sync by id misses an order now and then. Why?
 
-*A partner syncs your orders with `GET /orders?after_id=<last id>`, once per second. About once a week one order is missing on their side. It is in your database, and it has a normal id. The partner's code is correct. Where do you look?*
+A partner syncs your orders with `GET /orders?after_id=<last id>`, once per second. About once a week one order is missing on their side. It is in your database, and it has a normal id. The partner's code is correct. Where do you look?
+
+#### 1. Look for Late Commits **Id order is not commit order**
 
 Look for a transaction that was open for longer than one second. Its order got id 5001, but another order, 5002, was committed first. The partner read 5002, stored the cursor 5002, and row 5001 appeared a moment later, *behind* the cursor.
 
@@ -4357,6 +4631,8 @@ Proof: compare `created_at` of the missing order with the partner's polling log.
 <a id="37-sse-internals"></a>
 
 ## 37. Server-Sent Events (SSE) Internals & Resumption
+
+### Theory
 
 - **Subscribe first** `zero gap race` <!-- great -->
 - **HTTP/1.1 limit** `6 conns / origin` <!-- bad -->
@@ -4396,7 +4672,7 @@ console.log("subscribe, then replay:", await openStream(40, { subscribeFirst: tr
 
 <a id="37-1-sse-production-gotchas"></a>
 
-### Four production SSE pitfalls
+#### Four production SSE pitfalls
 
 1. **HTTP/1.1 6-connection browser limit** — Browsers allow only 6 concurrent HTTP/1.1 connections per origin. Open 6 tabs with SSE and every normal `fetch()` in tab 7 freezes! Serving SSE over **HTTP/2** multiplexes 100+ streams over a single TCP connection and eliminates this limit.
 2. **Deploy reconnect storms** — When you roll a deployment, 50,000 open SSE connections close simultaneously and browsers reconnect after the exact same `retry:` interval. Send a **jittered `retry:`** value per connection so reconnects spread across several seconds:
@@ -4422,7 +4698,7 @@ console.log(JSON.stringify(retryDirective(() => 0.32)));   // "retry: 3640\n\n"
 
 <a id="37-2-when-eventsource-gives-up"></a>
 
-### When `EventSource` stops for good
+#### When `EventSource` stops for good
 
 "EventSource reconnects automatically" is true only for a *broken connection*. If the server answers the reconnect with a status other than `200`, or with a wrong `Content-Type`, the HTML standard says: fail the connection, and do not try again.
 
@@ -4455,15 +4731,21 @@ A new `EventSource` object does not know the old `Last-Event-ID`. Remember the l
 >
 > **Never put a long-lived JWT in the SSE query string (`?token=eyJ...`).** Query strings get logged in plaintext by load balancers, CDNs, browser history, and APM tools. Use cookies, `fetch()` streaming with headers, or a 30-second single-use ticket.
 
-**Interview question**
+### Questions
 
-*Users complain that opening 7 tabs of your live dashboard freezes the entire web app — even clicking logout hangs. What is happening?*
+1. Why do seven open dashboard tabs freeze the whole web app?
+
+Users complain that opening 7 tabs of your live dashboard freezes the entire web app — even clicking logout hangs. What is happening?
+
+#### 1. Share or Multiplex the Stream **6 connections per origin**
 
 Your site is serving SSE over HTTP/1.1. Browsers enforce a hard cap of 6 concurrent HTTP/1.1 connections per origin; 6 open SSE tabs consume all 6 slots, starving every subsequent `fetch()` call. Fix it by enabling **HTTP/2** (multiplexing streams on one connection) and/or sharing a single SSE stream across tabs using a browser `BroadcastChannel` or `SharedWorker`.
 
-**Interview question 2**
+2. Why do some dashboards never reconnect after a deploy?
 
-*After every deploy, about 3% of the open dashboards stop updating until the user reloads the page. The server logs show no errors, and the other 97% reconnect as expected. What is different for the 3%?*
+After every deploy, about 3% of the open dashboards stop updating until the user reloads the page. The server logs show no errors, and the other 97% reconnect as expected. What is different for the 3%?
+
+#### 1. Recreate a Closed EventSource **502 or 503 is final**
 
 They reconnected in the short moment when the load balancer had no healthy server and answered `502` or `503`. For `EventSource`, a response with a wrong status is final: `readyState` becomes `CLOSED` (2) and the browser never tries again. The 97% met either a closed connection (retry) or a healthy server.
 
@@ -4476,6 +4758,8 @@ They reconnected in the short moment when the load balancer had no healthy serve
 <a id="38-websockets-at-scale"></a>
 
 ## 38. WebSockets at Scale
+
+### Theory
 
 - **Handshake** `HTTP 101 Upgrade` <!-- ok -->
 - **Backplane** `Redis / NATS pubsub` <!-- great -->
@@ -4523,7 +4807,7 @@ console.log(broadcastRoom(new Set(["u1", "u3"]), "hello"));
 
 <a id="38-1-ws-production"></a>
 
-### Production WebSocket checklist
+#### Production WebSocket checklist
 
 1. **Application-level heartbeats & dead-socket reaping** — TCP keep-alives take hours by default; mobile NATs drop idle sockets in 30–60 s without sending a FIN. Send `ping` frames every 20–30 s and terminate connections that miss 2 consecutive `pong`s.
 2. **Per-socket send-buffer bounds** — A slow mobile client that stops reading will cause your server's outbound WebSocket buffer to grow until OOM. Cap each socket's write queue (e.g. 256 KB or 100 messages); if exceeded, disconnect the slow consumer and let it resync via REST/cursor on reconnect.
@@ -4531,7 +4815,7 @@ console.log(broadcastRoom(new Set(["u1", "u3"]), "hello"));
 
 <a id="38-2-origin-check-and-newer-transports"></a>
 
-### Origin checks and newer transports
+#### Origin checks and newer transports
 
 1. **Check the `Origin` header during the handshake.** Browsers do not apply the same-origin policy to WebSockets: any website can open a socket to your server, and cookies that are not protected by `SameSite` go along. This attack is called *cross-site WebSocket hijacking*. Accept only your own origins, or authenticate with a token in the first message instead of a cookie.
 2. **WebSocket over HTTP/2** (RFC 8441) carries the socket in one stream of a shared connection. Browsers support it, but many load balancers still need the classic HTTP/1.1 upgrade, so test the whole path. The HTTP/3 variant (RFC 9220) is specified, but hardly used so far.
@@ -4544,15 +4828,21 @@ console.log(broadcastRoom(new Set(["u1", "u3"]), "hello"));
 >
 > **WebSockets do NOT automatically revoke access when a user logs out or gets banned.** Auth only ran once during the `101` HTTP upgrade. Push a `session.revoked` event over your backplane (or periodically re-verify tokens) so gateway nodes close revoked sockets immediately.
 
-**Interview question**
+### Questions
 
-*How do you handle 1 million concurrent WebSockets across 50 gateway pods when a user on Pod 4 sends a chat message to a 200-person channel spread across all 50 pods?*
+1. Deliver one chat message to 200 users across 50 gateway pods
+
+How do you handle 1 million concurrent WebSockets across 50 gateway pods when a user on Pod 4 sends a chat message to a 200-person channel spread across all 50 pods?
+
+#### 1. Room Subscriptions on a Backplane **One subscription per room**
 
 Keep gateway pods thin and stateless aside from the open sockets. Each pod maintains a local map `room_id → set[socket]` and subscribes on a pub/sub backplane (Redis Pub/Sub, NATS, or Kafka) *once per room* that has at least one local member (not once per socket). When Pod 4 receives a message for `room:99`, it persists the message to the database, publishes it to `room:99` on the backplane, and only pods subscribed to `room:99` fan it out locally to their attached sockets.
 
-**Interview question 2**
+2. A gateway pod's memory jumps to 8 GB and it is killed. Why?
 
-*A gateway pod holds 20,000 sockets and normally uses 1 GB of memory. Once a day it jumps to 8 GB within a minute and is killed. It happens when a popular channel is very active. What do you suspect, and what does the fix look like?*
+A gateway pod holds 20,000 sockets and normally uses 1 GB of memory. Once a day it jumps to 8 GB within a minute and is killed. It happens when a popular channel is very active. What do you suspect, and what does the fix look like?
+
+#### 1. Limit Each Socket's Buffer **Slow consumers pile up**
 
 **Slow consumers.** A phone on a bad network accepts 5 messages per second, the channel produces 200. `socket.send()` never fails, so the rest waits in the pod's memory. If 2% of the sockets are slow, 400 sockets collect 195 messages per second each, about 78,000 messages per second.
 
@@ -4593,6 +4883,8 @@ console.log([1, 2, 3].map((seq) => slow.send({ type: "chat", seq })).join(" | ")
 
 ## 39. Webhooks & Async Request-Reply in Production
 
+### Theory
+
 - **Retry span** `hours (exp backoff)` <!-- great -->
 - **Isolation** `per-tenant queues` <!-- great -->
 - **Idempotency** `unique event_id` <!-- great -->
@@ -4606,7 +4898,7 @@ In §14 you saw the basics of webhooks and `202 Accepted` async request-reply. R
 
 <a id="39-1-webhook-engine"></a>
 
-### Building an industrial-strength webhook dispatcher
+#### Building an industrial-strength webhook dispatcher
 
 1. **Per-endpoint circuit breakers & isolated queues** — Enforce strict 5–10 s timeouts per delivery, track per-endpoint health, and pause/backoff failing endpoints into delayed retry queues so one dead partner never starves healthy ones.
 2. **Multi-hour retry schedules** — Partners deploy bugs and have maintenance windows; retrying for 3 seconds is useless. Spread retries over hours (e.g. 1 m, 5 m, 30 m, 2 h, 8 h) and auto-disable endpoints after 3–5 consecutive days of failure with an alert email:
@@ -4633,7 +4925,7 @@ console.log("third retry after", nextDelay(2, () => 0.5), "min");   // third ret
 
 <a id="39-2-thin-and-fat-events"></a>
 
-### Thin or fat events?
+#### Thin or fat events?
 
 1. **Fat event** — The payload contains the whole object. The receiver can work at once, but the data may be old by the time it arrives, and you send customer data to a URL you do not control.
 2. **Thin event** — The payload contains only the type, the event id and the object id. The receiver calls your API for the current state. That solves the order problem (it always sees the newest state) and keeps private data behind your normal access rules. The price is one extra API call per event, so your API must survive the wave after a big batch.
@@ -4654,15 +4946,21 @@ webhook-signature: v1,<base64 HMAC of "id.timestamp.body">   (several signatures
 >
 > **Never rely on webhooks as your sole source of truth for money.** Always pair webhooks with a periodic reconciliation poll (or allow receivers to query the latest resource state by ID) so missed or expired deliveries are caught automatically.
 
-**Interview question**
+### Questions
 
-*Your webhook receiver processes Stripe `invoice.paid` events by generating a PDF and emailing the customer before returning `200 OK`. Sometimes the email takes 25 seconds, Stripe times out and retries, and customers get 3 duplicate emails. How do you fix it?*
+1. Fix slow webhook handling that sends duplicate emails
+
+Your webhook receiver processes Stripe `invoice.paid` events by generating a PDF and emailing the customer before returning `200 OK`. Sometimes the email takes 25 seconds, Stripe times out and retries, and customers get 3 duplicate emails. How do you fix it?
+
+#### 1. Acknowledge First, Process Later **200 OK under 20 ms**
 
 Decouple receipt from processing: (1) Verify Stripe's HMAC signature; (2) Insert `event.id` into a Postgres `processed_webhooks (event_id UNIQUE)` + outbox/job table in one fast transaction (< 20 ms) and immediately return `200 OK` (if `event.id` already exists, return `200 OK` right away); (3) Let a background worker generate the PDF and send the email asynchronously with its own idempotency guard.
 
-**Interview question 2**
+2. How long until one hanging endpoint stalls all webhook delivery?
 
-*Your webhook sender has 50 workers in one shared pool and a timeout of 30 seconds. One large customer's endpoint starts to hang. You send this customer 10 events per second. How long until nobody receives webhooks any more?*
+Your webhook sender has 50 workers in one shared pool and a timeout of 30 seconds. One large customer's endpoint starts to hang. You send this customer 10 events per second. How long until nobody receives webhooks any more?
+
+#### 1. Limit Each Endpoint **All customers stall in seconds**
 
 Use Little's Law (§26): workers needed = arrival rate × time per delivery.
 
@@ -4691,6 +4989,8 @@ How distributed nodes agree without split-brain, why clocks lie, tracing request
 
 ## 40. Consensus, Quorums & Leader Election
 
+### Theory
+
 - **Quorum** `R + W > N` <!-- great -->
 - **Raft terms** `monotonic epochs` <!-- great -->
 - **Split-brain** `2 leaders = corruption` <!-- bad -->
@@ -4700,7 +5000,7 @@ Every broker, service registry, and database you relied on in earlier units (etc
 
 <a id="40-1-raft-and-quorums"></a>
 
-### Raft leader election and quorum math
+#### Raft leader election and quorum math
 
 Raft divides time into monotonically increasing **terms**. A candidate must win votes from a strict majority (`> N/2`, e.g. 2 of 3 or 3 of 5) to become leader. Because any two majorities overlap by at least one node, two leaders can never be elected in the same term — and a minority partition can never commit writes. Similarly, Dynamo-style quorum reads/writes use `R + W > N` (so that every read set overlaps the replicas that took the last successful write) and `W > N/2` (so that two concurrent writes cannot both succeed on separate replicas). The overlap is weaker than what Raft gives you: a write that is still in progress, or that failed halfway, may show up in one read and be missing in the next.
 
@@ -4710,7 +5010,7 @@ Raft divides time into monotonically increasing **terms**. A candidate must win 
 
 <a id="40-2-fencing-tokens"></a>
 
-### Fencing tokens: stopping zombie leaders
+#### Fencing tokens: stopping zombie leaders
 
 Suppose Leader A holds a lease, freezes for a 15-second GC pause, and wakes up unaware that Leader B was elected while it slept. If Leader A still sends a write to storage, it corrupts Leader B's data! The fix is a **fencing token** — a monotonically increasing number (like the Raft term or lock epoch) issued with every lease and checked by the *storage layer*:
 
@@ -4764,7 +5064,7 @@ console.log(writeWithFence(33, "zombie"));   // REJECTED_STALE_LEADER
 
 <a id="40-3-how-a-write-commits"></a>
 
-### How a write becomes safe in Raft
+#### How a write becomes safe in Raft
 
 ```text
 client -> leader          SET stock = 7
@@ -4781,7 +5081,7 @@ later                     the other 2 followers catch up
 
 <a id="40-4-cap-and-pacelc"></a>
 
-### CAP and PACELC in plain words
+#### CAP and PACELC in plain words
 
 1. **CAP** — When the network splits, a node that cannot reach the others has two choices: refuse to answer (**consistency**) or answer with what it has (**availability**). There is no third choice, and there is no "CA" system on a real network.
 2. **PACELC** adds the normal day: **E**lse, without a partition, you still choose between **L**atency and **C**onsistency, because asking a majority in other regions takes time.
@@ -4794,21 +5094,27 @@ later                     the other 2 followers catch up
 >
 > **A Redis `SET NX EX` lock without a fencing token is NOT safe for correctness.** If a worker pauses on GC after acquiring the lock, the TTL expires, Worker B acquires the lock, and both workers write to the database simultaneously. Use Redis locks only for *efficiency* (avoiding duplicate work), never for strict mutual exclusion without a storage-enforced fencing token.
 
-**Interview question**
+### Questions
 
-*Why do production etcd and ZooKeeper clusters almost always run 3 or 5 nodes — never 2 or 4?*
+1. Why do etcd clusters run 3 or 5 nodes, never 2 or 4?
+
+Why do production etcd and ZooKeeper clusters almost always run 3 or 5 nodes — never 2 or 4?
+
+#### 1. Require a Strict Majority **Odd sizes win**
 
 A cluster of `N` nodes needs a strict majority `⌊N/2⌋ + 1` to form a quorum. For `N = 2`, majority is 2 — losing *either* node halts the entire cluster (worse availability than 1 node!). For `N = 4`, majority is 3, which tolerates only 1 failure — identical to `N = 3`, except you pay for 4 machines and have a higher probability of a second node failing. Always deploy odd sizes (`3` for 1 failure, `5` for 2 failures).
 
-**Interview question 2**
+2. A 5-node cluster splits across two datacenters. What happens?
 
-*A 5-node etcd cluster runs in two datacenters: 3 nodes in A, 2 nodes in B. The link between them breaks. What can clients in A and in B do? Then datacenter A loses power. What now, and how would you place the nodes instead?*
+A 5-node etcd cluster runs in two datacenters: 3 nodes in A, 2 nodes in B. The link between them breaks. What can clients in A and in B do? Then datacenter A loses power. What now, and how would you place the nodes instead?
 
 ```text
 Link broken      A has 3 of 5 = majority    elects or keeps a leader, reads and writes work
                  B has 2 of 5 = minority    no leader, writes fail, strict reads fail
 A without power  B has 2 of 5               still a minority: the cluster is down
 ```
+
+#### 1. Follow the Majority Quorum **Minority refuses writes**
 
 1. **B refuses on purpose.** It cannot know whether A is dead or only unreachable. If B accepted writes and A was alive, there would be two different truths (split brain).
 2. **Clients in B can still read old values** if they ask for serializable reads. That is enough for service discovery: a list that is 5 minutes old is better than no list.
@@ -4821,6 +5127,8 @@ A without power  B has 2 of 5               still a minority: the cluster is dow
 
 ## 41. Time, Clocks & Causality
 
+### Theory
+
 - **Wall clock (NTP)** `can jump backwards` <!-- bad -->
 - **Monotonic clock** `safe for durations` <!-- great -->
 - **Lamport clock** `causal order` <!-- good -->
@@ -4830,7 +5138,7 @@ In a single process, `t2 > t1` tells you Event 2 happened after Event 1. Across 
 
 <a id="41-1-clock-types"></a>
 
-### Wall clocks vs Monotonic clocks vs Logical clocks
+#### Wall clocks vs Monotonic clocks vs Logical clocks
 
 1. **Monotonic clocks (`time.monotonic()` / `process.hrtime.bigint()`)** — Guaranteed never to jump backwards. Always use monotonic clocks for measuring timeouts, latencies, and lease expirations — never `time.time()` or `Date.now()`.
 2. **Lamport Clocks** — Each node keeps an integer counter `c`. On local event or send, increment `c += 1` and attach `c` to the message. On receive with `msg_c`, set `c = max(c, msg_c) + 1`. If `A` causally caused `B` (`A → B`), then `L(A) < L(B)` is guaranteed:
@@ -4870,7 +5178,7 @@ console.log("final clocks (a, b):", [a, b]);   // final clocks (a, b): [ 4, 3 ]
 
 <a id="41-2-hybrid-logical-clock"></a>
 
-### A hybrid logical clock in a few lines
+#### A hybrid logical clock in a few lines
 
 An HLC timestamp has two parts: the highest wall-clock time seen so far, and a counter that breaks ties. It stays close to real time, but it never goes backwards and never orders an effect before its cause:
 
@@ -4911,15 +5219,21 @@ With plain wall clocks the reply would be stamped 1000, *before* the order it an
 >
 > **Never use `Date.now()` or `time.time()` to compute a timeout or rate-limiter elapsed window.** If the clock is stepped backwards by 30 seconds, for example after a paused VM resumes or an operator fixes the time, a 5-second timeout silently turns into a 35-second hang.
 
-**Interview question**
+### Questions
 
-*Two users edit the same document on different regional replicas within 20 ms. Your system uses Last-Write-Wins (LWW) based on each server's `UTC` wall clock. What can go wrong, and what are two better approaches?*
+1. What can go wrong with Last-Write-Wins between two replicas?
+
+Two users edit the same document on different regional replicas within 20 ms. Your system uses Last-Write-Wins (LWW) based on each server's `UTC` wall clock. What can go wrong, and what are two better approaches?
+
+#### 1. Version Checks or CRDTs **Newer edits silently lost**
 
 If Replica B's clock is 50 ms behind Replica A's clock, a genuinely *newer* edit on Replica B gets an earlier timestamp and is silently discarded by LWW. Better approaches: (1) Use **optimistic concurrency control** (monotonic entity version `WHERE version = $expected`, returning `409 Conflict` on mismatch); or (2) Use **CRDTs** / version vectors that preserve concurrent edits and merge them deterministically.
 
-**Interview question 2**
+2. Which cart versions can be discarded and which conflict?
 
-*Three replicas store a shopping cart with a vector clock `[A, B, C]`. You read three versions: `x = [2, 1, 0]`, `y = [2, 2, 0]` and `z = [3, 1, 0]`. Which versions can be thrown away, and which ones are in conflict?*
+Three replicas store a shopping cart with a vector clock `[A, B, C]`. You read three versions: `x = [2, 1, 0]`, `y = [2, 2, 0]` and `z = [3, 1, 0]`. Which versions can be thrown away, and which ones are in conflict?
+
+#### 1. Compare Vector Clocks **One discard, one conflict**
 
 Compare the numbers position by position. If every number of one version is at least as large as in the other, it has seen the other and replaces it. If each version is ahead somewhere, nobody has seen the other: a conflict.
 
@@ -4947,6 +5261,8 @@ A Lamport clock could not answer this question. It would put `y` and `z` into *s
 
 ## 42. Observability: Distributed Tracing, Context Propagation & RED
 
+### Theory
+
 - **W3C traceparent** `standard header` <!-- great -->
 - **RED metrics** `Rate, Errors, Duration` <!-- great -->
 - **Tail sampling** `keep slow + errors` <!-- great -->
@@ -4957,7 +5273,7 @@ When one user click fans out across 12 services and 3 Kafka topics, grepping log
 
 <a id="42-1-w3c-traceparent"></a>
 
-### W3C `traceparent`, OpenTelemetry, and Tail Sampling
+#### W3C `traceparent`, OpenTelemetry, and Tail Sampling
 
 Every hop parses the standard W3C header `traceparent: 00-<32-hex-trace-id>-<16-hex-parent-span-id>-<flags>`, generates a fresh child `span-id` for its own work, logs `trace_id` on every structured JSON log line, and forwards the updated header to downstream calls and async queues:
 
@@ -4995,7 +5311,7 @@ Two practical points about tail sampling. All spans of one trace must reach the 
 
 <a id="42-3-tracing-through-queues"></a>
 
-### Tracing through queues
+#### Tracing through queues
 
 1. **Copy the context into the message.** The producer writes `traceparent` into the message headers, the consumer reads it. With an outbox, store it in the outbox row, because the relay runs in another process with another trace.
 2. **One message, one worker** → the consumer span can be a child of the producer span. The trace then shows the time in the queue as the gap between them.
@@ -5007,7 +5323,7 @@ Two practical points about tail sampling. All spans of one trace must reach the 
 
 <a id="42-2-red-and-use"></a>
 
-### What to alert on: RED for services, USE for infrastructure
+#### What to alert on: RED for services, USE for infrastructure
 
 1. **RED (for every RPC endpoint & consumer)** — **R**ate (requests/sec), **E**rrors (5xx/DLQ ratio), **D**uration (p50, p95, p99 histograms — never averages!).
 2. **USE (for queues, pools, CPUs, sockets)** — **U**tilization (% busy), **S**aturation (queue depth / waiting threads), **E**rrors (dropped packets / pool exhaustion).
@@ -5019,15 +5335,19 @@ Two practical points about tail sampling. All spans of one trace must reach the 
 >
 > **Do not drop `traceparent` at the Kafka/SQS boundary.** If your producer omits `traceparent` from message headers, every trace snaps in half at the broker and you lose visibility into async consumers and outbox relays.
 
-**Interview question**
+### Questions
 
-*Why are averages (mean latency) misleading for distributed APIs, and why can't you average p99 across 10 servers?*
+1. Why are mean latency and averaged p99 values misleading?
+
+Why are averages (mean latency) misleading for distributed APIs, and why can't you average p99 across 10 servers?
+
+#### 1. Aggregate Histograms, Not Percentiles **Skew hides slow users**
 
 Latency distributions are heavily right-skewed: 99 requests at 10 ms and 1 request at 10,000 ms have a deceptive mean of 110 ms while 1 in 100 users waits 10 seconds. Likewise, averaging per-server p99s is mathematically invalid (you cannot average percentiles); emit **histograms** (HDR/OpenTelemetry buckets) from each instance and aggregate the buckets at query time to compute true fleet-wide p99.
 
-**Interview question 2**
+2. A trace blames a slow database query. Is that right?
 
-*A trace of a slow checkout looks like this. The database is blamed, because "the query is slow". Is it?*
+A trace of a slow checkout looks like this. The database is blamed, because "the query is slow". Is it?
 
 ```text
 0 ms                                                        900 ms
@@ -5039,6 +5359,8 @@ orders       [===============================================]
   db query                                              [==]
                                    ^------ 400 ms ------^
 ```
+
+#### 1. Inspect the Gaps Between Spans **400 ms unmeasured**
 
 No. The query takes about 70 ms. The interesting part is the **empty space**: for 400 ms `orders` is running, but no child span exists. A gap means that time passes in something nobody measured.
 
@@ -5054,6 +5376,8 @@ Reading a trace is looking for three shapes: long bars, stairs that could be par
 
 ## 43. Testing Distributed Communication: Contracts, Chaos & Fault Injection
 
+### Theory
+
 - **Contract tests** `fast CI schema check` <!-- great -->
 - **Fault injection** `latency, 503, drops` <!-- great -->
 - **Deterministic sim** `reproducible bugs` <!-- great -->
@@ -5062,7 +5386,7 @@ Unit tests mock the network as a clean, instant function call — which hides ev
 
 <a id="43-1-testing-layers"></a>
 
-### Contract testing, fault injection, and deterministic simulation
+#### Contract testing, fault injection, and deterministic simulation
 
 1. **Consumer-Driven Contract Testing (Pact)** — Each consumer writes a small contract asserting the exact fields and types it depends on; the provider verifies all consumer contracts in its own CI pipeline in seconds without spinning up any consumer services. (`buf breaking` is a cheaper cousin: it compares a `.proto` file with its previous version, but it does not know which fields anyone uses.)
 
@@ -5106,15 +5430,21 @@ console.log(verifyContract({ id: "ord-1", total_minor: "49.00" }, contract));   
 >
 > **If you have never tested your fallback, circuit breaker, or DLQ redrive under injected faults, assume it does not work.** Untested fallback code frequently fails on the very first real outage because its schema or permissions drifted months ago.
 
-**Interview question**
+### Questions
 
-*Your team wants to run its first Chaos Engineering experiment on checkout. What is a safe, high-signal first experiment?*
+1. Design a safe first chaos experiment on checkout
+
+Your team wants to run its first Chaos Engineering experiment on checkout. What is a safe, high-signal first experiment?
+
+#### 1. Limit the Blast Radius **Abort switch ready**
 
 Inject a **2-second delay and 100% `503`s** exclusively on requests carrying a synthetic test header (`X-Chaos-Test: recs-down`) or on 1% of traffic to a *non-critical* dependency like Recommendations, while monitoring checkout conversion, p99 latency, and thread-pool saturation. Verify that the bulkhead isolates pools, the circuit breaker opens, and the fallback carousel renders — with an immediate abort switch if checkout error rate moves by > 0.1%.
 
-**Interview question 2**
+2. Write a test proving no double charge when the reply is lost
 
-*Write an automated test which proves that a customer is not charged twice when the reply gets lost. It must run in milliseconds, without a real network or a real payment provider.*
+Write an automated test which proves that a customer is not charged twice when the reply gets lost. It must run in milliseconds, without a real network or a real payment provider.
+
+#### 1. Drop the Reply in Tests **Milliseconds, no real network**
 
 The failure to simulate is "the server did the work, but the client got no answer". So put a small fault layer between the client and a fake server, and let it drop the *reply*, not the request:
 
@@ -5172,11 +5502,13 @@ for (const keyPerAttempt of [false, true]) {
 
 ## 44. Cheat Sheet
 
+### Theory
+
 One-page reference of every core protocol, resilience knob, and failure guardrail across the course.
 
 <a id="cs-protocols"></a>
 
-### Protocols & Wire Formats
+#### Protocols & Wire Formats
 
 1. **REST + JSON** — Public/edge APIs, URL caching, `ETag`/`If-Match` optimistic concurrency, `curl`-friendly.
 2. **gRPC + Protobuf** — Internal east-west RPCs, HTTP/2 multiplexing, 4 streaming shapes, built-in `grpc-timeout`, ~4× smaller wire payloads; requires L7 load balancing (Envoy/client-side) so HTTP/2 doesn't pin to hot pods.
@@ -5186,7 +5518,7 @@ One-page reference of every core protocol, resilience knob, and failure guardrai
 
 <a id="cs-resilience"></a>
 
-### Resilience & Security Knobs
+#### Resilience & Security Knobs
 
 1. **Timeouts & Deadlines** — Set both connect and read timeouts; propagate remaining duration (`grpc-timeout`), never raw wall-clock timestamps; inner timeout < outer timeout.
 2. **Retries** — Retry only transient errors (`408/429/500/502/503/504`, network), only idempotent operations, at **one layer only**, using exponential backoff + **full jitter** under a **≤ 10% retry budget**.
@@ -5196,7 +5528,7 @@ One-page reference of every core protocol, resilience knob, and failure guardrai
 
 <a id="cs-async-and-coordination"></a>
 
-### Messaging, Real-Time & Coordination
+#### Messaging, Real-Time & Coordination
 
 1. **Queues vs Topics vs Logs** — Queue = competing consumers (work); Topic = fan-out (everyone gets a copy); Log = retained partitioned stream with replay (`parallelism ≤ partitions`).
 2. **Delivery & Consistency** — At-least-once + idempotent consumer = effectively-once; order per partition key (never global); route poison pills to DLQ; fix dual writes with **Transactional Outbox** (`SKIP LOCKED` or Debezium WAL CDC).
@@ -5206,7 +5538,7 @@ One-page reference of every core protocol, resilience knob, and failure guardrai
 
 <a id="cs-numbers"></a>
 
-### Numbers and defaults worth knowing
+#### Numbers and defaults worth knowing
 
 ```text
 Latency (rough)
@@ -5241,7 +5573,7 @@ RabbitMQ 4 (default)           16 MiB
 
 <a id="cs-status-codes"></a>
 
-### Status codes and what a caller should do
+#### Status codes and what a caller should do
 
 ```text
 HTTP    closest gRPC code     Meaning                      Retry?
@@ -5259,7 +5591,7 @@ HTTP    closest gRPC code     Meaning                      Retry?
 
 <a id="cs-client-template"></a>
 
-### Template: a client you can trust
+#### Template: a client you can trust
 
 One function with the five habits of this course: a deadline for everything, a timeout per attempt, a list of errors worth retrying, full jitter with `Retry-After`, and one idempotency key per intent:
 
@@ -5326,6 +5658,8 @@ What it leaves out on purpose: a circuit breaker and a retry budget (§8, §26),
 
 ## 45. Pattern-Recognition Playbook
 
+### Theory
+
 When you see a symptom in production or in a system-design interview, reach directly for the matching pattern:
 
 1. **When you see** *"a slow downstream service is making our healthy endpoints time out"* → **Reach for** per-dependency **Bulkheads**, strict **Timeouts**, a **Circuit Breaker**, and a **Fallback**.
@@ -5352,7 +5686,7 @@ When you see a symptom in production or in a system-design interview, reach dire
 
 <a id="pb-how-to-answer"></a>
 
-### How to work through a design question
+#### How to work through a design question
 
 1. **Draw the arrows.** Boxes are easy; the arrows are where things fail. Write on each arrow who waits for whom.
 2. **Ask "what does the user need to see before we answer?"** That part is synchronous, the rest can go to a queue (§2).
@@ -5364,7 +5698,7 @@ When you see a symptom in production or in a system-design interview, reach dire
 
 <a id="pb-common-mistakes"></a>
 
-### Common mistakes
+#### Common mistakes
 
 1. **Treating a timeout as a failure** and starting again with a new key or a new order.
 2. **Retrying in three layers**, each of which looks reasonable alone.
@@ -5379,7 +5713,7 @@ When you see a symptom in production or in a system-design interview, reach dire
 
 <a id="pb-practice"></a>
 
-### Practice tasks
+#### Practice tasks
 
 Each task is small enough for one evening. Do it in a language you know, and break it on purpose before you repair it.
 
@@ -5396,6 +5730,8 @@ Each task is small enough for one evening. Do it in a language you know, and bre
 <a id="46-where-to-go-next"></a>
 
 ## 46. Where to Go Next
+
+### Theory
 
 1. **Course Catalog** — Return to [Distributed Communication Patterns Courses](distributed-communication-patterns-courses.html) or explore more system-design guides on [TechToday](../../index.html).
 2. **Designing Data-Intensive Applications, 2nd edition (Martin Kleppmann & Chris Riccomini, 2026)** — The standard book on replication, consensus, clocks, stream processing, and distributed consistency.
