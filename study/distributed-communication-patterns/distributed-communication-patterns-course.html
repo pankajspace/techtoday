@@ -1968,6 +1968,7 @@ console.log(startJob(&quot;stmt-2026-u9&quot;));   // [ 202, { jobId: &#x27;job_
 <li><strong>A failed job is also a <code>200</code></strong>, with <code>&quot;status&quot;: &quot;failed&quot;</code> and a reason. A <code>500</code> would mean that the <em>status endpoint</em> is broken, and clients would keep retrying.</li>
 <li><strong>The server sets the pace.</strong> During an incident, raise <code>Retry-After</code> to 60 and the polling load falls without a new client version.</li>
 </ol>
+<div class="cs-diagram" data-cs-diagram="job-status-lifecycle"></div>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — releases connections in milliseconds</b>Load balancers never time out, workers scale independently, and deploys mid-job lose nothing because job state lives in a database.</li>
 <li class="is-bad"><b>Weakness — you now own a job lifecycle and untrusted URLs</b>Jobs need persistence, progress reporting, and expiry (<code>410 Gone</code>); webhooks need HMAC signatures, long retry schedules, and SSRF validation.</li>
@@ -2138,6 +2139,7 @@ console.log(checkStatus(jobs[&quot;req-9&quot;]));       // [ 303, { Location: &
 </ul>
 <p>In §2 you split calls into synchronous vs asynchronous ones. Under the hood, &quot;coupling&quot; is not a single toggle — it is four independent axes: <strong>temporal</strong> (must both services be alive simultaneously?), <strong>spatial</strong> (must the caller know the receiver&#x27;s location?), <strong>schema</strong> (how tightly bound are the payload types?), and <strong>failure</strong> (does the receiver&#x27;s outage break the caller?). Every communication pattern trades one axis for another.</p>
 <div class="analogy"><span class="analogy-icon">🔌</span><div class="analogy-body"><b>Picture it — a phone call vs a PO box vs a newspaper classified</b><p>A phone call couples you in time and space (both must answer now, and you need the number). A PO box breaks temporal coupling (drop mail anytime) while keeping spatial coupling (you know the box). A newspaper classified breaks both — publishers and readers never meet, but they still share a <strong>schema</strong> (language and format).</p></div></div>
+<div class="cs-diagram" data-cs-diagram="coupling-axes"></div>
 <div class="code-tabs">
 <div class="tab-pane" data-lang="python"><pre><code data-lang="python">
 # Classify coupling dimensions for a direct RPC vs a brokered event.
@@ -2619,6 +2621,7 @@ console.log(checkBackward([&quot;id&quot;, &quot;total&quot;], [&quot;id&quot;, 
 <li><strong>Header / Media-Type (<code>Accept: application/vnd.orders.v2+json</code>)</strong> — Keeps URLs clean and RESTful, but harder to test in a browser and easy to break CDN caching if <code>Vary: Accept</code> is forgotten.</li>
 <li><strong>Date-pinned rolling versions (<code>API-Version: 2026-05-01</code>)</strong> — Popularized by Stripe: every client is pinned to the date they integrated, and the server runs a small chain of request/response transformation layers (gates) from the latest internal model back to the client&#x27;s pinned date.</li>
 </ol>
+<div class="cs-diagram" data-cs-diagram="date-pinned-gates"></div>
 <div class="code-tabs">
 <div class="tab-pane" data-lang="python"><pre><code data-lang="python">
 from datetime import datetime, timezone
@@ -2741,8 +2744,10 @@ Ben    PUT /orders/7  If-Match: &quot;v7&quot; &lt;- 412 Precondition Failed   (
 <p>A search whose filter is too long for a URL has a proper method since June 2026: <code>QUERY</code> (RFC 10008) carries a body like <code>POST</code>, but is defined as safe and idempotent like <code>GET</code>, so it can be retried and cached. Check that your proxies and frameworks support it before you use it in public; until then, <code>POST /searches</code> is the common workaround.</p>
 <h3 id="21-2-grpc-trailers" class="theory-subheading">gRPC: HTTP/2 frames, deadlines, and trailers<a class="headerlink" href="#21-2-grpc-trailers" title="Permanent link">#</a></h3>
 <p>A gRPC call is an HTTP/2 <code>POST</code> with <code>Content-Type: application/grpc</code>, length-prefixed Protobuf frames (<code>1-byte compressed flag + 4-byte length + payload</code>), and a <code>grpc-timeout</code> header. Crucially, the real status (<code>grpc-status: 0</code> or <code>4 DEADLINE_EXCEEDED</code>) arrives in <strong>HTTP/2 trailers</strong> <em>after</em> the body — because a streaming RPC can fail halfway through after already sending <code>200 OK</code> headers.</p>
+<div class="cs-diagram" data-cs-diagram="grpc-trailers"></div>
 <h3 id="21-3-graphql-n-plus-1" class="theory-subheading">GraphQL: the N+1 trap and DataLoader batching<a class="headerlink" href="#21-3-graphql-n-plus-1" title="Permanent link">#</a></h3>
 <p>Because GraphQL resolves each field independently, fetching 50 orders and each order&#x27;s <code>customer</code> naively fires 1 query for orders + 50 queries for customers. <strong>DataLoader</strong> collects every <code>customer_id</code> requested within a single event-loop tick and issues one batched <code>WHERE id IN (...)</code> query:</p>
+<div class="cs-diagram" data-cs-diagram="graphql-dataloader"></div>
 <div class="code-tabs">
 <div class="tab-pane" data-lang="python"><pre><code data-lang="python">
 # GraphQL N+1 vs DataLoader batching for 5 orders across 3 customers.
@@ -3096,8 +3101,10 @@ spec:
 <li><strong>Workload Identity (SPIFFE / SPIRE)</strong> — Instead of static API keys in <code>.env</code> files, each workload receives a short-lived X.509 certificate (SVID, e.g. 1-hour TTL) whose Subject Alternative Name encodes <code>spiffe://prod.example/ns/payments/sa/checkout</code>. Both client and server verify certificates during the TLS handshake (mTLS) and enforce L7 authorization policies (<code>checkout</code> may call <code>POST /charge</code>, <code>analytics</code> may not).</li>
 <li><strong>End-user identity propagation (Token Exchange vs Forwarding)</strong> — Forwarding a user&#x27;s raw public JWT five hops deep lets any compromised leaf service replay that token and act as the user everywhere. Prefer OAuth 2.0 <strong>Token Exchange (RFC 8693)</strong> to mint a short-lived, audience-scoped (<code>aud: payments-svc</code>), least-privilege token for the specific downstream hop.</li>
 </ol>
+<div class="cs-diagram" data-cs-diagram="token-exchange"></div>
 <h3 id="24-2-webhook-hmac-ssrf" class="theory-subheading">Signing webhooks and stopping SSRF<a class="headerlink" href="#24-2-webhook-hmac-ssrf" title="Permanent link">#</a></h3>
 <p>Out-of-band server callbacks have two classic security holes: <strong>spoofing</strong> (an attacker posts fake <code>payment.succeeded</code> JSON to your webhook receiver) and <strong>SSRF</strong> (a user registers <code>http://169.254.169.254/latest/meta-data/</code> as their webhook URL to steal cloud IAM credentials). Fix spoofing with HMAC-SHA256 signatures over <code>timestamp + &quot;.&quot; + raw_body</code> verified in <strong>constant time</strong> (plus rejecting timestamps older than 5 minutes to block replays). Fix SSRF by resolving DNS and blocking all non-global IPs (loopback, RFC 1918 private ranges, link-local metadata IPs) at the egress proxy:</p>
+<div class="cs-diagram" data-cs-diagram="webhook-security-checks"></div>
 <div class="code-tabs">
 <div class="tab-pane" data-lang="python"><pre><code data-lang="python">
 import hashlib, hmac, ipaddress
@@ -3352,6 +3359,8 @@ Incident       p50 = 300 ms    100% hedged    load x 2.00</div>
 <li><strong>Retry Budgets</strong> — Instead of &quot;3 retries per request&quot;, cap total retries across the client at a fixed ratio (e.g. 10% of normal traffic, plus a small minimum per second for low-QPS services). When an outage hits, total load stays bounded at <code>1.1×</code> normal instead of <code>4×</code> (1 call + 3 retries).</li>
 <li><strong>Adaptive Concurrency (AIMD / Vegas / Gradient)</strong> — Static concurrency limits rot as hardware and traffic change. Borrow TCP&#x27;s <strong>Additive Increase, Multiplicative Decrease (AIMD)</strong>: track baseline minimum latency; when latency stays near baseline, nudge the concurrency limit up by <code>+1</code>; when queueing inflates latency, cut the limit in half and shed excess requests immediately with <code>503 Service Unavailable</code>.</li>
 </ol>
+<div class="cs-diagram" data-cs-diagram="retry-budget-load"></div>
+<div class="cs-diagram" data-cs-diagram="aimd-limit"></div>
 <div class="code-tabs">
 <div class="tab-pane" data-lang="python"><pre><code data-lang="python">
 # 1. Retry budget: stop retrying once retries exceed 10% of requests.
@@ -3867,6 +3876,7 @@ console.log(keyFor(&quot;small-shop&quot;, &quot;ord-7&quot;));                 
 <li><b>End-to-end EOS</b> <code class="big-o o-great">at-least-once + dedupe</code></li>
 </ul>
 <p>In §10 you saw why ack-before vs ack-after defines delivery semantics. Under the hood, Kafka&#x27;s &quot;Exactly-Once Semantics (EOS)&quot; combines two mechanisms: <strong>idempotent producers</strong> (each producer gets a <code>PID</code> and monotonic sequence number per partition so broker retries never write duplicate log entries) and <strong>Kafka transactions</strong> (atomically committing output records and consumer offsets together for read-process-write pipelines).</p>
+<div class="cs-diagram" data-cs-diagram="producer-sequence-dedupe"></div>
 <p>Crucially, Kafka EOS only covers <strong>Kafka → Kafka</strong> pipelines. The moment your consumer writes to Postgres, sends an email, or charges a card, you are back to <strong>at-least-once delivery + idempotent deduplication</strong>:</p>
 <div class="code-tabs">
 <div class="tab-pane" data-lang="python"><pre><code data-lang="python">
@@ -3909,6 +3919,7 @@ console.log(consumeCredit(&quot;ev-1&quot;, 50));   // [ 150, &#x27;deduped&#x27
 <li><strong>Retry topics (delayed tiers)</strong> — Instead of sleeping inside a Kafka consumer (which stalls the partition), publish transient failures to <code>orders.retry.1m</code> → <code>orders.retry.10m</code> → <code>orders.dlq</code>. Separate consumers drain each retry topic after its delay, keeping the main partition moving at full speed.</li>
 <li><strong>Side-effect guards during replay</strong> — Replaying last Tuesday&#x27;s events to rebuild a search index is great — unless the same topic also triggers &quot;Send welcome email&quot;. Separate state-building projections from external side-effect consumers, or gate side effects on event age/dedupe tables.</li>
 </ol>
+<div class="cs-diagram" data-cs-diagram="retry-topic-tiers"></div>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — tiered retry topics eliminate head-of-line blocking on partitions</b>Transient downstream outages no longer freeze healthy traffic.</li>
 <li class="is-bad"><b>Weakness — retry topics break strict per-key ordering</b>While event #1 sits in <code>retry.1m</code>, event #2 for the same key may process on the main topic. Protect handlers with monotonic version checks (<code>WHERE version &lt; $new_version</code>).</li>
@@ -3991,6 +4002,7 @@ console.log(tracker.done(101));                      // 105
 <li><strong>HTTP/2 &amp; gRPC per-stream windows</strong> — Because many streams share one TCP socket, HTTP/2 runs a second credit window (<code>WINDOW_UPDATE</code> frames) per stream so one slow stream does not freeze sibling streams.</li>
 <li><strong>Credit-based application streams (RSocket / Reactive Streams)</strong> — The consumer explicitly requests <code>request(n)</code> items; the producer is forbidden from emitting more than <code>n</code> until more credits arrive:</li>
 </ol>
+<div class="cs-diagram" data-cs-diagram="backpressure-signals"></div>
 <div class="code-tabs">
 <div class="tab-pane" data-lang="python"><pre><code data-lang="python">
 # Credit-based flow control: producer pauses automatically when consumer credits hit zero.
@@ -4237,6 +4249,7 @@ FOR UPDATE SKIP LOCKED;
 <div class="viz" data-viz="event-flavours"></div>
 <h3 id="33-1-cqrs" class="theory-subheading">CQRS &amp; Read Models<a class="headerlink" href="#33-1-cqrs" title="Permanent link">#</a></h3>
 <p><strong>Command Query Responsibility Segregation (CQRS)</strong> splits the write database (normalized Postgres optimized for transactional integrity) from one or more <strong>read models</strong> (Elasticsearch for full-text search, Redis for sub-millisecond lookups, ClickHouse for dashboards) updated asynchronously by projecting domain events:</p>
+<div class="cs-diagram" data-cs-diagram="cqrs-read-lag"></div>
 <div class="viz" data-viz="cqrs"></div>
 <div class="code-tabs">
 <div class="tab-pane" data-lang="python"><pre><code data-lang="python">
@@ -4290,6 +4303,7 @@ console.log(readModel.get(&quot;o1&quot;));   // { total: 55, status: &#x27;canc
 </ol>
 <h3 id="33-3-event-sourcing-in-ten-lines" class="theory-subheading">Event sourcing in a few lines<a class="headerlink" href="#33-3-event-sourcing-in-ten-lines" title="Permanent link">#</a></h3>
 <p>With event sourcing, the list of events <em>is</em> the database. You change an order by adding an event, and you read it by folding its events. The one rule that keeps it correct is the <strong>expected version</strong>: two writers that both read version 2 cannot both add event number 3:</p>
+<div class="cs-diagram" data-cs-diagram="expected-version-append"></div>
 <pre><code data-lang="javascript">
 const streams = new Map();                       // order id -&gt; list of events
 
@@ -4374,9 +4388,11 @@ console.log(&quot;now:&quot;, total(&quot;o1&quot;), &quot;at v2:&quot;, total(&
 <p>In §12 you built a Saga with compensating transactions. Now compare it against the two bookends of distributed workflow coordination: <strong>Two-Phase Commit (2PC)</strong> on the strict-consistency end, and <strong>Durable Execution</strong> (Temporal, Restate, DBOS, Azure Durable Functions, AWS Lambda durable functions) on the modern production-ergonomics end.</p>
 <h3 id="34-1-two-phase-commit" class="theory-subheading">Why Two-Phase Commit (2PC) rarely survives microservices<a class="headerlink" href="#34-1-two-phase-commit" title="Permanent link">#</a></h3>
 <p>2PC splits a commit into <strong>Phase 1 (Prepare)</strong> — every participant acquires locks, writes to its WAL, and votes YES/NO — and <strong>Phase 2 (Commit/Abort)</strong>. It guarantees atomicity, <em>until the coordinator crashes right after participants vote YES</em>: every participant must hold row locks indefinitely waiting for the coordinator&#x27;s decision (a blocking protocol). Across heterogeneous microservices and third-party APIs (Stripe does not support XA 2PC), 2PC is unworkable.</p>
+<div class="cs-diagram" data-cs-diagram="two-phase-commit-blocked"></div>
 <div class="viz" data-viz="two-phase-commit"></div>
 <h3 id="34-2-durable-execution" class="theory-subheading">Durable Execution: Sagas without hand-rolled state machines<a class="headerlink" href="#34-2-durable-execution" title="Permanent link">#</a></h3>
 <p>Hand-rolling a Saga orchestrator requires building your own database state tables, retry timers, crash recovery loops, and dead-letter sweeps. <strong>Durable Execution</strong> engines (like Temporal or Restate) turn ordinary sequential code into a crash-proof distributed workflow: every side effect (<strong>activity</strong>) is recorded in an append-only history log. If the worker crashes mid-workflow, another worker replays the function from line 1, feeding cached results back for already-completed activities and resuming live execution at the exact next step!</p>
+<div class="cs-diagram" data-cs-diagram="durable-replay-history"></div>
 <div class="viz" data-viz="durable-execution"></div>
 <div class="code-tabs">
 <div class="tab-pane" data-lang="python"><pre><code data-lang="python">
@@ -4512,6 +4528,7 @@ console.log(replay([&quot;reserve&quot;, &quot;fraudCheck&quot;, &quot;charge&qu
 <li><strong>Scatter-Gather / Aggregator</strong> — Fan out parallel requests (e.g. querying 5 airline pricing services), set a strict overall deadline, and return partial results from whichever responders finish in time.</li>
 <li><strong>Claim Check</strong> — Brokers are built for small messages. Kafka refuses a record batch above about 1 MB by default, SQS stops at 1 MiB (it was 256 KiB until August 2025), and RabbitMQ 4 at 16 MiB by default. Raising a limit only moves the pain into replication, memory and slow consumers. Upload the large file to S3/GCS and put only the small <strong>claim check</strong> (<code>{ &quot;s3_uri&quot;: &quot;s3://bucket/inv-42.pdf&quot;, &quot;sha256&quot;: &quot;...&quot; }</code>) onto the queue.</li>
 </ol>
+<div class="cs-diagram" data-cs-diagram="claim-check-pointer"></div>
 <h3 id="35-2-cache-stampede" class="theory-subheading">Stopping cache stampedes (Thundering Herd)<a class="headerlink" href="#35-2-cache-stampede" title="Permanent link">#</a></h3>
 <p>When a hot cached key expires (or a service restarts with a cold cache), 500 concurrent requests miss the cache at the exact same millisecond and all 500 slam the database simultaneously:</p>
 <div class="viz" data-viz="cache-stampede"></div>
@@ -4906,6 +4923,7 @@ function openLiveUpdates(url, onMessage, attempt = 0) {
 <li><b>Drain</b> <code class="big-o o-good">staggered close</code></li>
 </ul>
 <p>Once a WebSocket completes its <code>101 Switching Protocols</code> handshake, HTTP disappears: you now own a two-way pipe that carries messages and nothing else. Scaling WebSockets beyond a single server introduces two hard problems: <strong>routing messages across nodes</strong> and <strong>draining stateful connections during deploys</strong>.</p>
+<div class="cs-diagram" data-cs-diagram="websocket-room-fanout"></div>
 <div class="viz" data-viz="websocket-backplane"></div>
 <div class="code-tabs">
 <div class="tab-pane" data-lang="python"><pre><code data-lang="python">
@@ -5038,6 +5056,7 @@ console.log([1, 2, 3].map((seq) =&gt; slow.send({ type: &quot;chat&quot;, seq })
 <li><b>Job expiry</b> <code class="big-o o-good">410 Gone</code></li>
 </ul>
 <p>In §14 you saw the basics of webhooks and <code>202 Accepted</code> async request-reply. Running a webhook delivery system for thousands of external customers exposes a classic multi-tenant hazard: <strong>noisy neighbours</strong>. If Customer A&#x27;s webhook endpoint hangs for 30 seconds on every call, a shared worker pool fills up with Customer A&#x27;s timeouts and delays Customer B&#x27;s healthy deliveries by 20 minutes.</p>
+<div class="cs-diagram" data-cs-diagram="webhook-endpoint-isolation"></div>
 <h3 id="39-1-webhook-engine" class="theory-subheading">Building an industrial-strength webhook dispatcher<a class="headerlink" href="#39-1-webhook-engine" title="Permanent link">#</a></h3>
 <ol class="theory-ordered-list">
 <li><strong>Per-endpoint circuit breakers &amp; isolated queues</strong> — Enforce strict 5–10 s timeouts per delivery, track per-endpoint health, and pause/backoff failing endpoints into delayed retry queues so one dead partner never starves healthy ones.</li>
@@ -5458,6 +5477,7 @@ console.log(child.sampled, child.parentId);   // true 00f067aa0ba902b7
 <li><strong>Name things as everyone does.</strong> OpenTelemetry&#x27;s conventions for HTTP attributes are stable (<code>http.request.method</code>, <code>http.response.status_code</code>). Those for messaging (<code>messaging.system</code>, <code>messaging.destination.name</code>) are still marked as in development, so expect some names to change.</li>
 <li><strong>Baggage</strong> (the <code>baggage</code> header) carries your own key-value pairs to all later services, for example a tenant id. It also travels to third parties if you call them, so never put personal data into it, and remove it at the edge.</li>
 </ol>
+<div class="cs-diagram" data-cs-diagram="trace-through-queue"></div>
 <h3 id="42-2-red-and-use" class="theory-subheading">What to alert on: RED for services, USE for infrastructure<a class="headerlink" href="#42-2-red-and-use" title="Permanent link">#</a></h3>
 <ol class="theory-ordered-list">
 <li><strong>RED (for every RPC endpoint &amp; consumer)</strong> — <strong>R</strong>ate (requests/sec), <strong>E</strong>rrors (5xx/DLQ ratio), <strong>D</strong>uration (p50, p95, p99 histograms — never averages!).</li>
@@ -5562,6 +5582,7 @@ console.log(verifyContract({ id: &quot;ord-1&quot;, total_minor: 4900 }, contrac
 console.log(verifyContract({ id: &quot;ord-1&quot;, total_minor: &quot;49.00&quot; }, contract));   // FAIL missing=[] wrong=[total_minor]
 </code></pre></div>
 </div>
+<div class="cs-diagram" data-cs-diagram="contract-test-gate"></div>
 <ol class="theory-ordered-list" start="2">
 <li><strong>Fault Injection &amp; Chaos Engineering (Toxiproxy / Envoy fault filter)</strong> — Deliberately inject 500 ms latency, 5% HTTP <code>503</code>s, TCP resets mid-body, and duplicate webhook deliveries in CI and controlled production GameDays. Verify that timeouts fire, circuit breakers trip, fallbacks render, and idempotency prevents duplicate writes.</li>
 <li><strong>Deterministic Simulation Testing (DST)</strong> — Popularized by FoundationDB and TigerBeetle: replace the real network, clock, and RNG with a deterministic in-memory simulator seeded by a single integer. You can simulate years of partitions, packet reorderings, and crashes in seconds — and replay any discovered bug 100% deterministically from its seed.</li>

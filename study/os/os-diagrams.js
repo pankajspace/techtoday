@@ -413,6 +413,384 @@
                 }).join("") +
                 mid(360, 228, "skip step 4: the count stays at 1, wc -l never sees EOF, and the pipeline hangs", "r");
         }, "After fork(), close every pipe end you do not use, or the reader waits for EOF forever", "a"),
+
+        /* ---- 11. Files ---- */
+        "fd-open-file-inode": diagram("Three Levels: Descriptor, Open File Entry, Inode", 312, () =>
+            panel(20, 14, 180, 238, "your process", "b") + panel(270, 14, 200, 238, "kernel: open files", "p") + panel(540, 14, 160, 238, "file system", "g") +
+            card(44, 62, 132, 34, 'fd 3 = open()', "a", 10.6) +
+            card(44, 120, 132, 34, "fd 4 = dup(3)", "a", 10.6) +
+            card(44, 196, 132, 34, "fd 5 = open()", "b", 10.6) +
+            card2(290, 82, 160, 52, "entry A", "offset 100 (shared)", "a") +
+            card2(290, 188, 160, 52, "entry B", "offset 0 (its own)", "b") +
+            card2(558, 104, 124, 74, "inode 8421", "size, blocks", "g") +
+            arr(176, 79, 286, 100, "a") + arr(176, 137, 286, 116, "a") + arr(176, 213, 286, 213, "b") +
+            arr(450, 108, 554, 130, "a") + arr(450, 214, 554, 160, "b"),
+        "dup shares one offset; a second open() gets its own offset on the same inode", "a"),
+
+        /* ---- 12. I/O and interrupts ---- */
+        "interrupt-dma-read-lanes": diagram("A Disk Read Without Waiting: DMA Copies, Then Interrupts", 352, () =>
+            mid(110, 24, "process A", "a") + mid(300, 24, "kernel", "p") + mid(490, 24, "disk + DMA", "b") + mid(645, 24, "process B", "g") +
+            [110, 300, 490, 645].map((x) => seg(x, 34, x, 286, "s", "3 5")).join("") +
+            /* opaque backing so the lifelines do not show through the cards */
+            [[45, 44, 130, 32], [240, 44, 120, 32], [430, 44, 120, 32], [45, 98, 130, 32], [585, 98, 120, 32], [420, 132, 140, 46], [240, 190, 120, 46], [45, 240, 130, 42]].map(([x, y, w, h]) => box(x, y, w, h, "s")).join("") +
+            card(45, 44, 130, 32, "read(fd, buf)", "a", 10.6) + arr(175, 60, 236, 60, "a") +
+            card(240, 44, 120, 32, "start I/O", "p") + arr(360, 60, 426, 60, "p") +
+            card(430, 44, 120, 32, "fetch block", "b") +
+            card(45, 98, 130, 32, "asleep", "s") +
+            card(585, 98, 120, 32, "B runs", "g") +
+            card2(420, 132, 140, 46, "DMA to buf", "CPU not involved", "b") +
+            arr(426, 205, 364, 205, "a") + mid(395, 196, "IRQ", "a") +
+            card2(240, 190, 120, 46, "handler", "A is ready", "p") +
+            arr(236, 256, 179, 256, "g") + mid(207, 248, "wake", "g") +
+            card2(45, 240, 130, 42, "read returns", "data is in buf", "g") +
+            mid(395, 110, "slow: CPU is free"),
+        "The CPU only starts the job and handles the finish; it never polls while the disk works", "p"),
+
+        /* ---- 15. Traps ---- */
+        "three-ways-into-kernel": diagram("Three Events, One Guarded Entry Into the Kernel", 330, () =>
+            mid(105, 24, "user mode", "b") +
+            card2(20, 40, 170, 50, "system call", "program asks", "b") +
+            card2(20, 112, 170, 50, "page fault", "an instruction failed", "b") +
+            card2(20, 184, 170, 50, "timer interrupt", "hardware, any time", "b") +
+            panel(260, 30, 220, 210, "the CPU does, in order", "a") +
+            ["1. save pc + flags", "2. mode bit = kernel", "3. use kernel stack", "4. jump to handler"].map((s, i) => card(276, 72 + i * 40, 188, 30, s, "a", 10.6)).join("") +
+            arr(190, 65, 256, 100, "a") + arr(190, 137, 256, 137, "a") + arr(190, 209, 256, 174, "a") +
+            card2(540, 70, 160, 60, "kernel handler", "address set at boot", "p") +
+            card2(540, 176, 160, 50, "iret / sysret", "back to user mode", "g") +
+            arr(480, 100, 536, 100, "p") + arr(620, 130, 620, 172, "g") +
+            note(360, 262, "the program picks when to enter, never where", "r", "middle"),
+        "All three use the same machinery; only the cause differs", "a"),
+
+        /* ---- 16. Syscall cost ---- */
+        "syscall-batching-crossings": diagram("Writing 10,000 Bytes: 1,000 Syscalls or Just 3", 320, () =>
+            panel(20, 14, 330, 242, "unbuffered: write 10 bytes", "r") + panel(370, 14, 330, 242, "buffered: 4096-byte buffer", "g") +
+            [0, 1, 2].map((i) => card(40, 58 + i * 38, 100, 28, `10 bytes`, "b", 10.6) + arr(140, 72 + i * 38, 226, 72 + i * 38, "r") + card(230, 58 + i * 38, 100, 28, "syscall", "r", 10.6)).join("") +
+            mid(185, 188, "... 997 more", "") +
+            mid(185, 214, "1,000 crossings", "r", 12) + mid(185, 236, "x about 100 ns = 100 µs", "", 10.6) +
+            [["4096 B", 0], ["4096 B", 1], ["1808 B", 2]].map(([s, i]) => card(390, 58 + i * 38, 100, 28, s, "b", 10.6) + arr(490, 72 + i * 38, 576, 72 + i * 38, "g") + card(580, 58 + i * 38, 100, 28, "syscall", "g", 10.6)).join("") +
+            mid(535, 188, "filled in user space first", "") +
+            mid(535, 214, "3 crossings", "g", 12) + mid(535, 236, "x about 100 ns = 0.3 µs", "", 10.6),
+        "Crossing cost only (copying comes on top): collect small writes, then cross once", "a"),
+
+        /* ---- 17. Kernel architectures ---- */
+        "monolithic-vs-microkernel": diagram("A Driver Bug: Whole Machine Down, or One Restart", 330, () =>
+            panel(20, 14, 330, 254, "monolithic (Linux)", "b") + panel(370, 14, 330, 254, "microkernel (QNX, seL4)", "p") +
+            card(40, 56, 290, 32, "app", "b") + card(390, 56, 90, 32, "app", "b") +
+            box(40, 112, 290, 108, "a") + note(52, 130, "one kernel address space", "a") +
+            card(52, 140, 126, 30, "scheduler", "a") + card(192, 140, 126, 30, "file system", "a") +
+            card(52, 180, 126, 30, "network", "a") + card(192, 180, 126, 30, "driver: bug", "r") +
+            arr(185, 88, 185, 108, "b") + mid(185, 242, "kernel panic: everything stops", "r") +
+            card(494, 56, 90, 32, "fs server", "g") + card(598, 56, 82, 32, "driver: bug", "r", 10) +
+            box(390, 140, 290, 70, "a") + mid(535, 164, "small kernel", "a", 11.5) + mid(535, 188, "IPC, scheduling, address spaces", "", 10) +
+            arr(435, 88, 435, 136, "p") + arr(539, 136, 539, 92, "p") + mid(486, 116, "messages", "p") +
+            mid(535, 242, "restart the driver, rest keeps running", "g"),
+        "Monolithic is fast (plain calls); microkernel isolates faults but pays for messages", "b"),
+
+        /* ---- 18. Boot ---- */
+        "boot-relay-chain": diagram("Booting Is a Relay: Each Stage Loads a Bigger One", 276, () => {
+            const st = [["firmware", "in ROM/flash", "UEFI"], ["boot loader", "on FAT part.", "GRUB"], ["kernel", "+ initramfs", "vmlinuz"], ["PID 1", "on root fs", "systemd"]];
+            return st.map(([a, b, c], i) => {
+                const x = 30 + i * 175, y = 144 - i * 34;
+                return box(x, y, 130, 62 + i * 34, i === 3 ? "g" : "b", 9, 1.8) + txt(x + 65, y + 22, a, C.text, 11.6) +
+                    mid(x + 65, y + 39, b) + mid(x + 65, y + 54, c, i === 3 ? "g" : "b") +
+                    (i < 3 ? arr(x + 130, 176, x + 171, 176, "a") + mid(x + 152, 167, "loads", "a", 9.4) : "");
+            }).join("") + note(30, 34, "power on: CPU starts at a fixed address", "a") + arr(70, 44, 70, 140, "a");
+        }, "Each stage knows just enough to load the next, then gets out of the way", "a"),
+
+        /* ---- 19. Processes ---- */
+        "zombie-vs-orphan": diagram("Zombie or Orphan: Who Exited First?", 322, () =>
+            panel(20, 14, 330, 246, "child exits first: zombie", "r") + panel(370, 14, 330, 246, "parent exits first: orphan", "g") +
+            card2(95, 56, 180, 46, "parent 500 alive", "never calls wait()", "a") +
+            card2(95, 150, 180, 46, "child 501 exited", "state Z, status kept", "r") +
+            seg(185, 102, 185, 150, "s", "4 4") +
+            mid(185, 220, "memory freed, table entry stays") + mid(185, 240, "kill -9 does nothing: already dead", "r") +
+            card2(385, 56, 135, 46, "parent 500", "exited", "s") +
+            card2(550, 56, 135, 46, "PID 1", "calls wait()", "g") +
+            card2(468, 150, 135, 46, "child 501", "still running", "b") +
+            arr(470, 102, 515, 146, "s", "4 4") + arr(560, 146, 610, 106, "g") + note(603, 134, "adopted", "g") +
+            mid(535, 220, "when it exits, PID 1 reaps it") + mid(535, 240, "harmless", "g"),
+        "A zombie is fixed in the parent: call wait, or ignore SIGCHLD", "a"),
+
+        "exec-dynamic-linking": diagram("Running a Program: the Linker Goes First, main() Later", 318, () =>
+            card2(20, 30, 130, 50, 'exec("app")', "read ELF header", "a") + arr(150, 55, 196, 55, "a") +
+            card2(200, 30, 150, 50, "kernel maps", "app + ld-linux.so", "p") + arr(350, 55, 396, 55, "a") +
+            card2(400, 30, 140, 50, "ld-linux.so", "runs first", "a") + arr(540, 55, 576, 55, "a") +
+            card2(580, 30, 120, 50, "map libc.so", "find libs", "b") +
+            arr(640, 80, 640, 116, "a") +
+            card2(540, 120, 160, 50, "relocate", "fill GOT addresses", "p") + arr(540, 145, 446, 145, "a") +
+            card2(300, 120, 142, 50, "entry point", "C runtime setup", "a") + arr(300, 145, 204, 145, "g") +
+            card2(70, 120, 130, 50, "main()", "your code", "g") +
+            note(20, 204, "printf call:") + card(120, 190, 90, 30, "app code", "b", 10.6) + arr(210, 205, 256, 205, "b") +
+            card(260, 190, 90, 30, "PLT stub", "p", 10.6) + arr(350, 205, 396, 205, "b") +
+            card(400, 190, 90, 30, "GOT entry", "p", 10.6) + arr(490, 205, 536, 205, "g") +
+            card(540, 190, 160, 30, "printf in libc.so", "g", 10.6) +
+            mid(360, 248, "libc code is read-only: one copy in RAM serves every process"),
+        "exec maps files, it does not copy them; pages load when first touched", "b"),
+
+        /* ---- 20. Context switch ---- */
+        "context-switch-hidden-cost": diagram("A Switch Costs More Than the Save and Load", 296, () =>
+            note(20, 26, "one CPU core, time →") +
+            card(20, 40, 150, 44, "A runs (warm)", "g", 10.6) + card(174, 40, 116, 44, "save A, load B", "p", 10.6) +
+            card(294, 40, 224, 44, "B runs, cache misses", "r", 10.6) + card(522, 40, 178, 44, "B warm again", "g", 10.6) +
+            mid(232, 102, "direct: 1-5 µs", "p") + mid(406, 102, "indirect: often larger", "r") +
+            panel(20, 118, 330, 118, "direct work", "p") +
+            note(36, 166, "trap saves pc, flags, stack pointer", "w") + note(36, 188, "kernel saves registers, SIMD state", "w") + note(36, 210, "cr3 = page table of B", "w") +
+            panel(370, 118, 330, 118, "hidden cost", "r") +
+            note(386, 166, "L1 and L2 hold the data of A", "w") + note(386, 188, "TLB entries of A do not help B", "w") + note(386, 210, "B stalls while they refill", "w"),
+        "Profilers do not label the refill as switching: too many runnable threads hurt twice", "a"),
+
+        /* ---- 21. Thread models ---- */
+        "thread-mapping-models": diagram("How User Threads Map Onto Kernel Threads", 316, () => {
+            const model = (x, title, k, us, ks, links, l1, l2) =>
+                panel(x, 14, 220, 236, title, k) + note(x + 12, 58, "user thread") + note(x + 12, 124, "kernel") +
+                us.map((u, i) => card(x + u, 68, 40, 30, `U${i + 1}`, "b", 10.6)).join("") +
+                ks.map((u, i) => card(x + u, 140, 40, 30, `K${i + 1}`, "p", 10.6)).join("") +
+                links.map(([a, b]) => seg(x + us[a] + 20, 98, x + ks[b] + 20, 140, "a")).join("") +
+                mid(x + 110, 208, l1, "w") + mid(x + 110, 230, l2, k);
+            return model(20, "many-to-one", "r", [36, 90, 144], [90], [[0, 0], [1, 0], [2, 0]], "cheap switches", "one block stops all") +
+                model(250, "one-to-one", "g", [36, 90, 144], [36, 90, 144], [[0, 0], [1, 1], [2, 2]], "Linux, Windows, macOS", "memory per thread") +
+                model(480, "many-to-many", "a", [18, 66, 114, 162], [60, 120], [[0, 0], [1, 0], [2, 1], [3, 1]], "goroutines, virtual", "needs a runtime");
+        }, "Runtimes build many-to-many on top of the kernel's one-to-one threads", "b"),
+
+        /* ---- 22. Scheduling ---- */
+        "cpu-bound-vs-io-bound": diagram("The I/O-Bound Job Gives the CPU Back Almost at Once", 262, () =>
+            note(20, 52, "CPU-bound", "b") + card(120, 34, 500, 30, "computing the whole quantum", "b", 10.6) + note(628, 53, "preempted", "r") +
+            note(20, 112, "I/O-bound", "a") +
+            [0, 1, 2, 3].map((i) => {
+                const x = 120 + i * 145;
+                return card(x, 94, 36, 30, "run", "a", 10) + card(x + 40, 94, 101, 30, "wait on disk", "s", 10);
+            }).join("") +
+            arr(138, 164, 138, 130, "g") + note(152, 160, "give this one priority: short burst, then it blocks", "g") +
+            note(152, 180, "while it waits, the disk works and the CPU runs others"),
+        "Favouring short bursts is nearly free and keeps the devices busy", "a"),
+
+        "priority-inversion-lanes": diagram("Priority Inversion: Medium Work Delays the High Thread", 312, () =>
+            note(20, 62, "H (high)", "r") + note(20, 122, "M (medium)", "a") + note(20, 182, "L (low)", "b") +
+            mid(160, 24, "1. L locks") + mid(300, 24, "2. H wants lock") + mid(440, 24, "3. M wakes") + mid(610, 24, "4. later") +
+            [230, 370, 510].map((x) => seg(x, 32, x, 206, "s", "3 5")).join("") +
+            card(234, 44, 132, 30, "blocked on lock", "s", 10.4) + card(374, 44, 132, 30, "still blocked", "s", 10.4) + card(514, 44, 186, 30, "runs only after L", "g", 10.4) +
+            card(374, 104, 132, 30, "M runs long", "a", 10.4) +
+            card(96, 164, 130, 30, "holds lock", "b", 10.4) + card(234, 164, 132, 30, "runs, holds lock", "b", 10.4) + card(374, 164, 132, 30, "preempted", "s", 10.4) + card(514, 164, 186, 30, "finishes, unlocks", "b", 10.4) +
+            mid(360, 232, "H waits on M, which does not even use the lock", "r") +
+            mid(360, 250, "fix: priority inheritance, L borrows H's priority until it unlocks", "g"),
+        "A lock can turn priorities upside down: Mars Pathfinder, 1997", "r"),
+
+        /* ---- 23. MLFQ ---- */
+        "mlfq-demotion-levels": diagram("MLFQ Learns: the CPU Hog Sinks, the Short Job Stays Up", 328, () =>
+            [["Q0  high", "quantum 2 ms", "a"], ["Q1", "quantum 4 ms", "b"], ["Q2  low", "quantum 8 ms", "s"]].map(([n, q, k], i) =>
+                box(20, 20 + i * 78, 540, 62, k, 10) + note(36, 46 + i * 78, n, k) + note(36, 64 + i * 78, q)).join("") +
+            card2(160, 28, 150, 46, "job A enters", "uses all 2 ms", "p") +
+            card2(360, 28, 180, 46, "job B: 1 ms, blocks", "stays in Q0", "g") +
+            card2(160, 106, 150, 46, "A again", "uses all 4 ms", "p") +
+            card2(160, 184, 150, 46, "A: CPU-bound", "runs 8 ms turns", "p") +
+            arr(235, 74, 235, 102, "r") + note(245, 93, "demoted", "r") +
+            arr(235, 152, 235, 180, "r") + note(245, 171, "demoted", "r") +
+            seg(560, 207, 610, 207, "g", "5 4") + seg(610, 207, 610, 51, "g", "5 4") + arr(610, 51, 564, 51, "g", "5 4") +
+            mid(650, 128, "boost:", "g") + mid(650, 144, "all back", "g") + mid(650, 160, "to Q0", "g"),
+        "Full quantum: move down. Block early: stay. Periodic boost: nobody starves", "a"),
+
+        /* ---- 24. Multiprocessor and NUMA ---- */
+        "numa-two-sockets": diagram("A Task Moved to the Other Socket Finds Its Memory Far Away", 326, () => {
+            const socket = (x, title, first) =>
+                panel(x, 14, 320, 156, title, "b") +
+                [0, 1, 2, 3].map((i) => card2(x + 14 + i * 74, 54, 68, 46, `core${first + i}`, "L1+L2", first + i === 0 ? "g" : first + i === 4 ? "r" : "b")).join("") +
+                card(x + 14, 112, 290, 34, "shared L3", "p", 11);
+            return socket(20, "socket 0", 0) + socket(380, "socket 1", 4) +
+                arr(180, 170, 180, 200, "g") + note(190, 189, "local, about 100 ns", "g") +
+                card2(100, 204, 160, 46, "DRAM 0", "task's pages live here", "a") +
+                card2(460, 204, 160, 46, "DRAM 1", "other node", "s") +
+                seg(264, 227, 456, 227, "s") + mid(360, 219, "interconnect") +
+                curve("M 420 170 C 390 204, 330 214, 266 214", "r", "5 4") + note(414, 189, "remote, about 150-200 ns", "r") +
+                mid(360, 268, "same-L3 move: cold L1 and L2 only • cross-socket move: all caches cold AND memory remote", "w");
+        }, "Linux balances eagerly inside a scheduling domain, reluctantly across sockets", "a"),
+
+        /* ---- 25. Locks ---- */
+        "futex-fast-and-slow-path": diagram("A Futex Enters the Kernel Only When the Lock Is Contended", 318, () =>
+            box(20, 14, 680, 156, "b", 10) + note(34, 34, "USER SPACE", "b") +
+            box(20, 188, 680, 70, "p", 10) + note(34, 208, "KERNEL", "p") +
+            card2(30, 58, 150, 46, "A: lock()", "atomic: flag 0 to 1", "a") +
+            arr(180, 81, 256, 81, "g") + mid(218, 73, "was 0", "g") +
+            card2(260, 58, 170, 46, "A holds the lock", "no syscall, ~20 ns", "g") +
+            card2(30, 116, 150, 46, "B: lock()", "atomic: reads 1", "a") +
+            arr(180, 139, 256, 139, "r") + mid(218, 131, "was 1", "r") +
+            card2(260, 116, 170, 46, "B spins briefly", "still held", "s") +
+            card2(260, 200, 170, 46, "futex wait", "B sleeps, uses no CPU", "p") +
+            arr(345, 162, 345, 196, "a") + note(355, 184, "syscall", "a") +
+            card2(520, 58, 170, 46, "A: unlock()", "flag back to 0", "b") +
+            arr(430, 81, 516, 81, "s") +
+            card2(520, 200, 170, 46, "futex wake", "B runs and retries", "g") +
+            arr(605, 104, 605, 196, "a") + note(596, 182, "a waiter exists", "a", "end") +
+            arr(516, 223, 434, 223, "g"),
+        "Uncontended lock and unlock stay in user space; only sleeping and waking cost a syscall", "g"),
+
+        /* ---- 26. Condition variables ---- */
+        "condvar-atomic-wait": diagram("wait() Unlocks and Sleeps in One Step, So No Signal Is Lost", 316, () => {
+            const side = (x, title, k) => panel(x, 14, 335, 244, title, k) + mid(x + 88, 62, "consumer", "b") + mid(x + 247, 62, "producer", "a");
+            return side(20, "unlock, then sleep (broken)", "r") + side(365, "cond.wait(lock)", "g") +
+                card(32, 72, 152, 30, "sees queue empty", "b", 10.4) +
+                card(32, 110, 152, 30, "unlock()", "b", 10.4) +
+                card(191, 148, 152, 30, "add item, notify", "a", 10.4) + note(183, 196, "nobody is sleeping yet", "r", "end") +
+                card(32, 204, 152, 30, "sleep() forever", "r", 10.4) +
+                card(377, 72, 152, 30, "sees queue empty", "b", 10.4) +
+                card(377, 110, 152, 42, "wait: unlock+sleep", "p", 10.4) +
+                card(536, 160, 152, 30, "add item, notify", "a", 10.4) +
+                card(377, 204, 152, 30, "wakes, relocks", "g", 10.4) +
+                arr(536, 175, 462, 201, "g") + mid(532, 248, "then re-checks in a while loop", "g");
+        }, "Always pair a condition variable with its mutex, and wait in a while loop", "a"),
+
+        /* ---- 27. Classic problems ---- */
+        "philosophers-fork-ordering": diagram("Lock Ordering Breaks the Philosophers' Circle of Waiting", 318, () => {
+            const ring = (cx, colours) => {
+                const pos = [0, 1, 2, 3, 4].map((i) => [cx + Math.round(86 * Math.sin(i * 2 * Math.PI / 5)), 144 - Math.round(72 * Math.cos(i * 2 * Math.PI / 5))]);
+                return Object.fromEntries(pos.map(([x, y], i) => [`P${i}`, [x, y, `P${i}`, colours[i]]]));
+            };
+            return panel(20, 14, 335, 246, "everyone takes left first", "r") + panel(365, 14, 335, 246, "lower-numbered fork first", "g") +
+                net(ring(187, ["r", "r", "r", "r", "r"]), [["P0", "P1", "r"], ["P1", "P2", "r"], ["P2", "P3", "r"], ["P3", "P4", "r"], ["P4", "P0", "r"]], true) +
+                mid(187, 148, "full circle", "r") +
+                mid(187, 248, "each holds one, waits for the next", "r") +
+                net(ring(532, ["a", "a", "a", "g", "s"]), [["P0", "P1", "a"], ["P1", "P2", "a"], ["P2", "P3", "a"], ["P4", "P0", "s"]], true) +
+                mid(532, 248, "P4 wants fork 0 first, so P3 eats", "g") +
+                note(620, 184, "eats", "g") + note(470, 90, "holds none", "s", "end");
+        }, "Arrow = waits for. No cycle means no deadlock: always lock in one global order", "g"),
+
+        /* ---- 28. Deadlock ---- */
+        "bankers-safe-vs-unsafe": diagram("Banker's Algorithm Grants Only if Everyone Can Still Finish", 330, () => {
+            const chip = (x, y, s, k) => card(x, y, 128, 32, s, k, 10.6);
+            return note(20, 30, "12 units in total") + note(176, 30, "P0 holds 5 of max 10 • P1 holds 2 of max 4 • P2 holds 2 of max 9", "b") +
+                panel(20, 44, 680, 92, "now: free 3 = SAFE", "g") +
+                chip(36, 88, "P1 needs 2", "g") + arr(164, 104, 200, 104, "g") + mid(182, 82, "free 5", "g") +
+                chip(204, 88, "P0 needs 5", "g") + arr(332, 104, 368, 104, "g") + mid(350, 82, "free 10", "g") +
+                chip(372, 88, "P2 needs 7", "g") + arr(500, 104, 536, 104, "g") + mid(518, 82, "free 12", "g") +
+                chip(540, 88, "all finished", "g") +
+                panel(20, 152, 680, 116, "P2 asks for 1 more: would leave free 2", "r") +
+                chip(36, 196, "P1 needs 2", "g") + arr(164, 212, 200, 212, "g") + mid(182, 190, "free 4", "g") +
+                chip(204, 196, "P0 needs 5", "r") + chip(372, 196, "P2 needs 6", "r") +
+                mid(602, 217, "both stuck: UNSAFE", "r") +
+                mid(360, 252, "so the request is refused and P2 waits, even though the unit is free right now", "w");
+        }, "Safe = some finishing order exists. It needs every maximum declared in advance", "a"),
+
+        /* ---- 29. Paging ---- */
+        "pages-to-scattered-frames": diagram("Paging Lets One Continuous Address Space Live in Scattered Frames", 318, () => {
+            const fy = (f) => 40 + f * 26;
+            const map = [5, 2, 7, 0];
+            const py = (p) => 74 + p * 36;
+            return mid(120, 30, "process sees (16 KB)", "b") + mid(360, 30, "page table", "p") + mid(590, 30, "physical RAM", "g") +
+                map.map((f, p) =>
+                    card(60, py(p), 120, 30, `page ${p}`, "b", 10.8) +
+                    card(300, py(p), 120, 30, `${p} -> frame ${f}`, "p", 10.8) +
+                    arr(180, py(p) + 15, 296, py(p) + 15, "b") +
+                    curve(`M 420 ${py(p) + 15} C 470 ${py(p) + 15}, 480 ${fy(f) + 11}, 526 ${fy(f) + 11}`, "a")).join("") +
+                [0, 1, 2, 3, 4, 5, 6, 7].map((f) => {
+                    const p = map.indexOf(f);
+                    return card(530, fy(f), 130, 22, p < 0 ? `frame ${f}: other` : `frame ${f}: page ${p}`, p < 0 ? "s" : "g", 10);
+                }).join("") +
+                mid(240, 240, "each page and frame is 4 KB") + mid(240, 258, "any page fits any free frame", "w");
+        }, "No external fragmentation: every hole is exactly one page; waste stays inside a last page", "g"),
+
+        /* ---- 30. Page tables ---- */
+        "four-level-page-walk": diagram("A Virtual Address Is Four Table Indexes Plus an Offset", 330, () => {
+            const xs = [20, 158, 296, 434, 572];
+            const idx = ["254", "72", "418", "359", "0xabc"];
+            const bits = ["bits 47-39", "bits 38-30", "bits 29-21", "bits 20-12", "bits 11-0"];
+            const names = [["PML4", "entry 254"], ["PDPT", "entry 72"], ["PD", "entry 418"], ["PT", "entry 359"], ["frame", "byte 0xabc"]];
+            return note(20, 30, "virtual address 0x7f1234567abc (bits 63-48 only copy the sign)", "w") +
+                xs.map((x, i) =>
+                    card2(x, 44, 128, 46, idx[i], bits[i], i < 4 ? "p" : "b") +
+                    arr(x + 64, 90, x + 64, 142, i < 4 ? "p" : "b", "4 4") +
+                    card2(x, 146, 128, 50, names[i][0], names[i][1], i < 4 ? "a" : "g") +
+                    (i < 4 ? arr(x + 128, 171, x + 134, 171, "a") : "")).join("") +
+                note(20, 132, "cr3", "a") + mid(222, 214, "1 GB page can end") + mid(222, 228, "here (PDPT)") +
+                mid(360, 214, "2 MB page can end") + mid(360, 228, "here (PD)") +
+                mid(360, 254, "9 bits pick 1 of 512 entries; each table is 4 KB", "w") +
+                mid(360, 271, "newer server CPUs add a 5th level: 57-bit addresses");
+        }, "A tiny process needs 4 tables (16 KB), not 512 GB; a TLB miss costs 4 memory reads", "a"),
+
+        /* ---- 31. Page faults ---- */
+        "page-fault-outcomes": diagram("One Page Fault Trap, Five Different Repairs", 358, () => {
+            const rows = [
+                ["anonymous, never touched", "give a zeroed frame", "minor", "g"],
+                ["file page, already cached", "point the PTE at it", "minor", "g"],
+                ["file page, not cached", "read disk, block", "major", "a"],
+                ["write to a COW page", "copy the page", "copy", "p"],
+                ["swapped out", "read back from swap", "major", "a"],
+            ];
+            return card2(20, 20, 150, 46, "MMU traps", "address in cr2", "a") +
+                arr(170, 43, 226, 43, "a") +
+                card2(230, 20, 170, 46, "inside a VMA?", "O(log n) lookup", "p") +
+                arr(400, 43, 516, 43, "r") + mid(458, 35, "no", "r") +
+                card2(520, 20, 180, 46, "SIGSEGV", "illegal access", "r") +
+                seg(315, 66, 315, 82, "g") + seg(315, 82, 34, 82, "g") + note(325, 78, "yes: which kind?", "g") +
+                seg(34, 82, 34, 279, "g") +
+                rows.map(([why, fix, tag, k], i) => {
+                    const y = 92 + i * 42;
+                    return arr(34, y + 19, 56, y + 19, "g") + card(60, y, 230, 34, why, "b", 10.8) +
+                        arr(290, y + 17, 336, y + 17, k) + card(340, y, 210, 34, fix, k, 10.8) + note(562, y + 21, tag, k);
+                }).join("") +
+                mid(636, 176, "then fix PTE,", "w") + mid(636, 192, "flush TLB,", "w") + mid(636, 208, "run the same", "w") + mid(636, 224, "instruction", "w") + mid(636, 240, "again", "w");
+        }, "The kernel repairs the mapping and lets the CPU retry: it never emulates the instruction", "b"),
+
+        /* ---- 32. Page replacement ---- */
+        "linux-active-inactive-lists": diagram("Linux Keeps a New Page on Probation Until Its Second Use", 318, () =>
+            card2(20, 88, 120, 46, "new page", "first use", "a") +
+            panel(176, 30, 222, 150, "inactive list", "b") +
+            card2(192, 88, 190, 46, "on probation", "reclaim scans the tail", "b") +
+            panel(496, 30, 204, 150, "active list", "g") +
+            card2(510, 88, 176, 46, "working pages", "proven useful", "g") +
+            arr(140, 111, 188, 111, "a") +
+            arr(382, 100, 506, 100, "g") + mid(447, 90, "used again", "g") +
+            arr(510, 126, 386, 126, "s", "5 4") + mid(447, 146, "ages out") +
+            seg(287, 134, 287, 194, "r") + note(297, 166, "unused: evict", "r") +
+            card2(40, 212, 240, 46, "clean file page: just drop", "still on disk: free", "g") +
+            card2(350, 212, 260, 46, "anonymous page: write to swap", "costs a disk write", "r") +
+            seg(160, 194, 480, 194, "r") + arr(160, 194, 160, 208, "r") + arr(480, 194, 480, 208, "r"),
+        "File and anonymous pages have separate list pairs; swappiness balances between them", "a"),
+
+        /* ---- 33. Thrashing ---- */
+        "thrashing-throughput-cliff": diagram("One Process Too Many and Throughput Falls Off a Cliff", 320, () =>
+            arr(60, 232, 60, 26, "s") + arr(60, 232, 690, 232, "s") +
+            note(70, 34, "throughput") + note(690, 250, "number of processes running ->", "", "end") +
+            `<path d="M 60 228 C 130 160, 190 74, 330 62" fill="none" stroke="#73c991" stroke-width="3"/>` +
+            `<path d="M 330 62 C 420 56, 440 80, 470 130" fill="none" stroke="#e0af68" stroke-width="3"/>` +
+            `<path d="M 470 130 C 500 194, 540 214, 672 218" fill="none" stroke="#f7768e" stroke-width="3"/>` +
+            seg(420, 44, 420, 232, "a", "5 4") + mid(420, 36, "working sets no longer fit in RAM", "a") +
+            mid(290, 150, "healthy: more work,", "g") + mid(290, 166, "more throughput", "g") +
+            mid(600, 110, "thrashing:", "r") + mid(600, 126, "CPU near 0,", "r") + mid(600, 142, "disk 100% busy", "r") +
+            mid(375, 265, "adding workers here makes it worse: the total working set grows", "w"),
+        "Fix it by running fewer processes, shrinking each one, or adding memory", "a"),
+
+        /* ---- 34. Allocators ---- */
+        "free-heap-top-pinned": diagram("One Live Block at the Top Keeps Freed Memory in the Process", 322, () =>
+            panel(20, 14, 440, 246, "heap: 100,000 small blocks of 1 kB", "b") +
+            mid(120, 62, "after malloc") + mid(360, 62, "after free of 99,999") +
+            card(50, 72, 140, 30, "block 100,000", "g", 10.6) +
+            card(50, 108, 140, 112, "99,999 blocks", "b", 10.6) +
+            card(290, 72, 140, 30, "still live", "a", 10.6) +
+            card(290, 108, 140, 112, "free for reuse", "s", 10.6) +
+            arr(194, 164, 286, 164, "s") +
+            mid(120, 244, "RSS 100,892 kB", "w") + mid(360, 244, "RSS 100,892 kB", "r") +
+            mid(240, 92, "top ->", "a") +
+            panel(478, 14, 222, 246, "200 MB block: mmap", "p") +
+            card2(499, 72, 180, 46, "malloc(200 MB)", "its own mapping", "p") +
+            arr(589, 118, 589, 164, "g") + note(599, 145, "free()", "g") +
+            card2(499, 168, 180, 46, "unmapped at once", "back to the kernel", "g") +
+            mid(589, 244, "RSS 207,272 to 2,468 kB", "g"),
+        "The heap shrinks only from its top: a high RSS after free() is not proof of a leak", "a"),
+
+        /* ---- 35. Caches ---- */
+        "false-sharing-one-line": diagram("Two Separate Counters, One Cache Line: the Line Ping-Pongs", 322, () =>
+            panel(20, 14, 335, 250, "same 64-byte line (slow)", "r") + panel(365, 14, 335, 250, "padded to 64 bytes (fast)", "g") +
+            card2(36, 56, 130, 46, "core 0", "writes a", "a") + card2(208, 56, 130, 46, "core 1", "writes b", "b") +
+            card(70, 174, 116, 36, "counter a", "a", 10.8) + card(190, 174, 116, 36, "counter b", "b", 10.8) +
+            box(62, 166, 252, 52, "r", 8) +
+            arr(101, 102, 101, 162, "a") + arr(273, 102, 273, 162, "b") +
+            curve("M 168 70 C 184 60, 192 60, 206 70", "r") + curve("M 206 92 C 192 102, 184 102, 168 92", "r") +
+            mid(187, 130, "line moves", "r") + mid(187, 146, "each write", "r") +
+            mid(188, 242, "each write invalidates the other copy", "r") +
+            card2(381, 56, 130, 46, "core 0", "writes a", "a") + card2(553, 56, 130, 46, "core 1", "writes b", "b") +
+            card2(381, 168, 130, 48, "counter a", "+ padding", "a") + card2(553, 168, 130, 48, "counter b", "+ padding", "b") +
+            arr(446, 102, 446, 164, "g") + arr(618, 102, 618, 164, "g") +
+            mid(532, 242, "each core keeps its own line", "g"),
+        "The unit of sharing is the 64-byte line, not the variable: pad hot per-thread data", "a"),
     };
 
     /* Node: export for check-diagrams.js. Browser: fill the placeholders. */

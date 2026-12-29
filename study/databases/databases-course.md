@@ -2330,6 +2330,8 @@ Diagnosis in 5 seconds:
   4. `read=10059` (79 MiB pulled from SSD) drops to 4 buffer hits once rewritten to `created_at >= '2026-01-01' AND created_at < '2027-01-01'`.
 ```
 
+> **Diagram:** `sargable-seek` — YEAR(col) Hides the Index, a Date Range Seeks Into It. `YEAR(created_at) = 2026` → the index cannot be used → Seq Scan, 10,059 pages read. A half-open date range → seek to 2026-01 and stop at 2027 → 4 buffer hits, 3 rows.
+
 > **Analogy** 🗺️
 >
 > **Picture it — GPS route preview vs post-drive trip telemetry**
@@ -2577,6 +2579,8 @@ Explicit Transaction + SAVEPOINT (SAFE):
   5.   INSERT INTO bonus_log ... (fails!) -> ROLLBACK TO sp_bonus; (transfer above stays intact!)
   6. COMMIT;  --> Both balance updates become visible & durable at the exact same instant.
 ```
+
+> **Diagram:** `transfer-crash` — A Crash Between Two UPDATEs: Autocommit Loses $30. Autocommit: Ada `- 30` is saved → crash → Bob never gets `+ 30`. Transaction: Ada `- 30` → crash before `COMMIT` → rollback → both balances unchanged.
 
 > **Analogy** ⚖️
 >
@@ -3207,19 +3211,7 @@ Three everyday application data-access patterns account for the majority of prod
 3. **Eliminating the `N + 1` Query Problem:** Fetching 50 users (`1` query) and lazily accessing `user.orders` inside a `for` loop fires **`50` separate round-trip SQL queries**. At `1.5 ms` network RTT per query, one endpoint wastes `75 ms` waiting on sockets. Eager-load via a single `WHERE user_id IN (?, ?, ...)` batch query (`2` queries total) or one `LEFT JOIN`.
 4. **Chunked Transactional Batching:** Inserting 10,000 rows as 10,000 separate autocommit statements forces **10,000 `fsync` disk barriers** (~15 seconds). Grouping 1,000–5,000 rows into one multi-row `INSERT` or transaction flushes the WAL **once** (~50 ms — 250× faster) without holding locks long enough to starve concurrent traffic.
 
-```text
-Example 1: `OFFSET 100000` vs Keyset Cursor `(created_at, id) < ('2026-04-03', 4)`
-
-OFFSET 4 LIMIT 2:
-  [Row 5] ->read & discard
-  [Row 4] ->read & discard
-  [Row 3] ->read & discard
-  [Row 2] ->read & discard
-  [Row 1] ->emit!            (Cost grows linearly with page number!)
-
-Keyset Cursor `WHERE (created_at, id) < ('2026-04-03', 4)` on `idx(created_at DESC, id DESC)`:
-  B-Tree Seek jumps directly to ('2026-04-02', 3) ──► reads 2 leaves [Row 3, Row 2] ──► DONE!
-```
+> **Diagram:** `offset-vs-keyset` — Page 3: OFFSET Walks Past 4 Rows, a Cursor Jumps. `OFFSET 4 LIMIT 2` reads rows 5, 4, 3, 2 only to drop them, then returns row 1. A cursor at row 4 seeks straight there and reads rows 3 and 2.
 
 > **Analogy** 🔖
 >
@@ -3530,16 +3522,7 @@ Every database query enters through a **driver** speaking a wire protocol (Postg
    2. With parameterized placeholders (`?` in SQLite/MySQL, `$1` in PostgreSQL), the engine parses and compiles the SQL command structure *first*, then binds user bytes strictly into a typed literal value slot over the wire protocol — data bytes can **never** be interpreted as SQL keywords or operators!
    3. Reusing prepared statements across calls also skips repeated lexer, parser, and planner CPU work on high-QPS OLTP queries.
 
-```text
-Example 1: String Concatenation AST Hijack vs Parameterized Wire Protocol
-
-Vulnerable Concatenation (`input = "' OR '1'='1"`):
-  Parsed AST:  WHERE (email = '')  OR  ('1' = '1')   ◄── Always TRUE! Dumps entire table!
-
-Parameterized Query (`WHERE email = ?`, param0 = `"' OR '1'='1"`):
-  Step 1 (Parse):  WHERE email = $param0             ◄── AST fixed forever to 1 equality node!
-  Step 2 (Bind):   Looks up literal email string `"' OR '1'='1"` in B-Tree --> 0 matches!
-```
+> **Diagram:** `bound-parameter` — Input ' OR '1'='1: Glued Into SQL, or Bound as a Value. Concatenation: the input becomes SQL → `email = '' OR '1'='1'` → every row. Parameter: parse `email = $1` first → bind the input as one value → 0 rows.
 
 > **Analogy** 📝
 >
@@ -3782,17 +3765,7 @@ Application code is stateless and rolls back in ten seconds; database state is s
    3. **Logical Backup (`pg_dump` / `mysqldump`):** Exports SQL/custom-archive snapshots; great for small DBs or single-table restores, slow to rebuild multi-hundred-GB indexes (`high RTO`) and loses data since the last dump (`high RPO`).
    4. **Physical Base Backup + Continuous WAL Archiving (`pgBackRest` / `WAL-G` / RDS Automated Backups):** Copies raw data pages plus streams every WAL segment to S3, enabling **Point-in-Time Recovery (PITR)** to `14:02:58 UTC` — one second *before* an accidental `DROP TABLE`!
 
-```text
-Example 1: Rolling Deploy Crash vs Backwards-Compatible Migration
-
-Unsafe Single-Step Rename (`ALTER TABLE users RENAME COLUMN name TO full_name`):
-  14:00:00  Migration renames `name` -> `full_name`
-  14:00:01  Live v1 pods run `SELECT id, name FROM users`  ==> ERROR: no such column: name (500 Outage!)
-
-Safe Two-Release Expand -> Migrate -> Contract:
-  Release 1 (Expand):   Add nullable `full_name`, dual-write both in v2, backfill existing rows.
-  Release 2 (Contract): Once zero v1 pods remain, switch reads to `full_name` and drop `name` later.
-```
+> **Diagram:** `expand-contract` — Rename name → full_name While v1 and v2 Both Run. Add `full_name` → deploy v2 that writes both columns, then backfill → drop `name` once v1 is gone. A one-step rename makes v1 fail with error 500.
 
 > **Analogy** 🌉
 >
@@ -4372,6 +4345,8 @@ Every week teams adopt three exotic databases on Day 1 and spend the next two ye
 4. **Write-Intensive Partitioned Event / Time-Series Streams (ScyllaDB, Cassandra, RocksDB, TimescaleDB):** LSM-Tree or time-chunked engines optimized for sustaining hundreds of thousands of sequential appends per second partitioned by `(device_id, day)`.
 5. **Search & Vector Retrieval (OpenSearch / Elasticsearch / `pgvector` / Qdrant):** Inverted token indexes (`BM25`) for natural-language text relevance and approximate nearest-neighbor (`HNSW`) indexes for semantic embeddings.
 6. **Large Binary Objects (`> 100 KB` PDFs, Images, Audio, Parquet — S3 / GCS / R2):** Never stuff multi-megabyte files into OLTP `BLOB`/`BYTEA` columns! Store the immutable blob in Object Storage fronted by a CDN, and store only `(id, s3_key, byte_size, sha256, content_type)` in your relational table.
+
+> **Diagram:** `which-database` — Start Relational, Add a Second Store Only for a Clear Reason. Big files → object store; large scans → column store; sub-ms state → Redis; heavy appends → LSM; text or embeddings → search or vector index; if every answer is no → stay on PostgreSQL or SQLite.
 
 ```text
 Example 1: Why OLTP Row Layout Excels at Point Lookups While Columnar OLAP Excels at Scans
@@ -4982,14 +4957,7 @@ Why don't database engines just `mmap()` files and let the OS kernel's page cach
    2. **`LRU-K` (`K = 2`, O'Neil, O'Neil & Weikum 1993; SQL Server uses a variant):** Ranks pages by the timestamp of their **`K`-th most recent access** (`backward K-distance`). A scan page touched only once has `K-distance = ∞` and is evicted immediately ahead of any page touched `>= 2` times!
    3. **Midpoint Insertion (MySQL InnoDB):** Splits the LRU list into a `5/8` **Young (Hot)** sublist and `3/8` **Old** sublist; newly read pages enter at the **midpoint** head of Old and only promote to Young if re-accessed after `innodb_old_blocks_time` (`1,000 ms`), letting sequential scans pass harmlessly through the Old tail.
 
-```text
-Example 1: Sequential Scan `[10, 11, 12, 13]` Hitting a 4-Frame Pool Holding Hot Pages `[1, 2, 3]`
-
-Access History:  1, 2, 3, 1, 2, 3  (each hot page has 2 hits)  -->  then cold scan: 10, 11, 12, 13
-
-Plain LRU(4):    [10, 11, 12, 13]   ◄── 0% of hot pages [1, 2, 3] survived! Latency spikes 100x!
-LRU-2(4):        [ 1,  2,  3, 13]   ◄── 100% of hot pages [1, 2, 3] survived! Frame #4 recycled 10->11->12->13!
-```
+> **Diagram:** `scan-flooding` — One Cold Scan Empties Plain LRU, but Not LRU-2. Hot pages P1, P2, P3 → cold scan of 10, 11, 12, 13 → plain LRU keeps only the scan pages; LRU-2 keeps P1, P2, P3 and reuses one spare frame.
 
 > **Analogy** 🪪
 >
@@ -5748,20 +5716,7 @@ A B+Tree requires a **single total scalar sort order** (`a < b`). The moment a c
 3. **`GiST` (Generalized Search Tree — Spatial R-Trees & Exclusion Constraints):** Balanced tree where internal nodes hold **lossy bounding predicates** (e.g. 2D Minimum Bounding Rectangles or time-interval unions). Powers PostGIS `ST_Intersects` and PostgreSQL **`EXCLUDE USING GIST (room_id WITH =, during WITH &&)`** — enforcing at the engine level that no two reservations on the same room can ever overlap in time!
 4. **`BRIN` (Block Range Index — Correlated Append-Only Logs):** Stores **only `(min_value, max_value)` per `128` contiguous heap pages (`1 MB` range)** — zero per-row entries! If heap rows arrive in chronological order, `WHERE created_at BETWEEN '14:00' AND '14:05'` skips `99.9%` of the `1 MB` ranges. Measured on PostgreSQL 19 with 10 million log rows (`498 MB` table): the B+Tree takes `214 MB`, the BRIN index **`32 KB`**!
 
-```text
-Example 1: `GIN` Inverted Posting Lists vs `BRIN` Block-Range Summaries
-
-GIN Inverted Index (`doc 2: "wal redo recovery"`, `doc 7: "wal checkpoint"`, `doc 29: "wal undo recovery"`):
-  token "recovery" ──► Posting List: [2, 14, 29]
-  token "wal"      ──► Posting List: [2,  7, 29, 88]
-  Intersect("recovery" AND "wal") ──► [2, 29] in microseconds!
-
-BRIN Summary Over 400 Append-Ordered Pages (100 pages per range):
-  Pages   0..99 : min=00:00, max=05:59  ──► Skip! (max < 14:00)
-  Pages 100..199: min=06:00, max=11:59  ──► Skip! (max < 14:00)
-  Pages 200..299: min=12:00, max=17:59  ──► SCAN ONLY THESE 100 PAGES! (overlaps 14:00..14:05)
-  Pages 300..399: min=18:00, max=23:59  ──► Skip! (min > 14:05)
-```
+> **Diagram:** `gin-vs-brin` — GIN Lists the Rows per Word, BRIN Keeps Min and Max per Range. GIN: `recovery` → [2, 14, 29], `wal` → [2, 7, 29, 88] → docs 2 and 29. BRIN: min and max per 100 pages → only pages 200-299 are scanned for 14:00 to 14:05.
 
 > **Analogy** 📑
 >
@@ -6190,14 +6145,10 @@ AI retrieval pipelines (`RAG`, semantic search, recommendations) query high-dime
    2. **Pre-Filtering (Great for Selective Filters):** If a B+Tree index on `tenant_id = 42` returns `<= 2,000` candidate rows, exact SIMD distance calculation over those `2,000` vectors finishes in `< 2 ms` with **100% exact recall**!
    3. **Iterative / Filter-Aware HNSW (`pgvector` `hnsw.iterative_scan`, Qdrant Filterable HNSW):** Keeps expanding the HNSW beam search (or traverses tenant-bridging graph edges) until `K` predicate-matching neighbors are collected!
 
-```text
-Example 1: HNSW Multi-Layer Descent + Why Naive Post-Filter Drops Small Tenants
+> **Diagram:** `hnsw-post-filter` — Filter After the Search and Tenant 42 Gets Nothing. Layer 2 → layer 1 → beam search in layer 0. Top-2 are tenant 1, so filtering afterwards gives 0 rows; filtering during the search continues to Doc 4 and Doc 5.
 
-  Layer 2 (Sparse Highway):   [Entry] ──────────────────────► [Near Region]
-                                                                    │
-  Layer 1 (Regional Roads):                    [Hop] ◄──────────────┘
-                                                 │
-  Layer 0 (All Vectors, ef_search beam):   [Top-1: Tenant 1] [Top-2: Tenant 1] ... [Rank 4: Tenant 42!]
+```text
+Example 1: Why Naive Post-Filter Drops Small Tenants
 
   Naive Global Top-2 + Post-Filter(tenant=42) ==> [] (EMPTY! Rank 4 was cut off before WHERE ran!)
   Filter-Aware / Pre-Filter(tenant=42) Top-2  ==> [Doc 4, Doc 5] (100% Tenant-Scoped Recall!)
@@ -6430,22 +6381,7 @@ Before comparing physical costs, the query compiler converts parsed SQL into a *
 4. **Outer-to-Inner Join Simplification:** Whenever an outer `WHERE` contains a **null-rejecting predicate** on the nullable side of a `LEFT JOIN` (e.g. `WHERE s.amount > 100`), the rewriter legally converts `LEFT JOIN` into `INNER JOIN` — unlocking full join-order commutativity for the cost optimizer!
 5. **Semantic / Constraint Pruning (Partition & Check Elimination):** If table `orders_eu` has `CHECK (region = 'EU')` and a `UNION ALL` view queries `WHERE region = 'US'`, constant propagation proves `('EU' = 'US') → FALSE` and deletes the entire `orders_eu` scan branch at compile time!
 
-```text
-Example 1: Naive Canonical Algebra Tree vs Rewritten Pushdown + Unnested Tree
-
-Naive Canonical Tree (5,000,000 B intermediate join output!):
-        π_{u.id, u.code, o.cents}
-                   │
-        σ_{u.tier='VIP' AND o.cents > 5000}
-                   │
-              u  ⋈_{u.id=o.uid}  o        (Joins ALL 10,000 users width 300B x 200B!)
-
-Rewritten Logical Tree (2,400 B intermediate join output — 2,083x less data!):
-              ⋈_{u.id=o.uid}
-             /              \
-    π_{id,code}(σ_{tier='VIP'}(u))    π_{uid,cents}(σ_{cents>5000}(o))
-    (200 rows x 16B)                  (only high-value 8B tuples enter join!)
-```
+> **Diagram:** `pushdown-tree` — Filter and Trim Rows Before the Join, Not After. As written: join all users with all orders → filter → pick columns. Rewritten: filter and trim each table first → then join the small inputs.
 
 > **Analogy** 🧳
 >
@@ -6826,17 +6762,7 @@ Every SQL `JOIN` compiles down to one of three physical algorithms (`R` = outer 
    1. Sorts `R` and `S` on the join key (or **zero sort cost** if both stream from B+Tree indexes!), then advances two cursors in lockstep like zipper teeth (`O(M + N)`).
    2. Preferred when both inputs are already index-ordered, when an upstream `ORDER BY` / `GROUP BY` needs sorted output anyway, or when harsh data skew (50M identical `NULL`/default keys) would blow up a single Hash Join bucket!
 
-```text
-Example 1: Why `INLJ` Wins at `m = 15` Rows While `Hash Join` Wins at `m = 200,000` Rows (`S = 50,000` Pages)
-
-Tiny Outer (m = 15 rows, M = 2 pages):
-  INLJ Cost:      2 + (15 * 3) = 47 page reads       ◄── 1,064x cheaper than scanning S!
-  Hash Join Cost: 2 + 50,000   = 50,002 page reads
-
-Large Outer (m = 200,000 rows, M = 2,500 pages):
-  INLJ Cost:      2,500 + (200,000 * 3) = 602,500 random reads!
-  Hash Join Cost: 2,500 + 50,000        =  52,500 sequential reads ◄── 11.5x fewer reads (& sequential!)
-```
+> **Diagram:** `join-cost` — 15 Outer Rows: Probe the Index. 200,000: Build a Hash. 15 outer rows: index nested loop 47 page reads, hash join 50,002. 200,000 outer rows: index nested loop 602,500, hash join 52,500.
 
 > **Analogy** 🤝
 >
@@ -7049,18 +6975,7 @@ How does a database sort a **`100 GB` table (`N` pages)** when `work_mem` only a
 2. **Bounded Top-`K` Heap Sort (`ORDER BY score DESC LIMIT 3`):** Instead of materializing and sorting all `100,000,000` tuples (`Sort Method: external merge Disk`), the executor keeps a tiny **`K`-element min-heap** in RAM (`Sort Method: top-N heapsort Memory: 25kB`). Any row `<= heap[0]` is discarded immediately in `O(1)`; rows `> heap[0]` call `heapreplace` in `O(log K)`!
 3. **External Hashed `GROUP BY` Spill:** `HashAggregate` hashes groups in `work_mem`; if high-cardinality group keys exceed `work_mem`, new groups are partitioned via hash bits into temp spill tapes on disk and aggregated partition-by-partition in subsequent passes.
 
-```text
-Example 1: External `(B - 1)`-Way Merge-Sort (`N = 100,000` Pages, `B = 512` Buffer Frames)
-
-  Pass 0 (Quicksort 512 pages at a time):
-    100,000 raw pages ──► produces ceil(100000 / 512) = 196 sorted temp runs on disk.
-
-  Pass 1 (511-Way Tournament Merge: 196 <= 511, so ALL 196 runs merge in ONE single pass!):
-    [Frame 0: Run 0] ─┐
-    [Frame 1: Run 1] ─┼──► Min-Heap ──► [Output Frame 511] ──► Final Sorted Stream!
-    ...               │
-    [Frame 195: R195]─┘    Total Passes = 2 (400,000 page I/Os vs 3,400,000 in 2-way merge!)
-```
+> **Diagram:** `external-sort` — 100,000 Pages Sorted With 512 Buffers in Just 2 Passes. 100,000 pages → pass 0 makes 196 sorted runs of 512 pages → pass 1 merges all of them through a min-heap → 400,000 page I/Os in 2 passes.
 
 > **Analogy** 🃏
 >
@@ -7270,17 +7185,9 @@ A Cost-Based Optimizer (`CBO`, pioneered by **IBM System R / Patricia Selinger**
 3. **Selinger Bottom-Up Dynamic Programming Join Search:**
    1. To order `N` tables without evaluating `N!` redundant subtrees, Selinger DP solves optimal 1-table access paths, then 2-table joins `{A,B}, {B,C}, ...`, up to `N`-table plans, retaining per subset **only** the cheapest overall plan *plus* cheapest plans producing an **interesting sort order** (an order usable free of charge by a higher `Sort-Merge Join`, `GROUP BY`, or `ORDER BY`!).
 
-```text
-Example 1: Join Ordering Impact on Intermediate Tuples (`VIPUsers` 100 ⋈ `Orders` 200K ⋈ `LineItems` 1M)
+> **Diagram:** `join-order-intermediate-rows` — Join the Small Table First: 200 Middle Rows, Not 1,000,000. Orders ⋈ LineItems first gives 1,000,000 middle rows; VIPUsers ⋈ Orders first gives 200, and both end with 1,000 rows.
 
-Bad Join Order `(Orders ⋈ LineItems) ⋈ VIPUsers`:
-  Step 1: Orders (200,000) ⋈ LineItems (1,000,000) ──► hashes & emits 1,000,000 intermediate rows!
-  Step 2: 1,000,000 rows ⋈ VIPUsers (100)          ──► keeps 1,000 rows.
-
-Selinger Optimal Left-Deep Order `(VIPUsers ⋈ Orders) ⋈ LineItems`:
-  Step 1: VIPUsers (100) ⋈ Orders (indexed probe!) ──► emits ONLY 200 intermediate rows! (5,000x smaller!)
-  Step 2: 200 rows ⋈ LineItems (indexed probe!)    ──► emits 1,000 rows in < 2 ms!
-```
+> **Diagram:** `correlated-columns-estimate` — Two Linked Columns Fool the Planner: 10,000 Guessed, 98,000 Real. Independent guess: 0.10 × 0.10 = 1.0% → 10,000 rows. With extended statistics: 0.10 × 0.98 = 9.8% → 98,000 rows.
 
 > **Analogy** 🧮
 >
@@ -7466,13 +7373,7 @@ When disk is cached in `128 GB` of RAM or fast NVMe arrays, **CPU instruction ef
    2. **PostgreSQL's `jit` is a smaller version of this idea:** it still runs the Volcano tree and compiles only expressions (`WHERE`, `SELECT` lists, aggregates) and tuple unpacking. PostgreSQL 19 turned it **off by default**, because the cost estimate that triggered it was unreliable.
    3. Because running the LLVM optimizer + codegen takes `~25–80 ms`, JIT is **only profitable on CPU-heavy analytical queries** (`cost > jit_above_cost`), never on `1 ms` OLTP point lookups!
 
-```text
-Example 1: Volcano Tuple Pull vs `2,048`-Row Vectorized Batch vs Fused JIT Loop (`10M` Rows, `4` Ops)
-
-  Volcano Iterator:    40,000,000 virtual `next()` calls  ──► 1 row per call (0 SIMD, branch stalls)
-  Vectorized (2,048):      19,532 virtual `next_batch()`  ──► 16 KB L1-resident SIMD arrays! (2,048x fewer calls)
-  LLVM Fused JIT:               1 compiled native loop    ──► Register-resident pipeline until hash/sort breaker!
-```
+> **Diagram:** `execution-models-calls` — Bigger Steps Mean Far Fewer Calls for the Same 10M Rows. Volcano: 1 row per next() call → 40,000,000 calls. Vectorized: 2,048 rows per call → 19,532 calls. JIT: one compiled loop, after 25-80 ms of compiling.
 
 > **Analogy** 🪣
 >
@@ -8319,18 +8220,9 @@ Pessimistic concurrency control coordinates conflicting operations via **Strong 
    1. Whenever `T_1` blocks waiting for a lock held by `T_2`, the lock manager records directed edge `T_1 → T_2`.
    2. After `deadlock_timeout` (`1s` in PostgreSQL; instant in InnoDB), a **`DFS` cycle detector** checks for cycles (`T_1 → T_2 → T_3 → T_1`). When found, InnoDB aborts the transaction that changed the **fewest rows**, so the one with the most work finishes. PostgreSQL does not compare costs: it aborts the session whose own `deadlock_timeout` check found the cycle (error `40P01`).
 
-```text
-Example 1: InnoDB Next-Key Locks Sealing Gaps on Index Keys `[10, 20, 30, 40]`
+> **Diagram:** `next-key-gap-locks` — Next-Key Locks Close the Gaps, So No Row Can Sneak In. BETWEEN 18 AND 25 FOR UPDATE locks (10, 20] and (20, 30] → INSERT 15 waits → INSERT 35 runs at once.
 
-Query: `SELECT * FROM items WHERE k BETWEEN 18 AND 25 FOR UPDATE;`
-
-B+Tree Leaf Keys:    ───[ 10 ]─────────[ 20 ]─────────[ 30 ]─────────[ 40 ]───
-Locked Intervals:            (═══════════]  (═══════════]
-                             Next-Key(10,20] Next-Key(20,30]
-
-  Concurrent `INSERT k = 15` ──► falls inside `(10, 20]` ==> BLOCKED (No Phantom!)
-  Concurrent `INSERT k = 35` ──► falls inside `(30, 40)` ==> ALLOWED Immediately!
-```
+> **Diagram:** `deadlock-wait-for-cycle` — A Cycle in the Wait-For Graph Is a Deadlock. T1 waits for T2 → T2 waits for T3 → T3 waits for T1. InnoDB aborts T2, which changed the fewest rows.
 
 > **Analogy** 🚧
 >
@@ -8846,17 +8738,7 @@ For 35 years textbooks taught that `SERIALIZABLE` required heavy **Strict 2PL** 
    4. Rather than running expensive global cycle detection, `SSI` simply aborts a transaction (`SQLSTATE 40001: could not serialize access`) whenever that `in-rw + out-rw` dangerous structure forms — trading occasional conservative false-positive aborts for **zero reader blocking**!
 3. **Deterministic Pre-Ordered Execution (Calvin, VoltDB):** Sequencer assigns a deterministic global order to transaction inputs *before* execution (requiring all read/write keys to be known upfront or via reconnaissance reads — zero interactive client pauses!), allowing partitioned single-threaded workers to execute serially at millions of TPS with **zero lock manager and zero `2PC` aborts**!
 
-```text
-Example 1: How `SSI` Catches On-Call Doctors Write Skew Without Blocking Either `SELECT`
-
-  T1 reads Bob=ON  (SIREAD on Bob)
-  T2 reads Ada=ON  (SIREAD on Ada)
-  T1 writes Ada=OFF ──► Overwrites T2's SIREAD on Ada ==> creates edge: T2 --rw--> T1
-  T2 writes Bob=OFF ──► Overwrites T1's SIREAD on Bob ==> creates edge: T1 --rw--> T2
-
-  Dangerous Pivot Detected! `T2` now has BOTH incoming rw (`T1->T2`) AND outgoing rw (`T2->T1`)!
-  ==> Engine aborts T2 with `SQLSTATE 40001`; T2 retries against T1's committed state, sees 1 doctor left, and halts safely!
-```
+> **Diagram:** `ssi-doctors-rw-cycle` — SSI Lets Both Doctors Read, Then Aborts One at the Write. T1 reads Bob → T2 reads Ada → T1 writes Ada (edge T2 --rw--> T1) → T2 writes Bob (edge T1 --rw--> T2) → T2 is aborted with 40001 and retries.
 
 > **Analogy** 🚦
 >
@@ -9565,15 +9447,7 @@ When two multi-leader or leaderless replicas accept writes to key `cart:ada` bef
    2. **`PN-Counter` (Increment/Decrement Counter):** Holds two per-node maps `P[node]` (total increments originated on `node`) and `N[node]` (total decrements originated on `node`). Value is `sum(P) - sum(N)`, and **`merge` simply takes element-wise `max()` across `P` and `N`**!
    3. **`OR-Set` (Observed-Remove Shopping Cart Set):** Tags every `add(item)` with a unique `(node, seq)` token; `remove(item)` tombstones **only the tokens currently observed** by the caller — so a concurrent `add("book")` on another device keeps its fresh unseen token and survives!
 
-```text
-Example 1: Causal Overwrite vs Concurrent Conflict in Version Vectors
-
-  Case 1 (Causal):     V1 = {A:1, B:1}   vs   V2 = {A:1, B:2}
-                       1 <= 1 and 1 < 2  ==>  `v1_before_v2` (B saw V1, safe to overwrite with V2!)
-
-  Case 2 (Concurrent): V1 = {A:2, B:1}   vs   V2 = {A:1, B:2}
-                       A: 2 > 1, but B: 1 < 2  ==>  `concurrent_conflict` (Merge both via CRDT / Union!)
-```
+> **Diagram:** `version-vector-compare` — Version Vectors Tell an Update Apart From a Conflict. {A:1, B:1} and {A:1, B:2} → V2 overwrites V1. {A:2, B:1} and {A:1, B:2} → concurrent → merge to {A:2, B:2}.
 
 > **Analogy** 🛒
 >
@@ -10653,18 +10527,7 @@ Modern cloud databases shattered two classic bottlenecks — manual application 
    2. **"The Log Is the Database" (Verbitski et al., SIGMOD 2017):** Strip checkpointing, background page flushing, and `full_page_writes` out of the SQL compute node completely! Aurora's compute sends **ONLY `200 B` WAL redo records** to `6` storage nodes across `3` Availability Zones and commits as soon as **`4` of `6`** ack. Neon uses the same idea with other parts: WAL goes to a Paxos quorum of `3` *safekeepers*, and *pageservers* build pages from it. The storage tier coalesces WAL records into `8 KB` data pages asynchronously on demand!
    3. **Payoff:** far less network traffic (`27.6×` in the simple model below), **zero torn-page `FPW` tax**, **fast crash recovery** (no long ARIES Redo scan at startup, because storage applies redo all the time), up to `15` zero-copy read replicas sharing the exact same storage fleet, and **instant 1-second Copy-on-Write database branches** for CI/PR previews (Neon)!
 
-```text
-Example 1: Traditional Postgres on Network Block Storage vs Aurora Disaggregated WAL Storage
-
-Traditional Compute + Mirrored EBS (`1` 200-Byte Row Update):
-  [Postgres Compute] ──(200B WAL + 8192B FPW + 8192B Dirty Page) x 2 Mirrors──► 33,168 Bytes on Network!
-
-Aurora Compute-Storage Disaggregation (`1` 200-Byte Row Update):
-  [Stateless SQL Compute + RAM Cache] ──(ONLY 200B WAL x 6 AZ Storage Nodes)──►  1,200 Bytes on Network! (27.6x Less!)
-                                               │ (4/6 Quorum Commit!)
-                                               ▼
-                                   [Smart Storage Tier Materializes 8KB Pages From WAL in Background]
-```
+> **Diagram:** `aurora-log-only-writes` — Aurora Ships Only the Log: 1,200 Bytes, Not 33,168. Mirrored network disk: WAL + full page + data page, twice = 33,168 bytes. Aurora: 200 bytes of WAL × 6 storage copies = 1,200 bytes, commit after 4 of 6.
 
 > **Analogy** 📰
 >
@@ -10830,15 +10693,7 @@ Connecting your live OLTP primary to analytical consumers cleanly relies on **Lo
    3. Readers pin a snapshot ID for **100% isolated reads** while writers prepare new Parquet files + new manifest metadata and commit via **one atomic compare-and-swap catalog pointer flip** — giving S3 full **ACID isolation, Partition Evolution, and `AS OF` Time Travel**!
 3. **MPP Distributed Join Execution (Broadcast Join vs Shuffle Hash Join):** In Snowflake, BigQuery, Spark, Trino, and ClickHouse, joining a `2 TB` `events` fact table with a `5 MB` `countries` dimension broadcasts `countries` to every worker (**Broadcast Join — `0` fact network shuffle!**); joining two `1 TB` tables re-partitions both across the network by `hash(join_key)` (**Shuffle Hash Join**).
 
-```text
-Example 1: Log-Based WAL `CDC` + Apache Iceberg Snapshot Lineage on Object Storage
-
-  [Postgres WAL] ──(Debezium Logical Slot: c/u/d)──► [Kafka / Stream] ──► [Iceberg Writer]
-                                                                                  │
-  Iceberg Catalog Pointer ──► Snapshot s300 (ts=300): [p3_compacted.parquet] ◄────┘
-       (Time Travel!)     └── Snapshot s200 (ts=200): [p1.parquet, p2.parquet]
-                          └── Snapshot s100 (ts=100): [p1.parquet]
-```
+> **Diagram:** `cdc-iceberg-snapshots` — CDC Streams Every Change, Iceberg Keeps Each Version. Postgres WAL → Debezium → Kafka → Iceberg writer → catalog pointer → snapshot s300 (p3_compacted), with s200 (p1, p2) and s100 (p1) still readable.
 
 > **Analogy** 🎞️
 >
@@ -11097,19 +10952,7 @@ Defense-in-depth database security assumes an application endpoint **will** even
    2. **At Rest & Backups:** AES-256 disk/snapshot encryption + KMS key rotation protects against stolen drives/S3 buckets, **not** against compromised SQL credentials or DBA `SELECT`s.
    3. **Application Field-Level Encryption + HMAC Blind Index:** Encrypt sensitive PII (`ssn`, `iban`) in the app using **randomized `AES-256-GCM`** (different ciphertext every time!). When exact equality search (`WHERE ssn = ?`) is required, store a companion **`ssn_bidx = trunc_128(HMAC-SHA256(kms_pepper, normalize(ssn)))`** column and index `ssn_bidx` — `O(log N)` B+Tree lookup with zero plaintext ever touching database RAM, WAL, or backups!
 
-```text
-Example 1: How PostgreSQL `RLS` + `SET LOCAL` Neutralizes a Forgotten `WHERE tenant_id` Bug
-
-  HTTP Middleware opens Tx:  BEGIN; SET LOCAL app.tenant_id = '42';
-  Buggy Endpoint runs:       SELECT id, cents FROM invoices;   (Forgot `WHERE tenant_id = 42`!)
-                                    │
-                                    ▼
-  Postgres RLS Policy Engine automatically injects:
-                             WHERE tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::int  (42)
-                                    │
-                                    ▼
-  Result: Returns ONLY Tenant 42's rows [(1, 5000), (3, 1200)] — Tenant 99's row (2, 88000) is invisible!
-```
+> **Diagram:** `rls-policy-filter` — The Database Adds the Tenant Filter You Forgot. SELECT without WHERE → RLS policy adds tenant_id = 42 → rows (1, 5000) and (3, 1200); tenant 99's row is hidden.
 
 > **Analogy** 🏨
 >
@@ -11605,18 +11448,7 @@ Scaling an OLTP cluster to thousands of serverless functions or Kubernetes pods 
    3. **Read/Write Routing:** `HAProxy` / `Envoy` polls Patroni's REST `/primary` (`200 OK` only on active Leader → Port `5000` RW) and `/replica?lag=10MB` (`200 OK` only on healthy non-lagging Replicas → Port `5001` RO).
 3. **Point-in-Time Recovery (`PITR`) Drill Architecture:** Continuous physical base backups (`pgBackRest` / `WAL-G`) + encrypted S3 WAL archiving allow spinning up an isolated clone replaying WAL up to `recovery_target_time = '2026-04-10 14:02:58+00'` (one second before an accidental `DELETE`), pausing in read-only mode to inspect the recovered rows, and either promoting the clone or exporting the lost rows back into production!
 
-```text
-Example 1: Full Production HA + Transaction-Multiplexed + PITR Topology
-
-  [2,000 App Pods] ──► [PgBouncer (Transaction Mode: 50 Server Conns)]
-                              │                           │
-                     (Port 5000 RW)                (Port 5001 RO, lag < 10MB)
-                              ▼                           ▼
-                   [Primary (Patroni)] ══(Semi-Sync WAL)══► [Standby 1] + [Standby 2]
-                      │           │
-       (10s Lease)    ▼           └──(Async WAL-G / pgBackRest)──► [Immutable S3 PITR Archive]
-             [3-Node etcd Raft]
-```
+> **Diagram:** `ha-pooler-pitr-topology` — A Pooler in Front, a Quorum Beside, an Archive Behind. 2,000 app pods → PgBouncer (50 connections) → primary on port 5000 and standbys on port 5001; the primary renews a lease in etcd and archives WAL to S3.
 
 > **Analogy** 🚕
 >
@@ -11809,15 +11641,7 @@ When a production database alert fires (`CPU = 99%`, `active connections = max`,
 5. **Check 5 — I/O & Checkpoint Spikes (`pg_stat_checkpointer`; before PostgreSQL 17 `pg_stat_bgwriter`):** If `num_requested` is much larger than `num_timed`, `max_wal_size` is too small — forced back-to-back checkpoints are hammering disk with Full-Page Writes!
 6. **Check 6 — Replication Lag & Slot Retention (`pg_stat_replication`, `pg_replication_slots`):** Check `pg_wal_lsn_diff(pg_current_wal_lsn(), restart_lsn)` on every slot so dead CDC consumers never fill `/var/lib/postgresql/data/pg_wal`.
 
-```text
-Example 1: Walking `wait_edges` to Kill the Single Root Blocker (`PID 88`) Instead of `200` Victims
-
-  PID 203 (INSERT) ──waits on──► PID 201 (ALTER TABLE) ──waits on──► PID 105 (UPDATE) ──waits on──► PID 88 (idle in tx for 9m!)
-  PID 202 (SELECT) ──────────────────────────────────────waits on──► PID 105
-
-  Holders = {105, 201, 88};  Waiters = {201, 202, 203, 105}
-  Root Blocker = Holders - Waiters = { 88 }!  ──► `pg_terminate_backend(88)` unblocks ALL 4 waiters in 1 shot!
-```
+> **Diagram:** `root-blocker-wait-tree` — Kill the One Root Blocker and All Four Waiters Move. 203 waits on 201 → 201 waits on 105, and 202 waits on 105 → 105 waits on 88, which waits on nobody: terminate 88.
 
 > **Analogy** 🚒
 >
@@ -12141,15 +11965,7 @@ Use these twenty **"When you see X → reach for Y because Z"** rules during sys
 19. **When shipping DDL migrations to a live `24/7` table** → enforce **`SET lock_timeout = '2s'`**, `CREATE INDEX CONCURRENTLY`, `ADD CONSTRAINT ... NOT VALID` → `VALIDATE`, and **Expand-and-Contract** because one waiting `ALTER TABLE` queues every live `SELECT` and `INSERT` behind it in an instant outage.
 20. **When paged at 3 AM for a frozen or `100%`-CPU primary** → **never reboot cold**; check **`pg_blocking_pids()`** to kill any root `idle in transaction` blocker first, then check **`pg_stat_statements` ordered by `total_exec_time DESC`** to index or throttle the top cumulative CPU offender.
 
-```text
-Example 1: The Production Database Scaling Ladder (Exhaust Lower Rungs Before Climbing!)
-
-  Rung 1: SARGable SQL + Composite/Covering/Partial B+Tree Indexes + Extended Stats   (10x–1,000x speedup, $0)
-  Rung 2: PgBouncer Transaction Pooling + Short Transactions + Keyset Pagination      (5x–20x concurrency)
-  Rung 3: Redis Cache-Aside + S3 Blob Offload + Async Read Replicas                   (10x–50x read offload)
-  Rung 4: Bigger NVMe/RAM + Local Table Partitioning + BRIN + CDC to an OLAP Store    (Handles 5–20 TB cleanly!)
-  Rung 5: Horizontal Sharding (Tenant Co-Location / Consistent Hashing / DistSQL)     (Only when 1 writer saturates!)
-```
+> **Diagram:** `database-scaling-ladder` — Climb the Scaling Ladder From the Cheapest Rung Up. 1. SQL and indexes (10x-1,000x) → 2. pooling and short transactions (5x-20x) → 3. cache, S3 and read replicas (10x-50x) → 4. bigger machine, partitions, OLAP (5-20 TB) → 5. shards, only when one writer is full.
 
 > **Interactive animation:** `t49-architecture-decision-flow`
 

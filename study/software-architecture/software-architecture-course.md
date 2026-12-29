@@ -3509,14 +3509,7 @@ The **C4 model** by Simon Brown describes a system at four zoom levels, like a m
 - Do not mix levels. A class next to a neighbouring company's system confuses everybody.
 - Add a key for colours and shapes, even if it seems obvious.
 
-```text
-Example 1: The same system at two zoom levels
-
-  Context                             Containers (inside "Shop")
-  [Customer] --buys from--> [Shop]    [Web app]  --calls-->  [API]
-  [Shop] --charges cards--> [Bank]    [API] --reads/writes--> [Database]
-                                      [API] --charges cards--> [Bank]
-```
+> **Diagram:** `c4-two-zoom-levels` — Zooming in opens the one "Shop" box into its containers. Context: customer → Shop → bank. Containers inside Shop: web app → API → database, and API → bank.
 
 > **Analogy** 🎬
 >
@@ -3824,6 +3817,8 @@ An **Architecture Decision Record (ADR)** is a short text file that explains one
 - **How we check it:** which automated test or review makes sure the decision is followed.
 - **When to reconsider:** "if we have more than 20 modules".
 
+> **Diagram:** `adr-status-lifecycle` — An accepted ADR is never rewritten, a new one replaces it. proposed → accepted → superseded by 31 (or deprecated); the old record stays readable.
+
 ```text
 Example 1: A complete ADR
 
@@ -4112,6 +4107,8 @@ You now have all the parts. This topic puts them in order and walks through one 
 - **Goal:** sell local vegetable boxes online; three cities this year, ten next year.
 - **Constraints:** eight developers, launch in four months, card data must not touch our servers.
 - **Known pain:** orders close on Thursday at 18:00, and most customers order in the last hour.
+
+> **Diagram:** `freshbox-workflow-loop` — FreshBox through the loop. understand → drivers → borders → options → compare → test the risk → record and share → round again.
 
 ```text
 Example 1: One page is enough
@@ -4437,6 +4434,8 @@ Qualities do not belong to "the system". Live bidding needs elasticity, the cata
 4. **Asynchronous messages separate quanta at run time.** The sender does not wait, so the receiver may be slower or down.
 5. **One quantum, one set of qualities.** If two areas need different qualities, they need different quanta. If all areas need the same, one quantum is enough.
 
+> **Diagram:** `quantum-count-three-wirings` — Same four services, different wiring, different quanta. Shared database → 1 quantum; own databases with sync calls → 4 deployed, 1 while a request runs; own databases with async events → 4.
+
 #### Three Dimensions of Dynamic Coupling
 
 - **Communication:** synchronous or asynchronous.
@@ -4710,19 +4709,7 @@ You can measure structure instead of debating taste. A few numbers, calculated f
 - **Change coupling** (files that change in the same commits) finds links that imports cannot show.
 - **Cyclomatic complexity** counts paths through a function. Above about 10, ask for a simpler version.
 
-```text
-Example 1: The main sequence
-
-  A (abstract)
-  1 | *uselessness         .
-    |  (nobody uses it)  .      <- the line A + I = 1
-    |                  .           is a healthy balance
-    |        .
-    |     .
-  0 | *pain (everyone uses it, all concrete)   ok: leaf modules
-    +------------------------------------------ I (instability)
-      0                                       1
-```
+> **Diagram:** `main-sequence-plot` — Distance from the line A + I = 1 shows which modules to look at. tax rules (zone of pain, D = 1) → billing (I = 0.4, D = 0.1) → leaf module (D = 0) → unused abstraction (D = 1).
 
 > **Analogy** 🎬
 >
@@ -4977,6 +4964,8 @@ A **tactic** is a single design decision that improves one quality: add a health
 3. **Scalability is about growth,** performance is about one request. A system can be fast for ten users and collapse at ten thousand.
 4. **Elasticity** is scaling up *and down* quickly. Tickets and pizza need it, payroll does not.
 5. **Tactics have side effects.** Every retry adds load, every cache adds stale data, every copy adds a consistency question.
+
+> **Diagram:** `availability-three-stages` — Availability tactics act at three moments around a fault. server dies → detect (heartbeat, timeout) → recover (failover, retry, degrade) → prevent (remove from service, limit load).
 
 #### From Scenario to Tactic
 
@@ -5277,6 +5266,8 @@ Example 1: When is flexibility worth it?
   worth it if   3 < p x (8 - 1)   ->   p > 43%
 ```
 
+> **Diagram:** `flexibility-break-even` — Building flexibility early pays only above a 43% chance. Build now costs 3 + p days, waiting costs p x 8 days; the lines cross at p = 3/7.
+
 > **Analogy** 🎬
 >
 > **Picture it — a stage in a theatre**
@@ -5503,18 +5494,7 @@ Security is an architecture characteristic: it depends on where you put boundari
 - **D**enial of service: can someone block it? Answer: limits, quotas.
 - **E**levation of privilege: can someone gain rights? Answer: authorisation on every request.
 
-```text
-Example 1: Boundaries in a shop
-
-  internet  |  public zone     |  private zone       |  card zone
-            |                  |                     |
-  browser --1--> gateway ------2--> orders ----------3--> payment
-            |                  |      |              |      provider
-            |                  |      4--> database   |
-
-  Arrows 1, 2 and 3 cross a trust boundary: check each one.
-  Arrow 4 still needs its own account with few rights.
-```
+> **Diagram:** `shop-trust-boundaries` — Every arrow that crosses a trust boundary needs a check. browser →(1) gateway →(2) orders →(3) payment provider; orders →(4) database stays inside the private zone.
 
 > **Analogy** 🎬
 >
@@ -5776,6 +5756,8 @@ A system spends one year being built and ten years being run. **Operability** is
 4. **Health checks need two answers:** "am I alive?" (else restart me) and "am I ready?" (else send me no traffic). Mixing them creates restart loops.
 5. **Cost follows structure.** Data transfer between zones, idle servers, chatty calls and log volume are design decisions.
 6. **Use unit cost.** "18,000 per month" says little. "0.03 per order, up from 0.02" says a lot.
+
+> **Diagram:** `liveness-vs-readiness` — The database is down, two health answers keep the app out of a loop. One mixed check → restart → still down → restart; two checks → alive: no restart, not ready: no traffic.
 
 #### Operability Checklist for a New Component
 

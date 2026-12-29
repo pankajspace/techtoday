@@ -1223,6 +1223,8 @@ A **Pod** is the smallest thing Kubernetes schedules — typically one applicati
 
 Instead, you write a **Deployment**. A Deployment owns a **ReplicaSet** (which keeps `N` identical Pods alive) and orchestrates zero-downtime **Rolling Updates**: when you change the container image, the Deployment creates a *new* ReplicaSet, scales it up gradually (`maxSurge`), waits for each new Pod to pass its readiness probe, and only then terminates old Pods (`maxUnavailable`).
 
+> **Diagram:** `rollout-two-replicasets` — Mid-Rollout: One Deployment, Two ReplicaSets, Still 4 Ready Pods. `replicas: 4`, `maxSurge: 1`, `maxUnavailable: 0`: Deployment → old ReplicaSet with 3 ready Pods, new ReplicaSet with 1 ready and 1 starting Pod → 4 Pods ready, 5 in total.
+
 > **Analogy** 🚌
 >
 > **Picture it — swapping buses on a live route**
@@ -1695,6 +1697,8 @@ How your code passes automated CI gates, how to diagnose broken Pods in minutes 
 
 Fast feedback is the secret to useful CI. Order stages from fastest and cheapest to slowest: lint and type-checks first (15 seconds), unit tests next (1 minute), then container build and integration tests. Cache dependencies (`pip`, `npm`, Docker BuildKit layers) so CI doesn't re-download the internet on every commit.
 
+> **Diagram:** `ci-fail-fast` — A Lint Error Costs 15 Seconds When Lint Runs First. Fastest first: a failing lint is red after 15 s. Slowest first: integration → build → unit → lint, red after about 8 min (build and integration times are examples).
+
 > **Analogy** 🛂
 >
 > **Picture it — airport security lanes**
@@ -1812,6 +1816,8 @@ When a deploy breaks in Kubernetes, 95% of developer debugging comes down to **f
 4. **`CrashLoopBackOff`**: The container starts and exits again and again (missing env var, syntax error, failed DB connection, or `OOMKilled` Exit 137). The kubelet waits longer before each restart: 10 s, 20 s, 40 s … up to 5 minutes. Run `kubectl logs <pod> --previous` to see the output of the run that crashed.
 5. **Pod is `Running` but users get `502` / `503`**: Either the readiness probe is failing (`0/1 READY`), the Service has no endpoints because the selector does not match, the `targetPort` is wrong, or the container listens on `127.0.0.1` instead of `0.0.0.0`.
 
+> **Diagram:** `debug-by-status` — The STATUS Column Picks Your Next kubectl Command. `kubectl get pods` → `Pending`, `ImagePullBackOff`, `CreateContainerConfigError`: `describe pod` events → `CrashLoopBackOff`: `logs --previous` → `Running` but 502/503: `get endpointslices`.
+
 > **Analogy** 🔍
 >
 > **Picture it — a doctor's triage order**
@@ -1924,6 +1930,8 @@ Once your code runs inside ten ephemeral Pods behind a load balancer, `print("he
 1. **Structured logs**: JSON lines written to `stdout` with consistent fields (`timestamp`, `level`, `service`, `request_id`, `user_id`, `duration_ms`) so log search engines can filter by key instead of fragile regexes.
 2. **Metrics**: Cheap numeric counters and histograms aggregated over time — start with the **RED** method for every service: **R**ate (requests/sec), **E**rrors (failed requests/sec), and **D**uration (p50/p95/p99 latency).
 3. **Traces**: A single `trace_id` propagated across HTTP headers (`traceparent`) so you can see how one slow user request spent time across API, auth, Postgres, and Redis.
+
+> **Diagram:** `three-signals` — One Slow Request: Three Signals Answer Three Questions. Metrics show the alarm (p99 latency about 900 ms) → the trace shows Postgres takes most of the time → the logs with `request_id` `req_8f2a` show the cause.
 
 > **Analogy** 🚗
 >
@@ -2076,6 +2084,8 @@ What actually happens in the Linux kernel when a container boots, writes files, 
 In §4 you saw that a container is just a Linux process. Because production Linux servers and containers run on the exact same kernel primitives, four Linux concepts explain most "mysterious" production bugs: **exit codes**, **signals**, **file descriptors**, and **`/proc`**.
 
 When a process dies from a signal `N`, shells and Kubernetes report exit code `128 + N`: `SIGTERM` (15) becomes `143`, `SIGKILL` (9) becomes `137`, and `SIGSEGV` (11) becomes `139`. Meanwhile, *everything* in Linux — regular files, sockets, pipes, epoll instances — consumes a **file descriptor (FD)**. If your HTTP client leaks connections and hits `EMFILE: Too many open files`, your service stops accepting new requests even with 90% free RAM and CPU.
+
+> **Diagram:** `exit-137-two-causes` — Exit 137 Only Says SIGKILL: Check Who Sent It. Memory limit → kernel OOM killer (`OOMKilled: true`), or `SIGTERM` ignored for 30 s → kubelet (`OOMKilled: false`) → both send `SIGKILL` (9) → exit code 128 + 9 = 137.
 
 > **Analogy** 🗂️
 >
@@ -2319,6 +2329,8 @@ An OCI container image in a registry (GHCR, ECR, Docker Hub, Artifact Registry) 
 
 Modern developer laptops run `linux/arm64` (Apple Silicon), while many cloud clusters run `linux/amd64` (x86_64) or Graviton `linux/arm64`. Building with `docker buildx build --platform linux/amd64,linux/arm64 --push` publishes a single **OCI image index** (manifest list) so every laptop and cluster node automatically pulls its native architecture.
 
+> **Diagram:** `tag-index-digests` — One Tag, One Index, and the Right Image for Each CPU. Tag `:1.4.2` (can be moved) → image index `sha256:7d3e…` → amd64 manifest `sha256:11aa…` or arm64 manifest `sha256:33bb…` → config and layers for that CPU.
+
 > **Analogy** 🏷️
 >
 > **Picture it — a sticky note vs a fingerprint**
@@ -2426,6 +2438,8 @@ Running one container locally is easy; running four collaborating microservices 
 1. **User-defined networks & internal DNS**: Services on the same network resolve each other by service name (`orders` calls `http://payments:8001`) while keeping internal ports *unpublished* from the host (`expose` instead of `ports`) so you avoid host port collisions.
 2. **Compose Profiles (`profiles`)**: Mark heavy optional services (e.g., Jaeger, Grafana, seeders) with `profiles: ["observability"]` so `docker compose up` stays fast by default, and `docker compose --profile observability up` turns them on only when needed.
 3. **Compose Watch (`develop.watch`)**: Syncs code edits directly into a running container or triggers targeted rebuilds automatically when `package.json` changes — far cleaner than brittle host bind mounts.
+
+> **Diagram:** `compose-watch` — Compose Watch: Code Is Copied In, New Dependencies Force a Rebuild. Save a file in `orders/src` → `sync` copies it into the running container. Save `requirements.txt` → `rebuild` → new container. `jaeger` starts only with its profile.
 
 > **Analogy** 🏙️
 >
@@ -2557,6 +2571,8 @@ Hardening a production container takes five concrete rules that cost almost zero
 3. **Read-only root filesystem**: Set `readOnlyRootFilesystem: true` and mount an explicit `emptyDir` at `/tmp` for any temporary files your app writes.
 4. **Drop all Linux capabilities**: Set `capabilities: { drop: ["ALL"] }` and `allowPrivilegeEscalation: false`.
 5. **Default seccomp profile**: Enable `seccompProfile: { type: RuntimeDefault }` to block about 44 rarely needed system calls (`mount`, `reboot`, `kexec_load`). Docker does this by default; Kubernetes does not unless you ask for it.
+
+> **Diagram:** `hardening-blocks` — An Attacker Gets Code Execution: Each Rule Removes One Next Step. RCE bug → no shell or tools (slim/distroless) → not root (UID 10001) → cannot change program files (only `/tmp`) → no capabilities → `mount` and `reboot` blocked by seccomp.
 
 > **Analogy** 🏦
 >
@@ -2832,6 +2848,8 @@ Deployments assume every replica is identical and interchangeable. Four other bu
 3. **StatefulSet**: Gives each Pod a stable ordinal hostname (`kafka-0`, `kafka-1`, `kafka-2`), ordered startup/teardown, and its own dedicated `PersistentVolumeClaim` (`volumeClaimTemplates`). Used for databases, queues, and consensus clusters.
 4. **DaemonSet**: Runs exactly one Pod on every matching node — used by platform teams for log shippers (Fluent Bit), metrics agents (Node Exporter), and CNI plugins.
 
+> **Diagram:** `four-controllers` — Four Controllers for Pods That Are Not Interchangeable. Job: fail → retry → done. CronJob: `0 2 * * *` → a new Job each night. StatefulSet: `kafka-0..2`, each with its own disk. DaemonSet: one log agent on every node.
+
 > **Analogy** 🧰
 >
 > **Picture it — hiring staff for different roles**
@@ -3079,6 +3097,8 @@ When a cloud provider upgrades Kubernetes or replaces a node, it **drains** all 
 2. **Topology Spread Constraints**: Spreads your replicas evenly across Availability Zones (`topology.kubernetes.io/zone`) and nodes so one zone outage or bad node never takes out all 3 replicas at once.
 3. **PersistentVolumeClaims (`PVC`)**: Developers request storage abstractly via a `PVC`; a `StorageClass` dynamically provisions a cloud disk (`PV`, like AWS EBS). Beware: most cloud block volumes are **single-AZ** and `ReadWriteOnce` — if a Pod tries to schedule onto a node in a different AZ, it stays stuck `Pending`!
 
+> **Diagram:** `pdb-drain` — minAvailable: 2 Makes a Node Drain Wait for a Replacement. 3 ready → evict pod 1 → replacement starting, 0 more evictions allowed → eviction of pod 2 refused → replacement ready → pod 2 may go.
+
 > **Analogy** 🥚
 >
 > **Picture it — not putting all your eggs in one basket**
@@ -3134,6 +3154,8 @@ The scheduler puts a Pod on any node with enough free requests. Four fields chan
 3. **So a reserved node group needs both**: the taint keeps others away, the affinity brings your Pods there. Forgetting one of the two is the most common mistake.
 4. **Pod anti-affinity** — "not on the same node as another copy of me". For spreading replicas, prefer topology spread constraints; a hard anti-affinity with five replicas on four nodes leaves one Pod `Pending`.
 5. **Spot nodes** — cheap machines that the cloud can take away with short notice (two minutes on AWS). Taint them, and let only workloads tolerate them that can be stopped at any time.
+
+> **Diagram:** `taint-and-selector` — A Reserved GPU Node Needs Both: a Taint and a nodeSelector. Pod without toleration → refused by the GPU node. Toleration only → may land on a normal node. Toleration plus `nodeSelector` `gpu=true` → goes to the GPU node only.
 
 ```yaml
 # Deployment, under spec.template.spec: run only on the reserved GPU nodes
@@ -3438,6 +3460,8 @@ The HPA only creates Pods. If no node has room for them, they stay `Pending` unt
 4. **Time budget**: a new node needs one to three minutes until Pods can run on it. If you cannot wait, keep a few placeholder Pods with low priority. They reserve room and are pushed away at once when real Pods need it.
 5. **Consolidation deletes running Pods.** From the application's view it is a drain, so the PDB (§25) and a clean shutdown (§8) are not optional in such a cluster.
 
+> **Diagram:** `hpa-then-node` — The HPA Adds Pods; a Second Autoscaler Adds the Node They Need. CPU 90% against target 65% → HPA: ceil(4 × 90/65) = 6 → 2 new Pods `Pending` → node autoscaler adds a node (1 to 3 min) → Pods run and take traffic.
+
 **Interview question**
 
 *Your HPA formula is `desiredReplicas = ceil(currentReplicas * (currentMetric / targetMetric))`. You currently have 4 Pods averaging `130%` of their CPU request, and the HPA target is `65%`. How many Pods will HPA request?*
@@ -3500,6 +3524,8 @@ Every real service deploys to at least three environments (`dev`, `staging`, `pr
 
 1. **Kustomize** (built into `kubectl apply -k`): Keeps plain, valid Kubernetes YAML in a `base/` folder and applies small declarative patches in `overlays/dev/`, `overlays/staging/`, and `overlays/prod/`. No template syntax to debug, and `configMapGenerator` automatically hashes ConfigMap names so edits trigger rollouts.
 2. **Helm**: Packages an entire application (charts + `values.yaml` + Go templates) into versioned releases (`helm upgrade --install`). Ideal for installing third-party software (Prometheus, cert-manager, a Gateway controller) or sharing a standardized internal service chart across 50 teams.
+
+> **Diagram:** `kustomize-overlays` — One base, three overlays: only the differences are written again. `base/` → `overlays/dev`, `overlays/staging`, `overlays/prod` (replicas 1, 2, 6) → rendered manifests for each environment → `kubectl apply -k`.
 
 > **Analogy** 📝
 >
@@ -3610,6 +3636,8 @@ Designing fast CI pipelines, writing reusable GitHub Actions with OIDC, managing
 In §13 you set up a basic CI check. As a codebase and team grow, two failure modes destroy CI velocity: **the inverted test pyramid** (hundreds of brittle browser E2E tests taking 45 minutes) and **semantic merge conflicts** (PR A and PR B both pass CI against yesterday's `main`, merge cleanly, and break `main` when combined).
 
 Solve the first with a balanced **test pyramid**: fast, isolated unit tests (milliseconds), real-dependency integration tests against ephemeral Postgres/Redis containers via Testcontainers or Compose services (seconds), and a thin smoke suite of critical E2E user journeys. Solve the second with a **merge queue** (GitHub Merge Queue): before merging, the queue builds a temporary branch with the latest `main` plus the PRs ahead of yours plus your PR, and runs the gate on exactly that state. Your CI workflow must listen to the event `merge_group`, otherwise the queue waits forever for a check that never starts.
+
+> **Diagram:** `merge-queue` — A merge queue tests your PR on the `main` it will really join. Without a queue: PR A (renames `price()`) and PR B (calls `price()`) both pass alone → `main` breaks. With a queue: test `main + A` → A merges; test `main + A + B` → fails → B is removed.
 
 > **Analogy** 🏭
 >
@@ -3896,6 +3924,8 @@ Just as Kubernetes reconciles Pods from YAML, **Infrastructure as Code (IaC)** t
 
 Terraform works by comparing three things: your `.tf` **configuration** (desired state), the **state file** (Terraform's notebook: which real resource belongs to which block; stored remotely, encrypted, and with a lock so two engineers never apply at the same time), and **real cloud APIs**. Running `terraform plan` computes an exact diff (`+ create`, `~ update in-place`, `-/+ destroy and replace`) before touching a single resource.
 
+> **Diagram:** `plan-three-inputs` — `terraform plan` compares code, state and cloud before changing anything. `.tf` files + state file + cloud APIs → plan → `+` create, `~` update in place, `-/+` destroy and replace.
+
 > **Analogy** 📐
 >
 > **Picture it — an architectural blueprint with a live inspection report**
@@ -4029,6 +4059,8 @@ Every deployment strategy answers one question: *if this release has a bug that 
 1. **Rolling Update** (Kubernetes default): Replaces Pods a few at a time. Cheap (only `maxSurge` extra Pods), zero downtime, but v1 and v2 serve traffic simultaneously and rollback takes time to re-roll.
 2. **Blue-Green**: Stand up a complete parallel v2 fleet ("Green") alongside v1 ("Blue"), smoke-test Green privately, then flip the load balancer 100% from Blue to Green. Rollback is an instant traffic flip back to Blue, at the cost of temporarily running 2x compute.
 3. **Canary**: Route 1%–5% of live production traffic to v2, automatically compare v2's error rate and p99 latency against v1 (e.g., with Argo Rollouts or Flagger), and promote `5% → 25% → 100%` — or auto-abort and drain to 0% if error rate spikes.
+
+> **Diagram:** `v2-traffic-share` — Share of traffic on v2 over time. Rolling: a gradual mix (0 → 30 → 70 → 100%). Blue-green: 0 → 0 (green tested privately) → 100 → 100%. Canary: 0 → 5 → 25 → 100%, each step gated by metrics.
 
 > **Analogy** 🐤
 >
@@ -4169,6 +4201,8 @@ In traditional push-based CD, your CI runner (GitHub Actions) holds credentials 
 
 **GitOps** flips the direction: an agent running *inside* the cluster (**Argo CD** or **Flux**) continuously watches a Git repository containing your Kubernetes manifests (`overlays/prod/`). To deploy v1.4.3, CI opens (or commits) a 1-line image digest bump in the GitOps repo. Argo CD detects the commit (it asks Git every two to three minutes, or at once with a webhook), applies the diff, and can undo manual changes. Every production change has a Git author, PR review, and audit trail — and rolling back is literally `git revert`.
 
+> **Diagram:** `push-vs-pull` — Push CD hands CI the keys; GitOps lets the cluster pull from Git. Push: CI with admin keys → `kubectl apply` → cluster, manual edits go unnoticed. Pull: CI commits the digest → Git ← Argo CD pulls → applies, and reverts manual edits.
+
 > **Analogy** 📡
 >
 > **Picture it — subscribing to a published menu vs letting delivery drivers into the kitchen**
@@ -4286,6 +4320,8 @@ spec:
 **Deploying** means pushing code onto production servers. **Releasing** means exposing a new behaviour to customers. Coupling those two events forces teams to hold unfinished code on long-lived branches and makes every product launch a high-stress deploy.
 
 A **feature flag** decouples them: you merge dark code behind `if flags.enabled("new-checkout", user):` every day on `main`, test it in production with internal staff (`@acme.com`), roll it out to `1% → 10% → 50% → 100%` of users, and flip the kill switch off in under a second if anything misbehaves — with zero redeployment.
+
+> **Diagram:** `flag-buckets` — At 25% the flag is on for buckets 0 to 24. `user_103` is in bucket 19 → new checkout; `user_101` (34), `user_104` (44) and `user_102` (86) → old checkout. Raising to 50% adds `user_101` and `user_104`.
 
 > **Analogy** 💡
 >
@@ -4577,6 +4613,8 @@ The hardest part of secrets is **zero-downtime rotation**. If you overwrite an A
 2. **Switch**: Update the secret store to `key_v2` and roll the Deployment so all Pods use `key_v2`.
 3. **Revoke**: Verify zero traffic uses `key_v1`, then revoke `key_v1`.
 
+> **Diagram:** `key-rotation-phases` — Rotate in three phases so a working key always exists. Issue: `key_v1` and `key_v2` both valid → switch: Pods roll to `key_v2` → revoke: `key_v1` revoked once unused.
+
 > **Analogy** 🔑
 >
 > **Picture it — re-keying an office with a two-lock door**
@@ -4807,6 +4845,8 @@ console.log(quantile(0.99, b(slow)).toFixed(2));   // 2.50      6% of the reques
 - **Sampling** `head vs tail sampling` <!-- good -->
 
 When a checkout request hops through `gateway → orders → inventory → postgres → stripe` and takes 2.4 seconds, logs from five separate services cannot easily tell you *which hop* waited on what. **Distributed tracing** assigns one `trace_id` to the incoming request and creates a timed **span** for every network call, DB query, or queue job along the way, linked by `parent_span_id` into a waterfall flamegraph.
+
+> **Diagram:** `trace-waterfall` — One `trace_id` shows which hop took the 2.4 seconds (example timings). gateway 2400 ms → orders 2320 ms → inventory 260 ms → postgres 180 ms; stripe 1900 ms is the slow hop.
 
 **OpenTelemetry (OTel)** is the vendor-neutral standard SDK and Collector protocol (`OTLP`) so you instrument your application *once* and export traces, metrics, and logs to Jaeger, Tempo, Honeycomb, or Datadog without rewriting app code. Because tracing 100% of requests at 10,000 RPS is expensive, production systems use **head sampling** (sample 1–5% at entry) or **tail sampling** in the OTel Collector (keep 100% of *errors* and *slow requests > 500 ms*, and 1% of normal fast traffic).
 
@@ -5058,6 +5098,8 @@ Every production system eventually breaks. Great engineering teams are defined n
 1. **Mitigate first, debug second**: If a deploy started 5 minutes before 500s spiked, **roll back immediately** (`kubectl rollout undo` / `git revert` / flip feature flag) *before* spending 40 minutes reading stack traces while customers are down. Capture a heap dump or logs first if needed, then restore service.
 2. **Clear roles for serious incidents**: One **Incident Commander (IC)** coordinates and keeps everyone focused; one **Operations Lead** is the only person who changes anything in production; one **Comms Lead** updates status pages and stakeholders every 15–30 minutes so engineers aren't interrupted on Slack. In a small team one person can hold two roles, but say aloud who has which.
 3. **Blameless postmortems**: Never write "Jane forgot to run the migration" as a root cause — humans always make mistakes. Ask *"Why did our system allow one human typo to cause an outage?"* and produce concrete systemic fixes (CI checks, guardrails, automated rollbacks, runbook updates).
+
+> **Diagram:** `incident-clock` — Mitigation ends the user pain; the root cause can come later. Started (min 0) → detected (4) → mitigated (19) → resolved (42); MTTD 4 min, MTTR 19 min.
 
 > **Analogy** ✈️
 >

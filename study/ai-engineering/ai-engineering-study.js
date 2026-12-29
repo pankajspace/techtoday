@@ -777,103 +777,70 @@ VIZ["sampling"] = {
         const frames = [];
         const words = ["good", "great", "fine", "solid", "grim", "odd"];
         const logits = [3.2, 2.9, 2.1, 1.6, 0.4, 0.1];
-
         const soft = (t) => {
             const scaled = logits.map((l) => Math.exp(l / t));
             const sum = scaled.reduce((a, b) => a + b, 0);
             return scaled.map((v) => Math.round((v / sum) * 100));
         };
-
-        const label = (probs) => words.map((w, i) => `${w} ${probs[i]}%`);
-
-        frames.push({
-            stage: barsHTML(logits.map((l) => Math.round(l * 10))),
-            note: "The model's raw output is a <b>logit</b> per vocabulary entry \u2014 an unbounded score, shown here \u00d710. Six candidates for the word after <code>\u201cthe results look\u201d</code>.",
-        });
-
         const base = soft(1);
-        frames.push({
-            stage: barsHTML(base),
-            note: "<b>Softmax</b> turns logits into a probability distribution that sums to 100%. Nothing has been decided yet \u2014 <em>sampling</em> is the separate step that picks one.",
-        });
+        /* one bar per candidate, with its value above and its word below */
+        const state = { "is-cmp": "n-cmp", "is-aux": "n-cmp", "is-act": "n-act", "is-out": "n-out", "is-done": "n-done" };
+        const add = (values, marks, note) => {
+            const max = Math.max(...values);
+            const body = values.map((v, i) => {
+                const h = Math.round((v / max) * 160) + 6;
+                const x = 60 + i * 95;
+                return `<rect x="${x}" y="${200 - h}" width="70" height="${h}" rx="5" class="${state[marks[i]] || "n-idle"}" stroke-width="2"/>` +
+                    capHTML(x + 35, 192 - h, String(v)) + capHTML(x + 35, 222, words[i]);
+            }).join("");
+            frames.push({ stage: svgHTML(660, 240, body), note });
+        };
+
+        add(logits, {}, "The text so far is <code>“the results look”</code>. For the next word the model gives every token a <b>logit</b>, a raw score. Here are six candidates, from <code>good 3.2</code> to <code>odd 0.1</code>.");
+        add(logits.map((l) => Math.round(Math.exp(l))), {}, "<b>Softmax, step 1.</b> Raise <code>e</code> to each score: <code>e^3.2 ≈ 25</code>, <code>e^0.1 ≈ 1</code>. Every value is now positive, and a small lead in score becomes a large lead in weight.");
+        add(base, {}, "<b>Softmax, step 2.</b> Divide each weight by their total. Now the numbers are percentages that add up to 100: <code>good 42%</code>, <code>great 31%</code>. Nothing has been chosen yet. <em>Sampling</em> is the step that chooses.");
 
         if (mode === "greedy") {
-            frames.push({
-                stage: barsHTML(base, { 0: "is-act" }),
-                note: "<b>temperature = 0</b> skips the die entirely and takes the argmax every time. Use it for classification, extraction, routing and evals \u2014 anywhere you want the same input to give the same output.",
-            });
-            frames.push({
-                stage: barsHTML(base, { 0: "is-done" }),
-                note: "<b>Conclusion: greedy is not the same as deterministic.</b> Many newer models do not accept a temperature at all, and where it exists, floating-point differences between batches, silent model version rollovers and load-balanced replicas all still move the output. Pin the model version and treat identical output as likely, not guaranteed.",
-            });
+            add(base, { 0: "is-cmp", 1: "is-cmp" }, "<b>temperature = 0</b> rolls no die. It only asks which candidate is highest: <code>good 42%</code> against <code>great 31%</code>.");
+            add(base, { 0: "is-act", 1: "is-out", 2: "is-out", 3: "is-out", 4: "is-out", 5: "is-out" }, "<code>good</code> is taken. The other 58% of the probability is ignored.");
+            add(base, { 0: "is-done" }, "Run the same prompt again: the same scores, so <code>good</code> again. Use this for extraction, routing and evals.");
+            add(base, { 0: "is-cmp" }, "<b>Compare.</b> With <code>temperature = 1</code>, 100 runs would give about 42 times <code>good</code>, 31 times <code>great</code> and 14 times <code>fine</code>.");
+            add([37, 37, 13, 8, 3, 2], { 0: "is-act", 1: "is-act" }, "<b>Edge case.</b> Two candidates almost tie. A tiny floating-point difference on another server can now change the winner, even at temperature 0.");
+            add(base, { 0: "is-done" }, "<b>Conclusion.</b> Greedy always takes the top token, but that is not a guarantee of identical output. Pin the model version, and treat equal answers as likely, not certain. Many newer models do not accept a temperature at all.");
             return frames;
         }
 
         if (mode === "hot") {
             const hot = soft(1.4);
-            frames.push({
-                stage: barsHTML(hot, { 4: "is-cmp", 5: "is-cmp" }),
-                note: "<b>temperature = 1.4</b> divides every logit by 1.4 before the softmax, which <em>flattens</em> the distribution. The gap between best and worst narrows \u2014 look at how much probability mass moved to <code>grim</code> and <code>odd</code>.",
-            });
-            frames.push({
-                stage: barsHTML(hot, { 4: "is-act" }),
-                note: "Now an implausible token can win the roll. High temperature buys variety in brainstorming and creative copy; it buys nonsense in a data-extraction pipeline.",
-            });
-            frames.push({
-                stage: barsHTML(soft(0.4), { 0: "is-done" }),
-                note: "<b>Conclusion.</b> Temperature below 1 sharpens (shown here at 0.4), above 1 flattens. Change temperature <em>or</em> top-p, not both \u2014 tuning two knobs that fight each other is how you end up with a prompt nobody can reproduce.",
-            });
+            add(logits.map((l) => Math.round((l / 1.4) * 100) / 100), {}, "<b>temperature = 1.4</b> divides every score by 1.4 <em>before</em> softmax: <code>3.2 → 2.29</code>, <code>0.1 → 0.07</code>. The gaps between the scores shrink.");
+            add(hot, {}, "Softmax on the smaller gaps gives a flatter result: <code>good 35%</code> instead of 42%.");
+            add(hot, { 4: "is-cmp", 5: "is-cmp" }, "The weak words gained: <code>grim</code> went from 3% to 5% and <code>odd</code> from 2% to 4%. Together they win about 1 time in 11.");
+            add(hot, { 4: "is-act" }, "The die lands on <code>grim</code>. The sentence becomes “the results look grim”, and every later token builds on that word.");
+            add(soft(0.4), { 0: "is-done" }, "<b>The opposite direction.</b> At <code>temperature = 0.4</code> the gaps grow: <code>good 64%</code>, <code>grim</code> about 0%.");
+            add(hot, { 0: "is-cmp", 1: "is-cmp", 2: "is-cmp", 3: "is-cmp", 4: "is-cmp", 5: "is-cmp" }, "Temperature removes nobody. All six stay on the die, and only their sizes change.");
+            add(base, { 0: "is-done" }, "<b>Conclusion.</b> Below 1 sharpens, above 1 flattens. High values give variety for brainstorming and errors in data extraction. Change temperature <em>or</em> top-p, not both.");
             return frames;
         }
 
         if (mode === "topk") {
-            const cut = { 3: "is-out", 4: "is-out", 5: "is-out" };
-            frames.push({
-                stage: barsHTML(base, cut),
-                note: "<b>top-k = 3</b> sorts the candidates and discards everything past rank 3, no matter how much probability they held.",
-            });
-            const kept = base.map((v, i) => (i < 3 ? v : 0));
-            const total = kept.reduce((a, b) => a + b, 0);
-            const renorm = kept.map((v) => Math.round((v / total) * 100));
-            frames.push({
-                stage: barsHTML(renorm, { 0: "is-aux", 1: "is-aux", 2: "is-aux", 3: "is-out", 4: "is-out", 5: "is-out" }),
-                note: "The survivors are renormalised to sum to 100% and the die is rolled over those three only.",
-            });
-            frames.push({
-                stage: barsHTML(renorm, { 1: "is-act", 3: "is-out", 4: "is-out", 5: "is-out" }),
-                note: "<b>Conclusion.</b> A fixed <code>k</code> is blunt: when the model is certain it still keeps two junk options, and when it is genuinely torn between twenty it throws seventeen away. top-p adapts instead.",
-            });
+            add(base, { 0: "is-cmp", 1: "is-cmp", 2: "is-cmp" }, "<b>top-k = 3.</b> The candidates are sorted from high to low. Ranks 1 to 3 are <code>good</code>, <code>great</code> and <code>fine</code>.");
+            add(base, { 3: "is-out", 4: "is-out", 5: "is-out" }, "Everything after rank 3 is removed: <code>solid 8%</code>, <code>grim 3%</code> and <code>odd 2%</code>.");
+            add([42, 31, 14, 0, 0, 0], { 0: "is-cmp", 1: "is-cmp", 2: "is-cmp" }, "The survivors hold <code>42 + 31 + 14 = 87%</code>. They must be scaled to 100% again.");
+            add([48, 36, 16, 0, 0, 0], { 0: "is-aux", 1: "is-aux", 2: "is-aux" }, "Divide each by 0.87: <code>good 48%</code>, <code>great 36%</code>, <code>fine 16%</code>.");
+            add([48, 36, 16, 0, 0, 0], { 1: "is-act" }, "Now the die is rolled over these three only. This time it lands on <code>great</code>.");
+            add(base.map(() => 17), { 3: "is-out", 4: "is-out", 5: "is-out" }, "<b>Edge case: the model is unsure.</b> All candidates are about equal, but <code>k = 3</code> still throws half of them away. When the model is certain, it still keeps two poor ones.");
+            add([48, 36, 16, 0, 0, 0], { 1: "is-done" }, "<b>Conclusion.</b> top-k keeps a fixed number of candidates, however sure the model is. top-p adapts that number instead.");
             return frames;
         }
 
-        const sorted = base.map((v, i) => ({ v, i })).sort((a, b) => b.v - a.v);
-        let acc = 0;
-        const keep = new Set();
-        for (const item of sorted) {
-            keep.add(item.i);
-            acc += item.v;
-            if (acc >= 90) break;
-        }
-        const marks = {};
-        base.forEach((_, i) => (marks[i] = keep.has(i) ? "is-cmp" : "is-out"));
-        frames.push({
-            stage: barsHTML(base, marks),
-            note: `<b>top-p = 0.9 (nucleus sampling)</b> walks the sorted list adding probabilities until the running total crosses 90%, then cuts. Here that keeps ${keep.size} candidates \u2014 the number is decided by the model's confidence, not by you.`,
-        });
-        const kept2 = base.map((v, i) => (keep.has(i) ? v : 0));
-        const total2 = kept2.reduce((a, b) => a + b, 0);
-        const renorm2 = kept2.map((v) => Math.round((v / total2) * 100));
-        const m2 = {};
-        renorm2.forEach((_, i) => (m2[i] = keep.has(i) ? "is-aux" : "is-out"));
-        frames.push({
-            stage: barsHTML(renorm2, m2),
-            note: "Renormalise the nucleus, roll the die inside it. When the model is confident the nucleus collapses to one or two tokens automatically; when it is uncertain the nucleus widens.",
-        });
-        m2[1] = "is-act";
-        frames.push({
-            stage: barsHTML(renorm2, m2),
-            note: "<b>Conclusion.</b> top-p is the better default for open-ended text because it is adaptive. For anything you need to parse, use a schema, set <code>temperature=0</code> if the model accepts it, and stop worrying about either knob.",
-        });
+        const cut = { 4: "is-out", 5: "is-out" };
+        add(base, { 0: "is-act" }, "<b>top-p = 0.9.</b> Walk the sorted list and add up the probabilities. First <code>good</code>: total <code>42%</code>, below 90.");
+        add(base, { 0: "is-cmp", 1: "is-act" }, "Add <code>great</code>: total <code>73%</code>, still below 90.");
+        add(base, { 0: "is-cmp", 1: "is-cmp", 2: "is-act" }, "Add <code>fine</code>: total <code>87%</code>, still below 90.");
+        add(base, { 0: "is-cmp", 1: "is-cmp", 2: "is-cmp", 3: "is-act", ...cut }, "Add <code>solid</code>: total <code>95%</code>. The line of 90% is crossed: <code>grim</code> and <code>odd</code> are cut off. The four that are left are the <b>nucleus</b>.");
+        add([44, 33, 15, 8, 0, 0], { 0: "is-aux", 1: "is-aux", 2: "is-aux", 3: "is-aux", ...cut }, "Scale the four survivors by <code>1 / 0.95</code>: <code>44%, 33%, 15%, 8%</code>. Roll the die over them.");
+        add([97, 1, 1, 0, 0, 0], { 0: "is-act", 1: "is-out", 2: "is-out" }, "<b>Model certain:</b> <code>good</code> alone is already over 90%, so the nucleus is one token. When the model is <b>unsure</b>, many tokens are needed to reach 90%, and the nucleus grows.");
+        add([44, 33, 15, 8, 0, 0], { 1: "is-done", ...cut }, "<b>Conclusion.</b> top-p adapts the number of candidates to how sure the model is. It is a good default for open text. For output that you parse, use a schema instead.");
         return frames;
     },
 };
@@ -1279,7 +1246,7 @@ VIZ["embedding-space"] = {
 
 VIZ["chunking"] = {
     title: "Cutting a document into retrievable pieces",
-    legend: [["lg-act", "chunk boundary"], ["lg-done", "chunk"], ["lg-out", "split badly"], ["lg-cmp", "overlap"]],
+    legend: [["lg-act", "chunk boundary"], ["lg-done", "chunk"], ["lg-out", "split badly"], ["lg-cmp", "overlap or next chunk"]],
     options: [
         { value: "fixed", label: "Fixed size" },
         { value: "overlap", label: "Fixed + overlap" },
@@ -1306,66 +1273,62 @@ VIZ["chunking"] = {
             "payment method within 3 business days.",
         ];
         const frames = [];
-        frames.push({ stage: codeHTML(doc), note: "Retrieval does not fetch documents, it fetches <b>chunks</b>. How you cut decides what can ever be found \u2014 this is the highest-leverage and most neglected decision in RAG." });
-
-        const paint = (ranges, note, extraMarks = {}) => {
-            const marks = { ...extraMarks };
-            ranges.forEach((r, i) => {
-                for (let k = r[0]; k <= r[1]; k++) marks[k] = i % 2 === 0 ? "is-done" : "is-cmp";
-            });
-            frames.push({ stage: codeHTML(doc, marks), note });
+        /* range(a, b, cls) marks lines a..b */
+        const range = (a, b, cls) => {
+            const m = {};
+            for (let k = a; k <= b; k++) m[k] = cls;
+            return m;
         };
+        const add = (marks, note) => frames.push({ stage: codeHTML(doc, marks), note });
+        const table = (rows, marks, note) => frames.push({ stage: dataGridHTML(rows, marks), note });
+
+        add({}, "Retrieval does not fetch documents, it fetches <b>chunks</b>. This policy has three rules under three headings. How you cut it decides what can be found.");
 
         if (mode === "fixed") {
-            paint([[0, 5]], "<b>Fixed-size chunking</b> counts tokens and cuts. Chunk 1 takes the first N tokens.");
-            paint([[0, 5], [6, 10]], "Chunk 2 continues from exactly where chunk 1 stopped.", { 6: "is-out" });
-            paint([[0, 5], [6, 10], [11, 15]], "Chunk 3 takes the rest. Simple, fast, and completely blind to meaning.");
-            frames.push({
-                stage: codeHTML(doc, { 8: "is-out", 9: "is-out", 10: "is-out", 6: "is-out", 7: "is-out" }),
-                note: "<b>Here is the damage.</b> The exceptions rule got cut across chunks, so a query about gift cards retrieves half a sentence. Worse, the <code>## Exceptions</code> heading is in one chunk and its rule in another \u2014 the retrieved text no longer says what it is about.",
-            });
-            frames.push({
-                stage: dataGridHTML([
-                    ["chunk size", "retrieval precision", "answer completeness"],
-                    ["128 tokens", "high", "often truncated"],
-                    ["512 tokens", "good", "good \u2014 usual default"],
-                    ["2,048 tokens", "diluted", "complete but noisy"],
-                ], { "0,0": "is-head", "0,1": "is-head", "0,2": "is-head", "2,1": "is-done", "2,2": "is-done" }),
-                note: "<b>Conclusion.</b> Small chunks embed sharply but lose context; large chunks carry context but blur the embedding, because one vector must average many ideas. 400\u2013800 tokens is the common starting point \u2014 then measure, do not guess.",
-            });
+            add(range(0, 3, "is-done"), "<b>Fixed-size chunking</b> counts tokens and cuts. Here one chunk holds about five lines. Chunk 1 ends at <code>within 30 days of</code>.");
+            add({ ...range(0, 3, "is-done"), ...range(4, 8, "is-cmp") }, "Chunk 2 starts at the next token: <code>delivery. Items must be unused</code>.");
+            add({ ...range(4, 8, "is-cmp"), ...range(9, 13, "is-done") }, "Chunk 3 starts at <code>cards are final sale</code>.");
+            add({ ...range(9, 13, "is-done"), ...range(14, 15, "is-cmp") }, "Chunk 4 takes the rest. Simple and fast, but the cutter never looked at the meaning.");
+            add({ 3: "is-out", 4: "is-out" }, "<b>Damage 1.</b> The sentence <code>within 30 days of delivery</code> is split between chunk 1 and chunk 2.");
+            add({ 7: "is-act", 8: "is-out", 9: "is-out", 10: "is-out" }, "<b>Damage 2.</b> A user asks about gift cards. Chunk 2 has <code>gift</code> without the word “final”. Chunk 3 says “final sale” but does not say what is.");
+            add(range(9, 13, "is-out"), "If search returns only chunk 3, the model sees no <code>## Exceptions</code> heading and no <code>Perishable goods</code>. The answer is incomplete or wrong.");
+            table([
+                ["chunk size", "retrieval precision", "answer completeness"],
+                ["128 tokens", "high", "often cut off"],
+                ["512 tokens", "good", "good (usual default)"],
+                ["2,048 tokens", "diluted", "complete but noisy"],
+            ], { "0,0": "is-head", "0,1": "is-head", "0,2": "is-head", "2,1": "is-done", "2,2": "is-done" }, "Small chunks embed sharply but lose context. Large chunks keep context, but one vector must average many ideas.");
+            add(range(7, 10, "is-done"), "<b>Conclusion.</b> A fixed size cuts wherever the count ends. 400 to 800 tokens is a common start, but the rule should stay whole, so add overlap or cut on structure.");
             return frames;
         }
 
         if (mode === "overlap") {
-            paint([[0, 6]], "<b>Fixed + overlap.</b> Chunk 1 is unchanged.");
-            frames.push({ stage: codeHTML(doc, { 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-done", 4: "is-done", 5: "is-done", 6: "is-done", 7: "is-cmp", 8: "is-cmp", 9: "is-cmp", 10: "is-cmp", 11: "is-cmp" }), note: "Chunk 2 <em>starts before chunk 1 ended</em>. The shaded lines belong to both chunks \u2014 typically 10\u201320% of the chunk size." });
-            frames.push({ stage: codeHTML(doc, { 5: "is-cmp", 6: "is-cmp", 7: "is-done", 8: "is-done", 9: "is-done", 10: "is-done", 11: "is-cmp", 12: "is-cmp" }), note: "Now the exceptions rule survives intact inside chunk 2, because the window slid rather than jumped." });
-            frames.push({
-                stage: codeHTML(doc, { 11: "is-cmp", 12: "is-done", 13: "is-done", 14: "is-done", 15: "is-done" }),
-                note: "<b>Conclusion.</b> Overlap is cheap insurance against cutting mid-thought, and it costs you duplicate storage plus near-duplicate hits in the result list. De-duplicate by source offset before you build the prompt, or the model reads the same sentence three times.",
-            });
+            add(range(0, 5, "is-done"), "<b>Fixed + overlap.</b> Chunk 1 takes lines 1 to 6, the whole Eligibility rule.");
+            add({ ...range(0, 3, "is-done"), 4: "is-act", 5: "is-act" }, "Instead of starting at line 7, the window moves <em>back</em> two lines. That repeated part is the overlap.");
+            add({ 4: "is-cmp", 5: "is-cmp", ...range(6, 10, "is-done") }, "Chunk 2 takes lines 5 to 11. Lines 5 and 6 are in both chunks. The Exceptions heading and its full rule are together.");
+            add({ 9: "is-cmp", 10: "is-cmp", ...range(11, 15, "is-done") }, "Chunk 3 takes lines 10 to 16. It repeats two lines of chunk 2.");
+            add({ 9: "is-out", 10: "is-out" }, "<b>Limit.</b> Chunk 3 begins with <code>cards are final sale</code>, half a rule. Overlap repeats text, but it does not know where a sentence starts.");
+            add({ 4: "is-cmp", 5: "is-cmp", 9: "is-cmp", 10: "is-cmp" }, "<b>Cost.</b> You store <code>6 + 7 + 7 = 20</code> lines for a 16-line document. That is 25% more vectors and tokens.");
+            add(range(9, 10, "is-act"), "A query about gift cards can return chunks 2 and 3 together, so lines 10 and 11 arrive twice. Remove duplicates by source position before building the prompt.");
+            add(range(7, 10, "is-done"), "<b>Conclusion.</b> Overlap (often 10 to 20% of the chunk) is cheap insurance against cutting a rule. It costs extra storage and needs removal of duplicates.");
             return frames;
         }
 
-        frames.push({ stage: codeHTML(doc, { 0: "is-act", 2: "is-act", 7: "is-act", 12: "is-act" }), note: "<b>Structural chunking</b> parses the document first and cuts on boundaries the <em>author</em> created \u2014 here, Markdown headings." });
-        paint([[2, 5]], "Chunk 1 is the whole Eligibility section: one heading, one complete rule.");
-        paint([[2, 5], [7, 10]], "Chunk 2 is Exceptions, intact. No rule is ever split in half.");
-        paint([[2, 5], [7, 10], [12, 15]], "Chunk 3 is How to claim. Chunk count now depends on the document, not on a token constant.");
-        frames.push({
-            stage: codeHTML(doc, { 2: "is-act", 3: "is-done", 4: "is-done", 5: "is-done" }),
-            note: "<b>Add the heading trail as a prefix</b> to each chunk: <code>Refund Policy &gt; Eligibility</code>. Now the chunk's embedding encodes what it is about, and the retrieved text is self-describing when it lands in the prompt.",
-        });
-        frames.push({
-            stage: dataGridHTML([
-                ["content type", "cut on"],
-                ["Markdown / HTML docs", "headings"],
-                ["source code", "function & class boundaries"],
-                ["PDF reports", "sections, then tables separately"],
-                ["chat transcripts", "turn, then topic"],
-                ["long prose", "paragraph, then fixed fallback"],
-            ], { "0,0": "is-head", "0,1": "is-head" }),
-            note: "<b>Conclusion.</b> The best chunker is the one that respects the document's own structure, with a fixed-size fallback for oversized sections. Parsing quality \u2014 especially getting tables and headers out of PDFs \u2014 usually improves RAG more than swapping the embedding model.",
-        });
+        add({ 0: "is-act", 2: "is-act", 7: "is-act", 12: "is-act" }, "<b>Structural chunking</b> parses the document first and finds the headings. These are boundaries that the <em>author</em> made.");
+        add(range(2, 5, "is-done"), "Chunk 1 is the whole Eligibility section: one heading and one complete rule.");
+        add({ ...range(2, 5, "is-done"), ...range(7, 10, "is-cmp") }, "Chunk 2 is Exceptions, complete. “Gift cards” and “final sale” stay together.");
+        add({ ...range(7, 10, "is-cmp"), ...range(12, 15, "is-done") }, "Chunk 3 is How to claim. The number of chunks depends on the document, not on a token count.");
+        add({ 0: "is-act", ...range(7, 10, "is-cmp") }, "Put the heading trail in front of each chunk: <code>Refund Policy &gt; Exceptions</code>. The chunk now says what it is about.");
+        add(range(7, 10, "is-done"), "A query about gift cards retrieves chunk 2. It holds the full rule and its heading, so the model can answer and cite it.");
+        add(range(12, 15, "is-out"), "<b>Edge case.</b> A section can be longer than the limit, for example 3,000 tokens. Then split it by paragraph, and repeat the heading trail on every part.");
+        table([
+            ["content type", "cut on"],
+            ["Markdown / HTML docs", "headings"],
+            ["source code", "functions and classes"],
+            ["PDF reports", "sections, tables separately"],
+            ["chat transcripts", "turn, then topic"],
+            ["long prose", "paragraph, then fixed size"],
+        ], { "0,0": "is-head", "0,1": "is-head" }, "<b>Conclusion.</b> The best chunker follows the structure of the document and falls back to a fixed size for large sections. Good parsing often helps RAG more than a new embedding model.");
         return frames;
     },
 };
@@ -1663,8 +1626,8 @@ VIZ["agent-patterns"] = {
         { value: "chain", label: "1. Prompt chaining" },
         { value: "route", label: "2. Routing" },
         { value: "parallel", label: "3. Parallelisation" },
-        { value: "orchestrate", label: "4. Orchestrator\u2013workers" },
-        { value: "evaluate", label: "5. Evaluator\u2013optimiser" },
+        { value: "orchestrate", label: "4. Orchestrator–workers" },
+        { value: "evaluate", label: "5. Evaluator–optimiser" },
     ],
     build(option = "chain") {
         const mode = option || "chain";
@@ -1673,122 +1636,134 @@ VIZ["agent-patterns"] = {
         const frames = [];
         const bw = 150;
         const bh = 52;
+        const push = (body, note) => frames.push({ stage: svgHTML(W, H, body), note });
+        const st = { i: "n-idle", a: "n-act", d: "n-done", o: "n-out" };
+        const edge = (c) => (c === "d" ? "e-done" : c === "a" ? "e-act" : "e-idle");
 
         if (mode === "chain") {
-            const steps = ["Input", "Outline", "Gate", "Draft", "Polish"];
-            const notes = [
-                "<b>Prompt chaining</b> splits one hard task into a fixed sequence of easy ones. Each call sees only what it needs.",
-                "Call 1 writes an outline. A smaller, cheaper model is often enough for a step this narrow.",
-                "<b>The gate is ordinary code, not a model.</b> Check the outline has the required sections; if not, retry or fail fast rather than building on sand.",
-                "Call 2 drafts from the approved outline. Because the outline is fixed, this call is far less likely to wander.",
-                "Call 3 polishes tone and length. <b>Conclusion:</b> you trade latency (three round-trips) for accuracy and, crucially, for <em>debuggability</em> \u2014 when output is wrong you know which step broke.",
-            ];
-            for (let i = 0; i < steps.length; i++) {
-                let body = "";
-                steps.forEach((s, k) => {
-                    const gx = 24 + k * (bw + 15);
-                    body += boxHTML(gx, 120, bw, bh, s, k < i ? "n-done" : k === i ? "n-act" : "n-idle");
-                    if (k < steps.length - 1) body += arrowHTML(gx + bw + 2, 146, gx + bw + 13, 146, k < i ? "e-done" : "e-idle");
+            const names = ["Input", "Outline", "Gate", "Draft", "Polish"];
+            const add = (codes, cap, note) => {
+                let body = capHTML(W / 2, 70, cap);
+                names.forEach((s, k) => {
+                    const x = 24 + k * (bw + 15);
+                    body += boxHTML(x, 120, bw, bh, s, st[codes[k]]);
+                    if (k < 4) body += arrowHTML(x + bw + 2, 146, x + bw + 13, 146, edge(codes[k]));
                 });
-                body += capHTML(W / 2, 70, "one fixed path \u2014 you decide the steps, not the model");
-                frames.push({ stage: svgHTML(W, H, body), note: notes[i] });
-            }
+                push(body, note);
+            };
+            add("diiii", "task: write a product announcement", "<b>Prompt chaining</b> splits one hard task into a fixed list of easy ones. Your code decides the steps, not the model.");
+            add("daiii", "call 1: make an outline", "Call 1 writes only an outline. A small, cheap model is often enough for such a narrow step.");
+            add("ddaii", "gate: are all 3 sections there?", "<b>The gate is ordinary code, not a model.</b> It checks that the outline has the sections What, Price and Date.");
+            add("doaii", "gate: Price is missing (2 of 3)", "The check fails. It is better to stop here than to build a draft on a bad outline.");
+            add("daiii", "call 1 again, with: add Price", "Your code retries call 1 with the reason. Limit the retries, for example to 2.");
+            add("dddii", "gate: 3 of 3 sections, pass", "The new outline passes, so the chain continues.");
+            add("dddai", "call 2: draft from the outline", "Call 2 writes the text from the approved outline. It has little room to wander.");
+            add("dddda", "call 3: tone and length", "Call 3 only polishes. Each call sees just what it needs.");
+            add("ddddd", "3 calls, each one can be tested alone", "When the output is wrong, you can see which step broke. With one large prompt you cannot.");
+            add("ddddd", "cost: more round-trips and more latency", "<b>Conclusion.</b> Chain calls when the steps are known in advance. You pay with latency and get accuracy and easy debugging.");
             return frames;
         }
 
         if (mode === "route") {
-            const branches = [
-                { label: "Refunds \u2192 Haiku", y: 60 },
-                { label: "Tech support \u2192 Sonnet", y: 130 },
-                { label: "Legal \u2192 Opus + review", y: 200 },
-            ];
-            const notes = [
-                "<b>Routing</b> classifies the input first, then sends it to a prompt built for exactly that case.",
-                "A cheap classifier (or a plain regex) picks the branch. Routing 70% of traffic to a small model is often the single largest cost saving available.",
-                "Each branch has its own prompt, its own tools and its own model. Nothing is compromised to serve every case at once.",
-                "<b>Conclusion.</b> Route when your one mega-prompt is full of &ldquo;if the user asks about X\u2026&rdquo;. Two risks to plan for: misrouting (measure it) and a default branch for inputs that match nothing.",
-            ];
-            for (let i = 0; i < notes.length; i++) {
-                let body = boxHTML(24, 120, bw, bh, "Input", i >= 0 ? "n-done" : "n-idle");
-                body += boxHTML(220, 120, bw, bh, "Classifier", i >= 1 ? (i === 1 ? "n-act" : "n-done") : "n-idle");
-                body += arrowHTML(176, 146, 216, 146, i >= 1 ? "e-done" : "e-idle");
-                branches.forEach((b, k) => {
-                    const on = i >= 2 && k === 1;
-                    body += boxHTML(470, b.y, 300, bh, b.label, on ? (i === 2 ? "n-act" : "n-done") : i >= 2 ? "n-out" : "n-idle");
-                    body += arrowHTML(372, 146, 466, b.y + bh / 2, on ? "e-act" : "e-idle");
+            const branches = ["Refunds → Haiku", "Tech → Sonnet", "Legal → Opus", "Default → human"];
+            const add = (input, cls, pick, pickState, cap, note) => {
+                let body = capHTML(195, 70, input) + capHTML(195, 240, cap);
+                body += boxHTML(24, 120, bw, bh, "Input", "n-done");
+                body += boxHTML(220, 120, bw, bh, "Classifier", st[cls]);
+                body += arrowHTML(176, 146, 216, 146, edge(cls === "i" ? "i" : "d"));
+                branches.forEach((label, k) => {
+                    const y = 20 + k * 70;
+                    const on = k === pick;
+                    body += boxHTML(470, y, 300, bh, label, on ? st[pickState] : "n-idle");
+                    body += arrowHTML(372, 146, 466, y + bh / 2, on ? edge(pickState) : "e-idle");
                 });
-                frames.push({ stage: svgHTML(W, H, body), note: notes[i] });
-            }
+                push(body, note);
+            };
+            add("“The app crashes on login”", "i", -1, "i", "one input arrives", "<b>Routing</b> first decides what kind of input this is, then sends it to a prompt built for that case.");
+            add("“The app crashes on login”", "a", -1, "i", "which kind is it?", "A cheap classifier (or even a simple rule) reads the input. It only has to return a label.");
+            add("“The app crashes on login”", "d", 1, "a", "label = tech", "The label is <code>tech</code>, so only the Tech branch runs, with its own prompt, tools and model.");
+            add("“The app crashes on login”", "d", 1, "d", "answered by one branch", "The other branches cost nothing. Their rules never enter this prompt.");
+            add("“Please refund order 1042”", "d", 0, "a", "label = refund", "A refund is simple, so it goes to a small model. Sending most traffic there is often the largest saving.");
+            add("“Can I sue for this delay?”", "d", 2, "a", "label = legal", "A legal question goes to the strongest model, with a human review after it.");
+            add("“Do you sell gift boxes?”", "d", 3, "a", "label = none of the three", "<b>Edge case.</b> Nothing matches. A default branch must exist, or the input is forced into a wrong one.");
+            add("“Refund me, the app charged twice”", "d", 1, "o", "label = tech (wrong)", "<b>Risk: misrouting.</b> A refund went to Tech. Keep a labelled test set and measure the accuracy of the classifier.");
+            add("“Refund me, the app charged twice”", "d", 0, "d", "after fixing the classifier prompt", "<b>Conclusion.</b> Route when one large prompt is full of “if the user asks about X”. Measure misrouting and always have a default branch.");
             return frames;
         }
 
         if (mode === "parallel") {
-            const workers = ["Check policy", "Check tone", "Check PII"];
-            const notes = [
-                "<b>Parallelisation</b> fans one input out to several calls at once. Two flavours: <em>sectioning</em> (different subtasks) and <em>voting</em> (same task, several times).",
-                "All three run concurrently, so the wall-clock cost is the slowest one, not the sum.",
-                "Results are combined by <b>your code</b> \u2014 all-must-pass, majority vote, or a threshold. No extra model call is needed to aggregate booleans.",
-                "<b>Conclusion.</b> This is the standard shape for guardrails and multi-criteria evaluation. A separate call that only checks for PII beats bolting &ldquo;also check for PII&rdquo; onto a prompt that is already doing three jobs.",
-            ];
-            for (let i = 0; i < notes.length; i++) {
-                let body = boxHTML(24, 120, bw, bh, "Input", "n-done");
-                workers.forEach((w, k) => {
+            const add = (names, codes, agg, cap, note) => {
+                let body = capHTML(W / 2, 20, cap) + boxHTML(24, 120, bw, bh, "Input", "n-done");
+                names.forEach((w, k) => {
                     const y = 40 + k * 85;
-                    body += boxHTML(300, y, 210, bh, w, i >= 1 ? (i === 1 ? "n-act" : "n-done") : "n-idle");
-                    body += arrowHTML(176, 146, 296, y + bh / 2, i >= 1 ? "e-act" : "e-idle");
-                    body += arrowHTML(514, y + bh / 2, 626, 146, i >= 2 ? "e-done" : "e-idle");
+                    body += boxHTML(300, y, 210, bh, w, st[codes[k]]);
+                    body += arrowHTML(176, 146, 296, y + bh / 2, edge(codes[k] === "i" ? "i" : "d"));
+                    body += arrowHTML(514, y + bh / 2, 626, 146, edge(codes[k] === "d" || codes[k] === "o" ? "d" : "i"));
                 });
-                body += boxHTML(630, 120, bw, bh, "Aggregate", i >= 2 ? (i === 2 ? "n-act" : "n-done") : "n-idle");
-                frames.push({ stage: svgHTML(W, H, body), note: notes[i] });
-            }
+                body += boxHTML(630, 120, bw, bh, "Aggregate", st[agg]);
+                push(body, note);
+            };
+            const n = ["Check policy", "Check tone", "Check PII"];
+            add(n, "iii", "i", "a draft reply to check", "<b>Parallelisation</b> sends one input to several calls at once. Here three checks look at a reply before it is sent.");
+            add(n, "aaa", "i", "t = 0 s: all three start", "All three calls start together. Each one has a short prompt with one job.");
+            add(n, "ada", "i", "t = 1.0 s", "The tone check finishes first. Nothing can be decided yet.");
+            add(n, "dda", "i", "t = 1.4 s", "The policy check passes too. The system still waits for the slowest call.");
+            add(n, "ddd", "a", "t = 2.2 s, not 1.4 + 1.0 + 2.2 = 4.6 s", "The PII check is done. The total time is that of the slowest call, not the sum.");
+            add(n, "ddd", "d", "pass, pass, pass → send", "<b>Your code</b> combines the answers: all must pass. No extra model call is needed.");
+            add(n, "ddo", "d", "pass, pass, fail → block", "<b>Failure case.</b> The PII check finds a phone number. One failure blocks the reply.");
+            add(["Vote 1", "Vote 2", "Vote 3"], "ddo", "d", "voting: 2 of 3 say safe → safe", "The second form is <b>voting</b>: the same task runs three times and the majority wins. The first form, different subtasks, is <em>sectioning</em>.");
+            add(n, "ddd", "d", "3 calls: 3 times the requests, about 1 times the wait", "<b>Conclusion.</b> Use parallel calls for independent checks. A separate PII check works better than one more line in a prompt that already has three jobs.");
             return frames;
         }
 
         if (mode === "orchestrate") {
-            const notes = [
-                "<b>Orchestrator\u2013workers</b> looks like parallelisation but differs in one decisive way: <em>the subtasks are not known in advance</em>. A model decides them at runtime.",
-                "The orchestrator reads the task and emits a plan \u2014 here, three files to change. On a different input it might emit one, or nine.",
-                "Each worker runs with a <b>clean context</b> containing only its own subtask. That isolation is the point: a worker can burn 30k tokens exploring and hand back a 500-token summary.",
-                "The orchestrator synthesises the workers' summaries into one result.",
-                "<b>Conclusion.</b> Use this when the shape of the work depends on the input \u2014 coding agents and deep research are the canonical cases. It costs several times more tokens than a single call, so make sure the task actually needs it.",
-            ];
             const workers = ["worker: api.py", "worker: models.py", "worker: tests.py"];
-            for (let i = 0; i < notes.length; i++) {
-                let body = boxHTML(24, 120, bw, bh, "Task", "n-done");
-                body += boxHTML(230, 120, bw, bh, "Orchestrator", i >= 1 ? (i === 1 || i === 4 ? "n-act" : "n-done") : "n-idle");
-                body += arrowHTML(176, 146, 226, 146, i >= 1 ? "e-done" : "e-idle");
-                workers.forEach((w, k) => {
+            const add = (orch, codes, merge, cap, note) => {
+                let body = capHTML(W / 2, 20, cap) + boxHTML(24, 120, bw, bh, "Task", "n-done");
+                body += boxHTML(230, 120, bw, bh, "Orchestrator", st[orch]);
+                body += arrowHTML(176, 146, 226, 146, edge(orch === "i" ? "i" : "d"));
+                if (codes) workers.forEach((w, k) => {
                     const y = 40 + k * 85;
-                    const on = i >= 2;
-                    body += boxHTML(470, y, 220, bh, w, on ? (i === 2 ? "n-act" : "n-done") : "n-idle");
-                    body += arrowHTML(384, 146, 466, y + bh / 2, on ? "e-act" : "e-idle");
-                    if (i >= 3) body += arrowHTML(694, y + bh / 2, 760, 146, "e-done");
+                    body += boxHTML(470, y, 220, bh, w, st[codes[k]]);
+                    body += arrowHTML(384, 146, 466, y + bh / 2, edge(codes[k]));
+                    if (merge && codes[k] === "d") body += arrowHTML(694, y + bh / 2, 760, 146, "e-done");
                 });
-                if (i >= 3) body += boxHTML(764, 120, 72, bh, "Merge", i === 4 ? "n-done" : "n-act");
-                frames.push({ stage: svgHTML(W, H, body), note: notes[i] });
-            }
+                if (merge) body += boxHTML(764, 120, 72, bh, "Merge", st[merge]);
+                push(body, note);
+            };
+            add("i", "", "", "task: add a phone field to users", "<b>Orchestrator–workers</b>: the subtasks are <em>not known in advance</em>. A model decides them while the program runs.");
+            add("a", "", "", "reading the task and the code", "The orchestrator reads the task and looks for the files that must change.");
+            add("d", "iii", "", "plan: 3 subtasks", "It plans three subtasks. Another task could give one, or nine.");
+            add("d", "aaa", "", "each worker gets only its own subtask", "Each worker starts with a <b>clean context</b>. It does not see the work of the others.");
+            add("d", "dda", "", "api.py and models.py are done", "A worker may use 30k tokens to explore and hand back a summary of 500 tokens.");
+            add("d", "ddo", "", "tests.py: 1 test fails", "<b>Failure case.</b> The test worker reports a failing test. The result is not merged yet.");
+            add("a", "dda", "", "one more run for tests.py only", "The orchestrator sends the error back to that worker. The finished work is kept.");
+            add("a", "ddd", "a", "3 short summaries to combine", "All three are done. The orchestrator combines the summaries into one result.");
+            add("d", "ddd", "d", "cost: several times a single call", "<b>Conclusion.</b> Use this when the shape of the work depends on the input, as in coding agents and research. It costs many more tokens, so check that the task needs it.");
             return frames;
         }
 
-        const notes = [
-            "<b>Evaluator\u2013optimiser</b> puts a critic in the loop: one call produces, another judges against explicit criteria, and the feedback goes back in.",
-            "Draft 1 is generated.",
-            "The evaluator scores it against a written rubric and returns <em>specific</em> feedback \u2014 &ldquo;clause 3 is unsupported by the source&rdquo;, not &ldquo;make it better&rdquo;.",
-            "Draft 2 is generated <b>with that critique in context</b>. This is the round that usually produces the real gain.",
-            "The evaluator passes it. <b>Always cap the loop</b> \u2014 two or three rounds \u2014 because an uncapped critic will find something to complain about forever.",
-            "<b>Conclusion.</b> Worth it only when you can write down what &ldquo;good&rdquo; means. The honest test: if a human reviewer's written feedback would improve the output, an evaluator model probably will too. If not, you are paying double for noise.",
-        ];
-        for (let i = 0; i < notes.length; i++) {
-            let body = boxHTML(60, 120, bw, bh, "Generator", i === 1 || i === 3 ? "n-act" : i >= 1 ? "n-done" : "n-idle");
-            body += boxHTML(420, 120, bw, bh, "Evaluator", i === 2 || i === 4 ? "n-act" : i >= 2 ? "n-done" : "n-idle");
-            body += arrowHTML(214, 134, 416, 134, i >= 2 ? "e-done" : "e-idle", "draft");
-            if (i >= 2) body += arrowHTML(416, 168, 214, 168, i === 3 ? "e-act" : "e-done");
-            body += capHTML(315, 196, i >= 2 ? "\u2190 specific, criterion-by-criterion feedback" : "");
-            body += boxHTML(660, 120, 150, bh, i >= 5 ? "Accepted" : "Pending", i >= 5 ? "n-done" : "n-idle");
-            if (i >= 5) body += arrowHTML(574, 146, 656, 146, "e-done");
-            body += capHTML(W / 2, 60, `round ${Math.min(Math.max(Math.ceil(i / 2), 1), 2)} of max 2`);
-            frames.push({ stage: svgHTML(W, H, body), note: notes[i] });
-        }
+        const add = (gen, ev, result, round, feedback, note) => {
+            let body = capHTML(W / 2, 60, round);
+            body += boxHTML(60, 120, bw, bh, "Generator", st[gen]);
+            body += boxHTML(420, 120, bw, bh, "Evaluator", st[ev]);
+            body += arrowHTML(214, 134, 416, 134, ev === "i" ? "e-idle" : "e-done", "draft");
+            if (feedback) body += arrowHTML(416, 168, 214, 168, "e-act") + capHTML(315, 200, feedback);
+            body += boxHTML(660, 120, 150, bh, result[0], st[result[1]]);
+            if (result[1] === "d") body += arrowHTML(574, 146, 656, 146, "e-done");
+            push(body, note);
+        };
+        const wait = ["Pending", "i"];
+        add("i", "i", wait, "rubric: sources, length, tone", "", "<b>Evaluator–optimiser</b>: one call writes, a second call judges against written rules, and the feedback goes back.");
+        add("a", "i", wait, "round 1 of max 2", "", "The generator writes draft 1.");
+        add("d", "a", wait, "round 1: checking draft 1", "", "The evaluator checks draft 1 against each of the three rules.");
+        add("d", "o", wait, "score 2 of 3: sources fail", "", "Length and tone pass. One claim in clause 3 has no source, so the draft fails.");
+        add("i", "d", wait, "the critique goes back", "specific feedback", "The feedback is <em>specific</em>: “clause 3 is not supported by the source”, not “make it better”.");
+        add("a", "d", wait, "round 2 of max 2", "specific feedback", "Draft 2 is written <b>with that critique in the context</b>. This round usually brings the real gain.");
+        add("d", "a", wait, "round 2: checking draft 2", "", "The evaluator checks again, with the same rules.");
+        add("d", "d", ["Accepted", "d"], "score 3 of 3", "", "All rules pass, so the loop ends and the draft is accepted.");
+        add("d", "o", ["To a human", "o"], "other case: still 2 of 3 after round 2", "", "<b>Always cap the loop.</b> If draft 2 still fails, stop and hand it to a person. A critic with no limit can always find something.");
+        add("d", "d", ["Accepted", "d"], "cost: about 4 calls instead of 1", "", "<b>Conclusion.</b> Use this only when you can write down what “good” means. If written feedback from a human would improve the output, an evaluator probably will too.");
         return frames;
     },
 };
@@ -2118,53 +2093,40 @@ VIZ["lora"] = {
         const W = 820;
         const H = 300;
         const frames = [];
+        const push = (body, note) => frames.push({ stage: svgHTML(W, H, body), note });
+        const table = (rows, marks, note) => frames.push({ stage: dataGridHTML(rows, marks), note });
+        const w = (state, sub = "4096 × 4096 = 16.7M") => boxHTML(60, 90, 190, 120, "W", state, sub);
+        const A = (state, sub = "8 × 4096") => boxHTML(340, 90, 110, 120, "A", state, sub);
+        const B = (state, sub = "4096 × 8") => boxHTML(500, 90, 110, 120, "B", state, sub);
+        const links = arrowHTML(256, 150, 334, 150, "e-act") + arrowHTML(456, 150, 494, 150, "e-act");
 
-        const base = boxHTML(60, 90, 190, 120, "W", "n-idle", "4096 \u00d7 4096 = 16.7M params");
-        frames.push({
-            stage: svgHTML(W, H, base + capHTML(155, 60, "one weight matrix, one layer")),
-            note: "Full fine-tuning updates every parameter. For a 7B model that means 7B gradients plus optimiser state \u2014 roughly 60\u201380 GB of VRAM, and a full model copy per task.",
-        });
-
-        frames.push({
-            stage: svgHTML(W, H, base + capHTML(155, 60, "frozen \u2014 never updated") +
-                boxHTML(340, 90, 110, 120, "A", "n-act", "8 \u00d7 4096") +
-                boxHTML(500, 90, 110, 120, "B", "n-act", "4096 \u00d7 8") +
-                arrowHTML(256, 150, 334, 150, "e-act") +
-                arrowHTML(456, 150, 494, 150, "e-act")),
-            note: "<b>LoRA freezes <code>W</code></b> and trains two thin matrices beside it. With rank <code>r = 8</code>, <code>A</code> (8\u00d74096) squeezes the input down to 8 numbers and <code>B</code> (4096\u00d78) expands them again \u2014 65,536 parameters against 16.7 million. That is <b>0.4%</b>.",
-        });
-
-        frames.push({
-            stage: svgHTML(W, H, base +
-                boxHTML(340, 90, 110, 120, "A", "n-act", "rank 8") +
-                boxHTML(500, 90, 110, 120, "B", "n-act", "rank 8") +
-                boxHTML(660, 90, 110, 120, "W + BA", "n-done", "same shape as W") +
-                arrowHTML(616, 150, 656, 150, "e-done") +
-                capHTML(415, 250, "output = Wx + (\u03b1/r) \u00b7 B(Ax)")),
-            note: "At inference the product <code>BA</code>, multiplied by \u03b1/r, is added back to <code>W</code>. The result has exactly the original shape, so <b>there is no extra latency</b> once merged \u2014 unlike an adapter layer bolted into the forward pass.",
-        });
-
-        frames.push({
-            stage: dataGridHTML([
-                ["approach", "trainable params", "VRAM for a 7B model", "artefact size"],
-                ["full fine-tune", "7,000,000,000", "~70 GB", "14 GB"],
-                ["LoRA r=8", "~20,000,000", "~16 GB", "~40 MB"],
-                ["QLoRA r=8 (4-bit base)", "~20,000,000", "~7 GB", "~40 MB"],
-            ], { "0,0": "is-head", "0,1": "is-head", "0,2": "is-head", "0,3": "is-head", "3,2": "is-done", "1,2": "is-out" }),
-            note: "<b>QLoRA</b> goes further: quantise the frozen base to 4-bit and train the adapters in 16-bit on top. A 7B fine-tune now fits on one consumer GPU, and you can keep dozens of 40 MB adapters and hot-swap them per customer.",
-        });
-
-        frames.push({
-            stage: dataGridHTML([
-                ["you want", "reach for"],
-                ["current facts", "RAG \u2014 fine-tuning does not add knowledge"],
-                ["a house format or tone", "LoRA on 500\u20135,000 examples"],
-                ["a domain vocabulary", "LoRA, or a better prompt first"],
-                ["lower cost at the same quality", "distil a big model into a small one"],
-                ["a new behaviour you can describe", "prompt it \u2014 try this before anything else"],
-            ], { "0,0": "is-head", "0,1": "is-head", "1,1": "is-act", "5,1": "is-done" }),
-            note: "<b>Conclusion \u2014 fine-tuning teaches form, retrieval supplies facts.</b> Teams reach for a fine-tune when their prompt is failing, and are then surprised the model still cannot cite yesterday's policy. Exhaust prompting and RAG first; fine-tune when you need consistent style or structure at lower cost, and only once you have evals to prove it worked.",
-        });
+        push(w("n-idle") + capHTML(155, 60, "one weight matrix of one layer"), "A model is many weight matrices. This one, <code>W</code>, has <code>4096 × 4096</code> = 16.7 million numbers.");
+        push(w("n-act") + capHTML(155, 60, "full fine-tune: everything changes"), "<b>Full fine-tuning</b> changes every number. For a 7B model that needs about 60 to 80 GB of GPU memory, and each task gets a full copy of the model.");
+        push(w("n-idle") + A("n-act") + arrowHTML(256, 150, 334, 150, "e-act"), "<b>LoRA freezes <code>W</code></b> (read, never written) and adds a thin matrix <code>A</code> (8 × 4096). <code>A</code> squeezes the 4096 input numbers down to 8. This 8 is the <b>rank</b> <code>r</code>.");
+        push(w("n-idle") + A("n-act") + B("n-act") + links, "A second thin matrix <code>B</code> (4096 × 8) expands the 8 numbers back to 4096. Together <code>B·A</code> has the same shape as <code>W</code>.");
+        table([
+            ["rank r", "trainable = 2 × 4096 × r", "share of W"],
+            ["4", "32,768", "0.20%"],
+            ["8", "65,536", "0.39%"],
+            ["16", "131,072", "0.78%"],
+            ["64", "524,288", "3.13%"],
+        ], { "0,0": "is-head", "0,1": "is-head", "0,2": "is-head", "2,0": "is-act", "2,1": "is-act", "2,2": "is-act" }, "With <code>r = 8</code> you train 65,536 numbers instead of 16.7 million. A higher rank can learn more and costs more.");
+        push(w("n-idle") + A("n-act", "small random") + B("n-act", "all zeros") + links + capHTML(415, 260, "at the start B·A = 0"), "<b>Start.</b> <code>B</code> begins with zeros, so <code>B·A</code> is zero and the model behaves exactly like the base model.");
+        push(w("n-idle", "no update") + A("n-act", "updated") + B("n-act", "updated") + arrowHTML(494, 70, 456, 70, "e-act") + capHTML(475, 50, "gradients"), "<b>Training.</b> Your examples produce an error. Only <code>A</code> and <code>B</code> are corrected, step by step.");
+        push(w("n-idle") + A("n-done") + B("n-done") + boxHTML(660, 90, 110, 120, "W + BA", "n-done", "4096 × 4096") + arrowHTML(616, 150, 656, 150, "e-done") + capHTML(415, 260, "W' = W + (alpha / r) · B · A"), "<b>Merge.</b> After training, <code>B·A</code>, scaled by <code>alpha / r</code>, is added into <code>W</code>. The shape stays the same, so there is no extra latency.");
+        table([
+            ["approach", "trainable params", "VRAM for a 7B model", "saved file"],
+            ["full fine-tune", "7,000,000,000", "~70 GB", "14 GB"],
+            ["LoRA r=8", "~20,000,000", "~16 GB", "~40 MB"],
+            ["QLoRA r=8 (4-bit base)", "~20,000,000", "~7 GB", "~40 MB"],
+        ], { "0,0": "is-head", "0,1": "is-head", "0,2": "is-head", "0,3": "is-head", "3,2": "is-done", "1,2": "is-out" }, "<b>QLoRA</b> also stores the frozen base in 4-bit and trains the adapters in 16-bit. A 7B model now fits on one consumer GPU.");
+        table([
+            ["you want", "reach for"],
+            ["current facts", "RAG (fine-tuning does not add facts reliably)"],
+            ["a house format or tone", "LoRA on 500 to 5,000 examples"],
+            ["lower cost at the same quality", "distil a large model into a small one"],
+            ["a behaviour you can describe", "a prompt: try this first"],
+        ], { "0,0": "is-head", "0,1": "is-head", "2,1": "is-done" }, "<b>Conclusion.</b> LoRA trains under 1% of the numbers and saves a small adapter that you can swap per task. It teaches form. Use retrieval for facts, and fine-tune only after evals show that prompting is not enough.");
         return frames;
     },
 };
@@ -2173,7 +2135,7 @@ VIZ["lora"] = {
 
 VIZ["batching"] = {
     title: "Why your tokens-per-second is not the GPU's",
-    legend: [["lg-act", "generating"], ["lg-done", "finished"], ["lg-out", "idle \u2014 wasted"], ["lg-idle", "queued"]],
+    legend: [["lg-act", "generating"], ["lg-done", "finished"], ["lg-out", "idle (wasted)"], ["lg-idle", "queued"]],
     options: [
         { value: "static", label: "Static batching" },
         { value: "continuous", label: "Continuous batching" },
@@ -2181,62 +2143,53 @@ VIZ["batching"] = {
     build(option = "static") {
         const mode = option || "static";
         const frames = [];
-        const ticks = [{ at: 0, label: "t0" }, { at: 0.33, label: "t1" }, { at: 0.66, label: "t2" }, { at: 1, label: "t3" }];
+        /* the time axis counts decode steps, one token per busy slot per step */
+        const END = 160;
+        const ticks = [0, 20, 30, 70, 90, 100, 150].map((t) => ({ at: t / END, label: String(t) }));
+        const bar = (from, to, label, state) => ({ at: from / END, width: (to - from) / END, label, state });
+        /* a job [name, start, end] as it looks at decode step `now` */
+        const job = ([name, s, e], now) => (now <= s ? [] : [bar(s, Math.min(now, e), name, now >= e ? "n-done" : "n-act")]);
+        const add = (lanes, now, note) => frames.push({ stage: timelineHTML(820, lanes, ticks, now / END), note });
+        const bars = (values, marks, note) => frames.push({ stage: barsHTML(values, marks), note });
 
         if (mode === "static") {
-            frames.push({
-                stage: timelineHTML(820, [
-                    { label: "req A (20t)", marks: [{ at: 0, width: 0.2, label: "gen", state: "n-act" }] },
-                    { label: "req B (90t)", marks: [{ at: 0, width: 0.9, label: "gen", state: "n-act" }] },
-                    { label: "req C (30t)", marks: [{ at: 0, width: 0.3, label: "gen", state: "n-act" }] },
-                    { label: "req D queued", marks: [] },
-                ], ticks),
-                note: "<b>Static batching</b> groups requests (here three) and steps them together. Decode is memory-bound, so running three at once costs barely more than running one \u2014 that is the whole reason batching exists.",
+            const first = [["A", 0, 20], ["B", 0, 90], ["C", 0, 30]];
+            const second = [["D", 90, 140], ["E", 90, 150], ["F", 90, 120]];
+            const lanes = (now) => [0, 1, 2].map((i) => {
+                let marks = job(first[i], now);
+                const free = first[i][2];
+                if (now > free && free < 90) marks.push(bar(free, Math.min(now, 90), "idle", "n-out"));
+                marks = marks.concat(job(second[i], now));
+                if (now > second[i][2]) marks.push(bar(second[i][2], Math.min(now, 150), "", "n-out"));
+                return { label: `slot ${i + 1}`, marks };
             });
-            frames.push({
-                stage: timelineHTML(820, [
-                    { label: "req A (20t)", marks: [{ at: 0, width: 0.2, label: "gen", state: "n-done" }, { at: 0.2, width: 0.7, label: "idle", state: "n-out" }] },
-                    { label: "req B (90t)", marks: [{ at: 0, width: 0.9, label: "gen", state: "n-act" }] },
-                    { label: "req C (30t)", marks: [{ at: 0, width: 0.3, label: "gen", state: "n-done" }, { at: 0.3, width: 0.6, label: "idle", state: "n-out" }] },
-                    { label: "req D queued", marks: [{ at: 0, width: 0.9, label: "waiting", state: "n-idle" }] },
-                ], ticks),
-                note: "<b>Here is the waste.</b> A finished at 20 tokens and C at 30, but their slots stay occupied until B finishes at 90. The GPU is computing padding, and request D waits behind an empty seat.",
-            });
-            frames.push({
-                stage: barsHTML([100, 52], { 0: "is-cmp", 1: "is-out" }),
-                note: "<b>Conclusion.</b> Slot utilisation in percent, ideal versus actual: (20 + 90 + 30) useful steps of 3 \u00d7 90. Output lengths in real traffic vary by an order of magnitude, so static batching typically wastes half the batch. Switch the variant above to see the fix.",
-            });
+            add(lanes(0), 0, "Six requests wait. They need <code>A 20, B 90, C 30, D 50, E 60, F 30</code> tokens. The GPU has three slots. The axis counts decode steps.");
+            add(lanes(10), 10, "<b>Static batching</b> takes A, B and C and steps them together. Each step makes one token for each of them, at almost the cost of one request alone.");
+            add(lanes(20), 20, "Step 20: <code>A</code> is complete. Its slot cannot be given away, because the batch is not finished.");
+            add(lanes(30), 30, "Step 30: <code>C</code> is complete too. Only <code>B</code> still works.");
+            add(lanes(70), 70, "Step 70: two of three slots compute padding, while D, E and F wait in the queue.");
+            add(lanes(90), 90, "Step 90: <code>B</code> is complete. Only now can the next batch start. D has waited 90 steps.");
+            add(lanes(120), 120, "D, E and F run. F needs only 30 steps, so at step 120 its slot goes idle again.");
+            add(lanes(150), 150, "Step 150: all six requests are done. The longest request of each batch set the time.");
+            bars([100, 62], { 0: "is-cmp", 1: "is-out" }, "<b>Conclusion.</b> Slot use in percent, ideal and static: <code>280</code> useful tokens out of <code>450</code> slot steps is 62%. Output lengths vary a lot, so static batching wastes much of the GPU. Switch the variant to see the fix.");
             return frames;
         }
 
-        frames.push({
-            stage: timelineHTML(820, [
-                { label: "slot 1", marks: [{ at: 0, width: 0.2, label: "A", state: "n-act" }] },
-                { label: "slot 2", marks: [{ at: 0, width: 0.9, label: "B", state: "n-act" }] },
-                { label: "slot 3", marks: [{ at: 0, width: 0.3, label: "C", state: "n-act" }] },
-            ], ticks),
-            note: "<b>Continuous batching</b> (also called in-flight batching) works at the granularity of <em>one decode step</em>, not one request.",
-        });
-        frames.push({
-            stage: timelineHTML(820, [
-                { label: "slot 1", marks: [{ at: 0, width: 0.2, label: "A", state: "n-done" }, { at: 0.2, width: 0.5, label: "D", state: "n-act" }] },
-                { label: "slot 2", marks: [{ at: 0, width: 0.9, label: "B", state: "n-act" }] },
-                { label: "slot 3", marks: [{ at: 0, width: 0.3, label: "C", state: "n-done" }] },
-            ], ticks),
-            note: "The instant A emits its stop token, its slot is <b>refilled from the queue</b> with request D. No waiting for the batch to drain.",
-        });
-        frames.push({
-            stage: timelineHTML(820, [
-                { label: "slot 1", marks: [{ at: 0, width: 0.2, label: "A", state: "n-done" }, { at: 0.2, width: 0.5, label: "D", state: "n-done" }, { at: 0.7, width: 0.3, label: "F", state: "n-act" }] },
-                { label: "slot 2", marks: [{ at: 0, width: 0.9, label: "B", state: "n-act" }] },
-                { label: "slot 3", marks: [{ at: 0, width: 0.3, label: "C", state: "n-done" }, { at: 0.3, width: 0.6, label: "E", state: "n-act" }] },
-            ], ticks),
-            note: "Six requests served in the time static batching served three. <b>PagedAttention</b> makes this practical by storing the KV cache in fixed-size pages like virtual memory, so slots of wildly different lengths pack without fragmentation.",
-        });
-        frames.push({
-            stage: barsHTML([100, 52, 93], { 0: "is-cmp", 1: "is-out", 2: "is-done" }),
-            note: "<b>Conclusion.</b> Ideal, static, continuous. This is why vLLM, SGLang and TensorRT-LLM exist, and why self-hosting a model on one under-utilised GPU is usually more expensive per token than an API. It also explains a counter-intuitive fact: under load, <em>throughput</em> rises while <em>per-request</em> speed falls.",
-        });
+        const slots = [
+            [["A", 0, 20], ["D", 20, 70], ["F", 70, 100]],
+            [["B", 0, 90]],
+            [["C", 0, 30], ["E", 30, 90]],
+        ];
+        const lanes = (now) => slots.map((list, i) => ({ label: `slot ${i + 1}`, marks: list.flatMap((j) => job(j, now)) }));
+        add(lanes(0), 0, "The same six requests: <code>A 20, B 90, C 30, D 50, E 60, F 30</code> tokens, and three slots.");
+        add(lanes(10), 10, "<b>Continuous batching</b> decides again at <em>every decode step</em> who is in the batch. A, B and C start.");
+        add(lanes(20), 20, "Step 20: <code>A</code> emits its stop token and leaves the batch at once.");
+        add(lanes(25), 25, "The next step already contains <code>D</code> in slot 1. It did not wait for B to finish.");
+        add(lanes(30), 30, "Step 30: <code>C</code> is done, and slot 3 is free.");
+        add(lanes(50), 50, "<code>E</code> took slot 3 at step 30. All three slots are busy again.");
+        add(lanes(75), 75, "Step 70: <code>D</code> finished and <code>F</code> took its place. Requests of very different lengths share the GPU.");
+        add(lanes(100), 100, "Step 100: all six are done, against 150 with static batching. <b>PagedAttention</b> stores the KV cache in small fixed pages, so requests can join and leave without large gaps in memory.");
+        bars([100, 62, 93], { 0: "is-cmp", 1: "is-out", 2: "is-done" }, "<b>Conclusion.</b> Slot use in percent: ideal, static, continuous (<code>280 / 300</code> = 93%). Total throughput rises under load, while one single request may get its tokens a little slower.");
         return frames;
     },
 };
@@ -2516,34 +2469,33 @@ VIZ["filtered-ann"] = {
         ].map(([id, x, y, acme]) => ({ id, x, y, acme: !!acme, d: Math.hypot(x - q.x, y - q.y) }));
         const order = [...pts].sort((a, b) => a.d - b.d);
         const frames = [];
-        const draw = (st) => svgHTML(W, H, pts.map((p) => nodeHTML(p.x, p.y, p.id, st[p.id] || "n-idle", 15)).join("") + nodeHTML(q.x, q.y, "q", "n-act", 11, "query"));
+        const add = (st, note) => frames.push({ stage: svgHTML(W, H, pts.map((p) => nodeHTML(p.x, p.y, p.id, st[p.id] || "n-idle", 15)).join("") + nodeHTML(q.x, q.y, "q", "n-act", 11, "query")), note });
+        /* state of the n nearest chunks: acme ones get a, the others o */
+        const near = (n, a = "n-cmp", o = "n-cmp") => Object.fromEntries(order.slice(0, n).map((p) => [p.id, p.acme ? a : o]));
 
-        frames.push({ stage: draw({}), note: "Fifteen chunks in one shared index. Only <code>a1</code>, <code>a2</code> and <code>a3</code> belong to the tenant <b>acme</b>. The user of acme wants the 3 nearest chunks, and must never see the others." });
+        add({}, "Fifteen chunks in one shared index. Only <code>a1</code>, <code>a2</code> and <code>a3</code> belong to the tenant <b>acme</b>. An acme user wants the 3 nearest chunks, and must never see the others.");
+
         if (mode === "post") {
-            const top = order.slice(0, 5), st = {};
-            top.forEach((p) => (st[p.id] = "n-cmp"));
-            frames.push({ stage: draw(st), note: "<b>Step 1: search.</b> The index knows nothing about tenants. It returns the 5 nearest chunks of <em>everybody</em>." });
-            top.forEach((p) => (st[p.id] = p.acme ? "n-done" : "n-out"));
-            frames.push({ stage: draw(st), note: "<b>Step 2: filter.</b> Now the rule <code>tenant = 'acme'</code> is applied. None of the five belongs to acme, so all are removed. The result is empty, although acme has three chunks." });
-            frames.push({ stage: draw(st), note: "<b>Conclusion.</b> No error, no warning, just an empty list, and the model answers “I don't have that information”. The smaller the tenant, the more often it happens: with 1% of the data and 20 candidates, in 82% of all searches." });
+            add({ a1: "n-done", a2: "n-done", a3: "n-done" }, "The correct answer is <code>a1, a2, a3</code>. They are far from the query compared with many chunks of other tenants.");
+            add(near(2), "<b>Step 1: search.</b> The index knows nothing about tenants. The nearest chunks are <code>o4</code> and <code>o1</code>.");
+            add(near(5), "The search stops at its limit of 5: <code>o4, o1, o3, o2, o5</code>.");
+            add({ ...near(5), o4: "n-out", o1: "n-out" }, "<b>Step 2: filter.</b> Now <code>tenant = 'acme'</code> is checked. <code>o4</code> and <code>o1</code> are removed.");
+            add(near(5, "n-done", "n-out"), "The other three are removed too. The result is <b>empty</b>, although acme has three chunks.");
+            add(near(5, "n-done", "n-out"), "There is no error and no warning. The model receives no context and answers “I don't have that information”.");
+            add(near(9, "n-done", "n-out"), "<b>Ask for more?</b> With a limit of 9, the search reaches <code>a1</code>. The result has 1 of 3.");
+            add(near(15, "n-done", "n-out"), "Only a limit of 15, the whole index, finds all three. On millions of chunks that is as slow as no index at all.");
+            add(near(5, "n-done", "n-out"), "<b>Conclusion.</b> Filtering after the search can lose everything. With 1% of the data and 20 candidates, 82% of searches return nothing. Filter during the search.");
             return frames;
         }
-        const st = {}, found = [];
-        for (const p of order) {
-            st[p.id] = p.acme ? "n-done" : "n-cmp";
-            if (p.acme) found.push(p.id);
-            const looked = Object.keys(st).length;
-            if (p.acme || looked === 5) {
-                frames.push({
-                    stage: draw(st),
-                    note: p.acme
-                        ? `<b>${looked} chunks looked at.</b> <code>${p.id}</code> passes the filter and enters the result: ${found.length} of 3.`
-                        : "<b>5 chunks looked at.</b> The search walks from near to far. It uses the other tenants' chunks only as stepping stones; they never enter the result. It does not stop yet, because the result is still empty.",
-                });
-            }
-            if (found.length === 3) break;
-        }
-        frames.push({ stage: draw(st), note: "<b>Conclusion.</b> The search continues until 3 allowed chunks are found (or a limit is reached). It costs more steps than an unfiltered search. If a tenant is very small, a separate partition with an exact search is even simpler." });
+
+        add(near(2), "<b>The filter is checked during the walk.</b> <code>o4</code> and <code>o1</code> fail it. They are used only as stepping stones. Result: 0 of 3. (The walk is simplified to near-to-far.)");
+        add(near(6), "6 chunks looked at, all from other tenants. The result is still empty, so the search does <em>not</em> stop.");
+        add(near(8), "8 chunks looked at. A plain top-5 search would have stopped long ago with nothing.");
+        add(near(9, "n-done"), "<code>a1</code> passes the filter and enters the result: 1 of 3.");
+        add(near(12, "n-done"), "12 chunks looked at. <code>o11</code>, <code>o12</code> and <code>o9</code> fail the filter. The walk goes on.");
+        add(near(13, "n-done"), "<code>a2</code> passes: 2 of 3.");
+        add(near(15, "n-done"), "<code>a3</code> passes: 3 of 3. The result is full, and no foreign chunk is in it.");
+        add({ a1: "n-done", a2: "n-done", a3: "n-done" }, "<b>Conclusion.</b> The search goes on until enough allowed chunks are found, or a limit is reached. It costs more steps than an unfiltered search. For a very small tenant, a separate partition with exact search is simpler.");
         return frames;
     },
 };

@@ -101,6 +101,8 @@ How a language model works at the API boundary: what it actually computes, how c
 
 Before any technique makes sense you need one idea: **a language model is a next-token predictor**. Given a sequence of tokens it produces a probability for every token in its vocabulary, something picks one, that token is appended, and the whole thing runs again. There is no database inside it, no plan, no memory between calls. Every behaviour you will build is that loop with the input arranged so the useful token is the likely one.
 
+> **Diagram:** `next-token-loop` — One Pass, One Token — Then Run It All Again. One pass, one token, then run it all again. The context `The capital of France is` → the model scores all tokens → ` Paris` (about 0.71) is picked → appended to the context → run again.
+
 > **Analogy** ⌨️
 >
 > **Picture it — phone keyboard autocomplete, taken to an absurd extreme**
@@ -418,6 +420,8 @@ In a real system also lock the conversation while an answer is being generated. 
 
 The model returns a distribution, not an answer. **Sampling** is the separate step that turns that distribution into one token, and it is the knob that decides whether your system is a predictable function or a slot machine. Two parameters matter in practice: `temperature`, which flattens or sharpens the distribution before the draw, and `top_p`, which truncates it to the smallest set of candidates covering a given probability mass.
 
+> **Diagram:** `temperature-top-p` — Temperature Reshapes the Odds, top-p Removes Choices. Temperature reshapes the odds, top-p removes choices. Logits 4.0, 2.5, 1.0, 0.2 → top token gets 0.999 at temperature 0.2, 0.772 at 1.0, 0.542 at 2.0; top-p 0.9 at temperature 1.0 keeps only the first two (0.944).
+
 > **Analogy** 🎲
 >
 > **Picture it — a weighted die you are allowed to reshape**
@@ -611,6 +615,8 @@ USER
 3. **Output contract.** Name the format, the field order and the failure value. The single highest-value line in most prompts is some version of *"if the answer is not in the context, reply exactly: `NOT_FOUND`"*.
 4. **Role and scope.** Not theatre — a boundary. "You answer only from the supplied policy documents and never give legal advice" is a constraint you can later test for.
 
+> **Diagram:** `refusal-path` — Give the Model a Way to Say It Does Not Know. Give the model a way to say it does not know. The context says nothing on opened items → with no refusal rule it invents "Yes, within 30 days" → with the rule it replies `NOT_FOUND`.
+
 <a id="4-2-prompt-failure-modes"></a>
 
 ### The failure modes worth recognising on sight
@@ -740,6 +746,8 @@ The model copies the *distribution* of the examples, not only their format. Four
 - **Schema-constrained** `schema-valid if it finishes` <!-- great -->
 
 The moment a model's output feeds another system rather than a human, prose is a liability. You want a typed object. Asking politely gets you one most of the time, which in production means a steady trickle of parse errors forever. **Constrained decoding** removes that failure by compiling your schema into a grammar and masking every illegal token at each step. Two cases remain, and your code must check for both: the answer was cut off by the token limit, or the model refused.
+
+> **Diagram:** `output-modes` — Three Ways to Ask for JSON, Three Guarantees. Three ways to ask for JSON, three guarantees. "Reply in JSON" → may not parse; JSON mode → parses, any shape; schema-constrained → your shape. Still check for a cut-off or a refusal.
 
 > **Analogy** 🧾
 >
@@ -882,6 +890,8 @@ Connecting the model to the outside world: tools it can call, context it can rem
 
 **Tool calling** (function calling) is structured output aimed at an action. You send tool schemas alongside the conversation; the model may reply with a `tool_call` naming a tool and its arguments. **It does not call anything.** Your code decides whether to execute, having first checked that this user is allowed to do this thing. That gap is the entire security model of agents, and giving it away is how systems get exploited.
 
+> **Diagram:** `tool-call-gap` — The Model Asks — Your Code Decides and Acts. The model asks, your code decides and acts. Your code sends question and tool schemas → the model returns `tool_call: issue_refund £82.10` → your code checks permission → runs it or refuses → sends the tool result back.
+
 > **Analogy** 🎛️
 >
 > **Picture it — a skilled operator behind glass**
@@ -905,6 +915,8 @@ Modern models can emit several `tool_call` blocks in one response when the calls
 ### MCP: one plug instead of N adapters
 
 Every team writing tool wrappers was solving the same problem badly. The **Model Context Protocol (MCP)** standardises it: a *server* exposes **tools** (things to call), **resources** (things to read) and **prompts** (reusable templates) over JSON-RPC, and any MCP *client* — an IDE assistant, a desktop app, your own agent — can discover and use them without bespoke glue. It is USB-C for model capabilities: write the integration once, use it from any host.
+
+> **Diagram:** `mcp-adapters` — MCP — One Plug Instead of N × M Adapters. MCP: one plug instead of N × M adapters. 3 apps and 4 systems need 12 pair adapters → with MCP they need 3 clients + 4 servers = 7.
 
 - **Strength — integrations become reusable** — Your internal Jira server works in every MCP-aware client. Tools are discovered at runtime, so adding a capability does not mean redeploying the agent.
 - **Weakness — a bigger, less visible attack surface** — A third-party server you did not write now injects tool descriptions straight into your context. Malicious or merely sloppy descriptions are prompt injection with a vendor logo. Pin versions, review descriptions, and run servers with the narrowest credentials that work.
@@ -1085,6 +1097,8 @@ That quadratic table is the arithmetic behind the advice. Every token attends to
 3. **Structured note-taking.** Let the agent write findings to a file or a scratchpad outside the window and read them back when needed. This is how an agent stays coherent across a context reset — the notes survive even though the conversation does not.
 4. **Just-in-time retrieval.** Hold lightweight references — file paths, IDs, queries — and load the content only at the moment it is needed, instead of pre-loading everything that might be relevant.
 
+> **Diagram:** `compaction` — Compaction — Old Turns Become a Short Summary. Compaction turns old turns into a short summary. 4k system + 70k older turns + 6k recent = 80k → 4k + 3k summary + 6k recent = 13k. Identifiers and decisions are never dropped.
+
 <a id="7-2-memory-types"></a>
 
 ### Memory is three different things
@@ -1246,6 +1260,8 @@ Cut the history only at places where all requests have their results, for exampl
 - **ANN search** `~O(log n)` <!-- great -->
 
 An **embedding model** maps text to a fixed-length vector such that texts with similar meaning point in similar directions. That is the whole trick, and it buys you search that works on *meaning* rather than on characters: `"money back"` finds `"refund"` with no shared letters.
+
+> **Diagram:** `embedding-angle` — Similar Meaning Points the Same Way. Similar meaning points the same way. Query `[0.9, 0.1, 0.0]` → "money back" document is about 4° away (cosine 0.998) → shipping document is 89° away (cosine 0.012).
 
 > **Analogy** 🗺️
 >
@@ -1409,6 +1425,8 @@ The safe migration, without downtime:
 - **Most failures are** `retrieval, not generation` <!-- bad -->
 
 **Retrieval-augmented generation (RAG)** is two pipelines that share a store. An *offline* one parses, chunks, embeds and indexes your documents; an *online* one rewrites the query, retrieves, reranks, builds a prompt and generates a cited answer. Most teams draw one box labelled "RAG" and then cannot work out which half is broken.
+
+> **Diagram:** `rag-two-pipelines` — RAG Is Two Pipelines That Share One Store. RAG is two pipelines that share one store. Offline: documents → parse → chunk → embed → index. Online: question → rewrite → retrieve 50 → rerank to 5 → generate with citations.
 
 > **Analogy** 📚
 >
@@ -1980,6 +1998,8 @@ Traditional tests assert exact output. You cannot: there are many correct answer
 3. **LLM-as-judge** for the rest — helpfulness, faithfulness, tone. A model scores the output against a written rubric.
 4. **Human review** on a sample, always. It is what calibrates the judge and what finds the failure categories you did not think to write a rubric for.
 
+> **Diagram:** `scoring-ladder` — Use the Cheapest Check That Can Decide. Use the cheapest check that can decide. Code checks → reference answer → LLM judge → human review, which also calibrates the judge.
+
 > **Interactive animation:** `llm-judge` — rendered by the page script in the HTML version.
 
 - **Strength — it converts opinion into evidence** — Model upgrades, prompt rewrites and retrieval changes stop being arguments and become an A/B with a number attached.
@@ -2132,6 +2152,8 @@ Measure the lanes separately — network, search, rerank, prefill, decode — be
 1. **Prompt caching** — the provider keeps the KV cache for an exact token prefix. Cached tokens cost about a tenth of the normal input price or less, TTFT drops on the cached span, and the answer is never wrong because of it. Order your prompt static-first so it actually hits. Three limits: very short prompts are not cached (the minimum is 512 to 4,096 tokens, depending on the model), an entry expires after minutes without use, and some providers charge a little extra for the first *write* (§47).
 2. **Exact-response caching** — hash the full request, store the response. Free, safe, and useless for conversational traffic where no two requests are identical.
 3. **Semantic caching** — embed the query and reuse the answer to a sufficiently similar one. Tempting, and genuinely dangerous: *"can I cancel order 41?"* and *"can I cancel order 42?"* are 0.98 cosine apart with different answers. High threshold, never for user-specific content, and always measured.
+
+> **Diagram:** `cache-prefix-order` — A Cache Hit Needs the Same Start, Token for Token. A cache hit needs the same start, token for token. A timestamp first → request 2 pays full price for the system prompt and documents; static parts first → they are cache hits.
 
 > **Interactive animation:** `model-cascade` — rendered by the page script in the HTML version.
 

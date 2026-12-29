@@ -1298,6 +1298,8 @@ print(acct)            # BankAccount('Ana', balance=157.5)
 print(acct.currency)   # USD
 ```
 
+> **Diagram:** `attribute-lookup-path` — acct.currency: check the object, then its class, then the parent. `acct.currency` → `acct.__dict__` (no) → `SavingsAccount` (no) → `BankAccount` → `'USD'`.
+
 - **Strength — Explicit and inspectable** Explicit `self` removes ambiguity between local variables and attributes, and `__repr__` makes debugging effortless.
 - **Weakness — Shared mutable class attributes** Putting `items = []` directly on the class body shares one list across *every* instance unless initialized inside `__init__`.
 
@@ -1441,6 +1443,8 @@ try:
 except InsufficientFundsError as err:
     print("Blocked:", err)   # Blocked: need 80, have 50
 ```
+
+> **Diagram:** `try-except-else-finally` — Three calls to parse_port, three routes, and finally runs on all of them. `'8080'` → try → else → finally → 8080; `'abc'` → try → except → finally → message; `'70000'` → try → else raises → finally → crashes.
 
 - **Strength — Clean separation of happy path and error path** Exceptions bubble across call layers without cluttering every return value with error codes.
 - **Weakness — Bare `except:` hides bugs** Catching `except:` (or `except BaseException:`) swallows `KeyboardInterrupt` (Ctrl+C) and `SystemExit`, making scripts unkillable.
@@ -1612,6 +1616,8 @@ if __name__ == "__main__":
 
 ### What happens on `import`
 
+> **Diagram:** `import-cache-decision` — import tax runs the file once and later imports reuse the cached module. `import tax` → in `sys.modules`? → yes: bind the name; no: find on `sys.path` → run once → store → bind.
+
 > **Interactive animation:** `python-import-pipeline` — rendered by the page script in the HTML version.
 
 Inside a package you can write imports in two ways:
@@ -1670,6 +1676,8 @@ The folder of the script comes first in `sys.path`, so `import random` finds **y
 - **Streaming** `for line in f:` (`O(1)` RAM) <!-- great -->
 
 Always open files with a `with` statement (a **context manager**). It guarantees the OS file descriptor is flushed and closed automatically when the block exits — even if an exception is raised halfway through reading or writing. Prefer `pathlib.Path` over string-based `os.path` joins: `Path("data") / "users.json"` works cleanly across Linux, macOS, and Windows.
+
+> **Diagram:** `with-always-closes` — with open(...) as f: both ways out of the block close the file. open → body → finishes or raises → `__exit__` closes → next line or the error goes on.
 
 > **Analogy** 🎬
 >
@@ -1792,6 +1800,8 @@ print(f.read())                         # hello
 - **Rule** Never commit `.venv/` <!-- great -->
 
 Every Python project should have its own **virtual environment** — an isolated directory (`.venv`) containing its own Python binary and `site-packages` folder. Without isolation, Project A needing `requests==2.28` and Project B needing `requests==2.32` would overwrite each other in your global Python installation and break one of the projects.
+
+> **Diagram:** `venv-two-projects` — One .venv per project lets two versions of requests live side by side. One global `site-packages` holds one version; `shop-a/.venv` has 2.28 and `shop-b/.venv` has 2.32.
 
 > **Analogy** 🎬
 >
@@ -2062,6 +2072,8 @@ alias = token
 print(sys.getrefcount(token))   # 3
 ```
 
+> **Diagram:** `shallow-vs-deep-copy` — After `orig[0].append(99)` the shallow copy changes too, the deep one does not. `orig` and `shallow` point to the same inner lists; `deep` has its own `[1, 2]` and `[3, 4]`.
+
 ### Interning and `__slots__`
 
 CPython caches small integers (`-5` to `256`, and up to `1024` since Python 3.15) and identifier-like strings (interning), so two literals may share one `PyObject` — an implementation detail you must never rely on for equality. For classes with millions of instances, defining `__slots__ = ("x", "y")` replaces each instance's per-object `__dict__` hash table with a fixed C array, cutting memory use by ~40–60% and speeding up attribute access.
@@ -2241,6 +2253,8 @@ fixed_fns = [lambda i=i: i for i in range(3)]
 print([fn() for fn in fixed_fns])   # [0, 1, 2]
 ```
 
+> **Diagram:** `late-binding-cells` — Lambdas made in a loop share one i, and a default argument saves each value. Three functions → one cell `i = 2` → `[2, 2, 2]`; with `i=i` each keeps 0, 1, 2.
+
 **Scope keywords compared:**
 
 1. **No keyword (read-only):** Reads from L → E → G → B; assigning creates a new local.
@@ -2374,6 +2388,8 @@ area(width=3, height=4)
 request(method="GET", url="/items")
 # TypeError: request() missing 2 required positional arguments: 'method' and 'url'
 ```
+
+> **Diagram:** `signature-slot-binding` — How `request("GET", "/items", 10, "Accept: json", retries=3, page=2)` binds. `method` and `url` by position → `timeout` = 10 → `*headers` takes the extra value → `retries` by name → `**query` takes `page`.
 
 ### `functools.partial` and `singledispatch`
 
@@ -2521,6 +2537,8 @@ print(describe(Point(5, 5)))                                      # Diagonal at 
 print(describe(["exit", "--force"]))                              # Stopping (extra=['--force'])
 ```
 
+> **Diagram:** `match-first-case-wins` — describe(Point(5, 5)): cases are tried top to bottom until one fits. dict case (no) → `Point(x=0, y=0)` (no) → `Point(x=x, y=y) if x == y` (yes) → `'Diagonal at 5'`.
+
 Notice a subtle rule: **mapping patterns ignore extra keys** (`"ts": 999` above still matched!), whereas **sequence patterns require an exact length** unless `*rest` is present.
 
 - **Strength — Eliminates fragile `isinstance` + indexing boilerplate** Parsing JSON payloads, AST nodes, and CLI commands becomes declarative and readable.
@@ -2620,6 +2638,8 @@ print(bytes(buf))                   # b'Hello'
 # Edge case: decoding with the wrong codec or mixing str + bytes
 b"hello" + " world"   # TypeError: can't concat str to bytes
 ```
+
+> **Diagram:** `str-encode-utf8-bytes` — "café 🐍" is 6 code points but 10 bytes in UTF-8. c, a, f, space take 1 byte each → é takes 2 → 🐍 takes 4.
 
 ### Performance: `"".join()` vs `+=`
 
@@ -2752,6 +2772,8 @@ print(Diamond().trace())                        # ['Diamond', 'Left', 'Right', '
 2. **`@classmethod`:** Receives `cls` (the class, respecting subclasses) — ideal for **alternative constructors** like `User.from_json(raw)`.
 3. **`@staticmethod`:** Receives neither `self` nor `cls` — a plain utility function namespaced on the class.
 4. **Abstract Base Classes (`abc.ABC`, `@abstractmethod`):** Enforce that subclasses implement required methods before they can be instantiated.
+
+> **Diagram:** `method-kinds-first-arg` — Three Method Kinds — Each Gets a Different First Argument. Three method kinds, each gets a different first argument. `t.is_freezing()` gets `self = t` → `Temperature.from_fahrenheit(212)` gets `cls = Temperature` → `Temperature.c_to_f(100)` gets nothing extra.
 
 ```python
 from abc import ABC, abstractmethod
@@ -2955,6 +2977,8 @@ print({v1: "start"}[Vector(1, 2)])   # start
 1. **Always return `NotImplemented` (not `raise TypeError`)** for unsupported types in binary operators (`__add__`, `__eq__`, `__lt__`). That tells Python to try the right operand's reflected method (`__radd__`) before raising `TypeError`.
 2. **Hash contract:** If `a == b`, then `hash(a) == hash(b)` **must** hold, and hashable objects should be immutable. Defining `__eq__` without `__hash__` automatically sets `__hash__ = None` (making instances unhashable) to protect dicts and sets from silent corruption.
 
+> **Diagram:** `mutated-key-lost` — Change a Hashed Object and the Set Can No Longer Find It. Change a hashed object and the set can no longer find it. `s = {v1}` → `v1.x = 9` → `v1 in s` is `False` and `Vector(1, 2) in s` is `False`, yet `len(s)` is still 1.
+
 - **Strength — Seamless integration with built-ins** Implementing `__lt__` + `@total_ordering` gives you `sorted()`, `min()`, `max()`, and `heapq` for free.
 - **Weakness — Mutating a hashed object breaks dicts/sets** If an object's hash changes after insertion into a `set` or `dict`, lookups will silently fail to find it.
 
@@ -3085,6 +3109,8 @@ print(o.total)          # 50.0
 # Edge case: invalid assignment is rejected automatically
 o.qty = -2   # ValueError: qty must be > 0, got -2
 ```
+
+> **Diagram:** `descriptor-shared-state-on-obj` — One Descriptor on the Class, One Value per Instance. One descriptor on the class, one value per instance. `Order.price` and `Order.qty` are shared → `__set__` stores `_price` and `_qty` in each object's `__dict__` → `o.qty = -2` raises `ValueError` and `o._qty` stays 4.
 
 ### `__getattribute__` vs `__getattr__`
 
@@ -3244,6 +3270,8 @@ print(Role("editor") is Role.EDITOR)       # True
 2. **`@dataclass(frozen=True, slots=True)`:** Default choice for hashable, immutable value objects (can be dict keys / set elements).
 3. **`typing.NamedTuple`:** Ultra-lightweight immutable tuple subclass when you want tuple unpacking (`x, y = pt`).
 4. **`TypedDict`:** Typing plain JSON `dict`s without changing runtime representation.
+
+> **Diagram:** `pick-record-type` — Which Record Type? Answer Three Questions in Order. Which record type? Plain JSON dict → `TypedDict`; else tuple unpacking → `NamedTuple`; else dict key or never changes → `@dataclass(frozen=True, slots=True)`; else `@dataclass(slots=True)`.
 
 - **Strength — Eliminates boilerplate and catches mutable default bugs** `@dataclass` refuses `items: list = []` at class-definition time with a helpful `ValueError`.
 - **Weakness — `frozen=True` is shallow** Just like a tuple, a frozen dataclass prevents reassigning fields, not mutating a `list` inside a field — use `tuple[str, ...]` for deeply immutable records.
@@ -3415,6 +3443,8 @@ next(gen)   # StopIteration:
 
 Small generators connect like pipes. Each one pulls a single item from the one before it, so nothing is stored in between. A generator can also **receive** values: `gen.send(value)` resumes it, and the paused `yield` expression returns that value. `gen.close()` stops it early and still runs its `finally` block.
 
+> **Diagram:** `generator-pipeline-pull` — list(only("ERROR", read(log))) Pulls One Line at a Time. `list(only("ERROR", read(log)))` pulls one line at a time. `ERROR disk` is kept → `INFO ok` is skipped and the next line is pulled → `ERROR net` is kept → `StopIteration` ends the list.
+
 ```python
 def read(lines):
     for line in lines:
@@ -3572,6 +3602,8 @@ print(fib(30), fib.cache_info().hits > 0)   # 832040 True
 
 When two decorators are stacked, the **bottom** one wraps `fn` first:
 `@outer` over `@inner` means `fn = outer(inner(fn))` — so at call time `outer` enters first, calls `inner`, which calls `fn`. And forgetting `@wraps(fn)` causes `fn.__name__` to become `"wrapper"`, breaking logging, `pytest`, and serialization tools.
+
+> **Diagram:** `stacked-decorator-order` — @outer Over @inner — a Call Passes Through outer First. `@outer` over `@inner`: a call passes through `outer` first. outer before → inner before → `fn()` → inner after → outer after.
 
 - **Strength — Clean separation of cross-cutting concerns** Caching, retries, auth checks, timing, and registration stay out of core business logic.
 - **Weakness — Debugging indirection and unhashable cache args** `@lru_cache` requires all arguments to be hashable (passing a `list` raises `TypeError: unhashable type: 'list'`), and deeply stacked decorators lengthen tracebacks.
@@ -3760,6 +3792,8 @@ print("Continued cleanly")    # Continued cleanly
 
 In a `@contextmanager` generator, if code inside the `with` block raises an exception, Python throws that exception **into the `yield` line**. Without `try: yield ... finally: cleanup()`, your cleanup code after `yield` is skipped!
 
+> **Diagram:** `contextmanager-try-finally` — An Error in the with Block Is Raised at the yield Line. An error in the `with` block is raised at the `yield` line. Plain `yield`: `lock.release()` is skipped. `try: yield finally:`: the lock is released, then the error carries on.
+
 - **Strength — Guaranteed resource safety and rollback semantics** Ideal for database transactions (commit on success, rollback on error), locks, and temporary overrides.
 - **Weakness — Accidental exception suppression** Returning `True` from `__exit__` silently swallows bugs if you didn't specifically check `exc_type`.
 
@@ -3865,6 +3899,8 @@ print(sorted(rows, key=itemgetter("score"), reverse=True))
 # [{'name': 'Ana', 'score': 95}, {'name': 'Bob', 'score': 82}]
 ```
 
+> **Diagram:** `map-filter-reduce-flow` — map Changes Items, a Filter Drops Some, reduce Folds Into One. map changes items, a filter drops some, reduce folds into one. `"10", "20", "30"` → `map(int)` → `10, 20, 30` → keep `n > 15` → `20, 30`. `reduce(mul, [2, 3, 4, 5])`: 2 → 6 → 24 → 120.
+
 - **Strength — `operator.itemgetter`/`attrgetter` run in C** Faster than Python `lambda` callbacks in `sorted()`, `min()`, `max()`, and `itertools.groupby()`.
 - **Weakness — `reduce` hurts readability for simple aggregates** Always prefer `sum()`, `any()`, `all()`, `min()`, `max()`, or `math.prod()` over `reduce()`.
 
@@ -3968,6 +4004,8 @@ def first_or_none(items: list[T]) -> T | None:
 
 print(first_or_none(["a", "b"]), first_or_none([]))   # a None
 ```
+
+> **Diagram:** `protocol-vs-abc` — FakeConn Has close() but No Base Class — Who Accepts It?. `FakeConn` has `close()` but no base class. With a `Protocol` the checker looks at the shape → accepted. With an `ABC` it looks at the parents → rejected.
 
 ### Runtime reality & `Callable`
 
@@ -4178,6 +4216,8 @@ print(list(it.combinations(["A", "B", "C"], 2)))   # [('A', 'B'), ('A', 'C'), ('
 
 - **Strength — C-speed primitives** `deque`, `Counter`, and `itertools` run their inner loops in C with minimal memory overhead.
 - **Weakness — `itertools.groupby` only merges *adjacent* keys** Unsorted input like `["a", "b", "a"]` produces **three** groups instead of two — sort by the same key first, or use `defaultdict(list)`.
+
+> **Diagram:** `groupby-adjacent-only` — groupby Starts a New Group Every Time the Key Changes. `groupby` starts a new group every time the key changes. `["a", "b", "a"]` → 3 groups; sorted `["a", "a", "b"]` → 2 groups.
 
 > **Interview**
 >

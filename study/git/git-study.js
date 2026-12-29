@@ -1739,81 +1739,51 @@ VIZ["rebase-onto"] = {
         const frames = [];
         const W = 680;
         const H = 380;
-        const main = [
+        const base = [
             { id: "a1", x: 90, y: 180 },
             { id: "b2", x: 210, y: 180 },
-        ];
-        const featA = [
             { id: "f3", x: 330, y: 180 },
             { id: "f4", x: 450, y: 180 },
-        ];
-        const featB = [
             { id: "g5", x: 330, y: 70 },
             { id: "g6", x: 450, y: 70 },
         ];
+        const g5new = { id: "g5'", x: 330, y: 290 };
+        const g6new = { id: "g6'", x: 450, y: 290 };
         const ed = [["b2", "a1"], ["f3", "b2"], ["f4", "f3"], ["g5", "f4"], ["g6", "g5"]];
+        const refs = (tip = "g6", mainState, aState, bState) => [
+            { at: "b2", label: "main", state: mainState, dy: 46 },
+            { at: "f4", label: "feature-a", state: aState, dy: 46 },
+            { at: tip, label: "feature-b", state: bState, dy: tip === "g6" ? -50 : 46 },
+        ];
+        const push = (states, extra, extraEdges, labels, note, below = "") =>
+            frames.push({
+                stage: dagHTML(W, H, [...base, ...extra].map((c) => ({ ...c, state: states[c.id] || "n-idle" })), [...ed, ...extraEdges], labels) + below,
+                note,
+            });
+        const moving = { g5: "n-act", g6: "n-act" };
+        const left = { g5: "n-out", g6: "n-out" };
 
-        frames.push({
-            stage: dagHTML(W, H, [...main, ...featA, ...featB], ed, [
-                { at: "b2", label: "main", dy: 46 },
-                { at: "f4", label: "feature-a", dy: 46 },
-                { at: "g6", label: "feature-b", dy: -50 },
-            ]),
-            note: "You branched <code>feature-b</code> off <code>feature-a</code> by mistake. Now <code>feature-a</code> is going to be rejected, and <code>feature-b</code> must not carry its commits.",
-        });
-        frames.push({
-            stage: dagHTML(
-                W,
-                H,
-                [...main, ...featA, ...featB.map((c) => ({ ...c, state: "n-act" }))],
-                ed,
-                [
-                    { at: "b2", label: "main", state: "n-cmp", dy: 46 },
-                    { at: "f4", label: "feature-a", state: "n-out", dy: 46 },
-                    { at: "g6", label: "feature-b", dy: -50 },
-                ]
-            ),
-            note: "<code>git rebase --onto main feature-a feature-b</code> reads as three answers: <b>onto</b> where, <b>from</b> which exclusive point, <b>which</b> branch.",
-        });
-        frames.push({
-            stage: dagHTML(
-                W,
-                H,
-                [...main, ...featA, ...featB.map((c) => ({ ...c, state: "n-out" })), { id: "g5'", x: 330, y: 290, state: "n-done" }],
-                [...ed, ["g5'", "b2", "e-done"]],
-                [{ at: "b2", label: "main", dy: 46 }, { at: "g6", label: "feature-b", dy: -50 }]
-            ),
-            note: "Commits after <code>feature-a</code> &mdash; that is <code>g5</code> and <code>g6</code> &mdash; are replayed onto <code>main</code>. <code>g5'</code> is the first new commit.",
-        });
-        frames.push({
-            stage: dagHTML(
-                W,
-                H,
-                [
-                    ...main,
-                    ...featA,
-                    ...featB.map((c) => ({ ...c, state: "n-out" })),
-                    { id: "g5'", x: 330, y: 290 },
-                    { id: "g6'", x: 450, y: 290, state: "n-done" },
-                ],
-                [...ed, ["g5'", "b2"], ["g6'", "g5'", "e-done"]],
-                [
-                    { at: "b2", label: "main", dy: 46 },
-                    { at: "f4", label: "feature-a", dy: 46 },
-                    { at: "g6'", label: "feature-b", state: "n-done", dy: 46 },
-                ]
-            ),
-            note: "<code>feature-b</code> now sits directly on <code>main</code> and contains none of <code>feature-a</code>'s work. <code>feature-a</code> is untouched and can be deleted at leisure.",
-        });
+        push({}, [], [], refs(), "You branched <code>feature-b</code> off <code>feature-a</code> by mistake. Now <code>feature-a</code> is going to be rejected, and <code>feature-b</code> must not carry its commits.");
+        push({ f3: "n-out", f4: "n-out", g5: "n-act", g6: "n-act" }, [], [], refs(), "<code>git log --oneline main..feature-b</code> lists <code>g6, g5, f4, f3</code>. A pull request to <code>main</code> would bring in all four, including the two rejected ones.");
+        push(moving, [], [], refs(), "You only want your own work. <code>git log --oneline feature-a..feature-b</code> lists exactly <code>g6, g5</code>. Always check this range before you run <code>--onto</code>.");
+        push(moving, [], [], refs("g6", "n-cmp", "n-out", "n-act"), "<code>git rebase --onto main feature-a feature-b</code> answers three questions: put them <b>onto</b> <code>main</code>, take what comes <b>after</b> <code>feature-a</code>, up to <b>branch</b> <code>feature-b</code>.");
+        push({ b2: "n-cmp", g5: "n-act", g6: "n-act" }, [], [], refs("g6", "n-cmp"), "Git switches to <code>feature-b</code>, saves <code>g5</code> and <code>g6</code> as a to-do list, and moves to the new base <code>b2</code>. The old commits are not changed.");
+        push({ g5: "n-act", "g5'": "n-done" }, [g5new], [["g5'", "b2", "e-done"]], refs(), "The change from <code>g5</code> is replayed on <code>b2</code>. The result is <code>g5'</code>: a new commit with a new id. A conflict would stop here until <code>git rebase --continue</code>.");
+        push({ g6: "n-act", "g6'": "n-done" }, [g5new, g6new], [["g5'", "b2"], ["g6'", "g5'", "e-done"]], refs(), "Then <code>g6</code> is replayed on top of <code>g5'</code> and becomes <code>g6'</code>. The branch label still points at the old <code>g6</code> until the last commit is done.");
+        push({ ...left, "g6'": "n-done" }, [g5new, g6new], [["g5'", "b2"], ["g6'", "g5'"]], refs("g6'", undefined, undefined, "n-done"), "Git moves <code>feature-b</code> to <code>g6'</code>. It now sits directly on <code>main</code>. The old <code>g5</code> and <code>g6</code> are left behind and can still be found with <code>git reflog</code>.");
+        push({ ...left, f3: "n-cmp", f4: "n-cmp" }, [g5new, g6new], [["g5'", "b2"], ["g6'", "g5'"]], refs("g6'", undefined, "n-cmp"), "<code>feature-a</code> is untouched. <code>git log --oneline main..feature-b</code> now lists only <code>g6', g5'</code>, so <code>feature-a</code> can be deleted when you like.");
         frames.push({
             stage: codeHTML([
+                "# move your commits after feature-a onto main",
+                "git rebase --onto main feature-a feature-b",
+                "",
                 "# drop one commit from the middle of a branch",
                 "git rebase --onto bad~1 bad feature",
                 "",
-                "# move the last 3 commits of this branch onto release",
-                "git rebase --onto release HEAD~3 feature",
-            ], { 1: "is-done", 4: "is-done" }),
-            note: "<b>Conclusion.</b> The same three-argument shape solves &lsquo;drop a commit from the middle&rsquo; and &lsquo;move the last N commits elsewhere&rsquo;. Learn this form and you rarely need cherry-pick loops.",
+                "# move the last 3 commits of a branch onto release",
+                "git rebase --onto release feature~3 feature",
+            ], { 1: "is-done", 4: "is-done", 7: "is-done" }),
+            note: "<b>Conclusion.</b> <code>--onto new old branch</code> means: replay <code>old..branch</code> on <code>new</code>. The same shape drops a commit from the middle or moves the last N commits to another base.",
         });
         return frames;
     },
@@ -1823,69 +1793,42 @@ VIZ["rebase-onto"] = {
 
 VIZ["cherry-pick"] = {
     title: "cherry-pick: copy one commit's change somewhere else",
-    legend: [["lg-act", "the commit"], ["lg-done", "the copy"], ["lg-idle", "existing"]],
+    legend: [["lg-act", "the commit"], ["lg-done", "the copy"], ["lg-cmp", "compared with"], ["lg-idle", "existing"]],
     build() {
         const frames = [];
         const W = 660;
         const H = 250;
-        const trunk = [
+        const base = [
             { id: "a1", x: 100, y: 170 },
             { id: "b2", x: 240, y: 170 },
-        ];
-        const feat = [
             { id: "x3", x: 240, y: 70 },
             { id: "y4", x: 380, y: 70 },
             { id: "z5", x: 520, y: 70 },
         ];
+        const copy = { id: "y4'", x: 380, y: 170 };
         const ed = [["b2", "a1"], ["x3", "a1"], ["y4", "x3"], ["z5", "y4"]];
+        const push = (states, withCopy, tip, mainState, note, below = "") =>
+            frames.push({
+                stage: dagHTML(
+                    W,
+                    H,
+                    (withCopy ? [...base, copy] : base).map((c) => ({ ...c, state: states[c.id] || "n-idle" })),
+                    withCopy ? [...ed, ["y4'", "b2", "e-done"]] : ed,
+                    [{ at: tip, label: "main", state: mainState, dy: 46 }, { at: "z5", label: "feature", dy: -50 }]
+                ) + below,
+                note,
+            });
 
-        frames.push({
-            stage: dagHTML(W, H, [...trunk, ...feat], ed, [
-                { at: "b2", label: "main", dy: 46 },
-                { at: "z5", label: "feature", dy: -50 },
-            ]),
-            note: "A long-running <code>feature</code> branch. Commit <code>y4</code> happens to fix a production bug, and you need that fix on <code>main</code> today.",
-        });
-        frames.push({
-            stage: dagHTML(W, H, [...trunk, ...feat.map((c) => ({ ...c, state: c.id === "y4" ? "n-act" : "n-idle" }))], ed, [
-                { at: "b2", label: "main", state: "n-act", dy: 46 },
-                { at: "z5", label: "feature", dy: -50 },
-            ]),
-            note: "From <code>main</code>, run <code>git cherry-pick y4</code>. Git computes the diff between <code>y4</code> and its parent <code>x3</code>.",
-        });
-        frames.push({
-            stage: dagHTML(
-                W,
-                H,
-                [...trunk, ...feat, { id: "y4'", x: 380, y: 170, state: "n-done" }],
-                [...ed, ["y4'", "b2", "e-done"]],
-                [
-                    { at: "y4'", label: "main", state: "n-done", dy: 46 },
-                    { at: "z5", label: "feature", dy: -50 },
-                ]
-            ),
-            note: "That patch is applied on top of <code>b2</code> as a <b>new commit with a new id</b>. Same change, different parent, different hash.",
-        });
-        frames.push({
-            stage: dagHTML(
-                W,
-                H,
-                [...trunk, ...feat, { id: "y4'", x: 380, y: 170 }],
-                [...ed, ["y4'", "b2"]],
-                [{ at: "y4'", label: "main", dy: 46 }, { at: "z5", label: "feature", dy: -50 }]
-            ),
-            note: "The change now exists twice. When <code>feature</code> is finally merged, Git usually notices the identical patch and merges cleanly &mdash; usually.",
-        });
-        frames.push({
-            stage: codeHTML([
-                "git cherry-pick y4              # one commit",
-                "git cherry-pick x3..z5          # a range, exclusive of x3",
-                "git cherry-pick -x y4           # record 'cherry picked from ...'",
-                "git cherry-pick -n y4           # apply but do not commit",
-                "git cherry                      # list commits not yet upstream",
-            ], { 2: "is-done" }),
-            note: "<b>Conclusion.</b> Use <code>-x</code> on release branches: the trailer it adds is how a future maintainer works out where a backport came from. Cherry-picking dozens of commits is a sign you wanted <code>rebase --onto</code>.",
-        });
+        push({}, false, "b2", undefined, "A long-running <code>feature</code> branch holds <code>x3</code>, <code>y4</code> and <code>z5</code>. Commit <code>y4</code> fixes a production bug, and <code>main</code> needs that fix today.");
+        push({ x3: "n-out", y4: "n-act", z5: "n-out" }, false, "b2", undefined, "Merging <code>feature</code> would also bring the unfinished <code>x3</code> and <code>z5</code>. You want the change of <code>y4</code> only.");
+        push({ y4: "n-act", b2: "n-act" }, false, "b2", "n-act", "First stand on the branch that needs the fix: <code>git switch main</code>. Then run <code>git cherry-pick -x y4</code>.");
+        push({ x3: "n-cmp", y4: "n-act" }, false, "b2", undefined, "A commit is a snapshot, so Git compares <code>y4</code> with its parent <code>x3</code> to find what <code>y4</code> changed.");
+        push({ y4: "n-act", b2: "n-cmp" }, false, "b2", "n-cmp", "Git applies that change to the files of <code>b2</code>. If the same lines differ, it stops: fix, <code>git add</code>, <code>git cherry-pick --continue</code>, or give up with <code>--abort</code>.");
+        push({ "y4'": "n-done" }, true, "b2", undefined, "The result is saved as a <b>new commit</b> <code>y4'</code> with parent <code>b2</code>. Same change, different parent, so a different id.");
+        push({ "y4'": "n-done" }, true, "y4'", "n-done", "<code>main</code> moves forward to <code>y4'</code>. The <code>feature</code> branch has not moved, and the original <code>y4</code> is still there.");
+        push({ y4: "n-act", "y4'": "n-done" }, true, "y4'", undefined, "Because of <code>-x</code>, the message of <code>y4'</code> ends with <code>(cherry picked from commit y4)</code>. A later reader can trace where the fix came from.", codeHTML(["fix: handle null token", "", "(cherry picked from commit y4)"], { 2: "is-act" }));
+        push({ x3: "n-cmp", y4: "n-act", z5: "n-act" }, true, "y4'", undefined, "For several commits, <code>x3..z5</code> means after <code>x3</code> up to <code>z5</code>: that is <code>y4</code> and <code>z5</code>. To include <code>x3</code> too, write <code>x3^..z5</code>.");
+        push({ y4: "n-act", "y4'": "n-done" }, true, "y4'", undefined, "<b>Conclusion.</b> <code>cherry-pick</code> copies a change, not the commit itself. Use it for a few targeted fixes (add <code>-x</code> on release branches). To move a whole series, use <code>rebase --onto</code>.");
         return frames;
     },
 };
@@ -1928,40 +1871,27 @@ VIZ["reflog-rescue"] = {
         const W = 660;
         const H = 200;
         const ids = ["a1", "b2", "c3", "d4"];
-        const row = (states = {}) => ids.map((id, i) => ({ id, x: 100 + i * 140, y: 120, state: states[id] || "n-idle" }));
         const ed = [["b2", "a1"], ["c3", "b2"], ["d4", "c3"]];
+        const graph = (states, at, state) =>
+            dagHTML(W, H, ids.map((id, i) => ({ id, x: 100 + i * 140, y: 120, state: states[id] || "n-idle" })), ed, [{ at, label: "main", state, dy: -58 }]);
+        const lost = { c3: "n-out", d4: "n-out" };
+        const log = [
+            "b2  HEAD@{0}: reset: moving to HEAD~2",
+            "d4  HEAD@{1}: commit: add retry logic",
+            "c3  HEAD@{2}: commit: extract client",
+            "b2  HEAD@{3}: commit: parse config",
+        ];
 
-        frames.push({
-            stage: dagHTML(W, H, row(), ed, [{ at: "d4", label: "main", state: "n-act", dy: -58 }]),
-            note: "Four commits, two days of work. You mean to type <code>git reset --hard HEAD~1</code>.",
-        });
-        frames.push({
-            stage: dagHTML(W, H, row({ c3: "n-out", d4: "n-out" }), ed, [{ at: "b2", label: "main", state: "n-act", dy: -58 }]),
-            note: "You type <code>HEAD~2</code> instead. Two commits are now unreferenced, the working tree matches <code>b2</code>, and <code>git log</code> shows no sign of them.",
-        });
-        frames.push({
-            stage: codeHTML([
-                "$ git reflog",
-                "b2  HEAD@{0}: reset: moving to HEAD~2",
-                "d4  HEAD@{1}: commit: add retry logic",
-                "c3  HEAD@{2}: commit: extract client",
-                "b2  HEAD@{3}: commit: parse config",
-            ], { 2: "is-act" }),
-            note: "<code>git reflog</code> is a local journal of every value HEAD has held. It records moves, not commits &mdash; so a reset that &lsquo;lost&rsquo; work still leaves the old id here.",
-        });
-        frames.push({
-            stage: dagHTML(W, H, row({ d4: "n-done" }), ed, [{ at: "d4", label: "main", state: "n-done", dy: -58 }]),
-            note: "<code>git reset --hard HEAD@{1}</code> puts the branch back. Nothing had to be written again.",
-        });
-        frames.push({
-            stage: codeHTML([
-                "git reflog show feature        # per-branch reflog, not just HEAD",
-                "git reset --hard HEAD@{1}      # undo the last HEAD move",
-                "git branch rescue d4           # give an orphan commit a name",
-                "git fsck --lost-found          # objects even the reflog forgot",
-            ], { 1: "is-done", 2: "is-done" }),
-            note: "<b>Conclusion.</b> If it was committed, the reflog can bring it back. The limits: the reflog is <b>local only</b> (it is never cloned or pushed), entries expire after 90 days (30 for unreachable ones), and it cannot recover uncommitted, unstaged edits.",
-        });
+        frames.push({ stage: graph({}, "d4", "n-act"), note: "<code>main</code> has four commits, two days of work. You want to remove only the last one with <code>git reset --hard HEAD~1</code>." });
+        frames.push({ stage: graph(lost, "b2", "n-act"), note: "You type <code>HEAD~2</code> by mistake. <code>main</code> jumps back to <code>b2</code>, and your files are rewritten to match it." });
+        frames.push({ stage: graph(lost, "b2", "n-idle") + codeHTML(["$ git log --oneline", "b2 parse config", "a1 init"]), note: "<code>git log</code> follows parent links from <code>b2</code>, so <code>c3</code> and <code>d4</code> are not shown. They look deleted, but the commit objects are still in <code>.git/objects</code>." });
+        frames.push({ stage: graph(lost, "b2", "n-idle") + codeHTML(["$ git reflog", ...log], { 1: "is-act" }), note: "<code>git reflog</code> is a local journal of every value <code>HEAD</code> has had, newest first. The top line is the mistake: <code>reset: moving to HEAD~2</code>." });
+        frames.push({ stage: graph({ c3: "n-out", d4: "n-act" }, "b2", "n-idle") + codeHTML(["$ git reflog", ...log], { 2: "is-done" }), note: "One line lower, <code>HEAD@{1}</code> is where <code>HEAD</code> was just before the reset: <code>d4</code>. That is the state you want back." });
+        frames.push({ stage: graph({ c3: "n-out", d4: "n-done" }, "b2", "n-idle") + codeHTML(["$ git branch rescue d4", "$ git log --oneline rescue", "d4 add retry logic", "c3 extract client", "b2 parse config", "a1 init"], { 0: "is-act" }), note: "Want to look first? <code>git branch rescue d4</code> gives the commit a name without moving <code>main</code>. Its parent <code>c3</code> comes back with it." });
+        frames.push({ stage: graph({ c3: "n-done", d4: "n-done" }, "d4", "n-done") + codeHTML(["$ git reset --hard 'HEAD@{1}'", "HEAD is now at d4 add retry logic"], { 0: "is-done" }), note: "<code>git reset --hard 'HEAD@{1}'</code> moves <code>main</code> back to <code>d4</code>. All four commits are reachable again. Commit any open edits first, because <code>--hard</code> discards them." });
+        frames.push({ stage: codeHTML(["$ git reflog", "d4  HEAD@{0}: reset: moving to HEAD@{1}", "b2  HEAD@{1}: reset: moving to HEAD~2", "d4  HEAD@{2}: commit: add retry logic", "c3  HEAD@{3}: commit: extract client"], { 1: "is-done" }), note: "The rescue is logged too, so the numbers shift by one: <code>HEAD@{1}</code> now means <code>b2</code>. Read the reflog again before you use a number." });
+        frames.push({ stage: codeHTML(["reachable entries      kept 90 days", "unreachable entries    kept 30 days", "clone / push           reflog is not copied", "edits never added      cannot be recovered"], { 1: "is-act", 3: "is-out" }), note: "Know the limits. Entries expire, the reflog is <b>local only</b>, and edits that were never committed or added are not stored anywhere in Git." });
+        frames.push({ stage: graph({ a1: "n-done", b2: "n-done", c3: "n-done", d4: "n-done" }, "d4", "n-done"), note: "<b>Conclusion.</b> A bad <code>reset</code> moves a pointer and does not delete commits. Run <code>git reflog</code>, find the line before the mistake, and point a branch at that commit." });
         return frames;
     },
 };
@@ -1998,7 +1928,7 @@ VIZ["remote-model"] = {
 
 VIZ["fetch-pull-push"] = {
     title: "What fetch, pull and push each move",
-    legend: [["lg-act", "moved now"], ["lg-done", "result"], ["lg-cmp", "downloaded"], ["lg-idle", "unchanged"]],
+    legend: [["lg-act", "moved now"], ["lg-done", "result"], ["lg-cmp", "downloaded"], ["lg-out", "not here yet / left behind"], ["lg-idle", "unchanged"]],
     options: [
         { value: "fetch", label: "git fetch" },
         { value: "merge", label: "git pull" },
@@ -2010,136 +1940,74 @@ VIZ["fetch-pull-push"] = {
         const frames = [];
         const W = 660;
         const H = 320;
-
-        const shared = [
-            { id: "a1", x: 100, y: 160 },
-            { id: "b2", x: 230, y: 160 },
-        ];
-        const mine = { id: "c3", x: 360, y: 240 };
-        const theirs = { id: "d4", x: 360, y: 70 };
-        const ed = [["b2", "a1"], ["c3", "b2"], ["d4", "b2"]];
-
-        const start = (refs, states = {}) =>
-            dagHTML(
-                W,
-                H,
-                [...shared, mine, theirs].map((c) => ({ ...c, state: states[c.id] || "n-idle" })),
-                ed,
-                refs
-            );
+        const nodes = {
+            a1: { id: "a1", x: 100, y: 160 },
+            b2: { id: "b2", x: 230, y: 160 },
+            c3: { id: "c3", x: 360, y: 240 },
+            d4: { id: "d4", x: 360, y: 70 },
+            "c3'": { id: "c3'", x: 500, y: 70 },
+            m5: { id: "m5", x: 520, y: 160 },
+        };
+        const parents = { b2: ["a1"], c3: ["b2"], d4: ["b2"], "c3'": ["d4"], m5: ["c3", "d4"] };
+        /* ids: the commits to draw; states: id -> class; refs: [at, label, state, dy] */
+        const push = (ids, states, refs, note, below = []) => {
+            const commits = ids.split(" ").map((id) => ({ ...nodes[id], state: states[id] || "n-idle", sub: id === "d4" && states.d4 === "n-out" ? "server only" : "" }));
+            const edges = [];
+            commits.forEach((c) => (parents[c.id] || []).forEach((p) => edges.push([c.id, p, states[c.id] === "n-done" ? "e-done" : "e-idle"])));
+            frames.push({
+                stage: dagHTML(W, H, commits, edges, refs.map(([at, label, state, dy]) => ({ at, label, state, dy }))) + (below.length ? codeHTML(below) : ""),
+                note,
+            });
+        };
+        const all = "a1 b2 c3 d4";
+        const main = (at, state, dy = 40) => [at, "main", state, dy];
+        const om = (at, state, dy = -50) => [at, "origin/main", state, dy];
+        const hidden = { d4: "n-out" };
 
         if (mode === "fetch") {
-            frames.push({
-                stage: start([{ at: "c3", label: "main", state: "n-act", dy: 40 }, { at: "b2", label: "origin/main", dy: -50 }], { d4: "n-out" }),
-                note: "You have <code>c3</code>. The server has <code>d4</code>, but your <code>origin/main</code> still says <code>b2</code>, so your repo cannot even see it yet.",
-            });
-            frames.push({
-                stage: start([{ at: "c3", label: "main", dy: 40 }, { at: "b2", label: "origin/main", state: "n-cmp", dy: -50 }], { d4: "n-cmp" }),
-                note: "<code>git fetch</code> opens a connection, negotiates which objects you are missing, and downloads <code>d4</code> plus its trees and blobs.",
-            });
-            frames.push({
-                stage: start([{ at: "c3", label: "main", dy: 40 }, { at: "d4", label: "origin/main", state: "n-act", dy: -50 }], {}),
-                note: "Only the remote-tracking ref moves. Your branch, index and working tree are byte-for-byte unchanged &mdash; <code>fetch</code> cannot cause a conflict or lose work.",
-            });
-            frames.push({
-                stage: start([{ at: "c3", label: "main", dy: 40 }, { at: "d4", label: "origin/main", dy: -50 }], {}),
-                note: "<b>Conclusion.</b> This is why <code>git fetch &amp;&amp; git log --oneline HEAD..origin/main</code> is the right way to start the day: look before you integrate.",
-            });
+            push(all, hidden, [main("c3", "n-act"), om("b2")], "You committed <code>c3</code>. A colleague pushed <code>d4</code> to the server. Your <code>origin/main</code> still says <code>b2</code>.");
+            push(all, hidden, [main("c3"), om("b2", "n-cmp")], "<code>git status</code> says <em>ahead by 1</em>. It compares with <code>origin/main</code>, a saved copy, and does not contact the server.", ["$ git status", "Your branch is ahead of 'origin/main' by 1 commit."]);
+            push(all, hidden, [main("c3"), om("b2")], "You run <code>git fetch</code>. The server answers with its branch list: its <code>main</code> is at <code>d4</code>.", ["$ git fetch", "server: refs/heads/main -> d4"]);
+            push(all, { b2: "n-cmp", d4: "n-out" }, [main("c3"), om("b2")], "The two sides compare what you have. You already have <code>a1</code> and <code>b2</code>, so only <code>d4</code> with its new trees and blobs is missing.", ["have: a1 b2", "want: d4"]);
+            push(all, { d4: "n-cmp" }, [main("c3"), om("b2")], "The missing objects are downloaded into <code>.git/objects</code>. <code>d4</code> is now on your disk.");
+            push(all, { d4: "n-cmp" }, [main("c3"), om("d4", "n-act")], "Git moves the remote-tracking branch <code>origin/main</code> from <code>b2</code> to <code>d4</code>.");
+            push(all, {}, [main("c3", "n-done"), om("d4")], "Your <code>main</code>, index and working files did not change. A fetch cannot cause a conflict or overwrite your work.");
+            push(all, { c3: "n-act", d4: "n-cmp" }, [main("c3"), om("d4")], "Now you can look: you have 1 commit they do not have, and they have 1 that you do not have.", ["$ git log --oneline HEAD..origin/main", "d4 their change", "$ git status", "have diverged, 1 and 1 different commits"]);
+            push(all, {}, [main("c3"), om("d4")], "<b>Conclusion.</b> <code>git fetch</code> downloads commits and moves only <code>origin/*</code>. Fetch first, look at what arrived, then decide whether to merge or rebase.");
             return frames;
         }
 
         if (mode === "push") {
-            frames.push({
-                stage: start([{ at: "c3", label: "main", state: "n-act", dy: 40 }, { at: "b2", label: "origin/main", dy: -50 }], { d4: "n-out" }),
-                note: "<code>git push</code> is the mirror image of fetch: you upload objects and ask the server to move <em>its</em> branch.",
-            });
-            frames.push({
-                stage: dagHTML(
-                    W,
-                    H,
-                    [...shared, { ...mine, state: "n-out" }],
-                    [["b2", "a1"], ["c3", "b2"]],
-                    [{ at: "c3", label: "main", state: "n-out", dy: 40 }, { at: "b2", label: "origin/main", dy: -50 }]
-                ),
-                note: "The server refuses: its tip <code>d4</code> is not an ancestor of your <code>c3</code>, so accepting would <b>lose</b> <code>d4</code>. That is the <em>non-fast-forward</em> rejection.",
-            });
-            frames.push({
-                stage: start([{ at: "c3", label: "main", dy: 40 }, { at: "d4", label: "origin/main", state: "n-act", dy: -50 }], {}),
-                note: "The fix is never <code>--force</code> on a shared branch. Fetch first, integrate, and try again.",
-            });
-            frames.push({
-                stage: dagHTML(
-                    W,
-                    H,
-                    [...shared, mine, theirs, { id: "m5", x: 520, y: 160, state: "n-done" }],
-                    [...ed, ["m5", "c3", "e-done"], ["m5", "d4", "e-done"]],
-                    [{ at: "m5", label: "main", state: "n-done", dy: 40 }, { at: "m5", label: "origin/main", state: "n-done", dy: -50 }]
-                ),
-                note: "<b>Conclusion.</b> Fetch, integrate, push again. Now your tip contains theirs, the push fast-forwards the server, and Git updates <code>origin/main</code> to match. If you truly must overwrite, <code>--force-with-lease</code> refuses unless the server is still where you last saw it.",
-            });
+            push(all, hidden, [main("c3", "n-act"), om("b2")], "You have <code>c3</code> to publish. A colleague pushed <code>d4</code> first, and you have not fetched it.");
+            push(all, { c3: "n-act", d4: "n-out" }, [main("c3"), om("b2")], "<code>git push</code> offers the objects for <code>c3</code> and asks the server to move <em>its</em> <code>main</code> to <code>c3</code>.", ["$ git push", "request: main -> c3"]);
+            push(all, { c3: "n-out", d4: "n-out" }, [main("c3"), om("b2")], "The server refuses. Its tip <code>d4</code> is not an ancestor of <code>c3</code>, so moving <code>main</code> there would drop <code>d4</code>.", ["! [rejected]  main -> main (fetch first)", "error: failed to push some refs"]);
+            push(all, { d4: "n-cmp" }, [main("c3"), om("d4", "n-act")], "Do not force it, that would erase your colleague's commit. Run <code>git fetch</code>: <code>d4</code> arrives and <code>origin/main</code> moves to it.");
+            push(all + " c3'", { c3: "n-out", "c3'": "n-done" }, [main("c3'", "n-done", -50), om("d4", undefined, 46)], "Put your work on top with <code>git rebase origin/main</code>. The copy <code>c3'</code> has <code>d4</code> as its parent. A merge would also work.");
+            push(all + " c3'", { c3: "n-out", "c3'": "n-act" }, [main("c3'", undefined, -50), om("d4", undefined, 46)], "Push again. This time only <code>c3'</code> is new for the server, and it builds on the server tip <code>d4</code>.", ["$ git push", "request: main -> c3'"]);
+            push("a1 b2 d4 c3'", { "c3'": "n-done" }, [main("c3'", undefined, -50), om("d4", undefined, 46)], "The server accepts, because this is a <b>fast-forward</b>: every commit it had is still in the history of <code>c3'</code>.", ["d4..c3'  main -> main"]);
+            push("a1 b2 d4 c3'", {}, [main("c3'", "n-done", -50), om("c3'", "n-done", 46)], "After the successful push, Git moves <code>origin/main</code> to <code>c3'</code>. Your branch and the server now agree.");
+            push("a1 b2 d4 c3'", {}, [main("c3'", undefined, -50), om("c3'", undefined, 46)], "<b>Conclusion.</b> A rejected push means: fetch, integrate, push again. If you must overwrite your own branch after a rewrite, use <code>--force-with-lease</code>, not <code>--force</code>.");
             return frames;
         }
 
-        /* pull = fetch + integrate */
-        frames.push({
-            stage: start([{ at: "c3", label: "main", state: "n-act", dy: 40 }, { at: "b2", label: "origin/main", dy: -50 }], { d4: "n-out" }),
-            note: "<code>git pull</code> is not a primitive. It is <code>git fetch</code> followed by a second command, and the second command is configurable.",
-        });
-        frames.push({
-            stage: start([{ at: "c3", label: "main", dy: 40 }, { at: "d4", label: "origin/main", state: "n-act", dy: -50 }], {}),
-            note: "Step one is always the same fetch: download objects, move <code>origin/main</code>.",
-        });
+        push(all, hidden, [main("c3", "n-act"), om("b2")], "You have the unpushed commit <code>c3</code>. The server has <code>d4</code>. You want both on your <code>main</code>.");
+        push(all, hidden, [main("c3"), om("b2")], "<code>git pull</code> is two commands in one: <code>git fetch</code>, then a second step that you choose.", mode === "merge" ? ["$ git pull --no-rebase", "= git fetch + git merge origin/main"] : ["$ git pull --rebase", "= git fetch + git rebase origin/main"]);
+        push(all, { d4: "n-cmp" }, [main("c3"), om("b2")], "Step one, the fetch, downloads <code>d4</code> into your repository.");
+        push(all, { d4: "n-cmp" }, [main("c3"), om("d4", "n-act")], "The fetch also moves <code>origin/main</code> to <code>d4</code>. So far nothing of yours has changed.");
+        push(all, { b2: "n-act", c3: "n-cmp", d4: "n-cmp" }, [main("c3"), om("d4")], "Step two: both sides have their own commit after <code>b2</code>, so a fast-forward is impossible. With no policy set, a plain <code>git pull</code> stops here and asks you.");
         if (mode === "merge") {
-            frames.push({
-                stage: dagHTML(
-                    W,
-                    H,
-                    [...shared, mine, theirs, { id: "m5", x: 520, y: 160, state: "n-done" }],
-                    [...ed, ["m5", "c3", "e-done"], ["m5", "d4", "e-done"]],
-                    [{ at: "m5", label: "main", state: "n-done", dy: 40 }, { at: "d4", label: "origin/main", dy: -50 }]
-                ),
-                note: "Step two, the default, is <code>git merge origin/main</code>: a merge commit with two parents. Your <code>c3</code> keeps its id.",
-            });
-            frames.push({
-                stage: dagHTML(
-                    W,
-                    H,
-                    [...shared, mine, theirs, { id: "m5", x: 520, y: 160 }],
-                    [...ed, ["m5", "c3"], ["m5", "d4"]],
-                    [{ at: "m5", label: "main", dy: 40 }, { at: "d4", label: "origin/main", dy: -50 }]
-                ),
-                note: "Safe, but on a busy branch it fills history with &lsquo;Merge branch main of&hellip;&rsquo; commits that record nothing anyone wants to read.",
-            });
+            push(all, { b2: "n-cmp", c3: "n-act", d4: "n-act" }, [main("c3"), om("d4")], "You chose merge. Git combines the changes <code>b2 → c3</code> with the changes <code>b2 → d4</code>. <code>b2</code> is the merge base.");
+            push(all, { c3: "n-out", d4: "n-out" }, [main("c3"), om("d4")], "If both changed the same lines, the merge stops. Fix the file, <code>git add</code>, <code>git commit</code>, or undo with <code>git merge --abort</code>.", ["CONFLICT (content): Merge conflict in app.txt"]);
+            push(all + " m5", { m5: "n-done" }, [main("c3"), om("d4")], "Git records the result as merge commit <code>m5</code> with two parents, <code>c3</code> and <code>d4</code>. Your <code>c3</code> keeps its id.");
+            push(all + " m5", { m5: "n-done" }, [main("m5", "n-done"), om("d4")], "<code>main</code> moves to <code>m5</code>. <code>origin/main</code> stays at <code>d4</code>, so you are 2 commits ahead until you push.", ["$ git status", "Your branch is ahead of 'origin/main' by 2 commits."]);
+            push(all + " m5", {}, [main("m5"), om("d4")], "<b>Conclusion.</b> <code>pull</code> with merge keeps every commit but adds a merge commit. If you prefer to decide yourself, use <code>git pull --ff-only</code>, which refuses when the branches diverged.");
         } else {
-            frames.push({
-                stage: dagHTML(
-                    W,
-                    H,
-                    [...shared, { ...mine, state: "n-out" }, theirs, { id: "c3'", x: 500, y: 70, state: "n-done" }],
-                    [...ed, ["c3'", "d4", "e-done"]],
-                    [{ at: "c3'", label: "main", state: "n-done", dy: -50 }, { at: "d4", label: "origin/main", dy: 46 }]
-                ),
-                note: "Step two with <code>--rebase</code> replays <em>your</em> commits on top of theirs. <code>c3'</code> is a new commit; the original <code>c3</code> is abandoned.",
-            });
-            frames.push({
-                stage: dagHTML(
-                    W,
-                    H,
-                    [...shared, theirs, { id: "c3'", x: 500, y: 70 }],
-                    [["b2", "a1"], ["d4", "b2"], ["c3'", "d4"]],
-                    [{ at: "c3'", label: "main", dy: -50 }, { at: "d4", label: "origin/main", dy: 46 }]
-                ),
-                note: "Linear history, no merge noise. Safe here because <code>c3</code> had never been pushed. Set it once with <code>git config --global pull.rebase true</code>.",
-            });
+            push(all, { c3: "n-act" }, [main("c3", "n-act"), om("d4")], "You chose rebase. Git notes your commits that are not on the server (<code>origin/main..main</code>): only <code>c3</code>.");
+            push(all + " c3'", { c3: "n-act", "c3'": "n-done" }, [main("c3"), om("d4", undefined, 46)], "Git checks out <code>d4</code> and replays the change of <code>c3</code> on top, which creates <code>c3'</code>. On a conflict: fix, <code>git add</code>, <code>git rebase --continue</code>.");
+            push(all + " c3'", { c3: "n-out", "c3'": "n-done" }, [main("c3'", "n-done", -50), om("d4", undefined, 46)], "<code>main</code> moves to <code>c3'</code>. The old <code>c3</code> is left behind, and the reflog can still find it.");
+            push("a1 b2 d4 c3'", {}, [main("c3'", undefined, -50), om("d4", undefined, 46)], "The history is one straight line. You are 1 commit ahead, and a normal <code>git push</code> will be a fast-forward.", ["$ git log --oneline", "c3' your change", "d4 their change", "b2", "a1"]);
+            push("a1 b2 d4 c3'", { "c3'": "n-done" }, [main("c3'", undefined, -50), om("d4", undefined, 46)], "<b>Conclusion.</b> <code>pull --rebase</code> puts your unpushed commits on top of theirs, with no merge commit. It gives them new ids, so do not rebase commits that others already use.");
         }
-        frames.push({
-            stage: codeHTML([
-                "git config --global pull.ff only     # refuse to guess; you decide",
-                "git config --global pull.rebase true # rebase local work on pull",
-                "git fetch && git log --oneline HEAD..@{u}   # look before you leap",
-            ], { 2: "is-done" }),
-            note: "<b>Conclusion.</b> Pick a policy explicitly. Modern Git refuses to run a bare <code>git pull</code> on diverged branches until you do &mdash; that warning is a feature.",
-        });
         return frames;
     },
 };
@@ -2171,7 +2039,7 @@ VIZ["bisect"] = {
 
 VIZ["branching-strategies"] = {
     title: "Three ways teams arrange branches",
-    legend: [["lg-act", "trunk"], ["lg-done", "release"], ["lg-cmp", "feature"], ["lg-out", "long-lived"]],
+    legend: [["lg-act", "trunk"], ["lg-done", "merged / shipped"], ["lg-cmp", "feature"], ["lg-out", "stabilise / risk"]],
     options: [
         { value: "trunk", label: "Trunk-based" },
         { value: "github", label: "GitHub Flow" },
@@ -2180,114 +2048,57 @@ VIZ["branching-strategies"] = {
     build(option) {
         const mode = option || "trunk";
         const W = 640;
-        const ticks = [
-            { at: 0, label: "Mon" },
-            { at: 0.25, label: "Tue" },
-            { at: 0.5, label: "Wed" },
-            { at: 0.75, label: "Thu" },
-            { at: 1, label: "Fri" },
-        ];
+        const ticks = ["Mon", "Tue", "Wed", "Thu", "Fri"].map((label, i) => ({ at: i / 4, label }));
         const frames = [];
-        const push = (lanes, now, note) => frames.push({ stage: timelineHTML(W, lanes, ticks, now), note });
+        const dot = (at, state = "n-done") => ({ at, label: "", state });
+        const bar = (at, width, label, state = "n-cmp") => ({ at, width, label, state });
+        /* Each frame adds marks to a fixed set of lanes: add is { laneIndex: [marks] }. */
+        const lanes = [];
+        const push = (now, add, note) => {
+            Object.entries(add).forEach(([i, marks]) => lanes[i].marks.push(...marks));
+            frames.push({ stage: timelineHTML(W, lanes, ticks, now), note });
+        };
+        const setLanes = (...names) => names.forEach((label) => lanes.push({ label, marks: [] }));
 
         if (mode === "trunk") {
-            push([{ label: "main", marks: [{ at: 0, label: "", state: "n-act" }] }], 0, "<b>Trunk-based development.</b> One long-lived branch. Everyone integrates into it at least once a day.");
-            push(
-                [
-                    { label: "main", marks: [{ at: 0, label: "", state: "n-act" }] },
-                    { label: "short branch", marks: [{ at: 0.1, label: "a few hours", state: "n-cmp", width: 0.15 }] },
-                ],
-                0.25,
-                "Branches exist, but they live hours, not weeks. A branch that never ages never diverges far enough to conflict badly."
-            );
-            push(
-                [
-                    { label: "main", marks: [{ at: 0, label: "", state: "n-act" }, { at: 0.28, label: "", state: "n-done" }] },
-                    { label: "short branch", marks: [{ at: 0.1, label: "merged", state: "n-cmp", width: 0.15 }] },
-                ],
-                0.35,
-                "Merged the same day, behind a feature flag if the work is incomplete. <b>Flags replace long branches.</b>"
-            );
-            push(
-                [
-                    { label: "main", marks: [{ at: 0, label: "", state: "n-act" }, { at: 0.28, label: "", state: "n-done" }, { at: 0.55, label: "", state: "n-done" }, { at: 0.8, label: "", state: "n-done" }] },
-                    { label: "short branch", marks: [{ at: 0.45, label: "hours", state: "n-cmp", width: 0.09 }, { at: 0.7, label: "hours", state: "n-cmp", width: 0.09 }] },
-                    { label: "releases", marks: [{ at: 0.3, label: "deploy", state: "n-done" }, { at: 0.6, label: "deploy", state: "n-done" }, { at: 0.9, label: "deploy", state: "n-done" }] },
-                ],
-                1,
-                "<b>Conclusion.</b> Main is always releasable, so deploying is a routine event rather than an operation. This is the pattern the DORA research associates with the highest performers."
-            );
+            setLanes("main", "ana", "ben", "deploys");
+            push(0, { 0: [dot(0, "n-act")] }, "<b>Trunk-based development.</b> There is one long-lived branch, <code>main</code>. Everyone integrates into it at least once a day.");
+            push(0.12, { 1: [bar(0.04, 0.12, "code")] }, "Ana creates a short branch from <code>main</code> for one small piece of a new checkout page.");
+            push(0.2, { 1: [bar(0.17, 0.1, "PR")] }, "After a few hours she opens a small pull request. Automated tests and a quick review check it the same day.");
+            push(0.28, { 0: [dot(0.3)] }, "It merges into <code>main</code> on Monday. The page is not finished, so it stays hidden behind a <b>feature flag</b>.");
+            push(0.34, { 3: [bar(0.31, 0.1, "ship", "n-done")] }, "<code>main</code> is always releasable, so it is deployed right away. Users see nothing new, because the flag is off.");
+            push(0.5, { 2: [bar(0.36, 0.14, "code")] }, "Ben branches on Tuesday from a <code>main</code> that already contains Ana's work. He builds on it instead of colliding with it later.");
+            push(0.58, { 0: [dot(0.57)], 3: [bar(0.59, 0.1, "ship", "n-done")] }, "Ben merges and it ships. His branch was at most one day old, so any conflict is a few lines.");
+            push(0.75, { 0: [dot(0.75)] }, "On Thursday the last piece is merged and the flag is switched on. <b>Deploying</b> code and <b>releasing</b> a feature are now two separate decisions.");
+            push(1, {}, "<b>Conclusion.</b> Short branches plus feature flags: integrate every day, keep <code>main</code> deployable, and never let branches drift far apart.");
             return frames;
         }
 
         if (mode === "github") {
-            push([{ label: "main", marks: [{ at: 0, label: "", state: "n-act" }] }], 0, "<b>GitHub Flow.</b> One protected <code>main</code>, plus a branch per change &mdash; the default for most teams and every open-source project.");
-            push(
-                [
-                    { label: "main", marks: [{ at: 0, label: "", state: "n-act" }] },
-                    { label: "feature/x", marks: [{ at: 0.12, label: "branch", state: "n-cmp", width: 0.25 }] },
-                ],
-                0.3,
-                "Branch from <code>main</code>, commit, push, open a pull request. The PR is where review and CI happen."
-            );
-            push(
-                [
-                    { label: "main", marks: [{ at: 0, label: "", state: "n-act" }, { at: 0.42, label: "merge", state: "n-done" }] },
-                    { label: "feature/x", marks: [{ at: 0.12, label: "PR", state: "n-cmp", width: 0.25 }] },
-                    { label: "feature/y", marks: [{ at: 0.35, label: "branch", state: "n-cmp", width: 0.3 }] },
-                ],
-                0.5,
-                "Merge after approval, delete the branch, deploy from <code>main</code>. Squash-merge keeps <code>main</code> one commit per change; merge commits keep the detail."
-            );
-            push(
-                [
-                    { label: "main", marks: [{ at: 0, label: "", state: "n-act" }, { at: 0.42, label: "merge", state: "n-done" }, { at: 0.72, label: "merge", state: "n-done" }] },
-                    { label: "feature/x", marks: [{ at: 0.12, label: "PR", state: "n-cmp", width: 0.25 }] },
-                    { label: "feature/y", marks: [{ at: 0.35, label: "PR", state: "n-cmp", width: 0.3 }] },
-                ],
-                1,
-                "<b>Conclusion.</b> The failure mode is branch age: a PR open for two weeks is a merge conflict with a countdown timer. Keep them small enough to review in one sitting."
-            );
+            setLanes("main", "feature/x", "feature/y", "deploys");
+            push(0, { 0: [dot(0, "n-act")] }, "<b>GitHub Flow.</b> One protected <code>main</code>, plus one branch for each change. Nobody pushes to <code>main</code> directly.");
+            push(0.1, { 1: [bar(0.05, 0.13, "code")] }, "Create <code>feature/x</code> from <code>main</code>, commit and push it.");
+            push(0.22, { 1: [bar(0.19, 0.11, "PR")] }, "Open a pull request. It shows the diff and is the place where review and discussion happen.");
+            push(0.32, { 1: [bar(0.31, 0.11, "CI")], 2: [bar(0.25, 0.2, "code")] }, "Required checks and at least one approval must pass. Meanwhile a colleague starts <code>feature/y</code> from the same <code>main</code>.");
+            push(0.45, { 0: [dot(0.45)] }, "<code>feature/x</code> is merged and its branch is deleted. A squash merge puts one commit on <code>main</code>.");
+            push(0.52, { 3: [bar(0.47, 0.1, "ship", "n-done")] }, "<code>main</code> is deployed. What is on <code>main</code> is what runs in production.");
+            push(0.64, { 2: [bar(0.52, 0.14, "update")] }, "<code>feature/y</code> is now behind. It takes in the new <code>main</code> and runs the checks again, so that both changes are tested together.");
+            push(0.8, { 0: [dot(0.78)], 3: [bar(0.8, 0.1, "ship", "n-done")] }, "<code>feature/y</code> is approved, merged and deployed in the same way.");
+            push(1, {}, "<b>Conclusion.</b> Branch, pull request, checks, merge, deploy. Keep each pull request small: the longer a branch is open, the more it differs from <code>main</code>.");
             return frames;
         }
 
-        push(
-            [
-                { label: "main", marks: [{ at: 0, label: "v1.0", state: "n-done" }] },
-                { label: "develop", marks: [{ at: 0, label: "", state: "n-act", width: 1 }] },
-            ],
-            0,
-            "<b>Git Flow.</b> Two permanent branches: <code>main</code> holds releases only, <code>develop</code> holds integration."
-        );
-        push(
-            [
-                { label: "main", marks: [{ at: 0, label: "v1.0", state: "n-done" }] },
-                { label: "develop", marks: [{ at: 0, label: "", state: "n-act", width: 1 }] },
-                { label: "feature/*", marks: [{ at: 0.1, label: "weeks", state: "n-cmp", width: 0.4 }] },
-            ],
-            0.4,
-            "Features branch off <code>develop</code> and merge back. They routinely live for weeks, which is where the conflicts come from."
-        );
-        push(
-            [
-                { label: "main", marks: [{ at: 0, label: "v1.0", state: "n-done" }] },
-                { label: "develop", marks: [{ at: 0, label: "", state: "n-act", width: 1 }] },
-                { label: "feature/*", marks: [{ at: 0.1, label: "weeks", state: "n-cmp", width: 0.4 }] },
-                { label: "release/*", marks: [{ at: 0.55, label: "stabilise", state: "n-out", width: 0.2 }] },
-            ],
-            0.7,
-            "A <code>release/*</code> branch freezes scope while bugs are fixed, then merges into <b>both</b> <code>main</code> and <code>develop</code> &mdash; every fix must be merged twice."
-        );
-        push(
-            [
-                { label: "main", marks: [{ at: 0, label: "v1.0", state: "n-done" }, { at: 0.78, label: "v1.1", state: "n-done" }] },
-                { label: "develop", marks: [{ at: 0, label: "", state: "n-act", width: 1 }] },
-                { label: "feature/*", marks: [{ at: 0.1, label: "weeks", state: "n-cmp", width: 0.4 }] },
-                { label: "hotfix/*", marks: [{ at: 0.85, label: "hotfix", state: "n-out", width: 0.1 }] },
-            ],
-            1,
-            "<b>Conclusion.</b> <code>hotfix/*</code> branches off <code>main</code> and also merges to both. Git Flow fits versioned software with supported releases; for a web service shipped daily it is mostly overhead."
-        );
+        setLanes("main", "develop", "feature/*", "release/*", "hotfix/*");
+        push(0, { 0: [bar(0, 0.09, "v1.0", "n-done")], 1: [bar(0, 1, "", "n-act")] }, "<b>Git Flow.</b> Two permanent branches: <code>main</code> holds released versions only, and <code>develop</code> collects the work for the next one.");
+        push(0.2, { 2: [bar(0.06, 0.28, "feature A")] }, "A feature branch starts from <code>develop</code>, not from <code>main</code>. It can live for weeks (the days here are squeezed).");
+        push(0.36, { 1: [dot(0.36)] }, "When feature A is finished, it is merged back into <code>develop</code>. Nothing is released yet.");
+        push(0.48, { 3: [bar(0.42, 0.24, "1.1 fixes", "n-out")] }, "To prepare version 1.1, cut <code>release/1.1</code> from <code>develop</code>. No new features go into it, only bug fixes.");
+        push(0.56, { 2: [bar(0.48, 0.3, "feature B")] }, "Feature work for 1.2 continues on branches from <code>develop</code> while the release is being made stable.");
+        push(0.68, { 0: [bar(0.68, 0.09, "v1.1", "n-done")] }, "The release is ready: merge <code>release/1.1</code> into <code>main</code> and tag it <code>v1.1</code>.");
+        push(0.72, { 1: [dot(0.72)] }, "Merge <code>release/1.1</code> into <code>develop</code> <b>as well</b>, or the next version will not have the fixes.");
+        push(0.85, { 4: [bar(0.79, 0.11, "bug", "n-out")] }, "A serious bug appears in production. <code>hotfix/1.1.1</code> starts from <code>main</code>, so no unreleased work comes with it.");
+        push(0.89, { 0: [bar(0.9, 0.1, "1.1.1", "n-done")], 1: [dot(0.93)] }, "The hotfix is also merged twice: into <code>main</code> (tag <code>v1.1.1</code>) and into <code>develop</code>.");
+        push(1, {}, "<b>Conclusion.</b> Git Flow suits versioned software with planned releases. Long branches and double merges are heavy overhead for a web service that ships daily.");
         return frames;
     },
 };
@@ -2380,43 +2191,33 @@ VIZ["rerere-flow"] = {
 
 VIZ["worktrees-flow"] = {
     title: "git worktree — multiple working trees, one .git database",
-    legend: [["lg-act", "active work"], ["lg-done", "shared store"], ["lg-cmp", "linked worktree"], ["lg-idle", "idle"]],
+    legend: [["lg-act", "active work"], ["lg-done", "safe / shared"], ["lg-cmp", "linked worktree"], ["lg-out", "refused"], ["lg-idle", "idle"]],
     build() {
         const frames = [];
-        const push = (mainWt, store, hotfixWt, note) =>
+        const push = (mainWt, store, hotfixWt, note, below = "") =>
             frames.push({
                 stage: panesHTML([
-                    { title: "/work/repo [feat/refactor]", items: mainWt, empty: "none" },
-                    { title: "Shared .git/objects & refs", items: store, empty: "none" },
-                    { title: "/work/wt-hotfix [hotfix/1]", items: hotfixWt, empty: "not created" },
-                ]),
+                    { title: "/work/repo", items: mainWt, empty: "none" },
+                    { title: "Shared .git (objects, refs)", items: store, empty: "none" },
+                    { title: "/work/wt-hotfix", items: hotfixWt, empty: "not there" },
+                ]) + (below ? belowHTML(below) : ""),
                 note,
             });
+        const head = { text: "HEAD → feat/refactor" };
+        const dirty = [head, { text: "M billing.py" }, { text: "M parser.py" }];
+        const refs = [{ text: "objects/" }, { text: "main" }, { text: "feat/refactor" }];
+        const linked = [{ text: ".git file → gitdir", cls: "is-cmp" }, { text: "HEAD → hotfix/1", cls: "is-cmp" }];
 
-        push(
-            [{ text: "HEAD → feat/refactor" }, { text: "M billing.py (dirty)", cls: "is-act" }, { text: "M parser.py (dirty)", cls: "is-act" }],
-            [{ text: "objects/ (1 copy)", cls: "is-done" }, { text: "refs/heads/main" }, { text: "refs/heads/feat/refactor" }],
-            [],
-            "You are mid-refactor with dirty uncommitted files when an urgent production bug hits. No need to <code>git stash</code>."
-        );
-        push(
-            [{ text: "HEAD → feat/refactor" }, { text: "M billing.py (untouched)" }, { text: "M parser.py (untouched)" }],
-            [{ text: "objects/ (shared)", cls: "is-done" }, { text: "refs/heads/hotfix/1", cls: "is-act" }, { text: "worktrees/wt-hotfix/", cls: "is-cmp" }],
-            [{ text: ".git → gitdir pointer", cls: "is-cmp" }, { text: "HEAD → hotfix/1", cls: "is-act" }, { text: "clean working tree", cls: "is-done" }],
-            "Run <code>git worktree add -b hotfix/1 ../wt-hotfix main</code>. Git creates a clean sibling directory with its own <code>HEAD</code> and <code>index</code>."
-        );
-        push(
-            [{ text: "HEAD → feat/refactor" }, { text: "M billing.py (untouched)" }, { text: "M parser.py (untouched)" }],
-            [{ text: "objects/ (+commit 9e1a)", cls: "is-act" }, { text: "refs/heads/hotfix/1 → 9e1a", cls: "is-done" }],
-            [{ text: "fix: null guard", cls: "is-done" }, { text: "git push origin hotfix/1", cls: "is-done" }],
-            "Fix, test, commit, and push inside <code>../wt-hotfix</code>. The new commit lands in the shared <code>.git/objects</code> immediately."
-        );
-        push(
-            [{ text: "HEAD → feat/refactor", cls: "is-act" }, { text: "M billing.py (still here!)", cls: "is-done" }, { text: "M parser.py (still here!)", cls: "is-done" }],
-            [{ text: "objects/ (has 9e1a)", cls: "is-done" }, { text: "worktrees/ cleaned", cls: "is-done" }],
-            [],
-            "<b>Conclusion.</b> Run <code>git worktree remove ../wt-hotfix</code> and return to your refactor untouched — zero stashing, zero duplicate clones."
-        );
+        push([head, { text: "M billing.py", cls: "is-act" }, { text: "M parser.py", cls: "is-act" }], refs, [], "You are in the middle of a refactor with uncommitted changes. An urgent production bug must be fixed now.");
+        push(dirty, refs, [], "Without worktrees you would <code>git stash</code>, switch, fix, switch back and <code>git stash pop</code>, or clone the repository a second time.", codeHTML(["git stash && git switch main    # disturbs your work", "git clone <url> ../copy         # second object database"]));
+        push(dirty, [...refs, { text: "hotfix/1", cls: "is-act" }], [...linked, { text: "clean files of main", cls: "is-done" }], "<code>git worktree add -b hotfix/1 ../wt-hotfix main</code> creates the branch <code>hotfix/1</code> and checks it out in a new folder.", codeHTML(["$ git worktree add -b hotfix/1 ../wt-hotfix main", "Preparing worktree (new branch 'hotfix/1')"], { 0: "is-act" }));
+        push(dirty, [...refs, { text: "hotfix/1" }, { text: "worktrees/wt-hotfix/", cls: "is-cmp" }], linked, "Inside the new folder, <code>.git</code> is a small file that points back. Each worktree has its own <code>HEAD</code> and index. Objects, branches and stashes are shared.", codeHTML(["$ cat ../wt-hotfix/.git", "gitdir: /work/repo/.git/worktrees/wt-hotfix"], { 1: "is-act" }));
+        push(dirty, [...refs, { text: "hotfix/1" }], linked, "Git now knows two working trees. Ignored files such as <code>node_modules/</code> or <code>.env</code> are not copied, so set them up in the new folder.", codeHTML(["$ git worktree list", "/work/repo       [feat/refactor]", "/work/wt-hotfix  [hotfix/1]"], { 2: "is-act" }));
+        push([head, { text: "M billing.py", cls: "is-done" }, { text: "M parser.py", cls: "is-done" }], [...refs, { text: "hotfix/1" }], [...linked, { text: "M checkout.py", cls: "is-act" }], "You fix the bug in <code>../wt-hotfix</code> and run the tests there. The unfinished files in <code>/work/repo</code> are not touched.");
+        push(dirty, [...refs, { text: "new commit 9e1a", cls: "is-act" }, { text: "hotfix/1 → 9e1a", cls: "is-done" }], [...linked, { text: "clean after commit", cls: "is-done" }], "You commit in the hotfix folder. Commit <code>9e1a</code> goes into the shared store, so <code>/work/repo</code> can see it at once, with no push or pull between them.", codeHTML(["/work/repo$ git log --oneline -1 hotfix/1", "9e1a fix: null guard"], { 1: "is-done" }));
+        push([head, { text: "M billing.py" }, { text: "M parser.py" }, { text: "switch hotfix/1", cls: "is-out" }], [...refs, { text: "hotfix/1 → 9e1a" }], linked, "One branch can be checked out in only one worktree. Git refuses the switch, so two folders never move the same branch.", codeHTML(["/work/repo$ git switch hotfix/1", "fatal: 'hotfix/1' is already used by worktree at '/work/wt-hotfix'"], { 1: "is-out" }));
+        push(dirty, [...refs, { text: "hotfix/1 → 9e1a", cls: "is-done" }], [], "After <code>git push origin hotfix/1</code>, run <code>git worktree remove ../wt-hotfix</code>. The folder is gone, but the branch and its commit stay.", codeHTML(["$ git push origin hotfix/1", "$ git worktree remove ../wt-hotfix"], { 1: "is-done" }));
+        push([{ ...head, cls: "is-act" }, { text: "M billing.py", cls: "is-done" }, { text: "M parser.py", cls: "is-done" }], [...refs, { text: "hotfix/1" }], [], "<b>Conclusion.</b> A worktree is a second working folder on the same repository. Use it to handle an urgent task or a review without stashing and without a second clone.");
         return frames;
     },
 };

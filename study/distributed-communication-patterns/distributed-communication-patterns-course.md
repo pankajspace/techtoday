@@ -1796,6 +1796,8 @@ console.log(startJob("stmt-2026-u9"));   // [ 202, { jobId: 'job_1', status: 'qu
 2. **A failed job is also a `200`**, with `"status": "failed"` and a reason. A `500` would mean that the *status endpoint* is broken, and clients would keep retrying.
 3. **The server sets the pace.** During an incident, raise `Retry-After` to 60 and the polling load falls without a new client version.
 
+> **Diagram:** `job-status-lifecycle` — The Job's State Is in the Body, Not the Error Code. `POST /statements` → 202 → queued → running (200, 40%) → done (303 to the file) or failed (200 with a reason) → later 410 Gone.
+
 - **Strength — releases connections in milliseconds** — Load balancers never time out, workers scale independently, and deploys mid-job lose nothing because job state lives in a database.
 - **Weakness — you now own a job lifecycle and untrusted URLs** — Jobs need persistence, progress reporting, and expiry (`410 Gone`); webhooks need HMAC signatures, long retry schedules, and SSRF validation.
 
@@ -1940,6 +1942,8 @@ In §2 you split calls into synchronous vs asynchronous ones. Under the hood, "c
 > **Picture it — a phone call vs a PO box vs a newspaper classified**
 >
 > A phone call couples you in time and space (both must answer now, and you need the number). A PO box breaks temporal coupling (drop mail anytime) while keeping spatial coupling (you know the box). A newspaper classified breaks both — publishers and readers never meet, but they still share a **schema** (language and format).
+
+> **Diagram:** `coupling-axes` — A Broker Removes Three Couplings, but Schema Stays. Direct HTTP call: temporal, spatial, failure and schema coupling. Broker event: only the topic name, later backlog, and the shared schema remain.
 
 ```python
 # Classify coupling dimensions for a direct RPC vs a brokered event.
@@ -2386,6 +2390,8 @@ Versioning is what you reach for when additive schema evolution is no longer eno
 2. **Header / Media-Type (`Accept: application/vnd.orders.v2+json`)** — Keeps URLs clean and RESTful, but harder to test in a browser and easy to break CDN caching if `Vary: Accept` is forgotten.
 3. **Date-pinned rolling versions (`API-Version: 2026-05-01`)** — Popularized by Stripe: every client is pinned to the date they integrated, and the server runs a small chain of request/response transformation layers (gates) from the latest internal model back to the client's pinned date.
 
+> **Diagram:** `date-pinned-gates` — One Internal Model, Small Gates Translate for Old Clients. latest model → gate 2026-03-01 (object → number) → client pinned to 2025-01-10; a client pinned to 2026-05-01 needs no gate.
+
 ```python
 from datetime import datetime, timezone
 from email.utils import format_datetime
@@ -2499,11 +2505,15 @@ A search whose filter is too long for a URL has a proper method since June 2026:
 
 A gRPC call is an HTTP/2 `POST` with `Content-Type: application/grpc`, length-prefixed Protobuf frames (`1-byte compressed flag + 4-byte length + payload`), and a `grpc-timeout` header. Crucially, the real status (`grpc-status: 0` or `4 DEADLINE_EXCEEDED`) arrives in **HTTP/2 trailers** *after* the body — because a streaming RPC can fail halfway through after already sending `200 OK` headers.
 
+> **Diagram:** `grpc-trailers` — gRPC Sends the Real Status After the Body. HEADERS `:status 200` → DATA → DATA → TRAILERS `grpc-status: 4` (DEADLINE_EXCEEDED).
+
 <a id="21-3-graphql-n-plus-1"></a>
 
 ### GraphQL: the N+1 trap and DataLoader batching
 
 Because GraphQL resolves each field independently, fetching 50 orders and each order's `customer` naively fires 1 query for orders + 50 queries for customers. **DataLoader** collects every `customer_id` requested within a single event-loop tick and issues one batched `WHERE id IN (...)` query:
+
+> **Diagram:** `graphql-dataloader` — DataLoader Turns 6 Queries into 2. Naive: 1 orders query + 5 customer queries. DataLoader: collect `load()` calls → unique ids 1, 2, 3 → 1 orders query + 1 `IN` query.
 
 ```python
 # GraphQL N+1 vs DataLoader batching for 5 orders across 3 customers.
@@ -2816,11 +2826,15 @@ Classic architectures relied on "castle-and-moat" security: authenticate at the 
 1. **Workload Identity (SPIFFE / SPIRE)** — Instead of static API keys in `.env` files, each workload receives a short-lived X.509 certificate (SVID, e.g. 1-hour TTL) whose Subject Alternative Name encodes `spiffe://prod.example/ns/payments/sa/checkout`. Both client and server verify certificates during the TLS handshake (mTLS) and enforce L7 authorization policies (`checkout` may call `POST /charge`, `analytics` may not).
 2. **End-user identity propagation (Token Exchange vs Forwarding)** — Forwarding a user's raw public JWT five hops deep lets any compromised leaf service replay that token and act as the user everywhere. Prefer OAuth 2.0 **Token Exchange (RFC 8693)** to mint a short-lived, audience-scoped (`aud: payments-svc`), least-privilege token for the specific downstream hop.
 
+> **Diagram:** `token-exchange` — Give Each Hop a Token That Works Only There. Forwarding: gateway → orders → payments with the same user JWT. Exchange: orders asks the auth server for a token with `aud: payments-svc`.
+
 <a id="24-2-webhook-hmac-ssrf"></a>
 
 ### Signing webhooks and stopping SSRF
 
 Out-of-band server callbacks have two classic security holes: **spoofing** (an attacker posts fake `payment.succeeded` JSON to your webhook receiver) and **SSRF** (a user registers `http://169.254.169.254/latest/meta-data/` as their webhook URL to steal cloud IAM credentials). Fix spoofing with HMAC-SHA256 signatures over `timestamp + "." + raw_body` verified in **constant time** (plus rejecting timestamps older than 5 minutes to block replays). Fix SSRF by resolving DNS and blocking all non-global IPs (loopback, RFC 1918 private ranges, link-local metadata IPs) at the egress proxy:
+
+> **Diagram:** `webhook-security-checks` — Two Attacks, Two Checks: Spoofing and SSRF. Receiving: timestamp within 300 s → HMAC matches → accept. Sending: resolve the URL → block `169.254.169.254`, allow `93.184.216.34`.
 
 ```python
 import hashlib, hmac, ipaddress
@@ -3039,6 +3053,10 @@ In §6 you added full jitter to retries. Under a sustained brownout, jitter alon
 
 1. **Retry Budgets** — Instead of "3 retries per request", cap total retries across the client at a fixed ratio (e.g. 10% of normal traffic, plus a small minimum per second for low-QPS services). When an outage hits, total load stays bounded at `1.1×` normal instead of `4×` (1 call + 3 retries).
 2. **Adaptive Concurrency (AIMD / Vegas / Gradient)** — Static concurrency limits rot as hardware and traffic change. Borrow TCP's **Additive Increase, Multiplicative Decrease (AIMD)**: track baseline minimum latency; when latency stays near baseline, nudge the concurrency limit up by `+1`; when queueing inflates latency, cut the limit in half and shed excess requests immediately with `503 Service Unavailable`.
+
+> **Diagram:** `retry-budget-load` — A Retry Budget Caps Outage Load at 1.1×, Not 4×. Per 100 normal calls: 3 retries each → 400 calls (4×); a 10% retry budget → 110 calls (1.1×).
+
+> **Diagram:** `aimd-limit` — AIMD: Climb by One, Drop by Half. Limit 20 → 21 → 22 → 23 → 24 → latency rises → 12 → 13 → 14 → 15 → 16.
 
 ```python
 # 1. Retry budget: stop retrying once retries exceed 10% of requests.
@@ -3501,6 +3519,8 @@ For the lag that exists now: the old records keep their old key, so let a tempor
 
 In §10 you saw why ack-before vs ack-after defines delivery semantics. Under the hood, Kafka's "Exactly-Once Semantics (EOS)" combines two mechanisms: **idempotent producers** (each producer gets a `PID` and monotonic sequence number per partition so broker retries never write duplicate log entries) and **Kafka transactions** (atomically committing output records and consumer offsets together for read-process-write pipelines).
 
+> **Diagram:** `producer-sequence-dedupe` — A Resent Batch Is Dropped by Its Sequence Number. send PID 7, seq 0 → appended → ack lost → retry seq 0 → leader has seen it, not added → ack.
+
 Crucially, Kafka EOS only covers **Kafka → Kafka** pipelines. The moment your consumer writes to Postgres, sends an email, or charges a card, you are back to **at-least-once delivery + idempotent deduplication**:
 
 ```python
@@ -3545,6 +3565,8 @@ console.log(consumeCredit("ev-1", 50));   // [ 150, 'deduped' ]
 
 1. **Retry topics (delayed tiers)** — Instead of sleeping inside a Kafka consumer (which stalls the partition), publish transient failures to `orders.retry.1m` → `orders.retry.10m` → `orders.dlq`. Separate consumers drain each retry topic after its delay, keeping the main partition moving at full speed.
 2. **Side-effect guards during replay** — Replaying last Tuesday's events to rebuild a search index is great — unless the same topic also triggers "Send welcome email". Separate state-building projections from external side-effect consumers, or gate side effects on event age/dedupe tables.
+
+> **Diagram:** `retry-topic-tiers` — A Failing Event Steps Aside So the Partition Keeps Moving. orders → retry.1m → retry.10m → dlq; events #2 to #5 keep flowing on the main partition.
 
 - **Strength — tiered retry topics eliminate head-of-line blocking on partitions** — Transient downstream outages no longer freeze healthy traffic.
 - **Weakness — retry topics break strict per-key ordering** — While event #1 sits in `retry.1m`, event #2 for the same key may process on the main topic. Protect handlers with monotonic version checks (`WHERE version < $new_version`).
@@ -3605,6 +3627,8 @@ In §10 you bounded queues to avoid OOM. **Backpressure** is the protocol by whi
 1. **TCP Receive Window (`rwnd`)** — When a server stops calling `read()` on its socket, the kernel receive buffer fills and advertises `rwnd = 0`. The sender's kernel pauses transmission and blocks `write()`.
 2. **HTTP/2 & gRPC per-stream windows** — Because many streams share one TCP socket, HTTP/2 runs a second credit window (`WINDOW_UPDATE` frames) per stream so one slow stream does not freeze sibling streams.
 3. **Credit-based application streams (RSocket / Reactive Streams)** — The consumer explicitly requests `request(n)` items; the producer is forbidden from emitting more than `n` until more credits arrive:
+
+> **Diagram:** `backpressure-signals` — A Slow Receiver Tells the Sender to Stop. TCP: server stops reading → buffer full → `rwnd = 0` → write blocks. Credits: `request(3)` → 3 items → wait → `request(2)` → 2 items.
 
 ```python
 # Credit-based flow control: producer pauses automatically when consumer credits hit zero.

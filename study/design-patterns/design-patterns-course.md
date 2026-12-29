@@ -3364,6 +3364,8 @@ Swapping algorithms, broadcasting events, modelling actions and lifecycles — f
 >
 > You type the destination once, then tap *car*, *bike* or *walk*. The map, the ETA and the turn-by-turn screen all stay the same. Only the route-finding algorithm changes. When the team added *public transport*, they didn't rewrite the app — they wrote one more routing strategy and added one more button.
 
+> **Diagram:** `strategy-table-picks-compressor` — The Table Picks the Strategy — ResponseWriter Never Asks Which One. encode(body, "text/html") → BY_CONTENT_TYPE picks Gzip(level=9) → compress(body) → ("gzip", 43 bytes). JSON gets Gzip(level=6) and PNG gets Identity().
+
 > **Interactive animation:** `strategy-swap` — rendered by the page script in the HTML version.
 
 **Strategy — compression chosen per content type, as classes or functions**
@@ -3687,6 +3689,8 @@ Observer is in-process and direct: the subject keeps the list of observers itsel
 > **Picture it — a newspaper subscription**
 >
 > The paper doesn't know who you are beyond an address on a list. You subscribe, and the paper arrives every morning; you cancel, and it stops. The newsroom doesn't change how it writes the paper when a new reader signs up. But if you move house and forget to cancel, papers keep piling up at an empty address — the classic Observer memory leak.
+
+> **Diagram:** `observer-weak-method-lists` — A Deleted Observer Stays Silent — Its Method Was Held Weakly. price.set(899) → log lambda (held strongly), then badge.render (held weakly). After del badge and stop_log(), price.set(799) reaches nobody.
 
 > **Interactive animation:** `observer-notify` — rendered by the page script in the HTML version.
 
@@ -4033,6 +4037,8 @@ Ask what happens if the reaction **fails**. If stock can't be reserved, the orde
 > **Picture it — a restaurant order slip**
 >
 > The waiter doesn't shout instructions straight into the chef's ear and hope they remember. They write the order on a paper slip and clip it to the rail. Because the request is now an object, the kitchen can queue it, reorder it, log it, or cross it off when a diner cancels.
+
+> **Diagram:** `command-macro-rollback` — A Failed Macro Undoes the Finished Steps — Balance Returns to 50. wallet 50, stock 1 → Debit(30) leaves 20 → Reserve(2) raises out of stock → Debit is undone → wallet 50.
 
 > **Interactive animation:** `command-undo` — rendered by the page script in the HTML version.
 
@@ -4477,6 +4483,8 @@ Large machines grow two more ideas from David Harel's *statecharts*. **Hierarchi
 > **Picture it — a vending machine**
 >
 > Pressing the same button ("dispense") does completely different things depending on whether the machine is idle, has coins inserted, or is out of stock. Instead of one giant `if/elif` checking flags on every button press, each state is its own small object that knows what the buttons mean right now and which state comes next.
+
+> **Diagram:** `subscription-transition-table` — Only Listed (State, Event) Pairs Move — the Rest Raise an Error. TRIALING → convert [has card] → ACTIVE → payment_failed → PAST_DUE → payment_succeeded → ACTIVE. cancel leads from all three to CANCELLED; any other pair raises InvalidTransition.
 
 > **Interactive animation:** `state-machine` — rendered by the page script in the HTML version.
 
@@ -5161,17 +5169,7 @@ Three rules make most diagrams easy to read. First, **arrows point towards the t
 
 Class diagrams show structure. **Sequence diagrams** show behaviour over time. Each object gets a vertical *lifeline*, time flows downwards, and a horizontal arrow is a message, meaning a method call. A solid arrowhead is a synchronous call. A dashed arrow going back is its return. An open arrowhead is an asynchronous message. You'll see sequence diagrams for the behavioural patterns, where *who calls whom, in what order* is the whole point.
 
-```text
- client          Checkout         ShippingRule
-   |                 |                  |
-   |  total(cart)    |                  |
-   |---------------->|   cost(cart)     |
-   |                 |----------------->|
-   |                 |      4.80        |
-   |                 |<- - - - - - - - -|
-   |     46.80       |                  |
-   |<- - - - - - - - |                  |
-```
+> **Diagram:** `sequence-checkout-total` — A Sequence Diagram Reads Top to Bottom — Who Calls Whom, in Order. client → total(cart) → Checkout → cost(cart) → ShippingRule → returns 4.80 → Checkout → returns 46.80 → client.
 
 **Interview question**
 
@@ -5411,6 +5409,8 @@ The **Open/Closed Principle** (OCP) comes from Bertrand Meyer's *Object-Oriented
 ### SRP in practice: split by actor
 
 The usual SRP violation is a domain class that has also become the place for formatting and persistence. Each of those concerns belongs to a different group of people, changes at a different rate, and needs different things to test it. Splitting them gives each group one file to change. It also means the domain logic can be tested without a database or a PDF library.
+
+> **Diagram:** `srp-split-by-actor` — Split by Actor — Each Group's Change Lands in One Class. Before: finance, design and the DBA all edit Invoice. After: finance → Invoice, design → InvoiceRenderer, DBA → InvoiceRepository.
 
 **SRP — one class per actor**
 
@@ -5824,16 +5824,7 @@ The **Interface Segregation Principle** (ISP) says that *clients shouldn't be fo
 
 The **Dependency Inversion Principle** (DIP) says that *high-level modules shouldn't depend on low-level modules; both should depend on abstractions*. It also says *abstractions shouldn't depend on details*. The key word is *inversion*. In the naive design, the business policy (`ReportService`) imports the storage detail (`PostgresClient`), so the arrows point from policy to detail. Under DIP, the policy *defines and owns* an interface describing what it needs (`ReportStore`), and the detail implements it. The source-code arrow now points from the detail *towards* the policy. That's the opposite direction to the flow of control, which is why it's called an inversion. This is the root idea behind *hexagonal* (ports and adapters) and *clean* architectures.
 
-```text
-Before: the policy depends on the detail.     After: the detail depends on the policy.
-
-  ReportService ───────▶ PostgresClient          ReportService ───────▶ «interface» ReportStore
-  (business policy)      (storage detail)        (business policy)        owned by the domain
-                                                                                   △
-                                                                                   ┆ implements
-                                                                          PostgresReportStore
-                                                                          (adapter, outer layer)
-```
+> **Diagram:** `dip-arrow-flips` — Dependency Inversion Flips the Arrow — the Detail Now Depends on the Policy. Before: ReportService → PostgresClient. After: ReportService → «interface» ReportStore ← implements ← PostgresReportStore.
 
 **DIP — the domain owns the port, the adapter implements it**
 
@@ -6098,19 +6089,7 @@ The remaining creational and structural GoF patterns: Abstract Factory, Prototyp
 
 **Intent:** *provide an interface for creating families of related or dependent objects without specifying their concrete classes.* Some objects only make sense together. Your app needs a blob store, a queue and a secrets store, and in production all three must come from the same cloud, while in tests all three should be in memory. If each piece of code chooses its own implementation, sooner or later somebody pairs an AWS queue with a local blob store and gets a bug that only shows up in staging. An **abstract factory** is one object with a creation method for each product. Each concrete factory produces a whole consistent *family*. The application receives one factory and asks it for everything, so it can't mix families even by accident.
 
-```text
-                 «interface» CloudFactory
-         ┌──────────────────────────────────────┐
-         │ + blob_store() → BlobStore           │
-         │ + queue(name)  → Queue               │
-         │ + secrets()    → SecretStore         │
-         └──────────────────────────────────────┘
-                 △                         △
-        LocalFactory                   AwsFactory
-   InMemoryBlobStore              S3BlobStore
-   InMemoryQueue                  SqsQueue
-   EnvSecretStore                 SecretsManagerStore
-```
+> **Diagram:** `abstract-factory-one-choice` — Choose the Factory Once — the Whole Family Follows. app code → CloudFactory → LocalFactory (InMemoryBlobStore, InMemoryQueue, EnvSecretStore) or AwsFactory (S3BlobStore, SqsQueue, SecretsManagerStore).
 
 > **Interactive animation:** `abstract-factory-families` — rendered by the page script in the HTML version.
 
@@ -6538,13 +6517,7 @@ They also combine. An abstract factory is often implemented with one factory met
 
 JavaScript is built on a language-level version of this idea. Every object has a *prototype* that it delegates missing properties to, and `Object.create(proto)` makes a new object whose prototype is `proto`. That's delegation, not copying, but it has the same trap as a shallow copy, as you'll see below. The hard part of the pattern is never the cloning call. It's deciding **how deep the copy goes**.
 
-```text
-shallow copy                                deep copy
-  template ──▶ { features }  ◀── clone        template ──▶ { features }
-           ──▶ [ regions ]   ◀──                       ──▶ [ regions ]
-  one new outer object; nested objects       clone    ──▶ { features }'  (new)
-  are SHARED with the original                         ──▶ [ regions ]'   (new)
-```
+> **Diagram:** `shallow-vs-deep-clone` — Set beta = True on the Clone — a Shallow Copy Changes the Template Too. Shallow: enterprise and acme → the same features dict, so beta = True shows in both. Deep: acme gets its own dict, so the template keeps beta = False.
 
 > **Analogy** 📄
 >
@@ -6827,14 +6800,7 @@ It's a relative, not the same thing. The **pattern** makes a new object by *copy
 
 You've already met the problem Bridge solves: it's the class explosion from section 3. Bridge is that composition fix, applied deliberately, *up front*, when you can see two dimensions of change from the start. Python's database API (PEP 249) is a real-world bridge. Application code and ORMs are written against the API's connection and cursor operations, and each database *driver* implements those primitives for Postgres, MySQL or SQLite. Python's `logging` has the same shape: loggers decide *what* to record, and handlers decide *where* it goes.
 
-```text
-  Abstraction (what clients use)                Implementor (the platform)
-  «abstract» Notification ── bridge ──▶ «interface» Channel
-     + notify(recipient)                             + send(to, subject, body)
-          △                                          + max_length
-   Alert   Digest   Reminder                    Email   Sms   Slack   Push
-   3 abstractions  +  4 implementors  =  7 classes covering 12 combinations
-```
+> **Diagram:** `bridge-two-axes` — Bridge: Alert calls send(), whichever channel it holds. Alert, Digest, Reminder on one side; Email, SMS, Slack, Push on the other → one reference (`self.channel`) joins them; 3 + 4 = 7 classes cover 12 combinations.
 
 > **Interactive animation:** `bridge-matrix` — rendered by the page script in the HTML version.
 
@@ -7164,13 +7130,7 @@ Three signs. **Class names that are combinations**, such as `WindowsDarkButton`,
 
 The one real design decision is where the child-management methods, like `add` and `remove`, live. Put them on the shared **Component** interface for *transparency*: clients never need to know what they're holding, but calling `add` on a leaf must then fail at runtime. Put them only on **Composite** for *safety*: the type system prevents adding children to a leaf, but clients sometimes have to check the type. GoF leans towards transparency. Typed languages usually choose safety.
 
-```text
-              Bundle "Starter kit"  (10% off)        price = 0.9 × (25.00 + 41.04) = 59.44
-               ├── Product "Keyboard"   25.00
-               └── Bundle "Audio"      (5% off)       price = 0.95 × (30.00 + 13.20) = 41.04
-                    ├── Product "Headset"  30.00
-                    └── Product "Stand"    13.20
-```
+> **Diagram:** `composite-price-rollup` — kit.price(): children answer first, then each bundle discounts. Headset 30.00 + Stand 13.20, less 5% = 41.04 → Keyboard 25.00 + Audio 41.04, less 10% = 59.44.
 
 > **Interactive animation:** `composite-tree` — rendered by the page script in the HTML version.
 
@@ -7489,6 +7449,8 @@ It's a trade between two good things. On **every node**, clients never check typ
 - **A flyweight must be** `immutable` <!-- bad -->
 
 **Intent:** *use sharing to support large numbers of fine-grained objects efficiently.* Some programs need millions of small objects: characters in a document, markers on a map, trees in a game world, cells in a spreadsheet. Most of each object's data is the same as thousands of others. Every tree of a given species has the same mesh, texture and colour. Only its position and size differ. Flyweight splits the state in two. **Intrinsic** state is shared, immutable, and stored once per distinct value in a flyweight object. **Extrinsic** state is unique per use, stored compactly by the client, and passed in when needed. A **factory** with a cache makes sure each distinct intrinsic state exists exactly once.
+
+> **Diagram:** `flyweight-shared-styles` — 100,000 markers, only 2 style objects. each marker keeps its position, label and a style reference → one blue and one red `MarkerStyle`, each with its 24 KB icon, are shared.
 
 Language runtimes use flyweights all the time. CPython pre-allocates small integers (from −5 to 256, and up to 1024 since Python 3.15) and returns the same objects every time. String literals that look like identifiers are *interned*, and `sys.intern()` lets you intern your own strings, which saves memory and makes dictionary lookups on repeated keys faster. JavaScript engines intern strings and share *hidden classes* (shapes) between objects created with the same properties in the same order. A related but separate optimisation is shrinking each object, with `__slots__` in Python or typed arrays in JavaScript. Real systems often combine the two.
 
@@ -7823,6 +7785,8 @@ Ask two questions: can two users hold it at the same time, and may it change? Ye
 **Intent:** *provide a surrogate or placeholder for another object to control access to it.* A proxy implements the same interface as the **real subject** and sits in front of it, so it has the same shape as a Decorator (section 10). The difference is intent: a decorator adds behaviour, while a proxy *controls access*. The common kinds are named by what they control. A **virtual proxy** controls *when* the real object is created, by creating it lazily on first use. A **protection proxy** controls *who* may call it, by checking permissions. A **remote proxy** controls *where* it runs: every gRPC or RPC client stub is a local object standing in for a remote one. A **caching proxy** controls *whether* the real call happens at all. A **smart reference** adds bookkeeping, such as reference counting, locking or access logging.
 
 Both languages have proxy machinery built in. JavaScript's `Proxy` object wraps any target with *traps* for `get`, `set`, `has`, `deleteProperty` and more, and `Reflect` provides the default behaviour for each trap. Vue 3's reactivity system is built on it: reading a property through the proxy records a dependency, and writing one triggers updates. In Python, `__getattr__` intercepts lookups of missing attributes, `weakref.proxy` makes a proxy that doesn't keep its target alive, and `unittest.mock` objects are proxies that record calls. ORMs use virtual proxies for **lazy loading**: `order.customer` looks like a field, but the first access runs a query.
+
+> **Diagram:** `proxy-guard-then-load` — Two proxies guard one report: it loads only when allowed and used. client → access proxy (permission check) → lazy proxy (load on first use) → `Report`; without permission it raises `PermissionError` and nothing is loaded.
 
 > **Interactive animation:** `wrapper-layers` (variant `proxy`) — rendered by the page script in the HTML version.
 
@@ -8215,6 +8179,8 @@ The remaining behavioural GoF patterns: Template Method, Chain of Responsibility
 
 **Intent:** *define the skeleton of an algorithm in an operation, deferring some steps to subclasses. Template Method lets subclasses redefine certain steps of an algorithm without changing the algorithm's structure.* The base class has one public method, the **template method**, which calls a sequence of steps. Some steps are **abstract**, and every subclass must provide them. Some are **hooks** with a default, usually doing nothing, that subclasses may override. The base class controls the *order*, the error handling and the bookkeeping, so subclasses can't get those wrong. This is inversion of control in its oldest form: you don't call the framework, the framework's template method calls your steps.
 
+> **Diagram:** `template-run-skeleton` — run() fixes the order; PriceImport only fills in the steps. `before()` → `fetch()` → `process(item)` → `on_error(item, exc)` → `after(ok, failed)`; 2 prices imported, `bad row` rejected.
+
 You meet it constantly. `unittest.TestCase.run` calls `setUp`, the test method and `tearDown`. Django's class-based views dispatch to `get` or `post`. A `socketserver` request handler calls `setup`, `handle` and `finish`. React class components exposed lifecycle hooks the framework called in a fixed order. Template Method is the inheritance-based relative of Strategy. Strategy varies one step by *composing* in an object. Template Method varies several steps by *overriding* methods.
 
 > **Interactive animation:** `template-method` — rendered by the page script in the HTML version.
@@ -8514,6 +8480,8 @@ Test the two halves separately. For the **base class**, write a tiny subclass in
 - **Always end with** `a default handler` <!-- bad -->
 
 **Intent:** *avoid coupling the sender of a request to its receiver by giving more than one object a chance to handle the request. Chain the receiving objects and pass the request along the chain until an object handles it.* Two forms share the name. In the **classic** GoF form, each handler holds a link to its *successor*, and either handles the request completely or passes it on. At most one handler deals with it. Approval hierarchies, help systems and fallback resolvers work this way. In the **pipeline** form, which is what middleware uses, every handler gets a turn, can change the request or response, and *may* stop the chain early. This section builds the classic form first, then the pipeline form with error handling.
+
+> **Diagram:** `chain-expense-approval` — A 12,000 travel expense walks the chain until someone may approve. team lead (500) passes → manager (5,000) passes → finance director (50,000) approves; the board is not reached.
 
 You've used both without naming them. DOM events **bubble**: a click is offered to the target element, then its parent, and so on up to the document, and any listener can call `stopPropagation()`. Python's `logging` passes each record up the logger hierarchy, from `app.payments` to `app` to the root logger, offering it to each logger's handlers along the way. Exception handling is a chain too: an exception travels up the call stack until a frame with a matching `except` or `catch` takes responsibility.
 
@@ -8818,6 +8786,8 @@ It has parts of both, and that's normal. Because each middleware receives `next`
 
 Both languages build Iterator into their syntax. In Python, `for` calls `iter(obj)`, which calls `__iter__`, and then calls `__next__` until it raises `StopIteration`. In JavaScript, `for...of` calls `obj[Symbol.iterator]()` and then `next()` until it returns `{ done: true }`. Writing those classes by hand means managing state between calls. **Generators** remove that work. A function containing `yield` returns an iterator whose state is the function's own paused stack frame. Generators make iteration **lazy**: each value is computed only when the consumer asks for it, so pipelines over huge or infinite sources use constant memory and stop as soon as the consumer stops. Async generators (`async def ... yield`, `async function*`) extend the idea to values that arrive over time, consumed with `async for` and `for await`.
 
+> **Diagram:** `iterator-stops-early` — Looking for the first key > 5: the iterator stops at 6. `next()` gives 1, then 3, then 6, using a saved stack; 10 and 14 are never visited.
+
 > **Interactive animation:** `iterator-lazy` — rendered by the page script in the HTML version.
 
 **Iterator — the same tree traversal as a class and as a generator**
@@ -9099,6 +9069,8 @@ The common bug is storing an *iterator* where an *iterable* is expected. The fir
 - **The risk** `a god mediator` <!-- bad -->
 
 **Intent:** *define an object that encapsulates how a set of objects interact. Mediator promotes loose coupling by keeping objects from referring to each other explicitly, and lets you vary their interaction independently.* Picture a checkout form. Changing the country must update the postcode validation, the shipping options and the tax line. Choosing express shipping must recalculate the total and maybe the delivery date. If every widget talks directly to every other one, five widgets need up to ten links, every widget has to know about the others, and none of them can be reused on another form. With a mediator, each widget knows exactly one thing: *tell the mediator when I change*. The mediator holds the rules about who reacts to what.
+
+> **Diagram:** `mediator-country-change` — Change country to DE: one field reports, the form updates the rest. country field → `changed(self)` → `CheckoutForm` → options, shipping, tax rate and postcode check are updated.
 
 Air-traffic control is the textbook analogy: planes talk to the tower, never to each other. In software, a chat room routes messages between users. A dialog controller coordinates form fields. A UI framework's *lifted state*, or a central store, coordinates components. MediatR in .NET dispatches requests to handlers in-process. Compared with its neighbours: **Observer** is one-to-many broadcasting where the subject doesn't know its listeners. **Facade** is one-way, because the subsystem doesn't know the facade exists. **Mediator** is many-to-many coordination, where the peers do know the mediator and talk *to* it.
 
@@ -9454,6 +9426,8 @@ They're often combined: a mediator frequently uses events to hear from its parts
 - **Cheap snapshots come from** `immutable, shared state` <!-- good -->
 
 **Intent:** *without violating encapsulation, capture and externalise an object's internal state so that the object can be restored to this state later.* There are three roles. The **Originator** is the object whose state matters, like an editor, a game or a form. It can create a snapshot, `save()`, and restore one, `restore(m)`. The **Memento** is the snapshot. The key rule is that it's *opaque*: only the originator can read what's inside. The **Caretaker**, such as an undo history, a checkpoint store or a "discard changes" button, holds mementos and hands them back, but never looks inside. That opacity is the pattern's whole point. The history can be generic, and the originator can change its internals without breaking the history code.
+
+> **Diagram:** `memento-undo-restore` — Undo puts back a saved snapshot: no inverse logic needed. checkpoint (m1) → type "Hello" → checkpoint (m2) → type ", world" → `undo()` restores m2: "Hello", cursor 5.
 
 Memento and Command (section 13) are the two ways to implement undo. Commands store the *operation* and must know its exact inverse. Mementos store the *state* and just put it back, so they need no inverse logic, but they cost memory for every snapshot. The memory cost largely disappears with **immutable state**. If each edit produces a new state that *shares* the unchanged parts with the old one, a snapshot is just a reference to the old state. Persistent data structures and Redux-style immutable updates work this way, and so does "time-travel" debugging in front-end tools.
 

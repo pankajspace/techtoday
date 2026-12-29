@@ -124,15 +124,7 @@ These limits come from research on human perception and have been stable for dec
 2. **About 1 second:** I notice the delay, but I stay in my flow.
 3. **About 10 seconds:** I lose attention and do something else.
 
-```text
-Example 1: The same 3 seconds, two different experiences
-
-  Page A   [ white ........................... ][ everything ]   3.0 s
-  Page B   [ header ][ product photo + price ][ reviews ][ ads ] 3.0 s
-             0.6 s      1.2 s                    2.2 s     3.0 s
-
-  Both "finish" at 3.0 s. B feels more than twice as fast.
-```
+> **Diagram:** `same-total-time` — Both pages finish at 3.0 s, but B feels far faster. Page A: white until 2.6 s → everything at 3.0 s. Page B: header at 0.6 s → photo and price at 1.2 s → reviews at 2.2 s → ads at 3.0 s.
 
 #### What Speed Is Worth
 
@@ -447,22 +439,12 @@ A **waterfall** is a chart with one row per file and time from left to right. Yo
 
 #### Patterns to Look For
 
-```text
-Example 1: Four shapes and what they mean
-
-  Stairs                 Long wait               Long download          Gap
-  ==                     ........=               .========              ==
-     ==                  ........=               .===========              (nothing)
-        ==
-           ==                                                                  ==
-  chain of discoveries   slow server             big files              CPU busy or
-  -> flatten it          -> cache, closer        -> compress, resize    a script waits
-```
-
 1. **Stairs:** HTML loads CSS, the CSS imports more CSS, and that loads a font. Tell the browser earlier.
 2. **Long wait:** the server thinks for a long time ([topic 12](#12-cdn-ttfb)).
 3. **Long download:** the file is too big ([topics 7](#7-compression) and [9](#9-images)).
 4. **Gap:** the network does nothing. Usually a script is running and will ask for more files later.
+
+> **Diagram:** `waterfall-shapes` — The shape of a waterfall points to the cause. Stairs → chain of discoveries, flatten it. Long wait → slow server, cache or move closer. Long download → big files, compress or resize. Gap → a script is busy, do less or ask sooner.
 
 > **Analogy** 🎬
 >
@@ -788,6 +770,8 @@ There are two ways to measure a page, and you need both.
 2. **Field data:** real visitors report their numbers, with all their different phones, networks and habits. This is also called **RUM** (Real User Monitoring).
 3. **The field tells you what is wrong and for whom.** The lab tells you why.
 4. **When they disagree, the field is right.** It shows what really happened.
+
+> **Diagram:** `lab-vs-field` — One lab run cannot show what real visitors get. Lab: one test, LCP 1.9 s. Field: many visitors, p75 3.4 s, above the 2.5 s limit.
 
 #### The Tools
 
@@ -1151,6 +1135,8 @@ Text files such as HTML, CSS, JavaScript, JSON and SVG contain many repeated par
 2. **Compression** happens on the server or in the build. It replaces repetitions with short references. The browser unpacks the file automatically.
 3. **They agree in the headers.** The browser sends `Accept-Encoding: gzip, br, zstd`, and the server answers with `Content-Encoding: br`.
 4. **Images, video and WOFF2 fonts are already compressed.** Compressing them again costs time and saves nothing.
+
+> **Diagram:** `compress-journey` — Fewer bytes travel, but all the code is unpacked again. Source 900 KB → minified 420 KB → Brotli 112 KB over the network (`Content-Encoding: br`) → the browser unpacks and runs 420 KB.
 
 #### Try It
 
@@ -1522,6 +1508,8 @@ You offer several widths, and you tell the browser how wide the image will be on
 3. **`fetchpriority="high"`** moves the main image forward in the queue.
 4. **`loading="lazy"`** waits until the visitor scrolls near the image.
 
+> **Diagram:** `srcset-pick` — The browser takes the smallest file that is wide enough. 390 px slot × density 2 = 780 pixels → 400w too small → 800w chosen → 1600w skipped.
+
 > **Analogy** 🎬
 >
 > **Picture it — a print shop**
@@ -1850,14 +1838,7 @@ document.querySelector("#edit").addEventListener("click", async () => {
 });
 ```
 
-```text
-Example 1: One big file or three small ones
-
-  before   home page  [ shared | home | checkout | editor ]  600 KB
-  after    home page  [ shared | home ]                      190 KB
-           checkout   [ shared | checkout ]                  only 120 KB new
-           editor     [ editor ]                             290 KB, on click
-```
+> **Diagram:** `split-by-page` — Code splitting: the home page loads 190 KB, not 600 KB. Before: one 600 KB file. After: home page 190 KB (shared + home) → checkout only 120 KB new → editor 290 KB on click.
 
 > **Analogy** 🎬
 >
@@ -2180,20 +2161,11 @@ A browser tab has one **main thread**. It runs your JavaScript, calculates layou
 
 #### The Three Parts of a Slow Tap
 
-```text
-Example 1: From the tap to the new screen
-
-  tap                                                   screen changes
-   |---- input delay ----|---- processing ----|---- presentation ----|
-     another task is        your event           layout and paint
-     still running          handlers
-
-  INP of this tap = the sum of all three
-```
-
 1. **Input delay:** something else is running. Shorten or cut the other tasks.
 2. **Processing:** your handler does too much. Do the visible part first and the rest later.
 3. **Presentation delay:** the browser has a lot to draw. Change less, or use a smaller page.
+
+> **Diagram:** `tap-three-parts` — INP counts the whole wait, from tap to new screen. Tap → input delay 180 ms → processing 90 ms → presentation delay 40 ms → new screen: INP 310 ms.
 
 > **Analogy** 🎬
 >
@@ -2539,14 +2511,7 @@ A screen shows a new picture 60 times per second, and many new devices 120 times
 3. **CSS animations with these two properties keep running** even when the main thread is busy.
 4. **JavaScript animations** depend on the main thread. Use `requestAnimationFrame`, so that your code runs once per frame.
 
-```text
-Example 1: What does a change cost?
-
-  property              layout   paint   composite
-  width, top, margin      x        x         x       every frame is expensive
-  color, box-shadow                x         x       medium
-  transform, opacity                         x       cheap
-```
+> **Diagram:** `change-cost` — transform and opacity skip layout and paint. `width`, `top`, `margin`: layout → paint → composite. `color`, `box-shadow`: paint → composite. `transform`, `opacity`: composite only.
 
 ```css
 /* Slow: changes the layout in every frame */
@@ -3855,14 +3820,7 @@ A **Service Worker** is a script that runs in the browser, but outside of your p
 
 #### Four Strategies
 
-```text
-Example 1: Who is asked first?
-
-  cache first              cache -> (if empty) network        hashed files, fonts
-  network first            network -> (if offline) cache      account, prices
-  stale while revalidate   cache AND network for next time    avatars, lists
-  network only             network                            payment
-```
+> **Diagram:** `sw-four-strategies` — Each kind of request asks in a different order. Cache first: cache → network if empty (hashed files, fonts). Network first: network → cache if offline (account, prices). Stale while revalidate: cache and network for next time (avatars, lists). Network only (payment).
 
 ```javascript
 // sw.js
@@ -4289,13 +4247,7 @@ After the connection is open, everybody waits for your code. There are three way
 
 HTML can be sent in pieces. The head with the styles is always the same, so send it at once. The browser already loads CSS and fonts while the database is still working.
 
-```text
-Example 1: The same page, 600 ms of database work
-
-  at once     |-- 600 ms work --|== HTML ==|-- CSS --| paint         TTFB 600
-  streaming   |= head =|-- CSS --| paint header                      TTFB  30
-              |-- 600 ms work --|= content =| paint content
-```
+> **Diagram:** `stream-timeline` — Streaming shows the header while the database still works. At once: 600 ms work → HTML → CSS → first paint at 850 ms. Streaming: head at 30 ms → CSS → header painted at 230 ms, while the work runs → content at 700 ms.
 
 ```javascript
 import { createServer } from "node:http";

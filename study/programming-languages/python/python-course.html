@@ -1634,6 +1634,8 @@ print(acct)            # BankAccount(&#x27;Ana&#x27;, balance=157.5)
 print(acct.currency)   # USD
 </code></pre>
 
+<div class="cs-diagram" data-cs-diagram="attribute-lookup-path"></div>
+
 <ul class="card-grid">
     <li class="is-good"><b>Strength — Explicit and inspectable</b> Explicit <code>self</code> removes ambiguity between local variables and attributes, and <code>__repr__</code> makes debugging effortless.</li>
     <li class="is-bad"><b>Weakness — Shared mutable class attributes</b> Putting <code>items = []</code> directly on the class body shares one list across <em>every</em> instance unless initialized inside <code>__init__</code>.</li>
@@ -1801,6 +1803,8 @@ try:
 except InsufficientFundsError as err:
     print(&quot;Blocked:&quot;, err)   # Blocked: need 80, have 50
 </code></pre>
+
+<div class="cs-diagram" data-cs-diagram="try-except-else-finally"></div>
 
 <ul class="card-grid">
     <li class="is-good"><b>Strength — Clean separation of happy path and error path</b> Exceptions bubble across call layers without cluttering every return value with error codes.</li>
@@ -1992,6 +1996,8 @@ if __name__ == &quot;__main__&quot;:
 
 <h3 id="13-modules-and-imports-what-happens-on-import">What happens on <code>import</code><a class="headerlink" href="#13-modules-and-imports-what-happens-on-import" title="Permanent link">#</a></h3>
 
+<div class="cs-diagram" data-cs-diagram="import-cache-decision"></div>
+
 <div class="viz" data-viz="python-import-pipeline"></div>
 
 <p>Inside a package you can write imports in two ways:</p>
@@ -2078,6 +2084,8 @@ print(&quot;math&quot; in sys.modules)   # True
 </ul>
 
 <p>Always open files with a <code>with</code> statement (a <strong>context manager</strong>). It guarantees the OS file descriptor is flushed and closed automatically when the block exits — even if an exception is raised halfway through reading or writing. Prefer <code>pathlib.Path</code> over string-based <code>os.path</code> joins: <code>Path(&quot;data&quot;) / &quot;users.json&quot;</code> works cleanly across Linux, macOS, and Windows.</p>
+
+<div class="cs-diagram" data-cs-diagram="with-always-closes"></div>
 
 <div class="analogy">
     <span class="analogy-icon">🎬</span>
@@ -2228,6 +2236,8 @@ print(f.read())                         # hello
 </ul>
 
 <p>Every Python project should have its own <strong>virtual environment</strong> — an isolated directory (<code>.venv</code>) containing its own Python binary and <code>site-packages</code> folder. Without isolation, Project A needing <code>requests==2.28</code> and Project B needing <code>requests==2.32</code> would overwrite each other in your global Python installation and break one of the projects.</p>
+
+<div class="cs-diagram" data-cs-diagram="venv-two-projects"></div>
 
 <div class="analogy">
     <span class="analogy-icon">🎬</span>
@@ -2554,6 +2564,8 @@ alias = token
 print(sys.getrefcount(token))   # 3
 </code></pre>
 
+<div class="cs-diagram" data-cs-diagram="shallow-vs-deep-copy"></div>
+
 <h3 id="17-object-model-and-memory-interning-and-slots">Interning and <code>__slots__</code><a class="headerlink" href="#17-object-model-and-memory-interning-and-slots" title="Permanent link">#</a></h3>
 
 <p>CPython caches small integers (<code>-5</code> to <code>256</code>, and up to <code>1024</code> since Python 3.15) and identifier-like strings (interning), so two literals may share one <code>PyObject</code> — an implementation detail you must never rely on for equality. For classes with millions of instances, defining <code>__slots__ = (&quot;x&quot;, &quot;y&quot;)</code> replaces each instance&#x27;s per-object <code>__dict__</code> hash table with a fixed C array, cutting memory use by ~40–60% and speeding up attribute access.</p>
@@ -2763,6 +2775,8 @@ fixed_fns = [lambda i=i: i for i in range(3)]
 print([fn() for fn in fixed_fns])   # [0, 1, 2]
 </code></pre>
 
+<div class="cs-diagram" data-cs-diagram="late-binding-cells"></div>
+
 <p><strong>Scope keywords compared:</strong></p>
 
 <ol>
@@ -2924,6 +2938,8 @@ area(width=3, height=4)
 request(method=&quot;GET&quot;, url=&quot;/items&quot;)
 # TypeError: request() missing 2 required positional arguments: &#x27;method&#x27; and &#x27;url&#x27;
 </code></pre>
+
+<div class="cs-diagram" data-cs-diagram="signature-slot-binding"></div>
 
 <h3 id="19-advanced-functions-functools-partial-and-singledispatch"><code>functools.partial</code> and <code>singledispatch</code><a class="headerlink" href="#19-advanced-functions-functools-partial-and-singledispatch" title="Permanent link">#</a></h3>
 
@@ -3097,6 +3113,8 @@ print(describe(Point(5, 5)))                                      # Diagonal at 
 print(describe([&quot;exit&quot;, &quot;--force&quot;]))                              # Stopping (extra=[&#x27;--force&#x27;])
 </code></pre>
 
+<div class="cs-diagram" data-cs-diagram="match-first-case-wins"></div>
+
 <p>Notice a subtle rule: <strong>mapping patterns ignore extra keys</strong> (<code>&quot;ts&quot;: 999</code> above still matched!), whereas <strong>sequence patterns require an exact length</strong> unless <code>*rest</code> is present.</p>
 
 <ul class="card-grid">
@@ -3222,6 +3240,8 @@ print(bytes(buf))                   # b&#x27;Hello&#x27;
 # Edge case: decoding with the wrong codec or mixing str + bytes
 b&quot;hello&quot; + &quot; world&quot;   # TypeError: can&#x27;t concat str to bytes
 </code></pre>
+
+<div class="cs-diagram" data-cs-diagram="str-encode-utf8-bytes"></div>
 
 <h3 id="21-strings-and-encoding-performance-join-vs">Performance: <code>&quot;&quot;.join()</code> vs <code>+=</code><a class="headerlink" href="#21-strings-and-encoding-performance-join-vs" title="Permanent link">#</a></h3>
 
@@ -3383,6 +3403,8 @@ print(Diamond().trace())                        # [&#x27;Diamond&#x27;, &#x27;Le
     <li><strong><code>@staticmethod</code>:</strong> Receives neither <code>self</code> nor <code>cls</code> — a plain utility function namespaced on the class.</li>
     <li><strong>Abstract Base Classes (<code>abc.ABC</code>, <code>@abstractmethod</code>):</strong> Enforce that subclasses implement required methods before they can be instantiated.</li>
 </ol>
+
+<div class="cs-diagram" data-cs-diagram="method-kinds-first-arg"></div>
 
 <pre><code data-lang="python">
 from abc import ABC, abstractmethod
@@ -3616,6 +3638,8 @@ print({v1: &quot;start&quot;}[Vector(1, 2)])   # start
     <li><strong>Hash contract:</strong> If <code>a == b</code>, then <code>hash(a) == hash(b)</code> <strong>must</strong> hold, and hashable objects should be immutable. Defining <code>__eq__</code> without <code>__hash__</code> automatically sets <code>__hash__ = None</code> (making instances unhashable) to protect dicts and sets from silent corruption.</li>
 </ol>
 
+<div class="cs-diagram" data-cs-diagram="mutated-key-lost"></div>
+
 <ul class="card-grid">
     <li class="is-good"><b>Strength — Seamless integration with built-ins</b> Implementing <code>__lt__</code> + <code>@total_ordering</code> gives you <code>sorted()</code>, <code>min()</code>, <code>max()</code>, and <code>heapq</code> for free.</li>
     <li class="is-bad"><b>Weakness — Mutating a hashed object breaks dicts/sets</b> If an object&#x27;s hash changes after insertion into a <code>set</code> or <code>dict</code>, lookups will silently fail to find it.</li>
@@ -3775,6 +3799,8 @@ print(o.total)          # 50.0
 # Edge case: invalid assignment is rejected automatically
 o.qty = -2   # ValueError: qty must be &gt; 0, got -2
 </code></pre>
+
+<div class="cs-diagram" data-cs-diagram="descriptor-shared-state-on-obj"></div>
 
 <h3 id="24-descriptors-getattribute-vs-getattr"><code>__getattribute__</code> vs <code>__getattr__</code><a class="headerlink" href="#24-descriptors-getattribute-vs-getattr" title="Permanent link">#</a></h3>
 
@@ -3964,6 +3990,8 @@ print(Role(&quot;editor&quot;) is Role.EDITOR)       # True
     <li><strong><code>typing.NamedTuple</code>:</strong> Ultra-lightweight immutable tuple subclass when you want tuple unpacking (<code>x, y = pt</code>).</li>
     <li><strong><code>TypedDict</code>:</strong> Typing plain JSON <code>dict</code>s without changing runtime representation.</li>
 </ol>
+
+<div class="cs-diagram" data-cs-diagram="pick-record-type"></div>
 
 <ul class="card-grid">
     <li class="is-good"><b>Strength — Eliminates boilerplate and catches mutable default bugs</b> <code>@dataclass</code> refuses <code>items: list = []</code> at class-definition time with a helpful <code>ValueError</code>.</li>
@@ -4166,6 +4194,8 @@ next(gen)   # StopIteration:
 
 <p>Small generators connect like pipes. Each one pulls a single item from the one before it, so nothing is stored in between. A generator can also <strong>receive</strong> values: <code>gen.send(value)</code> resumes it, and the paused <code>yield</code> expression returns that value. <code>gen.close()</code> stops it early and still runs its <code>finally</code> block.</p>
 
+<div class="cs-diagram" data-cs-diagram="generator-pipeline-pull"></div>
+
 <pre><code data-lang="python">
 def read(lines):
     for line in lines:
@@ -4347,6 +4377,8 @@ print(fib(30), fib.cache_info().hits &gt; 0)   # 832040 True
 <h3 id="27-decorators-edge-case-stacking-order-forgetting-wraps">Edge case: stacking order &amp; forgetting <code>@wraps</code><a class="headerlink" href="#27-decorators-edge-case-stacking-order-forgetting-wraps" title="Permanent link">#</a></h3>
 
 <p>When two decorators are stacked, the <strong>bottom</strong> one wraps <code>fn</code> first: <code>@outer</code> over <code>@inner</code> means <code>fn = outer(inner(fn))</code> — so at call time <code>outer</code> enters first, calls <code>inner</code>, which calls <code>fn</code>. And forgetting <code>@wraps(fn)</code> causes <code>fn.__name__</code> to become <code>&quot;wrapper&quot;</code>, breaking logging, <code>pytest</code>, and serialization tools.</p>
+
+<div class="cs-diagram" data-cs-diagram="stacked-decorator-order"></div>
 
 <ul class="card-grid">
     <li class="is-good"><b>Strength — Clean separation of cross-cutting concerns</b> Caching, retries, auth checks, timing, and registration stay out of core business logic.</li>
@@ -4561,6 +4593,8 @@ print(&quot;Continued cleanly&quot;)    # Continued cleanly
 
 <p>In a <code>@contextmanager</code> generator, if code inside the <code>with</code> block raises an exception, Python throws that exception <strong>into the <code>yield</code> line</strong>. Without <code>try: yield ... finally: cleanup()</code>, your cleanup code after <code>yield</code> is skipped!</p>
 
+<div class="cs-diagram" data-cs-diagram="contextmanager-try-finally"></div>
+
 <ul class="card-grid">
     <li class="is-good"><b>Strength — Guaranteed resource safety and rollback semantics</b> Ideal for database transactions (commit on success, rollback on error), locks, and temporary overrides.</li>
     <li class="is-bad"><b>Weakness — Accidental exception suppression</b> Returning <code>True</code> from <code>__exit__</code> silently swallows bugs if you didn&#x27;t specifically check <code>exc_type</code>.</li>
@@ -4693,6 +4727,8 @@ print(sorted(rows, key=itemgetter(&quot;score&quot;), reverse=True))
 # [{&#x27;name&#x27;: &#x27;Ana&#x27;, &#x27;score&#x27;: 95}, {&#x27;name&#x27;: &#x27;Bob&#x27;, &#x27;score&#x27;: 82}]
 </code></pre>
 
+<div class="cs-diagram" data-cs-diagram="map-filter-reduce-flow"></div>
+
 <ul class="card-grid">
     <li class="is-good"><b>Strength — <code>operator.itemgetter</code>/<code>attrgetter</code> run in C</b> Faster than Python <code>lambda</code> callbacks in <code>sorted()</code>, <code>min()</code>, <code>max()</code>, and <code>itertools.groupby()</code>.</li>
     <li class="is-bad"><b>Weakness — <code>reduce</code> hurts readability for simple aggregates</b> Always prefer <code>sum()</code>, <code>any()</code>, <code>all()</code>, <code>min()</code>, <code>max()</code>, or <code>math.prod()</code> over <code>reduce()</code>.</li>
@@ -4822,6 +4858,8 @@ def first_or_none(items: list[T]) -&gt; T | None:
 
 print(first_or_none([&quot;a&quot;, &quot;b&quot;]), first_or_none([]))   # a None
 </code></pre>
+
+<div class="cs-diagram" data-cs-diagram="protocol-vs-abc"></div>
 
 <h3 id="30-type-hints-runtime-reality-callable">Runtime reality &amp; <code>Callable</code><a class="headerlink" href="#30-type-hints-runtime-reality-callable" title="Permanent link">#</a></h3>
 
@@ -5060,6 +5098,8 @@ print(list(it.combinations([&quot;A&quot;, &quot;B&quot;, &quot;C&quot;], 2)))  
     <li class="is-good"><b>Strength — C-speed primitives</b> <code>deque</code>, <code>Counter</code>, and <code>itertools</code> run their inner loops in C with minimal memory overhead.</li>
     <li class="is-bad"><b>Weakness — <code>itertools.groupby</code> only merges <em>adjacent</em> keys</b> Unsorted input like <code>[&quot;a&quot;, &quot;b&quot;, &quot;a&quot;]</code> produces <strong>three</strong> groups instead of two — sort by the same key first, or use <code>defaultdict(list)</code>.</li>
 </ul>
+
+<div class="cs-diagram" data-cs-diagram="groupby-adjacent-only"></div>
 
 <div class="callout callout-interview"><p>For BFS (breadth-first search) or sliding windows in coding interviews, <strong>always</strong> use <code>collections.deque</code> (<code>popleft()</code> is <code>O(1)</code>), never <code>list.pop(0)</code> (<code>O(n)</code> turns an <code>O(V + E)</code> BFS into <code>O(V²)</code>).</p></div>
 

@@ -1162,24 +1162,38 @@ VIZ["call-stack-defaults"] = {
 /* ---- 11. Class & instance attribute lookup ---- */
 VIZ["class-instance-lookup"] = {
     title: "Attribute lookup: instance __dict__ -> class -> parent",
-    legend: [["lg-cmp", "checking"], ["lg-done", "found"], ["lg-idle", "not checked"]],
+    legend: [["lg-cmp", "checking"], ["lg-done", "found"], ["lg-out", "not found"], ["lg-idle", "not checked"]],
     build() {
         const nodes = {
-            inst: { x: 20,  y: 55, w: 175, h: 72, label: "acct (SavingsAccount)", sub: "owner='Ana', balance=150" },
-            cls:  { x: 235, y: 55, w: 175, h: 72, label: "SavingsAccount", sub: "apply_interest()" },
-            base: { x: 450, y: 55, w: 175, h: 72, label: "BankAccount", sub: "currency='USD', deposit()" },
+            inst: { x: 8,   y: 30, w: 140, h: 54, label: "acct" },
+            cls:  { x: 180, y: 30, w: 140, h: 54, label: "SavingsAccount" },
+            base: { x: 352, y: 30, w: 140, h: 54, label: "BankAccount" },
+            obj:  { x: 524, y: 30, w: 128, h: 54, label: "object" },
         };
         const edges = [
-            { a: "inst", b: "cls",  id: "e1", label: "__class__" },
-            { a: "cls",  b: "base", id: "e2", label: "inherits" },
+            { a: "inst", b: "cls",  id: "e1", label: "type" },
+            { a: "cls",  b: "base", id: "e2", label: "base" },
+            { a: "base", b: "obj",  id: "e3", label: "base" },
         ];
-        const f = (st, note) => ({ stage: scene(640, 180, nodes, edges, st), note });
+        const own = ["owner = 'Ana'", "balance = 157.5", "rate = 0.05"];
+        const f = (st, inst, result, note) => ({
+            stage: scene(660, 112, nodes, edges, st) + panesHTML([
+                { title: "acct.__dict__", items: inst },
+                { title: "Lookup result", items: result, empty: "searching..." },
+            ]),
+            note,
+        });
         return [
-            f({}, "Evaluating <code>acct.currency</code> on a <code>SavingsAccount</code> instance."),
-            f({ n: { inst: "n-cmp" } }, "Step 1: Check <code>acct.__dict__</code> — has <code>owner</code> and <code>balance</code>, not <code>currency</code>."),
-            f({ n: { inst: "n-idle", cls: "n-cmp" }, e: { e1: "e-act" } }, "Step 2: Check <code>SavingsAccount.__dict__</code> — not found there either."),
-            f({ n: { cls: "n-idle", base: "n-done" }, e: { e1: "e-done", e2: "e-done" } }, "Step 3: Check parent <code>BankAccount.__dict__</code> — found <code>currency = 'USD'</code>!"),
-            f({ n: { base: "n-done" }, e: { e1: "e-done", e2: "e-done" } }, "<b>Conclusion.</b> Instance attributes shadow class attributes; methods and shared constants live once on the class rather than being copied per instance."),
+            f({}, own, [], "<code>acct</code> is a <code>SavingsAccount</code>. Its own <code>__dict__</code> holds <code>owner</code>, <code>balance</code> and <code>rate</code>. What happens on <code>acct.currency</code>?"),
+            f({ n: { inst: "n-cmp" } }, own, [], "Python first looks in <code>acct.__dict__</code>. There is no <code>currency</code> key there."),
+            f({ n: { inst: "n-out", cls: "n-cmp" }, e: { e1: "e-act" } }, own, [], "Next it asks the class, <code>SavingsAccount</code>. It defines <code>__init__</code> and <code>apply_interest</code>, but no <code>currency</code>."),
+            f({ n: { inst: "n-out", cls: "n-out", base: "n-done" }, e: { e1: "e-done", e2: "e-act" } }, own, [{ text: "acct.currency -> 'USD'", cls: "is-done" }], "The parent <code>BankAccount</code> has <code>currency = 'USD'</code>. The search stops at the first hit."),
+            f({ n: { inst: "n-done" } }, [own[0], { text: own[1], cls: "is-done" }, own[2]], [{ text: "acct.balance -> 157.5", cls: "is-done" }], "Compare <code>acct.balance</code>: it is in the instance, so the classes are never checked."),
+            f({ n: { inst: "n-out", cls: "n-out", base: "n-done" }, e: { e1: "e-done", e2: "e-act" } }, own, [{ text: "acct.deposit -> bound method", cls: "is-done" }], "Methods follow the same path. <code>deposit</code> is found on <code>BankAccount</code> and bound to <code>acct</code>, so <code>self</code> is <code>acct</code>."),
+            f({ n: { inst: "n-done" } }, [...own, { text: "currency = 'EUR'", cls: "is-act" }], [{ text: "BankAccount.currency still 'USD'", cls: "is-cmp" }], "Now run <code>acct.currency = 'EUR'</code>. Assignment writes into <code>acct.__dict__</code>; the class attribute does not change."),
+            f({ n: { inst: "n-done" } }, [...own, { text: "currency = 'EUR'", cls: "is-done" }], [{ text: "acct.currency -> 'EUR'", cls: "is-done" }, { text: "other accounts -> 'USD'", cls: "is-cmp" }], "Reading again finds <code>'EUR'</code> in the instance. It <b>shadows</b> the class value for this one object only."),
+            f({ n: { inst: "n-out", cls: "n-out", base: "n-out", obj: "n-out" }, e: { e1: "e-done", e2: "e-done", e3: "e-act" } }, [...own, "currency = 'EUR'"], [{ text: "acct.iban -> AttributeError", cls: "is-out" }], "A missing name like <code>acct.iban</code> is searched all the way to <code>object</code>. Then Python raises <code>AttributeError</code>."),
+            f({ n: { inst: "n-done", cls: "n-done", base: "n-done", obj: "n-done" }, e: { e1: "e-done", e2: "e-done", e3: "e-done" } }, [...own, "currency = 'EUR'"], [{ text: "instance -> class -> parents", cls: "is-done" }], "<b>Conclusion.</b> Reading looks in the instance first, then the class and its parents. Assigning writes to the instance. Methods and shared values are stored once on the class."),
         ];
     },
 };
@@ -1241,30 +1255,47 @@ VIZ["context-manager-file"] = {
 /* ---- 14. Reference counting + cyclic GC ---- */
 VIZ["refcount-gc"] = {
     title: "CPython memory: refcounting + generational cycle GC",
-    legend: [["lg-act", "refcount updated"], ["lg-out", "unreachable cycle"], ["lg-done", "freed"]],
+    legend: [["lg-act", "refcount changed"], ["lg-out", "unreachable cycle"], ["lg-done", "freed"]],
     build() {
         const nodes = {
-            va: { x: 25,  y: 26, w: 100, h: 42, label: "var: a" },
-            vb: { x: 25,  y: 112, w: 100, h: 42, label: "var: b" },
-            na: { x: 215, y: 26, w: 165, h: 48, label: "Node A", sub: "refcnt = 1" },
-            nb: { x: 215, y: 112, w: 165, h: 48, label: "Node B", sub: "refcnt = 1" },
-            gc: { x: 455, y: 66, w: 155, h: 52, label: "Cyclic GC", sub: "gen 0 / 1 / 2" },
+            va: { x: 25,  y: 20, w: 100, h: 42, label: "var: a" },
+            vc: { x: 25,  y: 86, w: 100, h: 42, label: "var: c" },
+            vb: { x: 25,  y: 152, w: 100, h: 42, label: "var: b" },
+            na: { x: 215, y: 20, w: 165, h: 48, label: "Node A" },
+            nb: { x: 215, y: 148, w: 165, h: 48, label: "Node B" },
+            gc: { x: 455, y: 82, w: 155, h: 52, label: "Cyclic GC" },
         };
         const edges = [
             { a: "va", b: "na", id: "ea" },
+            { a: "vc", b: "na", id: "ec" },
             { a: "vb", b: "nb", id: "eb" },
-            { a: "na", b: "nb", id: "ab", label: ".peer", off: -10 },
-            { a: "nb", b: "na", id: "ba", label: ".peer", off: -10 },
-            { a: "gc", b: "na", id: "ga", label: "sweep" },
+            { a: "na", b: "nb", id: "ab", off: -30 },
+            { a: "nb", b: "na", id: "ba", off: -30 },
+            { a: "gc", b: "na", id: "ga", label: "scan" },
             { a: "gc", b: "nb", id: "gb" },
         ];
-        const f = (st, note) => ({ stage: scene(630, 186, nodes, edges, st), note });
+        const f = (A, B, ns, es, note) => ({
+            stage: scene(630, 222, nodes, edges, {
+                n: { vc: "hide", ...ns },
+                e: { ab: "hide", ba: "hide", ga: "hide", gb: "hide", ...es },
+                label: { na: `A: ${A}`, nb: `B: ${B}` },
+                caps: [[297, 112, ".peer"]].filter(() => es.ab !== "hide" && es.ab),
+            }),
+            note,
+        });
+        const gone = { va: "n-ghost", vb: "n-ghost" };
+        const cyc = { ab: "e-idle", ba: "e-idle" };
+        const noVars = { ea: "hide", eb: "hide" };
         return [
-            f({ e: { ab: "hide", ba: "hide", ga: "hide", gb: "hide" } }, "Two objects <code>Node A</code> and <code>Node B</code> each start with <code>refcnt = 1</code>."),
-            f({ n: { na: "n-act", nb: "n-act" }, e: { ab: "e-act", ba: "e-act", ga: "hide", gb: "hide" }, sub: { na: "refcnt = 2", nb: "refcnt = 2" } }, "<code>a.peer = b; b.peer = a</code> creates a cycle — both refcounts rise to <code>2</code>."),
-            f({ n: { va: "n-ghost", vb: "n-ghost", na: "n-out", nb: "n-out" }, e: { ea: "hide", eb: "hide", ab: "e-act", ba: "e-act", ga: "hide", gb: "hide" }, sub: { na: "refcnt = 1 (leaked!)", nb: "refcnt = 1 (leaked!)" } }, "<code>del a, b</code> drops external names, yet refcounts stay at <code>1</code> because A and B point to each other."),
-            f({ n: { va: "n-ghost", vb: "n-ghost", na: "n-out", nb: "n-out", gc: "n-act" }, e: { ea: "hide", eb: "hide", ab: "e-act", ba: "e-act", ga: "e-act", gb: "e-act" } }, "CPython's <b>generational cyclic GC</b> traces containers and discovers A & B have zero external roots."),
-            f({ n: { va: "n-ghost", vb: "n-ghost", na: "n-done", nb: "n-done", gc: "n-done" }, e: { ea: "hide", eb: "hide", ab: "hide", ba: "hide", ga: "e-done", gb: "e-done" }, sub: { na: "freed", nb: "freed" } }, "<b>Conclusion.</b> Refcounting frees acyclic objects immediately; the cyclic GC cleans up unreachable reference cycles."),
+            f("refcnt 1", "refcnt 1", {}, {}, "<code>a = Node()</code> and <code>b = Node()</code>. Each object has one name pointing to it, so each <code>refcnt</code> is <code>1</code>."),
+            f("refcnt 2", "refcnt 1", { vc: "n-act", na: "n-act" }, { ec: "e-act" }, "<code>c = a</code> adds another reference to the same object. Node A rises to <code>2</code>. Nothing is copied."),
+            f("refcnt 1", "refcnt 1", { vc: "n-ghost", na: "n-act" }, { ec: "hide" }, "<code>del c</code> removes one name, so A drops to <code>1</code>. If a count reaches <code>0</code>, the object is freed <b>immediately</b>."),
+            f("refcnt 1", "refcnt 2", { nb: "n-act" }, { ab: "e-act" }, "<code>a.peer = b</code>: an attribute is a reference too. Node B rises to <code>2</code>."),
+            f("refcnt 2", "refcnt 2", { na: "n-act" }, { ab: "e-idle", ba: "e-act" }, "<code>b.peer = a</code> closes a <b>cycle</b>. Both counts are now <code>2</code>."),
+            f("refcnt 1", "refcnt 2", { va: "n-ghost", na: "n-act" }, { ...cyc, ea: "hide" }, "<code>del a</code>: A drops to <code>1</code>. It is still reachable through <code>b.peer</code>, so keeping it is correct."),
+            f("refcnt 1", "refcnt 1", { ...gone, na: "n-out", nb: "n-out" }, { ...cyc, ...noVars }, "<code>del b</code>: no name can reach A or B, yet each count is <code>1</code> because of the other. Refcounting alone can never free them."),
+            f("outside refs 0", "outside refs 0", { ...gone, na: "n-out", nb: "n-out", gc: "n-act" }, { ...cyc, ...noVars, ga: "e-act", gb: "e-act" }, "The <b>cyclic GC</b> runs from time to time. It subtracts the references inside the group and finds <code>0</code> references from outside."),
+            f("freed", "freed", { ...gone, na: "n-done", nb: "n-done", gc: "n-done" }, { ...noVars, ga: "e-done", gb: "e-done" }, "<b>Conclusion.</b> Refcounting frees most objects the moment the last reference goes. The cyclic GC exists for unreachable reference cycles."),
         ];
     },
 };
@@ -1272,39 +1303,54 @@ VIZ["refcount-gc"] = {
 /* ---- 15. LEGB & late-binding closure ---- */
 VIZ["legb-closure"] = {
     title: "Closures capture variable cells, not snapshot values",
-    legend: [["lg-act", "cell / binding"], ["lg-out", "late-binding bug"], ["lg-done", "captured cleanly"]],
+    legend: [["lg-act", "current step"], ["lg-out", "late-binding bug"], ["lg-done", "captured cleanly"]],
     options: [
         { value: "late", label: "Late-binding trap" },
         { value: "fixed", label: "Fix: lambda i=i" },
     ],
     build(opt = "late") {
-        if (opt === "fixed") {
-            const mk = (fns, call, note) => ({
-                stage: panesHTML([
-                    { title: "Functions (default arg)", items: fns },
-                    { title: "Call results", items: call },
-                ]),
-                note,
-            });
-            return [
-                mk([{ text: "fn0: default i=0", state: "is-done" }], [], "Iteration 0: default arg <code>i=0</code> is evaluated eagerly and stored on <code>fn0</code>."),
-                mk([{ text: "fn0: i=0", state: "is-done" }, { text: "fn1: i=1", state: "is-done" }, { text: "fn2: i=2", state: "is-done" }], [], "Each lambda gets its own snapshot default: <code>0</code>, <code>1</code>, <code>2</code>."),
-                mk([{ text: "fn0: i=0", state: "is-done" }, { text: "fn1: i=1", state: "is-done" }, { text: "fn2: i=2", state: "is-done" }], [{ text: "fn0() -> 0", state: "is-done" }, { text: "fn1() -> 1", state: "is-done" }, { text: "fn2() -> 2", state: "is-done" }], "<b>Conclusion.</b> Default arguments bind at definition time, giving <code>[0, 1, 2]</code>."),
-            ];
-        }
-        const mk = (cell, fns, call, note) => ({
-            stage: panesHTML([
-                { title: "Shared cell i", items: cell },
-                { title: "Lambdas", items: fns },
-                { title: "Call results", items: call },
+        const fixed = opt === "fixed";
+        const lines = [
+            fixed ? "fns = [lambda i=i: i for i in range(3)]" : "fns = [lambda: i for i in range(3)]",
+            "print([fn() for fn in fns])",
+        ];
+        const mk = (line, first, fns, out, note) => ({
+            stage: codeHTML(lines, { [line]: "is-act" }) + panesHTML([
+                { title: "Loop variable i", items: first, empty: "not set yet" },
+                { title: "Functions", items: fns, empty: "none yet" },
+                { title: "Call results", items: out, empty: "nothing called" },
             ]),
             note,
         });
+        const act = (text) => ({ text, cls: "is-act" });
+        const ok = (text) => ({ text, cls: "is-done" });
+        const bad = (text) => ({ text, cls: "is-out" });
+        if (fixed) {
+            const d = ["fn0: default i=0", "fn1: default i=1", "fn2: default i=2"];
+            return [
+                mk(0, [], [], [], "The fix is <code>lambda i=i: i</code>. A default value is evaluated when the function is <b>created</b>, not when it is called."),
+                mk(0, [act("i = 0")], [act(d[0])], [], "First pass: the default is evaluated now. <code>0</code> is stored in <code>fn0.__defaults__</code>."),
+                mk(0, [act("i = 1")], [d[0], act(d[1])], [], "Second pass: <code>fn1</code> saves its own default, <code>1</code>. <code>fn0</code> still holds <code>0</code>."),
+                mk(0, [act("i = 2")], [d[0], d[1], act(d[2])], [], "Third pass: <code>fn2</code> saves <code>2</code>. Three functions, three separate values."),
+                mk(0, ["loop finished"], d, [], "The loop ends. The functions no longer care about the loop variable."),
+                mk(1, ["loop finished"], [act(d[0]), d[1], d[2]], [ok("fn0() -> 0")], "<code>fn0()</code> gets no argument, so its <b>local</b> <code>i</code> takes the default <code>0</code>. Local is the first stop in LEGB."),
+                mk(1, ["loop finished"], [d[0], act(d[1]), d[2]], [ok("fn0() -> 0"), ok("fn1() -> 1")], "<code>fn1()</code> uses its own default and returns <code>1</code>."),
+                mk(1, ["loop finished"], [d[0], d[1], act(d[2])], [ok("fn0() -> 0"), ok("fn1() -> 1"), ok("fn2() -> 2")], "<code>fn2()</code> returns <code>2</code>. The list is <code>[0, 1, 2]</code>."),
+                mk(1, ["loop finished"], [act(d[0]), d[1], d[2]], [{ text: "fn0(99) -> 99", cls: "is-cmp" }], "Watch out: <code>i</code> is now a real parameter. <code>fn0(99)</code> overrides the saved value. <code>functools.partial</code> is another way to fix a value."),
+                mk(0, ["loop finished"], d.map(ok), [ok("[0, 1, 2]")], "<b>Conclusion.</b> <code>lambda i=i</code> copies the current value into each function at creation time, so the results are <code>[0, 1, 2]</code>."),
+            ];
+        }
+        const l = ["fn0 -> cell(i)", "fn1 -> cell(i)", "fn2 -> cell(i)"];
         return [
-            mk([{ text: "i = 0", state: "is-act" }], [{ text: "fn0 -> cell(i)" }], [], "Loop <code>i = 0</code>: <code>fn0</code> stores a pointer to the shared cell <code>i</code>."),
-            mk([{ text: "i = 1", state: "is-act" }], [{ text: "fn0 -> cell(i)" }, { text: "fn1 -> cell(i)" }], [], "Loop <code>i = 1</code>: <code>fn1</code> points to the <b>same</b> cell <code>i</code>."),
-            mk([{ text: "i = 2 (final)", state: "is-out" }], [{ text: "fn0 -> cell(i)" }, { text: "fn1 -> cell(i)" }, { text: "fn2 -> cell(i)" }], [], "Loop finishes with <code>cell(i) == 2</code>. None of the lambdas has run yet!"),
-            mk([{ text: "i = 2", state: "is-out" }], [{ text: "fn0..fn2 -> 2", state: "is-out" }], [{ text: "[2, 2, 2] !", state: "is-out" }], "<b>Conclusion.</b> All three lambdas read <code>cell(i)</code> at call time and return <code>2</code>. Switch to <b>Fix</b> to capture early."),
+            mk(0, [], [], [], "Three lambdas are built in a loop. Each body is just <code>i</code>, a name that is not local to the lambda."),
+            mk(0, [act("cell i = 0")], [act(l[0])], [], "First pass, <code>i = 0</code>: <code>fn0</code> keeps a link to the <b>cell</b> of <code>i</code>, not the number <code>0</code>. Its body does not run."),
+            mk(0, [act("cell i = 1")], [l[0], act(l[1])], [], "Second pass: the same cell now holds <code>1</code>. <code>fn1</code> links to it too."),
+            mk(0, [act("cell i = 2")], [l[0], l[1], act(l[2])], [], "Third pass: the cell holds <code>2</code>. All three functions share this <b>one</b> cell."),
+            mk(0, [bad("cell i = 2 (final)")], l, [], "The loop ends. The old values <code>0</code> and <code>1</code> were overwritten and saved nowhere."),
+            mk(1, [bad("cell i = 2")], [act(l[0]), l[1], l[2]], [], "Now <code>fn0()</code> runs. <code>i</code> is not Local, so LEGB checks the Enclosing scope and reads the cell."),
+            mk(1, [bad("cell i = 2")], [act(l[0]), l[1], l[2]], [bad("fn0() -> 2")], "The cell holds <code>2</code> right now, so <code>fn0()</code> returns <code>2</code>, not <code>0</code>."),
+            mk(1, [bad("cell i = 2")], [l[0], act(l[1]), act(l[2])], [bad("fn0() -> 2"), bad("fn1() -> 2"), bad("fn2() -> 2")], "<code>fn1()</code> and <code>fn2()</code> read the same cell. The printed list is <code>[2, 2, 2]</code>."),
+            mk(1, [bad("cell i = 2")], l.map(bad), [bad("[2, 2, 2]")], "<b>Conclusion.</b> A closure looks the name up <b>when it is called</b>, not when it is created. Choose <b>Fix</b> to see each value captured early."),
         ];
     },
 };
@@ -1312,44 +1358,95 @@ VIZ["legb-closure"] = {
 /* ---- 16. Function parameter binding ---- */
 VIZ["arg-binding"] = {
     title: 'Binding request("GET", "/items", 10, "Accept", retries=3, page=2)',
-    legend: [["lg-act", "binding slot"], ["lg-done", "bound"], ["lg-idle", "waiting"]],
+    legend: [["lg-act", "binding now"], ["lg-done", "bound"], ["lg-out", "error"], ["lg-idle", "waiting"]],
     build() {
-        const mk = (call, slots, note) => ({
-            stage: panesHTML([
-                { title: "Call arguments", items: call },
-                { title: "Parameter slots", items: slots },
+        const sig = ["def request(method, url, /, timeout=5, *headers, retries=1, **query):"];
+        const args = ['"GET"', '"/items"', "10", '"Accept"', "retries=3", "page=2"];
+        const init = ["method = ?", "url = ?", "timeout = 5", "headers = ()", "retries = 1", "query = {}"];
+        const bound = ['method = "GET"', 'url = "/items"', "timeout = 10", 'headers = ("Accept",)', "retries = 3", "query = {'page': 2}"];
+        const mk = (n, note) => ({
+            stage: codeHTML(sig, { 0: "is-act" }) + panesHTML([
+                { title: "Call arguments", items: args.map((text, i) => ({ text, cls: i === n - 1 ? "is-act" : i < n - 1 ? "is-ghost" : "" })) },
+                { title: "Parameter slots", items: init.map((t, i) => (i < n ? { text: bound[i], cls: i === n - 1 ? "is-act" : "is-done" } : { text: t })) },
             ]),
             note,
         });
         return [
-            mk([{ text: '"GET"' }, { text: '"/items"' }, { text: "10" }, { text: '"Accept"' }, { text: "retries=3" }, { text: "page=2" }], [{ text: "pos-only (/): method, url" }, { text: "std: timeout=5" }, { text: "*headers: ()" }, { text: "kw-only (*): retries=1" }, { text: "**query: {}" }], "Python matches call arguments into 5 ordered parameter zones."),
-            mk([{ text: '"GET"', state: "is-act" }, { text: '"/items"', state: "is-act" }, { text: "10" }, { text: '"Accept"' }, { text: "retries=3" }, { text: "page=2" }], [{ text: 'method="GET", url="/items"', state: "is-done" }, { text: "std: timeout=5" }, { text: "*headers: ()" }, { text: "kw-only (*): retries=1" }, { text: "**query: {}" }], "Positional-only params before <code>/</code> bind first; passing them by name would raise <code>TypeError</code>."),
-            mk([{ text: "10", state: "is-act" }, { text: '"Accept"', state: "is-act" }, { text: "retries=3" }, { text: "page=2" }], [{ text: 'method="GET", url="/items"', state: "is-done" }, { text: "timeout = 10", state: "is-done" }, { text: 'headers = ("Accept",)', state: "is-done" }, { text: "kw-only (*): retries=1" }, { text: "**query: {}" }], "Standard param binds <code>timeout=10</code>; extra positional args collect into tuple <code>*headers</code>."),
-            mk([{ text: "retries=3", state: "is-act" }, { text: "page=2", state: "is-act" }], [{ text: 'method="GET", url="/items"', state: "is-done" }, { text: "timeout = 10", state: "is-done" }, { text: 'headers = ("Accept",)', state: "is-done" }, { text: "retries = 3", state: "is-done" }, { text: "query = {'page': 2}", state: "is-done" }], "<b>Conclusion.</b> Keyword-only params after <code>*</code> bind by name, and leftover keywords sweep into <code>**query</code>."),
+            mk(0, "Before the body runs, Python fills every parameter. <code>/</code> ends the positional-only ones and <code>*headers</code> collects spare positionals."),
+            mk(1, "<code>\"GET\"</code> is the first positional argument, so it fills <code>method</code>."),
+            mk(2, "<code>\"/items\"</code> fills <code>url</code>. These two sit before <code>/</code> and can only be passed by position."),
+            mk(3, "<code>10</code> fills the next slot, <code>timeout</code>, and replaces its default <code>5</code>."),
+            mk(4, "No ordinary slot is left, so <code>\"Accept\"</code> goes into the tuple <code>headers</code>."),
+            mk(5, "<code>retries=3</code> names the keyword-only parameter after <code>*headers</code>. A plain positional value could never reach it."),
+            mk(6, "No parameter is called <code>page</code>, so <code>**query</code> catches it as <code>{'page': 2}</code>."),
+            {
+                stage: codeHTML(sig, { 0: "is-act" }) + panesHTML([
+                    { title: "Values inside the function", items: bound.map((text) => ({ text, cls: "is-done" })) },
+                ]),
+                note: "All slots are filled and the body runs. <code>print(method, headers, retries, query)</code> shows <code>GET ('Accept',) 3 {'page': 2}</code>.",
+            },
+            {
+                stage: codeHTML(['request(method="GET", url="/items")'], { 0: "is-out" }) + panesHTML([
+                    { title: "Positional-only slots", items: [{ text: "method = missing", cls: "is-out" }, { text: "url = missing", cls: "is-out" }] },
+                    { title: "**query", items: [{ text: "{'method': 'GET', 'url': '/items'}", cls: "is-cmp" }] },
+                ]),
+                note: "Edge case: names cannot fill positional-only slots. They fall into <code>query</code>, and Python raises <code>TypeError: request() missing 2 required positional arguments</code>.",
+            },
+            {
+                stage: codeHTML(sig, { 0: "is-act" }) + panesHTML([
+                    { title: "Before /", items: [{ text: "position only", cls: "is-done" }] },
+                    { title: "Between / and *headers", items: [{ text: "position or name", cls: "is-done" }] },
+                    { title: "After *headers", items: [{ text: "name only", cls: "is-done" }] },
+                ]),
+                note: "<b>Conclusion.</b> Positional arguments fill slots from the left and spares go to <code>*headers</code>. Keywords match by name and unknown ones go to <code>**query</code>.",
+            },
         ];
     },
 };
 
 /* ---- 17. Structural pattern matching ---- */
 VIZ["pattern-matching"] = {
-    title: 'match {"type": "click", "pos": [12, 34], "ts": 999}',
-    legend: [["lg-cmp", "checking pattern"], ["lg-done", "matched & bound"], ["lg-out", "not reached"]],
+    title: "match/case: shape first, then the guard",
+    legend: [["lg-cmp", "checking pattern"], ["lg-act", "binding / matched"], ["lg-out", "failed or skipped"]],
     build() {
         const lines = [
             "match event:",
-            '    case {"type": "click", "pos": [x, y]} if x >= 0:',
+            '    case {"type": "click", "pos": [x, y]} if x >= 0 and y >= 0:',
             '        return f"Click at ({x}, {y})"',
             "    case Point(x=0, y=0):",
             '        return "Origin"',
+            "    case Point(x=x, y=y) if x == y:",
+            '        return f"Diagonal at {x}"',
+            '    case ["quit" | "exit", *rest]:',
+            '        return f"Stopping (extra={rest})"',
             "    case _:",
             '        return "Unhandled"',
         ];
-        const f = (m, note) => ({ stage: codeHTML(lines, m), note });
+        const f = (subject, marks, names, note) => ({
+            stage: codeHTML(lines, marks) + panesHTML([
+                { title: "event", items: [subject] },
+                { title: "Names and result", items: names, empty: "nothing bound" },
+            ]),
+            note,
+        });
+        const e1 = '{"type": "click", "pos": [12, 34], "ts": 999}';
+        const e2 = '{"type": "click", "pos": [-1, 4]}';
+        const e3 = "Point(5, 5)";
+        const e4 = '["exit", "--force"]';
+        const act = (text) => ({ text, cls: "is-act" });
+        const ok = (text) => ({ text, cls: "is-done" });
+        const bad = (text) => ({ text, cls: "is-out" });
         return [
-            f({ 0: "is-act" }, 'Subject is <code>{"type": "click", "pos": [12, 34], "ts": 999}</code>.'),
-            f({ 1: "is-cmp" }, 'Case 1: dict has <code>"type" == "click"</code> and 2-element sequence <code>"pos"</code>; extra key <code>"ts"</code> is ignored!'),
-            f({ 1: "is-act" }, "Bind <code>x = 12, y = 34</code>, then evaluate guard <code>if x >= 0</code> -> <code>True</code>."),
-            f({ 1: "is-done", 2: "is-done", 3: "is-out", 5: "is-out" }, '<b>Conclusion.</b> Case 1 matches and returns <code>"Click at (12, 34)"</code>; later cases are skipped.'),
+            f(e1, { 0: "is-act" }, [], "<code>match</code> tries each <code>case</code> from top to bottom. The first event is a click dict with an extra key <code>ts</code>."),
+            f(e1, { 1: "is-cmp" }, [ok('"type" == "click"')], "Case 1 asks for a mapping with <code>type</code> equal to <code>\"click\"</code>. That fits. The extra key <code>ts</code> is ignored."),
+            f(e1, { 1: "is-act" }, [act("x = 12"), act("y = 34")], "<code>\"pos\": [x, y]</code> needs a sequence of exactly 2 items. It binds <code>x = 12</code> and <code>y = 34</code>."),
+            f(e1, { 1: "is-act", 2: "is-act" }, [ok("x = 12"), ok("y = 34"), ok('"Click at (12, 34)"')], "The guard <code>x >= 0 and y >= 0</code> is <code>True</code>, so case 1 runs. No later case is tried."),
+            f(e2, { 1: "is-out", 9: "is-cmp" }, [bad("x = -1, guard is False")], "New event with <code>x = -1</code>. The shape fits but the guard fails, so Python moves on. No other shape fits a dict until <code>_</code>."),
+            f(e2, { 1: "is-out", 3: "is-out", 5: "is-out", 7: "is-out", 9: "is-act", 10: "is-act" }, [ok('"Unhandled"')], "The wildcard <code>case _</code> matches anything, so the result is <code>\"Unhandled\"</code>."),
+            f(e3, { 1: "is-out", 3: "is-cmp" }, [], "Third event, <code>Point(5, 5)</code>. It is not a mapping. Case 2 checks the class, then <code>x == 0</code>, which fails."),
+            f(e3, { 1: "is-out", 3: "is-out", 5: "is-act", 6: "is-act" }, [ok("x = 5"), ok("y = 5"), ok('"Diagonal at 5"')], "Case 3 captures both attributes. The guard <code>x == y</code> is <code>True</code>."),
+            f(e4, { 1: "is-out", 3: "is-out", 5: "is-out", 7: "is-act", 8: "is-act" }, [ok("rest = ['--force']"), ok("\"Stopping (extra=['--force'])\"")], "A list event: the first item is <code>\"exit\"</code>, one of the two allowed words. <code>*rest</code> takes the remaining items."),
+            f("any value", { 0: "is-act", 1: "is-cmp", 3: "is-cmp", 5: "is-cmp", 7: "is-cmp", 9: "is-cmp" }, [ok("first fitting case wins")], "<b>Conclusion.</b> A case runs only if the <b>shape</b> fits and the <b>guard</b> is true. Order matters, so put specific patterns first and <code>_</code> last."),
         ];
     },
 };
@@ -1357,20 +1454,32 @@ VIZ["pattern-matching"] = {
 /* ---- 18. Unicode code points -> UTF-8 bytes ---- */
 VIZ["unicode-utf8"] = {
     title: 'UTF-8 encoding: "café" (4 code points -> 5 bytes)',
-    legend: [["lg-act", "encoding char"], ["lg-done", "1-byte ASCII"], ["lg-cmp", "2-byte UTF-8"]],
+    legend: [["lg-act", "encoding now"], ["lg-done", "1-byte ASCII"], ["lg-cmp", "2-byte UTF-8"], ["lg-out", "wrong codec"]],
     build() {
-        const mk = (cp, b, note) => ({
+        const cp = ["'c' U+0063", "'a' U+0061", "'f' U+0066", "'é' U+00E9"];
+        const by = ["0x63", "0x61", "0x66", "0xc3", "0xa9"];
+        const mk = (s, b, note, t1 = "str (code points)", t2 = "bytes (UTF-8)") => ({
             stage: panesHTML([
-                { title: "str (Unicode code points)", items: cp },
-                { title: "bytes (UTF-8 octets)", items: b },
+                { title: t1, items: s },
+                { title: t2, items: b, empty: "nothing encoded yet" },
             ]),
             note,
         });
+        const done = (n) => cp.map((text, i) => (i < n ? { text, cls: i === n - 1 ? "is-act" : "is-done" } : text));
+        const out = (n) => by.slice(0, n).map((text, i) => ({ text, cls: i === n - 1 ? "is-act" : "is-done" }));
+        const two = [...by.slice(0, 3).map((text) => ({ text, cls: "is-done" })), { text: "0xc3", cls: "is-cmp" }, { text: "0xa9", cls: "is-cmp" }];
+        const all = [...cp.slice(0, 3).map((text) => ({ text, cls: "is-done" })), { text: cp[3], cls: "is-cmp" }];
         return [
-            mk([{ text: "'c' U+0063" }, { text: "'a' U+0061" }, { text: "'f' U+0066" }, { text: "'é' U+00E9" }], [], 'In memory, <code>"café"</code> has <code>len(s) == 4</code> Unicode code points.'),
-            mk([{ text: "'c' U+0063", state: "is-done" }, { text: "'a' U+0061", state: "is-done" }, { text: "'f' U+0066", state: "is-done" }, { text: "'é' U+00E9" }], [{ text: "0x63", state: "is-done" }, { text: "0x61", state: "is-done" }, { text: "0x66", state: "is-done" }], "ASCII code points (<code>U+0000..U+007F</code>) encode to 1 byte each."),
-            mk([{ text: "'c' U+0063", state: "is-done" }, { text: "'a' U+0061", state: "is-done" }, { text: "'f' U+0066", state: "is-done" }, { text: "'é' U+00E9", state: "is-cmp" }], [{ text: "0x63", state: "is-done" }, { text: "0x61", state: "is-done" }, { text: "0x66", state: "is-done" }, { text: "0xc3", state: "is-cmp" }, { text: "0xa9", state: "is-cmp" }], "<code>'é' (U+00E9)</code> needs 2 bytes in UTF-8: <code>\\xc3\\xa9</code>."),
-            mk([{ text: "len(str) = 4", state: "is-done" }], [{ text: "len(bytes) = 5", state: "is-cmp" }], "<b>Conclusion.</b> Decode bytes at input boundaries and encode to UTF-8 at output boundaries — never assume 1 char == 1 byte."),
+            mk(cp, [], "<code>s = \"café\"</code> is 4 code points, so <code>len(s) == 4</code>. <code>s.encode(\"utf-8\")</code> turns them into bytes one at a time."),
+            mk(done(1), out(1), "<code>'c'</code> is <code>U+0063</code>. Values up to <code>U+007F</code> (ASCII) need one byte: <code>0x63</code>."),
+            mk(done(2), out(2), "<code>'a'</code> is <code>U+0061</code> and becomes the single byte <code>0x61</code>."),
+            mk(done(3), out(3), "<code>'f'</code> is <code>U+0066</code> and becomes <code>0x66</code>."),
+            mk(all, [{ text: "110xxxxx 10xxxxxx", cls: "is-cmp" }, { text: "11000011 10101001", cls: "is-cmp" }], "<code>'é'</code> is <code>U+00E9</code> (233), above 127. UTF-8 spreads its bits over two bytes with fixed prefixes.", "str (code points)", "2-byte pattern, then filled"),
+            mk(all, two, "The two filled bytes are <code>0xc3 0xa9</code>. The result is <code>b'caf\\xc3\\xa9'</code> with <code>len() == 5</code>."),
+            mk([{ text: "'café'", cls: "is-done" }], two, "Decoding reverses it. The prefix <code>110</code> in <code>0xc3</code> says this character uses 2 bytes, so <code>decode(\"utf-8\")</code> gives back <code>'café'</code>.", "decode(\"utf-8\") result"),
+            mk([{ text: "'cafÃ©'", cls: "is-out" }], two, "Wrong codec: <code>decode(\"latin-1\")</code> reads one byte per character and silently gives <code>'cafÃ©'</code>.", "decode(\"latin-1\") result"),
+            mk([{ text: "UnicodeDecodeError", cls: "is-out" }], two, "<code>decode(\"ascii\")</code> fails loudly instead: byte <code>0xc3</code> at position <code>3</code> is above 127.", "decode(\"ascii\") result"),
+            mk([{ text: "len(str) = 4", cls: "is-done" }], [{ text: "len(bytes) = 5", cls: "is-cmp" }], "<b>Conclusion.</b> Characters and bytes are different things. Decode on input, work with <code>str</code>, encode on output, and always use the same encoding."),
         ];
     },
 };
@@ -1378,28 +1487,43 @@ VIZ["unicode-utf8"] = {
 /* ---- 19. C3 MRO diamond & cooperative super() ---- */
 VIZ["mro-diamond"] = {
     title: "C3 MRO for Diamond(Left, Right) -> [Diamond, Left, Right, Base]",
-    legend: [["lg-act", "active in super()"], ["lg-done", "visited once"], ["lg-idle", "pending"]],
+    legend: [["lg-act", "running now"], ["lg-cmp", "waiting on super()"], ["lg-done", "returned"], ["lg-idle", "not reached"]],
     build() {
         const nodes = {
-            D: { x: 250, y: 10,  w: 130, h: 42, label: "1. Diamond" },
-            L: { x: 64,  y: 94,  w: 130, h: 42, label: "2. Left" },
-            R: { x: 436, y: 94,  w: 130, h: 42, label: "3. Right" },
-            B: { x: 250, y: 178, w: 130, h: 42, label: "4. Base" },
+            D: { x: 250, y: 10,  w: 130, h: 42, label: "Diamond" },
+            L: { x: 64,  y: 80,  w: 130, h: 42, label: "Left" },
+            R: { x: 436, y: 80,  w: 130, h: 42, label: "Right" },
+            B: { x: 250, y: 150, w: 130, h: 42, label: "Base" },
         };
         const edges = [
-            { a: "D", b: "L", id: "dl", label: "super()" },
-            { a: "L", b: "R", id: "lr", label: "super() -> MRO next!", dash: true },
-            { a: "R", b: "B", id: "rb", label: "super()" },
+            { a: "D", b: "L", id: "dl" },
+            { a: "L", b: "R", id: "lr", label: "next in MRO", dash: true },
+            { a: "R", b: "B", id: "rb" },
             { a: "D", b: "R", id: "dr" },
             { a: "L", b: "B", id: "lb" },
         ];
-        const f = (st, note) => ({ stage: scene(630, 232, nodes, edges, st), note });
+        const f = (n, e, mro, ret, note) => ({
+            stage: scene(630, 204, nodes, edges, { n, e: { lr: "hide", ...e } }) + panesHTML([
+                { title: "Diamond.__mro__", items: mro, empty: "computed at class creation" },
+                { title: "trace() returns", items: ret, empty: "nothing yet" },
+            ]),
+            note,
+        });
+        const names = ["Diamond", "Left", "Right", "Base", "object"];
+        const m = (i) => names.map((text, k) => (k === i ? { text, cls: "is-act" } : text));
+        const w = "n-cmp";
+        const ret = (text) => [{ text, cls: "is-done" }];
         return [
-            f({ e: { lr: "hide" } }, "Diamond inheritance: both <code>Left</code> and <code>Right</code> inherit from <code>Base</code>."),
-            f({ n: { D: "n-act" }, e: { lr: "hide" } }, "Call <code>Diamond().trace()</code> -> starts at <code>Diamond</code>, calls <code>super().trace()</code>."),
-            f({ n: { D: "n-done", L: "n-act" }, e: { dl: "e-act", lr: "hide" } }, "Next in MRO is <code>Left</code>. Inside <code>Left</code>, <code>super()</code> does NOT jump to <code>Base</code>..."),
-            f({ n: { D: "n-done", L: "n-done", R: "n-act" }, e: { dl: "e-done", lr: "e-act" } }, "...<code>super()</code> steps across to <code>Right</code> (the next class in <code>Diamond.__mro__</code>)!"),
-            f({ n: { D: "n-done", L: "n-done", R: "n-done", B: "n-done" }, e: { dl: "e-done", lr: "e-done", rb: "e-done" } }, "<b>Conclusion.</b> C3 MRO visits <code>Base</code> exactly once: <code>['Diamond', 'Left', 'Right', 'Base']</code>."),
+            f({}, {}, [], [], "The diamond: <code>Left</code> and <code>Right</code> both inherit <code>Base</code>, and <code>Diamond</code> inherits <code>(Left, Right)</code>."),
+            f({}, {}, m(-1), [], "When the class is created, C3 flattens the tree into one list. Children come before parents, and <code>Left</code> stays before <code>Right</code>."),
+            f({ D: "n-act" }, {}, m(0), [], "<code>Diamond().trace()</code> starts at the first entry. It builds <code>['Diamond']</code> and calls <code>super().trace()</code>."),
+            f({ D: w, L: "n-act" }, { dl: "e-act" }, m(1), [], "The next entry is <code>Left</code>. It builds <code>['Left']</code> and calls <code>super()</code> too."),
+            f({ D: w, L: w, R: "n-act" }, { dl: "e-done", lr: "e-act" }, m(2), [], "<code>super()</code> in <code>Left</code> goes to <code>Right</code>, not to <code>Base</code>. It means <b>next in the MRO</b> of the object, not the parent."),
+            f({ D: w, L: w, R: w, B: "n-act" }, { dl: "e-done", lr: "e-done", rb: "e-act" }, m(3), [], "<code>Right</code> calls <code>super()</code> and reaches <code>Base</code>. Only now does <code>Base</code> run."),
+            f({ D: w, L: w, R: w, B: "n-done" }, { dl: "e-done", lr: "e-done", rb: "e-done" }, m(3), ret("Base: ['Base']"), "<code>Base.trace()</code> makes no further call and returns <code>['Base']</code>."),
+            f({ D: w, L: w, R: "n-done", B: "n-done" }, { dl: "e-done", lr: "e-done", rb: "e-done" }, m(2), ret("Right: ['Right', 'Base']"), "<code>Right</code> puts its own name in front and returns to its caller, <code>Left</code>."),
+            f({ D: w, L: "n-done", R: "n-done", B: "n-done" }, { dl: "e-done", lr: "e-done", rb: "e-done" }, m(1), ret("Left: ['Left', 'Right', 'Base']"), "<code>Left</code> adds its name and returns to <code>Diamond</code>."),
+            f({ D: "n-done", L: "n-done", R: "n-done", B: "n-done" }, { dl: "e-done", lr: "e-done", rb: "e-done" }, m(-1), ret("['Diamond', 'Left', 'Right', 'Base']"), "<b>Conclusion.</b> <code>super()</code> follows the MRO, so every class runs exactly once, <code>Base</code> included."),
         ];
     },
 };
@@ -1407,27 +1531,39 @@ VIZ["mro-diamond"] = {
 /* ---- 20. Dunder dispatch ---- */
 VIZ["dunder-dispatch"] = {
     title: "Python Data Model: syntax dispatches to __dunder__ methods",
-    legend: [["lg-act", "dispatching"], ["lg-done", "method invoked"]],
+    legend: [["lg-act", "dispatching"], ["lg-done", "result"], ["lg-out", "not supported"]],
     build() {
         const nodes = {
-            s1: { x: 30,  y: 16,  w: 170, h: 42, label: "v1 + v2" },
-            s2: { x: 30,  y: 74,  w: 170, h: 42, label: "len(playlist)" },
-            s3: { x: 30,  y: 132, w: 170, h: 42, label: "double(21)" },
-            d1: { x: 360, y: 16,  w: 220, h: 42, label: "Vector.__add__(v1, v2)" },
-            d2: { x: 360, y: 74,  w: 220, h: 42, label: "Playlist.__len__(playlist)" },
-            d3: { x: 360, y: 132, w: 220, h: 42, label: "Multiplier.__call__(double, 21)" },
+            s: { x: 12,  y: 28, w: 160, h: 52, label: "" },
+            d: { x: 212, y: 28, w: 230, h: 52, label: "" },
+            r: { x: 482, y: 28, w: 160, h: 52, label: "" },
         };
-        const edges = [
-            { a: "s1", b: "d1", id: "e1", label: "dispatches" },
-            { a: "s2", b: "d2", id: "e2", label: "dispatches" },
-            { a: "s3", b: "d3", id: "e3", label: "dispatches" },
-        ];
-        const f = (st, note) => ({ stage: scene(610, 190, nodes, edges, st), note });
+        const edges = [{ a: "s", b: "d", id: "e1" }, { a: "d", b: "r", id: "e2" }];
+        const f = (s, d, r, note, rs = "n-done") => ({
+            stage: scene(654, 108, nodes, edges, {
+                n: { s: "n-act", d: "n-cmp", r: rs },
+                e: { e1: "e-act", e2: "e-done" },
+                label: { s, d, r },
+            }),
+            note,
+        });
         return [
-            f({}, "Python operators and built-ins delegate directly to dunder hooks on the object's class."),
-            f({ n: { s1: "n-act", d1: "n-done" }, e: { e1: "e-act" } }, "<code>v1 + v2</code> calls <code>type(v1).__add__(v1, v2)</code> (falling back to <code>__radd__</code> if <code>NotImplemented</code>)."),
-            f({ n: { s1: "n-done", d1: "n-done", s2: "n-act", d2: "n-done" }, e: { e1: "e-done", e2: "e-act" } }, "<code>len(playlist)</code> invokes <code>__len__</code> without needing a custom <code>.size()</code> method."),
-            f({ n: { s1: "n-done", d1: "n-done", s2: "n-done", d2: "n-done", s3: "n-act", d3: "n-done" }, e: { e1: "e-done", e2: "e-done", e3: "e-act" } }, "<b>Conclusion.</b> Implementing standard dunders makes your classes plug seamlessly into Python's built-ins and syntax."),
+            {
+                stage: scene(654, 108, nodes, edges, { label: { s: "your syntax", d: "__dunder__ on the class", r: "result" } }),
+                note: "Operators and built-ins do not know your classes. They call special methods that are looked up on the object's <b>type</b>.",
+            },
+            f("v1 + v2", "Vector.__add__(v1, v2)", "Vector(4, 6)", "With <code>v1 = Vector(1, 2)</code> and <code>v2 = Vector(3, 4)</code>, <code>+</code> calls <code>__add__</code> and gets <code>Vector(4, 6)</code>."),
+            f("v1 + 5", "Vector.__add__(v1, 5)", "NotImplemented", "<code>5</code> is not a <code>Vector</code>, so <code>__add__</code> returns <code>NotImplemented</code>. It does not raise.", "n-out"),
+            f("v1 + 5", "int.__radd__(5, v1)", "TypeError", "Python then tries the reflected method on the right side. <code>int</code> cannot handle it either, so you get <code>TypeError</code>.", "n-out"),
+            f("v1 < v2", "Vector.__lt__(v1, v2)", "True", "<code>&lt;</code> calls <code>__lt__</code>, which compares squared lengths: <code>5 &lt; 25</code>. <code>total_ordering</code> fills in <code>&lt;=</code>, <code>&gt;</code> and <code>&gt;=</code>."),
+            f("d[Vector(1, 2)]", "__hash__ then __eq__", "'start'", "With <code>d = {v1: 'start'}</code>, the lookup uses <code>__hash__</code> to find the slot and <code>__eq__</code> to confirm the key. Equal objects must have equal hashes."),
+            f("bool(Vector(0, 0))", "Vector.__bool__(v)", "False", "Truth tests such as <code>if v:</code> call <code>__bool__</code>. The zero vector counts as false."),
+            f("len(playlist)", "Playlist.__len__(playlist)", "song count", "<code>len()</code> calls <code>__len__</code>, so a container needs no custom <code>.size()</code> method."),
+            f("double(21)", "Multiplier.__call__(...)", "42", "Calling an object runs <code>__call__</code>. The instance <code>double</code> then behaves like a function."),
+            {
+                stage: scene(654, 108, nodes, edges, { n: { s: "n-done", d: "n-done", r: "n-done" }, e: { e1: "e-done", e2: "e-done" }, label: { s: "plain syntax", d: "your dunder methods", r: "built-in feel" } }),
+                note: "<b>Conclusion.</b> Define the matching dunder and your class works with Python's own syntax. Return <code>NotImplemented</code> for types you do not support.",
+            },
         ];
     },
 };
@@ -1435,26 +1571,42 @@ VIZ["dunder-dispatch"] = {
 /* ---- 21. Descriptor lookup precedence ---- */
 VIZ["descriptor-lookup"] = {
     title: "Attribute lookup priority: obj.attr",
-    legend: [["lg-cmp", "checking tier"], ["lg-done", "wins lookup"], ["lg-idle", "lower priority"]],
+    legend: [["lg-cmp", "checking tier"], ["lg-done", "wins lookup"], ["lg-out", "miss or rejected"], ["lg-idle", "not reached"]],
     build() {
         const nodes = {
-            t1: { x: 16,  y: 62, w: 136, h: 56, label: "1. Data Desc", sub: "__get__ + __set__" },
-            t2: { x: 174, y: 62, w: 136, h: 56, label: "2. obj.__dict__", sub: "instance attrs" },
-            t3: { x: 332, y: 62, w: 136, h: 56, label: "3. Non-Data Desc", sub: "methods, cached_prop" },
-            t4: { x: 490, y: 62, w: 136, h: 56, label: "4. __getattr__", sub: "fallback hook" },
+            t1: { x: 16,  y: 20, w: 136, h: 56, label: "1. Data desc", sub: "__get__ + __set__" },
+            t2: { x: 174, y: 20, w: 136, h: 56, label: "2. obj.__dict__", sub: "instance attrs" },
+            t3: { x: 332, y: 20, w: 136, h: 56, label: "3. Class attr", sub: "non-data desc" },
+            t4: { x: 490, y: 20, w: 136, h: 56, label: "4. __getattr__", sub: "fallback hook" },
         };
         const edges = [
             { a: "t1", b: "t2", id: "e1" },
             { a: "t2", b: "t3", id: "e2" },
             { a: "t3", b: "t4", id: "e3" },
         ];
-        const f = (st, note) => ({ stage: scene(642, 180, nodes, edges, st), note });
+        const base = ["_price: 12.5", "_qty: 4"];
+        const f = (n, e, dict, result, note, rc = "is-done") => ({
+            stage: scene(642, 108, nodes, edges, { n, e }) + panesHTML([
+                { title: "o.__dict__", items: dict },
+                { title: "Expression and result", items: result ? [{ text: result, cls: rc }] : [], empty: "walk the tiers in order" },
+            ]),
+            note,
+        });
+        const e1 = { e1: "e-act" };
+        const e2 = { e1: "e-done", e2: "e-act" };
+        const e3 = { e1: "e-done", e2: "e-done", e3: "e-act" };
+        const inj = [...base, { text: "price: 999", cls: "is-ghost" }];
         return [
-            f({}, "Evaluating <code>obj.attr</code> walks four strict priority tiers."),
-            f({ n: { t1: "n-cmp" } }, "Tier 1: Data descriptors on the class (like <code>@property</code>) win even if the same key exists in <code>obj.__dict__</code>!"),
-            f({ n: { t1: "n-idle", t2: "n-done" }, e: { e1: "e-act" } }, "Tier 2: Instance <code>obj.__dict__</code> beats non-data descriptors (which is how <code>@cached_property</code> caches itself!)."),
-            f({ n: { t2: "n-idle", t3: "n-cmp" }, e: { e1: "e-done", e2: "e-act" } }, "Tier 3: Non-data descriptors (methods binding <code>self</code>) and plain class attributes."),
-            f({ n: { t3: "n-idle", t4: "n-done" }, e: { e1: "e-done", e2: "e-done", e3: "e-act" } }, "<b>Conclusion.</b> Only if all three tiers miss does Python invoke <code>__getattr__</code> (or raise <code>AttributeError</code>)."),
+            f({}, {}, base, "", "<code>o = Order(12.5, 4)</code>. <code>price</code> is a <code>PositiveNumber</code> descriptor on the class. Reading <code>o.attr</code> checks four tiers."),
+            f({ t1: "n-done" }, {}, base, "o.price -> 12.5", "Tier 1: the class has <code>price</code>, and it defines <code>__set__</code>. Its <code>__get__</code> wins and reads <code>_price</code>."),
+            f({ t1: "n-out" }, {}, base, "o.price = -3 -> ValueError", "Writing also goes through the descriptor. <code>__set__</code> rejects <code>-3</code>, so <code>_price</code> stays <code>12.5</code>.", "is-out"),
+            f({ t1: "n-done" }, {}, inj, "o.price -> 12.5", "Force <code>o.__dict__['price'] = 999</code>. The data descriptor still wins, so that entry is ignored. <code>@property</code> behaves the same way."),
+            f({ t1: "n-out", t2: "n-done" }, e1, [base[0], { text: base[1], cls: "is-done" }, inj[2]], "o._qty -> 4", "Tier 2: <code>_qty</code> has no data descriptor, so the value in <code>o.__dict__</code> is returned."),
+            f({ t1: "n-out", t2: "n-out", t3: "n-done" }, e2, base, "o.__init__ -> bound method", "Tier 3: functions define only <code>__get__</code>. It is not in <code>o.__dict__</code>, so the class function is found and bound to <code>o</code>."),
+            f({ t1: "n-out", t2: "n-out", t3: "n-cmp" }, e2, [...base, { text: "tax: 1.25", cls: "is-act" }], "o.tax (first time) -> 1.25", "Suppose <code>tax</code> is a <code>@cached_property</code> for 10% of the price. It is non-data: it computes <code>1.25</code> and saves it in <code>o.__dict__</code>."),
+            f({ t1: "n-out", t2: "n-done" }, e1, [...base, { text: "tax: 1.25", cls: "is-done" }], "o.tax (again) -> 1.25", "The next read stops at tier 2. The saved value beats the non-data descriptor, so nothing is computed again."),
+            f({ t1: "n-out", t2: "n-out", t3: "n-out", t4: "n-cmp" }, e3, base, "o.colour -> AttributeError", "Tier 4: nothing has <code>colour</code>. Python calls <code>__getattr__</code> if the class defines it. <code>Order</code> does not, so <code>AttributeError</code> is raised.", "is-out"),
+            f({ t1: "n-done", t2: "n-done", t3: "n-done", t4: "n-done" }, { e1: "e-done", e2: "e-done", e3: "e-done" }, base, "data desc > __dict__ > class attr > __getattr__", "<b>Conclusion.</b> A data descriptor beats the instance dict, the instance dict beats non-data descriptors, and <code>__getattr__</code> runs only after all of them miss."),
         ];
     },
 };
@@ -1468,31 +1620,50 @@ VIZ["generator-yield"] = {
         { value: "list", label: "Eager list" },
     ],
     build(opt = "generator") {
+        const all = [0, 1, 1, 2, 3, 5, 8, 13];
         if (opt === "list") {
-            const mk = (ram, cons, note) => ({
+            const mk = (built, used, state, note) => ({
                 stage: panesHTML([
-                    { title: "RAM (full list)", items: ram },
-                    { title: "Consumer", items: cons },
+                    { title: "Function frame", items: [state] },
+                    { title: "RAM (result list)", items: all.slice(0, built).map((v, i) => ({ text: String(v), cls: i < used ? "is-done" : "is-out" })), empty: "[]" },
+                    { title: "Consumer", items: used ? [{ text: "got " + all.slice(0, used).join(", "), cls: "is-done" }] : [], empty: "still waiting" },
                 ]),
                 note,
             });
+            const run = (t) => ({ text: t, cls: "is-act" });
+            const gone = { text: "returned and gone", cls: "is-done" };
             return [
-                mk([{ text: "0", state: "is-out" }, { text: "1", state: "is-out" }, { text: "4", state: "is-out" }, { text: "9", state: "is-out" }, { text: "...1M items", state: "is-out" }], [], "List comprehension builds ALL 1,000,000 items in memory before the consumer sees item 0."),
-                mk([{ text: "0", state: "is-done" }, { text: "1", state: "is-out" }, { text: "4", state: "is-out" }, { text: "9", state: "is-out" }, { text: "...1M items", state: "is-out" }], [{ text: "only needed first!", state: "is-act" }], "<b>Conclusion.</b> If you only need the first match or a running sum, an eager list wastes <code>O(n)</code> memory and CPU."),
+                mk(0, 0, run("a=0, b=1, result=[]"), "The eager version of <code>fibonacci(20)</code> appends every value to a list and returns the list at the end."),
+                mk(1, 0, run("a=1, b=1"), "It appends <code>0</code> and keeps looping. The caller cannot see it yet."),
+                mk(3, 0, run("a=2, b=3"), "Then <code>1</code> and <code>1</code> are appended. All three values stay in memory."),
+                mk(5, 0, run("a=5, b=8"), "<code>2</code> and <code>3</code> join them. The list grows with every turn of the loop."),
+                mk(8, 0, run("a=21, b=34"), "After <code>13</code>, <code>a</code> becomes <code>21</code>. <code>21 &lt;= 20</code> is false, so the loop ends with <b>8</b> values stored."),
+                mk(8, 0, gone, "Only now does the caller get the list. It waited for all the work before seeing the first value."),
+                mk(8, 1, gone, "Suppose it needs just the first value, <code>0</code>. The other seven were computed and stored for nothing."),
+                mk(8, 1, gone, "With a limit of millions of items the same code allocates a slot for each one. With no limit at all, it never returns."),
+                mk(8, 8, gone, "<b>Conclusion.</b> An eager list costs <code>O(n)</code> memory and does all the work first. Use it when you need the values again or need indexing."),
             ];
         }
-        const mk = (frame, out, note) => ({
+        const mk = (frame, cls, got, note) => ({
             stage: panesHTML([
-                { title: "Generator frame (paused)", items: frame },
-                { title: "Yielded to caller", items: out },
+                { title: "Generator frame", items: [{ text: frame, cls }] },
+                { title: "Latest value", items: got.length ? [{ text: String(got[got.length - 1]), cls: "is-act" }] : [], empty: "nothing yet" },
+                { title: "Caller has received", items: got.length ? [{ text: got.join(", "), cls: "is-done" }] : [], empty: "nothing yet" },
             ]),
             note,
         });
+        const upto = (n) => all.slice(0, n);
         return [
-            mk([{ text: "created (not started yet)", state: "is-act" }], [], "Calling <code>fibonacci(20)</code> returns a generator object immediately without running the body."),
-            mk([{ text: "a=0, b=1 -> PAUSED at yield", state: "is-act" }], [{ text: "next() -> 0", state: "is-done" }], "First <code>next()</code> runs until <code>yield 0</code> and freezes the local frame."),
-            mk([{ text: "a=1, b=1 -> PAUSED at yield", state: "is-act" }], [{ text: "next() -> 1", state: "is-done" }], "Second <code>next()</code> resumes right after <code>yield</code>, updates <code>a, b</code>, and yields <code>1</code>."),
-            mk([{ text: "a=1, b=2 -> PAUSED at yield", state: "is-act" }], [{ text: "next() -> 1", state: "is-done" }], "<b>Conclusion.</b> Only one value exists in memory at a time (<code>O(1)</code> RAM), enabling infinite or multi-GB streams."),
+            mk("not started", "is-act", [], "Calling <code>fibonacci(20)</code> returns a generator object at once. None of the body has run."),
+            mk("paused at yield: a=0, b=1", "is-act", upto(1), "The first <code>next()</code> runs <code>a, b = 0, 1</code>, reaches <code>yield a</code>, hands out <code>0</code> and freezes the frame."),
+            mk("paused at yield: a=1, b=1", "is-act", upto(2), "The second <code>next()</code> resumes right after <code>yield</code>, updates <code>a, b</code>, loops and yields <code>1</code>."),
+            mk("paused at yield: a=1, b=2", "is-act", upto(3), "The next call yields <code>1</code> again. The frame remembers <code>a</code> and <code>b</code> between calls."),
+            mk("paused at yield: a=2, b=3", "is-act", upto(4), "Now it yields <code>2</code>. The generator keeps only <code>a</code>, <code>b</code> and <code>limit</code>, never the old values."),
+            mk("paused at yield: a=8, b=13", "is-act", upto(7), "Three more calls give <code>3</code>, <code>5</code> and <code>8</code>. Work happens only when the caller asks."),
+            mk("paused at yield: a=13, b=21", "is-act", upto(8), "The next call yields <code>13</code>, the last value that is not above the limit."),
+            mk("finished (frame released)", "is-done", upto(8), "One more <code>next()</code> makes <code>a = 21</code>. <code>21 &lt;= 20</code> is false, the function ends and <code>StopIteration</code> is raised. A <code>for</code> loop handles it for you."),
+            mk("exhausted", "is-out", upto(8), "Calling <code>next()</code> again raises <code>StopIteration</code> again. A generator can be read <b>once</b>; call <code>fibonacci(20)</code> for a fresh one."),
+            mk("exhausted", "is-done", upto(8), "<b>Conclusion.</b> A generator produces one value per request and keeps only its paused frame (<code>O(1)</code> memory here), so it can feed huge or endless streams."),
         ];
     },
 };
@@ -1503,22 +1674,40 @@ VIZ["decorator-wrap"] = {
     legend: [["lg-act", "executing"], ["lg-done", "wrapped / returned"]],
     build() {
         const nodes = {
-            caller: { x: 20,  y: 62, w: 120, h: 56, label: "multiply(6, 7)", sub: "call site" },
-            wrap:   { x: 185, y: 62, w: 165, h: 56, label: "trace.wrapper", sub: "@wraps(multiply)" },
-            orig:   { x: 395, y: 62, w: 175, h: 56, label: "original multiply", sub: "return 6 * 7" },
+            caller: { x: 6,   y: 40, w: 120, h: 56, label: "multiply(6, 7)", sub: "call site" },
+            wrap:   { x: 184, y: 40, w: 150, h: 56, label: "trace.wrapper", sub: "@wraps(multiply)" },
+            orig:   { x: 426, y: 40, w: 164, h: 56, label: "original multiply", sub: "return a * b" },
         };
         const edges = [
-            { a: "caller", b: "wrap", id: "e1", label: "call" },
-            { a: "wrap",   b: "orig", id: "e2", label: "fn(*args)" },
-            { a: "orig",   b: "wrap", id: "e3", label: "42", off: -16 },
+            { a: "caller", b: "wrap", id: "e1", label: "call", off: 12 },
+            { a: "wrap",   b: "caller", id: "e4", label: "42", off: 12 },
+            { a: "wrap",   b: "orig", id: "e2", label: "fn(*args)", off: 12 },
+            { a: "orig",   b: "wrap", id: "e3", label: "42", off: 12 },
         ];
-        const f = (st, note) => ({ stage: scene(595, 180, nodes, edges, st), note });
+        const none = { e1: "hide", e2: "hide", e3: "hide", e4: "hide" };
+        const f = (n, e, name, out, note) => ({
+            stage:
+                scene(595, 140, nodes, edges, { n, e: { ...none, ...e } }) +
+                panesHTML([
+                    { title: "The name multiply points to", items: [name] },
+                    { title: "Printed output", items: out ? [{ text: out, cls: "is-done" }] : [], empty: "nothing yet" },
+                ]),
+            note,
+        });
+        const orig = { text: "original function", cls: "is-act" };
+        const wrapped = { text: "wrapper (named multiply)", cls: "is-done" };
+        const line = "multiply(6, 7) -> 42";
         return [
-            f({ n: { wrap: "n-act", orig: "n-done" }, e: { e1: "hide", e2: "hide", e3: "hide" } }, "<b>Definition time:</b> <code>@trace</code> runs <code>multiply = trace(multiply)</code> once when the module loads."),
-            f({ n: { caller: "n-act", wrap: "n-act" }, e: { e1: "e-act", e2: "hide", e3: "hide" } }, "<b>Call time:</b> Calling <code>multiply(6, 7)</code> enters <code>wrapper(6, 7)</code> first."),
-            f({ n: { wrap: "n-done", orig: "n-act" }, e: { e1: "e-done", e2: "e-act", e3: "hide" } }, "<code>wrapper</code> forwards arguments to the original <code>multiply(6, 7)</code>."),
-            f({ n: { wrap: "n-act", orig: "n-done" }, e: { e1: "e-done", e2: "e-done", e3: "e-act" } }, "Original returns <code>42</code>; <code>wrapper</code> logs <code>multiply(6, 7) -> 42</code> and returns <code>42</code>."),
-            f({ n: { caller: "n-done", wrap: "n-done", orig: "n-done" }, e: { e1: "e-done", e2: "e-done", e3: "e-done" } }, "<b>Conclusion.</b> Decorators wrap functions once at import time and preserve identity with <code>@functools.wraps(fn)</code>."),
+            f({ wrap: "hide", orig: "n-act" }, {}, orig, "", "Python runs <code>def multiply</code> while the module loads. A function object now exists."),
+            f({ wrap: "n-act", orig: "n-act" }, {}, orig, "", "<code>@trace</code> calls <code>trace(multiply)</code> right away. The original function arrives as <code>fn</code>."),
+            f({ wrap: "n-act", orig: "n-done" }, {}, orig, "", "<code>trace</code> creates <code>wrapper</code>, which keeps <code>fn</code> in its closure. <code>@wraps(fn)</code> copies the name and docstring onto it."),
+            f({ wrap: "n-done", orig: "n-done" }, {}, wrapped, "", "<code>trace</code> returns <code>wrapper</code> and the name <code>multiply</code> is rebound to it. Wrapping happens <b>once</b>."),
+            f({ caller: "n-act", wrap: "n-act" }, { e1: "e-act" }, wrapped, "", "Later, <code>multiply(6, 7)</code> really calls <code>wrapper(6, 7)</code>, with <code>args = (6, 7)</code>."),
+            f({ wrap: "n-done", orig: "n-act" }, { e1: "e-done", e2: "e-act" }, wrapped, "", "<code>wrapper</code> runs <code>fn(*args, **kwargs)</code>, which is the original <code>multiply(6, 7)</code>."),
+            f({ wrap: "n-act", orig: "n-done" }, { e1: "e-done", e2: "e-done", e3: "e-act" }, wrapped, "", "The original returns <code>42</code> to <code>wrapper</code>, which stores it in <code>result</code>."),
+            f({ wrap: "n-act", orig: "n-done" }, { e1: "e-done", e2: "e-done", e3: "e-done" }, wrapped, line, "<code>wrapper</code> adds its own work: it prints <code>multiply(6, 7) -&gt; 42</code>."),
+            f({ caller: "n-done", wrap: "n-done", orig: "n-done" }, { e1: "e-done", e2: "e-done", e3: "e-done", e4: "e-act" }, wrapped, line, "<code>wrapper</code> returns <code>result</code>. Without that <code>return</code>, every decorated call would give <code>None</code>."),
+            f({ caller: "n-done", wrap: "n-done", orig: "n-done" }, { e1: "e-done", e2: "e-done", e3: "e-done", e4: "e-done" }, wrapped, line, "<b>Conclusion.</b> A decorator replaces the function once, at definition time; the wrapper then runs on every call. <code>@functools.wraps(fn)</code> keeps <code>multiply.__name__</code> correct."),
         ];
     },
 };
@@ -1528,19 +1717,43 @@ VIZ["context-exit"] = {
     title: "Transactional context manager: rollback on error",
     legend: [["lg-act", "active"], ["lg-out", "exception raised"], ["lg-done", "rolled back cleanly"]],
     build() {
-        const mk = (data, snap, status, note) => ({
-            stage: panesHTML([
-                { title: "data", items: data },
-                { title: "snapshot", items: snap },
-                { title: "Phase", items: status },
-            ]),
+        const src = [
+            "@contextmanager",
+            "def managed_list(items):",
+            "    snapshot = list(items)",
+            "    try:",
+            "        yield items",
+            "    except Exception:",
+            "        items[:] = snapshot",
+            "        raise",
+            "",
+            "with managed_list(data) as d:",
+            "    d.append(3)",
+            "    raise RuntimeError('boom')",
+        ];
+        const mk = (line, cls, data, snap, status, note) => ({
+            stage: stackHTML(
+                codeHTML(src, line === null ? {} : { [line]: cls }),
+                panesHTML([
+                    { title: "data (also d)", items: [data] },
+                    { title: "snapshot", items: snap ? [snap] : [], empty: "not made yet" },
+                    { title: "Phase", items: [status] },
+                ])
+            ),
             note,
         });
+        const p = (text, cls) => ({ text, cls });
+        const copy = p("[1, 2]", "is-done");
         return [
-            mk([{ text: "[1, 2]" }], [{ text: "[1, 2]", state: "is-done" }], [{ text: "__enter__ / before yield", state: "is-act" }], "Before <code>yield</code>, save a snapshot <code>[1, 2]</code>."),
-            mk([{ text: "[1, 2, 3]", state: "is-act" }], [{ text: "[1, 2]" }], [{ text: "inside with body", state: "is-act" }], "Body appends <code>3</code> to <code>data</code>."),
-            mk([{ text: "[1, 2, 3]", state: "is-out" }], [{ text: "[1, 2]" }], [{ text: "RuntimeError('boom')!", state: "is-out" }], "An exception is raised inside the <code>with</code> block and thrown into <code>yield</code>."),
-            mk([{ text: "[1, 2]", state: "is-done" }], [{ text: "[1, 2]", state: "is-done" }], [{ text: "except -> restore & re-raise", state: "is-done" }], "<b>Conclusion.</b> The <code>except</code> block restores <code>data[:] = snapshot</code> and re-raises — atomic rollback guaranteed."),
+            mk(9, "is-act", p("[1, 2]"), null, p("starting the with statement", "is-act"), "<code>data = [1, 2]</code>. The <code>with</code> line calls <code>managed_list(data)</code> and then its <code>__enter__</code>."),
+            mk(2, "is-act", p("[1, 2]"), p("[1, 2]", "is-act"), p("__enter__", "is-act"), "<code>__enter__</code> runs the generator up to <code>yield</code>. First it saves a <b>copy</b>, <code>snapshot = [1, 2]</code>."),
+            mk(4, "is-cmp", p("[1, 2]", "is-act"), copy, p("generator paused at yield", "is-cmp"), "<code>yield items</code> pauses the generator. The yielded object becomes <code>d</code>: the same list as <code>data</code>, not a copy."),
+            mk(10, "is-act", p("[1, 2, 3]", "is-act"), copy, p("inside the with body", "is-act"), "The body runs <code>d.append(3)</code>. <code>data</code> is now <code>[1, 2, 3]</code>; the snapshot is unchanged."),
+            mk(11, "is-out", p("[1, 2, 3]", "is-out"), copy, p("RuntimeError raised", "is-out"), "The body raises <code>RuntimeError('boom')</code>. The rest of the body is skipped."),
+            mk(4, "is-out", p("[1, 2, 3]", "is-out"), copy, p("__exit__ throws into generator", "is-out"), "<code>__exit__</code> receives the error and throws it into the generator, so it appears at the <code>yield</code> line."),
+            mk(6, "is-act", p("[1, 2]", "is-done"), copy, p("except block: restore", "is-act"), "<code>except Exception</code> catches it. <code>items[:] = snapshot</code> changes the list <b>in place</b>, so <code>data</code> is <code>[1, 2]</code> again."),
+            mk(7, "is-out", p("[1, 2]", "is-done"), copy, p("re-raise", "is-out"), "<code>raise</code> sends the same error on. Without it, the error would be silently swallowed."),
+            mk(null, "", p("[1, 2]", "is-done"), copy, p("caller handles RuntimeError", "is-done"), "<b>Conclusion.</b> Code before <code>yield</code> is setup, code after it is exit. Catch the error to roll back, then re-raise: <code>data</code> stays <code>[1, 2]</code>."),
         ];
     },
 };
@@ -1548,25 +1761,39 @@ VIZ["context-exit"] = {
 /* ---- 25. deque.popleft() O(1) vs list.pop(0) O(n) ---- */
 VIZ["deque-vs-list"] = {
     title: "Front removal: list.pop(0) shifts O(n) vs deque.popleft() O(1)",
-    legend: [["lg-out", "popped"], ["lg-cmp", "shifted left O(n)"], ["lg-done", "untouched O(1)"]],
+    legend: [["lg-out", "popped"], ["lg-cmp", "must shift left"], ["lg-act", "moving now"], ["lg-done", "untouched / in place"]],
     options: [
         { value: "list", label: "list.pop(0) — O(n)" },
         { value: "deque", label: "deque.popleft() — O(1)" },
     ],
     build(opt = "list") {
+        const f = (arr, m, t, work, note) => ({ stage: stackHTML(cellsHTML(arr, m, t), rowHTML("work so far", [{ t: work }])), note });
         if (opt === "deque") {
-            const f = (arr, m, t, note) => ({ stage: cellsHTML(arr, m, t), note });
+            const d = "is-done";
             return [
-                f(["A", "B", "C", "D"], { 0: "is-active" }, { 0: "head", 3: "tail" }, "<code>deque(['A', 'B', 'C', 'D'])</code> maintains head and tail pointers."),
-                f(["B", "C", "D"], { 0: "is-done", 1: "is-done", 2: "is-done" }, { 0: "new head", 2: "tail" }, "<code>popleft()</code> moves the head pointer in <code>O(1)</code> — zero elements shifted!"),
-                f(["B", "C", "D"], { 0: "is-done", 1: "is-done", 2: "is-done" }, {}, "<b>Conclusion.</b> Always use <code>collections.deque</code> for queues and BFS."),
+                f(["A", "B", "C", "D", "E"], {}, { 0: "head", 4: "tail" }, "0 items moved", "<code>q = deque('ABCDE')</code>. A deque knows where its head and its tail are."),
+                f(["A", "B", "C", "D", "E"], { 0: "is-active" }, { 0: "head", 4: "tail" }, "0 items moved", "<code>q.popleft()</code> looks only at the head, which holds <code>A</code>."),
+                f(["·", "B", "C", "D", "E"], { 0: "is-out", 1: d, 2: d, 3: d, 4: d }, { 1: "head", 4: "tail" }, "0 items moved", "<code>A</code> is returned and the head moves one step right. <code>B</code> to <code>E</code> stay exactly where they are."),
+                f(["B", "C", "D", "E"], { 0: "is-active" }, { 0: "head", 3: "tail" }, "0 items moved", "The next <code>popleft()</code> does the same small job on <code>B</code>."),
+                f(["·", "C", "D", "E"], { 0: "is-out", 1: d, 2: d, 3: d }, { 1: "head", 3: "tail" }, "0 items moved", "The head moves again. The cost does not depend on how many items remain."),
+                f(["C", "D", "E", "F"], { 3: "is-active" }, { 0: "head", 3: "tail" }, "0 items moved", "<code>q.append('F')</code> writes at the tail, also <code>O(1)</code>. Pop from the head and append at the tail make a queue."),
+                f(["Z", "C", "D", "E", "F"], { 0: "is-active" }, { 0: "head", 4: "tail" }, "0 items moved", "<code>q.appendleft('Z')</code> is <code>O(1)</code> too. A list would have to shift everything to do this."),
+                f(["Z", "C", "D", "E", "F"], { 2: "is-cmp" }, { 2: "q[2]" }, "0 items moved", "The trade-off: reading from the middle, such as <code>q[2]</code>, is slower than in a list. CPython stores a deque as linked blocks."),
+                f(["Z", "C", "D", "E", "F"], { 0: d, 1: d, 2: d, 3: d, 4: d }, {}, "0 items moved", "<b>Conclusion.</b> Use <code>collections.deque</code> for queues and BFS: both ends are <code>O(1)</code>."),
             ];
         }
-        const f = (arr, m, t, note) => ({ stage: cellsHTML(arr, m, t), note });
+        const c = "is-cmp";
+        const d = "is-done";
         return [
-            f(["A", "B", "C", "D"], { 0: "is-out" }, { 0: "pop(0)" }, "<code>list.pop(0)</code> removes index <code>0</code>, leaving a hole at the front."),
-            f(["·", "B", "C", "D"], { 0: "is-ghost", 1: "is-cmp", 2: "is-cmp", 3: "is-cmp" }, { 1: "shift <-" }, "Every remaining pointer (<code>B, C, D</code>) must shift left by one slot!"),
-            f(["B", "C", "D"], { 0: "is-done", 1: "is-done", 2: "is-done" }, {}, "<b>Conclusion.</b> Shifting <code>n - 1</code> items makes <code>list.pop(0)</code> <code>O(n)</code>; switch to <code>deque.popleft()</code> for <code>O(1)</code>."),
+            f(["A", "B", "C", "D", "E"], {}, {}, "0 items moved", "<code>q = list('ABCDE')</code>. A list keeps its items in one row of slots, and index <code>0</code> is the first slot."),
+            f(["A", "B", "C", "D", "E"], { 0: "is-out" }, { 0: "pop(0)" }, "0 items moved", "<code>q.pop(0)</code> takes out <code>A</code> to return it."),
+            f(["·", "B", "C", "D", "E"], { 0: "is-ghost", 1: c, 2: c, 3: c, 4: c }, {}, "0 items moved", "Slot <code>0</code> is now a hole. A list may not have holes, so <b>four</b> items must move left."),
+            f(["B", "·", "C", "D", "E"], { 0: d, 1: "is-ghost", 2: c, 3: c, 4: c }, {}, "1 item moved", "<code>B</code> moves to slot <code>0</code>."),
+            f(["B", "C", "·", "D", "E"], { 0: d, 1: d, 2: "is-ghost", 3: c, 4: c }, {}, "2 items moved", "<code>C</code> moves to slot <code>1</code>."),
+            f(["B", "C", "D", "·", "E"], { 0: d, 1: d, 2: d, 3: "is-ghost", 4: c }, {}, "3 items moved", "<code>D</code> moves to slot <code>2</code>."),
+            f(["B", "C", "D", "E"], { 0: d, 1: d, 2: d, 3: d }, {}, "4 items moved", "<code>E</code> moves to slot <code>3</code>. CPython does this as one fast memory move, but its cost still grows with the length."),
+            f(["B", "C", "D", "E"], { 0: "is-out", 1: c, 2: c, 3: c }, { 0: "pop(0)" }, "4 + 3 to move", "The next <code>pop(0)</code> pays again: three more items. Emptying a long list this way is <code>O(n²)</code> in total."),
+            f(["C", "D", "E"], { 0: d, 1: d, 2: d }, {}, "7 items moved", "<b>Conclusion.</b> <code>list.pop(0)</code> is <code>O(n)</code>. <code>list.pop()</code> from the end is cheap; for front removal use <code>deque.popleft()</code>."),
         ];
     },
 };
@@ -1574,15 +1801,31 @@ VIZ["deque-vs-list"] = {
 /* ---- 26. Regex greedy vs non-greedy backtracking ---- */
 VIZ["regex-backtrack"] = {
     title: 'Greedy "<b>.*</b>" vs Non-greedy "<b>.*?</b>"',
-    legend: [["lg-cmp", "scanning"], ["lg-out", "greedy overshoots"], ["lg-done", "minimal match"]],
+    legend: [["lg-act", "taken by .* / .*?"], ["lg-cmp", "testing </b> here"], ["lg-out", "fails or overshoots"], ["lg-done", "match"]],
     build() {
-        const tokens = ["<b>", "one", "</b>", " and ", "<b>", "two", "</b>"];
-        const f = (m, note) => ({ stage: cellsHTML(tokens, m, {}), note });
+        const tokens = ["<b>", "o", "n", "e", "</b>", " and ", "<b>", "two", "</b>"];
+        const paint = (from, to, cls) => {
+            const m = {};
+            for (let i = from; i <= to; i += 1) m[i] = cls;
+            return m;
+        };
+        const f = (pattern, m, note) => ({
+            stage: stackHTML(rowHTML("pattern", [{ t: pattern }]), cellsHTML(tokens, m, {})),
+            note,
+        });
+        const G = "<b>.*</b>";
+        const L = "<b>.*?</b>";
         return [
-            f({}, 'Input: <code>"<b>one</b> and <b>two</b>"</code>.'),
-            f({ 0: "is-cmp", 1: "is-out", 2: "is-out", 3: "is-out", 4: "is-out", 5: "is-out", 6: "is-out" }, "Greedy <code>.*</code> races all the way to the end of the string, then backtracks just enough to match the final <code>&lt;/b&gt;</code>!"),
-            f({ 0: "is-done", 1: "is-done", 2: "is-done" }, "Non-greedy <code>.*?</code> expands one character at a time and stops at the very first <code>&lt;/b&gt;</code> -> <code>'&lt;b&gt;one&lt;/b&gt;'</code>."),
-            f({ 0: "is-done", 1: "is-done", 2: "is-done", 4: "is-done", 5: "is-done", 6: "is-done" }, "<b>Conclusion.</b> Use lazy <code>.*?</code> (or negated classes like <code>[^&lt;]+</code>) to avoid overshooting and backtracking traps."),
+            f(G, {}, 'Text: <code>"&lt;b&gt;one&lt;/b&gt; and &lt;b&gt;two&lt;/b&gt;"</code>. We want each bold part on its own. First try the greedy pattern.'),
+            f(G, { 0: "is-done" }, "The literal <code>&lt;b&gt;</code> in the pattern matches the first tag."),
+            f(G, { 0: "is-done", ...paint(1, 8, "is-active") }, "Greedy <code>.*</code> takes as much as it can: everything up to the end of the string."),
+            f(G, { 0: "is-done", ...paint(1, 7, "is-active"), 8: "is-cmp" }, "The pattern still needs <code>&lt;/b&gt;</code>, but no text is left. The engine <b>backtracks</b>: <code>.*</code> gives back one character at a time and tries again."),
+            f(G, paint(0, 8, "is-out"), "After giving back 4 characters, <code>&lt;/b&gt;</code> fits at the very end. The single match is the whole string: <b>too much</b>."),
+            f(L, { 0: "is-done", 1: "is-cmp" }, "Now <code>.*?</code>. It first takes <b>nothing</b> and tries <code>&lt;/b&gt;</code> at <code>o</code>. That fails."),
+            f(L, { 0: "is-done", 1: "is-active", 2: "is-active", 3: "is-cmp" }, "So it takes one more character and tries again: after <code>o</code>, after <code>on</code>. Both fail."),
+            f(L, paint(0, 4, "is-done"), "After <code>one</code>, <code>&lt;/b&gt;</code> fits. The first match is <code>'&lt;b&gt;one&lt;/b&gt;'</code>."),
+            f(L, { ...paint(0, 4, "is-done"), 5: "is-ghost", ...paint(6, 8, "is-done") }, "<code>findall</code> continues after that match. It skips <code>\" and \"</code> and finds <code>'&lt;b&gt;two&lt;/b&gt;'</code> the same way."),
+            f(L, { ...paint(0, 4, "is-done"), ...paint(6, 8, "is-done") }, "<b>Conclusion.</b> Greedy <code>.*</code> gives 1 long match; lazy <code>.*?</code> gives 2 short ones. For simple tags, <code>[^&lt;]*</code> says the intent even more clearly."),
         ];
     },
 };
@@ -1590,39 +1833,52 @@ VIZ["regex-backtrack"] = {
 /* ---- 27. asyncio event loop: concurrent vs blocking ---- */
 VIZ["asyncio-event-loop"] = {
     title: "asyncio event loop: cooperative await vs blocking time.sleep",
-    legend: [["lg-act", "running on loop"], ["lg-cmp", "awaiting I/O"], ["lg-out", "loop frozen!"], ["lg-done", "finished"]],
+    legend: [["lg-act", "running on loop"], ["lg-cmp", "waiting"], ["lg-out", "loop frozen!"], ["lg-done", "finished"]],
     options: [
         { value: "concurrent", label: "Non-blocking (await)" },
         { value: "blocking", label: "Blocking (time.sleep)" },
     ],
     build(opt = "concurrent") {
-        if (opt === "blocking") {
-            const mk = (t1, t2, note) => ({
-                stage: panesHTML([
-                    { title: "Task 1", items: t1 },
-                    { title: "Task 2", items: t2 },
-                ]),
-                note,
-            });
-            return [
-                mk([{ text: "time.sleep(2) BLOCKS THREAD", state: "is-out" }], [{ text: "starved (cannot start!)", state: "is-out" }], "Task 1 calls synchronous <code>time.sleep(2)</code> — the single event-loop thread freezes."),
-                mk([{ text: "done at t=2s", state: "is-done" }], [{ text: "finally starts at t=2s", state: "is-act" }], "Task 2 only begins after Task 1 finishes (total time = <code>4s</code>)."),
-                mk([{ text: "done", state: "is-done" }], [{ text: "done at t=4s", state: "is-out" }], "<b>Conclusion.</b> Never call blocking I/O or <code>time.sleep</code> in <code>async def</code>; use <code>await asyncio.sleep</code> or <code>asyncio.to_thread</code>."),
-            ];
-        }
-        const mk = (t1, t2, loop, note) => ({
-            stage: panesHTML([
-                { title: "Event Loop", items: loop },
-                { title: "Task 1", items: t1 },
-                { title: "Task 2", items: t2 },
-            ]),
+        const mk = (clock, loop, t1, t2, note) => ({
+            stage: stackHTML(
+                rowHTML("clock", [{ t: clock }]),
+                panesHTML([
+                    { title: "Event loop (1 thread)", items: [loop] },
+                    { title: "Task 1", items: [t1] },
+                    { title: "Task 2", items: [t2] },
+                ])
+            ),
             note,
         });
+        const p = (text, cls) => ({ text, cls });
+        const ready = p("ready", "");
+        if (opt === "blocking") {
+            const frozen = p("frozen in time.sleep", "is-out");
+            return [
+                mk("t = 0s", p("picks Task 1", "is-act"), ready, ready, "Two tasks are scheduled. Each one calls <code>time.sleep(2)</code> inside <code>async def</code>."),
+                mk("t = 0s", frozen, p("time.sleep(2)", "is-out"), ready, "Task 1 calls <code>time.sleep(2)</code>. There is no <code>await</code>, so it does <b>not</b> give control back."),
+                mk("t = 1s", frozen, p("time.sleep(2)", "is-out"), p("cannot start", "is-out"), "One second later nothing else has run. Task 2, timers and sockets all wait for the one thread."),
+                mk("t = 2s", p("free again", "is-act"), p("done", "is-done"), ready, "Task 1 returns. Only now can the loop pick another task."),
+                mk("t = 2s", frozen, p("done", "is-done"), p("time.sleep(2)", "is-out"), "Task 2 starts 2 seconds late and freezes the loop again."),
+                mk("t = 3s", frozen, p("done", "is-done"), p("time.sleep(2)", "is-out"), "The two waits happen one after the other. Nothing overlaps."),
+                mk("t = 4s", p("all done", "is-done"), p("done", "is-done"), p("done", "is-done"), "Total time is <code>2 + 2 = 4s</code>, the <b>sum</b> of the waits."),
+                mk("t = 4s", p("fix: give control back", "is-cmp"), p("await asyncio.sleep(2)", "is-cmp"), p("await asyncio.to_thread(...)", "is-cmp"), "Use <code>await asyncio.sleep</code> for a pause. For a blocking library call, move it to a thread with <code>await asyncio.to_thread(...)</code>."),
+                mk("t = 4s", p("never block the loop", "is-done"), p("done", "is-done"), p("done", "is-done"), "<b>Conclusion.</b> One blocking call stops every task on the loop. In <code>async def</code>, wait with <code>await</code>."),
+            ];
+        }
+        const wait1 = p("waiting (timer 20ms)", "is-cmp");
+        const wait2 = p("waiting (timer 10ms)", "is-cmp");
         return [
-            mk([{ text: "starts -> await I/O", state: "is-act" }], [{ text: "ready" }], [{ text: "running Task 1", state: "is-act" }], "Task 1 starts and hits <code>await asyncio.sleep(0.02)</code>, yielding control back to the loop."),
-            mk([{ text: "waiting on I/O", state: "is-cmp" }], [{ text: "starts -> await I/O", state: "is-act" }], [{ text: "switched to Task 2", state: "is-act" }], "While Task 1 waits, the event loop immediately starts Task 2."),
-            mk([{ text: "waiting on I/O", state: "is-cmp" }], [{ text: "resumed -> done!", state: "is-done" }], [{ text: "Task 2 ready", state: "is-done" }], "Task 2's I/O completes first; loop resumes and finishes Task 2."),
-            mk([{ text: "resumed -> done!", state: "is-done" }], [{ text: "done", state: "is-done" }], [{ text: "all done in max(t1, t2)", state: "is-done" }], "<b>Conclusion.</b> Cooperative <code>await</code> overlaps I/O waits on one thread so total time is <code>max(delays)</code>, not <code>sum(delays)</code>."),
+            mk("t = 0ms", p("two tasks in the ready queue", "is-act"), ready, ready, "<code>gather</code> wraps each coroutine in a task. Task 1 will wait 20ms, Task 2 will wait 10ms."),
+            mk("t = 0ms", p("running Task 1", "is-act"), p("running", "is-act"), ready, "The loop runs Task 1 until it reaches an <code>await</code>."),
+            mk("t = 0ms", p("got control back", "is-act"), wait1, ready, "<code>await asyncio.sleep(0.02)</code> registers a timer and <b>yields control</b> to the loop."),
+            mk("t = 0ms", p("running Task 2", "is-act"), wait1, p("running", "is-act"), "The loop does not wait for Task 1. It starts Task 2 at once."),
+            mk("t = 0ms", p("idle: waits for timers", "is-cmp"), wait1, wait2, "Task 2 also awaits. Both waits now run <b>at the same time</b> and the thread has nothing to do."),
+            mk("t = 10ms", p("running Task 2", "is-act"), wait1, p("resumed", "is-act"), "The 10ms timer fires first. The loop resumes Task 2 right after its <code>await</code>."),
+            mk("t = 10ms", p("idle: waits for timer", "is-cmp"), wait1, p("done", "is-done"), "Task 2 returns its result, even though it was started second."),
+            mk("t = 20ms", p("running Task 1", "is-act"), p("resumed", "is-act"), p("done", "is-done"), "The 20ms timer fires and Task 1 resumes."),
+            mk("t = 20ms", p("all done", "is-done"), p("done", "is-done"), p("done", "is-done"), "<code>gather</code> returns the results in the order you passed them: Task 1 first."),
+            mk("t = 20ms", p("max(20, 10) = 20ms", "is-done"), p("done", "is-done"), p("done", "is-done"), "<b>Conclusion.</b> <code>await</code> lets waits overlap on one thread, so the total is about <code>max(delays)</code> (20ms), not the sum (30ms)."),
         ];
     },
 };
@@ -1630,36 +1886,47 @@ VIZ["asyncio-event-loop"] = {
 /* ---- 28. GIL threading vs multiprocessing ---- */
 VIZ["gil-vs-mp"] = {
     title: "CPU-bound work: Threading (1 GIL) vs Multiprocessing (N cores)",
-    legend: [["lg-act", "running Python bytecode"], ["lg-out", "waiting for GIL"], ["lg-done", "parallel on own core"]],
+    legend: [["lg-act", "running Python bytecode"], ["lg-cmp", "getting ready"], ["lg-out", "waiting for GIL"], ["lg-done", "finished"]],
     options: [
         { value: "threading", label: "Threading (GIL serialized)" },
         { value: "multiprocessing", label: "Multiprocessing (parallel)" },
     ],
     build(opt = "threading") {
-        if (opt === "multiprocessing") {
-            const mk = (p1, p2, note) => ({
-                stage: panesHTML([
-                    { title: "Core 1 (Process 1 · own GIL)", items: p1 },
-                    { title: "Core 2 (Process 2 · own GIL)", items: p2 },
-                ]),
-                note,
-            });
-            return [
-                mk([{ text: "crunching chunk 1", state: "is-done" }], [{ text: "crunching chunk 2", state: "is-done" }], "Each process has its own Python interpreter and its own GIL."),
-                mk([{ text: "done in T/2", state: "is-done" }], [{ text: "done in T/2", state: "is-done" }], "<b>Conclusion.</b> Use <code>ProcessPoolExecutor</code> for pure-Python CPU-bound work to achieve true multi-core parallelism."),
-            ];
-        }
-        const mk = (t1, t2, note) => ({
-            stage: panesHTML([
-                { title: "Thread 1 (same process)", items: t1 },
-                { title: "Thread 2 (same process)", items: t2 },
-            ]),
+        const p = (text, cls) => ({ text, cls });
+        const view = (titles, one, two, label, value, note) => ({
+            stage: stackHTML(
+                panesHTML([{ title: titles[0], items: [one] }, { title: titles[1], items: [two] }]),
+                rowHTML(label, [{ t: value }])
+            ),
             note,
         });
+        if (opt === "multiprocessing") {
+            const mk = (one, two, done, note) => view(["Core 1: process 1 (own GIL)", "Core 2: process 2 (own GIL)"], one, two, "work done", done, note);
+            return [
+                mk(p("not started", ""), p("not started", ""), "0 of 2 chunks", "Same job: two chunks of pure-Python maths, each needing time <code>T</code>. This time we use <code>ProcessPoolExecutor</code>."),
+                mk(p("interpreter starting", "is-cmp"), p("interpreter starting", "is-cmp"), "0 of 2 chunks", "The pool starts two processes. Each has its own interpreter, its own memory and its <b>own GIL</b>. Starting them costs some time."),
+                mk(p("receiving chunk 1", "is-cmp"), p("receiving chunk 2", "is-cmp"), "0 of 2 chunks", "Memory is not shared, so each function and its arguments are <b>pickled</b> and sent to a process."),
+                mk(p("running chunk 1", "is-act"), p("running chunk 2", "is-act"), "0 of 2 chunks", "Both processes run Python bytecode at the same moment, on separate cores."),
+                mk(p("chunk 1 half done", "is-act"), p("chunk 2 half done", "is-act"), "0 of 2 chunks (both half done)", "Neither waits for the other's lock."),
+                mk(p("chunk 1 done", "is-done"), p("chunk 2 done", "is-done"), "2 of 2 chunks", "Both finish after about <code>T</code>, plus the start-up cost."),
+                mk(p("result sent back", "is-done"), p("result sent back", "is-done"), "2 of 2 chunks", "The results are pickled and returned to the parent, which combines them."),
+                mk(p("tiny tasks: overhead wins", "is-out"), p("big tasks: processes pay off", "is-done"), "about T + overhead", "For very small tasks, start-up and pickling can cost more than the work itself."),
+                mk(p("done", "is-done"), p("done", "is-done"), "about T, not 2T", "<b>Conclusion.</b> Use <code>ProcessPoolExecutor</code> for large pure-Python CPU work: it can use several cores."),
+            ];
+        }
+        const mk = (one, two, holder, note) => view(["Thread 1", "Thread 2"], one, two, "GIL held by", holder, note);
+        const run = p("running", "is-act");
+        const wait = p("waiting for GIL", "is-out");
         return [
-            mk([{ text: "holds GIL -> running", state: "is-act" }], [{ text: "blocked waiting for GIL", state: "is-out" }], "Only one thread can hold the GIL to execute Python bytecode at a time."),
-            mk([{ text: "yields GIL (blocked)", state: "is-out" }], [{ text: "acquires GIL -> running", state: "is-act" }], "CPython switches the GIL every ~5ms — threads take turns on CPU work (no speedup; great for I/O where GIL is released)."),
-            mk([{ text: "total time >= T", state: "is-out" }], [{ text: "switch to Multiprocessing ->", state: "is-done" }], "<b>Conclusion.</b> Use <code>ThreadPoolExecutor</code> for blocking I/O (GIL released) and <code>ProcessPoolExecutor</code> for CPU-bound Python."),
+            mk(p("not started", ""), p("not started", ""), "nobody", "Two threads in one process, two chunks of pure-Python maths, each needing time <code>T</code>. We use standard CPython, with the GIL."),
+            mk(run, wait, "Thread 1", "Thread 1 takes the <b>GIL</b> and runs bytecode. Thread 2 is ready but must wait."),
+            mk(wait, run, "Thread 2", "After a short slice (about 5ms) Thread 1 has to drop the GIL, and Thread 2 takes it."),
+            mk(run, wait, "Thread 1", "Then it switches back. The threads <b>take turns</b>; they never run Python code together."),
+            mk(wait, run, "Thread 2", "A second CPU core can be free the whole time and it does not help."),
+            mk(p("done", "is-done"), run, "Thread 2", "Thread 1 finishes its chunk after about <code>2T</code> of shared time. Thread 2 still has a little left."),
+            mk(p("done", "is-done"), p("done", "is-done"), "nobody", "Total is about <code>2T</code> or a bit more: no faster than doing the chunks one after the other."),
+            mk(p("waiting on network", "is-cmp"), run, "Thread 2", "I/O is different: a thread <b>releases</b> the GIL while it waits for a socket, disk or <code>sleep</code>, so the other can run."),
+            mk(p("done", "is-done"), p("done", "is-done"), "nobody", "<b>Conclusion.</b> Threads help I/O-bound work, not pure-Python CPU work. (The free-threaded build of 3.14+ is an optional exception.)"),
         ];
     },
 };
@@ -1667,24 +1934,42 @@ VIZ["gil-vs-mp"] = {
 /* ---- 29. pytest fixture lifecycle ---- */
 VIZ["pytest-fixture"] = {
     title: "pytest fixture lifecycle: setup -> yield -> test -> teardown",
-    legend: [["lg-act", "running"], ["lg-done", "completed"], ["lg-idle", "pending"]],
+    legend: [["lg-act", "running"], ["lg-done", "completed"], ["lg-out", "test failed"], ["lg-idle", "pending"]],
     build() {
         const nodes = {
-            setup: { x: 16,  y: 62, w: 145, h: 56, label: "1. Fixture Setup", sub: "create sample_cart" },
-            test:  { x: 205, y: 62, w: 185, h: 56, label: "2. test_checkout(cart)", sub: "asserts run here" },
-            tear:  { x: 434, y: 62, w: 175, h: 56, label: "3. Fixture Teardown", sub: "code after yield" },
+            setup: { x: 16,  y: 30, w: 145, h: 56, label: "Fixture setup", sub: "code before yield" },
+            test:  { x: 228, y: 30, w: 165, h: 56, label: "test_checkout", sub: "asserts run here" },
+            tear:  { x: 460, y: 30, w: 150, h: 56, label: "Teardown", sub: "code after yield" },
         };
         const edges = [
-            { a: "setup", b: "test", id: "e1", label: "yield cart" },
+            { a: "setup", b: "test", id: "e1", label: "cart" },
             { a: "test",  b: "tear", id: "e2", label: "always" },
         ];
-        const f = (st, note) => ({ stage: scene(625, 180, nodes, edges, st), note });
+        const f = (n, e, cart, result, note) => ({
+            stage:
+                scene(625, 126, nodes, edges, { n, e }) +
+                panesHTML([
+                    { title: "sample_cart", items: cart ? [cart] : [], empty: "does not exist" },
+                    { title: "Test result", items: result ? [result] : [], empty: "not known yet" },
+                ]),
+            note,
+        });
+        const p = (text, cls) => ({ text, cls });
+        const full = p("['book', 'pen']", "is-done");
+        const D = "n-done";
+        const pass = p("passed", "is-done");
+        const ran = { e1: "e-done", e2: "e-done" };
         return [
-            f({}, "<code>pytest</code> inspects <code>test_checkout(sample_cart)</code> and matches the fixture by parameter name."),
-            f({ n: { setup: "n-act" } }, "Step 1: Run fixture code before <code>yield</code> to create a fresh <code>sample_cart</code>."),
-            f({ n: { setup: "n-done", test: "n-act" }, e: { e1: "e-act" } }, "Step 2: Inject the yielded object into <code>test_checkout</code> and run assertions."),
-            f({ n: { setup: "n-done", test: "n-done", tear: "n-act" }, e: { e1: "e-done", e2: "e-act" } }, "Step 3: Even if an assertion fails, <code>pytest</code> resumes the fixture after <code>yield</code> to clean up."),
-            f({ n: { setup: "n-done", test: "n-done", tear: "n-done" }, e: { e1: "e-done", e2: "e-done" } }, "<b>Conclusion.</b> Fixtures keep tests isolated and guarantee teardown without repetitive <code>try/finally</code> boilerplate."),
+            f({}, {}, null, null, "<code>pytest</code> collects <code>test_checkout(sample_cart)</code>. The parameter name matches a <code>@pytest.fixture</code> of the same name."),
+            f({ setup: "n-act" }, {}, p("['book', 'pen']", "is-act"), null, "Before the test, pytest runs the fixture up to <code>yield</code>. It builds <code>cart = ['book', 'pen']</code>."),
+            f({ setup: D }, { e1: "e-act" }, full, null, "<code>yield cart</code> pauses the fixture and passes the list to the test as the argument <code>sample_cart</code>."),
+            f({ setup: D, test: "n-act" }, { e1: "e-done" }, full, null, "The test body runs with that list. A plain <code>assert</code> is all it needs."),
+            f({ setup: D, test: D }, { e1: "e-done" }, full, pass, "Every assert holds, so the test is marked <b>passed</b>. The fixture is still paused."),
+            f({ setup: D, test: D, tear: "n-act" }, ran, p("[]", "is-act"), pass, "pytest resumes the fixture after <code>yield</code>. <code>cart.clear()</code> empties the list."),
+            f({ setup: "n-act" }, {}, p("['book', 'pen'] (new list)", "is-act"), null, "The next test that asks for <code>sample_cart</code> runs the fixture again (default scope is <code>function</code>). It gets a fresh list."),
+            f({ setup: D, test: "n-out" }, { e1: "e-done" }, full, p("AssertionError", "is-out"), "This time an <code>assert</code> fails. The test body stops at that line."),
+            f({ setup: D, test: "n-out", tear: "n-act" }, ran, p("[]", "is-act"), p("failed", "is-out"), "Teardown <b>still runs</b>: pytest resumes the fixture after <code>yield</code>, with no <code>try/finally</code> needed here."),
+            f({ setup: D, test: D, tear: D }, ran, null, p("each test isolated", "is-done"), "<b>Conclusion.</b> A <code>yield</code> fixture gives every test fresh data and cleans up whether the test passes or fails."),
         ];
     },
 };
@@ -2409,6 +2694,7 @@ VIZ["star-unpacking"] = {
     legend: [
         ["lg-act", "binding target"],
         ["lg-cmp", "starred *middle capture"],
+        ["lg-out", "error or replaced"],
         ["lg-done", "bound variable"],
     ],
     options: [
@@ -2416,58 +2702,57 @@ VIZ["star-unpacking"] = {
         { value: "dict", label: "Dict merge: {**defaults, **overrides}" },
     ],
     build(opt = "seq") {
+        const act = (text) => ({ text, cls: "is-act" });
+        const ok = (text) => ({ text, cls: "is-done" });
+        const cmp = (text) => ({ text, cls: "is-cmp" });
+        const bad = (text) => ({ text, cls: "is-out" });
         if (opt === "dict") {
-            const mk = (d1, d2, out, note) => ({
+            const d1 = ["'model': 'gpt-5.4-mini'", "'temp': 0.7", "'retries': 2"];
+            const d2 = ["'temp': 0.0", "'timeout': 30"];
+            const mk = (a, b, out, note, title = "cfg = {**defaults, **overrides}") => ({
                 stage: panesHTML([
-                    { title: "defaults", items: d1 },
-                    { title: "overrides", items: d2 },
-                    { title: "cfg = {**defaults, **overrides}", items: out, empty: "{ }" },
+                    { title: "defaults", items: a },
+                    { title: "overrides", items: b },
+                    { title, items: out, empty: "{ }" },
                 ]),
                 note,
             });
+            const merged = [d1[0], d2[0], d1[2], d2[1]];
             return [
-                mk(
-                    [{ text: "'model': 'gpt-5.4-mini'" }, { text: "'temp': 0.7" }, { text: "'retries': 2" }],
-                    [{ text: "'temp': 0.0" }, { text: "'timeout': 30" }],
-                    [],
-                    "Start with two dicts: <code>defaults</code> and <code>overrides</code>. Neither original dict will be mutated."
-                ),
-                mk(
-                    [{ text: "'model': 'gpt-5.4-mini'", cls: "is-act" }, { text: "'temp': 0.7", cls: "is-act" }, { text: "'retries': 2", cls: "is-act" }],
-                    [{ text: "'temp': 0.0" }, { text: "'timeout': 30" }],
-                    [{ text: "'model': 'gpt-5.4-mini'", cls: "is-done" }, { text: "'temp': 0.7", cls: "is-cmp" }, { text: "'retries': 2", cls: "is-done" }],
-                    "<b>Step 1:</b> <code>**defaults</code> unpacks all key-value pairs from <code>defaults</code> into the new dict."
-                ),
-                mk(
-                    [{ text: "'model': 'gpt-5.4-mini'", cls: "is-done" }, { text: "'temp': 0.7", cls: "is-out" }, { text: "'retries': 2", cls: "is-done" }],
-                    [{ text: "'temp': 0.0", cls: "is-act" }, { text: "'timeout': 30" }],
-                    [{ text: "'model': 'gpt-5.4-mini'", cls: "is-done" }, { text: "'temp': 0.0 (overwritten!)", cls: "is-act" }, { text: "'retries': 2", cls: "is-done" }],
-                    "<b>Step 2:</b> <code>**overrides</code> unpacks next — matching key <code>'temp'</code> overwrites <code>0.7</code> with <code>0.0</code> (rightmost wins!)."
-                ),
-                mk(
-                    [{ text: "'model': 'gpt-5.4-mini'", cls: "is-done" }, { text: "'temp': 0.7", cls: "is-ghost" }, { text: "'retries': 2", cls: "is-done" }],
-                    [{ text: "'temp': 0.0", cls: "is-done" }, { text: "'timeout': 30", cls: "is-act" }],
-                    [{ text: "'model': 'gpt-5.4-mini'", cls: "is-done" }, { text: "'temp': 0.0", cls: "is-done" }, { text: "'retries': 2", cls: "is-done" }, { text: "'timeout': 30", cls: "is-done" }],
-                    "<b>Conclusion.</b> <code>{**defaults, **overrides}</code> (or <code>defaults | overrides</code> in Python 3.9+) merges dicts cleanly with rightmost keys winning and originals untouched."
-                ),
+                mk(d1, d2, [], "We want one config from <code>defaults</code> plus <code>overrides</code>. Both share the key <code>'temp'</code>."),
+                mk([act(d1[0]), d1[1], d1[2]], d2, [act(d1[0])], "Python builds a new dict. <code>**defaults</code> is unpacked first, starting with <code>'model'</code>."),
+                mk([ok(d1[0]), act(d1[1]), act(d1[2])], d2, [ok(d1[0]), act(d1[1]), act(d1[2])], "<code>'temp': 0.7</code> and <code>'retries': 2</code> are copied in."),
+                mk([d1[0], bad(d1[1]), d1[2]], [act(d2[0]), d2[1]], [ok(d1[0]), act(d2[0]), ok(d1[2])], "<code>**overrides</code> comes next. <code>'temp'</code> already exists, so <code>0.0</code> replaces <code>0.7</code>. The key keeps its place."),
+                mk(d1, [ok(d2[0]), act(d2[1])], [ok(merged[0]), ok(merged[1]), ok(merged[2]), act(merged[3])], "<code>'timeout'</code> is a new key, so it is added at the end."),
+                mk(d1.map(ok), d2.map(ok), merged.map(ok), "Neither input changed. <code>defaults['temp']</code> is still <code>0.7</code>."),
+                mk(d1, d2, merged.map(cmp), "Since Python 3.9, <code>defaults | overrides</code> gives the same result.", "cfg = defaults | overrides"),
+                mk(d1, d2.map(bad), [bad(d1[1]), d2[1], d1[0], d1[2]], "Reverse the order and the result changes: now <code>defaults</code> is on the right, so <code>'temp'</code> stays <code>0.7</code>.", "{**overrides, **defaults}"),
+                mk(d1, d2, merged.map(ok), "<b>Conclusion.</b> In <code>{**defaults, **overrides}</code> the <b>rightmost value wins</b>. The result is a new dict and both inputs stay untouched."),
             ];
         }
         const vals = [10, 20, 30, 40, 50];
-        const mk = (marks, tags, varsPane, note) => ({
+        const mk = (arr, pattern, marks, tags, vars, note) => ({
             stage:
-                cellsHTML(vals, marks, tags) +
+                cellsHTML(arr, marks, tags) +
                 panesHTML([
-                    { title: "Pattern", items: [{ text: "first, *middle, last = vals", cls: "is-cmp" }] },
-                    { title: "Bound Variables", items: varsPane, empty: "(unbound)" },
+                    { title: "Pattern", items: [cmp(pattern)] },
+                    { title: "Bound Variables", items: vars, empty: "(unbound)" },
                 ]),
             note,
         });
+        const P = "first, *middle, last = vals";
+        const all = { 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-done", 4: "is-done" };
+        const tags = { 0: "first", 2: "*middle", 4: "last" };
         return [
-            mk({}, {}, [], "Evaluating <code>first, *middle, last = [10, 20, 30, 40, 50]</code>. Python matches fixed targets at both ends first, then gives everything in between to <code>*middle</code>."),
-            mk({ 0: "is-active" }, { 0: "first" }, [{ text: "first = 10", cls: "is-act" }], "<b>Step 1:</b> Bind leading fixed target: <code>first = 10</code> (index 0)."),
-            mk({ 0: "is-done", 4: "is-active" }, { 0: "first", 4: "last" }, [{ text: "first = 10", cls: "is-done" }, { text: "last = 50", cls: "is-act" }], "<b>Step 2:</b> Bind trailing fixed target from the right: <code>last = 50</code> (index 4)."),
-            mk({ 0: "is-done", 1: "is-cmp", 2: "is-cmp", 3: "is-cmp", 4: "is-done" }, { 0: "first", 2: "*middle", 4: "last" }, [{ text: "first = 10", cls: "is-done" }, { text: "middle = [20, 30, 40]", cls: "is-cmp" }, { text: "last = 50", cls: "is-done" }], "<b>Step 3:</b> The starred target <code>*middle</code> absorbs all remaining items into a <code>list</code> (even if 0 items remain → <code>[]</code>)."),
-            mk({ 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-done", 4: "is-done" }, { 0: "first", 2: "*middle", 4: "last" }, [{ text: "first = 10", cls: "is-done" }, { text: "middle = [20, 30, 40]", cls: "is-done" }, { text: "last = 50", cls: "is-done" }], "<b>Conclusion.</b> Starred unpacking replaces error-prone manual indexing (<code>vals[0]</code>, <code>vals[1:-1]</code>, <code>vals[-1]</code>) and works on any iterable — lists, tuples, strings, and generators."),
+            mk(vals, P, {}, {}, [], "<code>vals = [10, 20, 30, 40, 50]</code> is unpacked into one start name, one starred name and one end name."),
+            mk(vals, P, { 0: "is-active", 4: "is-active" }, { 0: "first", 4: "last" }, [], "The two plain names need at least 2 items. There are 5, so <code>5 - 2 = 3</code> items are left for <code>*middle</code>."),
+            mk(vals, P, { 0: "is-active" }, { 0: "first" }, [act("first = 10")], "<code>first</code> takes the item at index <code>0</code>."),
+            mk(vals, P, { 0: "is-done", 1: "is-cmp", 2: "is-cmp", 3: "is-cmp" }, { 0: "first", 2: "*middle" }, [ok("first = 10"), cmp("middle = [20, 30, 40]")], "<code>*middle</code> collects indexes <code>1</code> to <code>3</code> into a new <code>list</code>."),
+            mk(vals, P, { 0: "is-done", 1: "is-cmp", 2: "is-cmp", 3: "is-cmp", 4: "is-active" }, tags, [ok("first = 10"), cmp("middle = [20, 30, 40]"), act("last = 50")], "<code>last</code> takes the final item, <code>50</code>."),
+            mk(vals, P, all, tags, [ok("first = vals[0]"), ok("middle = vals[1:-1]"), ok("last = vals[-1]")], "The same result by hand needs three indexing lines. One unpacking line says it and checks the length too."),
+            mk([99], "a, *rest = [99]", { 0: "is-done" }, { 0: "a" }, [ok("a = 99"), cmp("rest = []")], "Edge case: with one item, <code>a</code> takes it and <code>*rest</code> becomes an empty list. That is allowed."),
+            mk([99], P, { 0: "is-out" }, {}, [bad("ValueError")], "But <code>first, *middle, last = [99]</code> needs 2 items: <code>ValueError: not enough values to unpack (expected at least 2, got 1)</code>."),
+            mk(vals, P, all, tags, [ok("first = 10"), ok("middle = [20, 30, 40]"), ok("last = 50")], "<b>Conclusion.</b> Plain names take items from the ends and the starred name takes the rest as a list, possibly empty. It works on any iterable."),
         ];
     },
 };
@@ -2514,62 +2799,46 @@ VIZ["python-sorting"] = {
 VIZ["python-import-pipeline"] = {
     title: "What Happens on `import config`: sys.modules Cache -> sys.path -> Execute Once",
     legend: [
-        ["lg-act", "active lookup"],
-        ["lg-cmp", "cache miss / searching"],
+        ["lg-act", "active step"],
+        ["lg-cmp", "checking cache"],
+        ["lg-out", "failure"],
         ["lg-done", "cached & bound"],
     ],
     build() {
         const draw = (st) => {
             let s = "";
-            s += boxHTML(14, 48, 124, 52, "import config", st.imp || "n-idle", "caller file");
-            s += boxHTML(176, 48, 134, 52, "sys.modules", st.cache || "n-idle", st.cacheSub || "module cache");
-            s += boxHTML(348, 48, 134, 52, "sys.path", st.path || "n-idle", "cwd -> venv -> stdlib");
-            s += boxHTML(518, 48, 128, 52, "config.py", st.exec || "n-idle", st.execSub || "run top-to-bottom");
-            s += arrowHTML(138, 74, 174, 74, st.a1 || "e-idle");
-            s += arrowHTML(310, 74, 346, 74, st.a2 || "e-idle");
-            s += arrowHTML(482, 74, 516, 74, st.a3 || "e-idle");
-            return svgHTML(660, 132, s);
+            s += boxHTML(14, 30, 124, 52, "import config", st.imp || "n-idle", "caller file");
+            s += boxHTML(176, 30, 134, 52, "sys.modules", st.cache || "n-idle", "module cache");
+            s += boxHTML(348, 30, 134, 52, "sys.path", st.path || "n-idle", "folders, in order");
+            s += boxHTML(518, 30, 128, 52, "config.py", st.exec || "n-idle", "module file");
+            s += arrowHTML(138, 56, 174, 56, st.a1 || "e-idle");
+            s += arrowHTML(310, 56, 346, 56, st.a2 || "e-idle");
+            s += arrowHTML(482, 56, 516, 56, st.a3 || "e-idle");
+            return svgHTML(660, 108, s);
         };
-        const mk = (st, cachePane, nsPane, note) => ({
+        const mk = (st, cache, ns, note) => ({
             stage:
                 draw(st) +
                 panesHTML([
-                    { title: "sys.modules Cache", items: cachePane, empty: "('config' not loaded)" },
-                    { title: "Caller Namespace", items: nsPane, empty: "(unbound)" },
+                    { title: "sys.modules Cache", items: cache, empty: "('config' not loaded)" },
+                    { title: "Caller Namespace", items: ns, empty: "(config unbound)" },
                 ]),
             note,
         });
+        const loading = { text: "'config': <module> (loading)", cls: "is-act" };
+        const cached = { text: "'config': <module 'config'>", cls: "is-done" };
+        const bound = { text: "config -> <module 'config'>", cls: "is-done" };
         return [
-            mk(
-                { imp: "n-act", cache: "n-cmp", a1: "e-act" },
-                [{ text: "'sys': <module>", cls: "is-ghost" }, { text: "'config': MISS!", cls: "is-cmp" }],
-                [],
-                "<b>Step 1 (Check Cache):</b> Python ALWAYS checks <code>sys.modules</code> first. On the first import, <code>'config'</code> is not in the cache yet."
-            ),
-            mk(
-                { imp: "n-idle", cache: "n-cmp", path: "n-act", a2: "e-act" },
-                [{ text: "'config': MISS -> searching...", cls: "is-cmp" }],
-                [],
-                "<b>Step 2 (Search <code>sys.path</code>):</b> Python searches directories in order: your script's folder → <code>PYTHONPATH</code> → standard library → <code>site-packages</code> (never name your file <code>json.py</code> or it will shadow stdlib!)."
-            ),
-            mk(
-                { path: "n-done", exec: "n-act", execSub: "__name__ == 'config'", a3: "e-act" },
-                [{ text: "'config': <module> (loading)", cls: "is-act" }],
-                [],
-                "<b>Step 3 (Execute Once):</b> Found <code>config.py</code>! Python creates a module object, registers it in <code>sys.modules</code>, and executes the file top-to-bottom with <code>__name__ == 'config'</code> (so <code>if __name__ == '__main__':</code> is skipped!)."
-            ),
-            mk(
-                { imp: "n-done", cache: "n-done", cacheSub: "cached!", exec: "n-done", a1: "e-done" },
-                [{ text: "'config': <module 'config'>", cls: "is-done" }],
-                [{ text: "config -> <module 'config'>", cls: "is-done" }],
-                "<b>Step 4 (Bind Name):</b> The name <code>config</code> is bound in your file's namespace pointing to the cached module object."
-            ),
-            mk(
-                { imp: "n-done", cache: "n-done", cacheSub: "CACHE HIT!", a1: "e-done" },
-                [{ text: "'config': HIT! (0ms, no re-run)", cls: "is-done" }],
-                [{ text: "2nd import reuses exact same object", cls: "is-done" }],
-                "<b>Conclusion.</b> Any later <code>import config</code> in any file gets an instant <code>sys.modules</code> cache hit — module code runs only once per process, which is why module-level singletons work."
-            ),
+            mk({ imp: "n-act" }, [], [], "<code>main.py</code> runs <code>import config</code>. The file <code>config.py</code> contains <code>print(\"loading\")</code> and <code>DEBUG = True</code>."),
+            mk({ imp: "n-act", cache: "n-cmp", a1: "e-act" }, [{ text: "'config': MISS", cls: "is-cmp" }], [], "Python always checks <code>sys.modules</code> first. On the first import there is no <code>'config'</code> entry."),
+            mk({ cache: "n-cmp", path: "n-act", a2: "e-act" }, [{ text: "'config': MISS", cls: "is-cmp" }], [], "So it searches the <code>sys.path</code> folders in order and takes the first match. The script's folder comes first, which is why your own <code>json.py</code> can shadow the standard one."),
+            mk({ path: "n-done", exec: "n-cmp", a3: "e-act" }, [{ text: "'config': <module> (empty)", cls: "is-act" }], [], "<code>config.py</code> is found. Python creates an empty module object and puts it in <code>sys.modules</code> <b>before</b> running any code."),
+            mk({ path: "n-done", exec: "n-act", a3: "e-done" }, [loading, { text: "config.DEBUG = True", cls: "is-act" }], [], "The file runs from top to bottom. It prints <code>loading</code> and <code>DEBUG</code> becomes an attribute of the module."),
+            mk({ exec: "n-act" }, [loading, { text: "__name__ = 'config'", cls: "is-cmp" }], [], "During import <code>__name__</code> is <code>'config'</code>, so an <code>if __name__ == \"__main__\":</code> block is skipped."),
+            mk({ imp: "n-done", cache: "n-done", exec: "n-done", a1: "e-done" }, [cached], [bound], "Execution finished. The name <code>config</code> in <code>main.py</code> is bound to the cached module object."),
+            mk({ imp: "n-act", cache: "n-done", a1: "e-act" }, [{ text: "'config': HIT", cls: "is-done" }], [bound], "Another <code>import config</code>, from any file, is a cache hit. The file is not searched or run again, so <code>loading</code> prints only once."),
+            mk({ exec: "n-out", cache: "n-cmp", a3: "e-act" }, [{ text: "'config': removed", cls: "is-out" }], [], "Failure case: if <code>config.py</code> had raised on that first run, Python would remove the entry from <code>sys.modules</code>. The next import would try again."),
+            mk({ imp: "n-done", cache: "n-done", path: "n-done", exec: "n-done", a1: "e-done", a2: "e-done", a3: "e-done" }, [cached], [bound], "<b>Conclusion.</b> Import means: check the cache, find the file, run it once, bind the name. Every importer shares the same module object."),
         ];
     },
 };
@@ -2580,115 +2849,96 @@ VIZ["venv-isolation"] = {
     legend: [
         ["lg-act", "active interpreter / path"],
         ["lg-cmp", "project .venv"],
-        ["lg-out", "global conflict avoided"],
+        ["lg-out", "shared global / conflict"],
         ["lg-done", "isolated & reproducible"],
     ],
     build() {
         const draw = (st) => {
             let s = "";
-            s += boxHTML(26, 82, 186, 54, "Terminal ($PATH)", st.term || "n-idle", st.termSub || "runs python / pip");
-            s += boxHTML(356, 12, 276, 46, "System Python (global)", st.sys || "n-idle", "pydantic 1.10 (shared)");
-            s += boxHTML(356, 86, 276, 46, "Project A (.venv)", st.venvA || "n-idle", "pydantic 2.10 · fastapi");
-            s += boxHTML(356, 160, 276, 46, "Project B (.venv)", st.venvB || "n-idle", "pydantic 1.10 · legacy");
+            s += boxHTML(26, 82, 186, 54, "Terminal ($PATH)", st.term || "n-idle");
+            s += boxHTML(356, 12, 276, 46, "System Python (global)", st.sys || "n-idle", st.sysSub || "shared packages");
+            s += boxHTML(356, 86, 276, 46, "Project A (.venv)", st.venvA || "n-idle", st.aSub || "not created yet");
+            s += boxHTML(356, 160, 276, 46, "Project B (.venv)", st.venvB || "n-idle", st.bSub || "not created yet");
             s += arrowHTML(212, 96, 354, 36, st.aSys || "e-idle");
             s += arrowHTML(212, 109, 354, 109, st.aA || "e-idle");
             s += arrowHTML(212, 122, 354, 182, st.aB || "e-idle");
-            return svgHTML(660, 224, s);
+            return svgHTML(660, 228, s);
         };
-        const mk = (st, pathPane, pkgPane, note) => ({
+        const mk = (st, command, effect, note) => ({
             stage:
                 draw(st) +
                 panesHTML([
-                    { title: "Active $PATH & sys.prefix", items: pathPane },
-                    { title: "pip install / import Target", items: pkgPane },
+                    { title: "Command", items: [command] },
+                    { title: "Effect", items: effect },
                 ]),
             note,
         });
+        const c = (text, cls) => ({ text, cls });
+        const A = "pydantic 2.10";
+        const B = "pydantic 1.10";
         return [
-            mk(
-                { term: "n-act", sys: "n-out", aSys: "e-act", termSub: "before activate" },
-                [{ text: "which python -> /usr/bin/python3", cls: "is-out" }, { text: "Shared global site-packages", cls: "is-out" }],
-                [{ text: "Project A needs pydantic 2.x", cls: "is-cmp" }, { text: "Project B breaks on pydantic 2.x!", cls: "is-out" }],
-                "<b>Step 1 (No venv):</b> Without a virtual environment, every project shares one global <code>site-packages</code> — upgrading a library for Project A breaks Project B."
-            ),
-            mk(
-                { term: "n-act", venvA: "n-cmp", aA: "e-act", termSub: "python3 -m venv .venv" },
-                [{ text: "Created .venv/bin/python", cls: "is-cmp" }, { text: "Created .venv/lib/site-packages/", cls: "is-cmp" }],
-                [{ text: "Fresh empty site-packages folder", cls: "is-cmp" }],
-                "<b>Step 2 (Create):</b> <code>python3 -m venv .venv</code> creates a self-contained folder with its own <code>bin/python</code>, <code>bin/pip</code>, and private <code>site-packages</code>."
-            ),
-            mk(
-                { term: "n-done", venvA: "n-act", aA: "e-act", termSub: "(.venv) activated!" },
-                [{ text: "PATH = .venv/bin : /usr/bin : ...", cls: "is-done" }, { text: "which python -> .venv/bin/python", cls: "is-act" }],
-                [{ text: "pip install writes ONLY to .venv/", cls: "is-done" }],
-                "<b>Step 3 (Activate):</b> <code>source .venv/bin/activate</code> simply prepends <code>.venv/bin</code> to the front of your shell's <code>$PATH</code> so <code>python</code> and <code>pip</code> resolve inside the project."
-            ),
-            mk(
-                { term: "n-done", venvA: "n-done", venvB: "n-done", sys: "n-idle", aA: "e-done", aB: "e-done", termSub: "fully isolated" },
-                [{ text: "Project A -> ProjectA/.venv", cls: "is-done" }, { text: "Project B -> ProjectB/.venv", cls: "is-done" }],
-                [{ text: "Project A imports pydantic 2.10", cls: "is-done" }, { text: "Project B imports pydantic 1.10", cls: "is-done" }],
-                "<b>Conclusion.</b> Each project gets its own isolated dependency tree without touching System Python. Commit <code>requirements.txt</code> (or <code>pyproject.toml</code>), never commit <code>.venv/</code>."
-            ),
+            mk({ term: "n-act", sys: "n-act", aSys: "e-act", sysSub: B }, c("which python", "is-act"), [c("/usr/bin/python3", "is-out")], "Without a venv, both projects use the global Python and one shared <code>site-packages</code>. Project B depends on <code>pydantic 1.10</code>."),
+            mk({ term: "n-act", sys: "n-out", aSys: "e-act", sysSub: A }, c("pip install 'pydantic>=2'", "is-out"), [c("global pydantic upgraded", "is-out"), c("Project B now breaks", "is-out")], "Project A needs version 2. Installing it globally replaces version 1, and Project B stops working."),
+            mk({ term: "n-act", venvA: "n-cmp", aSys: "e-act", sysSub: "left alone", aSub: "empty" }, c("python3 -m venv .venv", "is-act"), [c(".venv/bin/python", "is-cmp"), c(".venv/lib/.../site-packages", "is-cmp")], "In Project A, create a venv: a folder with its own <code>python</code> and an empty private <code>site-packages</code>. The shell has not switched yet."),
+            mk({ term: "n-act", venvA: "n-act", aA: "e-act", sysSub: "left alone", aSub: "empty" }, c("source .venv/bin/activate", "is-act"), [c("PATH = .venv/bin : /usr/bin : ...", "is-done"), c("which python -> .venv/bin/python", "is-done")], "Activate mostly puts <code>.venv/bin</code> at the front of <code>PATH</code>. Now <code>python</code> and <code>pip</code> mean the project's own."),
+            mk({ term: "n-act", venvA: "n-cmp", aA: "e-act", sysSub: "left alone", aSub: A }, c("pip install 'pydantic>=2' fastapi", "is-act"), [c("written only into .venv/", "is-done"), c("global packages unchanged", "is-done")], "Installs now land inside Project A's venv. Nothing outside it changes."),
+            mk({ term: "n-act", venvB: "n-cmp", aB: "e-act", sysSub: "left alone", aSub: A, bSub: B }, c("cd ../B and activate its .venv", "is-act"), [c("pip install 'pydantic<2'", "is-cmp")], "Project B gets its own venv and keeps version 1. The two versions now live side by side."),
+            mk({ term: "n-done", venvA: "n-done", venvB: "n-done", aA: "e-done", aB: "e-done", sysSub: "left alone", aSub: A, bSub: B }, c("A/.venv/bin/python app.py", "is-act"), [c("imports pydantic 2.10", "is-done"), c("no activate needed", "is-cmp")], "Activation is only a shortcut. Running the venv's <code>python</code> by its path uses that venv too."),
+            mk({ term: "n-act", venvA: "n-cmp", aA: "e-act", sysSub: "left alone", aSub: A, bSub: B }, c("pip freeze > requirements.txt", "is-act"), [c("exact versions recorded", "is-done")], "Record the installed versions in <code>requirements.txt</code> and commit that file, not <code>.venv/</code>."),
+            mk({ term: "n-act", venvA: "n-act", aA: "e-act", sysSub: "left alone", aSub: "rebuilt: " + A, bSub: B }, c("pip install -r requirements.txt", "is-act"), [c("same versions on a new machine", "is-done")], "A teammate or CI creates a fresh venv and installs from the file. A broken venv can simply be deleted and rebuilt."),
+            mk({ term: "n-done", venvA: "n-done", venvB: "n-done", aA: "e-done", aB: "e-done", sysSub: "left alone", aSub: A, bSub: B }, c("one .venv per project", "is-done"), [c("isolated and reproducible", "is-done")], "<b>Conclusion.</b> Give every project its own venv. Dependencies cannot collide, and <code>requirements.txt</code> (or <code>pyproject.toml</code>) lets you recreate it."),
         ];
     },
 };
 
 /* ---- 38. Python Logging Pipeline: Level Filter -> Formatter -> Handlers ---- */
 VIZ["logging-pipeline"] = {
-    title: "Logging Pipeline: Severity Filter (level=INFO) -> Formatter -> Handlers",
+    title: "Logging pipeline: logger level -> LogRecord -> handlers",
     legend: [
         ["lg-act", "processing log record"],
         ["lg-out", "dropped (below threshold)"],
-        ["lg-done", "formatted & emitted"],
+        ["lg-done", "passed / emitted"],
     ],
     build() {
         const draw = (st) => {
             let s = "";
-            s += boxHTML(14, 52, 134, 52, st.callText || "logger.debug()", st.call || "n-idle", st.callSub || "severity = 10");
-            s += boxHTML(184, 52, 134, 52, "Level Filter", st.filt || "n-idle", "threshold: INFO (20)");
-            s += boxHTML(354, 52, 128, 52, "Formatter", st.fmt || "n-idle", "time | level | msg");
-            s += boxHTML(518, 16, 128, 44, "StreamHandler", st.h1 || "n-idle", "stderr console");
-            s += boxHTML(518, 92, 128, 44, "FileHandler", st.h2 || "n-idle", "app.log file");
-            s += arrowHTML(148, 78, 182, 78, st.a1 || "e-idle");
-            s += arrowHTML(318, 78, 352, 78, st.a2 || "e-idle");
+            s += boxHTML(4, 52, 164, 52, st.callText || "logger.debug()", st.call || "n-idle", st.callSub || "no call yet");
+            s += boxHTML(192, 52, 130, 52, "Logger level", st.filt || "n-idle", "threshold: INFO (20)");
+            s += boxHTML(354, 52, 128, 52, "LogRecord", st.rec || "n-idle", "name, level, msg");
+            s += boxHTML(518, 16, 128, 44, "StreamHandler", st.h1 || "n-idle", "console: all");
+            s += boxHTML(518, 92, 128, 44, "FileHandler", st.h2 || "n-idle", "file: WARNING+");
+            s += arrowHTML(169, 78, 190, 78, st.a1 || "e-idle");
+            s += arrowHTML(323, 78, 352, 78, st.a2 || "e-idle");
             s += arrowHTML(482, 72, 516, 40, st.a3 || "e-idle");
             s += arrowHTML(482, 84, 516, 112, st.a4 || "e-idle");
-            return svgHTML(660, 152, s);
+            return svgHTML(660, 156, s);
         };
-        const mk = (st, lvlPane, outPane, note) => ({
+        const mk = (st, con, file, note) => ({
             stage:
                 draw(st) +
                 panesHTML([
-                    { title: "Severity Ladder", items: lvlPane },
-                    { title: "Emitted Output", items: outPane, empty: "(nothing emitted)" },
+                    { title: "Console", items: con, empty: "(nothing)" },
+                    { title: "app.log", items: file, empty: "(nothing)" },
                 ]),
             note,
         });
+        const info = { text: "INFO orders.service: Processed order 42", cls: "is-done" };
+        const err = { text: "ERROR orders.service: Payment failed", cls: "is-out" };
+        const tb = { text: "Traceback (most recent call last): ...", cls: "is-out" };
+        const dbg = { callText: "logger.debug()", callSub: "level = 10" };
+        const inf = { callText: "logger.info()", callSub: "level = 20" };
+        const exc = { callText: "logger.exception()", callSub: "level = 40" };
         return [
-            mk(
-                { call: "n-act", filt: "n-out", a1: "e-act", callText: "logger.debug()", callSub: "level = 10" },
-                [{ text: "DEBUG (10) < INFO (20) -> DROPPED", cls: "is-out" }, { text: "INFO (20) · WARNING (30) · ERROR (40)", cls: "is-ghost" }],
-                [],
-                "<b>Step 1 (DEBUG dropped):</b> Logger level is <code>INFO (20)</code>. <code>logger.debug('raw payload')</code> has level <code>10 &lt; 20</code>, so it is dropped immediately with near-zero overhead (use lazy <code>%s</code> formatting!)."
-            ),
-            mk(
-                { call: "n-act", filt: "n-done", fmt: "n-act", a1: "e-done", a2: "e-act", callText: "logger.info()", callSub: "level = 20" },
-                [{ text: "INFO (20) >= INFO (20) -> PASS!", cls: "is-done" }],
-                [{ text: "Formatting: 2026-12-24 INFO Started", cls: "is-act" }],
-                "<b>Step 2 (INFO passes):</b> <code>logger.info('Started')</code> meets the threshold (<code>20 &gt;= 20</code>), passes into the <code>Formatter</code>, and gets timestamp + logger name + level attached."
-            ),
-            mk(
-                { call: "n-done", filt: "n-done", fmt: "n-done", h1: "n-done", h2: "n-done", a1: "e-done", a2: "e-done", a3: "e-done", a4: "e-done", callText: "logger.info()", callSub: "level = 20" },
-                [{ text: "Emitted to BOTH handlers", cls: "is-done" }],
-                [{ text: "stderr: 21:00 | INFO | Started", cls: "is-done" }, { text: "app.log: 21:00 | INFO | Started", cls: "is-done" }],
-                "<b>Step 3 (Fan-out to Handlers):</b> A single log call can write simultaneously to console (<code>StreamHandler</code>) and rotating files (<code>FileHandler</code>) without changing application code."
-            ),
-            mk(
-                { call: "n-out", filt: "n-done", fmt: "n-done", h1: "n-done", h2: "n-done", a1: "e-act", a2: "e-done", a3: "e-done", a4: "e-done", callText: "logger.exception()", callSub: "level = 40 + TB" },
-                [{ text: "ERROR (40) >= INFO (20) -> PASS + Traceback!", cls: "is-out" }],
-                [{ text: "stderr + app.log: ERROR Failed", cls: "is-out" }, { text: "Traceback (most recent call last)...", cls: "is-done" }],
-                "<b>Conclusion.</b> Inside an <code>except</code> block, <code>logger.exception('Failed')</code> logs at <code>ERROR</code> level AND automatically attaches the full stack trace — far more maintainable than scattered <code>print()</code> calls."
-            ),
+            mk({ callText: "logger", callSub: "orders.service", filt: "n-act" }, [], [], "The logger <code>orders.service</code> has level <code>INFO</code> and two handlers. The file handler has its own level, <code>WARNING</code>."),
+            mk({ ...dbg, call: "n-act", filt: "n-act", a1: "e-act" }, [], [], "<code>logger.debug('Skipped: %s', order_id)</code> has level <code>10</code>. The logger checks this first."),
+            mk({ ...dbg, call: "n-out", filt: "n-out", a1: "e-done" }, [], [], "<code>10 &lt; 20</code>, so the call returns at once. No record is built and the <code>%s</code> text is never formatted."),
+            mk({ ...inf, call: "n-act", filt: "n-done", rec: "n-act", a1: "e-done", a2: "e-act" }, [], [], "<code>logger.info('Processed order %s', 42)</code> passes (<code>20 &gt;= 20</code>). A <code>LogRecord</code> is created."),
+            mk({ ...inf, call: "n-done", filt: "n-done", rec: "n-done", h1: "n-act", a1: "e-done", a2: "e-done", a3: "e-act" }, [info], [], "The console handler accepts it. Its formatter <code>%(levelname)s %(name)s: %(message)s</code> builds the line."),
+            mk({ ...inf, call: "n-done", filt: "n-done", rec: "n-done", h1: "n-done", h2: "n-out", a1: "e-done", a2: "e-done", a3: "e-done", a4: "e-act" }, [info], [], "The file handler checks its <b>own</b> level: <code>20 &lt; 30</code>, so this record is not written to the file."),
+            mk({ ...exc, call: "n-act", filt: "n-done", rec: "n-act", a1: "e-done", a2: "e-act" }, [info], [], "Inside an <code>except</code> block, <code>logger.exception('Payment failed')</code> makes an <code>ERROR (40)</code> record that also carries the exception."),
+            mk({ ...exc, call: "n-done", filt: "n-done", rec: "n-done", h1: "n-done", a1: "e-done", a2: "e-done", a3: "e-act" }, [info, err, tb], [], "The console gets the message followed by the full traceback."),
+            mk({ ...exc, call: "n-done", filt: "n-done", rec: "n-done", h1: "n-done", h2: "n-done", a1: "e-done", a2: "e-done", a3: "e-done", a4: "e-act" }, [info, err, tb], [err, tb], "<code>40 &gt;= 30</code>, so the file handler writes it too. One call reached two places."),
+            mk({ ...exc, call: "n-done", filt: "n-done", rec: "n-done", h1: "n-done", h2: "n-done", a1: "e-done", a2: "e-done", a3: "e-done", a4: "e-done" }, [info, err, tb], [err, tb], "<b>Conclusion.</b> The logger level decides whether a record exists; each handler decides where it goes and how it looks. Configure handlers in the application, not in libraries."),
         ];
     },
 };
@@ -2707,44 +2957,34 @@ VIZ["generics-typevar"] = {
             "class Box[T]:",
             "    def __init__(self, value: T) -> None: self.value = value",
             "    def get(self) -> T: return self.value",
-            "int_box: Box[int] = Box(42)          # T binds to int",
-            "x: int = int_box.get()               # OK: returns int",
-            "y: str = int_box.get()               # ERROR: int != str!",
+            "int_box = Box(42)",
+            "x: int = int_box.get()",
+            "str_box = Box('hi')",
+            "word = str_box.get().upper()",
+            "y: str = int_box.get()",
         ];
         const mk = (marks, bindPane, checkPane, note) => ({
             stage:
                 codeHTML(lines, marks) +
                 panesHTML([
-                    { title: "Type Parameter Binding", items: bindPane },
-                    { title: "Static Checker vs Runtime", items: checkPane },
+                    { title: "What T means", items: bindPane, empty: "not bound" },
+                    { title: "Checker / runtime", items: checkPane, empty: "nothing yet" },
                 ]),
             note,
         });
+        const p = (text, cls) => ({ text, cls });
+        const ib = p("int_box: Box[int]", "is-done");
+        const sb = p("str_box: Box[str]", "is-done");
         return [
-            mk(
-                { 0: "is-act", 1: "is-act", 2: "is-act" },
-                [{ text: "T = unbound type variable", cls: "is-cmp" }],
-                [{ text: "One reusable class for ANY type T", cls: "is-cmp" }],
-                "<b>Step 1 (Generic Blueprint):</b> <code>class Box[T]:</code> (Python 3.12+ syntax; or <code>Generic[T]</code> with <code>TypeVar</code>) declares a placeholder type <code>T</code> linking <code>__init__</code>'s input to <code>get()</code>'s return type."
-            ),
-            mk(
-                { 3: "is-act" },
-                [{ text: "int_box -> T := int", cls: "is-act" }, { text: "get() now returns int", cls: "is-done" }],
-                [{ text: "Box(42) matches Box[int]", cls: "is-done" }],
-                "<b>Step 2 (Specialize <code>T</code>):</b> Creating <code>Box(42)</code> binds <code>T = int</code> for <code>int_box</code>. Unlike <code>Any</code>, the type information is preserved instead of erased."
-            ),
-            mk(
-                { 4: "is-cmp" },
-                [{ text: "T = int -> int_box.get(): int", cls: "is-done" }],
-                [{ text: "x: int = int -> PASS!", cls: "is-done" }],
-                "<b>Step 3 (Safe Usage):</b> <code>x: int = int_box.get()</code> passes static checking and gives full IDE autocomplete for <code>int</code> methods."
-            ),
-            mk(
-                { 5: "is-out" },
-                [{ text: "T = int -> returns int", cls: "is-cmp" }, { text: "Expected str, got int!", cls: "is-out" }],
-                [{ text: "mypy/pyright flags bug BEFORE running!", cls: "is-out" }, { text: "At runtime: Box[int] is zero overhead", cls: "is-done" }],
-                "<b>Conclusion.</b> Generics preserve exact element types through containers and helper functions so static checkers catch mismatches before production — without duplicating classes per type."
-            ),
+            mk({ 0: "is-act" }, [], [], "<code>class Box[T]:</code> (Python 3.12+) declares a type placeholder <code>T</code>. On older versions use <code>TypeVar</code> with <code>Generic[T]</code>."),
+            mk({ 1: "is-act", 2: "is-act" }, [p("T = not chosen yet", "is-cmp")], [p("value in: T, get() out: T", "is-cmp")], "The same <code>T</code> appears on the input of <code>__init__</code> and the result of <code>get()</code>. That <b>links</b> the two."),
+            mk({ 3: "is-act" }, [p("int_box: T = int", "is-act")], [p("Box(42) is Box[int]", "is-done")], "The checker sees <code>Box(42)</code> and infers <code>T = int</code>, so <code>int_box</code> is a <code>Box[int]</code>."),
+            mk({ 4: "is-cmp" }, [ib], [p("get() -> int: OK", "is-done")], "<code>int_box.get()</code> is known to return <code>int</code>. The assignment to <code>x: int</code> passes."),
+            mk({ 5: "is-act" }, [ib, p("str_box: T = str", "is-act")], [p("Box('hi') is Box[str]", "is-done")], "A second box binds <code>T = str</code> on its own. One class serves both types."),
+            mk({ 6: "is-cmp" }, [ib, sb], [p("str has .upper(): OK", "is-done")], "Because the result is a <code>str</code>, <code>.upper()</code> is allowed and your editor can suggest it. With <code>Any</code> this information would be lost."),
+            mk({ 7: "is-out" }, [ib, sb], [p("int is not str: error", "is-out")], "<code>y: str = int_box.get()</code> puts an <code>int</code> into a <code>str</code>. <code>mypy</code> and <code>pyright</code> report it <b>before</b> the code runs."),
+            mk({ 7: "is-act" }, [ib, sb], [p("runtime: y = 42, no error", "is-cmp")], "Run it anyway and Python does <b>not</b> complain: type hints are not enforced, so <code>y</code> holds <code>42</code>."),
+            mk({ 0: "is-done", 1: "is-done", 2: "is-done" }, [ib, sb], [p("run a type checker in CI", "is-done")], "<b>Conclusion.</b> Generics keep the exact element type through a container, without a class per type. The checker, not Python, enforces it."),
         ];
     },
 };
@@ -2816,36 +3056,49 @@ VIZ["heap-top-k"] = {
 /* ---- 42. asyncio.Semaphore limits how many tasks run at once ---- */
 VIZ["asyncio-semaphore"] = {
     title: "Semaphore(2): six downloads, two at a time",
-    legend: [["lg-act", "running, holds a place"], ["lg-cmp", "waiting for a place"], ["lg-done", "finished"]],
+    legend: [["lg-act", "running"], ["lg-cmp", "waiting"], ["lg-done", "finished"]],
     options: [
         { value: "limit", label: "With Semaphore(2)" },
         { value: "none", label: "No limit" },
     ],
     build(option) {
         const pages = ["page 0", "page 1", "page 2", "page 3", "page 4", "page 5"];
+        const all = [0, 1, 2, 3, 4, 5];
         const view = (running, done, note, max) => ({
-            stage: panesHTML([
-                { title: "Waiting", items: pages.filter((_, i) => !running.includes(i) && !done.includes(i)).map((t) => ({ text: t, cls: "is-cmp" })), empty: "nobody" },
-                { title: `Running (${running.length}${max ? ` of ${max}` : ""})`, items: running.map((i) => ({ text: pages[i], cls: "is-act" })), empty: "nobody" },
-                { title: "Finished", items: done.map((i) => ({ text: pages[i], cls: "is-done" })), empty: "none yet" },
-            ]),
+            stage: stackHTML(
+                rowHTML(max ? "free places" : "limit", [{ t: max ? String(max - running.length) : "none" }]),
+                panesHTML([
+                    { title: "Waiting to start", items: pages.filter((_, i) => !running.includes(i) && !done.includes(i)).map((t) => ({ text: t, cls: "is-cmp" })), empty: "nobody" },
+                    { title: "Running (" + running.length + (max ? " of " + max : "") + ")", items: running.map((i) => ({ text: pages[i], cls: "is-act" })), empty: "nobody" },
+                    { title: "Finished", items: done.map((i) => ({ text: pages[i], cls: "is-done" })), empty: "none yet" },
+                ])
+            ),
             note,
         });
         if (option === "none") {
             return [
-                view([], [], "<code>gather</code> receives six tasks and nothing limits them."),
-                view([0, 1, 2, 3, 4, 5], [], "All six requests start at once. Six is harmless, but with 5,000 URLs the server blocks you or you run out of connections."),
-                view([], [0, 1, 2, 3, 4, 5], "They all finish after one waiting time."),
-                view([], [0, 1, 2, 3, 4, 5], "<b>Conclusion.</b> No limit is the fastest choice for a handful of tasks and a dangerous one for thousands."),
+                view([], [], "<code>gather</code> receives six <code>fetch</code> calls. This time there is no semaphore."),
+                view([0], [], "Page 0 starts its request and reaches <code>await</code>."),
+                view([0, 1, 2], [], "Nothing stops page 1 and page 2: they start right away."),
+                view(all, [], "All <b>six</b> requests are now open at once, so <code>peak = 6</code>."),
+                view([0, 2, 3, 5], [1, 4], "Replies arrive in any order. Here pages 1 and 4 finish first."),
+                view([], all, "All six finish in roughly one network delay."),
+                view([], all, "<code>gather</code> still returns <code>[0, 1, 2, 3, 4, 5]</code>, the order of the calls."),
+                view([], all, "With 5,000 URLs the same code opens 5,000 requests. The server may refuse you, or you run out of connections."),
+                view([], all, "<b>Conclusion.</b> No limit is fine for a handful of tasks and risky for thousands."),
             ];
         }
         return [
-            view([], [], "Six tasks are created. The semaphore has <b>2</b> free places.", 2),
-            view([0, 1], [], "Pages 0 and 1 take the two places at <code>async with limit:</code>. The other four pause there.", 2),
-            view([1, 2], [0], "Page 0 finishes and leaves the block, which gives its place back. Page 2 takes it at once.", 2),
-            view([2, 3], [0, 1], "Page 1 finishes, so page 3 starts. There are never more than two running.", 2),
-            view([4, 5], [0, 1, 2, 3], "The same thing happens for the last two pages.", 2),
-            view([], [0, 1, 2, 3, 4, 5], "<b>Conclusion.</b> <code>async with semaphore:</code> puts an upper limit on the work in progress. Choose the number to suit the server, not your code.", 2),
+            view([], [], "Six <code>fetch</code> tasks are created. <code>Semaphore(2)</code> starts with <b>2</b> free places.", 2),
+            view([0], [], "Page 0 enters <code>async with limit:</code> and takes a place. <code>1</code> is left.", 2),
+            view([0, 1], [], "Page 1 takes the last place. The counter is <code>0</code>.", 2),
+            view([0, 1], [], "Pages 2 to 5 reach <code>async with limit:</code> and pause there. They have not sent a request.", 2),
+            view([1, 2], [0], "Say page 0 finishes first. Leaving the block gives its place back, and page 2 takes it.", 2),
+            view([2, 3], [0, 1], "Page 1 finishes, so page 3 starts.", 2),
+            view([3, 4], [0, 1, 2], "Page 2 finishes and page 4 starts.", 2),
+            view([4, 5], [0, 1, 2, 3], "Page 3 finishes and page 5 starts. Never more than two run: <code>peak = 2</code>.", 2),
+            view([], all, "The last two finish. <code>gather</code> returns <code>[0, 1, 2, 3, 4, 5]</code> and both places are free.", 2),
+            view([], all, "<b>Conclusion.</b> <code>async with semaphore:</code> puts an upper limit on work in progress. Choose the number to suit the server.", 2),
         ];
     },
 };

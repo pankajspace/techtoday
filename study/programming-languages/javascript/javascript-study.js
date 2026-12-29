@@ -728,53 +728,59 @@ VIZ["this-binding"] = {
     ],
     build(option) {
         const mode = option || "method";
-        const box = (title, items, empty) => ({ title, items, empty });
         const f = [];
+        /* one frame: a listing, then optional panes given as [title, text, cls] */
+        const step = (src, marks, cols, note) =>
+            f.push({
+                stage: `<div class="vstack">${codeHTML(src, marks)}${cols.length ? panesHTML(cols.map(([title, text, cls]) => ({ title, items: text ? [{ text, cls }] : [], empty: "nothing" }))) : ""}</div>`,
+                note,
+            });
 
         if (mode === "method") {
             const src = [
                 "const user = {",
                 "  name: 'Ada',",
-                "  hello() {",
-                "    return `hi ${this.name}`;",
-                "  },",
+                "  hello() { return `hi ${this.name}`; },",
                 "};",
+                "const admin = { name: 'Lin', hello: user.hello };",
+                "const team = { name: 'Ops', lead: user };",
                 "",
-                "user.hello();  // 'hi Ada'",
+                "user.hello();",
+                "admin.hello();",
+                "team.lead.hello();",
             ];
-            f.push({ stage: codeHTML(src, { 7: "is-act" }), note: "The rule to internalise: <code>this</code> is decided by <b>how the function is called</b>, not where it was written." });
-            f.push({
-                stage: codeHTML(src, { 7: "is-act" }) + panesHTML([box("Call site", [{ text: "user.hello()", cls: "is-act" }]), box("Receiver (before the dot)", [{ text: "user", cls: "is-done" }]), box("this", [{ text: "{ name: 'Ada' }", cls: "is-done" }])]),
-                note: "There is a dot, so JavaScript takes <em>whatever sits to the left of it</em> as the receiver: <code>user</code>.",
-            });
-            f.push({
-                stage: codeHTML(src, { 3: "is-act" }) + panesHTML([box("Call site", [{ text: "user.hello()", cls: "is-cmp" }]), box("Receiver", [{ text: "user", cls: "is-done" }]), box("this.name", [{ text: "'Ada'", cls: "is-done" }])]),
-                note: "Inside the body <code>this.name</code> reads through that receiver. Result: <code>'hi Ada'</code>.",
-            });
+            step(src, { 2: "is-act" }, [], "One method, three calls. The question each time is the same: what is <code>this</code> inside <code>hello</code>?");
+            step(src, { 2: "is-act" }, [["Call site", "", ""], ["this", "not decided yet", ""]], "Writing the method decides nothing. <code>this</code> for a regular function is set <b>each time it is called</b>.");
+            step(src, { 7: "is-act" }, [["Call site", "user.hello()", "is-act"], ["Before the dot", "", ""], ["this", "", ""]], "The first call. Look at the call site only: is there a dot in front of the function name?");
+            step(src, { 7: "is-act" }, [["Call site", "user.hello()", "is-act"], ["Before the dot", "user", "is-done"], ["this", "user", "is-done"]], "Yes. The object left of the dot is <code>user</code>, so <code>this</code> is <code>user</code>.");
+            step(src, { 2: "is-act", 7: "is-cmp" }, [["this", "user", "is-done"], ["this.name", "'Ada'", "is-done"], ["Returns", "'hi Ada'", "is-done"]], "The body reads <code>this.name</code> from <code>user</code> and returns <code>'hi Ada'</code>.");
+            step(src, { 4: "is-cmp", 8: "is-act" }, [["Call site", "admin.hello()", "is-act"], ["Before the dot", "admin", "is-done"], ["Returns", "'hi Lin'", "is-done"]], "<code>admin.hello</code> is the <b>same function</b>. It is called through <code>admin</code>, so now <code>this.name</code> is <code>'Lin'</code>.");
+            step(src, { 5: "is-cmp", 9: "is-act" }, [["Call site", "team.lead.hello()", "is-act"], ["Just before the last dot", "team.lead", "is-done"], ["this", "user", "is-done"]], "In a longer chain only the object right before the method counts: <code>team.lead</code>, which is <code>user</code>. <code>team</code> is ignored.");
+            step(src, { 9: "is-act" }, [["this.name", "'Ada'", "is-done"], ["Not used", "team.name = 'Ops'", "is-out"]], "So the third call returns <code>'hi Ada'</code>, not <code>'hi Ops'</code>.");
+            step(src, { 7: "is-done", 8: "is-done", 9: "is-done" }, [["user.hello()", "'hi Ada'", "is-done"], ["admin.hello()", "'hi Lin'", "is-done"], ["team.lead.hello()", "'hi Ada'", "is-done"]], "<b>Conclusion.</b> In a method call, <code>this</code> is the object right before the dot. It depends on how you call the function, not where you wrote it.");
         }
 
         if (mode === "lost") {
             const src = [
+                "'use strict';",
                 "const user = { name: 'Ada', hello() { return this.name; } };",
                 "",
-                "const fn = user.hello;   // no dot any more",
-                "fn();                    // undefined (or TypeError)",
+                "const fn = user.hello;",
+                "fn();",
+                "setTimeout(user.hello, 0);",
                 "",
-                "setTimeout(user.hello, 0);  // same problem",
+                "const bound = user.hello.bind(user);",
+                "setTimeout(() => user.hello(), 0);",
             ];
-            f.push({ stage: codeHTML(src, { 2: "is-act" }), note: "Assigning the method to a variable copies the <em>function</em>. The object is not attached to it - functions do not remember their home." });
-            f.push({
-                stage: codeHTML(src, { 3: "is-out" }) + panesHTML([box("Call site", [{ text: "fn()", cls: "is-out" }]), box("Receiver", [], "nothing before the dot"), box("this", [{ text: "undefined (strict) / globalThis", cls: "is-out" }])]),
-                note: "A plain call has no receiver. In modules and classes (always strict) <code>this</code> is <code>undefined</code>, so <code>this.name</code> throws <b>TypeError</b>.",
-            });
-            f.push({
-                stage: codeHTML(src, { 5: "is-out" }) + panesHTML([box("Call site", [{ text: "timer invokes it", cls: "is-out" }]), box("Receiver", [], "the timer, not user"), box("this", [{ text: "undefined", cls: "is-out" }])]),
-                note: "Passing a method as a callback is the same bug wearing a different hat - the callback is eventually called <em>without</em> the dot.",
-            });
-            f.push({
-                stage: codeHTML(["const fn = user.hello.bind(user);", "fn();  // 'Ada'", "", "setTimeout(() => user.hello(), 0);"], { 0: "is-cmp", 3: "is-cmp" }) + panesHTML([box("Call site", [{ text: "bound / wrapped", cls: "is-done" }]), box("Receiver", [{ text: "user", cls: "is-done" }]), box("this", [{ text: "{ name: 'Ada' }", cls: "is-done" }])]),
-                note: "Two fixes: <code>bind</code> the receiver permanently, or wrap the call in an arrow so the dot survives. <b>Prefer the arrow</b> - it reads better and allocates less.",
-            });
+            step(src, { 1: "is-act" }, [["user", "{ name, hello }", "is-done"]], "<code>user.hello()</code> would work. Now watch what happens when the method travels without its object.");
+            step(src, { 3: "is-act" }, [["user.hello", "a function", "is-done"], ["fn", "the same function", "is-act"]], "<code>const fn = user.hello</code> copies a reference to the <em>function</em> only. A function does not remember which object it came from.");
+            step(src, { 4: "is-act" }, [["Call site", "fn()", "is-out"], ["Before the dot", "", ""], ["this", "undefined", "is-out"]], "<code>fn()</code> is a bare call. There is no dot, so in strict mode <code>this</code> is <code>undefined</code>.");
+            step(src, { 1: "is-out", 4: "is-out" }, [["this.name", "undefined.name", "is-out"], ["Result", "TypeError", "is-out"]], "Reading <code>this.name</code> throws a <b>TypeError</b>. In sloppy mode <code>this</code> would be the global object, which hides the bug.");
+            step(src, { 5: "is-act" }, [["You pass", "the function only", "is-act"], ["Timer holds", "hello, not user", "is-out"]], "Passing <code>user.hello</code> as a callback is the same move: the timer receives the bare function.");
+            step(src, { 5: "is-out" }, [["Who calls", "the timer", "is-out"], ["this", "not user", "is-out"]], "The timer chooses <code>this</code>: the global object in a browser, a timer object in Node. Either way it is not <code>user</code>, so the name is wrong.");
+            step(src, { 7: "is-act" }, [["bind(user)", "a new function", "is-cmp"], ["this", "locked to user", "is-done"], ["bound()", "'Ada'", "is-done"]], "Fix 1: <code>bind</code> returns a new function whose <code>this</code> is always <code>user</code>, wherever you pass it.");
+            step(src, { 8: "is-act" }, [["Who calls", "the timer calls the arrow", "is-cmp"], ["Inside the arrow", "user.hello()", "is-done"], ["this", "user", "is-done"]], "Fix 2: wrap the call in an arrow. The timer calls the arrow, and the arrow calls <code>user.hello()</code> with the dot still there.");
+            step(src, { 7: "is-done", 8: "is-done" }, [["fn()", "lost", "is-out"], ["bind", "kept", "is-done"], ["arrow wrapper", "kept", "is-done"]], "<b>Conclusion.</b> Passing a method around drops its object. Keep it with <code>bind</code> or with an arrow that makes the call.");
         }
 
         if (mode === "explicit") {
@@ -782,50 +788,46 @@ VIZ["this-binding"] = {
                 "function greet(greeting) {",
                 "  return `${greeting}, ${this.name}`;",
                 "}",
+                "const ada = { name: 'Ada' };",
                 "",
-                "greet.call({ name: 'Ada' }, 'hi');    // args listed",
-                "greet.apply({ name: 'Ada' }, ['hi']); // args as array",
-                "const bound = greet.bind({ name: 'Ada' });",
-                "bound('hi');",
+                "greet.call(ada, 'hi');",
+                "greet.apply(ada, ['hey']);",
+                "const bound = greet.bind(ada);",
+                "bound('yo');",
+                "bound.call({ name: 'Bob' }, 'yo');",
             ];
-            f.push({ stage: codeHTML(src, { 0: "is-act" }), note: "<code>greet</code> is a free function - it has no object at all. Explicit binding supplies one at the call site." });
-            f.push({
-                stage: codeHTML(src, { 4: "is-act" }) + panesHTML([box("Method", [{ text: "call(thisArg, ...args)", cls: "is-act" }]), box("this", [{ text: "{ name: 'Ada' }", cls: "is-done" }]), box("Returns", [{ text: "'hi, Ada'", cls: "is-done" }])]),
-                note: "<code>call</code> invokes immediately with the receiver as the first argument, then the arguments one by one.",
-            });
-            f.push({
-                stage: codeHTML(src, { 5: "is-act" }) + panesHTML([box("Method", [{ text: "apply(thisArg, argsArray)", cls: "is-act" }]), box("this", [{ text: "{ name: 'Ada' }", cls: "is-done" }]), box("Returns", [{ text: "'hi, Ada'", cls: "is-done" }])]),
-                note: "<code>apply</code> is identical except the arguments arrive as an array. Spread has made it largely redundant: <code>greet.call(o, ...args)</code>.",
-            });
-            f.push({
-                stage: codeHTML(src, { 6: "is-act", 7: "is-cmp" }) + panesHTML([box("Method", [{ text: "bind(thisArg)", cls: "is-act" }]), box("Produces", [{ text: "a NEW function", cls: "is-cmp" }]), box("this", [{ text: "permanently { name: 'Ada' }", cls: "is-done" }])]),
-                note: "<code>bind</code> does <em>not</em> call - it returns a new function welded to that receiver. Binding twice does nothing: the first binding wins forever.",
-            });
+            step(src, { 0: "is-act", 3: "is-cmp" }, [["greet", "a plain function", "is-act"], ["ada", "{ name: 'Ada' }", "is-cmp"]], "<code>greet</code> belongs to no object. We choose its <code>this</code> ourselves, using <code>ada</code>.");
+            step(src, { 5: "is-act" }, [["Method", "call(thisArg, a, b)", "is-act"], ["this", "ada", "is-done"], ["greeting", "'hi'", "is-cmp"]], "<code>call</code> runs <code>greet</code> now. The first argument becomes <code>this</code>, the rest are normal arguments.");
+            step(src, { 1: "is-act", 5: "is-done" }, [["this.name", "'Ada'", "is-done"], ["Returns", "'hi, Ada'", "is-done"]], "The body reads <code>ada.name</code> and returns <code>'hi, Ada'</code>.");
+            step(src, { 6: "is-act" }, [["Method", "apply(thisArg, array)", "is-act"], ["this", "ada", "is-done"], ["Returns", "'hey, Ada'", "is-done"]], "<code>apply</code> does the same, but takes the arguments as one array.");
+            step(src, { 7: "is-act" }, [["Method", "bind(thisArg)", "is-act"], ["greet runs?", "no, not yet", ""], ["bound", "a new function", "is-cmp"]], "<code>bind</code> does <b>not</b> call anything. It returns a new function that remembers <code>this = ada</code>.");
+            step(src, { 8: "is-act" }, [["Call site", "bound('yo')", "is-act"], ["this", "ada", "is-done"], ["Returns", "'yo, Ada'", "is-done"]], "A bare call of <code>bound</code> still uses <code>ada</code>. The stored value beats the default rule.");
+            step(src, { 9: "is-act" }, [["Asked for", "this = Bob", "is-out"], ["Already bound", "this = ada", "is-done"]], "Now we try to override it with <code>call</code> and a different object.");
+            step(src, { 9: "is-out" }, [["Returns", "'yo, Ada'", "is-done"], ["Bob", "ignored", "is-out"]], "The result is still <code>'yo, Ada'</code>. A bound <code>this</code> cannot be changed by <code>call</code>, <code>apply</code> or a second <code>bind</code>. Only <code>new</code> ignores it.");
+            step(src, { 5: "is-done", 6: "is-done", 7: "is-done" }, [["call", "run now, listed args", "is-done"], ["apply", "run now, array", "is-done"], ["bind", "run later", "is-done"]], "<b>Conclusion.</b> <code>call</code> and <code>apply</code> set <code>this</code> and run at once. <code>bind</code> sets it for good and gives you a function to run later.");
         }
 
         if (mode === "new") {
             const src = [
                 "function User(name) {",
-                "  // this = Object.create(User.prototype)  <- implicit",
                 "  this.name = name;",
-                "  // return this                           <- implicit",
                 "}",
+                "User.prototype.hello = function () {",
+                "  return `hi ${this.name}`;",
+                "};",
                 "",
                 "const u = new User('Ada');",
+                "u.hello();",
             ];
-            f.push({ stage: codeHTML(src, { 6: "is-act" }), note: "<code>new</code> does four things in order. Watch each one." });
-            f.push({
-                stage: codeHTML(src, { 1: "is-act" }) + panesHTML([box("Step", [{ text: "1. create {}", cls: "is-act" }]), box("this", [{ text: "{}", cls: "is-cmp" }]), box("Prototype", [{ text: "→ User.prototype", cls: "is-cmp" }])]),
-                note: "A fresh empty object is created and its internal prototype is set to <code>User.prototype</code>.",
-            });
-            f.push({
-                stage: codeHTML(src, { 2: "is-act" }) + panesHTML([box("Step", [{ text: "2. run body with this = new object", cls: "is-act" }]), box("this", [{ text: "{ name: 'Ada' }", cls: "is-done" }]), box("Prototype", [{ text: "→ User.prototype", cls: "is-cmp" }])]),
-                note: "The body runs with <code>this</code> bound to that object, so assignments land on the instance.",
-            });
-            f.push({
-                stage: codeHTML(src, { 3: "is-act", 6: "is-cmp" }) + panesHTML([box("Step", [{ text: "3. return this implicitly", cls: "is-done" }]), box("u", [{ text: "User { name: 'Ada' }", cls: "is-done" }]), box("Gotcha", [{ text: "returning an object overrides it", cls: "is-out" }])]),
-                note: "The object is returned automatically - <em>unless</em> the constructor explicitly returns some other object, in which case that one wins. <code>class</code> is this dance with guard rails.",
-            });
+            step(src, { 7: "is-act" }, [], "<code>new User('Ada')</code> does four things that you never write. Watch each one.");
+            step(src, { 7: "is-act" }, [["1. New object", "{}", "is-act"], ["Prototype", "", ""], ["u", "", ""]], "Step 1: a fresh, empty object is created.");
+            step(src, { 3: "is-cmp", 7: "is-act" }, [["The object", "{}", "is-cmp"], ["2. Prototype", "User.prototype", "is-act"], ["u", "", ""]], "Step 2: its prototype is linked to <code>User.prototype</code>, where <code>hello</code> lives.");
+            step(src, { 0: "is-act" }, [["3. this", "{}", "is-act"], ["name", "'Ada'", "is-cmp"], ["u", "", ""]], "Step 3: the function body runs with <code>this</code> set to the new object.");
+            step(src, { 1: "is-act" }, [["this", "{ name: 'Ada' }", "is-done"], ["u", "", ""]], "<code>this.name = name</code> writes onto the new object, not onto anything global.");
+            step(src, { 7: "is-done" }, [["4. Return", "this", "is-act"], ["u", "User { name: 'Ada' }", "is-done"]], "Step 4: with no <code>return</code> in the body, the new object is returned and stored in <code>u</code>.");
+            step(src, { 4: "is-act", 8: "is-act" }, [["Own property", "name", "is-done"], ["Found on prototype", "hello", "is-cmp"], ["Returns", "'hi Ada'", "is-done"]], "<code>u.hello()</code> is found through the prototype link. It is a method call, so <code>this</code> is <code>u</code>.");
+            step(["User('Bob');        // forgot new", "", "function User(name) {", "  this.name = name;", "}"], { 0: "is-out", 3: "is-out" }, [["this (strict)", "undefined", "is-out"], ["Result", "TypeError", "is-out"]], "Without <code>new</code> none of the four steps happen. It is a bare call, so in strict mode <code>this.name = name</code> throws. A <code>class</code> always refuses a call without <code>new</code>.");
+            step(src, { 7: "is-done", 8: "is-done" }, [["create", "{}", "is-done"], ["link", "prototype", "is-done"], ["run", "this = object", "is-done"], ["return", "the object", "is-done"]], "<b>Conclusion.</b> <code>new</code> makes <code>this</code> a brand new object and returns it. Only an explicit <code>return</code> of another object replaces it.");
         }
 
         if (mode === "arrow") {
@@ -834,29 +836,27 @@ VIZ["this-binding"] = {
                 "  label: 'tick',",
                 "  startBad() {",
                 "    setTimeout(function () {",
-                "      console.log(this.label);  // undefined",
+                "      console.log(this.label);",
                 "    }, 0);",
                 "  },",
                 "  startGood() {",
                 "    setTimeout(() => {",
-                "      console.log(this.label);  // 'tick'",
+                "      console.log(this.label);",
                 "    }, 0);",
                 "  },",
                 "};",
+                "timer.startBad();",
+                "timer.startGood();",
             ];
-            f.push({ stage: codeHTML(src, { 3: "is-act" }), note: "An arrow function has <b>no <code>this</code> of its own</b>. It is not 'auto-bound' - it simply has no binding, so the name resolves up the scope chain like any other variable." });
-            f.push({
-                stage: codeHTML(src, { 4: "is-out" }) + panesHTML([box("Callback kind", [{ text: "function () {}", cls: "is-out" }]), box("Own this?", [{ text: "yes - set by the caller", cls: "is-out" }]), box("Resolves to", [{ text: "undefined", cls: "is-out" }])]),
-                note: "The classic function expression gets its own <code>this</code>, decided by whoever calls it - the timer. Result: <code>undefined</code>.",
-            });
-            f.push({
-                stage: codeHTML(src, { 9: "is-cmp" }) + panesHTML([box("Callback kind", [{ text: "() => {}", cls: "is-done" }]), box("Own this?", [{ text: "no - looks outward", cls: "is-done" }]), box("Resolves to", [{ text: "timer", cls: "is-done" }])]),
-                note: "The arrow finds <code>this</code> in the enclosing <code>startGood</code>, which was called as <code>timer.startGood()</code>. Result: <code>'tick'</code>.",
-            });
-            f.push({
-                stage: codeHTML(["const obj = {", "  label: 'x',", "  bad: () => this.label,   // WRONG - no enclosing method", "};"], { 2: "is-out" }) + panesHTML([box("Enclosing scope", [{ text: "module top level", cls: "is-out" }]), box("this there", [{ text: "undefined / module.exports", cls: "is-out" }]), box("Rule", [{ text: "never arrow a method", cls: "is-out" }])]),
-                note: "The mirror-image mistake: an arrow used <em>as</em> a method has nothing useful to inherit. <b>Arrows for callbacks, <code>method()</code> shorthand for methods.</b>",
-            });
+            step(src, { 3: "is-act", 8: "is-cmp" }, [], "Two methods do the same job. One callback is a <code>function</code>, the other is an arrow.");
+            step(src, { 2: "is-act", 13: "is-act" }, [["Call site", "timer.startBad()", "is-act"], ["this in startBad", "timer", "is-done"]], "<code>startBad</code> is a method call, so inside <code>startBad</code> itself <code>this</code> is <code>timer</code>.");
+            step(src, { 3: "is-act" }, [["Callback", "function () {}", "is-out"], ["Own this?", "yes, set by its caller", "is-out"]], "The <code>function</code> callback gets its <b>own</b> <code>this</code>. It does not look at the one outside.");
+            step(src, { 4: "is-out" }, [["Who calls", "the timer", "is-out"], ["this.label", "undefined", "is-out"]], "Later the timer calls it, not <code>timer.something()</code>. So it prints <code>undefined</code>.");
+            step(src, { 7: "is-act", 14: "is-act" }, [["Call site", "timer.startGood()", "is-act"], ["this in startGood", "timer", "is-done"]], "Now <code>startGood</code>. Again a method call, so <code>this</code> is <code>timer</code>.");
+            step(src, { 8: "is-cmp" }, [["Callback", "() => {}", "is-done"], ["Own this?", "none", "is-done"], ["Looks in", "startGood", "is-cmp"]], "An arrow has <b>no <code>this</code> of its own</b>. The name is looked up in the surrounding scope, like a normal variable.");
+            step(src, { 9: "is-done" }, [["Who calls", "the timer", "is-cmp"], ["this", "still timer", "is-done"], ["Prints", "'tick'", "is-done"]], "The timer calls it too, but that changes nothing. It prints <code>'tick'</code>.");
+            step(["const obj = {", "  label: 'x',", "  bad: () => this.label,", "};", "obj.bad();"], { 2: "is-out", 4: "is-out" }, [["Surrounding scope", "the module, not obj", "is-out"], ["The dot", "ignored", "is-out"]], "The opposite mistake: an arrow used <em>as</em> a method. It takes <code>this</code> from outside the object, so <code>obj.bad()</code> cannot reach <code>'x'</code>.");
+            step(src, { 3: "is-out", 8: "is-done" }, [["function", "this from the caller", "is-out"], ["arrow", "this from outside", "is-done"]], "<b>Conclusion.</b> Use arrows for callbacks inside methods. Use the <code>method() {}</code> form for the methods themselves.");
         }
         return f;
     },
@@ -1106,53 +1106,69 @@ VIZ["promise-concurrency"] = {
     ],
     build(option) {
         const mode = option || "all";
-        const W = 640;
-        const tasks = [
-            { label: "A ✓ 100ms", end: 0.25, ok: true },
-            { label: "B ✗ 200ms", end: 0.5, ok: false },
-            { label: "C ✓ 400ms", end: 1.0, ok: true },
-        ];
         const ticks = [{ at: 0, label: "0" }, { at: 0.25, label: "100ms" }, { at: 0.5, label: "200ms" }, { at: 1, label: "400ms" }];
-        const frame = (now, states, resultLabel) =>
+        const chart = (now, states, result, names = ["A ✓ 100ms", "B ✗ 200ms", "C ✓ 400ms"]) =>
             timelineHTML(
-                W,
-                tasks.map((t, i) => ({
-                    label: t.label,
-                    marks: [{ at: 0, width: t.end, label: "", state: states[i] || "n-idle" }],
-                })).concat([{ label: resultLabel ? "result" : "", marks: resultLabel ? [{ at: 0, width: Math.max(now, 0.02), label: resultLabel.text, state: resultLabel.state }] : [] }]),
+                640,
+                [0.25, 0.5, 1]
+                    .map((end, i) => ({ label: names[i], marks: [{ at: 0, width: end, label: "", state: states[i] || "n-idle" }] }))
+                    .concat([{ label: "result", marks: result ? [{ at: 0, width: result[2], label: result[0], state: result[1] }] : [] }]),
                 ticks,
                 now
             );
+        const panel = (title, items) => panesHTML([{ title, items: items.map(([text, cls]) => ({ text, cls })), empty: "nothing yet" }]);
         const f = [];
-        f.push({ stage: frame(0, [], null), note: "Three requests are started <b>at the same moment</b>. The combinator does not start them - they were already running when you passed them in." });
-        f.push({ stage: frame(0.25, ["n-done"], null), note: "At 100 ms <code>A</code> fulfils." });
+        const step = (now, states, result, extra, note, names) =>
+            f.push({ stage: `<div class="vstack">${chart(now, states, result, names)}${extra || ""}</div>`, note });
 
         if (mode === "all") {
-            f.push({ stage: frame(0.25, ["n-done"], null), note: "<code>Promise.all</code> is still pending - it needs <em>every</em> input to fulfil." });
-            f.push({ stage: frame(0.5, ["n-done", "n-out"], { text: "rejects with B's error", state: "n-out" }), note: "At 200 ms <code>B</code> rejects. <code>all</code> rejects <b>immediately</b> with that one reason - it does not wait for C." });
-            f.push({ stage: frame(1.0, ["n-done", "n-out", "n-done"], { text: "already rejected", state: "n-out" }), note: "<b>C still runs to completion</b> - rejecting does not cancel anything. Its result is simply discarded, and if it rejects too you get an unhandled rejection." });
-            f.push({ stage: frame(1.0, ["n-done", "n-idle", "n-done"], { text: "[a, c] in input order", state: "n-done" }), note: "In the happy case you get an array in <b>input order</b>, not completion order, once the slowest one lands. Use it when you need all the data or none of it." });
+            const run = "n-idle";
+            step(0, [run], null, "", "Three requests start <b>at the same moment</b>. <code>A</code> takes 100 ms, <code>B</code> fails at 200 ms, <code>C</code> takes 400 ms.");
+            step(0.02, [], null, panel("Promise.all state", [["pending", "is-cmp"]]), "<code>Promise.all([a, b, c])</code> returns one new promise and subscribes to all three inputs.");
+            step(0.25, ["n-done"], null, panel("Saved results", [["index 0: A", "is-done"]]), "At 100 ms <code>A</code> fulfils. <code>all</code> saves the value in slot 0.");
+            step(0.35, ["n-done"], null, panel("Promise.all state", [["pending: 2 missing", "is-cmp"]]), "It cannot fulfil yet. It needs <b>every</b> input to fulfil.");
+            step(0.5, ["n-done", "n-out"], ["rejects: B", "n-out", 0.5], panel("Promise.all state", [["rejected with B's error", "is-out"]]), "At 200 ms <code>B</code> rejects. <code>all</code> rejects <b>at once</b> with that reason and does not wait for <code>C</code>.");
+            step(0.8, ["n-done", "n-out"], ["rejects: B", "n-out", 0.5], panel("C", [["still running", "is-cmp"]]), "<code>C</code> is still running. A rejection cancels nothing.");
+            step(1, ["n-done", "n-out", "n-done"], ["rejects: B", "n-out", 0.5], panel("C's value", [["ignored", "is-out"]]), "<code>C</code> finishes at 400 ms, but <code>all</code> has already settled, so its value is thrown away.");
+            step(1, ["n-done", "n-done", "n-done"], ["[a, b, c]", "n-done", 1], panel("Order of values", [["a, b, c = input order", "is-done"]]), "Compare the good case, where <code>B</code> succeeds: <code>all</code> fulfils at 400 ms with values in <b>input order</b>, not finishing order.", ["A ✓ 100ms", "B ✓ 200ms", "C ✓ 400ms"]);
+            step(1, ["n-done", "n-out", "n-done"], ["rejects: B", "n-out", 0.5], panel("Use when", [["you need every result", "is-done"]]), "<b>Conclusion.</b> <code>Promise.all</code> is all or nothing: the first failure decides, and the other work keeps running.");
         }
         if (mode === "allsettled") {
-            f.push({ stage: frame(0.5, ["n-done", "n-out"], null), note: "<code>B</code> rejects at 200 ms - and <code>allSettled</code> shrugs. It <b>never rejects</b>; a failure is just another outcome to record." });
-            f.push({ stage: frame(1.0, ["n-done", "n-out", "n-done"], { text: "settles at 400ms", state: "n-act" }), note: "It waits for the last one, always. Total time is the slowest input, no matter what." });
-            f.push({
-                stage: codeHTML(["[", "  { status: 'fulfilled', value: a },", "  { status: 'rejected',  reason: err },", "  { status: 'fulfilled', value: c },", "]"], { 2: "is-out" }),
-                note: "You get a uniform record per input. <b>Use this for dashboards and batch jobs</b> - anywhere partial success is still useful.",
-            });
+            const rows = [["0: fulfilled, value a", "is-done"], ["1: rejected, reason err", "is-out"], ["2: fulfilled, value c", "is-done"]];
+            step(0, [], null, "", "The same three requests. <code>Promise.allSettled</code> wants to know how <b>each one</b> ended.");
+            step(0.02, [], null, panel("Records", []), "It returns one new promise and keeps an empty record for every input.");
+            step(0.25, ["n-done"], null, panel("Records", [rows[0]]), "At 100 ms <code>A</code> fulfils. Its record gets <code>status: 'fulfilled'</code> and the value.");
+            step(0.5, ["n-done", "n-out"], null, panel("Records", rows.slice(0, 2)), "At 200 ms <code>B</code> rejects. That is just one more record, with <code>status: 'rejected'</code> and the reason.");
+            step(0.7, ["n-done", "n-out"], null, panel("State", [["still pending", "is-cmp"]]), "Nothing is settled yet. A failure does not end the wait, because <code>C</code> is still running.");
+            step(1, ["n-done", "n-out", "n-done"], null, panel("Records", rows), "At 400 ms <code>C</code> fulfils. Now all three records are filled.");
+            step(1, ["n-done", "n-out", "n-done"], ["3 records", "n-act", 1], panel("Records (input order)", rows), "The promise <b>fulfils</b> with the array of records. <code>allSettled</code> never rejects, and it takes as long as the slowest input.");
+            step(1, ["n-done", "n-out", "n-done"], ["3 records", "n-act", 1], codeHTML(["const results = await Promise.allSettled([a, b, c]);", "const ok = results.filter(r => r.status === 'fulfilled');", "const failed = results.filter(r => r.status === 'rejected');"], { 1: "is-done", 2: "is-out" }), "You do not need <code>try/catch</code> for the failures. Read <code>status</code> and sort them yourself.");
+            step(1, ["n-done", "n-out", "n-done"], ["3 records", "n-act", 1], panel("Use when", [["partial success is still useful", "is-done"]]), "<b>Conclusion.</b> <code>allSettled</code> waits for everyone and reports every outcome. It suits dashboards and batch jobs.");
         }
         if (mode === "race") {
-            f.push({ stage: frame(0.25, ["n-done"], { text: "resolves with A", state: "n-done" }), note: "<code>race</code> settles with the <b>first promise to settle</b> - here A, after 100 ms. B and C keep running but are ignored." });
-            f.push({ stage: frame(0.5, ["n-done", "n-out"], { text: "already settled", state: "n-done" }), note: "B's later rejection changes nothing. Note the sharp edge: had B been <em>first</em>, <code>race</code> would have <b>rejected</b> - it races errors too." });
-            f.push({
-                stage: codeHTML(["const timeout = ms => new Promise((_, rej) =>", "  setTimeout(() => rej(new Error('timeout')), ms));", "", "await Promise.race([fetchUser(), timeout(2000)]);"], { 3: "is-act" }),
-                note: "<b>The classic use:</b> bolt a deadline onto anything. For real cancellation you still need <code>AbortController</code> - the losing fetch is not stopped by losing.",
-            });
+            const win = ["fulfils: a", "n-done", 0.25];
+            step(0, [], null, "", "The same three requests. <code>Promise.race</code> cares only about <b>who settles first</b>.");
+            step(0.02, [], null, panel("Race state", [["pending", "is-cmp"]]), "The returned promise waits for the first input that fulfils <b>or</b> rejects.");
+            step(0.25, ["n-done"], win, panel("Race state", [["fulfilled with a", "is-done"]]), "At 100 ms <code>A</code> fulfils first, so <code>race</code> fulfils with <code>a</code>.");
+            step(0.5, ["n-done", "n-out"], win, panel("B's error", [["ignored", "is-out"]]), "At 200 ms <code>B</code> rejects. The race is already over, so nothing changes.");
+            step(1, ["n-done", "n-out", "n-done"], win, panel("C's value", [["ignored", "is-out"]]), "<code>C</code> also runs to the end. Losing a race does not stop any work.");
+            step(0.25, ["n-out"], ["rejects: A", "n-out", 0.25], panel("Race state", [["rejected with A's error", "is-out"]]), "Now suppose <code>A</code> had <b>failed</b> at 100 ms. Then <code>race</code> rejects, although slower inputs might succeed.", ["A ✗ 100ms", "B ✗ 200ms", "C ✓ 400ms"]);
+            const code = ["const timeout = new Promise((_, reject) =>", "  setTimeout(() => reject(new Error('timeout')), 200));", "", "await Promise.race([fetchUser(), timeout]);"];
+            step(0.02, [], null, codeHTML(code, { 1: "is-cmp", 3: "is-act" }), "The classic use is a deadline: race the real work against a timer that rejects after 200 ms.", ["(unused)", "timer 200ms", "fetch 400ms"]);
+            step(0.5, ["n-idle", "n-out"], ["timeout", "n-out", 0.5], codeHTML(code, { 1: "is-out" }), "If the work takes 400 ms, the timer wins at 200 ms. The work still runs; to really stop a <code>fetch</code>, use <code>AbortController</code>.", ["(unused)", "timer 200ms", "fetch 400ms"]);
+            step(0.25, ["n-done"], win, panel("Use when", [["first answer of any kind", "is-done"]]), "<b>Conclusion.</b> <code>Promise.race</code> copies the first outcome, good or bad.");
         }
         if (mode === "any") {
-            f.push({ stage: frame(0.25, ["n-done"], { text: "resolves with A", state: "n-done" }), note: "<code>any</code> settles on the first <b>fulfilment</b>. A wins at 100 ms." });
-            f.push({ stage: frame(0.5, ["n-done", "n-out"], { text: "rejections are ignored", state: "n-done" }), note: "Unlike <code>race</code>, a rejection does not settle it - errors are collected and set aside." });
-            f.push({ stage: frame(1.0, ["n-out", "n-out", "n-out"], { text: "AggregateError", state: "n-out" }), note: "Only if <em>every</em> input rejects does <code>any</code> reject, with an <b>AggregateError</b> holding all the reasons. Use it for redundant mirrors: first one that works, wins." });
+            const bad = ["A ✗ 100ms", "B ✗ 200ms", "C ✓ 400ms"];
+            step(0, [], null, "", "<code>Promise.any</code> wants the first <b>success</b>. Here the first mirror fails, the second fails, the third works.", bad);
+            step(0.02, [], null, panel("Collected errors", []), "It returns one new promise and keeps a list for errors, one slot per input.", bad);
+            step(0.25, ["n-out"], null, panel("Collected errors", [["A's error", "is-out"]]), "At 100 ms <code>A</code> rejects. <code>any</code> notes the error and keeps waiting.", bad);
+            step(0.5, ["n-out", "n-out"], null, panel("Collected errors", [["A's error", "is-out"], ["B's error", "is-out"]]), "At 200 ms <code>B</code> rejects too. Still not settled, because one input could succeed.", bad);
+            step(1, ["n-out", "n-out", "n-done"], ["fulfils: c", "n-done", 1], panel("State", [["fulfilled with c", "is-done"]]), "At 400 ms <code>C</code> fulfils. <code>any</code> fulfils with <code>c</code>, and the earlier errors are dropped.", bad);
+            step(0.25, ["n-done"], ["fulfils: a", "n-done", 0.25], panel("State", [["fulfilled with a", "is-done"]]), "If <code>A</code> had succeeded, <code>any</code> would fulfil at 100 ms and ignore the rest.");
+            const none = ["A ✗ 100ms", "B ✗ 200ms", "C ✗ 400ms"];
+            step(1, ["n-out", "n-out", "n-out"], ["AggregateError", "n-out", 1], panel("error.errors", [["A's error", "is-out"], ["B's error", "is-out"], ["C's error", "is-out"]]), "Only if <b>every</b> input rejects does <code>any</code> reject, with an <code>AggregateError</code> that holds all the reasons.", none);
+            step(1, ["n-out", "n-out", "n-done"], ["fulfils: c", "n-done", 1], panel("Use when", [["any one source is enough", "is-done"]]), "<b>Conclusion.</b> <code>Promise.any</code> ignores failures until there is no hope left. It suits backup servers and mirrors.", bad);
         }
         return f;
     },
@@ -1300,7 +1316,7 @@ VIZ["coercion"] = {
 
 VIZ["copy-depth"] = {
     title: "Copying an object",
-    legend: [["lg-act", "written to"], ["lg-done", "independent"], ["lg-out", "shared - mutation leaks"], ["lg-idle", "untouched"]],
+    legend: [["lg-act", "in use"], ["lg-done", "independent"], ["lg-out", "shared - change shows in both"], ["lg-idle", "untouched"]],
     options: [
         { value: "assign", label: "Assignment - two names, one object" },
         { value: "shallow", label: "Spread - a new top level, shared insides" },
@@ -1308,40 +1324,62 @@ VIZ["copy-depth"] = {
     ],
     build(option) {
         const mode = option || "assign";
-        const W = 640;
-        const H = 250;
-        const draw = (aState, bState, topShared, innerShared, caption) => {
+        /* o: a, b, o1, o2, t1, t2 = box states; n1, n2 = names; tags1, tags2 = arrays;
+           bTo = "o1" | "o2" | null; t2To = "t1" | "t2" (which array the copy points to) */
+        const draw = (o) => {
             let s = "";
-            s += boxHTML(30, 40, 120, 40, "a", aState);
-            s += boxHTML(30, 150, 120, 40, "b", bState);
-            s += boxHTML(250, 40, 180, 44, "{ tags, name }", topShared ? "n-cmp" : "n-idle", "the outer object");
-            if (!topShared) s += boxHTML(250, 146, 180, 44, "{ tags, name }", "n-done", "a separate outer object");
-            s += boxHTML(490, 92, 120, 44, "['js']", innerShared ? "n-out" : "n-done", "the nested array");
-            s += arrowHTML(152, 60, 248, 60, aState !== "n-idle" ? "e-act" : "e-idle");
-            s += arrowHTML(152, 170, 248, topShared ? 74 : 168, bState !== "n-idle" ? "e-act" : "e-idle");
-            s += arrowHTML(432, 66, 488, 100, innerShared ? "e-act" : "e-idle");
-            if (!topShared) s += arrowHTML(432, 172, 488, 128, innerShared ? "e-act" : "e-idle");
-            if (caption) s += capHTML(320, 232, caption);
-            return svgHTML(W, H, s);
+            s += boxHTML(30, 40, 110, 40, "a", o.a || "n-idle");
+            if (o.bTo) s += boxHTML(30, 150, 110, 40, "b", o.b || "n-idle");
+            s += boxHTML(230, 38, 190, 44, `{ name: '${o.n1 || "x"}', tags }`, o.o1 || "n-idle");
+            s += arrowHTML(142, 60, 228, 60, "e-act");
+            if (o.bTo === "o2") s += boxHTML(230, 148, 190, 44, `{ name: '${o.n2 || "x"}', tags }`, o.o2 || "n-idle");
+            if (o.bTo) s += arrowHTML(142, 170, 228, o.bTo === "o1" ? 74 : 170, "e-act");
+            s += boxHTML(490, 38, 130, 44, o.tags1 || "['js']", o.t1 || "n-idle");
+            s += arrowHTML(422, 60, 488, 60, "e-act");
+            if (o.bTo === "o2") {
+                if (o.t2To === "t2") s += boxHTML(490, 148, 130, 44, o.tags2 || "['js']", o.t2 || "n-idle");
+                s += arrowHTML(422, 170, 488, o.t2To === "t2" ? 170 : 76, "e-act");
+            }
+            s += capHTML(320, 232, o.cap);
+            return svgHTML(640, 250, s);
         };
         const f = [];
-        f.push({ stage: draw("n-act", "n-idle", true, true, "const a = { name: 'x', tags: ['js'] }"), note: "A variable never holds an object - it holds a <b>reference</b> to one. The object itself lives on the heap." });
+        const step = (o, note) => f.push({ stage: draw(o), note });
+        step({ cap: "const a = { name: 'x', tags: ['js'] }", a: "n-act" }, "<code>a</code> holds a <b>reference</b> to an object. The object holds another reference, to the <code>tags</code> array.");
 
         if (mode === "assign") {
-            f.push({ stage: draw("n-act", "n-act", true, true, "const b = a;"), note: "Assignment copies the <em>reference</em>, not the object. Two names, one object - nothing was duplicated." });
-            f.push({ stage: draw("n-out", "n-act", true, true, "b.name = 'y'"), note: "Writing through <code>b</code> mutates the single shared object, so <code>a.name</code> is <code>'y'</code> too. This is how 'my state changed by itself' bugs are born." });
-            f.push({ stage: draw("n-done", "n-done", true, true, "a === b → true"), note: "They are also <code>===</code>, which is a fast way to check whether two variables really are the same object. <b>When you want a copy, you must ask for one.</b>" });
+            step({ cap: "const b = a;", a: "n-act", b: "n-act", bTo: "o1" }, "Assignment copies the <em>reference</em>. <code>b</code> points to the same object.");
+            step({ cap: "how many objects now?", a: "n-act", b: "n-act", bTo: "o1", o1: "n-out", t1: "n-out" }, "There is still only <b>one</b> object and one array. Nothing was duplicated.");
+            step({ cap: "b.name = 'y'", b: "n-act", bTo: "o1", n1: "y", o1: "n-out" }, "We write through <code>b</code>. The one shared object changes.");
+            step({ cap: "a.name → 'y'", a: "n-act", bTo: "o1", n1: "y", o1: "n-out" }, "Reading through <code>a</code> now gives <code>'y'</code>, although we never wrote to <code>a</code>.");
+            step({ cap: "b.tags.push('ts')", b: "n-act", bTo: "o1", n1: "y", o1: "n-out", t1: "n-out", tags1: "['js', 'ts']" }, "The same happens one level down: <code>a.tags</code> and <code>b.tags</code> are the same array.");
+            step({ cap: "a === b  →  true", a: "n-act", b: "n-act", bTo: "o1", n1: "y", tags1: "['js', 'ts']" }, "<code>a === b</code> is <code>true</code>. <code>===</code> on objects asks whether both are the very same object.");
+            step({ cap: "const c = { name: 'y', tags: ['js', 'ts'] };  a === c  →  false", a: "n-act", bTo: "o1", n1: "y", tags1: "['js', 'ts']" }, "A separate object <code>c</code> with equal content is <b>not</b> <code>===</code> to <code>a</code>. Content is not compared.");
+            step({ cap: "one object, two names", a: "n-done", b: "n-done", bTo: "o1", n1: "y", o1: "n-out", t1: "n-out", tags1: "['js', 'ts']" }, "<b>Conclusion.</b> <code>const b = a</code> is not a copy. If you want a second object, you have to ask for one.");
         }
         if (mode === "shallow") {
-            f.push({ stage: draw("n-act", "n-act", false, true, "const b = { ...a };"), note: "Spread (or <code>Object.assign({}, a)</code>) builds a <b>new outer object</b> and copies each own enumerable property into it." });
-            f.push({ stage: draw("n-done", "n-done", false, true, "b.name = 'y'  →  a.name unchanged ✓"), note: "Top-level writes are now isolated - exactly what React state updates and reducers rely on." });
-            f.push({ stage: draw("n-out", "n-out", false, true, "b.tags.push('ts')  →  a.tags changed ⚠"), note: "But the copied <em>property values</em> were references. The nested array is still <b>shared</b>, so mutating it is visible through both." });
-            f.push({ stage: codeHTML(["const b = { ...a, tags: [...a.tags] };   // copy each level you touch", "const b = { ...a, meta: { ...a.meta } };"], { 0: "is-done" }), note: "<b>Shallow is usually enough</b> - just spread every level you intend to change. That is precisely the pattern in immutable state updates." });
+            const base = { bTo: "o2" };
+            step({ ...base, cap: "const b = { ...a };  builds a new outer object", a: "n-act", b: "n-act", o2: "n-act" }, "Spread creates a <b>new outer object</b> for <code>b</code>.");
+            step({ ...base, cap: "copies each property value", o1: "n-done", o2: "n-done", t1: "n-out" }, "It copies each property value. <code>name</code> is a string. <code>tags</code> is a <em>reference</em>, so both objects point to one array.");
+            step({ ...base, cap: "a === b  →  false,  a.tags === b.tags  →  true", a: "n-act", b: "n-act", t1: "n-out" }, "The outer objects are different, but the inner arrays are identical.");
+            step({ ...base, cap: "b.name = 'y'", b: "n-act", o2: "n-act", n2: "y", t1: "n-out" }, "A write to the top level changes only <code>b</code>'s own object.");
+            step({ ...base, cap: "a.name  →  'x'  (safe)", a: "n-act", o1: "n-done", o2: "n-done", n2: "y", t1: "n-out" }, "<code>a.name</code> is still <code>'x'</code>. The top level is independent.");
+            step({ ...base, cap: "b.tags.push('ts')", b: "n-act", n2: "y", t1: "n-out", tags1: "['js', 'ts']" }, "Now we change the nested array through <code>b</code>.");
+            step({ ...base, cap: "a.tags  →  ['js', 'ts']  (leaked)", a: "n-act", o1: "n-out", n2: "y", t1: "n-out", tags1: "['js', 'ts']" }, "<code>a.tags</code> changed too. The copy was only one level deep.");
+            step({ ...base, cap: "const b = { ...a, tags: [...a.tags, 'ts'] };", t2To: "t2", o1: "n-done", o2: "n-done", t1: "n-done", t2: "n-done", tags2: "['js', 'ts']" }, "Starting again from the original: copy the nested level too. Now <code>b.tags</code> is a new array and <code>a.tags</code> stays <code>['js']</code>.");
+            step({ ...base, cap: "copy every level you plan to change", t2To: "t2", a: "n-done", b: "n-done", t1: "n-done", t2: "n-done", tags2: "['js', 'ts']" }, "<b>Conclusion.</b> A spread copy is shallow. That is enough if you also spread each nested level you are going to change.");
         }
         if (mode === "deep") {
-            f.push({ stage: draw("n-act", "n-act", false, false, "const b = structuredClone(a);"), note: "<code>structuredClone</code> walks the whole graph and rebuilds every level - built into browsers and Node, no library needed." });
-            f.push({ stage: draw("n-done", "n-done", false, false, "b.tags.push('ts')  →  a.tags unchanged ✓"), note: "Nothing is shared at any depth. It even handles <code>Map</code>, <code>Set</code>, <code>Date</code>, typed arrays and <b>cycles</b>." });
-            f.push({ stage: panesHTML([{ title: "structuredClone handles", items: [{ text: "Map, Set, Date, RegExp", cls: "is-done" }, { text: "ArrayBuffer, Blob", cls: "is-done" }, { text: "circular references", cls: "is-done" }] }, { title: "It throws on", items: [{ text: "functions", cls: "is-out" }, { text: "DOM nodes", cls: "is-out" }, { text: "class identity (→ plain object)", cls: "is-out" }] }]), note: "It is not free, though: deep cloning is O(size). <code>JSON.parse(JSON.stringify(x))</code> is the old trick and it silently destroys <code>undefined</code>, <code>Date</code> and <code>Map</code> - prefer <code>structuredClone</code>." });
+            const base = { bTo: "o2", t2To: "t2" };
+            step({ cap: "const b = structuredClone(a);  starts at the top", a: "n-act", bTo: "o2", b: "n-act", o2: "n-act", t2To: "t1", t1: "n-out" }, "<code>structuredClone</code> builds a new outer object. It does not stop there.");
+            step({ ...base, cap: "then copies what is inside", t1: "n-act", t2: "n-act" }, "It follows <code>tags</code> and builds a <b>new array</b> for the copy, at every depth.");
+            step({ ...base, cap: "a.tags === b.tags  →  false", a: "n-done", b: "n-done", t1: "n-done", t2: "n-done" }, "Nothing is shared: two objects and two arrays.");
+            step({ ...base, cap: "b.name = 'y'", b: "n-act", o2: "n-act", n2: "y" }, "A top-level write touches only <code>b</code>.");
+            step({ ...base, cap: "b.tags.push('ts')", b: "n-act", t2: "n-act", n2: "y", tags2: "['js', 'ts']" }, "A nested write also touches only <code>b</code>'s array.");
+            step({ ...base, cap: "a  →  { name: 'x', tags: ['js'] }", a: "n-done", o1: "n-done", t1: "n-done", n2: "y", tags2: "['js', 'ts']" }, "<code>a</code> is exactly as it was at the start.");
+            f.push({ stage: panesHTML([{ title: "Copied correctly", items: [{ text: "Date, Map, Set, RegExp", cls: "is-done" }, { text: "ArrayBuffer, typed arrays", cls: "is-done" }, { text: "objects that point to themselves", cls: "is-done" }] }, { title: "Not supported", items: [{ text: "functions: throws", cls: "is-out" }, { text: "DOM nodes: throws", cls: "is-out" }, { text: "class instance: plain object", cls: "is-out" }] }]), note: "It knows many built-in types and handles cycles. It throws on functions and DOM nodes, and a class instance loses its class." });
+            f.push({ stage: codeHTML(["const x = { when: new Date(), u: undefined };", "", "JSON.parse(JSON.stringify(x));   // when: string, u: gone", "structuredClone(x);              // when: Date,   u: kept"], { 2: "is-out", 3: "is-done" }), note: "The old JSON trick turns a <code>Date</code> into a string and drops <code>undefined</code> properties. <code>structuredClone</code> keeps both." });
+            step({ ...base, cap: "two fully separate trees", a: "n-done", b: "n-done", o1: "n-done", o2: "n-done", t1: "n-done", t2: "n-done", n2: "y", tags2: "['js', 'ts']" }, "<b>Conclusion.</b> Use <code>structuredClone</code> when nothing may be shared. It costs time in proportion to the size of the data.");
         }
         return f;
     },
@@ -1437,52 +1475,62 @@ VIZ["generator"] = {
 
 VIZ["module-graph"] = {
     title: "Loading modules",
-    legend: [["lg-act", "current phase"], ["lg-done", "finished"], ["lg-cmp", "linked"], ["lg-idle", "not reached"]],
+    legend: [["lg-act", "working now"], ["lg-done", "finished running"], ["lg-cmp", "loaded, not finished"], ["lg-idle", "not reached"]],
     options: [
         { value: "esm", label: "ES modules - parse, link, then evaluate" },
         { value: "cjs", label: "CommonJS - require runs the file right there" },
     ],
     build(option) {
         const mode = option || "esm";
-        const W = 640;
-        const H = 230;
-        const draw = (states, caption) => {
+        const S = { i: "n-idle", a: "n-act", c: "n-cmp", d: "n-done" };
+        /* code: four letters for main, cart, utils, format */
+        const draw = (code, caption) => {
+            const st = [...code].map((k) => S[k]);
+            const edge = (i) => (st[i] !== "n-idle" ? "e-act" : "e-idle");
             let s = "";
-            s += boxHTML(240, 20, 160, 42, "main.js", states[0] || "n-idle");
-            s += boxHTML(80, 110, 160, 42, "cart.js", states[1] || "n-idle");
-            s += boxHTML(400, 110, 160, 42, "utils.js", states[2] || "n-idle");
-            s += boxHTML(240, 190, 160, 34, "format.js", states[3] || "n-idle");
-            s += arrowHTML(290, 64, 180, 106, states[1] && states[1] !== "n-idle" ? "e-act" : "e-idle");
-            s += arrowHTML(350, 64, 460, 106, states[2] && states[2] !== "n-idle" ? "e-act" : "e-idle");
-            s += arrowHTML(180, 154, 290, 186, states[3] && states[3] !== "n-idle" ? "e-act" : "e-idle");
-            s += arrowHTML(460, 154, 350, 186, states[3] && states[3] !== "n-idle" ? "e-act" : "e-idle");
-            if (caption) s += capHTML(320, 96, caption);
-            return svgHTML(W, H, s);
+            s += boxHTML(240, 20, 160, 42, "main.js", st[0]);
+            s += boxHTML(80, 110, 160, 42, "cart.js", st[1]);
+            s += boxHTML(400, 110, 160, 42, "utils.js", st[2]);
+            s += boxHTML(240, 190, 160, 34, "format.js", st[3]);
+            s += arrowHTML(290, 64, 180, 106, edge(1));
+            s += arrowHTML(350, 64, 460, 106, edge(2));
+            s += arrowHTML(180, 154, 290, 186, edge(3));
+            s += arrowHTML(460, 154, 350, 186, edge(3));
+            s += capHTML(320, 96, caption);
+            return svgHTML(640, 230, s);
         };
         const f = [];
+        const step = (code, caption, note) => f.push({ stage: draw(code, caption), note });
 
         if (mode === "esm") {
-            f.push({ stage: draw(["n-act"], "phase 1 - parse"), note: "<code>import</code> declarations are <b>static</b>: they must sit at the top level, so the whole graph can be discovered without running a line of code." });
-            f.push({ stage: draw(["n-cmp", "n-act", "n-act"], "fetch dependencies"), note: "The two imports of <code>main.js</code> are fetched and parsed in turn. Everything so far is bookkeeping - no module body has executed." });
-            f.push({ stage: draw(["n-cmp", "n-cmp", "n-cmp", "n-act"], "shared dependency - loaded once"), note: "Both import <code>format.js</code>. It is fetched and instantiated exactly <b>once</b>; the second import reuses the same module record." });
-            f.push({ stage: draw(["n-cmp", "n-cmp", "n-cmp", "n-cmp"], "phase 2 - link"), note: "Linking wires each import to the exporting module's <em>binding</em>, not to a copied value. If the exporter reassigns it later, importers see the new value: <b>live bindings</b>." });
-            f.push({ stage: draw(["n-cmp", "n-cmp", "n-cmp", "n-done"], "phase 3 - evaluate, depth first"), note: "Only now do bodies run, deepest first. <code>format.js</code> executes before anything that depends on it." });
-            f.push({ stage: draw(["n-cmp", "n-done", "n-done", "n-done"], "then the dependents"), note: "Then <code>cart.js</code> and <code>utils.js</code>, each exactly once no matter how many modules import them. A module body is effectively a one-time singleton initialiser." });
-            f.push({ stage: draw(["n-done", "n-done", "n-done", "n-done"], "finally main.js"), note: "<code>main.js</code> runs last, with every dependency ready. Because the graph is known up front, bundlers can <b>tree-shake</b> exports nobody imported." });
+            step("aiii", "phase 1: parse", "<code>main.js</code> is the entry. It imports <code>cart.js</code> and <code>utils.js</code>, and both import <code>format.js</code>.");
+            step("caai", "read the imports", "<code>import</code> lines are static, so the engine finds them by parsing only. It then fetches and parses both files. No code has run.");
+            step("ccca", "loaded once", "Both files ask for <code>format.js</code>. It is fetched once, and there is a single module record for it.");
+            step("cccc", "phase 2: link", "Linking connects every import name to the <b>variable itself</b> in the exporting module, not to a copy. These are live bindings.");
+            step("ccca", "phase 3: run format.js", "Now code runs, deepest dependency first. <code>format.js</code> goes first.");
+            step("cacd", "run cart.js", "<code>format.js</code> is ready, so <code>cart.js</code> can run.");
+            step("cdad", "run utils.js", "<code>utils.js</code> runs next. <code>format.js</code> is <b>not</b> run a second time.");
+            step("addd", "run main.js", "<code>main.js</code> runs last, when everything it imports is ready.");
             f.push({
-                stage: codeHTML(["import { one } from './x.js';   // named - tree-shakeable", "import all from './x.js';       // default", "import * as ns from './x.js';   // namespace object", "", "const mod = await import('./heavy.js');  // dynamic, lazy"], { 4: "is-cmp" }),
-                note: "<code>import()</code> is the escape hatch: a function call that returns a promise, allowed anywhere. That is how <b>code splitting</b> and conditional loading work.",
+                stage: codeHTML(["import { one } from './x.js';            // static", "", "if (needed) {", "  const mod = await import('./heavy.js'); // on demand", "}"], { 3: "is-cmp" }),
+                note: "The dynamic form <code>import()</code> returns a promise and may appear anywhere. It loads that part of the graph only when the line runs.",
             });
+            step("dddd", "each body ran once", "<b>Conclusion.</b> ES modules build the whole graph first, then link it, then run each file once from the bottom up.");
         }
         if (mode === "cjs") {
-            f.push({ stage: draw(["n-act"], "require('./cart') - a function call"), note: "In CommonJS, <code>require</code> is an ordinary <b>synchronous function call</b> evaluated when execution reaches it. There is no separate parse phase." });
-            f.push({ stage: draw(["n-cmp", "n-act"], "reads, wraps and RUNS cart.js now"), note: "The file is read from disk and executed immediately; <code>main.js</code> is blocked until it finishes. This is why <code>require</code> can sit inside an <code>if</code> - and why it cannot be tree-shaken." });
-            f.push({ stage: draw(["n-cmp", "n-cmp", "n-idle", "n-act"], "its own require runs first"), note: "Dependencies resolve depth-first, on demand. Results are cached in <code>require.cache</code>, so the second <code>require</code> of the same file returns the same exports object." });
-            f.push({ stage: draw(["n-done", "n-done", "n-done", "n-done"], "module.exports is a value snapshot"), note: "<code>require</code> copies the <b>current value</b> of <code>module.exports</code>. Reassigning it later does not reach anyone who already required you - the opposite of ESM live bindings." });
+            step("aiii", "node main.js", "<code>main.js</code> starts running straight away. Nothing else has been read yet.");
+            step("caii", "require('./cart')", "<code>require</code> is a normal <b>function call</b>. <code>main.js</code> stops on that line while <code>cart.js</code> is read and run.");
+            step("ccia", "cart requires format", "<code>cart.js</code> reaches its own <code>require</code>, so it pauses too and <code>format.js</code> runs.");
+            step("caid", "back in cart.js", "<code>format.js</code> finishes and its <code>module.exports</code> is cached and returned. <code>cart.js</code> continues.");
+            step("adid", "back in main.js", "<code>cart.js</code> finishes. <code>require</code> returns its exports, and <code>main.js</code> moves to the next line.");
+            step("cdad", "require('./utils')", "Only now is <code>utils.js</code> read and run.");
+            step("cdad", "format: from cache", "<code>utils.js</code> also requires <code>format.js</code>. It comes from <code>require.cache</code>: same object, the file is not run again.");
+            step("addd", "main.js continues", "<code>utils.js</code> finishes and <code>main.js</code> runs its remaining lines.");
             f.push({
-                stage: panesHTML([{ title: "ESM", items: [{ text: "import / export", cls: "is-done" }, { text: "static, hoisted", cls: "is-done" }, { text: "live bindings", cls: "is-done" }, { text: "top-level await ✓", cls: "is-done" }, { text: "always strict mode", cls: "is-done" }] }, { title: "CommonJS", items: [{ text: "require / module.exports", cls: "is-cmp" }, { text: "runtime, conditional", cls: "is-cmp" }, { text: "value copies", cls: "is-cmp" }, { text: "no top-level await", cls: "is-out" }, { text: "__dirname available", cls: "is-cmp" }] }]),
-                note: "<b>Pick ESM for new code</b> - <code>\"type\": \"module\"</code> in package.json, or the <code>.mjs</code> extension. ESM can import CommonJS; CommonJS can only reach ESM through dynamic <code>import()</code>.",
+                stage: codeHTML(["// counter.js", "let count = 0;", "module.exports = { count, inc: () => count++ };", "", "// main.js", "const { count, inc } = require('./counter');", "inc();", "console.log(count);   // still 0"], { 7: "is-out" }),
+                note: "You get ordinary values, not live bindings. <code>count</code> was copied into the object, so <code>inc()</code> cannot change what <code>main.js</code> holds. An ES module would show <code>1</code>.",
             });
+            step("dddd", "run order follows the require lines", "<b>Conclusion.</b> CommonJS loads and runs a file at the moment its <code>require</code> line runs. It can be conditional, so tools cannot know the graph in advance.");
         }
         return f;
     },
@@ -1542,7 +1590,7 @@ VIZ["garbage-collection"] = {
 
 VIZ["debounce-throttle"] = {
     title: "Taming a burst of events",
-    legend: [["lg-act", "event fired"], ["lg-done", "handler runs"], ["lg-out", "suppressed"], ["lg-idle", "quiet"]],
+    legend: [["lg-act", "event fired"], ["lg-done", "handler runs"], ["lg-out", "dropped or cancelled"], ["lg-idle", "not yet"]],
     options: [
         { value: "raw", label: "No control - one handler call per event" },
         { value: "debounce", label: "Debounce - wait until it goes quiet" },
@@ -1550,46 +1598,61 @@ VIZ["debounce-throttle"] = {
     ],
     build(option) {
         const mode = option || "raw";
-        const W = 640;
-        const events = [0.05, 0.12, 0.18, 0.24, 0.55, 0.62, 0.9];
-        const ticks = [{ at: 0, label: "0" }, { at: 0.25, label: "250ms" }, { at: 0.5, label: "500ms" }, { at: 0.75, label: "750ms" }, { at: 1, label: "1s" }];
-        const frame = (now, calls, callState) =>
-            timelineHTML(
-                W,
-                [
-                    { label: "keystrokes", marks: events.map((e) => ({ at: e, label: "", state: e <= now ? "n-act" : "n-idle" })) },
-                    { label: "handler runs", marks: calls.map((c) => ({ at: c, label: "", state: callState || "n-done" })) },
-                ],
-                ticks,
-                now
-            );
+        const END = 1200;
+        const events = [50, 120, 180, 240, 550, 620, 900];
+        const ticks = [0, 300, 600, 900, 1200].map((t) => ({ at: t / END, label: `${t}ms` }));
         const f = [];
-        f.push({ stage: frame(0, []), note: "A user types seven characters in a second - a fast burst, then a pause, then two more, then one." });
+        /* now in ms; calls = handler run times; dropped = event times that never run;
+           timer = [from, to, label] for a pending timer or a closed gate */
+        const step = (now, calls, note, dropped = [], timer = null) => {
+            const lanes = [
+                { label: "keystrokes", marks: events.map((e) => ({ at: e / END, label: "", state: e > now ? "n-idle" : dropped.includes(e) ? "n-out" : "n-act" })) },
+                { label: "handler", marks: calls.map((c) => ({ at: c / END, label: "", state: "n-done" })) },
+            ];
+            if (mode !== "raw") lanes.push({ label: mode === "debounce" ? "timer" : "gate shut", marks: timer ? [{ at: timer[0] / END, width: (timer[1] - timer[0]) / END, label: timer[2] || "", state: "n-cmp" }] : [] });
+            f.push({ stage: timelineHTML(640, lanes, ticks, now / END), note });
+        };
 
         if (mode === "raw") {
-            f.push({ stage: frame(0.25, events.filter((e) => e <= 0.25)), note: "With a naive listener, <b>every</b> keystroke fires the handler. Four network requests in 240 ms." });
-            f.push({ stage: frame(1, events), note: "Seven events, seven handler calls. If the handler hits the network or lays out the page, this is where the jank comes from." });
-            f.push({ stage: panesHTML([{ title: "Debounce it when", items: [{ text: "search-as-you-type", cls: "is-done" }, { text: "autosave a form", cls: "is-done" }, { text: "resize → recompute layout", cls: "is-done" }] }, { title: "Throttle it when", items: [{ text: "scroll position tracking", cls: "is-cmp" }, { text: "mousemove drawing", cls: "is-cmp" }, { text: "progress reporting", cls: "is-cmp" }] }]), note: "<b>The distinction:</b> debounce cares about the <em>end</em> of a burst; throttle cares about a <em>steady rate</em> during it." });
+            step(0, [], "A user types seven characters: four quickly, then two, then one. Each dot is one input event.");
+            step(50, [50], "At 50 ms the first key fires. The handler runs, for example by sending a search request.");
+            step(120, [50, 120], "At 120 ms the second key runs it again, probably before the first request has answered.");
+            step(180, [50, 120, 180], "Third key, third request. The first two are already out of date.");
+            step(240, events.slice(0, 4), "By 240 ms there are <b>four</b> calls, for one short word.");
+            step(620, events.slice(0, 6), "The second burst adds two more.");
+            step(900, events, "Seven events, <b>seven</b> handler calls.");
+            f.push({ stage: panesHTML([{ title: "Debounce when", items: [{ text: "search as you type", cls: "is-done" }, { text: "autosave", cls: "is-done" }, { text: "after a resize ends", cls: "is-done" }] }, { title: "Throttle when", items: [{ text: "scroll position", cls: "is-cmp" }, { text: "mouse move", cls: "is-cmp" }, { text: "progress updates", cls: "is-cmp" }] }]), note: "There are two cures. Debounce cares about the <em>end</em> of a burst. Throttle cares about a <em>steady rate</em> during it." });
+            step(1200, events, "<b>Conclusion.</b> With no control, the work grows with the number of events. That wastes requests and can make the page stutter.");
         }
         if (mode === "debounce") {
-            f.push({ stage: frame(0.18, []), note: "Debounce restarts a timer on every event. Three keystrokes in, nothing has run - each one <b>cancelled</b> the pending call." });
-            f.push({ stage: frame(0.44, [0.44]), note: "The last keystroke of the burst was at 240 ms; 200 ms of silence follow, so the timer finally fires. <b>One call for four events.</b>" });
-            f.push({ stage: frame(0.82, [0.44, 0.82]), note: "The second burst behaves the same way - it collapses into a single trailing call." });
-            f.push({ stage: frame(1, [0.44, 0.82, 1.0]), note: "Seven events → three calls, each with the <em>latest</em> input. The cost is latency: nothing happens until the user pauses." });
+            step(0, [], "Rule: run the handler only after <b>200 ms of silence</b>.");
+            step(50, [], "The key at 50 ms runs nothing. It starts a timer that would fire at 250 ms.", [], [50, 250]);
+            step(120, [], "The key at 120 ms <b>cancels</b> that timer and starts a new one for 320 ms.", [50], [120, 320]);
+            step(240, [], "The keys at 180 and 240 ms do the same. The timer now ends at 440 ms.", [50, 120, 180], [240, 440]);
+            step(440, [440], "Silence until 440 ms, so the handler runs <b>once</b>, with the latest text.", [50, 120, 180]);
+            step(550, [440], "A new burst starts at 550 ms with a fresh timer, ending at 750 ms.", [50, 120, 180], [550, 750]);
+            step(820, [440, 820], "The key at 620 ms restarts it. After 200 ms of quiet it fires at 820 ms.", [50, 120, 180, 550]);
+            step(900, [440, 820], "The last key, at 900 ms, starts one more timer, ending at 1100 ms.", [50, 120, 180, 550], [900, 1100]);
+            step(1100, [440, 820, 1100], "At 1100 ms it fires. Seven events gave <b>three</b> calls.", [50, 120, 180, 550]);
             f.push({
-                stage: codeHTML(["const debounce = (fn, ms) => {", "  let t;", "  return (...args) => {", "    clearTimeout(t);                      // cancel the pending call", "    t = setTimeout(() => fn(...args), ms);", "  };", "};"], { 3: "is-act" }),
-                note: "The whole implementation is one closure holding one timer id. <b>Create it once</b> - a debounced function rebuilt on every render debounces nothing.",
+                stage: codeHTML(["const debounce = (fn, ms) => {", "  let t;", "  return (...args) => {", "    clearTimeout(t);", "    t = setTimeout(() => fn(...args), ms);", "  };", "};"], { 3: "is-out", 4: "is-act" }),
+                note: "<b>Conclusion.</b> Debounce is one timer that every event restarts. You get the final value, at the price of a short delay.",
             });
         }
         if (mode === "throttle") {
-            f.push({ stage: frame(0.05, [0.05]), note: "Throttle runs the handler <b>immediately</b> on the leading edge, then closes the gate for 250 ms." });
-            f.push({ stage: frame(0.24, [0.05]), note: "The next three keystrokes arrive while the gate is shut and are <b>dropped</b>. No timer restarting here - the interval is fixed." });
-            f.push({ stage: frame(0.55, [0.05, 0.55]), note: "The gate reopens and the next event passes straight through. Output is capped at one call per interval, evenly spread." });
-            f.push({ stage: frame(1, [0.05, 0.55, 0.9]), note: "Seven events → three calls, but unlike debounce you get feedback <b>during</b> the burst. That is why scroll and drag handlers throttle rather than debounce." });
+            step(0, [], "Rule: run at most <b>once every 250 ms</b>. The gate starts open.");
+            step(50, [50], "The key at 50 ms runs the handler <b>at once</b> and shuts the gate until 300 ms.", [], [50, 300]);
+            step(120, [50], "The key at 120 ms finds the gate shut and is <b>dropped</b>.", [120], [50, 300]);
+            step(240, [50], "The keys at 180 and 240 ms are dropped too. The gate still opens at 300 ms: its time is <b>not</b> extended.", [120, 180, 240], [50, 300]);
+            step(400, [50], "At 300 ms the gate opens. Nothing runs by itself, it just waits for the next event.", [120, 180, 240]);
+            step(550, [50, 550], "The key at 550 ms runs at once and shuts the gate until 800 ms.", [120, 180, 240], [550, 800]);
+            step(620, [50, 550], "The key at 620 ms is dropped.", [120, 180, 240, 620], [550, 800]);
+            step(900, [50, 550, 900], "The key at 900 ms finds the gate open and runs. Seven events gave <b>three</b> calls.", [120, 180, 240, 620], [900, 1150]);
             f.push({
-                stage: codeHTML(["const throttle = (fn, ms) => {", "  let last = 0;", "  return (...args) => {", "    const now = Date.now();", "    if (now - last < ms) return;   // gate is shut - drop it", "    last = now;", "    fn(...args);", "  };", "};", "", "// for anything visual, prefer:", "requestAnimationFrame(update);"], { 4: "is-act", 11: "is-done" }),
-                note: "For rendering work, <code>requestAnimationFrame</code> beats any interval you pick - it throttles to the display's refresh rate and pauses in background tabs.",
+                stage: codeHTML(["const throttle = (fn, ms) => {", "  let last = 0;", "  return (...args) => {", "    const now = Date.now();", "    if (now - last < ms) return;   // gate is shut", "    last = now;", "    fn(...args);", "  };", "};"], { 4: "is-out", 6: "is-done" }),
+                note: "This simple version loses the dropped values. If the last one matters, add one extra call at the end of the interval.",
             });
+            step(1200, [50, 550, 900], "<b>Conclusion.</b> Throttle gives a steady rate <em>during</em> a burst. Debounce gives one call <em>after</em> it.", [120, 180, 240, 620]);
         }
         return f;
     },
@@ -1685,80 +1748,42 @@ VIZ["proxy-trap"] = {
 /* 21. Web Workers — main thread vs off-thread parallelism */
 VIZ["web-worker"] = {
     title: "Web Workers — keeping the main thread responsive",
-    legend: [["lg-act", "running"], ["lg-cmp", "copying / transferring"], ["lg-done", "responsive / done"], ["lg-out", "UI frozen"]],
+    legend: [["lg-act", "running"], ["lg-cmp", "copying / transferring"], ["lg-done", "responsive / done"], ["lg-out", "blocked or unusable"]],
     options: [
         { value: "worker", label: "Offload to Worker" },
         { value: "transfer", label: "Transferable (zero-copy)" },
     ],
     build(option = "transfer") {
         const f = [];
+        /* each column is a list of [text, cls] */
+        const step = (titles, cols, note) =>
+            f.push({ stage: panesHTML(titles.map((title, i) => ({ title, items: cols[i].map(([text, cls]) => ({ text, cls })), empty: "nothing" }))), note });
+
         if (option === "worker") {
-            f.push({
-                stage: panesHTML([
-                    { title: "Main Thread (UI + DOM)", items: [{ text: "60fps paint loop", cls: "is-done" }, { text: "click / scroll events", cls: "is-done" }] },
-                    { title: "Message Channel", items: [{ text: "(idle)", cls: "is-ghost" }] },
-                    { title: "Worker Thread (no DOM)", items: [{ text: "waiting for message", cls: "is-ghost" }] },
-                ]),
-                note: "A Web Worker runs in a separate OS thread with its own heap and event loop — no shared objects and no DOM access.",
-            });
-            f.push({
-                stage: panesHTML([
-                    { title: "Main Thread (UI + DOM)", items: [{ text: "worker.postMessage(data)", cls: "is-act" }, { text: "returns immediately", cls: "is-done" }] },
-                    { title: "Message Channel", items: [{ text: "structuredClone(data) ->", cls: "is-cmp" }] },
-                    { title: "Worker Thread (no DOM)", items: [{ text: "waiting...", cls: "is-ghost" }] },
-                ]),
-                note: "<code>postMessage()</code> serialises the payload via structured clone and hands a copy to the worker without blocking the UI.",
-            });
-            f.push({
-                stage: panesHTML([
-                    { title: "Main Thread (UI + DOM)", items: [{ text: "60fps paint loop ✓", cls: "is-done" }, { text: "user clicks handled ✓", cls: "is-done" }] },
-                    { title: "Message Channel", items: [{ text: "(idle)", cls: "is-ghost" }] },
-                    { title: "Worker Thread (no DOM)", items: [{ text: "onmessage: heavy CPU loop", cls: "is-act" }, { text: "crunching 10M rows...", cls: "is-act" }] },
-                ]),
-                note: "While the worker burns CPU for 400 ms, the main thread stays completely free to paint frames and respond to clicks.",
-            });
-            f.push({
-                stage: panesHTML([
-                    { title: "Main Thread (UI + DOM)", items: [{ text: "worker.onmessage(result)", cls: "is-done" }, { text: "render result to DOM", cls: "is-done" }] },
-                    { title: "Message Channel", items: [{ text: "<- postMessage(result)", cls: "is-cmp" }] },
-                    { title: "Worker Thread (no DOM)", items: [{ text: "work complete", cls: "is-done" }] },
-                ]),
-                note: "The worker posts the result back. The main thread receives it on its event loop and updates the DOM.",
-            });
-            f.push({
-                stage: panesHTML([
-                    { title: "Main Thread (UI + DOM)", items: [{ text: "0 dropped frames", cls: "is-done" }] },
-                    { title: "Message Channel", items: [{ text: "isolated heaps", cls: "is-done" }] },
-                    { title: "Worker Thread (no DOM)", items: [{ text: "true parallel CPU", cls: "is-done" }] },
-                ]),
-                note: "<b>Conclusion.</b> Offload CPU-heavy work (parsing, crypto, image/video processing) to a Worker so the main thread never misses a 16.6 ms frame budget.",
-            });
+            const t = ["Main thread (UI)", "Messages", "Worker thread"];
+            const go = (a, b, c, note) => step(t, [a, b, c], note);
+            go([["click: analyse big file", "is-act"], ["painting frames", "is-done"]], [], [], "A click asks for a heavy job: 400 ms of pure calculation. One frame at 60 fps has only about 16 ms.");
+            go([["heavy loop: 400 ms", "is-out"], ["clicks wait", "is-out"], ["no frames painted", "is-out"]], [], [], "Without a worker the loop runs on the main thread. The page freezes until it ends.");
+            go([["new Worker('worker.js')", "is-act"]], [], [["starting", "is-act"]], "The fix: start a worker. It is a separate thread with its own memory and event loop, and no access to the DOM.");
+            go([["postMessage(data)", "is-act"]], [["copy of data →", "is-cmp"]], [["waiting", ""]], "<code>postMessage</code> makes a structured clone of the data and sends it. The two threads share no ordinary objects.");
+            go([["free again", "is-done"]], [], [["onmessage: loop starts", "is-act"]], "The call returns at once. The worker receives the message and starts the loop.");
+            go([["painting frames", "is-done"], ["click handled", "is-done"], ["animation smooth", "is-done"]], [], [["calculating...", "is-act"]], "For those 400 ms both threads run. The page keeps painting and responding.");
+            go([["free", "is-done"]], [["← copy of result", "is-cmp"]], [["postMessage(result)", "is-act"]], "The worker sends the result back the same way, as a copy.");
+            go([["onmessage(e)", "is-act"], ["update the DOM", "is-done"]], [], [["waiting for more", "is-done"]], "The main thread gets the message as a normal event and updates the page. Only this thread may touch the DOM.");
+            go([["UI: free all along", "is-done"]], [["data: copied, not shared", "is-done"]], [["CPU work done here", "is-done"]], "<b>Conclusion.</b> Move heavy calculation to a worker. The job takes about as long, but the page stays responsive.");
             return f;
         }
-        f.push({
-            stage: panesHTML([
-                { title: "Main Thread", items: [{ text: "buf = new ArrayBuffer(32MB)", cls: "is-done" }, { text: "byteLength: 33,554,432", cls: "is-done" }] },
-                { title: "Transfer", items: [{ text: "copying 32MB is slow!", cls: "is-out" }] },
-                { title: "Worker Thread", items: [{ text: "(no buffer yet)", cls: "is-ghost" }] },
-            ]),
-            note: "Structured cloning a 32 MB <code>ArrayBuffer</code> copies all 32 MB and doubles memory usage. Transferable objects avoid the copy.",
-        });
-        f.push({
-            stage: panesHTML([
-                { title: "Main Thread", items: [{ text: "postMessage(buf, [buf])", cls: "is-act" }] },
-                { title: "Transfer", items: [{ text: "ownership pointer moved ->", cls: "is-cmp" }, { text: "O(1) zero-copy", cls: "is-done" }] },
-                { title: "Worker Thread", items: [{ text: "receiving ownership...", cls: "is-act" }] },
-            ]),
-            note: "Passing <code>[buf]</code> in the transfer list moves ownership of the underlying memory block in O(1) time without copying bytes.",
-        });
-        f.push({
-            stage: panesHTML([
-                { title: "Main Thread", items: [{ text: "buf.byteLength === 0", cls: "is-out" }, { text: "(detached!)", cls: "is-out" }] },
-                { title: "Transfer", items: [{ text: "no data races possible", cls: "is-done" }] },
-                { title: "Worker Thread", items: [{ text: "e.data.byteLength === 32MB", cls: "is-done" }, { text: "exclusive owner ✓", cls: "is-done" }] },
-            ]),
-            note: "<b>Conclusion.</b> After transfer, the sender's buffer is detached (<code>byteLength === 0</code>). Zero-copy speed with zero shared-memory race conditions.",
-        });
+        const t = ["Main thread", "Transfer", "Worker thread"];
+        const go = (a, b, c, note) => step(t, [a, b, c], note);
+        go([["buf: 32 MB", "is-done"]], [], [["no buffer", ""]], "The main thread has a 32 MB <code>ArrayBuffer</code> (<code>byteLength</code> 33,554,432) that the worker must process.");
+        go([["postMessage(buf)", "is-act"]], [["copying 32 MB", "is-cmp"]], [], "A plain <code>postMessage(buf)</code> clones it: every byte is copied.");
+        go([["buf: 32 MB", "is-cmp"]], [["cost grows with size", "is-out"]], [["copy: 32 MB", "is-cmp"]], "Now 64 MB are in use, and the copy took time on the sending thread.");
+        go([["postMessage(buf, [buf])", "is-act"]], [], [["no buffer", ""]], "Instead, list the buffer in the <b>transfer list</b>, the second argument.");
+        go([["giving up buf", "is-act"]], [["ownership moves →", "is-cmp"], ["no bytes copied", "is-done"]], [["receiving", "is-act"]], "The memory block itself changes owner. This takes the same short time for 32 KB or 32 MB.");
+        go([["buf.byteLength → 0", "is-out"]], [["done", "is-done"]], [["e.data: 32 MB", "is-done"]], "The sender's <code>buf</code> is now <b>detached</b>: its length is 0.");
+        go([["cannot read or write buf", "is-out"]], [], [["only owner", "is-done"]], "Only one thread can reach the bytes at a time, so there can be no data race.");
+        go([["result received", "is-done"]], [["← postMessage(out, [out])", "is-cmp"]], [["out.byteLength → 0", "is-out"]], "The worker can transfer the result back in the same way. Then its side is detached.");
+        go([["one owner at a time", "is-done"]], [["move, not copy", "is-done"]], [["no extra memory", "is-done"]], "<b>Conclusion.</b> Transfer large buffers: it is fast and saves memory. Do not use the buffer again on the side that sent it.");
         return f;
     },
 };
@@ -1807,23 +1832,34 @@ VIZ["iterator-helpers"] = {
             note,
         });
         const it = (text, cls) => ({ text, cls });
+        const four = it("4", "is-done");
+        const sixteen = it("16", "is-done");
         if (option === "eager") {
-            const all = Object.fromEntries(src.map((n) => [n, "is-act"]));
+            const all = (n) => Object.fromEntries(src.filter((v) => v <= n).map((v) => [v, "is-act"]));
+            const evens = [it("2"), it("4"), it("6")];
             return [
                 f({}, [], [], [], "<code>src.filter(...).map(...).slice(0, 2)</code> finishes each step for <b>all</b> items before the next step starts."),
-                f(all, [it("2", "is-done"), it("4", "is-done"), it("6", "is-done")], [], [], "<code>filter</code> checks all 6 numbers and builds a new array with 3 items."),
-                f({}, [it("2"), it("4"), it("6")], [it("4", "is-done"), it("16", "is-done"), it("36", "is-act")], [], "<code>map</code> builds a second array. It also computes <code>36</code>, which nobody needs."),
-                f({}, [it("2"), it("4"), it("6")], [it("4"), it("16"), it("36", "is-out")], [it("4", "is-done"), it("16", "is-done")], "<code>slice</code> keeps two and throws the last one away."),
-                f({}, [], [], [it("4", "is-done"), it("16", "is-done")], "<b>Conclusion.</b> Array methods are fine for normal lists. They cannot handle an endless source, and they do extra work when you need only a few results."),
+                f(all(2), [it("2", "is-done")], [], [], "<code>filter</code> starts. It rejects <code>1</code> and keeps <code>2</code> in a new array."),
+                f(all(4), [it("2", "is-done"), it("4", "is-done")], [], [], "It does not pass <code>2</code> on. It goes to <code>3</code> and <code>4</code> first."),
+                f(all(6), [it("2", "is-done"), it("4", "is-done"), it("6", "is-done")], [], [], "After all 6 checks, the first new array is complete: <code>[2, 4, 6]</code>."),
+                f({}, evens, [it("4", "is-act")], [], "Only now does <code>map</code> start, on that array."),
+                f({}, evens, [it("4", "is-done"), it("16", "is-done"), it("36", "is-act")], [], "<code>map</code> builds a second array. It also computes <code>36</code>, which nobody needs."),
+                f({}, [], [it("4"), it("16"), it("36", "is-out")], [four, sixteen], "<code>slice(0, 2)</code> builds a third array with two items and leaves <code>36</code> behind."),
+                f({ 5: "is-out", 6: "is-out" }, [], [], [four, sixteen], "Compare: <code>5</code> and <code>6</code> were checked, and <code>6</code> was even squared, for nothing. An endless source would never finish the first step."),
+                f({}, [], [], [four, sixteen], "<b>Conclusion.</b> Array methods are fine for normal lists, but they do all the work and build a new array at every step."),
             ];
         }
         return [
-            f({}, [], [], [], "Nothing has run yet. The helpers only describe the work. <code>toArray()</code> starts asking for values."),
-            f({ 1: "is-act" }, [it("1 → no", "is-out")], [], [], "The source makes <code>1</code>. The filter rejects it, so it goes no further."),
-            f({ 1: "is-out", 2: "is-act" }, [it("2 → yes", "is-done")], [it("4", "is-act")], [it("4", "is-done")], "<code>2</code> passes and travels through the <b>whole</b> chain at once. First result: <code>4</code>."),
-            f({ 1: "is-out", 2: "is-done", 3: "is-act" }, [it("3 → no", "is-out")], [], [it("4", "is-done")], "<code>3</code> is rejected."),
-            f({ 1: "is-out", 2: "is-done", 3: "is-out", 4: "is-act" }, [it("4 → yes", "is-done")], [it("16", "is-act")], [it("4", "is-done"), it("16", "is-done")], "<code>4</code> passes and becomes <code>16</code>. That is the second result."),
-            f({ 1: "is-out", 2: "is-done", 3: "is-out", 4: "is-done" }, [], [], [it("4", "is-done"), it("16", "is-done")], "<b>Conclusion.</b> <code>take(2)</code> is satisfied, so <code>5</code> and <code>6</code> are never made. No arrays in between, and even an endless source works."),
+            f({}, [], [], [], "<code>numbers().filter(...).map(...).take(2)</code> has been written. Nothing has run yet: the helpers only describe the work."),
+            f({ 1: "is-act" }, [], [], [], "<code>toArray()</code> asks for a value. The request goes up the chain, and the source makes <code>1</code>."),
+            f({ 1: "is-out" }, [it("1 → no", "is-out")], [], [], "The filter rejects <code>1</code>, so it goes no further. The filter asks for the next one."),
+            f({ 1: "is-out", 2: "is-act" }, [it("2 → yes", "is-done")], [], [], "The source makes <code>2</code>, and it passes the filter."),
+            f({ 1: "is-out", 2: "is-done" }, [], [it("4", "is-act")], [four], "<code>2</code> goes through the <b>whole</b> chain at once. First result: <code>4</code>."),
+            f({ 1: "is-out", 2: "is-done", 3: "is-act" }, [it("3 → no", "is-out")], [], [four], "Only now is <code>3</code> made. It is rejected."),
+            f({ 1: "is-out", 2: "is-done", 3: "is-out", 4: "is-act" }, [it("4 → yes", "is-done")], [], [four], "<code>4</code> is made and passes the filter."),
+            f({ 1: "is-out", 2: "is-done", 3: "is-out", 4: "is-done" }, [], [it("16", "is-act")], [four, sixteen], "It becomes <code>16</code>, the second result. <code>take(2)</code> is now full."),
+            f({ 1: "is-out", 2: "is-done", 3: "is-out", 4: "is-done" }, [], [], [four, sixteen], "<code>take</code> closes the source. <code>5</code> and <code>6</code> are <b>never made</b>."),
+            f({}, [], [], [four, sixteen], "<b>Conclusion.</b> Lazy helpers move one item at a time, build no middle arrays and stop early. So they work even on an endless source."),
         ];
     },
 };
@@ -1839,27 +1875,42 @@ VIZ["stale-fetch"] = {
     build(option) {
         const fixed = option === "fix";
         const ticks = [{ at: 0, label: "0" }, { at: 0.25, label: "100ms" }, { at: 0.5, label: "200ms" }, { at: 0.75, label: "300ms" }, { at: 1, label: "400ms" }];
-        const f = (now, first, second, screen, cls, note) => ({
-            stage: `<div class="vstack">${timelineHTML(640, [{ label: "\"ja\"", marks: first }, { label: "\"java\"", marks: second }], ticks, now)}${panesHTML([{ title: "On the screen", items: screen ? [{ text: screen, cls }] : [], empty: "nothing yet" }])}</div>`,
+        const bar = (at, width, label, state) => [{ at, width, label, state }];
+        const f = (now, first, second, box, screen, cls, note) => ({
+            stage: `<div class="vstack">${timelineHTML(640, [{ label: "\"ja\"", marks: first }, { label: "\"java\"", marks: second }], ticks, now)}${panesHTML([
+                { title: "Search box", items: box ? [{ text: box }] : [], empty: "empty" },
+                { title: "Result list", items: screen ? [{ text: screen, cls }] : [], empty: "nothing yet" },
+            ])}</div>`,
             note,
         });
-        const bar = (at, width, label, state) => [{ at, width, label, state }];
-        const start = f(0.05, bar(0.05, 0.05, "", "n-act"), [], "", "", "The user types <code>ja</code>. Request 1 starts, and this one will be slow.");
+        const run1 = (w) => bar(0.05, w, "waiting", "n-act");
+        const run2 = (w) => bar(0.25, w, "waiting", "n-act");
+        const done2 = bar(0.25, 0.25, "done", "n-done");
+        const start = [
+            f(0, [], [], "", "", "", "A search box sends a request while the user types. Watch two requests."),
+            f(0.1, run1(0.05), [], "ja", "", "", "At about 20 ms the user has typed <code>ja</code>. Request 1 starts, and this one will be slow."),
+            f(0.2, run1(0.15), [], "ja", "", "", "After 80 ms there is still no answer. The user keeps typing."),
+        ];
         if (fixed) {
+            const dead = bar(0.05, 0.2, "aborted", "n-out");
             return [
-                start,
-                f(0.25, bar(0.05, 0.2, "aborted", "n-out"), bar(0.25, 0.04, "", "n-act"), "", "", "The user types <code>java</code>. Before request 2 starts, <code>controller.abort()</code> cancels request 1."),
-                f(0.5, bar(0.05, 0.2, "aborted", "n-out"), bar(0.25, 0.25, "done", "n-done"), "results for java", "is-done", "Request 2 answers, and the screen shows the right results."),
-                f(0.9, bar(0.05, 0.2, "aborted", "n-out"), bar(0.25, 0.25, "done", "n-done"), "results for java", "is-done", "Request 1 can never arrive. Its promise rejected with an <code>AbortError</code>, which the code ignores on purpose."),
-                f(0.9, bar(0.05, 0.2, "aborted", "n-out"), bar(0.25, 0.25, "done", "n-done"), "results for java", "is-done", "<b>Conclusion.</b> Cancel the previous request before you start a new one. It keeps the screen correct and also saves bandwidth."),
+                ...start,
+                f(0.25, dead, [], "java", "", "", "The text becomes <code>java</code>. First, <code>controller.abort()</code> cancels request 1."),
+                f(0.3, dead, run2(0.05), "java", "", "", "Then a <b>new</b> <code>AbortController</code> is made, and request 2 starts with its signal."),
+                f(0.35, dead, run2(0.1), "java", "", "", "Request 1's promise rejects with an <code>AbortError</code>. The code catches it and ignores it on purpose."),
+                f(0.5, dead, done2, "java", "results for java", "is-done", "At 200 ms request 2 answers. The list matches the box."),
+                f(0.9, dead, done2, "java", "results for java", "is-done", "Request 1 can no longer deliver anything, so the right results stay."),
+                f(1, dead, done2, "java", "results for java", "is-done", "<b>Conclusion.</b> Abort the previous request before you start a new one. The screen stays correct and no bandwidth is wasted."),
             ];
         }
         return [
-            start,
-            f(0.25, bar(0.05, 0.2, "waiting", "n-act"), bar(0.25, 0.04, "", "n-act"), "", "", "The user goes on and types <code>java</code>. Request 2 starts while request 1 is still running."),
-            f(0.5, bar(0.05, 0.45, "waiting", "n-act"), bar(0.25, 0.25, "done", "n-done"), "results for java", "is-done", "Request 2 is faster. The screen shows the right results, for now."),
-            f(0.9, bar(0.05, 0.85, "done, too late", "n-out"), bar(0.25, 0.25, "done", "n-done"), "results for ja", "is-out", "Request 1 arrives last and overwrites them. The box says <code>java</code>, but the list shows results for <code>ja</code>."),
-            f(0.9, bar(0.05, 0.85, "done, too late", "n-out"), bar(0.25, 0.25, "done", "n-done"), "results for ja", "is-out", "<b>Conclusion.</b> Requests do not finish in the order you sent them. This bug is rare on a fast laptop and common on a phone."),
+            ...start,
+            f(0.25, run1(0.2), run2(0.04), "java", "", "", "The text becomes <code>java</code>. Request 2 starts while request 1 is still running."),
+            f(0.35, run1(0.3), run2(0.1), "java", "", "", "Two requests are in the air. Nothing says they will answer in the order they were sent."),
+            f(0.5, run1(0.45), done2, "java", "results for java", "is-done", "Request 2 is faster and answers at 200 ms. The list is right, for now."),
+            f(0.75, run1(0.7), done2, "java", "results for java", "is-done", "Request 1 is still pending. Its code will write to the list whenever it arrives."),
+            f(0.9, bar(0.05, 0.85, "done, too late", "n-out"), done2, "java", "results for ja", "is-out", "Request 1 arrives last and <b>overwrites</b> them. The box says <code>java</code>, but the list shows results for <code>ja</code>."),
+            f(1, bar(0.05, 0.85, "done, too late", "n-out"), done2, "java", "results for ja", "is-out", "<b>Conclusion.</b> The last answer wins, not the last question. This bug is rare on a fast network and common on a slow one."),
         ];
     },
 };
@@ -1867,7 +1918,7 @@ VIZ["stale-fetch"] = {
 /* ---- 25. Stream backpressure ---- */
 VIZ["stream-backpressure"] = {
     title: "pipeline(): a fast reader and a slow writer",
-    legend: [["lg-act", "moving"], ["lg-cmp", "in the buffer"], ["lg-done", "written"], ["lg-out", "paused or full"]],
+    legend: [["lg-act", "moving"], ["lg-cmp", "in the buffer"], ["lg-done", "written"], ["lg-out", "paused or too full"]],
     options: [
         { value: "stream", label: "Stream with backpressure" },
         { value: "all", label: "readFile: everything at once" },
@@ -1875,28 +1926,38 @@ VIZ["stream-backpressure"] = {
     build(option) {
         const f = (file, buffer, out, note, state = "") => ({
             stage: panesHTML([
-                { title: `Reader${state ? ` (${state})` : ""}`, items: file, empty: "file is finished" },
+                { title: `Still on disk${state ? ` (${state})` : ""}`, items: file, empty: "all read" },
                 { title: "Memory", items: buffer, empty: "empty" },
-                { title: "Writer (slow)", items: out, empty: "nothing yet" },
+                { title: "Written by slow writer", items: out, empty: "nothing yet" },
             ]),
             note,
         });
-        const c = (nums, cls) => nums.map((n) => ({ text: `chunk ${n}`, cls }));
+        const c = (nums, cls = "") => nums.map((n) => ({ text: `chunk ${n}`, cls }));
+        const done = (nums) => c(nums, "is-done");
         if (option === "all") {
             return [
-                f(c([1, 2, 3, 4, 5], ""), [], [], "<code>await readFile('big.log')</code> must finish before you see the first byte."),
-                f([], c([1, 2, 3, 4, 5], "is-out"), [], "The whole file sits in memory. With a 5 GB file, the process fails."),
-                f([], c([2, 3, 4, 5], "is-out"), c([1], "is-done"), "Only now does writing start."),
-                f([], [], c([1, 2, 3, 4, 5], "is-done"), "<b>Conclusion.</b> <code>readFile</code> is simple and right for small files. Its memory use grows with the size of the file."),
+                f(c([1, 2, 3, 4, 5]), [], [], "Copy a log file of five chunks with <code>await readFile()</code> and then write it."),
+                f(c([2, 3, 4, 5]), c([1], "is-act"), [], "Reading begins. Nothing can be written yet: you get the data only when all of it has been read.", "reading"),
+                f(c([4, 5]), c([1, 2, 3], "is-cmp"), [], "Every chunk that is read stays in memory.", "reading"),
+                f([], c([1, 2, 3, 4, 5], "is-cmp"), [], "Now the whole file is in memory, and only now does <code>readFile</code> resolve.", "done"),
+                f([], c([1, 2, 3, 4, 5], "is-out"), [], "With a 5 GB file this would need 5 GB at once. The process can fail right here.", "done"),
+                f([], c([1, 2, 3, 4, 5], "is-cmp"), done([1]), "Writing starts. The slow writer gets chunk 1 out.", "done"),
+                f([], c([1, 2, 3, 4, 5], "is-cmp"), done([1, 2, 3]), "The data stays in memory while the writer works through it.", "done"),
+                f([], [], done([1, 2, 3, 4, 5]), "All chunks are written, and the memory can be freed.", "done"),
+                f([], [], done([1, 2, 3, 4, 5]), "<b>Conclusion.</b> <code>readFile</code> is simple and right for small files. Its memory use grows with the size of the file.", "done"),
             ];
         }
         return [
-            f(c([1, 2, 3, 4, 5], ""), [], [], "The file has five chunks. The buffer has room for two."),
-            f(c([2, 3, 4, 5], ""), c([1], "is-act"), [], "The reader puts chunk 1 into memory, and the writer starts on it.", "reading"),
-            f(c([4, 5], ""), c([2, 3], "is-cmp"), c([1], "is-done"), "The reader is faster than the writer. The buffer is now full.", "reading"),
-            f(c([4, 5], "is-out"), c([2, 3], "is-out"), c([1], "is-done"), "<b>Backpressure:</b> <code>pipeline</code> tells the reader to wait. Nothing more enters memory.", "paused"),
-            f(c([5], ""), c([3, 4], "is-cmp"), c([1, 2], "is-done"), "The writer finishes chunk 2 and there is room again, so the reader continues.", "reading"),
-            f([], [], c([1, 2, 3, 4, 5], "is-done"), "<b>Conclusion.</b> Memory never holds more than a few chunks, whatever the size of the file. The slowest part sets the speed."),
+            f(c([1, 2, 3, 4, 5]), [], [], "The same file, copied with <code>pipeline()</code>. In this picture the buffer limit is two chunks."),
+            f(c([2, 3, 4, 5]), c([1], "is-act"), [], "The reader puts chunk 1 into memory, and the writer starts on it at once.", "reading"),
+            f(c([3, 4, 5]), c([1, 2], "is-cmp"), [], "The reader is faster: chunk 2 arrives before chunk 1 is written. The buffer is now <b>full</b>.", "reading"),
+            f(c([3, 4, 5], "is-out"), c([1, 2], "is-out"), [], "<b>Backpressure:</b> the writer's <code>write()</code> returned <code>false</code>, so <code>pipeline</code> pauses the reader.", "paused"),
+            f(c([3, 4, 5], "is-out"), c([2], "is-act"), done([1]), "The writer finishes chunk 1 and moves to chunk 2. The reader waits for the buffer to drain.", "paused"),
+            f(c([3, 4, 5]), [], done([1, 2]), "The buffer is empty. The writer emits <code>drain</code>, and the reader resumes.", "resumed"),
+            f(c([5]), c([3, 4], "is-cmp"), done([1, 2]), "The reader fills the buffer again, and it will pause again in the same way.", "paused"),
+            f([], c([5], "is-act"), done([1, 2, 3, 4]), "The last chunk is read once there is room.", "done"),
+            f([], [], done([1, 2, 3, 4, 5]), "All five chunks are written. Memory never held more than two.", "done"),
+            f([], [], done([1, 2, 3, 4, 5]), "<b>Conclusion.</b> A stream keeps memory small for any file size. The slowest part sets the speed.", "done"),
         ];
     },
 };

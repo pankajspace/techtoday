@@ -333,6 +333,231 @@
             let s = cols.map(([l, sub, k, n], i) => { const x = 14 + i * 144; return card2(x, 40, 116, 50, l, sub, k) + (i ? arr(x - 26, 65, x - 4, 65, i === 4 ? "g" : "s") : "") + mid(x + 58, 112, n, k === "s" ? "" : k, 9.8) + mid(x + 58, 127, second[i], k === "s" ? "" : k, 9.8); }).join("");
             return s + arr(504, 136, 504, 166, "r", "5 4") + box(312, 170, 384, 40, "r") + txt(504, 194, "refused: unsigned, other repository, changed image", C.text, 10.8);
         }, "Signing without checking has no effect: the gate is the admission policy in the cluster", "g"),
+
+        "rollout-two-replicasets": diagram("Mid-Rollout: One Deployment, Two ReplicaSets, Still 4 Ready Pods", 298, () => {
+            let s = card2(260, 14, 200, 46, "Deployment orders-api", "replicas: 4", "p");
+            s += curve("M 300 62 C 260 80, 188 76, 184 90", "s") + curve("M 420 62 C 460 80, 532 76, 536 90", "a");
+            s += panel(14, 94, 342, 112, "OLD REPLICASET (v1): SHRINKING", "s") + panel(364, 94, 342, 112, "NEW REPLICASET (v2): GROWING", "a");
+            ["v1 ready", "v1 ready", "v1 ready"].forEach((l, i) => { s += card(26 + i * 108, 136, 100, 34, l, "b", 10.6); });
+            s += card(376, 136, 100, 34, "v2 ready", "g", 10.6) + card(484, 136, 100, 34, "v2 starting", "a", 10.6);
+            s += mid(185, 192, "1 of 4 old Pods already removed") + mid(535, 192, "gets traffic only when ready", "a");
+            return s + mid(360, 228, "ready: 3 old + 1 new = 4   (maxUnavailable: 0)", "g", 11) + mid(360, 244, "total: 3 old + 2 new = 5   (maxSurge: 1)", "a", 11);
+        }, "The old ReplicaSet is kept at 0 Pods afterwards, so kubectl rollout undo is fast", "g"),
+
+        "ci-fail-fast": diagram("A Lint Error Costs 15 Seconds When Lint Runs First", 274, () => {
+            const stage = (x, y, w, label, k) => box(x, y, w - 3, 32, k, 5) + mid(x + w / 2, y + 20, label, k === "s" ? "" : "w", 10);
+            /* 1 px = 1 s: lint 15 s, unit 60 s, build about 180 s, integration about 240 s */
+            let s = note(18, 28, "fastest first", "g", "start", 11.4) + stage(130, 40, 18, "", "r") + stage(148, 40, 60, "unit", "s") + stage(208, 40, 180, "build", "s") + stage(388, 40, 240, "integration", "s");
+            s += note(18, 60, "lint fails", "r") + note(130, 92, "red after 15 s: nothing else runs", "r");
+            s += note(18, 130, "slowest first", "r", "start", 11.4) + stage(130, 142, 240, "integration", "p") + stage(370, 142, 180, "build", "p") + stage(550, 142, 60, "unit", "p") + stage(610, 142, 18, "", "r");
+            s += note(18, 162, "lint fails", "r") + note(628, 192, "red after about 8 min", "r", "end");
+            return s + note(130, 92 + 122, "bar lengths to scale; build and integration times are examples");
+        }, "Order the stages from cheapest to slowest and keep the whole gate under 10 minutes", "g"),
+
+        "debug-by-status": diagram("The STATUS Column Picks Your Next kubectl Command", 318, () => {
+            let s = card2(270, 12, 180, 46, "kubectl get pods", "read STATUS, READY", "a");
+            const rows = [["Pending", "describe pod: Events", "no node fits"], ["ImagePullBackOff", "describe pod: Events", "wrong name, no access"], ["CreateContainerConfigError", "describe pod: Events", "missing Secret or ConfigMap"], ["CrashLoopBackOff", "logs --previous", "the app exits again"], ["Running, but 502 / 503", "get endpointslices", "probe, selector or port"]];
+            s += seg(34, 35, 266, 35, "a") + seg(34, 35, 34, 247, "a");
+            rows.forEach(([st, cmd, why], i) => {
+                const y = 70 + i * 40;
+                s += arr(34, y + 17, 50, y + 17, "a") + pill(54, y, 210, 32, st, "r") + arr(268, y + 16, 300, y + 16, "s") + pill(304, y, 180, 32, cmd, "p") + arr(488, y + 16, 514, y + 16, "g") + pill(518, y, 186, 32, why, "g", 10);
+            });
+            return s;
+        }, "Cluster problems show in Events, app problems show in the logs of the crashed run", "a"),
+
+        "three-signals": diagram("One Slow Request: Three Signals Answer Three Questions", 282, () => {
+            let s = panel(14, 12, 204, 210, "METRICS: IS IT BROKEN?", "r") + panel(228, 12, 264, 210, "TRACE: WHERE IS TIME LOST?", "a") + panel(502, 12, 204, 210, "LOGS: WHY?", "g");
+            s += card2(30, 60, 172, 48, "p99 latency", "about 900 ms, was 100", "r") + mid(116, 138, "counts all requests,") + mid(116, 154, "cheap to keep") + mid(116, 198, "gives you the alarm", "r");
+            [["API", 14, "b"], ["auth", 20, "b"], ["Postgres", 140, "a"], ["Redis", 6, "b"]].forEach(([l, w, k], i) => {
+                const y = 54 + i * 30, x = [306, 320, 340, 480][i];
+                s += note(240, y + 15, l, k) + box(x, y, w, 20, k, 3);
+            });
+            s += mid(360, 198, "Postgres takes most of it", "a");
+            s += card2(518, 60, 172, 48, "request_id", "req_8f2a", "g") + mid(604, 138, "all lines of this one") + mid(604, 154, "request, as JSON") + mid(604, 198, "gives you the cause", "g");
+            return s + arr(218, 84, 226, 84, "s") + arr(492, 84, 500, 84, "s") + mid(360, 180, "bar length = time spent (example)");
+        }, "Alert on metrics, narrow down with the trace, then read the logs of that one request", "b"),
+
+        "exit-137-two-causes": diagram("Exit 137 Only Says SIGKILL: Check Who Sent It", 278, () => {
+            let s = card2(14, 24, 190, 52, "memory limit reached", "kernel OOM killer", "r") + card2(14, 140, 190, 52, "SIGTERM ignored 30 s", "kubelet gives up", "a");
+            s += card2(282, 82, 156, 52, "SIGKILL (9)", "cannot be caught", "p") + card2(528, 82, 178, 52, "exit code 137", "128 + 9", "r");
+            s += curve("M 206 50 C 250 50, 250 98, 278 100", "r") + curve("M 206 166 C 250 166, 250 118, 278 116", "a") + arr(440, 108, 524, 108, "r");
+            s += mid(109, 96, "OOMKilled: true", "r") + mid(109, 212, "OOMKilled: false", "a");
+            return s + note(282, 176, "same rule: SIGTERM (15) gives 143") + note(282, 194, "SIGSEGV (11) gives 139");
+        }, "Run kubectl describe pod and look for OOMKilled before you raise the memory limit", "a"),
+
+        "tag-index-digests": diagram("One Tag, One Index, and the Right Image for Each CPU", 290, () => {
+            let s = card2(14, 90, 120, 52, "tag :1.4.2", "can be moved", "a") + card2(184, 90, 150, 52, "image index", "sha256:7d3e…", "p");
+            s += arr(136, 116, 180, 116, "a");
+            s += card2(404, 30, 140, 52, "amd64 manifest", "sha256:11aa…", "b") + card2(404, 154, 140, 52, "arm64 manifest", "sha256:33bb…", "b");
+            s += curve("M 336 106 C 370 106, 370 56, 400 56", "b") + curve("M 336 126 C 370 126, 370 180, 400 180", "b");
+            s += card2(590, 30, 116, 52, "config, layers", "x86_64 bytes", "g") + card2(590, 154, 116, 52, "config, layers", "ARM bytes", "g");
+            s += arr(546, 56, 586, 56, "g") + arr(546, 180, 586, 180, "g");
+            return s + mid(474, 104, "cloud x86_64 node", "b") + mid(474, 228, "Apple Silicon laptop", "b") + mid(259, 162, "one digest covers both", "p") + mid(74, 162, "a label only", "a");
+        }, "Deploy by digest: the same @sha256 always means the same bytes, a tag does not", "g"),
+
+        "compose-watch": diagram("Compose Watch: Code Is Copied In, New Dependencies Force a Rebuild", 280, () => {
+            let s = card2(14, 24, 190, 52, "save orders/src/…", "a code edit", "b") + card2(14, 114, 190, 52, "save requirements.txt", "a dependency edit", "a");
+            s += card2(282, 24, 156, 52, "action: sync", "copy the file", "p") + card2(282, 114, 156, 52, "action: rebuild", "build a new image", "p");
+            s += card2(528, 24, 178, 52, "running container", "/app/src updated", "g") + card2(528, 114, 178, 52, "new container", "replaces the old one", "g");
+            s += arr(206, 50, 278, 50, "b") + arr(440, 50, 524, 50, "g") + arr(206, 140, 278, 140, "a") + arr(440, 140, 524, 140, "g");
+            s += mid(360, 96, "seconds", "g") + mid(360, 186, "slower: reinstalls packages", "a");
+            return s + box(14, 196, 692, 30, "s") + mid(360, 215, "jaeger has a profile: plain up skips it, --profile observability starts it", "", 10.6);
+        }, "Core services start fast; optional ones stay off until you name their profile", "b"),
+
+        "hardening-blocks": diagram("An Attacker Gets Code Execution: Each Rule Removes One Next Step", 306, () => {
+            let s = card2(14, 100, 130, 56, "RCE bug", "code runs in app", "r");
+            const rows = [["look for a shell and tools", "distroless or slim base", "few or none"], ["act as root", "runAsNonRoot, UID 10001", "ordinary user"], ["change program files", "readOnlyRootFilesystem", "only /tmp"], ["use root powers", "drop: [ALL], no escalation", "none left"], ["call mount or reboot", "seccomp RuntimeDefault", "call blocked"]];
+            s += seg(144, 128, 160, 128, "r") + seg(160, 30, 160, 222, "r");
+            rows.forEach(([a, b, c], i) => {
+                const y = 14 + i * 48;
+                s += arr(160, y + 16, 176, y + 16, "r") + pill(180, y, 190, 32, a, "r", 10.2) + arr(372, y + 16, 394, y + 16, "s") + pill(398, y, 188, 32, b, "p", 10.2) + arr(588, y + 16, 598, y + 16, "g") + pill(602, y, 108, 32, c, "g", 9.6);
+            });
+            return s;
+        }, "No single rule is enough; together they keep a small bug from becoming a takeover", "g"),
+
+        "four-controllers": diagram("Four Controllers for Pods That Are Not Interchangeable", 310, () => {
+            let s = panel(14, 12, 342, 114, "JOB: RUN UNTIL IT SUCCEEDS", "b") + panel(364, 12, 342, 114, "CRONJOB: A JOB ON A SCHEDULE", "p");
+            s += card(28, 58, 92, 34, "run fails", "r", 10.4) + arr(122, 75, 138, 75) + card(142, 58, 92, 34, "retry", "a", 10.4) + arr(236, 75, 252, 75) + card(256, 58, 86, 34, "done", "g", 10.4) + mid(185, 112, "for a database migration");
+            s += card(378, 58, 100, 34, "0 2 * * *", "p", 10.4) + arr(480, 75, 516, 75, "p") + card(520, 58, 172, 34, "new Job each night", "b", 10.4) + mid(535, 112, "Forbid: runs never overlap");
+            s += panel(14, 136, 342, 118, "STATEFULSET: STABLE NAME AND DISK", "a") + panel(364, 136, 342, 118, "DAEMONSET: ONE POD PER NODE", "g");
+            [0, 1, 2].forEach((i) => {
+                const x = 28 + i * 108;
+                s += card(x, 176, 98, 28, "kafka-" + i, "a", 10.4) + arr(x + 49, 204, x + 49, 214, "a") + card(x, 218, 98, 26, "own disk " + i, "s", 9.6);
+                const y = 378 + i * 108;
+                s += box(y, 176, 98, 68, "s") + mid(y + 49, 194, "node " + (i + 1)) + card(y + 8, 204, 82, 30, "log agent", "g", 9.8);
+            });
+            return s;
+        }, "All identical and replaceable? Deployment. Otherwise pick one of these four", "a"),
+
+        "pdb-drain": diagram("minAvailable: 2 Makes a Node Drain Wait for a Replacement", 290, () => {
+            const rows = [["before", ["ready", "ready", "ready"], ["g", "g", "g"], "1 eviction allowed"], ["evict pod 1", ["starting", "ready", "ready"], ["a", "g", "g"], "0 allowed: wait"], ["evict pod 2?", ["starting", "ready", "ready"], ["a", "g", "g"], "refused for now"], ["new pod ready", ["ready", "ready", "ready"], ["g", "g", "g"], "pod 2 may go now"]];
+            let s = "";
+            rows.forEach(([l, pods, ks, res], i) => {
+                const y = 14 + i * 50;
+                s += note(18, y + 21, l, "w", "start", 11);
+                pods.forEach((p, j) => { s += card(150 + j * 128, y, 118, 34, "pod " + (j + 1) + " " + p, ks[j], 10.2); });
+                s += pill(552, y + 2, 154, 30, res, i === 0 || i === 3 ? "g" : "r", 10);
+            });
+            return s + mid(337, 226, "pod 1 restarts on another node");
+        }, "A PDB covers planned drains only, not a crashed node; keep replicas above minAvailable", "a"),
+
+        "taint-and-selector": diagram("A Reserved GPU Node Needs Both: a Taint and a nodeSelector", 290, () => {
+            const col = (x, title, k, pod, sub, land, lk, why) => panel(x, 12, 224, 214, title, k) + card2(x + 22, 54, 180, 48, pod, sub, "b") + arr(x + 112, 104, x + 112, 130, lk) + card2(x + 22, 134, 180, 48, land, why, lk) ;
+            return col(14, "OTHER POD", "s", "web", "no toleration", "normal node", "g", "GPU node refuses it") + mid(126, 208, "the taint keeps it away", "g") +
+                col(248, "TOLERATION ONLY", "r", "trainer", "tolerates gpu", "may hit a normal node", "r", "no attraction") + mid(360, 208, "permission is not a pull", "r") +
+                col(482, "BOTH", "g", "trainer", "toleration + selector", "GPU node", "g", "label gpu=true") + mid(594, 208, "goes there, and only there", "g");
+        }, "Taint = the node refuses others. Selector or affinity = the Pod chooses the node", "p"),
+
+        "hpa-then-node": diagram("The HPA Adds Pods; a Second Autoscaler Adds the Node They Need", 286, () => {
+            let s = card2(14, 30, 180, 54, "CPU 90%, target 65%", "4 replicas now", "r") + card2(270, 30, 180, 54, "HPA", "ceil(4 × 90/65) = 6", "p") + card2(526, 30, 180, 54, "2 new Pods", "Pending: no room", "a");
+            s += arr(196, 57, 266, 57, "r") + arr(452, 57, 522, 57, "p") + arr(616, 86, 616, 134, "a");
+            s += card2(526, 138, 180, 54, "node autoscaler", "Karpenter or CA", "p") + card2(270, 138, 180, 54, "new node", "1 to 3 minutes", "b") + card2(14, 138, 180, 54, "2 Pods Running", "ready: take traffic", "g");
+            s += arr(524, 165, 454, 165, "p") + arr(268, 165, 198, 165, "g");
+            return s + mid(360, 214, "both read requests, not real usage") + mid(360, 108, "polls about every 15 s");
+        }, "Scale early, at 60 to 70% CPU: new capacity takes time to arrive", "a"),
+
+        "kustomize-overlays": diagram("One Base, Three Overlays: Only the Differences Are Written Again", 300, () => {
+            let s = card2(250, 14, 220, 54, "base/", "plain YAML: the shared 95%", "b");
+            const envs = [["dev", "replicas: 1", "about 10 lines", "s"], ["staging", "replicas: 2", "about 10 lines", "s"], ["prod", "replicas: 6", "image 1.4.2@sha256", "a"]];
+            envs.forEach(([env, r, sub, k], i) => {
+                const x = 22 + i * 232, cx = x + 106;
+                s += arr(320 + i * 40, 70, cx, 104, k) + card2(x, 108, 212, 50, "overlays/" + env + "/", r + ", " + sub, k);
+                s += arr(cx, 160, cx, 186, k) + card2(x, 190, 212, 50, env + " manifests", i === 2 ? "kubectl apply -k" : "rendered by Kustomize", i === 2 ? "g" : "b");
+            });
+            return s;
+        }, "Fix the base once and every environment gets the fix: no copied YAML to drift", "g"),
+
+        "merge-queue": diagram("A Merge Queue Tests Your PR on the main It Will Really Join", 300, () => {
+            let s = panel(14, 12, 336, 232, "WITHOUT A QUEUE", "r") + panel(370, 12, 336, 232, "WITH A MERGE QUEUE", "g");
+            s += card2(28, 54, 148, 48, "PR A", "renames price()", "b") + card2(188, 54, 148, 48, "PR B", "calls price()", "b");
+            s += mid(102, 120, "passes on old main", "g") + mid(262, 120, "passes on old main", "g");
+            s += arr(102, 128, 150, 154, "r") + arr(262, 128, 214, 154, "r") + card2(82, 158, 200, 50, "main = A + B", "build fails: no price()", "r");
+            s += mid(182, 230, "each was tested without the other", "r");
+            s += card2(384, 54, 148, 48, "test 1", "main + A", "g") + card2(544, 54, 148, 48, "test 2", "main + A + B", "r");
+            s += arr(458, 104, 458, 154, "g") + arr(618, 104, 618, 154, "r");
+            s += card2(384, 158, 148, 50, "A merges", "main stays green", "g") + card2(544, 158, 148, 50, "B is removed", "fix, queue again", "a");
+            return s + mid(538, 230, "the break is found before it reaches main", "g");
+        }, "The queue needs the merge_group trigger in CI, or it waits for a check that never starts", "a"),
+
+        "plan-three-inputs": diagram("terraform plan Compares Code, State and Cloud Before Changing Anything", 310, () => {
+            let s = card2(14, 18, 190, 52, ".tf files", "what you want", "b") + card2(14, 96, 190, 52, "state file", "block to real resource", "b") + card2(14, 174, 190, 52, "cloud APIs", "what really exists", "b");
+            s += arr(206, 44, 270, 106, "p") + arr(206, 122, 270, 122, "p") + arr(206, 200, 270, 138, "p");
+            s += card2(274, 92, 140, 60, "terraform plan", "exact diff", "p");
+            s += arr(416, 106, 468, 44, "g") + arr(416, 122, 468, 122, "a") + arr(416, 138, 468, 200, "r");
+            s += card2(472, 18, 234, 52, "+ create", "bucket versioning is new", "g") + card2(472, 96, 234, 52, "~ update in place", "a tag changed on a bucket", "a") + card2(472, 174, 234, 52, "-/+ destroy and replace", "storage_encrypted on a database", "r");
+            return s + mid(344, 176, "nothing is touched yet") + mid(589, 244, "new database is empty", "r");
+        }, "Read every -/+ before you approve: apply does exactly what the plan says", "r"),
+
+        "v2-traffic-share": diagram("Share of Traffic on v2: Creeping Up, Flipping, or Stepping Behind a Gate", 312, () => {
+            let s = note(190, 24, "start") + note(318, 24, "step 1") + note(446, 24, "step 2") + note(574, 24, "end");
+            const rows = [["Rolling", "mixed v1 and v2", [0, 30, 70, 100], "b"], ["Blue-green", "2x capacity for a while", [0, 0, 100, 100], "p"], ["Canary", "metrics gate each step", [0, 5, 25, 100], "a"]];
+            rows.forEach(([name, sub, vals, k], i) => {
+                const y = 34 + i * 72;
+                s += note(18, y + 24, name, "w", "start", 12) + note(18, y + 41, sub, k);
+                vals.forEach((v, j) => {
+                    const x = 190 + j * 128;
+                    s += box(x, y + 8, 108, 24, "s", 4, 1.2);
+                    if (v) s += box(x, y + 8, Math.max(5, 108 * v / 100), 24, j === 3 ? "g" : k, 4, 1.8);
+                    s += mid(x + 54, y + 48, v + "% on v2", v ? "w" : "");
+                });
+            });
+            return s + mid(372, 254, "blue-green step 1: green is up, smoke-tested privately", "p");
+        }, "A bad canary reaches about 5% of users; a bad blue-green flip reaches all, but flips back", "a"),
+
+        "push-vs-pull": diagram("Push CD Hands CI the Keys; GitOps Lets the Cluster Pull From Git", 300, () => {
+            let s = panel(14, 12, 336, 232, "PUSH: CI DEPLOYS", "r") + panel(370, 12, 336, 232, "PULL: GITOPS", "g");
+            s += card2(92, 54, 180, 48, "CI runner", "holds cluster admin keys", "r") + arr(182, 104, 182, 150, "r") + note(192, 131, "kubectl apply", "r");
+            s += card2(92, 154, 180, 48, "prod cluster", "replicas: 6", "b") + mid(182, 222, "a manual kubectl edit stays unnoticed", "r");
+            s += card2(384, 54, 128, 48, "CI runner", "no cluster keys", "b") + arr(514, 78, 560, 78, "b") + mid(537, 68, "commit") + card2(564, 54, 128, 48, "Git repo", "digest of v1.4.3", "g");
+            s += box(384, 134, 308, 74, "s", 9) + note(394, 150, "prod cluster") + card2(564, 154, 118, 46, "Argo CD", "selfHeal: true", "p") + card2(394, 154, 110, 46, "workloads", "match Git", "g");
+            s += arr(622, 152, 622, 106, "p") + note(612, 122, "pulls", "p", "end") + arr(562, 177, 508, 177, "p") + mid(533, 168, "apply", "p");
+            return s + mid(538, 228, "a manual edit is reverted to match Git", "g");
+        }, "In GitOps a rollback is a git revert, and Git is the record of what runs in prod", "g"),
+
+        "flag-buckets": diagram("At 25% the Flag Is On for Buckets 0 to 24, and Each User Keeps Theirs", 280, () => {
+            const X = (b) => 40 + b * 6.4;
+            let s = mid(360, 30, 'bucket = sha256("new-checkout:" + userId) % 100', "p", 12);
+            s += box(X(0), 112, 160, 34, "g", 5) + box(X(25), 112, 480, 34, "s", 5);
+            s += mid(X(12.5), 133, "ON: new checkout", "w") + mid(X(62.5), 133, "OFF: old checkout");
+            [["user_103", 19, "g", 56], ["user_101", 34, "s", 56], ["user_104", 44, "s", 164], ["user_102", 86, "s", 56]].forEach(([u, b, k, y]) => {
+                s += card2(X(b) - 44, y, 88, 38, u, "bucket " + b, k) + arr(X(b), y < 100 ? y + 40 : y - 2, X(b), y < 100 ? 108 : 150, k);
+            });
+            s += mid(X(0), 162, "0") + mid(X(25), 162, "25", "a") + mid(X(100), 162, "100");
+            return s + mid(360, 220, "raise to 50% and user_101 and user_104 join; user_103 stays on", "a");
+        }, "Release is a number you change at run time: set it to 0% to kill the feature, no redeploy", "a"),
+
+        "key-rotation-phases": diagram("Rotate in Three Phases So a Working Key Always Exists", 300, () => {
+            let s = mid(250, 24, "key_v1") + mid(400, 24, "key_v2") + mid(590, 24, "Pods use");
+            const rows = [["before", "valid", "g", "does not exist", "s", "key_v1", "b"], ["1. issue", "valid", "g", "valid", "g", "key_v1", "b"], ["2. switch", "valid, unused", "a", "valid", "g", "rolling to key_v2", "a"], ["3. revoke", "revoked", "r", "valid", "g", "key_v2", "g"]];
+            rows.forEach(([l, a, ak, b, bk, p, pk], i) => {
+                const y = 36 + i * 52;
+                s += note(18, y + 22, l, "w", "start", 12) + card(180, y, 140, 36, a, ak, 10.6) + card(330, y, 140, 36, b, bk, 10.6) + card(500, y, 180, 36, p, pk, 10.6);
+            });
+            return s;
+        }, "Revoke only after traffic on key_v1 is zero; overwriting in place breaks every running Pod", "r"),
+
+        "trace-waterfall": diagram("One trace_id Shows Which Hop Took the 2.4 Seconds", 312, () => {
+            const X = (ms) => 190 + ms * 0.2;
+            let s = note(18, 24, "indent = child") + [0, 600, 1200, 1800, 2400].map((t) => mid(X(t), 24, t + " ms") + seg(X(t), 32, X(t), 232, "s", "2 5", 1)).join("");
+            const spans = [["gateway", 0, 2400, "b", 0], ["orders", 40, 2320, "b", 1], ["inventory", 80, 260, "g", 2], ["postgres", 120, 180, "g", 3], ["stripe", 400, 1900, "r", 2]];
+            spans.forEach(([name, at, d, k, depth], i) => {
+                const y = 40 + i * 38;
+                s += note(18 + depth * 14, y + 17, name, "w", "start", 11) + box(X(at), y, d * 0.2, 26, k, 4) + (d < 300 ? note(X(at) + d * 0.2 + 8, y + 17, d + " ms", "w") : mid(X(at) + d * 0.1, y + 17, d + " ms", "w"));
+            });
+            return s + note(X(600), 173, "the other waits are small", "g") + mid(X(1350), 250, "stripe is 1900 of 2400 ms: fix or time out here", "r");
+        }, "Every service passes traceparent on; one that forgets it splits the trace in two", "a"),
+
+        "incident-clock": diagram("Mitigation Ends the User Pain; the Root Cause Can Come Later", 270, () => {
+            const X = (m) => 60 + m * 14;
+            let s = box(X(0), 100, X(19) - X(0), 30, "r", 4) + box(X(19), 100, X(42) - X(19), 30, "g", 4);
+            s += mid(X(9.5), 119, "users affected", "w") + mid(X(30.5), 119, "users fine again", "w");
+            [[0, "started", "b"], [4, "detected", "a"], [19, "mitigated", "g"], [42, "resolved", "g"]].forEach(([m, l, k]) => {
+                s += seg(X(m), 88, X(m), 140, k, "", 2) + mid(X(m), 66, l, k, 11.4) + mid(X(m), 82, "min " + m);
+            });
+            const span = (a, b, y, label, k) => seg(X(a), y, X(b), y, k, "", 2) + seg(X(a), y - 6, X(a), y + 6, k) + seg(X(b), y - 6, X(b), y + 6, k) + note(X(b) + 10, y + 4, label, k);
+            s += span(0, 4, 158, "time to detect (MTTD): 4 min", "a") + span(0, 19, 184, "time to mitigate (MTTR): 19 min", "r");
+            return s + mid(X(33), 156, "roll back first,", "g") + mid(X(33), 171, "then debug calmly", "g");
+        }, "Shorten detection with better alerts and mitigation with one-command rollback", "g"),
     };
 
     /* Node: export for check-diagrams.js. Browser: fill the placeholders. */

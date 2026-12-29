@@ -316,6 +316,336 @@
             card(424, 138, 220, 30, "{ a: 1, b: 99, c: 3 }", "g", 11) +
             mid(534, 192, "expands the keys — the later b: 99 wins", "a"),
             "Spread copies one level only — nested objects inside the copy are still shared", "a"),
+        /* ---- 11. Errors */
+        "throw-unwinds-to-catch": diagram("A throw Climbs Back Down the Call Stack Until a catch Takes It", 300, () =>
+            panel(18, 12, 440, 232, "CALL STACK — newest call on top", "s") +
+            card2(36, 52, 404, 48, "fetchUser()", 'throw new Error("ECONNREFUSED")', "r") +
+            card2(36, 116, 404, 48, "loadProfile()  · catch", 'new Error("Failed to load profile", { cause: err })', "a") +
+            card2(36, 180, 404, 48, "loadPage()  · catch", "err.message · err.cause.message", "g") +
+            arr(496, 70, 496, 134, "r") + arr(496, 144, 496, 208, "a") +
+            note(512, 80, "1. throw: fetchUser stops", "r") +
+            note(512, 96, "at once") +
+            note(512, 138, "2. catch, add context,", "a") +
+            note(512, 154, "throw again", "a") +
+            note(512, 204, "3. handled here —", "g") +
+            note(512, 220, "the program goes on", "g"),
+            "No catch anywhere means a crash · { cause } keeps the original error attached", "a"),
+
+        /* ---- 12. Promises */
+        "sequential-await-vs-promise-all": diagram("Two await Lines Wait in Turn — Promise.all Waits for Both at Once", 280, () =>
+            panel(18, 12, 684, 108, "ONE AWAIT AFTER THE OTHER — about 400 ms", "r") +
+            note(34, 66, "getUsers()", "w") + box(150, 52, 240, 22, "r") + mid(270, 67, "200 ms", "w") +
+            note(34, 98, "getPosts()", "w") + box(390, 84, 240, 22, "r") + mid(510, 99, "200 ms", "w") +
+            mid(270, 99, "not started yet", "s") +
+            panel(18, 128, 684, 100, "AWAIT PROMISE.ALL([getUsers(), getPosts()]) — about 200 ms", "g") +
+            note(34, 182, "getUsers()", "w") + box(150, 168, 240, 22, "g") + mid(270, 183, "200 ms", "w") +
+            note(34, 212, "getPosts()", "w") + box(150, 198, 240, 22, "g") + mid(270, 213, "200 ms", "w") +
+            note(410, 198, "← both done: the time of the slowest one", "g"),
+            "await pauses only its own async function · independent work: start it all first, then await", "g"),
+
+        /* ---- 13. Modules */
+        "module-exports-and-imports": diagram("A Module Shares Only What It Exports — Everything Else Stays Private", 288, () =>
+            panel(18, 12, 286, 220, "math.js", "b") +
+            card(36, 56, 250, 32, "export const PI", "g") +
+            card(36, 96, 250, 32, "export function area(r)", "g") +
+            card(36, 136, 250, 32, "export default double", "a") +
+            card(36, 184, 250, 32, "const cache  · private", "s") +
+            panel(416, 12, 286, 220, "app.js", "p") +
+            card(434, 76, 250, 32, "{ PI, area }", "g") +
+            card(434, 136, 250, 32, "double  (any name)", "a") +
+            card(434, 184, 250, 32, "cache → not reachable", "r") +
+            arr(286, 72, 430, 86, "g") + arr(286, 112, 430, 98, "g") + arr(286, 152, 430, 152, "a") +
+            seg(286, 200, 430, 200, "s", "5 5") + mid(360, 194, "✕ blocked", "r") +
+            mid(360, 62, "named: braces", "g") + mid(360, 138, "default: no braces", "a"),
+            'import double, { PI, area } from "./math.js" — one default at most, many named exports', "b"),
+
+        /* ---- 14. DOM events */
+        "click-bubbles-to-one-listener": diagram("A Click Bubbles Upward — One Listener on the List Serves Every Item", 300, () =>
+            panel(18, 12, 190, 232, "THE DOM TREE", "s") +
+            card(48, 52, 130, 30, "window", "s") +
+            card(48, 98, 130, 30, "document", "s") +
+            card2(48, 144, 130, 40, "ul#todo-list", "listener here", "g") +
+            card(48, 200, 130, 30, "li  Buy milk", "a") +
+            arr(113, 200, 113, 188, "a") + arr(113, 144, 113, 132, "a") + arr(113, 98, 113, 86, "a") +
+            arr(350, 215, 182, 215, "a") + pill(354, 199, 180, 32, "1. click lands here", "a") +
+            arr(350, 164, 182, 164, "g") + pill(354, 148, 348, 32, '2. event.target.closest("li") → that li', "g") +
+            pill(354, 90, 348, 32, "3. keeps bubbling: document → window", "s") +
+            note(354, 52, "Items added later work too:", "w") +
+            note(354, 68, "their clicks bubble to the same ul"),
+            "Event delegation: 1 listener on the parent instead of 100 listeners on 100 items", "g"),
+
+        /* ---- 15. fetch */
+        "fetch-two-awaits": diagram("fetch Needs Two awaits — and a 404 Does Not Reject", 304, () =>
+            card2(18, 40, 164, 48, "await fetch(url)", "wait for headers", "b") +
+            arr(182, 64, 254, 64, "a") + mid(218, 56, "reply", "a") +
+            card2(258, 40, 164, 48, "res.ok ?", "status 200–299", "p") +
+            arr(422, 64, 494, 64, "g") + mid(458, 56, "true", "g") +
+            card2(498, 40, 204, 48, "await res.json()", "read and parse the body", "b") +
+            arr(600, 88, 600, 130, "g") +
+            card2(498, 134, 204, 48, "your data", "{ id: 1, active: true }", "g") +
+            arr(340, 88, 340, 130, "r") + note(348, 114, "false: 404, 500", "r") +
+            card2(258, 134, 164, 48, "throw yourself", "HTTP 404", "r") +
+            arr(100, 88, 100, 130, "r", "5 5") + note(108, 114, "no reply", "r") +
+            card2(18, 134, 164, 48, "rejects", "network failure", "r") +
+            mid(360, 214, "fetch resolves as soon as the headers arrive, even for an error status", "w") +
+            mid(360, 234, "a body that is not valid JSON makes res.json() reject with SyntaxError"),
+            "Always check res.ok before res.json() — only a network-level failure rejects fetch itself", "a"),
+
+        /* ---- 17. ASI */
+        "asi-return-newline": diagram("A Newline After return Ends the Statement — ASI Adds the Semicolon There", 286, () =>
+            panel(18, 12, 336, 218, "BRACE ON THE NEXT LINE", "r") +
+            card(36, 56, 300, 30, "return", "s") + card(36, 90, 300, 30, "{ ok: true };", "s") +
+            arr(186, 120, 186, 140, "r") + note(196, 135, "read as", "r") +
+            card(36, 144, 300, 30, "return;  { ok: true };", "r") +
+            mid(186, 202, "returns undefined", "r", 12) + mid(186, 218, "the object line is never reached") +
+            panel(366, 12, 336, 218, "BRACE ON THE SAME LINE", "g") +
+            card(384, 56, 300, 30, "return {", "s") + card(384, 90, 300, 30, "ok: true };", "s") +
+            arr(534, 120, 534, 140, "g") + note(544, 135, "read as", "g") +
+            card(384, 144, 300, 30, "return { ok: true };", "g") +
+            mid(534, 202, "returns { ok: true }", "g", 12) + mid(534, 218, "the open { keeps the statement going"),
+            "The other traps: a line starting with ( or [ can glue to the line above it", "a"),
+
+        /* ---- 18. Execution contexts */
+        "context-creation-then-execution": diagram("Every Context Is Built in Two Phases — Names First, Then Line by Line", 298, () => {
+            const rows = [
+                ["var x = 1", "undefined", "p", "1", "g"],
+                ["let y = 2", "uninitialized (TDZ)", "r", "2", "g"],
+                ["function f() {}", "the whole function", "g", "the same function", "g"],
+            ];
+            return mid(117, 34, "CODE", "w") + mid(354, 34, "1. CREATION PHASE", "p") + mid(590, 34, "2. AFTER EXECUTION", "g") +
+                rows.map(([code, a, ak, b, bk], i) => {
+                    const y = 50 + i * 52;
+                    return card(18, y, 198, 38, code, "s") + arr(216, y + 19, 250, y + 19, "p") +
+                        card(254, y, 200, 38, a, ak) + arr(454, y + 19, 486, y + 19, "g") +
+                        card(490, y, 200, 38, b, bk);
+                }).join("") +
+                mid(360, 228, "this is also decided in the creation phase · the context is popped when the call returns");
+        }, "Hoisting is just phase 1: the names already exist before the first line runs", "p"),
+
+        /* ---- 19. Closures */
+        "closure-shared-binding": diagram("Each makeCounter Call Creates One count — Its Two Functions Share It", 290, () =>
+            panel(18, 12, 336, 222, "const c = makeCounter(10)", "a") +
+            card(36, 58, 130, 36, "c.inc", "b") + card(206, 58, 130, 36, "c.get", "b") +
+            arr(101, 94, 150, 140, "a") + arr(271, 94, 222, 140, "a") +
+            card2(96, 144, 180, 48, "count: 10 → 12", "after two c.inc() calls", "a") +
+            mid(186, 216, "c.get() → 12", "g", 11) +
+            panel(366, 12, 336, 222, "const d = makeCounter(0)", "b") +
+            card(384, 58, 130, 36, "d.inc", "b") + card(554, 58, 130, 36, "d.get", "b") +
+            arr(449, 94, 498, 140, "b") + arr(619, 94, 570, 140, "b") +
+            card2(444, 144, 180, 48, "count: 0", "its own, untouched", "b") +
+            mid(534, 216, "d.get() → 0", "g", 11),
+            "makeCounter has returned, yet count lives on: the functions hold the variable, not a copy", "a"),
+
+        /* ---- 20. this */
+        "this-four-rules": diagram("Which this? Look at the Call and Take the First Rule That Matches", 344, () => {
+            const rows = [
+                ['new Person("Lin")', "called with new?", "the new object"],
+                ["fn.call(ctx) · apply · bind", "given explicitly?", "ctx"],
+                ["user.greet()", "object before the dot?", "user"],
+                ["greet()", "none of the above", "undefined (strict)"],
+            ];
+            return rows.map(([call, ask, ans], i) => {
+                const y = 56 + i * 52;
+                return card(18, y, 220, 36, call, "b") + arr(238, y + 18, 270, y + 18, "a") +
+                    card(274, y, 200, 36, `${i + 1}. ${ask}`, "p") + arr(474, y + 18, 530, y + 18, "g") +
+                    mid(502, y + 11, i < 3 ? "yes" : "so", "g") + card(534, y, 168, 36, ans, i < 3 ? "g" : "r") +
+                    (i < 3 ? arr(374, y + 36, 374, y + 48, "s") + note(382, y + 47, "no") : "");
+            }).join("") +
+                mid(360, 34, "regular functions only — an arrow function skips all four and uses the outer this", "w") +
+                mid(360, 272, "greet() in sloppy mode gives globalThis instead");
+        }, "Precedence: new > call / apply / bind > obj.fn() > default", "p"),
+
+        /* ---- 21. Descriptors */
+        "freeze-levels-table": diagram("Three Lock Levels — Each One Forbids One More Thing", 280, () => {
+            const head = ["add a property", "delete one", "change a value"];
+            const rows = [
+                ["plain object", ["yes", "yes", "yes"]],
+                ["preventExtensions", ["no", "yes", "yes"]],
+                ["seal", ["no", "no", "yes"]],
+                ["freeze", ["no", "no", "no"]],
+            ];
+            return head.map((h, i) => mid(316 + i * 156, 26, h, "w", 11)).join("") +
+                rows.map(([name, v], r) => {
+                    const y = 40 + r * 40;
+                    return card(18, y, 214, 32, name, "b") +
+                        v.map((x, i) => card(244 + i * 156, y, 144, 32, x, x === "yes" ? "g" : "r")).join("");
+                }).join("") +
+                mid(360, 218, "all three are shallow: an object nested inside can still be changed", "w");
+        }, "seal also sets configurable: false · freeze also sets writable: false", "a"),
+
+        /* ---- 22. Prototypes */
+        "prototype-lookup-walk": diagram("dev.greet Is Not on dev — the Lookup Follows [[Prototype]] to Find It", 270, () =>
+            card2(18, 76, 150, 56, "dev", 'name: "Ada"', "a") +
+            arr(168, 104, 208, 104, "a") +
+            card2(212, 76, 150, 56, "proto", "greet()", "g") +
+            arr(362, 104, 402, 104, "s", "5 5") +
+            card2(406, 76, 170, 56, "Object.prototype", "toString() …", "s") +
+            arr(576, 104, 616, 104, "s", "5 5") +
+            card(620, 84, 82, 40, "null", "s") +
+            mid(93, 62, "1. no greet here", "a") + mid(287, 62, "2. found, stop", "g") + mid(491, 62, "not needed", "s") +
+            mid(188, 148, "[[Prototype]]") +
+            curve("M 287 134 C 270 188, 120 188, 95 137", "g") +
+            mid(191, 196, 'runs with this = dev → "Hello, Ada"', "g") +
+            mid(530, 176, "a name found nowhere on the chain", "w") + mid(530, 192, "ends at null → undefined"),
+            "Reading walks up the chain · writing dev.x = 1 normally creates the property on dev itself", "b"),
+        /* ---- 23. Classes */
+        "class-fields-vs-prototype": diagram("Each Instance Owns Its Fields — All Instances Share the Methods", 288, () =>
+            panel(18, 14, 300, 100, 'acc = new Account("Ada", 150)', "b") +
+            card(34, 56, 122, 42, 'owner: "Ada"', "b") + card(172, 56, 130, 42, "#balance: 150", "a") +
+            panel(402, 14, 300, 100, 'bob = new Account("Bob", 20)', "b") +
+            card(418, 56, 122, 42, 'owner: "Bob"', "b") + card(556, 56, 130, 42, "#balance: 20", "a") +
+            arr(168, 114, 280, 156, "g") + arr(552, 114, 440, 156, "g") +
+            mid(170, 144, "[[Prototype]]") + mid(550, 144, "[[Prototype]]") +
+            panel(180, 160, 360, 70, "Account.prototype — one copy", "g") +
+            pill(196, 194, 158, 28, "deposit()", "g") + pill(366, 194, 158, 28, "get balance", "g") +
+            mid(96, 190, "fields: per object", "a") + mid(624, 190, "methods: shared", "g"),
+            "Object.keys(acc) is ['owner'] — #balance is private and methods live on the prototype", "b"),
+
+        /* ---- 24. Copying */
+        "shallow-vs-structured-clone": diagram("push(30) Leaks Through a Shallow Copy, Not a Deep One", 290, () => {
+            const side = (x, title, k) => panel(x, 12, 336, 222, title, k) +
+                card(x + 16, 58, 130, 36, "orig.scores", "b");
+            return side(18, "shallow = { ...orig }", "r") +
+                card(208, 58, 130, 36, "shallow.scores", "a") +
+                arr(99, 94, 150, 138, "b") + arr(273, 94, 222, 138, "a") +
+                card(106, 142, 160, 40, "[10, 20, 30]", "r") +
+                mid(186, 204, "one shared array", "r") + mid(186, 222, "orig changed too", "r") +
+                side(366, "deep = structuredClone(orig)", "g") +
+                card(556, 58, 130, 36, "deep.scores", "a") +
+                arr(447, 94, 447, 138, "b") + arr(621, 94, 621, 138, "a") +
+                card(382, 142, 130, 40, "[10, 20]", "g") + card(556, 142, 130, 40, "[10, 20, 30]", "a") +
+                mid(534, 204, "two separate arrays", "g") + mid(534, 222, "orig is safe", "g");
+        }, "Spread copies one level only · structuredClone copies every level (but not functions)", "a"),
+
+        /* ---- 25. Proxy */
+        "proxy-set-trap": diagram("Every Write Passes the set Trap Before It Reaches the Target", 290, () =>
+            card2(18, 40, 180, 50, "validated.age = 31", "a good write", "a") +
+            card2(18, 156, 180, 50, "validated.age = -5", "a bad write", "r") +
+            panel(246, 14, 228, 218, "PROXY — set trap", "p") +
+            card2(264, 92, 192, 54, "number and >= 0 ?", "handler checks val", "p") +
+            arr(198, 65, 262, 104, "a") + arr(198, 181, 262, 134, "r") +
+            card2(522, 40, 180, 50, "target.age = 31", "Reflect.set writes it", "g") +
+            card2(522, 156, 180, 50, "RangeError", "target.age stays 31", "r") +
+            arr(456, 104, 520, 65, "g") + arr(456, 134, 520, 181, "r") +
+            mid(488, 68, "yes", "g") + mid(488, 180, "no", "r"),
+            "Code holds the proxy, not the target, so no write can skip the check", "p"),
+
+        /* ---- 26. Map vs WeakMap */
+        "map-vs-weakmap-reachability": diagram("After user = null, Map Keeps the Object Alive — WeakMap Does Not", 288, () => {
+            const side = (x, title, k) => panel(x, 12, 336, 220, title, k) +
+                card(x + 16, 56, 110, 36, "user = null", "s") +
+                mid(x + 71, 108, "variable let go", "s");
+            return side(18, "map.set(user, 98)", "r") +
+                card(214, 56, 124, 36, "Map entry", "b") +
+                card(182, 146, 156, 44, "{ id: 1 } → 98", "r") +
+                arr(276, 92, 262, 142, "r") + note(282, 122, "strong", "r") +
+                mid(186, 214, "still in memory · map.size is 1", "r") +
+                side(366, "weak.set(user, 98)", "g") +
+                card(562, 56, 124, 36, "WeakMap entry", "b") +
+                card(530, 146, 156, 44, "{ id: 1 } → 98", "s") +
+                arr(624, 92, 610, 142, "s", "5 5") + note(630, 122, "weak", "s") +
+                mid(534, 214, "garbage collector may free both", "g");
+        }, "A weak key does not count as a reference — so WeakMap has no size and no loop", "a"),
+
+        /* ---- 27. Symbols */
+        "symbol-iterator-hook": diagram("[...range] Works Because range Has a Symbol.iterator Method", 270, () =>
+            card2(18, 40, 130, 50, "[...range]", "asks for values", "a") +
+            arr(148, 65, 184, 65, "a") +
+            card2(188, 40, 230, 50, "range[Symbol.iterator]()", "from: 1 · to: 3", "p") +
+            arr(418, 65, 454, 65, "p") +
+            card2(458, 40, 244, 50, "iterator object", "has next()", "b") +
+            mid(360, 122, "the spread then calls next() until done is true", "w") +
+            ["value: 1", "value: 2", "value: 3", "done: true"].map((v, i) =>
+                mid(105 + i * 170, 146, `next() ${i + 1}`) + card(40 + i * 170, 154, 130, 36, v, i < 3 ? "g" : "s")).join("") +
+            mid(360, 214, "result: [1, 2, 3]", "g", 12),
+            "for...of, spread and destructuring all look for this same symbol key", "p"),
+
+        /* ---- 28. Generators */
+        "generator-pause-resume": diagram("Each next() Runs the Generator Only Up to the Next yield", 320, () => {
+            const rows = [
+                ["gen = ids(100)", "no body code runs yet", "s"],
+                ["gen.next()", "start → yield 100, pause", "g"],
+                ["gen.next()", "resume → yield 101, pause", "g"],
+                ["gen.next()", "resume → yield 102, pause", "g"],
+            ];
+            const back = ["a generator object", "{ value: 100, done: false }", "{ value: 101, done: false }", "{ value: 102, done: false }"];
+            return mid(128, 24, "CALLER", "a", 11) + mid(550, 24, "GENERATOR ids()", "p", 11) +
+                seg(128, 34, 128, 264, "s", "4 5") + seg(550, 34, 550, 264, "s", "4 5") +
+                rows.map(([call, does, k], i) => {
+                    const y = 42 + i * 56;
+                    return box(48, y, 160, 34, "s") + box(442, y, 216, 34, "s") + card(48, y, 160, 34, call, "a") + card(442, y, 216, 34, does, k) +
+                        arr(208, y + 10, 438, y + 10, "a") + arr(442, y + 28, 212, y + 28, k) +
+                        mid(325, y + 43, back[i], k, 9.8);
+                }).join("");
+        }, "The local n stays alive between calls, so an endless while (true) is safe", "g"),
+
+        /* ---- 29. TypedArrays */
+        "arraybuffer-typed-views": diagram("One 4-Byte Buffer, Read Through Different Views", 300, () =>
+            note(18, 56, "new Uint8Array", "a") + note(18, 70, "bytes[0..3]", "a") +
+            cells([255, 0, 0, 0], 180, 42, 132, { k: "a", h: 40, idx: true }) +
+            note(18, 118, "new Uint16Array", "p") + note(18, 132, "2 bytes each", "p") +
+            card(180, 104, 258, 40, "255", "p") + card(444, 104, 258, 40, "0", "p") +
+            note(18, 180, "new Int32Array", "g") + note(18, 194, "4 bytes each", "g") +
+            card(180, 166, 522, 40, "255", "g") +
+            mid(441, 232, "bytes[1] = 256 wrapped to 0 — one byte holds only 0 to 255", "w") +
+            mid(441, 248, "values shown for a little-endian machine (the usual case)"),
+            "ArrayBuffer is just bytes; the view decides how many bytes make one number", "b"),
+
+        /* ---- 30. Regular expressions */
+        "regex-named-groups": diagram("Each Named Group Catches One Piece of the Log Line", 290, () => {
+            const cols = [
+                [18, "2026-12-08", "(?<date>…)", "\\d{4}-\\d{2}-\\d{2}", "date"],
+                [252, "ERROR", "(?<level>…)", "\\w+", "level"],
+                [486, "timeout", "(?<msg>…)", ".+", "msg"],
+            ];
+            return mid(360, 24, 'logLine = "2026-12-08 ERROR timeout"', "w", 11.6) +
+                cols.map(([x, text, group, pattern, key]) =>
+                    card(x, 38, 216, 36, text, "b") + arr(x + 108, 74, x + 108, 100, "a") +
+                    card2(x, 104, 216, 50, group, pattern, "p") + arr(x + 108, 154, x + 108, 180, "g") +
+                    card2(x, 184, 216, 46, `groups.${key}`, `"${text}"`, "g")).join("");
+        }, "Read results by name (m.groups.level), not by position (m[2])", "p"),
+
+        /* ---- 31. Dates and Intl */
+        "one-instant-many-zones": diagram("Store One UTC Instant — Format It Only When You Show It", 290, () =>
+            card2(18, 92, 250, 56, "2026-12-08T12:00:00Z", "stored and sent (ISO, UTC)", "b") +
+            arr(268, 120, 304, 120, "a") +
+            card2(308, 92, 170, 56, "Intl.DateTimeFormat", "en-GB + timeZone", "p") +
+            [["Asia/Kolkata", "8 Dec 2026, 17:30"], ["UTC", "8 Dec 2026, 12:00"], ["America/New_York", "8 Dec 2026, 07:00"]].map(([z, t], i) => {
+                const y = 24 + i * 72;
+                return arr(478, 120, 522, y + 24, "g") + card2(526, y, 176, 48, t, z, "g");
+            }).join("") +
+            mid(143, 176, "one moment in time") + mid(143, 192, "no local zone inside"),
+            "Three different clock readings, one and the same moment", "g"),
+
+        /* ---- 32. Event loop */
+        "event-loop-turn-order": diagram("Sync Code, Then All Microtasks, Then One Task", 276, () => {
+            const steps = [
+                ["1. CALL STACK", "run the script", "1-sync, 2-sync", "a"],
+                ["2. MICROTASKS", "drain them all", "3-microtask", "p"],
+                ["3. RENDER", "browser may paint", "if needed", "s"],
+                ["4. ONE TASK", "take the oldest", "4-macrotask", "b"],
+            ];
+            return steps.map(([head, does, out, k], i) => {
+                const x = 18 + i * 180;
+                return panel(x, 46, 144, 110, head, k) + mid(x + 72, 98, does, "w") + pill(x + 10, 112, 124, 30, out, k) +
+                    (i < 3 ? arr(x + 144, 101, x + 176, 101, "a") : "");
+            }).join("") +
+                curve("M 630 156 C 630 208, 270 208, 270 160", "g") +
+                mid(450, 214, "after that task: drain microtasks again, and repeat", "g") +
+                mid(360, 28, "setTimeout(..., 0) was called before .then(), yet it runs after it", "w");
+        }, "A microtask that keeps adding microtasks blocks both painting and timers", "r"),
+
+        /* ---- 33. Callbacks */
+        "callback-vs-promise-control": diagram("A Callback Hands Over Control — a Promise Takes It Back", 290, () => {
+            const bad = ["called twice", "never called", "called at once (sync)"];
+            const good = ["settles at most once", "then() runs later, always", "errors become rejection"];
+            return panel(18, 12, 336, 220, "legacyRead(7, cb)", "r") +
+                card(114, 52, 144, 34, "library holds cb", "a") + mid(186, 108, "it may be…", "r") +
+                bad.map((s, i) => card(58, 118 + i * 36, 256, 30, s, "r")).join("") +
+                panel(366, 12, 336, 220, "readAsync(7).then(cb)", "g") +
+                card(462, 52, 144, 34, "you keep cb", "a") + mid(534, 108, "the engine promises…", "g") +
+                good.map((s, i) => card(406, 118 + i * 36, 256, 30, s, "g")).join("");
+        }, "Wrap the callback API once in new Promise, then use then / await everywhere", "g"),
     };
 
     /* Node: export for check-diagrams.js. Browser: fill the placeholders. */

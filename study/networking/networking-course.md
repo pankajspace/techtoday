@@ -973,6 +973,8 @@ TLS provides three things, and people remember only the first. **Confidentiality
 >
 > Anyone can offer you a soundproof room. The point of the passport check is to establish that the person leading you into it is the bank manager and not a stranger who bought the same door. The certificate is the passport; the certificate authority is the issuing government; your browser's trust store is the list of governments you accept.
 
+> **Diagram:** `tls-certificate-chain` — Trusting example.com — Follow the Signatures Up to a Root You Already Have. leaf `example.com` → signed by the intermediate → signed by a root already in the trust store.
+
 > **Interactive animation:** `tls-handshake` — rendered by the page script in the HTML version.
 
 > **Warning**
@@ -1032,6 +1034,8 @@ Not the content. They can see which IP you contact, how much data flows and when
 - **Origin RTT** `50–250 ms`
 
 Almost nothing in production talks directly to the process that answers it. In between sit proxies — and there are only two interesting kinds. A **layer 4** balancer forwards packets by four-tuple: fast, protocol-agnostic, blind to content. A **layer 7** balancer terminates the connection, reads the request, and can route by path, header or cookie — and therefore must also terminate TLS.
+
+> **Diagram:** `l4-vs-l7-balancer` — A Layer 4 Balancer Sees Addresses — a Layer 7 Balancer Reads the Request. L4: 4-tuple → pick a backend. L7: decrypt TLS → read `GET /api/users` → pick by path → /api servers.
 
 > **Interactive animation:** `load-balancing` (option=rr) — rendered by the page script in the HTML version.
 
@@ -1106,6 +1110,8 @@ Almost every network problem is diagnosed by the same ladder, climbed from the b
 > **Key idea**
 >
 > Two failure messages that are almost never read carefully enough. **Connection refused** means a machine answered with a TCP RST — you reached it, and nothing is listening on that port. **Connection timed out** means *silence* — a firewall dropped the packet, or you are talking to the wrong address entirely. The first is an application problem; the second is a network problem. They are never confused once you know the difference.
+
+> **Diagram:** `refused-vs-timeout` — Connect to Port 443 — the Kind of Failure Tells You Where to Look. SYN → SYN-ACK: port open. SYN → RST: refused, an application problem. SYN → silence: timed out, a network problem.
 
 The other classic is a connection that establishes happily and then hangs the moment something large is transferred. That shape — small requests fine, big responses dead — has one usual cause.
 
@@ -1248,6 +1254,8 @@ Begin with the raw problem, stripped of all vocabulary. You have two computers a
 
 You could solve all five at once, in one enormous protocol. People tried. The reason nobody does it any more is not elegance — it is **independent evolution**. Ethernet has been replaced by Wi-Fi and fibre; IPv4 is being replaced by IPv6; HTTP has been through four major versions. Each of those changes happened without rewriting the others, because the interface between layers stayed fixed while the implementations churned.
 
+> **Diagram:** `layers-swap-independently` — Replace One Layer and the Others Keep Working. meaning (HTTP/1.1, 2, 3) → reliability (TCP, QUIC) → reaching strangers (IPv4, IPv6) → sharing and signalling (Ethernet, Wi-Fi, fibre).
+
 > **Analogy** 🚢
 >
 > **Picture it — the shipping container**
@@ -1288,6 +1296,8 @@ Two models are in circulation. **OSI** has seven layers and is the vocabulary ev
 | 2 Data link | Link | frame | MAC address | Ethernet, Wi-Fi, ARP |
 | 1 Physical | Link | bit / symbol | — | copper, fibre, radio |
 
+> **Diagram:** `osi-onto-tcp-ip` — Seven OSI Layers Fold Into Four TCP/IP Layers. OSI 7, 6, 5 → Application; 4 → Transport; 3 → Internet; 2, 1 → Link.
+
 Layers 5 and 6 are the weakest part of OSI and the reason practitioners quietly ignore it. TLS is the classic embarrassment: it is usually called layer 6, but it runs over TCP and carries HTTP, so by the model's own rules it is simultaneously above and below itself. The TCP/IP model shrugs and calls it application-layer, which is closer to how it is implemented.
 
 > **Tip**
@@ -1323,6 +1333,8 @@ Overhead is fixed per packet, so it matters enormously for small packets and har
 | UDP | 8 B | ports, length, checksum — and nothing else |
 
 A one-byte keystroke over SSH costs 54 bytes of headers to deliver — 98% overhead. A 1460-byte bulk segment costs the same 54 bytes, or 3.6%. This is why **packets per second, not bits per second, is usually the limiting resource** on routers, firewalls and virtual NICs, and why batching small messages is such a reliable optimisation.
+
+> **Diagram:** `header-overhead-small-vs-large` — The Same 54 Header Bytes: 98% of a Keystroke, 3.6% of a Bulk Segment. Ethernet 14 + IPv4 20 + TCP 20 = 54 B → 98% of a 55 B packet → 3.6% of a 1514 B packet.
 
 > **Warning**
 >
@@ -1413,6 +1425,8 @@ The two numbers combine into the single most useful quantity in transport perfor
 >
 > **Throughput = window ÷ RTT**, capped by bandwidth. A 64 KB window on an 80 ms path yields 6.5 Mbit/s regardless of a 10 Gbit/s link. Whenever a transfer refuses to speed up, compute the BDP before blaming anything else — it identifies the bottleneck in ten seconds.
 
+> **Diagram:** `bdp-window-idle-pipe` — A Small Window Leaves the Link Idle for Most of Each Round Trip. 64 KB window → 5 ms sending, 75 ms idle → 6.5 Mbit/s. 1 MB window (= BDP) → sending all 80 ms → 100 Mbit/s.
+
 **Worked example**
 
 *A backup runs between two regions, 1 Gbit/s available, 90 ms RTT. It sustains 5.8 Mbit/s. Where is the limit, and what are the options?*
@@ -1467,15 +1481,7 @@ The link layer moves a frame between two devices that share a medium. Its scope 
 
 An **Ethernet frame** is: destination MAC (6 bytes), source MAC (6), ethertype (2), payload (46–1500), frame check sequence (4). The ethertype says what is inside — `0x0800` for IPv4, `0x86DD` for IPv6, `0x0806` for ARP — which is how the receiver knows which upstairs protocol to hand it to.
 
-```text
-0                 6                 12    14                          n     n+4
-+-----------------+-----------------+-----+---------------------------+-----+
-| destination MAC |   source MAC    | typ |          payload          | FCS |
-|     6 bytes     |     6 bytes     |  2  |      46 - 1500 bytes      |  4  |
-+-----------------+-----------------+-----+---------------------------+-----+
-  who gets it       who sent it      what   the IP packet lives here    CRC-32
-  (this hop)        (this hop)       inside                             detects only
-```
+> **Diagram:** `ethernet-frame-fields` — An Ethernet Frame — Addresses First, Payload in the Middle, Checksum Last. destination MAC (6) → source MAC (6) → ethertype (2) → payload (46 to 1500) → FCS (4).
 
 Four details of that structure are worth dwelling on:
 
@@ -1491,6 +1497,8 @@ Four details of that structure are worth dwelling on:
 Original Ethernet was a shared cable: only one device could transmit at a time, and simultaneous transmissions collided. CSMA/CD — listen, transmit, detect the collision, back off randomly, retry — managed the chaos, and it worked until utilisation rose, at which point throughput collapsed.
 
 Switches killed collisions by giving every port its own segment, so modern full-duplex Ethernet has no collisions at all. But the second domain survived: **a broadcast still reaches every port**. One switch, or twenty switches wired together, is a single broadcast domain — and that is the unit that does not scale. Splitting broadcast domains is the entire purpose of VLANs and subnets.
+
+> **Diagram:** `collision-vs-broadcast-domain` — A Switch Splits Collision Domains but Keeps One Broadcast Domain. A sends a broadcast → the switch copies it to B, C and D, although each port is its own collision domain.
 
 > **Tip**
 >
@@ -1535,6 +1543,8 @@ Connect two switches with two cables and a broadcast will circulate between them
 
 **Spanning Tree Protocol** exists solely to prevent this. Switches elect a root bridge, compute the shortest path to it, and deliberately *disable* the ports that would create a loop, leaving exactly one active path between any two points. Redundant cables are kept as hot spares, unblocked automatically when a link fails.
 
+> **Diagram:** `stp-blocks-one-link` — Two Cables Make a Loop — Spanning Tree Blocks One to Break It. two cables and no STP → the broadcast circles forever. With STP → one link blocked → one path, one spare.
+
 > **Warning**
 >
 > Classic STP takes **30–50 seconds** to reconverge; RSTP cuts that to a few seconds, and often less than one. Either way it is slow enough to be visible as an outage, which is why data-centre fabrics have largely abandoned spanning tree in favour of routed (layer 3) designs with ECMP, where loops are prevented by TTL and multiple paths can be used *simultaneously* rather than blocked.
@@ -1546,6 +1556,8 @@ Connect two switches with two cables and a broadcast will circulate between them
 A **VLAN** splits one physical switch into several independent virtual switches. Each port is assigned a VLAN ID, and the switch will not forward a frame between VLANs at all — they are separate broadcast domains that happen to share hardware. Traffic between them must be routed, which means it can be filtered and counted.
 
 Frames crossing between switches carry an **802.1Q tag** — 4 extra bytes holding the VLAN ID — on a link configured as a *trunk*. Two consequences follow immediately: the largest frame grows from 1,518 to 1,522 bytes, which very old equipment drops as oversized, and a misconfigured trunk is a security hole, because VLAN separation is enforced entirely by configuration.
+
+> **Diagram:** `vlan-trunk-tag` — Two VLANs Share the Hardware — the Trunk Tags Each Frame to Keep Them Apart. switch 1 → trunk, frame tagged `802.1Q: VLAN 10` → switch 2; VLAN 10 and VLAN 20 never forward to each other.
 
 > **Tip**
 >
@@ -1573,15 +1585,7 @@ ARP is deliberately primitive. There is no server, no configuration, and no stat
 
 Before a host transmits anything it performs one test, and the entire behaviour of the stack follows from the answer:
 
-```text
-        destination AND my_mask  ==  my_network ?
-                 |                        |
-                yes                       no
-                 |                        |
-    ARP for the DESTINATION     ARP for the DEFAULT GATEWAY
-    frame goes straight to it   frame goes to the router: ITS MAC is the
-                                destination MAC, the IP header is untouched
-```
+> **Diagram:** `arp-frame-local-vs-remote` — Local or Remote Changes the Destination MAC, Never the Destination IP. mask test → yes: dst MAC `cc:09`, dst IP `10.0.0.9`. No: dst MAC `ee:01` (router), dst IP `93.184.216.34`.
 
 This explains two otherwise baffling symptoms. A host with the **wrong mask** may reach some addresses and not others, because it misclassifies part of its own subnet as remote. A host with the **wrong gateway** reaches everything local and nothing else — the local case never consults the gateway at all.
 
@@ -1590,6 +1594,8 @@ This explains two otherwise baffling symptoms. A host with the **wrong mask** ma
 ### 21.2 Gratuitous ARP, proxy ARP, and how failover works
 
 A **gratuitous ARP** is an unsolicited announcement: "this IP is at this MAC". It looks like an oddity until you realise it is the mechanism behind almost every layer-2 failover. A virtual IP moves to a standby machine, the standby broadcasts a gratuitous ARP, every host and switch updates its cache, and traffic follows within a second — no routing protocol involved.
+
+> **Diagram:** `gratuitous-arp-failover` — Failover — One Gratuitous ARP Moves 10.0.0.50 to the Standby. `10.0.0.50 → aa:11` → server A fails → server B broadcasts "10.0.0.50 is at bb:22" → caches update → traffic moves.
 
 **Proxy ARP** is a router answering on behalf of a machine that is not on the segment. It is mostly a legacy compatibility feature today and a reliable source of confusion when enabled by accident.
 
@@ -1671,6 +1677,8 @@ The crucial property is **hierarchy**. Addresses are allocated by position in th
 >
 > **Choose private ranges as though you will merge with another company.** Two networks that both used `10.0.0.0/16` cannot be peered or VPN-linked without double NAT, which is painful forever. Pick an unusual block — `10.87.0.0/16`, not `10.0.0.0/16` — and document it. This costs nothing today and saves a migration later.
 
+> **Diagram:** `private-range-clash` — Two Companies Merge — the Same Private Block Cannot Be Linked. two companies both using 10.0.0.0/16 → 10.0.0.5 exists in both, so it cannot be reached across the VPN; with 10.87.0.0/16 and 10.42.0.0/16 → one route does it.
+
 Historical note worth knowing because the vocabulary persists: addresses were originally divided into fixed **classes** (A = /8, B = /16, C = /24). The scheme was catastrophically wasteful — an organisation needing 300 addresses was given 65,534 — and was replaced in 1993 by **CIDR**, which made the prefix length arbitrary. When someone says "a class C", they mean a /24, and they are using a term that has been obsolete for three decades.
 
 **Interview question**
@@ -1701,6 +1709,8 @@ A subnet mask marks the boundary between the network part and the host part. In 
 ### 23.2 Variable-length subnetting and aggregation
 
 Prefixes nest, so a block can be split unevenly — a /24 into one /25, one /26 and two /27s — sized to actual need. That is **VLSM**, and it is how any real allocation plan is built.
+
+> **Diagram:** `vlsm-split-one-24` — One /24, Split to Fit — a /25, a /26 and Two /27s. 10.0.4.0/24 → /25 at .0 (126 hosts) → /26 at .128 (62) → /27 at .192 (30) → /27 at .224 (30).
 
 The same nesting runs in reverse. Four adjacent /24s that share the first 22 bits can be advertised as one `/22`. This **aggregation** is what keeps the global routing table manageable — and why address blocks are allocated in contiguous, power-of-two-aligned chunks.
 
@@ -1803,6 +1813,8 @@ The two protocols cannot talk to each other directly, so the internet has spent 
 3. **464XLAT** — covers old apps that use a literal IPv4 address and never ask DNS at all.
 4. **IPv6 at the edge only** — the load balancer or CDN accepts IPv6 and speaks IPv4 to your servers. The cheapest way to support IPv6 users.
 
+> **Diagram:** `nat64-dns64-path` — An IPv6-Only Phone Reaches an IPv4-Only Server. IPv6-only phone asks DNS64 → gets 64:ff9b::5db8:d822 (93.184.216.34 embedded) → sends IPv6 to the NAT64 gateway → it sends IPv4 to the server.
+
 > **Warning**
 >
 > **A firewall rule written for IPv4 does not cover IPv6.** A server locked down with careful `iptables` rules can be wide open through `ip6tables`. Check both, or use `nftables` with an `inet` table, which filters the two together.
@@ -1862,6 +1874,8 @@ So senders set the **don't fragment** bit and rely on **path MTU discovery**: a 
 >
 > **The MTU black hole.** If a firewall blocks ICMP, the notification never arrives: the sender keeps retransmitting a packet that can never fit. The signature is unmistakable — the *handshake succeeds and small requests work, but anything large hangs completely*. Suspect it whenever a VPN, GRE tunnel, VXLAN overlay or PPPoE link is in the path, and test with `ping -M do -s 1472`, reducing the size until it passes.
 
+> **Diagram:** `mtu-black-hole` — Block ICMP and a Too-Big Packet Vanishes Without a Word. with ICMP: 1500 bytes → router says frag needed, 1400 → resend smaller → delivered; without ICMP: 1500 is resent and dropped again and again.
+
 **Find the real path MTU**
 
 ```bash
@@ -1920,6 +1934,8 @@ A path MTU black hole, and post-quantum TLS is making it more common. The TCP ha
 | Destination unreachable (3) | no route, or port closed | fast failure instead of a timeout |
 | Frag needed, code 3/4 | packet too big, MTU is *n* | path MTU discovery — **never block this** |
 
+> **Diagram:** `traceroute-ttl-staircase` — traceroute — Each Probe Is Built to Die One Hop Later. TTL 1 dies at R1 → TTL 2 at R2 → TTL 3 at R4 → TTL 4 reaches the server.
+
 > **Interactive animation:** `traceroute` — rendered by the page script in the HTML version.
 
 > **Warning**
@@ -1950,6 +1966,8 @@ Routing is the process by which a packet crosses networks it has no relationship
 4. Find the **longest matching prefix** for the destination in the forwarding table.
 5. If the destination is on a directly connected network, ARP for the destination itself; otherwise ARP for the next-hop router.
 6. Build a fresh link-layer frame and transmit. Forget everything.
+
+> **Diagram:** `router-forwarding-steps` — One Router, One Packet — Six Steps, Then It Forgets. frame in → remove Ethernet → check → TTL 64 to 63 → longest match → ARP for R2 → new frame out.
 
 Step 4 is the interesting one. Prefixes are stored in a structure — historically a trie, today usually TCAM in hardware — that returns the most specific match in constant time, regardless of table size. Order in a configuration file is irrelevant; specificity decides.
 
@@ -2065,11 +2083,15 @@ Inside one organisation — an **autonomous system** — the goal is simply to f
 
 When a network disappears, the news travels slowly while stale information circulates — **count-to-infinity**. Router A hears from B that X is reachable in 2 hops, not realising B's route *goes through A*. The metric climbs one hop at a time until it reaches 16, which RIP defines as unreachable. That cap is also RIP's diameter limit: no network more than 15 hops across. Split horizon and poison reverse mitigate it; they do not cure it.
 
+> **Diagram:** `rip-count-to-infinity` — RIP — Network X Dies, and A and B Count Up to 16. X dies → B believes A's old route (3) → A moves to 4 → B to 5 → ... → 16, unreachable.
+
 <a id="28-2-ospf"></a>
 
 ### 28.2 OSPF
 
 **OSPF** takes the opposite approach. Each router floods a description of its own links to every other router, so all of them build an identical map of the topology — the link-state database. Each then runs **Dijkstra's shortest path algorithm** locally to compute its own tree.
+
+> **Diagram:** `ospf-shortest-path-by-cost` — OSPF — Lowest Total Cost Wins, Not the Fewest Hops. every router floods its links → same map everywhere → R1 → R2 → R3 → R4 (cost 3) beats the direct link (cost 10).
 
 - **Fast convergence** — A failure is flooded immediately and everyone recomputes. Seconds, not minutes, and no count-to-infinity because nobody relies on hearsay.
 - **Cost-based metrics** — Link cost is derived from bandwidth, so a gigabit path beats a slow path even if it has more hops. Equal-cost paths can be used simultaneously (ECMP).
@@ -2148,6 +2170,8 @@ The path your packets take follows money more closely than geography.
 3. **Internet exchange (IXP)** — a building with a very large switch, where hundreds of networks connect once and peer with many others.
 4. **The rule that follows** — a network passes on its customers' routes to everybody, but its peers' and providers' routes only to its customers. Breaking that rule is exactly what a *route leak* is.
 
+> **Diagram:** `bgp-customer-route-leak` — A Route Leak — a Small Customer Becomes an Accidental Transit. correct: AS 64500 announces only its own routes to AS 3356 and AS 1299; leak: routes from 3356 → 64500 → 1299, so 1299's traffic crosses 64500.
+
 This is why a CDN places servers inside ISPs, and why two users in the same city can see very different latency to the same site: their providers may only meet in another country.
 
 **Interview question**
@@ -2181,6 +2205,8 @@ What is almost always meant by "NAT" is **NAPT** — network address *and port* 
 - **Long-idle connections** — Mappings are soft state with idle timeouts — often 350 s on cloud NAT gateways. Neither endpoint is told, so the connection simply stops working.
 - **Embedded addresses** — Any protocol that puts an IP address inside its payload — classic FTP, SIP — needs an application-layer gateway to rewrite it, and those gateways are a reliable source of bizarre bugs.
 - **...but it does hide the inside** — Unsolicited inbound traffic is dropped by default. It is not a real security policy, but it is a genuine reduction in exposure.
+
+> **Diagram:** `nat-inbound-needs-entry` — Arriving at 203.0.113.5 — No Table Entry, No Delivery. inbound packet → table lookup → entry or port forward: delivered; no entry or timed out: dropped.
 
 > **Warning**
 >
@@ -2225,6 +2251,8 @@ A lease is *borrowed*. At 50% of the lease time the client renews with a unicast
 > `169.254.x.x` means **nobody answered the DISCOVER**. It is a self-assigned link-local address, and it tells you exactly where to look: the DHCP server, the relay agent, or the VLAN the port landed in. It never means the network is partially working.
 
 Because DHCP is broadcast-based, it does not cross routers. Networks that centralise their DHCP server use a **relay agent** on each router, which forwards the broadcast as a unicast to the server and stamps in which subnet it came from so the right pool is used.
+
+> **Diagram:** `dhcp-relay-across-router` — DHCP Relay — the Router Carries the Broadcast to a Far Server. laptop broadcasts → router relay at 10.0.2.1 unicasts to the server → server picks the 10.0.2.0/24 pool → offer comes back the same way.
 
 > **Warning**
 >

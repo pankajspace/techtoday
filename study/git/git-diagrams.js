@@ -410,6 +410,176 @@
             s += commits([[410, 150, "a"], [465, 150, "b"], [520, 150, "c"], [590, 150, "x'", "g"], [660, 150, "y'", "g"], [465, 80, "x", "s"], [520, 80, "y", "s"]]) + mid(520, 184, "main", "") + mid(660, 184, "feat", "g") + note(546, 84, "old x, y: left behind", "");
             return s + mid(538, 214, "x' and y' are new commits, new hashes", "w") + mid(538, 232, "a straight line, no merge commit");
         }, "Rebase only commits that nobody else has  •  Merge is always safe for shared commits", "a"),
+
+        "stash-vs-cherry-pick": diagram("stash Parks Your Edits, cherry-pick Copies One Commit", 300, () => {
+            let s = panel(14, 12, 336, 234, "git stash", "a") + panel(370, 12, 336, 234, "git cherry-pick 7c201d4   (on main)", "g");
+            s += card2(28, 70, 120, 56, "your edits", "tree + index", "a") + card2(216, 70, 120, 56, "stash@{0}", "parked on a stack", "p");
+            s += arr(152, 84, 212, 84, "a") + note(182, 75, "push -u", "a", "middle") + arr(212, 112, 152, 112, "g") + note(182, 130, "pop", "g", "middle");
+            s += mid(182, 174, "in between, the working tree is clean:", "w") + mid(182, 192, "switch branch, fix the urgent bug, come back") + mid(182, 220, "a normal git push never sends a stash");
+            s += note(384, 66, "main", "b") + link(466, 90, 410, 90) + arr(565, 90, 488, 90, "g") + commits([[410, 90, "m1"], [466, 90, "m2"]]) + card(569, 75, 90, 30, "4f8e1a2", "g");
+            s += note(384, 140, "feat/pay", "b") + link(466, 170, 410, 170) + arr(565, 170, 488, 170) + commits([[410, 170, "f1"], [466, 170, "f2"]]) + card(569, 155, 90, 30, "7c201d4", "a");
+            s += arr(614, 151, 614, 109, "g", "5 4") + note(606, 134, "copy the change", "g", "end");
+            return s + mid(538, 210, "new hash on main", "w") + mid(538, 228, "7c201d4 stays on feat/pay");
+        }, "stash is for unfinished edits  •  cherry-pick is for one finished commit", "a"),
+
+        "lightweight-vs-annotated-tag": diagram("Only an Annotated Tag Is an Object of Its Own", 300, () => {
+            let s = note(20, 36, "lightweight:  git tag tmp", "b") + card2(20, 46, 180, 52, "refs/tags/tmp", "holds ba416d7", "b");
+            s += note(20, 152, "annotated:  git tag -a v1.0.0 -m \"...\"", "g") + card2(20, 164, 180, 52, "refs/tags/v1.0.0", "holds the tag's ID", "g");
+            s += box(276, 144, 214, 92, "p", 9, 1.8) + txt(383, 166, "tag object", P.p[0], 11.2) + mid(383, 186, "object ba416d7", "w") + mid(383, 204, "tagger Ada Lovelace + date") + mid(383, 222, "message: Release v1.0.0");
+            s += card2(562, 90, 138, 60, "ba416d7", "the commit", "a");
+            s += arr(204, 72, 558, 104, "b") + arr(204, 190, 272, 190, "g") + arr(494, 182, 558, 138, "p");
+            return s + mid(631, 182, "both tags name") + mid(631, 198, "the same commit");
+        }, "Who, when and why are stored  •  use git tag -a for every release", "g"),
+
+        "reflog-keeps-lost-commits": diagram("After reset --hard HEAD~2 the Reflog Still Knows the Hashes", 304, () => {
+            let s = panel(14, 12, 420, 234, "git reflog   (.git/logs/HEAD)", "p") + note(571, 33, "commits on disk", "w", "middle");
+            const rows = [["HEAD@{0}  ba416d7  reset: moving to HEAD~2", "b"], ["HEAD@{1}  9c4e2d1  commit: CSV invoice export", "a"], ["HEAD@{2}  1f3a8b9  commit: round tax", "s"], ["HEAD@{3}  ba416d7  commit (initial): init: v1", "s"]];
+            s += rows.map(([label, k], i) => pill(26, 52 + i * 48, 396, 32, label, k)).join("");
+            s += card(516, 100, 110, 32, "9c4e2d1", "a") + card(516, 148, 110, 32, "1f3a8b9", "s") + card(516, 196, 110, 32, "ba416d7", "b");
+            s += arr(571, 133, 571, 145) + arr(571, 181, 571, 193) + arr(426, 116, 512, 116, "a");
+            s += mid(571, 66, "no branch leads to", "a") + mid(571, 82, "these two now", "a");
+            return s + note(634, 216, "main, HEAD", "b");
+        }, "git reset --hard HEAD@{1} moves main back to 9c4e2d1: nothing was deleted", "g"),
+
+        "git-directory-map": diagram("Inside .git/ — Four Groups of Plain Files", 320, () => {
+            let s = card(300, 10, 120, 32, ".git/", "a", 12.4);
+            const groups = [
+                ["where you are", "a", [["HEAD", "current branch or hash"], ["index", "staging area (binary)"]]],
+                ["history", "g", [["objects/", "commits, trees, blobs"], ["refs/", "heads, tags, remotes"], ["packed-refs", "older refs in one file"]]],
+                ["this clone only", "b", [["config", "remotes, settings"], ["info/exclude", "private ignore rules"], ["hooks/", "scripts Git runs"]]],
+                ["journal and pauses", "p", [["logs/", "reflog entries"], ["MERGE_HEAD", "only during a merge"]]],
+            ];
+            groups.forEach(([title, k, items], i) => {
+                const x = 14 + i * 176;
+                s += seg(360, 42, x + 82, 62, "s") + panel(x, 62, 164, 204, title, k);
+                s += items.map(([name, sub], j) => card2(x + 8, 102 + j * 54, 148, 44, name, sub, k)).join("");
+            });
+            return s;
+        }, "No server and no database: a copy of .git/ holds every committed version", "b"),
+
+        "loose-ref-beats-packed": diagram("Git Reads the Loose File First, Then packed-refs", 280, () => {
+            let s = note(79, 30, "you ask for", "w", "middle") + note(324, 30, "1. loose file in .git/refs/", "w", "middle") + note(603, 30, "2. .git/packed-refs", "w", "middle");
+            s += card(14, 56, 130, 52, "main", "b") + card2(214, 56, 220, 52, "refs/heads/main", "9f3c2a1  → used", "g") + card2(500, 56, 206, 52, "86b6e8e  main", "old line, ignored", "s");
+            s += arr(148, 82, 210, 82, "a") + mid(324, 126, "written by the last commit on main");
+            s += card(14, 150, 130, 52, "v1.0.0", "b") + card2(214, 150, 220, 52, "refs/tags/v1.0.0", "no such file", "s") + card2(500, 150, 206, 52, "3a1f9c7  v1.0.0", "→ used", "g");
+            return s + arr(148, 176, 210, 176, "a") + arr(438, 176, 496, 176, "a") + note(467, 167, "then", "a", "middle") + mid(603, 220, "packed earlier by git pack-refs");
+        }, "A loose file hides the packed line until the next git pack-refs", "a"),
+
+        "ignored-folder-negation": diagram("!dist/README.md Works Only If Git Looks Inside dist/", 326, () => {
+            let s = panel(14, 12, 336, 256, ".gitignore:  dist/", "r") + panel(370, 12, 336, 256, ".gitignore:  dist/*", "g");
+            const side = (x) => pill(x + 68, 52, 200, 28, "!dist/README.md", "p") + seg(x + 168, 148, x + 168, 166) + seg(x + 90, 166, x + 246, 166) + arr(x + 90, 166, x + 90, 186) + arr(x + 246, 166, x + 246, 186);
+            s += side(14) + card2(98, 96, 168, 52, "dist/", "ignored: not opened", "r") + card2(34, 190, 140, 52, "README.md", "never checked", "s") + card2(190, 190, 140, 52, "app.js", "never checked", "s");
+            s += side(370) + card2(454, 96, 168, 52, "dist/", "opened, files checked", "b") + card2(390, 190, 140, 52, "README.md", "kept by the ! line", "g") + card2(546, 190, 140, 52, "app.js", "ignored by dist/*", "r");
+            return s + mid(182, 260, "the ! line has no effect", "r") + mid(538, 260, "the ! line works", "g");
+        }, "To keep one file, ignore the contents of the folder, not the folder", "g"),
+
+        "range-diff-pairs": diagram("range-diff Compares the Old Patch with the New Patch", 310, () => {
+            let s = note(150, 30, "v1: origin/main..origin/feat/rate", "w", "middle") + note(570, 30, "v2: main..feat/rate", "w", "middle");
+            s += card2(30, 44, 240, 56, "4160422  raise rate to 20%", "+ return x * 0.2", "b") + card2(450, 44, 240, 56, "9d8a1c3  raise rate to 20%", "+ return round(x * 0.2, 2)", "a");
+            s += arr(274, 72, 446, 72, "p") + note(360, 62, "paired:  !  changed", "p", "middle") + mid(360, 92, "on a newer main");
+            s += box(170, 122, 380, 70, "p") + mid(360, 141, "printed: the difference between the two patches", "w");
+            s += txt(234, 162, "-+    return x * 0.2", P.r[0], 11, "start") + txt(234, 180, "++    return round(x * 0.2, 2)", P.g[0], 11, "start");
+            s += mid(360, 218, "the sign before each pair of commits:", "w");
+            return s + pill(108, 228, 120, 28, "=  same", "s") + pill(236, 228, 120, 28, "!  changed", "a") + pill(364, 228, 120, 28, "<  dropped", "r") + pill(492, 228, 120, 28, ">  added", "g");
+        }, "Review only what changed between v1 and v2, not the whole pull request", "p"),
+
+        "pickaxe-s-vs-g": diagram("Searching \"0.2\" — -S Counts Matches, -G Reads Changed Lines", 308, () => {
+            const xs = [128, 324, 520];
+            let s = [["e82015d", "adds  x * 0.1"], ["4160422", "0.1  →  x * 0.2"], ["b7d20e4", "round(x * 0.2, 2)"]]
+                .map(([hash, line], i) => card2(xs[i], 40, 180, 56, hash, line, "b")).join("");
+            s += mid(360, 26, "three commits change one line of src/tax.py, oldest first", "w") + arr(320, 68, 312, 68) + arr(516, 68, 508, 68);
+            s += note(20, 142, "git log -S", "a") + note(20, 210, "git log -G", "p");
+            s += card2(128, 114, 180, 50, "not listed", "0 matches before and after", "s") + card2(324, 114, 180, 50, "listed", "count 0 → 1", "g") + card2(520, 114, 180, 50, "not listed", "count stays 1", "s");
+            return s + card2(128, 182, 180, 50, "not listed", "no changed line has 0.2", "s") + card2(324, 182, 180, 50, "listed", "added line has 0.2", "g") + card2(520, 182, 180, 50, "listed", "changed lines have 0.2", "g");
+        }, "-S: did the number of matches change?  •  -G: did a matching line change?", "a"),
+
+        "path-reset-and-clean": diagram("Which Places Does Each Command Change?", 306, () => {
+            const xs = [232, 352, 472, 592];
+            let s = ["branch pointer", "index", "tracked files", "untracked files"].map((h, i) => mid(xs[i] + 54, 30, h, "w", 11)).join("");
+            const rows = [
+                ["git reset HEAD~1", [["moves", "a"], ["rewritten", "a"], ["kept", "s"], ["kept", "s"]]],
+                ["git reset HEAD~1 -- app.py", [["stays", "s"], ["app.py only", "a"], ["kept", "s"], ["kept", "s"]]],
+                ["git reset --hard HEAD~1", [["moves", "a"], ["rewritten", "a"], ["edits lost", "r"], ["kept", "s"]]],
+                ["git clean -fd", [["stays", "s"], ["kept", "s"], ["kept", "s"], ["deleted", "r"]]],
+            ];
+            return s + rows.map(([cmd, list], r) => {
+                const y = 44 + r * 50;
+                return note(20, y + 23, cmd, "w", "start", 11) + list.map(([v, k], i) => card(xs[i], y, 108, 38, v, k, 11)).join("");
+            }).join("");
+        }, "A path stops reset from moving the branch  •  only git clean removes untracked files", "a"),
+
+        "strategy-vs-option": diagram("-s ours Drops Their Branch, -X ours Only Breaks Ties", 326, () => {
+            let s = mid(360, 24, "base: port = 8080   •   main: port = 4000   •   feat/a: port = 3000 and a new file api.js", "w", 11);
+            s += panel(20, 40, 332, 224, "git merge -s ours feat/a", "r") + panel(368, 40, 332, 224, "git merge -X ours feat/a", "g");
+            s += note(36, 100, "conflicting line", "") + note(36, 156, "their new file", "") + note(36, 212, "result", "");
+            s += note(384, 100, "conflicting line", "") + note(384, 156, "their new file", "") + note(384, 212, "result", "");
+            s += card2(170, 78, 166, 42, "port = 4000", "ours", "b") + card2(518, 78, 166, 42, "port = 4000", "ours wins the tie", "b");
+            s += card2(170, 134, 166, 42, "api.js dropped", "never looked at", "r") + card2(518, 134, 166, 42, "api.js added", "no conflict", "g");
+            s += card2(170, 190, 166, 56, "same files", "as main before", "r") + card2(518, 190, 166, 56, "both sides", "merged together", "g");
+            return s;
+        }, "Both make a merge commit with two parents, so feat/a counts as merged in both", "a"),
+
+        "rerere-record-replay": diagram("rerere — Solve a Conflict Once, Get the Same Fix Again", 316, () => {
+            let s = note(20, 30, "first time", "a", "start", 11.4) + note(20, 170, "next time", "g", "start", 11.4);
+            s += card2(20, 42, 190, 54, "conflict", "port = 4000  vs  3000", "r") + card2(265, 42, 190, 54, "you fix the file", "port = 4000", "a") + card2(510, 42, 190, 54, "git commit", "merge finished", "b");
+            s += arr(214, 69, 261, 69, "a") + arr(459, 69, 506, 69, "a");
+            s += card2(150, 182, 190, 54, "same conflict", "after a retry or rebase", "r") + card2(510, 182, 190, 54, "file is fixed", "port = 4000", "g");
+            s += pill(20, 110, 190, 32, "preimage saved", "p") + pill(510, 110, 190, 32, "postimage saved", "p");
+            s += arr(115, 100, 115, 106, "p") + arr(605, 100, 605, 106, "p");
+            s += arr(344, 209, 506, 209, "g") + mid(425, 199, "replayed by rerere", "g") + curve("M 115 146 L 115 209 L 146 209", "p", "5 4");
+            return s + mid(245, 256, "matched by a fingerprint", "p") + mid(605, 256, "you check it, then git add", "");
+        }, "autoUpdate = true also stages the file  •  you still finish the merge yourself", "p"),
+
+        "patch-diff-bundle": diagram("Three Ways to Carry a Change to Another Repository", 320, () => {
+            let s = mid(95, 24, "your commit", "", 10.4) + mid(345, 24, "file that travels", "", 10.4) + mid(605, 24, "on the other side", "", 10.4);
+            const rows = [
+                ["format-patch", ".patch", "author, message, diff", "git am", "new commit", "same author, new hash", "b"],
+                ["diff", "changes.diff", "changed lines only", "git apply", "edited files", "no commit made", "a"],
+                ["bundle create", "shop.bundle", "real Git objects", "git fetch", "same commit", "same hash 65dd78f", "g"],
+            ];
+            s += rows.map(([out, file, inside, into, res, sub, k], i) => {
+                const y = 36 + i * 74;
+                return card2(20, y, 150, 54, "65dd78f", "feat: port 3000", "b") + arr(174, y + 27, 251, y + 27, "p") + mid(212, y + 17, out, "p", 9.4) +
+                    card2(255, y, 180, 54, file, inside, "p") + arr(439, y + 27, 511, y + 27, k) + mid(475, y + 17, into, k, 9.4) +
+                    card2(515, y, 185, 54, res, sub, k);
+            }).join("");
+            return s;
+        }, "Need the exact hashes, merges or tags? Use a bundle. Need readable changes? Use patches", "p"),
+
+        "refspec-mapping": diagram("The Fetch Refspec Decides What Lands Where", 318, () => {
+            let s = panel(20, 16, 210, 246, "on the server", "b") + panel(490, 16, 210, 246, "in your .git/", "g");
+            s += card(34, 60, 182, 38, "refs/heads/main", "b", 11) + card(34, 118, 182, 38, "refs/heads/feat/cart", "b", 11) + card(34, 200, 182, 38, "refs/pull/42/head", "s", 11);
+            s += card(499, 60, 192, 38, "refs/remotes/origin/main", "g", 10.4) + card(499, 118, 192, 38, "…/origin/feat/cart", "g", 10.4) + card(499, 200, 192, 38, "nothing arrives", "s", 11);
+            s += card2(268, 62, 184, 92, "refs/heads/*", "→ refs/remotes/origin/*", "p");
+            s += arr(220, 79, 264, 79, "a") + arr(456, 79, 495, 79, "a") + arr(220, 137, 264, 137, "a") + arr(456, 137, 495, 137, "a");
+            s += seg(220, 219, 318, 219, "s", "5 4") + mid(360, 223, "no match", "r", 11) + mid(360, 180, "* copies the rest of the name", "p");
+            return s + mid(360, 248, "ask by name to get it", "") ;
+        }, "Leading +: fetch may also move origin/* backwards, for example after a force-push", "p"),
+
+        "force-push-checks": diagram("Bob Pushed 216d1f7 and a Background Fetch Saw It", 322, () => {
+            let s = card2(20, 28, 216, 50, "your feat/rate", "9d8a1c3, without Bob", "a") + card2(252, 28, 216, 50, "your origin/feat/rate", "216d1f7, moved by fetch", "p") + card2(484, 28, 216, 50, "server feat/rate", "216d1f7, Bob's fix", "b");
+            s += mid(360, 100, "you now force-push your rebased branch", "w", 11);
+            const rows = [
+                ["--force", "no check at all", "s", "accepted", "Bob's commit lost", "r"],
+                ["--force-with-lease", "server = origin/feat? yes", "a", "accepted", "Bob's commit lost", "r"],
+                ["+ --force-if-includes", "216d1f7 in your reflog? no", "p", "rejected", "Bob's commit safe", "g"],
+            ];
+            s += rows.map(([flag, check, ck, res, sub, k], i) => {
+                const y = 112 + i * 54;
+                return note(20, y + 26, flag, "w", "start", 11.2) + card(208, y + 2, 224, 40, check, ck, 10.6) + arr(436, y + 22, 505, y + 22, k) + card2(509, y, 191, 44, res, sub, k);
+            }).join("");
+            return s;
+        }, "The lease trusts origin/feat. Only the second check asks whether you took that commit in", "a"),
+
+        "bisect-halving": diagram("Each bisect Test Cuts the Suspects in Half", 300, () => {
+            let s = mid(360, 24, "commits that can still hold the bug", "w", 11);
+            s += [1000, 500, 250, 125, 63, 32, 16, 8, 4, 2, 1].map((n, i) => {
+                const x = 30 + i * 61, h = Math.max(3, Math.round(n * 0.17)), y = 210 - h;
+                const k = n === 1 ? "g" : i === 0 ? "r" : "a";
+                return box(x, y, 46, h, k, Math.min(4, h / 2)) + mid(x + 23, y - 7, n, k === "g" ? "g" : "w", 11) + mid(x + 23, 228, i === 0 ? "start" : `test ${i}`, "", 9.8);
+            }).join("");
+            return s + note(150, 66, "bars drawn to scale", "") + note(150, 84, "one by one: up to 999 tests", "r") + note(150, 102, "halving: about 10 tests", "g");
+        }, "1,000,000 commits would need only about 20 tests: the cost grows with log2(N)", "g"),
     };
 
     /* Node: export for check-diagrams.js. Browser: fill the placeholders. */

@@ -293,6 +293,399 @@
             card2(574, 50, 128, 46, "send_receipt()", "no re-check", "g") +
             card2(574, 150, 128, 46, "send_receipt()", "never called", "s"),
             "Validation returns True and forgets. Parsing returns a new type that carries the proof.", "p"),
+
+        /* ---- Topic 8: contracts and SOLID */
+        "solid-as-contract-rules": diagram("SOLID: Each Letter Is a Rule About a Contract", 322, () => {
+            const rows = [
+                ["S  one reason", "one class, one set of invariants", "tax rules apart from HTML report", "b"],
+                ["O  extend", "new class, same stable contract", "add a DiscountStrategy", "b"],
+                ["L  substitute", "accept no less, promise no less", "ReadOnlyFile.write() throws: broken", "r"],
+                ["I  small roles", "no method a subtype cannot do", "ReadableStore / WritableStore", "b"],
+                ["D  invert", "domain owns it, database obeys", "OrderRepository interface", "b"],
+            ];
+            return mid(83, 24, "principle") + mid(298, 24, "what the contract demands") + mid(570, 24, "example") +
+                rows.map(([letter, rule, ex, k], i) => {
+                    const y = 34 + i * 46;
+                    return card(18, y, 130, 36, letter, k === "r" ? "r" : "a") + arr(152, y + 18, 170, y + 18, "a") +
+                        card(174, y, 248, 36, rule, "p", 10.6) + arr(426, y + 18, 434, y + 18) +
+                        card(438, y, 264, 36, ex, k === "r" ? "r" : "g", 10.2);
+                }).join("");
+        }, "A subtype is safe only if every caller of the base contract still works without changes", "p"),
+
+        /* ---- Topic 9: APIs and errors */
+        "unusual-case-three-answers": diagram("An Unusual Case Has Three Possible Answers", 310, () => {
+            const rows = [
+                ["Has a clean, natural meaning?", "remove(\"absent\")", "no-op, no error", "define it away", "g"],
+                ["A business \"no\" to branch on?", "seat already taken", "SeatAlreadyTaken / Result", "typed outcome", "a"],
+                ["A bug in the calling code?", "list(limit = -1)", "raise at the boundary", "fail fast", "r"],
+            ];
+            return card(30, 14, 250, 34, "call meets an unusual case", "b", 10.8) + arr(155, 52, 155, 64, "a") +
+                rows.map(([q, ex, result, name, k], i) => {
+                    const y = 68 + i * 66;
+                    return card2(30, y, 250, 46, q, "e.g. " + ex, "p") +
+                        (i < 2 ? arr(155, y + 50, 155, y + 62, "s") + note(164, y + 60, "no") : "") +
+                        arr(284, y + 23, 420, y + 23, k) + mid(352, y + 16, "yes", k) +
+                        card2(424, y, 278, 46, name, result, k);
+                }).join("");
+        }, "Remove the error if you can; if not, make the caller see it clearly. Never hide it.", "p"),
+
+        /* ---- Topic 10: boundaries */
+        "hexagon-arrows-point-inward": diagram("Every Dependency Points Inward, to a Core With No I/O", 330, () => {
+            return card2(18, 96, 150, 50, "HTTP / CLI", "driving adapter", "b") +
+                arr(172, 121, 204, 121, "a") +
+                box(208, 14, 306, 252, "a", 12) + mid(361, 36, "IMPERATIVE SHELL: BookingService", "a", 10.6) +
+                card2(232, 84, 258, 74, "FUNCTIONAL CORE", "pure rules: decide, 0 I/O", "g") +
+                mid(361, 62, "1 load state  2 call core  3 save", "w") +
+                arr(300, 68, 300, 80, "a") +
+                mid(361, 180, "returns new state + events", "g") +
+                card2(232, 200, 258, 48, "Ports owned by the core", "Repository · PaymentGateway · Clock", "p") +
+                card2(552, 160, 150, 46, "InMemoryRepo", "used in tests", "b") +
+                card2(552, 222, 150, 46, "PostgresRepo", "used in prod", "b") +
+                arr(550, 183, 494, 214, "b", "5 4") + arr(550, 245, 494, 232, "b", "5 4") +
+                note(552, 146, "implements the port") +
+                note(18, 176, "Request objects and") + note(18, 191, "DB cursors stop at") + note(18, 206, "the adapters.");
+        }, "Swap Postgres for an in-memory fake and the core does not change by one line", "g"),
+
+        /* ---- Topic 11: pattern choice */
+        "variation-picks-the-pattern": diagram("Ask What Changes on Its Own; the Answer Picks the Pattern", 372, () => {
+            const rows = [
+                ["nothing yet", "one tax formula", "plain function", "g"],
+                ["the algorithm", "hourly or flat fee", "Strategy", "a"],
+                ["rules per phase", "IDLE vs HAS_MONEY", "State", "a"],
+                ["which class to build", "kind = \"CAR\"", "Factory / Registry", "a"],
+                ["who reacts", "email + analytics", "Observer", "a"],
+                ["stacked extras", "retry + logging", "Decorator", "a"],
+                ["actions to replay", "undo a chess move", "Command", "a"],
+            ];
+            return card2(18, 140, 160, 56, "What changes", "on its own here?", "p") + seg(182, 168, 206, 168, "p") +
+                seg(206, 30, 206, 294, "p") +
+                rows.map(([what, ex, pattern, k], i) => {
+                    const y = 14 + i * 44;
+                    return arr(206, y + 16, 224, y + 16, "p") + card(228, y, 176, 32, what, "b", 10.6) +
+                        mid(478, y + 20, ex) + arr(548, y + 16, 558, y + 16, k) + card(562, y, 140, 32, pattern, k === "g" ? "g" : "a", 10.6);
+                }).join("");
+        }, "No real variation, no pattern: every pattern costs one more level of indirection", "p"),
+
+        /* ---- Topic 12: vending machine */
+        "vending-two-states-guarded": diagram("Two States, and Stock Only Drops Through a Guarded dispense()", 322, () => {
+            return card2(30, 100, 160, 62, "IDLE", "waiting for a choice", "b") +
+                card2(470, 100, 210, 62, "ACCEPTING_MONEY", "balance: 25 → 50 → 75", "a") +
+                curve("M 150 96 C 230 30, 420 30, 508 96", "a") + mid(330, 38, "select_item(\"A1\")  [stock > 0]", "a") +
+                curve("M 640 96 C 640 50, 712 60, 712 100 C 712 122, 700 126, 686 128", "a") + note(702, 46, "insert_coin(25)", "a", "end") +
+                arr(466, 131, 196, 131, "r") + mid(330, 121, "cancel(): refund all coins", "r") +
+                curve("M 540 166 C 450 250, 220 250, 130 168", "g") + mid(335, 210, "dispense()", "g", 11) +
+                mid(335, 246, "[paid >= 65 and change possible]  stock - 1, give 10", "g") +
+                note(30, 70, "cancel() here: no-op");
+        }, "Check money, stock and change first; change nothing until all three pass", "g"),
+
+        /* ---- Topic 13: parking lot */
+        "smallest-fit-free-pools": diagram("Smallest Fit: Try the Smallest Free Pool That Can Hold the Vehicle", 300, () => {
+            const pools = [["SMALL pool", "empty", "s", 190], ["MEDIUM pool", "F1-07, F2-03", "b", 366], ["LARGE pool", "F1-01", "b", 542]];
+            const rows = [
+                ["BIKE", ["skip: empty", "gets F1-07", "kept free"], ["s", "g", "s"]],
+                ["CAR", ["too small", "gets F1-07", "kept free"], ["r", "g", "s"]],
+                ["TRUCK", ["too small", "too small", "gets F1-01"], ["r", "r", "g"]],
+            ];
+            return mid(84, 40, "arriving alone", "a") + mid(84, 54, "try left → right") +
+                pools.map(([name, free, k, x]) => card2(x, 14, 160, 48, name, free, k)).join("") +
+                rows.map(([v, cellsText, keys], i) => {
+                    const y = 82 + i * 52;
+                    return card(30, y, 108, 38, v, "a") + arr(142, y + 19, 186, y + 19, "a") +
+                        cellsText.map((s, j) => card(190 + j * 176, y, 160, 38, s, keys[j], 10.8)).join("");
+                }).join("");
+        }, "A heap per spot size finds the spot in O(log S), and bikes do not waste truck spots", "g"),
+
+        /* ---- Topic 14: board game */
+        "one-move-four-owners": diagram("One Move, One Job Each: X Plays (2,2) on a 3×3 Board", 310, () => {
+            const grid = [["X", "O", ""], ["O", "X", ""], ["", "", "X"]];
+            return card2(18, 20, 160, 46, "Player X", "chooses (2,2)", "a") + arr(182, 43, 262, 43, "a") + mid(222, 34, "move") +
+                card2(266, 20, 190, 46, "GameEngine", "is it X's turn? game on?", "p") +
+                arr(300, 70, 150, 110, "a") + arr(361, 70, 361, 110, "a") + arr(422, 70, 572, 110, "a") +
+                card2(18, 114, 210, 44, "1  Board", "cell free? place X", "b") +
+                card2(256, 114, 210, 44, "2  WinEvaluator", "diag: 2 → 3 = N", "p") +
+                card2(492, 114, 210, 44, "3  History stack", "push Move(X,2,2)", "b") +
+                grid.map((row, r) => row.map((v, c) => card(78 + c * 32, 164 + r * 30, 28, 26, v, r === c ? "g" : v ? "b" : "s", 11)).join("")).join("") +
+                arr(361, 162, 361, 196, "g") + card2(272, 200, 178, 46, "status = WON", "no more moves accepted", "g") +
+                mid(597, 182, "undo() pops it and") + mid(597, 198, "lowers the counters");
+        }, "The board never checks for a winner and the player never writes to the board", "g"),
+
+        /* ---- Topic 16: thread-safe classes */
+        "thread-safety-ladder-four-steps": diagram("Safety Ladder: Stop at the First Step That Works", 312, () => {
+            const steps = [
+                ["1 IMMUTABLE", "frozen Bounds(20,40)", "0 locks", "g"],
+                ["2 CONFINED", "1 owner thread", "0 locks", "g"],
+                ["3 GUARDED", "one lock per invariant", "lock", "a"],
+                ["4 ATOMICS / CAS", "lock-free counter", "very subtle", "r"],
+            ];
+            return note(18, 26, "safest, easiest", "g") + note(702, 26, "hardest to get right", "r", "end") +
+                arr(130, 22, 540, 22, "s") +
+                steps.map(([name, ex, cost, k], i) => {
+                    const x = 18 + i * 173, y = 172 - i * 40;
+                    return card2(x, y, 165, 52, name, ex, k) + box(x, y + 58, 165, 250 - y - 58, "s", 6, 1) + mid(x + 82, y + 74, cost, k);
+                }).join("");
+        }, "Climb only when the step below cannot meet the need: no shared writes beats any lock", "g"),
+
+        /* ---- Topic 17: synchronization */
+        "one-lock-vs-striped-locks": diagram("Three Writers, Three Keys: One Lock vs Striped Locks", 300, () => {
+            const writers = [["T1 key A", 0], ["T2 key B", 1], ["T3 key C", 2]];
+            return panel(18, 14, 336, 230, "ONE COARSE LOCK", "r") +
+                writers.map(([label, i]) => card(34, 60 + i * 52, 100, 34, label, i ? "s" : "a", 10.6) +
+                    arr(138, 77 + i * 52, 204, 129, i ? "r" : "a", i ? "5 4" : "")).join("") +
+                card2(208, 106, 130, 46, "1 lock", "held by T1", "a") +
+                mid(186, 226, "T2 and T3 wait: 1 at a time", "r") +
+                panel(366, 14, 336, 230, "4 STRIPE LOCKS", "g") +
+                writers.map(([label, i]) => card(382, 48 + i * 44, 100, 34, label, "a", 10.6) + arr(486, 65 + i * 44, 546, 65 + i * 44, "g") +
+                    card(550, 48 + i * 44, 136, 34, "stripe " + i, "g", 10.6)).join("") +
+                card(550, 180, 136, 34, "stripe 3: idle", "s", 10.4) +
+                mid(450, 232, "all 3 run at once", "g");
+        }, "stripe = hash(key) % M: different stripes run in parallel; the same stripe still waits", "g"),
+
+        /* ---- Topic 18: optimistic concurrency and idempotency */
+        "occ-second-writer-conflicts": diagram("Optimistic Writes: Both Read v3, Only the First Commit Wins", 306, () => {
+            return mid(110, 26, "Writer A", "a") + mid(360, 26, "Row (version)", "b") + mid(610, 26, "Writer B", "p") +
+                card(300, 36, 120, 30, "v = 3", "b") +
+                card(30, 76, 160, 30, "read: v3", "a") + card(530, 76, 160, 30, "read: v3", "p") +
+                arr(296, 56, 194, 86, "s", "4 4") + arr(424, 56, 526, 86, "s", "4 4") +
+                card(30, 130, 160, 30, "CAS(3 → 4)", "a") + arr(194, 145, 296, 145, "g") + card(300, 130, 120, 30, "v = 4", "g") +
+                mid(110, 180, "COMMIT", "g", 11) + arr(360, 164, 360, 188, "s") +
+                card(530, 192, 160, 30, "CAS(3 → 4)", "p") + arr(526, 207, 424, 207, "r") + card(300, 192, 120, 30, "v is 4, not 3", "r", 10.4) +
+                mid(610, 242, "CONFLICT: read again", "r", 11);
+        }, "No lock is held while thinking; the version check at write time stops the lost update", "p"),
+
+        "idempotency-key-replay": diagram("Retry With the Same Key: the Card Is Charged Once", 284, () => {
+            return mid(95, 26, "Client", "a") + mid(360, 26, "PaymentService", "p") + mid(622, 26, "Idempotency store", "b") +
+                card(20, 40, 150, 32, "charge K-9, 50", "a") + arr(174, 56, 272, 56, "a") +
+                card(276, 40, 168, 32, "K-9 new: charge", "p") + arr(448, 56, 540, 56, "g") +
+                card2(544, 36, 158, 44, "K-9 saved", "TX-1, amt 50", "g") +
+                arr(272, 100, 174, 100, "r", "5 4") + mid(224, 92, "reply lost", "r") +
+                card(20, 140, 150, 32, "retry K-9, 50", "a") + arr(174, 156, 272, 156, "a") +
+                card(276, 140, 168, 32, "K-9 seen: no charge", "p", 10.6) + arr(540, 156, 448, 156, "b") + mid(494, 148, "TX-1", "b") +
+                arr(360, 176, 360, 188, "g") + mid(360, 206, "returns the saved TX-1 to the client", "g") +
+                mid(622, 120, "written together with", "") + mid(622, 135, "the charge", "");
+        }, "Same key, same payload: replay the result. Same key, new amount: reject with 409.", "g"),
+
+        /* ---- Topic 19: deadlocks and backpressure */
+        "lock-order-breaks-the-cycle": diagram("Lock in ID Order and the Waiting Cycle Cannot Form", 300, () => {
+            return panel(18, 14, 336, 230, "ARGUMENT ORDER: DEADLOCK", "r") +
+                card2(34, 60, 126, 44, "T1: A → B", "holds A", "a") + card2(212, 60, 126, 44, "T2: B → A", "holds B", "p") +
+                card(34, 170, 126, 34, "lock A", "a") + card(212, 170, 126, 34, "lock B", "p") +
+                arr(97, 166, 97, 108, "a") + arr(275, 166, 275, 108, "p") +
+                arr(150, 108, 232, 166, "r", "5 4") + arr(222, 108, 140, 166, "r", "5 4") +
+                mid(186, 228, "each waits for the other, forever", "r") +
+                panel(366, 14, 336, 230, "SORTED ORDER: A, THEN B", "g") +
+                card2(382, 60, 126, 44, "T1: A → B", "holds A, then B", "g") + card2(560, 60, 126, 44, "T2: B → A", "waits for A", "s") +
+                card(382, 170, 126, 34, "lock A", "g") + card(560, 170, 126, 34, "lock B", "g") +
+                arr(430, 166, 430, 108, "g") + arr(564, 170, 490, 108, "g") +
+                arr(622, 108, 508, 166, "s", "5 4") +
+                mid(534, 228, "T1 finishes, then T2 runs", "g");
+        }, "Every thread sorts the IDs first: no one can hold B while waiting for A", "g"),
+
+        "bounded-queue-backpressure": diagram("Queue Full at 3: Choose What Happens to Job 7", 290, () => {
+            const opts = [
+                ["block", "producer waits for a free slot", "pipelines", "b"],
+                ["reject", "QueueFullError → HTTP 429 / 503", "web requests", "a"],
+                ["drop oldest", "job 4 is thrown away, 7 goes in", "metrics", "r"],
+            ];
+            return card2(18, 100, 130, 48, "Producer", "sends job 7", "a") + arr(152, 124, 186, 124, "a") +
+                mid(250, 88, "queue, max_size = 3") + cells(["6", "5", "4"], 190, 108, 42, { k: "p" }) +
+                arr(316, 124, 340, 124, "g") + mid(250, 162, "slow consumer takes 4 next") +
+                opts.map(([name, what, use, k], i) => {
+                    const y = 30 + i * 70;
+                    return card2(424, y, 278, 48, name, what, k) + note(424, y + 62, "fits " + use);
+                }).join("") +
+                seg(344, 124, 384, 124, "s") + seg(384, 54, 384, 194, "s") +
+                [54, 124, 194].map((y) => arr(384, y, 420, y, "s")).join("") +
+                mid(250, 210, "no limit: memory grows until the crash", "r");
+        }, "Always bound the queue and say what happens when it is full", "a"),
+
+        /* ---- Topic 20: events and resilience */
+        "circuit-breaker-three-states": diagram("A Circuit Breaker Has Three States and One Probe Out of OPEN", 290, () =>
+            card2(30, 60, 170, 54, "CLOSED", "calls go through", "g") +
+            card2(520, 60, 170, 54, "OPEN", "fail fast, no call", "r") +
+            card2(275, 180, 170, 54, "HALF_OPEN", "let 1 probe through", "a") +
+            arr(204, 76, 516, 76, "r") + mid(360, 68, "3rd failure in a row (threshold = 3)", "r") +
+            curve("M 605 118 C 605 190, 540 206, 451 206", "a") + mid(628, 180, "cooldown of", "a") + mid(628, 195, "30 s is over", "a") +
+            curve("M 271 206 C 180 206, 115 190, 115 120", "g") + mid(92, 180, "probe", "g") + mid(92, 195, "succeeds", "g") +
+            curve("M 410 176 C 420 130, 450 100, 516 98", "r", "5 4") + mid(382, 134, "probe fails:", "r") + mid(382, 149, "open again", "r"),
+        "While OPEN the dead service gets no traffic, and the callers' threads stay free", "a"),
+
+        "outbox-relay-crash-safe": diagram("Outbox: Save the Order and Its Event in One Transaction", 292, () =>
+            panel(18, 24, 260, 178, "ONE DATABASE TRANSACTION", "g") +
+            card2(36, 68, 224, 44, "orders", "O-7 → confirmed", "b") +
+            card2(36, 136, 224, 44, "outbox", "E-1 OrderConfirmed, unsent", "p") +
+            card2(336, 136, 130, 44, "Relay", "reads unsent", "a") +
+            arr(264, 158, 332, 158, "a") +
+            card2(548, 136, 154, 44, "Receiver", "remembers E-1", "g") +
+            arr(470, 150, 544, 150, "a") + mid(507, 142, "send E-1", "a") +
+            arr(470, 170, 544, 170, "r", "5 4") + mid(507, 188, "again?", "r") +
+            mid(499, 70, "the relay can crash after sending, before marking E-1 sent", "r") +
+            mid(499, 90, "so E-1 may arrive twice", "r") +
+            mid(625, 214, "second E-1 is ignored", "g"),
+        "A crash can delay the event but never lose it; receivers skip IDs they have already seen", "g"),
+
+        /* ---- Topic 21: in-memory cache */
+        "sharded-cache-lru-lfu": diagram("One Key Goes to One Shard; Its Policy Picks Who Is Evicted", 318, () =>
+            card2(18, 98, 112, 48, "get(\"u42\")", "the key", "a") + arr(134, 122, 166, 122, "a") +
+            card2(170, 98, 138, 48, "hash(key) % 16", "say it gives 2", "p") + arr(312, 122, 344, 122, "a") +
+            ["shard 0", "shard 1", "shard 2", "shard 15"].map((s, i) => card(348, 40 + i * 48, 88, 34, s, i === 2 ? "a" : "s")).join("") +
+            mid(380, 228, "own lock, store, policy") + arr(440, 153, 462, 153, "a") +
+            panel(466, 18, 236, 112, "IF POLICY = LRU", "b") +
+            cells(["C", "B", "A"], 514, 58, 50, { hl: { 2: "r" } }) +
+            mid(537, 108, "newest", "b") + mid(637, 108, "evict next", "r") +
+            panel(466, 140, 236, 118, "IF POLICY = LFU", "p") +
+            note(480, 193, "freq 1", "p") + card(540, 176, 60, 28, "k1", "r") + card(628, 176, 60, 28, "k3", "p") + arr(624, 190, 604, 190, "p") +
+            note(480, 231, "freq 3", "p") + card(540, 214, 60, 28, "k2", "p") +
+            mid(670, 231, "evict k1", "r") +
+            mid(170, 190, "A hit on a key in shard 2 never") + mid(170, 206, "waits for a lock of shard 0"),
+        "LRU evicts the oldest use; LFU evicts the oldest key in the lowest count: both O(1)", "b"),
+
+        /* ---- Topic 22: rate limiter */
+        "rate-limit-three-algorithms": diagram("Three Limiters Remember Different Things About Past Requests", 344, () =>
+            panel(18, 14, 222, 270, "TOKEN BUCKET", "g") +
+            mid(129, 66, "cap 5, refill 1 per second") +
+            cells(["●", "●", "○", "○", "○"], 37, 84, 38, { k: "s", hl: { 0: "g", 1: "g" } }) +
+            mid(129, 140, "2 tokens left", "g") + mid(129, 176, "request takes 1", "w") + mid(129, 194, "→ allow, 1 left", "g") +
+            mid(129, 236, "stores 2 numbers:") + mid(129, 252, "tokens, last_ts") + mid(129, 270, "bursts up to 5", "a") +
+            panel(249, 14, 222, 270, "SLIDING WINDOW LOG", "b") +
+            mid(360, 66, "limit 3 per 10 s, now = 20") +
+            cells(["8", "12", "15", "19"], 278, 84, 42, { hl: { 0: "s" } }) +
+            mid(296, 140, "drop", "r") + mid(381, 140, "keep 3", "b") +
+            mid(360, 176, "8 <= 20 − 10: removed", "w") + mid(360, 194, "3 in window → reject 20", "r") +
+            mid(360, 236, "stores one timestamp") + mid(360, 252, "per allowed request") + mid(360, 270, "exact, more memory", "a") +
+            panel(480, 14, 222, 270, "SLIDING COUNTER", "p") +
+            mid(591, 66, "limit 10, 25% into window") +
+            card2(496, 82, 90, 44, "previous", "8", "s") + card2(596, 82, 90, 44, "current", "3", "p") +
+            mid(591, 150, "weight of previous: 75%", "w") + mid(591, 176, "8 × 0.75 + 3 = 9", "p") + mid(591, 194, "9 < 10 → allow", "g") +
+            mid(591, 236, "stores 2 counters") + mid(591, 252, "per key") + mid(591, 270, "close to exact", "a"),
+        "Token bucket allows bursts, the log is exact, the counter is cheap and nearly exact", "p"),
+
+        /* ---- Topic 23: logging */
+        "async-log-pipeline-two-sinks": diagram("The App Thread Only Queues the Record; a Flusher Does the Slow I/O", 320, () =>
+            panel(18, 14, 684, 100, "APP THREAD (returns in microseconds)", "a") +
+            card2(32, 54, 176, 46, "logger.error", "\"db down\", host db1", "a") + arr(212, 77, 252, 77, "a") +
+            card2(256, 54, 160, 46, "level filter", "ERROR >= INFO", "p") + arr(420, 77, 460, 77, "a") +
+            card2(464, 54, 224, 46, "LogRecord", "immutable, then return", "b") +
+            curve("M 576 104 L 576 134 L 186 134 L 186 152", "a") +
+            panel(18, 156, 684, 112, "BACKGROUND THREAD", "g") +
+            card2(32, 202, 190, 46, "bounded queue", "cap = 1024", "a") + arr(226, 225, 260, 225, "g") +
+            card2(264, 202, 120, 46, "flusher", "batches", "g") +
+            arr(388, 214, 448, 206, "g") + arr(388, 236, 448, 246, "g") +
+            card(452, 190, 236, 30, "ConsoleSink: text", "b", 10.6) +
+            card(452, 232, 236, 30, "AlertSink: JSON, ERROR only", "r", 10.6),
+        "Queue full? Drop DEBUG and INFO, count the drops, keep ERROR: never block or run out of memory", "a"),
+
+        /* ---- Topic 24: task scheduler */
+        "scheduler-heap-dispatch-workers": diagram("The Dispatcher Sleeps Until the Top of the Heap Is Due", 318, () =>
+            mid(125, 28, "min-heap, now = 10", "b") +
+            card2(70, 40, 110, 46, "J2", "run_at 12", "a") +
+            card2(18, 122, 100, 46, "J1", "run_at 15", "b") + card2(132, 122, 100, 46, "J3", "run_at 30", "b") +
+            seg(104, 90, 68, 118, "b") + seg(146, 90, 182, 118, "b") +
+            arr(184, 62, 286, 62, "a") + mid(235, 52, "peek top", "a") +
+            card2(290, 40, 150, 46, "Dispatcher", "cond.wait(2)", "p") +
+            arr(444, 62, 500, 62, "g") + mid(472, 52, "at 12", "g") +
+            card2(504, 40, 198, 46, "bounded ready queue", "J2", "g") +
+            arr(603, 90, 603, 122, "g") +
+            panel(504, 126, 198, 106, "WORKERS 1..W", "g") +
+            card(520, 170, 74, 34, "W1: J2", "g") + card(612, 170, 74, 34, "W2 idle", "s", 10.4) +
+            card2(266, 148, 198, 46, "schedule(J4, delay 1)", "run_at 11 → new top", "a") +
+            arr(365, 144, 365, 90, "a") + mid(420, 120, "notify()", "a") +
+            mid(365, 224, "cancel(J1) only sets a flag;") + mid(365, 240, "it is skipped when popped"),
+        "Only workers run callbacks, so one slow task never delays the next due task", "g"),
+
+        /* ---- Topic 25: pub/sub */
+        "topic-log-group-offsets": diagram("One Append-Only Log; Each Group Keeps Its Own Bookmark", 310, () =>
+            note(24, 92, "topic", "b") + note(24, 108, "\"orders\"", "b") +
+            ["Ord1", "Ord2", "Ord3", "Ord4"].map((m, i) => mid(146 + i * 96, 68, "offset " + i) + card(102 + i * 96, 76, 88, 40, m, "b")).join("") +
+            card(486, 76, 88, 40, "next", "s") +
+            card2(596, 74, 106, 44, "publish", "appends at 4", "a") + arr(592, 96, 578, 96, "a") +
+            card2(152, 160, 180, 46, "group billing", "next_offset = 1", "p") + arr(242, 156, 242, 120, "p") +
+            card2(360, 160, 180, 46, "group email", "next_offset = 3", "g") + arr(434, 156, 434, 120, "g") +
+            curve("M 392 210 C 340 236, 140 250, 140 122", "r", "5 4") + mid(360, 250, "email: reset_offset 0 replays all", "r") +
+            mid(620, 178, "reading never") + mid(620, 194, "deletes a message"),
+        "A slow group lags behind without blocking the publisher or the other groups", "b"),
+
+        /* ---- Topic 26: rules engine */
+        "spec-tree-then-rule-pipeline": diagram("A Spec Tree Answers Yes or No; the Pipeline Applies the Discounts", 340, () =>
+            mid(170, 24, "cart $120, not VIP, first order", "w") +
+            seg(150, 72, 90, 108, "g") + seg(190, 72, 242, 108, "g") + seg(222, 142, 186, 184, "s") + seg(262, 142, 292, 184, "g") +
+            card2(125, 38, 90, 38, "AND", "true", "g") +
+            card2(28, 108, 126, 38, "MinCart(100)", "true", "g") +
+            card2(200, 108, 90, 38, "OR", "true", "g") +
+            card2(128, 184, 100, 38, "IsVIP", "false", "s") +
+            card2(246, 184, 100, 38, "FirstOrder", "true", "g") +
+            mid(186, 252, "eligibility only: no money changes here") +
+            seg(366, 24, 366, 270, "s", "4 4") +
+            card(440, 30, 200, 34, "subtotal $120", "b") + arr(540, 68, 540, 90, "a") +
+            card2(440, 94, 200, 46, "Rule 1: 15%, max $30", "spec true → −$18", "g") + arr(540, 144, 540, 166, "a") +
+            card2(440, 170, 200, 46, "Rule 2: $5, stackable", "spec true → −$5", "g") + arr(540, 220, 540, 232, "a") +
+            card(440, 236, 200, 34, "breakdown: total $97", "a") +
+            mid(676, 122, "102", "a") + mid(676, 198, "97", "a"),
+        "Keep the question, the discount and the stacking policy apart, and report every applied rule", "p"),
+
+        /* ---- Topic 27: elevator */
+        "hall-call-dispatch-costs": diagram("Hall Call at Floor 6 Going UP: the Lowest Cost Car Wins", 320, () =>
+            card2(18, 100, 120, 48, "HallButton", "floor 6, UP", "a") + arr(142, 124, 170, 124, "a") +
+            card2(174, 100, 130, 48, "Dispatcher", "scores each car", "p") +
+            seg(308, 124, 330, 124, "s") + seg(330, 52, 330, 208, "s") +
+            arr(330, 52, 356, 52, "g") + arr(330, 130, 356, 130, "s") + arr(330, 208, 356, 208, "s") +
+            card2(360, 28, 190, 48, "Car A: at 3, UP", "cost 6 − 3 = 3", "g") + note(560, 56, "← picked", "g") +
+            card2(360, 106, 190, 48, "Car B: at 10, IDLE", "cost 10 − 6 = 4", "s") +
+            card2(360, 184, 190, 48, "Car C: at 7, DOWN to 2", "cost 5 + 4 = 9", "s") +
+            panel(560, 90, 142, 116, "CAR A STOPS", "b") +
+            mid(631, 138, "up_stops (min)", "b") + mid(631, 154, "5, 6, 8", "w") +
+            mid(631, 178, "down_stops (max)", "p") + mid(631, 194, "2", "w") +
+            mid(160, 190, "A car in MAINTENANCE or") + mid(160, 206, "overloaded is skipped"),
+        "The dispatcher only picks a car; each car orders its own stops and sweeps with LOOK", "b"),
+
+        /* ---- Topic 28: movie booking */
+        "seat-hold-late-payment": diagram("A Payment That Arrives After the Hold Expired Must Be Refunded", 308, () => {
+            const X = (t) => 120 + t * 0.92;
+            return note(20, 62, "Seat A1", "w") +
+                card(X(0), 40, X(300) - X(0) - 4, 36, "HELD by U1, exp = 300", "a") +
+                card(X(301), 40, X(520) - X(301) - 4, 36, "HELD by U2, exp = 601", "p") +
+                card(X(520), 40, 100, 36, "BOOKED U2", "g") +
+                seg(X(0), 100, 696, 100, "s") +
+                [[0, "t = 0"], [300, "300"], [520, "520"]].map(([t, s]) => seg(X(t), 95, X(t), 105, "s") + mid(X(t), 122, s)).join("") +
+                note(20, 160, "User 1", "a") + note(20, 222, "User 2", "p") +
+                card2(120, 136, 130, 42, "try_hold A1", "t = 0", "a") + arr(150, 132, 150, 82, "a") +
+                card2(300, 200, 130, 42, "try_hold A1", "t = 301", "p") + arr(X(301) + 10, 196, X(301) + 10, 82, "p") +
+                card2(424, 136, 146, 42, "confirm (late)", "t = 302 → reject", "r") + arr(484, 132, 450, 82, "r", "5 4") +
+                arr(574, 157, 586, 157, "r") + card(590, 140, 62, 34, "refund", "r") +
+                card2(562, 200, 140, 42, "confirm", "t = 520 < 601", "g") + arr(672, 196, 672, 82, "g") +
+                mid(186, 222, "at t >= 300 the hold is dead");
+        }, "Check expiry and owner inside the lock at confirm time; never trust the earlier hold", "r"),
+
+        /* ---- Topic 29: interval reservation */
+        "half-open-interval-overlap": diagram("Half-Open [start, end): Touching Stays Are Fine, Crossing Ones Clash", 300, () => {
+            const X = (d) => 150 + (d - 1) * 100;
+            return seg(X(1), 36, X(6), 36, "s") + [1, 2, 3, 4, 5, 6].map((d) => seg(X(d), 32, X(d), 42, "s") + mid(X(d), 24, "day " + d)).join("") +
+                note(20, 70, "A [1, 4)", "b") + card(X(1), 48, 296, 34, "Guest A: nights 1, 2, 3", "b") +
+                note(20, 124, "B [4, 6)", "g") + card(X(4), 102, 196, 34, "Guest B: nights 4, 5", "g") +
+                mid(300, 124, "4 < 4 is false → no overlap", "g") +
+                note(20, 196, "C [3, 5)", "r") + card(X(3), 174, 196, 34, "Guest C: nights 3, 4", "r") +
+                mid(230, 196, "3 < 4 and 1 < 5 → clash", "r") +
+                mid(450, 228, "C is rejected: night 3 is already taken by A", "r");
+        }, "Overlap means a.start < b.end and b.start < a.end; checkout day equals next check-in day", "g"),
+
+        /* ---- Topic 30: ride hailing */
+        "ride-grid-search-and-trip-fsm": diagram("Search Only the 3×3 Cells Around the Rider, Then Track the Trip", 334, () => {
+            let grid = "";
+            for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) grid += box(33 + c * 74, 46 + r * 62, 72, 60, r === 1 && c === 1 ? "a" : "b", 4, 1.2);
+            return grid +
+                mid(143, 126, "rider (5,5)", "a", 9.4) + mid(143, 142, "D1 (2,3)", "g", 9.4) + mid(143, 158, "D3 (8,9)", "g", 9.4) +
+                mid(143, 250, "cell_size 10: rider in cell (0,0)") + mid(143, 266, "D2 (50,50) is never looked at", "r") +
+                seg(290, 24, 290, 270, "s", "4 4") +
+                card2(316, 70, 110, 46, "REQUESTED", "waiting", "b") + arr(430, 93, 452, 93, "a") +
+                card2(456, 70, 110, 46, "ASSIGNED", "D1 claimed", "a") + arr(570, 93, 592, 93, "a") +
+                card2(596, 70, 108, 46, "IN_PROGRESS", "riding", "p") +
+                mid(441, 56, "assign", "a") + mid(581, 56, "start", "a") +
+                arr(650, 120, 650, 182, "g") + mid(674, 154, "end", "g") +
+                card2(596, 186, 108, 46, "COMPLETED", "D1 free again", "g") +
+                arr(371, 120, 430, 182, "r", "5 4") + arr(511, 120, 462, 182, "r", "5 4") +
+                mid(445, 144, "cancel", "r") +
+                card2(384, 186, 130, 46, "CANCELLED", "releases driver", "r") +
+                mid(505, 258, "claiming D1 is atomic: one trip per driver", "w");
+        }, "The grid limits who is checked; the trip state machine limits what can happen next", "b"),
     };
 
     /* Node: export for check-diagrams.js. Browser: fill the placeholders. */

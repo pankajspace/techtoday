@@ -1123,17 +1123,7 @@ A file is the OS's second great lie: a named, arbitrarily long, byte-addressable
 
 ### What a file descriptor really is
 
-```text
-your process                    the kernel                        the file system
-┌───────────┐                   ┌──────────────────┐              ┌────────────┐
-│ fd 0 ─────┼──────────────────▶│ open file entry  │─────────────▶│ inode 8421 │
-│ fd 1 ─────┼──────────────────▶│ offset, flags    │              │ size, mode │
-│ fd 3 ─────┼──┐                └──────────────────┘              │ blocks[]   │
-└───────────┘  │                        ▲                         └────────────┘
-               │                        │                                ▲
-               └────────────────────────┘ (dup2 shares this)             │
-                                (a second open() makes a new entry pointing here)
-```
+> **Diagram:** `fd-open-file-inode` — Three levels: descriptor, open file entry, inode. `fd 3` and `fd 4 = dup(3)` → entry A (offset 100, shared); `fd 5` from a second `open()` → entry B (offset 0); both entries → inode 8421.
 
 Three levels, and each one explains a behaviour. `dup2` makes two descriptors share an *open file entry*, so they share the offset. Two separate `open()` calls make two entries with independent offsets pointing at the same inode. And the inode's link count plus open-reference count decides when the blocks are freed.
 
@@ -1199,6 +1189,8 @@ Devices are thousands to millions of times slower than the CPU, so the OS never 
 > **Picture it — a doorbell vs peering out the window**
 >
 > Polling is walking to the front door every five seconds to see if your package arrived. An interrupt is working at your desk until the doorbell rings. DMA (Direct Memory Access) is letting the courier place the boxes straight into your garage and ring the bell only once the whole truck is unloaded.
+
+> **Diagram:** `interrupt-dma-read-lanes` — A disk read without waiting: DMA copies, then interrupts. process A calls `read` → kernel starts I/O → A sleeps and B runs → DMA writes into `buf` → interrupt → A is marked ready → `read` returns.
 
 > **Interactive animation:** `interrupt` — rendered by the page script in the HTML version.
 
@@ -1432,22 +1424,7 @@ In **user mode** a set of instructions is simply illegal: loading the page-table
 
 All three funnel through the same machinery: the CPU saves a little state, switches to the kernel stack, sets the mode bit, and jumps to an address *the kernel chose in advance*. That last clause is the whole of protection. A program can decide *when* to enter the kernel; it can never decide *where*.
 
-```text
-user code running
-   │
-   ├── syscall instruction ──┐
-   ├── page fault ───────────┤
-   └── timer interrupt ──────┤
-                             ▼
-            ┌────────────────────────────────┐
-            │ hardware: save pc + flags      │
-            │ set mode = kernel              │
-            │ switch to the kernel stack     │
-            │ jump to the registered handler │ ← installed by the kernel at boot
-            └────────────────┬───────────────┘
-                             ▼
-            kernel handler runs, then iret/sysret back
-```
+> **Diagram:** `three-ways-into-kernel` — Three events, one guarded entry into the kernel. system call, page fault or timer interrupt → CPU saves pc and flags → sets kernel mode → uses the kernel stack → jumps to the handler registered at boot → `iret`/`sysret` back.
 
 <a id="15-2-the-trap-table"></a>
 
@@ -1556,6 +1533,8 @@ A trivial syscall costs roughly `100 ns` on a recent CPU, and one that does real
 - **Shared-memory rings** — `io_uring`: submissions and completions in memory both sides can see, so many operations need *zero* syscalls.
 - **vDSO** — Calls that need no privilege at all — `gettimeofday`, `clock_gettime` — are mapped into your address space and never trap.
 
+> **Diagram:** `syscall-batching-crossings` — Writing 10,000 bytes: 1,000 syscalls or just 3. 1,000 unbuffered 10-byte writes → 1,000 crossings (about 100 µs at 100 ns each); a 4096-byte buffer → writes of 4096, 4096 and 1808 bytes → 3 crossings (about 0.3 µs).
+
 **Worked example**
 
 *How much does one unbuffered write per line actually cost?*
@@ -1618,6 +1597,8 @@ Given that some code must run privileged, how much of it should? This is the old
 | **Unikernel** | everything, but only one application | no protection needed, so no crossing cost | no isolation at all; one app per VM | MirageOS, IncludeOS |
 | **Exokernel** | multiplexing only; abstractions live in libraries | applications tune their own policies | hard to program; largely a research line | MIT Exokernel |
 
+> **Diagram:** `monolithic-vs-microkernel` — A driver bug: whole machine down, or one restart. monolithic: the driver shares the kernel address space → kernel panic; microkernel: the driver is a user process talking by messages → restart only the driver.
+
 Linux is monolithic but *modular*: drivers load and unload at runtime as `.ko` files. That gives the packaging convenience of a microkernel with none of the isolation — a loaded module runs with full privilege in the same address space as everything else. This is why an out-of-tree graphics driver can take down a machine that has never crashed otherwise.
 
 > **Tip**
@@ -1635,6 +1616,8 @@ On Linux the driver runs in ring 0 and shares one address space with the schedul
 ## 18. The Boot Sequence
 
 Everything above assumes the kernel is already running with page tables built and a scheduler ticking. Getting there is a relay race in which each stage exists only to load something more capable than itself.
+
+> **Diagram:** `boot-relay-chain` — Booting is a relay: each stage loads a bigger one. power on → firmware (UEFI) → boot loader (GRUB) → kernel and initramfs → PID 1 (systemd).
 
 > **Interactive animation:** `boot-sequence` — rendered by the page script in the HTML version.
 
@@ -1930,6 +1913,8 @@ int main(void) {
 - **Orphan** — Parent died first. The child is re-parented to PID 1 (or the nearest `PR_SET_CHILD_SUBREAPER` ancestor), which reaps it. Harmless.
 - **The fix** — Either `wait` properly, or handle `SIGCHLD`, or explicitly set `SIGCHLD` to `SIG_IGN` so the kernel reaps for you.
 
+> **Diagram:** `zombie-vs-orphan` — Zombie or orphan: who exited first?. child exits while the parent never calls `wait` → zombie (state Z); parent exits first → child is adopted by PID 1 → PID 1 reaps it.
+
 <a id="19-6-from-file-to-running-program-elf-and-the-dynamic-linker"></a>
 
 ### 19.6 From file to running program: ELF and the dynamic linker
@@ -1940,6 +1925,8 @@ int main(void) {
 2. **The dynamic linker** reads the list of needed libraries, finds each one (`RPATH`, `LD_LIBRARY_PATH`, then the system cache) and maps it.
 3. **Relocation** — it fills in the addresses that were unknown at build time, stored in a table called the **GOT**. Calls into libraries go through small stubs, the **PLT**, which jump via that table.
 4. **It jumps to your entry point**, which sets up the C runtime and finally calls `main`.
+
+> **Diagram:** `exec-dynamic-linking` — Running a program: the linker goes first, main() later. `exec` → kernel maps the program and `ld-linux.so` → linker maps `libc.so` → fills the GOT → entry point → `main`; a `printf` call goes app → PLT → GOT → libc.
 
 Because a library's code is read-only and file-backed, one physical copy serves every process that uses it. That is the reason shared libraries exist, along with being able to patch OpenSSL once instead of rebuilding every program.
 
@@ -2007,6 +1994,8 @@ A context switch is the mechanism that makes the CPU illusion possible: save eno
 ### 20.2 The cost you cannot see
 
 The direct cost is 1–5 µs. The indirect cost is usually larger and never appears in a profiler as "context switch": the incoming process finds L1, L2 and the TLB full of the outgoing process's data, and stalls on misses for thousands of cycles while they refill. Before **PCID** tagging, every `cr3` write flushed the entire TLB; with PCIDs entries survive, but caches still cool down.
+
+> **Diagram:** `context-switch-hidden-cost` — A switch costs more than the save and load. A runs warm → save A, load B (1-5 µs) → B stalls on cache and TLB misses (often the larger cost) → B is warm again.
 
 - **Voluntary switch** — The process blocked — it gave up the CPU. High counts mean I/O-bound work, which is usually fine.
 - **Involuntary switch** — The process was preempted. High counts mean more runnable threads than cores: the classic symptom of an oversized thread pool.
@@ -2081,6 +2070,8 @@ A process conflates a resource container with a unit of execution. Threads separ
 | **Many-to-one** (user threads) | N user threads on 1 kernel thread | a function call — nanoseconds | one blocking syscall blocks all of them; no parallelism |
 | **One-to-one** (kernel threads) | 1 : 1 | a full context switch | each thread costs kernel memory; thousands are expensive |
 | **Many-to-many** (hybrid) | N user threads on M kernel threads | cheap in the common case | complex; needs a runtime scheduler |
+
+> **Diagram:** `thread-mapping-models` — How user threads map onto kernel threads. many-to-one: U1-U3 → K1; one-to-one: each U → its own K; many-to-many: U1-U4 → K1 and K2.
 
 Linux, Windows and macOS all use one-to-one — the kernel schedules every thread. Language runtimes then build many-to-many on top: **goroutines**, Java's virtual threads, and every `async`/`await` system are user-level schedulers multiplexing many logical tasks onto a small pool of OS threads. The recurring bug in all of them is the same: *a blocking call in a coroutine blocks the whole carrier thread*, which is the many-to-one flaw resurfacing.
 
@@ -2215,13 +2206,7 @@ Before comparing algorithms you need to be able to say what "better" means, beca
 
 Real processes alternate between CPU bursts and I/O waits, and the *ratio* is what a good scheduler exploits. An **I/O-bound** process computes for a few hundred microseconds then blocks; a **CPU-bound** process runs until preempted. Boosting the I/O-bound one is nearly free — it will hand the CPU back almost immediately — and keeps devices busy. Every practical scheduler since the 1960s does some version of this.
 
-```text
-CPU-bound:  [██████████████████████] preempted, requeued
-I/O-bound:  [█] wait [█] wait [█] wait [█] wait
-             ↑
-             give this one priority: it returns the CPU immediately,
-             and meanwhile the disk is doing work in parallel
-```
+> **Diagram:** `cpu-bound-vs-io-bound` — The I/O-bound job gives the CPU back almost at once. CPU-bound: computes until preempted; I/O-bound: run → wait → run → wait, so give it priority.
 
 Change the picking rule and nothing else, and the same jobs produce very different numbers. Step through each policy below on identical input.
 
@@ -2268,6 +2253,8 @@ Run the highest-priority runnable job. Simple, and it starves everything at the 
 > **Warning**
 >
 > **Priority inversion** is the failure mode that priority scheduling introduces. A low-priority thread holds a lock that a high-priority thread needs; a medium-priority thread preempts the low one; the high-priority thread is now blocked behind a thread with lower priority than itself, indefinitely. This is not theoretical — it nearly ended the Mars Pathfinder mission in 1997, which kept resetting until JPL enabled **priority inheritance** remotely. The fix: while a low-priority thread holds a lock a high-priority thread wants, it temporarily inherits the higher priority.
+
+> **Diagram:** `priority-inversion-lanes` — Priority inversion: medium work delays the high thread. L locks → H blocks on the lock → M preempts L → H waits until M stops and L unlocks; fix: priority inheritance.
 
 **Worked example**
 
@@ -2398,6 +2385,8 @@ Every algorithm in [§22](#22-scheduling-metrics-and-algorithms) needs informati
 
 Rule 5 is not optional. Without it, a long-running job that becomes interactive stays stuck at the bottom, and a program can game the system by yielding just before its quantum expires to stay at the top forever.
 
+> **Diagram:** `mlfq-demotion-levels` — MLFQ learns: the CPU hog sinks, the short job stays up. job A uses its full quantum → Q0 → Q1 → Q2; job B blocks early and stays in Q0; a periodic boost moves everything back to Q0.
+
 <a id="23-1-cfs-fairness-instead-of-priorities"></a>
 
 ### 23.1 CFS: fairness instead of priorities
@@ -2475,21 +2464,7 @@ Every modern kernel uses per-CPU queues plus balancing, and the balancing is whe
 
 ### 24.1 Affinity, topology and NUMA
 
-```text
-         socket 0                                  socket 1
-┌─────────────────────────┐               ┌─────────────────────────┐
-│ core0 core1 core2 core3 │               │ core4 core5 core6 core7 │
-│ L1+L2 L1+L2 L1+L2 L1+L2 │               │ L1+L2 L1+L2 L1+L2 L1+L2 │
-│ └────── shared L3 ────┘ │               │ └────── shared L3 ────┘ │
-└────────────┬────────────┘               └────────────┬────────────┘
-        ┌────┴─────┐                              ┌────┴─────┐
-        │  DRAM 0  │◀─────── interconnect ───────▶│  DRAM 1  │
-        └──────────┘                              └──────────┘
-        local: ~100 ns                            remote: ~150-200 ns
-
-Moving a task between cores that share an L3 costs a cold L1 and L2.
-Moving it across sockets loses every cache AND makes its memory remote.
-```
+> **Diagram:** `numa-two-sockets` — A task moved to the other socket finds its memory far away. Same socket: shared L3, only L1/L2 go cold, local DRAM about 100 ns. Moved across sockets: every cache is cold and its memory on DRAM 0 is now remote, about 150-200 ns. Linux balances eagerly inside a scheduling domain, reluctantly across sockets.
 
 On a **NUMA** machine memory is attached to sockets, so a task moved across sockets keeps accessing memory that is now remote — permanently slower until the pages are migrated too. Linux therefore has *scheduling domains* mirroring the topology and balances aggressively within a domain, reluctantly across one.
 
@@ -2673,6 +2648,8 @@ what a futex is: try in user space first, and only enter the kernel
 if the lock is actually contended.
 ```
 
+> **Diagram:** `futex-fast-and-slow-path` — A futex enters the kernel only when the lock is contended. A: atomic flag 0 → 1, holds the lock with no syscall (about 20 ns). B: reads 1 → spins briefly → futex wait syscall, sleeps → A unlocks, sees a waiter → futex wake → B retries.
+
 | Lock type | On contention | Uncontended cost | Use when |
 | --- | --- | --- | --- |
 | **Spinlock** | busy-waits | ~20 ns | kernel code, hold time < a context switch, multicore only |
@@ -2770,6 +2747,8 @@ A semaphore is an integer with two atomic operations: `wait` (decrement; block w
 ### 26.2 Condition variables
 
 A condition variable lets a thread sleep until some predicate over shared state becomes true. It is always paired with a mutex, and the pairing is not decoration: `wait` atomically releases the mutex and sleeps, then re-acquires it before returning. Without that atomicity there is a window in which the state changes between your check and your sleep, and you sleep forever — the *lost wakeup*.
+
+> **Diagram:** `condvar-atomic-wait` — wait() unlocks and sleeps in one step, so no signal is lost. Broken: see empty → unlock → producer adds and notifies while nobody sleeps → sleep forever. Correct: see empty → wait unlocks and sleeps together → producer notifies → consumer wakes, relocks and re-checks in a while loop.
 
 > **Key idea**
 >
@@ -2919,6 +2898,8 @@ Five philosophers, five forks, each needs the two beside them. If all five pick 
 - **All-or-nothing** — Acquire both forks atomically under a global lock, or not at all.
 - **Naive retry** — Put the fork down and try again — deadlock becomes **livelock**: everyone busy, nobody eating. Randomised backoff is required.
 
+> **Diagram:** `philosophers-fork-ordering` — Lock ordering breaks the philosophers' circle of waiting. All take left first: P0 → P1 → P2 → P3 → P4 → P0 (arrow = waits for), a full circle. Lower-numbered fork first: P4 wants fork 0 first and holds nothing, so P3 gets fork 4 and eats; no circle.
+
 <a id="27-4-the-sleeping-barber"></a>
 
 ### 27.4 The sleeping barber
@@ -3014,6 +2995,8 @@ Deadlock requires four conditions to hold at once. Break any one and it is impos
 ### 28.1 Avoidance: the Banker's algorithm
 
 Rather than preventing a condition, grant each request only if the resulting state is *safe* — meaning some ordering of the remaining processes can still finish. The algorithm is elegant and essentially never used, because it requires every process to declare its maximum resource need in advance, and the check is `O(n² × m)` on every request. Know it for the interview; do not plan to implement it.
+
+> **Diagram:** `bankers-safe-vs-unsafe` — Banker's algorithm grants only if everyone can still finish. 12 units; P0 holds 5 of max 10, P1 2 of 4, P2 2 of 9. Free 3 is safe: P1 → free 5 → P0 → free 10 → P2 → free 12. Granting P2 one more leaves free 2: P1 → free 4, then P0 needs 5 and P2 needs 6: unsafe, so refuse.
 
 <a id="28-2-detection-and-recovery"></a>
 
@@ -3174,6 +3157,8 @@ Segmentation fails for the same reason base-and-bounds did, only later: segments
 
 Chop the virtual address space into fixed-size **pages** and physical memory into identically-sized **frames**. Any page can live in any frame. External fragmentation becomes impossible because every hole is exactly the size of every request.
 
+> **Diagram:** `pages-to-scattered-frames` — Paging lets one continuous address space live in scattered frames. A 16 KB process has 4 KB pages 0-3 → page table → frames 5, 2, 7, 0. Any page fits any free frame, so there is no external fragmentation.
+
 |   | Segmentation | Paging |
 | --- | --- | --- |
 | Unit size | variable, logical | fixed, arbitrary |
@@ -3245,24 +3230,7 @@ Do the arithmetic on a flat table. A 48-bit address space with 4 KB pages has `2
 
 A multi-level table exploits the sparseness. Split the page number into chunks and index a tree; a whole subtree that maps nothing is a single null pointer.
 
-```text
-x86-64, 4-level, 4 KB pages:
-
- 63      48 47     39 38     30 29     21 20     12 11          0
-┌──────────┬─────────┬─────────┬─────────┬─────────┬────────────┐
-│  unused  │  PML4   │  PDPT   │   PD    │   PT    │   offset   │
-│  (sign)  │ 9 bits  │ 9 bits  │ 9 bits  │ 9 bits  │  12 bits   │
-└──────────┴────┬────┴────┬────┴────┬────┴────┬────┴─────┬──────┘
-                │         │         │         │          └─▶ byte within the page
-                │         │         │         └─▶ 512 entries → the frame
-                │         │         └─▶ 512 entries, or a 2 MB huge page here
-                │         └─▶ 512 entries, or a 1 GB huge page here
-                └─▶ 512 entries; cr3 points at this table
-
-A minimal process: 4 tables × 4 KB = 16 KB, not 512 GB.
-Cost: a TLB miss now needs FOUR memory accesses, not one.
-Recent server CPUs add a fifth level: 57-bit addresses, 64 PB per process.
-```
+> **Diagram:** `four-level-page-walk` — A virtual address is four table indexes plus an offset. `0x7f1234567abc`: bits 47-39 = 254 (PML4, found through cr3), 38-30 = 72 (PDPT, a 1 GB page can end here), 29-21 = 418 (PD, a 2 MB page can end here), 20-12 = 359 (PT), 11-0 = `0xabc` (byte in the frame); bits 63-48 copy the sign. Each table has 512 entries in 4 KB. A minimal process needs 4 tables (16 KB), not 512 GB; a TLB miss costs 4 memory reads. Newer server CPUs add a 5th level: 57-bit addresses.
 
 <a id="30-2-what-is-in-an-entry"></a>
 
@@ -3395,6 +3363,8 @@ Once translation exists, a page need not be in memory at all. Clear the valid bi
    - Swapped out → read it back from swap. *Major fault.*
 4. Update the PTE, flush the stale TLB entry, return — and the CPU *re-executes the faulting instruction*, which now succeeds.
 
+> **Diagram:** `page-fault-outcomes` — One page fault trap, five different repairs. MMU traps (address in cr2) → inside a VMA? no → SIGSEGV. yes → anonymous untouched: zeroed frame (minor) | file cached: point PTE (minor) | file not cached: read disk (major) | COW write: copy | swapped out: read swap (major) → fix PTE, flush TLB, re-run the instruction.
+
 > **Key idea**
 >
 > Step 4 is the elegant part: the kernel never has to emulate the instruction or know what it was doing. It fixes the mapping and lets the hardware try again. That is why one mechanism can serve lazy allocation, COW, swapping and mmap'd files without any of them knowing about the others.
@@ -3495,6 +3465,8 @@ Adding more frames should never cause more faults. Under FIFO it can. The reason
 
 Not LRU, and not one list. Linux keeps **active** and **inactive** lists for file-backed and anonymous pages separately. New pages start inactive; a second reference promotes them to active. Reclaim scans the inactive list from the tail, using the hardware accessed bit as a second-chance signal. Separating file from anonymous matters because dropping a clean file page is free (it is still on disk) while evicting an anonymous page requires a swap write.
 
+> **Diagram:** `linux-active-inactive-lists` — Linux keeps a new page on probation until its second use. new page → inactive list → used again → active list → ages out → back to inactive; not referenced when reclaim scans the tail → evicted: a clean file page is just dropped, an anonymous page is written to swap.
+
 > **Tip**
 >
 > `swappiness` (0–200, default 60) is the balance between those two lists, not an on/off switch for swap. Setting it to 1 tells the kernel to strongly prefer dropping file cache over swapping anonymous memory — sensible for a database with its own cache, harmful for a machine with lots of idle anonymous memory that would be better on disk. Setting it to 0 does *not* disable swap; it just makes the kernel wait until it is desperate. Kernels since 6.1 also offer **MGLRU**, which replaces the two lists with several generations and wastes less CPU on scanning; many distributions switch it on (`/sys/kernel/mm/lru_gen/enabled`).
@@ -3539,19 +3511,7 @@ for (const policy of ["fifo", "lru"]) {
 
 The **working set** of a process is the set of pages it has referenced in the last `Δ` units of time. If the sum of all working sets exceeds physical memory, every eviction removes a page that is about to be needed, and the system enters **thrashing**: all time spent paging, none computing.
 
-```text
-throughput
-    │              ▄▄██████▄▄
-    │          ▄▄██          ██
-    │       ▄██                ██   ← the cliff: the working sets
-    │     ▄█                     █▄   no longer fit in RAM
-    │   ▄█                         ▀█▄▄▄
-    │ ▄█                                ▀▀▀▀▀▀▀▀
-    └──────────────────────────────────────────────▶ degree of multiprogramming
-
-Adding one more process past the cliff makes the whole machine slower.
-This is why admission control beats "just run more workers".
-```
+> **Diagram:** `thrashing-throughput-cliff` — One process too many and throughput falls off a cliff. More processes → more throughput → the working sets no longer fit in RAM → throughput collapses, CPU near 0, disk 100% busy. Adding workers makes it worse; run fewer processes, shrink them, or add memory.
 
 The failure mode is vicious because the obvious response makes it worse. Throughput drops, so a naive autoscaler or connection pool adds more workers, which increases the total working set, which increases paging. The only real fixes are to **reduce the number of concurrent processes** (admission control), reduce each one's footprint, or add memory.
 
@@ -3623,6 +3583,8 @@ The kernel hands out pages. Programs want arbitrary byte counts. Something has t
 > **Warning**
 >
 > **`free()` usually does not return memory to the OS.** The block goes back on a free list for reuse, and the heap can only shrink from its top, so one small live block up there pins everything below it. This is why RSS often looks like a ratchet: it grows and never falls, even though the program is not leaking. The mechanism is fine — reusing a page is far cheaper than unmapping and re-faulting it — but it makes "memory usage" a misleading metric. Compare `malloc_stats()` or jemalloc's arena stats with RSS before declaring a leak.
+
+> **Diagram:** `free-heap-top-pinned` — One live block at the top keeps freed memory in the process. 100,000 blocks of 1 kB → free 99,999 but not the top one → RSS stays 100,892 kB. A 200 MB malloc uses its own mmap → free() unmaps it at once (RSS 207,272 → 2,468 kB).
 
 <a id="34-2-in-the-kernel-buddy-and-slab"></a>
 
@@ -3776,6 +3738,8 @@ Memory moves in 64-byte lines. Reading one byte fetches 64. This has two consequ
 
 - **Sequential access is nearly free** — The first byte of a line costs a miss; the next 63 are hits. Plus the prefetcher notices the pattern and fetches ahead.
 - **False sharing** — Two threads writing two *different* variables that share one line will ping-pong that line between cores, each invalidating the other. The variables are independent; the performance is not. Pad hot per-thread counters to 64 bytes.
+
+> **Diagram:** `false-sharing-one-line` — Two separate counters, one cache line: the line ping-pongs. Same 64-byte line: core 0 writes a, core 1 writes b, each write invalidates the other copy. Padded to 64 bytes: each core keeps its own line.
 
 > **Key idea**
 >

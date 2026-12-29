@@ -409,6 +409,296 @@
             s += arr(422, 158, 396, 158, "a", "5 4");
             return s + mid(360, 216, "the report alone would block nobody: SELECT and SELECT can share the table", "");
         }, "The change itself takes 1 ms; the waiting in front of it causes the outage", "a"),
+
+        "sargable-seek": diagram("YEAR(col) Hides the Index, a Date Range Seeks Into It", 280, () => {
+            let s = note(20, 24, "index on created_at, sorted by the raw value", "b", "start", 11);
+            const d = ["2024-03", "2025-08", "2025-12", "2026-02", "2026-06", "2026-11", "2027-01"];
+            d.forEach((v, i) => { const hit = i >= 3 && i <= 5; s += card(20 + i * 98, 34, 90, 30, v, hit ? "g" : "s", 11); });
+            s += card2(20, 96, 330, 46, "WHERE YEAR(created_at) = 2026", "the index is not sorted by YEAR(...)", "r");
+            s += arr(352, 119, 394, 119, "r") + card2(398, 96, 302, 46, "Seq Scan: compute YEAR per row", "10,059 pages read from disk", "r");
+            s += card2(20, 166, 330, 46, "created_at >= '2026-01-01'", "AND created_at < '2027-01-01'", "a");
+            s += arr(352, 189, 394, 189, "a") + card2(398, 166, 302, 46, "Seek to 2026-01, walk, stop", "4 buffer hits, 3 rows", "g");
+            return s + note(320, 82, "3 matching rows", "g");
+        }, "Keep the indexed column bare on one side and move the math to the other side", "a"),
+
+        "transfer-crash": diagram("A Crash Between Two UPDATEs: Autocommit Loses $30", 268, () => {
+            const side = (x, title, k, rows) => {
+                let s = panel(x, 12, 336, 196, title, k);
+                rows.forEach(([l, c], i) => {
+                    const y = 52 + i * 38;
+                    s += card(x + 24, y, 288, 28, l, c, 11);
+                    if (i < rows.length - 1) s += arr(x + 168, y + 29, x + 168, y + 37, "s");
+                });
+                return s;
+            };
+            return side(14, "AUTOCOMMIT: ADA $100, BOB $20", "r", [["ada - 30  → saved at once", "a"], ["app crashes", "r"], ["bob + 30  never runs", "s"], ["ada $70, bob $20: $30 lost", "r"]]) +
+                side(370, "BEGIN ... COMMIT: SAME CRASH", "g", [["ada - 30  → not committed", "a"], ["app crashes before COMMIT", "r"], ["engine rolls back", "p"], ["ada $100, bob $20: nothing lost", "g"]]);
+        }, "Changes that must happen together belong in one transaction", "g"),
+
+        "offset-vs-keyset": diagram("Page 3: OFFSET Walks Past 4 Rows, a Cursor Jumps", 290, () => {
+            const X = (i) => 130 + i * 112;
+            let s = note(20, 22, "posts, newest first, 2 per page", "");
+            const row = (y, ks, labels) => labels.map((l, i) => card2(X(i), y, 100, 44, `row ${5 - i}`, l, ks[i])).join("");
+            s += note(20, 58, "OFFSET 4", "r", "start", 11.5) + note(20, 74, "LIMIT 2", "r", "start", 11.5);
+            s += row(36, ["r", "r", "r", "r", "g"], ["read, drop", "read, drop", "read, drop", "read, drop", "returned"]);
+            s += arr(132, 94, 640, 94, "r") + mid(386, 112, "5 rows read for 1 row returned (page 3 is the last one)", "r");
+            s += note(20, 164, "cursor =", "g", "start", 11.5) + note(20, 180, "row 4", "g", "start", 11.5);
+            s += row(142, ["s", "a", "g", "g", "s"], ["not read", "last seen", "returned", "returned", "not read"]);
+            s += curve("M 292 190 C 300 214, 366 214, 402 190", "a") + mid(470, 218, "one index seek to just after row 4, then read 2", "a");
+            return s;
+        }, "OFFSET 100000 reads 100,020 rows; a keyset cursor reads about 20 at any depth", "a"),
+
+        "bound-parameter": diagram("Input ' OR '1'='1: Glued Into SQL, or Bound as a Value", 268, () => {
+            let s = panel(14, 12, 336, 196, "STRING CONCATENATION", "r") + panel(370, 12, 336, 196, "PARAMETER: email = ?", "g");
+            s += card(34, 54, 296, 30, "input becomes part of the SQL text", "a", 11) + arr(182, 86, 182, 100, "r");
+            s += card(152, 104, 60, 28, "OR", "r") + arr(160, 134, 106, 148, "r") + arr(204, 134, 258, 148, "r");
+            s += card(34, 150, 144, 28, "email = ''", "b", 11) + card(186, 150, 144, 28, "'1' = '1'", "r", 11) + mid(182, 198, "always TRUE: every row is returned", "r");
+            s += card(390, 54, 296, 30, "1. parse: WHERE email = $1", "p", 11) + arr(538, 86, 538, 100, "g");
+            s += card(504, 104, 68, 28, "=", "p") + arr(510, 134, 462, 148, "g") + arr(566, 134, 614, 148, "g");
+            s += card(390, 150, 130, 28, "email", "b", 11) + card(528, 150, 158, 28, "\"' OR '1'='1\"", "a", 11) + mid(538, 198, "no such email: 0 rows", "g");
+            return s;
+        }, "The query shape is fixed before the value arrives, so data never turns into SQL", "g"),
+
+        "expand-contract": diagram("Rename name → full_name While v1 and v2 Both Run", 300, () => {
+            const X = [20, 250, 480];
+            let s = mid(X[0] + 110, 22, "1. EXPAND", "a", 11) + mid(X[1] + 110, 22, "2. ROLL OUT", "b", 11) + mid(X[2] + 110, 22, "3. CONTRACT", "g", 11);
+            s += card2(X[0], 36, 220, 44, "add full_name (nullable)", "name stays", "a") + card2(X[1], 36, 220, 44, "deploy v2, then backfill", "v2 writes both columns", "b") + card2(X[2], 36, 220, 44, "drop name", "in a later release", "g");
+            s += card(X[0], 92, 220, 30, "running: v1 reads name", "b", 11) + card(X[1], 92, 220, 30, "running: v1 and v2", "a", 11) + card(X[2], 92, 220, 30, "running: v2 only", "g", 11);
+            const col = (x, a, ka, b, kb) => card(x, 134, 106, 30, a, ka, 11) + card(x + 114, 134, 106, 30, b, kb, 11);
+            s += col(X[0], "name", "b", "full_name", "a") + col(X[1], "name", "b", "full_name", "b") + col(X[2], "dropped", "s", "full_name", "g");
+            s += seg(20, 180, 700, 180, "s", "3 5", 1.2) + note(20, 204, "one-step RENAME:", "r", "start", 11);
+            s += card(150, 190, 180, 28, "name is gone at once", "r", 11) + arr(332, 204, 366, 204, "r") + card(370, 190, 330, 28, "v1: SELECT name  → error 500", "r", 11);
+            return s + mid(360, 240, "every step works with the app version that is still running", "");
+        }, "Add first, move the app, remove last: never break the version that is still live", "a"),
+
+        "which-database": diagram("Start Relational, Add a Second Store Only for a Clear Reason", 316, () => {
+            const rows = [
+                ["files over 100 KB?", "object store (S3)", "keep key and hash in SQL"],
+                ["sums over millions of rows?", "column store", "DuckDB, ClickHouse"],
+                ["sub-ms counters, sessions?", "Redis / Valkey", "in-memory state"],
+                ["100,000s of appends per second?", "LSM / time-series", "Cassandra, TimescaleDB"],
+                ["text ranking or embeddings?", "search / vector index", "try Postgres GIN, pgvector first"],
+            ];
+            let s = "";
+            rows.forEach(([q, a, sub], i) => {
+                const y = 10 + i * 44;
+                s += card(20, y, 260, 32, q, "p", 11) + arr(282, y + 16, 356, y + 16, "g") + mid(319, y + 10, "yes", "g", 9.8) + card2(360, y - 2, 250, 36, a, sub, "g");
+                s += arr(150, y + 33, 150, y + 43, "a") + note(160, y + 42, "no", "a", "start", 9.4);
+            });
+            return s + card(20, 232, 260, 32, "stay on PostgreSQL / SQLite", "a", 11.5) + note(360, 252, "rows read or changed by key, with ACID", "a");
+        }, "Each extra store adds syncing, backups and lag: make the workload justify it", "a"),
+
+        "scan-flooding": diagram("One Cold Scan Empties Plain LRU, but Not LRU-2", 286, () => {
+            const row = (y, list, hl) => cells(list, 236, y, 80, { hl });
+            let s = note(20, 37, "4 frames, after hits:", "", "start", 11) + row(16, ["P1", "P2", "P3", "free"], { 0: "g", 1: "g", 2: "g", 3: "s" }) + note(568, 37, "each hot page: 2 hits", "g");
+            s += pill(236, 62, 314, 28, "cold scan reads 10, 11, 12, 13 once each", "p") + arr(330, 92, 330, 112, "r");
+            s += note(20, 137, "plain LRU", "r", "start", 12) + note(20, 153, "evicts the oldest use", "") + row(116, ["10", "11", "12", "13"], { 0: "r", 1: "r", 2: "r", 3: "r" }) + note(568, 137, "0 of 3 hot pages left", "r");
+            s += note(20, 191, "LRU-2", "g", "start", 12) + note(20, 207, "evicts pages seen once", "") + row(170, ["P1", "P2", "P3", "13"], { 0: "g", 1: "g", 2: "g", 3: "a" }) + note(568, 191, "3 of 3 hot pages left", "g");
+            return s + note(236, 226, "10 → 11 → 12 → 13 reuse the one spare frame", "a");
+        }, "A page must be used twice to earn a place; a one-time scan cannot push hot pages out", "g"),
+
+        "gin-vs-brin": diagram("GIN Lists the Rows per Word, BRIN Keeps Min and Max per Range", 296, () => {
+            let s = panel(14, 12, 336, 226, "GIN: \"recovery\" AND \"wal\"", "p") + panel(370, 12, 336, 226, "BRIN: time 14:00 to 14:05", "a");
+            s += pill(30, 56, 90, 28, "recovery", "p") + arr(122, 70, 140, 70, "p") + cells([2, 14, 29], 144, 55, 48, { h: 30, hl: { 0: "g", 2: "g" } });
+            s += pill(30, 102, 90, 28, "wal", "p") + arr(122, 116, 140, 116, "p") + cells([2, 7, 29, 88], 144, 101, 48, { h: 30, hl: { 0: "g", 2: "g" } });
+            s += arr(182, 136, 182, 162, "g") + card(110, 166, 144, 30, "docs 2 and 29", "g", 11.5) + mid(182, 222, "keep the ids found in both lists", "");
+            [["pages 0-99", "00:00-05:59", "skip", "s"], ["pages 100-199", "06:00-11:59", "skip", "s"], ["pages 200-299", "12:00-17:59", "scan", "a"], ["pages 300-399", "18:00-23:59", "skip", "s"]].forEach(([p, r, w, k], i) => {
+                const y = 50 + i * 40;
+                s += card(384, y, 112, 30, p, k, 10.6) + card(502, y, 118, 30, r, k, 10.6) + note(630, y + 19, w, k === "a" ? "a" : "");
+            });
+            return s + mid(538, 222, "only 100 of 400 pages are read", "a");
+        }, "GIN: many words inside one value.  BRIN: tiny, but only if rows arrive in time order", "p"),
+
+        "hnsw-post-filter": diagram("Filter After the Search and Tenant 42 Gets Nothing", 310, () => {
+            let s = panel(14, 12, 300, 240, "HNSW: DESCEND, THEN SEARCH", "b");
+            const n = (x, y, k) => `<circle cx="${x}" cy="${y}" r="7" fill="${P[k][1]}" stroke="${P[k][0]}" stroke-width="1.8"/>`;
+            s += note(26, 70, "layer 2", "") + note(26, 140, "layer 1", "") + note(26, 210, "layer 0", "");
+            s += seg(84, 90, 300, 90, "s", "3 5", 1.2) + seg(84, 160, 300, 160, "s", "3 5", 1.2);
+            s += n(100, 66, "a") + arr(109, 66, 231, 66, "a") + n(240, 66, "a") + arr(240, 75, 240, 127, "a");
+            s += n(120, 136, "s") + n(240, 136, "a") + arr(231, 136, 189, 136, "a") + n(180, 136, "a") + arr(180, 145, 180, 195, "a");
+            [95, 130, 180, 215, 255, 285].forEach((x, i) => { s += n(x, 206, i >= 2 && i <= 4 ? "a" : "s"); });
+            s += mid(197, 232, "beam search around the query", "a");
+            s += note(344, 30, "nearest first", "");
+            [["Doc 1", "tenant 1", "0.99", "b"], ["Doc 2", "tenant 1", "0.98", "b"], ["Doc 3", "tenant 1", "0.95", "b"], ["Doc 4", "tenant 42", "0.91", "g"], ["Doc 5", "tenant 42", "0.85", "g"]].forEach(([d, t, sim, k], i) => {
+                s += card(344, 40 + i * 34, 168, 28, `${d}  ${t}  ${sim}`, k, 10.6);
+            });
+            s += seg(340, 106, 516, 106, "r", "5 4", 2) + note(522, 66, "top-2, then", "r") + note(522, 82, "WHERE tenant 42", "r") + note(522, 98, "→ 0 rows", "r");
+            s += note(522, 172, "filter during the", "g") + note(522, 188, "search: keep going", "g") + note(522, 204, "→ Doc 4, Doc 5", "g");
+            return s + note(344, 232, "cut off at the red line", "r");
+        }, "Selective filter: filter first, or use an iterative scan that continues until k match", "g"),
+
+        "pushdown-tree": diagram("Filter and Trim Rows Before the Join, Not After", 320, () => {
+            let s = panel(14, 12, 300, 250, "AS WRITTEN", "r") + panel(330, 12, 376, 250, "REWRITTEN", "g");
+            s += card(54, 50, 220, 30, "π  keep 3 columns", "p", 11) + arr(164, 114, 164, 84, "s") + card(54, 118, 220, 30, "σ  VIP and cents > 5000", "p", 11) + arr(164, 182, 164, 152, "r") + card(114, 186, 100, 30, "⋈ join", "r", 11);
+            s += arr(78, 224, 126, 218, "r") + arr(250, 224, 202, 218, "r") + card(34, 228, 110, 28, "all users", "b", 11) + card(184, 228, 110, 28, "all orders", "b", 11);
+            s += card(468, 50, 100, 30, "⋈ join", "g", 11) + arr(432, 120, 486, 84, "g") + arr(604, 120, 550, 84, "g");
+            s += card2(342, 124, 170, 44, "π id, code", "200 rows × 16 B", "p") + card2(524, 124, 170, 44, "π uid, cents", "only these 2 columns", "p");
+            s += arr(427, 190, 427, 172, "a") + arr(609, 190, 609, 172, "a") + card(342, 194, 170, 30, "σ tier = 'VIP'", "a", 11) + card(524, 194, 170, 30, "σ cents > 5000", "a", 11);
+            s += arr(427, 236, 427, 228, "s") + arr(609, 236, 609, 228, "s") + mid(427, 252, "users: 10,000 × 300 B", "") + mid(609, 252, "orders: 200 B rows", "");
+            return s;
+        }, "Same result, far smaller join input: the users side drops from 3 MB to 3.2 KB", "g"),
+
+        "join-cost": diagram("15 Outer Rows: Probe the Index. 200,000: Build a Hash", 272, () => {
+            let s = note(20, 24, "inner table: 50,000 pages. Page reads per plan:", "");
+            const bar = (y, name, w, k, val) => note(30, y + 16, name, k === "g" ? "g" : "", "start", 11) + box(190, y, w, 22, k, 4) + note(198 + w, y + 15, val, k === "g" ? "g" : "r");
+            s += note(20, 52, "m = 15 outer rows", "b", "start", 11.5);
+            s += bar(62, "index nested loop", 4, "g", "47") + bar(90, "hash join", 33, "r", "50,002  (2 + 50,000)");
+            s += seg(20, 126, 700, 126, "s", "3 5", 1.2) + note(20, 148, "m = 200,000 outer rows", "b", "start", 11.5);
+            s += bar(158, "index nested loop", 400, "r", "602,500 random") + bar(186, "hash join", 35, "g", "52,500 sequential  (2,500 + 50,000)");
+            return s;
+        }, "A bad row estimate can pick the nested loop for 200,000 rows: check actual rows", "a"),
+
+        "external-sort": diagram("100,000 Pages Sorted With 512 Buffers in Just 2 Passes", 290, () => {
+            let s = card2(20, 76, 128, 46, "100,000 pages", "unsorted table", "s") + arr(150, 99, 200, 99, "p") + note(20, 40, "PASS 0: sort 512 pages", "p", "start", 11) + note(20, 56, "at a time in RAM", "p", "start", 11);
+            ["run 1", "run 2", "run 3"].forEach((r, i) => { s += card2(204, 14 + i * 56, 124, 44, r, "512 sorted pages", "b"); });
+            s += mid(266, 188, "... 196 runs on disk", "b") + note(360, 24, "PASS 1: merge all 196", "a", "start", 11) + note(360, 40, "(up to 511 fit at once)", "a");
+            [36, 92, 148].forEach((y, i) => { s += arr(330, y, 396, 84 + i * 15, "a"); });
+            s += card2(400, 74, 130, 50, "min-heap", "takes the smallest", "a") + arr(532, 99, 570, 99, "g") + card2(574, 76, 126, 46, "sorted output", "1 output buffer", "g");
+            return s + note(360, 174, "2 passes: 400,000 page I/Os", "g", "start", 11) + note(360, 196, "3 buffers: 17 passes, 3,400,000 I/Os", "r", "start", 11);
+        }, "Each pass reads and writes every page once, so more buffers mean fewer passes", "a"),
+
+        "join-order-intermediate-rows": diagram("Join the Small Table First: 200 Middle Rows, Not 1,000,000", 276, () => {
+            const step = (x, y, a, b, k) => card2(x, y, 150, 46, a, b, k);
+            let s = note(20, 24, "bad order: (Orders ⋈ LineItems) ⋈ VIPUsers", "r", "start", 11);
+            s += step(20, 36, "Orders ⋈ LineItems", "200,000 × 1,000,000", "s") + arr(172, 59, 216, 59, "r");
+            s += step(220, 36, "1,000,000 rows", "middle result", "r") + arr(372, 59, 416, 59, "r");
+            s += step(420, 36, "⋈ VIPUsers", "100 rows", "s") + arr(572, 59, 596, 59, "r") + card2(600, 36, 100, 46, "1,000", "rows", "b");
+            s += seg(20, 104, 700, 104, "s", "3 5", 1.2) + note(20, 128, "good order: (VIPUsers ⋈ Orders) ⋈ LineItems", "g", "start", 11);
+            s += step(20, 140, "VIPUsers ⋈ Orders", "100 index probes", "a") + arr(172, 163, 216, 163, "g");
+            s += step(220, 140, "200 rows", "middle result", "g") + arr(372, 163, 416, 163, "g");
+            s += step(420, 140, "⋈ LineItems", "200 index probes", "a") + arr(572, 163, 596, 163, "g") + card2(600, 140, 100, 46, "1,000", "rows", "b");
+            return s + mid(360, 212, "same 1,000 result rows, a middle result 5,000 times smaller", "w");
+        }, "The optimizer can only pick the good order when its row estimates are close to the truth", "g"),
+
+        "correlated-columns-estimate": diagram("Two Linked Columns Fool the Planner: 10,000 Guessed, 98,000 Real", 262, () => {
+            let s = note(20, 24, "1,000,000 orders WHERE country = 'DE' AND currency = 'EUR'", "w", "start", 11);
+            s += panel(20, 38, 334, 160, "ASSUMES INDEPENDENT COLUMNS", "r") + panel(366, 38, 334, 160, "WITH CREATE STATISTICS", "g");
+            s += mid(187, 92, "P(DE) × P(EUR)", "p", 11) + mid(187, 112, "0.10 × 0.10 = 1.0%", "p", 11);
+            s += mid(533, 92, "P(DE) × P(EUR given DE)", "p", 11) + mid(533, 112, "0.10 × 0.98 = 9.8%", "p", 11);
+            s += box(40, 134, 30, 22, "r", 4) + note(80, 149, "10,000 rows estimated", "r", "start", 11) + box(386, 134, 294, 22, "g", 4) + mid(533, 149, "98,000 rows estimated", "w", 11);
+            return s + mid(187, 182, "9.8 times too low", "r") + mid(533, 182, "matches the real count", "g");
+        }, "Columns that move together need extended statistics, then ANALYZE", "a"),
+
+        "execution-models-calls": diagram("Bigger Steps Mean Far Fewer Calls for the Same 10M Rows", 290, () => {
+            const stack = (x, k, sub) => ["Aggregate", "Join", "Filter", "Scan"].map((n, i) => card(x + 40, 44 + i * 36, 130, 24, n, k, 10.6) + (i < 3 ? arr(x + 105, 80 + i * 36, x + 105, 70 + i * 36, k) : "")).join("") + mid(x + 105, 200, sub, "w");
+            let s = panel(14, 10, 222, 222, "VOLCANO", "r") + panel(249, 10, 222, 222, "VECTORIZED", "g") + panel(484, 10, 222, 222, "JIT COMPILED", "p");
+            s += stack(20, "b", "next() returns 1 row") + stack(255, "b", "returns 2,048 rows");
+            s += box(530, 44, 130, 132, "p", 9) + mid(595, 74, "one machine", "w", 11) + mid(595, 90, "code loop", "w", 11) + mid(595, 118, "scan + filter", "p") + mid(595, 134, "+ join + sum", "p") + mid(595, 158, "in registers", "p");
+            s += mid(595, 200, "row is pushed up", "w");
+            return s + mid(125, 220, "40,000,000 calls", "r", 11) + mid(360, 220, "19,532 calls", "g", 11) + mid(595, 220, "compile 25-80 ms first", "p", 11);
+        }, "OLTP: Volcano is fine. Large scans: batches. JIT pays off only for long CPU-heavy queries", "a"),
+
+        "next-key-gap-locks": diagram("Next-Key Locks Close the Gaps, So No Row Can Sneak In", 280, () => {
+            let s = note(20, 24, "SELECT * FROM items WHERE k BETWEEN 18 AND 25 FOR UPDATE", "w", "start", 11);
+            s += seg(40, 104, 680, 104, "s") + box(168, 92, 166, 24, "a", 5) + box(386, 92, 166, 24, "a", 5);
+            [[10, 120], [20, 338], [30, 556], [40, 650]].forEach(([v, x], i) => { s += box(x, 86, 44, 36, "s") + card(x, 86, 44, 36, v, i === 1 || i === 2 ? "a" : "b", 12); });
+            s += mid(251, 76, "locked (10, 20]", "a", 11) + mid(469, 76, "locked (20, 30]", "a", 11);
+            s += card(190, 160, 122, 30, "INSERT k = 15", "r", 11) + arr(251, 158, 251, 124, "r") + mid(251, 208, "waits: gap is locked", "r");
+            s += card(554, 160, 122, 30, "INSERT k = 35", "g", 11) + arr(615, 158, 615, 124, "g") + mid(615, 208, "runs at once", "g");
+            return s;
+        }, "InnoDB locks the records and the gaps between them, which stops phantom rows", "a"),
+
+        "deadlock-wait-for-cycle": diagram("A Cycle in the Wait-For Graph Is a Deadlock", 270, () => {
+            let s = card2(70, 30, 150, 48, "T1", "changed 500 rows", "b") + card2(410, 30, 150, 48, "T2", "changed 12 rows", "r") + card2(240, 150, 150, 48, "T3", "changed 180 rows", "b");
+            s += arr(222, 54, 406, 54, "a") + mid(314, 44, "T1 waits for T2", "a");
+            s += arr(465, 80, 394, 164, "a") + note(444, 134, "T2 waits for T3", "a");
+            s += arr(236, 164, 160, 82, "a") + note(186, 134, "T3 waits for T1", "a", "end");
+            s += note(576, 50, "← victim: rolled", "r") + note(576, 66, "   back first", "r");
+            return s + mid(360, 216, "InnoDB aborts the one that changed the fewest rows", "w");
+        }, "Without the abort none of the three can ever finish. PostgreSQL does not compare costs", "r"),
+
+        "ssi-doctors-rw-cycle": diagram("SSI Lets Both Doctors Read, Then Aborts One at the Write", 276, () => {
+            let s = panel(20, 12, 250, 150, "T1 (Ada goes off call)", "b") + panel(450, 12, 250, 150, "T2 (Bob goes off call)", "r");
+            s += card(40, 54, 210, 30, "1. reads Bob = ON", "b", 11) + card(40, 112, 210, 30, "3. writes Ada = OFF", "a", 11);
+            s += card(470, 54, 210, 30, "2. reads Ada = ON", "b", 11) + card(470, 112, 210, 30, "4. writes Bob = OFF", "a", 11);
+            s += arr(468, 74, 254, 120, "p") + arr(252, 74, 466, 120, "p");
+            s += mid(360, 60, "T2 --rw--> T1", "p") + mid(360, 146, "T1 --rw--> T2", "p");
+            s += mid(360, 188, "rw: one read a value that the other then changed", "");
+            return s + card(140, 198, 440, 26, "T2 has an edge in and an edge out: abort with 40001", "r", 11);
+        }, "Nobody waited for a lock. T2 retries the whole transaction and now sees 1 doctor on call", "g"),
+
+        "version-vector-compare": diagram("Version Vectors Tell an Update Apart From a Conflict", 264, () => {
+            let s = panel(20, 12, 334, 196, "V2 SAW V1", "g") + panel(366, 12, 334, 196, "NEITHER SAW THE OTHER", "a");
+            const pair = (x, a, b, k) => card2(x + 18, 56, 130, 46, "V1", a, "b") + card2(x + 186, 56, 130, 46, "V2", b, k);
+            s += pair(20, "{A:1, B:1}", "{A:1, B:2}", "g") + pair(366, "{A:2, B:1}", "{A:1, B:2}", "a");
+            s += arr(170, 79, 202, 79, "g") + mid(187, 126, "A: 1 = 1   B: 1 < 2", "p", 11) + mid(533, 126, "A: 2 > 1   B: 1 < 2", "p", 11);
+            s += card(87, 144, 200, 30, "keep V2 {A:1, B:2}", "g", 11) + mid(187, 194, "safe overwrite", "g");
+            s += card(433, 144, 200, 30, "merge {A:2, B:2}", "a", 11) + mid(533, 194, "keep both changes (CRDT)", "a");
+            return s;
+        }, "Compare every counter: all lower or equal means older. Mixed means concurrent", "b"),
+
+        "aurora-log-only-writes": diagram("Aurora Ships Only the Log: 1,200 Bytes, Not 33,168", 306, () => {
+            let s = note(20, 22, "one 200-byte row update", "w", "start", 11);
+            s += note(20, 50, "Postgres on mirrored network disk", "r", "start", 11);
+            s += card(20, 60, 150, 34, "compute node", "b", 11) + arr(172, 77, 486, 77, "r") + mid(329, 68, "WAL + full page + data page, × 2", "r") + card2(490, 54, 210, 46, "33,168 bytes", "on the network", "r");
+            s += seg(20, 118, 700, 118, "s", "3 5", 1.2) + note(20, 140, "Aurora: compute and storage split", "g", "start", 11);
+            s += card(20, 170, 150, 34, "SQL compute", "b", 11) + arr(172, 187, 306, 187, "g") + mid(239, 178, "WAL only", "g");
+            s += panel(310, 148, 196, 96, "STORAGE, 3 ZONES", "p");
+            [0, 1, 2].forEach((i) => { s += card(320 + i * 62, 186, 52, 22, "ok", "g", 10.4) + card(320 + i * 62, 214, 52, 22, i ? "..." : "ok", i ? "s" : "g", 10.4); });
+            s += card2(520, 164, 180, 46, "1,200 bytes", "200 B × 6 copies", "g") + mid(610, 228, "commit after 4 of 6 ack", "g");
+            return s;
+        }, "The log is the database: storage nodes build the 8 KB pages later, about 27.6x less traffic", "g"),
+
+        "cdc-iceberg-snapshots": diagram("CDC Streams Every Change, Iceberg Keeps Each Version", 310, () => {
+            let s = card2(20, 30, 140, 46, "Postgres WAL", "c / u / d events", "b") + arr(162, 53, 198, 53, "a");
+            s += card2(202, 30, 130, 46, "Debezium", "logical slot", "p") + arr(334, 53, 370, 53, "a");
+            s += card2(374, 30, 130, 46, "Kafka", "event stream", "p") + arr(506, 53, 542, 53, "a");
+            s += card2(546, 30, 154, 46, "Iceberg writer", "new Parquet files", "a");
+            s += card2(20, 150, 150, 46, "Catalog pointer", "flips atomically", "a") + arr(172, 173, 242, 173, "g") + arr(623, 78, 623, 104, "a") + seg(623, 108, 95, 108, "a") + arr(95, 108, 95, 146, "a") + mid(360, 100, "commit a new snapshot", "a");
+            s += card(246, 156, 130, 34, "s300 (current)", "g", 11) + card(400, 156, 130, 34, "s200", "s", 11) + card(554, 156, 130, 34, "s100", "s", 11);
+            s += arr(378, 173, 396, 173, "s") + arr(532, 173, 550, 173, "s");
+            s += mid(311, 212, "p3_compacted", "g") + mid(465, 212, "p1 + p2", "") + mid(619, 212, "p1", "");
+            return s + mid(465, 236, "older snapshots stay readable: time travel", "w");
+        }, "Deletes arrive too, and each reader stays on one snapshot while writers add the next", "g"),
+
+        "rls-policy-filter": diagram("The Database Adds the Tenant Filter You Forgot", 270, () => {
+            let s = card2(20, 40, 190, 50, "SELECT id, cents", "FROM invoices  (no WHERE)", "r") + arr(212, 65, 250, 65, "a");
+            s += card2(254, 40, 200, 50, "RLS policy adds", "tenant_id = 42", "p") + arr(456, 65, 494, 65, "a");
+            s += mid(354, 26, "SET LOCAL app.tenant_id = '42'", "p") + note(498, 26, "invoices table", "w");
+            [["1", "42", "5000", "g"], ["2", "99", "88000", "s"], ["3", "42", "1200", "g"]].forEach(([id, t, c, k], i) => {
+                s += card(498, 36 + i * 38, 202, 30, "id " + id + " | tenant " + t + " | " + c, k, 10.6);
+            });
+            s += mid(599, 164, "row 2 is hidden", "") + arr(354, 92, 354, 154, "g") + card2(254, 158, 200, 50, "result", "(1, 5000)  (3, 1200)", "g");
+            return s + note(20, 186, "Superuser or owner?", "r") + note(20, 202, "Use FORCE RLS and", "r") + note(20, 218, "a plain app role.", "r");
+        }, "One missing WHERE no longer leaks another customer's rows", "g"),
+
+        "ha-pooler-pitr-topology": diagram("A Pooler in Front, a Quorum Beside, an Archive Behind", 340, () => {
+            let s = card2(20, 24, 150, 46, "2,000 app pods", "client sockets", "b") + arr(172, 47, 266, 47, "b");
+            s += card2(270, 24, 180, 46, "PgBouncer", "transaction mode, 50 conns", "p");
+            s += arr(320, 72, 250, 128, "a") + note(270, 96, "5000: read-write", "a", "end");
+            s += arr(400, 72, 500, 128, "g") + note(458, 96, "5001: read-only, lag < 10 MB", "g");
+            s += card2(150, 132, 170, 46, "Primary", "run by Patroni", "a") + card2(440, 132, 170, 46, "2 Standbys", "run by Patroni", "g");
+            s += arr(322, 155, 436, 155, "a") + mid(380, 147, "WAL, semi-sync", "a");
+            s += arr(200, 180, 130, 222, "p", "5 4") + note(154, 198, "renews lease", "p", "end") + card2(20, 226, 200, 46, "etcd: 3 nodes", "Raft holds the leader key", "p");
+            s += arr(270, 180, 330, 222, "s", "5 4") + note(308, 198, "archive WAL", "") + card2(260, 226, 220, 46, "S3 archive", "base backups + WAL for PITR", "s");
+            return s + note(500, 246, "restore to any second", "") + note(500, 262, "before a bad DELETE", "");
+        }, "A primary that loses etcd demotes itself before another one is promoted: no split-brain", "a"),
+
+        "root-blocker-wait-tree": diagram("Kill the One Root Blocker and All Four Waiters Move", 344, () => {
+            let s = card2(260, 20, 200, 48, "PID 88", "idle in transaction, 9 min", "r");
+            s += card2(260, 100, 200, 48, "PID 105 (UPDATE)", "waits on 88", "a") + arr(360, 98, 360, 72, "a");
+            s += card2(100, 180, 200, 48, "PID 201 (ALTER TABLE)", "waits on 105", "a") + card2(420, 180, 200, 48, "PID 202 (SELECT)", "waits on 105", "a");
+            s += arr(200, 178, 300, 151, "a") + arr(520, 178, 420, 151, "a");
+            s += card(100, 254, 200, 30, "PID 203 (INSERT)", "a", 11) + arr(200, 252, 200, 232, "a");
+            s += note(480, 40, "← waits on nobody", "r") + note(480, 58, "pg_terminate_backend(88)", "g");
+            return s;
+        }, "Root blocker = holds a lock others need and waits for none", "g"),
+
+        "database-scaling-ladder": diagram("Climb the Scaling Ladder From the Cheapest Rung Up", 356, () => {
+            const rows = [
+                ["1. SQL + indexes + statistics", "10x-1,000x faster, no cost", "g"],
+                ["2. Pooler, short transactions, keyset pages", "5x-20x more concurrency", "g"],
+                ["3. Cache, S3 for blobs, read replicas", "10x-50x more reads", "b"],
+                ["4. Bigger machine, partitions, BRIN, OLAP", "5-20 TB", "a"],
+                ["5. Shards or distributed SQL", "only when 1 writer is full", "r"],
+            ];
+            let s = "";
+            rows.forEach(([label, gain, k], i) => {
+                const y = 248 - i * 52, x = 20 + i * 44;
+                s += card(x, y, 310, 40, label, k, 11) + note(x + 322, y + 24, gain, k, "start", 10.4);
+            });
+            return s + note(20, 24, "cost and complexity grow upward ↑", "");
+        }, "Measure first, and move up only when the rung below is used up", "a"),
     };
 
     /* Node: export for check-diagrams.js. Browser: fill the placeholders. */

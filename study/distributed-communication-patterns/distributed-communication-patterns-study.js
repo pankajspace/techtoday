@@ -685,50 +685,66 @@ VIZ["rpc-modes"] = {
     ],
     build(option = "unary") {
         const W = 760;
-        const H = 340;
+        const H = 390;
         const lanes = [
             { x: 200, label: "Client stub", sub: "generated code" },
             { x: 560, label: "Server", sub: "generated stub" },
         ];
+        /* One message per line: [from, to, text, note]. y is set from the position. */
+        const rows = (list) => list.map(([from, to, text, note], i) => ({ from, to, y: 110 + i * 36, text, note }));
         const scripts = {
             unary: {
-                intro: "<b>Unary</b> is the shape everyone knows: one request, one response, over a single HTTP/2 stream.",
-                steps: [
-                    { from: 0, to: 1, y: 130, text: "GetOrder(id: \"A-4471\")", note: "The client calls what looks like a local method. The generated stub serialises the arguments to protobuf and opens an HTTP/2 stream." },
-                    { from: 1, to: 0, y: 190, text: "Order{\u2026} \u00b7 104 bytes", note: "The server answers once and the stream closes. Binary framing gives <code>104 bytes</code> where the equivalent JSON was <code>412</code>." },
-                ],
-                outro: "<b>Conclusion.</b> Use unary for everything that fits request/reply. It is the only shape that maps cleanly onto retries, caching and ordinary HTTP semantics.",
+                intro: "<b>Unary</b> is the shape everyone knows: one request, one response, on a single HTTP/2 stream. We follow <code>GetOrder</code> frame by frame.",
+                steps: rows([
+                    [0, 1, "connect: TCP + TLS (once)", "Before the first call the channel opens one TCP connection with TLS. It stays open and is <b>reused</b> by later calls."],
+                    [0, 1, "HEADERS :path /Orders/GetOrder", "The client calls what looks like a local method. The stub opens stream <code>1</code> and sends headers that name the method."],
+                    [0, 1, "DATA id=\"A-4471\" + END", "The arguments are encoded as protobuf and sent. The client marks its side of the stream as finished."],
+                    [1, 0, "HEADERS :status 200", "The server starts its answer. HTTP <code>200</code> only says the request reached gRPC, not that the call worked."],
+                    [1, 0, "DATA Order \u00b7 104 bytes", "One message comes back. Binary framing gives <code>104 bytes</code> where the same JSON was <code>412</code>."],
+                    [1, 0, "TRAILERS grpc-status: 0", "The real result arrives last, in the trailers: <code>0</code> means OK. The stream is now closed."],
+                    [0, 1, "stream 3: GetOrder A-4472", "The next call is a new stream on the <b>same</b> connection, so there is no new handshake."],
+                ]),
+                outro: "<b>Conclusion.</b> Use unary for everything that fits request and reply. It is the easiest shape to retry, time out and load balance per call.",
             },
             server: {
                 intro: "<b>Server streaming</b>: one request, many responses. Think &ldquo;subscribe&rdquo;, or &ldquo;give me this large result in pieces&rdquo;.",
-                steps: [
-                    { from: 0, to: 1, y: 120, text: "WatchShipment(id)", note: "One request opens the stream. The client will not send again." },
-                    { from: 1, to: 0, y: 165, text: "status: PICKED", note: "The first message arrives the moment it exists \u2014 there is no polling interval to tune and no wasted empty responses." },
-                    { from: 1, to: 0, y: 210, text: "status: IN_TRANSIT", note: "The stream stays open. Each message is a separate frame on the same TCP connection, so there is no per-message handshake." },
-                    { from: 1, to: 0, y: 255, text: "status: DELIVERED", note: "The server half-closes with an explicit status. <b>A clean end-of-stream is part of the contract</b> \u2014 never make clients infer completion from silence." },
-                ],
-                outro: "<b>Conclusion.</b> Server streaming replaces polling loops and cursor pagination. The cost: a retry must know where it got to, so carry a resume token in every message.",
+                steps: rows([
+                    [0, 1, "HEADERS /WatchShipment", "The client opens one stream for shipment <code>A-4471</code>."],
+                    [0, 1, "DATA id=\"A-4471\" + END", "It sends its only message and closes its side. The client will not send again."],
+                    [1, 0, "HEADERS :status 200", "The server accepts and keeps its side of the stream open."],
+                    [1, 0, "status: PICKED", "The first update arrives the moment it exists. There is no polling interval and no empty responses."],
+                    [1, 0, "status: IN_TRANSIT", "Later updates travel on the same stream, with no new handshake per message."],
+                    [1, 0, "status: DELIVERED", "The last data message. The client cannot yet know that it is the last one."],
+                    [1, 0, "TRAILERS grpc-status: 0", "The server ends the stream with an explicit status. <b>A clean end is part of the contract</b>: never make clients guess from silence."],
+                ]),
+                outro: "<b>Conclusion.</b> Server streaming replaces polling loops. The cost: after a break the client must say where it got to, so put a resume token in every message.",
             },
             client: {
-                intro: "<b>Client streaming</b>: many requests, one response. This is bulk upload \u2014 telemetry, log batches, a large file.",
-                steps: [
-                    { from: 0, to: 1, y: 120, text: "chunk 1 of 3", note: "The client opens the stream and starts sending without waiting for anything." },
-                    { from: 0, to: 1, y: 165, text: "chunk 2 of 3", note: "No round trip per chunk \u2014 that is the whole point. One RTT of setup is amortised across the entire upload." },
-                    { from: 0, to: 1, y: 210, text: "chunk 3 of 3", note: "The client half-closes the stream to say &ldquo;that was everything&rdquo;." },
-                    { from: 1, to: 0, y: 255, text: "UploadSummary{rows: 41209}", note: "Only now does the server answer, once, with a summary." },
-                ],
-                outro: "<b>Conclusion.</b> Client streaming is the shape people forget exists and then re-implement badly as <code>POST /batch</code> with a payload limit they keep raising.",
+                intro: "<b>Client streaming</b>: many requests, one response. This is bulk upload: telemetry, log batches, a large file.",
+                steps: rows([
+                    [0, 1, "HEADERS /UploadRows", "The client opens the stream and does not wait for an answer before sending."],
+                    [0, 1, "DATA chunk 1 of 3", "The first piece goes out."],
+                    [0, 1, "DATA chunk 2 of 3", "No round trip per chunk. That is the whole point: one setup is shared by the entire upload."],
+                    [0, 1, "DATA chunk 3 of 3", "HTTP/2 flow control slows the client down if the server reads more slowly than the client writes."],
+                    [0, 1, "END_STREAM", "The client closes its side to say &ldquo;that was everything&rdquo;. Without this the server keeps waiting."],
+                    [1, 0, "UploadSummary rows=41209", "Only now does the server answer, once, with a summary."],
+                    [1, 0, "TRAILERS grpc-status: 0", "OK status closes the stream. If it breaks before this, the client <b>does not know</b> how much was saved."],
+                ]),
+                outro: "<b>Conclusion.</b> Client streaming beats a <code>POST /batch</code> with a size limit you keep raising. Make the upload safe to repeat, for example with an id per chunk.",
             },
             bidi: {
                 intro: "<b>Bidirectional streaming</b>: both sides send whenever they like, on one stream, independently.",
-                steps: [
-                    { from: 0, to: 1, y: 120, text: "subscribe(symbols)", note: "The client opens the stream with what it cares about right now." },
-                    { from: 1, to: 0, y: 160, text: "tick AAPL 214.02", note: "The server pushes without being asked again." },
-                    { from: 0, to: 1, y: 200, text: "add(symbol: MSFT)", note: "<b>The client sends mid-stream.</b> This is what separates bidi from server streaming \u2014 the subscription is editable in place, with no reconnect." },
-                    { from: 1, to: 0, y: 240, text: "tick MSFT 501.77", note: "Neither direction blocks the other; HTTP/2 flow control meters each one separately." },
-                    { from: 1, to: 0, y: 280, text: "tick AAPL 214.10", note: "Ordering is guaranteed <em>within</em> one direction of one stream \u2014 and guaranteed nowhere else." },
-                ],
-                outro: "<b>Conclusion.</b> Bidi is the closest thing to a WebSocket with a schema. It is also the hardest to operate: no HTTP caching, long-lived connections that defeat load balancers, and a reconnect story you have to design yourself.",
+                steps: rows([
+                    [0, 1, "HEADERS /StreamPrices", "The client opens one stream. It will stay open for a long time."],
+                    [0, 1, "subscribe(AAPL)", "The client says what it cares about right now."],
+                    [1, 0, "tick AAPL 214.02", "The server pushes without being asked again."],
+                    [0, 1, "add(MSFT)", "<b>The client sends in the middle of the stream.</b> This separates bidi from server streaming: the subscription changes with no reconnect."],
+                    [1, 0, "tick MSFT 501.77", "Neither direction blocks the other. HTTP/2 flow control measures each one separately."],
+                    [1, 0, "tick AAPL 214.10", "Order is guaranteed <em>within</em> one direction of one stream, and nowhere else."],
+                    [0, 1, "END_STREAM", "The client closes only its own side. The server may still send what is left."],
+                    [1, 0, "TRAILERS grpc-status: 0", "The server finishes with a status, and the stream is closed."],
+                ]),
+                outro: "<b>Conclusion.</b> Bidi is close to a WebSocket with a schema. It is also the hardest to operate: long-lived streams defeat per-request load balancing, and you must design the reconnect yourself.",
             },
         };
         const s = scripts[option] || scripts.unary;
@@ -935,30 +951,39 @@ VIZ["load-balancing"] = {
 
         if (option === "hash") {
             const keys = ["user:14", "user:29", "user:31", "user:57", "user:62", "user:88"];
-            const homes = ["A", "B", "C", "A", "B", "C"];
-            const after = ["A", "C", "C", "A", "C", "C"];
-            const rows = (map, title) => [["key", "node", title], ...keys.map((k, i) => [k, map[i], map[i] === homes[i] ? "unchanged" : "moved"])];
-            const HEAD = { "0,0": "is-head", "0,1": "is-head", "0,2": "is-head" };
-            frames.push({
-                stage: dataGridHTML(rows(homes, "status"), HEAD),
-                note: "Hashing routes by <em>key</em>, not by turn: every request for <code>user:29</code> lands on the same node, so that node's cache actually gets warm. The naive version is <code>hash(key) % N</code>.",
-            });
-            frames.push({
-                stage: dataGridHTML(rows(homes, "status"), { ...HEAD, "2,1": "is-act", "5,1": "is-act" }),
-                note: "Node <b>B</b> owns two of the six keys. A cache hit rate that only works while the node set is stable is not much of a cache \u2014 so what happens when B dies?",
-            });
-            frames.push({
-                stage: dataGridHTML([["key", "node", "status"], ...keys.map((k, i) => [k, String(((i * 7 + 3) % 3) === 0 ? "A" : ((i * 7 + 3) % 3) === 1 ? "B" : "C"), "moved"])], { ...HEAD, "1,2": "is-out", "2,2": "is-out", "3,2": "is-out", "4,2": "is-out", "5,2": "is-out", "6,2": "is-out" }),
-                note: "With <code>hash(key) % N</code>, dropping from 3 nodes to 2 changes the divisor and <b>almost every key moves</b>. Every cache is cold at once, and the stampede onto your database arrives at the worst possible moment.",
-            });
-            frames.push({
-                stage: dataGridHTML(rows(after, "status"), { ...HEAD, "2,1": "is-act", "5,1": "is-act", "2,2": "is-act", "5,2": "is-act" }),
-                note: "<b>Consistent hashing.</b> Nodes and keys are placed on the same ring; a key belongs to the next node clockwise. Losing B moves <b>only B's keys</b> \u2014 the other four never notice.",
-            });
-            frames.push({
-                stage: dataGridHTML(rows(after, "status"), { ...HEAD, "1,1": "is-done", "2,1": "is-done", "3,1": "is-done", "4,1": "is-done", "5,1": "is-done", "6,1": "is-done" }),
-                note: "<b>Conclusion.</b> Consistent hashing costs you <code>K/N</code> movement instead of <code>K</code>. In practice give each node <b>~150 virtual nodes</b> on the ring, otherwise three real nodes carve the ring into three wildly uneven arcs and one machine takes half your traffic.",
-            });
+            const table = (head, cols, marks = {}) => {
+                const m = { "0,0": "is-head", "0,1": "is-head", "0,2": "is-head" };
+                Object.entries(marks).forEach(([row, cls]) => {
+                    m[`${row},1`] = cls;
+                    m[`${row},2`] = cls;
+                });
+                return dataGridHTML([["key", head[0], head[1]], ...keys.map((k, i) => [k, cols[0][i], cols[1][i]])], m);
+            };
+            const pos = ["14", "29", "31", "57", "62", "88"];
+            const unknown = ["?", "?", "?", "?", "?", "?"];
+            const mod3 = ["C", "C", "B", "A", "C", "B"];
+            const ring = ["A", "B", "B", "C", "C", "A"];
+            const push = (stage, note) => frames.push({ stage, note });
+            push(table(["hash", "node"], [pos, unknown]),
+                "Hashing picks a node by <em>key</em>, not by turn, so each user's data stays in one node's cache. There are three nodes <code>A, B, C</code>. To keep the maths easy, pretend <code>hash(user:29) = 29</code>.");
+            push(table(["hash % 3", "node"], [["2", "2", "1", "0", "2", "1"], mod3]),
+                "The naive rule is <code>hash(key) % N</code> with <code>0=A, 1=B, 2=C</code>. <code>user:29</code> gives <code>29 % 3 = 2</code>, so node <b>C</b>.");
+            push(table(["hash % 3", "node"], [["2", "2", "1", "0", "2", "1"], mod3], { 2: "is-act" }),
+                "Every request for <code>user:29</code> lands on <b>C</b> again, so C's cache gets warm. While the node set does not change, this works well.");
+            push(table(["hash % 3", "node"], [["2", "2", "1", "0", "2", "1"], mod3], { 3: "is-out", 6: "is-out" }),
+                "Node <b>B</b> dies. Only <code>user:31</code> and <code>user:88</code> lived there, so ideally only those <b>2 keys</b> should move.");
+            push(table(["hash % 2", "node"], [["0", "1", "1", "1", "0", "0"], ["A", "C", "C", "C", "A", "A"]], { 1: "is-out", 3: "is-out", 4: "is-out", 5: "is-out", 6: "is-out" }),
+                "But now <code>N = 2</code> (<code>0=A, 1=C</code>), and the divisor changed for everyone. <b>5 of 6 keys move</b>. Most caches are cold at once and the database takes the hit.");
+            push(table(["ring position", "next node"], [pos, unknown]),
+                "<b>Consistent hashing.</b> Put the nodes on a ring numbered <code>0-99</code>: <code>A</code> at 20, <code>B</code> at 40, <code>C</code> at 70. A key belongs to the next node clockwise.");
+            push(table(["ring position", "next node"], [pos, ring], { 6: "is-act" }),
+                "<code>user:29</code> goes to B (40), <code>user:57</code> to C (70). <code>user:88</code> passes 99, wraps to 0 and lands on <b>A</b>. No divisor is used anywhere.");
+            push(table(["ring position", "next node"], [pos, ["A", "C", "C", "C", "C", "A"]], { 2: "is-act", 3: "is-act" }),
+                "B dies again. Its keys <code>user:29</code> and <code>user:31</code> walk on to C. <b>The other 4 keys do not move.</b>");
+            push(table(["ring position", "next node"], [pos, ["A", "A", "C", "C", "C", "A"]], { 2: "is-act", 3: "is-act" }),
+                "One problem is left: C got all of B's load. With <b>virtual nodes</b> each server sits at many points on the ring, so B's keys spread over both survivors, here one to A and one to C.");
+            push(table(["ring position", "next node"], [pos, ["A", "A", "C", "C", "C", "A"]], { 1: "is-done", 2: "is-done", 3: "is-done", 4: "is-done", 5: "is-done", 6: "is-done" }),
+                "<b>Conclusion.</b> <code>hash % N</code> moves almost every key when N changes. Consistent hashing moves only about <code>K/N</code> of them, and about <b>150 virtual nodes</b> per server keep the shares even.");
             return frames;
         }
 
@@ -1127,102 +1152,67 @@ VIZ["timeout-deadline"] = {
         const t = (sec) => sec / 6;
         const frames = [];
 
+        const names = ["client", "gateway", "orders", "pricing"];
+        const starts = [0, 0.1, 0.2, 0.3];
+        /* Each bar is null, or [length in seconds, label, state]. */
+        const push = (bars, now, note) => frames.push({
+            stage: timelineHTML(W, names.map((label, i) => ({
+                label,
+                marks: bars[i] ? [{ at: t(starts[i]), width: t(bars[i][0]), label: bars[i][1], state: bars[i][2] }] : [],
+            })), ticks, t(now)),
+            note,
+        });
+
         if (option === "deadline") {
-            const draw = (lanes, now) => timelineHTML(W, lanes, ticks, now);
-            const base = [
-                { label: "client", marks: [{ at: 0, width: t(3), label: "deadline 3 s", state: "n-act" }] },
-                { label: "gateway", marks: [] },
-                { label: "orders", marks: [] },
-                { label: "pricing", marks: [] },
-            ];
-            frames.push({
-                stage: draw(base, t(0)),
-                note: "Same 3-second budget \u2014 but this time the client sends it. One header travels with the request: <code>grpc-timeout: 3S</code>, or over plain HTTP a header of your own such as <code>X-Request-Timeout-Ms: 3000</code>.",
-            });
-            frames.push({
-                stage: draw([
-                    base[0],
-                    { label: "gateway", marks: [{ at: t(0.1), width: t(2.9), label: "remaining 2.9 s", state: "n-cmp" }] },
-                    base[2], base[3],
-                ], t(0.4)),
-                note: "The gateway does not invent its own timeout. It reads the budget, <b>subtracts the time it has already used</b>, and passes down only what is left. Forwarding the original <code>3S</code> unchanged would be the bug: the clock would quietly restart at every hop.",
-            });
-            frames.push({
-                stage: draw([
-                    base[0],
-                    { label: "gateway", marks: [{ at: t(0.1), width: t(2.9), label: "remaining 2.9 s", state: "n-cmp" }] },
-                    { label: "orders", marks: [{ at: t(0.2), width: t(2.8), label: "remaining 2.8 s", state: "n-cmp" }] },
-                    base[3],
-                ], t(1)),
-                note: "Orders does the same. Every hop now agrees about <em>when the answer stops being useful</em>, which is the only fact that matters.",
-            });
-            frames.push({
-                stage: draw([
-                    base[0],
-                    { label: "gateway", marks: [{ at: t(0.1), width: t(2.9), label: "", state: "n-cmp" }] },
-                    { label: "orders", marks: [{ at: t(0.2), width: t(2.8), label: "", state: "n-cmp" }] },
-                    { label: "pricing", marks: [{ at: t(0.3), width: t(2.6), label: "gives up at 2.9 s", state: "n-out" }] },
-                ], t(2.9)),
-                note: "Pricing is slow again. At <code>2.9 s</code> it can see it will miss the deadline, so it <b>abandons the work and frees the thread</b> instead of finishing a query nobody will read.",
-            });
-            frames.push({
-                stage: draw([
-                    { label: "client", marks: [{ at: 0, width: t(3), label: "fallback rendered", state: "n-done" }] },
-                    { label: "gateway", marks: [{ at: t(0.1), width: t(2.85), label: "DEADLINE_EXCEEDED", state: "n-done" }] },
-                    { label: "orders", marks: [{ at: t(0.2), width: t(2.75), label: "", state: "n-done" }] },
-                    { label: "pricing", marks: [{ at: t(0.3), width: t(2.6), label: "cancelled", state: "n-out" }] },
-                ], t(3)),
-                note: "<b>Conclusion.</b> The client gets a real error at <code>3.0 s</code> \u2014 in time to show a cached price instead of a spinner \u2014 and, critically, <b>no capacity was spent on work that was already too late</b>. Deadline propagation is the single highest-value thing you can add to an RPC stack.",
-            });
+            const cl = [3, "deadline 3 s", "n-act"];
+            const gw = [2.9, "2.9 s left", "n-cmp"];
+            const or = [2.8, "2.8 s left", "n-cmp"];
+            const pr = [2.6, "2.7 s left", "n-cmp"];
+            push([cl], 0,
+                "Same 3-second budget, but this time the client <b>sends it</b> with the request: <code>grpc-timeout: 3S</code>, or over plain HTTP a header of your own such as <code>X-Request-Timeout-Ms: 3000</code>.");
+            push([cl, gw], 0.1,
+                "The gateway sets no number of its own. It reads the budget, <b>subtracts the time already used</b> and has <code>2.9 s</code> left. It sends the time left, not a clock time, because server clocks drift.");
+            push([cl, gw, or], 0.2,
+                "Orders does the same and passes <code>2.8 s</code> down. Forwarding the first <code>3S</code> unchanged would restart the clock at every hop.");
+            push([cl, gw, or, pr], 0.3,
+                "Pricing receives <code>2.7 s</code>. Before starting, it checks that some time is left. A request with almost none would be refused at once.");
+            push([cl, gw, or, [2.6, "query running", "n-cmp"]], 2,
+                "Pricing is slow again. At <code>2 s</code> the query is still running, and its database call carries the same time limit.");
+            push([cl, gw, or, [2.6, "gives up at 2.9 s", "n-out"]], 2.9,
+                "At <code>2.9 s</code> the limit is reached. Pricing <b>cancels the query and frees the thread</b> instead of finishing work nobody will read.");
+            push([cl, gw, [2.75, "gets the error", "n-done"], [2.6, "cancelled", "n-out"]], 2.93,
+                "Orders gets <code>DEADLINE_EXCEEDED</code> right away. It still has a few milliseconds to clean up and answer.");
+            push([cl, [2.85, "DEADLINE_EXCEEDED", "n-done"], [2.75, "", "n-done"], [2.6, "cancelled", "n-out"]], 2.97,
+                "The gateway passes the error up while the client is <em>still listening</em>.");
+            push([[3, "fallback shown", "n-done"], [2.85, "DEADLINE_EXCEEDED", "n-done"], [2.75, "", "n-done"], [2.6, "cancelled", "n-out"]], 3,
+                "<b>Conclusion.</b> The client gets a real error by <code>3.0 s</code>, in time to show a cached price, and <b>no capacity is spent on work that is already too late</b>. Set one deadline at the edge and pass the time left to every hop.");
             return frames;
         }
 
-        const draw = (lanes, now) => timelineHTML(W, lanes, ticks, now);
-        frames.push({
-            stage: draw([
-                { label: "client", marks: [{ at: 0, width: t(3), label: "timeout 3 s", state: "n-act" }] },
-                { label: "gateway", marks: [] },
-                { label: "orders", marks: [] },
-                { label: "pricing", marks: [] },
-            ], t(0)),
-            note: "The client will wait <b>3 seconds</b> and then give up. That number came from a product decision about how long a human will stare at a spinner.",
-        });
-        frames.push({
-            stage: draw([
-                { label: "client", marks: [{ at: 0, width: t(3), label: "timeout 3 s", state: "n-act" }] },
-                { label: "gateway", marks: [{ at: t(0.1), width: t(5.8), label: "its own timeout: 10 s", state: "n-cmp" }] },
-                { label: "orders", marks: [] },
-                { label: "pricing", marks: [] },
-            ], t(0.4)),
-            note: "The gateway has its <em>own</em> timeout, set two years ago by someone who wanted to stop seeing errors: <b>10 seconds</b>. It has no idea the caller will be gone in three.",
-        });
-        frames.push({
-            stage: draw([
-                { label: "client", marks: [{ at: 0, width: t(3), label: "timeout 3 s", state: "n-act" }] },
-                { label: "gateway", marks: [{ at: t(0.1), width: t(5.8), label: "", state: "n-cmp" }] },
-                { label: "orders", marks: [{ at: t(0.2), width: t(5.6), label: "timeout 30 s (default)", state: "n-cmp" }] },
-                { label: "pricing", marks: [{ at: t(0.3), width: t(5.2), label: "slow query", state: "n-cmp" }] },
-            ], t(2)),
-            note: "Orders never set a timeout at all, so it inherited the HTTP client default \u2014 <b>30 seconds</b>, or on some stacks, none. Pricing is grinding through a slow query.",
-        });
-        frames.push({
-            stage: draw([
-                { label: "client", marks: [{ at: 0, width: t(3), label: "gave up", state: "n-out" }] },
-                { label: "gateway", marks: [{ at: t(0.1), width: t(5.8), label: "still waiting", state: "n-out" }] },
-                { label: "orders", marks: [{ at: t(0.2), width: t(5.6), label: "still waiting", state: "n-out" }] },
-                { label: "pricing", marks: [{ at: t(0.3), width: t(5.2), label: "still querying", state: "n-out" }] },
-            ], t(3)),
-            note: "At <code>3 s</code> the client disconnects. <b>Nothing downstream notices.</b> Three services keep a thread, a connection and a database cursor busy on behalf of a user who has already refreshed the page.",
-        });
-        frames.push({
-            stage: draw([
-                { label: "client", marks: [{ at: 0, width: t(3), label: "gave up", state: "n-out" }] },
-                { label: "gateway", marks: [{ at: t(0.1), width: t(5.8), label: "returns to nobody", state: "n-out" }] },
-                { label: "orders", marks: [{ at: t(0.2), width: t(5.6), label: "returns to nobody", state: "n-out" }] },
-                { label: "pricing", marks: [{ at: t(0.3), width: t(5.2), label: "finished at 5.5 s", state: "n-out" }] },
-            ], t(5.9)),
-            note: "The answer arrives at <code>5.9 s</code> and is written to a closed socket. <b>Conclusion.</b> Every bar after the 3 s line is capacity burned for nothing \u2014 and it burns hardest exactly when you are overloaded, which is what turns a slowdown into an outage. Switch to the second variant to see the fix.",
-        });
+        const cl = [3, "timeout 3 s", "n-act"];
+        const gw = [5.8, "own timeout: 10 s", "n-cmp"];
+        const or = [5.6, "default: 30 s", "n-cmp"];
+        const gone = [3, "gave up", "n-out"];
+        push([cl], 0,
+            "The client will wait <b>3 seconds</b> and then give up. That number is about how long a person will watch a spinner.");
+        push([cl, gw], 0.1,
+            "The gateway has its <em>own</em> timeout of <b>10 s</b>, set long ago to stop seeing errors. It does not know the caller leaves after 3.");
+        push([cl, gw, or], 0.2,
+            "Orders never set a timeout, so it has the HTTP client default: <b>30 s</b> here, and on some stacks no limit at all.");
+        push([cl, gw, or, [5.2, "slow query", "n-cmp"]], 0.3,
+            "Pricing starts a query. Normally it is fast. Today the database is slow and it will need <code>5.2 s</code>.");
+        push([cl, [5.8, "waiting on orders", "n-cmp"], [5.6, "waiting on pricing", "n-cmp"], [5.2, "slow query", "n-cmp"]], 2,
+            "At <code>2 s</code> every service is waiting on the one below. Each holds a thread and a connection.");
+        push([gone, [5.8, "waiting on orders", "n-cmp"], [5.6, "waiting on pricing", "n-cmp"], [5.2, "slow query", "n-cmp"]], 3,
+            "At <code>3 s</code> the client gives up and disconnects. <b>Nothing downstream is told.</b>");
+        push([gone, [5.8, "still waiting", "n-out"], [5.6, "still waiting", "n-out"], [5.2, "still querying", "n-out"]], 4,
+            "At <code>4 s</code> three services still work for a user who is gone. If the user refreshes, a <b>second</b> copy of the same work starts on top.");
+        push([gone, [5.8, "still waiting", "n-out"], [5.6, "gets the result", "n-out"], [5.2, "done at 5.5 s", "n-out"]], 5.5,
+            "At <code>5.5 s</code> the query finishes. No timeout fired anywhere, because 10 s and 30 s are far away.");
+        push([gone, [5.8, "writes to closed socket", "n-out"], [5.6, "returns to nobody", "n-out"], [5.2, "done at 5.5 s", "n-out"]], 5.9,
+            "The answer climbs back up and at <code>5.9 s</code> it is written to a closed connection.");
+        push([[3, "gave up at 3 s", "n-out"], [5.8, "2.9 s wasted", "n-out"], [5.6, "2.7 s wasted", "n-out"], [5.2, "2.5 s wasted", "n-out"]], 3,
+            "<b>Conclusion.</b> Every bar right of the 3 s line is capacity burned for nothing, and it burns most when you are overloaded. An inner timeout larger than the outer one is always a bug.");
         return frames;
     },
 };
@@ -1456,63 +1446,64 @@ VIZ["bulkhead"] = {
     ],
     build(option = "shared") {
         const frames = [];
-        const slots = (labels, marks, tags) => cellsHTML(labels, marks, tags);
+        const free = "\u00b7";
+        /* Slots are written as words: rec, rev, chk, HC (health check) or a dot. */
+        const push = (slots, stuck, tags, note) => {
+            const list = slots.split(" ").map((v) => (v === "." ? free : v));
+            const marks = {};
+            list.forEach((v, i) => {
+                if (v === free) return;
+                marks[i] = v === "rec" && stuck ? "is-out" : option === "isolated" ? "is-done" : "is-cmp";
+            });
+            frames.push({ stage: cellsHTML(list, marks, tags), note });
+        };
 
         if (option === "isolated") {
-            const base = ["rec", "rec", "rec", "rev", "rev", "rev", "rev", "chk", "chk", "chk"];
-            frames.push({
-                stage: slots(base, {}, { 0: "recs", 3: "reviews", 7: "checkout" }),
-                note: "The same ten workers, but now <b>partitioned</b>: three may ever call recommendations, four reviews, three checkout. A caller that wants a busy pool is refused rather than queued.",
-            });
-            frames.push({
-                stage: slots(base, { 0: "is-out", 1: "is-out", 2: "is-out" }, { 0: "recs \u2014 full", 3: "reviews", 7: "checkout" }),
-                note: "Recommendations hangs again and immediately fills its three slots. <b>Slot four is not available to it at any price.</b> That is the entire idea: the blast radius was decided in advance, in configuration.",
-            });
-            frames.push({
-                stage: slots(base, { 0: "is-out", 1: "is-out", 2: "is-out", 3: "is-done", 4: "is-done", 7: "is-done" }, { 0: "recs \u2014 full", 3: "reviews", 7: "checkout" }),
-                note: "Reviews and checkout carry on at full speed in their own slots. The recommendations carousel is missing from the page; <b>the buy button still works</b>.",
-            });
-            frames.push({
-                stage: slots(base, { 0: "is-out", 1: "is-out", 2: "is-out", 3: "is-done", 4: "is-done", 5: "is-done", 6: "is-done", 7: "is-done", 8: "is-done", 9: "is-done" }, { 0: "recs \u2014 shed", 3: "reviews", 7: "checkout" }),
-                note: "New recommendation calls are <b>rejected in microseconds</b> rather than queued. Rejecting early is what keeps the queue from becoming the outage \u2014 and it gives your fallback something to react to.",
-            });
-            frames.push({
-                stage: slots(base, { 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-done", 4: "is-done", 5: "is-done", 6: "is-done", 7: "is-done", 8: "is-done", 9: "is-done" }, { 0: "recs", 3: "reviews", 7: "checkout" }),
-                note: "<b>Conclusion.</b> A bulkhead is a ship's watertight compartment: flooding is survivable if it is contained. Partition by <b>dependency</b>, and separately by <b>tenant</b> and by <b>criticality</b> \u2014 the cost is some idle capacity, which is exactly what you are buying.",
-            });
+            const t = (first) => ({ 0: first, 3: "reviews", 7: "checkout" });
+            push(". . . . . . . . . .", false, t("recs"),
+                "The same ten workers, now <b>partitioned</b>: <code>3</code> for recommendations, <code>4</code> for reviews, <code>3</code> for checkout. A pool may not borrow from another.");
+            push("rec . . rev . . . chk . .", false, t("recs"),
+                "Normal traffic: each dependency uses a slot of its own for about <code>40 ms</code> and gives it back.");
+            push("rec . . rev . . . chk . .", true, t("recs hanging"),
+                "The recommendations service stops answering. The first call now holds its slot for the whole timeout.");
+            push("rec rec rec rev . . . chk . .", true, t("recs full"),
+                "All <code>3</code> recommendation slots fill up. <b>Slot four is not available to it.</b> The damage limit was set in advance.");
+            push("rec rec rec rev rev . . chk . .", true, t("4th call refused"),
+                "A fourth recommendation call arrives. It is <b>refused at once</b>, not queued, so no caller waits and no queue grows.");
+            push("rec rec rec rev rev rev . chk chk .", true, t("recs: fallback"),
+                "The page hides the recommendations box. Reviews and checkout run at full speed: <b>the buy button still works</b>.");
+            push("rec rec rec rev rev . . chk chk chk", true, t("recs full"),
+                "A sale doubles checkout traffic. Checkout fills its own <code>3</code> slots and no more. Each pool protects the others, in both directions.");
+            push("rec . . rev rev . . chk . .", false, t("recs recovering"),
+                "The hung calls hit their timeout and the slots come back. New recommendation calls are fast again.");
+            push("rec rec . rev . . . chk . .", false, t("recs"),
+                "Normal service. The price was some idle slots: during the outage reviews could not use the recommendation slots.");
+            push(". . . . . . . . . .", false, t("recs"),
+                "<b>Conclusion.</b> Like watertight compartments on a ship, a bulkhead keeps one failure in one place. Give each <b>dependency</b> its own limit, and refuse early when it is full.");
             return frames;
         }
 
-        const base = ["\u00b7", "\u00b7", "\u00b7", "\u00b7", "\u00b7", "\u00b7", "\u00b7", "\u00b7", "\u00b7", "\u00b7"];
-        const mark = (n, cls, from = 0) => {
-            const m = {};
-            for (let i = from; i < from + n; i += 1) m[i] = cls;
-            return m;
-        };
-        frames.push({
-            stage: slots(base, {}, { 0: "shared pool: 10 workers" }),
-            note: "One product page calls three dependencies: recommendations, reviews and checkout. All three borrow from the <b>same pool of ten worker threads</b> \u2014 the default in nearly every framework.",
-        });
-        frames.push({
-            stage: slots(["rec", "rev", "chk", "\u00b7", "\u00b7", "\u00b7", "\u00b7", "\u00b7", "\u00b7", "\u00b7"], { 0: "is-cmp", 1: "is-cmp", 2: "is-cmp" }, { 0: "in use" }),
-            note: "Normal traffic uses three workers at a time. Everything returns in tens of milliseconds, so the pool never feels tight and nobody ever looks at this number.",
-        });
-        frames.push({
-            stage: slots(["rec", "rec", "rec", "rev", "chk", "\u00b7", "\u00b7", "\u00b7", "\u00b7", "\u00b7"], { ...mark(3, "is-out"), 3: "is-cmp", 4: "is-cmp" }, { 0: "recommendations hanging" }),
-            note: "The recommendations service stops responding. Because its calls have a <b>30-second timeout</b>, each request pins a worker for thirty seconds instead of forty milliseconds.",
-        });
-        frames.push({
-            stage: slots(["rec", "rec", "rec", "rec", "rec", "rec", "rec", "rev", "chk", "\u00b7"], { ...mark(7, "is-out"), 7: "is-cmp", 8: "is-cmp" }, { 0: "7 of 10 stuck" }),
-            note: "Requests keep arriving at the same rate \u2014 <b>and by Little's law, workers needed = arrival rate \u00d7 service time</b>. Service time just went up 750\u00d7.",
-        });
-        frames.push({
-            stage: slots(["rec", "rec", "rec", "rec", "rec", "rec", "rec", "rec", "rec", "rec"], mark(10, "is-out"), { 0: "pool exhausted" }),
-            note: "<b>All ten workers are stuck on recommendations.</b> Checkout requests now queue behind them and time out. A carousel nobody scrolls to has taken down the buy button.",
-        });
-        frames.push({
-            stage: slots(["rec", "rec", "rec", "rec", "rec", "rec", "rec", "rec", "rec", "rec"], mark(10, "is-out"), { 0: "health check also queued \u2192 killed" }),
-            note: "The final indignity: the health-check endpoint needs a worker too. It times out, the orchestrator declares the process unhealthy and restarts it \u2014 <b>spreading the load to the remaining replicas, which now fail the same way</b>. <b>Conclusion.</b> One shared pool makes every dependency as important as checkout: the slowest one decides whether anything works.",
-        });
+        const t = (first) => ({ 0: first });
+        push(". . . . . . . . . .", false, t("shared pool: 10 workers"),
+            "One product page calls recommendations, reviews and checkout. All three borrow from the <b>same pool of ten worker threads</b>.");
+        push("rec rev chk . . . . . . .", false, t("normal"),
+            "Normal traffic uses about three workers. Each call takes <code>40 ms</code>, so the pool never feels tight.");
+        push("rec rev chk . . . . . . .", true, t("recommendations hang"),
+            "The recommendations service stops answering. With a <code>30 s</code> timeout, one call now holds its worker 750 times longer.");
+        push("rec rec rec rev chk . . . . .", true, t("3 of 10 stuck"),
+            "Requests keep arriving at the same rate. Each new page view leaves one more worker stuck.");
+        push("rec rec rec rec rec rec rec rev chk .", true, t("7 of 10 stuck"),
+            "Workers needed = arrival rate &times; time per call (<b>Little's law</b>). The time went up, so the need exploded.");
+        push("rec rec rec rec rec rec rec rec rec rec", true, t("pool exhausted"),
+            "<b>All ten workers are stuck on recommendations.</b> Not one is left for anything else.");
+        push("rec rec rec rec rec rec rec rec rec rec", true, t("checkout queued"),
+            "Checkout requests are healthy but have no worker. They wait in the queue and time out. An optional box took down the buy button.");
+        push("rec rec rec rec rec rec rec rec rec rec", true, t("health check queued"),
+            "The health check also needs a worker. It times out, and the orchestrator decides the process is dead and restarts it.");
+        push(". . . . . . . . . .", false, t("replica restarting"),
+            "While it restarts, its traffic moves to the other replicas. They have the same single pool and now <b>fail the same way</b>, faster.");
+        push("rec rec rec rec rec rec rec rec rec rec", true, t("full again"),
+            "<b>Conclusion.</b> One shared pool makes every dependency as important as checkout: the slowest one decides whether anything works. Switch to the second variant for the fix.");
         return frames;
     },
 };
@@ -1804,56 +1795,64 @@ VIZ["ordering-keys"] = {
     build(option = "roundrobin") {
         const frames = [];
         const events = ["A:created", "A:paid", "A:shipped", "B:created", "B:paid"];
+        const code = { d: "is-done", a: "is-act", o: "is-out", c: "is-cmp" };
+        /* A row is [values, state letters, label]. Empty strings are skipped. */
+        const push = (rows, note) => frames.push({
+            stage: panesHTML(rows.map(([values, states, title]) => ({
+                title,
+                items: values.map((text, i) => ({ text, cls: code[states[i]] })).filter((it) => it.text),
+            }))),
+            note,
+        });
+
         if (option === "keyed") {
-            frames.push({
-                stage: cellsHTML(events, { 0: "is-cmp", 1: "is-cmp", 2: "is-cmp", 3: "is-cmp", 4: "is-cmp" }, { 0: "producer, key = order id" }),
-                note: "Same five events, but the producer now sets a <b>partition key</b>: the order id. The broker computes <code>hash(key) % partitions</code> to choose a partition.",
-            });
-            frames.push({
-                stage: cellsHTML(["A:created", "A:paid", "A:shipped"], { 0: "is-act", 1: "is-cmp", 2: "is-cmp" }, { 0: "partition 0 \u2014 all of A" }) +
-                    cellsHTML(["B:created", "B:paid"], { 0: "is-act", 1: "is-cmp" }, { 0: "partition 1 \u2014 all of B" }),
-                note: "All of order A lands on one partition, in publish order. All of B lands on another. <b>Same key \u2192 same partition \u2192 same consumer \u2192 guaranteed order.</b>",
-            });
-            frames.push({
-                stage: cellsHTML(["A:created", "A:paid", "A:shipped"], { 0: "is-done", 1: "is-act", 2: "is-cmp" }, { 0: "consumer 1" }) +
-                    cellsHTML(["B:created", "B:paid"], { 0: "is-done", 1: "is-act" }, { 0: "consumer 2" }),
-                note: "The two partitions are processed <b>concurrently</b> \u2014 you keep your parallelism. You only gave up ordering <em>between</em> orders, and no business rule ever cared about that.",
-            });
-            frames.push({
-                stage: cellsHTML(["A:created", "A:paid", "A:shipped"], { 0: "is-done", 1: "is-done", 2: "is-done" }, { 0: "consumer 1 \u00b7 correct" }) +
-                    cellsHTML(["B:created", "B:paid"], { 0: "is-done", 1: "is-done" }, { 0: "consumer 2 \u00b7 correct" }),
-                note: "Both orders reach the right final state. Parallelism is now bounded by <em>key</em> diversity rather than by message count \u2014 which is fine until one celebrity key gets 40% of the traffic and its partition becomes a <b>hot shard</b>.",
-            });
-            frames.push({
-                stage: cellsHTML(["A:created", "A:paid", "A:shipped", "B:created", "B:paid"], { 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-done", 4: "is-done" }, { 0: "the rule" }),
-                note: "<b>Conclusion.</b> Never ask for global ordering \u2014 it means one partition and one consumer, which means no scale. Ask instead: <em>which entity's events must not overtake each other?</em> That entity's id is your partition key. And keep handlers order-insensitive anyway: a version number or a state-machine guard costs little and survives the day someone repartitions the topic.",
-            });
+            const p0 = ["A:created", "A:paid", "A:shipped"];
+            const p1 = ["B:created", "B:paid"];
+            push([[events, "ccccc", "producer, key = order id"]],
+                "Same five events, but the producer now sets a <b>partition key</b>: the order id. The partition is <code>hash(key) % 2</code>.");
+            push([[["A:created", "", ""], "a", "partition 0"], [["", ""], "", "partition 1"]],
+                "<code>A:created</code> has key <code>A</code>. In this example <code>hash(A) % 2 = 0</code>, so it goes to partition 0.");
+            push([[p0, "cca", "partition 0"], [["", ""], "", "partition 1"]],
+                "<code>A:paid</code> and <code>A:shipped</code> have the same key, so they go to the same partition, in publish order.");
+            push([[p0, "ccc", "partition 0"], [p1, "aa", "partition 1"]],
+                "Both events of order B hash to partition 1. <b>Same key, same partition.</b>");
+            push([[p0, "acc", "consumer 1"], [p1, "cc", "consumer 2 paused"]],
+                "One consumer reads each partition. Consumer 2 pauses for garbage collection. Consumer 1 starts with <code>A:created</code>.");
+            push([[p0, "dac", "consumer 1"], [p1, "cc", "consumer 2 paused"]],
+                "Next in the partition is <code>A:paid</code>. A consumer reads one partition in order, so it cannot skip ahead to shipping.");
+            push([[p0, "dda", "consumer 1"], [p1, "cc", "consumer 2 paused"]],
+                "Now <code>A:shipped</code>, after payment. Order B is waiting, but it does not hold up order A.");
+            push([[p0, "ddd", "consumer 1"], [p1, "da", "consumer 2"]],
+                "Consumer 2 wakes up and handles <code>B:created</code> then <code>B:paid</code>. The pause changed <em>when</em> B was handled, not the order.");
+            push([[p0, "ddd", "consumer 1"], [p1, "dd", "consumer 2"]],
+                "Both orders end in the right state. One limit remains: a very busy key stays on one partition and can make it a <b>hot shard</b>.");
+            push([[events, "ddddd", "all correct"]],
+                "<b>Conclusion.</b> Do not ask for global order, which means one partition and one consumer. Ask which entity's events must not overtake each other, and use its id as the key.");
             return frames;
         }
-        frames.push({
-            stage: cellsHTML(events, { 0: "is-cmp", 1: "is-cmp", 2: "is-cmp", 3: "is-cmp", 4: "is-cmp" }, { 0: "producer \u00b7 published in this order" }),
-            note: "Five events about two orders, published in a sensible order. The producer sets no key, so the client is free to spread the records over the partitions for maximum throughput.",
-        });
-        frames.push({
-            stage: cellsHTML(["A:created", "A:shipped", "B:paid"], { 0: "is-cmp", 1: "is-cmp", 2: "is-cmp" }, { 0: "partition 0" }) +
-                cellsHTML(["A:paid", "B:created"], { 0: "is-cmp", 1: "is-cmp" }, { 0: "partition 1" }),
-            note: "The spread scatters A's three events across two partitions. <b>Ordering is guaranteed within a partition and nowhere else</b> \u2014 and A's events are now in two different places.",
-        });
-        frames.push({
-            stage: cellsHTML(["A:created", "A:shipped", "B:paid"], { 0: "is-done", 1: "is-act", 2: "is-cmp" }, { 0: "consumer 1 \u00b7 fast" }) +
-                cellsHTML(["A:paid", "B:created"], { 0: "is-cmp", 1: "is-cmp" }, { 0: "consumer 2 \u00b7 slow GC pause" }),
-            note: "Consumer 1 races ahead while consumer 2 pauses for garbage collection. Nothing is broken; the two partitions simply progress at different speeds, as they always will.",
-        });
-        frames.push({
-            stage: cellsHTML(["A:created", "A:shipped", "B:paid"], { 0: "is-done", 1: "is-out", 2: "is-cmp" }, { 0: "consumer 1" }) +
-                cellsHTML(["A:paid", "B:created"], { 0: "is-cmp", 1: "is-cmp" }, { 0: "consumer 2" }),
-            note: "<b><code>A:shipped</code> is processed before <code>A:paid</code>.</b> The shipping service marks an unpaid order as dispatched. Every component behaved correctly and the business outcome is wrong.",
-        });
-        frames.push({
-            stage: cellsHTML(["A:created", "A:shipped", "B:paid"], { 0: "is-done", 1: "is-out", 2: "is-out" }, { 0: "state machine now invalid" }) +
-                cellsHTML(["A:paid", "B:created"], { 0: "is-out", 1: "is-out" }, { 0: "arrives too late to help" }),
-            note: "<b>Conclusion.</b> Records without a key are spread for throughput, and the only ordering guarantee you had is silently gone. If any two events must not overtake each other, they must share a partition \u2014 which means they must share a <b>key</b>.",
-        });
+
+        const p0 = ["A:created", "A:shipped", "B:paid"];
+        const p1 = ["A:paid", "B:created"];
+        push([[events, "ccccc", "producer, no key"]],
+            "Five events about two orders, published in a sensible order. No key is set, and in this example the client spreads them <b>round robin</b> over two partitions.");
+        push([[["A:created", "", ""], "a", "partition 0"], [["", ""], "", "partition 1"]],
+            "Record 1, <code>A:created</code>, goes to partition 0.");
+        push([[["A:created", "", ""], "c", "partition 0"], [["A:paid", ""], "a", "partition 1"]],
+            "Record 2, <code>A:paid</code>, goes to partition 1. Order A is already <b>split in two places</b>.");
+        push([[["A:created", "A:shipped", ""], "ca", "partition 0"], [["A:paid", ""], "c", "partition 1"]],
+            "Record 3, <code>A:shipped</code>, goes back to partition 0. Order is kept inside one partition and nowhere else.");
+        push([[p0, "cca", "partition 0"], [p1, "ca", "partition 1"]],
+            "<code>B:created</code> and <code>B:paid</code> are spread the same way.");
+        push([[p0, "dcc", "consumer 1"], [p1, "cc", "consumer 2 paused"]],
+            "Consumer 1 handles <code>A:created</code>. Consumer 2 pauses for garbage collection. Nothing is broken: partitions simply move at different speeds.");
+        push([[p0, "doc", "consumer 1"], [p1, "cc", "consumer 2 paused"]],
+            "<b><code>A:shipped</code> runs before <code>A:paid</code>.</b> An unpaid order is marked as sent.");
+        push([[p0, "doo", "consumer 1"], [p1, "cc", "consumer 2 paused"]],
+            "Consumer 1 moves on to <code>B:paid</code>, although <code>B:created</code> has not run yet. It is a payment for an order that does not exist.");
+        push([[p0, "doo", "consumer 1"], [p1, "oo", "consumer 2, late"]],
+            "Consumer 2 wakes up and handles <code>A:paid</code> and <code>B:created</code> too late. A simple handler may even move order A back from shipped to paid.");
+        push([[p0, "doo", "consumer 1"], [p1, "oo", "consumer 2"]],
+            "<b>Conclusion.</b> Without a key, records are spread for throughput and order across them is lost. Events that must not overtake each other must share a partition, so give them the same <b>key</b>.");
         return frames;
     },
 };
@@ -2548,32 +2547,33 @@ VIZ["websocket-backplane"] = {
             if (withBp && st.aToBp) s += arrowHTML(512, 76, 656, 152, st.aToBp, "PUBLISH room:42");
             if (withBp && st.bpToB) s += arrowHTML(656, 178, 512, 250, st.bpToB, "");
             if (st.bToBob) s += arrowHTML(338, 262, 184, 262, st.bToBob, "");
+            if (st.bobToB) s += arrowHTML(182, 246, 336, 246, st.bobToB, "");
             if (st.bobToA) s += arrowHTML(184, 236, 336, 96, st.bobToA, "");
             if (caption) s += capHTML(430, 322, caption);
             return svgHTML(W, H, s);
         };
         const frames = [];
         if (!withBp) {
-            frames.push({
-                stage: draw({ connA: "e-done", connB: "e-done", aSub: "holds Alice's socket", bSub: "holds Bob's socket" }),
-                note: "Alice and Bob are in chat room 42. The load balancer happened to put Alice's socket on node A and Bob's on node B, and <b>a socket lives on exactly one node</b> for its whole life.",
-            });
-            frames.push({
-                stage: draw({ connA: "e-done", connB: "e-done", alice: "n-act", a: "n-act", aliceToA: "e-act", aSub: "room 42 \u2192 who is here?", bSub: "holds Bob's socket" }),
-                note: "Alice sends a message. Node A looks up room 42 in <b>its own memory</b> to find the sockets it should forward to.",
-            });
-            frames.push({
-                stage: draw({ connA: "e-done", connB: "e-done", alice: "n-done", aliceSub: "sees her message", a: "n-done", aToAlice: "e-done", aSub: "1 local member", bSub: "has no idea" }, "delivered: 1 of 2"),
-                note: "A finds one member \u2014 Alice herself \u2014 and echoes the message to her. Her screen looks perfect.",
-            });
-            frames.push({
-                stage: draw({ connA: "e-done", connB: "e-done", alice: "n-done", a: "n-done", bob: "n-out", bobSub: "never sees it", b: "n-idle", bSub: "has no idea" }, "delivered: 1 of 2"),
-                note: "Bob never receives it. Nothing failed, so nothing is logged. This works flawlessly in development with one node and breaks the day you run two \u2014 and <b>sticky sessions do not help</b>, because Alice and Bob are different users.",
-            });
-            frames.push({
-                stage: draw({ connA: "e-done", connB: "e-done", alice: "n-done", a: "n-done", bob: "n-out", bobSub: "never sees it", bSub: "has no idea" }, "delivered: 1 of 2"),
-                note: "<b>Conclusion.</b> In-memory broadcast only reaches the sockets on the node that received the message. Any fleet larger than one needs every node to hear every relevant message \u2014 a <b>pub/sub backplane</b> \u2014 or a managed service that provides one.",
-            });
+            const up = { connA: "e-done", connB: "e-done" };
+            const push = (st, note, caption) => frames.push({ stage: draw({ ...up, ...st }, caption), note });
+            push({ aSub: "holds Alice's socket", bSub: "holds Bob's socket" },
+                "Alice and Bob are in chat room 42. The load balancer put Alice's socket on node A and Bob's on node B. <b>A socket stays on one node</b> for its whole life.");
+            push({ aSub: "room 42: Alice", bSub: "room 42: Bob" },
+                "Each node keeps its own map of room to sockets <b>in memory</b>. A knows only Alice. B knows only Bob.");
+            push({ alice: "n-act", a: "n-act", aliceToA: "e-act", aSub: "room 42: Alice", bSub: "room 42: Bob" },
+                "Alice sends <code>hello</code> over her socket to node A.");
+            push({ alice: "n-done", a: "n-act", aSub: "lookup: 1 member", bSub: "room 42: Bob" },
+                "Node A looks up room 42 in its own memory and finds one member: Alice herself.");
+            push({ alice: "n-done", aliceSub: "sees hello", a: "n-done", aToAlice: "e-act", aSub: "sent to 1", bSub: "room 42: Bob" },
+                "A sends the message back to Alice. Her screen looks perfect.", "delivered: 1 of 2");
+            push({ alice: "n-done", a: "n-done", aSub: "sent to 1", bob: "n-out", bobSub: "never sees it", b: "n-idle", bSub: "was never told" },
+                "Bob never gets it. Nothing tells node B that a message exists. No error happens, so <b>nothing is logged</b>.", "delivered: 1 of 2");
+            push({ bob: "n-act", b: "n-act", bobToB: "e-act", alice: "n-idle", aSub: "room 42: Alice", bSub: "sends only to Bob" },
+                "Bob asks <code>anyone here?</code>. The same happens the other way round: only Bob sees it.", "both think the other is silent");
+            push({ alice: "n-done", bob: "n-done", aSub: "Alice: sticky to A", bSub: "Bob: sticky to B" },
+                "<b>Sticky sessions do not help.</b> They keep one user on one node, but Alice and Bob are different users. With one node in development this bug never shows.", "two users, two nodes");
+            push({ alice: "n-done", aliceSub: "sees only her own", bob: "n-out", bobSub: "sees only his own", a: "n-done", b: "n-done", aSub: "no link to B", bSub: "no link to A" },
+                "<b>Conclusion.</b> A broadcast from memory reaches only the sockets on that node. With more than one node, every node must hear the messages of its rooms, through a <b>pub/sub backplane</b> or a managed service.");
             return frames;
         }
         frames.push({
@@ -2904,49 +2904,51 @@ VIZ["cache-stampede"] = {
             return svgHTML(W, H, s);
         };
         const frames = [];
+        const push = (cache, cacheState, inflight, dbState, dbSub, caption, note) => frames.push({
+            stage: draw({ label: cache, state: cacheState }, inflight, { state: dbState, sub: dbSub }, caption),
+            note,
+        });
         if (option === "single") {
-            frames.push({
-                stage: draw({ label: "hit \u00b7 age 55 s", state: "n-done" }, "", { state: "n-idle", sub: "idle" }, "warm, and about to expire"),
-                note: "Same cache, same 1,000 rps, same 60-second TTL. Two changes to the code fix this completely.",
-            });
-            frames.push({
-                stage: draw({ label: "hit \u00b7 age 55 s", state: "n-done" }, "1 refresh", { state: "n-act", sub: "recomputing" }, "probabilistic early expiry"),
-                note: "<b>Fix one: refresh early, at random.</b> As the entry ages, each request has a small and growing chance of triggering a refresh \u2014 <code>if rand() &lt; (age / ttl)^4</code>. Someone refreshes it <em>before</em> it expires, while everyone else is still being served the cached value.",
-            });
-            frames.push({
-                stage: draw({ label: "hit \u00b7 fresh", state: "n-done" }, "", { state: "n-idle", sub: "idle" }, "value replaced with no gap"),
-                note: "The refreshed value lands before expiry, so <b>the gap where there is nothing to serve never opens</b>. Randomising also desynchronises keys that were all populated at the same moment \u2014 which is what a cold start does to you.",
-            });
-            frames.push({
-                stage: draw({ label: "miss \u00b7 rest waiting", state: "n-cmp" }, "1 call only", { state: "n-act", sub: "1 query" }, "single-flight lock"),
-                note: "<b>Fix two: single-flight.</b> When there genuinely is a miss, the first request takes a short lock, and the hundreds that arrive during the next 800 ms <em>wait for its result</em> instead of each querying. <code>1</code> database call, not <code>800</code>.",
-            });
-            frames.push({
-                stage: draw({ label: "hit \u00b7 all served", state: "n-done" }, "", { state: "n-done", sub: "1 query total" }, "stale-while-revalidate as the safety net"),
-                note: "<b>Conclusion.</b> Three cheap techniques cover every stampede: <b>jittered TTLs</b> so keys do not expire together, <b>single-flight</b> so one miss means one recomputation, and <b>stale-while-revalidate</b> so a slow origin degrades into slightly old data instead of an outage. The last one is the most valuable: <em>serving a 61-second-old price is almost always better than serving an error</em>.",
-            });
+            push("hit \u00b7 age 10 s", "n-done", "", "n-idle", "idle", "warm cache \u00b7 1000 rps",
+                "Same cache, same <code>1000 rps</code>, same <code>60 s</code> TTL. Now we add protection around the miss.");
+            push("hit \u00b7 age 55 s", "n-done", "1 refresh", "n-act", "recomputing", "early refresh, chosen at random",
+                "<b>Refresh early.</b> Near the end of the TTL each request has a small, growing chance to start a refresh. One of them does, <em>before</em> the entry expires.");
+            push("hit \u00b7 age 55 s", "n-done", "running", "n-act", "1 query", "old value is still served",
+                "While that one query runs for <code>800 ms</code>, everyone else still gets the cached value. Nobody waits.");
+            push("hit \u00b7 age 0 s", "n-done", "", "n-idle", "idle", "value replaced with no gap",
+                "The new value lands before expiry, so there is never a moment with nothing to serve.");
+            push("miss", "n-out", "1 query", "n-act", "1 query", "cold start: the first miss takes a lock",
+                "<b>Single-flight.</b> After a restart the cache is empty. The first request takes a lock and runs the query.");
+            push("miss \u00b7 800 waiting", "n-cmp", "1 query", "n-act", "1 query", "same key: join the running call",
+                "About 800 requests arrive during the query. They <b>wait for its result</b> instead of starting their own. This lock works per server.");
+            push("hit \u00b7 all served", "n-done", "", "n-done", "1 query total", "one result answers everyone",
+                "The result fills the cache and answers all the waiters: <code>1</code> database call, not <code>800</code>.");
+            push("stale \u00b7 age 61 s", "n-cmp", "retry", "n-out", "slow", "stale-while-revalidate",
+                "<b>Serve stale.</b> If the database is slow and the TTL has passed, return the old value and refresh in the background. A 61-second-old price usually beats an error.");
+            push("jittered expiry", "n-done", "", "n-idle", "idle", "TTL = 60 s + random extra",
+                "<b>TTL jitter.</b> Keys loaded together would also expire together. A random extra, for example <code>60 s + 0 to 12 s</code>, spreads them out.");
+            push("hit", "n-done", "", "n-idle", "calm", "stampede prevented",
+                "<b>Conclusion.</b> <b>Single-flight</b> turns many misses into one query, <b>TTL jitter</b> stops keys expiring together, and <b>stale-while-revalidate</b> hides a slow database behind slightly old data.");
             return frames;
         }
-        frames.push({
-            stage: draw({ label: "hit \u00b7 age 0 s", state: "n-done" }, "", { state: "n-idle", sub: "idle" }, "almost every request is a hit \u00b7 1000 rps"),
-            note: "An expensive query \u2014 800 ms \u2014 cached for 60 seconds and requested 1,000 times a second. The cache absorbs essentially everything and the database is bored.",
-        });
-        frames.push({
-            stage: draw({ label: "hit \u00b7 age 59 s", state: "n-done" }, "", { state: "n-idle", sub: "idle" }, "one second to go"),
-            note: "The entry ages. Nothing is wrong yet. This is the state your dashboards show, and it looks perfect.",
-        });
-        frames.push({
-            stage: draw({ label: "EXPIRED", state: "n-out" }, "all miss", { state: "n-out", sub: "1 new query per ms" }, "the TTL elapses"),
-            note: "The TTL elapses. From now on <b>every request misses</b>, one per millisecond, and every one of them independently decides to recompute the same value.",
-        });
-        frames.push({
-            stage: draw({ label: "still empty", state: "n-out" }, "800 misses", { state: "n-out", sub: "800 copies running" }, "800 ms of stampede"),
-            note: "The recomputations take 800 ms, so for 800 ms <b>nothing repopulates the cache and new arrivals keep missing too</b>: about 800 copies of one query run at once. The connection pool saturates. The cache is now amplifying load rather than absorbing it.",
-        });
-        frames.push({
-            stage: draw({ label: "empty \u00b7 clients timing out", state: "n-out" }, "retries", { state: "n-out", sub: "overloaded" }, "clients time out and retry"),
-            note: "Clients time out and retry, adding more load. <b>Conclusion.</b> A hit rate near 100% became 0% in one moment, and your database was sized for the few misses. This is the classic cache stampede, also called dog-piling.",
-        });
+        push("empty", "n-idle", "1 query", "n-act", "800 ms query", "first request fills the cache",
+            "An expensive query takes <code>800 ms</code>. Its result is cached for <code>60 s</code>.");
+        push("hit \u00b7 age 1 s", "n-done", "", "n-idle", "idle", "1000 requests per second, all hits",
+            "The cache answers <code>1000 rps</code>. The database is idle and was sized for very few misses.");
+        push("hit \u00b7 age 59 s", "n-done", "", "n-idle", "idle", "one second to go",
+            "The entry gets older. Dashboards look perfect: nearly every request is a hit.");
+        push("EXPIRED", "n-out", "1 miss", "n-act", "1 query", "the TTL ends",
+            "The TTL ends. The next request misses and starts the query. So far this is normal.");
+        push("still empty", "n-out", "100 misses", "n-out", "100 copies", "100 ms later",
+            "<code>100 ms</code> later about <code>100</code> more requests have arrived. The first query is not done, so <b>each of them misses and queries too</b>.");
+        push("still empty", "n-out", "800 misses", "n-out", "800 copies", "800 ms of stampede",
+            "By <code>800 ms</code> about <code>800</code> copies of the same query are running at once.");
+        push("still empty", "n-out", "queued", "n-out", "pool full", "connections used up",
+            "The connection pool fills. Queries that need other data must now wait too, and every query gets slower, so the empty window grows.");
+        push("empty \u00b7 timeouts", "n-out", "retries", "n-out", "overloaded", "clients time out and retry",
+            "Clients time out and retry, which adds still more load on a database that is already stuck.");
+        push("empty", "n-out", "1000 rps", "n-out", "overloaded", "the cache no longer protects anything",
+            "<b>Conclusion.</b> One expired key turned a hit rate near 100% into 0% at once. This is a <b>cache stampede</b>, also called dog-piling. Switch to the second variant for the fix.");
         return frames;
     },
 };

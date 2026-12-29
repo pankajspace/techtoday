@@ -429,6 +429,275 @@
             s += seg(110, 166, 704, 166, "s", "", 1.4) + note(704, 160, "time", "", "end", 9.6) + seg(214, 112, 214, 166, "p", "3 4", 1.2) + seg(258, 156, 258, 166, "p", "3 4", 1.2) + mid(214, 180, "2", "p", 9.6) + mid(258, 180, "3", "p", 9.6);
             return s + note(290, 184, "requests 2 and 3 arrive while sandbox 1 is busy", "p", "start", 10) + note(290, 202, "each gets a new sandbox, and waits for its start", "a", "start", 10);
         }, "Concurrency = sandboxes. A burst of 30 requests means 30 sandboxes and 30 cold starts", "a"),
+        "five-questions-five-tools": diagram("Each Question About Production Has Its Own Tool", 324, () => {
+            const rows = [["How is it behaving over time?", "Metrics", "error rate, p99 latency", "a"], ["What happened inside this request?", "Logs", "request ID, stack trace", "b"],
+                ["Where did the time go?", "Traces (X-Ray)", "one slow hop of five", "p"], ["Who called what, and when?", "CloudTrail", "caller, API, time", "g"], ["What changed?", "AWS Config", "settings before and after", "g"]];
+            return mid(160, 22, "YOUR QUESTION", "", 10) + mid(432, 22, "ASK", "", 10) + mid(622, 22, "WHAT YOU GET BACK", "", 10) + rows.map(([q, tool, gets, k], i) => {
+                const y = 32 + i * 46;
+                return card(24, y, 272, 34, q, "s", 10.8).replace(C.muted, C.text) + arr(298, y + 17, 350, y + 17, k) + card(354, y, 156, 34, tool, k, 11.4) + seg(512, y + 17, 536, y + 17, k) + note(544, y + 21, gets, "w", "start", 10.2);
+            }).join("");
+        }, "Metrics say that something is wrong and roughly when. Logs and traces say why", "b"),
+
+        "responsibility-line": diagram("The Line Between Your Job and AWS's Job Moves With the Service", 330, () => {
+            const layers = ["data and who reads it", "application code", "IAM and network settings", "runtime patching", "guest operating system", "hypervisor", "hardware and buildings"];
+            const col = (x, title, mine) => mid(x + 80, 20, title, "w", 11.4) + layers.map((_, j) => card(x, 30 + j * 32, 160, 27, j < mine ? "you" : "AWS", j < mine ? "a" : "g", 10.6)).join("") +
+                seg(x - 4, 30 + mine * 32 - 2.5, x + 164, 30 + mine * 32 - 2.5, "r", "", 2.4);
+            return layers.map((t, j) => note(196, 48 + j * 32, t, "w", "end", 10)).join("") + col(212, "EC2", 5) + col(378, "RDS", 4) + col(544, "Lambda", 3) +
+                mid(450, 268, "red line: your side ends here, and it climbs as the service does more for you", "r", 10);
+        }, "Your data and your IAM settings are always yours. Managed services only take the layers below", "a"),
+
+        "stacks-by-change-rate": diagram("Split Stacks by How Often They Change", 312, () => {
+            const row = (y, name, what, how, k) => card2(30, y, 200, 48, name, what, k) + note(466, y + 28, how, k, "start", 10.6);
+            let s = row(16, "network stack", "VPC, subnets, DNS", "changes about once a year", "g");
+            s += row(100, "database stack", "RDS, S3 buckets", "a few times a year", "p");
+            s += row(184, "application stack", "services, functions", "changes every hour", "a");
+            s += arr(130, 66, 130, 96, "g") + note(142, 85, "exports: VPC ID, subnet IDs", "", "start", 9.8);
+            s += arr(130, 150, 130, 180, "p") + note(142, 169, "exports: database endpoint", "", "start", 9.8);
+            s += box(318, 184, 128, 48, "a", 9) + mid(382, 204, "today's deploy", "w", 10.6) + mid(382, 220, "can break this", "a", 9.4) + arr(316, 208, 234, 208, "a");
+            return s + mid(382, 36, "not touched", "g") + mid(382, 120, "not touched", "g") + mid(360, 254, "one big stack: every hourly deploy could also touch the VPC", "r");
+        }, "A deploy can only damage what is in its own stack, so keep slow-changing things apart", "g"),
+
+        "rpo-rto-timeline": diagram("RPO Looks Back to Lost Data, RTO Looks Forward to Downtime", 270, () => {
+            let s = seg(30, 112, 690, 112, "s", "", 2) + note(690, 132, "time", "", "end", 9.8);
+            const mark = (x, t, label, k) => `<circle cx="${x}" cy="112" r="7" fill="${P[k][0]}"/>` + mid(x, 90, t, k, 11.4) + mid(x, 74, label, "w", 10.6);
+            s += mark(120, "02:00", "last backup", "g") + mark(330, "02:45", "failure", "r") + mark(570, "04:15", "serving again", "g");
+            s += box(124, 148, 202, 40, "r") + mid(225, 165, "45 min of data lost", "w", 11) + mid(225, 180, "must fit inside the RPO", "r", 9.4);
+            s += box(334, 148, 232, 40, "a") + mid(450, 165, "90 min of downtime", "w", 11) + mid(450, 180, "must fit inside the RTO", "a", 9.4);
+            return s + mid(225, 30, "RPO 0 needs synchronous replication", "p", 10.2) + mid(510, 30, "RTO of minutes rules out restore from backup", "p", 10.2) + mid(360, 208, "times are one example incident", "", 9.6);
+        }, "Ask for the RTO and RPO first: they decide between backups, Multi-AZ and multi-Region", "p"),
+
+        "static-stability": diagram("A Recovery That Needs the Control Plane May Have to Wait", 306, () => {
+            let s = panel(14, 12, 338, 234, "PLAN: LAUNCH NEW INSTANCES", "r") + panel(368, 12, 338, 234, "PLAN: CAPACITY ALREADY RUNNING", "g");
+            s += card(34, 54, 298, 32, "one AZ fails", "r", 11) + arr(183, 88, 183, 104, "r") + card2(34, 108, 298, 46, "call RunInstances", "control plane: impaired", "r") + arr(183, 156, 183, 174, "r");
+            s += card(34, 178, 298, 32, "waiting, users see errors", "r", 11) + mid(183, 232, "works only if the control plane does", "r");
+            s += card(388, 54, 298, 32, "one AZ fails", "r", 11) + arr(537, 88, 537, 104, "g") + card2(388, 108, 298, 46, "health checks move traffic", "data plane: still working", "g") + arr(537, 156, 537, 174, "g");
+            s += card(388, 178, 298, 32, "spare instances take the load", "g", 11) + mid(537, 232, "no new instances, DNS edits or roles", "g");
+            return s;
+        }, "Static stability: pay for spare capacity before the incident, do not create it during one", "g"),
+
+        "github-oidc-exchange": diagram("GitHub Deploys With a Short-Lived Session and No Stored Key", 352, () => {
+            const lane = (x, t, k) => card(x - 90, 12, 180, 32, t, k, 11.2) + seg(x, 46, x, 268, "s", "3 4", 1.2);
+            let s = lane(120, "GitHub Actions job", "b") + lane(360, "AWS STS", "p") + lane(600, "your AWS account", "g");
+            const msg = (y, from, to, t, k, sub) => arr(from, y, to + (to > from ? -4 : 4), y, k) + mid((from + to) / 2, y - 7, t, "w", 10.4) + (sub ? mid((from + to) / 2, y + 15, sub, "", 9.6) : "");
+            s += msg(86, 120, 360, "signed token (JWT)", "a", "sub: repo:acme/api, ref main");
+            s += `<rect x="266" y="116" width="188" height="52" rx="9" fill="${C.bg}"/>` + card2(266, 116, 188, 52, "trust policy check", "aud and sub must match", "p");
+            s += msg(206, 360, 120, "temporary credentials", "g", "expire on their own");
+            s += arr(120, 256, 596, 256, "g") + mid(480, 249, "deploy with those credentials", "w", 10.4);
+            return s + mid(360, 290, "a workflow on another branch: sub does not match, so it gets nothing", "r");
+        }, "The sub condition is the lock: name both the repository and the branch", "p"),
+
+        "vpc-address-map": diagram("One /16 Cut Into Subnets, With Half Kept for Later", 318, () => {
+            const cw = 42, x0 = 24;
+            const slot = (i, label, k) => box(x0 + i * cw, 62, cw - 4, 40, k, 4) + mid(x0 + i * cw + 19, 86, label, "w", 9.6) + mid(x0 + i * cw + 19, 118, String(i * 16), "", 9.2);
+            let s = note(x0, 24, "10.0.0.0/16: each square is 16 third-octet values (a /20)", "w", "start", 10.6);
+            ["AZ a", "AZ b", "AZ c", "AZ a", "AZ b", "AZ c"].forEach((z, i) => { s += slot(i, z, i < 3 ? "a" : "b"); });
+            s += slot(6, "db", "p") + slot(7, "free", "s");
+            s += mid(x0 + 63, 50, "public /20", "a") + mid(x0 + 189, 50, "private-app /20", "b");
+            s += box(x0 + 8 * cw, 62, 8 * cw - 4, 40, "g", 4) + mid(x0 + 12 * cw - 2, 86, "10.0.128.0/17 reserved", "w", 10.4) + mid(x0 + 8 * cw + 19, 118, "128", "", 9.2);
+            s += seg(x0 + 6 * cw + 2, 124, 40, 150, "p", "3 4", 1.2) + seg(x0 + 7 * cw - 6, 124, 400, 150, "p", "3 4", 1.2);
+            s += note(412, 172, "zoom on the db square", "p", "start", 10);
+            [["10.0.96.0/24", "AZ a"], ["10.0.97.0/24", "AZ b"], ["10.0.98.0/24", "AZ c"]].forEach(([c, z], i) => { s += card2(40 + i * 122, 152, 116, 40, c, "private-db " + z, "p"); });
+            s += note(24, 224, "public: ALB, NAT", "a") + note(190, 224, "private-app: ECS, EC2, Lambda", "b") + note(430, 224, "private-db: RDS, ElastiCache", "p");
+            return s + note(24, 248, "/20 = 4,091 usable addresses, /24 = 251 (AWS keeps 5 in every subnet)", "w");
+        }, "Plan room to grow now: you cannot resize or renumber a subnet later", "g"),
+
+        "endpoint-vs-nat-path": diagram("Send AWS Traffic Through Endpoints, and Only the Rest Through NAT", 318, () => {
+            let s = card2(14, 112, 130, 56, "private app", "private subnet", "b");
+            s += curve("M 80 108 L 80 44 L 196 44", "g") + card2(200, 20, 210, 48, "gateway endpoint", "a route-table entry", "g") + arr(412, 44, 556, 44, "g") + card2(560, 20, 146, 48, "S3, DynamoDB", "free path", "g");
+            s += arr(146, 140, 196, 140, "p") + card2(200, 116, 210, 48, "interface endpoint", "a private IP in your subnet", "p") + arr(412, 140, 556, 140, "p") + card2(560, 116, 146, 48, "SSM, ECR, logs", "hourly + per GB", "p");
+            s += curve("M 80 172 L 80 236 L 196 236", "a") + card2(200, 212, 100, 48, "NAT", "per GB fee", "a") + arr(302, 236, 326, 236, "a") + card2(330, 212, 120, 48, "internet gw", "free", "a") + arr(452, 236, 556, 236, "a") + card2(560, 212, 146, 48, "internet", "other hosts", "a");
+            return s + mid(360, 96, "20 TB a month from S3: about $900 in NAT processing, $0 here", "g") + mid(360, 190, "both endpoint paths never leave the AWS network", "p", 9.8);
+        }, "The S3 and DynamoDB gateway endpoints cost nothing: add them to every VPC", "g"),
+
+        "tiered-security-groups": diagram("Each Tier Lets In Only the Security Group Above It", 290, () => {
+            let s = card2(14, 92, 104, 52, "internet", "any address", "s");
+            s += arr(120, 118, 196, 118, "a") + mid(158, 108, "443", "a") + card2(200, 92, 130, 52, "AlbSg", "load balancer", "b");
+            s += arr(332, 118, 392, 118, "a") + mid(362, 108, "8080", "a") + card2(396, 92, 120, 52, "AppSg", "application", "b");
+            s += arr(518, 118, 578, 118, "a") + mid(548, 108, "5432", "a") + card2(582, 92, 124, 52, "DbSg", "database", "g");
+            s += mid(265, 76, "from 0.0.0.0/0", "p", 9.8) + mid(456, 76, "from AlbSg", "p", 9.8) + mid(644, 76, "from AppSg", "p", 9.8);
+            s += curve("M 66 148 L 66 196 L 644 196 L 644 150", "r", "5 4") + mid(355, 188, "internet straight to the database on 5432", "r") + mid(355, 216, "no rule allows it: dropped silently, the client just hangs", "r");
+            return s + mid(360, 36, "a new app instance joins AppSg and the rules already fit, whatever its IP", "w");
+        }, "Name a security group as the source, not an address range", "p"),
+
+        "instance-name-decoded": diagram("The Name m7gd.xlarge Tells You What You Are Renting", 290, () => {
+            const parts = [["m", "family", "general purpose", "t, c, r, i, p ...", "b"], ["7", "generation", "higher is newer", "often cheaper", "p"], ["g", "processor", "Graviton (ARM64)", "i Intel, a AMD", "a"],
+                ["d", "extra", "local NVMe disk", "n network, b EBS", "p"], ["xlarge", "size", "nano up to", "48xlarge", "g"]];
+            return mid(360, 30, "m7gd.xlarge", "w", 20) + parts.map(([ch, name, l1, l2, k], i) => {
+                const cx = 80 + i * 140;
+                return arr(360 + (i - 2) * 26, 42, cx, 78, k) + card(cx - 64, 82, 128, 38, ch, k, 16) + box(cx - 64, 132, 128, 78, "s") + mid(cx, 154, name, k, 11) + mid(cx, 178, l1, "w", 10) + mid(cx, 196, l2, "", 9.6);
+            }).join("") + mid(360, 232, "families: t burstable, m general, c compute, r memory, i/d storage, p/g GPU", "", 10);
+        }, "Read it left to right: what it is good at, how new, which chip, which extras, how big", "b"),
+
+        "scale-out-delay": diagram("New Capacity Is Late by the Sum of Every Step", 278, () => {
+            const X = 150, m = 80;
+            const bar = (x, y, min, label, k) => box(x, y, min * m - 3, 34, k, 4) + mid(x + (min * m - 3) / 2, y + 21, label, "w", 10);
+            let s = note(16, 68, "cold launch", "w", "start", 11) + bar(X, 46, 2, "metric: about 2 min", "p") + bar(X + 2 * m, 46, 1, "boot 1 min", "a") + bar(X + 3 * m, 46, 3, "install and start app: 3 min", "r") + note(X + 6 * m + 8, 68, "6 min", "r", "start", 12);
+            s += note(16, 140, "warm pool", "w", "start", 11) + bar(X, 118, 2, "metric: about 2 min", "p") + bar(X + 2 * m, 118, 0.5, "start", "g") + note(X + 2.5 * m + 8, 140, "about 2.5 min", "g", "start", 12);
+            s += seg(X, 172, X + 6 * m, 172, "s", "", 1.4);
+            for (let i = 0; i <= 6; i += 1) s += seg(X + i * m, 169, X + i * m, 175, "s", "", 1.4) + mid(X + i * m, 189, i, "", 9.4);
+            return s + note(X + 6 * m + 8, 189, "minutes", "", "start", 9.4) + mid(360, 24, "traffic jumps at minute 0 (example times)", "", 10) + mid(360, 216, "the warm pool instance was installed and initialised earlier, then stopped", "g", 10);
+        }, "Shorten each step, or scale earlier: by schedule, or on requests and queue backlog", "a"),
+
+        "keepalive-502-race": diagram("A 502 Race: the Target Hangs Up Just as the ALB Reuses the Line", 338, () => {
+            let s = panel(14, 12, 338, 266, "TARGET CLOSES AT 5 s", "r") + panel(368, 12, 338, 266, "TARGET CLOSES AT 65 s", "g");
+            const lanes = (x) => mid(x + 60, 62, "ALB (idle 60 s)", "w", 10.4) + mid(x + 278, 62, "target", "w", 10.4) + seg(x + 60, 70, x + 60, 254, "s", "3 4", 1.2) + seg(x + 278, 70, x + 278, 254, "s", "3 4", 1.2);
+            const msg = (y, x1, x2, t, k, dash = "") => arr(x1, y, x2 + (x2 > x1 ? -4 : 4), y, k, dash) + mid((x1 + x2) / 2, y - 6, t, k, 9.8);
+            s += lanes(14) + msg(96, 74, 292, "request 1", "b") + msg(122, 292, 74, "200", "g") + mid(183, 148, "5 s of silence", "", 9.8);
+            s += arr(292, 176, 122, 212, "r") + arr(74, 176, 244, 212, "a", "5 4") + mid(108, 172, "request 2", "a", 9.8) + mid(264, 172, "close", "r", 9.8) + mid(183, 236, "the two cross: client gets 502", "r", 10.4);
+            s += lanes(368) + msg(96, 428, 646, "request 1", "b") + msg(122, 646, 428, "200", "g") + mid(537, 148, "5 s of silence", "", 9.8);
+            s += msg(186, 428, 646, "request 2 on the same line", "a") + msg(216, 646, 428, "200", "g") + mid(537, 244, "the ALB gives up first, at 60 s", "g", 10.4);
+            return s;
+        }, "Keep the target's keep-alive timeout longer than the ALB's idle timeout: 65 s against 60 s", "g"),
+
+        "s3-multipart-retry": diagram("Multipart Upload: a Lost Part Costs One Part, Not the File", 262, () => {
+            let s = card2(16, 88, 104, 48, "backup.zip", "500 MB", "b");
+            [1, 2, 3, 4, 5].forEach((n, i) => {
+                const y = 16 + i * 38, bad = n === 3;
+                s += seg(122, 112, 176, y + 15, "s", "", 1.2);
+                s += card(180, y, 170, 30, bad ? "part 3: 1st try lost" : `part ${n}: 100 MB`, bad ? "r" : "b", 10.6);
+                s += arr(352, y + 15, 450, y + 15, bad ? "a" : "g") + (bad ? mid(400, y + 9, "send again", "a", 9.6) : "");
+                s += card(454, y, 90, 30, "stored", "g", 10.6) + seg(546, y + 15, 564, y + 15, "g", "", 1.2);
+            });
+            s += seg(564, 31, 564, 183, "g", "", 1.2) + arr(564, 107, 586, 107, "g");
+            return s + card2(590, 83, 116, 48, "complete", "one 500 MB object", "g");
+        }, "Parts upload in parallel and retry alone. Abort unfinished uploads with a lifecycle rule", "g"),
+
+        "s3-delete-marker": diagram("A Delete Only Adds a Marker: the Old Versions Stay", 254, () => {
+            const col = (x, step, rows, result, k) => mid(x + 78, 26, step, "w", 11) +
+                rows.map(([t, c], i) => card(x, 42 + i * 38, 156, 30, t, c, 10.8)).join("") + mid(x + 78, 178, result, k, 10.8);
+            let s = col(15, "1. PUT report.csv", [["v1  (current)", "g"]], "GET returns v1", "g");
+            s += col(193, "2. PUT again", [["v2  (current)", "g"], ["v1  kept", "s"]], "GET returns v2", "g");
+            s += col(371, "3. DELETE", [["delete marker", "r"], ["v2  kept", "s"], ["v1  kept", "s"]], "GET returns 404", "r");
+            s += col(549, "4. remove the marker", [["v2  (current)", "g"], ["v1  kept", "s"]], "GET returns v2", "g");
+            [15, 193, 371].forEach((x) => { s += arr(x + 159, 57, x + 174, 57, "a"); });
+            return s;
+        }, "Only a delete that names a version ID removes data for good", "a"),
+
+        "dynamodb-sparse-index": diagram("A Sparse Index Holds Only the Items That Have Its Key", 292, () => {
+            let s = panel(14, 12, 402, 220, "TABLE: every item", "b") + panel(478, 12, 228, 220, "GSI1: only open orders", "g");
+            s += mid(84, 56, "PK", "", 9.6) + mid(196, 56, "SK", "", 9.6) + mid(328, 56, "GSI1PK", "", 9.6);
+            [["ORDER#A91", "META", "STATUS#OPEN"], ["ORDER#B07", "META", ""], ["ORDER#C13", "META", "STATUS#OPEN"], ["ORDER#D55", "META", ""], ["ORDER#A91", "ITEM#SKU-77", ""]].forEach(([pk, sk, g], i) => {
+                const y = 64 + i * 32, k = g ? "a" : "s";
+                s += card(28, y, 112, 27, pk, k, 10.4) + card(146, y, 100, 27, sk, k, 10.4) + card(252, y, 152, 27, g || "no attribute", k, 10.4);
+                if (g) s += arr(406, y + 14, 488, y + 14, "a");
+            });
+            s += card2(492, 58, 200, 40, "STATUS#OPEN  02-11", "ORDER#A91", "g") + card2(492, 122, 200, 40, "STATUS#OPEN  02-12", "ORDER#C13", "g");
+            return s + mid(592, 190, "2 items, not 5", "w", 11) + mid(592, 208, "order shipped: remove GSI1PK", "", 9.8) + mid(592, 222, "and it leaves the index", "", 9.8);
+        }, "10 million orders, a few thousand open: the query reads only the open ones", "g"),
+
+        "cors-vs-one-origin": diagram("One Origin in Front Means No Preflight at All", 306, () => {
+            let s = panel(14, 12, 338, 236, "TWO ORIGINS", "r") + panel(368, 12, 338, 236, "ONE ORIGIN: CloudFront", "g");
+            s += mid(82, 62, "app.example.com", "w", 10.4) + mid(284, 62, "api.example.com", "w", 10.4);
+            s += seg(82, 70, 82, 236, "s", "3 4", 1.2) + seg(284, 70, 284, 236, "s", "3 4", 1.2);
+            const msg = (y, x1, x2, t, k) => arr(x1, y, x2 + (x2 > x1 ? -4 : 4), y, k) + mid(183, y - 6, t, k, 9.8);
+            s += msg(100, 82, 284, "1. OPTIONS preflight", "a") + msg(136, 284, 82, "2. 204 + CORS headers", "p");
+            s += msg(182, 82, 284, "3. PUT /api/orders", "b") + msg(218, 284, 82, "4. reply + CORS headers", "p");
+            s += card(466, 50, 142, 32, "browser", "b") + arr(537, 84, 537, 108, "g");
+            s += card2(446, 112, 182, 44, "CloudFront", "app.example.com + WAF", "g");
+            s += arr(500, 158, 456, 188, "a") + arr(574, 158, 618, 188, "b");
+            s += card2(382, 192, 144, 44, "API", "path /api/*", "a") + card2(548, 192, 144, 44, "S3 origin", "everything else", "b");
+            return s;
+        }, "Same origin: no OPTIONS round trip, no CORS headers to configure, one set of logs", "g"),
+
+        "stream-reader-positions": diagram("A Stream Keeps the Records: Each Reader Has Its Own Place", 296, () => {
+            const cx = (i) => 100 + i * 56 + 25;
+            let s = note(16, 106, "stream", "w", "start", 11) + cells([0, 1, 2, 3, 4, 5, 6, 7, 8, 9], 100, 86, 56, { hl: { 2: "a", 5: "p", 9: "g" } });
+            s += pill(cx(5) - 68, 28, 136, 28, "reporting: at 5", "p") + arr(cx(5), 58, cx(5), 82, "p");
+            s += pill(cx(9) - 80, 28, 142, 28, "fraud check: at 9", "g") + arr(cx(9), 58, cx(9), 82, "g");
+            s += pill(cx(2) - 84, 146, 168, 28, "rebuild: rewound to 2", "a") + arr(cx(2), 144, cx(2), 122, "a");
+            s += mid(520, 164, "new records are appended here →", "", 9.8);
+            s += note(16, 220, "queue", "w", "start", 11) + cells(["gone", "gone", "gone", "gone", "gone", "gone", "gone", "7", "8", "9"], 100, 200, 56, { k: "s", hl: { 7: "b", 8: "b", 9: "b" } });
+            return s;
+        }, "A queue deletes what is done. A stream can be read again, by anyone, until retention ends", "a"),
+
+        "lake-many-readers": diagram("S3 Holds the Data Once and Many Engines Read It", 262, () => {
+            let s = card2(16, 80, 188, 54, "S3 data lake", "Parquet, partitioned by dt", "b") + arr(206, 107, 254, 107, "p");
+            s += card2(258, 80, 176, 54, "Glue Data Catalog", "tables and partitions", "p");
+            [["Athena", "ad hoc SQL, pay per TB", 16], ["Redshift", "constant dashboards", 80], ["EMR / Glue ETL", "Spark transforms", 144]].forEach(([n, t, y]) => {
+                s += arr(436, 107, 500, y + 27, "g") + card2(504, y, 200, 54, n, t, "g");
+            });
+            return s + mid(110, 156, "the only copy of the data", "b") + mid(346, 156, "what the files mean", "p");
+        }, "Storage and compute are separate: change or add an engine without loading the data again", "b"),
+
+        "cache-key-copies": diagram("Each Value Added to the Cache Key Makes More Copies", 282, () => {
+            let s = panel(14, 12, 338, 212, "KEY = path", "g") + panel(368, 12, 338, 212, "KEY = path + User-Agent", "r");
+            ["Chrome", "Safari", "Firefox"].forEach((b, i) => {
+                const y = 56 + i * 44;
+                s += card(28, y, 90, 30, b, "b", 10.8) + arr(120, y + 15, 208, 115 + (i - 1) * 8, i ? "g" : "a") + mid(148, y + (i === 1 ? 10 : i ? 26 : 14), i ? "hit" : "miss", i ? "g" : "a", 9.8);
+                s += card(382, y, 90, 30, b, "b", 10.8) + arr(474, y + 15, 560, y + 15, "r") + mid(516, y + 9, "miss", "r", 9.8) + card(564, y, 130, 30, `copy for ${b}`, "r", 10.4);
+            });
+            s += card2(212, 91, 126, 48, "one copy", "/logo.png", "g");
+            return s + mid(183, 210, "origin asked once", "g", 10.6) + mid(537, 210, "origin asked three times", "r", 10.6);
+        }, "Key only on what changes the response. Send other values with the origin request policy", "a"),
+
+        "xray-trace-waterfall": diagram("One Slow Request: the Trace Names the Slow Hop", 270, () => {
+            const X = 190, S = 156;
+            let s = note(16, 24, "POST /orders, 3.0 s in total (example)", "w", "start", 11);
+            [["API Gateway", 0, 3.0, "b", "3.0 s"], ["Lambda: order", 0.04, 2.92, "b", "2.92 s"], ["DynamoDB GetItem", 0.14, 0.05, "g", "50 ms"], ["payment API", 0.24, 2.6, "r", "2.6 s"], ["SQS send", 2.88, 0.04, "g", "40 ms"]].forEach(([n, from, len, k, t], i) => {
+                const y = 40 + i * 30, x = X + from * S, w = Math.max(5, len * S);
+                s += note(16, y + 15, n, k === "r" ? "r" : "w", "start", 10.8) + box(x, y, w, 21, k, 4);
+                s += len > 1 ? mid(x + w / 2, y + 14, t, "w", 10.4) : (from > 2 ? note(x - 6, y + 14, t, k, "end", 10) : note(x + w + 6, y + 14, t, k, "start", 10));
+            });
+            s += seg(X, 196, X + 3 * S, 196, "s", "", 1.4);
+            for (let i = 0; i <= 3; i += 1) s += seg(X + i * S, 192, X + i * S, 199, "s", "", 1.4) + mid(X + i * S, 212, `${i} s`, "", 9.6);
+            return s;
+        }, "2.6 of the 3.0 seconds are one dependency. Give it a timeout, or call it asynchronously", "r"),
+
+        "changeset-three-effects": diagram("A Change Set Shows What Each Update Will Do", 260, () => {
+            let s = mid(140, 24, "you change", "", 10) + mid(386, 24, "CloudFormation will", "", 10) + mid(602, 24, "what happens", "", 10);
+            [["Lambda MemorySize 512 → 1024", "update in place", "same function, no gap", "g"], ["RDS instance class, one size up", "update, interrupt", "short outage", "a"], ["DynamoDB partition key id → pk", "replace", "new table, and it is empty", "r"]].forEach(([c, e, h, k], i) => {
+                const y = 38 + i * 56;
+                s += card(16, y, 248, 40, c, "b", 10.6) + arr(266, y + 20, 310, y + 20, k) + card(314, y, 144, 40, e, k, 10.8) + arr(460, y + 20, 496, y + 20, k) + card(500, y, 206, 40, h, k, 10.6);
+            });
+            return s;
+        }, "Look for Replacement before you execute. UpdateReplacePolicy: Retain keeps the old data", "r"),
+
+        "savings-commit-level": diagram("Commit Near the Quiet Hours, Not at the Peak", 300, () => {
+            const hours = [6, 6, 6, 6, 6, 7, 8, 10, 14, 16, 18, 18, 17, 18, 18, 17, 16, 14, 12, 10, 9, 8, 7, 6];
+            const BASE = 222, U = 8;
+            let s = note(16, 22, "no plan: $273 a day", "", "start", 11) + note(250, 22, "cover $6/h: $233 (15% saved)", "g", "start", 11) + note(490, 22, "cover $14/h: $268 (2% saved)", "r", "start", 11);
+            hours.forEach((h, i) => {
+                const x = 64 + i * 26;
+                s += box(x, BASE - h * U, 20, h * U, "b", 3, 1.2) + box(x, BASE - 6 * U, 20, 6 * U, "g", 3, 1.2);
+            });
+            s += seg(56, BASE - 6 * U, 690, BASE - 6 * U, "g", "", 2) + seg(56, BASE - 14 * U, 690, BASE - 14 * U, "r", "6 4", 2);
+            s += note(50, BASE - 6 * U + 4, "$6", "g", "end", 10.4) + note(50, BASE - 14 * U + 4, "$14", "r", "end", 10.4) + note(50, BASE - 18 * U + 4, "$18", "", "end", 10.4);
+            [0, 6, 12, 18, 23].forEach((i) => { s += mid(74 + i * 26, 238, `${i}h`, "", 9.6); });
+            return s;
+        }, "The commitment is paid every hour, used or not. Bars show On-Demand cost per hour", "g"),
+
+        "ref-three-tier": diagram("A. Three-Tier Web App: Each Tier Spans Three AZs", 290, () => {
+            let s = card2(14, 72, 102, 48, "Route 53", "alias record", "p") + arr(118, 96, 140, 96, "a");
+            s += card2(144, 72, 132, 48, "CloudFront", "+ WAF", "a") + arr(278, 96, 300, 96, "a");
+            s += card2(304, 72, 100, 48, "ALB", "3 AZs", "b") + arr(406, 96, 428, 96, "a");
+            s += card2(432, 72, 128, 48, "ECS Fargate", "tasks in 3 AZs", "b");
+            s += arr(562, 88, 586, 56, "g") + arr(562, 104, 586, 138, "g");
+            s += card2(590, 30, 116, 48, "Aurora PG", "Multi-AZ", "g") + card2(590, 118, 116, 48, "ElastiCache", "Valkey", "g");
+            s += arr(210, 122, 210, 162, "b") + note(218, 146, "static files", "b", "start", 10) + card2(144, 166, 132, 48, "S3 + OAC", "private bucket", "b");
+            return s + mid(496, 196, "secrets: Secrets Manager", "p", 10.6) + mid(496, 214, "logs, metrics, traces: CloudWatch + X-Ray", "", 10.4);
+        }, "One CloudFront distribution serves both the app and the static files", "b"),
+
+        "ref-serverless-api": diagram("B. Serverless API: Answer Now, Do the Slow Work Later", 296, () => {
+            let s = card(16, 28, 128, 44, "CloudFront", "a") + arr(146, 50, 182, 50, "a");
+            s += card2(186, 28, 132, 44, "API Gateway", "HTTP API", "b") + arr(320, 50, 356, 50, "a");
+            s += card(360, 28, 132, 44, "Lambda", "b") + arr(494, 50, 530, 50, "g") + card(534, 28, 150, 44, "DynamoDB", "g");
+            s += curve("M 426 74 L 426 96 L 252 96 L 252 116", "p") + note(436, 92, "async work", "p", "start", 10);
+            s += card(186, 120, 132, 44, "EventBridge", "p") + arr(320, 142, 356, 142, "p");
+            s += card(360, 120, 132, 44, "SQS", "p") + arr(494, 142, 530, 142, "p") + card2(534, 120, 150, 44, "Lambda", "worker", "b");
+            s += arr(426, 166, 426, 190, "r") + note(436, 182, "keeps failing", "r", "start", 10) + card(360, 194, 132, 40, "DLQ + alarm", "r");
+            return s + note(16, 200, "no servers to run,", "", "start", 10.6) + note(16, 217, "almost nothing billed when idle", "", "start", 10.6);
+        }, "The queue absorbs bursts, and failed messages are kept instead of lost", "p"),
+
+        "ref-data-lake": diagram("C. Data Lake: Land Raw, Curate, Then Query", 286, () => {
+            let s = card(14, 30, 100, 48, "sources", "b") + arr(116, 54, 142, 54, "a");
+            s += card2(146, 30, 134, 48, "Kinesis", "Data Streams", "b") + arr(282, 54, 308, 54, "a");
+            s += card2(312, 30, 122, 48, "Firehose", "writes Parquet", "b") + arr(436, 54, 470, 54, "a");
+            s += card2(474, 30, 196, 48, "S3 raw", "Parquet, partitioned", "a");
+            s += arr(572, 80, 572, 132, "p") + card2(474, 136, 196, 48, "Glue ETL", "uses the Glue catalog", "p") + arr(472, 160, 438, 160, "p");
+            s += card2(268, 136, 166, 48, "S3 curated", "Iceberg tables", "g") + arr(266, 160, 214, 124, "g") + arr(266, 160, 214, 160, "g") + arr(266, 160, 214, 196, "g");
+            s += card(14, 106, 196, 34, "Athena: ad hoc", "g") + card(14, 143, 196, 34, "Redshift: modelled", "g") + card(14, 180, 196, 34, "Quick Sight", "g");
+            return s + mid(470, 214, "Lake Formation: permissions per column and row", "p", 10.6);
+        }, "Keep the raw copy: a wrong transform can always be run again from it", "g"),
     };
 
     /* Node: export for check-diagrams.js. Browser: fill the placeholders. */

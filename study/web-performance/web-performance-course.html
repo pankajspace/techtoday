@@ -150,13 +150,7 @@
 <h4 id="1-why-speed-the-three-time-limits" class="theory-subheading">The Three Time Limits<a class="headerlink" href="#1-why-speed-the-three-time-limits" title="Permanent link">#</a></h4>
 <p>These limits come from research on human perception and have been stable for decades.</p>
 <ol class="theory-ordered-list"><li><strong>About 100 ms:</strong> the result feels like a direct effect of my action.</li><li><strong>About 1 second:</strong> I notice the delay, but I stay in my flow.</li><li><strong>About 10 seconds:</strong> I lose attention and do something else.</li></ol>
-<div class="ascii">Example 1: The same 3 seconds, two different experiences
-
-  Page A   [ white ........................... ][ everything ]   3.0 s
-  Page B   [ header ][ product photo + price ][ reviews ][ ads ] 3.0 s
-             0.6 s      1.2 s                    2.2 s     3.0 s
-
-  Both "finish" at 3.0 s. B feels more than twice as fast.</div>
+<div class="cs-diagram" data-cs-diagram="same-total-time"></div>
 <h4 id="1-why-speed-what-speed-is-worth" class="theory-subheading">What Speed Is Worth<a class="headerlink" href="#1-why-speed-what-speed-is-worth" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li><strong>Vodafone</strong> ran an A/B test in Italy: a 31% better LCP led to 8% more sales.</li><li><strong>Deloitte and Google</strong> looked at 37 brands: 0.1 seconds faster went together with 8.4% more purchases in retail.</li><li><strong>Everybody is not equal.</strong> Your own laptop on office Wi-Fi is one of the fastest devices that will ever open your page.</li><li><strong>There is room to win.</strong> In the 2025 Web Almanac only 48% of mobile sites passed all three Core Web Vitals (<a href="#4-core-web-vitals">topic 4</a>).</li></ol>
 <div class="analogy"><span class="analogy-icon">🎬</span><div class="analogy-body"><b>Picture it &mdash; a restaurant</b><p>Nobody measures how long the whole evening takes. Guests notice when the menu arrives (loading), whether the waiter reacts when they raise a hand (responsiveness), and whether somebody moves the plate while they eat (stability). A kitchen that cooks fast but ignores the guests still gets bad reviews.</p></div></div>
@@ -411,16 +405,8 @@ for (const [name, steps] of Object.entries(needs)) console.log(`${name}: ${steps
 <p>A <strong>waterfall</strong> is a chart with one row per file and time from left to right. You find it in the <em>Network</em> panel of the browser tools (F12). It is the most useful picture in this course, because it shows not only what is slow but also <em>why it started so late</em>.</p>
 <ol class="theory-ordered-list"><li><strong>The start of a bar</strong> is the moment the browser asked for the file. A late start means it was discovered late.</li><li><strong>The first part of the bar is waiting:</strong> connection and server time.</li><li><strong>The second part is the download.</strong> It grows with the file size.</li><li><strong>Bars that start together</strong> run in parallel. That is good.</li><li><strong>Bars that form stairs</strong> depend on each other: each file is only known after the previous one arrived.</li></ol>
 <h4 id="3-waterfall-patterns-to-look-for" class="theory-subheading">Patterns to Look For<a class="headerlink" href="#3-waterfall-patterns-to-look-for" title="Permanent link">#</a></h4>
-<div class="ascii">Example 1: Four shapes and what they mean
-
-  Stairs                 Long wait               Long download          Gap
-  ==                     ........=               .========              ==
-     ==                  ........=               .===========              (nothing)
-        ==
-           ==                                                                  ==
-  chain of discoveries   slow server             big files              CPU busy or
-  -&gt; flatten it          -&gt; cache, closer        -&gt; compress, resize    a script waits</div>
 <ol class="theory-ordered-list"><li><strong>Stairs:</strong> HTML loads CSS, the CSS imports more CSS, and that loads a font. Tell the browser earlier.</li><li><strong>Long wait:</strong> the server thinks for a long time (<a href="#12-cdn-ttfb">topic 12</a>).</li><li><strong>Long download:</strong> the file is too big (<a href="#7-compression">topics 7</a> and <a href="#9-images">9</a>).</li><li><strong>Gap:</strong> the network does nothing. Usually a script is running and will ask for more files later.</li></ol>
+<div class="cs-diagram" data-cs-diagram="waterfall-shapes"></div>
 <div class="analogy"><span class="analogy-icon">🎬</span><div class="analogy-body"><b>Picture it &mdash; a relay race and a normal race</b><p>In a relay race each runner waits for the baton, so the times add up. In a normal race all start together, and only the slowest counts. A good waterfall looks like a normal race.</p></div></div>
 <div class="viz" data-viz="wp-waterfall-shapes"></div>
 <h4 id="3-waterfall-when-to-use-it-how-to-approach-problems-with-it" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#3-waterfall-when-to-use-it-how-to-approach-problems-with-it" title="Permanent link">#</a></h4>
@@ -686,6 +672,7 @@ console.log("passes:", result.every((r) =&gt; r.ok));  // passes: false
 <ul class="meta-strip"><li><b>Lab</b> <code class="big-o o-good">One test, repeatable</code></li><li><b>Field</b> <code class="big-o o-great">Real visitors</code></li><li><b>Lab Tools</b> <code class="big-o o-good">DevTools, Lighthouse</code></li><li><b>Field Tools</b> <code class="big-o o-great">CrUX, own monitoring</code></li></ul>
 <p>There are two ways to measure a page, and you need both.</p>
 <ol class="theory-ordered-list"><li><strong>Lab data:</strong> a tool opens the page once, on a defined device and network. You can repeat it, change one thing and compare.</li><li><strong>Field data:</strong> real visitors report their numbers, with all their different phones, networks and habits. This is also called <strong>RUM</strong> (Real User Monitoring).</li><li><strong>The field tells you what is wrong and for whom.</strong> The lab tells you why.</li><li><strong>When they disagree, the field is right.</strong> It shows what really happened.</li></ol>
+<div class="cs-diagram" data-cs-diagram="lab-vs-field"></div>
 <h4 id="5-lab-field-the-tools" class="theory-subheading">The Tools<a class="headerlink" href="#5-lab-field-the-tools" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li><strong>PageSpeed Insights</strong> shows both: field data at the top, a Lighthouse test below. Start here.</li><li><strong>CrUX</strong> (Chrome User Experience Report) is Google's public field data for popular sites, collected from Chrome users.</li><li><strong>Lighthouse</strong> tests a page in the lab and lists possible improvements. It is part of Chrome and also runs on the command line.</li><li><strong>DevTools, Performance panel</strong> records every step of loading and reacting. Use it to find the cause.</li><li><strong>WebPageTest</strong> runs a test from other cities and on real devices, and shows detailed waterfalls.</li><li><strong>The <code>web-vitals</code> library</strong> measures your own visitors (<a href="#35-rum">topic 35</a>).</li></ol>
 <pre><code data-lang="bash">
@@ -969,6 +956,7 @@ console.log("inline pays off below", Math.round(won / lost) + 1, "page views per
 <ul class="meta-strip"><li><b>Minify</b> <code class="big-o o-good">Remove what only people need</code></li><li><b>gzip</b> <code class="big-o o-ok">Everywhere</code></li><li><b>Brotli</b> <code class="big-o o-great">Better for text</code></li><li><b>Never</b> <code class="big-o o-bad">Compress a JPEG again</code></li></ul>
 <p>Text files such as HTML, CSS, JavaScript, JSON and SVG contain many repeated parts. Two steps make them smaller, and you want both.</p>
 <ol class="theory-ordered-list"><li><strong>Minification</strong> happens in the build. It removes spaces and comments and shortens local names. The result is still valid code.</li><li><strong>Compression</strong> happens on the server or in the build. It replaces repetitions with short references. The browser unpacks the file automatically.</li><li><strong>They agree in the headers.</strong> The browser sends <code>Accept-Encoding: gzip, br, zstd</code>, and the server answers with <code>Content-Encoding: br</code>.</li><li><strong>Images, video and WOFF2 fonts are already compressed.</strong> Compressing them again costs time and saves nothing.</li></ol>
+<div class="cs-diagram" data-cs-diagram="compress-journey"></div>
 <h4 id="7-compression-try-it" class="theory-subheading">Try It<a class="headerlink" href="#7-compression-try-it" title="Permanent link">#</a></h4>
 <pre><code data-lang="javascript">
 import { gzipSync, brotliCompressSync } from "node:zlib";
@@ -1286,6 +1274,7 @@ for (const age of [1, 100, 700]) console.log(`changed ${age} days ago -&gt; fres
 &lt;img src="review.avif" width="400" height="300" alt="Customer photo" loading="lazy"&gt;
 </code></pre>
 <ol class="theory-ordered-list"><li><strong><code>400w</code></strong> says: this file is 400 pixels wide.</li><li><strong><code>sizes</code></strong> says: from 900 px window width the image takes half of the window, otherwise all of it.</li><li><strong><code>fetchpriority="high"</code></strong> moves the main image forward in the queue.</li><li><strong><code>loading="lazy"</code></strong> waits until the visitor scrolls near the image.</li></ol>
+<div class="cs-diagram" data-cs-diagram="srcset-pick"></div>
 <div class="analogy"><span class="analogy-icon">🎬</span><div class="analogy-body"><b>Picture it &mdash; a print shop</b><p>Nobody prints a poster to use it as a passport photo. <code>srcset</code> is the price list with all print sizes, <code>sizes</code> is the size of the frame on the wall, and the browser orders the smallest print that still looks sharp.</p></div></div>
 <div class="viz" data-viz="wp-image-choice"></div>
 <h4 id="9-images-when-to-use-it-how-to-approach-problems-with-it" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#9-images-when-to-use-it-how-to-approach-problems-with-it" title="Permanent link">#</a></h4>
@@ -1561,12 +1550,7 @@ document.querySelector("#edit").addEventListener("click", async () =&gt; {
     openEditor();
 });
 </code></pre>
-<div class="ascii">Example 1: One big file or three small ones
-
-  before   home page  [ shared | home | checkout | editor ]  600 KB
-  after    home page  [ shared | home ]                      190 KB
-           checkout   [ shared | checkout ]                  only 120 KB new
-           editor     [ editor ]                             290 KB, on click</div>
+<div class="cs-diagram" data-cs-diagram="split-by-page"></div>
 <div class="analogy"><span class="analogy-icon">🎬</span><div class="analogy-body"><b>Picture it &mdash; moving house</b><p>You do not carry everything into the new flat before the first night. Bed and toothbrush come first. The ski equipment stays in storage until winter, and some boxes you should not have packed at all.</p></div></div>
 <div class="viz" data-viz="wp-js-cost"></div>
 <h4 id="11-js-cost-when-to-use-it-how-to-approach-problems-with-it" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#11-js-cost-when-to-use-it-how-to-approach-problems-with-it" title="Permanent link">#</a></h4>
@@ -1834,15 +1818,8 @@ for (const [id, page] of Object.entries(pages)) console.log(`${id}: ${why(page)}
 <p>A browser tab has one <strong>main thread</strong>. It runs your JavaScript, calculates layout, paints and handles clicks, and it does only one of these things at a time. While it is busy, a tap has to wait.</p>
 <ol class="theory-ordered-list"><li><strong>Work arrives in tasks.</strong> A task is a piece of work that runs from start to end without interruption: a script, a click handler, a timer.</li><li><strong>Nobody can interrupt a task.</strong> Not even a click.</li><li><strong>A task over 50 ms is a long task.</strong> With 50 ms of work and 50 ms for the answer, you stay below the 100 ms that feel immediate.</li><li><strong>The screen is updated between tasks.</strong> If you change the text and then calculate for 500 ms, the new text appears after 500 ms.</li></ol>
 <h4 id="13-main-thread-the-three-parts-of-a-slow-tap" class="theory-subheading">The Three Parts of a Slow Tap<a class="headerlink" href="#13-main-thread-the-three-parts-of-a-slow-tap" title="Permanent link">#</a></h4>
-<div class="ascii">Example 1: From the tap to the new screen
-
-  tap                                                   screen changes
-   |---- input delay ----|---- processing ----|---- presentation ----|
-     another task is        your event           layout and paint
-     still running          handlers
-
-  INP of this tap = the sum of all three</div>
 <ol class="theory-ordered-list"><li><strong>Input delay:</strong> something else is running. Shorten or cut the other tasks.</li><li><strong>Processing:</strong> your handler does too much. Do the visible part first and the rest later.</li><li><strong>Presentation delay:</strong> the browser has a lot to draw. Change less, or use a smaller page.</li></ol>
+<div class="cs-diagram" data-cs-diagram="tap-three-parts"></div>
 <div class="analogy"><span class="analogy-icon">🎬</span><div class="analogy-body"><b>Picture it &mdash; one cashier</b><p>A shop has one cashier. A customer with 200 items (long task) blocks everybody, also the person who only wants to ask something. If the cashier takes a short break after every 20 items, short questions are answered quickly, although the big purchase does not get faster.</p></div></div>
 <div class="viz" data-viz="wp-long-task"></div>
 <h4 id="13-main-thread-when-to-use-it-how-to-approach-problems-with-it" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#13-main-thread-when-to-use-it-how-to-approach-problems-with-it" title="Permanent link">#</a></h4>
@@ -2131,12 +2108,7 @@ for (const reserved of [0, 250, 600]) {
 <ul class="meta-strip"><li><b>One Frame</b> <code class="big-o o-ok">16.7 ms at 60 Hz</code></li><li><b>Cheap</b> <code class="big-o o-great">transform, opacity</code></li><li><b>Expensive</b> <code class="big-o o-bad">top, width, margin</code></li><li><b>Scroll Handlers</b> <code class="big-o o-good">passive: true</code></li></ul>
 <p>A screen shows a new picture 60 times per second, and many new devices 120 times. For each picture, a <strong>frame</strong>, the browser has 16.7 ms (or 8.3 ms). If the work takes longer, a frame is missing and the movement stutters. People call this <strong>jank</strong>.</p>
 <ol class="theory-ordered-list"><li><strong>Layout, paint, composite.</strong> A change of size or position needs a new layout, then painting, then putting the layers together. That is a lot for 16 ms.</li><li><strong><code>transform</code> and <code>opacity</code> skip the first two steps.</strong> The browser only moves or fades finished pictures, often on the graphics chip and on another thread.</li><li><strong>CSS animations with these two properties keep running</strong> even when the main thread is busy.</li><li><strong>JavaScript animations</strong> depend on the main thread. Use <code>requestAnimationFrame</code>, so that your code runs once per frame.</li></ol>
-<div class="ascii">Example 1: What does a change cost?
-
-  property              layout   paint   composite
-  width, top, margin      x        x         x       every frame is expensive
-  color, box-shadow                x         x       medium
-  transform, opacity                         x       cheap</div>
+<div class="cs-diagram" data-cs-diagram="change-cost"></div>
 <pre><code data-lang="css">
 /* Slow: changes the layout in every frame */
 .menu-slow { left: -300px; transition: left 0.3s; }
@@ -3217,12 +3189,7 @@ console.log("content sent after flush:", bytes &gt; 10);  // content sent after 
 <p>A <strong>Service Worker</strong> is a script that runs in the browser, but outside of your page. Every request of your pages passes through it, and it may answer from a cache, ask the network or do both. The HTTP cache follows headers, a Service Worker follows <em>your code</em>.</p>
 <ol class="theory-ordered-list"><li><strong>Life cycle:</strong> <code>install</code> (fill the cache), <code>activate</code> (clean up), <code>fetch</code> (answer requests).</li><li><strong>It works only from the second page view on,</strong> because the first page has already been loaded without it. With <code>clients.claim()</code> it takes over the open page too, but the files of that page are loaded by then.</li><li><strong>A new version waits</strong> until all tabs with the old version are closed, unless you call <code>skipWaiting()</code>.</li><li><strong>It needs HTTPS</strong> and has no access to the page itself.</li></ol>
 <h4 id="22-service-workers-four-strategies" class="theory-subheading">Four Strategies<a class="headerlink" href="#22-service-workers-four-strategies" title="Permanent link">#</a></h4>
-<div class="ascii">Example 1: Who is asked first?
-
-  cache first              cache -&gt; (if empty) network        hashed files, fonts
-  network first            network -&gt; (if offline) cache      account, prices
-  stale while revalidate   cache AND network for next time    avatars, lists
-  network only             network                            payment</div>
+<div class="cs-diagram" data-cs-diagram="sw-four-strategies"></div>
 <pre><code data-lang="javascript">
 // sw.js
 const CACHE = "shell-v3";
@@ -3587,11 +3554,7 @@ for (const link of links) console.log(`${link} -&gt; ${rules.find(([pattern]) =&
 <ol class="theory-ordered-list"><li><strong>Queries one after the other</strong> are the most frequent reason. Start independent ones together with <code>Promise.all</code>.</li><li><strong>N+1 queries:</strong> one query for a list and then one for each entry. Load all entries in one go.</li><li><strong>Missing index:</strong> the database reads the whole table. Fast on your computer with 100 rows, slow with a million.</li><li><strong>Cold starts:</strong> a function in the cloud that has to be started first.</li><li><strong>Slow foreign services:</strong> set a time limit and show the page without them.</li></ol>
 <h4 id="24-server-time-streaming-html" class="theory-subheading">Streaming HTML<a class="headerlink" href="#24-server-time-streaming-html" title="Permanent link">#</a></h4>
 <p>HTML can be sent in pieces. The head with the styles is always the same, so send it at once. The browser already loads CSS and fonts while the database is still working.</p>
-<div class="ascii">Example 1: The same page, 600 ms of database work
-
-  at once     |-- 600 ms work --|== HTML ==|-- CSS --| paint         TTFB 600
-  streaming   |= head =|-- CSS --| paint header                      TTFB  30
-              |-- 600 ms work --|= content =| paint content</div>
+<div class="cs-diagram" data-cs-diagram="stream-timeline"></div>
 <pre><code data-lang="javascript">
 import { createServer } from "node:http";
 const wait = (ms) =&gt; new Promise((resolve) =&gt; setTimeout(resolve, ms));

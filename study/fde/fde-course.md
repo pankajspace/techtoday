@@ -1447,6 +1447,8 @@ Handover starts in month two, not week twenty-four. Transfer five concrete artef
 
 **Reverse the pairing direction** from month two: they drive the keyboard, you advise. Taking your hands off the keyboard when it would be faster to type yourself is how the bus factor moves from one to three.
 
+> **Diagram:** `handover-five` — Handover means their engineer can run and change it without you. You (bus factor 1) → runbook, eval suite, scripted deployment, pager, decision log → their team (bus factor 3+).
+
 **Field practice**
 
 *What does a runbook that actually gets used look like?*
@@ -1501,6 +1503,8 @@ If they choose none of these, say it openly: the honest plan is then to switch t
 The loop is usually four parts: a behavioural round on ownership, a practical coding round (parse this messy file, expose an API — not LeetCode), a data- or AI-heavy system design round, and the **decomposition case study**. Palantir invented the last one and everybody hiring FDEs now runs a version of it.
 
 You get a vague, real-world brief and an hour. The single most common failure is a strong engineer reaching for a solution in the first ninety seconds.
+
+> **Diagram:** `scope-first` — Same vague brief: solving early fails, scoping first passes. Name a technology → design all of it → new fact does not fit; against: ask what matters → order by dependency → small first ship → change your mind.
 
 > **Interactive animation:** `decomposition` — rendered by the page script in the HTML version.
 
@@ -1668,26 +1672,7 @@ That second half is what this level is about. It is organised bottom-up: the mod
 
 ### 16.1 The shape of the stack
 
-```text
-                         what the customer sees
-  ┌───────────────────────────────────────────────────────────────┐
-  │  a claims handler asks a question and gets a cited answer     │
-  └───────────────────────────────────────────────────────────────┘
-        │
-  ┌─────┴──────────────┐  ┌──────────────────┐  ┌────────────────┐
-  │ orchestration      │  │ retrieval        │  │ the model      │
-  │ §35–39 agents,     │  │ §26–34 chunking, │  │ §17–25 decoding│
-  │ LangGraph, MCP     │  │ vectors, graphs  │  │ context, tools │
-  └─────┬──────────────┘  └────────┬─────────┘  └───────┬────────┘
-        └──────────────┬───────────┴────────────────────┘
-                       │
-  ┌────────────────────┴──────────────────────────────────────────┐
-  │ the part that decides whether it ships                        │
-  │ §40–51 tuning, legacy systems, entitlements, guardrails,      │
-  │        gateway, observability, serving, cost                  │
-  │ §55–58 stack choice, cloud and Linux, model theory, IDEs      │
-  └───────────────────────────────────────────────────────────────┘
-```
+> **Diagram:** `stack-shape` — Three boxes get the attention, the bottom band decides if it ships. Bottom band (entitlements, gateway, observability, cost and more) → orchestration, retrieval, model → the cited answer the customer sees.
 
 Read the bottom band again. In most failed enterprise AI projects, nothing in the top three boxes was wrong. The pilot answered questions correctly in a notebook and then could not be connected to the system of record, could not honour the permission model, could not be traced, or could not be priced. That is why a third of this course is about the bottom band.
 
@@ -1947,6 +1932,8 @@ A reasoning model generates a long internal chain of thought before its visible 
 
 Almost no production system should send every request to a reasoning model, and almost none should send none. Classify cheaply, escalate deliberately, and log the escalation rate — it is one of the most useful cost signals you will have.
 
+> **Diagram:** `reasoning-route` — Route on signals you can measure: most tasks stay cheap. Extract, classify or summarise → small-fast; else more than 3 clauses, value over £10,000 or first pass confidence under 0.7 → reasoning; otherwise small-fast.
+
 **Escalate on evidence, not on vibes**
 
 ```python
@@ -2137,6 +2124,8 @@ Summarising a 300-page report, or answering across forty documents at once, is t
 | **Map-reduce** | Summarise each chunk independently, then combine the summaries | n + 1, parallel | Fast, and the default for “summarise these forty tickets”. Loses cross-document relationships |
 | **Refine** | Summarise chunk 1, then ask the model to revise that summary given chunk 2, and so on | n, strictly serial | Narrative documents where later text changes the meaning of earlier text. Slow, and early errors propagate |
 | **Sliding window** | Walk a fixed window with overlap, carrying forward a running state | n, serial | Transcripts, logs and chat history where locality matters and the whole will never fit |
+
+> **Diagram:** `map-reduce-refine` — Too big for one prompt: split it side by side or read it in order. Map-reduce: chunks → summaries in parallel → combine. Refine: chunk 1 → summary v1 → add chunk 2 → v2 → v3.
 
 > **Tip**
 >
@@ -2417,16 +2406,7 @@ You already know zero-shot and few-shot. What separates a production prompt from
 
 ### 21.1 The layout that survives caching and injection
 
-```text
-┌ system ──────────────────────────────────────────────┐  stable · cacheable
-│ role, scope, refusal rules, output contract          │
-├ tool schemas ────────────────────────────────────────┤  stable · cacheable
-├ few-shot examples ───────────────────────────────────┤  stable · cacheable
-├ retrieved evidence ──────────────────────────────────┤  volatile · UNTRUSTED
-│ <doc id="CLM-2"> ... </doc>  (delimited, id'd)       │
-├ conversation history ────────────────────────────────┤  volatile
-└ user question ───────────────────────────────────────┘  volatile · UNTRUSTED
-```
+> **Diagram:** `prompt-zones` — Stable text first, untrusted text fenced in, the key rule last. System → tool schemas → few-shot examples → retrieved evidence (untrusted) → history → user question (untrusted) → refusal rule and output contract repeated.
 
 Three rules are doing the work here. Stable content goes first so the cacheable prefix is as long as possible. Retrieved evidence is wrapped in explicit delimiters with ids, so the model can cite and so that instructions embedded in a document are visibly *inside* a data block. And the instruction that matters most — the refusal rule, the output contract — is repeated at the very end, because that is the other position attention reliably reaches.
 
@@ -2655,6 +2635,8 @@ Libraries such as `instructor` wrap the last mile of this: they derive the JSON 
 
 ### 22.3 The repair loop, bounded
 
+> **Diagram:** `repair-loop` — Check the stop reason, then validate, then retry only once. Call → stop reason end_turn → validate → use it; invalid once → send the error back; cut off, refused or invalid twice → human queue.
+
 **Retry once with the validation error; then fail honestly**
 
 ```python
@@ -2867,6 +2849,8 @@ Selection accuracy degrades as the tool list grows, and the schemas themselves c
 
 ### 23.3 Executing calls safely
 
+> **Diagram:** `tool-reads-writes` — Reads run together, writes run one by one with a key. Model asks for 4 calls → 3 reads in parallel, then 1 write with an idempotency key → messages back to the model.
+
 **Parallel where safe, serial where not, errors as data**
 
 ```python
@@ -3011,6 +2995,8 @@ Hand-tuning prompts is a search over an enormous space conducted by one tired hu
 >
 > Writing prompts by hand is writing assembly: you can do it well, but you are optimising one function at a time against a machine you cannot see inside. A prompt optimiser is a compiler — you declare intent (*this step maps a question and context to an answer with citations*) and a benchmark, and it generates the actual text. When the model underneath changes, you recompile instead of rewriting.
 
+> **Diagram:** `optimiser-loop` — You declare the step and the score, the optimiser writes the prompt. Signature, metric, examples → optimiser → score on dev (0.71 → 0.78 → 0.86) → try again → ship router.v3.json.
+
 **Declare the step, then compile it against data**
 
 ```python
@@ -3085,6 +3071,8 @@ An LLM call spends almost all of its wall-clock time waiting on a socket. That s
 <a id="25-1-the-three-mistakes"></a>
 
 ### 25.1 The three mistakes
+
+> **Diagram:** `async-fanout` — 10 calls of 2 seconds each: one at a time takes 20 s, gather with no limit 2 s, a semaphore of 8 takes 4 s.
 
 **Each of these has shipped to production more than once**
 
@@ -3233,6 +3221,8 @@ Step through all three variants. The failure in the fixed-size case is not subtl
 ### 26.3 Give every chunk its context back
 
 The highest-leverage trick in chunking costs one ingest-time string concatenation: prepend the chunk's location and, optionally, a one-line generated summary of what the parent document is. The chunk then carries enough context to be embedded and retrieved on its own terms.
+
+> **Diagram:** `chunk-context` — A chunk cut loose loses its subject. Bare "The limit is 30 days." → not found; with "[Policy 2026 > §4 Fees > §4.1]" in front → found for a fee question.
 
 **Contextual chunks: cheap at ingest, large effect on recall**
 
@@ -3393,6 +3383,8 @@ somebody who picked the model from a leaderboard.
 ```
 
 Several modern models are trained with Matryoshka representation learning, which means you can truncate the vector — 3072 down to 768 — and renormalise, losing far less quality than a naive truncation would. When the customer's constraint is RAM, that is the first lever, ahead of scalar or binary quantisation of the vectors themselves. It also avoids a limit people meet late: a `pgvector` HNSW index accepts at most 2,000 dimensions for the normal `vector` type, or 4,000 with the half-precision `halfvec` type, so a 3,072-dimension model needs one of these changes before you can index it at all.
+
+> **Diagram:** `dims-ram` — 10 million chunks: 3072 dims need 368.6 GB (92.2 GB int8); 768 dims need 92.2 GB (23.0 GB int8).
 
 <a id="27-3-choosing-an-embedding-model-in-the-field"></a>
 

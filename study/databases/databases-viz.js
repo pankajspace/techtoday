@@ -99,6 +99,16 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     const framesFrom = (arr) => arr.map((f) => ({ stage: f.stage, note: formatNote(f.note) }));
     /* One pane of full-width items. Use it instead of rowHTML when an item is red: red chips are struck through */
     const listHTML = (title, items) => panesHTML([{ title, items }]);
+    /* One row of text cells with an optional tag row. Unlike cellsHTML, long values do not overflow */
+    const stripHTML = (values, marks = {}, tags = {}) => {
+        const cls = { "is-active": "is-act", "is-cmp": "is-cmp", "is-done": "is-done", "is-out": "is-out" };
+        const m = {};
+        Object.entries(marks).forEach(([i, v]) => {
+            m[`0,${i}`] = cls[v] || "";
+        });
+        const rows = Object.keys(tags).length ? [values, values.map((_, i) => tags[i] || "")] : [values];
+        return dataGridHTML(rows, m);
+    };
 
     /* ======================================================================
        BASIC: UNIT 1 — RELATIONAL FOUNDATIONS & CORE SQL (Topics 1–6)
@@ -580,176 +590,269 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
 
     VIZ["t08-explain-sargability"] = {
         title: "EXPLAIN SARGability: Wrapping Column in Function vs Half-Open Range Seek",
-        legend: [["lg-out", "full index SCAN"], ["lg-done", "O(log N) B+Tree SEARCH"], ["lg-cmp", "evaluating"]],
+        legend: [["lg-out", "read and thrown away"], ["lg-done", "B+Tree SEARCH hit"], ["lg-cmp", "compared"], ["lg-act", "current step"]],
         build() {
+            const K = ["2024-02", "2024-09", "2025-03", "2025-11", "2026-05", "2027-01"];
+            const bad = "WHERE EXTRACT(year FROM created_at) = 2026";
+            const good = "WHERE created_at >= '2026-01-01' AND created_at < '2027-01-01'";
+            const S = (label, items, marks = {}, tags = {}) => stackHTML(listHTML(label, items), stripHTML(K, marks, tags));
             return framesFrom([
-                { stage: cellsHTML(["2024-02", "2024-09", "2025-03", "2025-11", "2026-05", "2027-01"]), note: "Step 1: B+Tree index <code>idx_audit_created</code> holds sorted ISO timestamps." },
-                { stage: stackHTML(rowHTML("Non-SARGable", [{ t: "WHERE SUBSTR(created_at, 1, 4) = '2026'", c: "is-out" }]), cellsHTML(["2024-02", "2024-09", "2025-03", "2025-11", "2026-05", "2027-01"], { 0: "is-cmp", 1: "is-cmp", 2: "is-cmp", 3: "is-cmp", 4: "is-active", 5: "is-cmp" })), note: "Step 2: Wrapping the column in <code>SUBSTR()</code> forces a full linear <code>SCAN</code> across every year!" },
-                { stage: stackHTML(rowHTML("SARGable Rewrite", [{ t: "WHERE created_at >= '2026-01-01' AND created_at < '2027-01-01'", c: "is-done" }]), cellsHTML(["2024-02", "2024-09", "2025-03", "2025-11", "2026-05", "2027-01"], { 2: "is-cmp" }, { 2: "mid" })), note: "Step 3: Bare column comparison binary-searches the B+Tree root (<code>'2025-03' &lt; '2026-01-01'</code> -> go right)." },
-                { stage: cellsHTML(["2024-02", "2024-09", "2025-03", "2025-11", "2026-05", "2027-01"], { 0: "is-dim", 1: "is-dim", 2: "is-dim", 3: "is-dim", 4: "is-done", 5: "is-dim" }, { 4: "SEARCH HIT" }), note: "<b>Conclusion.</b> Half-open date intervals keep columns bare so B+Trees seek in <code>O(log N)</code> without midnight boundary bugs." },
+                { stage: S("Index", [{ text: "idx_audit_created: sorted by the raw created_at value" }]), note: "Scene: table `audit_logs` has about `1,000,000` rows and a B+Tree on `created_at`. The leaf keys (six shown) are sorted by the **raw** value. We want the rows from `2026`." },
+                { stage: S("Query as written", [{ text: bad, cls: "is-act" }]), note: "The query wraps the column in a function: `" + bad + "`. The tree is sorted by `created_at`, not by `EXTRACT(year FROM created_at)`." },
+                { stage: S("EXPLAIN (estimate only)", [{ text: "Seq Scan on audit_logs  rows=5000", cls: "is-cmp" }]), note: "`EXPLAIN` shows the plan without running it: `Seq Scan`, so the index is ignored. The planner has no statistics for the expression and guesses `rows=5000`." },
+                { stage: S("Running the plan", [{ text: "compute the year of every row, then test = 2026", cls: "is-out" }], { 0: "is-cmp", 1: "is-cmp", 2: "is-cmp", 3: "is-cmp", 4: "is-done", 5: "is-cmp" }), note: "Running it means calling the function on **every** row, then throwing away all rows that are not from `2026`." },
+                { stage: S("EXPLAIN (ANALYZE, BUFFERS)", [{ text: "actual rows=3, Rows Removed by Filter: 1000000", cls: "is-out" }, { text: "Buffers: shared hit=1200 read=10059", cls: "is-out" }]), note: "`EXPLAIN (ANALYZE, BUFFERS)` really runs the query. It returns `3` rows but removes `1000000`, and reads `10059` pages from disk. That is the red flag." },
+                { stage: S("Rewrite: bare column", [{ text: good, cls: "is-done" }]), note: "The fix: keep the column bare and move the work to the constants: `" + good + "`. This half-open range means exactly the year `2026`." },
+                { stage: S("Seek for the lower bound", [{ text: "'2025-03' < '2026-01-01' -> go right", cls: "is-act" }], { 2: "is-cmp" }, { 2: "mid" }), note: "Now the tree can binary-search. It compares the middle key: `'2025-03' < '2026-01-01'`, so everything on the left is skipped." },
+                { stage: S("Seek for the lower bound", [{ text: "first key >= '2026-01-01' is 2026-05", cls: "is-act" }], { 0: "is-dim", 1: "is-dim", 2: "is-dim", 3: "is-dim", 4: "is-done" }, { 4: "START" }), note: "The seek lands on the first key that is `>= '2026-01-01'`: here `2026-05`. No older row was returned or filtered." },
+                { stage: S("Walk the leaves until the upper bound", [{ text: "2027-01 is not < '2027-01-01' -> STOP", cls: "is-act" }], { 0: "is-dim", 1: "is-dim", 2: "is-dim", 3: "is-dim", 4: "is-done", 5: "is-cmp" }, { 5: "STOP" }), note: "The scan walks to the right and stops at the first key that fails `< '2027-01-01'`." },
+                { stage: S("New plan", [{ text: "index search, 4 buffer hits", cls: "is-done" }], { 0: "is-dim", 1: "is-dim", 2: "is-dim", 3: "is-dim", 4: "is-done", 5: "is-dim" }), note: "<b>Conclusion.</b> Read the plan first, then keep indexed columns bare. The same question now costs `4` buffer hits instead of more than `11,000` pages." },
             ]);
         },
     };
 
     VIZ["q08-sargable-rewrite"] = {
         title: "Expression Index Rescue: LOWER(email) = 'ada@db.io'",
-        legend: [["lg-out", "full heap SCAN"], ["lg-done", "expression index SEARCH"]],
+        legend: [["lg-out", "full SCAN"], ["lg-done", "index SEARCH hit"], ["lg-act", "current step"], ["lg-cmp", "tested"]],
         options: [
             { value: "expr", label: "Optimal: CREATE INDEX ON audit_logs(LOWER(email))" },
             { value: "raw", label: "Baseline: Index on Raw email Only" },
         ],
         build(opt = "expr") {
+            const RAW = ["Ada@DB.io", "Zoe@DB.io", "ada@db.io", "bob@db.io"];
+            const LOW = ["ada->1", "ada->4", "bob->2", "zoe->3"];
+            const S = (label, items, keys, marks = {}, tags = {}) => stackHTML(listHTML(label, items), stripHTML(keys, marks, tags));
+            const q = "WHERE LOWER(email) = 'ada@db.io'";
             if (opt === "raw") {
+                const idx = "idx_audit_raw_email: keys as stored";
                 return framesFrom([
-                    { stage: cellsHTML(["'Ada@DB.io'", "'Zoe@DB.io'", "'ada@db.io'", "'bob@db.io'"]), note: "Step 1: Raw <code>idx_email(email)</code> sorts ASCII uppercase <code>'A'..'Z'</code> (65..90) ahead of lowercase <code>'a'..'z'</code> (97..122)." },
-                    { stage: cellsHTML(["'Ada@DB.io'", "'Zoe@DB.io'", "'ada@db.io'", "'bob@db.io'"], { 0: "is-active", 2: "is-active" }), note: "Step 2: Matches for <code>LOWER(email) = 'ada@db.io'</code> sit scattered across completely separate parts of the tree!" },
-                    { stage: cellsHTML(["'Ada@DB.io'", "'Zoe@DB.io'", "'ada@db.io'", "'bob@db.io'"], { 0: "is-cmp", 1: "is-cmp", 2: "is-cmp", 3: "is-cmp" }), note: "Step 3: Planner abandons <code>idx_email</code> and performs a full table <code>SCAN</code>." },
-                    { stage: rowHTML("Plan", [{ t: "SCAN audit_logs (O(N) CPU + I/O)", c: "is-out" }]), note: "<b>Conclusion.</b> A raw case-sensitive index cannot serve <code>LOWER(email) = ?</code> without scanning the table." },
+                    { stage: S(idx, [{ text: "rows: 1 Ada@DB.io, 2 bob@db.io, 3 Zoe@DB.io, 4 ada@db.io" }], RAW), note: "Scene: `audit_logs` has an index on the raw `email` column. The stored addresses use mixed upper and lower case." },
+                    { stage: S("Sort order", [{ text: "'A' (65) < 'Z' (90) < 'a' (97) < 'b' (98)" }], RAW, { 0: "is-act", 1: "is-act" }), note: "The index sorts by character code. Every uppercase letter comes before every lowercase letter, so `Zoe@DB.io` sits before `ada@db.io`." },
+                    { stage: S("Query", [{ text: q, cls: "is-act" }], RAW), note: "The login looks up `" + q + "`. The index holds `email`, not `LOWER(email)`." },
+                    { stage: S("Where are the matches?", [{ text: "Ada@DB.io and ada@db.io both match", cls: "is-cmp" }], RAW, { 0: "is-done", 2: "is-done" }), note: "The two matching addresses are **not neighbours**. No single seek into this order can find both." },
+                    { stage: S("Test key 1", [{ text: "LOWER('Ada@DB.io') = 'ada@db.io' -> match", cls: "is-done" }], RAW, { 0: "is-done" }, { 0: "test" }), note: "So the engine reads the entries one by one and runs `LOWER()` on each. Entry 1 matches." },
+                    { stage: S("Test key 2", [{ text: "LOWER('Zoe@DB.io') = 'zoe@db.io' -> no", cls: "is-out" }], RAW, { 0: "is-done", 1: "is-cmp" }, { 1: "test" }), note: "Entry 2 does not match. It still had to be read and converted." },
+                    { stage: S("Test keys 3 and 4", [{ text: "ada@db.io -> match, bob@db.io -> no" }], RAW, { 0: "is-done", 1: "is-cmp", 2: "is-done", 3: "is-cmp" }), note: "The scan cannot stop after a match, because another one may appear later. It reads all entries to the end." },
+                    { stage: S("EXPLAIN QUERY PLAN", [{ text: "SCAN audit_logs USING COVERING INDEX idx_audit_raw_email", cls: "is-out" }], RAW, { 0: "is-cmp", 1: "is-cmp", 2: "is-cmp", 3: "is-cmp" }), note: "The plan says `SCAN`. Reading the smaller index is a bit cheaper than the table, but the work still grows with every row." },
+                    { stage: S("With 1,000,000 rows", [{ text: "1,000,000 LOWER() calls to find 2 rows", cls: "is-out" }], RAW), note: "<b>Conclusion.</b> An index on raw `email` cannot search for `LOWER(email)`. The name of the column in the index is not enough; the expression must match." },
                 ]);
             }
+            const ddl = "CREATE INDEX idx_audit_lower_email ON audit_logs(LOWER(email));";
             return framesFrom([
-                { stage: rowHTML("DDL", [{ t: "CREATE INDEX idx_audit_lower_email ON audit_logs(LOWER(email));", c: "is-act" }]), note: "Step 1: Define an expression index matching the exact function used in <code>WHERE</code>." },
-                { stage: cellsHTML(["'ada@db.io'->id=1", "'bob@db.io'->id=2", "'zoe@db.io'->id=3"]), note: "Step 2: Inserts pre-compute <code>LOWER('Ada@DB.io') -> 'ada@db.io'</code> into sorted B+Tree leaves." },
-                { stage: cellsHTML(["'ada@db.io'->id=1", "'bob@db.io'->id=2", "'zoe@db.io'->id=3"], { 0: "is-done" }, { 0: "SEEK" }), note: "Step 3: Query <code>WHERE LOWER(email) = 'ada@db.io'</code> seeks straight to slot 0!" },
-                { stage: rowHTML("Plan", [{ t: "SEARCH audit_logs USING COVERING INDEX idx_audit_lower_email (<expr>=?)", c: "is-done" }]), note: "<b>Conclusion.</b> Matching the exact <code>WHERE</code> expression inside <code>CREATE INDEX</code> restores <code>O(log N)</code> covering lookups." },
+                { stage: S("Table rows", [{ text: "1 Ada@DB.io, 2 bob@db.io, 3 Zoe@DB.io, 4 ada@db.io" }], RAW), note: "Scene: the raw email index is sorted by character code, so `" + q + "` has to scan all of it." },
+                { stage: S("DDL", [{ text: ddl, cls: "is-act" }], RAW), note: "Create an **expression index** with exactly the function that the `WHERE` clause uses: `LOWER(email)`." },
+                { stage: S("Build: compute once per row", [{ text: "LOWER('Ada@DB.io') -> 'ada', row id 1", cls: "is-act" }], ["ada->1"], { 0: "is-act" }), note: "While building, the engine computes `LOWER(email)` for each row and stores the result with the row id (keys shortened to the name)." },
+                { stage: S("Sorted by the lowercase value", [{ text: "ada (id 1), ada (id 4), bob (id 2), zoe (id 3)" }], LOW), note: "The new index is sorted by the lowercase result. Both `ada` entries are now neighbours." },
+                { stage: S("Query", [{ text: q, cls: "is-act" }], LOW, { 2: "is-cmp" }, { 2: "mid" }), note: "The query expression matches the index expression, so the engine binary-searches the tree. `bob` is larger than `ada`, so it goes left." },
+                { stage: S("Seek", [{ text: "first 'ada@db.io' entry found", cls: "is-done" }], LOW, { 0: "is-done", 2: "is-dim", 3: "is-dim" }, { 0: "SEEK" }), note: "The seek lands on the first `ada` entry, row `1`." },
+                { stage: S("Walk and stop", [{ text: "next is ada (keep), then bob (STOP)", cls: "is-done" }], LOW, { 0: "is-done", 1: "is-done", 2: "is-cmp", 3: "is-dim" }, { 2: "STOP" }), note: "It reads the neighbour, row `4`, then sees `bob` and stops. `zoe` is never read." },
+                { stage: S("Same idea for the date filter", [{ text: "created_at >= '2026-01-01' AND created_at < '2027-01-01'", cls: "is-done" }], LOW, { 0: "is-done", 1: "is-done" }), note: "For the `2026` query no new index is needed: replace `SUBSTR(created_at, 1, 4) = '2026'` with a range on the bare column, and `idx_audit_created` works." },
+                { stage: S("EXPLAIN QUERY PLAN", [{ text: "SEARCH audit_logs USING COVERING INDEX idx_audit_lower_email (<expr>=?)", cls: "is-done" }], LOW, { 0: "is-done", 1: "is-done", 2: "is-dim", 3: "is-dim" }), note: "<b>Conclusion.</b> Index the exact expression, or rewrite the filter so the column stays bare. Both turn a `SCAN` into a `SEARCH`." },
             ]);
         },
     };
 
     VIZ["t09-acid-transfer"] = {
         title: "ACID Transaction & SAVEPOINT Partial Rollback on $30 Transfer",
-        legend: [["lg-act", "uncommitted work"], ["lg-done", "durable commit"], ["lg-out", "rolled back sub-step"]],
+        legend: [["lg-act", "uncommitted work"], ["lg-done", "durable commit"], ["lg-out", "failed sub-step"]],
         build() {
+            const T = (a, b, state, mark = {}, label = "", text = "", cls = "") => stackHTML(tableHTML(["account", "cents", "state"], [["ada", a, state], ["bob", b, state]], mark), listHTML("Step", [{ text: text || "waiting", cls }]));
+            const both = (m) => ({ 0: m, 1: m });
             return framesFrom([
-                { stage: tableHTML(["account", "cents", "tx_status"], [["ada", "10000", "committed"], ["bob", "2000", "committed"]]), note: "Step 1: Initial balances: Ada = <code>10000</code>, Bob = <code>2000</code> (Total invariant = <code>12000</code> cents)." },
-                { stage: tableHTML(["account", "cents", "tx_status"], [["ada", "7000 (-3000)", "uncommitted (in BEGIN)"], ["bob", "5000 (+3000)", "uncommitted (in BEGIN)"]], { 0: "is-act", 1: "is-act" }), note: "Step 2: <code>BEGIN</code> debits Ada and credits Bob; concurrent readers still see the old committed snapshot." },
-                { stage: stackHTML(rowHTML("SAVEPOINT sp_bonus", [{ t: "INSERT INTO bonus_log VALUES (1, NULL) -> NOT NULL Error!", c: "is-out" }]), rowHTML("Recovery", [{ t: "ROLLBACK TO SAVEPOINT sp_bonus (Transfer stays alive!)", c: "is-act" }])), note: "Step 3: Optional bonus log fails! <code>ROLLBACK TO SAVEPOINT sp_bonus</code> undoes ONLY the bonus insert." },
-                { stage: tableHTML(["account", "cents", "tx_status"], [["ada", "7000", "COMMITTED (WAL fsynced)"], ["bob", "5000", "COMMITTED (WAL fsynced)"]], { 0: "is-done", 1: "is-done" }), note: "<b>Conclusion.</b> Explicit <code>BEGIN ... COMMIT</code> + <code>SAVEPOINT</code> preserves the <code>12000</code>-cent invariant atomically across partial side-effect errors." },
+                { stage: T("10000", "2000", "committed", both("is-done"), "", "total = 12000"), note: "Scene: Ada has `10000` cents, Bob `2000`, total `12000`. We move `3000` from Ada to Bob and also try to log a bonus." },
+                { stage: T("10000", "2000", "committed", {}, "", "BEGIN", "is-act"), note: "`BEGIN` opens a transaction. Nothing has changed yet; from now on the statements form one unit." },
+                { stage: T("7000", "2000", "uncommitted", { 0: "is-act" }, "", "UPDATE: ada - 3000 (undo info kept)", "is-act"), note: "The debit runs. The engine also keeps the old value `10000`, so it can undo this. For a moment the total is only `9000`." },
+                { stage: T("7000", "5000", "uncommitted", both("is-act"), "", "UPDATE: bob + 3000", "is-act"), note: "The credit runs. The total is `12000` again: **consistency** holds at the end of the unit." },
+                { stage: T("7000", "5000", "uncommitted", both("is-act"), "", "other readers still see ada 10000, bob 2000"), note: "**Isolation**: other connections do not see the half-finished work. They still read `10000` and `2000`." },
+                { stage: T("7000", "5000", "uncommitted", both("is-act"), "", "SAVEPOINT sp_bonus", "is-act"), note: "`SAVEPOINT sp_bonus` sets a marker inside the transaction, before the optional step." },
+                { stage: T("7000", "5000", "uncommitted", both("is-act"), "", "INSERT INTO bonus_log ... -> NOT NULL error", "is-out"), note: "The optional insert into `bonus_log` fails. The payment itself is fine." },
+                { stage: T("7000", "5000", "uncommitted", both("is-act"), "", "ROLLBACK TO SAVEPOINT sp_bonus"), note: "`ROLLBACK TO SAVEPOINT sp_bonus` undoes only the work after the marker. Both balance changes stay." },
+                { stage: T("7000", "5000", "COMMITTED", both("is-done"), "", "COMMIT: redo records fsynced to the WAL", "is-done"), note: "`COMMIT` makes both changes visible at the same instant. It returns only after the WAL is on disk: **durability**." },
+                { stage: T("7000", "5000", "COMMITTED", both("is-done"), "", "after a power cut: still 7000 and 5000", "is-done"), note: "<b>Conclusion.</b> A transaction is all or nothing, stays isolated until `COMMIT`, and survives a crash after it. A savepoint lets one optional step fail alone." },
             ]);
         },
     };
 
     VIZ["q09-atomic-transfer"] = {
         title: "Crash Mid-Transfer: Autocommit Money Loss vs Atomic Transaction Rollback",
-        legend: [["lg-out", "$30 lost forever!"], ["lg-done", "100% conserved"]],
+        legend: [["lg-act", "current change"], ["lg-out", "money lost / failed step"], ["lg-done", "100% conserved"]],
         options: [
             { value: "tx", label: "Optimal: Explicit BEGIN ... COMMIT / ROLLBACK" },
             { value: "auto", label: "Baseline: Per-Statement Autocommit" },
         ],
         build(opt = "tx") {
+            const T = (a, b, mark, text, cls = "") => stackHTML(tableHTML(["id", "cents"], [["ada", a], ["bob", b]], mark), listHTML("Step", [{ text, cls }]));
+            const both = (m) => ({ 0: m, 1: m });
             if (opt === "auto") {
                 return framesFrom([
-                    { stage: tableHTML(["id", "cents"], [["ada", "10000"], ["bob", "2000"]]), note: "Step 1: Connection runs in default per-statement autocommit mode." },
-                    { stage: tableHTML(["id", "cents"], [["ada", "7000 (AUTOCOMMITTED!)"], ["bob", "2000"]], { 0: "is-act" }), note: "Step 2: Debit <code>UPDATE</code> commits to WAL immediately on its own." },
-                    { stage: rowHTML("Crash Event", [{ t: "App pod OOM-killed before crediting Bob!", c: "is-out" }]), note: "Step 3: Network socket closes before Statement 2 ever reaches the database." },
-                    { stage: rowHTML("Audit Total", [{ t: "SUM(cents) = 9000 != 12000 ($30 vanished!)", c: "is-out" }]), note: "<b>Conclusion.</b> Multi-step mutations under autocommit leave permanently half-applied state on crashes." },
+                    { stage: T("10000", "2000", both("is-done"), "SUM(cents) = 12000"), note: "Scene: move `3000` cents from Ada to Bob. The connection is in autocommit mode: there is no `BEGIN`." },
+                    { stage: T("10000", "2000", {}, "plan: statement 1 debit, statement 2 credit"), note: "The transfer is two separate `UPDATE` statements. In autocommit mode each one is its own transaction." },
+                    { stage: T("10000", "2000", { 0: "is-act" }, "UPDATE ada - 3000 is sent", "is-act"), note: "Statement 1 reaches the database and changes Ada's row." },
+                    { stage: T("7000", "2000", { 0: "is-act" }, "autocommit: saved to the WAL at once", "is-cmp"), note: "It commits immediately. Ada now has `7000` for good, and every other reader can see it." },
+                    { stage: T("7000", "2000", {}, "between the statements: SUM = 9000"), note: "Even without a failure there is a window in which `3000` cents exist nowhere." },
+                    { stage: T("7000", "2000", { 0: "is-act" }, "app process is killed (out of memory)", "is-out"), note: "Now the application crashes before it sends statement 2." },
+                    { stage: T("7000", "2000", {}, "UPDATE bob + 3000 is never sent", "is-out"), note: "The database has no idea that a second statement was planned. There is nothing to roll back: statement 1 is already committed." },
+                    { stage: T("7000", "2000", both("is-cmp"), "restart: balances are unchanged"), note: "After a restart the half-done state is still there. Retrying the whole transfer would debit Ada a second time." },
+                    { stage: T("7000", "2000", both("is-cmp"), "audit: SUM = 9000, expected 12000", "is-out"), note: "<b>Conclusion.</b> In autocommit mode a crash between two statements leaves half a transfer: `3000` cents are lost." },
                 ]);
             }
             return framesFrom([
-                { stage: tableHTML(["id", "cents"], [["ada", "10000"], ["bob", "2000"]]), note: "Step 1: Handler opens an explicit <code>BEGIN</code> transaction." },
-                { stage: tableHTML(["id", "cents"], [["ada", "7000 (uncommitted XID)"], ["bob", "2000"]], { 0: "is-act" }), note: "Step 2: Debit writes uncommitted state tagged with the in-flight transaction ID." },
-                { stage: rowHTML("Crash Event", [{ t: "Socket drops mid-flight -> Engine aborts uncommitted XID!", c: "is-cmp" }]), note: "Step 3: Because no <code>COMMIT</code> was received, the engine rolls back the open transaction." },
-                { stage: tableHTML(["id", "cents"], [["ada", "10000 (Restored!)"], ["bob", "2000"]], { 0: "is-done", 1: "is-done" }), note: "<b>Conclusion.</b> Explicit transaction boundaries guarantee all-or-nothing balance conservation." },
+                { stage: T("10000", "2000", both("is-done"), "SUM(cents) = 12000"), note: "Scene: move `3000` cents from Ada to Bob, then write an optional row to `bonus_log`." },
+                { stage: T("7000", "2000", { 0: "is-act" }, "BEGIN; UPDATE ada - 3000", "is-act"), note: "Inside `BEGIN`, the debit is not committed. Only this transaction sees `7000`." },
+                { stage: T("7000", "2000", { 0: "is-act" }, "crash before the credit", "is-out"), note: "First test: the app crashes here, before Bob is credited. No `COMMIT` ever reaches the database." },
+                { stage: T("10000", "2000", both("is-done"), "engine aborts the open transaction", "is-done"), note: "The engine sees that the connection is gone and rolls back. Ada is back at `10000`; nothing is lost, so a retry is safe." },
+                { stage: T("7000", "5000", both("is-act"), "retry: BEGIN; debit; credit", "is-act"), note: "The retry runs both updates in one transaction: `7000` and `5000`." },
+                { stage: T("7000", "5000", both("is-act"), "SAVEPOINT sp_bonus", "is-act"), note: "Before the optional step we set `SAVEPOINT sp_bonus`." },
+                { stage: T("7000", "5000", both("is-act"), "INSERT bonus_log (1, NULL) -> NOT NULL error", "is-out"), note: "The bonus insert fails on the `NOT NULL` rule." },
+                { stage: T("7000", "5000", both("is-act"), "ROLLBACK TO sp_bonus; RELEASE sp_bonus"), note: "Only the bonus step is undone. The two balance changes are still part of the open transaction." },
+                { stage: T("7000", "5000", both("is-done"), "COMMIT: SUM = 12000", "is-done"), note: "<b>Conclusion.</b> `BEGIN ... COMMIT` makes the transfer all or nothing, and a savepoint keeps an optional failure from cancelling the payment." },
             ]);
         },
     };
 
     VIZ["t10-pessimistic-vs-optimistic"] = {
         title: "Concurrency Control: Pessimistic FOR UPDATE vs Optimistic Compare-And-Swap",
-        legend: [["lg-act", "holding / testing"], ["lg-done", "winner"], ["lg-out", "conflict detected"]],
+        legend: [["lg-act", "holding / testing"], ["lg-cmp", "waiting"], ["lg-done", "winner"], ["lg-out", "rejected"]],
         options: [
             { value: "cas", label: "Optimistic CAS: UPDATE ... WHERE status = 'free'" },
             { value: "pess", label: "Pessimistic: SELECT ... FOR UPDATE Lock Queue" },
         ],
         build(opt = "cas") {
+            const S = (status, holder, mark, a, ac, b, bc) => stackHTML(tableHTML(["seat_no", "status", "holder"], [["A1", status, holder]], mark ? { 0: mark } : {}), panesHTML([{ title: "Ada", items: [{ text: a, cls: ac }] }, { title: "Bob", items: [{ text: b, cls: bc }] }]));
             if (opt === "pess") {
                 return framesFrom([
-                    { stage: tableHTML(["seat_no", "status", "lock"], [["A1", "free", "none"]]), note: "Step 1: Seat <code>A1</code> is free; Ada and Bob both start checkout transactions." },
-                    { stage: panesHTML([{ title: "Tx 1 (Ada)", items: [{ text: "SELECT ... FOR UPDATE -> Holds X-Lock", cls: "is-act" }] }, { title: "Tx 2 (Bob)", items: [{ text: "SELECT ... FOR UPDATE -> WAITING", cls: "is-cmp" }] }]), note: "Step 2: Ada acquires the row lock at read time; Bob blocks in the lock queue." },
-                    { stage: panesHTML([{ title: "Tx 1 (Ada)", items: [{ text: "UPDATE status='booked', holder='ada'; COMMIT", cls: "is-done" }] }, { title: "Tx 2 (Bob)", items: ["Waking up after Ada commits..."] }]), note: "Step 3: Ada commits and releases her exclusive lock." },
-                    { stage: panesHTML([{ title: "Tx 2 (Bob)", items: [{ text: "Re-reads latest row: status='booked' -> returns Sold Out", cls: "is-out" }] }]), note: "<b>Conclusion.</b> <code>FOR UPDATE</code> serializes high-contention writes safely, at the cost of holding locks while computing." },
+                    { stage: S("free", "NULL", "", "wants seat A1", "", "wants seat A1", ""), note: "Scene: one free seat `A1`. Ada and Bob both start a checkout. This variant locks the row **before** deciding." },
+                    { stage: S("free", "NULL", "is-act", "BEGIN; SELECT ... FOR UPDATE", "is-act", "not started", ""), note: "Ada reads the seat with `SELECT ... FOR UPDATE`. This takes an exclusive lock on the row." },
+                    { stage: S("free", "NULL", "is-act", "holds lock, sees 'free'", "is-act", "SELECT ... FOR UPDATE", "is-act"), note: "Bob asks for the same row with `FOR UPDATE`." },
+                    { stage: S("free", "NULL", "is-act", "holds lock, checks payment", "is-act", "WAITING for the lock", "is-cmp"), note: "Bob has to wait. Ada can think and compute, sure that nobody changes the row under her." },
+                    { stage: S("booked", "ada (uncommitted)", "is-act", "UPDATE status='booked'", "is-act", "still waiting", "is-cmp"), note: "Ada books the seat. The change is not committed yet, and the lock is still held." },
+                    { stage: S("booked", "ada", "is-done", "COMMIT, lock released", "is-done", "wakes up", "is-act"), note: "Ada commits. The lock is released and Bob's `SELECT` continues." },
+                    { stage: S("booked", "ada", "is-done", "done", "is-done", "reads the latest row: 'booked'", "is-act"), note: "Bob gets the **newest** row version: `booked`. He never acted on stale data." },
+                    { stage: S("booked", "ada", "is-done", "ticket confirmed", "is-done", "ROLLBACK: Sold Out", "is-out"), note: "Bob ends his transaction and shows a clean message." },
+                    { stage: S("booked", "ada", "is-done", "ticket confirmed", "is-done", "Sold Out", "is-out"), note: "<b>Conclusion.</b> `FOR UPDATE` makes rivals queue. It fits high contention, but every waiter waits as long as the holder keeps the lock, so keep that transaction short." },
                 ]);
             }
             return framesFrom([
-                { stage: tableHTML(["seat_no", "status", "holder"], [["A1", "free", "NULL"]]), note: "Step 1: Both Ada and Bob view seat <code>A1</code> without acquiring any read locks during user think-time." },
-                { stage: rowHTML("Ada Submits First", [{ t: "UPDATE seats SET status='booked', holder='ada' WHERE seat_no='A1' AND status='free'", c: "is-act" }]), note: "Step 2: Ada's atomic Compare-And-Swap checks <code>status = 'free'</code> under the brief row write latch." },
-                { stage: tableHTML(["seat_no", "status", "holder"], [["A1", "booked", "ada (RETURNING 1 row -> WINNER!)"]], { 0: "is-done" }), note: "Step 3: Predicate is <code>TRUE</code> -> updates 1 row and confirms Ada's ticket!" },
-                { stage: stackHTML(tableHTML(["seat_no", "status", "holder"], [["A1", "booked", "ada"]], { 0: "is-done" }), rowHTML("Bob's Identical CAS", [{ t: "WHERE seat_no='A1' AND status='free' -> 0 rows updated (Clean Sold-Out!)", c: "is-out" }])), note: "<b>Conclusion.</b> Atomic conditional <code>UPDATE ... RETURNING</code> prevents double-booking with zero read-time locks." },
+                { stage: S("free", "NULL", "", "sees seat A1", "", "sees seat A1", ""), note: "Scene: one free seat `A1`. Both buyers look at it. This variant takes **no** lock while they think." },
+                { stage: S("free", "NULL", "", "read: 'free'", "is-act", "read: 'free'", "is-act"), note: "Both read `free`. These reads may be out of date by the time somebody clicks buy." },
+                { stage: S("free", "NULL", "", "clicks Buy", "is-act", "still filling the form", ""), note: "Ada submits first. No lock was held during the form, so nobody was blocked." },
+                { stage: S("free", "NULL", "is-act", "UPDATE ... WHERE status = 'free'", "is-act", "still filling the form", ""), note: "One statement compares and changes: `UPDATE seats SET status='booked', holder='ada' WHERE seat_no='A1' AND status='free' RETURNING *`." },
+                { stage: S("booked", "ada", "is-done", "1 row returned: won", "is-done", "still filling the form", ""), note: "The condition is true, so `1` row is updated. That returned row is Ada's proof that she won." },
+                { stage: S("booked", "ada", "is-done", "committed", "is-done", "clicks Buy (page shows 'free')", "is-act"), note: "Bob submits now. His page is stale and still shows `free`." },
+                { stage: S("booked", "ada", "is-act", "committed", "is-done", "same UPDATE, holder='bob'", "is-act"), note: "Bob runs the same conditional `UPDATE`. The database tests `status = 'free'` against the **current** row." },
+                { stage: S("booked", "ada", "is-done", "ticket confirmed", "is-done", "0 rows: Sold Out", "is-out"), note: "The condition is false: `0` rows are updated. Ada's booking is not touched." },
+                { stage: S("booked", "ada", "is-done", "ticket confirmed", "is-done", "Sold Out", "is-out"), note: "<b>Conclusion.</b> Put the check inside the `UPDATE` and count the returned rows. A rival waits only for the short time until the first commit." },
             ]);
         },
     };
 
     VIZ["q10-seat-booking-cas"] = {
         title: "Final Seat Booking: Read-Then-Write Double-Book Bug vs Atomic CAS",
-        legend: [["lg-done", "single winner"], ["lg-out", "double-booked / rejected"]],
+        legend: [["lg-act", "current step"], ["lg-done", "single winner"], ["lg-out", "double-booked / rejected"]],
         options: [
             { value: "cas", label: "Optimal: Conditional UPDATE ... WHERE status = 'free'" },
             { value: "race", label: "Baseline: App SELECT Check Then Unconditional UPDATE" },
         ],
         build(opt = "cas") {
+            const S = (status, holder, mark, a, ac, b, bc) => stackHTML(tableHTML(["seat_no", "status", "holder"], [["A1", status, holder]], mark ? { 0: mark } : {}), panesHTML([{ title: "Handler 1 (Ada)", items: [{ text: a, cls: ac }] }, { title: "Handler 2 (Bob)", items: [{ text: b, cls: bc }] }]));
             if (opt === "race") {
                 return framesFrom([
-                    { stage: panesHTML([{ title: "Handler 1 (Ada)", items: [{ text: "SELECT status -> 'free'", cls: "is-act" }] }, { title: "Handler 2 (Bob)", items: [{ text: "SELECT status -> 'free'", cls: "is-act" }] }]), note: "Step 1: Both HTTP handlers read <code>'free'</code> under <code>Read Committed</code> before either writes." },
-                    { stage: rowHTML("Handler 1 Writes", [{ t: "UPDATE seats SET status='booked', holder='ada' WHERE seat_no='A1'", c: "is-act" }]), note: "Step 2: Ada's handler writes <code>holder='ada'</code> and returns <code>200 Confirmed</code> to Ada." },
-                    { stage: rowHTML("Handler 2 Overwrites!", [{ t: "UPDATE seats SET status='booked', holder='bob' WHERE seat_no='A1'", c: "is-out" }]), note: "Step 3: Bob's handler has no <code>AND status = 'free'</code> guard and overwrites Ada!" },
-                    { stage: panesHTML([{ title: "Customer Responses", items: [{ text: "Ada: 200 Confirmed!", cls: "is-out" }, { text: "Bob: 200 Confirmed!", cls: "is-out" }] }, { title: "DB Row", items: [{ text: "holder='bob' (Double-booked!)", cls: "is-out" }] }]), note: "<b>Conclusion.</b> Unconditional <code>UPDATE</code> after an application <code>SELECT</code> double-sells inventory under concurrency." },
+                    { stage: S("free", "NULL", "", "request arrives", "is-act", "request arrives", "is-act"), note: "Scene: two buy requests for the last seat `A1` arrive at the same moment." },
+                    { stage: S("free", "NULL", "", "SELECT status -> 'free'", "is-act", "waiting to run", ""), note: "Ada's handler reads the status. It is `free`." },
+                    { stage: S("free", "NULL", "", "saved: 'free'", "", "SELECT status -> 'free'", "is-act"), note: "Bob's handler reads before Ada has written, so it also sees `free`." },
+                    { stage: S("free", "NULL", "", "if 'free' -> true", "is-cmp", "if 'free' -> true", "is-cmp"), note: "Both `if` checks in the application pass. Each check uses its own old copy." },
+                    { stage: S("booked", "ada", "is-act", "UPDATE holder='ada'", "is-act", "check already passed", "is-cmp"), note: "Ada's handler writes `holder='ada'`. Its `UPDATE` only says `WHERE seat_no='A1'`." },
+                    { stage: S("booked", "ada", "is-done", "200 Confirmed", "is-done", "about to write", "is-cmp"), note: "Ada is told that the seat is hers." },
+                    { stage: S("booked", "bob", "is-act", "200 Confirmed", "is-done", "UPDATE holder='bob'", "is-out"), note: "Bob's `UPDATE` has no `status` condition. It runs and overwrites Ada without any error." },
+                    { stage: S("booked", "bob", "is-act", "200 Confirmed", "is-out", "200 Confirmed", "is-out"), note: "Two customers hold a confirmation, but the row names only `bob`." },
+                    { stage: S("booked", "bob", "is-act", "has no seat at the door", "is-out", "takes the seat", "is-cmp"), note: "<b>Conclusion.</b> Read, check in the application, then write: the gap between the read and the write lets the seat be sold twice." },
                 ]);
             }
             return framesFrom([
-                { stage: tableHTML(["seat_no", "status", "holder"], [["A1", "free", "NULL"]]), note: "Step 1: Seat <code>A1</code> starts <code>'free'</code>." },
-                { stage: rowHTML("Ada CAS", [{ t: "UPDATE ... WHERE seat_no='A1' AND status='free' RETURNING * -> ('A1', 'ada')", c: "is-done" }]), note: "Step 2: Ada's atomic predicate matches <code>'free'</code>, updates to <code>'booked'</code>, and returns 1 row." },
-                { stage: tableHTML(["seat_no", "status", "holder"], [["A1", "booked", "ada"]], { 0: "is-done" }), note: "Step 3: Row state on page is now <code>status = 'booked'</code>." },
-                { stage: rowHTML("Bob CAS", [{ t: "UPDATE ... WHERE seat_no='A1' AND status='free' RETURNING * -> None (409 Sold Out)", c: "is-out" }]), note: "<b>Conclusion.</b> Guarding the <code>UPDATE</code> predicate in SQL guarantees at most 1 winner." },
+                { stage: S("free", "NULL", "", "request arrives", "is-act", "request arrives", "is-act"), note: "Scene: the same two requests. There is no separate `SELECT` and no lock held by the application." },
+                { stage: S("free", "NULL", "is-act", "UPDATE ... AND status='free'", "is-act", "UPDATE ... AND status='free'", "is-act"), note: "Both send `UPDATE seats SET ... WHERE seat_no='A1' AND status='free' RETURNING *`." },
+                { stage: S("free", "NULL", "is-act", "gets the row lock first", "is-act", "waits for the row", "is-cmp"), note: "The database lets only one writer change a row at a time. Here Ada is first." },
+                { stage: S("booked", "ada (uncommitted)", "is-act", "status='free' is true: update", "is-act", "waits for the row", "is-cmp"), note: "Ada's condition is true, so the row changes to `booked`." },
+                { stage: S("booked", "ada", "is-done", "COMMIT, 1 row returned", "is-done", "wakes up", "is-act"), note: "Ada commits and gets back `('A1', 'ada')`." },
+                { stage: S("booked", "ada", "is-act", "200 Confirmed", "is-done", "re-checks status='free'", "is-act"), note: "Bob's statement continues and tests the condition **again** on the committed row." },
+                { stage: S("booked", "ada", "is-done", "200 Confirmed", "is-done", "false: 0 rows updated", "is-out"), note: "`status` is `booked`, so nothing is updated and no row is returned." },
+                { stage: S("booked", "ada", "is-done", "200 Confirmed", "is-done", "409 Sold Out", "is-out"), note: "The handler turns `0` rows into a clear `409 Sold Out`." },
+                { stage: S("booked", "ada", "is-done", "one winner", "is-done", "one refusal", "is-out"), note: "<b>Conclusion.</b> Test and write in one statement. Exactly one buyer gets a row back." },
             ]);
         },
     };
 
     VIZ["t11-offset-vs-keyset"] = {
         title: "Deep Pagination: O(Offset) Scan-and-Discard vs O(log N) Keyset Cursor Seek",
-        legend: [["lg-out", "read & discarded"], ["lg-done", "emitted page rows"], ["lg-act", "B+Tree cursor seek"]],
+        legend: [["lg-out", "read and discarded / duplicate"], ["lg-done", "emitted page rows"], ["lg-act", "current step"]],
         options: [
             { value: "keyset", label: "Keyset Seek: WHERE (created_at, id) < ('04-03', 4)" },
             { value: "offset", label: "Baseline: LIMIT 2 OFFSET 2 (+ Live Insert Drift!)" },
         ],
         build(opt = "keyset") {
+            const OLD = ["#5 (04-04)", "#4 (04-03)", "#3 (04-02)", "#2 (04-02)", "#1 (04-01)"];
+            const NEW = ["#6 (04-05)", ...OLD];
+            const S = (text, cls, keys, marks = {}, tags = {}) => stackHTML(listHTML("Step", [{ text, cls }]), stripHTML(keys, marks, tags));
             if (opt === "offset") {
                 return framesFrom([
-                    { stage: cellsHTML(["#5 (04-04)", "#4 (04-03)", "#3 (04-02)", "#2 (04-02)", "#1 (04-01)"], { 0: "is-done", 1: "is-done" }), note: "Step 1: Page 1 (<code>LIMIT 2 OFFSET 0</code>) shows posts <code>#5</code> and <code>#4</code>." },
-                    { stage: cellsHTML(["#6 (NEW!)", "#5 (04-04)", "#4 (04-03)", "#3 (04-02)", "#2 (04-02)", "#1 (04-01)"], { 0: "is-active" }), note: "Step 2: New post <code>#6</code> arrives at the top of the feed while user reads Page 1." },
-                    { stage: cellsHTML(["#6 (NEW!)", "#5 (04-04)", "#4 (DUP!)", "#3 (04-02)", "#2 (04-02)", "#1 (04-01)"], { 0: "is-out", 1: "is-out", 2: "is-active", 3: "is-done" }), note: "Step 3: Page 2 (<code>OFFSET 2</code>) scans &amp; discards <code>#6, #5</code> and re-emits <b>duplicate <code>#4</code></b>!" },
-                    { stage: rowHTML("Verdict", [{ t: "O(Offset) linear CPU burn + duplicate feed items on live writes", c: "is-out" }]), note: "<b>Conclusion.</b> Deep <code>OFFSET</code> degrades linearly and drifts whenever new rows arrive at the top." },
+                    { stage: S("feed sorted newest first", "", OLD), note: "Scene: a feed with posts `#1` to `#5`, shown newest first, `2` per page." },
+                    { stage: S("LIMIT 2 OFFSET 0", "is-act", OLD, { 0: "is-done", 1: "is-done" }), note: "Page 1 returns `#5` and `#4`. Nothing has to be skipped." },
+                    { stage: S("new post #6 is inserted at the top", "is-act", NEW, { 0: "is-active" }), note: "While the user reads page 1, post `#6` arrives. Every older post moves down by one position." },
+                    { stage: S("LIMIT 2 OFFSET 2: start again from the top", "is-act", NEW, { 0: "is-cmp" }, { 0: "skip 1" }), note: "For page 2 the database cannot jump to position 3. It starts at the top and counts: skip `1`, which is `#6`." },
+                    { stage: S("skip the second row", "is-out", NEW, { 0: "is-out", 1: "is-out" }, { 1: "skip 2" }), note: "It reads `#5` and throws it away too. That is `OFFSET 2` done." },
+                    { stage: S("emit the next 2 rows", "is-done", NEW, { 0: "is-out", 1: "is-out", 2: "is-done", 3: "is-done" }), note: "Page 2 is `#4` and `#3`." },
+                    { stage: S("#4 was already on page 1", "is-out", NEW, { 2: "is-active", 3: "is-done" }, { 2: "DUP" }), note: "The user sees `#4` twice. A deleted post would do the opposite and hide one." },
+                    { stage: S("OFFSET 100000 LIMIT 20: walk 100020 rows", "is-out", NEW, { 0: "is-out", 1: "is-out", 2: "is-out", 3: "is-out" }), note: "The cost also grows with depth: for `OFFSET 100000` the engine walks `100,020` rows to return `20`." },
+                    { stage: S("cost grows with the page number", "is-out", NEW), note: "<b>Conclusion.</b> `OFFSET` counts rows from the top every time: it gets slower with depth and shifts when data changes." },
                 ]);
             }
             return framesFrom([
-                { stage: cellsHTML(["#5 (04-04)", "#4 (04-03)", "#3 (04-02)", "#2 (04-02)", "#1 (04-01)"], { 0: "is-done", 1: "is-done" }, { 1: "CURSOR" }), note: "Step 1: Page 1 returns <code>[#5, #4]</code> and encodes last tuple cursor <code>('2026-04-03', 4)</code>." },
-                { stage: cellsHTML(["#6 (NEW!)", "#5 (04-04)", "#4 (04-03)", "#3 (04-02)", "#2 (04-02)", "#1 (04-01)"], { 0: "is-dim" }), note: "Step 2: Concurrent post <code>#6</code> inserts at top of feed." },
-                { stage: cellsHTML(["#6 (NEW!)", "#5 (04-04)", "#4 (04-03)", "#3 (04-02)", "#2 (04-02)", "#1 (04-01)"], { 0: "is-dim", 1: "is-dim", 2: "is-dim", 3: "is-done", 4: "is-done" }, { 3: "SEEK!" }), note: "Step 3: <code>WHERE (created_at, id) &lt; ('2026-04-03', 4)</code> seeks directly into B+Tree to <code>[#3, #2]</code>!" },
-                { stage: rowHTML("Verdict", [{ t: "Constant O(log N) latency at Page 1 or Page 500,000 + zero duplicates!", c: "is-done" }]), note: "<b>Conclusion.</b> Row-value keyset cursors give flat sub-millisecond seeks at arbitrary depth and handle timestamp ties cleanly." },
+                { stage: S("index on (created_at DESC, id DESC)", "", OLD), note: "Scene: the same feed, with an index in exactly the display order." },
+                { stage: S("page 1: ORDER BY ... LIMIT 2", "is-act", OLD, { 0: "is-done", 1: "is-done" }), note: "Page 1 returns `#5` and `#4`." },
+                { stage: S("cursor = ('2026-04-03', 4)", "is-act", OLD, { 0: "is-done", 1: "is-done" }, { 1: "CURSOR" }), note: "The server hands the client a cursor made of the **last row's values**: `('2026-04-03', 4)`, not a position." },
+                { stage: S("new post #6 is inserted at the top", "is-act", NEW, { 0: "is-active" }, { 2: "CURSOR" }), note: "Post `#6` arrives. The cursor still means the same place, because it names values." },
+                { stage: S("WHERE (created_at, id) < ('2026-04-03', 4)", "is-act", NEW, { 2: "is-cmp" }, { 2: "SEEK" }), note: "For page 2 the B+Tree searches for the cursor values directly, in a few page hops. `#6`, `#5` are never read." },
+                { stage: S("read the next 2 entries", "is-done", NEW, { 0: "is-dim", 1: "is-dim", 2: "is-dim", 3: "is-done", 4: "is-done" }), note: "It reads the next two entries: `#3` and `#2`. No duplicate." },
+                { stage: S("new cursor = ('2026-04-02', 2)", "is-act", NEW, { 3: "is-done", 4: "is-done" }, { 4: "CURSOR" }), note: "The new cursor comes from `#2`. Posts `#3` and `#2` share a date, and the `id` part tells them apart." },
+                { stage: S("page 3: only #1 is left", "is-done", NEW, { 0: "is-dim", 1: "is-dim", 2: "is-dim", 3: "is-dim", 4: "is-dim", 5: "is-done" }), note: "Page 3 seeks to the cursor and returns `#1`. A deep page costs the same as page 1." },
+                { stage: S("flat cost at any depth, no drift", "is-done", NEW), note: "<b>Conclusion.</b> Keyset pagination remembers the last values and seeks to them: `O(log N)` at any depth, and new rows on top do not shift the pages." },
             ]);
         },
     };
 
     VIZ["q11-keyset-cursor"] = {
         title: "Tie-Safe Row-Value Cursor on Identical Timestamps ('2026-04-02')",
-        legend: [["lg-done", "returned page"], ["lg-out", "skipped by naive <"]],
+        legend: [["lg-act", "tested"], ["lg-done", "returned page"], ["lg-out", "row lost"]],
         options: [
             { value: "tuple", label: "Optimal: (created_at, id) < (last_ts, last_id)" },
             { value: "single", label: "Baseline: created_at < last_ts Only (Skips Ties!)" },
         ],
         build(opt = "tuple") {
+            const T = (res, mark, text, cls = "") => stackHTML(tableHTML(["id", "created_at", "result"], [["4", "2026-04-03", res[0]], ["3", "2026-04-02", res[1]], ["2", "2026-04-02", res[2]], ["1", "2026-04-01", res[3]]], mark), listHTML("Step", [{ text, cls }]));
+            const p1 = { 0: "is-done", 1: "is-done" };
+            const all = { 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-done" };
             if (opt === "single") {
                 return framesFrom([
-                    { stage: tableHTML(["id", "created_at"], [["4", "2026-04-03"], ["3", "2026-04-02"], ["2", "2026-04-02"], ["1", "2026-04-01"]]), note: "Step 1: Posts <code>id=3</code> and <code>id=2</code> share timestamp <code>'2026-04-02'</code>." },
-                    { stage: tableHTML(["id", "created_at"], [["4", "2026-04-03 (Page 1)"], ["3", "2026-04-02 (Page 1 end)"]], { 0: "is-done", 1: "is-done" }), note: "Step 2: Page 1 returns <code>[4, 3]</code> and records only <code>last_ts = '2026-04-02'</code>." },
-                    { stage: tableHTML(["id", "created_at", "created_at < '2026-04-02'"], [["2", "2026-04-02", "FALSE (LOST!)"], ["1", "2026-04-01", "TRUE"]], { 0: "is-act", 1: "is-done" }), note: "Step 3: <code>'2026-04-02' &lt; '2026-04-02'</code> is <code>FALSE</code>, permanently skipping <code>id=2</code>!" },
-                    { stage: rowHTML("Buggy Result", [{ t: "id=2 vanished between Page 1 and Page 2!", c: "is-out" }]), note: "<b>Conclusion.</b> Filtering on non-unique <code>created_at</code> alone drops every tied sibling row." },
+                    { stage: T(["", "", "", ""], {}, "page size 2, newest first"), note: "Scene: posts `3` and `2` have the **same** `created_at = '2026-04-02'`." },
+                    { stage: T(["page 1", "page 1", "", ""], p1, "page 1 = [4, 3]", "is-done"), note: "Page 1 returns `4` and `3`. The page ends in the middle of the tie." },
+                    { stage: T(["page 1", "page 1", "", ""], p1, "cursor: last_ts = '2026-04-02'", "is-act"), note: "The cursor keeps only the timestamp: `'2026-04-02'`. It does not say which of the tied posts was last." },
+                    { stage: T(["page 1", "page 1", "", ""], p1, "WHERE created_at < '2026-04-02'", "is-act"), note: "Page 2 asks for rows strictly older than the cursor." },
+                    { stage: T(["page 1", "page 1", "FALSE", ""], { ...p1, 2: "is-act" }, "'2026-04-02' < '2026-04-02' is FALSE", "is-out"), note: "Post `2` has the same timestamp, so the test is `FALSE`. It is filtered out." },
+                    { stage: T(["page 1", "page 1", "FALSE", "TRUE"], { ...p1, 3: "is-done" }, "page 2 = [1]", "is-done"), note: "Post `1` is older and passes. Page 2 contains only `1`." },
+                    { stage: T(["page 1", "page 1", "never shown", "page 2"], { ...p1, 2: "is-act", 3: "is-done" }, "post 2 appears on no page", "is-out"), note: "Post `2` is on neither page. Using `<=` instead would not help: it would show post `3` again." },
+                    { stage: T(["page 1", "page 1", "lost", "page 2"], { ...p1, 2: "is-act", 3: "is-done" }, "no error, only a missing row", "is-out"), note: "<b>Conclusion.</b> A cursor on a column that is not unique silently loses rows that tie with the last one." },
                 ]);
             }
             return framesFrom([
-                { stage: tableHTML(["id", "created_at"], [["4", "2026-04-03 (Page 1)"], ["3", "2026-04-02 (Cursor: '04-02', 3)"]], { 0: "is-done", 1: "is-done" }), note: "Step 1: Page 1 records composite cursor <code>('2026-04-02', 3)</code>." },
-                { stage: rowHTML("Expanded SQL", [{ t: "created_at < '2026-04-02' OR (created_at = '2026-04-02' AND id < 3)", c: "is-act" }]), note: "Step 2: Row-value comparison tests tie-breaker <code>id &lt; 3</code> whenever timestamps tie." },
-                { stage: tableHTML(["id", "created_at", "(ts, id) < ('2026-04-02', 3)"], [["3", "2026-04-02", "FALSE (3 < 3 false)"], ["2", "2026-04-02", "TRUE (tie + 2 < 3!)"], ["1", "2026-04-01", "TRUE (older date)"]], { 1: "is-done", 2: "is-done" }), note: "Step 3: <code>id = 2</code> satisfies the tie-breaker branch cleanly!" },
-                { stage: rowHTML("Page 2 Result", [{ t: "id=2 ('2026-04-02')", c: "is-done" }, { t: "id=1 ('2026-04-01')", c: "is-done" }]), note: "<b>Conclusion.</b> Always end cursor <code>ORDER BY</code> and tuple predicates with a unique tie-breaker column (<code>id</code>)." },
+                { stage: T(["", "", "", ""], {}, "ORDER BY created_at DESC, id DESC"), note: "Scene: the same tie. The sort order now ends with the unique column `id`, so every row has one fixed place." },
+                { stage: T(["page 1", "page 1", "", ""], p1, "page 1 = [4, 3]", "is-done"), note: "Page 1 returns `4` and `3`." },
+                { stage: T(["page 1", "page 1", "", ""], p1, "cursor = ('2026-04-02', 3)", "is-act"), note: "The cursor keeps both values of the last row: `('2026-04-02', 3)`." },
+                { stage: T(["page 1", "page 1", "", ""], p1, "(created_at, id) < ('2026-04-02', 3)", "is-act"), note: "The row-value test compares dates first. Only if the dates are equal does it compare the `id`." },
+                { stage: T(["page 1", "3 < 3: FALSE", "", ""], { 0: "is-done", 1: "is-act" }, "row 3: same date, same id", "is-act"), note: "Row `3`: the dates tie and `3 < 3` is false. It is not returned again." },
+                { stage: T(["page 1", "FALSE", "2 < 3: TRUE", ""], { ...p1, 2: "is-done" }, "row 2: tie broken by id", "is-done"), note: "Row `2`: the dates tie and `2 < 3` is true. The tied row is kept." },
+                { stage: T(["page 1", "FALSE", "TRUE", "older date: TRUE"], all, "row 1: date is smaller", "is-done"), note: "Row `1`: the date is older, so it passes without looking at the `id`." },
+                { stage: T(["page 1", "page 1", "page 2", "page 2"], all, "page 2 = [2, 1], cursor = ('2026-04-01', 1)", "is-done"), note: "Page 2 is `[2, 1]`. Every post appeared exactly once." },
+                { stage: T(["page 1", "page 1", "page 2", "page 2"], all, "index (created_at DESC, id DESC) serves the seek", "is-done"), note: "<b>Conclusion.</b> End the sort order and the cursor with a unique column, and index them in the same order." },
             ]);
         },
     };
@@ -760,78 +863,123 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
 
     VIZ["t12-pool-and-prepared-stmt"] = {
         title: "Bounded Connection Pool & Parameterized Wire-Protocol AST Separation",
-        legend: [["lg-act", "parsing / binding"], ["lg-done", "safe / pooled"]],
+        legend: [["lg-act", "current step"], ["lg-done", "safe / pooled"], ["lg-cmp", "waiting"]],
         build() {
-            const steps = ["App Handler", "Warm Pool (32)", "Parse SQL ($1)", "Bind Bytes", "B+Tree Seek"];
+            const steps = ["App Handler", "Pool (32)", "Parse ($1)", "Bind value", "Execute"];
+            const S = (states, subs, label, text, cls = "") => stackHTML(pipelineSVG(steps, states, subs), listHTML(label, [{ text, cls }]));
+            const D = "n-done", A = "n-act";
             return framesFrom([
-                { stage: pipelineSVG(steps, { 0: "n-act", 1: "n-act" }, { 1: "<0.05 ms checkout" }), note: "Step 1: Handler borrows an already-authenticated TLS connection from the bounded pool (skipping 35 ms TCP/TLS/fork setup)." },
-                { stage: pipelineSVG(steps, { 0: "n-done", 1: "n-done", 2: "n-act" }, { 2: "AST Fixed!" }), note: "Step 2: <code>SELECT id FROM users WHERE email = $1</code> compiles into a fixed 1-predicate AST before reading user input." },
-                { stage: stackHTML(pipelineSVG(steps, { 0: "n-done", 1: "n-done", 2: "n-done", 3: "n-act" }, { 3: "Literal slot $1" }), rowHTML("Wire Bind", [{ t: "$1 = \"' OR '1'='1\" (sent in binary data frame, never parsed!)", c: "is-act" }])), note: "Step 3: User string binds strictly as typed literal value bytes into slot <code>$1</code>." },
-                { stage: stackHTML(pipelineSVG(steps, { 0: "n-done", 1: "n-done", 2: "n-done", 3: "n-done", 4: "n-done" }, { 4: "0 rows, conn recycled" }), rowHTML("Result", [{ t: "0 matches -> connection returned clean to pool", c: "is-done" }])), note: "<b>Conclusion.</b> Bounded pools protect DB CPU/RAM from connection churn, while out-of-band parameter binding makes value SQL injection impossible." },
+                { stage: S({ 0: A }, {}, "Request", "find user by email"), note: "Scene: a web request needs one query. The database has `16` cores, and the app keeps a pool of `32` open connections." },
+                { stage: S({ 0: A }, { 1: "not used" }, "Without a pool", "TCP + TLS + login + new backend: ~15-50 ms, ~5-10 MB", "is-out"), note: "Opening a new connection for every request costs a handshake, authentication and a new server process before any SQL runs." },
+                { stage: S({ 0: D, 1: A }, { 1: "<0.05 ms" }, "Checkout", "borrow a ready connection", "is-act"), note: "With a pool the handler borrows a connection that is already open and logged in, in under `0.05 ms`." },
+                { stage: S({ 0: D, 1: "n-cmp" }, { 1: "32 busy" }, "Burst", "request 33 waits in the pool queue (timeout ~2 s)", "is-cmp"), note: "When all `32` are busy, the next request waits briefly in the app. The database is not flooded, and a checkout timeout prevents waiting forever." },
+                { stage: S({ 0: D, 1: D, 2: A }, { 2: "text only" }, "Parse", "SELECT id FROM users WHERE email = $1", "is-act"), note: "The SQL text is sent with a placeholder: `SELECT id FROM users WHERE email = $1`. It contains no user data." },
+                { stage: S({ 0: D, 1: D, 2: D }, { 2: "AST fixed" }, "Syntax tree", "one comparison: email = <parameter 1>", "is-done"), note: "The server parses and plans it. The structure of the query is now fixed: exactly one equality test." },
+                { stage: S({ 0: D, 1: D, 2: D, 3: A }, { 3: "slot $1" }, "Bind", "$1 = \"' OR '1'='1\"", "is-act"), note: "Now the hostile input `' OR '1'='1` is sent separately, as the value of `$1`. It is never read as SQL." },
+                { stage: S({ 0: D, 1: D, 2: D, 3: D, 4: A }, { 4: "index seek" }, "Execute", "search for an email equal to that whole string", "is-act"), note: "The engine searches for an email that is literally equal to the string, and finds `0` rows." },
+                { stage: S({ 0: D, 1: D, 2: D, 3: D, 4: D }, { 1: "returned" }, "Release", "connection goes back to the pool", "is-done"), note: "The connection is released for the next request. A later call can reuse the parsed statement and skip parsing." },
+                { stage: S({ 0: D, 1: D, 2: D, 3: D, 4: D }, {}, "Result", "bounded load, no value injection", "is-done"), note: "<b>Conclusion.</b> Pool a small number of connections, and always send values as parameters, never inside the SQL text." },
             ]);
         },
     };
 
     VIZ["q12-sql-injection-defense"] = {
         title: "SQL Injection AST Hijack vs Parameterized Placeholder Binding",
-        legend: [["lg-out", "compromised AST"], ["lg-done", "locked AST"]],
+        legend: [["lg-act", "current step"], ["lg-out", "compromised"], ["lg-done", "safe"]],
         options: [
             { value: "param", label: "Optimal: Parameterized WHERE email = ?" },
             { value: "interp", label: "Baseline: String Interpolation f\"... '{inp}'\"" },
         ],
         build(opt = "param") {
+            const users = (marks = {}) => tableHTML(["id", "email", "role"], [["1", "admin@db.io", "admin"], ["2", "ada@db.io", "member"]], marks);
+            const S = (lines, marks = {}, rows = {}) => stackHTML(codeHTML(lines, marks), users(rows));
+            const inp = "inp = \"' OR '1'='1\"";
             if (opt === "interp") {
+                const tpl = "sql = f\"SELECT email FROM users WHERE email = '{inp}'\"";
+                const full = "SELECT email FROM users WHERE email = '' OR '1'='1'";
                 return framesFrom([
-                    { stage: rowHTML("Attacker Payload", [{ t: "email = \"' OR '1'='1\"", c: "is-act" }]), note: "Step 1: Attacker submits quote-breaking payload into login form." },
-                    { stage: codeHTML(["sql = f\"SELECT email FROM users WHERE email = '{inp}'\"", "# Expanded: SELECT email FROM users WHERE email = '' OR '1'='1'"], { 1: "is-out" }), note: "Step 2: String concatenation embeds unescaped quotes straight into SQL source text." },
-                    { stage: panesHTML([{ title: "Hijacked AST", items: ["OR", "  ├── email = '' (FALSE)", { text: "  └── '1' = '1' (ALWAYS TRUE!)", cls: "is-out" }] }]), note: "Step 3: SQL parser builds a two-branch <code>OR</code> tree that evaluates to <code>TRUE</code> on every row!" },
-                    { stage: rowHTML("Leaked Rows", [{ t: "admin@db.io (COMPROMISED!)", c: "is-out" }, { t: "ada@db.io", c: "is-out" }]), note: "<b>Conclusion.</b> Never build SQL with f-strings or template literals on user data." },
+                    { stage: S([tpl]), note: "Scene: the login code builds the SQL text with an f-string. The table has an admin and a member." },
+                    { stage: S([tpl, "inp = \"ada@db.io\""], { 1: "is-act" }, { 1: "is-done" }), note: "With the honest input `ada@db.io` it works and returns one row. So tests pass." },
+                    { stage: S([tpl, inp], { 1: "is-act" }), note: "An attacker types `' OR '1'='1` into the email field." },
+                    { stage: S([tpl, inp, full], { 2: "is-act" }), note: "The text is pasted into the SQL. The attacker's first quote **closes** the string, and the rest becomes SQL code." },
+                    { stage: stackHTML(panesHTML([{ title: "Parsed tree", items: ["OR", "  email = ''", { text: "  '1' = '1'", cls: "is-out" }] }]), users()), note: "The parser cannot know which characters came from the user. It builds an `OR` with two branches." },
+                    { stage: S([full, "row 1: '' matches? no. '1'='1'? yes"], { 1: "is-out" }, { 0: "is-act" }), note: "Row 1: the email is not empty, but `'1'='1'` is true. The admin row is returned." },
+                    { stage: S([full, "row 2: '1'='1' is true again"], { 1: "is-out" }, { 0: "is-act", 1: "is-act" }), note: "The second branch is true for every row, so the whole table leaks. The first result is `admin@db.io`." },
+                    { stage: S([full, "result: admin@db.io, ada@db.io"], { 1: "is-out" }, { 0: "is-act", 1: "is-act" }), note: "<b>Conclusion.</b> Pasting user input into SQL text lets the user change the query itself. Never use f-strings or template literals for values." },
                 ]);
             }
+            const tpl = "con.execute(\"SELECT email FROM users WHERE email = ?\", (inp,))";
             return framesFrom([
-                { stage: rowHTML("Static SQL Template", [{ t: "SELECT email FROM users WHERE email = ?", c: "is-done" }]), note: "Step 1: Driver sends static SQL with placeholder <code>?</code> to the parser first." },
-                { stage: panesHTML([{ title: "Locked AST", items: [{ text: "Equals(Column('email'), ParamSlot(0))", cls: "is-done" }] }]), note: "Step 2: AST is compiled and frozen with a single <code>Equals</code> node — no <code>OR</code> node can ever be added." },
-                { stage: panesHTML([{ title: "Bound Value", items: [{ text: "ParamSlot(0) = \"' OR '1'='1\"", cls: "is-act" }] }]), note: "Step 3: B+Tree searches for an email literally equal to those 12 characters." },
-                { stage: rowHTML("Query Result", [{ t: "[] (0 rows — attack neutralized completely)", c: "is-done" }]), note: "<b>Conclusion.</b> Bound parameters separate code from data at the wire-protocol level." },
+                { stage: S([tpl]), note: "Scene: the same table. The SQL text is a constant with a placeholder `?`." },
+                { stage: S([tpl, inp], { 1: "is-act" }), note: "The attacker sends the same input, `' OR '1'='1`." },
+                { stage: S([tpl, inp, "parse: SELECT email FROM users WHERE email = ?"], { 2: "is-act" }), note: "The database parses the SQL text **alone**. The input is not part of it." },
+                { stage: stackHTML(panesHTML([{ title: "Parsed tree", items: [{ text: "email = <parameter 1>", cls: "is-done" }] }]), users()), note: "The tree has one equality test. Nothing that arrives later can add an `OR`." },
+                { stage: S([tpl, "bind: parameter 1 = \"' OR '1'='1\""], { 1: "is-act" }), note: "The input is bound as one value of `11` characters. Its quotes are ordinary characters." },
+                { stage: S([tpl, "row 1: 'admin@db.io' = inp ? no"], { 1: "is-act" }, { 0: "is-cmp" }), note: "The admin email is not equal to that string." },
+                { stage: S([tpl, "row 2: 'ada@db.io' = inp ? no"], { 1: "is-act" }, { 1: "is-cmp" }), note: "Ada's email is not equal either." },
+                { stage: S([tpl, "result: []"], { 1: "is-done" }), note: "<b>Conclusion.</b> Zero rows: the attack is just a wrong email. Parameters keep code and data apart. Table and column names cannot be parameters, so check those against an allowlist." },
             ]);
         },
     };
 
     VIZ["t13-migrations-and-backups"] = {
         title: "Rolling Deploy Schema Compatibility & Physical Base + Continuous WAL PITR",
-        legend: [["lg-act", "active phase"], ["lg-done", "zero-downtime / zero-loss"]],
+        legend: [["lg-act", "current phase"], ["lg-done", "safe phase done"]],
         build() {
-            const steps = ["1. Expand Col", "2. v1+v2 Rollout", "3. Contract Col", "4. Base + WAL", "5. PITR Clone"];
+            const steps = ["1. Expand", "2. Roll out v2", "3. Contract", "4. Base + WAL", "5. PITR"];
+            const S = (states, subs, cols, pods, text, cls = "") => stackHTML(pipelineSVG(steps, states, subs), panesHTML([{ title: "users columns", items: cols }, { title: "Running app", items: pods }]), listHTML("Note", [{ text, cls }]));
+            const D = "n-done", A = "n-act";
             return framesFrom([
-                { stage: pipelineSVG(steps, { 0: "n-act" }, { 0: "Nullable full_name" }), note: "Step 1 (Expand): Add nullable <code>full_name</code> while keeping legacy <code>name</code> intact." },
-                { stage: pipelineSVG(steps, { 0: "n-done", 1: "n-act" }, { 1: "v1 & v2 coexist!" }), note: "Step 2 (Rollout): Old <code>v1</code> pods and dual-writing <code>v2</code> pods query the database simultaneously with zero errors." },
-                { stage: pipelineSVG(steps, { 0: "n-done", 1: "n-done", 2: "n-act", 3: "n-act" }, { 2: "Drop old name", 3: "5s WAL -> S3" }), note: "Step 3–4 (Contract + WAL Archive): Once zero <code>v1</code> pods remain, drop legacy column; WAL streams to S3 every 5 seconds." },
-                { stage: pipelineSVG(steps, { 0: "n-done", 1: "n-done", 2: "n-done", 3: "n-done", 4: "n-done" }, { 4: "Replay to 14:02:58!" }), note: "<b>Conclusion.</b> Expand-Contract prevents deploy outages, and physical snapshots + WAL archiving enable exact-second PITR restores." },
+                { stage: S({}, {}, ["id", "name"], ["v1"], "goal: rename name to full_name"), note: "Scene: live `v1` pods read the column `name`. We want it to be called `full_name`, without downtime." },
+                { stage: S({ 0: A }, { 0: "rename now?" }, ["id", "full_name"], ["v1: SELECT name -> error"], "one-step RENAME breaks v1", "is-out"), note: "The naive way, `ALTER TABLE users RENAME COLUMN name TO full_name`, makes every running `v1` pod fail at once." },
+                { stage: S({ 0: A }, { 0: "add column" }, ["id", "name", { text: "full_name (nullable)", cls: "is-act" }], ["v1"], "set lock_timeout = 2s"), note: "**Expand**: only add a nullable `full_name`. `ALTER TABLE` needs a strong lock, so set a short `lock_timeout` and retry instead of blocking all traffic." },
+                { stage: S({ 0: D, 1: A }, { 1: "v1 and v2" }, ["id", "name", "full_name"], ["v1: writes name", "v2: writes both"], "both versions work", "is-act"), note: "Roll out `v2`, which writes both columns. For several minutes `v1` and `v2` use the same database." },
+                { stage: S({ 0: D, 1: D }, { 1: "backfill" }, ["id", "name", { text: "full_name (filled)", cls: "is-done" }], ["v2 only"], "copy old rows in small batches"), note: "When the old pods are gone, **backfill** older rows: copy `name` into `full_name` in small batches, then read only `full_name`." },
+                { stage: S({ 0: D, 1: D, 2: A }, { 2: "drop name" }, ["id", "full_name", { text: "name: dropped", cls: "is-out" }], ["v2 no longer uses name"], "a later release"), note: "**Contract**: in a later deploy, after nothing reads or writes `name`, drop it." },
+                { stage: S({ 0: D, 1: D, 2: D }, {}, ["id", "full_name"], ["bug: DROP TABLE users"], "replicas copy the drop in ms", "is-out"), note: "A bad command is a different danger. A replica repeats `DROP TABLE` within milliseconds, so replication is **not** a backup." },
+                { stage: S({ 0: D, 1: D, 2: D, 3: A }, { 3: "WAL to S3" }, ["id", "full_name"], ["serving traffic"], "base copy + every WAL segment", "is-act"), note: "The protection was set up **before** the accident: a physical base backup, plus every WAL segment archived off the server, for example to S3." },
+                { stage: S({ 0: D, 1: D, 2: D, 3: D, 4: A }, { 4: "14:02:58" }, ["id", "full_name"], ["restored clone"], "replay WAL, stop before the drop", "is-act"), note: "**Point-in-time recovery**: restore the base backup to a new server and replay the WAL up to `14:02:58`, one second before the drop." },
+                { stage: S({ 0: D, 1: D, 2: D, 3: D, 4: D }, {}, ["id", "full_name"], ["v2"], "no downtime deploy, tested restore", "is-done"), note: "<b>Conclusion.</b> Change the schema in steps that old code survives (expand, then contract), and keep off-site backups with WAL that you have practised restoring." },
             ]);
         },
     };
 
     VIZ["q13-migration-ledger"] = {
         title: "Idempotent Checksummed Migration Ledger (schema_migrations)",
-        legend: [["lg-done", "applied / verified skip"], ["lg-out", "error / tamper caught"]],
+        legend: [["lg-act", "current step"], ["lg-done", "applied / verified skip"], ["lg-out", "error / drift"]],
         options: [
             { value: "ledger", label: "Optimal: Checksummed schema_migrations Table" },
             { value: "blind", label: "Baseline: Unrecorded Raw DDL Script" },
         ],
         build(opt = "ledger") {
             if (opt === "blind") {
+                const S = (file, stg, prod, c1 = "", c2 = "", c3 = "") => panesHTML([{ title: "001.sql in git", items: [{ text: file, cls: c1 }] }, { title: "Staging DB", items: [{ text: stg, cls: c2 }] }, { title: "Prod DB", items: [{ text: prod, cls: c3 }] }]);
+                const v1 = "CREATE TABLE invoices (id, cents)", t = "invoices(id, cents)";
                 return framesFrom([
-                    { stage: rowHTML("Deploy #1", [{ t: "CREATE TABLE invoices (...) -> OK", c: "is-done" }]), note: "Step 1: First deploy runs raw <code>001.sql</code> without recording state." },
-                    { stage: rowHTML("Deploy #2", [{ t: "Re-runs 001.sql -> OperationalError: table invoices already exists!", c: "is-out" }]), note: "Step 2: Second deploy crashes because no ledger tracks applied versions." },
-                    { stage: rowHTML("Manual Edit", [{ t: "Dev edits 001.sql in git -> Staging has new col, Prod misses it!", c: "is-out" }]), note: "Step 3: Silent edits to old files create permanent schema drift between staging and prod." },
-                    { stage: rowHTML("Outcome", [{ t: "Broken deploys + silent environment drift", c: "is-out" }]), note: "<b>Conclusion.</b> Unrecorded DDL scripts fail on re-runs and hide historical migration tampering." },
+                    { stage: S(v1, "no table", "no table"), note: "Scene: the deploy script runs `001.sql` directly and records nothing." },
+                    { stage: S(v1, t, "no table", "is-act", "is-done"), note: "First run on staging: the table is created." },
+                    { stage: S(v1, t, t, "is-act", "", "is-done"), note: "First run on prod: also fine. But neither database remembers that `001.sql` ran." },
+                    { stage: S(v1, "runs 001.sql again", t, "is-act", "is-act"), note: "The next deploy runs the same file again, because nothing says it is done." },
+                    { stage: S(v1, "error: table invoices already exists", t, "", "is-out"), note: "`CREATE TABLE` fails with `table invoices already exists`, and the deploy stops." },
+                    { stage: S("... (id, cents, note)", t, t, "is-act"), note: "A developer then edits the old file and adds a column `note`." },
+                    { stage: S("... (id, cents, note)", "new staging: (id, cents, note)", t, "", "is-done", "is-out"), note: "A freshly built staging database gets the column. Prod keeps the old table and no tool notices." },
+                    { stage: S("... (id, cents, note)", "(id, cents, note)", "(id, cents)", "", "is-cmp", "is-out"), note: "<b>Conclusion.</b> Without a ledger, re-runs crash and edited files make environments drift apart in silence." },
                 ]);
             }
+            const H = ["version", "name", "checksum"];
+            const S = (rows, mark, file, text, cls = "") => stackHTML(panesHTML([{ title: "001_init.sql", items: [file] }, { title: "Runner", items: [{ text, cls }] }]), rows.length ? tableHTML(H, rows, mark) : listHTML("schema_migrations", [{ text: "empty" }]));
+            const row = [["1", "init_invoices", "683fe436b0a1"]];
+            const f = "CREATE TABLE invoices (...)";
             return framesFrom([
-                { stage: rowHTML("Hash Migration", [{ t: "SHA-256('CREATE TABLE invoices...')[:12] -> '683fe436b0a1'", c: "is-act" }]), note: "Step 1: Runner computes deterministic SHA-256 digest of <code>001_init.sql</code>." },
-                { stage: tableHTML(["version", "name", "checksum"], [["1", "init_invoices", "683fe436b0a1 (v1:applied)"]], { 0: "is-done" }), note: "Step 2: Applies DDL and records <code>(1, 'init_invoices', '683fe436b0a1')</code> inside one transaction." },
-                { stage: rowHTML("Deploy #2 Re-Run", [{ t: "Row v1 exists & digest == '683fe436b0a1' -> v1:skipped!", c: "is-done" }]), note: "Step 3: Subsequent deploys verify matching digest and skip cleanly." },
-                { stage: rowHTML("Tamper Guard", [{ t: "Edited 001_init.sql digest != '683fe436b0a1' -> ValueError: Checksum drift!", c: "is-out" }]), note: "<b>Conclusion.</b> Atomic checksum ledgers guarantee idempotent rollouts and block history edits in CI." },
+                { stage: S([], {}, f, "start of deploy 1"), note: "Scene: the ledger table `schema_migrations` exists and is empty." },
+                { stage: S([], {}, f, "SHA-256 -> 683fe436b0a1", "is-act"), note: "The runner hashes the SQL text of migration `1` and keeps the first `12` characters: `683fe436b0a1`." },
+                { stage: S([], {}, f, "SELECT version 1 -> no row", "is-act"), note: "It looks up version `1`. There is no row, so the migration must be applied." },
+                { stage: S([], {}, f, "BEGIN; CREATE TABLE invoices ...", "is-act"), note: "`BEGIN IMMEDIATE`, then the DDL. The new table is not committed yet." },
+                { stage: S(row, { 0: "is-act" }, f, "INSERT ledger row", "is-act"), note: "The ledger row is inserted in the **same** transaction." },
+                { stage: S(row, { 0: "is-done" }, f, "COMMIT -> v1:applied", "is-done"), note: "`COMMIT` saves table and row together. A crash before this point would leave neither." },
+                { stage: S(row, { 0: "is-done" }, f, "deploy 2: row found, digests equal -> v1:skipped", "is-done"), note: "The next deploy finds the row, computes the same digest, and skips: `v1:skipped`." },
+                { stage: S(row, { 0: "is-act" }, f + " STRICT", "deploy 3: new digest != 683fe436b0a1", "is-act"), note: "Someone edits the old file. The new digest is different from the stored one." },
+                { stage: S(row, { 0: "is-done" }, f + " STRICT", "ValueError: Checksum drift on migration 1", "is-out"), note: "<b>Conclusion.</b> A checksum ledger makes re-runs harmless and stops edits to applied migrations. Put new changes in a new version." },
             ]);
         },
     };
@@ -2189,18 +2337,30 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             { value: "check", label: "Baseline: SELECT the key, then INSERT" },
         ],
         build(opt = "key") {
+            const S = (keys, pays, a, ac, b, bc) => panesHTML([{ title: "Request A", items: [{ text: a, cls: ac }] }, { title: "Request B (retry)", items: [{ text: b, cls: bc }] }, { title: "idempotency_keys", items: keys }, { title: "payments", items: pays }]);
+            const act = "is-act", cmp = "is-cmp", done = "is-done", out = "is-out";
             if (opt === "check") {
                 return framesFrom([
-                    { stage: panesHTML([{ title: "Request A", items: [{ text: "SELECT key k-1 -> no row", cls: "is-act" }] }, { title: "Request B (retry)", items: [{ text: "SELECT key k-1 -> no row", cls: "is-act" }] }]), note: "Step 1: Both requests look for the key before either of them has written it." },
-                    { stage: panesHTML([{ title: "Request A", items: [{ text: "INSERT payment 4900", cls: "is-act" }] }, { title: "Request B (retry)", items: [{ text: "INSERT payment 4900", cls: "is-act" }] }]), note: "Step 2: Both believe that they are first, so both create a payment." },
-                    { stage: tableHTML(["payment", "order_id", "cents"], [["1", "501", "4900"], ["2", "501", "4900"]], { 0: "is-done", 1: "is-out" }), note: "<b>Conclusion.</b> A check before the write is not enough: the customer paid twice for order 501." },
+                    { stage: S([], [], "arrives", act, "not yet", ""), note: "Scene: a client pays `4900` cents for order `501` with key `k-1`. The network is slow and the client sends it again." },
+                    { stage: S([], [], "SELECT k-1 -> no row", act, "arrives", act), note: "Request A looks for the key. It is not there." },
+                    { stage: S([], [], "will charge", cmp, "SELECT k-1 -> no row", act), note: "Request B looks before A has written anything. It also finds no key." },
+                    { stage: S([], [{ text: "1: order 501, 4900", cls: act }], "INSERT payment 1", act, "will charge", cmp), note: "A creates payment `1`." },
+                    { stage: S([], ["1: order 501, 4900", { text: "2: order 501, 4900", cls: out }], "created payment 1", done, "INSERT payment 2", out), note: "B trusts its old answer and creates payment `2`. Both believed they were first." },
+                    { stage: S([{ text: "k-1 (A)", cls: act }], ["1: order 501, 4900", "2: order 501, 4900"], "SET k-1", act, "created payment 2", cmp), note: "A now records the key, too late to stop B." },
+                    { stage: S(["k-1 (now B)"], ["1: order 501, 4900", "2: order 501, 4900"], "201, payment 1", done, "201, payment 2", out), note: "B overwrites the key entry. The two requests even get different answers." },
+                    { stage: S(["k-1"], [{ text: "1: 4900", cls: out }, { text: "2: 4900", cls: out }], "201", done, "201", out), note: "<b>Conclusion.</b> A check followed by a write is not enough: the customer paid twice for order `501`." },
                 ]);
             }
             return framesFrom([
-                { stage: panesHTML([{ title: "Request A", items: [{ text: "BEGIN; INSERT key k-1 -> 1 row", cls: "is-act" }] }, { title: "Request B (retry)", items: ["not started"] }]), note: "Step 1: A inserts the key `k-1` and is now the owner of this payment. The row is not committed yet." },
-                { stage: panesHTML([{ title: "Request A", items: [{ text: "INSERT payment 1 (4900)", cls: "is-act" }] }, { title: "Request B (retry)", items: [{ text: "INSERT key k-1 ... waits for A", cls: "is-cmp" }] }]), note: "Step 2: B tries to insert the same key. The `UNIQUE` index makes B wait until A has finished." },
-                { stage: panesHTML([{ title: "Request A", items: [{ text: "save response, COMMIT -> 201", cls: "is-done" }] }, { title: "Request B (retry)", items: [{ text: "INSERT key -> 0 rows (conflict)", cls: "is-act" }] }]), note: "Step 3: A commits the key, the payment, and the response together. B wakes up and learns that the key exists." },
-                { stage: panesHTML([{ title: "Request A", items: [{ text: "201, payment 1", cls: "is-done" }] }, { title: "Request B (retry)", items: [{ text: "reads the saved response: 201, payment 1", cls: "is-done" }] }]), note: "<b>Conclusion.</b> One payment, two equal answers. If A had failed, its key would be rolled back too, and B would do the work." },
+                { stage: S([], [], "arrives", act, "not yet", ""), note: "Scene: the same payment with key `k-1`. The column `key` is the primary key, so it is unique." },
+                { stage: S([{ text: "k-1 (uncommitted)", cls: act }], [], "BEGIN; INSERT key -> 1 row", act, "arrives", act), note: "A inserts the key **first**. One row was inserted, so A owns this payment." },
+                { stage: S([{ text: "k-1 (uncommitted)", cls: act }], [], "owner", act, "INSERT k-1 ... waits for A", cmp), note: "B tries to insert the same key. The unique index makes B wait until A's transaction ends." },
+                { stage: S(["k-1 (uncommitted)"], [{ text: "1: 4900 (uncommitted)", cls: act }], "INSERT payment 1", act, "waiting", cmp), note: "A creates the payment inside the same transaction." },
+                { stage: S([{ text: "k-1 + response", cls: done }], [{ text: "1: 4900", cls: done }], "save response, COMMIT", done, "wakes up", act), note: "A stores the response with the key and commits. Key, payment and response appear together." },
+                { stage: S(["k-1 + response"], ["1: 4900"], "201, payment 1", done, "0 rows inserted (conflict)", act), note: "B's insert does nothing (`ON CONFLICT DO NOTHING`, `rowCount` is `0`), so B must not charge." },
+                { stage: S(["k-1 + response"], ["1: 4900"], "201, payment 1", done, "hash equal -> 201, replayed", done), note: "B reads the saved row, checks that the request body hash is the same, and returns the saved answer." },
+                { stage: S(["k-1 + response"], ["1: 4900"], "done", done, "other body -> 422", out), note: "Edge case: the same key with a different body, such as `cents: 1`, has another hash and gets `422`." },
+                { stage: S(["k-1 + response"], [{ text: "1: 4900", cls: done }], "201, payment 1", done, "201, payment 1", done), note: "<b>Conclusion.</b> One payment, two equal answers. If A had failed, its key would be rolled back too, and B would do the work." },
             ]);
         },
     };
@@ -2213,21 +2373,31 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             { value: "pool", label: "Baseline: pool.query() for every statement" },
         ],
         build(opt = "client") {
-            const conns = (one, two, c1 = "", c2 = "") => panesHTML([{ title: "Connection 1", items: one.map((t, i) => ({ text: t, cls: i === one.length - 1 ? c1 : "" })) }, { title: "Connection 2", items: two.map((t, i) => ({ text: t, cls: i === two.length - 1 ? c2 : "" })), empty: "idle" }]);
+            const S = (ada, one, c1, two, c2) => stackHTML(panesHTML([{ title: "Connection 1", items: [{ text: one, cls: c1 }] }, { title: "Connection 2", items: [{ text: two, cls: c2 }] }]), tableHTML(["account", "committed cents"], [["ada", ada], ["bob", "2000"]]));
+            const act = "is-act", cmp = "is-cmp", done = "is-done", out = "is-out";
             if (opt === "pool") {
                 return framesFrom([
-                    { stage: conns(["BEGIN"], [], "is-cmp"), note: "Step 1: `pool.query('BEGIN')` runs on connection 1. Then connection 1 goes back to the pool, with an open transaction." },
-                    { stage: conns(["BEGIN", "SELECT of another request"], [], "is-act"), note: "Step 2: Another request borrows connection 1. It now runs inside our transaction by accident." },
-                    { stage: conns(["BEGIN", "SELECT of another request"], ["UPDATE ada - 3000 (autocommit!)"], "is-cmp", "is-act"), note: "Step 3: Our `UPDATE` gets connection 2. There is no transaction there, so it is saved at once." },
-                    { stage: conns(["BEGIN (still open)"], ["UPDATE ada - 3000 (committed)", "ROLLBACK: nothing to undo"], "is-cmp", "is-out"), note: "Step 4: After the error, `ROLLBACK` also goes to connection 2. PostgreSQL answers with a warning and changes nothing." },
-                    { stage: rowHTML("Result", [{ t: "ada = 7000, bob = 2000: 3000 cents are gone", c: "is-out" }, { t: "connection 1: idle in transaction", c: "is-cmp" }]), note: "<b>Conclusion.</b> A transaction belongs to one connection. Never start it with `pool.query()`." },
+                    { stage: S("10000", "idle", "", "idle", ""), note: "Scene: the code sends `BEGIN`, a debit of `3000` and, after an error, `ROLLBACK`, each with `pool.query()`." },
+                    { stage: S("10000", "BEGIN", act, "idle", ""), note: "`pool.query('BEGIN')` borrows connection 1 and runs `BEGIN` there." },
+                    { stage: S("10000", "back in the pool, transaction open", cmp, "idle", ""), note: "Then it gives the connection straight back, with the transaction still open." },
+                    { stage: S("10000", "SELECT of another request", act, "idle", ""), note: "Another request borrows connection 1. It now runs inside our transaction by accident." },
+                    { stage: S("10000", "busy", cmp, "UPDATE ada - 3000", act), note: "Our `UPDATE` needs a connection and gets connection 2. No `BEGIN` was ever sent there." },
+                    { stage: S("7000", "transaction still open", cmp, "autocommitted", out), note: "So the debit is committed at once: Ada has `7000`." },
+                    { stage: S("7000", "transaction still open", cmp, "error, then ROLLBACK", act), note: "The credit step fails. `ROLLBACK` also goes to a free connection, here connection 2." },
+                    { stage: S("7000", "transaction still open", cmp, "warning: no transaction", out), note: "There is nothing to roll back. PostgreSQL only warns, and the code sees no error." },
+                    { stage: S("7000", "idle in transaction", cmp, "idle", ""), note: "<b>Conclusion.</b> `3000` cents are gone and connection 1 is stuck in an open transaction. A transaction belongs to one connection; never start it with `pool.query()`." },
                 ]);
             }
             return framesFrom([
-                { stage: conns(["reserved by pool.connect()", "BEGIN"], [], "is-cmp"), note: "Step 1: `pool.connect()` reserves connection 1 for us until we release it." },
-                { stage: conns(["BEGIN", "UPDATE ada - 3000"], ["SELECT of another request"], "is-cmp", "is-done"), note: "Step 2: Other requests get connection 2. Our `UPDATE` stays on connection 1, inside the transaction." },
-                { stage: conns(["BEGIN", "UPDATE ada - 3000", "ROLLBACK"], ["SELECT of another request"], "is-act", "is-done"), note: "Step 3: An error happens. `ROLLBACK` runs on the same connection and really undoes the `UPDATE`." },
-                { stage: rowHTML("Result", [{ t: "ada = 10000, bob = 2000", c: "is-done" }, { t: "client.release() in finally", c: "is-done" }]), note: "<b>Conclusion.</b> One client for the whole transaction, and `release()` in `finally`, so that no connection is lost." },
+                { stage: S("10000", "idle", "", "idle", ""), note: "Scene: the same transfer, this time with one `client` for the whole transaction." },
+                { stage: S("10000", "reserved by pool.connect()", cmp, "idle", ""), note: "`pool.connect()` reserves connection 1 for us until we release it." },
+                { stage: S("10000", "client.query BEGIN", act, "idle", ""), note: "`BEGIN` runs on our client." },
+                { stage: S("10000", "BEGIN (kept for us)", cmp, "SELECT of another request", act), note: "Another request arrives. It gets connection 2, because connection 1 is reserved." },
+                { stage: S("10000", "UPDATE ada - 3000", act, "other traffic", ""), note: "The debit runs on the same client, inside the transaction. The committed value is still `10000`." },
+                { stage: S("10000", "crash before crediting bob", out, "other traffic", ""), note: "The next step throws an error, and control moves to `catch`." },
+                { stage: S("10000", "client.query ROLLBACK", act, "other traffic", ""), note: "`ROLLBACK` runs on the same connection and really undoes the debit." },
+                { stage: S("10000", "client.release() in finally", done, "other traffic", ""), note: "`finally` releases the client, so the connection returns to the pool in a clean state." },
+                { stage: S("10000", "clean and free", done, "clean and free", done), note: "<b>Conclusion.</b> One client for the whole transaction, and `release()` in `finally`. Ada keeps `10000` and no connection is lost." },
             ]);
         },
     };

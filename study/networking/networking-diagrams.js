@@ -330,6 +330,299 @@
             s += card2(250, 192, 220, 46, "retry", "with backoff and jitter", "g") + card2(490, 192, 212, 46, "retry only with a key", "an idempotency key", "a");
             return s + note(40, 172, "examples: 400, 401, 404") + note(40, 188, "a retry gets the same answer");
         }, "4xx: fix the request. 5xx and 429: retry with backoff, but only what is safe to repeat.", "p"),
+
+        /* ---- 11. TLS */
+        "tls-certificate-chain": diagram("Trusting example.com — Follow the Signatures Up to a Root You Already Have", 252, () => {
+            let s = panel(16, 12, 460, 150, "SENT BY THE SERVER", "b") + panel(500, 12, 204, 150, "ALREADY ON YOUR MACHINE", "g");
+            s += card2(30, 60, 190, 50, "leaf certificate", "name: example.com", "b") + card2(272, 60, 190, 50, "intermediate CA", "vouches for the leaf", "b");
+            s += card2(514, 60, 176, 50, "root CA", "in the trust store", "g");
+            s += arr(222, 85, 268, 85, "a") + mid(246, 77, "signed by", "a", 9) + arr(464, 85, 510, 85, "a");
+            s += mid(125, 132, "also check: name matches,", "", 9.6) + mid(125, 147, "not expired", "", 9.6);
+            s += mid(367, 132, "leave this out and many", "r", 9.6) + mid(367, 147, "libraries reject the leaf", "r", 9.6);
+            s += mid(602, 132, "never sent as proof:", "", 9.6) + mid(602, 147, "you trust it already", "", 9.6);
+            return s + mid(360, 187, "every link holds → you are really talking to example.com", "g");
+        }, "Identity comes from the chain. Skip the check and you have a private channel to a stranger.", "p"),
+
+        /* ---- 12. Proxies */
+        "l4-vs-l7-balancer": diagram("A Layer 4 Balancer Sees Addresses — a Layer 7 Balancer Reads the Request", 296, () => {
+            let s = panel(14, 12, 338, 224, "LAYER 4: FORWARDS PACKETS", "b") + panel(368, 12, 338, 224, "LAYER 7: ENDS THE CONNECTION", "p");
+            s += card2(34, 52, 298, 44, "10.0.0.7:51514 → :443", "all it reads: the 4-tuple", "b") + card2(388, 52, 298, 44, "GET /api/users", "decrypts TLS, reads the request", "p");
+            s += arr(183, 100, 183, 122, "b") + arr(537, 100, 537, 122, "p");
+            s += card(83, 126, 200, 30, "pick by 4-tuple", "b", 10.6) + card(437, 126, 200, 30, "pick by path", "p", 10.6);
+            s += arr(150, 158, 98, 182, "b") + arr(216, 158, 268, 182, "s", "4 4") + arr(504, 158, 452, 182, "g") + arr(570, 158, 622, 182, "s", "4 4");
+            s += card(34, 186, 128, 30, "backend 1", "g", 10.6) + card(204, 186, 128, 30, "backend 2", "s", 10.6);
+            s += card(388, 186, 128, 30, "/api servers", "g", 10.6) + card(558, 186, 128, 30, "/img servers", "s", 10.6);
+            return s;
+        }, "L4: fast and blind to content. L7: routes by path, header or cookie, so it must hold the TLS key."),
+
+        /* ---- 13. Debugging */
+        "refused-vs-timeout": diagram("Connect to Port 443 — the Kind of Failure Tells You Where to Look", 290, () => {
+            let s = card2(250, 14, 220, 46, "nc -vz host 443", "send a SYN and wait", "a");
+            s += arr(300, 64, 140, 104, "g") + arr(360, 64, 360, 104, "r") + arr(420, 64, 580, 104, "r");
+            s += note(196, 80, "SYN-ACK", "g", "end") + note(368, 88, "RST", "r") + note(524, 80, "silence", "r");
+            s += card2(24, 108, 216, 46, "connected", "the port is open", "g") + card2(252, 108, 216, 46, "Connection refused", "a machine answered: no", "r") + card2(480, 108, 216, 46, "Connection timed out", "no answer at all", "r");
+            s += arr(132, 158, 132, 176, "g") + arr(360, 158, 360, 176, "p") + arr(588, 158, 588, 176, "p");
+            s += card2(24, 180, 216, 46, "go up the ladder", "TLS, then HTTP", "g") + card2(252, 180, 216, 46, "application problem", "nothing is listening there", "p") + card2(480, 180, 216, 46, "network problem", "firewall or wrong address", "p");
+            return s;
+        }, "Refused: you reached a machine. Timed out: something dropped the packet, or nobody is there.", "p"),
+
+        /* ---- 15. Why layers */
+        "layers-swap-independently": diagram("Replace One Layer and the Others Keep Working", 290, () => {
+            const rows = [
+                ["meaning", "HTTP/1.1", "HTTP/2", "HTTP/3"],
+                ["reliability", "TCP", "QUIC over UDP", ""],
+                ["reaching strangers", "IPv4", "IPv6", ""],
+                ["sharing + signalling", "Ethernet", "Wi-Fi", "fibre"],
+            ];
+            let s = mid(108, 24, "problem it solves", "p") + mid(458, 24, "implementations that have come and gone or coexist");
+            rows.forEach(([job, ...impls], i) => {
+                const y = 34 + i * 50;
+                s += card(24, y, 168, 34, job, "p", 10.6);
+                const w = impls[2] ? 160 : 244;
+                impls.filter(Boolean).forEach((m, j) => { s += card(210 + j * (w + 8), y, w, 34, m, i === 2 && j === 1 ? "a" : "b", 11); });
+                if (i < 3) s += seg(210, y + 42, 706, y + 42, "s", "4 4");
+            });
+            return s + mid(458, 230, "dashed line = a fixed interface: swap IPv4 for IPv6 and HTTP does not change", "a");
+        }, "Layers exist so each part can evolve on its own while the interface between them stays fixed."),
+
+        /* ---- 16. OSI and TCP/IP */
+        "osi-onto-tcp-ip": diagram("Seven OSI Layers Fold Into Four TCP/IP Layers", 306, () => {
+            const osi = [["7 Application", "b"], ["6 Presentation", "a"], ["5 Session", "s"], ["4 Transport", "p"], ["3 Network", "g"], ["2 Data link", "b"], ["1 Physical", "b"]];
+            const y = (i) => 34 + i * 30;
+            let s = mid(114, 24, "OSI: the words") + mid(391, 24, "TCP/IP: what runs") + mid(615, 24, "who works here");
+            osi.forEach(([name, k], i) => { s += card(24, y(i), 180, 26, name, k, 10.6); });
+            const tcpip = [[0, 3, "Application", "b"], [3, 1, "Transport", "p"], [4, 1, "Internet", "g"], [5, 2, "Link", "b"]];
+            tcpip.forEach(([start, n, name, k]) => {
+                const h = n * 30 - 4;
+                s += card(300, y(start), 182, h, name, k, 11.5);
+                for (let i = start; i < start + n; i++) s += seg(208, y(i) + 13, 296, y(start) + h / 2, k, "", 1.2);
+            });
+            s += pill(530, y(1), 170, 26, "TLS: label is loose", "a") + pill(530, y(3), 170, 26, "L4 balancer: ports", "p");
+            return s + pill(530, y(0), 170, 26, "L7 balancer: HTTP", "b") + pill(530, y(4), 170, 26, "router: IP address", "g") + pill(530, y(5), 170, 26, "switch: MAC address", "b");
+        }, "Use OSI numbers to talk (L4, L7). Use the four TCP/IP layers to reason about real software."),
+
+        /* ---- 17. Encapsulation */
+        "header-overhead-small-vs-large": diagram("The Same 54 Header Bytes: 98% of a Keystroke, 3.6% of a Bulk Segment", 262, () => {
+            let s = note(24, 30, "headers on every packet:", "w") + card(200, 16, 136, 24, "Ethernet 14", "a", 10.4) + card(340, 16, 136, 24, "IPv4 20", "a", 10.4) + card(480, 16, 136, 24, "TCP 20", "a", 10.4);
+            s += note(24, 72, "SSH keystroke: 54 B of headers + 1 B of data = 55 B", "w");
+            s += box(24, 82, 660, 30, "a", 4) + mid(354, 101, "headers 54 B = 98%", "a") + box(686, 82, 12, 30, "g", 2) + note(698, 128, "data 1 B", "g", "end");
+            s += note(24, 148, "bulk segment: 54 B of headers + 1460 B of data = 1514 B", "w");
+            s += box(24, 158, 24, 30, "a", 2) + box(50, 158, 648, 30, "g", 4) + mid(374, 177, "data 1460 B = 96.4%", "g") + note(24, 204, "headers 3.6%", "a");
+            return s;
+        }, "Overhead is per packet, so many tiny messages waste the link. Batch them when you can.", "a"),
+
+        /* ---- 18. Bandwidth-delay product */
+        "bdp-window-idle-pipe": diagram("A Small Window Leaves the Link Idle for Most of Each Round Trip", 256, () => {
+            let s = note(24, 28, "100 Mbit/s link, 80 ms RTT: BDP = 12.5 MB/s × 0.08 s = 1 MB", "w");
+            s += note(24, 62, "window 64 KB", "a") + note(696, 62, "64 KB per 80 ms = 6.5 Mbit/s", "r", "end");
+            s += box(24, 72, 44, 34, "a", 3) + box(70, 72, 626, 34, "s", 3) + mid(383, 93, "idle for about 75 ms, waiting for the ACK", "r") + note(24, 120, "sending: 5 ms", "a");
+            s += note(24, 148, "window 1 MB (= BDP)", "g") + note(696, 148, "1 MB per 80 ms = 100 Mbit/s", "g", "end");
+            s += box(24, 158, 672, 34, "g", 3) + mid(360, 179, "sending for all 80 ms: the first ACK arrives as the window ends", "g");
+            return s;
+        }, "Throughput = window ÷ RTT. To fill the pipe, the data in flight must reach the BDP."),
+
+        /* ---- 19. Ethernet */
+        "ethernet-frame-fields": diagram("An Ethernet Frame — Addresses First, Payload in the Middle, Checksum Last", 196, () => {
+            const f = [[18, 140, "destination MAC", "6 bytes", "g", "who gets it", "(this hop)"], [164, 140, "source MAC", "6 bytes", "b", "who sent it", "(this hop)"],
+                [310, 84, "ethertype", "2 bytes", "p", "what is inside", "0x0800 = IPv4"], [400, 216, "payload", "46 to 1500 bytes", "a", "the IP packet", "lives here"], [622, 80, "FCS", "4 bytes", "r", "CRC-32:", "detects only"]];
+            let s = "";
+            f.forEach(([x, w, name, size, k, a, b]) => { s += card2(x, 34, w, 52, name, size, k) + mid(x + w / 2, 106, a, "w") + mid(x + w / 2, 121, b); });
+            [[18, "byte 0"], [164, "6"], [310, "12"], [400, "14"], [622, "n"]].forEach(([x, t]) => { s += note(x, 24, t, "", "start", 9.4); });
+            return s + note(702, 24, "n + 4", "", "end", 9.4);
+        }, "14 bytes of header, then the payload, then 4 bytes of CRC. A damaged frame is just dropped."),
+
+        "collision-vs-broadcast-domain": diagram("A Switch Splits Collision Domains but Keeps One Broadcast Domain", 290, () => {
+            let s = panel(18, 12, 684, 218, "ONE BROADCAST DOMAIN", "a") + card2(260, 54, 200, 46, "switch", "full duplex ports", "b");
+            ["A", "B", "C", "D"].forEach((h, i) => {
+                const x = 40 + i * 166;
+                s += box(x, 132, 142, 66, "g", 10) + card(x + 36, 142, 70, 28, h, i ? "b" : "a") + mid(x + 71, 188, "own collision domain", "g", 9.4);
+            });
+            s += arr(111, 140, 270, 100, "a") + arr(310, 104, 277, 128, "a", "4 4") + arr(410, 104, 443, 128, "a", "4 4") + arr(450, 100, 609, 128, "a", "4 4");
+            s += note(150, 70, "A sends to", "a") + note(150, 85, "ff:ff:ff:ff:ff:ff", "a");
+            return s + mid(360, 217, "the switch copies the broadcast to B, C and D", "a");
+        }, "Switches ended collisions. Only VLANs, or a router between subnets, stop a broadcast.", "a"),
+
+        /* ---- 20. Switching */
+        "stp-blocks-one-link": diagram("Two Cables Make a Loop — Spanning Tree Blocks One to Break It", 290, () => {
+            const side = (x, title, k, blocked) => {
+                let s = panel(x, 12, 338, 196, title, k) + card(x + 20, 80, 100, 44, "switch 1", "b") + card(x + 218, 80, 100, 44, "switch 2", "b");
+                s += curve(`M ${x + 76} 76 C ${x + 120} 42, ${x + 218} 42, ${x + 260} 76`, k);
+                s += blocked ? seg(x + 76, 128, x + 116, 152, "s", "5 5") + seg(x + 222, 152, x + 262, 128, "s", "5 5") + pill(x + 119, 142, 100, 24, "blocked", "s")
+                    : curve(`M ${x + 262} 128 C ${x + 218} 164, ${x + 120} 164, ${x + 78} 128`, "r");
+                return s;
+            };
+            let s = side(14, "NO SPANNING TREE", "r", false) + mid(183, 112, "broadcast", "r") + mid(183, 186, "circles forever: no TTL at layer 2", "r", 10);
+            return s + side(368, "WITH SPANNING TREE", "g", true) + mid(537, 112, "one path", "g") + mid(537, 186, "spare unblocks if the top link fails", "", 10) + mid(360, 225, "same wiring on both sides: only the port state differs", "w");
+        }, "Spanning tree leaves exactly one active path. Spare cables wait until a link fails."),
+
+        "vlan-trunk-tag": diagram("Two VLANs Share the Hardware — the Trunk Tags Each Frame to Keep Them Apart", 290, () => {
+            let s = panel(18, 12, 250, 130, "SWITCH 1", "s") + panel(452, 12, 250, 130, "SWITCH 2", "s");
+            [30, 464].forEach((x) => { s += card2(x, 54, 108, 46, "PCs", "VLAN 10", "b") + card2(x + 118, 54, 108, 46, "printers", "VLAN 20", "p") + mid(x + 113, 126, "no forwarding between VLANs", "r", 9.6); });
+            s += arr(272, 77, 448, 77, "a") + mid(360, 66, "trunk", "a") + mid(360, 96, "carries 10 and 20", "a", 9.6);
+            s += note(18, 170, "frame on the trunk (PC on switch 1 → PC on switch 2):", "w");
+            [[18, 110, "dst MAC", "b"], [132, 110, "src MAC", "b"], [246, 150, "802.1Q: VLAN 10", "a"], [400, 70, "type", "b"], [474, 150, "payload", "b"], [628, 74, "FCS", "b"]].forEach(([x, w, l, k]) => { s += card(x, 180, w, 32, l, k, 10.6); });
+            return s + mid(321, 230, "+4 bytes: largest frame 1518 → 1522", "a");
+        }, "One VLAN = one broadcast domain = usually one subnet. Crossing VLANs needs a router.", "p"),
+
+        /* ---- 21. ARP */
+        "arp-frame-local-vs-remote": diagram("Local or Remote Changes the Destination MAC, Never the Destination IP", 286, () => {
+            let s = card2(200, 12, 320, 46, "destination AND my_mask", "== my_network ? (10.0.0.0/24)", "p");
+            const row = (y, k, ans, why, mac, owner, ip) =>
+                note(24, y + 14, ans, k) + note(24, y + 30, why, "", "start", 9.6) +
+                card2(236, y, 210, 40, "dst MAC " + mac, owner, k) + card2(452, y, 244, 40, "dst IP " + ip, "the real destination", "b");
+            s += mid(341, 80, "Ethernet header", "a") + mid(574, 80, "IP header", "b");
+            s += row(90, "g", "yes: ARP for 10.0.0.9", "frame goes straight to it", "cc:09", "10.0.0.9 itself", "10.0.0.9");
+            s += row(146, "a", "no: ARP for 10.0.0.1", "frame goes to the gateway", "ee:01", "the router", "93.184.216.34");
+            return s + mid(360, 215, "wrong mask: some local hosts look remote  •  wrong gateway: only local hosts work", "r", 10);
+        }, "ARP finds the next hop. The MAC names that next hop; the IP still names the final target.", "p"),
+
+        "gratuitous-arp-failover": diagram("Failover — One Gratuitous ARP Moves 10.0.0.50 to the Standby", 286, () => {
+            const side = (x, title, k, mac, aK, aSub, bK, bSub) =>
+                panel(x, 12, 338, 214, title, k) + card2(x + 70, 52, 198, 46, "client ARP cache", "10.0.0.50 → " + mac, k) +
+                card2(x + 16, 160, 144, 50, "server A  aa:11", aSub, aK) + card2(x + 178, 160, 144, 50, "server B  bb:22", bSub, bK);
+            let s = side(14, "BEFORE", "b", "aa:11", "g", "holds 10.0.0.50", "s", "standby") + arr(130, 101, 102, 156, "g") + note(128, 134, "traffic", "g");
+            s += side(368, "AFTER A FAILS", "g", "bb:22", "r", "down", "g", "takes 10.0.0.50");
+            s += arr(596, 156, 570, 102, "a", "5 4") + note(590, 122, "broadcast:", "a") + note(598, 137, "\"10.0.0.50 is", "a") + note(606, 151, "at bb:22\"", "a");
+            return s;
+        }, "Nobody asked, yet hosts and switches believe it. The same trust makes ARP spoofing possible.", "a"),
+
+        /* ---- 22. IPv4 addressing */
+        "private-range-clash": diagram("Two Companies Merge — the Same Private Block Cannot Be Linked", 270, () => {
+            const side = (x, title, k, netA, netB, send, res1, res2) =>
+                panel(x, 12, 338, 204, title, k) + card2(x + 14, 52, 130, 46, "company A", netA, "b") + card2(x + 194, 52, 130, 46, "company B", netB, "b") +
+                seg(x + 148, 75, x + 190, 75, k, "5 4") + mid(x + 169, 67, "VPN", k) +
+                pill(x + 64, 114, 210, 28, send, "a") + arr(x + 169, 146, x + 169, 160, k) + card2(x + 34, 164, 270, 42, res1, res2, k);
+            return side(14, "BOTH PICKED THE DEFAULT", "r", "10.0.0.0/16", "10.0.0.0/16", "A sends to 10.0.0.5", "10.0.0.5 is in both", "never leaves company A") +
+                side(368, "UNUSUAL BLOCKS", "g", "10.87.0.0/16", "10.42.0.0/16", "A sends to 10.42.0.5", "only company B has it", "one route: 10.42.0.0/16 → VPN");
+        }, "Pick an unusual private block on day one. Overlapping networks need double NAT to link.", "a"),
+
+        /* ---- 23. Subnetting */
+        "vlsm-split-one-24": diagram("One /24, Split to Fit — a /25, a /26 and Two /27s", 262, () => {
+            let s = note(40, 24, "the block you were given", "w") + card(40, 32, 640, 34, "10.0.4.0/24  =  256 addresses", "b");
+            s += arr(360, 70, 360, 100, "p") + note(372, 90, "split by need", "p");
+            [[40, 320, "/25 = 128", "126 hosts", ".0", "web: 100 hosts", "g"], [360, 160, "/26 = 64", "62 hosts", ".128", "office: 50", "a"],
+                [520, 80, "/27 = 32", "30 hosts", ".192", "db: 20", "p"], [600, 80, "/27 = 32", "30 hosts", ".224", "ops: 10", "b"]]
+                .forEach(([x, w, size, hosts, start, who, k]) => {
+                    s += card2(x + 1, 106, w - 2, 50, size, hosts, k) + note(x + 2, 172, start, "w") + mid(x + w / 2, 190, who, k);
+                });
+            return s + note(680, 172, ".255", "w", "end");
+        }, "Each block starts on a multiple of its own size and loses 2: its network and broadcast address."),
+
+        /* ---- 24. IPv6 */
+        "nat64-dns64-path": diagram("An IPv6-Only Phone Reaches an IPv4-Only Server", 292, () => {
+            let s = card2(18, 30, 140, 180, "phone", "IPv6 only", "b");
+            s += card2(476, 30, 226, 74, "DNS64", "finds only 93.184.216.34", "p");
+            s += note(178, 44, "1. AAAA for example.com?", "a") + arr(162, 52, 472, 52, "a");
+            s += arr(472, 88, 162, 88, "p") + note(178, 80, "2. answer: 64:ff9b::5db8:d822 (made up)", "p");
+            s += card2(360, 150, 142, 54, "NAT64 gateway", "translates", "p") + card2(580, 150, 122, 54, "server", "93.184.216.34", "g");
+            s += note(178, 168, "3. IPv6 packet", "a") + arr(162, 177, 356, 177, "a") + note(178, 196, "to 64:ff9b::5db8:d822");
+            s += mid(541, 142, "4. IPv4", "g") + arr(506, 177, 576, 177, "g");
+            return s + mid(360, 232, "5d.b8.d8.22 in hex = 93.184.216.34: the IPv4 address rides inside the IPv6 one");
+        }, "DNS64 invents the address, NAT64 translates packets. Apps using an IPv4 literal need 464XLAT.", "g"),
+
+        /* ---- 25. MTU */
+        "mtu-black-hole": diagram("Block ICMP and a Too-Big Packet Vanishes Without a Word", 312, () => {
+            const side = (x, title, k) => {
+                let s = panel(x, 12, 338, 244, title, k);
+                [[58, "sender"], [176, "router"], [288, "server"]].forEach(([dx, name]) => { s += mid(x + dx, 58, name, "w") + seg(x + dx, 66, x + dx, 246, "s", "3 5"); });
+                return s + mid(x + 232, 76, "next link MTU 1400", "a", 9.4);
+            };
+            let s = side(14, "ICMP GETS BACK", "g") + side(368, "FIREWALL DROPS ICMP", "r");
+            const L = (x, y, label, k) => mid(x + 117, y - 7, label, k, 9.6) + arr(x + 62, y, x + 172, y, k);
+            s += L(14, 106, "1500, don't fragment", "a");
+            s += mid(131, 135, "frag needed: 1400", "p", 9.6) + arr(186, 142, 76, 142, "p");
+            s += L(14, 186, "resend as 1400", "g") + arr(194, 186, 298, 186, "g") + mid(183, 222, "delivered", "g");
+            s += L(368, 106, "1500, don't fragment", "a");
+            s += mid(515, 135, "ICMP blocked", "r", 9.6) + arr(540, 142, 484, 142, "r", "4 4") + txt(470, 146, "✕", P.r[0], 14);
+            s += L(368, 186, "1500 again", "r") + L(368, 222, "1500 again ...", "r");
+            return s;
+        }, "Black hole: small requests work, large ones hang. Test with ping -M do -s 1372 (1400 bytes).", "r"),
+
+        /* ---- 26. ICMP and traceroute */
+        "traceroute-ttl-staircase": diagram("traceroute — Each Probe Is Built to Die One Hop Later", 280, () => {
+            const X = [110, 206, 292, 378, 464];
+            let s = "";
+            ["you", "R1", "R2", "R4", "server"].forEach((n, i) => { s += card(X[i] - 34, 14, 68, 28, n, i === 4 ? "g" : "b", 11) + seg(X[i], 46, X[i], 224, "s", "3 5"); });
+            s += note(534, 32, "what comes back");
+            [["R1: time exceeded", "0.9 ms"], ["R2: time exceeded", "11 ms"], ["R4: time exceeded", "84 ms"], ["port unreachable", "86 ms: done"]].forEach(([who, rtt], i) => {
+                const y = 70 + i * 44, k = i === 3 ? "g" : "a";
+                s += note(18, y + 4, "TTL " + (i + 1), "w") + arr(X[0] + 4, y, X[i + 1] - 4, y, k);
+                if (i < 3) s += txt(X[i + 1] + 10, y + 5, "✕", P.r[0], 14);
+                s += note(518, y - 3, who, k) + note(518, y + 12, rtt);
+            });
+            return s;
+        }, "The router that drops a probe must report it, and so reveals its address and round-trip time.", "a"),
+
+        /* ---- 27. Routing */
+        "router-forwarding-steps": diagram("One Router, One Packet — Six Steps, Then It Forgets", 306, () => {
+            let s = note(18, 38, "frame arrives", "a") + card2(18, 48, 150, 46, "Ethernet", "aa:07 → ee:01", "a") + card2(18, 98, 150, 46, "IP, TTL 64", "to 93.184.216.34", "b");
+            s += panel(220, 12, 280, 242, "ROUTER R1", "p");
+            ["1. remove the Ethernet header", "2. check the IP checksum", "3. TTL 64 → 63", "4. longest match: /24 → R2", "5. ARP for next hop R2", "6. build a new frame, send"]
+                .forEach((step, i) => { s += card(234, 50 + i * 33, 252, 27, step, i === 3 ? "a" : "p", 10.6); });
+            s += note(552, 38, "frame leaves", "g") + card2(552, 48, 150, 46, "new Ethernet", "ee:02 → f2:01", "g") + card2(552, 98, 150, 46, "IP, TTL 63", "to 93.184.216.34", "b");
+            s += arr(172, 96, 216, 96, "a") + arr(504, 96, 548, 96, "g");
+            s += mid(627, 176, "bad checksum: drop", "r") + mid(627, 196, "TTL 0: drop, send", "r") + mid(627, 210, "ICMP time exceeded", "r");
+            return s + mid(93, 176, "IP addresses stay,") + mid(93, 190, "MAC addresses change");
+        }, "Every router makes one local decision. The full path is just those decisions added up.", "p"),
+
+        /* ---- 28. RIP and OSPF */
+        "rip-count-to-infinity": diagram("RIP — Network X Dies, and A and B Count Up to 16", 292, () => {
+            let s = card(150, 14, 90, 32, "router A", "b") + card(320, 14, 90, 32, "router B", "b") + card(500, 14, 90, 32, "network X", "r");
+            s += seg(244, 30, 316, 30, "b") + seg(414, 30, 496, 30, "r", "5 4") + txt(455, 26, "✕", P.r[0], 15) + mid(455, 50, "link dies", "r");
+            const heads = ["before", "X dies", "update 1", "update 2", "update 3", "...", "end"];
+            heads.forEach((h, i) => { s += mid(150 + i * 80 + 37, 80, h, i === 1 ? "r" : ""); });
+            s += note(18, 112, "A's metric to X", "w") + note(18, 156, "B's metric to X", "w");
+            s += cells(["2", "2", "2", "4", "4", "...", "16"], 150, 90, 80, { k: "b", hl: { 3: "a", 6: "r" } });
+            s += cells(["1", "16", "3", "3", "5", "...", "16"], 150, 134, 80, { k: "b", hl: { 1: "r", 2: "a", 4: "a", 6: "r" } });
+            s += note(230, 188, "B trusts A's old \"2\"", "a") + note(230, 204, "but A's route went through B", "a");
+            return s + mid(360, 228, "amber = changed, each time by hearsay from the other router");
+        }, "16 means unreachable, so RIP networks span at most 15 hops. Split horizon helps, not cures.", "r"),
+
+        "ospf-shortest-path-by-cost": diagram("OSPF — Lowest Total Cost Wins, Not the Fewest Hops", 292, () => {
+            let s = net({ R1: [60, 150, "R1", "a"], R2: [170, 70, "R2", "g"], R3: [330, 70, "R3", "g"], R4: [440, 150, "R4", "g"] },
+                [["R1", "R2", "a"], ["R2", "R3", "a"], ["R3", "R4", "a"], ["R1", "R4", "s", "5 4"]], false, 22);
+            s += mid(100, 100, "cost 1", "a") + mid(250, 58, "cost 1", "a") + mid(400, 100, "cost 1", "a") + mid(250, 140, "slow link: cost 10");
+            s += mid(250, 196, "R1 → R4 via R2, R3: total 3", "g") + mid(250, 214, "R1 → R4 direct: total 10");
+            s += panel(500, 14, 202, 220, "SAME MAP IN EVERY ROUTER", "p");
+            ["R1: R2 = 1, R4 = 10", "R2: R1 = 1, R3 = 1", "R3: R2 = 1, R4 = 1", "R4: R3 = 1, R1 = 10"].forEach((l, i) => { s += card(512, 54 + i * 34, 178, 28, l, "p", 10.6); });
+            return s + mid(601, 208, "then each runs Dijkstra", "p");
+        }, "Each router floods its own links, so all share one map and compute their own shortest paths.", "g"),
+
+        /* ---- 29. BGP */
+        "bgp-customer-route-leak": diagram("A Route Leak — a Small Customer Becomes an Accidental Transit", 302, () => {
+            const side = (x, title, k) => panel(x, 12, 338, 232, title, k) +
+                card2(x + 14, 50, 130, 46, "AS 3356", "provider", "b") + card2(x + 194, 50, 130, 46, "AS 1299", "provider", "b") + card2(x + 84, 178, 170, 46, "AS 64500", "customer of both", "a");
+            let s = side(14, "CORRECT", "g") + side(368, "LEAK", "r");
+            s += arr(118, 174, 80, 100, "g") + arr(248, 174, 286, 100, "g");
+            s += mid(183, 122, "announces only", "g") + mid(183, 136, "its own routes", "g") + mid(183, 156, "up to both");
+            s += arr(450, 100, 466, 174, "a") + arr(608, 174, 640, 100, "r");
+            s += mid(537, 116, "routes learned", "a") + mid(537, 130, "from 3356", "a") + mid(537, 148, "passed on", "r") + mid(537, 162, "to 1299", "r");
+            s += note(376, 190, "1299's", "r") + note(376, 204, "traffic now", "r") + note(376, 218, "crosses it", "r");
+            return s;
+        }, "Customer routes go to everyone. Peer and provider routes go only to your customers.", "a"),
+
+        /* ---- 30. NAT */
+        "nat-inbound-needs-entry": diagram("Arriving at 203.0.113.5 — No Table Entry, No Delivery", 276, () => {
+            let s = mid(123, 24, "packet from the internet") + mid(388, 24, "NAT table lookup", "p") + mid(607, 24, "what happens");
+            [["reply to port 40001", "entry found", "to 10.0.0.7:51514", "g"], ["new connection to :22", "no entry", "dropped", "r"],
+                ["reply after long silence", "entry timed out", "dropped, no warning", "r"], ["new connection to :8080", "port forward rule", "to 10.0.0.9:80", "g"]]
+                .forEach(([pkt, look, out, k], i) => {
+                    const y = 34 + i * 46;
+                    s += card(18, y, 210, 34, pkt, "b", 11) + arr(232, y + 17, 290, y + 17, k) + card(294, y, 188, 34, look, "p", 11) +
+                        arr(486, y + 17, 508, y + 17, k) + card(512, y, 190, 34, out, k, 11);
+                });
+            return s;
+        }, "Idle entries expire (often 350 s on cloud NAT). Send keepalives, or forward a port for servers.", "p"),
+
+        /* ---- 31. DHCP */
+        "dhcp-relay-across-router": diagram("DHCP Relay — the Router Carries the Broadcast to a Far Server", 268, () => {
+            let s = card2(18, 80, 140, 50, "new laptop", "no address yet", "b") + card2(284, 80, 150, 50, "router + relay", "10.0.2.1 on this LAN", "p") + card2(560, 80, 142, 50, "DHCP server", "10.0.0.1", "g");
+            s += mid(221, 72, "1. broadcast", "a") + arr(162, 94, 280, 94, "a") + mid(497, 58, "2. unicast,", "p") + mid(497, 72, "\"from 10.0.2.1\"", "p") + arr(438, 94, 556, 94, "p");
+            s += arr(556, 118, 438, 118, "g") + mid(497, 136, "3. offer", "g") + arr(280, 118, 162, 118, "g") + mid(221, 136, "4. offer", "g");
+            s += mid(221, 30, "subnet 10.0.2.0/24") + mid(497, 30, "subnet 10.0.0.0/24") + seg(359, 14, 359, 74, "s", "4 5");
+            s += note(342, 180, "server's pools:") + card(446, 160, 126, 30, "10.0.1.0/24", "s", 11) + card(576, 160, 126, 30, "10.0.2.0/24", "a", 11);
+            return s + mid(639, 210, "← this pool", "a");
+        }, "Routers do not forward broadcasts. The relay names the subnet, so the right pool answers.", "p"),
     };
 
     /* Node: export for check-diagrams.js. Browser: fill the placeholders. */

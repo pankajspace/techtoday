@@ -1482,6 +1482,8 @@ How to operate what you built without waking up at 3 a.m.: observability, encryp
 
 There are five different questions you might ask about a production system, and AWS answers each with a different service. **What happened inside this request?** Logs. **How is the system behaving over time?** Metrics. **Where did the latency go across five services?** Traces, via X-Ray. **Who called what, and when?** CloudTrail. **What changed?** AWS Config. Reaching for logs when the question is really "what changed at 14:02" is how debugging sessions turn into all-nighters.
 
+> **Diagram:** `five-questions-five-tools` — Each question about production has its own tool. Behaviour over time → Metrics; inside one request → Logs; where the time went → Traces (X-Ray); who called what → CloudTrail; what changed → AWS Config.
+
 > **Analogy** 🩺
 >
 > **Picture it — a hospital**
@@ -1608,6 +1610,8 @@ IAM decides who may make a call. This section is about everything else: encrypti
 The second thing worth internalising is where the responsibility line sits, because it moves with the service. On EC2 you patch the operating system; on Lambda you do not. On both, your data and your IAM configuration are yours. Run the animation for all three services and watch the line rise.
 
 > **Interactive animation:** `shared-responsibility` — rendered by the page script in the HTML version.
+
+> **Diagram:** `responsibility-line` — The line between your job and AWS's job moves with the service. You handle five of seven layers on EC2 → four on RDS → three on Lambda. Data and IAM settings are always yours.
 
 - **Strength — encryption is nearly free and nearly automatic** S3 and DynamoDB always encrypt at rest, EBS and RDS do it with one setting, and every AWS endpoint speaks TLS (add a policy that denies plain HTTP on buckets and queues). Secrets Manager rotates database credentials without you writing rotation logic. There is very little reason left to run anything unencrypted.
 - **Weakness — the default account layout has no blast radius at all** One account holding dev, staging and production means one over-broad policy, one leaked credential, or one `terraform apply` in the wrong terminal reaches everything. Separate accounts per environment, under Organizations, is the single highest-leverage security decision available to a small team.
@@ -1781,6 +1785,8 @@ aws cloudformation describe-stack-resource-drifts --stack-name prod-api \
 >
 > **Split stacks by rate of change, not by team.** Network and DNS change once a year; databases change a few times a year; the application changes hourly. Putting them in one stack means every application deploy carries the risk of touching the VPC, and a failed rollback can wedge everything. Three stacks, with outputs exported between them, makes the blast radius of a deployment match its actual scope.
 
+> **Diagram:** `stacks-by-change-rate` — Split stacks by how often they change. Network stack (yearly) → exports IDs → database stack (a few times a year) → exports the endpoint → application stack (hourly). A deploy can only damage its own stack.
+
 > **Warning**
 >
 > **Put `DeletionPolicy: Retain` *and* `UpdateReplacePolicy: Retain` on everything that holds data** — databases, S3 buckets, EFS filesystems — before you need it. The first covers a deleted stack or a renamed logical ID. The second covers an update that *replaces* the resource, which `DeletionPolicy` does not. Without them CloudFormation usually deletes the data obediently and quickly (RDS is kinder: on a stack delete it takes a final snapshot by default). A retained orphan resource is a small annoyance; a deleted production database is not.
@@ -1933,6 +1939,8 @@ export async function charge(customerId, amount, idemKey) {
 > **Interview**
 >
 > **Say the numbers out loud when you are asked about resilience.** **RTO** is how long you may be down; **RPO** is how much data you may lose. They drive the architecture completely: RPO of zero means synchronous replication and therefore Multi-AZ or Aurora. RTO of minutes rules out restoring from a snapshot. RTO of seconds across Regions means active/active. That means either resolving write conflicts or paying cross-Region latency on every write for a strongly consistent store (DynamoDB global tables with strong consistency, Aurora DSQL). Both are substantial decisions. Candidates who ask for the RTO and RPO before proposing a design are immediately distinguishable from candidates who propose multi-Region for everything.
+
+> **Diagram:** `rpo-rto-timeline` — RPO looks back to lost data, RTO looks forward to downtime. Last backup 02:00 → failure 02:45 (45 minutes of data lost, limited by the RPO) → serving again 04:15 (90 minutes down, limited by the RTO).
 
 **Interview question**
 
@@ -2115,6 +2123,8 @@ Every AWS service has two halves, and they fail in different ways.
 3. A design is **statically stable** when it keeps serving through a failure *without calling any control plane*: no new instances, no DNS edits, no new roles.
 
 The outage of 20 October 2025 is the example to remember. A race between two automatic DNS updates left the regional DynamoDB endpoint in `us-east-1` with no addresses. Services that use DynamoDB internally followed, and launching EC2 instances was impaired for many hours, long after DynamoDB itself was back. Instances that were already running kept running. Teams whose recovery plan began with "launch new instances" had to wait; teams with spare capacity already running did not.
+
+> **Diagram:** `static-stability` — A recovery that needs the control plane may have to wait. AZ fails → call `RunInstances` → impaired control plane → waiting. Or: AZ fails → health checks move traffic → spare instances already running take the load.
 
 > **Key idea**
 >
@@ -2676,6 +2686,8 @@ Two modern federation patterns eliminate the last remaining long-lived IAM keys 
 1. **GitHub Actions OIDC (`AssumeRoleWithWebIdentity`)** — Register `https://token.actions.githubusercontent.com` as an IAM OIDC identity provider and trust it from a deploy role with a strict `sub` condition (`repo:my-org/my-repo:ref:refs/heads/main`). For repositories created since mid-July 2026 the claim also contains numeric IDs (`repo:my-org@123456/my-repo@456789:ref:refs/heads/main`), so that nobody can reuse a deleted name; copy the exact form from a real token. GitHub mints a short-lived signed JWT per job; AWS STS exchanges it for temporary credentials. Zero static secrets in GitHub Settings.
 2. **EKS Pod Identity** — The simpler alternative to IRSA (IAM Roles for Service Accounts), and the default choice for pods on EC2 nodes. IRSA is still needed for Fargate pods and for clusters outside EKS. Instead of creating an OIDC provider per cluster and annotating Kubernetes ServiceAccounts, you create a single **Pod Identity Association** mapping `(cluster, namespace, service-account) → IAM Role`, and trust `pods.eks.amazonaws.com` in the role's trust policy. The EKS Pod Identity Agent automatically injects short-lived credentials into matching pods, and roles are reusable across multiple clusters without editing the trust policy.
 
+> **Diagram:** `github-oidc-exchange` — GitHub deploys with a short-lived session and no stored key. GitHub job sends a signed token to STS → the trust policy checks `aud` and `sub` → STS returns temporary credentials → the job deploys. Another branch gets nothing.
+
 ```bash
 # Associate a Kubernetes ServiceAccount with an IAM role using EKS Pod Identity
 aws eks create-pod-identity-association \
@@ -2770,21 +2782,7 @@ A VPC has a primary IPv4 CIDR block between `/16` (65,536 addresses) and `/28` (
 
 Every subnet loses five addresses: the network address, the VPC router, the DNS resolver (base + 2), one reserved for future use, and the broadcast address. A `/28` subnet therefore holds 11 usable addresses, not 16 — which matters when you are sizing subnets for Fargate tasks or Lambda ENIs, each of which consumes one.
 
-```text
-A conventional /16 laid out for three AZs, leaving room to grow:
-
-10.0.0.0/16  VPC
-├── 10.0.0.0/20    public       AZ a   ← ALB, NAT (4,091 usable)
-├── 10.0.16.0/20   public       AZ b
-├── 10.0.32.0/20   public       AZ c
-├── 10.0.48.0/20   private-app  AZ a   ← ECS, EC2, Lambda ENIs
-├── 10.0.64.0/20   private-app  AZ b
-├── 10.0.80.0/20   private-app  AZ c
-├── 10.0.96.0/24   private-db   AZ a   ← RDS, ElastiCache (251 usable)
-├── 10.0.97.0/24   private-db   AZ b
-├── 10.0.98.0/24   private-db   AZ c
-└── 10.0.128.0/17  reserved            ← the space you will be glad of later
-```
+> **Diagram:** `vpc-address-map` — One /16 cut into subnets, with half kept for later. `10.0.0.0/16` → three public `/20` (`10.0.0.0`, `10.0.16.0`, `10.0.32.0`: ALB, NAT) → three private-app `/20` (`10.0.48.0`, `10.0.64.0`, `10.0.80.0`: ECS, EC2, Lambda) → three private-db `/24` (`10.0.96.0`, `10.0.97.0`, `10.0.98.0`: RDS, ElastiCache) → `10.0.128.0/17` reserved. A `/20` has 4,091 usable addresses, a `/24` has 251.
 
 <a id="20-2-subnets"></a>
 
@@ -2906,6 +2904,8 @@ The cost has two components: roughly $0.045 per hour per gateway, and roughly $0
 | DNS | Unchanged — routing does the work | Private DNS overrides the public name |
 | Cost | Free | ~$0.01/hour per AZ + ~$0.01/GB |
 | Cross-Region / on-prem | No | On-prem: yes, over VPN, DX and peering. Other Regions: yes, for many services since November 2025 |
+
+> **Diagram:** `endpoint-vs-nat-path` — Send AWS traffic through endpoints, and only the rest through NAT. Private app → gateway endpoint → S3/DynamoDB (free); → interface endpoint → SSM, ECR, logs (hourly + per GB); → NAT → internet gateway → internet (per GB). 20 TB a month from S3 through NAT costs about $900.
 
 **PrivateLink** generalises the interface endpoint: a service provider puts a Network Load Balancer behind an *endpoint service*, and consumers create interface endpoints to it in their own VPCs. (Since December 2024 a *resource endpoint* can also share a single database or IP address without any load balancer.) Traffic flows over the AWS network, unidirectionally initiated by the consumer, with no VPC peering, no route exchange, and no requirement that the two VPCs have non-overlapping CIDRs. For exposing an internal API to another team, another account, or a customer, it is a much smaller security surface than peering.
 
@@ -3059,6 +3059,8 @@ DbSg:
         ToPort: 5432
         SourceSecurityGroupId: !Ref AppSg      # only the app, never 0.0.0.0/0
 ```
+
+> **Diagram:** `tiered-security-groups` — Each tier lets in only the security group above it. Internet → `AlbSg` (443 from `0.0.0.0/0`) → `AppSg` (8080 from `AlbSg`) → `DbSg` (5432 from `AppSg`). A direct call from the internet to the database is dropped.
 
 <a id="22-2-nacls"></a>
 
@@ -3224,18 +3226,7 @@ Under the hood of EC2, Auto Scaling, ALB/NLB/GWLB, S3 performance and security c
 
 ### 24.1 Reading an instance type
 
-```text
-m 7 g d . xlarge
-│ │ │ │   └── size: nano → micro → small → medium → large → xlarge → 2xlarge … 48xlarge
-│ │ │ └────── extras: d = local NVMe disk · n = more network · b = more EBS bandwidth
-│ │ └──────── processor: g = AWS Graviton (ARM64) · i = Intel · a = AMD
-│ └────────── generation (higher = newer, faster, usually cheaper per unit of work)
-└──────────── family:
-              t  burstable, CPU credits     m  general purpose
-              c  compute optimised          r  memory optimised
-              x/z/u  extra memory           i/d  storage optimised
-              p/g/inf/trn  GPU and ML accelerators
-```
+> **Diagram:** `instance-name-decoded` — The name m7gd.xlarge tells you what you are renting. `m` family (general purpose) → `7` generation → `g` processor (Graviton) → `d` extra (local NVMe disk) → `xlarge` size. Families: t burstable, m general, c compute, r memory, x/z/u extra memory, i/d storage, p/g/inf/trn accelerators. Extras: d disk, n network, b EBS bandwidth. Processors: g Graviton, i Intel, a AMD. Sizes: nano to 48xlarge.
 
 **Graviton** instances (the `g` suffix) are AWS's own ARM64 processors. They typically cost about 20% less than the equivalent x86 instance and give up to 40% better price-performance. For anything running an interpreted language, a JVM, or a container built from a multi-arch base image, the migration is usually one line of a Dockerfile or one AMI change. It is the single highest-value, lowest-effort cost optimisation available on EC2.
 
@@ -3389,6 +3380,8 @@ Scaling helps only if new capacity arrives before the users leave. Add the times
 4. **Scale on the leading metric**: requests per target or queue backlog move before CPU does.
 5. **Schedule the known peaks.** No reactive policy beats knowing that the sale starts at 09:00.
 
+> **Diagram:** `scale-out-delay` — New capacity is late by the sum of every step. Cold launch: metric about 2 min → boot 1 min → install and start 3 min = 6 min. Warm pool: metric about 2 min → start in seconds = about 2.5 min (example times).
+
 **Interview question**
 
 *Workers read jobs from SQS. Each job takes 2 seconds, and a job must start within 5 minutes. Someone set target tracking on `ApproximateNumberOfMessagesVisible = 100`. Why does that behave badly, and what is the right metric?*
@@ -3469,6 +3462,8 @@ Health checks are the control loop. The path should test what *this one target* 
 >
 > **Set your application's keep-alive timeout higher than the load balancer's idle timeout** — 65 seconds against the ALB's default 60 is the conventional pairing. The race in the last row of that table produces rare, unreproducible 502s that survive every attempt to reproduce them locally, and this one-line change fixes it.
 
+> **Diagram:** `keepalive-502-race` — A 502 race: the target hangs up just as the ALB reuses the line. Target closes idle connections at 5 s: request 1 → 200 → close crosses request 2 → 502. Target closes at 65 s: request 2 reuses the line → 200; the ALB gives up first at 60 s.
+
 > **Key idea**
 >
 > **Cross-zone load balancing is on by default for ALB and off by default for NLB.** With it off, each AZ's load balancer node distributes only to targets in its own AZ — so an uneven number of targets per AZ produces uneven load. With it on for an NLB you pay cross-AZ data transfer charges. Both defaults are defensible and both surprise people; know which one you have.
@@ -3548,6 +3543,8 @@ S3 scales to at least **3,500 PUT/COPY/POST/DELETE and 5,500 GET/HEAD requests p
 - **Byte-range GETs** let you fetch parts of a large object in parallel, and let columnar formats read only the columns they need.
 - **S3 Transfer Acceleration** routes uploads through the nearest edge location and over the AWS backbone — worth it for cross-continent uploads, pointless for same-Region ones.
 - **S3 Express One Zone** is a single-AZ, single-digit-millisecond storage class for latency-critical workloads — faster and dearer, and with no cross-AZ durability.
+
+> **Diagram:** `s3-multipart-retry` — Multipart Upload: a Lost Part Costs One Part, Not the File. A 500 MB file → 5 parts of 100 MB sent in parallel → part 3 fails and is sent again → complete → one object.
 
 > **Warning**
 >
@@ -3691,6 +3688,8 @@ The second point is the one that shows experience: the best fix for a request li
 ### 28.2 Versioning, delete markers and Object Lock
 
 With versioning on, a `PUT` to an existing key creates a new version and keeps the old one; a `DELETE` without a version ID creates a **delete marker** that hides the object without removing it. Recovery is deleting the delete marker. This is the basic protection against an application overwriting or deleting data, and it should be on for anything you would miss.
+
+> **Diagram:** `s3-delete-marker` — A Delete Only Adds a Marker: the Old Versions Stay. PUT (v1) → PUT (v2) → DELETE adds a delete marker, GET returns 404 → remove the marker, GET returns v2 again.
 
 Two stronger controls exist. **MFA Delete** requires an MFA code to permanently delete a version or to suspend versioning — it can only be enabled by the root user with the CLI. **Object Lock** enforces write-once-read-many retention: in governance mode a privileged user can override, and in *compliance* mode nobody can, including the root user and AWS itself, until the retention period expires. Compliance mode is the ransomware and insider-threat answer, and it is genuinely irreversible — test it on a scratch bucket first.
 
@@ -4038,6 +4037,8 @@ Resulting single-table design:
 
 A **sparse index** is the most useful trick here: an index only contains items that have its key attribute, so writing `gsi1pk` only on the items you care about produces a small, cheap index over a large table. Filtering "open orders" out of ten million orders becomes a query over the few thousand that are open.
 
+> **Diagram:** `dynamodb-sparse-index` — A Sparse Index Holds Only the Items That Have Its Key. Table: 5 items, 2 with `GSI1PK = STATUS#OPEN` → GSI1 holds only those 2 → a query for open orders reads only them.
+
 <a id="31-3-capacity"></a>
 
 ### 31.3 Capacity, throttling and transactions
@@ -4357,6 +4358,8 @@ A browser making a cross-origin request with a non-simple method or header first
 > **Tip**
 >
 > **The way to never think about CORS again is to remove the cross-origin part.** Serve the front end and the API from the same domain by putting both behind one CloudFront distribution, with `/api/*` routed to the API and everything else to the S3 origin. Same origin, no preflight, no headers to configure, and one WAF and one set of logs.
+
+> **Diagram:** `cors-vs-one-origin` — One Origin in Front Means No Preflight at All. Two origins: OPTIONS → CORS headers → request → reply with CORS headers. One CloudFront distribution: `/api/*` → API, everything else → S3.
 
 > **Key idea**
 >
@@ -4830,6 +4833,8 @@ Order is needed *per customer*, not globally. Use the **customer ID** as `Messag
 
 Queues delete a message once it is processed. **Streams** keep an ordered log that many independent consumers read at their own positions, and that can be replayed. That difference — replay and multiple independent readers — is the reason to choose a stream.
 
+> **Diagram:** `stream-reader-positions` — A Stream Keeps the Records: Each Reader Has Its Own Place. Fraud check at 9, reporting at 5, a rebuild job rewound to 2; a queue has already deleted messages 0 to 6.
+
 | Service | Model | Use for |
 | --- | --- | --- |
 | Kinesis Data Streams | Sharded log, 1–365 day retention, ordered per shard | Real-time ingestion with multiple consumers and replay |
@@ -4917,6 +4922,8 @@ The AWS analytics story is built on the idea that **S3 is the data lake** and th
 - **OpenSearch** — full-text search, log analytics and dashboards.
 - **Quick Sight** — BI dashboards, priced per user or per session, now part of the Amazon Quick suite.
 - **Lake Formation** — fine-grained (column, row and cell level) permissions over the lake, layered on top of the catalog.
+
+> **Diagram:** `lake-many-readers` — S3 Holds the Data Once and Many Engines Read It. S3 data lake → Glue Data Catalog → Athena, Redshift, EMR / Glue ETL.
 
 The performance and cost rules for a lake are the same three every time: **columnar format** (Parquet or ORC) so a query reads only the columns it needs; **partitioning** by the columns you filter on, usually date; and **file size** around 128–512 MB, because thousands of small files cost far more in request overhead than they save in granularity. Open table formats — Iceberg, Hudi, Delta — add ACID transactions, schema evolution and time travel on top, and Iceberg has become the default choice on AWS.
 
@@ -5403,6 +5410,8 @@ Three separate policies control behaviour and confusing them is the source of mo
 
 Every value added to the cache key multiplies the number of variants and divides the hit ratio. Putting all headers in the cache key is the single most common misconfiguration and effectively disables caching while still charging you for it.
 
+> **Diagram:** `cache-key-copies` — Each Value Added to the Cache Key Makes More Copies. Key = path: one copy, 1 miss and 2 hits. Key = path + User-Agent: three copies, 3 misses.
+
 <a id="42-2-security"></a>
 
 ### 42.2 Origin access and edge compute
@@ -5684,6 +5693,8 @@ Emit **structured JSON** with a correlation ID, and Insights can aggregate and p
 
 **X-Ray** propagates a trace header through your services and assembles segments into a service map with timing per hop. It is the most practical way to answer "where did the 3 seconds go?" across several services, and it is what turns a vague latency complaint into a named dependency. **Application Signals** layers SLOs on top of the same data, using OpenTelemetry instrumentation. For new code use **OpenTelemetry**, not the old X-Ray SDK: the X-Ray SDKs and daemon get only security fixes since February 2026 and reach end of support in February 2027. The X-Ray service itself stays.
 
+> **Diagram:** `xray-trace-waterfall` — One Slow Request: the Trace Names the Slow Hop. 3.0 s total → Lambda 2.92 s → DynamoDB 50 ms, payment API 2.6 s, SQS 40 ms.
+
 **CloudTrail** records every API call: who, what, when, from which IP, with which parameters, and whether it succeeded. Management events are recorded free for 90 days; a trail to S3 gives you long-term retention and SQL over the history through Athena. (CloudTrail Lake did this too, but it closed to new customers in May 2026; AWS points to CloudWatch Logs instead.) Data events (S3 object-level access, Lambda invocations) are opt-in and charged, but are often exactly what an investigation needs.
 
 > **Key idea**
@@ -5890,6 +5901,8 @@ A template declares resources; CloudFormation computes the difference between th
 Template sections you will use: `Parameters` for inputs (with `AllowedValues` and `NoEcho`), `Mappings` for lookup tables, `Conditions` for environment differences, `Resources`, and `Outputs` (with `Export` for cross-stack references). Intrinsic functions — `!Ref`, `!GetAtt`, `!Sub`, `!If`, `!ImportValue`, `!FindInMap` — build the dependency graph automatically, so explicit `DependsOn` is rarely needed.
 
 Behaviours to know: an **update** may modify in place, modify with interruption, or *replace* a resource, and a change set tells you which; a failure triggers automatic **rollback** of the whole stack; **drift detection** reports resources changed outside CloudFormation, and a *drift-aware* change set (`--deployment-mode REVERT_DRIFT`) also shows what the update will do to those changes; **StackSets** deploy one template across many accounts and Regions; **nested stacks** and cross-stack exports compose large estates — noting that an exported value cannot be changed while another stack imports it, which is a common source of stuck updates.
+
+> **Diagram:** `changeset-three-effects` — A Change Set Shows What Each Update Will Do. Lambda memory → in place; RDS instance class → some interruption; DynamoDB partition key → replacement by an empty table.
 
 <a id="46-2-cdk-sam-terraform"></a>
 
@@ -6275,6 +6288,8 @@ for (const cover of [0, 6, 10, 14, 18]) {
 
 Covering the peak costs *more* than buying nothing. Here the best choice is close to the level of the quietest hours, and covering the middle of the day already saves less. When two sizes save about the same, take the smaller one: it leaves you free to shrink. Buy in small steps, for example every quarter, so that the commitments do not all end on one day.
 
+> **Diagram:** `savings-commit-level` — Commit Near the Quiet Hours, Not at the Peak. No plan $273 a day → cover $6/h $233 (15% saved) → cover $14/h $268 (2% saved).
+
 > **Tip**
 >
 > Do the free things first. Right-size and switch off **before** you commit, or you buy a discount on waste for one to three years.
@@ -6352,32 +6367,11 @@ Six pillars, each of which is really a set of questions to ask about a design. T
 
 ### 49.1 Three reference architectures
 
-```text
-A. Classic three-tier web application
-   Route 53 (alias) → CloudFront (+WAF) → ALB → ECS Fargate in 3 AZs
-                                                  ├── Aurora PostgreSQL, Multi-AZ
-                                                  └── ElastiCache (Valkey)
-   Static assets: S3 + OAC behind the same distribution
-   Secrets: Secrets Manager · Logs, metrics, traces: CloudWatch + X-Ray
+> **Diagram:** `ref-three-tier` — A. Three-Tier Web App: Each Tier Spans Three AZs. Route 53 alias → CloudFront (+WAF) → ALB → ECS Fargate in 3 AZs → Aurora PostgreSQL (Multi-AZ) and ElastiCache (Valkey); static files from S3 with OAC behind the same distribution; secrets in Secrets Manager; logs, metrics and traces in CloudWatch and X-Ray.
 
-B. Event-driven serverless API
-   CloudFront → API Gateway HTTP API → Lambda → DynamoDB
-                                         │
-                                         └── EventBridge → SQS → Lambda (async work)
-                                                            │
-                                                            └── failures → DLQ + alarm
-   No servers, no scaling policy, almost nothing billed while idle
+> **Diagram:** `ref-serverless-api` — B. Serverless API: Answer Now, Do the Slow Work Later. CloudFront → API Gateway HTTP API → Lambda → DynamoDB; async work goes Lambda → EventBridge → SQS → Lambda, and failures go to a DLQ with an alarm. No servers, no scaling policy, almost nothing billed while idle.
 
-C. Data lake and analytics
-   Sources → Kinesis Data Streams → Firehose → S3 (raw, Parquet, partitioned)
-                                                │  Glue catalog
-                                                ▼
-                                     Glue ETL → S3 (curated, Iceberg)
-                                                │
-                                                ▼
-                       Athena (ad hoc) · Redshift (modelled) · Quick Sight
-   Lake Formation for column- and row-level permissions
-```
+> **Diagram:** `ref-data-lake` — C. Data Lake: Land Raw, Curate, Then Query. Sources → Kinesis Data Streams → Firehose → S3 raw (Parquet, partitioned) → Glue ETL (Glue catalog) → S3 curated (Iceberg) → Athena (ad hoc), Redshift (modelled), Quick Sight; Lake Formation gives column- and row-level permissions.
 
 <a id="49-2-review"></a>
 

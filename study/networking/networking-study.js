@@ -1994,39 +1994,56 @@ VIZ["load-balancing"] = {
         const mode = option || "rr";
         const W = 660;
         const H = 290;
-        const draw = (pick, loads, down, reqLabel) => {
+        const draw = (pick, loads, down, reqLabel, caption) => {
+            const picked = [].concat(pick);
             let s = boxHTML(16, 118, 140, 46, "clients", "n-done", reqLabel);
             s += boxHTML(232, 118, 150, 46, "load balancer", "n-act", mode === "rr" ? "round robin" : mode === "least" ? "least connections" : "hash(client ip)");
             const ys = [26, 118, 210];
             ["backend 1", "backend 2", "backend 3"].forEach((b, i) => {
-                const st = down === i ? "n-out" : pick === i ? "n-act" : "n-done";
-                s += boxHTML(462, ys[i], 182, 46, b, st, `${loads[i]} active connections`);
-                s += pathHTML(`M382 141 H422 V${ys[i] + 23} H462`, down === i ? "e-idle" : pick === i ? "e-act" : "e-done");
+                const st = down === i ? "n-out" : picked.includes(i) ? "n-act" : "n-done";
+                s += boxHTML(462, ys[i], 182, 46, b, st, down === i ? "health check failed" : `${loads[i]} active connections`);
+                s += pathHTML(`M382 141 H422 V${ys[i] + 23} H462`, down === i ? "e-idle" : picked.includes(i) ? "e-act" : "e-done");
             });
             s += arrowHTML(156, 141, 228, 141, "e-act");
+            if (caption) s += capHTML(220, 22, caption);
             return svgHTML(W, H, s);
         };
         const f = [];
+        const step = (pick, loads, down, reqLabel, caption, note) => f.push({ stage: draw(pick, loads, down, reqLabel, caption), note });
 
         if (mode === "rr") {
-            f.push({ stage: draw(0, [1, 0, 0], -1, "request 1"), note: "<strong>Round robin</strong> is the default everywhere: keep a counter, hand each new request to the next backend. No state about the backends is needed at all." });
-            f.push({ stage: draw(1, [1, 1, 0], -1, "request 2"), note: "Request 2 goes to backend 2. Simple, stateless, and trivially correct when every request costs roughly the same." });
-            f.push({ stage: draw(2, [1, 1, 1], -1, "request 3"), note: "Request 3 to backend 3, then the counter wraps. Distribution is perfectly even <em>by count</em>." });
-            f.push({ stage: draw(0, [4, 1, 1], -1, "request 4 - a slow one"), note: "Here is the flaw: <strong>even by count is not even by load</strong>. If backend 1 happens to receive the expensive requests - a report export, a cold cache - it drowns while the others idle. Round robin is blind to that." });
-            f.push({ stage: draw(1, [4, 2, 1], 2, "backend 3 stops answering"), note: "Backend 3 fails its <strong>health check</strong> and is pulled from the pool. Health checks are what make a load balancer more than a splitter - and checking a real endpoint that touches the database beats checking that a port is open." });
-            f.push({ stage: draw(0, [5, 2, 0], 2, "traffic redistributed"), note: "Traffic redistributes automatically. But size for it: <strong>when one of three backends dies, the survivors each take 50% more load</strong>. A pool running at 70% has no headroom for a single failure." });
+            step(-1, [0, 0, 0], -1, "waiting", "counter = 0", "<strong>Round robin</strong>: the load balancer keeps one counter and hands each new request to the next backend in turn. It needs to know nothing about how busy a backend is.");
+            step(0, [1, 0, 0], -1, "request 1", "counter 0 picks backend 1", "Request 1 goes to <code>backend 1</code> and the counter moves on.");
+            step(1, [1, 1, 0], -1, "request 2", "counter 1 picks backend 2", "Request 2 goes to <code>backend 2</code>. No lookups and no measuring, so there is very little that can go wrong.");
+            step(2, [1, 1, 1], -1, "request 3", "counter 2 picks backend 3", "Request 3 goes to <code>backend 3</code>. Each backend now has <code>1</code> request: perfectly even <em>by count</em>.");
+            step(0, [2, 1, 1], -1, "request 4", "counter wraps back to backend 1", "The counter wraps, so request 4 goes to <code>backend 1</code> again. When every request costs about the same, this is all you need.");
+            step(0, [4, 0, 1], -1, "mixed costs", "slow requests pile up on backend 1", "The flaw: <strong>even by count is not even by load</strong>. Suppose <code>backend 1</code> keeps getting the slow report exports. It holds <code>4</code> requests while <code>backend 2</code> has <code>0</code>, and it still gets every third new one.");
+            step(-1, [4, 1, 0], 2, "health check", "backend 3 is removed from the pool", "<code>backend 3</code> fails its <strong>health check</strong> and is taken out of the pool. A good check calls a real endpoint, not just an open port.");
+            step([0, 1], [5, 2, 0], 2, "new requests", "only backends 1 and 2 take turns", "New requests now alternate between the two survivors. Clients keep getting answers without knowing that a backend is gone.");
+            step([0, 1], [6, 3, 0], 2, "same traffic", "each survivor: 1/3 of traffic becomes 1/2", "But size for it: each survivor now takes <code>1/2</code> of the traffic instead of <code>1/3</code>, which is <strong>50% more load</strong>. A pool running at <code>70%</code> would need <code>105%</code> and fall over.");
+            step(-1, [1, 1, 1], -1, "steady state", "backend 3 healthy again", "<b>Conclusion.</b> Round robin is the right default when requests cost about the same. It is blind to slow requests, and health checks plus spare capacity are what keep you up when a backend dies.");
         } else if (mode === "least") {
-            f.push({ stage: draw(0, [0, 0, 0], -1, "request 1"), note: "<strong>Least connections</strong> tracks how many requests each backend is currently handling and sends the next one to the smallest number. Ties go to the first." });
-            f.push({ stage: draw(1, [3, 0, 0], -1, "backend 1 is stuck on 3 slow requests"), note: "Backend 1 picked up three slow requests. Round robin would keep feeding it anyway; least-connections routes around it immediately." });
-            f.push({ stage: draw(2, [3, 1, 0], -1, "request 3"), note: "The count is a live proxy for how busy a backend really is, which is why this is the better default for <strong>variable-cost requests</strong> - APIs, uploads, anything backed by a query." });
-            f.push({ stage: draw(1, [3, 1, 2], -1, "a fresh backend joins"), note: "The failure mode to know: a <strong>newly added backend has zero connections</strong>, so it attracts a flood of traffic at exactly the moment its caches and JIT are cold. Slow-start ramping in the load balancer exists for this." });
-            f.push({ stage: draw(0, [1, 1, 1], -1, "steady state"), note: "In steady state it converges to the same distribution as round robin - the difference only shows up under skew, which is precisely when it matters." });
+            step(-1, [0, 0, 0], -1, "waiting", "rule: send to the smallest count", "<strong>Least connections</strong>: the load balancer counts how many requests each backend is handling right now and sends the next one to the smallest number. Ties go to the first.");
+            step(0, [1, 0, 0], -1, "request 1", "counts 0,0,0: a tie, pick backend 1", "All three are at <code>0</code>, so request 1 goes to <code>backend 1</code>. It turns out to be a slow one.");
+            step(1, [1, 1, 0], -1, "request 2", "counts 1,0,0: pick backend 2", "<code>backend 2</code> and <code>backend 3</code> are tied at <code>0</code>, so request 2 goes to <code>backend 2</code>.");
+            step(2, [1, 1, 1], -1, "request 3", "counts 1,1,0: pick backend 3", "<code>backend 3</code> has the smallest count, so it gets request 3.");
+            step(-1, [1, 0, 0], -1, "replies sent", "requests 2 and 3 finish, 1 is still running", "Requests 2 and 3 were quick and their counts drop back to <code>0</code>. Request 1 is still running, so <code>backend 1</code> stays at <code>1</code>.");
+            step(1, [1, 1, 0], -1, "request 4", "counts 1,0,0: pick backend 2", "Request 4 skips the busy <code>backend 1</code> and goes to <code>backend 2</code>.");
+            step(2, [1, 1, 1], -1, "request 5", "counts 1,1,0: pick backend 3", "Request 5 goes to <code>backend 3</code>. A strict round robin would by now have given <code>backend 1</code> a second request on top of its slow one. The count is a live measure of how busy a backend is.");
+            step(-1, [6, 5, 0], -1, "busy period", "backend 3 restarts with 0 connections", "A catch: <code>backend 3</code> restarts during a busy period. It comes back with <code>0</code> connections while the others hold <code>6</code> and <code>5</code>, and its caches are cold.");
+            step(2, [6, 5, 5], -1, "next 5 requests", "all 5 go to the cold backend 3", "Because it has the smallest count, <code>backend 3</code> gets the next <code>5</code> requests in a row, just when it is slowest. <strong>Slow-start</strong> in the load balancer raises its share gradually instead.");
+            step(-1, [2, 2, 2], -1, "steady state", "counts even out again", "<b>Conclusion.</b> Use least connections when request cost varies a lot (APIs, uploads, database queries), so slow backends stop attracting work. Turn on slow-start so a fresh backend is not flooded.");
         } else {
-            f.push({ stage: draw(1, [0, 1, 0], -1, "client 1.2.3.4"), note: "<strong>Consistent hashing</strong> maps a key - client IP, session cookie, cache key - onto a backend. The same key always lands on the same backend." });
-            f.push({ stage: draw(1, [0, 2, 0], -1, "client 1.2.3.4 again"), note: "The same client returns and reaches the <em>same</em> backend, so an in-memory session or a warm local cache still applies. This is <strong>session affinity</strong>, and it is the only way sticky state survives without a shared store." });
-            f.push({ stage: draw(2, [0, 2, 1], -1, "client 5.6.7.8"), note: "A different key hashes elsewhere. Distribution is even as long as the keys are diverse - and badly uneven if one client, or one NAT gateway, sends most of the traffic." });
-            f.push({ stage: draw(0, [1, 2, 1], 1, "backend 2 dies"), note: "The reason for the word <em>consistent</em>: when a backend is removed, only the keys that pointed at <strong>that</strong> backend move. A naive <code>hash % n</code> would reshuffle everything and invalidate every cache in the fleet at once." });
-            f.push({ stage: draw(0, [2, 0, 2], 1, "1/3 of keys remapped"), note: "That property is why consistent hashing runs distributed caches and shards - and the trade-off to accept: <strong>sticky sessions make deploys harder</strong>, because you cannot drain a backend without disturbing the users pinned to it. Prefer stateless backends with sessions in Redis when you can." });
+            step(-1, [0, 0, 0], -1, "waiting", "ring 0-99: backend 1 at 20, 2 at 50, 3 at 80", "<strong>Consistent hashing</strong>: backends and keys are placed on a circle numbered <code>0-99</code> here. Each key goes to the <strong>next backend clockwise</strong>. The key can be a client IP, a cookie or a cache key.");
+            step(1, [0, 1, 0], -1, "1.2.3.4", "hash 35: next point is 50 (backend 2)", "Client <code>1.2.3.4</code> hashes to <code>35</code>. The next backend clockwise is <code>backend 2</code> at <code>50</code>.");
+            step(1, [0, 2, 0], -1, "1.2.3.4 again", "hash is 35 again: backend 2 again", "The same key gives the same hash, so it reaches the <em>same</em> backend and finds its session or cache there. This is <strong>session affinity</strong>.");
+            step(2, [0, 2, 1], -1, "5.6.7.8", "hash 64: next point is 80 (backend 3)", "Client <code>5.6.7.8</code> hashes to <code>64</code> and lands on <code>backend 3</code>.");
+            step(0, [2, 2, 1], -1, "two more clients", "hashes 93 and 14: both reach 20 (backend 1)", "Hash <code>93</code> is past the last point, so it wraps around to <code>backend 1</code> at <code>20</code>. Hash <code>14</code> goes there too. One heavy client or one big NAT could still overload a single backend.");
+            step(-1, [2, 0, 1], 1, "backend 2 dies", "point 50 is removed from the ring", "<code>backend 2</code> fails and its point leaves the ring. The points for <code>backend 1</code> and <code>backend 3</code> do not move.");
+            step(2, [2, 0, 3], 1, "1.2.3.4", "hash 35: next point is now 80 (backend 3)", "Only the key that lived on <code>backend 2</code> moves: hash <code>35</code> now reaches <code>backend 3</code>. The other <code>3</code> keys stay put, so their caches still work.");
+            step([0, 2], [2, 0, 3], 1, "naive hash % n", "% 3 becomes % 2: hashes 64, 93, 14 move", "Compare with <code>hash % n</code>: going from <code>3</code> to <code>2</code> backends moves <code>3</code> of our <code>4</code> keys, including two that were not on the dead one. Across a cache fleet that means a flood of misses.");
+            step([0, 2], [3, 0, 2], 1, "virtual nodes", "many ring points per backend", "With one point each, all of the dead backend's keys fall on one neighbour. Giving every backend <strong>many points</strong> on the ring spreads them over all the survivors.");
+            step(-1, [3, 0, 2], 1, "steady state", "only the lost backend's keys moved", "<b>Conclusion.</b> Consistent hashing keeps a key on the same backend and moves only a small share when the pool changes. The price: pinned users make drains and deploys harder, so prefer stateless backends with sessions in Redis.");
         }
         return f;
     },

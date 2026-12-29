@@ -328,6 +328,135 @@
             mid(208, 94, "unknown → refused", "r", 10) +
             card(18, 142, 330, 36, "RIGHT: trust the company root as well", "g", 11) + card(372, 142, 332, 36, "WRONG: switch the check off", "r", 11) + mid(183, 194, "NODE_EXTRA_CA_CERTS=corp-root.pem", "", 10.2) + mid(538, 194, "anybody in between can read your keys", "", 10.2),
         "First check on site: openssl s_client … | openssl x509 -noout -issuer", "a"),
+
+        /* ---- Topic 13 */
+        "handover-five": diagram("Handover Means Their Engineer Can Run and Change It Without You", 330, () => {
+            const rows = [["symptom-first runbook", "from real incidents"], ["signed-off eval suite", "change prompts safely"], ["scripted deployment", "they run it twice"], ["the pager", "primary, you second"], ["decision log (ADRs)", "why ideas were rejected"]];
+            return card2(16, 108, 130, 66, "You", "bus factor 1", "a") +
+                rows.map(([a, b], i) => { const y = 14 + i * 48; return card2(234, y, 252, 40, a, b, "p") + arr(150, 141, 230, y + 20, "a") + arr(490, y + 20, 570, 141, "g"); }).join("") +
+                card2(574, 108, 130, 66, "Their team", "bus factor 3+", "g") +
+                mid(81, 196, "from month two:", "a") + mid(81, 211, "they type,", "") + mid(81, 225, "you advise", "") +
+                mid(639, 196, "first page handled", "g") + mid(639, 211, "alone = the real", "") + mid(639, 225, "handover", "");
+        }, "Start in month two, not week twenty-four: each artefact moves one part of the system to them", "g"),
+
+        /* ---- Topic 14 */
+        "scope-first": diagram("Same Vague Brief: Solving Early Fails, Scoping First Passes", 340, () => {
+            const col = (x, title, k, steps) => panel(x, 14, 336, 266, title, k) +
+                steps.map(([a, b, c], i) => { const y = 54 + i * 56; return card2(x + 30, y, 276, 40, a, b, c || k) + (i < steps.length - 1 ? arr(x + 168, y + 42, x + 168, y + 53, k) : ""); }).join("");
+            return col(16, "SOLVE FIRST", "r", [["Name a technology", "in the first 90 seconds"], ["Design all of it", "nothing asked, no scope"], ["New fact arrives", "it does not fit the design"], ["Defend the design", "nothing shippable"]]) +
+                col(368, "SCOPE FIRST", "g", [["Ask what matters", "who, what cost, what success"], ["Order by dependency", "what must exist first"], ["Offer a small first ship", "something that really runs"], ["New fact arrives", "change your mind, say why"]]);
+        }, "You are scored on how you scope and adapt, not on naming the right tool", "a"),
+
+        /* ---- Topic 16 */
+        "stack-shape": diagram("Three Boxes Get the Attention, the Bottom Band Decides if It Ships", 320, () =>
+            card(16, 14, 688, 36, "What the customer sees: a claims handler asks and gets a cited answer", "g") +
+            [["Orchestration", "§35–39 agents, MCP", 16], ["Retrieval", "§26–34 chunks, vectors", 250], ["The model", "§17–25 context, tools", 484]].map(([a, b, x]) =>
+                card2(x, 82, 220, 60, a, b, "b") + arr(x + 110, 80, x + 110, 54, "g") + arr(x + 110, 172, x + 110, 146, "a")).join("") +
+            box(16, 176, 688, 86, "a", 10) + txt(360, 198, "THE PART THAT DECIDES WHETHER IT SHIPS", P.a[0], 11) +
+            note(32, 222, "§40–51 tuning, legacy systems, entitlements, guardrails,", "w") +
+            note(32, 238, "gateway, observability, serving, cost", "w") +
+            note(32, 254, "§55–58 stack choice, cloud and Linux, model theory, IDEs", ""),
+        "A pilot can answer well and still fail: no connection, no permissions, no trace, no price", "a"),
+
+        /* ---- Topic 18 */
+        "reasoning-route": diagram("Route on Signals You Can Measure: Most Tasks Stay Cheap", 326, () => {
+            const q = [["type is extract, classify", "or summarise?"], ["clauses in scope > 3?", "several conditions at once"], ["value > £10,000?", "a mistake is expensive"], ["first pass confidence < 0.7?", "cheap model already tried"]];
+            return q.map(([a, b], i) => {
+                const y = 14 + i * 60;
+                return card2(230, y, 260, 46, a, b, "p") +
+                    (i === 0 ? arr(226, y + 23, 166, y + 23, "g") + mid(196, y + 16, "yes", "g") : arr(494, y + 23, 554, y + 23, "a") + mid(524, y + 16, "yes", "a")) +
+                    arr(360, y + 48, 360, y + 57, "s") + note(370, y + 57, "no", "");
+            }).join("") +
+                card2(16, 14, 146, 46, "small-fast", "routine work", "g") +
+                card2(558, 74, 146, 166, "reasoning", "3–20× the cost", "a") +
+                card(230, 252, 260, 24, "otherwise: small-fast", "g", 10.6);
+        }, "Log which tier ran: a rising escalation rate often means the cheap path got worse", "b"),
+
+        /* ---- Topic 19 */
+        "map-reduce-refine": diagram("Too Big for One Prompt: Split It Side by Side or Read It in Order", 318, () =>
+            panel(16, 14, 336, 244, "MAP-REDUCE: n + 1 calls", "g") +
+            [1, 2, 3].map((n, i) => { const x = 36 + i * 104; return card(x, 58, 88, 30, `chunk ${n}`, "b") + arr(x + 44, 90, x + 44, 108, "p") + card(x, 112, 88, 30, `summary ${n}`, "p") + arr(x + 44, 144, 184 + (i - 1) * 50, 178, "g"); }).join("") +
+            card(104, 182, 160, 32, "combine", "g") +
+            mid(184, 232, "parallel, so fast", "g") + mid(184, 248, "can miss links across chunks", "") +
+            panel(368, 14, 336, 244, "REFINE: n calls", "a") +
+            [1, 2, 3].map((n, i) => { const y = 54 + i * 52; return card(390, y, 88, 32, `chunk ${n}`, "b") + arr(482, y + 16, 530, y + 16, "a") + card(534, y, 148, 32, `summary v${n}`, "a") + (i < 2 ? arr(608, y + 34, 608, y + 49, "a") : ""); }).join("") +
+            mid(536, 232, "serial, so slow", "a") + mid(536, 248, "early errors carry forward", ""),
+        "First try one prompt. Split only when the material does not fit", "b"),
+
+        /* ---- Topic 21 */
+        "prompt-zones": diagram("Stable Text First, Untrusted Text Fenced In, the Key Rule Last", 372, () => {
+            const rows = [["system: role, scope, refusal rules, output contract", "g", "stable, cached"], ["tool schemas", "g", "stable, cached"], ["few-shot examples", "g", "stable, cached"],
+                ["<doc id=\"CLM-2\"> retrieved evidence </doc>", "r", "volatile, UNTRUSTED"], ["conversation history", "b", "volatile"], ["user question", "r", "volatile, UNTRUSTED"], ["repeat the refusal rule and output contract", "a", "read reliably"]];
+            return rows.map(([a, k, tag], i) => { const y = 14 + i * 43; return card(16, y, 500, 36, a, k) + note(532, y + 22, tag, k); }).join("");
+        }, "Ids let the model cite; delimiters show that text inside a document is data", "b"),
+
+        /* ---- Topic 22 */
+        "repair-loop": diagram("Check the Stop Reason, Then Validate, Then Retry Only Once", 300, () =>
+            card2(16, 70, 112, 56, "Call model", "with schema", "b") + arr(132, 98, 170, 98, "b") +
+            card2(174, 70, 154, 56, "stop reason", "end_turn?", "p") + arr(332, 98, 376, 98, "g") + mid(354, 90, "yes", "g") +
+            card2(380, 70, 154, 56, "validate", "against schema", "p") + arr(538, 98, 582, 98, "g") + mid(560, 90, "ok", "g") +
+            card2(586, 70, 118, 56, "Use it", "typed result", "g") +
+            curve("M 457 66 C 457 14 72 14 72 66", "a") + mid(264, 21, "invalid, 1st time: send the validator's error back", "a") +
+            arr(251, 130, 251, 196, "r") + note(259, 166, "cut off or refused", "r") +
+            arr(457, 130, 457, 196, "r") + note(465, 166, "invalid 2nd time", "r") +
+            card2(174, 200, 360, 44, "Fail honestly", "send to the human queue", "r"),
+        "Valid shape is not a true answer: still check that ids and dates really exist", "a"),
+
+        /* ---- Topic 23 */
+        "tool-reads-writes": diagram("Reads Run Together, Writes Run One by One With a Key", 316, () =>
+            card2(16, 100, 128, 60, "Model asks", "for 4 calls", "b") +
+            panel(208, 14, 360, 126, "READS: no order needed, fan out", "g") +
+            [["find_claims", 224], ["get_claim", 340], ["get_policy", 456]].map(([n, x]) => card(x, 70, 100, 36, n, "g", 10.6)).join("") +
+            mid(388, 128, "all three at the same time", "") +
+            panel(208, 154, 360, 100, "WRITES: serial, in the model's order", "a") +
+            card2(224, 196, 328, 44, "approve_claim", "with an idempotency key: no double pay", "a") +
+            arr(146, 118, 204, 80, "g") + arr(146, 144, 204, 200, "a") +
+            card2(596, 100, 108, 60, "Messages", "back to model", "p") + arr(572, 80, 610, 96, "g") + arr(572, 204, 620, 164, "a"),
+        "A failed call returns an error as data, so the model can retry or take another route", "b"),
+
+        /* ---- Topic 24 */
+        "optimiser-loop": diagram("You Declare the Step and the Score, the Optimiser Writes the Prompt", 290, () =>
+            card2(16, 24, 190, 50, "Signature", "note, sites → team, why", "b") +
+            card2(16, 90, 190, 50, "Metric", "1.0 right, 0.3 none, 0 wrong", "b") +
+            card2(16, 156, 190, 50, "Examples", "120 train, 60 dev", "b") +
+            arr(210, 49, 268, 95, "b") + arr(210, 115, 268, 115, "b") + arr(210, 181, 268, 135, "b") +
+            card2(272, 84, 170, 62, "Optimiser", "proposes text + demos", "p") + arr(446, 115, 500, 115, "p") +
+            card2(504, 84, 200, 62, "Score on dev", "0.71 → 0.78 → 0.86", "a") +
+            curve("M 604 150 C 604 214 357 214 357 150", "a") + mid(481, 215, "try again, keep the best", "a") +
+            arr(604, 80, 604, 58, "g") + card2(504, 14, 200, 40, "router.v3.json", "version and ship it", "g"),
+        "No metric or fewer than 50 labelled examples? Go and write down what correct means first", "a"),
+
+        /* ---- Topic 25 */
+        "async-fanout": diagram("10 Calls of 2 Seconds Each: 20 s, 2 s or 4 s", 280, () => {
+            const X = 190, U = 24;
+            const bar = (s, y, w, k, label) => card(X + s * U, y, w * U - 4, 24, label, k, 9.6);
+            return note(16, 44, "one await at a time", "w") + Array.from({ length: 10 }, (_, i) => bar(i * 2, 28, 2, "r", i + 1)).join("") + note(X + 20 * U, 20, "20 s", "r", "end") +
+                note(16, 100, "gather, no limit", "w") + bar(0, 84, 2, "a", "10") + note(X + 2 * U + 6, 100, "2 s, but 5,000 docs = 5,000 sockets", "a") +
+                note(16, 156, "semaphore of 8", "w") + bar(0, 140, 2, "g", "8") + bar(2, 140, 2, "g", "2") + note(X + 4 * U + 6, 156, "4 s, and inside the rate limit", "g") +
+                seg(X, 186, X + 480, 186, "s") + [0, 4, 8, 12, 16, 20].map((t) => seg(X + t * U, 182, X + t * U, 190, "s") + mid(X + t * U, 204, `${t}s`, "")).join("") +
+                mid(360, 224, "top row: call number. Lower rows: calls running in that 2 s window", "");
+        }, "Waiting can overlap; bound it. One blocking call still freezes every request", "b"),
+
+        /* ---- Topic 26 */
+        "chunk-context": diagram("A Chunk Cut Loose Loses Its Subject: Put the Breadcrumb Back", 312, () =>
+            panel(16, 14, 336, 216, "BARE CHUNK", "r") +
+            card2(34, 58, 300, 52, "\"The limit is 30 days.\"", "embed_text = the sentence only", "r") +
+            arr(184, 114, 184, 144, "r") + card2(34, 148, 300, 52, "Which limit? Which policy?", "far from the question, not found", "r") +
+            panel(368, 14, 336, 216, "CONTEXTUAL CHUNK", "g") +
+            box(386, 58, 300, 52, "g") + txt(536, 78, "[Policy 2026 > §4 Fees > §4.1]", P.p[0], 10.4) + txt(536, 98, "\"The limit is 30 days.\"", C.text, 11) +
+            arr(536, 114, 536, 144, "g") + card2(386, 148, 300, 52, "Fees policy, section 4.1", "close to a fee question, found", "g") +
+            mid(360, 248, "display_text stays the original wording, so citations are unchanged", ""),
+        "One string join at ingest; store ACL and effective date in metadata at the same time", "b"),
+
+        /* ---- Topic 27 */
+        "dims-ram": diagram("10 Million Chunks: Four Times the Dimensions, Four Times the RAM", 286, () => {
+            const S = 1.3, X = 130;
+            const bar = (y, gb, k, label) => box(X, y, gb * S, 26, k, 5) + note(X + gb * S + 8, y + 17, label, k);
+            return note(16, 43, "3072 dims", "w") + bar(26, 368.6, "r", "") + txt(X + 368.6 * S / 2, 43, "368.6 GB float32", C.text, 11) + bar(58, 92.2, "a", "92.2 GB as int8") +
+                note(16, 123, "768 dims", "w") + bar(106, 92.2, "g", "92.2 GB float32") + bar(138, 23, "g", "23.0 GB as int8") +
+                mid(360, 188, "in memory, with the HNSW graph, 2 replicas", "") +
+                mid(360, 214, "pgvector HNSW index: vector up to 2,000 dims, halfvec up to 4,000", "w");
+        }, "Truncating a Matryoshka model (3072 → 768, renormalise) is the first lever for RAM", "a"),
     };
 
     /* Node: export for check-diagrams.js. Browser: fill the placeholders. */

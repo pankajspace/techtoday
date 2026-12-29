@@ -294,6 +294,161 @@
                 mid(534, 214, "Orders does not know who listens", "g") + mid(534, 232, "can share the same transaction", "g");
             return left + right;
         }, "Both stay inside one process: no network, and the same transaction is possible.", "b"),
+
+        /* ---- Topic 13: C4 */
+        "c4-two-zoom-levels": diagram("Zooming In Opens the One \"Shop\" Box Into Its Containers", 320, () => {
+            const left = panel(18, 50, 226, 210, "LEVEL 1: CONTEXT", "s") +
+                card2(80, 88, 102, 38, "Customer", "person", "s") +
+                arr(131, 126, 131, 150, "b") + note(137, 142, "buys from", "b", "start", 9.6) +
+                card2(80, 154, 102, 38, "Shop", "system", "a") +
+                arr(131, 192, 131, 218, "b") + note(137, 209, "charges", "b", "start", 9.6) +
+                card(80, 222, 102, 30, "Bank", "s");
+            const right = panel(330, 50, 372, 210, "LEVEL 2: CONTAINERS INSIDE \"SHOP\"", "a") +
+                card2(344, 110, 96, 48, "Web app", "React", "b") + arr(440, 134, 500, 134, "b") + mid(470, 126, "calls", "b", 9.6) +
+                card2(504, 110, 76, 48, "API", "Node.js", "b") + arr(580, 134, 604, 134, "b") +
+                card2(608, 110, 82, 48, "Database", "PostgreSQL", "b") + mid(628, 100, "reads, writes", "b", 9.6) +
+                arr(542, 158, 542, 202, "b") + note(550, 184, "charges cards", "b", "start", 9.6) +
+                card(491, 206, 102, 30, "Bank", "s") +
+                mid(400, 196, "each box runs", "") + mid(400, 211, "on its own", "");
+            return left + arr(244, 182, 326, 182, "a", "5 4") + mid(285, 172, "zoom in", "a") + right;
+        }, "One level per picture: context is for everyone, containers for developers and operations.", "a"),
+
+        /* ---- Topic 14: ADRs */
+        "adr-status-lifecycle": diagram("An Accepted ADR Is Never Rewritten — a New One Replaces It", 304, () =>
+            card2(24, 118, 128, 52, "proposed", "objections are cheap", "a") +
+            arr(152, 144, 222, 144, "g") + mid(187, 136, "agreed", "g", 10) +
+            card2(226, 118, 150, 52, "accepted", "ADR 7: use a queue", "g") +
+            arr(376, 144, 498, 144, "p") + mid(437, 136, "mind changed", "p", 10) +
+            card2(502, 118, 194, 52, "superseded by 31", "ADR 7 stays readable", "s") +
+            card2(502, 52, 194, 46, "new ADR 31", "new context, new decision", "b") +
+            arr(599, 98, 599, 114, "b") +
+            arr(301, 170, 301, 202, "s") + note(309, 190, "no longer applies", "", "start", 10) +
+            card(236, 206, 130, 32, "deprecated", "s") +
+            note(24, 198, "Records are immutable:", "w") + note(24, 214, "only the status line", "") + note(24, 229, "is updated", ""),
+        "Old records keep the history: why it was decided, and what made the team change its mind.", "p"),
+
+        /* ---- Topic 15: workflow */
+        "freshbox-workflow-loop": diagram("FreshBox Through the Loop — Each Step Feeds the Next", 336, () => {
+            const step = (x, y, label, sub, k) => card2(x, y, 154, 54, label, sub, k);
+            const top = [["1 understand", "8 devs, 4 months", "b"], ["2 drivers", "Thursday peak", "a"], ["3 borders", "4 contexts", "b"], ["4 options", "A, B, C", "p"]];
+            const bottom = [["7 record, share", "ADRs, diagrams", "g"], ["6 test the risk", "load test, 1 day", "r"], ["5 compare", "B + queue", "g"]];
+            return top.map((s, i) => step(24 + i * 173, 62, ...s) + (i < 3 ? arr(178 + i * 173, 89, 193 + i * 173, 89, "a") : "")).join("") +
+                curve("M 620 116 C 620 150, 500 150, 466 182", "a") +
+                bottom.map((s, i) => step(43 + i * 173, 186, ...s)).join("") +
+                arr(389, 213, 374, 213, "a") + arr(216, 213, 201, 213, "a") +
+                curve("M 100 186 C 70 160, 70 145, 92 120", "s", "5 4") +
+                note(112, 148, "learned something new: go round again", "", "start", 10) +
+                mid(360, 266, "about 40 orders/s at the peak: can one database take it?", "r");
+        }, "A first pass takes days: pick drivers, compare options, attack the biggest risk, record.", "a"),
+
+        /* ---- Topic 17: architecture quantum */
+        "quantum-count-three-wirings": diagram("Same Four Services, Different Wiring, Different Quanta", 316, () => {
+            const xs = [18, 250, 482];
+            const svc = (px) => ["A", "B", "C", "D"].map((n, i) => card(px + 12 + i * 50, 98, 42, 30, n, "b")).join("");
+            const shared = panel(xs[0], 50, 220, 204, "SHARED DATABASE", "r") + svc(xs[0]) +
+                [0, 1, 2, 3].map((i) => arr(xs[0] + 33 + i * 50, 128, xs[0] + 80 + i * 20, 172, "r")).join("") +
+                card(xs[0] + 55, 176, 110, 32, "one database", "r", 10.6) +
+                mid(xs[0] + 110, 238, "1 quantum", "r", 12);
+            const own = (px) => [0, 1, 2, 3].map((i) =>
+                seg(px + 33 + i * 50, 128, px + 33 + i * 50, 148, "s") + card(px + 16 + i * 50, 148, 34, 24, "db", "s", 9.6)).join("");
+            const sync = panel(xs[1], 50, 220, 204, "OWN DB, SYNC CALLS", "a") + svc(xs[1]) + own(xs[1]) +
+                curve(`M ${xs[1] + 33} 98 C ${xs[1] + 50} 82, ${xs[1] + 66} 82, ${xs[1] + 81} 94`, "a") +
+                curve(`M ${xs[1] + 87} 98 C ${xs[1] + 100} 82, ${xs[1] + 116} 82, ${xs[1] + 131} 94`, "a") +
+                curve(`M ${xs[1] + 137} 98 C ${xs[1] + 150} 82, ${xs[1] + 166} 82, ${xs[1] + 181} 94`, "a") +
+                mid(xs[1] + 110, 198, "each waits for the next", "a") +
+                mid(xs[1] + 110, 222, "4 when deployed", "w", 11) + mid(xs[1] + 110, 240, "1 while a request runs", "a", 11);
+            const async_ = panel(xs[2], 50, 220, 204, "OWN DB, ASYNC EVENTS", "g") + svc(xs[2]) + own(xs[2]) +
+                [0, 1, 2, 3].map((i) => seg(xs[2] + 52 + i * 50, 128, xs[2] + 52 + i * 50, 186, "g", "4 3")).join("") +
+                card(xs[2] + 20, 186, 180, 24, "events (broker)", "g", 10) +
+                mid(xs[2] + 110, 238, "4 quanta", "g", 12);
+            return shared + sync + async_;
+        }, "Anything shared or waited for joins services into one quantum with one set of qualities.", "a"),
+
+        /* ---- Topic 18: structure metrics */
+        "main-sequence-plot": diagram("Distance From the Line A + I = 1 Shows Which Modules to Look At", 360, () => {
+            const X = (i) => 90 + i * 360, Y = (a) => 270 - a * 210;
+            const dot = (i, a, k) => `<circle cx="${X(i)}" cy="${Y(a)}" r="7" fill="${P[k][0]}"/>`;
+            return seg(X(0), Y(0), X(1), Y(0), "s") + seg(X(0), Y(0), X(0), Y(1), "s") +
+                seg(X(0), Y(1), X(1), Y(0), "g", "6 4") +
+                note(X(0) - 8, Y(1) + 4, "1", "", "end") + note(X(0) - 8, Y(0) + 4, "0", "", "end") + note(X(1), Y(0) + 17, "1", "", "middle") +
+                note(34, Y(0.5) + 4, "A", "w", "start", 12) + mid(X(0.5), Y(0) + 18, "I = instability", "w") +
+                mid(X(0.5) + 18, Y(0.5) - 24, "A + I = 1", "g") +
+                dot(0, 0, "r") + note(X(0) + 12, Y(0) - 26, "zone of pain", "r") + note(X(0) + 12, Y(0) - 11, "tax rules: D = 1", "r") +
+                dot(1, 1, "r") + note(X(1) - 12, Y(1) - 2, "zone of uselessness", "r", "end") + note(X(1) - 12, Y(1) + 13, "unused: D = 1", "r", "end") +
+                dot(0.4, 0.5, "a") + note(X(0.4) - 10, Y(0.5) + 16, "billing: D = 0.1", "a", "end") +
+                dot(1, 0, "g") + note(X(1) - 4, Y(0) - 14, "leaf: D = 0", "g", "end") +
+                card2(492, 74, 204, 56, "I = Ce / (Ca + Ce)", "billing: 2 / (3 + 2) = 0.4", "b") +
+                card2(492, 142, 204, 56, "D = |A + I - 1|", "billing: |0.5 + 0.4 - 1|", "p") +
+                note(492, 224, "tax rules: Ca 8, Ce 0, all", "") + note(492, 240, "concrete: everyone uses", "") + note(492, 256, "it and it is hard to extend", "");
+        }, "Near the line is healthy. Far from it is a pointer to look at, not a grade.", "g"),
+
+        /* ---- Topic 19: availability tactics */
+        "availability-three-stages": diagram("Availability Tactics Act at Three Moments Around a Fault", 312, () =>
+            card(24, 66, 110, 34, "healthy", "g") + arr(134, 83, 170, 83, "r") +
+            card(174, 66, 130, 34, "server dies", "r") + arr(304, 83, 586, 83, "s") +
+            mid(445, 74, "time the user can feel", "", 10) +
+            card(590, 66, 106, 34, "healthy", "g") +
+            [
+                [24, "1 DETECT", "b", ["heartbeat", "timeout"], "\"is it broken?\""],
+                [256, "2 RECOVER", "a", ["failover", "retry", "degrade"], "\"keep answering\""],
+                [488, "3 PREVENT", "p", ["remove from service", "limit load"], "\"not again\""],
+            ].map(([x, title, k, list, goal]) =>
+                panel(x, 122, 208, 130, title, k) +
+                list.map((t, i) => mid(x + 104, 171 + i * 18, t, "w", 11)).join("") +
+                mid(x + 104, 238, goal, k)).join("") +
+            arr(232, 188, 252, 188, "s") + arr(464, 188, 484, 188, "s"),
+        "Find the slow stage first: it tells you which tactic is worth adding.", "a"),
+
+        /* ---- Topic 20: flexibility break-even */
+        "flexibility-break-even": diagram("Building Flexibility Early Pays Only Above a 43% Chance", 344, () => {
+            const X = (p) => 80 + p * 480, Y = (d) => 260 - d * 24;
+            return seg(X(0), Y(0), X(1), Y(0), "s") + seg(X(0), Y(0), X(0), Y(8), "s") +
+                [0, 3, 8].map((d) => note(X(0) - 8, Y(d) + 4, d, "", "end")).join("") +
+                note(24, 58, "expected days") +
+                seg(X(0), Y(0), X(1), Y(8), "a", "", 2.4) + seg(X(0), Y(3), X(1), Y(4), "b", "", 2.4) +
+                note(X(1) + 10, Y(8) + 4, "wait: p x 8", "a") + note(X(1) + 10, Y(4) + 4, "build now: 3 + p", "b") +
+                seg(X(3 / 7), Y(0), X(3 / 7), Y(24 / 7), "g", "4 3") +
+                `<circle cx="${X(3 / 7)}" cy="${Y(24 / 7)}" r="6" fill="${P.g[0]}"/>` +
+                mid(X(3 / 7), Y(24 / 7) - 14, "break-even", "g") +
+                mid(X(0), Y(0) + 17, "0%") + mid(X(3 / 7), Y(0) + 17, "p = 43%", "g") + mid(X(1), Y(0) + 17, "100%") +
+                mid(X(0.29), 248, "keep it simple", "a") + mid(X(0.73), 248, "build it now", "b") +
+                mid(X(0.5), 294, "chance that the change comes");
+        }, "3 days now + 1 day later, or 8 days later: unlikely changes are not worth preparing for.", "g"),
+
+        /* ---- Topic 21: trust boundaries */
+        "shop-trust-boundaries": diagram("Every Arrow That Crosses a Trust Boundary Needs a Check", 322, () => {
+            const zone = (x, w, title, k) => box(x, 50, w, 214, k, 10) + mid(x + w / 2, 70, title, k, 10.4);
+            const num = (x, y, n, k) => `<circle cx="${x}" cy="${y}" r="10" fill="${C.bg}" stroke="${P[k][0]}" stroke-width="1.8"/>` + txt(x, y + 4, n, P[k][0], 10.6);
+            return zone(18, 126, "INTERNET", "r") + zone(156, 154, "PUBLIC ZONE", "a") + zone(322, 208, "PRIVATE ZONE", "b") + zone(542, 160, "CARD ZONE", "p") +
+                card(30, 104, 96, 40, "browser", "r") + card(186, 104, 96, 40, "gateway", "a") +
+                card(366, 104, 96, 40, "orders", "b") + card(580, 104, 106, 40, "payment", "p") +
+                card(366, 200, 96, 36, "database", "b") +
+                arr(126, 124, 182, 124, "a") + num(150, 124, 1, "a") +
+                arr(282, 124, 362, 124, "a") + num(316, 124, 2, "a") +
+                arr(462, 124, 576, 124, "a") + num(536, 124, 3, "a") +
+                arr(414, 144, 414, 196, "b") + num(414, 170, 4, "b") +
+                mid(230, 182, "1, 2, 3 cross:", "a") + mid(230, 198, "check each one", "a") +
+                mid(414, 254, "4: own account, few rights", "b") +
+                mid(622, 182, "smallest zone for", "p") + mid(622, 198, "regulated data", "p");
+        }, "Walk each crossing and ask the six STRIDE questions. Inside the network proves nothing.", "a"),
+
+        /* ---- Topic 22: health checks */
+        "liveness-vs-readiness": diagram("The Database Is Down — Two Health Answers Keep the App Out of a Loop", 320, () => {
+            const left = panel(18, 50, 336, 210, "ONE MIXED CHECK", "r") +
+                card(34, 100, 130, 40, "\"healthy?\"", "p") + arr(164, 120, 206, 120, "r") +
+                card2(210, 96, 128, 48, "no", "database down", "r") +
+                arr(274, 144, 274, 166, "r") + card(210, 170, 128, 36, "restart app", "r") +
+                curve("M 210 188 C 110 188, 99 178, 99 144", "r") +
+                mid(130, 208, "still down: again", "r") +
+                mid(186, 242, "restart loop, database still down", "r");
+            const right = panel(366, 50, 336, 210, "TWO SEPARATE CHECKS", "g") +
+                card2(380, 96, 140, 48, "am I alive?", "process runs: yes", "g") + arr(520, 120, 550, 120, "g") +
+                card(554, 100, 134, 40, "no restart", "g") +
+                card2(380, 168, 140, 48, "am I ready?", "database: no", "a") + arr(520, 192, 550, 192, "a") +
+                card(554, 172, 134, 40, "send no traffic", "a") +
+                mid(534, 242, "database returns: traffic again", "g");
+            return left + right;
+        }, "Failed liveness means restart me. Failed readiness means send me no traffic for now.", "g"),
     };
 
     /* Node: export for check-diagrams.js. Browser: fill the placeholders. */

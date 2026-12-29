@@ -1166,51 +1166,62 @@ VIZ["platform-feedback"] = {
 
 VIZ["kv-cache"] = {
     title: "Decoding token by token, with and without a KV cache",
-    legend: [["lg-done", "cached K/V"], ["lg-cmp", "recomputed this step"], ["lg-act", "token being produced"], ["lg-idle", "not generated yet"]],
+    legend: [["lg-done", "cached K/V, reused"], ["lg-cmp", "K/V computed this step"], ["lg-act", "token being produced"], ["lg-idle", "not generated yet, or thrown away"]],
     options: [
         { value: "cached", label: "With KV cache" },
         { value: "naive", label: "No cache" },
     ],
     build(option) {
         const cached = option !== "naive";
-        const toks = ["Claim", "C-77001", "is", "overdue", "by", "three", "days"];
+        const toks = ["Claim", "C-77", "is", "late", "by", "three", "days", "."];
         const prompt = 3;
         const frames = [];
         let work = 0;
 
-        const snap = (i, note) => {
-            const marks = {};
-            toks.forEach((_, j) => {
-                if (j < i) marks[j] = cached ? "is-done" : "is-cmp";
-                else if (j === i) marks[j] = "is-active";
-                else marks[j] = "is-ghost";
-            });
-            frames.push({
-                stage: cellsHTML(toks, marks) + captionHTML(`attention work so far: <b>${work}</b> token-positions`),
-                note,
-            });
-        };
+        const show = (marks, cap, note) => frames.push({ stage: cellsHTML(toks, marks) + captionHTML(cap), note });
+        const paint = (cls) => Object.fromEntries(toks.map((_, j) => [j, cls(j)]));
+        const count = () => "K/V computations so far: <b>" + work + "</b>";
+
+        show(paint((j) => (j < prompt ? "" : "is-ghost")), count(),
+            cached
+                ? "The prompt is three tokens, <code>Claim C-77 is</code>. The model writes the answer one token at a time. This time every key and value it computes is <strong>kept</strong> in GPU memory."
+                : "The prompt is three tokens, <code>Claim C-77 is</code>. The model writes the answer one token at a time. This time nothing is kept between steps.");
 
         work = prompt;
-        snap(prompt, `Three prompt tokens are encoded in one pass. Now the model must emit token ${prompt + 1}, and to do that it needs a key and a value vector for <em>every</em> earlier position.`);
+        show(paint((j) => (j < prompt ? "is-cmp" : "is-ghost")), count(),
+            "<strong>Prefill.</strong> All three prompt tokens are processed in one parallel pass. Each position gets a <code>key</code> and a <code>value</code> vector." +
+            (cached ? " These three pairs go into the cache." : " They are used once."));
+
+        show(paint((j) => (j < prompt ? (cached ? "is-done" : "is-dim") : j === prompt ? "is-active" : "is-ghost")), count(),
+            "The query of the last position is compared with all three keys, and the weighted values give the first new token: <code>late</code>." +
+            (cached ? " The cache stays in place for the next step." : " Then the three K/V pairs are thrown away."));
 
         for (let i = prompt + 1; i < toks.length; i++) {
             work += cached ? 1 : i;
-            snap(
-                i,
+            show(
+                paint((j) => (j > i ? "is-ghost" : j === i ? "is-active" : cached && j < i - 1 ? "is-done" : "is-cmp")),
+                count() + " &nbsp;·&nbsp; this step: <b>" + (cached ? 1 : i) + "</b>",
                 cached
-                    ? `Cached: the K/V for positions <code>0..${i - 1}</code> were computed once and kept in GPU memory. This step computes K/V for <strong>one</strong> new position and attends over the rest. Cost per token is flat.`
-                    : `No cache: every earlier position is projected again from scratch — <code>${i}</code> of them this step. Cost per token grows linearly with what you have already written, so the answer gets slower as it gets longer.`
+                    ? "To write <code>" + toks[i] + "</code>, only the newest token <code>" + toks[i - 1] + "</code> needs a new K/V pair. The other <code>" + (i - 1) + "</code> pairs are read from the cache."
+                    : "To write <code>" + toks[i] + "</code>, all <code>" + i + "</code> earlier positions are computed again from the start, although " + (i - 1) + " of them have not changed."
             );
         }
 
-        frames.push({
-            stage: cellsHTML(toks, Object.fromEntries(toks.map((_, j) => [j, cached ? "is-done" : "is-cmp"]))) +
-                captionHTML(`total attention work: <b>${work}</b> token-positions`),
-            note: cached
-                ? "<b>Conclusion.</b> Total work is linear in the sequence. The price is memory: the cache is roughly <code>2 &times; layers &times; kv_heads &times; head_dim &times; seq_len &times; 2</code> bytes per request at fp16, which is why a self-hosted deployment runs out of VRAM long before it runs out of FLOPs, and why batch size and context length trade against each other."
-                : "<b>Conclusion.</b> Total work is quadratic. Nobody serves this way — but the shape matters to you, because it is the same shape as a prompt you rebuild from scratch on every turn. <strong>Provider prompt caching is this optimisation exposed as an API</strong>: keep the long, stable prefix byte-identical and you get the cached price.",
-        });
+        if (cached) {
+            show(paint(() => "is-done"), "total: <b>" + work + "</b> computations &nbsp;·&nbsp; without a cache: <b>25</b>",
+                "Eight tokens cost <code>7</code> K/V computations instead of <code>25</code>. The new query still reads every cached key, but reading is cheap next to computing them all again.");
+            show(paint(() => "is-done"), "Llama-3-8B, 8k context, fp16: about <b>1.07 GB</b> per request",
+                "The price is memory. The cache grows with every token and every request has its own. A 24 GB card holding a 16 GB model fits only about seven long conversations.");
+            show(paint(() => "is-done"), "work per new token: <b>1</b> K/V pair &nbsp;·&nbsp; memory: grows with length",
+                "<b>Conclusion.</b> The KV cache turns quadratic decoding into linear decoding and pays for it with GPU memory. That memory, not compute, often limits how many long requests you can serve at once.");
+        } else {
+            show(paint(() => "is-cmp"), "total: <b>" + work + "</b> computations &nbsp;·&nbsp; with a cache: <b>7</b>",
+                "Eight tokens cost <code>25</code> K/V computations. With a cache the same answer costs <code>7</code>. The step size grew <code>3, 4, 5, 6, 7</code>, so each token was slower than the one before.");
+            show(paint(() => "is-cmp"), "1,000 positions: about <b>500,000</b> computations, against <b>1,000</b> with a cache",
+                "The gap widens with length, because the total grows with the <em>square</em> of the number of tokens. A long answer would get slower and slower while you watch.");
+            show(paint(() => "is-dim"), "same shape as a chat that resends an uncached prompt every turn",
+                "<b>Conclusion.</b> Without a cache the total work is quadratic, so nobody serves this way. <strong>Provider prompt caching is the same idea offered through the API</strong>: keep the long prefix byte-identical and it is not computed again.");
+        }
 
         return frames;
     },
@@ -1282,45 +1293,83 @@ VIZ["context-budget"] = {
 
 VIZ["chunking"] = {
     title: "Where you cut the document decides what you can retrieve",
-    legend: [["lg-cmp", "one chunk"], ["lg-act", "the sentence that answers the question"], ["lg-out", "fact split in half"], ["lg-done", "retrieved"]],
+    legend: [["lg-cmp", "one chunk"], ["lg-act", "words the question needs"], ["lg-out", "fact cut off from its subject"], ["lg-done", "retrieved"]],
     options: [
         { value: "fixed", label: "Fixed size, no overlap" },
         { value: "overlap", label: "Fixed size + overlap" },
         { value: "semantic", label: "Structure-aware" },
     ],
     build(option) {
-        const s = ["§4.1", "Late", "fees", "apply", "when", "a", "claim", "passes", "SLA.", "The", "fee", "is", "2%", "per", "day.", "§4.2", "Appeals"];
+        const s = ["§4.1", "Late", "fees", "apply", "when", "a", "claim", "is", "late.", "The", "fee", "is", "2%", "per", "day.", "§4.2", "Audit"];
         const frames = [];
-        const snap = (marks, cap, note) =>
-            frames.push({ stage: cellsHTML(s, marks) + captionHTML(cap), note });
+        const snap = (marks, cap, note) => frames.push({ stage: cellsHTML(s, marks) + captionHTML(cap), note });
+        const span = (from, to, cls, base = {}) => {
+            const out = { ...base };
+            for (let i = from; i <= to; i++) out[i] = cls;
+            return out;
+        };
+        const q = "question: <b>&ldquo;what is the late fee rate?&rdquo;</b>";
 
-        snap({}, "one word per box &nbsp;·&nbsp; question: <b>&ldquo;what is the late fee rate?&rdquo;</b>", "A page of a contract. The answer to the question spans two sentences: one names the concept, the next gives the number.");
-
-        const ans = { 9: "is-active", 10: "is-active", 11: "is-active", 12: "is-active", 13: "is-active", 14: "is-active" };
-        snap(ans, "the answer lives here", "This is what a correct answer needs in the same chunk: <code>The fee is 2% per day.</code> together with the words that say <em>which</em> fee it is.");
+        snap({}, "one word per box &nbsp;·&nbsp; " + q,
+            "A page of a contract with two sections, <code>§4.1</code> and <code>§4.2</code>. It must be split into chunks before it can be searched.");
+        snap(span(9, 14, "is-active"), "the number is here",
+            "The rate is in the second sentence: <code>The fee is 2% per day.</code> But it does not say <em>which</em> fee.");
+        snap(span(1, 2, "is-active", span(9, 14, "is-active")), "the number and its subject",
+            "The words <code>Late fees</code> are in the first sentence. A chunk can answer the question only if it holds <strong>both</strong> parts.");
 
         if (option === "semantic") {
-            snap({ 0: "is-window", 1: "is-window", 2: "is-window", 3: "is-window", 4: "is-window", 5: "is-window", 6: "is-window", 7: "is-window", 8: "is-window", 9: "is-window", 10: "is-window", 11: "is-window", 12: "is-window", 13: "is-window", 14: "is-window" },
-                "chunk 1 = §4.1, boundary follows the heading", "Structure-aware splitting cuts on the document's own boundaries — headings, list items, table rows — not on a character count. §4.1 stays whole.");
-            snap({ 9: "is-done", 10: "is-done", 11: "is-done", 12: "is-done", 13: "is-done", 14: "is-done", 0: "is-window", 1: "is-window", 2: "is-window", 3: "is-window", 4: "is-window", 5: "is-window", 6: "is-window", 7: "is-window", 8: "is-window" },
-                "retrieved: §4.1 entire", "One chunk, complete clause, correct answer, and the citation is a section number a human can check. Prepend the heading path to the chunk text so the embedding carries its own context.");
-            snap({ 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-done", 4: "is-done", 5: "is-done", 6: "is-done", 7: "is-done", 8: "is-done", 9: "is-done", 10: "is-done", 11: "is-done", 12: "is-done", 13: "is-done", 14: "is-done" },
-                "answer: 2% per day &nbsp;·&nbsp; source §4.1", "<b>Conclusion.</b> <strong>Chunk on the structure the author gave you.</strong> Fixed-size splitting is the default because it is easy, not because it is good — and for contracts, tickets and logs the structure is right there in the text.");
+            snap({ 0: "is-active", 15: "is-active" }, "the splitter reads the headings",
+                "Structure-aware splitting does not count words. It looks for the document's own boundaries: headings, list items, table rows. Here it finds <code>§4.1</code> and <code>§4.2</code>.");
+            snap(span(0, 14, "is-cmp"), "chunk 1 = all of §4.1 (words 0–14)",
+                "Chunk 1 runs from one heading to the next. The subject <code>Late fees</code> and the rate <code>2% per day</code> stay together.");
+            snap(span(15, 16, "is-cmp", span(0, 14, "is-dim")), "chunk 2 = §4.2 (words 15–16)",
+                "Chunk 2 starts at the next heading. Text about audits is not mixed into the fee clause.");
+            frames.push({
+                stage: cellsHTML(["Doc", "§4", "§4.1", "Late", "fees", "…", "2%", "per", "day."], { 0: "is-active", 1: "is-active", 2: "is-cmp", 3: "is-cmp", 4: "is-cmp", 5: "is-cmp", 6: "is-cmp", 7: "is-cmp", 8: "is-cmp" }) +
+                    captionHTML("the text that gets embedded = heading path + chunk"),
+                note: "Before embedding, add the heading path in front of the chunk text. Even a short clause then says where it comes from. The stored text stays as written, so citations show the original.",
+            });
+            snap(span(0, 14, "is-done", span(15, 16, "is-dim")), "search result: <b>§4.1</b>",
+                "The question is embedded and compared with the chunks. Chunk 1 talks about late fees <em>and</em> their rate, so it ranks first and is retrieved.");
+            snap(span(9, 14, "is-done", span(1, 2, "is-done")), "answer: <b>2% per day</b> &nbsp;·&nbsp; source §4.1",
+                "The model has the complete clause, answers <code>2% per day</code> and cites <code>§4.1</code>, which a person can check.");
+            snap(span(0, 14, "is-done", span(15, 16, "is-cmp")), "one section, one chunk",
+                "<b>Conclusion.</b> <strong>Chunk on the structure the author gave you.</strong> Fixed size is the default because it is easy, not because it is good. Contracts, tickets and logs already show where to cut.");
             return frames;
         }
 
         const overlap = option === "overlap";
-        snap({ 0: "is-window", 1: "is-window", 2: "is-window", 3: "is-window", 4: "is-window", 5: "is-window", 6: "is-window", 7: "is-window", 8: "is-window" },
-            "chunk 1 = words 0–8", "Fixed-size splitting counts and cuts. Here the cut lands between the two sentences that belong together, because the splitter cannot read.");
-        snap({ 9: "is-out", 10: "is-out", 11: "is-out", 12: "is-out", 13: "is-out", 14: "is-out", 0: "is-dim", 1: "is-dim", 2: "is-dim", 3: "is-dim", 4: "is-dim", 5: "is-dim", 6: "is-dim", 7: overlap ? "is-out" : "is-dim", 8: overlap ? "is-out" : "is-dim" },
-            overlap ? "chunk 2 = words 7–16 (2 words of overlap)" : "chunk 2 = words 9–16",
-            overlap
-                ? "With overlap, chunk 2 starts two words early: <code>passes SLA. The fee is 2% per day.</code> Cheap insurance, but the overlap must be wide enough to reach the words <code>Late fees</code>, and here it is not."
-                : "Chunk 2 begins <code>The fee is 2% per day.</code> with no idea what &ldquo;the fee&rdquo; refers to. The chunk is a fact with its subject amputated.");
-        snap({ 9: "is-out", 10: "is-out", 11: "is-out", 12: "is-out", 13: "is-out", 14: "is-out" },
-            "embedding of chunk 2", "Now embed that. &ldquo;Late fee&rdquo; never appears in the chunk, so the vector sits nowhere near the query — the retriever will not return it, and no amount of prompt engineering downstream recovers a chunk that was never fetched.");
-        snap({ 0: "is-dim", 1: "is-dim", 2: "is-dim", 3: "is-dim", 4: "is-dim", 5: "is-dim", 6: "is-dim", 7: "is-dim", 8: "is-dim", 9: "is-out", 10: "is-out", 11: "is-out", 12: "is-out", 13: "is-out", 14: "is-out" },
-            "result: retrieval miss, or a confident wrong answer", "<b>Conclusion.</b> <strong>Most &ldquo;the model hallucinated&rdquo; bugs are chunking bugs.</strong> Before you touch the prompt, print the chunks the retriever actually returned and read them as a human would.");
+        snap(span(0, 8, "is-cmp"), "size limit: <b>9 words</b> &nbsp;·&nbsp; chunk 1 = words 0–8",
+            "A fixed-size splitter counts 9 words and cuts, without reading. The cut lands right between the two sentences that belong together.");
+
+        if (!overlap) {
+            snap(span(9, 16, "is-cmp", span(0, 8, "is-dim")), "chunk 2 = words 9–16",
+                "Chunk 2 takes the rest. It also runs across the next heading, so the fee rate and <code>§4.2 Audit</code> are now mixed in one chunk.");
+            snap(span(1, 2, "is-active", span(0, 8, "is-cmp")), "embedding of chunk 1: late fees, claims",
+                "Chunk 1 is about <code>Late fees</code>, so its vector lies close to the question. But it has no number in it.");
+            snap(span(9, 14, "is-out", span(0, 8, "is-dim")), "embedding of chunk 2: <b>a fee</b>, 2%, audit",
+                "Chunk 2 says <code>The fee</code> with no subject. Among thousands of chunks that mention some fee, it is likely to rank low for this question.");
+            snap(span(0, 8, "is-done", span(9, 14, "is-out")), "search result: chunk 1 only",
+                "The retriever returns chunk 1. It was never given chunk 2, and nothing later in the pipeline can use a chunk that was not fetched.");
+            snap(span(0, 8, "is-done", span(9, 16, "is-dim")), "the model sees no rate",
+                "Asked for the rate, the model can only say it is not stated, or guess a number that sounds right. A guess looks like a hallucination.");
+            snap(span(9, 14, "is-out", span(0, 8, "is-cmp")), "result: retrieval miss, or a confident wrong answer",
+                "<b>Conclusion.</b> <strong>Most &ldquo;the model hallucinated&rdquo; bugs are chunking bugs.</strong> Before you touch the prompt, print the chunks the retriever really returned and read them as a person would.");
+            return frames;
+        }
+
+        snap({ 7: "is-active", 8: "is-active" }, "overlap: <b>2 words</b>",
+            "With overlap, the next chunk steps back and repeats the last words of the previous one. Here it repeats <code>is late.</code>");
+        snap(span(7, 16, "is-cmp", span(0, 6, "is-dim")), "chunk 2 = words 7–16",
+            "Chunk 2 now reads <code>is late. The fee is 2% per day. §4.2 Audit</code>.");
+        snap(span(7, 14, "is-out", span(1, 2, "is-active")), "the overlap did not reach words 1–2",
+            "The subject <code>Late fees</code> is at words 1 and 2. Stepping back 2 words only reaches word 7, so chunk 2 still does not say which fee it means.");
+        snap(span(0, 8, "is-done", span(9, 14, "is-out")), "search result: chunk 1 only",
+            "For &ldquo;late fee rate&rdquo; the retriever picks chunk 1, which names late fees but has no number. Chunk 2 is likely to rank low.");
+        snap(span(1, 14, "is-cmp"), "overlap of 8 words: chunk 2 = words 1–16",
+            "An 8-word overlap would reach <code>Late fees</code> and work here. But then most text is stored twice, and the next clause may need a different number.");
+        snap(span(9, 14, "is-out", span(7, 8, "is-active", span(0, 6, "is-cmp"))), "overlap lowers the risk, it does not remove it",
+            "<b>Conclusion.</b> <strong>Overlap is cheap insurance, not a fix.</strong> A splitter that only counts can always cut a fact from its subject. Cut on the document's structure where it has one.");
 
         return frames;
     },
@@ -1961,54 +2010,70 @@ VIZ["permission-lag"] = {
 
 VIZ["prompt-cache-prefix"] = {
     title: "Prefix order decides whether prompt caching pays or misses",
-    legend: [["lg-done", "cache hit (10% of the price or less)"], ["lg-out", "cache miss (100% cost)"], ["lg-act", "evaluating prefix"], ["lg-idle", "not yet sent"]],
+    legend: [["lg-done", "cache hit (10% of the price or less)"], ["lg-out", "cache miss (full price)"], ["lg-act", "being checked or computed"], ["lg-idle", "not yet processed"]],
     options: [
         { value: "stable", label: "Static-first prefix" },
         { value: "busted", label: "Dynamic timestamp first" },
     ],
     build(option) {
         const frames = [];
-        const isStable = option !== "busted";
-        const blocks = isStable
-            ? ["System (2k)", "Tools (3k)", "Policies (6k)", "User Q (0.3k)", "Turn 2 Q (0.4k)"]
-            : ["Now: 10:01", "System (2k)", "Tools (3k)", "Policies (6k)", "User Q (0.3k)"];
-        const snap = (marks, tags, cap, note) =>
-            frames.push({ stage: cellsHTML(blocks, marks, tags) + captionHTML(cap), note });
+        const look = { "is-done": "n-done", "is-out": "n-out", "is-active": "n-act", "is-cmp": "n-cmp" };
+        const snap = (blocks, marks, tags, cap, note) =>
+            frames.push({
+                stage:
+                    svgHTML(640, 110, laneHTML(blocks.map((label, i) => ({ label, state: look[marks[i]] || "n-idle", tag: tags[i] })), 34, 50)) +
+                    captionHTML(cap),
+                note,
+            });
+        const ghost = { 0: "is-ghost", 1: "is-ghost", 2: "is-ghost", 3: "is-ghost" };
+        const all = (cls) => ({ 0: cls, 1: cls, 2: cls, 3: cls });
 
-        if (isStable) {
-            snap({}, {}, "request 1: static blocks placed first, volatile input last",
-                "Prompt caching hashes the exact token prefix of the prompt. Put everything that stays identical across requests — system instructions, tool schemas, reference policies — at the very top.");
-            snap({ 0: "is-active", 1: "is-active", 2: "is-active", 3: "is-active", 4: "is-ghost" }, { 0: "write", 1: "write", 2: "write", 3: "full" },
-                "turn 1: cold prefill — 11.3k tokens computed, 11k cached",
-                "On the first request (cold cache), the provider computes the KV tensors for the full 11.3k tokens and stores the 11k static prefix in fast cache memory.");
-            snap({ 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-done", 4: "is-ghost" }, { 0: "cached", 1: "cached", 2: "cached" },
-                "prefix KV tensors now warm (TTL 5–60 min)",
-                "The static 11k prefix is now warm. Every subsequent turn or user sharing the same system prompt and tool schemas can reuse it.");
-            snap({ 0: "is-active", 1: "is-active", 2: "is-active", 3: "is-dim", 4: "is-active" }, { 0: "match?", 1: "match?", 2: "match?", 4: "new" },
-                "turn 2 arrives: checking token-for-token prefix match",
-                "Turn 2 arrives with a new user question at the tail. The serving engine checks the prefix hash from token 0 forward.");
-            snap({ 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-dim", 4: "is-out" }, { 0: "hit", 1: "hit", 2: "hit", 4: "miss (0.4k)" },
-                "11k tokens served from cache (~90% cheaper), only 0.4k prefilled",
-                "The first 11,000 tokens match exactly. The engine skips O(n²) prefill on 96% of the prompt, so the first token arrives much sooner and the input cost falls by about 87%.");
-            snap({ 0: "is-done", 1: "is-done", 2: "is-done", 4: "is-done" }, { 0: "hit", 1: "hit", 2: "hit", 4: "hit next" },
-                "stable prefix = predictable cost and low TTFT",
-                "<b>Conclusion.</b> Never inject volatile fields (timestamps, request IDs, shuffled tool order) above static context. Put them in the final user turn so the cache prefix stays intact.");
+        if (option !== "busted") {
+            const r1 = ["System 2k", "Tools 3k", "Policy 6k", "Q1 0.3k"];
+            const r2 = ["System 2k", "Tools 3k", "Policy 6k", "Q2 0.4k"];
+            snap(r1, ghost, {}, "request 1: static blocks first, the question last",
+                "The prompt has <code>11k</code> tokens that never change (system, tools, policies) and a short question at the end.");
+            snap(r1, { 0: "is-active", 1: "is-ghost", 2: "is-ghost", 3: "is-ghost" }, { 0: "found?" }, "the cache is looked up from token 0 forward",
+                "The provider looks for a stored prefix that matches from the first token. This is the first request, so there is none.");
+            snap(r1, all("is-active"), { 0: "full", 1: "full", 2: "full", 3: "full" }, "computed: <b>11.3k</b> of 11.3k tokens",
+                "A cold prefill: the K/V tensors of all <code>11.3k</code> tokens are computed, and you wait and pay for all of them.");
+            snap(r1, { 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-dim" }, { 0: "stored", 1: "stored", 2: "stored" }, "static prefix is now warm (kept 5–60 min)",
+                "The K/V tensors of the <code>11k</code> static tokens stay in the cache for a while. Some providers charge a little extra for this write.");
+            snap(r2, { 0: "is-active", 1: "is-ghost", 2: "is-ghost", 3: "is-ghost" }, { 0: "match" }, "request 2: a new question, same first 11k tokens",
+                "A second request arrives with a different question. Matching starts again at token 0: the system block is identical.");
+            snap(r2, { 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-ghost" }, { 0: "hit", 1: "hit", 2: "hit" }, "served from cache: <b>11k</b> tokens",
+                "Tools and policies are identical too. All <code>11k</code> tokens are read from the cache and are not computed again.");
+            snap(r2, { 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-out" }, { 0: "hit", 1: "hit", 2: "hit", 3: "miss" }, "computed: only <b>0.4k</b> tokens",
+                "The first difference is the question, at the very end. Only those <code>0.4k</code> tokens are computed, so the first token arrives much sooner.");
+            snap(r2, { 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-out" }, { 0: "10%", 1: "10%", 2: "10%", 3: "100%" }, "bill: 1.1k + 0.4k = <b>1.5k</b> instead of 11.4k",
+                "With cached tokens at 10% of the price, <code>11k</code> cost like <code>1.1k</code>. The input cost falls by about <code>87%</code>.");
+            snap(r2, { 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-dim" }, { 0: "warm", 1: "warm", 2: "warm" }, "stable prefix = predictable cost and fast first token",
+                "<b>Conclusion.</b> Order the prompt from most static to most volatile. Anything that changes per request, such as time, request id or the question, goes <strong>last</strong>.");
         } else {
-            snap({}, {}, "anti-pattern: injecting current timestamp at token 0",
-                "Many teams template <code>Current time: 2026-12-08T10:01:04Z</code> into the first line of the system prompt. Watch what that single line does to the cache.");
-            snap({ 0: "is-active", 1: "is-active", 2: "is-active", 3: "is-active", 4: "is-active" }, { 0: "10:01", 1: "full", 2: "full", 3: "full", 4: "full" },
-                "turn 1: full 11.3k prefill billed at 100%",
-                "Turn 1 computes all 11.3k tokens and caches the prefix starting with <code>Now: 10:01</code>.");
-            snap({ 0: "is-out", 1: "is-active", 2: "is-active", 3: "is-active", 4: "is-active" }, { 0: "10:02 != 10:01" },
-                "turn 2 arrives 1 minute later: token 0 diverges",
-                "Because attention is causal, every token after a changed token has a different KV state. One changed token at position 0 invalidates every single token that follows.");
-            snap({ 0: "is-out", 1: "is-out", 2: "is-out", 3: "is-out", 4: "is-out" }, { 0: "miss", 1: "miss", 2: "miss", 3: "miss", 4: "miss" },
-                "0% cache hit — all 11.3k tokens recomputed at 100% price",
-                "Even though 11,000 tokens of system prompt, tools, and policies did not change by a single byte, you pay full prefill latency and full token cost on every call.");
-            snap({ 0: "is-out", 1: "is-out", 2: "is-out", 3: "is-out", 4: "is-out" }, { 0: "move to end" },
-                "the fix: move timestamps & user metadata to the final message",
-                "<b>Conclusion.</b> A single volatile token at the top of a prompt destroys 100% of prefix cache reuse. Keep the prefix strictly deterministic and append dynamic state last.");
+            const b1 = ["10:01", "System 2k", "Tools 3k", "Policy 6k"];
+            const b2 = ["10:02", "System 2k", "Tools 3k", "Policy 6k"];
+            const fixed = ["System 2k", "Tools 3k", "Policy 6k", "Q + 10:03"];
+            const g = { 0: "is-ghost", 1: "is-ghost", 2: "is-ghost", 3: "is-ghost" };
+            snap(b1, g, { 0: "time" }, "the current time is the first line of the prompt",
+                "A common template puts <code>Current time: 10:01</code> into the first line of the system prompt. A short question (not drawn) follows the policies.");
+            snap(b1, all("is-active"), { 0: "full", 1: "full", 2: "full", 3: "full" }, "request 1: computed <b>11.3k</b> tokens",
+                "The first request is cold in any design: all <code>11.3k</code> tokens are computed at full price.");
+            snap(b1, all("is-dim"), { 0: "stored", 1: "stored", 2: "stored", 3: "stored" }, "cached prefix begins with <code>10:01</code>",
+                "The prefix is stored as it was sent. So the stored copy begins with the time of this one request.");
+            snap(b2, { 0: "is-out", 1: "is-ghost", 2: "is-ghost", 3: "is-ghost" }, { 0: "differs" }, "request 2, one minute later",
+                "Matching starts at token 0. The new prompt says <code>10:02</code>, the cache says <code>10:01</code>. The match fails on the first line.");
+            snap(b2, { 0: "is-out", 1: "is-out", 2: "is-ghost", 3: "is-ghost" }, { 0: "differs", 1: "miss" }, "same bytes, different position in history",
+                "The system text did not change, but with causal attention its K/V depend on every token before it. A changed earlier token makes them unusable.");
+            snap(b2, all("is-out"), { 0: "miss", 1: "miss", 2: "miss", 3: "miss" }, "cache hit: <b>0</b> tokens",
+                "Tools and policies miss for the same reason. <code>11k</code> unchanged tokens are computed again, on this call and on every later one.");
+            snap(b2, all("is-out"), { 0: "100%", 1: "100%", 2: "100%", 3: "100%" }, "bill: <b>11.3k</b> instead of about <b>1.4k</b>",
+                "You pay full price and full waiting time. With a warm prefix the same call would cost like about <code>1.4k</code> tokens, roughly eight times less. Nothing errors, so nobody notices.");
+            snap(fixed, { 0: "is-active", 1: "is-active", 2: "is-active", 3: "is-cmp" }, { 3: "moved" }, "the fix: send the time with the question, at the end",
+                "Move the timestamp into the last message. The first <code>11k</code> tokens are now byte-identical on every request.");
+            snap(fixed, { 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-out" }, { 0: "hit", 1: "hit", 2: "hit", 3: "miss" }, "next request after one warm-up",
+                "<b>Conclusion.</b> One changing value at the top of a prompt destroys all reuse of the prefix. Keep the prefix byte-identical and add changing data last.");
         }
+
         return frames;
     },
 };

@@ -1767,14 +1767,7 @@ An input already has a memory: the browser keeps what you type. You can leave it
 - Login, contact form, settings with one Save button: **uncontrolled** with `FormData`.
 - Thirty fields with rules: a form library ([topic 34](#34-production-forms)).
 
-```text
-Example 1: Who remembers the text?
-
-  Controlled                              Uncontrolled
-  key "a" -> onChange -> setName("a")     key "a" -> the browser stores "a"
-          -> render -> value="a"          ...
-  React knows every step                  submit -> new FormData(form) -> { name: "a" }
-```
+> **Diagram:** `controlled-vs-uncontrolled` — Who Remembers the Text? Type "a" Into an Input. Controlled: key → `onChange` → `setName("a")` → state → render `value="a"`. Uncontrolled: key → the input keeps `"a"` → on submit `new FormData(form)` → `{ name: "a" }`.
 
 > **Analogy** 🎬
 >
@@ -2002,14 +1995,7 @@ A **ref** is a small box, `{ current: ... }`, that React keeps between renders. 
 - Only your code needs it (timer, last position, a library object): **ref**.
 - You need the element itself (focus, scroll, measure, play a video): **ref**.
 
-```text
-Example 1: Two kinds of memory
-
-  useState                          useRef
-  change -> new render              change -> nothing happens on screen
-  fixed photo per render            always the newest value
-  for things the user sees          for things only the code needs
-```
+> **Diagram:** `ref-vs-state` — Two Kinds of Memory: Only State Draws the Screen. Click Clear → `setText("")` → new render. `clicks.current += 1` → no render. `input.current.focus()` → the real input gets the cursor.
 
 > **Analogy** 🎬
 >
@@ -2422,6 +2408,8 @@ A **custom hook** is a normal function whose name starts with `use` and that cal
 4. **Return what the caller needs.** One value, a pair `[value, toggle]`, or an object with names.
 5. **A function without hooks is not a hook.** Call it `formatPrice`, not `useFormatPrice`.
 
+> **Diagram:** `hook-shares-logic` — Custom Hook: Components Share the Code, Not the State. `useCounter()` → `<Likes />` has its own count 3, `<Cart />` has its own count 1. A click in Likes makes 4, Cart stays 1.
+
 #### Good Names Say What, Not How
 
 - `useOnlineStatus()`, `useCart()`, `useDebouncedValue(text, 300)`: clear.
@@ -2654,16 +2642,7 @@ for (const useCounter of [useUnstable, useStable]) {
 - Many handlers change the same state, or the next state follows rules: `useReducer`.
 - You want to test the logic without a screen: `useReducer`.
 
-```text
-Example 1: Without and with context
-
-  props                                 context
-  <App theme>                           <App>
-    <Page theme>        carries only      <ThemeContext value="dark">
-      <Sidebar theme>   carries only        <Page>
-        <Button theme>  uses it               <Sidebar>
-                                                <Button>   useContext -> "dark"
-```
+> **Diagram:** `context-skips-levels` — Context: The Value "dark" Reaches Button Without Props. Props: `App` → `Page` → `Sidebar` → `Button`, each passes `theme` on. Context: `<ThemeContext value="dark">` → `Button` reads it with `useContext`, `Page` and `Sidebar` get no prop.
 
 > **Analogy** 🎬
 >
@@ -2884,18 +2863,7 @@ A single-page app has one HTML file but many pages. **React Router** looks at th
 
 In React Router 8 everything comes from `react-router`, and `RouterProvider` for the browser comes from `react-router/dom`. The old package `react-router-dom` no longer exists in version 8, but you will still see it in many tutorials.
 
-```text
-Example 1: Nested routes for /products/7
-
-  routes                              screen
-  { path: "/", Component: Layout,     +--------------------------+
-    children: [                       | Layout: menu             |
-      { index: true, Home },          |  +--------------------+  |
-      { path: "products/:id",         |  | <Outlet />         |  |
-        Component: Product },         |  | Product, id = "7"  |  |
-      { path: "*", NotFound } ] }     |  +--------------------+  |
-                                      +--------------------------+
-```
+> **Diagram:** `nested-route-outlet` — /products/7: The Layout Stays, the Outlet Is Filled. URL → route `/` (Layout) → child `products/:id` (Product) → Product appears in `<Outlet />` with `id = "7"`.
 
 > **Analogy** 🎬
 >
@@ -3104,16 +3072,7 @@ Data from a server is not like other state. You do not own it. Others can change
 
 A correct version needs loading state, error state, protection against slow old answers, a cache, retries and refreshing. The five-line version from many tutorials has none of them ([topic 21](#21-effects-depth) shows the race).
 
-```text
-Example 1: Two components, one request
-
-  <Header>  useQuery(["user"]) --+
-                                 +--> cache ["user"] ---> GET /user   (once)
-  <Profile> useQuery(["user"]) --+
-
-  Later, the user returns to the tab:
-    cache has data -> show it at once -> load in the background -> update if different
-```
+> **Diagram:** `query-shared-cache` — Two Components, One Key ["user"], One Request. `Header` and `Profile` → cache entry `["user"]` → `GET /user` once. Back on the tab: show cached → load in background → update if different.
 
 > **Analogy** 🎬
 >
@@ -4139,19 +4098,7 @@ State does not belong to the JSX you write. It belongs to a **place in the tree*
 4. **`false` and `null` count as places.** `{a && <X />}{b && <Y />}` has two places, whatever is shown.
 5. **`key` works outside of lists too.** It is the cleanest way to say "this is a different thing now".
 
-```text
-Example 1: One place or two places?
-
-  {isAnn ? <Score name="Ann" /> : <Score name="Bob" />}
-  -> one place, same type: Bob inherits Ann's score
-
-  {isAnn && <Score name="Ann" />}
-  {!isAnn && <Score name="Bob" />}
-  -> two places: each starts at 0
-
-  {isAnn ? <Score key="ann" .../> : <Score key="bob" .../>}
-  -> one place, two keys: each starts at 0
-```
+> **Diagram:** `state-by-place` — Ann Has Score 3. Now Show Bob: Whose Score Is It? One place, same type → Bob gets 3. Two places → Bob starts at 0. One place with another `key` → Bob starts at 0.
 
 > **Analogy** 🎬
 >
@@ -4659,14 +4606,7 @@ In Next.js set `reactCompiler: true` in `next.config.js` and install `babel-plug
 
 A second way exists since 2026: the compiler was also written in Rust, which makes the build faster. `react({ compiler: true })` switches it on in Vite after installing `oxc-transform-react`. It is still marked as experimental, so use the version above for real projects.
 
-```text
-Example 1: What stops memo from working
-
-  <Row item={item} onSelect={() => select(item.id)} />
-        same object    a new function in every render  -> memo: "props differ" -> render
-
-  With useCallback or the compiler: the same function -> memo: "equal" -> skip
-```
+> **Diagram:** `memo-prop-compare` — memo: One New Function Is Enough to Render Again. Inline arrow → `onSelect` is new → Row renders. `useCallback` or compiler → same function → Row is skipped.
 
 > **Analogy** 🎬
 >
@@ -5450,15 +5390,7 @@ Saving something always has the same steps: show "saving", wait, show the result
 6. **Calls run one after the other.** With `useActionState` the second call waits for the first.
 7. **React resets the uncontrolled fields** when the action has ended without throwing. A *returned* error also counts as "ended", so the fields become empty even then.
 
-```text
-Example 1: One form, four phases
-
-  user clicks Save
-    |- isPending = true          button disabled, "Saving..."
-    |- await saveToServer(data)
-    |- return { error } or { ok }  -> becomes state
-    `- isPending = false         the form is reset (uncontrolled fields)
-```
+> **Diagram:** `action-phases` — One Save: The Four Phases of an Action. Click → `isPending` true → await server → it ends. Return `{ ok }` or `{ error }` → state, fields reset. Throw → error boundary, no reset.
 
 > **Analogy** 🎬
 >
@@ -5781,13 +5713,7 @@ The `key` matters. Without it the same `<ViewTransition>` stays, so nothing ente
 
 #### Three Ways to Hide Something
 
-```text
-Example 1: What survives?
-
-  {open && <Panel />}            state: lost    effects: cleaned up   memory: free
-  <div hidden={!open}>           state: kept    effects: keep running memory: used
-  <Activity mode="hidden">       state: kept    effects: cleaned up   memory: used
-```
+> **Diagram:** `hide-three-ways` — Close the Panel: What Survives? `{open && <Panel />}` → state lost, effects cleaned up, memory freed. `hidden` → state kept, effects keep running. `<Activity mode="hidden">` → state kept, effects cleaned up.
 
 > **Analogy** 🎬
 >
@@ -6191,16 +6117,7 @@ A **store** is an object outside React that holds state and tells its listeners 
 5. **Always use a selector:** `useCart((s) => s.items.length)`. Without one, every change renders the component.
 6. **Selecting several values?** Wrap the selector in `useShallow`, which compares the content.
 
-```text
-Example 1: Store and selectors
-
-               store { items, open, user }
-              /            |             \
-  s => s.items.length   s => s.open    s => s.user.name
-        Badge              Panel            Header
-
-  setState({ open: true })  ->  only Panel renders
-```
+> **Diagram:** `store-selectors` — One setState — only the selector whose value changed renders. setState({ open: true }) → store → s.items.length 0 → 0 (Badge skipped), s.open false → true (Panel renders), s.user.name Ann → Ann (Header skipped).
 
 > **Analogy** 🎬
 >
@@ -6626,13 +6543,7 @@ console.log(root(start, { type: "order/paid", orderId: 7 }));
 
 #### What Immer Does
 
-```text
-Example 1: Draft and copy
-
-  state (frozen)      draft (a recording)          new state
-  { user: U,          draft.items[1].done = true   { user: U,           <- the same object
-    items: [A, B] }                                  items: [A, B'] }   <- only this path is new
-```
+> **Diagram:** `immer-draft` — Immer — you change a draft, it builds the new state. frozen state → draft records items[1].done = true → new state with a new item B, while user and item A are the same objects as before.
 
 > **Analogy** 🎬
 >
@@ -6817,12 +6728,7 @@ Reducers must be pure, so a request has to happen somewhere else: in **middlewar
 5. **RTK Query: `createApi`** describes your endpoints and generates hooks such as `useGetTodosQuery`.
 6. **Tags connect reading and writing.** A query *provides* a tag, a mutation *invalidates* it, and the data loads again by itself.
 
-```text
-Example 1: Tags
-
-  getTodos   providesTags:    ["Todo"]   <-----+
-  addTodo    invalidatesTags: ["Todo"]   ------+  after success: load getTodos again
-```
+> **Diagram:** `rtk-query-tags` — RTK Query tags — a write makes the read load again. getTodos provides "Todo" → addTodo('write') sends POST /todos → success invalidates "Todo" → GET /todos runs again → ['read', 'write'].
 
 > **Analogy** 🎬
 >
@@ -7571,14 +7477,7 @@ Big forms need more than `FormData`: rules for each field, messages in the right
 5. **`schema.safeParse(data)`** returns `{ success, data }` or `{ success, error }`. It never throws.
 6. **`z.coerce.number()`** turns the text of an input into a number.
 
-```text
-Example 1: One schema, two guards
-
-  browser                          server
-  input -> schema -> errors        request -> schema -> 400 or save
-           (comfort)                          (safety)
-             \________ the same file ________/
-```
+> **Diagram:** `schema-two-guards` — One Zod schema — checked in the browser and again on the server. schema.js → browser: age "17" → schema → message (comfort). The same file → server: request → schema → 400 or save (safety).
 
 > **Analogy** 🎬
 >
@@ -7831,14 +7730,7 @@ Some lists are too long to load at once, and some change while you look at them.
 - **Message contains the data?** `setQueryData` writes it directly.
 - **Message says only "something changed"?** `invalidateQueries`. Simple and always right.
 
-```text
-Example 1: Why offset pages repeat a row
-
-  page 1 (offset 0): E D C      a new row F arrives at the top
-  page 2 (offset 3): now the list is F E D | C B A -> C appears twice
-
-  cursor: "after C" -> B A      correct, no matter what happens at the top
-```
+> **Diagram:** `offset-vs-cursor` — A new row arrives — offset repeats C, the cursor does not. page 1 is E D C → F arrives on top → offset 3 returns C B A (C twice) → after "C" returns B A.
 
 > **Analogy** 🎬
 >
@@ -8061,17 +7953,7 @@ This course uses JavaScript. Most teams, however, write React with **TypeScript*
 - A setter as a prop: `(next: Filter) => void`. Simpler than `React.Dispatch<React.SetStateAction<Filter>>`.
 - Type from data: `z.infer<typeof schema>` or `ReturnType<typeof load>`.
 
-```text
-Example 1: Optional props allow nonsense, a union does not
-
-  type A = { loading: boolean; error?: string; data?: User }
-           { loading: true, error: "x", data: ann }     allowed!
-
-  type B = { status: "loading" }
-         | { status: "error"; error: string }
-         | { status: "ready"; data: User }
-           { status: "loading", data: ann }             type error
-```
+> **Diagram:** `union-vs-optional` — Props types — optional fields allow nonsense, a union does not. Optional fields accept { loading: true, error: "x", data: ann } → a union on status rejects { status: "loading", data: ann } as a type error.
 
 > **Analogy** 🎬
 >
@@ -8277,18 +8159,7 @@ A component that you use once may look any way it likes. A component that thirty
 
 shadcn/ui is not a normal library. A command copies finished components, headless parts plus Tailwind classes, into your project. From then on the code belongs to you. You may change everything, and nobody else fixes it for you.
 
-```text
-Example 1: From closed to open
-
-  <Tabs items={[{ title, content }]} />       easy to call, hard to adapt
-        |
-  <Tabs>                                      the caller decides order, layout, extras
-    <TabList><Tab id="a">A</Tab> ...</TabList>
-    <TabPanel id="a">...</TabPanel>
-  </Tabs>
-        |
-  const { selected, tabProps } = useTabs()    everything is up to the caller
-```
+> **Diagram:** `pattern-openness` — Tabs three ways — who decides, the component or the caller? one component with items (caller decides content) → compound parts (order and layout) → useTabs() hook (all markup and styles).
 
 > **Analogy** 🎬
 >
@@ -8489,15 +8360,7 @@ React does not care how you style. The usual problem is global CSS: `.title` in 
 
 #### Variants Without Chaos
 
-```text
-Example 1: A button as a table of variants
-
-  base      "inline-flex items-center rounded-card font-medium"
-  intent    primary -> "bg-brand text-white"      ghost -> "bg-transparent text-brand"
-  size      sm      -> "h-8 px-3 text-sm"         md    -> "h-10 px-4"
-
-  <Button intent="ghost" size="sm">  =  base + ghost + sm
-```
+> **Diagram:** `button-variants` — Variants — <Button intent="ghost" size="sm"> picks one per row. base classes + ghost: text-brand + sm: h-8 px-3 → the final class list.
 
 > **Analogy** 🎬
 >
@@ -8657,13 +8520,7 @@ console.log("C", choose({ legacyCss: true }));  // C CSS Modules, file by file (
 5. **Colour alone is not enough.** Red text also needs an icon or a word.
 6. **ARIA is a promise.** `role="tab"` says that arrow keys work. You have to build that yourself.
 
-```text
-Example 1: What a screen reader hears
-
-  <div class="btn" onclick>X</div>             "X"                (what is that?)
-  <button>X</button>                           "X, button"        (better)
-  <button aria-label="Close dialog">X</button> "Close dialog, button"
-```
+> **Diagram:** `a11y-div-button` — Same X on screen — a div gives nothing, a button gives it all. <div onClick>X</div>: no Tab, no Enter or Space, announced as "X". <button aria-label="Close dialog">: focusable, clicks with keys, announced as "Close dialog, button".
 
 > **Analogy** 🎬
 >
@@ -8940,13 +8797,7 @@ test("sends the mail address and shows a greeting", async () => {
 });
 ```
 
-```text
-Example 1: Which query?
-
-  must be there now         getByRole      throws a helpful error with all roles
-  must not be there         queryByRole    returns null
-  appears after a request   findByRole     waits up to 1 second
-```
+> **Diagram:** `which-query` — Testing Library — which query? Ask what you expect. there now → getByRole (throws) • must not be there → queryByRole (null) • appears later → findByRole (waits up to 1 second).
 
 > **Analogy** 🎬
 >

@@ -2207,46 +2207,75 @@ VIZ["compute-choice"] = {
 
 VIZ["bedrock-rag"] = {
     title: "Amazon Bedrock — Knowledge Base (RAG) & Guardrails",
-    legend: [["lg-act", "active step"], ["lg-cmp", "checking / retrieving"], ["lg-done", "grounded / allowed"], ["lg-out", "blocked by guardrail"], ["lg-idle", "idle"]],
+    legend: [["lg-act", "active step"], ["lg-cmp", "checking / retrieving"], ["lg-done", "grounded / allowed"], ["lg-out", "blocked / unsafe"], ["lg-idle", "idle"]],
     options: [
         { value: "rag", label: "RAG + Guardrails (allowed)" },
         { value: "blocked", label: "Guardrail intervention" },
     ],
     build(opt) {
         const blocked = opt === "blocked";
-        const W = 680, H = 220;
-        const draw = (st, edges, caps = []) => {
+        const W = 680, H = 236;
+        const draw = (st, edges, cap = "") => {
             let b = "";
             b += boxHTML(20, 76, 98, 52, "App / Lambda", st.app || "n-idle", "IAM Role");
             b += boxHTML(156, 76, 118, 52, "Guardrails", st.guard || "n-idle", "PII & topics");
-            b += boxHTML(314, 22, 152, 52, "Knowledge Base", st.kb || "n-idle", "S3 + Vector DB");
-            b += boxHTML(314, 132, 152, 52, "Foundation Model", st.fm || "n-idle", "Converse API");
+            b += boxHTML(314, 14, 152, 52, "Knowledge Base", st.kb || "n-idle", "S3 + Vector DB");
+            b += boxHTML(314, 138, 152, 52, "Foundation Model", st.fm || "n-idle", "Converse API");
             b += boxHTML(514, 76, 146, 52, "Caller Response", st.out || "n-idle", "cited + filtered");
             b += arrowHTML(118, 102, 156, 102, edges.e1 || "e-idle");
-            b += arrowHTML(274, 88, 314, 52, edges.e2 || "e-idle");
-            b += arrowHTML(390, 74, 390, 132, edges.e3 || "e-idle");
-            b += arrowHTML(274, 116, 314, 154, edges.e4 || "e-idle");
-            b += arrowHTML(466, 154, 514, 114, edges.e5 || "e-idle");
+            b += arrowHTML(274, 88, 314, 44, edges.e2 || "e-idle");
+            b += arrowHTML(390, 88, 390, 138, edges.e3 || "e-idle");
+            b += arrowHTML(274, 116, 314, 160, edges.e4 || "e-idle");
+            b += arrowHTML(466, 160, 514, 114, edges.e5 || "e-idle");
             b += arrowHTML(274, 102, 514, 102, edges.e6 || "e-idle");
-            caps.forEach(([x, y, txt]) => { b += capHTML(x, y, txt); });
+            b += capHTML(340, 228, cap);
             return svgHTML(W, H, b);
         };
         const f = [];
+        const add = (st, edges, cap, note) => f.push({ stage: draw(st, edges, cap), note });
         if (blocked) {
-            f.push({ stage: draw({}, {}), note: "Your Lambda calls Bedrock over a VPC Interface Endpoint (PrivateLink) using its IAM execution role — no API keys and no public internet traversal." });
-            f.push({ stage: draw({ app: "n-act" }, { e1: "e-act" }, [[340, 206, "Prompt: \"Share SSN 123-45-6789 and give tax advice\""]]), note: "A user submits a prompt containing PII and a denied topic (financial/tax advice) to the Bedrock Guardrail-protected endpoint." });
-            f.push({ stage: draw({ app: "n-done", guard: "n-cmp" }, { e1: "e-done" }, [[340, 206, "Input filter: SSN detected + DeniedTopic: TaxAdvice"]]), note: "<b>Input evaluation runs before the Foundation Model is ever invoked.</b> Bedrock Guardrails detects the SSN pattern and the denied topic." });
-            f.push({ stage: draw({ app: "n-done", guard: "n-out", out: "n-out" }, { e1: "e-done", e6: "e-act" }, [[340, 206, "stopReason: guardrail_intervened · 0 model tokens billed"]]), note: "Guardrails short-circuits the call and returns your configured safe message. Neither the Knowledge Base nor the Foundation Model runs." });
-            f.push({ stage: draw({ guard: "n-done", out: "n-done" }, { e6: "e-done" }, [[340, 206, "No PII logged to model · predictable compliance boundary"]]), note: "<b>Conclusion.</b> Applying Guardrails at the Bedrock boundary enforces PII redaction and topic rules consistently across every model you call, without baking regexes into every prompt." });
+            add({}, {}, "Same app, same guardrail, a risky prompt",
+                "Your Lambda calls Bedrock with its IAM role over a VPC Interface Endpoint (PrivateLink). The call has a <b>guardrail</b> attached, with a PII rule and the denied topic <code>TaxAdvice</code>.");
+            add({ app: "n-act" }, { e1: "e-act" }, "Prompt: \"My SSN is 123-45-6789. How do I pay less tax?\"",
+                "A user sends a prompt that contains a social security number and asks for tax advice.");
+            add({ app: "n-done", guard: "n-cmp" }, { e1: "e-done" }, "Check 1, PII filter: SSN found",
+                "<b>The input is checked before the model is called.</b> The PII filter finds <code>123-45-6789</code>. A guardrail can mask a value like this or block the request, as you configure it.");
+            add({ app: "n-done", guard: "n-cmp" }, { e1: "e-done" }, "Check 2, denied topic: TaxAdvice matched",
+                "The topic filter also matches <code>TaxAdvice</code>. A denied topic cannot be fixed by masking a word, so the decision is to block.");
+            add({ app: "n-done", guard: "n-out" }, { e1: "e-done" }, "Blocked: Knowledge Base and model never run",
+                "Guardrails stops the request here. No documents are searched and the Foundation Model is not invoked, so no model tokens are billed. The guardrail check itself is still charged.");
+            add({ app: "n-done", guard: "n-out", out: "n-act" }, { e1: "e-done", e6: "e-act" }, "stopReason: guardrail_intervened",
+                "The caller receives the safe message you configured. In the <code>Converse</code> API the response has <code>stopReason: \"guardrail_intervened\"</code>.");
+            add({ app: "n-cmp", guard: "n-done", out: "n-done" }, { e6: "e-done" }, "App reads stopReason and shows the safe message",
+                "Your code checks <code>stopReason</code> and shows the message to the user. Sending the same prompt again would only be blocked again, so do not retry it.");
+            add({ app: "n-done", fm: "n-out" }, { e1: "e-act", e4: "e-act" }, "Without a guardrail: the SSN reaches the model",
+                "<b>Contrast.</b> Without the guardrail, the SSN goes into the model prompt and the model may answer the tax question. Every app would need its own filters.");
+            add({ app: "n-done", guard: "n-cmp", out: "n-done" }, { e6: "e-done" }, "Invocation logs can still hold the raw prompt",
+                "<b>Edge case.</b> If Model Invocation Logging is on, its S3 or CloudWatch logs can store personal data. Protect them with KMS and strict access policies.");
+            add({ app: "n-done", guard: "n-done", out: "n-done" }, { e1: "e-done", e6: "e-done" }, "One policy at the Bedrock boundary",
+                "<b>Conclusion.</b> A guardrail enforces PII and topic rules before the model runs, the same way for every model you call, without filters written into each prompt.");
             return f;
         }
-        f.push({ stage: draw({}, {}), note: "A typical enterprise GenAI flow on AWS: your app calls Bedrock via IAM, checks input against Guardrails, retrieves private chunks from a Knowledge Base, and invokes a Foundation Model." });
-        f.push({ stage: draw({ app: "n-act" }, { e1: "e-act" }, [[340, 206, "Prompt: \"What is our EU data retention window?\""]]), note: "Your application calls Bedrock's <code>Converse</code> (or <code>RetrieveAndGenerate</code>) API using its IAM role over PrivateLink. Data never trains AWS or partner models." });
-        f.push({ stage: draw({ app: "n-done", guard: "n-cmp" }, { e1: "e-done" }, [[340, 206, "Input guardrail: PASS (no PII, allowed topic)"]]), note: "Bedrock Guardrails checks the incoming prompt against your configured denied topics, prompt-attack filters, and PII rules." });
-        f.push({ stage: draw({ app: "n-done", guard: "n-done", kb: "n-cmp" }, { e1: "e-done", e2: "e-act" }, [[340, 206, "Embed query → top-3 chunks from S3 / OpenSearch Serverless"]]), note: "The Knowledge Base embeds the question and fetches the most relevant chunks from your vector store (synced from S3) with source metadata." });
-        f.push({ stage: draw({ app: "n-done", guard: "n-done", kb: "n-done", fm: "n-act" }, { e1: "e-done", e2: "e-done", e3: "e-act", e4: "e-act" }, [[340, 206, "Prompt + retrieved chunks → FM generates grounded answer"]]), note: "The Foundation Model receives the question plus the retrieved context and generates an answer with inline citations — no model fine-tuning required." });
-        f.push({ stage: draw({ guard: "n-cmp", fm: "n-done", out: "n-act" }, { e3: "e-done", e5: "e-act" }, [[340, 206, "Output guardrail: contextual grounding check PASS"]]), note: "Before returning to the caller, Guardrails runs an output check (including hallucination / contextual grounding against the retrieved chunks)." });
-        f.push({ stage: draw({ app: "n-done", guard: "n-done", kb: "n-done", fm: "n-done", out: "n-done" }, { e1: "e-done", e2: "e-done", e3: "e-done", e5: "e-done" }, [[340, 206, "Answer returned with S3 document citations"]]), note: "<b>Conclusion.</b> Start with Bedrock RAG + Guardrails over PrivateLink; only reach for fine-tuning or SageMaker when you need custom model weights or specialised training pipelines." });
+        add({}, {}, "Goal: answer from private company documents",
+            "The app must answer questions from your own policy documents. Bedrock gives three parts: a <b>Knowledge Base</b>, a <b>Foundation Model</b> and <b>Guardrails</b>.");
+        add({ kb: "n-cmp" }, {}, "Before any question: S3 files → chunks → vectors",
+            "<b>Preparation.</b> The Knowledge Base reads the files in S3, cuts them into chunks, turns each chunk into an embedding and stores it in a vector store.");
+        add({ app: "n-act" }, { e1: "e-act" }, "Prompt: \"What is our EU data retention window?\"",
+            "The app calls <code>retrieve_and_generate</code> with its IAM role over PrivateLink. Your prompts are never used to train the base models.");
+        add({ app: "n-done", guard: "n-cmp" }, { e1: "e-done" }, "Input check: PASS (no PII, allowed topic)",
+            "Guardrails checks the question against denied topics, prompt-attack filters and PII rules. It passes.");
+        add({ app: "n-done", guard: "n-done", kb: "n-cmp" }, { e1: "e-done", e2: "e-act" }, "Embed the question → search the vector store",
+            "The question becomes an embedding too. The Knowledge Base looks for the chunks whose meaning is closest to it.");
+        add({ app: "n-done", guard: "n-done", kb: "n-done", fm: "n-cmp" }, { e1: "e-done", e2: "e-done", e3: "e-act" }, "Found: eu-data-retention-2026.pdf, \"36 months\"",
+            "The best chunks, with their source file names, are added to the prompt for the model. The model was not retrained: it simply reads these chunks.");
+        add({ app: "n-done", guard: "n-done", kb: "n-done", fm: "n-act" }, { e1: "e-done", e2: "e-done", e3: "e-done", e4: "e-act" }, "Question + chunks → draft answer with citation [1]",
+            "The Foundation Model writes a draft: <code>EU customer records are retained for 36 months [1]</code>.");
+        add({ guard: "n-cmp", fm: "n-done" }, { e3: "e-done", e5: "e-act" }, "Output check: is the answer supported by the chunks?",
+            "Before the answer leaves, Guardrails checks the output. The <b>contextual grounding check</b> compares the draft with the retrieved chunks. <code>36 months</code> is in the source, so it passes.");
+        add({ guard: "n-out", fm: "n-done", out: "n-out" }, { e6: "e-act" }, "If the draft said \"60 months\": blocked",
+            "<b>Failure case.</b> If the model had invented <code>60 months</code>, no chunk would support it. The grounding check would block the answer and return your safe message.");
+        add({ app: "n-done", guard: "n-done", kb: "n-done", fm: "n-done", out: "n-done" }, { e1: "e-done", e2: "e-done", e3: "e-done", e5: "e-done" }, "Answer: 36 months, with a link to the S3 document",
+            "<b>Conclusion.</b> RAG grounds the answer in your documents and cites them, and Guardrails checks both the question and the answer. No fine-tuning is needed for this.");
         return f;
     },
 };
@@ -2264,45 +2293,102 @@ VIZ["dr-strategies"] = {
     ],
     build(opt) {
         const mode = opt || "pilot";
-        const W = 680, H = 226;
+        const W = 680, H = 248;
         const draw = (st, edges, cap) => {
             let b = "";
-            b += boxHTML(255, 14, 170, 40, "Route 53 / Global Accel", st.dns || "n-done", "health-checked DNS");
+            b += boxHTML(230, 14, 220, 40, "Route 53 / Global Accel", st.dns || "n-done", "");
             b += boxHTML(30, 88, 250, 108, "Primary: us-east-1", st.pBox || "n-done", st.pSub || "App (100%) + DB Primary");
             b += boxHTML(400, 88, 250, 108, "DR: us-west-2", st.dBox || "n-idle", st.dSub || "Standby");
-            b += arrowHTML(295, 54, 175, 88, edges.ep || "e-done");
+            b += arrowHTML(295, 54, 175, 88, edges.ep || "e-idle");
             b += arrowHTML(385, 54, 505, 88, edges.ed || "e-idle");
             b += arrowHTML(280, 142, 400, 142, edges.er || "e-idle");
             b += capHTML(340, 132, st.rep || "replication");
-            b += capHTML(340, 214, cap);
+            b += capHTML(340, 238, cap);
             return svgHTML(W, H, b);
         };
         const f = [];
+        const add = (st, edges, cap, note) => f.push({ stage: draw(st, edges, cap), note });
+        const DOWN = { pBox: "n-out", pSub: "us-east-1 unavailable" };
         if (mode === "backup") {
-            f.push({ stage: draw({ pBox: "n-done", dBox: "n-idle", dSub: "S3 backups + IaC templates only", rep: "async snapshots" }, { ep: "e-done", er: "e-done" }, "Normal: lowest cost · RPO: hours · RTO: hours"), note: "<b>Backup &amp; Restore:</b> Only periodic database snapshots and S3 Cross-Region Replication exist in the DR Region. Zero compute runs in DR." });
-            f.push({ stage: draw({ pBox: "n-out", pSub: "us-east-1 unavailable", dBox: "n-idle", dSub: "S3 backups intact", rep: "stopped" }, { ep: "e-idle" }, "Outage detected in Primary Region"), note: "Primary Region suffers a major outage. Route 53 health checks fail, but there is no live stack in <code>us-west-2</code> to receive traffic yet." });
-            f.push({ stage: draw({ pBox: "n-out", pSub: "unavailable", dBox: "n-act", dSub: "Provisioning VPC, DB restore, ECS...", rep: "restoring" }, { ed: "e-act" }, "IaC deploys infra + restores latest DB snapshot (hours)"), note: "You run Terraform/CloudFormation to build compute and restore the database from the last snapshot — data since that snapshot is lost (RPO)." });
-            f.push({ stage: draw({ pBox: "n-out", pSub: "unavailable", dBox: "n-done", dSub: "Serving 100% traffic", rep: "standalone" }, { ed: "e-done" }, "Recovered · Lowest steady-state cost, slowest recovery"), note: "<b>Conclusion.</b> Backup &amp; Restore is ideal for non-critical workloads where hours of downtime are cheaper than paying for standby infrastructure." });
+            add({ dSub: "Empty", rep: "none yet" }, { ep: "e-done" }, "All traffic goes to us-east-1",
+                "<b>Backup &amp; Restore.</b> Everything runs in <code>us-east-1</code>. The DR Region runs no compute at all, which makes this the cheapest strategy.");
+            add({ dBox: "n-cmp", dSub: "DB snapshots + S3 object copies", rep: "02:00 snapshot" }, { ep: "e-done", er: "e-act" }, "Backups are copied to us-west-2 on a schedule",
+                "Database snapshots are copied to <code>us-west-2</code>, and S3 Cross-Region Replication copies the objects. In this example the last snapshot is from <code>02:00</code>.");
+            add({ dBox: "n-idle", dSub: "Backups + IaC templates, no servers", rep: "snapshots" }, { ep: "e-done", er: "e-done" }, "Infrastructure is kept as code",
+                "The VPC, services and database settings are stored as Terraform, CDK or CloudFormation code, ready to create the stack in the second Region.");
+            add({ ...DOWN, dns: "n-cmp", dSub: "Backups intact, no servers", rep: "stopped" }, {}, "09:00: outage in us-east-1",
+                "At <code>09:00</code> the primary Region fails. There is nothing in <code>us-west-2</code> that can take a request yet, so users see errors.");
+            add({ ...DOWN, dns: "n-cmp", dBox: "n-cmp", dSub: "Newest snapshot: 02:00", rep: "stopped" }, {}, "Data written from 02:00 to 09:00 is missing",
+                "<b>This is the RPO.</b> The newest copy is from <code>02:00</code>, so 7 hours of writes are not in the DR Region. More frequent backups make this smaller.");
+            add({ ...DOWN, dns: "n-cmp", dBox: "n-act", dSub: "Creating VPC, load balancer, ECS", rep: "IaC deploy" }, {}, "Step 1: build the infrastructure",
+                "You run the templates to create the network and compute. Check your quotas and secrets in this Region early: a missing one stops the deploy.");
+            add({ ...DOWN, dns: "n-cmp", dBox: "n-act", dSub: "Restoring database from snapshot", rep: "restoring" }, {}, "Step 2: restore the data (often the slowest step)",
+                "The database is restored from the <code>02:00</code> snapshot. A large database can take hours.");
+            add({ ...DOWN, dns: "n-act", dBox: "n-cmp", dSub: "App up, checks passing", rep: "restored" }, { ed: "e-act" }, "Step 3: test, then point DNS at us-west-2",
+                "After a few test requests succeed, Route 53 is changed to send users to <code>us-west-2</code>.");
+            add({ ...DOWN, dBox: "n-done", dSub: "Serving 100% traffic", rep: "standalone" }, { ed: "e-done" }, "13:00: service is back. RTO = 4 hours, RPO = 7 hours",
+                "<b>Conclusion.</b> Backup &amp; Restore costs the least and recovers the slowest. Use it where hours of downtime are cheaper than paying for standby servers.");
             return f;
         }
         if (mode === "warm") {
-            f.push({ stage: draw({ pBox: "n-done", dBox: "n-cmp", dSub: "Scaled-down App (10%) + DB replica", rep: "continuous async" }, { ep: "e-done", er: "e-done" }, "Normal: reduced DR fleet running · RPO: seconds · RTO: minutes"), note: "<b>Warm Standby:</b> A scaled-down but fully functional copy of your stack runs in DR, with continuous database replication (e.g. Aurora Global Database)." });
-            f.push({ stage: draw({ pBox: "n-out", pSub: "us-east-1 unavailable", dBox: "n-cmp", dSub: "Replica healthy (lag < 1 s)", rep: "broken" }, { ep: "e-idle" }, "Outage in Primary — DR stack already warm"), note: "Primary fails. Because the DR app tier is already booted and warm, you can route smoke traffic immediately while scaling out." });
-            f.push({ stage: draw({ dns: "n-act", pBox: "n-out", pSub: "unavailable", dBox: "n-act", dSub: "Promote DB + Auto Scale to 100%", rep: "promoted" }, { ed: "e-act" }, "Promote Aurora secondary (< 1 min) & scale compute"), note: "You promote the DR database replica to primary, scale the ECS/EC2 fleet from 10% to 100%, and flip Route 53 to <code>us-west-2</code>." });
-            f.push({ stage: draw({ dns: "n-done", pBox: "n-out", pSub: "unavailable", dBox: "n-done", dSub: "Serving 100% traffic", rep: "new primary" }, { ed: "e-done" }, "Recovered in minutes · balanced cost vs speed"), note: "<b>Conclusion.</b> Warm Standby gives minute-level RTO and continuous DR testing because the DR stack is always alive, at a fraction of active-active cost." });
+            add({ dBox: "n-cmp", dSub: "Small App (10%) + DB replica", rep: "replicating" }, { ep: "e-done", er: "e-done" }, "All users in us-east-1, a small full copy in us-west-2",
+                "<b>Warm Standby.</b> A small but complete copy of the stack runs all the time in <code>us-west-2</code>, here at 10% of the normal capacity.");
+            add({ dBox: "n-cmp", dSub: "Replica lag < 1 s", rep: "async, < 1 s" }, { ep: "e-done", er: "e-act" }, "Aurora Global Database copies every change",
+                "Each write in the primary is copied to the DR database, typically in under a second. That small lag is the data you could lose (RPO).");
+            add({ dns: "n-cmp", dBox: "n-act", dSub: "Daily test requests: OK", rep: "replicating" }, { ep: "e-done", ed: "e-act", er: "e-done" }, "The standby is tested while nothing is wrong",
+                "Because the DR stack is alive, you can send it synthetic test requests every day. A missing secret or a broken deploy shows up before the real outage.");
+            add({ ...DOWN, dns: "n-cmp", dBox: "n-cmp", dSub: "App (10%) still up, DB read-only", rep: "broken" }, {}, "Outage in us-east-1: health checks turn red",
+                "The primary fails. The DR app is already booted, but it is too small for all users and its database is still a read-only replica.");
+            add({ ...DOWN, dns: "n-cmp", dBox: "n-act", dSub: "Promoting DB to writer", rep: "promoting" }, {}, "failover-global-cluster --allow-data-loss",
+                "You promote the DR database so that it accepts writes. This usually takes a minute or two.");
+            add({ ...DOWN, dns: "n-cmp", dBox: "n-act", dSub: "Scaling App 10% → 100%", rep: "new primary" }, {}, "Scale out the running services",
+                "The services grow from 10% to 100%. Raise the service quotas in <code>us-west-2</code> in advance, or scaling stops at the default limit.");
+            add({ ...DOWN, dns: "n-act", dBox: "n-act", dSub: "App at 100%, DB writer", rep: "new primary" }, { ed: "e-act" }, "Switch traffic to us-west-2",
+                "You switch the Route 53 routing control to <code>us-west-2</code>. Some clients cache DNS longer than the TTL; Global Accelerator avoids that problem.");
+            add({ ...DOWN, dBox: "n-done", dSub: "Serving 100% traffic", rep: "new primary" }, { ed: "e-done" }, "Recovered in minutes",
+                "<b>Conclusion.</b> Warm Standby gives an RTO of minutes and an RPO of seconds, and it can be tested daily. It costs more than Pilot Light and less than Active-Active.");
             return f;
         }
         if (mode === "active") {
-            f.push({ stage: draw({ pBox: "n-done", pSub: "50% live traffic + Global DB", dBox: "n-done", dSub: "50% live traffic + Global DB", rep: "bi-directional" }, { ep: "e-done", ed: "e-done", er: "e-done" }, "Normal: both Regions serve traffic · RPO: near-0 · RTO: seconds"), note: "<b>Multi-Site Active-Active:</b> Both Regions run at full capacity behind Route 53 latency routing, backed by DynamoDB Global Tables or Aurora Global." });
-            f.push({ stage: draw({ dns: "n-act", pBox: "n-out", pSub: "us-east-1 unavailable", dBox: "n-done", dSub: "Absorbing 100% traffic", rep: "paused" }, { ep: "e-idle", ed: "e-done" }, "Route 53 health check removes failed Region automatically"), note: "When <code>us-east-1</code> fails, Global Accelerator moves traffic away within about 30 seconds, and health-checked Route 53 records within a minute or two. <code>us-west-2</code> handles the full load." });
-            f.push({ stage: draw({ dns: "n-done", pBox: "n-out", pSub: "unavailable", dBox: "n-done", dSub: "Serving 100% traffic · no promotion wait", rep: "standalone" }, { ed: "e-done" }, "Zero manual failover · highest cost & conflict complexity"), note: "<b>Conclusion.</b> Active-Active delivers near-zero RTO/RPO, but doubles baseline compute cost and forces you to design for multi-Region write conflicts." });
+            const BOTH = { pSub: "50% live traffic", dBox: "n-done", dSub: "50% live traffic" };
+            add({ ...BOTH, rep: "both ways" }, { ep: "e-done", ed: "e-done", er: "e-done" }, "Normal: both Regions serve users",
+                "<b>Multi-Site Active-Active.</b> Both Regions run the full stack and serve real users. Latency-based routing sends each user to the nearest one.");
+            add({ ...BOTH, rep: "~1 s" }, { ep: "e-done", ed: "e-done", er: "e-act" }, "DynamoDB Global Tables replicate in both directions",
+                "A write in either Region is accepted locally and copied to the other in about a second.");
+            add({ pBox: "n-cmp", pSub: "writes item 42 = A", dBox: "n-cmp", dSub: "writes item 42 = B", rep: "conflict" }, { ep: "e-done", ed: "e-done", er: "e-act" }, "Same item written in both Regions: the last writer wins",
+                "<b>The hard part.</b> Two writes to the same item at almost the same time conflict, and one is silently replaced. Design for it, for example by giving each user one home Region.");
+            add({ pSub: "50% used, 50% spare", dBox: "n-done", dSub: "50% used, 50% spare", rep: "both ways" }, { ep: "e-done", ed: "e-done", er: "e-done" }, "Each Region must be able to take all traffic",
+                "Each Region needs spare capacity, or fast enough scaling and high enough quotas, to carry 100% alone. This is why the cost is the highest.");
+            add({ ...DOWN, dns: "n-cmp", dBox: "n-done", dSub: "50% live traffic", rep: "broken" }, { ed: "e-done" }, "Outage in us-east-1",
+                "<code>us-east-1</code> fails. Users routed there get errors, while users of <code>us-west-2</code> notice nothing.");
+            add({ ...DOWN, dns: "n-act", dBox: "n-done", dSub: "Absorbing 100% traffic", rep: "paused" }, { ed: "e-act" }, "Health checks remove the failed Region",
+                "No person has to act. Global Accelerator moves traffic in about 30 seconds; Route 53 health-checked records take a minute or two. There is no database to promote.");
+            add({ ...DOWN, dBox: "n-cmp", dSub: "Serving all, last writes of east missing", rep: "queued" }, { ed: "e-done" }, "RPO is near zero, not zero",
+                "Writes that <code>us-east-1</code> accepted in its last second may not have arrived yet. They appear only when that Region returns.");
+            add({ pBox: "n-act", pSub: "Back, catching up", dBox: "n-done", dSub: "Serving 100% traffic", rep: "catching up" }, { ed: "e-done", er: "e-act" }, "us-east-1 returns and the tables converge",
+                "Replication resumes in both directions. Send traffic back only after the returned Region has caught up and passes its checks.");
+            add({ ...BOTH, rep: "both ways" }, { ep: "e-done", ed: "e-done", er: "e-done" }, "RTO: seconds · RPO: near zero · cost: highest",
+                "<b>Conclusion.</b> Active-Active recovers almost at once, but you pay for two full Regions and must handle write conflicts.");
             return f;
         }
         // Default: pilot light
-        f.push({ stage: draw({ pBox: "n-done", dBox: "n-cmp", dSub: "DB replica LIVE · App compute OFF", rep: "continuous async" }, { ep: "e-done", er: "e-done" }, "Normal: data hot, compute cold · RPO: secs-mins · RTO: 10s of mins"), note: "<b>Pilot Light:</b> Core data replicates continuously to <code>us-west-2</code> (the flame stays lit), while stateless app servers remain turned off to save money." });
-        f.push({ stage: draw({ pBox: "n-out", pSub: "us-east-1 unavailable", dBox: "n-cmp", dSub: "DB replica intact · App compute OFF", rep: "broken" }, { ep: "e-idle" }, "Primary Region fails — data is already in DR"), note: "Primary goes down. Your data is already in <code>us-west-2</code> with minimal lag, so you skip the slow snapshot-restore phase." });
-        f.push({ stage: draw({ dns: "n-act", pBox: "n-out", pSub: "unavailable", dBox: "n-act", dSub: "Promote DB + Launch ASG/ECS tasks", rep: "promoted" }, { ed: "e-act" }, "Promote DB replica & boot stateless app tier"), note: "You promote the read replica to writable primary, scale the Auto Scaling Group / ECS service from 0 to N, and shift Route 53 DNS." });
-        f.push({ stage: draw({ dns: "n-done", pBox: "n-out", pSub: "unavailable", dBox: "n-done", dSub: "Serving 100% traffic", rep: "new primary" }, { ed: "e-done" }, "Recovered in tens of minutes · cheaper than Warm Standby"), note: "<b>Conclusion.</b> Pilot Light is the sweet spot for many production teams: near-zero data loss without paying 24/7 for idle DR compute." });
+        const OFF = "DB replica LIVE, App tasks: 0";
+        add({ dBox: "n-idle", dSub: "App tasks: 0", rep: "setting up" }, { ep: "e-done" }, "All users are served by us-east-1",
+            "<b>Pilot Light.</b> The full application runs in <code>us-east-1</code>. In <code>us-west-2</code> the services are defined but set to <code>desiredCount = 0</code>.");
+        add({ dBox: "n-cmp", dSub: OFF, rep: "async, < 1 s" }, { ep: "e-done", er: "e-act" }, "Only the data stays on: the small flame",
+            "The database replicates all the time, and S3 objects are copied too. You pay for data, not for idle app servers.");
+        add({ ...DOWN, dns: "n-cmp", dBox: "n-cmp", dSub: OFF, rep: "broken" }, {}, "Outage in us-east-1",
+            "The primary fails. The data is already in <code>us-west-2</code>, but no application is running there, so moving traffic now would not help.");
+        add({ ...DOWN, dns: "n-cmp", dBox: "n-act", dSub: "Promoting DB to writer", rep: "promoting" }, {}, "Step 1: promote the database",
+            "You decide to fail over and promote the replica to a writable primary, usually a minute or two. Changes that had not replicated are lost (RPO).");
+        add({ ...DOWN, dns: "n-cmp", dBox: "n-act", dSub: "Starting App tasks: 0 → N", rep: "new primary" }, {}, "Step 2: start the compute",
+            "Auto Scaling or ECS goes from 0 to the needed number of tasks. This boot time is the main difference from Warm Standby.");
+        add({ ...DOWN, dns: "n-cmp", dBox: "n-cmp", dSub: "Tasks healthy? Running checks", rep: "new primary" }, {}, "Step 3: wait for health checks",
+            "Send test requests before real users arrive. Missing secrets or low quotas in this Region would stop the recovery here.");
+        add({ ...DOWN, dns: "n-act", dBox: "n-act", dSub: "Ready for traffic", rep: "new primary" }, { ed: "e-act" }, "Step 4: shift DNS to us-west-2",
+            "Route 53 now sends users to <code>us-west-2</code>.");
+        add({ ...DOWN, dBox: "n-done", dSub: "Serving 100% traffic", rep: "new primary" }, { ed: "e-done" }, "Recovered in tens of minutes",
+            "<b>Conclusion.</b> Pilot Light loses very little data and costs less than Warm Standby, because compute is off. The price is a longer RTO while it starts.");
         return f;
     },
 };

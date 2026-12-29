@@ -1392,6 +1392,7 @@ kubectl get pods -L app
 </ul>
 <p>A <strong>Pod</strong> is the smallest thing Kubernetes schedules — typically one application container (plus an optional helper sidecar like a log shipper or proxy) sharing one IP address, one <code>localhost</code>, and shared volumes. You almost never create a bare Pod directly, because a bare Pod is never recreated if its node dies.</p>
 <p>Instead, you write a <strong>Deployment</strong>. A Deployment owns a <strong>ReplicaSet</strong> (which keeps <code>N</code> identical Pods alive) and orchestrates zero-downtime <strong>Rolling Updates</strong>: when you change the container image, the Deployment creates a <em>new</em> ReplicaSet, scales it up gradually (<code>maxSurge</code>), waits for each new Pod to pass its readiness probe, and only then terminates old Pods (<code>maxUnavailable</code>).</p>
+<div class="cs-diagram" data-cs-diagram="rollout-two-replicasets"></div>
 <div class="analogy"><span class="analogy-icon">🚌</span><div class="analogy-body"><b>Picture it — swapping buses on a live route</b><p>You never pull all three old buses off the road at once to swap in new ones. You bring one new bus onto the route, verify its doors open and passengers can board (readiness probe), and only then retire one old bus — repeating until the whole fleet is upgraded.</p></div></div>
 <div class="viz" data-viz="rollout"></div>
 <pre><code data-lang="yaml">
@@ -1910,6 +1911,7 @@ kubectl debug -it pod/invoices-6f9c7d5b8-x2k9p --image=busybox:1.37 --target=api
 </ul>
 <p><strong>Continuous Integration (CI)</strong> is the automated quality gate that runs on every pull request and every merge to <code>main</code>. Its job is to answer one question as quickly as possible: <em>&quot;If we merge this commit right now, does the project still lint, compile, pass tests, and build a valid image?&quot;</em></p>
 <p>Fast feedback is the secret to useful CI. Order stages from fastest and cheapest to slowest: lint and type-checks first (15 seconds), unit tests next (1 minute), then container build and integration tests. Cache dependencies (<code>pip</code>, <code>npm</code>, Docker BuildKit layers) so CI doesn&#x27;t re-download the internet on every commit.</p>
+<div class="cs-diagram" data-cs-diagram="ci-fail-fast"></div>
 <div class="analogy"><span class="analogy-icon">🛂</span><div class="analogy-body"><b>Picture it — airport security lanes</b><p>You check boarding passes (lint/typecheck) in 5 seconds before putting bags through the X-ray (unit tests) and doing secondary screening (integration tests). Catching an expired pass at the front of the line saves everyone 20 minutes.</p></div></div>
 <div class="viz" data-viz="ci-pipeline"></div>
 <pre><code data-lang="yaml">
@@ -2050,6 +2052,7 @@ console.log(planTests({ SANDBOX_KEY: &quot;set&quot; }).run.length);   // 3
 <li><strong><code>CrashLoopBackOff</code></strong>: The container starts and exits again and again (missing env var, syntax error, failed DB connection, or <code>OOMKilled</code> Exit 137). The kubelet waits longer before each restart: 10 s, 20 s, 40 s … up to 5 minutes. Run <code>kubectl logs &lt;pod&gt; --previous</code> to see the output of the run that crashed.</li>
 <li><strong>Pod is <code>Running</code> but users get <code>502</code> / <code>503</code></strong>: Either the readiness probe is failing (<code>0/1 READY</code>), the Service has no endpoints because the selector does not match, the <code>targetPort</code> is wrong, or the container listens on <code>127.0.0.1</code> instead of <code>0.0.0.0</code>.</li>
 </ol>
+<div class="cs-diagram" data-cs-diagram="debug-by-status"></div>
 <div class="analogy"><span class="analogy-icon">🔍</span><div class="analogy-body"><b>Picture it — a doctor&#x27;s triage order</b><p>Check vital signs first (<code>get pods</code>), read the chart and recent events (<code>describe pod</code>), listen to the patient&#x27;s last words (<code>logs --previous</code>), and only then run a live diagnostic (<code>exec</code> or <code>port-forward</code>).</p></div></div>
 <div class="viz" data-viz="kubectl-debug"></div>
 <pre><code data-lang="bash">
@@ -2184,6 +2187,7 @@ kubectl get pods -l app=done
 <li><strong>Metrics</strong>: Cheap numeric counters and histograms aggregated over time — start with the <strong>RED</strong> method for every service: <strong>R</strong>ate (requests/sec), <strong>E</strong>rrors (failed requests/sec), and <strong>D</strong>uration (p50/p95/p99 latency).</li>
 <li><strong>Traces</strong>: A single <code>trace_id</code> propagated across HTTP headers (<code>traceparent</code>) so you can see how one slow user request spent time across API, auth, Postgres, and Redis.</li>
 </ol>
+<div class="cs-diagram" data-cs-diagram="three-signals"></div>
 <div class="analogy"><span class="analogy-icon">🚗</span><div class="analogy-body"><b>Picture it — a car&#x27;s dashboard vs its black box</b><p><strong>Metrics</strong> are the dashboard gauges (speed, RPM, engine temp) — they tell you <em>something is wrong right now</em>. <strong>Traces</strong> are the route timeline showing which traffic light slowed you down. <strong>Logs</strong> are the mechanic&#x27;s detailed fault codes explaining <em>why</em> cylinder 3 misfired.</p></div></div>
 <div class="viz" data-viz="observability-pillars"></div>
 <div class="code-tabs" data-label="Code — every log line knows its request">
@@ -2376,6 +2380,7 @@ groups:
 </ul>
 <p>In §4 you saw that a container is just a Linux process. Because production Linux servers and containers run on the exact same kernel primitives, four Linux concepts explain most &quot;mysterious&quot; production bugs: <strong>exit codes</strong>, <strong>signals</strong>, <strong>file descriptors</strong>, and <strong><code>/proc</code></strong>.</p>
 <p>When a process dies from a signal <code>N</code>, shells and Kubernetes report exit code <code>128 + N</code>: <code>SIGTERM</code> (15) becomes <code>143</code>, <code>SIGKILL</code> (9) becomes <code>137</code>, and <code>SIGSEGV</code> (11) becomes <code>139</code>. Meanwhile, <em>everything</em> in Linux — regular files, sockets, pipes, epoll instances — consumes a <strong>file descriptor (FD)</strong>. If your HTTP client leaks connections and hits <code>EMFILE: Too many open files</code>, your service stops accepting new requests even with 90% free RAM and CPU.</p>
+<div class="cs-diagram" data-cs-diagram="exit-137-two-causes"></div>
 <div class="analogy"><span class="analogy-icon">🗂️</span><div class="analogy-body"><b>Picture it — a coat-check counter with numbered tickets</b><p>Every open file or TCP socket takes one numbered ticket (file descriptor) from your process&#x27;s rack (<code>ulimit -n</code>). If you never return tickets by closing sockets, the rack runs empty and the host turns away every new guest at the door.</p></div></div>
 <h3 id="17-linux-foundations-sub-1">Reading <code>/proc</code> and decoding exit codes<a class="headerlink" href="#17-linux-foundations-sub-1" title="Permanent link">#</a></h3>
 <p>Every running process exposes its live kernel state under <code>/proc/&lt;pid&gt;/</code>: <code>cmdline</code> (exact startup args), <code>environ</code> (inherited env vars), <code>fd/</code> (every open socket/file), and <code>limits</code> (soft/hard resource caps).</p>
@@ -2650,6 +2655,7 @@ docker inspect leak --format &#x27;exit={{.State.ExitCode}} oom={{.State.OOMKill
 </ul>
 <p>An OCI container image in a registry (GHCR, ECR, Docker Hub, Artifact Registry) is a content-addressed Merkle tree made of three objects: a <strong>manifest</strong> (JSON listing the config and layer digests), a <strong>config blob</strong> (env, entrypoint, arch), and compressed <strong>layer blobs</strong>. A <strong>tag</strong> like <code>:latest</code> or <code>:1.4</code> is just a <em>mutable pointer</em> that anyone with push permission can overwrite tomorrow. A <strong>digest</strong> (<code>@sha256:9f2c...</code>) is the cryptographic hash of the manifest — it can never silently change.</p>
 <p>Modern developer laptops run <code>linux/arm64</code> (Apple Silicon), while many cloud clusters run <code>linux/amd64</code> (x86_64) or Graviton <code>linux/arm64</code>. Building with <code>docker buildx build --platform linux/amd64,linux/arm64 --push</code> publishes a single <strong>OCI image index</strong> (manifest list) so every laptop and cluster node automatically pulls its native architecture.</p>
+<div class="cs-diagram" data-cs-diagram="tag-index-digests"></div>
 <div class="analogy"><span class="analogy-icon">🏷️</span><div class="analogy-body"><b>Picture it — a sticky note vs a fingerprint</b><p>A tag (<code>:v2</code> or <code>:latest</code>) is a sticky note on a folder — someone can move it to a different folder tomorrow. A digest (<code>@sha256:...</code>) is the fingerprint of the exact contents inside; if a single byte changes, the fingerprint no longer matches.</p></div></div>
 <div class="viz" data-viz="registry-push"></div>
 <pre><code data-lang="bash">
@@ -2779,6 +2785,7 @@ curl -s --head -H &quot;Authorization: Bearer $TOKEN&quot; https://registry-1.do
 <li><strong>Compose Profiles (<code>profiles</code>)</strong>: Mark heavy optional services (e.g., Jaeger, Grafana, seeders) with <code>profiles: [&quot;observability&quot;]</code> so <code>docker compose up</code> stays fast by default, and <code>docker compose --profile observability up</code> turns them on only when needed.</li>
 <li><strong>Compose Watch (<code>develop.watch</code>)</strong>: Syncs code edits directly into a running container or triggers targeted rebuilds automatically when <code>package.json</code> changes — far cleaner than brittle host bind mounts.</li>
 </ol>
+<div class="cs-diagram" data-cs-diagram="compose-watch"></div>
 <div class="analogy"><span class="analogy-icon">🏙️</span><div class="analogy-body"><b>Picture it — a miniature city on your desk</b><p>Every microservice has its own street address on a private road network, optional power plants (profiles) only switch on when you flip their breaker, and healthchecks ensure the bank opens before the shops start sending customers there.</p></div></div>
 <div class="viz" data-viz="service-topology"></div>
 <pre><code data-lang="yaml">
@@ -2930,6 +2937,7 @@ docker inspect shop-orders-1 --format &#x27;{{json .State.Health.Log}}&#x27; | j
 <li><strong>Drop all Linux capabilities</strong>: Set <code>capabilities: { drop: [&quot;ALL&quot;] }</code> and <code>allowPrivilegeEscalation: false</code>.</li>
 <li><strong>Default seccomp profile</strong>: Enable <code>seccompProfile: { type: RuntimeDefault }</code> to block about 44 rarely needed system calls (<code>mount</code>, <code>reboot</code>, <code>kexec_load</code>). Docker does this by default; Kubernetes does not unless you ask for it.</li>
 </ol>
+<div class="cs-diagram" data-cs-diagram="hardening-blocks"></div>
 <div class="analogy"><span class="analogy-icon">🏦</span><div class="analogy-body"><b>Picture it — a bank teller behind reinforced glass</b><p>The teller (your app process) only gets the exact drawer of cash they need (<code>/tmp</code> writable), cannot unlock the vault (<code>drop: ALL</code>), cannot remodel the lobby (<code>readOnlyRootFilesystem</code>), and has no spare keys (<code>runAsNonRoot</code>).</p></div></div>
 <pre><code data-lang="yaml">
 # Hardened Kubernetes Pod securityContext — safe default for almost every app
@@ -3241,6 +3249,7 @@ console.log(frozen.length, &quot;of&quot;, Object.keys(needsApiServer).length, &
 <li><strong>StatefulSet</strong>: Gives each Pod a stable ordinal hostname (<code>kafka-0</code>, <code>kafka-1</code>, <code>kafka-2</code>), ordered startup/teardown, and its own dedicated <code>PersistentVolumeClaim</code> (<code>volumeClaimTemplates</code>). Used for databases, queues, and consensus clusters.</li>
 <li><strong>DaemonSet</strong>: Runs exactly one Pod on every matching node — used by platform teams for log shippers (Fluent Bit), metrics agents (Node Exporter), and CNI plugins.</li>
 </ol>
+<div class="cs-diagram" data-cs-diagram="four-controllers"></div>
 <div class="analogy"><span class="analogy-icon">🧰</span><div class="analogy-body"><b>Picture it — hiring staff for different roles</b><p><strong>Deployments</strong> are interchangeable cashiers; <strong>Jobs</strong> are a moving crew hired to finish one task and leave; <strong>CronJobs</strong> are the nightly cleaning crew; <strong>StatefulSets</strong> are assigned-desk specialists who keep their own filing cabinet; <strong>DaemonSets</strong> are one security guard posted on every floor.</p></div></div>
 <pre><code data-lang="yaml">
 # CronJob for nightly report generation — safe concurrency &amp; history limits
@@ -3529,6 +3538,7 @@ kubectl run probe --rm -i --restart=Never --image=busybox:1.37 -n dev -- \
 <li><strong>Topology Spread Constraints</strong>: Spreads your replicas evenly across Availability Zones (<code>topology.kubernetes.io/zone</code>) and nodes so one zone outage or bad node never takes out all 3 replicas at once.</li>
 <li><strong>PersistentVolumeClaims (<code>PVC</code>)</strong>: Developers request storage abstractly via a <code>PVC</code>; a <code>StorageClass</code> dynamically provisions a cloud disk (<code>PV</code>, like AWS EBS). Beware: most cloud block volumes are <strong>single-AZ</strong> and <code>ReadWriteOnce</code> — if a Pod tries to schedule onto a node in a different AZ, it stays stuck <code>Pending</code>!</li>
 </ol>
+<div class="cs-diagram" data-cs-diagram="pdb-drain"></div>
 <div class="analogy"><span class="analogy-icon">🥚</span><div class="analogy-body"><b>Picture it — not putting all your eggs in one basket</b><p>Topology spread constraints put one egg in each basket (availability zone). A <code>PodDisruptionBudget</code> tells the mover: &quot;Never pick up two baskets at the same time.&quot;</p></div></div>
 <div class="viz" data-viz="pvc-pending"></div>
 <pre><code data-lang="yaml">
@@ -3573,6 +3583,7 @@ kubectl get pdb
 <li><strong>Pod anti-affinity</strong> — &quot;not on the same node as another copy of me&quot;. For spreading replicas, prefer topology spread constraints; a hard anti-affinity with five replicas on four nodes leaves one Pod <code>Pending</code>.</li>
 <li><strong>Spot nodes</strong> — cheap machines that the cloud can take away with short notice (two minutes on AWS). Taint them, and let only workloads tolerate them that can be stopped at any time.</li>
 </ol>
+<div class="cs-diagram" data-cs-diagram="taint-and-selector"></div>
 <pre><code data-lang="yaml">
 # Deployment, under spec.template.spec: run only on the reserved GPU nodes
 nodeSelector:
@@ -3910,6 +3921,7 @@ kubectl get hpa orders-api-hpa
 <li><strong>Time budget</strong>: a new node needs one to three minutes until Pods can run on it. If you cannot wait, keep a few placeholder Pods with low priority. They reserve room and are pushed away at once when real Pods need it.</li>
 <li><strong>Consolidation deletes running Pods.</strong> From the application&#x27;s view it is a drain, so the PDB (§25) and a clean shutdown (§8) are not optional in such a cluster.</li>
 </ol>
+<div class="cs-diagram" data-cs-diagram="hpa-then-node"></div>
             </div>
         </div>
         <div class="part-section is-collapsed" id="27-k8s-scaling-questions">
@@ -4004,6 +4016,7 @@ console.log(maxReplicas({ dbMaxConnections: 500, reservedForAdmins: 20, poolPerP
 <li><strong>Kustomize</strong> (built into <code>kubectl apply -k</code>): Keeps plain, valid Kubernetes YAML in a <code>base/</code> folder and applies small declarative patches in <code>overlays/dev/</code>, <code>overlays/staging/</code>, and <code>overlays/prod/</code>. No template syntax to debug, and <code>configMapGenerator</code> automatically hashes ConfigMap names so edits trigger rollouts.</li>
 <li><strong>Helm</strong>: Packages an entire application (charts + <code>values.yaml</code> + Go templates) into versioned releases (<code>helm upgrade --install</code>). Ideal for installing third-party software (Prometheus, cert-manager, a Gateway controller) or sharing a standardized internal service chart across 50 teams.</li>
 </ol>
+<div class="cs-diagram" data-cs-diagram="kustomize-overlays"></div>
 <div class="analogy"><span class="analogy-icon">📝</span><div class="analogy-body"><b>Picture it — a base contract with addendums vs a mail-merge form</b><p><strong>Kustomize</strong> is a clean base contract (<code>base/</code>) with a one-page addendum (<code>overlays/prod/kustomization.yaml</code>) saying &quot;change replicas to 6&quot;. <strong>Helm</strong> is a mail-merge template filled in from <code>values-prod.yaml</code>.</p></div></div>
 <pre><code data-lang="yaml">
 # overlays/prod/kustomization.yaml — patch base without duplicating YAML
@@ -4135,6 +4148,7 @@ spec:
 </ul>
 <p>In §13 you set up a basic CI check. As a codebase and team grow, two failure modes destroy CI velocity: <strong>the inverted test pyramid</strong> (hundreds of brittle browser E2E tests taking 45 minutes) and <strong>semantic merge conflicts</strong> (PR A and PR B both pass CI against yesterday&#x27;s <code>main</code>, merge cleanly, and break <code>main</code> when combined).</p>
 <p>Solve the first with a balanced <strong>test pyramid</strong>: fast, isolated unit tests (milliseconds), real-dependency integration tests against ephemeral Postgres/Redis containers via Testcontainers or Compose services (seconds), and a thin smoke suite of critical E2E user journeys. Solve the second with a <strong>merge queue</strong> (GitHub Merge Queue): before merging, the queue builds a temporary branch with the latest <code>main</code> plus the PRs ahead of yours plus your PR, and runs the gate on exactly that state. Your CI workflow must listen to the event <code>merge_group</code>, otherwise the queue waits forever for a check that never starts.</p>
+<div class="cs-diagram" data-cs-diagram="merge-queue"></div>
 <div class="analogy"><span class="analogy-icon">🏭</span><div class="analogy-body"><b>Picture it — quality inspection on an assembly line</b><p>You check every bolt as it&#x27;s made (unit), test the engine on a bench (integration), and take a finished car around the track (E2E). Testing every bolt only after assembling the whole car makes defects slow and expensive to locate.</p></div></div>
 <div class="viz" data-viz="test-pyramid"></div>
 <pre><code data-lang="python">
@@ -4456,6 +4470,7 @@ jobs:
 </ul>
 <p>Just as Kubernetes reconciles Pods from YAML, <strong>Infrastructure as Code (IaC)</strong> tools like <strong>Terraform</strong> (or OpenTofu) reconcile cloud resources — RDS databases, S3 buckets, SQS queues, IAM roles — from version-controlled <code>.tf</code> files.</p>
 <p>Terraform works by comparing three things: your <code>.tf</code> <strong>configuration</strong> (desired state), the <strong>state file</strong> (Terraform&#x27;s notebook: which real resource belongs to which block; stored remotely, encrypted, and with a lock so two engineers never apply at the same time), and <strong>real cloud APIs</strong>. Running <code>terraform plan</code> computes an exact diff (<code>+ create</code>, <code>~ update in-place</code>, <code>-/+ destroy and replace</code>) before touching a single resource.</p>
+<div class="cs-diagram" data-cs-diagram="plan-three-inputs"></div>
 <div class="analogy"><span class="analogy-icon">📐</span><div class="analogy-body"><b>Picture it — an architectural blueprint with a live inspection report</b><p><code>terraform plan</code> walks the construction site, compares every wall against your blueprint, and hands you an itemized work order — warning you in bright red if changing a database subnet would demolish and rebuild the whole building (<code>-/+ must be replaced</code>).</p></div></div>
 <div class="viz" data-viz="iac-plan"></div>
 <pre><code data-lang="hcl">
@@ -4609,6 +4624,7 @@ terraform plan        # with the moved block
 <li><strong>Blue-Green</strong>: Stand up a complete parallel v2 fleet (&quot;Green&quot;) alongside v1 (&quot;Blue&quot;), smoke-test Green privately, then flip the load balancer 100% from Blue to Green. Rollback is an instant traffic flip back to Blue, at the cost of temporarily running 2x compute.</li>
 <li><strong>Canary</strong>: Route 1%–5% of live production traffic to v2, automatically compare v2&#x27;s error rate and p99 latency against v1 (e.g., with Argo Rollouts or Flagger), and promote <code>5% → 25% → 100%</code> — or auto-abort and drain to 0% if error rate spikes.</li>
 </ol>
+<div class="cs-diagram" data-cs-diagram="v2-traffic-share"></div>
 <div class="analogy"><span class="analogy-icon">🐤</span><div class="analogy-body"><b>Picture it — tasting soup before serving the whole dining room</b><p><strong>Rolling</strong> swaps plates table by table; <strong>Blue-Green</strong> cooks a whole second pot and switches ladles in one second; <strong>Canary</strong> serves one spoonful to 2% of tables and checks their reaction before serving the rest.</p></div></div>
 <div class="viz" data-viz="deploy-strategies"></div>
 <pre><code data-lang="yaml">
@@ -4767,6 +4783,7 @@ console.log(share(100, 1));   // 1 canary + 99 stable: 1%
 </ul>
 <p>In traditional push-based CD, your CI runner (GitHub Actions) holds credentials for the production cluster, often far too powerful ones, and runs <code>kubectl apply</code> at the end of a workflow. If someone later runs <code>kubectl edit</code> manually, CI has no idea production drifted until the next deploy.</p>
 <p><strong>GitOps</strong> flips the direction: an agent running <em>inside</em> the cluster (<strong>Argo CD</strong> or <strong>Flux</strong>) continuously watches a Git repository containing your Kubernetes manifests (<code>overlays/prod/</code>). To deploy v1.4.3, CI opens (or commits) a 1-line image digest bump in the GitOps repo. Argo CD detects the commit (it asks Git every two to three minutes, or at once with a webhook), applies the diff, and can undo manual changes. Every production change has a Git author, PR review, and audit trail — and rolling back is literally <code>git revert</code>.</p>
+<div class="cs-diagram" data-cs-diagram="push-vs-pull"></div>
 <div class="analogy"><span class="analogy-icon">📡</span><div class="analogy-body"><b>Picture it — subscribing to a published menu vs letting delivery drivers into the kitchen</b><p>Push CD hands external CI runners keys to your production kitchen. GitOps locks the kitchen door and has the head chef (Argo CD) check the official Git menu board every few minutes, updating the kitchen to match whatever was approved on the board.</p></div></div>
 <div class="viz" data-viz="gitops"></div>
 <pre><code data-lang="yaml">
@@ -4904,6 +4921,7 @@ spec:
 </ul>
 <p><strong>Deploying</strong> means pushing code onto production servers. <strong>Releasing</strong> means exposing a new behaviour to customers. Coupling those two events forces teams to hold unfinished code on long-lived branches and makes every product launch a high-stress deploy.</p>
 <p>A <strong>feature flag</strong> decouples them: you merge dark code behind <code>if flags.enabled(&quot;new-checkout&quot;, user):</code> every day on <code>main</code>, test it in production with internal staff (<code>@acme.com</code>), roll it out to <code>1% → 10% → 50% → 100%</code> of users, and flip the kill switch off in under a second if anything misbehaves — with zero redeployment.</p>
+<div class="cs-diagram" data-cs-diagram="flag-buckets"></div>
 <div class="analogy"><span class="analogy-icon">💡</span><div class="analogy-body"><b>Picture it — wiring a room before flipping the breaker</b><p>Electricians install outlets and light fixtures weeks before a building opens (deploy). On opening day, the manager walks over and flips the dimmer switch from 0% to 100% (release).</p></div></div>
 <div class="viz" data-viz="feature-flag"></div>
 <div class="code-tabs" data-label="Code — a sticky percentage rollout">
@@ -5232,6 +5250,7 @@ psql -c &quot;SET lock_timeout = &#x27;2s&#x27;; ALTER TABLE users DROP COLUMN n
 <li><strong>Switch</strong>: Update the secret store to <code>key_v2</code> and roll the Deployment so all Pods use <code>key_v2</code>.</li>
 <li><strong>Revoke</strong>: Verify zero traffic uses <code>key_v1</code>, then revoke <code>key_v1</code>.</li>
 </ol>
+<div class="cs-diagram" data-cs-diagram="key-rotation-phases"></div>
 <div class="analogy"><span class="analogy-icon">🔑</span><div class="analogy-body"><b>Picture it — re-keying an office with a two-lock door</b><p>You install the new lock (<code>key_v2</code>) while the old lock (<code>key_v1</code>) still opens the door. Once every employee has their new key, you remove the old cylinder — nobody ever gets locked out in the hallway.</p></div></div>
 <div class="viz" data-viz="secrets-flow"></div>
 <pre><code data-lang="yaml">
@@ -5502,6 +5521,7 @@ console.log(quantile(0.99, b(slow)).toFixed(2));   // 2.50      6% of the reques
 <li><b>Sampling</b> <code class="big-o o-good">head vs tail sampling</code></li>
 </ul>
 <p>When a checkout request hops through <code>gateway → orders → inventory → postgres → stripe</code> and takes 2.4 seconds, logs from five separate services cannot easily tell you <em>which hop</em> waited on what. <strong>Distributed tracing</strong> assigns one <code>trace_id</code> to the incoming request and creates a timed <strong>span</strong> for every network call, DB query, or queue job along the way, linked by <code>parent_span_id</code> into a waterfall flamegraph.</p>
+<div class="cs-diagram" data-cs-diagram="trace-waterfall"></div>
 <p><strong>OpenTelemetry (OTel)</strong> is the vendor-neutral standard SDK and Collector protocol (<code>OTLP</code>) so you instrument your application <em>once</em> and export traces, metrics, and logs to Jaeger, Tempo, Honeycomb, or Datadog without rewriting app code. Because tracing 100% of requests at 10,000 RPS is expensive, production systems use <strong>head sampling</strong> (sample 1–5% at entry) or <strong>tail sampling</strong> in the OTel Collector (keep 100% of <em>errors</em> and <em>slow requests &gt; 500 ms</em>, and 1% of normal fast traffic).</p>
 <div class="analogy"><span class="analogy-icon">🛂</span><div class="analogy-body"><b>Picture it — a passport stamped at every border crossing</b><p>Each request carries a passport (<code>traceparent</code> HTTP header). Every service it visits stamps entry time, exit time, and outcome (<code>span</code>) so you can reconstruct the exact itinerary and see which customs desk held the traveller up for two seconds.</p></div></div>
 <div class="viz" data-viz="trace-spans"></div>
@@ -5790,6 +5810,7 @@ for (const r of [1, 2, 6, 14.4]) console.log(`${r}x: ${daysLeft(r).toFixed(1)} d
 <li><strong>Clear roles for serious incidents</strong>: One <strong>Incident Commander (IC)</strong> coordinates and keeps everyone focused; one <strong>Operations Lead</strong> is the only person who changes anything in production; one <strong>Comms Lead</strong> updates status pages and stakeholders every 15–30 minutes so engineers aren&#x27;t interrupted on Slack. In a small team one person can hold two roles, but say aloud who has which.</li>
 <li><strong>Blameless postmortems</strong>: Never write &quot;Jane forgot to run the migration&quot; as a root cause — humans always make mistakes. Ask <em>&quot;Why did our system allow one human typo to cause an outage?&quot;</em> and produce concrete systemic fixes (CI checks, guardrails, automated rollbacks, runbook updates).</li>
 </ol>
+<div class="cs-diagram" data-cs-diagram="incident-clock"></div>
 <div class="analogy"><span class="analogy-icon">✈️</span><div class="analogy-body"><b>Picture it — aviation safety investigations</b><p>Airlines don&#x27;t achieve extraordinary safety by punishing pilots who make errors; they investigate <em>why</em> two cockpit switches looked identical, redesign the cockpit so the mistake becomes impossible, and share the lesson with every pilot.</p></div></div>
 <div class="viz" data-viz="incident-timeline"></div>
 <pre><code data-lang="python">

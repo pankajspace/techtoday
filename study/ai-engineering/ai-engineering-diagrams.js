@@ -246,6 +246,121 @@
             s += seg(X + 800 * u, 28, X + 800 * u, 132, "r", "4 4") + mid(X + 800 * u, 148, "800 ms limit", "r");
             return s + note(X, 134, "all stages stream: speech starts with the first sentence", "g");
         }, "The first LLM token is the largest part: small model, short prompt, warm cache", "p"),
+
+        "next-token-loop": diagram("One Pass, One Token — Then Run It All Again", 304, () => {
+            let s = card2(20, 76, 158, 54, "Context", "The capital of France is", "b") + arr(180, 103, 222, 103, "b") + card2(226, 76, 108, 54, "Model", "scores all tokens", "p") + arr(336, 103, 372, 103, "p");
+            s += mid(520, 24, "probability of each next token (about)");
+            [["Paris", 71, "a"], ["the", 9, "s"], ["located", 5, "s"], ["a", 3, "s"], ["home", 2, "s"]].forEach(([w, p, k], i) => {
+                const y = 36 + i * 29;
+                s += note(438, y + 15, w, k === "a" ? "a" : "", "end", 11) + bar(448, y, p * 2.5, 21, k, "") + note(448 + p * 2.5 + 8, y + 15, (p / 100).toFixed(2), k === "a" ? "a" : "");
+            });
+            s += note(664, 51, "← picked", "a");
+            s += curve("M 500 182 C 500 236, 99 236, 99 134", "g");
+            return s + mid(300, 238, "append \"Paris\" to the context and run again", "g");
+        }, "No database, no plan, no memory inside: only this loop", "p"),
+
+        "temperature-top-p": diagram("Temperature Reshapes the Odds, top-p Removes Choices", 306, () => {
+            const side = (x, title, k, probs) => panel(x, 12, 222, 236, title, k) + probs.map((p, i) => {
+                const y = 52 + i * 36, c = p === 0 ? "s" : k;
+                return note(x + 14, y + 16, "ABCD"[i], "w", "start", 11) + box(x + 32, y, 120, 24, "s", 4, 1) + (p ? bar(x + 32, y, Math.max(2, p * 120), 24, c, "") : "") + note(x + 162, y + 16, p.toFixed(3), c === "s" ? "" : c);
+            }).join("");
+            let s = side(14, "temperature 0.2", "b", [0.999, 0.001, 0, 0]) + side(249, "temperature 1.0", "a", [0.772, 0.172, 0.038, 0.017]) + side(484, "temperature 2.0", "p", [0.542, 0.256, 0.121, 0.081]);
+            return s + mid(125, 212, "A wins almost always", "b") + mid(360, 204, "top-p 0.9 keeps A and B:", "g") + mid(360, 221, "0.772 + 0.172 = 0.944", "g") + mid(595, 212, "long shots win more often", "p");
+        }, "Same logits 4.0, 2.5, 1.0, 0.2 for tokens A to D: only the draw changes", "b"),
+
+        "refusal-path": diagram("Give the Model a Way to Say It Does Not Know", 282, () => {
+            const side = (x, title, k, rule, ans, after) => panel(x, 12, 336, 212, title, k) +
+                card(x + 20, 52, 296, 32, "context: nothing on opened items", "s", 10.6) + card(x + 20, 92, 296, 32, rule, k === "g" ? "p" : "s", 10.6) +
+                arr(x + 168, 126, x + 168, 144, k) + card(x + 20, 148, 296, 34, ans, k, 11) + mid(x + 168, 206, after, k);
+            return side(14, "NO REFUSAL PATH", "r", "rule: none given", "\"Yes, within 30 days.\"", "invented, and it sounds sure") +
+                side(370, "OUTPUT CONTRACT", "g", "if not in context: NOT_FOUND", "NOT_FOUND", "your code can hand over to a person");
+        }, "Question: \"Can I return opened headphones?\"  •  Name the failure value", "p"),
+
+        "output-modes": diagram("Three Ways to Ask for JSON, Three Guarantees", 280, () => {
+            const rows = [["\"Reply in JSON\"", "Sure! Here is the JSON: {…", "may not parse", "r"], ["JSON mode", "{\"answer\": \"yes\"}", "parses, any shape", "a"], ["Schema-constrained", "{\"eligible\": true, \"days\": 30}", "your shape", "g"]];
+            let s = mid(100, 24, "you use") + mid(352, 24, "model may return") + mid(612, 24, "guarantee");
+            rows.forEach(([a, b, c, k], i) => {
+                const y = 36 + i * 50;
+                s += card(20, y, 160, 36, a, "b") + arr(182, y + 18, 214, y + 18, "s") + card(218, y, 268, 36, b, k, 10.6) + arr(488, y + 18, 520, y + 18, k) + card(524, y, 176, 36, c, k);
+            });
+            return s + mid(360, 208, "still check, even with a schema: cut off by the token limit, or refused", "r");
+        }, "A schema fixes the shape, not the truth of the values", "p"),
+
+        "tool-call-gap": diagram("The Model Asks — Your Code Decides and Acts", 340, () => {
+            const X = [110, 360, 610];
+            let s = [["Model", "p"], ["Your code", "a"], ["Refund API", "b"]].map(([l, k], i) => card(X[i] - 60, 12, 120, 30, l, k) + seg(X[i], 44, X[i], 282, "s", "3 5", 1)).join("");
+            const msg = (a, b, y, label, k, dash = "") => arr(X[a], y, X[b] + (b > a ? -4 : 4), y, k, dash) + mid((X[a] + X[b]) / 2, y - 7, label, k);
+            s += msg(1, 0, 72, "question + tool schemas", "b") + msg(0, 1, 110, "tool_call: issue_refund £82.10", "p");
+            s += card(268, 124, 184, 34, "may this user do it?", "a");
+            s += msg(1, 2, 188, "yes → run it", "g") + msg(2, 1, 224, "receipt", "g", "5 4") + msg(1, 0, 260, "tool result", "b");
+            return s + mid(548, 145, "no → refuse, nothing runs", "r");
+        }, "The model never calls anything: the gap is where your security lives", "p"),
+
+        "mcp-adapters": diagram("MCP — One Plug Instead of N × M Adapters", 292, () => {
+            const apps = ["IDE", "desktop app", "your agent"], sys = ["Jira", "database", "files", "email"];
+            const ay = (i) => 58 + i * 52, sy = (i) => 46 + i * 46;
+            let s = panel(14, 12, 336, 226, "ADAPTER PER PAIR", "r") + panel(370, 12, 336, 226, "THROUGH MCP", "g");
+            apps.forEach((_, i) => sys.forEach((__, j) => { s += seg(126, ay(i) + 16, 244, sy(j) + 16, "r", "", 1); }));
+            apps.forEach((a, i) => { s += card(30, ay(i), 96, 32, a, "b", 10.6) + card(386, ay(i), 96, 32, a, "b", 10.6) + seg(482, ay(i) + 16, 516, 122, "g"); });
+            sys.forEach((t, j) => { s += card(244, sy(j), 90, 32, t, "s", 10.6) + card(600, sy(j), 90, 32, t, "s", 10.6) + seg(566, 122, 600, sy(j) + 16, "g"); });
+            s += card(516, 104, 50, 36, "MCP", "g");
+            return s + mid(182, 231, "3 × 4 = 12 adapters", "r") + mid(538, 231, "3 clients + 4 servers = 7", "g");
+        }, "Write the integration once, use it from any host", "p"),
+
+        "compaction": diagram("Compaction — Old Turns Become a Short Summary", 266, () => {
+            const X = 130, u = 6.6;
+            let s = note(20, 55, "before", "w") + note(20, 141, "after", "w");
+            s += bar(X, 36, 4 * u - 3, 30, "p", "4k") + bar(X + 4 * u, 36, 70 * u - 3, 30, "r", "older turns and tool output 70k") + bar(X + 74 * u, 36, 6 * u - 3, 30, "a", "6k");
+            s += note(X + 80 * u + 6, 55, "80k", "r");
+            s += arr(X + 39 * u, 70, X + 7 * u, 118, "p") + note(X + 24 * u, 102, "summarise", "p");
+            s += bar(X, 122, 4 * u - 3, 30, "p", "4k") + bar(X + 4 * u, 122, 3 * u - 1, 30, "g", "3k") + bar(X + 7 * u, 122, 6 * u - 3, 30, "a", "6k") + note(X + 13 * u + 6, 141, "13k", "g");
+            s += note(X, 174, "system", "p") + note(X + 70, 174, "summary", "g") + note(X + 148, 174, "recent turns, kept word for word", "a");
+            return s + note(X, 198, "never drop: order A-4471, decisions made, promises to the user", "w");
+        }, "The summary is lossy and raises no error: log what went in and what came out", "r"),
+
+        "embedding-angle": diagram("Similar Meaning Points the Same Way", 306, () => {
+            const O = [120, 222];
+            let s = arr(O[0], O[1], 560, O[1], "s") + arr(O[0], O[1], O[0], 28, "s") + note(566, 226, "refund axis") + note(132, 34, "shipping axis");
+            s += arr(O[0], O[1], 462, 184, "a") + arr(O[0], O[1], 438, 166, "g") + arr(O[0], O[1], 122, 68, "p");
+            s += note(470, 188, "query [0.9, 0.1, 0.0]", "a") + note(444, 162, "\"money back\" doc [0.85, 0.15, 0.0]", "g") + note(132, 74, "shipping doc [0.0, 0.1, 0.9]", "p");
+            s += note(132, 130, "89° apart → cosine 0.012", "p") + note(330, 126, "about 4° apart → cosine 0.998", "g");
+            return s + note(132, 244, "a sketch with only 2 of the 3 axes: real vectors have 384 to 3,072 numbers");
+        }, "Search = find the vectors with the smallest angle to the query", "g"),
+
+        "rag-two-pipelines": diagram("RAG Is Two Pipelines That Share One Store", 318, () => {
+            const step = (x, y, w, l, sub, k) => card2(x, y, w, 46, l, sub, k);
+            let s = note(20, 24, "OFFLINE: when a document changes", "b");
+            s += step(20, 36, 130, "Documents", "returns policy", "b") + step(186, 36, 130, "Parse", "to clean text", "b") + step(352, 36, 130, "Chunk", "by heading", "b") + step(518, 36, 130, "Embed", "text → vector", "p");
+            [150, 316, 482].forEach((x) => { s += arr(x + 2, 59, x + 32, 59, "b"); });
+            s += card(282, 118, 190, 36, "Index: chunks + vectors", "g") + curve("M 583 84 C 583 136, 540 136, 476 136", "b");
+            s += note(20, 176, "ONLINE: on every question", "a");
+            [["Question", "apply to mine?", "a"], ["Rewrite", "name order A-4471", "p"], ["Retrieve", "top 50", "a"], ["Rerank", "keep 5", "p"], ["Generate", "with citations", "g"]].forEach(([l, sub, k], i) => {
+                const x = 20 + i * 140;
+                s += step(x, 188, 120, l, sub, k) + (i < 4 ? arr(x + 122, 211, x + 136, 211, "a") : "");
+            });
+            return s + arr(360, 156, 360, 184, "g");
+        }, "A wrong answer comes from one of the two halves: measure them separately", "b"),
+
+        "scoring-ladder": diagram("Use the Cheapest Check That Can Decide", 298, () => {
+            const rows = [["1 Code checks", "valid schema? citation present?", "free, instant", "g", 20], ["2 Reference answer", "label = \"refund\"? recall@k?", "needs a truth", "b", 64], ["3 LLM judge", "faithful? helpful? right tone?", "costs a call", "a", 108], ["4 Human review", "a sample of the outputs", "slow, costly", "p", 152]];
+            let s = "";
+            rows.forEach(([a, b, c, k, x], i) => {
+                const y = 14 + i * 54;
+                s += card2(x, y, 290, 44, a, b, k) + note(x + 306, y + 26, c, k);
+                if (i < 3) s += curve(`M ${x + 14} ${y + 46} C ${x + 14} ${y + 68}, ${x + 20} ${y + 76}, ${x + 40} ${y + 76}`, "s");
+            });
+            return s + curve("M 548 198 C 610 198, 610 144, 500 144", "p", "5 4") + note(694, 182, "calibrates", "p", "end") + note(694, 197, "the judge", "p", "end");
+        }, "Go down a step only for what the step above cannot score", "b"),
+
+        "cache-prefix-order": diagram("A Cache Hit Needs the Same Start, Token for Token", 292, () => {
+            const row = (y, parts) => { let x = 130, s = ""; parts.forEach(([w, l, k]) => { s += bar(x, y, w - 3, 32, k, l); x += w; }); return s; };
+            let s = note(20, 24, "Changing part first", "r") + note(20, 58, "request 1", "w") + note(20, 98, "request 2", "w");
+            s += row(38, [[110, "time 10:01", "a"], [190, "system prompt", "s"], [190, "policy docs", "s"], [80, "question", "a"]]);
+            s += row(78, [[110, "time 10:02", "r"], [190, "full price", "r"], [190, "full price", "r"], [80, "question", "a"]]);
+            s += note(20, 140, "Static part first", "g") + note(20, 174, "request 1", "w") + note(20, 214, "request 2", "w");
+            s += row(154, [[190, "system prompt", "s"], [190, "policy docs", "s"], [110, "time 10:01", "a"], [80, "question", "a"]]);
+            return s + row(194, [[190, "cache hit", "g"], [190, "cache hit", "g"], [110, "time 10:02", "a"], [80, "question", "a"]]);
+        }, "Order the prompt: static first, changing last", "g")
     };
 
     /* Node: export for check-diagrams.js. Browser: fill the placeholders. */

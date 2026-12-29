@@ -2985,6 +2985,8 @@ for (const c of candidates.sort((a, b) => savedSeconds(b) / b.gb - savedSeconds(
 4. **Treat objects as immutable.** A new version gets a new key such as `avatar/7/v3.jpg`. Then caches never hold the wrong content and never need clearing.
 5. **Choose storage class by access.** Hot files in standard storage, rarely read ones in cheaper classes with slower or paid retrieval. Automate the move by age.
 
+> **Diagram:** `blob-key-and-bytes` — The Database Keeps the Key, Blob Storage Keeps the Bytes. The database keeps the key, blob storage keeps the bytes. Client → API (presigned URL) → upload straight to blob storage → CDN edge → viewers.
+
 #### The Upload Lifecycle
 
 1. Client asks the API to start an upload. The API checks permission and size, creates a row with status `pending`, and returns a presigned URL.
@@ -3315,6 +3317,8 @@ A **message queue** holds work between the component that creates it and the one
 - **Queue** (SQS, RabbitMQ): each message goes to one worker and is deleted when done. Good for jobs.
 - **Log** (Kafka, Kinesis): messages stay in order for days and each group of consumers keeps its own position. Good for events that several teams need, and for replay.
 
+> **Diagram:** `queue-vs-log` — A Queue Deletes What Was Done, a Log Keeps It for Every Reader. A queue deletes what was done, a log keeps it for every reader. Queue: m1 → worker 1, m2 → worker 2, then deleted. Log: m1 to m5 stay; the email group is at m4, the search group at m2.
+
 ```text
 Example 1: Will the backlog drain?
 
@@ -3636,6 +3640,8 @@ Copy data to scale reads, split it to scale writes, keep working when parts fail
 3. **Common middle ground:** one synchronous follower in another zone, the rest asynchronous.
 4. **Replication lag is normal.** Usually milliseconds, sometimes minutes during heavy writes. Any read from a follower may be old.
 5. **Failover is the hard part.** Someone must decide the leader is dead, choose the most up-to-date follower, redirect clients, and make sure the old leader cannot keep accepting writes (**split brain**).
+
+> **Diagram:** `async-vs-sync-replication` — Leader Dies After Saying OK: Async Loses the Write, Sync Keeps It. Leader dies after saying OK: async loses the write, sync keeps it. Async: write → OK → leader dies → follower is old. Sync: write → copy → saved → OK → leader dies → follower has the write.
 
 #### Three Guarantees Users Notice
 
@@ -4002,6 +4008,8 @@ You sharded orders by `customer_id`. Now somebody asks for all orders with `stat
 2. **Global index:** the index is a table of its own, sharded by `status`. A read asks one shard. A write must update two shards, usually with a short delay in between.
 3. **Beware of the slowest shard.** With 100 shards, a scatter read is as slow as the slowest of 100 answers ([Topic 4](#4-latency-throughput-availability)).
 4. **Rule of thumb:** local for rare questions and for questions that contain the shard key anyway. Global for a frequent question that lacks it.
+
+> **Diagram:** `local-vs-global-index` — Find Late Orders: a Local Index Asks Every Shard, a Global One Asks One. Find late orders: a local index asks every shard, a global one asks one. Local: query → 4 shards → merge. Global: query → index shard for late; a new late order → data shard + index shard.
 
 #### When to Use It & How to Approach Problems with It
 
@@ -4383,6 +4391,8 @@ Example 1: Timeouts must shrink as you go down
 1. Give every dependency its own limited pool of threads or connections.
 2. If recommendations hang, they can use up *their* 20 threads. The other 180 still serve checkout.
 3. A timeout limits how long one call hurts. A bulkhead limits how many calls can hurt at the same time. You want both.
+
+> **Diagram:** `bulkhead-thread-pools` — Recommendations Hang: a Bulkhead Stops Them Taking All 200 Threads. Recommendations hang: a bulkhead stops them taking all 200 threads. Shared pool: 200 stuck → checkout fails. Separate pools: 20 stuck, 180 free → checkout is served.
 
 #### When to Use It & How to Approach Problems with It
 
@@ -5187,21 +5197,13 @@ A **consistency model** is a promise about what a read may return after a write.
 5. **CAP, stated carefully:** when the network splits, a replica that cannot reach the others must either refuse to answer (choose C) or answer with possibly old data (choose A). You do not choose P; networks fail whether you like it or not.
 6. **PACELC completes the picture:** *if* there is a Partition, trade Availability against Consistency; *Else*, in normal operation, trade Latency against Consistency. The second half costs you every day, because coordination takes round trips.
 
+> **Diagram:** `cap-partition-choice` — The Link Breaks After Node 1 Takes x = 2: Node 2 Must Pick an Answer. The link breaks after node 1 takes x = 2. Client B asks node 2 → choose C: "unavailable", or choose A: answer 1 (stale) and merge later. With no partition, latency is traded against consistency.
+
 #### Placing Real Systems
 
 - **PC/EC:** always consistent, pays latency and refuses during partitions. Spanner, etcd, a single-leader database with synchronous commit.
 - **PA/EL:** always fast and available, sometimes stale. Dynamo-style stores with default settings, including Cassandra.
 - Many stores let you choose *per request*, so classify operations and not whole products.
-
-```text
-Example 1: A partition with x = 1 on both sides
-
-   Client A -> [ node 1 ]  --X--  [ node 2 ] <- Client B
-   write x=2      x=2               x=1          read x ?
-
-   Choose C: node 2 answers "unavailable"
-   Choose A: node 2 answers 1 (stale) and the two sides are merged later
-```
 
 > **Analogy** 🎬
 >
@@ -5221,7 +5223,7 @@ Consistency models describe *copies* of data. **Isolation levels** describe *tra
 4. **Without serializable, lock what you decided on.** `SELECT ... FOR UPDATE` on the rows you read, a conditional update, or a unique constraint.
 
 ```text
-Example 2: Write skew. Rule: at least one doctor stays on call.
+Example 1: Write skew. Rule: at least one doctor stays on call.
 
   Ana's transaction                  Ben's transaction
   count on-call doctors -> 2
@@ -5503,6 +5505,8 @@ When several nodes must agree on one thing, such as who is the leader or whether
 
 - With `N = 3, W = 2, R = 2`, each read set overlaps each write set, so a read reaches at least one node with the newest confirmed value.
 - It is **not** automatically linearizable. Concurrent writes, failed partial writes and sloppy quorums can still show odd results.
+
+> **Diagram:** `quorum-overlap` — N = 3, W = 2, R = 2: the Read Meets the Write at Node B. N = 3, W = 2, R = 2: the read meets the write at node B. Write v2 → A and B; read B and C → v2 and v1 → keep v2.
 
 ```text
 Example 1: Why the paused client is dangerous
@@ -5803,24 +5807,14 @@ console.log("majority side:", elect("n3", 5, n.slice(2)));  // majority side: { 
 4. **No hashing scheme fixes a hot key.** One celebrity's key lives on one node, however well the others are spread.
 5. **Resharding is a data migration.** Copy, catch up, switch, verify, clean up, all while serving traffic.
 
+> **Diagram:** `hash-ring-add-node` — Ring 0..99: Adding D at 60 Moves Only the Keys 41..60. Ring 0..99 with A at 10, B at 40, C at 75. Key 25 → B, key 80 → A (wraps). Add D at 60: only keys 41..60, such as key 50, move from C to D.
+
 #### Four Answers to a Hot Key
 
 1. **Cache it closer:** a one-second in-process cache turns 100,000 reads per second into one per server per second.
 2. **Replicate it:** keep several copies and read one at random.
 3. **Split writes:** `counter#0` to `counter#9`, summed on read.
 4. **Isolate it:** give known giants their own partition.
-
-```text
-Example 1: A ring with three nodes (hash space 0..99)
-
-        0
-     .-----.          A at 10, B at 40, C at 75
-  C 75      A 10
-     '-----'          key hash 25 -> next clockwise is B
-        B 40          key hash 80 -> wraps around to A
-
-  Add D at 60: only keys in 41..60 move (from C to D). All others stay.
-```
 
 > **Analogy** 🎬
 >
@@ -6114,6 +6108,8 @@ At scale the cache is no longer a bonus. It carries load the database could neve
 3. **Penetration:** requests for things that do not exist miss every time. Cache the "not found" answer briefly, or keep a Bloom filter of existing IDs.
 4. **Serving stale is a feature.** Store two times: a *soft* expiry that starts a background refresh, and a *hard* expiry after which the value may not be used.
 5. **Know your cold-start plan.** At a 99% hit rate, an empty cache means 100 times the normal database load. Limit concurrent rebuilds, warm up in steps, and shed the rest.
+
+> **Diagram:** `soft-and-hard-expiry` — Two Expiry Times: Serve the Old Value While One Request Refreshes It. Soft expiry 60 s, hard expiry 300 s. Read at 30 s → fresh; at 120 s → old value at once plus one background refresh; at 335 s → wait for a rebuild.
 
 #### Invalidation Strategies
 
@@ -6418,6 +6414,10 @@ Inside one database, a transaction makes several changes happen together. Across
 4. **A saga is a sequence of local transactions.** If step 3 fails, run **compensating actions** for steps 2 and 1. Compensation is a new business action (refund), not a rollback: the customer may have seen the charge.
 5. **Order the steps by how easily they can be undone.** Reversible ones first (reserve stock), the hard-to-reverse one last (capture the payment, ship the parcel).
 6. **Two-phase commit (2PC)** gives real atomicity, but every participant holds locks while waiting for the coordinator. If the coordinator dies at the wrong moment, they stay blocked. Fine inside one database cluster, rarely across services.
+
+> **Diagram:** `outbox-one-commit` — The outbox: save the order and its event in one commit. Dual write: save order 9 → crash → publish never runs. Outbox: order 9 and event 77 commit together → relay reads unsent rows → publishes order.placed.
+
+> **Diagram:** `saga-compensation` — A failed saga step is undone by new actions, newest first. Reserve stock → authorise card → book courier FAILED → void card → release stock.
 
 #### Orchestration or Choreography
 
@@ -6766,22 +6766,12 @@ An **event stream** is an append-only log of facts: "order 9 was placed". Produc
 5. **CQRS** (Command Query Responsibility Segregation) means separate models for writing and reading. The write side protects the rules, the read side is shaped like the screen.
 6. **Event sourcing** goes further: the events *are* the stored state and the current state is computed. Powerful for audit and finance, heavy for ordinary applications. CQRS does not require it.
 
+> **Diagram:** `one-log-many-views` — One write, many views: each consumer reads the log at its own pace. Orders DB → log partitioned by order_id → search index, cache, warehouse, email service. A new view replays the log.
+
 #### Lag Is a Product Decision
 
 - **Consumer lag** is how far a view is behind. Alert on it in seconds, not in messages.
 - After a user writes, show the result from the write response or from the primary, instead of waiting for the view.
-
-```text
-Example 1: One write, four views
-
-  Orders DB --change events--> [ log, partitioned by order_id ]
-                                   |--> search index      (find my order)
-                                   |--> cache             (order page)
-                                   |--> warehouse         (monthly sales)
-                                   '--> email service     (receipt)
-
-  A fifth view next year needs no change to Orders.
-```
 
 > **Analogy** 🎬
 >
@@ -7047,6 +7037,8 @@ Distributed systems need names for things and an order for events. Both look tri
 5. **Never decide correctness by comparing clocks of two machines.** Clocks drift by milliseconds and can jump backwards. With "last write wins", the machine with the fast clock wins even if it wrote first.
 6. **Use logical order instead.** A version number from one writer, a log position, a Lamport clock, or a version vector.
 
+> **Diagram:** `snowflake-bit-layout` — A Snowflake ID puts time first, so IDs sort by creation time. id 4194304028675 → 1000000 ms (id >> 22), machine 7 ((id >> 12) & 1023), sequence 3 (id & 4095).
+
 #### Choosing an Ordering Tool
 
 - **One leader or one partition:** its sequence number is the order. Prefer this whenever possible.
@@ -7054,13 +7046,7 @@ Distributed systems need names for things and an order for events. Both look tri
 - **Version vector:** one counter per replica. It can tell "B is newer" from "A and B happened concurrently", which is a real conflict.
 - **Hybrid logical clock:** physical time plus a small counter. Used by several distributed databases.
 
-```text
-Example 1: A Snowflake ID
-
-  | 1 unused | 41 bits: ms since custom epoch | 10 bits: machine | 12 bits: sequence |
-
-  Decode by shifting:  ms = id >> 22   machine = (id >> 12) & 1023   seq = id & 4095
-```
+> **Diagram:** `lamport-clock-lanes` — Lamport clock: a receiver jumps past the stamp it gets. A1 → A2 → message with stamp 2 → B3 → reply with stamp 3 → A4. B1 and A1 are unrelated.
 
 > **Analogy** 🎬
 >
@@ -7370,6 +7356,8 @@ Some questions are expensive to answer exactly and cheap to answer *almost* exac
 3. **Count-Min Sketch: "how often did X occur?"** A small grid of counters. It never underestimates; it can overestimate.
 4. **Top-K:** a Count-Min Sketch plus a small heap gives the most frequent items of a huge stream.
 5. **They can be merged.** Combine the structures of 24 hours or 100 servers and get the answer for the whole. Exact distinct counts cannot be added, because the same user appears in several of them.
+
+> **Diagram:** `bloom-two-answers` — Bloom filter: a 0 bit proves no, all 1 bits only mean probably. ana and bob set bits 2, 4, 7, 11, 13; eve reads a 0 at bit 9 → definitely no; dan reads three 1s → probably yes (false positive).
 
 #### Direction of the Error
 
@@ -7699,6 +7687,8 @@ How systems behave when pushed past their limits, how to contain and recover fro
 5. **Load shedding** rejects work at the door when senders cannot slow down. Reject before doing any expensive step.
 6. **Shed by importance.** Google's SRE book describes four levels, from *critical plus* down to *sheddable*. Drop batch jobs and prefetching first and checkout last.
 
+> **Diagram:** `bounded-queue-goodput` — Twice the load: a short queue keeps goodput, a long one loses it. 200/s in, 100/s served: unbounded queue → 10 s wait → goodput 0; queue limit 20 → 0.2 s wait, goodput 100/s, the rest get a 429.
+
 #### Rate Limit, Shed, or Throttle?
 
 - **Rate limiting** enforces fairness per client, even when the system is idle.
@@ -7982,13 +7972,7 @@ A **cascading failure** spreads: one server dies, its traffic moves to the other
 - **Retry at one layer only.** Return "overloaded, do not retry" to the layers above.
 - **Capacity for the bad mode.** Size for a cold cache or for one lost zone, or limit admission in that mode.
 
-```text
-Example 1: The loop in one line
-
-  slow -> timeouts -> retries -> more load -> slower -> more timeouts -> ...
-
-  Load when everything fails and each call is tried 3 times = 3 x normal
-```
+> **Diagram:** `metastable-retry-loop` — The loop keeps the system down after the trigger is gone. Trigger → slow responses → timeouts → retries → more load → slower responses.
 
 > **Analogy** 🎬
 >
@@ -8267,6 +8251,8 @@ Redundancy protects against dead machines. It does not protect against bad deplo
 4. **Shuffle sharding** gives each customer a random *combination* of workers. Two customers rarely share all of them, so one customer's bad traffic barely touches others.
 5. **Static stability:** the system keeps working during a failure *without having to change anything*. For example, run enough capacity in every zone that losing one needs no scaling, because the scaling service may be affected by the same incident.
 6. **Data plane before control plane.** Serving requests must not depend on the parts that create or reconfigure things.
+
+> **Diagram:** `cells-blast-radius` — Cells: a bad deploy to one full copy hurts only its customers. Router → cell 1 (v2, broken), cell 2 and cell 3 (v1, not touched).
 
 #### The Mathematics of Shuffle Sharding
 
@@ -8569,6 +8555,8 @@ Several zones protect against a building failing. Several **regions** protect ag
 5. **Replication is not backup.** Bad data replicates perfectly. Keep separate, immutable backups and practise restoring them.
 6. **Rehearse failover regularly.** Prefer mechanisms that run on the data plane, such as health-check-based routing, rather than changing configuration in the middle of an incident.
 
+> **Diagram:** `dr-four-strategies` — Four DR strategies: the more runs in region B, the faster you return. Backup and restore → pilot light → warm standby → active-active, with rising cost.
+
 #### Ways to Handle Writes
 
 - **Single write region:** simple. Distant writers wait 100 ms or more.
@@ -8829,6 +8817,8 @@ console.log("40% each, warm cache :", afterFailover(0.4, 0.4, 1, 1));  // 40% ea
 4. **The budget settles arguments.** Budget left: ship features. Budget spent: work on reliability until it recovers.
 5. **An SLA is a contract** with penalties. Set it looser than the SLO, so that you react before you owe money.
 6. **Alert on how fast the budget burns.** A burn rate of 1 uses exactly the whole budget in the window. For a 99.9% target over 30 days, 14.4 means that 2% of the month's budget disappears in one hour: wake someone up.
+
+> **Diagram:** `error-budget-burn-rate` — A 99.9% SLO gives 43 minutes a month: burn rate says how fast it goes. Burn 1 → 30 days, 6 → 5 days, 14.4 → about 50 hours, 1000 → 43 minutes.
 
 #### Logs, Metrics, Traces
 

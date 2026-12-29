@@ -329,6 +329,194 @@
             s += curve("M 330 126 C 300 100, 240 96, 110 78", "a", "5 4") + mid(176, 113, "2. POST /moves", "a", 9.4) + mid(345, 200, "3. confirmed or refused: the move is taken away", "");
             return s;
         }, "A reload replaces the server state only. My move lies on top, so nothing jumps back", "g"),
+
+        /* ---- Forms, refs, hooks, context, routing, server data */
+        "controlled-vs-uncontrolled": diagram('Who Remembers the Text? Type "a" Into an Input', 304, () => {
+            let s = panel(14, 12, 336, 236, "controlled: state remembers", "b") + panel(370, 12, 336, 236, "uncontrolled: the browser remembers", "p");
+            s += card(92, 52, 180, 30, 'you type "a"', "a") + arr(182, 84, 182, 98, "a") + card(92, 102, 180, 30, 'onChange → setName("a")', "b", 10.8);
+            s += arr(182, 134, 182, 148, "b") + card(92, 152, 180, 30, 'state name = "a"', "b") + arr(182, 184, 182, 198, "b") + card(92, 202, 180, 30, 'render: value="a"', "g");
+            s += card(448, 52, 180, 30, 'you type "a"', "a") + arr(538, 84, 538, 98, "a") + card(448, 102, 180, 30, 'the input keeps "a"', "p");
+            s += arr(538, 134, 538, 148, "s", "5 4") + mid(590, 144, "later: submit", "") + card(448, 152, 180, 30, "new FormData(form)", "p") + arr(538, 184, 538, 198, "p") + card(448, 202, 180, 30, '{ name: "a" }', "g");
+            return s;
+        }, "React sees every key on the left. On the right it sees the values only when you read them", "a"),
+
+        "ref-vs-state": diagram("Two Kinds of Memory — Only State Draws the Screen", 290, () => {
+            let s = card2(20, 84, 156, 56, "Clear is clicked", "clear() runs", "a");
+            s += arr(178, 98, 236, 52, "g") + arr(178, 112, 236, 115, "s") + arr(178, 126, 236, 188, "b");
+            s += card2(240, 24, 196, 50, 'setText("")', "state", "g") + arr(438, 49, 492, 49, "g") + card2(496, 24, 204, 50, "new render", "the input is empty", "g");
+            s += card2(240, 91, 196, 50, "clicks.current += 1", "ref: { current: 1 }", "s") + arr(438, 116, 492, 116, "s") + card2(496, 91, 204, 50, "no render", "the screen stays", "s");
+            s += card2(240, 164, 196, 50, "input.current.focus()", "ref to the element", "b") + arr(438, 189, 492, 189, "b") + card2(496, 164, 204, 50, "real <input>", "the cursor is in it", "b");
+            return s + mid(360, 234, "the ref box is the same object in every render, so it is always up to date", "");
+        }, "The user must see it: state. Only your code needs it: ref", "a"),
+
+        "hook-shares-logic": diagram("Custom Hook — Components Share the Code, Not the State", 286, () => {
+            let s = card2(230, 18, 260, 54, "function useCounter()", "one piece of code with useState", "p");
+            s += curve("M 300 74 C 290 104, 200 90, 184 118", "p") + curve("M 420 74 C 430 104, 520 90, 536 118", "p");
+            s += mid(218, 90, "call", "p", 9.4) + mid(502, 90, "call", "p", 9.4);
+            s += panel(60, 122, 250, 104, "<Likes />", "b") + panel(410, 122, 250, 104, "<Cart />", "g");
+            s += card(100, 164, 170, 34, "its own count = 3", "b") + card(450, 164, 170, 34, "its own count = 1", "g");
+            return s + mid(185, 216, "click here: 3 → 4", "a") + mid(535, 216, "stays 1", "") ;
+        }, "Every call gets fresh state. To share one value, lift the state up or use context", "p"),
+
+        "context-skips-levels": diagram('Context — The Value "dark" Reaches Button Without Props', 298, () => {
+            let s = panel(14, 12, 336, 236, "props: hand it down level by level", "s") + panel(370, 12, 336, 236, "context: offer it once", "g");
+            const L = [["<App>", "has theme"], ["<Page theme>", "only passes it on"], ["<Sidebar theme>", "only passes it on"], ["<Button theme>", "uses it"]];
+            s += L.map(([n, w], i) => {
+                const y = 52 + i * 47;
+                return card2(40, y, 150, 36, n, w, i === 0 ? "b" : i === 3 ? "g" : "a") + (i < 3 ? arr(115, y + 37, 115, y + 45, "a") : "") + (i ? note(202, y + 22, 'theme="dark"', "a") : "");
+            }).join("");
+            const R = [['<ThemeContext value="dark">', "g", ""], ["<Page />", "s", "no theme prop"], ["<Sidebar />", "s", "no theme prop"], ["<Button />", "g", ""]];
+            s += R.map(([n, k], i) => {
+                const y = 52 + i * 47;
+                return card(394, y, 200, 36, n, k, 10.8) + (i < 3 ? seg(494, y + 36, 494, y + 47, "s") : "");
+            }).join("");
+            s += curve("M 596 70 C 668 80, 668 200, 598 210", "g") + note(696, 118, '"dark"', "g", "end") + mid(494, 243, 'useContext → "dark"', "g", 9.4);
+            return s;
+        }, "Fewer props in the middle. But every reader renders again when the value changes", "g"),
+
+        "nested-route-outlet": diagram("/products/7 — The Layout Stays, the Outlet Is Filled", 296, () => {
+            let s = card(20, 14, 260, 32, "URL: /products/7", "a") + arr(150, 48, 150, 60, "a");
+            s += panel(20, 64, 260, 178, "routes", "p");
+            s += card(36, 102, 228, 28, '"/"  →  Layout', "a", 10.8) + card(60, 138, 204, 28, "index  →  Home", "s", 10.8) + card(60, 172, 204, 28, '"products/:id"  →  Product', "a", 10.8) + card(60, 206, 204, 28, '"*"  →  NotFound', "s", 10.8);
+            s += panel(360, 14, 340, 228, "screen: Layout", "b") + card(382, 56, 296, 34, "menu: Home   Book", "b");
+            s += box(382, 104, 296, 122, "s") + mid(530, 124, "<Outlet />", "") + card2(410, 136, 240, 62, "Product", 'useParams().id = "7"', "g");
+            s += arr(266, 116, 356, 73, "a") + arr(266, 186, 406, 168, "g") + mid(320, 190, "fills", "g");
+            return s;
+        }, "The parent route draws the frame, the child fills the hole. The page is not reloaded", "b"),
+
+        "query-shared-cache": diagram('Two Components, One Key ["user"], One Request', 292, () => {
+            let s = card2(20, 20, 196, 46, "<Header />", 'useQuery(["user"])', "b") + card2(20, 100, 196, 46, "<Profile />", 'useQuery(["user"])', "b");
+            s += arr(218, 43, 292, 72, "b") + arr(218, 123, 292, 96, "b");
+            s += card2(296, 58, 160, 50, "cache", 'entry ["user"]', "a") + arr(458, 83, 552, 83, "p") + mid(505, 73, "once", "p") + card2(556, 58, 144, 50, "GET /user", "server", "p");
+            s += note(20, 174, "later, you return to the browser tab:", "w");
+            s += card2(20, 186, 196, 46, "1. show cached user", "at once", "g") + arr(218, 209, 258, 209, "g") + card2(262, 186, 196, 46, "2. GET /user", "in the background", "p") + arr(460, 209, 500, 209, "p") + card2(504, 186, 196, 46, "3. update the screen", "only if different", "g");
+            return s;
+        }, "The key is the address in the cache: same key, same data, one request", "a"),
+
+        /* ---- Identity, memo, actions, activity */
+        "state-by-place": diagram("Ann Has Score 3. Now Show Bob — Whose Score Is It?", 292, () => {
+            const col = (x, title, code, k) => panel(x, 12, 222, 224, title, k) + mid(x + 111, 58, code, "", 9.4);
+            let s = col(14, "one place", "isAnn ? <Score/> : <Score/>", "r") + col(249, "two places", "{a && <Score/>}{!a && …}", "g") + col(484, "one place, two keys", 'key="ann" / key="bob"', "g");
+            s += card2(40, 74, 170, 44, "place 1: Ann", "score 3", "b") + arr(125, 120, 125, 160, "r") + mid(166, 144, "same type", "r", 9.4) + card2(40, 164, 170, 44, "place 1: Bob", "score 3 (Ann's!)", "r");
+            s += card2(260, 74, 96, 44, "place 1: Ann", "score 3", "b") + card(364, 74, 96, 44, "place 2: -", "s", 10.4) + card(260, 164, 96, 44, "place 1: -", "s", 10.4) + card2(364, 164, 96, 44, "place 2: Bob", "score 0", "g");
+            s += arr(308, 120, 308, 160, "s", "4 3") + arr(412, 120, 412, 160, "g");
+            s += card2(510, 74, 170, 44, "key ann: Ann", "score 3", "b") + arr(595, 120, 595, 160, "g") + mid(636, 144, "new key", "g", 9.4) + card2(510, 164, 170, 44, "key bob: Bob", "score 0", "g");
+            return s + mid(125, 226, "state is kept", "r") + mid(360, 226, "Ann removed, Bob new", "g") + mid(595, 226, "Ann removed, Bob new", "g");
+        }, "State belongs to type + position + key, not to the name you pass in a prop", "a"),
+
+        "memo-prop-compare": diagram("memo — One New Function Is Enough to Render Again", 290, () => {
+            const row = (y, title, code, cmp, ck, end, ek) => note(20, y, title, "w") + card2(20, y + 10, 230, 52, "onSelect", code, ck) + arr(252, y + 36, 292, y + 36, ck) +
+                card2(296, y + 10, 220, 52, "memo compares props", cmp, "p") + arr(518, y + 36, 558, y + 36, ek) + card2(562, y + 10, 138, 52, end, ek === "r" ? "work again" : "old result", ek);
+            return row(24, "inline arrow: the parent renders again", "() => select(item.id)", "item same, onSelect new", "r", "Row renders", "r") +
+                row(128, "useCallback or the compiler", "same function as before", "item same, onSelect same", "g", "Row skipped", "g") +
+                mid(360, 214, "the comparison is Object.is, prop by prop", "") ;
+        }, "memo helps only when every prop is equal: component and props work as a team", "a"),
+
+        "action-phases": diagram("One Save — The Four Phases of an Action", 288, () => {
+            let s = card2(16, 30, 150, 52, "1. click Save", "action starts", "a") + arr(168, 56, 194, 56, "a");
+            s += card2(198, 30, 150, 52, "2. isPending true", '"Saving..."', "a") + arr(350, 56, 376, 56, "a");
+            s += card2(380, 30, 150, 52, "3. await server", "saveToServer(data)", "p") + arr(532, 56, 558, 56, "p");
+            s += card2(562, 30, 142, 52, "4. it ends", "isPending false", "g");
+            s += arr(455, 84, 455, 116, "p") + mid(455, 132, "how does fn end?", "p");
+            s += arr(400, 142, 260, 162, "g") + arr(510, 142, 594, 162, "r");
+            s += card2(70, 166, 376, 52, "return { ok } or { error }", "it becomes state, and the form fields are reset", "g");
+            s += card2(486, 166, 218, 52, "throw", "error boundary, no reset", "r");
+            return s + mid(360, 234, "useActionState: a second click waits until the first call has finished", "");
+        }, "Return expected errors as data. Give fields a defaultValue so typed text survives", "a"),
+
+        "hide-three-ways": diagram("Close the Panel — What Survives?", 270, () => {
+            const rows = [["{open && <Panel />}", ["lost", "r"], ["cleaned up", "g"], ["freed", "g"]], ["<div hidden={!open}>", ["kept", "g"], ["keep running", "r"], ["still used", "a"]], ['<Activity mode="hidden">', ["kept", "g"], ["cleaned up", "g"], ["still used", "a"]]];
+            let s = mid(130, 26, "how you hide it", "w") + mid(324, 26, "state", "w") + mid(478, 26, "effects", "w") + mid(632, 26, "memory", "w");
+            s += rows.map(([code, ...v], i) => {
+                const y = 40 + i * 56;
+                return card(20, y, 220, 40, code, i === 2 ? "a" : "b", 10.8) + v.map(([t, k], j) => card(254 + j * 154, y, 140, 40, t, k)).join("");
+            }).join("");
+            return s;
+        }, "Activity is the mix you usually want: the state stays, the background work stops", "a"),
+
+        "store-selectors": diagram("One setState — Only the Selector Whose Value Changed Renders", 290, () => {
+            let s = card2(20, 96, 168, 52, "setState", "{ open: true }", "a") + arr(190, 122, 222, 122, "a");
+            s += card2(226, 96, 150, 52, "store", "items, open, user", "p") + mid(301, 172, "tells every subscriber", "p");
+            const rows = [["s.items.length", "0 → 0", "Badge skipped", "s", 30], ["s.open", "false → true", "Panel renders", "g", 100], ["s.user.name", "Ann → Ann", "Header skipped", "s", 170]];
+            return s + rows.map(([sel, value, end, k, y]) =>
+                arr(378, 122, 418, y + 26, k === "g" ? "a" : "s") + card2(422, y, 134, 52, sel, value, k === "g" ? "a" : "b") + arr(558, y + 26, 576, y + 26, k) + card(580, y + 6, 124, 40, end, k, 10.4)).join("");
+        }, "Each selector runs again; a component renders only if its selected value is different", "a"),
+
+        "immer-draft": diagram("Immer — You Change a Draft, It Builds the New State", 280, () => {
+            let s = panel(14, 12, 200, 212, "state (frozen)", "b") + panel(260, 12, 200, 212, "draft (a recording)", "a") + panel(506, 12, 200, 212, "new state", "g");
+            s += card(34, 58, 160, 34, "user: Ann", "b") + card(34, 112, 160, 34, "item A", "b") + card(34, 166, 160, 34, "item B: open", "b");
+            s += mid(360, 66, "your line in the reducer:", "w") + card(276, 84, 168, 34, "items[1].done=true", "a", 10.4) + mid(360, 148, "Immer notes the write", "a") + mid(360, 166, "the state itself", "") + mid(360, 182, "is never touched", "");
+            s += card(526, 58, 160, 34, "user: Ann (same)", "s", 10.8) + card(526, 112, 160, 34, "item A (same)", "s", 10.8) + card(526, 166, 160, 34, "item B': done", "g");
+            return s + arr(216, 129, 256, 129, "a") + arr(462, 129, 502, 129, "g");
+        }, "Only the changed path is copied (the object, items, item B); the rest is shared", "g"),
+
+        "rtk-query-tags": diagram("RTK Query Tags — A Write Makes the Read Load Again", 290, () => {
+            let s = card2(20, 30, 190, 52, "getTodos", 'providesTags: ["Todo"]', "b") + card2(510, 30, 190, 52, "addTodo('write')", 'invalidatesTags: ["Todo"]', "a");
+            s += card2(265, 30, 190, 52, 'tag "Todo"', "the link", "p");
+            s += arr(212, 56, 261, 56, "b") + arr(508, 56, 459, 56, "a") + mid(484, 46, "success", "a", 9.4);
+            s += card2(510, 148, 190, 52, "server", "POST /todos", "a") + arr(605, 84, 605, 144, "a");
+            s += card2(20, 148, 190, 52, "cache reloads", "GET /todos", "g") + curve("M 320 84 C 310 140 270 172 214 174", "g") + mid(354, 140, "read is stale", "g");
+            return s + mid(115, 222, "['read'] → ['read', 'write']", "g") + mid(360, 222, "no component calls refetch", "");
+        }, "Queries provide a tag, mutations invalidate it: the matching data reloads by itself", "g"),
+
+        "schema-two-guards": diagram("One Zod Schema — Checked in the Browser and Again on the Server", 290, () => {
+            let s = card2(245, 14, 230, 52, "schema.js", "mail: email, age: at least 18", "p");
+            s += panel(14, 92, 336, 140, "browser: comfort", "b") + panel(370, 92, 336, 140, "server: safety", "g");
+            s += curve("M 243 40 C 170 40 130 56 130 88", "p", "5 4") + curve("M 477 40 C 550 40 590 56 590 88", "p", "5 4");
+            s += card(30, 138, 90, 36, 'age "17"', "a") + arr(122, 156, 140, 156, "a") + card(144, 138, 76, 36, "schema", "p", 10.8) + arr(222, 156, 240, 156, "r") + card(244, 138, 90, 36, "message", "r", 10.8);
+            s += mid(182, 208, "quick help; can be skipped", "b");
+            s += card(386, 138, 90, 36, "request", "a", 10.8) + arr(478, 156, 496, 156, "a") + card(500, 138, 76, 36, "schema", "p", 10.8) + arr(578, 156, 596, 156, "g") + card(600, 138, 90, 36, "400 / save", "g", 10.4);
+            return s + mid(538, 208, "cannot be skipped", "g");
+        }, "Write the rules once. The browser check helps the user, the server check protects the data", "p"),
+
+        "offset-vs-cursor": diagram("A New Row Arrives — Offset Repeats C, the Cursor Does Not", 294, () => {
+            const row = (y, list, hl) => cells(list, 190, y, 52, { hl });
+            let s = note(20, 36, "page 1: offset 0", "b") + row(16, ["E", "D", "C", "B", "A"], { 0: "a", 1: "a", 2: "a" }) + note(470, 36, "you got E D C", "a");
+            s += note(20, 90, "then F arrives on top", "p") + row(70, ["F", "E", "D", "C", "B", "A"], { 0: "p" });
+            s += seg(20, 116, 700, 116, "s", "3 4");
+            s += note(20, 150, "page 2: offset 3", "r") + row(130, ["F", "E", "D", "C", "B", "A"], { 0: "s", 1: "s", 2: "s", 3: "r", 4: "a", 5: "a" }) + note(516, 150, "C shown twice", "r");
+            s += note(20, 206, 'page 2: after "C"', "g") + row(186, ["F", "E", "D", "C", "B", "A"], { 0: "s", 1: "s", 2: "s", 3: "p", 4: "g", 5: "g" }) + note(516, 206, "B A, correct", "g");
+            return s + mid(372, 236, "purple C = the bookmark", "p");
+        }, "An offset counts places, a cursor names a row. New rows move places, not rows", "g"),
+
+        "union-vs-optional": diagram("Props Types — Optional Fields Allow Nonsense, a Union Does Not", 298, () => {
+            let s = panel(14, 12, 336, 228, "type A: optional fields", "r") + panel(370, 12, 336, 228, "type B: discriminated union", "g");
+            s += card(34, 54, 296, 30, "loading: boolean", "b") + card(34, 90, 296, 30, "error?: string", "b") + card(34, 126, 296, 30, "data?: User", "b");
+            s += card2(34, 176, 296, 48, '{ loading: true, error: "x", data: ann }', "allowed: what should the screen show?", "r");
+            s += card(390, 54, 296, 30, 'status: "loading"', "b") + card(390, 90, 296, 30, 'status: "error"  + error', "b") + card(390, 126, 296, 30, 'status: "ready"  + data', "b");
+            return s + card2(390, 176, 296, 48, '{ status: "loading", data: ann }', "type error before the code runs", "g");
+        }, "status decides which other fields exist, so impossible screens cannot be written", "g"),
+
+        "pattern-openness": diagram("Tabs Three Ways — Who Decides, the Component or the Caller?", 280, () => {
+            const rows = [[20, "one component", "<Tabs items={list} />", "content only", "easy to call, hard to adapt", "b"], [90, "compound parts", "<Tabs><TabList><Tab/>…", "order and layout", "parts share state by context", "a"], [160, "headless hook", "useTabs()", "all markup, styles", "you get behaviour only", "p"]];
+            return rows.map(([y, name, code, what, sub, k]) =>
+                card2(20, y, 270, 54, name, code, k) + arr(292, y + 27, 326, y + 27, k) + card2(330, y, 250, 54, "caller decides: " + what, sub, k)).join("") +
+                arr(644, 30, 644, 208, "g") + mid(644, 224, "more freedom", "g") + mid(650, 20, "more work", "g");
+        }, "Open the component only as far as callers need; every step gives them more to write", "a"),
+
+        "button-variants": diagram('Variants — <Button intent="ghost" size="sm"> Picks One per Row', 290, () => {
+            let s = note(20, 44, "base", "b") + card(90, 24, 440, 32, "inline-flex rounded-card font-medium", "a", 10.8) + note(548, 44, "always added", "");
+            s += note(20, 104, "intent", "b") + card(90, 84, 200, 32, "primary: bg-brand text-white", "s", 10.2) + card(302, 84, 228, 32, "ghost: bg-transparent text-brand", "a", 10.2) + note(548, 104, 'intent="ghost"', "a");
+            s += note(20, 164, "size", "b") + card(90, 144, 200, 32, "sm: h-8 px-3 text-sm", "a", 10.2) + card(302, 144, 228, 32, "md: h-10 px-4", "s", 10.2) + note(548, 164, 'size="sm"', "a");
+            s += arr(310, 180, 310, 196, "g");
+            return s + card(40, 200, 640, 32, "inline-flex rounded-card font-medium bg-transparent text-brand h-8 px-3 text-sm", "g", 10.8);
+        }, "Class names are written out whole in one table, so the Tailwind build can find them", "p"),
+
+        "a11y-div-button": diagram("Same X on Screen — A div Gives Nothing, a button Gives It All", 282, () => {
+            const side = (x, title, k, code, rows, k2) => panel(x, 12, 336, 214, title, k) + card(x + 20, 52, 296, 30, code, "b", 10.4) +
+                rows.map(([q, a], i) => note(x + 24, 112 + i * 32, q) + card(x + 168, 94 + i * 32, 148, 27, a, k2, 10.4)).join("");
+            return side(14, "clickable div", "r", "<div onClick>X</div>", [["Tab reaches it?", "no"], ["Enter / Space?", "nothing"], ["screen reader", '"X"']], "r") +
+                side(370, "real button", "g", '<button aria-label="Close dialog">X', [["Tab reaches it?", "yes"], ["Enter / Space?", "clicks"], ["screen reader", "Close dialog, button"]], "g");
+        }, "Use the real element first: focus, keys and the role come free, you only add the name", "g"),
+
+        "which-query": diagram("Testing Library — Which Query? Ask What You Expect", 290, () => {
+            let s = card2(245, 16, 230, 48, "is the element there?", "choose by what you expect", "p");
+            s += arr(300, 66, 130, 110, "b") + arr(360, 66, 360, 110, "a") + arr(420, 66, 590, 110, "g");
+            s += mid(178, 84, "yes, now", "b") + mid(406, 96, "it must not be", "a") + mid(552, 84, "later", "g");
+            s += card2(30, 114, 200, 52, "getByRole", "not found: throws", "b") + card2(260, 114, 200, 52, "queryByRole", "not found: null", "a") + card2(490, 114, 200, 52, "findByRole", "await, up to 1 second", "g");
+            s += card(30, 188, 200, 32, '"Log in" button', "b", 10.8) + card(260, 188, 200, 32, "form is gone", "a", 10.8) + card(490, 188, 200, 32, '"Hello Ann" appears', "g", 10.8);
+            return s + seg(130, 168, 130, 186, "b") + seg(360, 168, 360, 186, "a") + seg(590, 168, 590, 186, "g");
+        }, "getBy for now, queryBy for absence, findBy for after a request", "g"),
     };
 
     /* Node: export for check-diagrams.js. Browser: fill the placeholders. */

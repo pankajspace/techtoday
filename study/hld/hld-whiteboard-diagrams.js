@@ -357,6 +357,305 @@
                 (across ? arr(px + 84, 147, px + 132, 147, "r", "4 3") + mid(px + 108, 139, across, "r", 9.4) : "") +
                 mid(px + 110, 190, good, "g", 9.8) + mid(px + 110, 208, price || bad, bad ? "r" : "", 9.8)).join(""),
         "Default to cache-aside with delete and a TTL: the next read pays, and mistakes expire", "g"),
+
+        /* ---- Topic 10: blob storage and CDN */
+        "blob-key-and-bytes": diagram("The Database Keeps the Key, Blob Storage Keeps the Bytes", 320, () =>
+            card2(24, 130, 128, 46, "Client", "has photo 42", "a") +
+            card2(290, 24, 150, 46, "API", "checks, then signs", "b") +
+            card2(540, 24, 156, 46, "Database row", "key photos/42/v1.jpg", "b") +
+            arr(440, 47, 536, 47, "b") + mid(488, 38, "metadata", "b", 9.8) +
+            arr(76, 130, 286, 36, "a") + note(150, 66, "1 may I upload?", "a", "end", 9.8) +
+            arr(286, 64, 138, 128, "p", "5 4") + note(226, 110, "2 presigned URL", "p", "start", 9.8) +
+            card2(540, 130, 156, 46, "Blob storage", "the 2 MB file", "g") +
+            arr(152, 153, 536, 153, "a") + mid(380, 144, "3 upload 2 MB straight to storage", "a", 9.8) +
+            card2(290, 210, 150, 46, "CDN edge", "keeps a copy", "p") +
+            arr(560, 176, 444, 228, "g") + note(516, 218, "first miss only", "g", "start", 9.8) +
+            arr(286, 232, 96, 180, "g") + note(176, 228, "4 viewers download", "g", "end", 9.8),
+        "No file byte passes through the API: it only handles small requests and the row", "g"),
+
+        /* ---- Topic 11: queues */
+        "queue-vs-log": diagram("A Queue Deletes What Was Done, a Log Keeps It for Every Reader", 300, () =>
+            panel(14, 12, 338, 232, "QUEUE: EACH MESSAGE, ONE WORKER", "b") +
+            cells(["m1", "m2", "m3", "m4", "m5"], 36, 70, 60, { hl: { 0: "s", 1: "s" } }) +
+            mid(93, 120, "done, deleted", "", 9.8) + mid(243, 120, "waiting", "b", 9.8) +
+            card2(56, 158, 110, 44, "Worker 1", "took m1", "a") + card2(200, 158, 110, 44, "Worker 2", "took m2", "a") +
+            arr(63, 130, 90, 154, "a") + arr(125, 130, 232, 154, "a") +
+            mid(183, 228, "more workers, faster draining") +
+            panel(368, 12, 338, 232, "LOG: MESSAGES STAY IN ORDER", "p") +
+            cells(["m1", "m2", "m3", "m4", "m5"], 390, 70, 60, { k: "p" }) +
+            mid(537, 120, "kept for days", "p", 9.8) +
+            arr(597, 154, 597, 132, "a") + card2(542, 158, 148, 44, "Email group", "next: m4", "a") +
+            arr(477, 154, 477, 132, "g") + card2(392, 158, 138, 44, "Search group", "next: m2", "g") +
+            mid(537, 228, "each group moves its own bookmark"),
+        "One job for one worker: queue. Events that several teams read or replay: log", "a"),
+
+        /* ---- Topic 12: replication */
+        "async-vs-sync-replication": diagram("Leader Dies After Saying OK: Async Loses the Write, Sync Keeps It", 344, () => {
+            const lanes = (x0) => ["client", "leader", "follower"].map((n, i) => {
+                const x = x0 + i * 122;
+                return mid(x, 50, n, "w") + seg(x, 58, x, 252, "s", "3 4", 1);
+            }).join("");
+            const msg = (x1, x2, y, label, k) => arr(x1, y, x2 + (x2 > x1 ? -4 : 4), y, k) + mid((x1 + x2) / 2, y - 6, label, k, 9.8);
+            return box(14, 12, 338, 276, "r", 10) + mid(183, 30, "ASYNCHRONOUS", "r", 10.6) + lanes(61) +
+                msg(61, 183, 90, "1 name = Asha", "a") + msg(183, 61, 130, "2 OK", "g") +
+                pill(128, 150, 110, 26, "leader dies", "r") + mid(305, 196, "never got it", "r", 9.8) +
+                card(118, 244, 210, 30, "new leader: Aisha (old)", "r", 10.6) +
+                box(368, 12, 338, 276, "g", 10) + mid(537, 30, "SYNCHRONOUS", "g", 10.6) + lanes(415) +
+                msg(415, 537, 90, "1 name = Asha", "a") + msg(537, 659, 122, "2 copy", "p") + msg(659, 537, 154, "3 saved", "p") + msg(537, 415, 186, "4 OK", "g") +
+                pill(482, 204, 110, 26, "leader dies", "r") +
+                card(472, 244, 210, 30, "new leader: Asha (kept)", "g", 10.6);
+        }, "Sync costs one extra round trip per write. Async is faster but may lose the newest writes", "a"),
+
+        /* ---- Topic 13: partitioning */
+        "local-vs-global-index": diagram("Find Late Orders: a Local Index Asks Every Shard, a Global One Asks One", 326, () => {
+            const shard = (x, y, w, n, sub, k) => card2(x, y, w, 44, n, sub, k);
+            return panel(14, 12, 338, 258, "LOCAL: EACH SHARD INDEXES ITSELF", "b") +
+                pill(108, 52, 150, 28, "status = 'late'", "a") +
+                [0, 1, 2, 3].map((i) => arr(183, 80, 62 + i * 81, 150, "a") + shard(26 + i * 81, 154, 72, `shard ${i + 1}`, "+ index", "a")).join("") +
+                mid(183, 226, "read: ask 4 shards, merge", "r") + mid(183, 248, "new order: write 1 shard", "g") +
+                panel(368, 12, 338, 258, "GLOBAL: INDEX SHARDED BY STATUS", "p") +
+                pill(382, 52, 150, 28, "status = 'late'", "a") + arr(457, 80, 457, 100, "a") +
+                card(394, 104, 126, 34, "index: late", "a", 10.6) + card(556, 104, 126, 34, "index: paid", "s", 10.6) +
+                [0, 1, 2, 3].map((i) => shard(380 + i * 81, 164, 72, `shard ${i + 1}`, i === 1 ? "order 7" : "orders", i === 1 ? "p" : "s")).join("") +
+                arr(478, 164, 462, 142, "p", "5 4") + note(486, 156, "new late order: 2 writes", "p", "start", 9.8) +
+                mid(537, 226, "read: ask 1 index shard", "g") + mid(537, 248, "write: data shard + index shard", "r");
+        }, "Local keeps writes cheap. Global keeps a frequent read that lacks the shard key cheap", "a"),
+
+        /* ---- Topic 14: surviving failure */
+        "bulkhead-thread-pools": diagram("Recommendations Hang: a Bulkhead Stops Them Taking All 200 Threads", 300, () =>
+            panel(14, 12, 338, 232, "ONE SHARED POOL OF 200", "r") +
+            box(33, 62, 300, 36, "r", 4) + mid(183, 85, "200 stuck on recommendations", "w") +
+            arr(183, 144, 183, 104, "r", "5 4") + note(193, 128, "no free thread", "r") +
+            card2(103, 148, 160, 46, "Checkout request", "waits, then fails", "r") +
+            mid(183, 224, "an optional feature stops the shop", "r") +
+            panel(368, 12, 338, 232, "ONE POOL PER DEPENDENCY", "g") +
+            box(387, 62, 30, 36, "r", 4) + box(421, 62, 266, 36, "g", 4) + mid(554, 85, "180 for everything else", "w") +
+            mid(402, 116, "20 stuck", "r", 9.8) +
+            arr(554, 98, 554, 144, "g") + note(564, 128, "threads free", "g") +
+            card2(474, 148, 160, 46, "Checkout request", "served", "g") +
+            mid(537, 224, "only recommendations are lost", "g"),
+        "A timeout limits how long one call hurts. A bulkhead limits how many can hurt at once", "a"),
+
+        /* ---- Topic 17: consistency and CAP */
+        "cap-partition-choice": diagram("The Link Breaks After Node 1 Takes x = 2: Node 2 Must Pick an Answer", 326, () =>
+            card2(20, 46, 120, 46, "Client A", "write x = 2", "a") + arr(140, 69, 196, 69, "a") +
+            card2(200, 46, 120, 46, "Node 1", "x = 2", "b") +
+            seg(320, 69, 346, 69, "r", "5 4") + seg(374, 69, 400, 69, "r", "5 4") + mid(360, 74, "X", "r", 16) + mid(360, 44, "network cut", "r", 9.8) +
+            card2(404, 46, 120, 46, "Node 2", "still x = 1", "s") +
+            arr(580, 69, 528, 69, "a") + card2(584, 46, 116, 46, "Client B", "read x ?", "a") +
+            arr(440, 92, 264, 142, "p") + arr(488, 92, 552, 142, "p") +
+            card2(120, 146, 260, 48, "Choose C: consistency", "answer \"unavailable\"", "p") +
+            card2(428, 146, 260, 48, "Choose A: availability", "answer 1 (stale), merge later", "g") +
+            note(24, 232, "No partition?", "w") + note(130, 232, "Else (PACELC) you still trade latency against consistency:") +
+            note(130, 250, "ask node 2 before saying OK (slower) or answer at once (maybe old)"),
+        "You do not choose the partition. You choose what each operation does when one happens", "a"),
+
+        /* ---- Topic 18: quorums */
+        "quorum-overlap": diagram("N = 3, W = 2, R = 2: the Read Meets the Write at Node B", 300, () =>
+            card2(24, 72, 138, 46, "Writer", "write v2, wait 2", "a") +
+            card2(290, 28, 140, 46, "Node A", "has v2", "b") +
+            card2(290, 108, 140, 46, "Node B", "has v2", "g") +
+            card2(290, 188, 140, 46, "Node C", "still v1", "s") +
+            arr(162, 84, 286, 51, "a") + arr(162, 106, 286, 131, "a") +
+            arr(162, 118, 286, 208, "r", "5 4") + note(178, 186, "not reached yet", "r", "start", 9.8) +
+            card2(558, 148, 138, 46, "Reader", "keeps newest: v2", "g") +
+            arr(430, 131, 554, 160, "g") + note(482, 135, "v2", "g") +
+            arr(430, 211, 554, 182, "s") + note(486, 216, "v1") +
+            note(24, 244, "write set {A, B}", "a") + note(696, 244, "read set {B, C}", "g", "end"),
+        "R + W = 4 is more than N = 3, so every read set shares a node with the last write set", "g"),
+
+        /* ---- Topic 19: consistent hashing */
+        "hash-ring-add-node": diagram("Ring 0..99: Adding D at 60 Moves Only the Keys 41..60", 340, () => {
+            const cx = 190, cy = 150, r = 92;
+            const at = (h, rr = r) => {
+                const a = h / 100 * 2 * Math.PI - Math.PI / 2;
+                return [+(cx + rr * Math.cos(a)).toFixed(1), +(cy + rr * Math.sin(a)).toFixed(1)];
+            };
+            const [sx, sy] = at(40), [ex, ey] = at(60);
+            const node = (h, label, k) => {
+                const [x, y] = at(h);
+                return `<circle cx="${x}" cy="${y}" r="16" fill="${C.bg}"/><circle cx="${x}" cy="${y}" r="16" fill="${P[k][1]}" stroke="${P[k][0]}" stroke-width="1.8"/>` + txt(x, y + 4, label, C.text, 11.4);
+            };
+            const key = (h) => {
+                const [x, y] = at(h), [lx, ly] = at(h, r + 28);
+                return `<circle cx="${x}" cy="${y}" r="5" fill="${P.a[0]}"/>` + mid(lx, ly + 4, `key ${h}`, "a", 9.8);
+            };
+            const label = (h, s, k) => {
+                const [x, y] = at(h, r + 34);
+                return mid(x, y + 4, s, k, 9.8);
+            };
+            return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${P.s[0]}" stroke-width="1.6"/>` +
+                `<path d="M ${sx} ${sy} A ${r} ${r} 0 0 1 ${ex} ${ey}" fill="none" stroke="${P.g[0]}" stroke-width="6"/>` +
+                mid(cx, cy - 4, "clockwise", "", 10) + mid(cx, cy + 12, "0 at the top", "", 10) +
+                node(10, "A", "b") + node(40, "B", "b") + node(75, "C", "b") + node(60, "D", "g") +
+                label(10, "at 10", "b") + label(40, "at 40", "b") + label(75, "at 75", "b") + label(60, "new, 60", "g") +
+                key(25) + key(50) + key(80) +
+                card2(410, 36, 280, 46, "key 25", "next clockwise: B (unchanged)", "b") +
+                card2(410, 100, 280, 46, "key 80", "passes 0, lands on A (unchanged)", "b") +
+                card2(410, 164, 280, 46, "key 50", "was on C, now on D: it moves", "g") +
+                mid(550, 240, "A and B keep every key", "s") + mid(550, 258, "C gives 41..60 to D", "g");
+        }, "A key belongs to the first node clockwise, so a new node takes keys from one neighbour", "g"),
+
+        /* ---- Topic 20: caching at scale */
+        "soft-and-hard-expiry": diagram("Two Expiry Times: Serve the Old Value While One Request Refreshes It", 290, () => {
+            const X = (t) => 30 + t * 1.8;
+            const band = (a, b, k, title, sub) => box(X(a), 82, X(b) - X(a) - 3, 52, k, 5) + mid((X(a) + X(b)) / 2, 104, title, "w") + mid((X(a) + X(b)) / 2, 122, sub, k, 9.6);
+            const req = (t, label, k) => pill(X(t) - 46, 26, 92, 26, label, k, 10) + arr(X(t), 52, X(t), 78, k);
+            return band(0, 60, "g", "fresh", "serve it") + band(60, 300, "a", "stale but usable", "serve old value at once") + band(300, 370, "r", "expired", "wait") +
+                req(30, "read at 30 s", "g") + req(120, "read at 120 s", "a") + req(335, "read at 335 s", "r") +
+                seg(X(0), 144, X(370), 144, "s") +
+                [[0, "0 s: stored"], [60, "60 s: soft"], [300, "300 s: hard"]].map(([t, s]) => seg(X(t), 139, X(t), 149, "s") + note(X(t), 164, s, "", t ? "middle" : "start", 9.8)).join("") +
+                arr(X(120), 134, X(120), 186, "p") + card(X(120) - 110, 190, 220, 34, "one background refresh", "p", 10.6) +
+                note(X(120) + 120, 204, "the reader does not wait;", "", "start", 9.8) + note(X(120) + 120, 220, "new value, clock restarts", "", "start", 9.8);
+        }, "Soft expiry starts a refresh. Hard expiry is the limit after which old data is not used", "a"),
+
+        /* ---- Topic 21: sagas and outbox */
+        "outbox-one-commit": diagram("The Outbox: Save the Order and Its Event in One Commit", 300, () => {
+            const half = (x, title, k) => panel(x, 16, 336, 222, title, k);
+            return half(18, "DUAL WRITE: TWO SEPARATE STEPS", "r") + half(366, "OUTBOX: ONE TRANSACTION", "g") +
+                card(96, 58, 180, 32, "1. save order 9", "b") +
+                arr(186, 90, 186, 114, "r") + card(96, 118, 180, 32, "crash", "r") +
+                arr(186, 150, 186, 174, "s", "5 4") + card(96, 178, 180, 32, "2. publish: never runs", "s", 10.6) +
+                mid(186, 229, "order saved, nobody is told", "r") +
+                box(382, 52, 304, 72, "g") + mid(534, 68, "BEGIN ... COMMIT", "g", 10) +
+                card(392, 80, 138, 34, "orders: id 9", "b", 10.6) + card(538, 80, 138, 34, "outbox: id 77", "a", 10.6) +
+                arr(607, 124, 607, 160, "a") + mid(560, 146, "reads unsent", "a", 9.8) +
+                card2(538, 164, 138, 46, "relay", "publish, mark sent", "a") +
+                arr(538, 187, 496, 187, "a") + card2(382, 164, 110, 46, "broker", "order.placed", "g") +
+                mid(534, 229, "crash anywhere: the row is still there", "g");
+        }, "The relay may publish twice, so each consumer records processed event IDs in an inbox table", "g"),
+
+        "saga-compensation": diagram("A Failed Saga Step Is Undone by New Actions, Newest First", 270, () => {
+            const step = (x, y, label, sub, k) => card2(x, y, 176, 48, label, sub, k);
+            return step(24, 30, "1. reserve stock", "committed", "g") + arr(200, 54, 268, 54, "a") +
+                step(272, 30, "2. authorise card", "committed", "g") + arr(448, 54, 516, 54, "a") +
+                step(520, 30, "3. book courier", "FAILED", "r") +
+                arr(608, 78, 608, 94, "r") + seg(608, 96, 360, 96, "r", "5 4") + arr(360, 96, 360, 142, "r", "5 4") +
+                mid(496, 116, "run compensations", "r") +
+                step(272, 146, "void card", "undoes step 2", "a") + arr(272, 170, 204, 170, "a") +
+                step(24, 146, "release stock", "undoes step 1", "a") +
+                note(520, 166, "not a rollback: the", "") + note(520, 182, "customer may have", "") + note(520, 198, "seen step 2", "");
+        }, "Every step commits on its own, so no locks are held, but users can see the in-between state", "a"),
+
+        /* ---- Topic 22: streams and derived data */
+        "one-log-many-views": diagram("One Write, Many Views: Each Consumer Reads the Log at Its Own Pace", 300, () => {
+            const view = (y, name, sub, k) => card2(520, y, 176, 42, name, sub, k) + arr(454, 126, 516, y + 21, k);
+            return card2(24, 103, 120, 46, "Orders DB", "the truth", "b") +
+                arr(144, 126, 192, 126, "a") + mid(167, 116, "change", "a", 9.6) +
+                panel(196, 62, 258, 130, "LOG, partitioned by order_id", "a") +
+                note(208, 122, "P0", "a") + cells(["#8", "#10", "#12"], 236, 102, 52, { k: "b" }) +
+                note(208, 166, "P1", "a") + cells(["#9 placed", "#9 paid"], 236, 146, 106, { k: "a" }) +
+                view(20, "search index", "find my order: 0 s behind", "g") +
+                view(72, "cache", "order page: 0 s behind", "g") +
+                view(124, "warehouse", "monthly sales: 90 s behind", "p") +
+                view(176, "email service", "receipt: 2 s behind", "g") +
+                mid(325, 214, "both events of order 9 are in P1, so they stay in order", "") +
+                mid(325, 236, "a new view next year: replay the log, Orders is unchanged", "g");
+        }, "The log is kept and replayable; every view is computed from it and can be rebuilt", "g"),
+
+        /* ---- Topic 23: IDs, clocks, ordering */
+        "snowflake-bit-layout": diagram("A Snowflake ID Puts Time First, So IDs Sort by Creation Time", 260, () => {
+            const part = (x, w, bits, name, val, k) => box(x, 56, w, 58, k, 5) + mid(x + w / 2, 80, bits, "w", 11) + mid(x + w / 2, 100, name, k, 9.6) +
+                arr(x + w / 2, 118, x + w / 2, 140, k) + card(x + w / 2 - Math.max(w, 76) / 2, 144, Math.max(w, 76), 30, val, k, 10.8);
+            return mid(360, 30, "id = 4194304028675   (64 bits)", "w", 12.4) +
+                box(14, 56, 46, 58, "s", 5) + mid(37, 80, "1", "w", 11) + mid(37, 100, "unused", "", 9) +
+                part(64, 328, "41 bits", "milliseconds since a custom epoch", "1000000 ms", "g") +
+                part(398, 132, "10 bits", "machine", "7", "p") +
+                part(536, 160, "12 bits", "sequence in that ms", "3", "a") +
+                mid(228, 195, "ms = id >> 22", "g") + mid(464, 195, "(id >> 12) & 1023", "p") + mid(616, 195, "id & 4095", "a");
+        }, "4096 IDs per ms per machine for about 69 years; time order across machines is only approximate", "g"),
+
+        "lamport-clock-lanes": diagram("Lamport Clock: a Receiver Jumps Past the Stamp It Gets", 300, () => {
+            const ev = (x, y, label, k) => pill(x - 26, y - 13, 52, 26, label, k, 11.4);
+            return note(24, 66, "process A", "b", "start", 11) + seg(112, 62, 696, 62, "s") +
+                note(24, 186, "process B", "p", "start", 11) + seg(112, 182, 696, 182, "s") +
+                ev(160, 62, "A1", "b") + ev(286, 62, "A2", "b") + ev(212, 182, "B1", "p") + ev(430, 182, "B3", "p") + ev(590, 62, "A4", "b") +
+                arr(298, 76, 412, 168, "a") + note(366, 116, "message, stamp 2", "a") +
+                arr(442, 168, 576, 77, "g") + note(520, 138, "reply, stamp 3", "g") +
+                mid(430, 212, "max(1, 2) + 1 = 3", "a") + mid(590, 42, "max(2, 3) + 1 = 4", "g") +
+                mid(186, 42, "local events: +1", "") + mid(212, 212, "local: 1", "") +
+                mid(360, 236, "A1 and B1 both have stamp 1: the numbers alone cannot say which was first", "r");
+        }, "If A caused B, then A has the smaller number. A smaller number does not prove cause", "p"),
+
+        /* ---- Topic 24: probabilistic structures */
+        "bloom-two-answers": diagram("Bloom Filter: a 0 Bit Proves No, All 1 Bits Only Mean Probably", 320, () => {
+            const row = (y, hl) => cells([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].map((i) => ([2, 4, 7, 11, 13].includes(i) ? 1 : 0)), 160, y, 33, { k: "s", hl, h: 28 });
+            const nums = Array.from({ length: 16 }, (_, i) => mid(160 + i * 33 + 13, 34, i, "", 9.2)).join("");
+            return nums + row(42, { 2: "b", 4: "b", 7: "b", 11: "b", 13: "b" }) +
+                note(24, 54, "stored:", "b") + note(24, 70, "ana 2, 7, 11", "") + note(24, 86, "bob 4, 7, 13", "") +
+                note(24, 126, "ask eve", "r", "start", 11.4) + note(24, 144, "bits 2, 9, 11", "") + row(118, { 2: "g", 9: "r", 11: "g" }) +
+                mid(424, 166, "bit 9 is 0: definitely not stored", "r", 11) +
+                note(24, 200, "ask dan", "a", "start", 11.4) + note(24, 218, "bits 4, 11, 13", "") + row(192, { 4: "a", 11: "a", 13: "a" }) +
+                mid(424, 240, "all three are 1: \"probably yes\", but dan was never added", "a", 11) +
+                mid(424, 258, "(a false positive: the bits were set by ana and bob)", "");
+        }, "No false negatives. About 1% false positives at 10 bits per item and 7 hash functions", "b"),
+
+        /* ---- Topic 25: overload control */
+        "bounded-queue-goodput": diagram("Twice the Load: a Short Queue Keeps Goodput, a Long One Loses It", 320, () => {
+            const half = (x, title, k) => panel(x, 16, 336, 222, title, k);
+            return half(18, "UNBOUNDED QUEUE, after 10 s", "r") + half(366, "QUEUE LIMIT 20", "g") +
+                mid(360, 262, "200 requests/s arrive, the server finishes 100/s, callers give up after 2 s", "w") +
+                card(34, 62, 80, 32, "200/s in", "a", 10.6) + arr(114, 78, 130, 78, "a") + card(134, 62, 130, 32, "1000 waiting", "r") + arr(264, 78, 280, 78, "r") + card(284, 62, 56, 32, "100/s", "b", 10.6) +
+                mid(186, 124, "a new request waits 1000 / 100 = 10 s", "r") +
+                card(84, 144, 204, 34, "goodput 0/s", "r") +
+                mid(186, 202, "the server is busy the whole time,", "") + mid(186, 218, "but every answer is too late", "") +
+                card(382, 62, 80, 32, "200/s in", "a", 10.6) + arr(462, 78, 478, 78, "a") + card(482, 62, 130, 32, "20 waiting", "g") + arr(612, 78, 628, 78, "g") + card(632, 62, 56, 32, "100/s", "b", 10.6) +
+                mid(534, 124, "a new request waits 20 / 100 = 0.2 s", "g") +
+                card(432, 144, 204, 34, "goodput 100/s", "g") +
+                arr(398, 94, 398, 198, "r", "5 4") + note(410, 202, "the other 100/s get a fast 429", "r") + note(410, 218, "with Retry-After", "");
+        }, "Bound every queue and reject early: some callers get an error, the rest get a fast answer", "g"),
+
+        /* ---- Topic 26: metastable failures */
+        "metastable-retry-loop": diagram("The Loop Keeps the System Down After the Trigger Is Gone", 310, () => {
+            return card2(24, 96, 150, 50, "trigger", "10 s network blip", "s") + arr(174, 121, 236, 121, "s", "5 4") +
+                mid(99, 170, "starts it once,", "") + mid(99, 186, "then goes away", "") +
+                card2(240, 96, 160, 50, "responses slow", "work piles up", "r") +
+                card2(496, 26, 160, 50, "timeouts", "finished work lost", "a") +
+                card2(496, 166, 160, 50, "retries", "each call tried 3x", "a") +
+                card2(240, 206, 160, 50, "more load", "up to 3 x normal", "r") +
+                curve("M 340 92 C 360 50 430 40 492 48", "r") +
+                curve("M 576 80 L 576 162", "a") +
+                curve("M 560 220 C 530 250 470 250 404 234", "a") +
+                curve("M 300 202 L 300 150", "r") +
+                mid(438, 136, "sustaining", "p", 11.4) + mid(438, 154, "loop", "p", 11.4);
+        }, "To recover, cut the loop: drop load far below normal, then bring traffic back in steps", "g"),
+
+        /* ---- Topic 27: cells */
+        "cells-blast-radius": diagram("Cells: a Bad Deploy to One Full Copy Hurts Only Its Customers", 320, () => {
+            const cell = (x, title, who, ver, k) => panel(x, 98, 212, 150, title, k) +
+                card(x + 16, 136, 180, 26, `servers ${ver}`, k, 10.4) + card(x + 16, 168, 85, 26, "database", k, 10.4) + card(x + 111, 168, 85, 26, "queues", k, 10.4) +
+                mid(x + 106, 216, who, "w") + mid(x + 106, 236, k === "r" ? "broken by v2" : "not touched", k);
+            return card2(270, 18, 180, 44, "thin router", "customer -> cell", "p") +
+                arr(300, 62, 130, 94, "r") + arr(360, 62, 360, 94, "g") + arr(420, 62, 590, 94, "g") +
+                cell(24, "CELL 1", "customers 1-1000", "v2 (new)", "r") +
+                cell(254, "CELL 2", "customers 1001-2000", "v1", "g") +
+                cell(484, "CELL 3", "customers 2001-3000", "v1", "g") +
+                mid(360, 266, "stop the rollout here: 1 of 3 cells, one third of customers", "a");
+        }, "Cells share only the router, have a maximum size, and you grow by adding more of them", "b"),
+
+        /* ---- Topic 28: multi-region */
+        "dr-four-strategies": diagram("Four DR Strategies: the More Runs in Region B, the Faster You Return", 330, () => {
+            const col = (x, title, items, rpo, rto, k) => panel(x, 34, 162, 216, title, k) +
+                items.map(([label, on], i) => card(x + 10, 74 + i * 38, 142, 30, label, on ? "g" : "s", 10.2)).join("") +
+                mid(x + 81, 206, rpo, "w") + mid(x + 81, 228, rto, "a");
+            return mid(360, 20, "what exists in region B before the disaster", "") +
+                col(18, "BACKUP, RESTORE", [["backups stored", true], ["no database", false], ["no servers", false]], "RPO hours", "RTO about a day", "b") +
+                col(192, "PILOT LIGHT", [["data replicated", true], ["live database", true], ["servers off", false]], "RPO seconds", "RTO about 1 h", "b") +
+                col(366, "WARM STANDBY", [["data replicated", true], ["live database", true], ["few servers on", true]], "RPO seconds", "RTO minutes", "b") +
+                col(540, "ACTIVE-ACTIVE", [["data replicated", true], ["live database", true], ["serving users", true]], "RPO about 0", "RTO about 0", "p") +
+                arr(60, 266, 660, 266, "a") + note(668, 270, "cost", "a");
+        }, "Pick from the RPO and RTO the business needs; replication is not a backup, keep both", "a"),
+
+        /* ---- Topic 29: SLOs */
+        "error-budget-burn-rate": diagram("A 99.9% SLO Gives 43 Minutes a Month: Burn Rate Says How Fast It Goes", 300, () => {
+            const bar = (y, rate, errors, w, label, k, action) => note(24, y + 12, `burn rate ${rate}`, "w", "start", 11) + note(24, y + 27, `${errors} errors`, "", "start", 9.6) +
+                box(150, y, w, 32, k, 4) + note(150 + w + 8, y + 14, label, k) + note(150 + w + 8, y + 28, action, "", "start", 9.6);
+            return mid(360, 26, "time until the whole 30-day budget is used (bars to scale)", "") +
+                bar(44, "1", "0.1%", 432, "30 days", "g", "exactly on target") +
+                bar(98, "6", "0.6%", 72, "5 days", "a", "page: 5% gone in 6 hours") +
+                bar(152, "14.4", "1.44%", 30, "about 50 hours", "r", "page: 2% gone in 1 hour") +
+                bar(206, "1000", "100%", 3, "43 minutes", "r", "everything is failing");
+        }, "Alert on how fast the budget burns, not on CPU: burn rate = error ratio / (1 - SLO)", "a"),
     };
 
     /* Node: export for check-diagrams.js. Browser: fill the placeholders. */

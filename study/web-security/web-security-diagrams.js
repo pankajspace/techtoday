@@ -270,6 +270,68 @@
             return side(14, "FAIL OPEN", "r", [["start", "allowed = true", "r"], ["ask", "service is down", "a"], ["catch", "{ } empty", "s"], ["result", "everybody is in", "r"]]) +
                 side(370, "FAIL CLOSED", "g", [["start", "allowed = false", "g"], ["ask", "service is down", "a"], ["catch", "log + alert", "b"], ["result", "nobody is in", "g"]]);
         }, "Write the \"no\" first. Every other path has to earn its \"yes\"", "g"),
+
+        "shop-trust-boundaries": diagram("The Price From the Browser Stops at the Boundary", 290, () => {
+            let s = panel(14, 12, 224, 218, "ATTACKER CAN CHANGE", "r");
+            s += pill(28, 52, 196, 28, "HTML, JavaScript", "s") + pill(28, 86, 196, 28, "cookies, form fields", "s") + pill(28, 120, 196, 28, "URL, headers, body", "s");
+            s += card2(28, 164, 196, 52, "qty 2, price 0.01", "sent by the browser", "a");
+            s += seg(272, 36, 272, 230, "r", "6 5", 2) + mid(272, 24, "boundary 1", "r") + arr(228, 190, 328, 134, "a");
+            s += card2(332, 98, 156, 64, "server: check", "2 x 45 = 90", "g") + card2(560, 40, 146, 52, "database", "stores total 90", "b") + card2(560, 166, 146, 52, "payment company", "replies are input", "r");
+            s += arr(490, 112, 556, 70, "g") + arr(474, 166, 556, 182, "s") + arr(556, 206, 456, 168, "r", "5 4");
+            return s + seg(522, 162, 522, 230, "r", "6 5", 2) + mid(466, 224, "boundary 2", "r") + mid(410, 30, "YOU CONTROL", "g", 10.6);
+        }, "Check data each time it changes owner. The server looks the price up itself", "g"),
+
+        "proxy-app-path-gap": diagram("Proxy and App Read One Path Differently", 254, () => {
+            const row = (y, req, proxy, pk, app, ak, out, ok) => card(14, y, 128, 40, req, "a", 11) + card(186, y, 160, 40, proxy, pk, 10.8) +
+                card(390, y, 160, 40, app, ak, 10.8) + card(594, y, 112, 40, out, ok, 11) +
+                arr(144, y + 20, 182, y + 20, "a") + arr(348, y + 20, 386, y + 20, ak === "s" ? "s" : "a", ak === "s" ? "4 4" : "") + arr(552, y + 20, 590, y + 20, ak === "s" ? "s" : ok, ak === "s" ? "4 4" : "");
+            return mid(266, 22, "proxy blocks /admin", "p") + mid(470, 22, "app ignores upper case", "p") +
+                row(34, "GET /admin", "match: stop here", "g", "not reached", "s", "403", "g") +
+                row(90, "GET /ADMIN", "no match: pass", "r", "same as /admin", "r", "admin page", "r") +
+                row(146, "GET /ADMIN", "no match: pass", "s", "app checks user", "g", "403", "g");
+        }, "Put the permission check into the app, behind all the parsers", "g"),
+
+        "headers-safe-default": diagram("With a Safe Default, a Forgotten Route Is Still Safe", 260, () => {
+            let s = panel(14, 12, 336, 190, "OPT-IN: EACH ROUTE ADDS THEM", "r") + panel(370, 12, 336, 190, "ONE CENTRAL DEFAULT", "g");
+            s += [["/home", "headers on", "b"], ["/cart", "headers on", "b"], ["/report (new)", "forgotten: open", "r"]].map(([r, v, k], i) =>
+                card(30, 56 + i * 46, 130, 34, r, "s", 11) + arr(162, 73 + i * 46, 188, 73 + i * 46, k) + card(192, 56 + i * 46, 142, 34, v, k, 10.8)).join("");
+            s += card2(386, 76, 122, 74, "middleware", "adds headers", "p");
+            return s + ["/home", "/cart", "/report (new)"].map((r, i) => card(566, 56 + i * 46, 126, 34, r, "g", 11) + arr(510, 113, 562, 73 + i * 46, "g")).join("");
+        }, "Set headers in one place, so that forgetting leaves the page protected", "g"),
+
+        "trusted-types-gate": diagram("With Trusted Types, innerHTML Refuses a Plain String", 290, () => {
+            let s = card2(14, 92, 176, 56, "text from outside", "<img src=x onerror=…>", "a");
+            s += arr(192, 100, 250, 52, "r") + arr(192, 120, 250, 120, "g") + arr(192, 140, 250, 192, "b");
+            s += card2(254, 26, 178, 52, "el.innerHTML = text", "a plain string", "r") + card2(254, 94, 178, 52, "policy.createHTML(text)", "removes onerror", "p") + card2(254, 166, 178, 52, "el.textContent = text", "never builds HTML", "b");
+            s += arr(434, 52, 512, 52, "r") + card2(516, 26, 190, 52, "TypeError", "nothing is inserted", "r");
+            s += arr(434, 120, 512, 120, "g") + mid(473, 110, "typed", "g") + card2(516, 94, 190, 52, "el.innerHTML accepts", 'result: <img src="x">', "g");
+            return s + arr(434, 192, 512, 192, "b") + card2(516, 166, 190, 52, "shown as characters", "no script can run", "b");
+        }, "The browser closes every plain-string door. You review only the policy", "g"),
+
+        "incident-contain-first": diagram("A Leaked Key Does Damage Until You Contain It", 258, () => {
+            let s = seg(60, 92, 390, 92, "r", "", 8) + seg(390, 92, 660, 92, "g", "", 8) + mid(225, 76, "anyone can use the key", "r") + mid(525, 76, "key is dead", "g");
+            s += [[60, "09:00", "key leaks", "r"], [225, "14:00", "notice", "a"], [390, "14:10", "contain", "a"], [525, "15:00", "recover", "b"], [660, "next day", "learn", "p"]].map(([x, t, l, k]) =>
+                `<circle cx="${x}" cy="92" r="8" fill="${C.bg}" stroke="${P[k][0]}" stroke-width="2.4"/>` + mid(x, 118, t, "w") + pill(x - 46, 128, 92, 26, l, k)).join("");
+            s += mid(225, 176, "judge: how bad?") + mid(390, 176, "switch key off") + mid(390, 192, "copy the logs") + mid(525, 176, "close the hole") + mid(660, 176, "why possible?");
+            return s + pill(60, 14, 600, 30, "before all this, on a calm day: contacts, rights, backups, a plan", "s", 10.6);
+        }, "Stop the damage and keep the evidence first. Repair and explain after that", "a"),
+
+        "review-six-questions": diagram("One Review: Six Questions About GET /invoices/42", 270, () => {
+            const step = (x, y, n, sub, k) => card2(x, y, 196, 58, n, sub, k);
+            let s = step(20, 24, "1. Asset", "the invoices of Ann", "b") + step(262, 24, "2. Data way", "browser → API → database", "b") + step(504, 24, "3. Check", "logged in? yes. owner? no", "a");
+            s += step(504, 134, "4. Default", "Bob gets invoice 42", "r") + step(262, 134, "5. Fix", "add owner to the query", "g") + step(20, 134, "6. Prove", "test: Bob gets 404", "g");
+            s += arr(218, 53, 258, 53, "a") + arr(460, 53, 500, 53, "a") + arr(602, 84, 602, 130, "a") + arr(502, 163, 462, 163, "a") + arr(260, 163, 220, 163, "g");
+            return s + mid(360, 213, "second layer: log and alert on refused requests");
+        }, "Ask the same questions every time. A fix is done when a test says \"refused\"", "g"),
+
+        "layers-foreign-text": diagram("One Hole in One Wall Is Not Enough", 262, () => {
+            const wall = (x, name, sub, k) => box(x, 40, 112, 120, k, 9, 1.8) + txt(x + 56, 62, name, C.text, 11.2) + txt(x + 56, 148, sub, P[k][0], 9.6);
+            let s = card2(14, 74, 112, 56, "foreign text", "<script>", "a");
+            s += wall(166, "escaping", "forgotten here", "r") + wall(306, "strict CSP", "blocks script", "g") + wall(446, "HttpOnly", "hides cookie", "s") + wall(586, "alert", "tells you", "s");
+            s += arr(128, 102, 302, 102, "a") + mid(222, 92, "passes", "a") + mid(362, 106, "STOP", "g", 13);
+            s += arr(420, 102, 442, 102, "s", "3 3") + arr(560, 102, 582, 102, "s", "3 3");
+            return s + mid(222, 24, "first layer missed it", "r") + mid(502, 184, "next walls wait in case the CSP fails too") + seg(446, 170, 698, 170, "s", "4 4");
+        }, "Use layers with different holes, so that one mistake is not a disaster", "g"),
     };
 
     /* Node: export for check-diagrams.js. Browser: fill the placeholders. */

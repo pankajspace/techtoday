@@ -1521,12 +1521,7 @@ console.log(states.map(show));  // [ 'idle', 'loading', 'Offline', 1 ]
 <ol class="theory-ordered-list"><li><strong>Controlled:</strong> <code>value={name} onChange={(e) =&gt; setName(e.target.value)}</code>. The input shows exactly what is in the state.</li><li><strong>Uncontrolled:</strong> <code>defaultValue="Ann"</code> sets the start value, and the browser does the rest.</li><li><strong>Read a whole form with <code>FormData</code>.</strong> Each input needs a <code>name</code>.</li><li><strong>React 19 accepts a function as <code>action</code>.</strong> It receives the <code>FormData</code>, and React resets the form afterwards.</li><li><strong>Checkboxes use <code>checked</code></strong>, not <code>value</code>. File inputs are always uncontrolled.</li><li><strong>Never switch.</strong> An input that starts with <code>value={undefined}</code> and later gets a string makes React complain.</li></ol>
 <h4 id="9-forms-controlled-or-uncontrolled" class="theory-subheading">Controlled or Uncontrolled?<a class="headerlink" href="#9-forms-controlled-or-uncontrolled" title="Permanent link">#</a></h4>
 <ul class="theory-list"><li>Show an error while typing, count characters, format a number, disable a button: <strong>controlled</strong>.</li><li>Login, contact form, settings with one Save button: <strong>uncontrolled</strong> with <code>FormData</code>.</li><li>Thirty fields with rules: a form library (<a href="#34-production-forms">topic 34</a>).</li></ul>
-<div class="ascii">Example 1: Who remembers the text?
-
-  Controlled                              Uncontrolled
-  key "a" -&gt; onChange -&gt; setName("a")     key "a" -&gt; the browser stores "a"
-          -&gt; render -&gt; value="a"          ...
-  React knows every step                  submit -&gt; new FormData(form) -&gt; { name: "a" }</div>
+<div class="cs-diagram" data-cs-diagram="controlled-vs-uncontrolled"></div>
 <div class="analogy"><span class="analogy-icon">🎬</span><div class="analogy-body"><b>Picture it &mdash; dictation or a letter</b><p>A controlled input is dictation: you say each letter, the writer repeats it, and can correct you at once. An uncontrolled input is a letter: you write in peace, and it is read when you hand it in.</p></div></div>
 <div class="viz" data-viz="rs-controlled"></div>
 <h4 id="9-forms-when-to-use-it-how-to-approach-problems-with-it" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#9-forms-when-to-use-it-how-to-approach-problems-with-it" title="Permanent link">#</a></h4>
@@ -1725,12 +1720,7 @@ for (const save of [forgets, remembers]) {
 <ol class="theory-ordered-list"><li><strong><code>const box = useRef(null)</code></strong> creates the box. Read and write <code>box.current</code>.</li><li><strong><code>&lt;input ref={box} /&gt;</code></strong> makes React put the real element into the box after it is on the page.</li><li><strong>Do not read or write refs while rendering.</strong> Use them in event handlers and effects.</li><li><strong>In React 19 a component receives <code>ref</code> like any other prop.</strong> <code>forwardRef</code> is no longer needed.</li><li><strong>A ref can be a function.</strong> React calls it with the element. If it returns a function, React calls that one for cleaning up.</li></ol>
 <h4 id="10-refs-state-or-ref" class="theory-subheading">State or Ref?<a class="headerlink" href="#10-refs-state-or-ref" title="Permanent link">#</a></h4>
 <ul class="theory-list"><li>The user must see it: <strong>state</strong>.</li><li>Only your code needs it (timer, last position, a library object): <strong>ref</strong>.</li><li>You need the element itself (focus, scroll, measure, play a video): <strong>ref</strong>.</li></ul>
-<div class="ascii">Example 1: Two kinds of memory
-
-  useState                          useRef
-  change -&gt; new render              change -&gt; nothing happens on screen
-  fixed photo per render            always the newest value
-  for things the user sees          for things only the code needs</div>
+<div class="cs-diagram" data-cs-diagram="ref-vs-state"></div>
 <div class="analogy"><span class="analogy-icon">🎬</span><div class="analogy-body"><b>Picture it &mdash; a note in your pocket</b><p>State is written on the board in front of the class: when it changes, everyone looks up. A ref is a note in your pocket: you can change it all day, and nobody notices. If the class must know, it belongs on the board.</p></div></div>
 <div class="viz" data-viz="rs-ref-vs-state"></div>
 <h4 id="10-refs-when-to-use-it-how-to-approach-problems-with-it" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#10-refs-when-to-use-it-how-to-approach-problems-with-it" title="Permanent link">#</a></h4>
@@ -2088,6 +2078,7 @@ for (const [task, reason] of tasks) console.log(`${task.padEnd(18)} -&gt; ${plac
 <ul class="meta-strip"><li><b>Name</b> <code class="big-o o-ok">Must start with "use"</code></li><li><b>Shares</b> <code class="big-o o-great">Logic, not state</code></li><li><b>Can Call</b> <code class="big-o o-good">Other hooks</code></li><li><b>Returns</b> <code class="big-o o-good">Whatever you like</code></li></ul>
 <p>A <strong>custom hook</strong> is a normal function whose name starts with <code>use</code> and that calls other hooks. It takes logic out of a component and gives it a name. Components that use the same hook share the <em>code</em>, but each gets its <em>own</em> state.</p>
 <ol class="theory-ordered-list"><li><strong>The name is a promise.</strong> <code>use...</code> tells people and the lint rule: the rules of hooks apply here.</li><li><strong>Two rules of hooks.</strong> Call hooks only at the top level, and only from components or other hooks.</li><li><strong>State is not shared.</strong> Two components with <code>useCounter()</code> have two counters.</li><li><strong>Return what the caller needs.</strong> One value, a pair <code>[value, toggle]</code>, or an object with names.</li><li><strong>A function without hooks is not a hook.</strong> Call it <code>formatPrice</code>, not <code>useFormatPrice</code>.</li></ol>
+<div class="cs-diagram" data-cs-diagram="hook-shares-logic"></div>
 <h4 id="12-custom-hooks-good-names-say-what-not-how" class="theory-subheading">Good Names Say What, Not How<a class="headerlink" href="#12-custom-hooks-good-names-say-what-not-how" title="Permanent link">#</a></h4>
 <ul class="theory-list"><li><code>useOnlineStatus()</code>, <code>useCart()</code>, <code>useDebouncedValue(text, 300)</code>: clear.</li><li><code>useMount(fn)</code>, <code>useEffectOnce(fn)</code>: these only hide an effect and its missing dependencies.</li></ul>
 <div class="ascii">Example 1: From component to hook
@@ -2289,14 +2280,7 @@ for (const useCounter of [useUnstable, useStable]) {
 <ol class="theory-ordered-list"><li><strong><code>createContext(default)</code></strong> creates the channel.</li><li><strong><code>&lt;ThemeContext value={theme}&gt;</code></strong> sends a value to everything inside. (Before React 19: <code>&lt;ThemeContext.Provider&gt;</code>.)</li><li><strong><code>useContext(ThemeContext)</code></strong> receives the value of the closest provider above.</li><li><strong>Each reader renders again when the value changes</strong>, and "changes" is decided with <code>Object.is</code>.</li><li><strong><code>useReducer(reducer, initial)</code></strong> returns <code>[state, dispatch]</code>. <code>dispatch({ type: "added" })</code> describes what happened.</li><li><strong>Reducers are pure.</strong> They calculate the next state and do nothing else: no requests, no changes to the old state.</li></ol>
 <h4 id="13-context-reducer-usestate-or-usereducer" class="theory-subheading">useState or useReducer?<a class="headerlink" href="#13-context-reducer-usestate-or-usereducer" title="Permanent link">#</a></h4>
 <ul class="theory-list"><li>One or two independent values: <code>useState</code>.</li><li>Many handlers change the same state, or the next state follows rules: <code>useReducer</code>.</li><li>You want to test the logic without a screen: <code>useReducer</code>.</li></ul>
-<div class="ascii">Example 1: Without and with context
-
-  props                                 context
-  &lt;App theme&gt;                           &lt;App&gt;
-    &lt;Page theme&gt;        carries only      &lt;ThemeContext value="dark"&gt;
-      &lt;Sidebar theme&gt;   carries only        &lt;Page&gt;
-        &lt;Button theme&gt;  uses it               &lt;Sidebar&gt;
-                                                &lt;Button&gt;   useContext -&gt; "dark"</div>
+<div class="cs-diagram" data-cs-diagram="context-skips-levels"></div>
 <div class="analogy"><span class="analogy-icon">🎬</span><div class="analogy-body"><b>Picture it &mdash; a radio station</b><p>Passing props is handing a letter from person to person until it arrives. Context is a radio station: it sends, and whoever switches on a radio hears it. The people in between are not involved. But when the programme changes, <em>every</em> listener is interrupted.</p></div></div>
 <div class="viz" data-viz="rs-context-radio"></div>
 <h4 id="13-context-reducer-when-to-use-it-how-to-approach-problems-with-it" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#13-context-reducer-when-to-use-it-how-to-approach-problems-with-it" title="Permanent link">#</a></h4>
@@ -2489,16 +2473,7 @@ console.log("with a provider:", screen.getByRole("status").textContent);  // wit
 <ol class="theory-ordered-list"><li><strong><code>createBrowserRouter([...])</code></strong> takes a list of routes. <code>&lt;RouterProvider router={router} /&gt;</code> shows the right one.</li><li><strong>Routes can be nested.</strong> The parent draws the frame and puts the child into <code>&lt;Outlet /&gt;</code>.</li><li><strong><code>:id</code> in a path is a variable.</strong> <code>useParams().id</code> reads it. It is always a string.</li><li><strong><code>&lt;Link to="/about"&gt;</code> instead of <code>&lt;a href&gt;</code>.</strong> A normal link reloads the whole app and loses all state.</li><li><strong><code>useNavigate()</code></strong> changes the page from code, for example after saving.</li><li><strong><code>path: "*"</code></strong> catches everything else: your 404 page.</li></ol>
 <h4 id="14-routing-where-to-import-from" class="theory-subheading">Where to Import From<a class="headerlink" href="#14-routing-where-to-import-from" title="Permanent link">#</a></h4>
 <p>In React Router 8 everything comes from <code>react-router</code>, and <code>RouterProvider</code> for the browser comes from <code>react-router/dom</code>. The old package <code>react-router-dom</code> no longer exists in version 8, but you will still see it in many tutorials.</p>
-<div class="ascii">Example 1: Nested routes for /products/7
-
-  routes                              screen
-  { path: "/", Component: Layout,     +--------------------------+
-    children: [                       | Layout: menu             |
-      { index: true, Home },          |  +--------------------+  |
-      { path: "products/:id",         |  | &lt;Outlet /&gt;         |  |
-        Component: Product },         |  | Product, id = "7"  |  |
-      { path: "*", NotFound } ] }     |  +--------------------+  |
-                                      +--------------------------+</div>
+<div class="cs-diagram" data-cs-diagram="nested-route-outlet"></div>
 <div class="analogy"><span class="analogy-icon">🎬</span><div class="analogy-body"><b>Picture it &mdash; a theatre stage</b><p>The layout is the stage with its curtain and lights. <code>&lt;Outlet /&gt;</code> is the empty place in the middle. When the URL changes, only the scene in the middle is exchanged. The audience does not have to leave the theatre and come back in.</p></div></div>
 <div class="viz" data-viz="rs-router"></div>
 <h4 id="14-routing-when-to-use-it-how-to-approach-problems-with-it" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#14-routing-when-to-use-it-how-to-approach-problems-with-it" title="Permanent link">#</a></h4>
@@ -2682,14 +2657,7 @@ console.log("now at", router.state.location.pathname);  // now at /
 <ol class="theory-ordered-list"><li><strong><code>useQuery({ queryKey, queryFn })</code></strong> returns <code>data</code>, <code>isPending</code>, <code>error</code> and more.</li><li><strong>The key is an address in the cache.</strong> <code>["product", 7]</code> and <code>["product", 8]</code> are two entries.</li><li><strong>Everything the function uses belongs in the key.</strong> When the key changes, new data is loaded.</li><li><strong>Fresh or stale.</strong> With the default <code>staleTime: 0</code>, cached data is shown at once and checked again in the background.</li><li><strong><code>useMutation({ mutationFn })</code></strong> changes data on the server.</li><li><strong>After a change, call <code>invalidateQueries</code>.</strong> It marks the data as old, and visible data is loaded again.</li></ol>
 <h4 id="15-server-data-why-not-useeffect-and-fetch" class="theory-subheading">Why Not useEffect and fetch?<a class="headerlink" href="#15-server-data-why-not-useeffect-and-fetch" title="Permanent link">#</a></h4>
 <p>A correct version needs loading state, error state, protection against slow old answers, a cache, retries and refreshing. The five-line version from many tutorials has none of them (<a href="#21-effects-depth">topic 21</a> shows the race).</p>
-<div class="ascii">Example 1: Two components, one request
-
-  &lt;Header&gt;  useQuery(["user"]) --+
-                                 +--&gt; cache ["user"] ---&gt; GET /user   (once)
-  &lt;Profile&gt; useQuery(["user"]) --+
-
-  Later, the user returns to the tab:
-    cache has data -&gt; show it at once -&gt; load in the background -&gt; update if different</div>
+<div class="cs-diagram" data-cs-diagram="query-shared-cache"></div>
 <div class="analogy"><span class="analogy-icon">🎬</span><div class="analogy-body"><b>Picture it &mdash; a newspaper stand</b><p>The cache is a newspaper stand next to your house. You get yesterday's paper at once, and the seller sends for today's in the meantime. Without the stand, you wait for the printing house every single time. <code>staleTime</code> says how long a paper counts as "today's".</p></div></div>
 <div class="viz" data-viz="rs-query-cache"></div>
 <h4 id="15-server-data-when-to-use-it-how-to-approach-problems-with-it" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#15-server-data-when-to-use-it-how-to-approach-problems-with-it" title="Permanent link">#</a></h4>
@@ -3577,17 +3545,7 @@ console.log(Report([4, 5], "B")); // new array: calculated again
 <ul class="meta-strip"><li><b>Identity</b> <code class="big-o o-great">Type + position + key</code></li><li><b>Reset</b> <code class="big-o o-great">Change the key</code></li><li><b>Keep Hidden</b> <code class="big-o o-good">Activity or lift up</code></li><li><b>Anti-Pattern</b> <code class="big-o o-bad">Effect that resets state</code></li></ul>
 <p>State does not belong to the JSX you write. It belongs to a <strong>place in the tree</strong>. React asks: "Is there the same type at the same position with the same key?" If so, the state stays. If not, it is gone. When you know this rule, you can keep state or throw it away on purpose.</p>
 <ol class="theory-ordered-list"><li><strong>Same place, same type: state is kept</strong>, even if all props are different.</li><li><strong>Another type or key: state is lost</strong>, together with everything below it.</li><li><strong>Removed from the tree: state is lost.</strong> <code>{open &amp;&amp; &lt;Panel /&gt;}</code> forgets everything when closed.</li><li><strong><code>false</code> and <code>null</code> count as places.</strong> <code>{a &amp;&amp; &lt;X /&gt;}{b &amp;&amp; &lt;Y /&gt;}</code> has two places, whatever is shown.</li><li><strong><code>key</code> works outside of lists too.</strong> It is the cleanest way to say "this is a different thing now".</li></ol>
-<div class="ascii">Example 1: One place or two places?
-
-  {isAnn ? &lt;Score name="Ann" /&gt; : &lt;Score name="Bob" /&gt;}
-  -&gt; one place, same type: Bob inherits Ann's score
-
-  {isAnn &amp;&amp; &lt;Score name="Ann" /&gt;}
-  {!isAnn &amp;&amp; &lt;Score name="Bob" /&gt;}
-  -&gt; two places: each starts at 0
-
-  {isAnn ? &lt;Score key="ann" .../&gt; : &lt;Score key="bob" .../&gt;}
-  -&gt; one place, two keys: each starts at 0</div>
+<div class="cs-diagram" data-cs-diagram="state-by-place"></div>
 <div class="analogy"><span class="analogy-icon">🎬</span><div class="analogy-body"><b>Picture it &mdash; seats in a theatre</b><p>React remembers the seat, not the face. If Bob sits down on Ann's seat, the staff hand him Ann's coat. A <code>key</code> is a name on the ticket: "This is another person, please start again".</p></div></div>
 <div class="viz" data-viz="rs-identity"></div>
 <h4 id="20-state-identity-when-to-use-it-how-to-approach-problems-with-it" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#20-state-identity-when-to-use-it-how-to-approach-problems-with-it" title="Permanent link">#</a></h4>
@@ -4040,12 +3998,7 @@ export default defineConfig({
 </code></pre>
 <p>In Next.js set <code>reactCompiler: true</code> in <code>next.config.js</code> and install <code>babel-plugin-react-compiler</code>. The rules from <code>eslint-plugin-react-hooks</code> tell you which components the compiler cannot handle.</p>
 <p>A second way exists since 2026: the compiler was also written in Rust, which makes the build faster. <code>react({ compiler: true })</code> switches it on in Vite after installing <code>oxc-transform-react</code>. It is still marked as experimental, so use the version above for real projects.</p>
-<div class="ascii">Example 1: What stops memo from working
-
-  &lt;Row item={item} onSelect={() =&gt; select(item.id)} /&gt;
-        same object    a new function in every render  -&gt; memo: "props differ" -&gt; render
-
-  With useCallback or the compiler: the same function -&gt; memo: "equal" -&gt; skip</div>
+<div class="cs-diagram" data-cs-diagram="memo-prop-compare"></div>
 <div class="analogy"><span class="analogy-icon">🎬</span><div class="analogy-body"><b>Picture it &mdash; a translator with a notebook</b><p>A translator writes difficult sentences into a notebook. If exactly the same sentence comes again, they read out the old translation. But each lookup costs a moment too. For "good morning" the notebook is slower than simply translating it.</p></div></div>
 <div class="viz" data-viz="rs-memo"></div>
 <h4 id="22-memo-compiler-bringing-the-compiler-into-an-old-project" class="theory-subheading">Bringing the Compiler into an Old Project<a class="headerlink" href="#22-memo-compiler-bringing-the-compiler-into-an-old-project" title="Permanent link">#</a></h4>
@@ -4723,13 +4676,7 @@ console.error = error;
 <ul class="meta-strip"><li><b>Action</b> <code class="big-o o-great">Async function in a transition</code></li><li><b>useActionState</b> <code class="big-o o-great">[state, action, pending]</code></li><li><b>useOptimistic</b> <code class="big-o o-good">Show the result at once</code></li><li><b>Form Reset</b> <code class="big-o o-ok">Automatic, unless the action throws</code></li></ul>
 <p>Saving something always has the same steps: show "saving", wait, show the result or the error, and avoid double clicks. In React 19 an <strong>Action</strong> is an async function that runs inside a transition, and React does this bookkeeping for you.</p>
 <ol class="theory-ordered-list"><li><strong><code>&lt;form action={fn}&gt;</code></strong> calls <code>fn(formData)</code>. Buttons can have their own <code>formAction</code>.</li><li><strong><code>useActionState(fn, initial)</code></strong> returns <code>[state, formAction, isPending]</code>. <code>fn</code> receives the previous state first and the form data second.</li><li><strong>What <code>fn</code> returns becomes the new state.</strong> Return error messages as data. Throw only for real accidents.</li><li><strong><code>useFormStatus()</code></strong> tells a component <em>inside</em> a form whether the form is being sent. It is made for reusable buttons.</li><li><strong><code>useOptimistic(value, update)</code></strong> shows an expected result until the action has finished. Then the real value takes over.</li><li><strong>Calls run one after the other.</strong> With <code>useActionState</code> the second call waits for the first.</li><li><strong>React resets the uncontrolled fields</strong> when the action has ended without throwing. A <em>returned</em> error also counts as "ended", so the fields become empty even then.</li></ol>
-<div class="ascii">Example 1: One form, four phases
-
-  user clicks Save
-    |- isPending = true          button disabled, "Saving..."
-    |- await saveToServer(data)
-    |- return { error } or { ok }  -&gt; becomes state
-    `- isPending = false         the form is reset (uncontrolled fields)</div>
+<div class="cs-diagram" data-cs-diagram="action-phases"></div>
 <div class="analogy"><span class="analogy-icon">🎬</span><div class="analogy-body"><b>Picture it &mdash; ordering at a counter</b><p>You hand over the order (the action) and get a buzzer (<code>isPending</code>). When it rings, you get either your meal or an explanation (<code>state</code>). An optimistic counter puts an empty plate in front of you at once, because the kitchen almost never fails.</p></div></div>
 <div class="viz" data-viz="rs-action"></div>
 <h4 id="25-actions-when-to-use-it-how-to-approach-problems-with-it" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#25-actions-when-to-use-it-how-to-approach-problems-with-it" title="Permanent link">#</a></h4>
@@ -5029,11 +4976,7 @@ export function Slides({ slides }) {
 </code></pre>
 <p>The <code>key</code> matters. Without it the same <code>&lt;ViewTransition&gt;</code> stays, so nothing enters or leaves, and you get an <code>update</code> instead.</p>
 <h4 id="26-activity-transitions-three-ways-to-hide-something" class="theory-subheading">Three Ways to Hide Something<a class="headerlink" href="#26-activity-transitions-three-ways-to-hide-something" title="Permanent link">#</a></h4>
-<div class="ascii">Example 1: What survives?
-
-  {open &amp;&amp; &lt;Panel /&gt;}            state: lost    effects: cleaned up   memory: free
-  &lt;div hidden={!open}&gt;           state: kept    effects: keep running memory: used
-  &lt;Activity mode="hidden"&gt;       state: kept    effects: cleaned up   memory: used</div>
+<div class="cs-diagram" data-cs-diagram="hide-three-ways"></div>
 <div class="analogy"><span class="analogy-icon">🎬</span><div class="analogy-body"><b>Picture it &mdash; a theatre with several stages</b><p><code>{open &amp;&amp; ...}</code> tears down the stage after each show. <code>hidden</code> closes the curtain while the actors go on playing and the lights burn. <code>&lt;Activity&gt;</code> closes the curtain, switches off lights and sound, and leaves the scenery standing for the next show.</p></div></div>
 <div class="viz" data-viz="rs-activity"></div>
 <h4 id="26-activity-transitions-when-to-use-it-how-to-approach-problems-with-it" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#26-activity-transitions-when-to-use-it-how-to-approach-problems-with-it" title="Permanent link">#</a></h4>
@@ -5386,14 +5329,7 @@ console.log(advise({ passThrough: 4, wastedRenders: true, sharedRules: true }));
 <ul class="meta-strip"><li><b>Store</b> <code class="big-o o-good">State outside of React</code></li><li><b>Selector</b> <code class="big-o o-great">Take only what you need</code></li><li><b>Renders When</b> <code class="big-o o-great">The selected value changes</code></li><li><b>Zustand Size</b> <code class="big-o o-good">About 1 kB</code></li></ul>
 <p>A <strong>store</strong> is an object outside React that holds state and tells its listeners about changes. Components subscribe with a <strong>selector</strong>, a function that picks one part. They render only when <em>that part</em> changes. This is what context cannot do. <strong>Zustand</strong> is a very small and popular store library, and <code>useSyncExternalStore</code> is the React hook it is built on.</p>
 <ol class="theory-ordered-list"><li><strong>A store has three functions:</strong> read (<code>getState</code>), write (<code>setState</code>) and listen (<code>subscribe</code>).</li><li><strong><code>useSyncExternalStore(subscribe, getSnapshot)</code></strong> connects a component with any store.</li><li><strong>The snapshot must be stable.</strong> Return the same reference as long as nothing changed, otherwise you get an endless loop.</li><li><strong>In Zustand, <code>create((set, get) =&gt; ({...}))</code></strong> makes a store that is also a hook.</li><li><strong>Always use a selector:</strong> <code>useCart((s) =&gt; s.items.length)</code>. Without one, every change renders the component.</li><li><strong>Selecting several values?</strong> Wrap the selector in <code>useShallow</code>, which compares the content.</li></ol>
-<div class="ascii">Example 1: Store and selectors
-
-               store { items, open, user }
-              /            |             \
-  s =&gt; s.items.length   s =&gt; s.open    s =&gt; s.user.name
-        Badge              Panel            Header
-
-  setState({ open: true })  -&gt;  only Panel renders</div>
+<div class="cs-diagram" data-cs-diagram="store-selectors"></div>
 <div class="analogy"><span class="analogy-icon">🎬</span><div class="analogy-body"><b>Picture it &mdash; a notice board with subscriptions</b><p>Context is a loudspeaker: every announcement wakes everybody up. A store is a notice board with a subscription service: "Tell me only when the bus timetable changes". The canteen menu may change ten times, and you hear nothing.</p></div></div>
 <div class="viz" data-viz="rs-store-selectors"></div>
 <h4 id="28-external-stores-when-to-use-it-how-to-approach-problems-with-it" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#28-external-stores-when-to-use-it-how-to-approach-problems-with-it" title="Permanent link">#</a></h4>
@@ -5769,11 +5705,7 @@ console.log(root(start, { type: "order/paid", orderId: 7 }));
 <p><strong>Redux Toolkit</strong> (RTK) is the official way to write Redux. It removes the ceremony: <code>createSlice</code> creates the action types, the action creators and the reducer at once. Inside, a library called <strong>Immer</strong> lets you write changes as if you modified the state, while it produces a correct new copy.</p>
 <ol class="theory-ordered-list"><li><strong><code>createSlice({ name, initialState, reducers })</code></strong> returns <code>slice.actions</code> and <code>slice.reducer</code>.</li><li><strong><code>configureStore({ reducer: { cart, auth } })</code></strong> combines slices, adds middleware for async code and connects the DevTools.</li><li><strong>"Mutating" is allowed only inside <code>createSlice</code> and <code>createReducer</code>.</strong> There Immer hands you a <em>draft</em>.</li><li><strong><code>&lt;Provider store={store}&gt;</code></strong> makes the store available, <strong><code>useSelector</code></strong> reads, and <strong><code>useDispatch</code></strong> sends.</li><li><strong><code>extraReducers</code></strong> lets a slice react to actions of other slices.</li><li><strong><code>createEntityAdapter</code></strong> stores lists as <code>{ ids, entities }</code>, so finding an item by ID needs no search.</li></ol>
 <h4 id="30-redux-toolkit-what-immer-does" class="theory-subheading">What Immer Does<a class="headerlink" href="#30-redux-toolkit-what-immer-does" title="Permanent link">#</a></h4>
-<div class="ascii">Example 1: Draft and copy
-
-  state (frozen)      draft (a recording)          new state
-  { user: U,          draft.items[1].done = true   { user: U,           &lt;- the same object
-    items: [A, B] }                                  items: [A, B'] }   &lt;- only this path is new</div>
+<div class="cs-diagram" data-cs-diagram="immer-draft"></div>
 <div class="analogy"><span class="analogy-icon">🎬</span><div class="analogy-body"><b>Picture it &mdash; tracing paper</b><p>Immer lays tracing paper over your drawing. You draw your changes on it as you like. In the end it makes a new drawing: unchanged parts are taken over, changed parts are redrawn. The original stays clean.</p></div></div>
 <div class="viz" data-viz="rs-immer"></div>
 <h4 id="30-redux-toolkit-when-to-use-it-how-to-approach-problems-with-it" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#30-redux-toolkit-when-to-use-it-how-to-approach-problems-with-it" title="Permanent link">#</a></h4>
@@ -5938,10 +5870,7 @@ console.log("redux:  ", store.getState().cart, "history:", history);
 <ul class="meta-strip"><li><b>Middleware</b> <code class="big-o o-good">Code between dispatch and reducer</code></li><li><b>Thunk</b> <code class="big-o o-good">dispatch(async function)</code></li><li><b>Listener</b> <code class="big-o o-good">"When X happens, do Y"</code></li><li><b>RTK Query</b> <code class="big-o o-great">Server cache inside Redux</code></li></ul>
 <p>Reducers must be pure, so a request has to happen somewhere else: in <strong>middleware</strong>. Redux Toolkit includes the <em>thunk</em> middleware, which lets you dispatch a function. For server data there is something better: <strong>RTK Query</strong>, a complete query cache that lives in your Redux store.</p>
 <ol class="theory-ordered-list"><li><strong>Middleware has the form <code>store =&gt; next =&gt; action =&gt; ...</code>.</strong> Each one can look at an action, change it, delay it or stop it.</li><li><strong>A thunk is a function <code>(dispatch, getState) =&gt; ...</code>.</strong> The thunk middleware calls it instead of passing it on.</li><li><strong><code>createAsyncThunk</code></strong> dispatches <code>pending</code>, then <code>fulfilled</code> or <code>rejected</code>.</li><li><strong><code>createListenerMiddleware</code></strong> reacts to actions: save to <code>localStorage</code>, show a message, cancel older work.</li><li><strong>RTK Query: <code>createApi</code></strong> describes your endpoints and generates hooks such as <code>useGetTodosQuery</code>.</li><li><strong>Tags connect reading and writing.</strong> A query <em>provides</em> a tag, a mutation <em>invalidates</em> it, and the data loads again by itself.</li></ol>
-<div class="ascii">Example 1: Tags
-
-  getTodos   providesTags:    ["Todo"]   &lt;-----+
-  addTodo    invalidatesTags: ["Todo"]   ------+  after success: load getTodos again</div>
+<div class="cs-diagram" data-cs-diagram="rtk-query-tags"></div>
 <div class="analogy"><span class="analogy-icon">🎬</span><div class="analogy-body"><b>Picture it &mdash; the post room of a company</b><p>Every letter (action) passes the post room (middleware) before it reaches its department (reducer). There it can be stamped, copied or held back. A thunk is a letter that says: "Go to the bank first, and then send another letter".</p></div></div>
 <div class="viz" data-viz="rs-middleware"></div>
 <h4 id="31-redux-async-when-to-use-it-how-to-approach-problems-with-it" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#31-redux-async-when-to-use-it-how-to-approach-problems-with-it" title="Permanent link">#</a></h4>
@@ -6623,12 +6552,7 @@ for (session of [null, "Ann"]) {
 <ul class="meta-strip"><li><b>React Hook Form</b> <code class="big-o o-great">Uncontrolled, few renders</code></li><li><b>Zod</b> <code class="big-o o-great">One schema for all rules</code></li><li><b>Share It</b> <code class="big-o o-great">Same schema on the server</code></li><li><b>Validate When</b> <code class="big-o o-good">On submit, then on change</code></li></ul>
 <p>Big forms need more than <code>FormData</code>: rules for each field, messages in the right place, dynamic lists, several steps. <strong>React Hook Form</strong> manages the fields with very few renders, because the inputs stay uncontrolled. <strong>Zod</strong> describes the allowed data in a <em>schema</em>. You write the rules once and use them in the browser and on the server.</p>
 <ol class="theory-ordered-list"><li><strong><code>register("mail")</code></strong> connects an input. Spread it: <code>&lt;input {...register("mail")} /&gt;</code>.</li><li><strong><code>handleSubmit(onValid)</code></strong> checks first and calls your function only with valid data.</li><li><strong><code>formState.errors.mail?.message</code></strong> contains the message for a field.</li><li><strong><code>resolver: zodResolver(schema)</code></strong> lets Zod do the checking.</li><li><strong><code>schema.safeParse(data)</code></strong> returns <code>{ success, data }</code> or <code>{ success, error }</code>. It never throws.</li><li><strong><code>z.coerce.number()</code></strong> turns the text of an input into a number.</li></ol>
-<div class="ascii">Example 1: One schema, two guards
-
-  browser                          server
-  input -&gt; schema -&gt; errors        request -&gt; schema -&gt; 400 or save
-           (comfort)                          (safety)
-             \________ the same file ________/</div>
+<div class="cs-diagram" data-cs-diagram="schema-two-guards"></div>
 <div class="analogy"><span class="analogy-icon">🎬</span><div class="analogy-body"><b>Picture it &mdash; the airport</b><p>The check on your own scales at home (browser) saves you trouble. But the airline weighs your bag again (server), because it cannot trust your scales. Both use the same rule: 23 kg.</p></div></div>
 <div class="viz" data-viz="rs-schema"></div>
 <h4 id="34-production-forms-when-to-use-it-how-to-approach-problems-with-it" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#34-production-forms-when-to-use-it-how-to-approach-problems-with-it" title="Permanent link">#</a></h4>
@@ -6856,12 +6780,7 @@ await click("Send");
 <ol class="theory-ordered-list"><li><strong>Offset pages</strong> (<code>?page=3</code>) are simple and allow jumping. They repeat or skip rows when new rows arrive.</li><li><strong>Cursor pages</strong> (<code>?after=id_42</code>) say "continue after this row". They stay correct, but you cannot jump.</li><li><strong><code>useInfiniteQuery</code></strong> stores a list of pages. <code>getNextPageParam</code> finds the next cursor in the last answer.</li><li><strong>Polling</strong> with <code>refetchInterval</code> is the simplest live update, and often good enough.</li><li><strong>Server-Sent Events</strong> (<code>EventSource</code>) push messages from server to browser and reconnect by themselves.</li><li><strong>WebSockets</strong> send in both directions: chat, games, editing together.</li></ol>
 <h4 id="35-realtime-lists-how-to-feed-live-messages-into-the-cache" class="theory-subheading">How to Feed Live Messages into the Cache<a class="headerlink" href="#35-realtime-lists-how-to-feed-live-messages-into-the-cache" title="Permanent link">#</a></h4>
 <ul class="theory-list"><li><strong>Message contains the data?</strong> <code>setQueryData</code> writes it directly.</li><li><strong>Message says only "something changed"?</strong> <code>invalidateQueries</code>. Simple and always right.</li></ul>
-<div class="ascii">Example 1: Why offset pages repeat a row
-
-  page 1 (offset 0): E D C      a new row F arrives at the top
-  page 2 (offset 3): now the list is F E D | C B A -&gt; C appears twice
-
-  cursor: "after C" -&gt; B A      correct, no matter what happens at the top</div>
+<div class="cs-diagram" data-cs-diagram="offset-vs-cursor"></div>
 <div class="analogy"><span class="analogy-icon">🎬</span><div class="analogy-body"><b>Picture it &mdash; a book with a bookmark</b><p>"Read on from page 200" fails when somebody glues ten new pages in at the front. A bookmark (cursor) stays at the sentence where you stopped.</p></div></div>
 <div class="viz" data-viz="rs-pagination"></div>
 <h4 id="35-realtime-lists-when-to-use-it-how-to-approach-problems-with-it" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#35-realtime-lists-when-to-use-it-how-to-approach-problems-with-it" title="Permanent link">#</a></h4>
@@ -7059,15 +6978,7 @@ console.log("spread over 16 s:   ", spread &gt; 550 &amp;&amp; spread &lt; 800 ?
 <ol class="theory-ordered-list"><li><strong>Type the props, infer the rest.</strong> <code>function Card({ title }: { title: string })</code> is enough. The return type is found automatically.</li><li><strong><code>children: React.ReactNode</code></strong> stands for everything React can show.</li><li><strong><code>useState(0)</code> knows that it is a number.</strong> Help only when the start value says too little: <code>useState&lt;User | null&gt;(null)</code>.</li><li><strong>Build on HTML elements:</strong> <code>React.ComponentProps&lt;"button"&gt;</code> contains all props of a real button.</li><li><strong>Impossible combinations become type errors</strong> with a <em>discriminated union</em>: a common field such as <code>status</code> decides which other fields exist.</li><li><strong>Types disappear in the build.</strong> Data from outside needs a check at runtime, for example with Zod (<a href="#34-production-forms">topic 34</a>).</li></ol>
 <h4 id="36-typescript-the-types-you-need-every-day" class="theory-subheading">The Types You Need Every Day<a class="headerlink" href="#36-typescript-the-types-you-need-every-day" title="Permanent link">#</a></h4>
 <ul class="theory-list"><li>Event: <code>React.ChangeEvent&lt;HTMLInputElement&gt;</code>, <code>React.MouseEvent&lt;HTMLButtonElement&gt;</code>.</li><li>Ref: <code>useRef&lt;HTMLInputElement&gt;(null)</code>.</li><li>A setter as a prop: <code>(next: Filter) =&gt; void</code>. Simpler than <code>React.Dispatch&lt;React.SetStateAction&lt;Filter&gt;&gt;</code>.</li><li>Type from data: <code>z.infer&lt;typeof schema&gt;</code> or <code>ReturnType&lt;typeof load&gt;</code>.</li></ul>
-<div class="ascii">Example 1: Optional props allow nonsense, a union does not
-
-  type A = { loading: boolean; error?: string; data?: User }
-           { loading: true, error: "x", data: ann }     allowed!
-
-  type B = { status: "loading" }
-         | { status: "error"; error: string }
-         | { status: "ready"; data: User }
-           { status: "loading", data: ann }             type error</div>
+<div class="cs-diagram" data-cs-diagram="union-vs-optional"></div>
 <div class="analogy"><span class="analogy-icon">🎬</span><div class="analogy-body"><b>Picture it &mdash; plugs and sockets</b><p>JavaScript is a table full of loose wires: you can connect everything, and you notice a mistake when it smokes. TypeScript gives each wire a plug. What does not belong together does not fit, and you notice it before you switch the power on.</p></div></div>
 <div class="viz" data-viz="rs-union-props"></div>
 <h4 id="36-typescript-typescript-7-same-language-faster-compiler" class="theory-subheading">TypeScript 7: Same Language, Faster Compiler<a class="headerlink" href="#36-typescript-typescript-7-same-language-faster-compiler" title="Permanent link">#</a></h4>
@@ -7248,16 +7159,7 @@ const incomplete: Action = { type: "removed" };
 <ol class="theory-ordered-list"><li><strong>Slots:</strong> named places for JSX, <code>&lt;Card header={...} footer={...}&gt;</code>.</li><li><strong>Compound components:</strong> several parts that share state through context: <code>&lt;Tabs&gt;</code>, <code>&lt;TabList&gt;</code>, <code>&lt;Tab&gt;</code>, <code>&lt;TabPanel&gt;</code>.</li><li><strong>Headless components or hooks:</strong> they bring behaviour, keyboard control and ARIA, and no styles. Examples: Radix UI, React Aria, Base UI.</li><li><strong>Controlled and uncontrolled:</strong> <code>value</code> + <code>onValueChange</code>, or just <code>defaultValue</code>. Good components support both.</li><li><strong>Render functions:</strong> <code>children</code> as a function. Today a custom hook is usually simpler.</li></ol>
 <h4 id="37-component-patterns-shadcn-ui-copy-instead-of-install" class="theory-subheading">shadcn/ui: Copy Instead of Install<a class="headerlink" href="#37-component-patterns-shadcn-ui-copy-instead-of-install" title="Permanent link">#</a></h4>
 <p>shadcn/ui is not a normal library. A command copies finished components, headless parts plus Tailwind classes, into your project. From then on the code belongs to you. You may change everything, and nobody else fixes it for you.</p>
-<div class="ascii">Example 1: From closed to open
-
-  &lt;Tabs items={[{ title, content }]} /&gt;       easy to call, hard to adapt
-        |
-  &lt;Tabs&gt;                                      the caller decides order, layout, extras
-    &lt;TabList&gt;&lt;Tab id="a"&gt;A&lt;/Tab&gt; ...&lt;/TabList&gt;
-    &lt;TabPanel id="a"&gt;...&lt;/TabPanel&gt;
-  &lt;/Tabs&gt;
-        |
-  const { selected, tabProps } = useTabs()    everything is up to the caller</div>
+<div class="cs-diagram" data-cs-diagram="pattern-openness"></div>
 <div class="analogy"><span class="analogy-icon">🎬</span><div class="analogy-body"><b>Picture it &mdash; a kitchen from the shop</b><p>A ready-made kitchen (one component, many props) is installed quickly, but it fits only one room. Modular cabinets (compound) fit every room and still belong together. A headless library delivers only the hinges and drawer runners in best quality, and you build the fronts yourself.</p></div></div>
 <div class="viz" data-viz="rs-compound"></div>
 <h4 id="37-component-patterns-when-to-use-it-how-to-approach-problems-with-it" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#37-component-patterns-when-to-use-it-how-to-approach-problems-with-it" title="Permanent link">#</a></h4>
@@ -7436,13 +7338,7 @@ console.log("D", pattern({}));  // D plain props
 }
 </code></pre>
 <h4 id="38-styling-variants-without-chaos" class="theory-subheading">Variants Without Chaos<a class="headerlink" href="#38-styling-variants-without-chaos" title="Permanent link">#</a></h4>
-<div class="ascii">Example 1: A button as a table of variants
-
-  base      "inline-flex items-center rounded-card font-medium"
-  intent    primary -&gt; "bg-brand text-white"      ghost -&gt; "bg-transparent text-brand"
-  size      sm      -&gt; "h-8 px-3 text-sm"         md    -&gt; "h-10 px-4"
-
-  &lt;Button intent="ghost" size="sm"&gt;  =  base + ghost + sm</div>
+<div class="cs-diagram" data-cs-diagram="button-variants"></div>
 <div class="analogy"><span class="analogy-icon">🎬</span><div class="analogy-body"><b>Picture it &mdash; ingredients and ready meals</b><p>Tailwind is a shelf with ingredients: salt, pepper, oil. You mix them in each dish. CSS Modules are your own recipes with names. A design system is the cookbook of the house: both can follow it, because the <em>tokens</em>, the agreed amounts, are the same.</p></div></div>
 <div class="viz" data-viz="rs-css-scope"></div>
 <h4 id="38-styling-when-to-use-it-how-to-approach-problems-with-it" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#38-styling-when-to-use-it-how-to-approach-problems-with-it" title="Permanent link">#</a></h4>
@@ -7584,11 +7480,7 @@ console.log("C", choose({ legacyCss: true }));  // C CSS Modules, file by file (
 <ul class="meta-strip"><li><b>First Rule</b> <code class="big-o o-great">Use the right HTML element</code></li><li><b>Keyboard</b> <code class="big-o o-great">Everything must work without a mouse</code></li><li><b>ARIA</b> <code class="big-o o-ok">Only when HTML is not enough</code></li><li><b>useId</b> <code class="big-o o-good">Connect label and field</code></li></ul>
 <p><strong>Accessibility</strong> means that people can use your page in different ways: with a keyboard, a screen reader, large text, or one hand. It is required by law in many countries, and it helps everybody. React does not make it harder. But it also does not stop you from turning a <code>&lt;div&gt;</code> into a bad button.</p>
 <ol class="theory-ordered-list"><li><strong>Use real elements.</strong> <code>&lt;button&gt;</code> can be focused, reacts to Enter and Space, and is announced as "button". A <code>&lt;div onClick&gt;</code> does none of this.</li><li><strong>Every input needs a name.</strong> Use <code>&lt;label&gt;</code>, or <code>aria-label</code> for icon buttons.</li><li><strong>Focus must be visible and make sense.</strong> When a dialog opens, focus moves in. When it closes, focus goes back.</li><li><strong>Announce changes.</strong> <code>role="status"</code> for "Saved", <code>role="alert"</code> for errors.</li><li><strong>Colour alone is not enough.</strong> Red text also needs an icon or a word.</li><li><strong>ARIA is a promise.</strong> <code>role="tab"</code> says that arrow keys work. You have to build that yourself.</li></ol>
-<div class="ascii">Example 1: What a screen reader hears
-
-  &lt;div class="btn" onclick&gt;X&lt;/div&gt;             "X"                (what is that?)
-  &lt;button&gt;X&lt;/button&gt;                           "X, button"        (better)
-  &lt;button aria-label="Close dialog"&gt;X&lt;/button&gt; "Close dialog, button"</div>
+<div class="cs-diagram" data-cs-diagram="a11y-div-button"></div>
 <div class="analogy"><span class="analogy-icon">🎬</span><div class="analogy-body"><b>Picture it &mdash; a house with a ramp</b><p>A ramp was built for wheelchairs. Then parents with prams used it, travellers with suitcases, and the delivery service. Building it with the house costs little. Adding it later means breaking up stairs.</p></div></div>
 <div class="viz" data-viz="rs-a11y-tree"></div>
 <h4 id="39-accessibility-when-to-use-it-how-to-approach-problems-with-it" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#39-accessibility-when-to-use-it-how-to-approach-problems-with-it" title="Permanent link">#</a></h4>
@@ -7835,11 +7727,7 @@ test("sends the mail address and shows a greeting", async () =&gt; {
     expect(await screen.findByRole("status")).toHaveTextContent("Hello Ann");
 });
 </code></pre>
-<div class="ascii">Example 1: Which query?
-
-  must be there now         getByRole      throws a helpful error with all roles
-  must not be there         queryByRole    returns null
-  appears after a request   findByRole     waits up to 1 second</div>
+<div class="cs-diagram" data-cs-diagram="which-query"></div>
 <div class="analogy"><span class="analogy-icon">🎬</span><div class="analogy-body"><b>Picture it &mdash; a test drive</b><p>A good car tester gets in, drives, brakes and looks at the speedometer. They do not open the bonnet to count screws. If the engine is replaced by an electric one, the test drive stays the same.</p></div></div>
 <div class="viz" data-viz="rs-test-flow"></div>
 <h4 id="40-testing-when-jsdom-is-not-enough-browser-mode" class="theory-subheading">When jsdom Is Not Enough: Browser Mode<a class="headerlink" href="#40-testing-when-jsdom-is-not-enough-browser-mode" title="Permanent link">#</a></h4>

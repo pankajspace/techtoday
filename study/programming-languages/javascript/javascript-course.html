@@ -1478,6 +1478,8 @@ console.log(limit, page, limit ?? 10);   // null 1 10
     <div class="analogy-body"><b>Picture it — a fire alarm climbing floors</b><p><code>throw</code> pulls the fire alarm on the current floor. Execution stops immediately and jumps up the call stack until a <code>catch</code> block answers the alarm. <code>finally</code> is the automatic sprinkler shutoff that always runs at the end, whether there was a fire or a false alarm.</p></div>
 </div>
 
+<div class="cs-diagram" data-cs-diagram="throw-unwinds-to-catch"></div>
+
 <pre><code data-lang="javascript">
 try {
   JSON.parse(&quot;{bad&quot;);
@@ -1615,6 +1617,8 @@ try {
     <span class="analogy-icon">🎬</span>
     <div class="analogy-body"><b>Picture it — a restaurant pager buzzer</b><p>When you order food, the cashier hands you a pager (a Promise). You don&#x27;t stand frozen at the counter blocking the line; you sit down and chat while the kitchen cooks. When the pager buzzes, it either gives you your food (<code>fulfilled</code>) or tells you they ran out of salmon (<code>rejected</code>).</p></div>
 </div>
+
+<div class="cs-diagram" data-cs-diagram="sequential-await-vs-promise-all"></div>
 
 <div class="viz" data-viz="promise-states"></div>
 
@@ -1760,6 +1764,8 @@ console.log(result);   // worked on try 3
     <div class="analogy-body"><b>Picture it — a clean workshop with labelled drawers</b><p>Before modules, every <code>&lt;script&gt;</code> dumped all its tools onto one giant global workbench where files overwrote each other&#x27;s names. With ES modules, every file is its own locked toolbox and you explicitly check out only the tools you <code>import</code>.</p></div>
 </div>
 
+<div class="cs-diagram" data-cs-diagram="module-exports-and-imports"></div>
+
 <pre><code data-lang="javascript">
 // math.js — named exports + one optional default export
 export const PI = 3.14159;
@@ -1864,6 +1870,8 @@ import config from &quot;./config.json&quot; with { type: &quot;json&quot; };
     <span class="analogy-icon">🎬</span>
     <div class="analogy-body"><b>Picture it — a live family tree with a receptionist</b><p>Clicking a <code>&lt;button&gt;</code> inside an <code>&lt;li&gt;</code> inside a <code>&lt;ul&gt;</code> sends a note all the way up the family tree. Instead of hiring a receptionist for every single <code>&lt;li&gt;</code>, you put one receptionist on the <code>&lt;ul&gt;</code> who checks <code>event.target.closest(&quot;li&quot;)</code> to see which row was clicked.</p></div>
 </div>
+
+<div class="cs-diagram" data-cs-diagram="click-bubbles-to-one-listener"></div>
 
 <div class="viz" data-viz="dom-events"></div>
 
@@ -1983,6 +1991,8 @@ document.querySelector(&quot;#rows&quot;).addEventListener(&quot;click&quot;, (e
     <span class="analogy-icon">🎬</span>
     <div class="analogy-body"><b>Picture it — receiving a package at the door</b><p>The first <code>await fetch(url)</code> is the courier arriving at your door with the shipping label (status <code>200</code> or <code>404</code> and headers). The second <code>await res.json()</code> is opening the box and unpacking its contents.</p></div>
 </div>
+
+<div class="cs-diagram" data-cs-diagram="fetch-two-awaits"></div>
 
 <pre><code data-lang="javascript">
 // JSON serialization drops undefined keys and functions
@@ -2207,6 +2217,8 @@ console.log(JSON.stringify(Object.fromEntries(data.map)));      // {&quot;a&quot
     <li><strong>Postfix <code>++</code> / <code>--</code>:</strong> A newline before <code>++</code> splits the statement (<code>a\n++b</code> parses as <code>a; ++b;</code>).</li>
 </ol>
 
+<div class="cs-diagram" data-cs-diagram="asi-return-newline"></div>
+
 <pre><code data-lang="javascript">
 // Trap 1: newline after return triggers ASI -&gt; returns undefined!
 function asiTrap() {
@@ -2297,6 +2309,8 @@ console.log((function () { return &quot;ran at once&quot;; })());   // ran at on
     <span class="analogy-icon">🎬</span>
     <div class="analogy-body"><b>Picture it — a spring-loaded stack of cafeteria trays</b><p>Calling <code>first()</code> places a tray on the stack; when <code>first()</code> calls <code>second()</code>, a new tray goes on top. The engine can only ever work on the single top tray. When <code>second()</code> returns, its tray is removed and work resumes on <code>first()</code>. If recursion never stops, the tray stack hits the ceiling (<code>RangeError</code>).</p></div>
 </div>
+
+<div class="cs-diagram" data-cs-diagram="context-creation-then-execution"></div>
 
 <div class="viz" data-viz="call-stack"></div>
 
@@ -2400,6 +2414,8 @@ console.log(depthOf(tree));   // 200001
     <span class="analogy-icon">🎬</span>
     <div class="analogy-body"><b>Picture it — a backpack packed at birth</b><p>When <code>makeCounter()</code> creates <code>inc</code> and <code>get</code>, it packs a shared backpack containing <code>let count = 10</code> and straps it onto both functions. Even after <code>makeCounter()</code> finishes and pops off the call stack, <code>inc</code> and <code>get</code> still carry that live backpack everywhere they go.</p></div>
 </div>
+
+<div class="cs-diagram" data-cs-diagram="closure-shared-binding"></div>
 
 <div class="viz" data-viz="scope-chain"></div>
 
@@ -2532,6 +2548,8 @@ console.log(slowSquare(9), slowSquare(9), &quot;calls:&quot;, calls);   // 81 81
     <div class="analogy-body"><b>Picture it — pronouns in English</b><p><code>this</code> is like the word &quot;I&quot;: its meaning depends on <em>who is speaking</em> at the call-site (<code>user.greet()</code> means <code>user</code> is speaking). Detaching the method (<code>const fn = user.greet; fn()</code>) strips away the speaker, so &quot;I&quot; becomes <code>undefined</code>. An arrow function is a tape recording — it always remembers who originally recorded it.</p></div>
 </div>
 
+<div class="cs-diagram" data-cs-diagram="this-four-rules"></div>
+
 <div class="viz" data-viz="this-binding"></div>
 
 <pre><code data-lang="javascript">
@@ -2653,6 +2671,8 @@ console.log(club.team());                            // [ &#x27;Ana@Chess&#x27;,
     <li><strong><code>Object.freeze(obj)</code>:</strong> Seals AND sets <code>writable: false</code> on all data properties — shallowly immutable!</li>
 </ol>
 
+<div class="cs-diagram" data-cs-diagram="freeze-levels-table"></div>
+
 <pre><code data-lang="javascript">
 const cfg = {};
 Object.defineProperty(cfg, &quot;apiKey&quot;, {
@@ -2755,6 +2775,8 @@ try {
     <span class="analogy-icon">🎬</span>
     <div class="analogy-body"><b>Picture it — a help-desk escalation chain</b><p>You ask Tier-1 support (<code>dev</code>) for <code>greet</code>. They don&#x27;t know it, so they escalate to Tier-2 (<code>proto</code>), who has the answer. If nobody up to the CEO (<code>Object.prototype</code>) knows it, the chain ends at <code>null</code> and you get <code>undefined</code>.</p></div>
 </div>
+
+<div class="cs-diagram" data-cs-diagram="prototype-lookup-walk"></div>
 
 <div class="viz" data-viz="prototype-chain"></div>
 
@@ -2863,6 +2885,8 @@ console.log(p.hi(), p instanceof Person);   // Hi, Ada true
 </ul>
 
 <p>ES6 <code>class</code> syntax is a clean, readable layer over JavaScript&#x27;s prototype system — methods declared inside <code>class Account</code> live on <code>Account.prototype</code> (shared by all instances, non-enumerable), while class fields live on each instance. Modern JavaScript also adds <strong>true private fields and methods (<code>#balance</code>)</strong>, enforced by the engine itself: accessing <code>acc.#balance</code> outside the class is a compile-time <code>SyntaxError</code>, and private fields never appear in <code>Object.keys()</code> or <code>JSON.stringify()</code>.</p>
+
+<div class="cs-diagram" data-cs-diagram="class-fields-vs-prototype"></div>
 
 <div class="analogy">
     <span class="analogy-icon">🎬</span>
@@ -3025,6 +3049,8 @@ console.log(new TimedNote().age(5), new TimedNote().text, new TimedPhoto().size)
 
 <p>In §10 you saw that object/array spread (<code>{ ...a }</code>, <code>[...arr]</code>) only copies the top level — nested objects and arrays still point to the same shared references. The built-in <strong><code>structuredClone()</code></strong> solves deep copying natively: it handles nested objects, arrays, <code>Date</code>, <code>Map</code>, <code>Set</code>, <code>RegExp</code>, <code>ArrayBuffer</code>, and even circular references — without the data loss of the old <code>JSON.parse(JSON.stringify(x))</code> hack (which silently turns <code>Date</code> into strings, drops <code>undefined</code>, and crashes on <code>BigInt</code> or cycles).</p>
 
+<div class="cs-diagram" data-cs-diagram="shallow-vs-structured-clone"></div>
+
 <div class="analogy">
     <span class="analogy-icon">🎬</span>
     <div class="analogy-body"><b>Picture it — copying a folder of shortcuts vs copying the actual files</b><p>A shallow copy (<code>{ ...orig }</code>) duplicates the outer folder, but every nested subfolder inside is still a shortcut pointing back to the original. <code>structuredClone()</code> recursively duplicates every folder and file inside.</p></div>
@@ -3136,6 +3162,8 @@ console.log(deepEqual([1, 2], { 0: 1, 1: 2 }));                          // fals
 </ul>
 
 <p>A <strong><code>Proxy</code></strong> wraps a target object and intercepts fundamental language operations — property reads (<code>get</code>), writes (<code>set</code>), <code>in</code> checks (<code>has</code>), <code>delete</code>, and even function calls (<code>apply</code>) — via handler <strong>traps</strong>. Unlike getters/setters (§21), which must be defined one property name at a time, a <code>Proxy</code> intercepts <em>every</em> property, including keys that do not exist yet. Always forward default behaviour through <strong><code>Reflect</code></strong> (<code>Reflect.get</code>, <code>Reflect.set</code>), which mirrors every Proxy trap 1-to-1 and preserves the proper <code>receiver</code> (<code>this</code>) for inherited getters.</p>
+
+<div class="cs-diagram" data-cs-diagram="proxy-set-trap"></div>
 
 <div class="analogy">
     <span class="analogy-icon">🎬</span>
@@ -3277,6 +3305,8 @@ state.name = &quot;y&quot;;        // nobody reads name, so nothing runs
 
 <p>Plain objects <code>{}</code> only accept string or symbol keys and suffer from prototype collisions (<code>&quot;toString&quot;</code>, <code>&quot;constructor&quot;</code>). <strong><code>Map</code></strong> is a true hash map: any value (including objects or functions) can be a key, <code>.size</code> is <code>O(1)</code>, and frequent insertions/deletions are optimized by engines. <strong><code>Set</code></strong> stores unique values with <code>O(1)</code> <code>.has()</code> lookup, and ES2025 added mathematical set operations (<code>.union()</code>, <code>.intersection()</code>, <code>.difference()</code>, <code>.symmetricDifference()</code>, <code>.isSubsetOf()</code>). <strong><code>WeakMap</code></strong> and <strong><code>WeakSet</code></strong> hold object keys <em>weakly</em>: once no other reference to a key object exists, the garbage collector automatically frees both the key and its associated entry — ideal for attaching metadata or caches to DOM nodes without leaking memory.</p>
 
+<div class="cs-diagram" data-cs-diagram="map-vs-weakmap-reachability"></div>
+
 <div class="analogy">
     <span class="analogy-icon">🎬</span>
     <div class="analogy-body"><b>Picture it — coat-check tags that evaporate when the guest leaves</b><p>A <code>Map</code> keeps holding a guest&#x27;s coat forever even after the guest has left the building (memory leak if you forget to <code>.delete()</code>). A <code>WeakMap</code> is a magic coat-check: the instant the guest leaves (no references left to the object), their coat vanishes automatically.</p></div>
@@ -3407,6 +3437,8 @@ console.log(cache.keys());   // [ &#x27;a&#x27;, &#x27;c&#x27; ]
 
 <p>A <strong><code>Symbol</code></strong> is a primitive value guaranteed to be unique — <code>Symbol(&quot;id&quot;) === Symbol(&quot;id&quot;)</code> is always <code>false</code>. That makes Symbols collision-free property keys for metadata that won&#x27;t clash with user properties or show up in <code>JSON.stringify()</code>. Even more importantly, JavaScript uses <strong>Well-Known Symbols</strong> (like <code>Symbol.iterator</code>, <code>Symbol.asyncIterator</code>, and <code>Symbol.toPrimitive</code>) as internal protocol hooks: implementing <code>[Symbol.iterator]()</code> on any object makes it work natively with <code>for...of</code>, spread <code>[...obj]</code>, and destructuring.</p>
 
+<div class="cs-diagram" data-cs-diagram="symbol-iterator-hook"></div>
+
 <div class="analogy">
     <span class="analogy-icon">🎬</span>
     <div class="analogy-body"><b>Picture it — a standardized USB port on custom hardware</b><p><code>for...of</code> and <code>[...x]</code> don&#x27;t care what kind of object you built — they just look for the <code>[Symbol.iterator]</code> port. Plug that method into your custom <code>Range</code> or <code>Tree</code> class and every built-in language feature immediately knows how to read values out of it.</p></div>
@@ -3523,6 +3555,8 @@ console.log(`${price}`, price * 2, price &gt; new Money(999));   // $12.50 2500 
 </ul>
 
 <p>Writing <code>[Symbol.iterator]()</code> by hand with manual state variables gets verbose quickly. A <strong>generator function (<code>function*</code>)</strong> compiles that state machine for you automatically: calling it does <em>not</em> run its body — it returns a lazy <strong>Generator</strong> object (which is both an iterator and an iterable). Each <code>.next()</code> call resumes execution until the next <code>yield</code> expression, freezes the function&#x27;s entire stack frame, and returns <code>{ value, done: false }</code>.</p>
+
+<div class="cs-diagram" data-cs-diagram="generator-pause-resume"></div>
 
 <div class="analogy">
     <span class="analogy-icon">🎬</span>
@@ -3681,6 +3715,8 @@ for (const row of rows()) {
 
 <p>In §5 you saw <code>0.1 + 0.2 !== 0.3</code>. When comparing computed floats, check that the difference is tiny <strong>for the size of the numbers</strong>. <code>Math.abs(a - b) &lt; Number.EPSILON</code> works only for values around 1, because larger numbers have larger gaps between them. For money, use integers. When working with raw binary data — network packets, WebGL textures, audio buffers, images, cryptography, or file streams — regular JS arrays are a poor fit, because an array can hold any mix of values and gives you no control over how each number is laid out in memory. <strong>TypedArrays</strong> give you C-like contiguous memory: allocate raw bytes with <code>new ArrayBuffer(n)</code> and read/write them through fixed-width views like <code>Uint8Array</code> (unsigned 8-bit bytes, wrapping mod 256) or <code>Float32Array</code>, or use <code>DataView</code> when you need explicit endianness control.</p>
 
+<div class="cs-diagram" data-cs-diagram="arraybuffer-typed-views"></div>
+
 <div class="analogy">
     <span class="analogy-icon">🎬</span>
     <div class="analogy-body"><b>Picture it — a block of raw clay vs cookie cutters</b><p>An <code>ArrayBuffer</code> is a raw slab of bytes you cannot touch directly. <code>Uint8Array</code>, <code>Int32Array</code>, and <code>Float64Array</code> are different cookie cutters pressed onto that <em>same</em> slab — letting you read the exact same memory as 1-byte unsigned integers, 4-byte signed integers, or 8-byte floats.</p></div>
@@ -3777,6 +3813,8 @@ console.log(view.getUint16(0), view.getUint16(0, true));   // 258 513
 </ul>
 
 <p>Regular expressions match and extract text patterns. Modern JavaScript regexes support <strong>named capture groups (<code>(?&lt;date&gt;...)</code>)</strong>, <strong>lookbehind (<code>(?&lt;=...)</code> / <code>(?&lt;!...)</code>)</strong>, Unicode property escapes (<code>\p{Emoji}</code> with <code>/u</code>), and <code>str.matchAll(/.../g)</code>, which returns a clean iterator of every match along with its capture groups — avoiding the stateful <code>lastIndex</code> bug of <code>regex.exec()</code> loops.</p>
+
+<div class="cs-diagram" data-cs-diagram="regex-named-groups"></div>
 
 <div class="analogy">
     <span class="analogy-icon">🎬</span>
@@ -3887,6 +3925,8 @@ console.log(new Intl.NumberFormat(&quot;de-DE&quot;).format(1234567));   // 1.23
 </ul>
 
 <p>JavaScript&#x27;s built-in <code>Date</code> wraps a single UTC millisecond timestamp since <code>1970-01-01T00:00:00Z</code>, but its mutable API and 0-indexed months (<code>new Date(2026, 0, 1)</code> is January!) are notorious footguns. Store and transmit timestamps as UTC ISO 8601 strings (<code>toISOString()</code>) or epoch milliseconds (<code>Date.now()</code>), and format them for humans with the built-in <strong><code>Intl</code></strong> namespace — which handles timezones, currencies, plurals, and locale-aware sorting with zero external dependencies. (The newer <strong><code>Temporal</code></strong> API fixes these problems; see below.)</p>
+
+<div class="cs-diagram" data-cs-diagram="one-instant-many-zones"></div>
 
 <div class="analogy">
     <span class="analogy-icon">🎬</span>
@@ -4027,6 +4067,8 @@ console.log(show(&quot;America/New_York&quot;), show(&quot;UTC&quot;));   // 12/
 
 <p>In §18 you saw that JavaScript has one Call Stack. The <strong>Event Loop</strong> is the coordinator that decides what runs next whenever that stack becomes empty. Its single most important rule: <strong>after every synchronous script or macrotask finishes, the engine drains the <em>entire</em> Microtask Queue (including any new microtasks queued while draining) before taking the next Macrotask or letting the browser paint a frame.</strong></p>
 
+<div class="cs-diagram" data-cs-diagram="event-loop-turn-order"></div>
+
 <div class="analogy">
     <span class="analogy-icon">🎬</span>
     <div class="analogy-body"><b>Picture it — a doctor&#x27;s clinic with VIP follow-ups</b><p>Regular patients wait in the Macrotask lobby (<code>setTimeout</code>, click events). VIP follow-ups (<code>Promise.then</code>, <code>queueMicrotask</code>) wait at the front desk. The doctor finishes the current patient, then sees <em>every single VIP</em> at the front desk before calling the next regular patient from the lobby.</p></div>
@@ -4139,6 +4181,8 @@ console.log(await sumInSlices(Array(100_000).fill(1)));   // 100000
 </ul>
 
 <p>Before Promises, asynchronous JavaScript relied on passing callback functions (like Node&#x27;s error-first <code>fs.readFile(path, (err, data) =&gt; ...)</code>). The deeper problem with raw callbacks wasn&#x27;t just nested indentation (&quot;pyramid of doom&quot;) — it was <strong>Inversion of Control</strong>: you handed your continuation to another library and had to <em>trust</em> it wouldn&#x27;t call your callback twice, never call it, or call it synchronously on cache hits and asynchronously on cache misses (<strong>releasing Zalgo</strong>, which breaks caller ordering assumptions).</p>
+
+<div class="cs-diagram" data-cs-diagram="callback-vs-promise-control"></div>
 
 <div class="analogy">
     <span class="analogy-icon">🎬</span>

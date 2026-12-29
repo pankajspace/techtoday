@@ -103,17 +103,7 @@ Requests, encryption, origins and cookies. Most attacks on the web bend one of t
 2. **Integrity:** only the right people can change it. A changed bank account number breaks this.
 3. **Availability:** it works when people need it. An overloaded server breaks this.
 
-```text
-Example 1: Trust boundaries of a small shop
-
-  attacker can change everything here     |   you control this side
-  ----------------------------------------|--------------------------------
-  browser: HTML, JS, cookies, form fields |   server code  --->  database
-  URL, headers, JSON body, file names     |        |
-                                          |        +---> payment company
-                                          |              (its answers are also
-              boundary 1 -----------------+               input: boundary 2)
-```
+> **Diagram:** `shop-trust-boundaries` — The price from the browser stops at the boundary. Browser sends qty 2, price 0.01 → boundary 1 → server looks up 45 and computes 90 → database. Answers from the payment company cross boundary 2 and are input too.
 
 > **Analogy** 🔐
 >
@@ -384,6 +374,8 @@ Between the browser and your code there are often a CDN, a proxy and a framework
 2. **Request smuggling:** two servers disagree about where one request ends and the next one begins. A hidden second request then travels behind the first. Keep all servers updated, prefer HTTP/2 up to the last server, and let the proxy refuse unclear requests.
 3. **Web cache poisoning:** the answer depends on a header that is not part of the cache key. The attacker sends this header once, and the cache gives the bad answer to everybody.
 4. **Different paths:** the proxy blocks `/admin`, but the app also accepts `/ADMIN` or `/x/..;/admin`. Put the permission check into the app, behind all the parsers.
+
+> **Diagram:** `proxy-app-path-gap` — Proxy and app read one path differently. The proxy blocks /admin, but /ADMIN passes it and the app treats it as /admin. A permission check in the app answers 403.
 
 #### When to Use It & How to Approach Problems with It
 
@@ -1809,14 +1801,7 @@ Permissions-Policy: camera=(), microphone=(), geolocation=()
 4. **Updates arrive regularly,** for the system as well as for your libraries.
 5. **The setup is code.** Then every server gets the same settings, and a review can see changes.
 
-```text
-Example 1: Forgetting should be harmless
-
-  opt-in protection                     safe default
-  route A: headers on   ok              all routes: headers on
-  route B: headers on   ok              route C: relaxed, with a reason
-  route C: forgotten    open            route D: forgotten = still safe
-```
+> **Diagram:** `headers-safe-default` — With a safe default, a forgotten route is still safe. Opt-in: a new route /report forgets the headers and is open. One central middleware: every route, also the new one, gets them.
 
 > **Analogy** 🔐
 >
@@ -2576,6 +2561,8 @@ A few browser functions turn text into page structure, for example `innerHTML`. 
 ```http
 Content-Security-Policy: require-trusted-types-for 'script'; trusted-types app-html dompurify
 ```
+
+> **Diagram:** `trusted-types-gate` — With Trusted Types, innerHTML refuses a plain string. Plain string → TypeError. Text → policy (removes onerror) → typed object → inserted. textContent shows the characters only.
 
 ```text
 Example 1: Which tool for which need?
@@ -6777,6 +6764,8 @@ An **incident** is an event that hurts, or could hurt, one of your assets: a lea
 4. **Remove and recover:** close the hole, restore clean systems, watch them closely.
 5. **Learn:** what helped, what was missing, who does what until when?
 
+> **Diagram:** `incident-contain-first` — A leaked key does damage until you contain it. Prepare beforehand → key leaks → notice → contain (switch the key off, copy the logs) → recover → learn.
+
 #### Who Does What
 
 1. **One leader** decides and keeps the overview. They do not repair things themselves.
@@ -6963,6 +6952,8 @@ Security questions look very different, but most of them belong to one of a doze
 5. **Choose the smallest strong fix,** then add a second layer.
 6. **Prove it.** Write a test for "this must be refused".
 
+> **Diagram:** `review-six-questions` — One review: six questions about GET /invoices/42. Asset → data way → check (no owner check) → default (Bob gets the invoice) → fix (owner in the query) → prove (Bob gets 404).
+
 #### When You See X, Reach for Y
 
 1. **A value from outside is used directly** → check it on the server, and look up facts yourself ([topic 1](#1-what-is-web-security)).
@@ -7138,13 +7129,7 @@ A good sketch finds more problems than a long list. For each kind of question th
 5. **Layers.** Draw the attack as an arrow through several walls. *Must stay true:* one hole in one wall is not enough.
 6. **The room.** For a job or a server, write down everything that is inside: code, keys, rights. *Must stay true:* foreign code and secrets are never in the same room.
 
-```text
-Example 1: Layers for "foreign text on a page"
-
-  text --> | escaping | --> | strict CSP | --> | HttpOnly cookie | --> | alert |
-           first wall       if one place       if a script runs        if all fail,
-                            was forgotten      after all               you know it
-```
+> **Diagram:** `layers-foreign-text` — One hole in one wall is not enough. Foreign text → escaping (forgotten) → strict CSP stops the script. HttpOnly cookie and alert wait behind it.
 
 > **Interactive animation:** `ws-layers`
 

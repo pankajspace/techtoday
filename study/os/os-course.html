@@ -1346,15 +1346,7 @@ printf &quot;a\nb\nc\n&quot; | wc -l
 <div class="viz" data-viz="inode"></div>
 <div class="callout callout-key"><p>The inode holds everything about a file <em>except its name</em>. A directory is simply a file whose contents are <code>(name → inode number)</code> pairs. That one design decision explains hard links, why renaming within a file system is instant regardless of file size, and why deleting an open file frees nothing until the last descriptor closes.</p></div>
 <h3 id="the-descriptor-chain">What a file descriptor really is<a class="headerlink" href="#the-descriptor-chain" title="Permanent link">#</a></h3>
-<div class="ascii">your process                    the kernel                        the file system
-┌───────────┐                   ┌──────────────────┐              ┌────────────┐
-│ fd 0 ─────┼──────────────────▶│ open file entry  │─────────────▶│ inode 8421 │
-│ fd 1 ─────┼──────────────────▶│ offset, flags    │              │ size, mode │
-│ fd 3 ─────┼──┐                └──────────────────┘              │ blocks[]   │
-└───────────┘  │                        ▲                         └────────────┘
-               │                        │                                ▲
-               └────────────────────────┘ (dup2 shares this)             │
-                                (a second open() makes a new entry pointing here)</div>
+<div class="cs-diagram" data-cs-diagram="fd-open-file-inode"></div>
 <p>Three levels, and each one explains a behaviour. <code>dup2</code> makes two descriptors share an <em>open file entry</em>, so they share the offset. Two separate <code>open()</code> calls make two entries with independent offsets pointing at the same inode. And the inode&#x27;s link count plus open-reference count decides when the blocks are freed.</p>
 <pre><code data-lang="python">
 import os, tempfile
@@ -1445,6 +1437,7 @@ lsof +L1
 </ul>
 <p>Devices are thousands to millions of times slower than the CPU, so the OS never waits for them by asking in a tight loop. It starts the operation, runs another process, and lets the device tap it on the shoulder when finished. That tap is an <strong>interrupt</strong>: the hardware&#x27;s way of calling a function inside the kernel.</p>
 <div class="analogy"><span class="analogy-icon">🛎️</span><div class="analogy-body"><b>Picture it — a doorbell vs peering out the window</b><p>Polling is walking to the front door every five seconds to see if your package arrived. An interrupt is working at your desk until the doorbell rings. DMA (Direct Memory Access) is letting the courier place the boxes straight into your garage and ring the bell only once the whole truck is unloaded.</p></div></div>
+<div class="cs-diagram" data-cs-diagram="interrupt-dma-read-lanes"></div>
 <div class="viz" data-viz="interrupt"></div>
 <div class="callout callout-tip"><p>Interrupt handlers run with interrupts disabled on that core, so they must be short. Linux splits them in two: a <em>top half</em> that acknowledges the device and queues work, and a <em>bottom half</em> (softirq or kernel thread) that does the real processing later. When a 100 Gbps NIC delivers millions of packets a second, the driver switches to <strong>polling</strong> (NAPI) under load — the one case where busy-waiting wins.</p></div>
 <h3 id="blocking-vs-async">Blocking, non-blocking, and the event loop<a class="headerlink" href="#blocking-vs-async" title="Permanent link">#</a></h3>
@@ -1734,20 +1727,7 @@ cat /sys/fs/cgroup/memory.max
 <li><strong>Interrupt</strong> — a device wants attention. Asynchronous and unrelated to whatever was running.</li>
 </ol>
 <p>All three funnel through the same machinery: the CPU saves a little state, switches to the kernel stack, sets the mode bit, and jumps to an address <em>the kernel chose in advance</em>. That last clause is the whole of protection. A program can decide <em>when</em> to enter the kernel; it can never decide <em>where</em>.</p>
-<div class="ascii">user code running
-   │
-   ├── syscall instruction ──┐
-   ├── page fault ───────────┤
-   └── timer interrupt ──────┤
-                             ▼
-            ┌────────────────────────────────┐
-            │ hardware: save pc + flags      │
-            │ set mode = kernel              │
-            │ switch to the kernel stack     │
-            │ jump to the registered handler │ ← installed by the kernel at boot
-            └────────────────┬───────────────┘
-                             ▼
-            kernel handler runs, then iret/sysret back</div>
+<div class="cs-diagram" data-cs-diagram="three-ways-into-kernel"></div>
 <h3 id="15-2-the-trap-table">15.2 The trap table<a class="headerlink" href="#15-2-the-trap-table" title="Permanent link">#</a></h3>
 <p>At boot, before any user code exists, the kernel fills in the <strong>interrupt descriptor table</strong> and tells the CPU where it is. Each entry maps a vector number to a handler address and the privilege level required to invoke it. Vector 14 is the page fault; vector 32 and up are device interrupts; <code>syscall</code> uses a dedicated fast path through a model-specific register rather than the table on x86-64, precisely because it is the hot one.</p>
 <div class="callout callout-warn"><p>The kernel switches to a <strong>separate kernel stack</strong> on every entry, and it must. If the handler ran on the user stack, a program could shrink that stack to nothing, trap, and make the kernel fault while trying to save state — or simply read the kernel&#x27;s saved data afterwards. Each thread therefore has two stacks: one for user code, one for kernel code.</p></div>
@@ -1865,6 +1845,7 @@ if fd == -1:
 <li><strong>Shared-memory rings</strong> — <code>io_uring</code>: submissions and completions in memory both sides can see, so many operations need <em>zero</em> syscalls.</li>
 <li><strong>vDSO</strong> — Calls that need no privilege at all — <code>gettimeofday</code>, <code>clock_gettime</code> — are mapped into your address space and never trap.</li>
 </ul>
+<div class="cs-diagram" data-cs-diagram="syscall-batching-crossings"></div>
 <div class="callout callout-interview"><p><strong>&quot;Is a system call a context switch?&quot;</strong> No, and the distinction is worth being precise about. A syscall is a <em>mode</em> switch: same process, same address space, same thread, higher privilege. A context switch replaces the running process entirely — different registers, different page tables. A syscall <em>may</em> lead to a context switch if it blocks, but most do not.</p></div>
                         </div>
                     </div>
@@ -1953,6 +1934,7 @@ perf stat -e &#x27;syscalls:sys_enter_write&#x27; -p &lt;pid&gt; sleep 5
 <thead><tr><th>Design</th><th>In kernel mode</th><th>Strength</th><th>Weakness</th><th>Examples</th></tr></thead>
 <tbody><tr><td><strong>Monolithic</strong></td><td>scheduler, memory, file systems, drivers, network stack</td><td>fast — everything is a function call</td><td>a driver bug panics the machine; huge trusted base</td><td>Linux, BSD</td></tr><tr><td><strong>Microkernel</strong></td><td>IPC, scheduling, address spaces — nothing else</td><td>drivers are restartable processes; tiny trusted base</td><td>every interaction becomes message passing</td><td>seL4, QNX, MINIX 3</td></tr><tr><td><strong>Hybrid</strong></td><td>microkernel structure, most services still privileged</td><td>pragmatic</td><td>the vocabulary of one, the trust base of the other</td><td>Windows NT, XNU</td></tr><tr><td><strong>Unikernel</strong></td><td>everything, but only one application</td><td>no protection needed, so no crossing cost</td><td>no isolation at all; one app per VM</td><td>MirageOS, IncludeOS</td></tr><tr><td><strong>Exokernel</strong></td><td>multiplexing only; abstractions live in libraries</td><td>applications tune their own policies</td><td>hard to program; largely a research line</td><td>MIT Exokernel</td></tr></tbody>
 </table>
+<div class="cs-diagram" data-cs-diagram="monolithic-vs-microkernel"></div>
 <p>Linux is monolithic but <em>modular</em>: drivers load and unload at runtime as <code>.ko</code> files. That gives the packaging convenience of a microkernel with none of the isolation — a loaded module runs with full privilege in the same address space as everything else. This is why an out-of-tree graphics driver can take down a machine that has never crashed otherwise.</p>
 <div class="callout callout-tip"><p>Much of the argument has been side-stepped by a third option: move work across the boundary <em>safely</em>. <code>FUSE</code> puts file systems in user space, <code>DPDK</code> and <code>io_uring</code> move I/O out of the syscall path, and <strong>eBPF</strong> lets you run verified, sandboxed programs <em>inside</em> the kernel without being able to crash it. Since Linux 6.12 even the CPU scheduler can be written this way (<code>sched_ext</code>): safe extensibility without a mode switch or a kernel patch.</p></div>
                         </div>
@@ -2002,6 +1984,7 @@ perf stat -e &#x27;syscalls:sys_enter_write&#x27; -p &lt;pid&gt; sleep 5
                         </div>
                         <div class="part-body" id="body-18-boot-sequence-theory">
 <p>Everything above assumes the kernel is already running with page tables built and a scheduler ticking. Getting there is a relay race in which each stage exists only to load something more capable than itself.</p>
+<div class="cs-diagram" data-cs-diagram="boot-relay-chain"></div>
 <div class="viz" data-viz="boot-sequence"></div>
 <h3 id="18-1-why-so-many-stages">18.1 Why so many stages<a class="headerlink" href="#18-1-why-so-many-stages" title="Permanent link">#</a></h3>
 <p>Each handoff exists because of a bootstrapping problem. The CPU can only start at a fixed physical address, so something must be at that address in ROM — but ROM is small and cannot know about your disks, so it loads a boot loader. The boot loader must read a kernel from a file system, but teaching it every file system is madness, so UEFI standardises on one (FAT) and everything else is deferred. The kernel then needs drivers to reach the real root file system, which may be on RAID, LVM or encrypted storage — but those drivers live <em>on</em> that file system. Hence the <strong>initramfs</strong>: a compressed archive unpacked into RAM containing exactly enough to mount the real thing.</p>
@@ -2265,6 +2248,7 @@ int main(void) {
 <li><strong>Orphan</strong> — Parent died first. The child is re-parented to PID 1 (or the nearest <code>PR_SET_CHILD_SUBREAPER</code> ancestor), which reaps it. Harmless.</li>
 <li><strong>The fix</strong> — Either <code>wait</code> properly, or handle <code>SIGCHLD</code>, or explicitly set <code>SIGCHLD</code> to <code>SIG_IGN</code> so the kernel reaps for you.</li>
 </ul>
+<div class="cs-diagram" data-cs-diagram="zombie-vs-orphan"></div>
 <h3 id="19-6-from-file-to-running-program-elf-and-the-dynamic-linker">19.6 From file to running program: ELF and the dynamic linker<a class="headerlink" href="#19-6-from-file-to-running-program-elf-and-the-dynamic-linker" title="Permanent link">#</a></h3>
 <p><code>exec</code> does not copy an executable into memory. It reads the <strong>ELF</strong> header, which lists <em>segments</em>, and maps each one with the right permissions: code read-execute, constants read-only, data read-write. Pages are then loaded on demand (<a href="#31-demand-paging-and-mmap">§31</a>). For most programs that is only half the job, because <code>printf</code> is not in the file; it lives in <code>libc.so</code>.</p>
 <ol>
@@ -2273,6 +2257,7 @@ int main(void) {
 <li><strong>Relocation</strong> — it fills in the addresses that were unknown at build time, stored in a table called the <strong>GOT</strong>. Calls into libraries go through small stubs, the <strong>PLT</strong>, which jump via that table.</li>
 <li><strong>It jumps to your entry point</strong>, which sets up the C runtime and finally calls <code>main</code>.</li>
 </ol>
+<div class="cs-diagram" data-cs-diagram="exec-dynamic-linking"></div>
 <p>Because a library&#x27;s code is read-only and file-backed, one physical copy serves every process that uses it. That is the reason shared libraries exist, along with being able to patch OpenSSL once instead of rebuilding every program.</p>
 <div class="code-tabs" data-label="Looking inside a binary">
 <div class="tab-pane" data-lang="bash"><pre><code data-lang="bash">
@@ -2362,6 +2347,7 @@ except ChildProcessError:
 </ol>
 <h3 id="20-2-the-cost-you-cannot-see">20.2 The cost you cannot see<a class="headerlink" href="#20-2-the-cost-you-cannot-see" title="Permanent link">#</a></h3>
 <p>The direct cost is 1–5 µs. The indirect cost is usually larger and never appears in a profiler as &quot;context switch&quot;: the incoming process finds L1, L2 and the TLB full of the outgoing process&#x27;s data, and stalls on misses for thousands of cycles while they refill. Before <strong>PCID</strong> tagging, every <code>cr3</code> write flushed the entire TLB; with PCIDs entries survive, but caches still cool down.</p>
+<div class="cs-diagram" data-cs-diagram="context-switch-hidden-cost"></div>
 <ul>
 <li><strong>Voluntary switch</strong> — The process blocked — it gave up the CPU. High counts mean I/O-bound work, which is usually fine.</li>
 <li><strong>Involuntary switch</strong> — The process was preempted. High counts mean more runnable threads than cores: the classic symptom of an oversized thread pool.</li>
@@ -2464,6 +2450,7 @@ perf sched latency --sort max
 <thead><tr><th>Model</th><th>Mapping</th><th>Switch cost</th><th>Fatal flaw</th></tr></thead>
 <tbody><tr><td><strong>Many-to-one</strong> (user threads)</td><td>N user threads on 1 kernel thread</td><td>a function call — nanoseconds</td><td>one blocking syscall blocks all of them; no parallelism</td></tr><tr><td><strong>One-to-one</strong> (kernel threads)</td><td>1 : 1</td><td>a full context switch</td><td>each thread costs kernel memory; thousands are expensive</td></tr><tr><td><strong>Many-to-many</strong> (hybrid)</td><td>N user threads on M kernel threads</td><td>cheap in the common case</td><td>complex; needs a runtime scheduler</td></tr></tbody>
 </table>
+<div class="cs-diagram" data-cs-diagram="thread-mapping-models"></div>
 <p>Linux, Windows and macOS all use one-to-one — the kernel schedules every thread. Language runtimes then build many-to-many on top: <strong>goroutines</strong>, Java&#x27;s virtual threads, and every <code>async</code>/<code>await</code> system are user-level schedulers multiplexing many logical tasks onto a small pool of OS threads. The recurring bug in all of them is the same: <em>a blocking call in a coroutine blocks the whole carrier thread</em>, which is the many-to-one flaw resurfacing.</p>
 <div class="callout callout-key"><p>On Linux the distinction between process and thread barely exists in the kernel. Both are created by <code>clone()</code>; the flags decide what is shared. <code>fork()</code> is <code>clone()</code> with nothing shared; <code>pthread_create()</code> is <code>clone()</code> with <code>CLONE_VM | CLONE_FILES | CLONE_SIGHAND | CLONE_THREAD</code>. Everything in between is legal — and that is exactly how containers are built, by adding namespace flags to the same call.</p></div>
 <h3 id="21-2-how-many-threads">21.2 How many threads<a class="headerlink" href="#21-2-how-many-threads" title="Permanent link">#</a></h3>
@@ -2611,11 +2598,7 @@ for (let i = 1; i &lt;= 8; i++) {
 <div class="callout callout-key"><p>Turnaround and response time pull in opposite directions. Minimising turnaround means running a job to completion without interruption; minimising response time means chopping everything into small slices so nothing waits long to start. Interactive systems choose response time and pay for it in context switches — which is why a desktop feels smooth while compiling, and why a batch cluster is configured completely differently.</p></div>
 <h3 id="22-1-the-two-workload-shapes">22.1 The two workload shapes<a class="headerlink" href="#22-1-the-two-workload-shapes" title="Permanent link">#</a></h3>
 <p>Real processes alternate between CPU bursts and I/O waits, and the <em>ratio</em> is what a good scheduler exploits. An <strong>I/O-bound</strong> process computes for a few hundred microseconds then blocks; a <strong>CPU-bound</strong> process runs until preempted. Boosting the I/O-bound one is nearly free — it will hand the CPU back almost immediately — and keeps devices busy. Every practical scheduler since the 1960s does some version of this.</p>
-<div class="ascii">CPU-bound:  [██████████████████████] preempted, requeued
-I/O-bound:  [█] wait [█] wait [█] wait [█] wait
-             ↑
-             give this one priority: it returns the CPU immediately,
-             and meanwhile the disk is doing work in parallel</div>
+<div class="cs-diagram" data-cs-diagram="cpu-bound-vs-io-bound"></div>
 <p>Change the picking rule and nothing else, and the same jobs produce very different numbers. Step through each policy below on identical input.</p>
 <div class="viz" data-viz="scheduling"></div>
 <h3 id="22-2-first-come-first-served">22.2 First-come first-served<a class="headerlink" href="#22-2-first-come-first-served" title="Permanent link">#</a></h3>
@@ -2636,6 +2619,7 @@ This is just an EWMA, and it is the same idea behind TCP&#x27;s RTT estimate.</d
 <h3 id="22-5-priority-scheduling">22.5 Priority scheduling<a class="headerlink" href="#22-5-priority-scheduling" title="Permanent link">#</a></h3>
 <p>Run the highest-priority runnable job. Simple, and it starves everything at the bottom the moment the machine is busy. The standard fix is <strong>ageing</strong>: increase a job&#x27;s priority the longer it waits, so anything ignored long enough eventually rises to the top.</p>
 <div class="callout callout-warn"><p><strong>Priority inversion</strong> is the failure mode that priority scheduling introduces. A low-priority thread holds a lock that a high-priority thread needs; a medium-priority thread preempts the low one; the high-priority thread is now blocked behind a thread with lower priority than itself, indefinitely. This is not theoretical — it nearly ended the Mars Pathfinder mission in 1997, which kept resetting until JPL enabled <strong>priority inheritance</strong> remotely. The fix: while a low-priority thread holds a lock a high-priority thread wants, it temporarily inherits the higher priority.</p></div>
+<div class="cs-diagram" data-cs-diagram="priority-inversion-lanes"></div>
                         </div>
                     </div>
                     <div class="part-section is-collapsed" id="22-scheduling-metrics-and-algorithms-questions">
@@ -2797,6 +2781,7 @@ chrt -p &lt;pid&gt;
 <li>Periodically <strong>boost everything to the top</strong>. This prevents starvation and copes with a job that changes phase.</li>
 </ol>
 <p>Rule 5 is not optional. Without it, a long-running job that becomes interactive stays stuck at the bottom, and a program can game the system by yielding just before its quantum expires to stay at the top forever.</p>
+<div class="cs-diagram" data-cs-diagram="mlfq-demotion-levels"></div>
 <h3 id="23-1-cfs-fairness-instead-of-priorities">23.1 CFS: fairness instead of priorities<a class="headerlink" href="#23-1-cfs-fairness-instead-of-priorities" title="Permanent link">#</a></h3>
 <p>Linux replaced heuristic priority juggling with a single idea. Track <code>vruntime</code> — virtual runtime — for every task: the CPU time it has received, divided by its weight. Always run the task with the smallest <code>vruntime</code>. That is the entire algorithm.</p>
 <ul>
@@ -2887,19 +2872,7 @@ for (const t of tasks) {
 </ul>
 <p>Every modern kernel uses per-CPU queues plus balancing, and the balancing is where the subtlety lives. Migrating a task costs a guaranteed cold cache on the destination, so the balancer must weigh imbalance against migration cost — and must understand the machine&#x27;s topology.</p>
 <h3 id="24-1-affinity-topology-and-numa">24.1 Affinity, topology and NUMA<a class="headerlink" href="#24-1-affinity-topology-and-numa" title="Permanent link">#</a></h3>
-<div class="ascii">         socket 0                                  socket 1
-┌─────────────────────────┐               ┌─────────────────────────┐
-│ core0 core1 core2 core3 │               │ core4 core5 core6 core7 │
-│ L1+L2 L1+L2 L1+L2 L1+L2 │               │ L1+L2 L1+L2 L1+L2 L1+L2 │
-│ └────── shared L3 ────┘ │               │ └────── shared L3 ────┘ │
-└────────────┬────────────┘               └────────────┬────────────┘
-        ┌────┴─────┐                              ┌────┴─────┐
-        │  DRAM 0  │◀─────── interconnect ───────▶│  DRAM 1  │
-        └──────────┘                              └──────────┘
-        local: ~100 ns                            remote: ~150-200 ns
-
-Moving a task between cores that share an L3 costs a cold L1 and L2.
-Moving it across sockets loses every cache AND makes its memory remote.</div>
+<div class="cs-diagram" data-cs-diagram="numa-two-sockets"></div>
 <p>On a <strong>NUMA</strong> machine memory is attached to sockets, so a task moved across sockets keeps accessing memory that is now remote — permanently slower until the pages are migrated too. Linux therefore has <em>scheduling domains</em> mirroring the topology and balances aggressively within a domain, reluctantly across one.</p>
 <div class="code-tabs" data-label="Controlling placement">
 <div class="tab-pane" data-lang="bash"><pre><code data-lang="bash">
@@ -3094,6 +3067,7 @@ Correct, using test-and-set (one indivisible instruction):
 That spins. To sleep instead, the kernel must be involved - which is
 what a futex is: try in user space first, and only enter the kernel
 if the lock is actually contended.</div>
+<div class="cs-diagram" data-cs-diagram="futex-fast-and-slow-path"></div>
 <table>
 <thead><tr><th>Lock type</th><th>On contention</th><th>Uncontended cost</th><th>Use when</th></tr></thead>
 <tbody><tr><td><strong>Spinlock</strong></td><td>busy-waits</td><td>~20 ns</td><td>kernel code, hold time &lt; a context switch, multicore only</td></tr><tr><td><strong>Mutex (futex)</strong></td><td>spins briefly, then sleeps</td><td>~20 ns</td><td>everything in user space, by default</td></tr><tr><td><strong>RW lock</strong></td><td>readers share, writers exclude</td><td>~40 ns</td><td>long read sections, heavily read-dominated</td></tr><tr><td><strong>Recursive mutex</strong></td><td>same thread may re-enter</td><td>~30 ns</td><td>rarely — it usually means unclear ownership</td></tr><tr><td><strong>Seqlock</strong></td><td>readers retry on a version change</td><td>~5 ns read</td><td>tiny, frequently-read data (timekeeping in the kernel)</td></tr><tr><td><strong>RCU</strong></td><td>readers never block at all</td><td>~0</td><td>read-mostly kernel structures; writers copy and swap</td></tr></tbody>
@@ -3200,6 +3174,7 @@ if (isMainThread) {
 <div class="callout callout-warn"><p>A binary semaphore is <em>not</em> a mutex, despite looking like one. A mutex has an <strong>owner</strong>: only the locking thread may unlock it, which enables error checking, priority inheritance and deadlock detection. A semaphore has no owner — any thread may <code>post</code> it — which is what makes it right for signalling between threads and wrong as a general mutual-exclusion primitive.</p></div>
 <h3 id="26-2-condition-variables">26.2 Condition variables<a class="headerlink" href="#26-2-condition-variables" title="Permanent link">#</a></h3>
 <p>A condition variable lets a thread sleep until some predicate over shared state becomes true. It is always paired with a mutex, and the pairing is not decoration: <code>wait</code> atomically releases the mutex and sleeps, then re-acquires it before returning. Without that atomicity there is a window in which the state changes between your check and your sleep, and you sleep forever — the <em>lost wakeup</em>.</p>
+<div class="cs-diagram" data-cs-diagram="condvar-atomic-wait"></div>
 <div class="callout callout-key"><p><strong>Always wait in a loop, never in an <code>if</code>.</strong> <code>while (!predicate) cond.wait(lock);</code> Three reasons: spurious wakeups are permitted by POSIX; <code>notify_all</code> wakes several threads and only one can win; and another thread may change the state between the wakeup and your re-acquiring the mutex. The loop costs one comparison and removes an entire class of intermittent bugs.</p></div>
 <div class="viz" data-viz="producer-consumer"></div>
 <div class="code-tabs" data-label="A bounded queue, done properly">
@@ -3366,6 +3341,7 @@ Promise.all(Array.from({ length: 10 }, query))
 <li><strong>All-or-nothing</strong> — Acquire both forks atomically under a global lock, or not at all.</li>
 <li><strong>Naive retry</strong> — Put the fork down and try again — deadlock becomes <strong>livelock</strong>: everyone busy, nobody eating. Randomised backoff is required.</li>
 </ul>
+<div class="cs-diagram" data-cs-diagram="philosophers-fork-ordering"></div>
 <h3 id="27-4-the-sleeping-barber">27.4 The sleeping barber<a class="headerlink" href="#27-4-the-sleeping-barber" title="Permanent link">#</a></h3>
 <p>A barber sleeps when no customers wait; customers leave if the waiting room is full. This is a thread pool with a bounded queue and a rejection policy — precisely the shape of an HTTP server with a connection backlog. The lesson is that <strong>shedding load is a valid strategy</strong>: refusing a request quickly is better than accepting it into an unbounded queue where it will time out anyway.</p>
 <div class="code-tabs" data-label="Philosophers, with and without ordering">
@@ -3483,6 +3459,7 @@ int main(void) {
 </table>
 <h3 id="28-1-avoidance-the-banker-s-algorithm">28.1 Avoidance: the Banker&#x27;s algorithm<a class="headerlink" href="#28-1-avoidance-the-banker-s-algorithm" title="Permanent link">#</a></h3>
 <p>Rather than preventing a condition, grant each request only if the resulting state is <em>safe</em> — meaning some ordering of the remaining processes can still finish. The algorithm is elegant and essentially never used, because it requires every process to declare its maximum resource need in advance, and the check is <code>O(n² × m)</code> on every request. Know it for the interview; do not plan to implement it.</p>
+<div class="cs-diagram" data-cs-diagram="bankers-safe-vs-unsafe"></div>
 <h3 id="28-2-detection-and-recovery">28.2 Detection and recovery<a class="headerlink" href="#28-2-detection-and-recovery" title="Permanent link">#</a></h3>
 <p>Let deadlock happen, then find cycles in the wait-for graph periodically and break one by killing or rolling back a victim. Databases do exactly this — when PostgreSQL returns <em>&quot;deadlock detected&quot;</em> it has run a cycle check and aborted the transaction that noticed the cycle. (MySQL&#x27;s InnoDB picks the one with the least work to undo.) It works there because transactions are already designed to be retryable, which is the property that makes recovery acceptable.</p>
 <div class="callout callout-warn"><p><strong>Livelock and starvation are not deadlock, and they look different in a thread dump.</strong> In deadlock, threads are blocked and using no CPU. In livelock, threads are running flat out, repeatedly retrying and undoing each other — high CPU, zero progress. Starvation is one thread never getting a turn while others make progress. The fixes differ: ordering for deadlock, randomised backoff for livelock, ageing or fair queueing for starvation.</p></div>
@@ -3646,6 +3623,7 @@ console.log(findCycle({ T1: [&quot;T2&quot;], T2: [&quot;T3&quot;], T4: [&quot;T
 <p>Segmentation fails for the same reason base-and-bounds did, only later: segments are variable-sized, so external fragmentation returns, and a segment that grows must be moved or must fail.</p>
 <h3 id="29-4-paging-fixed-size-semantically-meaningless">29.4 Paging: fixed-size, semantically meaningless<a class="headerlink" href="#29-4-paging-fixed-size-semantically-meaningless" title="Permanent link">#</a></h3>
 <p>Chop the virtual address space into fixed-size <strong>pages</strong> and physical memory into identically-sized <strong>frames</strong>. Any page can live in any frame. External fragmentation becomes impossible because every hole is exactly the size of every request.</p>
+<div class="cs-diagram" data-cs-diagram="pages-to-scattered-frames"></div>
 <table>
 <thead><tr><th></th><th>Segmentation</th><th>Paging</th></tr></thead>
 <tbody><tr><td>Unit size</td><td>variable, logical</td><td>fixed, arbitrary</td></tr><tr><td>Fragmentation</td><td>external</td><td>internal, small</td></tr><tr><td>Address</td><td>segment + offset (two-dimensional)</td><td>one linear number the hardware splits</td></tr><tr><td>Permissions</td><td>natural — per logical region</td><td>per page; the kernel groups them into VMAs</td></tr><tr><td>Verdict</td><td>largely historical</td><td>universal</td></tr></tbody>
@@ -3740,22 +3718,7 @@ for flag, count in perms.most_common():
 <h3 id="30-1-why-the-table-is-a-tree">30.1 Why the table is a tree<a class="headerlink" href="#30-1-why-the-table-is-a-tree" title="Permanent link">#</a></h3>
 <p>Do the arithmetic on a flat table. A 48-bit address space with 4 KB pages has <code>2³⁶</code> pages; at 8 bytes per entry that is <strong>512 GB of page table per process</strong>. Absurd — and almost entirely empty, since a process uses a tiny, sparse subset of its address space.</p>
 <p>A multi-level table exploits the sparseness. Split the page number into chunks and index a tree; a whole subtree that maps nothing is a single null pointer.</p>
-<div class="ascii">x86-64, 4-level, 4 KB pages:
-
- 63      48 47     39 38     30 29     21 20     12 11          0
-┌──────────┬─────────┬─────────┬─────────┬─────────┬────────────┐
-│  unused  │  PML4   │  PDPT   │   PD    │   PT    │   offset   │
-│  (sign)  │ 9 bits  │ 9 bits  │ 9 bits  │ 9 bits  │  12 bits   │
-└──────────┴────┬────┴────┬────┴────┬────┴────┬────┴─────┬──────┘
-                │         │         │         │          └─▶ byte within the page
-                │         │         │         └─▶ 512 entries → the frame
-                │         │         └─▶ 512 entries, or a 2 MB huge page here
-                │         └─▶ 512 entries, or a 1 GB huge page here
-                └─▶ 512 entries; cr3 points at this table
-
-A minimal process: 4 tables × 4 KB = 16 KB, not 512 GB.
-Cost: a TLB miss now needs FOUR memory accesses, not one.
-Recent server CPUs add a fifth level: 57-bit addresses, 64 PB per process.</div>
+<div class="cs-diagram" data-cs-diagram="four-level-page-walk"></div>
 <h3 id="30-2-what-is-in-an-entry">30.2 What is in an entry<a class="headerlink" href="#30-2-what-is-in-an-entry" title="Permanent link">#</a></h3>
 <ul>
 <li><strong>Frame number</strong> — Where the page actually lives.</li>
@@ -3908,6 +3871,7 @@ console.log(split(0x7ffd4a1b0123n));
 <ol>
 <li>Update the PTE, flush the stale TLB entry, return — and the CPU <em>re-executes the faulting instruction</em>, which now succeeds.</li>
 </ol>
+<div class="cs-diagram" data-cs-diagram="page-fault-outcomes"></div>
 <div class="callout callout-key"><p>Step 4 is the elegant part: the kernel never has to emulate the instruction or know what it was doing. It fixes the mapping and lets the hardware try again. That is why one mechanism can serve lazy allocation, COW, swapping and mmap&#x27;d files without any of them knowing about the others.</p></div>
 <h3 id="31-2-copy-on-write">31.2 Copy-on-write<a class="headerlink" href="#31-2-copy-on-write" title="Permanent link">#</a></h3>
 <div class="viz" data-viz="copy-on-write"></div>
@@ -4013,6 +3977,7 @@ cat /sys/fs/cgroup/memory.events      # oom_kill counter lives here
 <p>Adding more frames should never cause more faults. Under FIFO it can. The reason is that FIFO&#x27;s set of resident pages with <code>n+1</code> frames is not necessarily a superset of its set with <code>n</code> — it does not have the <em>stack property</em>. LRU and Optimal do have it and are therefore immune. This is the reason FIFO is a teaching example and not a real policy.</p>
 <h3 id="32-2-what-linux-actually-does">32.2 What Linux actually does<a class="headerlink" href="#32-2-what-linux-actually-does" title="Permanent link">#</a></h3>
 <p>Not LRU, and not one list. Linux keeps <strong>active</strong> and <strong>inactive</strong> lists for file-backed and anonymous pages separately. New pages start inactive; a second reference promotes them to active. Reclaim scans the inactive list from the tail, using the hardware accessed bit as a second-chance signal. Separating file from anonymous matters because dropping a clean file page is free (it is still on disk) while evicting an anonymous page requires a swap write.</p>
+<div class="cs-diagram" data-cs-diagram="linux-active-inactive-lists"></div>
 <div class="callout callout-tip"><p><code>swappiness</code> (0–200, default 60) is the balance between those two lists, not an on/off switch for swap. Setting it to 1 tells the kernel to strongly prefer dropping file cache over swapping anonymous memory — sensible for a database with its own cache, harmful for a machine with lots of idle anonymous memory that would be better on disk. Setting it to 0 does <em>not</em> disable swap; it just makes the kernel wait until it is desperate. Kernels since 6.1 also offer <strong>MGLRU</strong>, which replaces the two lists with several generations and wastes less CPU on scanning; many distributions switch it on (<code>/sys/kernel/mm/lru_gen/enabled</code>).</p></div>
                         </div>
                     </div>
@@ -4088,17 +4053,7 @@ for (const policy of [&quot;fifo&quot;, &quot;lru&quot;]) {
                         </div>
                         <div class="part-body" id="body-33-thrashing-and-working-set-theory">
 <p>The <strong>working set</strong> of a process is the set of pages it has referenced in the last <code>Δ</code> units of time. If the sum of all working sets exceeds physical memory, every eviction removes a page that is about to be needed, and the system enters <strong>thrashing</strong>: all time spent paging, none computing.</p>
-<div class="ascii">throughput
-    │              ▄▄██████▄▄
-    │          ▄▄██          ██
-    │       ▄██                ██   ← the cliff: the working sets
-    │     ▄█                     █▄   no longer fit in RAM
-    │   ▄█                         ▀█▄▄▄
-    │ ▄█                                ▀▀▀▀▀▀▀▀
-    └──────────────────────────────────────────────▶ degree of multiprogramming
-
-Adding one more process past the cliff makes the whole machine slower.
-This is why admission control beats &quot;just run more workers&quot;.</div>
+<div class="cs-diagram" data-cs-diagram="thrashing-throughput-cliff"></div>
 <p>The failure mode is vicious because the obvious response makes it worse. Throughput drops, so a naive autoscaler or connection pool adds more workers, which increases the total working set, which increases paging. The only real fixes are to <strong>reduce the number of concurrent processes</strong> (admission control), reduce each one&#x27;s footprint, or add memory.</p>
 <div class="callout callout-warn"><p><strong>The signature is unmistakable.</strong> CPU near zero, disk at 100% utilisation, load average climbing, <code>si</code>/<code>so</code> in <code>vmstat</code> non-zero and rising, major faults per second in the thousands, everything unresponsive including SSH. If you see high CPU instead, it is not thrashing — look elsewhere.</p></div>
 <div class="code-tabs" data-label="Confirming thrashing">
@@ -4193,6 +4148,7 @@ for (const oneIn of [1_000_000, 10_000, 1_000, 100]) {
 <li><strong>mmap for large blocks</strong> — Above ~128 KB, go straight to the kernel and return the pages on <code>free</code> — so large allocations actually shrink RSS while small ones do not.</li>
 </ul>
 <div class="callout callout-warn"><p><strong><code>free()</code> usually does not return memory to the OS.</strong> The block goes back on a free list for reuse, and the heap can only shrink from its top, so one small live block up there pins everything below it. This is why RSS often looks like a ratchet: it grows and never falls, even though the program is not leaking. The mechanism is fine — reusing a page is far cheaper than unmapping and re-faulting it — but it makes &quot;memory usage&quot; a misleading metric. Compare <code>malloc_stats()</code> or jemalloc&#x27;s arena stats with RSS before declaring a leak.</p></div>
+<div class="cs-diagram" data-cs-diagram="free-heap-top-pinned"></div>
 <h3 id="34-2-in-the-kernel-buddy-and-slab">34.2 In the kernel: buddy and slab<a class="headerlink" href="#34-2-in-the-kernel-buddy-and-slab" title="Permanent link">#</a></h3>
 <p>The kernel cannot page itself out and cannot afford fragmentation, so it uses two cooperating allocators:</p>
 <ol>
@@ -4366,6 +4322,7 @@ console.log(String(mem));
 <li><strong>Sequential access is nearly free</strong> — The first byte of a line costs a miss; the next 63 are hits. Plus the prefetcher notices the pattern and fetches ahead.</li>
 <li><strong>False sharing</strong> — Two threads writing two <em>different</em> variables that share one line will ping-pong that line between cores, each invalidating the other. The variables are independent; the performance is not. Pad hot per-thread counters to 64 bytes.</li>
 </ul>
+<div class="cs-diagram" data-cs-diagram="false-sharing-one-line"></div>
 <div class="callout callout-key"><p>Row-major traversal of a 2-D array is often 5–10× faster than column-major, for one reason: the row walk uses all 64 bytes of every line it fetches, and the column walk uses 4 of them. No algorithmic change, no different Big-O — just respecting the transfer unit. This is the highest return-on-effort optimisation in most numeric code.</p></div>
 <h3 id="35-2-the-page-cache">35.2 The page cache<a class="headerlink" href="#35-2-the-page-cache" title="Permanent link">#</a></h3>
 <p>The OS&#x27;s own cache, and the largest consumer of RAM on a typical server. Every file read and write goes through it unless you explicitly opt out with <code>O_DIRECT</code>. A read that hits is a <code>memcpy</code>; a write returns as soon as the data is in a dirty page, and a kernel thread flushes it later.</p>

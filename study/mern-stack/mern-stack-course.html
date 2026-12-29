@@ -1515,19 +1515,7 @@ console.log((await books.deleteOne({ _id: "ubik" })).deletedCount, await books.c
 // 1 2
 </code></pre>
 <h4 id="9-documents-crud-relational-words-mongodb-words" class="theory-subheading">Relational Words, MongoDB Words<a class="headerlink" href="#9-documents-crud-relational-words-mongodb-words" title="Permanent link">#</a></h4>
-<div class="ascii">Example 1: The same book in both worlds
-
-  table: books                         collection: books
-  id | title | author_id               {
-  1  | Dune  | 7                         _id: "dune",
-                                         title: "Dune",
-  table: authors                         author: { name: "Frank Herbert", born: 1920 },
-  7  | Frank Herbert | 1920              tags: ["sf", "classic"]
-                                       }
-  table: book_tags
-  1  | sf                              row    -&gt; document
-  1  | classic                         column -&gt; field
-                                       join   -&gt; often not needed, or $lookup</div>
+<div class="cs-diagram" data-cs-diagram="rows-or-document"></div>
 <h4 id="9-documents-crud-exact-money" class="theory-subheading">Exact Money<a class="headerlink" href="#9-documents-crud-exact-money" title="Permanent link">#</a></h4>
 <p><code>0.1 + 0.2</code> is not <code>0.3</code> in JavaScript, and MongoDB stores normal numbers the same way. For money, store <strong>whole cents</strong> as integers: <code>priceCents: 950</code>. This course uses small decimal prices in short examples, and cents wherever money is added up.</p>
 <div class="analogy"><span class="analogy-icon">🎬</span><div class="analogy-body"><b>Picture it &mdash; a filing cabinet</b><p>A collection is a drawer, and a document is a folder with everything about one book: the data sheet, the author's card, the tags. You take out one folder and have everything in your hands. In a relational database you would collect the sheets from several drawers.</p></div></div>
@@ -1669,15 +1657,7 @@ console.log(await books.findOne());
 </code></pre>
 <h4 id="10-operators-findoneandupdate-and-upsert" class="theory-subheading">findOneAndUpdate and Upsert<a class="headerlink" href="#10-operators-findoneandupdate-and-upsert" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li><strong><code>findOneAndUpdate</code></strong> changes a document and gives it back in one step. Add <code>returnDocument: "after"</code> to see the new version.</li><li><strong><code>upsert: true</code></strong> creates the document if nothing matches. Good for counters and settings.</li><li><strong><code>$setOnInsert</code></strong> sets fields only when the document is created.</li></ol>
-<div class="ascii">Example 1: Why $elemMatch matters
-
-  { scores: [ { subject: "math", points: 40 }, { subject: "art", points: 95 } ] }
-
-  { "scores.subject": "math", "scores.points": { $gt: 90 } }
-     math?  yes, element 0        &gt; 90?  yes, element 1      -&gt; found, but wrong!
-
-  { scores: { $elemMatch: { subject: "math", points: { $gt: 90 } } } }
-     one element must fulfil both                            -&gt; not found, correct</div>
+<div class="cs-diagram" data-cs-diagram="elemmatch-same-element"></div>
 <div class="analogy"><span class="analogy-icon">🎬</span><div class="analogy-body"><b>Picture it &mdash; a shop assistant</b><p>A filter tells the assistant which shelf to go to. An update operator is the instruction: "add two of these", "remove the red one", "write a new price tag". You do not carry the whole shelf home, change it and bring it back.</p></div></div>
 <div class="viz" data-viz="mern-operators"></div>
 <h4 id="10-operators-when-to-use-it-how-to-approach-problems-with-it" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#10-operators-when-to-use-it-how-to-approach-problems-with-it" title="Permanent link">#</a></h4>
@@ -1864,15 +1844,7 @@ try {
 // format -&gt; `stone` is not a valid enum value for path `format`.
 </code></pre>
 <h4 id="11-mongoose-two-ways-to-change-data" class="theory-subheading">Two Ways to Change Data<a class="headerlink" href="#11-mongoose-two-ways-to-change-data" title="Permanent link">#</a></h4>
-<div class="ascii">Example 1: save() or updateOne()?
-
-  const book = await Book.findById(id)     await Book.updateOne({ _id: id },
-  book.price = 8                                                { $inc: { stock: -1 } })
-  await book.save()
-
-  + rules and hooks run                    + one trip, atomic
-  + sends only the changed fields          - rules only with runValidators: true
-  - two trips, others may write between    - hooks for save do not run</div>
+<div class="cs-diagram" data-cs-diagram="save-or-update-one"></div>
 <ul class="theory-list"><li>Editing a form: <code>save()</code>. Counting, stock, anything that depends on the old value: <code>updateOne</code>.</li></ul>
 <h4 id="11-mongoose-small-helpers-on-the-schema" class="theory-subheading">Small Helpers on the Schema<a class="headerlink" href="#11-mongoose-small-helpers-on-the-schema" title="Permanent link">#</a></h4>
 <pre><code data-lang="javascript">
@@ -2201,12 +2173,7 @@ console.log(text(), screen.getByText("Buy Dune").disabled);  // Dune (0) Buy Dun
 </code></pre>
 <h4 id="13-react-essentials-four-states-of-every-data-screen" class="theory-subheading">Four States of Every Data Screen<a class="headerlink" href="#13-react-essentials-four-states-of-every-data-screen" title="Permanent link">#</a></h4>
 <p>Data from the server is not there on the first drawing. So each screen that loads something has four faces. Design all four.</p>
-<div class="ascii">Example 1: The same list, four situations
-
-  loading     a grey placeholder, no jump when the data arrives
-  error       "Could not load the books"  [Try again]
-  empty       "No books yet"              [Add the first one]
-  success     Dune, Emma, Ubik ...</div>
+<div class="cs-diagram" data-cs-diagram="four-screen-states"></div>
 <pre><code data-lang="jsx">
 import { useEffect, useState } from "react";
 import { render, screen, text } from "./ui.js";
@@ -2586,6 +2553,7 @@ console.log("POST:", await withRetry("POST", unreliable), "| arrived:", arrived)
 <ul class="meta-strip"><li><b>Order</b> <code class="big-o o-great">Data, API, client, page</code></li><li><b>Slices</b> <code class="big-o o-great">One feature at a time</code></li><li><b>After a Write</b> <code class="big-o o-good">Update the list</code></li><li><b>Errors</b> <code class="big-o o-good">Show them at the field</code></li></ul>
 <p>Now all parts come together. A <strong>vertical slice</strong> is one feature that goes through all layers: the model, the routes, the API client and the component. Build one slice completely before you begin the next. You see problems early, and you always have something that works.</p>
 <ol class="theory-ordered-list"><li><strong>Start with the shape of the data.</strong> What does one review look like? Which fields are required?</li><li><strong>Then the API.</strong> Method, path, status codes. Test it with <code>curl</code> or a REST client <em>before</em> you write React.</li><li><strong>Then the page.</strong> List, form, delete button, and all four states.</li><li><strong>After a write, the list must change.</strong> Either add the returned object to the state, or load the list again.</li><li><strong>Errors from the server belong to the field that caused them.</strong></li></ol>
+<div class="cs-diagram" data-cs-diagram="vertical-slice"></div>
 <h4 id="15-crud-feature-the-server-half" class="theory-subheading">The Server Half<a class="headerlink" href="#15-crud-feature-the-server-half" title="Permanent link">#</a></h4>
 <pre><code data-lang="javascript">
 import express from "express";
@@ -3077,13 +3045,7 @@ for (const url of ["/api/books", "/api/nope", "/", "/books/dune", "/assets/app-a
 // /assets/old.js 404 text/plain | null
 </code></pre>
 <h4 id="17-deploy-why-the-cache-settings-differ" class="theory-subheading">Why the Cache Settings Differ<a class="headerlink" href="#17-deploy-why-the-cache-settings-differ" title="Permanent link">#</a></h4>
-<div class="ascii">Example 1: Two kinds of files
-
-  /assets/app-a1b2.js     the name changes when the content changes
-                          -&gt; keep it for a year, never ask again
-
-  /index.html             the name is always the same, the content changes
-                          -&gt; ask every time (no-cache), or users keep the old app</div>
+<div class="cs-diagram" data-cs-diagram="one-origin-routes"></div>
 <h4 id="17-deploy-the-steps-in-order" class="theory-subheading">The Steps, in Order<a class="headerlink" href="#17-deploy-the-steps-in-order" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li>Create a cluster on <strong>MongoDB Atlas</strong>, a database user with a long password, and allow access from your server's address.</li><li>Push the code to GitHub. <code>.env</code> is not in it.</li><li>Create a <strong>web service</strong> at a host such as Render, Railway or Fly.io. Build: <code>npm ci &amp;&amp; npm run build</code>. Start: <code>node src/server.js</code>.</li><li>Enter the settings, point your domain to the service, and check that HTTPS works.</li><li>Open the page, create an account, buy a book. Then read the log.</li></ol>
 <div class="analogy"><span class="analogy-icon">🎬</span><div class="analogy-body"><b>Picture it &mdash; moving from the test kitchen to a restaurant</b><p>In the test kitchen you cook for yourself and taste everything. In the restaurant, strangers come at any hour, the ingredients are delivered, and somebody must notice when the stove goes out. The recipes are the same. What is new is everything around them.</p></div></div>
@@ -3438,14 +3400,7 @@ const { status, body } = await call(app, "GET /orders.csv");
 console.log(status, body.split("\n").length - 1, "lines, the last one is", body.trim().split("\n").at(-1));
 // 200 5000 lines, the last one is 4999;99
 </code></pre>
-<div class="ascii">Example 1: Backpressure is a full bucket
-
-  readable  ==&gt;  [ buffer 64 KB ]  ==&gt;  writable (slow network)
-                      |
-        write() returns false        "I am full, please wait"
-        event "drain"                "you may continue"
-
-  pipeline() and for await listen to these signals for you.</div>
+<div class="cs-diagram" data-cs-diagram="stream-backpressure"></div>
 <div class="analogy"><span class="analogy-icon">🎬</span><div class="analogy-body"><b>Picture it &mdash; a garden hose</b><p>Loading everything is filling a swimming pool in order to water one plant. A stream is the hose. And if someone stands on it (a slow receiver), you must turn the tap down, or the hose bursts.</p></div></div>
 <div class="viz" data-viz="mern-backpressure"></div>
 <h4 id="20-streams-when-to-use-it-how-to-approach-problems-with-it" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#20-streams-when-to-use-it-how-to-approach-problems-with-it" title="Permanent link">#</a></h4>
@@ -3584,6 +3539,7 @@ try {
 <ul class="meta-strip"><li><b>Worker Thread</b> <code class="big-o o-good">Second JS thread, same process</code></li><li><b>Cluster / Replicas</b> <code class="big-o o-good">Several processes</code></li><li><b>Worth It</b> <code class="big-o o-ok">Tasks longer than ~20 ms</code></li><li><b>Not for</b> <code class="big-o o-bad">Database calls</code></li></ul>
 <p>Waiting is free in Node, but calculating is not. When a task really needs the CPU (images, PDFs, big calculations), move it off the main thread. There are two tools, for two different goals.</p>
 <ol class="theory-ordered-list"><li><strong>Worker threads</strong> run JavaScript in parallel <em>inside</em> one process. Goal: keep the event loop free.</li><li><strong>Several processes</strong> (cluster, PM2, or several containers) run the <em>whole server</em> more than once. Goal: use all CPU cores.</li><li><strong>Workers share nothing by default.</strong> You send messages, and the data is copied. Large buffers can be <em>transferred</em> instead.</li><li><strong>Starting a worker costs time</strong> (tens of milliseconds and several MB). Use a <strong>pool</strong> of workers that stay alive. The package <code>piscina</code> does this.</li><li><strong>A worker does not speed up a database query.</strong> That work happens in another program anyway.</li></ol>
+<div class="cs-diagram" data-cs-diagram="threads-or-processes"></div>
 <pre><code data-lang="javascript">
 import { Worker, isMainThread, parentPort } from "node:worker_threads";
 
@@ -3782,12 +3738,7 @@ node --cpu-prof src/server.js        # writes a .cpuprofile file when the server
 node --heapsnapshot-signal=SIGUSR2 src/server.js   # kill -USR2 &lt;pid&gt; writes a snapshot
 npx autocannon -c 50 -d 10 http://localhost:3000/api/books   # create load while you measure
 </code></pre>
-<div class="ascii">Example 1: Healthy or leaking?
-
-  healthy   /|  /|  /|  /|          leaking           /|  /|
-           / | / | / | / |                   /|  /|  / | / |
-          /  |/  |/  |/  |            /|  /| / | / |/  |/
-         low points stay level       /  |/  |/  |     low points rise</div>
+<div class="cs-diagram" data-cs-diagram="heap-sawtooth"></div>
 <h4 id="22-memory-numbers-you-should-know-from-a-running-process" class="theory-subheading">Numbers You Should Know from a Running Process<a class="headerlink" href="#22-memory-numbers-you-should-know-from-a-running-process" title="Permanent link">#</a></h4>
 <p><code>process.memoryUsage()</code> has several values, and they tell different stories. If only one of them grows, you know where to look.</p>
 <ol class="theory-ordered-list"><li><strong><code>heapUsed</code></strong>: your JavaScript objects. It rises: look for a leak with heap snapshots.</li><li><strong><code>external</code> and <code>arrayBuffers</code></strong>: buffers outside the heap, for example files and images. They rise: look for uploads that are kept in memory. A heap snapshot shows them only as tiny objects.</li><li><strong><code>rss</code></strong>: everything that the operating system has given to the process. This is the number that the container limit is about.</li></ol>
@@ -3969,6 +3920,7 @@ console.log("sections:", header.replace(/=[\d.]+/g, ""), "| slowest:", slowest);
 <ul class="meta-strip"><li><b>Idea</b> <code class="big-o o-great">Documents flow through stages</code></li><li><b>Filter Early</b> <code class="big-o o-great">$match first</code></li><li><b>Core Stages</b> <code class="big-o o-good">$match $group $sort $project</code></li><li><b>Memory</b> <code class="big-o o-ok">100 MB per stage, then disk</code></li></ul>
 <p><code>find</code> gives back documents as they are. The <strong>aggregation pipeline</strong> calculates something new: sums, averages, top ten lists, reports. You write an array of <strong>stages</strong>. The documents flow through them, and each stage passes its result to the next, like an assembly line.</p>
 <ol class="theory-ordered-list"><li><strong><code>$match</code></strong> lets only fitting documents through. It is a normal filter.</li><li><strong><code>$group</code></strong> puts documents with the same key together and calculates per group: <code>$sum</code>, <code>$avg</code>, <code>$max</code>, <code>$push</code>. The key is called <code>_id</code>.</li><li><strong><code>$project</code></strong>, <code>$set</code> and <code>$unset</code> shape the fields.</li><li><strong><code>$unwind</code></strong> turns an array with three elements into three documents.</li><li><strong>The order matters.</strong> A <code>$match</code> at the beginning can use an index and makes all later stages cheaper.</li></ol>
+<div class="cs-diagram" data-cs-diagram="aggregation-stages"></div>
 <pre><code data-lang="javascript">
 import { freshDb } from "./lab.js";
 const orders = (await freshDb()).collection("orders");
@@ -4198,6 +4150,7 @@ console.log(perDay.map((d) =&gt; `${d._id.getUTCDate()}: ${d.orders}`));  // [ '
 <ul class="meta-strip"><li><b>Join</b> <code class="big-o o-good">$lookup</code></li><li><b>Several Reports at Once</b> <code class="big-o o-good">$facet</code></li><li><b>Rank, Running Total</b> <code class="big-o o-great">$setWindowFields</code></li><li><b>Alternative</b> <code class="big-o o-great">Embed what you always join</code></li></ul>
 <p>These three stages do the things for which people think they need SQL. <strong><code>$lookup</code></strong> joins documents from another collection. <strong><code>$facet</code></strong> runs several pipelines over the same input. <strong><code>$setWindowFields</code></strong> calculates over neighbours: ranks, running totals, moving averages.</p>
 <ol class="theory-ordered-list"><li><strong><code>$lookup</code> always returns an array</strong>, even if there is only one match. Follow it with <code>$unwind</code> or <code>$first</code>.</li><li><strong>It is a left join.</strong> Documents without a partner stay, with an empty array.</li><li><strong>It needs an index on the foreign field.</strong> Otherwise each document causes a scan of the other collection.</li><li><strong>Filter first, join later.</strong> Joining ten documents is cheap. Joining a million and then taking ten is not.</li><li><strong>If you join on every page view, your model is asking for a change.</strong> Embed the two fields that you need (<a href="#12-embed-reference">topic 12</a>).</li></ol>
+<div class="cs-diagram" data-cs-diagram="lookup-left-join"></div>
 <pre><code data-lang="javascript">
 import { freshDb } from "./lab.js";
 const db = await freshDb();
@@ -4625,6 +4578,7 @@ await look("$ne ", { status: { $ne: "done" } });  // $ne  | entries read: 6668 |
 <ul class="meta-strip"><li><b>Command</b> <code class="big-o o-great">.explain("executionStats")</code></li><li><b>Bad Sign</b> <code class="big-o o-bad">COLLSCAN</code></li><li><b>Bad Sign</b> <code class="big-o o-bad">SORT in memory</code></li><li><b>Goal</b> <code class="big-o o-great">read ≈ returned</code></li></ul>
 <p><code>explain</code> shows how MongoDB answers a query: which index it uses, how many entries it reads, and how many documents it returns. It turns "the page is slow" into a number that you can improve.</p>
 <ol class="theory-ordered-list"><li><strong>A plan is a tree.</strong> Read it from the inside out. Data comes from the innermost stage.</li><li><strong><code>IXSCAN</code></strong> walks through an index, <strong><code>FETCH</code></strong> loads the documents, <strong><code>COLLSCAN</code></strong> reads everything, and <strong><code>SORT</code></strong> sorts in memory.</li><li><strong>Compare three numbers:</strong> <code>totalKeysExamined</code>, <code>totalDocsExamined</code> and <code>nReturned</code>. In an ideal plan they are about equal.</li><li><strong>The planner tests candidates.</strong> If several indexes fit, MongoDB tries them for a short time and remembers the winner.</li><li><strong>A covered query</strong> needs no documents. All requested fields are in the index, so <code>totalDocsExamined</code> is 0.</li></ol>
+<div class="cs-diagram" data-cs-diagram="explain-three-plans"></div>
 <pre><code data-lang="javascript">
 import { freshDb } from "./lab.js";
 const books = (await freshDb()).collection("books");
@@ -4771,6 +4725,7 @@ console.log("{ customer, status } ann:", await docs("ann"), "acme:", await docs(
 <ul class="meta-strip"><li><b>Subset</b> <code class="big-o o-great">Keep the newest few inside</code></li><li><b>Bucket</b> <code class="big-o o-good">One document per time span</code></li><li><b>Computed</b> <code class="big-o o-great">Store the result</code></li><li><b>Anti-Pattern</b> <code class="big-o o-bad">Arrays without a limit</code></li></ul>
 <p>Many teams had the same modelling problems before you. Their solutions have names. A <strong>pattern</strong> is not a rule, but an answer to one specific question about reading and writing.</p>
 <ol class="theory-ordered-list"><li><strong>Subset:</strong> embed the newest or most important elements, and keep the rest in another collection. <em>Answers: "The page shows three of ten thousand."</em></li><li><strong>Extended reference:</strong> store the ID plus the two or three fields that you always show. <em>Answers: "We join only to get a name."</em></li><li><strong>Computed:</strong> store sums and averages, and update them on write. <em>Answers: "We calculate the same thing on every read."</em></li><li><strong>Bucket:</strong> collect many small measurements in one document per hour or day. <em>Answers: "Millions of tiny documents."</em> For measurements, MongoDB has <strong>time series collections</strong>, which do this for you.</li><li><strong>Schema version:</strong> a field <code>v: 2</code> tells the code which shape it is reading. <em>Answers: "How do we change the shape without downtime?"</em></li><li><strong>Polymorphic:</strong> similar things with a <code>kind</code> field in one collection. <em>Answers: "Paper books, e-books and audio books in one list."</em></li></ol>
+<div class="cs-diagram" data-cs-diagram="schema-patterns-book"></div>
 <h4 id="27-schema-patterns-the-computed-pattern" class="theory-subheading">The Computed Pattern<a class="headerlink" href="#27-schema-patterns-the-computed-pattern" title="Permanent link">#</a></h4>
 <pre><code data-lang="javascript">
 import { freshDb } from "./lab.js";
@@ -5534,6 +5489,7 @@ console.log(sent.filter((s) =&gt; s.startsWith("updateOne")));
 console.log(await Book.findOne().select("-_id").lean());
 // { title: 'Emma', views: 5, slug: 'dune-messiah' }
 </code></pre>
+<div class="cs-diagram" data-cs-diagram="save-hook-bypass"></div>
 <h4 id="31-mongoose-depth-populate-seen-from-the-database" class="theory-subheading">populate, Seen from the Database<a class="headerlink" href="#31-mongoose-depth-populate-seen-from-the-database" title="Permanent link">#</a></h4>
 <pre><code data-lang="javascript">
 import { freshMongoose } from "./lab.js";
@@ -5797,6 +5753,7 @@ console.log((await books.aggregate([
 // [ 'dune', 'emma' ]
 </code></pre>
 <p>"Dune" wins in the first list because it is in both. The second part was run on MongoDB 9. A self-managed 8.0 server refuses the stage <code>$rankFusion</code>.</p>
+<div class="cs-diagram" data-cs-diagram="rank-fusion"></div>
 <h4 id="32-search-streams-change-streams" class="theory-subheading">Change Streams<a class="headerlink" href="#32-search-streams-change-streams" title="Permanent link">#</a></h4>
 <pre><code data-lang="javascript">
 import { freshDb } from "./lab.js";
@@ -5966,6 +5923,7 @@ console.log(seen);  // [ 'dune', 'emma', 'ubik' ]
 <ul class="meta-strip"><li><b>Express Is</b> <code class="big-o o-great">A list of layers</code></li><li><b>A Layer</b> <code class="big-o o-good">path pattern + function</code></li><li><b>next()</b> <code class="big-o o-great">Go to the next layer</code></li><li><b>next(err)</b> <code class="big-o o-good">Jump to error layers</code></li></ul>
 <p>Express looks like magic, but it is a <strong>list with a loop</strong>. <code>app.use</code> and <code>app.get</code> append entries, called <strong>layers</strong>. For each request, Express walks through the list, compares the path, and calls the function. <code>next()</code> simply continues the loop. If you have built a small version yourself, no behaviour of Express will surprise you any more.</p>
 <ol class="theory-ordered-list"><li><strong>A layer</strong> consists of a path pattern, optionally a method, and a function.</li><li><strong><code>use</code> matches beginnings, <code>get</code> matches the whole path.</strong> <code>/api</code> in <code>app.use</code> also catches <code>/api/books</code>.</li><li><strong>A router is itself a function</strong> <code>(req, res, next)</code>. That is why routers fit into routers. The matched beginning is cut off from <code>req.url</code> in between.</li><li><strong>After an error, only functions with four parameters are considered.</strong> Express reads <code>fn.length</code>.</li><li><strong>Express 5 looks at the return value.</strong> If it is a promise that fails, its error goes to <code>next(err)</code>.</li></ol>
+<div class="cs-diagram" data-cs-diagram="layer-walk"></div>
 <pre><code data-lang="javascript">
 // A mini Express in 30 lines
 import { createServer } from "node:http";
@@ -6832,6 +6790,7 @@ console.log("safe:  ", (await call(app, "GET /orders/o2", null, ann)).body, (awa
 // safe:   { error: 'Not found' } { _id: 'o1', customer: 'ann', total: 26 }
 </code></pre>
 <p>This hole is called <strong>IDOR</strong> (insecure direct object reference) or BOLA. The answer is 404, not 403, so that nobody can find out which order numbers exist.</p>
+<div class="cs-diagram" data-cs-diagram="owner-in-query"></div>
 <h4 id="37-authorization-policies-in-one-place" class="theory-subheading">Policies in One Place<a class="headerlink" href="#37-authorization-policies-in-one-place" title="Permanent link">#</a></h4>
 <p>If rules are spread over forty routes, nobody knows them all. Write them as functions in one file: who, does what, with which object.</p>
 <pre><code data-lang="javascript">
@@ -7200,6 +7159,7 @@ console.log("other device:", login(sign(null, server.challenge, thief.privateKey
 <ul class="meta-strip"><li><b>Injection</b> <code class="big-o o-bad">Data becomes a command</code></li><li><b>XSS</b> <code class="big-o o-bad">Foreign script on your page</code></li><li><b>CSRF</b> <code class="big-o o-bad">Foreign page uses your cookie</code></li><li><b>Defence</b> <code class="big-o o-great">Several simple layers</code></li></ul>
 <p>Security is not one big wall but many small, boring habits. This topic goes through the attacks that hit MERN apps, and gives one or two habits against each. The principle is <strong>defence in depth</strong>: when one layer fails, the next one holds.</p>
 <ol class="theory-ordered-list"><li><strong>NoSQL injection:</strong> an object arrives where you expected a text (<a href="#10-operators">topic 10</a>). <em>Habit: a schema for every input.</em></li><li><strong>XSS:</strong> a user saves <code>&lt;img onerror=...&gt;</code>, and other visitors run it. <em>Habit: let React print text, and set a Content Security Policy.</em></li><li><strong>CSRF:</strong> a foreign page sends a form to your server, and the browser adds the cookie. <em>Habit: <code>SameSite</code> cookies and an origin check.</em></li><li><strong>Brute force:</strong> thousands of passwords per minute. <em>Habit: rate limits per IP address and per account.</em></li><li><strong>SSRF:</strong> your server fetches an address that a user gave it, and it is an internal one. <em>Habit: allow only known hosts.</em></li><li><strong>Supply chain:</strong> an npm package turns evil. <em>Habit: few packages, <code>npm ci</code>, updates with a delay, no install scripts without need (<a href="#3-node-essentials">topic 3</a>).</em></li></ol>
+<div class="cs-diagram" data-cs-diagram="defence-layers"></div>
 <pre><code data-lang="javascript">
 import express from "express";
 import helmet from "helmet";

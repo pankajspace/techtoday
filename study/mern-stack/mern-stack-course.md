@@ -1749,21 +1749,7 @@ console.log((await books.deleteOne({ _id: "ubik" })).deletedCount, await books.c
 
 #### Relational Words, MongoDB Words
 
-```text
-Example 1: The same book in both worlds
-
-  table: books                         collection: books
-  id | title | author_id               {
-  1  | Dune  | 7                         _id: "dune",
-                                         title: "Dune",
-  table: authors                         author: { name: "Frank Herbert", born: 1920 },
-  7  | Frank Herbert | 1920              tags: ["sf", "classic"]
-                                       }
-  table: book_tags
-  1  | sf                              row    -> document
-  1  | classic                         column -> field
-                                       join   -> often not needed, or $lookup
-```
+> **Diagram:** `rows-or-document` — One book: four rows in three tables, or one document. Tables `books` (1, Dune, author 7), `authors` (7, Frank Herbert, 1920) and `book_tags` (sf, classic) → join → one document `{ _id: "dune", title: "Dune", author: { name: "Frank Herbert", born: 1920 }, tags: ["sf", "classic"] }`. A row is a document, a column is a field.
 
 #### Exact Money
 
@@ -1934,17 +1920,7 @@ console.log(await books.findOne());
 2. **`upsert: true`** creates the document if nothing matches. Good for counters and settings.
 3. **`$setOnInsert`** sets fields only when the document is created.
 
-```text
-Example 1: Why $elemMatch matters
-
-  { scores: [ { subject: "math", points: 40 }, { subject: "art", points: 95 } ] }
-
-  { "scores.subject": "math", "scores.points": { $gt: 90 } }
-     math?  yes, element 0        > 90?  yes, element 1      -> found, but wrong!
-
-  { scores: { $elemMatch: { subject: "math", points: { $gt: 90 } } } }
-     one element must fulfil both                            -> not found, correct
-```
+> **Diagram:** `elemmatch-same-element` — `$elemMatch`: one element must pass both tests. Scores: math 40, art 95. Separate conditions: element 0 gives "math", element 1 gives "> 90" → found, which is wrong. With `$elemMatch`: no single element passes both → not found.
 
 > **Analogy** 🎬
 >
@@ -2154,17 +2130,7 @@ try {
 
 #### Two Ways to Change Data
 
-```text
-Example 1: save() or updateOne()?
-
-  const book = await Book.findById(id)     await Book.updateOne({ _id: id },
-  book.price = 8                                                { $inc: { stock: -1 } })
-  await book.save()
-
-  + rules and hooks run                    + one trip, atomic
-  + sends only the changed fields          - rules only with runValidators: true
-  - two trips, others may write between    - hooks for save do not run
-```
+> **Diagram:** `save-or-update-one` — Two buyers, stock 3: `save()` can lose a sale. `findById` + `save()`: A reads 3 → B reads 3 → A saves 2 → B saves 2 → one sale lost. `updateOne` with `$inc`: A makes 3 into 2 → B makes 2 into 1 → correct. `save()` runs rules and hooks; `updateOne` runs rules only with `runValidators: true`.
 
 - Editing a form: `save()`. Counting, stock, anything that depends on the old value: `updateOne`.
 
@@ -2552,14 +2518,7 @@ console.log(text(), screen.getByText("Buy Dune").disabled);  // Dune (0) Buy Dun
 
 Data from the server is not there on the first drawing. So each screen that loads something has four faces. Design all four.
 
-```text
-Example 1: The same list, four situations
-
-  loading     a grey placeholder, no jump when the data arrives
-  error       "Could not load the books"  [Try again]
-  empty       "No books yet"              [Add the first one]
-  success     Dune, Emma, Ubik ...
-```
+> **Diagram:** `four-screen-states` — Every data screen is in one of four states. loading → success (books arrived), loading → empty (0 books, with an add button), loading → error (request failed) → Try again → loading.
 
 ```jsx
 import { useEffect, useState } from "react";
@@ -2991,6 +2950,8 @@ Now all parts come together. A **vertical slice** is one feature that goes throu
 3. **Then the page.** List, form, delete button, and all four states.
 4. **After a write, the list must change.** Either add the returned object to the state, or load the list again.
 5. **Errors from the server belong to the field that caused them.**
+
+> **Diagram:** `vertical-slice` — Build one feature through all layers, then the next. Slice 1, add a review: page (type 5 stars, Send) → API client (POST) → route (Zod check, 201) → model (`Review.create`). Slices 2 and 3 follow later.
 
 #### The Server Half
 
@@ -3545,15 +3506,7 @@ for (const url of ["/api/books", "/api/nope", "/", "/books/dune", "/assets/app-a
 
 #### Why the Cache Settings Differ
 
-```text
-Example 1: Two kinds of files
-
-  /assets/app-a1b2.js     the name changes when the content changes
-                          -> keep it for a year, never ask again
-
-  /index.html             the name is always the same, the content changes
-                          -> ask every time (no-cache), or users keep the old app
-```
+> **Diagram:** `one-origin-routes` — One server answers all: the order of the routes decides. `/api/books` → JSON 200; `/api/nope` → JSON 404; `/assets/app-a1b2.js` → file, kept for a year; `/assets/old.js` → 404; `/books/dune` → `index.html` with `no-cache`.
 
 #### The Steps, in Order
 
@@ -3986,16 +3939,7 @@ console.log(status, body.split("\n").length - 1, "lines, the last one is", body.
 // 200 5000 lines, the last one is 4999;99
 ```
 
-```text
-Example 1: Backpressure is a full bucket
-
-  readable  ==>  [ buffer 64 KB ]  ==>  writable (slow network)
-                      |
-        write() returns false        "I am full, please wait"
-        event "drain"                "you may continue"
-
-  pipeline() and for await listen to these signals for you.
-```
+> **Diagram:** `stream-backpressure` — Backpressure: a slow receiver slows down the sender. readable (cursor) → limited buffer → writable (slow network). Buffer full: `write()` returns false → pause. Event `drain` → continue.
 
 > **Analogy** 🎬
 >
@@ -4153,6 +4097,8 @@ Waiting is free in Node, but calculating is not. When a task really needs the CP
 3. **Workers share nothing by default.** You send messages, and the data is copied. Large buffers can be *transferred* instead.
 4. **Starting a worker costs time** (tens of milliseconds and several MB). Use a **pool** of workers that stay alive. The package `piscina` does this.
 5. **A worker does not speed up a database query.** That work happens in another program anyway.
+
+> **Diagram:** `threads-or-processes` — Worker threads free the loop; more processes use more cores. One process: main thread → sends data to workers → results come back. Several processes: one shared port → server 1, 2, 3, each with its own memory → shared state in MongoDB or Redis.
 
 ```javascript
 import { Worker, isMainThread, parentPort } from "node:worker_threads";
@@ -4387,14 +4333,7 @@ node --heapsnapshot-signal=SIGUSR2 src/server.js   # kill -USR2 <pid> writes a s
 npx autocannon -c 50 -d 10 http://localhost:3000/api/books   # create load while you measure
 ```
 
-```text
-Example 1: Healthy or leaking?
-
-  healthy   /|  /|  /|  /|          leaking           /|  /|
-           / | / | / | / |                   /|  /|  / | / |
-          /  |/  |/  |/  |            /|  /| / | / |/  |/
-         low points stay level       /  |/  |/  |     low points rise
-```
+> **Diagram:** `heap-sawtooth` — A leak shows in the lowest points, not in the peaks. Healthy: the memory saws up and down and the low points stay level. Leaking: the low points rise with time.
 
 #### Numbers You Should Know from a Running Process
 
@@ -4599,6 +4538,9 @@ Reports, indexes, query plans, data models that last, transactions, and what hap
 2. **`$group`** puts documents with the same key together and calculates per group: `$sum`, `$avg`, `$max`, `$push`. The key is called `_id`.
 3. **`$project`**, `$set` and `$unset` shape the fields.
 4. **`$unwind`** turns an array with three elements into three documents.
+
+> **Diagram:** `aggregation-stages` — 3 orders go in, 2 bestseller rows come out. 3 orders → `$match` keeps 2 paid → `$unwind` makes 3 lines → `$group` makes dune 3 and emma 1 → `$sort` and `$limit`.
+
 5. **The order matters.** A `$match` at the beginning can use an index and makes all later stages cheaper.
 
 ```javascript
@@ -4859,6 +4801,9 @@ These three stages do the things for which people think they need SQL. **`$looku
 
 1. **`$lookup` always returns an array**, even if there is only one match. Follow it with `$unwind` or `$first`.
 2. **It is a left join.** Documents without a partner stay, with an empty array.
+
+> **Diagram:** `lookup-left-join` — $lookup is a left join: every book stays. dune → Herbert, emma → Austen, anon (authorId 99) → empty array → `"unknown"`.
+
 3. **It needs an index on the foreign field.** Otherwise each document causes a scan of the other collection.
 4. **Filter first, join later.** Joining ten documents is cheap. Joining a million and then taking ten is not.
 5. **If you join on every page view, your model is asking for a change.** Embed the two fields that you need ([topic 12](#12-embed-reference)).
@@ -5359,6 +5304,8 @@ await look("$ne ", { status: { $ne: "done" } });  // $ne  | entries read: 6668 |
 4. **The planner tests candidates.** If several indexes fit, MongoDB tries them for a short time and remembers the winner.
 5. **A covered query** needs no documents. All requested fields are in the index, so `totalDocsExamined` is 0.
 
+> **Diagram:** `explain-three-plans` — Read a plan from the bottom up and compare the numbers. `{ price: 7 }`: COLLSCAN, 1000 docs for 12 results → `{ tag: "t7" }`: IXSCAN then FETCH, 20 and 20 → only `tag` and `price` fields: covered, 0 docs.
+
 ```javascript
 import { freshDb } from "./lab.js";
 const books = (await freshDb()).collection("books");
@@ -5529,6 +5476,8 @@ Many teams had the same modelling problems before you. Their solutions have name
 4. **Bucket:** collect many small measurements in one document per hour or day. *Answers: "Millions of tiny documents."* For measurements, MongoDB has **time series collections**, which do this for you.
 5. **Schema version:** a field `v: 2` tells the code which shape it is reading. *Answers: "How do we change the shape without downtime?"*
 6. **Polymorphic:** similar things with a `kind` field in one collection. *Answers: "Paper books, e-books and audio books in one list."*
+
+> **Diagram:** `schema-patterns-book` — One book page: keep what it shows in one document. The `dune` document holds a copy of the author name (extended reference), the rating totals (computed) and the newest 2 reviews (subset) → all reviews and the full author stay in their own collections.
 
 #### The Computed Pattern
 
@@ -6423,6 +6372,8 @@ console.log(await Book.findOne().select("-_id").lean());
 // { title: 'Emma', views: 5, slug: 'dune-messiah' }
 ```
 
+> **Diagram:** `save-hook-bypass` — New title "Emma": only save() runs the pre("save") hook. `save()` → hook makes slug `emma`. `updateOne()` → hook skipped → slug stays `dune-messiah`.
+
 #### populate, Seen from the Database
 
 ```javascript
@@ -6721,6 +6672,8 @@ console.log((await books.aggregate([
 
 "Dune" wins in the first list because it is in both. The second part was run on MongoDB 9. A self-managed 8.0 server refuses the stage `$rankFusion`.
 
+> **Diagram:** `rank-fusion` — Hybrid search: add points for places, not for scores. Each list gives 1 / (60 + place) → dune is in both lists: 1/61 + 1/62 = 0.0325 → first, before solaris 0.0164.
+
 #### Change Streams
 
 ```javascript
@@ -6915,6 +6868,8 @@ Express looks like magic, but it is a **list with a loop**. `app.use` and `app.g
 3. **A router is itself a function** `(req, res, next)`. That is why routers fit into routers. The matched beginning is cut off from `req.url` in between.
 4. **After an error, only functions with four parameters are considered.** Express reads `fn.length`.
 5. **Express 5 looks at the return value.** If it is a promise that fails, its error goes to `next(err)`.
+
+> **Diagram:** `layer-walk` — GET /fail: next() walks a list of layers. Layer 0 sets X-Mini and calls `next()` → `/hello` is skipped → `/fail` throws "boom" → `next(err)` → the four-parameter layer answers 500.
 
 ```javascript
 // A mini Express in 30 lines
@@ -7912,6 +7867,8 @@ console.log("safe:  ", (await call(app, "GET /orders/o2", null, ann)).body, (awa
 
 This hole is called **IDOR** (insecure direct object reference) or BOLA. The answer is 404, not 403, so that nobody can find out which order numbers exist.
 
+> **Diagram:** `owner-in-query` — Ann asks for Bob's order o2. Only logged in: `findOne({ _id: "o2" })` → 200, Ann sees it. Owner in the query: `findOne({ _id: "o2", customer: "ann" })` → null → 404.
+
 #### Policies in One Place
 
 If rules are spread over forty routes, nobody knows them all. Write them as functions in one file: who, does what, with which object.
@@ -8342,6 +8299,8 @@ Security is not one big wall but many small, boring habits. This topic goes thro
 4. **Brute force:** thousands of passwords per minute. *Habit: rate limits per IP address and per account.*
 5. **SSRF:** your server fetches an address that a user gave it, and it is an internal one. *Habit: allow only known hosts.*
 6. **Supply chain:** an npm package turns evil. *Habit: few packages, `npm ci`, updates with a delay, no install scripts without need ([topic 3](#3-node-essentials)).*
+
+> **Diagram:** `defence-layers` — Defence in depth: each layer stops a different attack. Password guessing → rate limit; object instead of text → schema; foreign form → SameSite and origin check; script in text → escaping and CSP; internal address → allow only known hosts.
 
 ```javascript
 import express from "express";

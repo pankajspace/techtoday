@@ -1614,6 +1614,7 @@ git config set --global rerere.enabled true
 </ul>
 <p>Two everyday tools move work between branches without merging whole histories. <strong><code>git stash</code></strong> temporarily shelves your uncommitted working-tree and index edits onto a stack so you get a clean working tree (for instance, to switch branches for an urgent hotfix). <strong><code>git cherry-pick &lt;hash&gt;</code></strong> copies a single existing commit from another branch and applies its patch as a brand-new commit on your current branch.</p>
 <div class="analogy"><span class="analogy-icon">🧺</span><div class="analogy-body"><b>Picture it &mdash; a coat check and a photocopier</b><p><code>git stash</code> is a coat check: you hand over your half-finished work, get a numbered ticket (<code>stash@{0}</code>), walk into another room empty-handed, and pick your coat back up later. <code>git cherry-pick</code> is photocopying one specific page from another binder and inserting the copy into yours.</p></div></div>
+<div class="cs-diagram" data-cs-diagram="stash-vs-cherry-pick"></div>
 <div class="viz" data-viz="stash-flow"></div>
 <div class="viz" data-viz="cherry-pick"></div>
 <pre><code data-lang="bash">
@@ -1898,6 +1899,7 @@ git rebase origin/main                  # or: git merge origin/main
 </ul>
 <p>While a branch pointer moves forward with every new commit, a <strong>tag</strong> is a permanent bookmark pinned to a specific commit &mdash; typically a software release like <code>v1.0.0</code>. Git supports two kinds of tags: <strong>lightweight tags</strong> (just a 41-byte ref file pointing directly to a commit hash) and <strong>annotated tags</strong> (full objects stored in <code>.git/objects</code> containing the tagger name, email, date, release message, and optional cryptographic signature).</p>
 <div class="analogy"><span class="analogy-icon">🏷️</span><div class="analogy-body"><b>Picture it &mdash; a brass plaque vs a pencil mark</b><p>A lightweight tag is a pencil mark in the margin for your own temporary use. An annotated tag is an engraved brass plaque bolted onto the milestone with the date, author, and release notes.</p></div></div>
+<div class="cs-diagram" data-cs-diagram="lightweight-vs-annotated-tag"></div>
 <pre><code data-lang="bash">
 # Create an annotated release tag (recommended for all public releases)
 git tag -a v1.0.0 -m &quot;Release v1.0.0&quot;
@@ -2030,6 +2032,7 @@ git describe
 </ul>
 <p>Whenever <code>HEAD</code> or a branch tip moves &mdash; because of a <code>commit</code>, <code>reset --hard</code>, <code>rebase</code>, <code>checkout</code>, or <code>merge</code> &mdash; Git appends a timestamped line to a local journal called the <strong>reflog</strong> (<code>.git/logs/HEAD</code>). Even if you ran <code>git reset --hard HEAD~5</code> or botched a rebase and &quot;lost&quot; your commits, those commit objects are still sitting intact in <code>.git/objects</code>. The reflog tells you their exact hashes so you can jump right back.</p>
 <div class="analogy"><span class="analogy-icon">🧭</span><div class="analogy-body"><b>Picture it &mdash; a GPS breadcrumb trail</b><p>Even if you tear up the road map (delete a branch or <code>reset --hard</code>), your GPS still recorded every coordinate your <code>HEAD</code> visited over the last 30–90 days. Reading <code>git reflog</code> lets you walk straight back to any coordinate.</p></div></div>
+<div class="cs-diagram" data-cs-diagram="reflog-keeps-lost-commits"></div>
 <div class="viz" data-viz="reflog-rescue"></div>
 <pre><code data-lang="bash">
 # View every recent position of HEAD
@@ -2222,17 +2225,7 @@ git push origin &#x27;origin/main@{1}:refs/heads/main&#x27;
 <p>A Git repository is not a background daemon or a SQL database &mdash; it is a plain directory named <code>.git/</code> sitting inside your project root (or standing alone as a <strong>bare repository</strong> on a server, with no working tree). Every command you run reads and atomically writes small files inside <code>.git/</code> using temp-file-plus-rename so concurrent readers never see half-written state.</p>
 <div class="analogy"><span class="analogy-icon">🗄️</span><div class="analogy-body"><b>Picture it &mdash; a filing cabinet with no receptionist</b><p>Rather than talking to a central server, every <code>git</code> command walks straight up to the <code>.git/</code> filing cabinet, reads the index card (<code>HEAD</code>, <code>index</code>), pulls the numbered folders (<code>objects/</code>), and slides a new folder in.</p></div></div>
 <h3 id="16-repository-on-disk-s1">Directory layout of <code>.git/</code><a class="headerlink" href="#16-repository-on-disk-s1" title="Permanent link">#</a></h3>
-<div class="ascii">.git/
-├── HEAD              # symbolic ref (ref: refs/heads/main) or raw 40-char hash
-├── config            # repo-local configuration (remotes, branches, hooksPath)
-├── index             # binary staging area + stat cache for fast git status
-├── objects/          # content-addressed store (loose xx/yyyy... + pack/*.pack)
-├── refs/             # loose pointers: heads/, tags/, remotes/&lt;name&gt;/
-├── packed-refs       # consolidated text file of cold refs
-├── logs/             # reflog journals (HEAD + refs/heads/*)
-├── info/exclude      # local-only ignore rules (never committed)
-├── hooks/            # executable scripts triggered on Git lifecycle events
-└── MERGE_HEAD        # transient state files present only mid-operation</div>
+<div class="cs-diagram" data-cs-diagram="git-directory-map"></div>
 <pre><code data-lang="bash">
 ls -1 .git
 # COMMIT_EDITMSG
@@ -2764,6 +2757,7 @@ git config set --global pull.ff only     # everyone: no accidental merges on mai
 </ul>
 <p>In §3 you learned that a branch is a 41-byte file in <code>.git/refs/heads/</code>. In a repository with 10,000 tags and branches, 10,000 tiny files waste disk blocks and slow down <code>git fetch</code>. So Git periodically packs cold refs into a single sorted text file, <code>.git/packed-refs</code>. When resolving any ref name, Git checks loose files first and falls back to <code>packed-refs</code> &mdash; updating a packed branch simply writes a new loose file that shadows the packed line.</p>
 <div class="analogy"><span class="analogy-icon">📇</span><div class="analogy-body"><b>Picture it &mdash; a printed phone book with sticky notes on the cover</b><p><code>.git/packed-refs</code> is the printed directory of all older branches and tags. When a branch moves, Git sticks a fresh loose file in <code>.git/refs/heads/</code> that overrides the printed entry until the next <code>git pack-refs</code> reprints the book.</p></div></div>
+<div class="cs-diagram" data-cs-diagram="loose-ref-beats-packed"></div>
 <div class="viz" data-viz="detached-head"></div>
 <h3 id="20-refs-packed-refs-and-detached-head-s1">Inspecting loose refs, packed refs, and symbolic refs<a class="headerlink" href="#20-refs-packed-refs-and-detached-head-s1" title="Permanent link">#</a></h3>
 <pre><code data-lang="bash">
@@ -2917,6 +2911,7 @@ git grep -n &quot;tax&quot; -- &#x27;:(top,icase)*.PY&#x27;
 <li><code>.git/info/exclude</code> (repo-local, untracked).</li>
 <li>Global excludes file (<code>core.excludesFile</code>, usually <code>~/.config/git/ignore</code>).</li>
 </ol>
+<div class="cs-diagram" data-cs-diagram="ignored-folder-negation"></div>
 <h3 id="21-pathspecs-and-ignore-precedence-s3"><code>.gitattributes</code> for cross-platform teams<a class="headerlink" href="#21-pathspecs-and-ignore-precedence-s3" title="Permanent link">#</a></h3>
 <pre><code data-lang="ini">
 # .gitattributes — checked into the repo so every OS behaves identically
@@ -3179,6 +3174,7 @@ git range-diff origin/main..origin/feat/rate main..feat/rate
 #     ++    return round(x * 0.2, 2)
 </code></pre>
 <p>Symbols in <code>range-diff</code> output: <code>=</code> identical commit, <code>!</code> commit modified (shows a diff-of-diffs!), <code>&lt;</code> commit dropped, <code>&gt;</code> commit added. Read the two sign columns from the left: the first column says &quot;old version of the patch&quot; (<code>-</code>) or &quot;new version&quot; (<code>+</code>); the second column is the sign inside the patch itself. So <code>-+</code> was an added line in v1 of the PR, and <code>++</code> is the added line that replaced it in v2.</p>
+<div class="cs-diagram" data-cs-diagram="range-diff-pairs"></div>
 <h3 id="23-four-diffs-and-diff-algorithms-s3">Reviewing moved and reformatted code<a class="headerlink" href="#23-four-diffs-and-diff-algorithms-s3" title="Permanent link">#</a></h3>
 <ol>
 <li><code>git diff --color-moved=dimmed-zebra</code> shows lines that only moved in a dim colour. What stays bright is a real change.</li>
@@ -3296,6 +3292,7 @@ git diff --stat -w main...feat/rate      # and without whitespace changes
 <li><code>git log -S &quot;string&quot;</code> finds commits where the <strong>count of occurrences</strong> of <code>&quot;string&quot;</code> changed (added or deleted &mdash; ignores commits that merely moved the line inside the same file!).</li>
 <li><code>git log -G &quot;regex&quot;</code> finds commits where any <strong>added or deleted diff line</strong> matches <code>&quot;regex&quot;</code> (catches edits and moves too).</li>
 </ol>
+<div class="cs-diagram" data-cs-diagram="pickaxe-s-vs-g"></div>
 <pre><code data-lang="bash">
 # Find which commit introduced or removed the literal &quot;0.2&quot;
 git log -S &quot;0.2&quot; --oneline feat/rate
@@ -3409,6 +3406,7 @@ git log --merges --oneline --reverse --ancestry-path 510adec..main | head -n 1
 </ul>
 <p>In §7 you saw <code>git reset --soft</code>, <code>--mixed</code>, and <code>--hard</code>. Two deeper behaviors catch people off guard: first, passing a <strong>path</strong> (<code>git reset &lt;commit&gt; -- &lt;file&gt;</code>) completely changes what <code>reset</code> does &mdash; it skips moving <code>HEAD</code> and copies <code>&lt;file&gt;</code> directly from <code>&lt;commit&gt;</code> into the index (the modern equivalent is <code>git restore --source=&lt;commit&gt; --staged &lt;file&gt;</code>). Second, <code>git reset --hard</code> does not remove <strong>untracked</strong> files &mdash; cleaning untracked build artifacts requires <code>git clean</code>.</p>
 <div class="analogy"><span class="analogy-icon">🧹</span><div class="analogy-body"><b>Picture it &mdash; resetting furniture vs sweeping the floor</b><p><code>git reset --hard</code> puts every tracked piece of furniture back where it was in the snapshot, but leaves newly dropped boxes (untracked files) lying on the floor. <code>git clean</code> sweeps those untracked boxes into the trash &mdash; permanently.</p></div></div>
+<div class="cs-diagram" data-cs-diagram="path-reset-and-clean"></div>
 <h3 id="25-reset-and-clean-in-depth-s1">Safe <code>git clean</code> workflow (always dry-run first!)<a class="headerlink" href="#25-reset-and-clean-in-depth-s1" title="Permanent link">#</a></h3>
 <pre><code data-lang="bash">
 # Preview untracked files and directories (-n = dry-run, -d = include dirs)
@@ -3540,6 +3538,7 @@ git commit -m &quot;fix: use the 1.8 tax rounding&quot; src/tax.js
 <li><strong><code>git merge -X ignore-space-change &lt;branch&gt;</code></strong>: treats lines that differ only in the amount of whitespace as unchanged, so a re-indented file does not conflict.</li>
 <li><strong><code>git merge -X subtree=vendor/lib &lt;branch&gt;</code></strong>: shifts the other tree under a folder before merging. This is how updates of a library that lives in a subfolder are merged (§38).</li>
 </ol>
+<div class="cs-diagram" data-cs-diagram="strategy-vs-option"></div>
 <pre><code data-lang="bash">
 # Compute the merge base(s) between two branches (add --all to spot criss-cross merges)
 git merge-base --all main feat/a
@@ -3668,6 +3667,7 @@ git show --remerge-diff --oneline HEAD
 </ul>
 <p>Two config lines transform painful merge and rebase conflicts into something manageable. First, <strong><code>merge.conflictStyle = zdiff3</code></strong> adds a middle <code>|||||||</code> section showing the <strong>common ancestor (base)</strong> alongside <code>HEAD</code> and the incoming branch, while trimming identical prefix/suffix lines so you immediately see <em>what each side actually changed</em>. Second, <strong><code>git rerere</code></strong> (<em>Reuse Recorded Resolution</em>) remembers how you resolved a conflict hunk and automatically replays that exact resolution whenever the same conflict appears again during a long rebase or repeated test merge.</p>
 <div class="analogy"><span class="analogy-icon">🧠</span><div class="analogy-body"><b>Picture it &mdash; muscle memory for conflict resolution</b><p>Without <code>rerere</code>, rebasing a 10-commit branch or aborting and retrying a merge forces you to solve the exact same conflict repeatedly. With <code>rerere</code>, Git fingerprints the conflict (&quot;preimage&quot;) and your fix (&quot;postimage&quot;) inside <code>.git/rr-cache/</code> and applies your fix automatically next time.</p></div></div>
+<div class="cs-diagram" data-cs-diagram="rerere-record-replay"></div>
 <div class="viz" data-viz="rerere-flow"></div>
 <h3 id="27-rerere-and-conflict-styles-s1">Turn both on globally right now<a class="headerlink" href="#27-rerere-and-conflict-styles-s1" title="Permanent link">#</a></h3>
 <pre><code data-lang="ini">
@@ -4141,6 +4141,7 @@ git apply --check changes.diff
 </code></pre>
 <h3 id="30-patches-format-patch-and-am-s1"><code>git bundle</code>: a repository in one file<a class="headerlink" href="#30-patches-format-patch-and-am-s1" title="Permanent link">#</a></h3>
 <p>Patches carry only the changes. A <strong>bundle</strong> carries real Git objects, so hashes, merges, tags and signatures stay the same. You can clone and fetch from it like from a server. It is the best tool for a network without internet access, and for a quick backup:</p>
+<div class="cs-diagram" data-cs-diagram="patch-diff-bundle"></div>
 <pre><code data-lang="bash">
 # First transfer: everything
 git bundle create shop.bundle --all
@@ -4362,6 +4363,7 @@ git stash list
 </ul>
 <p>In §12 you used <code>git fetch</code> and <code>git push</code>. Under the hood, every remote is just two lines in <code>.git/config</code>: a <code>url</code> and a <strong>refspec</strong> (<code>+refs/heads/*:refs/remotes/origin/*</code>) that tells Git how to map branch names on the remote to namespaces in your local <code>.git/refs/</code>. The leading <code>+</code> means &quot;update even if it is not a fast-forward&quot; &mdash; which is why <code>git fetch</code> can safely overwrite <code>origin/main</code> when someone force-pushes, while <code>git push</code> omits <code>+</code> by default so you cannot accidentally clobber teammates&#x27; commits.</p>
 <div class="analogy"><span class="analogy-icon">🗺️</span><div class="analogy-body"><b>Picture it &mdash; a customs translation table</b><p>A refspec is the mapping rule between two airports: &quot;every branch under the server&#x27;s <code>refs/heads/*</code> lands in my local <code>refs/remotes/origin/*</code> namespace.&quot; You can write custom refspecs to fetch GitHub pull requests (<code>refs/pull/*/head</code>) directly into your local repo!</p></div></div>
+<div class="cs-diagram" data-cs-diagram="refspec-mapping"></div>
 <div class="viz" data-viz="remote-model"></div>
 <h3 id="32-remote-model-and-refspecs-s1">Inspecting and customizing refspecs<a class="headerlink" href="#32-remote-model-and-refspecs-s1" title="Permanent link">#</a></h3>
 <pre><code data-lang="bash">
@@ -4480,6 +4482,7 @@ git switch feat/cart
 </ul>
 <p>When you rebase your own PR branch (§10, §28), a normal <code>git push</code> is rejected because the commit hashes changed. Reaching for <code>git push --force</code> (<code>-f</code>) is dangerous: if a teammate (or a CI bot) pushed a commit to your PR branch five seconds earlier, <code>--force</code> silently overwrites their commit. <strong><code>--force-with-lease</code></strong> tells the server <em>&quot;only accept my force-push if the remote branch is still at the exact hash my local <code>origin/&lt;branch&gt;</code> thinks it is.&quot;</em> Pairing it with <strong><code>--force-if-includes</code></strong> (Git 2.30+) adds a second check: that remote tip must actually appear in your local reflog &mdash; blocking the race where a background IDE <code>git fetch</code> silently updated <code>origin/&lt;branch&gt;</code> without you seeing it!</p>
 <div class="analogy"><span class="analogy-icon">🔒</span><div class="analogy-body"><b>Picture it &mdash; optimistic concurrency (compare-and-swap) for Git</b><p><code>--force</code> is blindly overwriting a database row. <code>--force-with-lease</code> is <code>UPDATE ... WHERE version = 42</code>: if someone else updated it to version 43 behind your back, your write is rejected instead of clobbering their work.</p></div></div>
+<div class="cs-diagram" data-cs-diagram="force-push-checks"></div>
 <h3 id="33-tracking-branches-and-push-policies-s1">Safe force-pushing after a rebase<a class="headerlink" href="#33-tracking-branches-and-push-policies-s1" title="Permanent link">#</a></h3>
 <pre><code data-lang="bash">
 # Always prefer --force-with-lease --force-if-includes over bare --force
@@ -4924,6 +4927,7 @@ npx --no-install lint-staged
 </ul>
 <p>When a bug appeared somewhere in the last 1,000 commits, reading diffs by hand takes hours. <strong><code>git bisect</code></strong> performs a <strong>binary search over the commit DAG</strong>: you tell Git one known <code>bad</code> commit (usually <code>HEAD</code>) and one known <code>good</code> older commit (like last week&#x27;s release tag), and Git checks out the midpoint repeatedly until it pinpoints the exact commit that introduced the regression. Every test halves the range, so <code>N</code> commits need about <code>log2(N)</code> tests. Better still, <strong><code>git bisect run &lt;script&gt;</code></strong> automates the entire search while you grab coffee!</p>
 <div class="analogy"><span class="analogy-icon">🔎</span><div class="analogy-body"><b>Picture it &mdash; finding a torn page in a 1,000-page dictionary</b><p>Open straight to page 500. If it is intact, the tear is in 501–1,000; open to 750. After just 10 flips you are staring at the exact guilty page.</p></div></div>
+<div class="cs-diagram" data-cs-diagram="bisect-halving"></div>
 <div class="viz" data-viz="bisect"></div>
 <h3 id="36-bisect-and-automated-bug-hunting-s1">Interactive &amp; automated <code>git bisect</code><a class="headerlink" href="#36-bisect-and-automated-bug-hunting-s1" title="Permanent link">#</a></h3>
 <pre><code data-lang="bash">

@@ -1171,43 +1171,34 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             { value: "number-bug", label: "Baseline: type='number' + 13px Font" },
         ],
         build(opt = "optimal") {
-            if (opt === "number-bug") {
+            const bad = opt === "number-bug";
+            const code = bad
+                ? ['<input type="number"', '  placeholder="Enter code"', '  style="font-size: 13px">', '<button>Verify</button>']
+                : ['<label for="otp-code">Verification code</label>', '<input id="otp-code" name="otp" type="text"', '  inputmode="numeric" autocomplete="one-time-code"', '  pattern="[0-9]{6}" maxlength="6" required', '  aria-describedby="otp-hint">  <!-- font-size: 1rem -->', '<fieldset><legend>Billing cycle</legend> radios </fieldset>'];
+            const step = (marks, label, items, note) => ({ stage: stackHTML(codeHTML(code, marks), factRow(label, items)), note });
+            if (bad) {
                 return buildTraceFrames([
-                    {
-                        stage: rowHTML("1. Tap Input (13px font)", [{ t: "iOS Safari forces jarring viewport auto-zoom (< 16px threshold)!", c: "is-out" }]),
-                        note: "Step 1: Any input with <code>font-size &lt; 16px</code> triggers automatic iOS viewport zoom, shifting the Submit button off screen.",
-                    },
-                    {
-                        stage: rowHTML("2. SMS Code '004819'", [{ t: "type='number' parses numeric 4819 -> leading '00' stripped on spinner/wheel!", c: "is-out" }]),
-                        note: "Step 2: Accidental trackpad scroll while focused increments/decrements <code>type=\"number\"</code> and destroys leading zeros.",
-                    },
-                    {
-                        stage: rowHTML("3. Placeholder Vanishes", [{ t: "No <label> -> once user types 1st digit, context label disappears!", c: "is-out" }]),
-                        note: "Step 3: Relying on <code>placeholder</code> instead of <code>&lt;label&gt;</code> fails WCAG 3.3.2 Labels or Instructions.",
-                    },
-                    {
-                        stage: rowHTML("4. Submit (missing name)", [{ t: "FormData = {} -> server receives empty body!", c: "is-out" }]),
-                        note: "<b>Conclusion.</b> Never use <code>type=\"number\"</code>, <code>&lt; 16px</code> fonts, or nameless placeholder-only inputs for OTP/ZIP/card fields.",
-                    },
+                    step({}, "goal", [{ t: "type the SMS code 004819" }, { t: "send otp=004819" }], "A user on a phone has to enter the 6-digit code <code>004819</code>. The form uses <code>type=\"number\"</code>, a placeholder and a <code>13px</code> font."),
+                    step({ 2: "is-act" }, "tap", [{ t: "13px < 16px", c: "is-bad" }, { t: "iOS zooms the page", c: "is-bad" }], "The user taps the field. iOS Safari auto-zooms any input with text smaller than <code>16px</code>, and the Submit button can slide off screen."),
+                    step({ 1: "is-act" }, "typing", [{ t: "field: 0", c: "is-act" }, { t: "placeholder gone", c: "is-bad" }], "After the first digit <code>0</code> the placeholder disappears. There is no <code>&lt;label&gt;</code>, so nothing on screen says what the field is for."),
+                    step({ 0: "is-act" }, "SMS arrives", [{ t: "no autocomplete hint", c: "is-bad" }, { t: "user retypes by hand", c: "is-cmp" }], "The SMS with <code>004819</code> arrives. Without <code>autocomplete=\"one-time-code\"</code> the field does not tell the phone to offer the code, so the user switches apps and copies it."),
+                    step({ 0: "is-act" }, "as a number", [{ t: 'text "004819"', c: "is-act" }, { t: "number 4819", c: "is-bad" }], "The browser treats the field as a quantity, not as a string of digits. As a number, <code>004819</code> is <code>4819</code>: the two leading zeros mean nothing."),
+                    step({ 0: "is-out" }, "scroll wheel", [{ t: "before: 004819", c: "is-cmp" }, { t: "after: 4820", c: "is-bad" }], "An arrow key, a spinner click or (in some browsers) a scroll wheel over the focused field adds 1. The value becomes <code>4820</code> and the code is wrong."),
+                    step({ 0: "is-act" }, "length check", [{ t: "maxlength ignored", c: "is-bad" }, { t: "pattern ignored", c: "is-bad" }], "<code>maxlength</code> and <code>pattern</code> do not work on <code>type=\"number\"</code>. A 4-digit or 9-digit entry is not stopped by the browser."),
+                    step({ 0: "is-out", 1: "is-out" }, "submit", [{ t: "no name attribute", c: "is-bad" }, { t: "FormData is empty", c: "is-bad" }], "The input has no <code>name</code>. Pressing Verify sends nothing for this field, so the server receives no code at all."),
+                    step({ 0: "is-out", 1: "is-out", 2: "is-out" }, "result", [{ t: "zoom", c: "is-bad" }, { t: "lost context", c: "is-bad" }, { t: "damaged value", c: "is-bad" }, { t: "empty body", c: "is-bad" }], "<b>Conclusion.</b> <code>type=\"number\"</code> is for quantities. For OTP, ZIP or card codes it, a small font, a placeholder instead of a label and a missing <code>name</code> all break the form."),
                 ]);
             }
             return buildTraceFrames([
-                {
-                    stage: rowHTML("1. Persistent Label + Hint", [{ t: "<label for='otp-code'> + aria-describedby='otp-hint'", c: "is-done" }]),
-                    note: "Step 1: Clicking the label focuses the input, and screen readers read both label and hint context.",
-                },
-                {
-                    stage: rowHTML("2. Tap on Phone (1rem)", [{ t: "inputmode='numeric' summons 0-9 keypad; 1rem (16px) prevents iOS zoom!", c: "is-done" }]),
-                    note: "Step 2: <code>type=\"text\" inputmode=\"numeric\"</code> gives a big numeric keypad with zero spinner arrows or scroll-wheel mutations.",
-                },
-                {
-                    stage: rowHTML("3. SMS '004819' Arrives", [{ t: "autocomplete='one-time-code' fills '004819' with both leading zeros intact!", c: "is-done" }]),
-                    note: "Step 3: OS SMS autofill populates <code>\"004819\"</code> cleanly and <code>pattern=\"[0-9]{6}\"</code> validates exact 6-digit length.",
-                },
-                {
-                    stage: rowHTML("4. Submit Payload", [{ t: "otp=004819&cycle=monthly (<fieldset><legend> groups billing radios)", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> <code>type=\"text\"</code> + <code>inputmode=\"numeric\"</code> + <code>autocomplete=\"one-time-code\"</code> + <code>1rem</code> font nails mobile OTP UX.",
-                },
+                step({}, "goal", [{ t: "type the SMS code 004819" }, { t: "send otp=004819&cycle=monthly" }], "The same task: a user on a phone enters the code <code>004819</code> and picks a billing cycle."),
+                step({ 0: "is-act" }, "label", [{ t: "tap label: input focused", c: "is-done" }, { t: "stays visible", c: "is-done" }], "A real <code>&lt;label for=\"otp-code\"&gt;</code> names the field, stays on screen while typing and focuses the input when clicked."),
+                step({ 4: "is-act" }, "screen reader", [{ t: "Verification code", c: "is-act" }, { t: "+ hint: leading zeros count", c: "is-act" }], "<code>aria-describedby=\"otp-hint\"</code> links the hint text, so a screen reader reads the label and then the hint."),
+                step({ 2: "is-act" }, "keyboard", [{ t: "keypad 0-9", c: "is-done" }, { t: "no spinner", c: "is-done" }], "<code>inputmode=\"numeric\"</code> only picks the keypad. The type stays <code>text</code>, so the value is a string and nothing can add 1 to it."),
+                step({ 4: "is-act" }, "tap", [{ t: "1rem = 16px", c: "is-act" }, { t: "no auto-zoom", c: "is-done" }], "With <code>font-size: 1rem</code> (16px at default settings) iOS Safari does not zoom when the field gets focus."),
+                step({ 2: "is-act" }, "SMS arrives", [{ t: "field: 004819", c: "is-done" }, { t: "both zeros kept", c: "is-done" }], "<code>autocomplete=\"one-time-code\"</code> lets the phone offer the code from the SMS. One tap fills <code>004819</code>."),
+                step({ 3: "is-act" }, "validation", [{ t: "4819: blocked", c: "is-bad" }, { t: "004819: valid", c: "is-done" }], "<code>pattern=\"[0-9]{6}\"</code> with <code>required</code> blocks a short code such as <code>4819</code> and accepts exactly six digits."),
+                step({ 5: "is-act" }, "billing", [{ t: "Billing cycle, Monthly, checked", c: "is-act" }, { t: "whole row clickable", c: "is-done" }], "<code>&lt;fieldset&gt;</code> and <code>&lt;legend&gt;</code> give the radio buttons a group name. Each wrapping label is a target at least <code>44px</code> tall."),
+                step({ 1: "is-done" }, "submit", [{ t: "otp=004819", c: "is-done" }, { t: "cycle=monthly", c: "is-done" }], "<b>Conclusion.</b> <code>type=\"text\"</code> + <code>inputmode=\"numeric\"</code> + <code>autocomplete=\"one-time-code\"</code>, a real label, a <code>name</code> and a <code>1rem</code> font keep the code intact from SMS to server."),
             ]);
         },
     };
@@ -1220,43 +1211,20 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         title: "Cascade & Lexicographic Specificity Tuple (A, B, C) Resolution",
         legend: [["lg-act", "comparing column"], ["lg-done", "winning rule"], ["lg-out", "eliminated rule"]],
         build() {
+            const head = ["Matching rule", "A (IDs)", "B (class/attr)", "C (tags)"];
+            const heads = { "0,0": "is-head", "0,1": "is-head", "0,2": "is-head", "0,3": "is-head" };
+            const rules = [["R1: nav ul li a", "0", "0", "4"], ["R2: .nav .link.active", "0", "3", "0"], ["R3: #top a", "1", "0", "1"]];
+            const grid = (rows, marks, facts) => stackHTML(dataGridHTML([head, ...rows], Object.assign({}, heads, marks)), factRow("state", facts));
             return buildTraceFrames([
-                {
-                    stage: dataGridHTML(
-                        [
-                            ["Matching Rule", "A (IDs)", "B (Class/Attr/Pseudo-C)", "C (Tag/Pseudo-E)"],
-                            ["R1: nav ul li a", "0", "0", "4"],
-                            ["R2: .nav .link.active", "0", "3", "0"],
-                            ["R3: #top a", "1", "0", "1"],
-                        ],
-                        { "0,0": "is-head", "0,1": "is-head", "0,2": "is-head", "0,3": "is-head" }
-                    ),
-                    note: "Initial scene: Three unlayered normal Author rules target the same <code>&lt;a&gt;</code> element.",
-                },
-                {
-                    stage: dataGridHTML(
-                        [
-                            ["Matching Rule", "A (IDs)", "B (Class/Attr/Pseudo-C)", "C (Tag/Pseudo-E)"],
-                            ["R1: nav ul li a", "0", "0", "4"],
-                            ["R2: .nav .link.active", "0", "3", "0"],
-                            ["R3: #top a (WINS!)", "1", "0", "1"],
-                        ],
-                        { "0,0": "is-head", "0,1": "is-head", "0,2": "is-head", "0,3": "is-head", "1,1": "is-cmp", "2,1": "is-cmp", "3,1": "is-done" }
-                    ),
-                    note: "Step 1 (Column A — IDs): <code>1 &gt; 0</code> wins immediately! Even 99 chained classes <code>(0, 99, 0)</code> lose to <code>1</code> ID <code>(1, 0, 0)</code>.",
-                },
-                {
-                    stage: rowHTML("Refactor (#top removed)", [{ t: "R1: (0, 0, 4) eliminated", c: "is-out" }, { t: "R2: .nav .link.active (0, 3, 0) WINS Column B!", c: "is-done" }]),
-                    note: "Step 2 (Column B): With zero IDs, <code>3</code> classes beat <code>4</code> element tags because Column B compares before Column C.",
-                },
-                {
-                    stage: rowHTML("Zero-Specificity :where()", [{ t: ":where(#top .nav .link) -> (0, 0, 0)!", c: "is-cmp" }, { t: ".link -> (0, 1, 0) overrides effortlessly", c: "is-done" }]),
-                    note: "Step 3: Wrapping reset/default rules in <code>:where(...)</code> zeroes their specificity to <code>(0, 0, 0)</code>.",
-                },
-                {
-                    stage: rowHTML("Exact Tie (0, 2, 0)", [{ t: ".link:hover (line 10)", c: "is-out" }, { t: ".link:active (line 16) -> LATER SOURCE ORDER WINS!", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> Cascade resolves Origin → <code>@layer</code> → Specificity <code>(A, B, C)</code> → Source Order deterministically.",
-                },
+                { stage: grid(rules.map((r) => [r[0], "?", "?", "?"]), {}, [{ t: "3 rules set color on one <a>" }]), note: "Three normal author rules, no <code>@layer</code>, all target the same <code>&lt;a&gt;</code> and set <code>color</code>. Origin and layer are equal, so specificity decides." },
+                { stage: grid(rules, { "1,3": "is-act" }, [{ t: "R1 = (0, 0, 4)", c: "is-act" }]), note: "Count R1 <code>nav ul li a</code>: no IDs, no classes, four tag names. Its tuple is <code>(0, 0, 4)</code>." },
+                { stage: grid(rules, { "2,2": "is-act" }, [{ t: "R2 = (0, 3, 0)", c: "is-act" }]), note: "Count R2 <code>.nav .link.active</code>: three classes. The space between them is a combinator and adds nothing: <code>(0, 3, 0)</code>." },
+                { stage: grid(rules, { "3,1": "is-act", "3,3": "is-act" }, [{ t: "R3 = (1, 0, 1)", c: "is-act" }]), note: "Count R3 <code>#top a</code>: one ID and one tag: <code>(1, 0, 1)</code>." },
+                { stage: grid(rules, { "1,1": "is-cmp", "2,1": "is-cmp", "3,1": "is-done", "3,0": "is-done" }, [{ t: "column A: 1 > 0" }, { t: "R3 wins", c: "is-done" }]), note: "Compare column A first: <code>1 &gt; 0</code>, so R3 wins at once. B and C are never looked at. Even <code>(0, 99, 0)</code> loses to <code>(1, 0, 0)</code>." },
+                { stage: grid(rules.slice(0, 2), { "1,2": "is-cmp", "2,2": "is-done", "2,0": "is-done" }, [{ t: "#top a removed", c: "is-ghost" }, { t: "column B: 3 > 0, R2 wins", c: "is-done" }]), note: "Remove R3. Column A ties at <code>0</code>, so compare column B: <code>3 &gt; 0</code>. Three classes beat four tags, and R2 wins." },
+                { stage: grid([[":where(#top .nav .link)", "0", "0", "0"], [".link", "0", "1", "0"]], { "1,2": "is-cmp", "2,2": "is-done", "2,0": "is-done" }, [{ t: ":where() counts as zero", c: "is-cmp" }]), note: "<code>:where(#top .nav .link)</code> has specificity <code>(0, 0, 0)</code> whatever it holds, so a single class <code>.link</code> overrides it. Good for resets and defaults." },
+                { stage: grid([[".link:hover (line 10)", "0", "2", "0"], [".link:active (line 16)", "0", "2", "0"]], { "1,0": "is-cmp", "2,0": "is-done" }, [{ t: "tuples equal" }, { t: "line 16 is later", c: "is-done" }]), note: "Exact tie: <code>(0, 2, 0)</code> and <code>(0, 2, 0)</code>. Source order decides, so <code>.link:active</code> on line 16 wins while the link is hovered and pressed." },
+                { stage: factRow("decision order", [{ t: "1. origin + !important", c: "is-done" }, { t: "2. @layer", c: "is-done" }, { t: "3. (A, B, C)", c: "is-done" }, { t: "4. source order", c: "is-done" }]), note: "<b>Conclusion.</b> The cascade checks origin, then <code>@layer</code>, then specificity column by column, then source order. A later step matters only when the earlier ones tie." },
             ]);
         },
     };
@@ -1269,43 +1237,38 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             { value: "legacy", label: "Baseline: #header Chain (1,1,4) + !important" },
         ],
         build(opt = "flat") {
+            const step = (code, marks, facts, note) => ({ stage: stackHTML(codeHTML(code, marks), factRow("active link", facts)), note });
             if (opt === "legacy") {
+                const c1 = ["#header nav ul li a.nav-link { color: #94a3b8 }"];
+                const c2 = [...c1, ".is-active { color: #2dd4bf }"];
+                const c3 = [c1[0], ".is-active { color: #2dd4bf !important }"];
+                const c4 = [...c3, ".nav-link.is-disabled { color: #475569 }"];
+                const c5 = [...c3, ".nav-link.is-disabled { color: #475569 !important }"];
                 return buildTraceFrames([
-                    {
-                        stage: rowHTML("Legacy Rule", [{ t: "#header nav ul li a.nav-link { color: #94a3b8 } -> (1, 1, 4)", c: "is-act" }]),
-                        note: "Step 1: Legacy CSS styled via <code>#header</code> plus 4 nested tag names, locking base color at <code>(1, 1, 4)</code>.",
-                    },
-                    {
-                        stage: rowHTML("Modifier Attempt", [{ t: ".is-active { color: #2dd4bf } -> (0, 1, 0) LOSES to (1, 1, 4)!", c: "is-out" }]),
-                        note: "Step 2: Adding <code>.is-active</code> in HTML has zero visual effect — the active link remains dull grey!",
-                    },
-                    {
-                        stage: rowHTML("Panic Band-Aid", [{ t: ".is-active { color: #2dd4bf !important }", c: "is-out" }]),
-                        note: "Step 3: Developer reaches for <code>!important</code>, jumping into the Author <code>!important</code> origin.",
-                    },
-                    {
-                        stage: rowHTML("Fallout", [{ t: "Future .is-disabled or dark-theme rules now ALSO require !important!", c: "is-out" }]),
-                        note: "<b>Conclusion.</b> One <code>#id</code> selector in component CSS triggers an endless <code>!important</code> escalation war.",
-                    },
+                    step(c1, {}, [{ t: 'class="nav-link"' }, { t: "color: grey" }], "A legacy header styles its links through <code>#header</code> and a long chain of tags. All links are grey <code>#94a3b8</code>."),
+                    step(c1, { 0: "is-act" }, [{ t: "specificity (1, 1, 4)", c: "is-cmp" }], "Count it: one ID, one class <code>.nav-link</code>, four tags <code>nav ul li a</code>. The base colour already sits at <code>(1, 1, 4)</code>."),
+                    step(c2, { 1: "is-act" }, [{ t: 'class="nav-link is-active"' }, { t: "(0, 1, 0)", c: "is-act" }], "To highlight the current page, a developer adds the class <code>is-active</code> and a rule with specificity <code>(0, 1, 0)</code>."),
+                    step(c2, { 0: "is-done", 1: "is-out" }, [{ t: "(1,1,4) > (0,1,0)", c: "is-cmp" }, { t: "still grey", c: "is-bad" }], "Column A decides: <code>1 &gt; 0</code>. The new rule loses, and the active link stays grey even though the class is in the HTML."),
+                    step(c3, { 1: "is-act" }, [{ t: "teal at last", c: "is-done" }, { t: "uses !important", c: "is-bad" }], "The quick fix is <code>!important</code>. It beats every normal declaration, so the link turns teal."),
+                    step(c4, { 2: "is-act" }, [{ t: 'class="nav-link is-active is-disabled"' }], "Later someone wants a disabled look and writes <code>.nav-link.is-disabled</code> at <code>(0, 2, 0)</code>."),
+                    step(c4, { 1: "is-done", 2: "is-out" }, [{ t: "disabled link still teal", c: "is-bad" }], "A normal declaration can never beat an <code>!important</code> one, however specific. The disabled colour is ignored."),
+                    step(c5, { 2: "is-act" }, [{ t: "2 x !important", c: "is-bad" }], "The only way forward is another <code>!important</code>. Now <code>(0, 2, 0)</code> beats <code>(0, 1, 0)</code> inside the important group, and the cycle goes on."),
+                    step(c5, { 0: "is-out", 1: "is-out", 2: "is-out" }, [{ t: "every override escalates", c: "is-bad" }], "<b>Conclusion.</b> One <code>#id</code> in component CSS starts an <code>!important</code> war. Fix the cause, the heavy selector, instead of adding weight on top."),
                 ]);
             }
+            const a = ["#header nav ul li a.nav-link { color: #94a3b8 }", ".is-active { color: #2dd4bf !important }"];
+            const b = [".nav-link { color: #94a3b8 }", a[1]];
+            const c = [b[0], '.nav-link[aria-current="page"],', ".nav-link.is-active { color: #2dd4bf }"];
+            const d = [...c, ".nav-link.is-disabled { color: #475569 }"];
             return buildTraceFrames([
-                {
-                    stage: rowHTML("Step 1: Retire #id in CSS", [{ t: "Keep id='header' for HTML anchors only; write .nav-link -> (0, 1, 0)", c: "is-act" }]),
-                    note: "Step 1: Flatten base styling to a single class <code>.nav-link</code> at <code>(0, 1, 0)</code>.",
-                },
-                {
-                    stage: rowHTML("Step 2: Semantic State Hook", [{ t: ".nav-link[aria-current='page'] -> (0, 2, 0)", c: "is-done" }]),
-                    note: "Step 2: Style <code>.nav-link[aria-current=\"page\"]</code> at <code>(0, 2, 0)</code> — beating <code>(0, 1, 0)</code> cleanly!",
-                },
-                {
-                    stage: rowHTML("Step 3: A11y Bonus", [{ t: "Developers cannot get teal active tab WITHOUT setting aria-current='page'!", c: "is-done" }]),
-                    note: "Step 3: Coupling visual active styling to the semantic ARIA attribute prevents forgotten screen-reader state.",
-                },
-                {
-                    stage: rowHTML("Verified Audit", [{ t: "0 IDs in CSS", c: "is-done" }, { t: "0 !important", c: "is-done" }, { t: "Easy theme overrides", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> Flat <code>(0, 1, 0)</code> base classes paired with <code>(0, 2, 0)</code> state selectors keep your cascade effortless to maintain.",
-                },
+                step(a, {}, [{ t: "teal" }, { t: "(1,1,4) + !important", c: "is-bad" }], "Start from the legacy code. It looks right, but it only works because of a heavy ID chain and <code>!important</code>."),
+                step(b, { 0: "is-act" }, [{ t: "base (0, 1, 0)", c: "is-act" }], "Replace the ID chain with one class. <code>id=\"header\"</code> stays in the HTML for anchors and scripts, but no CSS rule uses it."),
+                step(c, { 1: "is-act", 2: "is-act" }, [{ t: "!important removed", c: "is-done" }, { t: "state (0, 2, 0)", c: "is-act" }], "Write the active state as a class plus an attribute or a second class. Each selector weighs <code>(0, 2, 0)</code> and needs no <code>!important</code>."),
+                step(c, { 0: "is-cmp", 1: "is-done" }, [{ t: "(0,2,0) > (0,1,0)", c: "is-cmp" }, { t: "teal", c: "is-done" }], "On the current page both rules match. Column B decides, <code>2 &gt; 1</code>, so the active link is teal."),
+                step(c, { 0: "is-done", 1: "is-out", 2: "is-out" }, [{ t: "other links grey", c: "is-done" }], "A link without <code>aria-current</code> or <code>is-active</code> matches only the base rule and stays grey."),
+                step(c, { 1: "is-done" }, [{ t: 'aria-current="page"', c: "is-done" }, { t: "seen and announced", c: "is-done" }], "Styling from <code>aria-current=\"page\"</code> gives one source of truth: the same attribute colours the link and tells screen readers it is the current page."),
+                step(d, { 3: "is-done" }, [{ t: "disabled overrides active", c: "is-done" }], "A new <code>.is-disabled</code> rule is also <code>(0, 2, 0)</code>. It comes later, so source order lets it win with no extra weight."),
+                step(d, { 0: "is-done", 2: "is-done", 3: "is-done" }, [{ t: "0 IDs in CSS", c: "is-done" }, { t: "0 !important", c: "is-done" }], "<b>Conclusion.</b> Keep base styles at <code>(0, 1, 0)</code> and states at <code>(0, 2, 0)</code>. Every later override then stays simple."),
             ]);
         },
     };
@@ -1318,54 +1281,44 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             { value: "content-box", label: "box-sizing: content-box (344px Inflation!)" },
         ],
         build(opt = "border-box") {
-            if (opt === "content-box") {
+            const bb = opt !== "content-box";
+            /* pad and border in px; the drawing is 1:1 wide and centred on x = 380 */
+            const draw = (label, pad, border, state, text) => {
+                const content = bb ? 300 - 2 * (pad + border) : 300;
+                const outer = content + 2 * (pad + border);
+                const boxes = [{ x: 380 - outer / 2, y: 36, w: outer, h: 76, label: "", state: pad || border ? state : "n-idle" }];
+                boxes.push({ x: 380 - content / 2, y: 48, w: content, h: 52, label: text || `content ${content}px`, state: "n-act" });
+                return stackHTML(
+                    layoutStageSVG(760, 148, label, boxes, [{ x: 230, y: 128, text: "|" }, { x: 530, y: 128, text: "|" }, { x: 380, y: 128, text: "300px parent slot" }]),
+                    factRow("width", [{ t: `content ${content}` }, { t: `padding ${2 * pad}` }, { t: `border ${2 * border}` }, { t: `outer ${outer}px`, c: outer > 300 ? "is-bad" : "is-done" }])
+                );
+            };
+            const sizing = bb ? "border-box" : "content-box";
+            const layers = factRow("layers", [{ t: "content", c: "is-act" }, { t: "padding", c: "is-cmp" }, { t: "border", c: "is-cmp" }, { t: "margin (outside)" }]);
+            const start = [
+                { stage: stackHTML(layers, codeHTML([`box-sizing: ${sizing};`, "width: 300px;"])), note: `Every element is a box: content, padding, border, margin. A child inside a <code>300px</code> slot declares <code>width: 300px</code> with <code>box-sizing: ${sizing}</code>.` },
+                { stage: draw(`box-sizing: ${sizing}; width: 300px`, 0, 0, "n-cmp"), note: bb ? "With no padding or border, the content is <code>300px</code> wide and fits the slot exactly." : "<code>content-box</code> is the CSS default. <code>300px</code> sets only the content area. With no padding or border yet, it still fits." },
+            ];
+            if (!bb) {
                 return buildTraceFrames([
-                    {
-                        stage: layoutStageSVG(760, 136, "300px Parent Slot | Child declares width: 300px (default content-box)", [
-                            { x: 200, y: 42, w: 300, h: 52, label: "Content = 300px", state: "n-act" },
-                        ]),
-                        note: "Step 1: Under CSS's legacy <code>content-box</code> default, <code>width: 300px</code> measures ONLY the inner content box.",
-                    },
-                    {
-                        stage: layoutStageSVG(760, 136, "Add padding: 20px -> Outer Width Jumps to 340px!", [
-                            { x: 180, y: 36, w: 340, h: 64, label: "20px + 300px + 20px = 340px", state: "n-cmp" },
-                        ]),
-                        note: "Step 2: Adding <code>padding: 20px</code> expands outward, pushing width to <code>340px</code>.",
-                    },
-                    {
-                        stage: layoutStageSVG(760, 136, "Add border: 2px solid -> Outer Width Jumps to 344px (OVERFLOWS 300px Parent!)", [
-                            { x: 178, y: 34, w: 344, h: 68, label: "2 + 20 + 300 + 20 + 2 = 344px (+44px overflow!)", state: "n-out" },
-                        ]),
-                        note: "Step 3: Adding a <code>2px</code> border pushes total outer width to <code>344px</code>, blowing past the <code>300px</code> parent!",
-                    },
-                    {
-                        stage: rowHTML("width: 100% trap", [{ t: "input { width: 100%; padding: 12px } overflows form by +24px!", c: "is-out" }]),
-                        note: "<b>Conclusion.</b> Always reset <code>*, *::before, *::after { box-sizing: border-box; }</code> so padding never causes unexpected overflow.",
-                    },
+                    ...start,
+                    { stage: draw("padding: 10px", 10, 0, "n-cmp"), note: "Padding goes on the outside of the content. Even <code>padding: 10px</code> makes the box <code>320px</code>, because it is added on both sides." },
+                    { stage: draw("padding: 20px", 20, 0, "n-cmp"), note: "Full <code>padding: 20px</code> adds 20 on each side. Content stays <code>300px</code>, the outer width is <code>340px</code>." },
+                    { stage: draw("add border: 2px solid", 20, 2, "n-out"), note: "The border is added outside too: <code>300 + 20 + 20 + 2 + 2 = 344px</code>." },
+                    { stage: draw("344px box in a 300px slot", 20, 2, "n-out", "content still 300px"), note: "The box is <code>44px</code> wider than its slot, so it overflows and can cause a horizontal scrollbar." },
+                    { stage: stackHTML(codeHTML(["input { width: 100%; padding: 12px; }"], { 0: "is-act" }), factRow("in a 300px form", [{ t: "300 + 12 + 12", c: "is-cmp" }, { t: "= 324px + borders", c: "is-bad" }])), note: "The common form bug: <code>width: 100%</code> plus padding. The input is at least <code>24px</code> wider than the form." },
+                    { stage: stackHTML(codeHTML(["*, *::before, *::after {", "  box-sizing: border-box;", "}"], { 1: "is-done" }), factRow("same child", [{ t: "outer 300px", c: "is-done" }, { t: "content 256px", c: "is-done" }])), note: "<b>Conclusion.</b> Reset to <code>border-box</code> on every element. Then <code>width</code> means the visible box, and padding and border never push it past <code>300px</code>." },
                 ]);
             }
             return buildTraceFrames([
-                {
-                    stage: layoutStageSVG(760, 136, "300px Parent Slot | box-sizing: border-box; width: 300px", [
-                        { x: 200, y: 34, w: 300, h: 68, label: "Outer Border-Box Locked at 300px", state: "n-done" },
-                    ]),
-                    note: "Step 1: <code>box-sizing: border-box</code> locks the outer border-to-border width at exactly <code>300px</code>.",
-                },
-                {
-                    stage: layoutStageSVG(760, 140, "Add padding: 20px + border: 2px -> Absorbed Inward (Content = 256px)", [
-                        { x: 200, y: 34, w: 300, h: 72, label: "", state: "n-cmp", sub: "Outer stays exact 300px!" },
-                        { x: 222, y: 46, w: 256, h: 46, label: "Content = 256px", state: "n-done" },
-                    ]),
-                    note: "Step 2: Changing padding or border thickness adjusts inner content width (<code>256px</code>) while outer geometry stays rock-steady.",
-                },
-                {
-                    stage: rowHTML("Vertical Margin Collapse", [{ t: "p (mb: 24px) + h2 (mt: 40px) -> max(24px, 40px) = 40px gap in Block Flow", c: "is-cmp" }]),
-                    note: "Step 3: Adjacent vertical block margins collapse to <code>max(24, 40) = 40px</code> (horizontal margins and Flex/Grid margins never collapse).",
-                },
-                {
-                    stage: rowHTML("Focus Ring Without Reflow", [{ t: "outline: 2px solid #38bdf8; outline-offset: 2px -> 0px layout impact!", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> <code>border-box</code> locks outer box dimensions, while <code>outline</code> draws focus rings outside the box with zero layout shift.",
-                },
+                ...start,
+                { stage: draw("padding: 20px", 20, 0, "n-cmp"), note: "Add <code>padding: 20px</code>. It is taken from inside the <code>300px</code>: the content shrinks to <code>260px</code>." },
+                { stage: draw("add border: 2px solid", 20, 2, "n-cmp"), note: "Add a <code>2px</code> border. The content shrinks again to <code>256px</code>, and the outer width is still <code>300px</code>." },
+                { stage: draw("padding: 40px", 40, 2, "n-cmp"), note: "Even <code>padding: 40px</code> keeps the box at <code>300px</code>. Only the content area gets smaller: <code>216px</code>." },
+                { stage: stackHTML(layoutStageSVG(760, 196, "Block flow: <p> above <h2>", [{ x: 230, y: 36, w: 300, h: 40, label: "p  margin-bottom: 24px", state: "n-act" }, { x: 230, y: 116, w: 300, h: 40, label: "h2  margin-top: 40px", state: "n-act" }], [{ x: 380, y: 100, text: "gap = ?" }]), factRow("naive sum", [{ t: "24 + 40 = 64px", c: "is-cmp" }])), note: "Margins sit outside the border. A <code>&lt;p&gt;</code> with <code>margin-bottom: 24px</code> is followed by an <code>&lt;h2&gt;</code> with <code>margin-top: 40px</code>. Is the gap <code>64px</code>?" },
+                { stage: stackHTML(layoutStageSVG(760, 172, "Vertical margins collapse", [{ x: 230, y: 36, w: 300, h: 40, label: "p", state: "n-done" }, { x: 230, y: 116, w: 300, h: 40, label: "h2", state: "n-done" }], [{ x: 380, y: 100, text: "gap = max(24, 40) = 40px" }]), factRow("collapse", [{ t: "40px, not 64px", c: "is-done" }, { t: "not in flex or grid", c: "is-cmp" }])), note: "No. Adjacent vertical margins collapse to the larger one, <code>40px</code>. Horizontal margins and margins of flex or grid items do not collapse." },
+                { stage: stackHTML(codeHTML(["button:focus-visible {", "  outline: 2px solid #38bdf8;", "  outline-offset: 2px;", "}"], { 1: "is-act", 2: "is-act" }), factRow("layout", [{ t: "box stays 300px", c: "is-done" }, { t: "no reflow", c: "is-done" }])), note: "<code>outline</code> is painted outside the border and takes no space. A focus ring can appear without moving anything." },
+                { stage: draw("border-box keeps the outer width", 20, 2, "n-done", "content 256px"), note: "<b>Conclusion.</b> <code>border-box</code> locks the outer size at <code>300px</code>. Margins collapse only vertically in block flow, and <code>outline</code> has no layout cost." },
             ]);
         },
     };
@@ -1378,49 +1331,37 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             { value: "leak", label: "Baseline: Borderless Block Parent (21.44px White Gap!)" },
         ],
         build(opt = "flow-root") {
+            const view = (title, heroY, heroState, h1Y, extra = []) =>
+                layoutStageSVG(760, 200, title, [
+                    { x: 40, y: heroY, w: 680, h: 170 - heroY, label: "", state: heroState },
+                    { x: 70, y: h1Y, w: 320, h: 36, label: "<h1>Zero-Trust Mesh</h1>", state: "n-act" },
+                    ...extra,
+                ]);
+            const step = (css, marks, pic, note) => ({ stage: stackHTML(codeHTML(css, marks), pic), note });
+            const base = [".hero { background: #111827 }", "h1 { margin-block: 0.67em }  /* browser default */"];
             if (opt === "leak") {
                 return buildTraceFrames([
-                    {
-                        stage: rowHTML("Markup", [{ t: "<section class='hero'> (border:0, padding:0) -> <h1> (browser default margin-top: 21.44px)", c: "is-act" }]),
-                        note: "Initial scene: Dark <code>.hero</code> banner has no top border or top padding between its top edge and child <code>&lt;h1&gt;</code>.",
-                    },
-                    {
-                        stage: layoutStageSVG(760, 150, "Viewport Top (y = 0) -> Child Margin Escapes Outside Parent!", [
-                            { x: 40, y: 30, w: 680, h: 24, label: "21.44px WHITE STRIPE ABOVE .hero!", state: "n-out" },
-                            { x: 40, y: 56, w: 680, h: 74, label: "section.hero pushed down to offsetTop = 21.44px!", state: "n-cmp" },
-                        ]),
-                        note: "Step 1: Per CSS2.1 margin-collapsing rules, first-child <code>margin-top: 21.44px</code> merges with <code>.hero</code>'s outer top margin!",
-                    },
-                    {
-                        stage: rowHTML("Flawed Fix", [{ t: ".hero { overflow: hidden } stops leak, BUT clips child dropdown menus!", c: "is-out" }]),
-                        note: "Step 2: Using <code>overflow: hidden</code> just for BFC side effects slices off any protruding popover or shadow.",
-                    },
-                    {
-                        stage: rowHTML("diagnosis", [{ t: "Uncontained normal-flow parent has no top fence against child margin collapse", c: "is-out" }]),
-                        note: "<b>Conclusion.</b> Use <code>display: flow-root</code> (or explicit container padding) instead of uncontained child margins.",
-                    },
+                    step(base, {}, factRow("markup", [{ t: '<section class="hero"> <h1>' }, { t: "body margin: 0" }]), "A dark <code>.hero</code> section holds an <code>&lt;h1&gt;</code>. The section has no border and no padding."),
+                    step(base, { 1: "is-act" }, factRow("h1 margin", [{ t: "0.67 x 32px = 21.44px", c: "is-act" }]), "The browser gives <code>h1</code> a default margin of <code>0.67em</code>. At <code>32px</code> that is <code>21.44px</code> above the heading."),
+                    step(base, {}, view("What the author expects", 34, "n-cmp", 72), "The author expects the dark box to start at the top, with <code>21.44px</code> of dark space above the heading."),
+                    step(base, { 0: "is-cmp" }, factRow("top edge of .hero", [{ t: "no border", c: "is-bad" }, { t: "no padding", c: "is-bad" }, { t: "not a BFC", c: "is-bad" }]), "Nothing separates the top edge of the parent from the top margin of its first child. In this case the two margins are adjoining and collapse."),
+                    step(base, { 1: "is-act" }, view("Margin escapes the parent", 70, "n-cmp", 70), "The child margin moves outside the parent. The <code>&lt;h1&gt;</code> touches the top of <code>.hero</code>, and the whole section is pushed down."),
+                    step(base, {}, view("White stripe above the hero", 70, "n-cmp", 70, [{ x: 40, y: 34, w: 680, h: 30, label: "21.44px white stripe", state: "n-out" }]), "The page background shows through as a white stripe. <code>.hero</code> measures <code>offsetTop = 21.44px</code>, not <code>0</code>."),
+                    step([".hero { overflow: hidden }"], { 0: "is-act" }, factRow("side effect", [{ t: "leak stops", c: "is-done" }, { t: "dropdown inside is clipped", c: "is-bad" }]), "A common patch is <code>overflow: hidden</code>. It does contain the margin, but it also cuts off dropdowns and shadows that stick out."),
+                    step(base, { 0: "is-out" }, view("Diagnosis: no fence at the top edge", 70, "n-out", 70), "<b>Conclusion.</b> A first child margin leaks through a parent that has no top border, padding or formatting context. Use <code>display: flow-root</code> or let the parent own the spacing."),
                 ]);
             }
+            const fix1 = [".hero-clean { display: flow-root }"];
+            const fix2 = [fix1[0], ".hero-clean { padding-block: 48px }", ".hero-clean > :first-child {", "  margin-block-start: 0 }"];
             return buildTraceFrames([
-                {
-                    stage: rowHTML("Step 1: Lossless BFC", [{ t: ".hero-clean { display: flow-root }", c: "is-act" }]),
-                    note: "Step 1: <code>display: flow-root</code> creates a dedicated Block Formatting Context with zero scroll or clipping side effects.",
-                },
-                {
-                    stage: rowHTML("Step 2: Container Rhythm", [{ t: "padding-block: 48px; .hero-clean > :first-child { margin-block-start: 0 }", c: "is-act" }]),
-                    note: "Step 2: Let the container own its inner <code>48px</code> vertical padding and zero out leading child margin.",
-                },
-                {
-                    stage: layoutStageSVG(760, 150, "Viewport Top (y = 0) -> Flush Dark Hero Banner!", [
-                        { x: 40, y: 28, w: 680, h: 104, label: "section.hero-clean flush at y = 0 (offsetTop = 0px)", state: "n-done" },
-                        { x: 70, y: 60, w: 620, h: 42, label: "<h1>Zero-Trust Mesh</h1>", state: "n-act" },
-                    ]),
-                    note: "Step 3: <code>.hero-clean</code> sits flush at <code>y = 0</code> with dark background filling the entire <code>48px</code> space above <code>&lt;h1&gt;</code>.",
-                },
-                {
-                    stage: rowHTML("Verified", [{ t: "0px margin leak", c: "is-done" }, { t: "0 clipped popovers", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> <code>display: flow-root</code> is the purpose-built modern replacement for clearfix and margin-containment hacks.",
-                },
+                step(base, {}, view("Before: the margin leaks", 70, "n-cmp", 70, [{ x: 40, y: 34, w: 680, h: 30, label: "21.44px white stripe", state: "n-out" }]), "Start with the bug: the heading margin of <code>21.44px</code> escapes and leaves a white stripe above the dark hero."),
+                step(fix1, { 0: "is-act" }, factRow("new formatting context", [{ t: "flow-root", c: "is-act" }, { t: "child margins stay inside" }]), "<code>display: flow-root</code> makes the section a new Block Formatting Context. A child margin cannot collapse through its edge."),
+                step(fix1, { 0: "is-done" }, view("Margin now stays inside", 34, "n-done", 62), "The dark box starts at <code>y = 0</code>. The <code>21.44px</code> is now dark space inside the hero."),
+                step(fix1, {}, factRow("compared with overflow: hidden", [{ t: "no clipping", c: "is-done" }, { t: "no scroll container", c: "is-done" }]), "Unlike <code>overflow: hidden</code>, <code>flow-root</code> has no clipping or scrolling side effect, so popovers stay visible."),
+                step(fix1, { 0: "is-done" }, view("A popover may still stick out", 34, "n-done", 62, [{ x: 440, y: 150, w: 240, h: 36, label: "dropdown: fully visible", state: "n-cmp" }]), "A dropdown that reaches below the hero is drawn in full. With <code>overflow: hidden</code> the part outside the box would be cut off."),
+                step(fix2, { 1: "is-act" }, view("padding-block: 48px", 34, "n-done", 112), "Next, give the spacing to the parent with <code>48px</code> of padding. The child margin would still add to it: <code>48 + 21.44 = 69.44px</code>."),
+                step(fix2, { 2: "is-act", 3: "is-act" }, view("first child margin: 0", 34, "n-done", 90), "Zero the first child margin. The space above the heading is now exactly the <code>48px</code> padding."),
+                step(fix2, { 0: "is-done", 1: "is-done" }, factRow("result", [{ t: "offsetTop = 0", c: "is-done" }, { t: "inner space 48px", c: "is-done" }, { t: "0 clipped popovers", c: "is-done" }]), "<b>Conclusion.</b> <code>display: flow-root</code> contains child margins without side effects, and container padding keeps the spacing in one place."),
             ]);
         },
     };
@@ -1430,34 +1371,25 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         legend: [["lg-cmp", "clamped at floor/ceiling"], ["lg-act", "fluid linear ramp"], ["lg-done", "200% zoom accessible"]],
         build() {
             const vws = [280, 320, 560, 750, 900, 1200, 1600];
-            const evalPx = (vw) => Number(Math.max(16, Math.min(0.02 * vw + 10, 28)).toFixed(1));
-            const vals = vws.map(evalPx);
+            const vals = vws.map((vw) => Number(Math.max(16, Math.min(0.02 * vw + 10, 28)).toFixed(1)));
+            /* bars for the first n viewports, the last one marked */
+            const chart = (n, cls, fact, factCls) =>
+                stackHTML(
+                    barsHTML(vals.slice(0, n), { [n - 1]: cls }),
+                    cellsHTML(vws.slice(0, n).map((w) => `${w}px`), { [n - 1]: cls }),
+                    factRow(`viewport ${vws[n - 1]}px`, [{ t: fact, c: factCls }])
+                );
+            const code = ["font-size: clamp(", "  1rem,               /* floor 16px */", "  2vw + 0.625rem,     /* preferred  */", "  1.75rem);           /* cap 28px   */"];
             return buildTraceFrames([
-                {
-                    stage: stackHTML(
-                        barsHTML(vals.map((v) => Math.round(v * 10)), { 0: "is-cmp" }),
-                        cellsHTML(vws.map((w, i) => `${w}->${vals[i]}px`), { 0: "is-cmp" }, { 0: "MIN 16px" })
-                    ),
-                    note: "At <code>280px</code> narrow screen: <code>2vw + 10px = 15.6px</code> clamps cleanly at the <code>1rem (16px)</code> readability floor.",
-                },
-                {
-                    stage: stackHTML(
-                        barsHTML(vals.map((v) => Math.round(v * 10)), { 1: "is-act", 2: "is-act", 3: "is-act", 4: "is-act" }),
-                        cellsHTML(vws.map((w, i) => `${w}->${vals[i]}px`), { 1: "is-active", 2: "is-active", 3: "is-active", 4: "is-active" }, { 3: "25px" })
-                    ),
-                    note: "From <code>320px</code> through <code>900px</code>, typography interpolates linearly (<code>16.4px → 21.2px → 25px → 28px</code>) without abrupt steps.",
-                },
-                {
-                    stage: stackHTML(
-                        barsHTML(vals.map((v) => Math.round(v * 10)), { 5: "is-cmp", 6: "is-cmp" }),
-                        cellsHTML(vws.map((w, i) => `${w}->${vals[i]}px`), { 5: "is-cmp", 6: "is-cmp" }, { 5: "MAX 28px", 6: "MAX 28px" })
-                    ),
-                    note: "Beyond <code>900px</code> up to 4K monitors, <code>clamp()</code> caps growth at <code>1.75rem (28px)</code> so headings never balloon.",
-                },
-                {
-                    stage: rowHTML("200% Browser Zoom Check", [{ t: "0.625rem + rem bounds scale up with user zoom -> Passes WCAG 1.4.4!", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> Always include a <code>rem</code> term inside <code>clamp()</code> (never pure <code>font-size: 4vw</code>) so user zoom works reliably.",
-                },
+                { stage: codeHTML(code), note: "<code>clamp(MIN, PREFERRED, MAX)</code> returns the preferred value, but never below MIN or above MAX. Here <code>1rem = 16px</code>, so the range is <code>16px</code> to <code>28px</code>." },
+                { stage: chart(1, "is-cmp", "5.6 + 10 = 15.6, floor gives 16px", "is-cmp"), note: "At <code>280px</code> the preferred value is <code>2vw + 10px = 15.6px</code>. That is below the floor, so the font stays at <code>16px</code>." },
+                { stage: chart(2, "is-active", "6.4 + 10 = 16.4px", "is-act"), note: "At <code>320px</code> the preferred value is <code>16.4px</code>. It is inside the range, so it is used as is. Fluid growth started at <code>300px</code>." },
+                { stage: chart(3, "is-active", "11.2 + 10 = 21.2px", "is-act"), note: "At <code>560px</code> the result is <code>21.2px</code>. Each extra <code>100px</code> of width adds <code>2px</code> of font size." },
+                { stage: chart(4, "is-active", "15 + 10 = 25px", "is-act"), note: "At <code>750px</code> (tablet) the result is <code>25px</code>. No media query was needed." },
+                { stage: chart(5, "is-active", "18 + 10 = 28px = cap", "is-act"), note: "At <code>900px</code> the preferred value reaches the cap, <code>28px</code>." },
+                { stage: chart(6, "is-cmp", "24 + 10 = 34, cap gives 28px", "is-cmp"), note: "At <code>1200px</code> the preferred value would be <code>34px</code>. The cap holds it at <code>28px</code>." },
+                { stage: chart(7, "is-cmp", "42px wanted, still 28px", "is-cmp"), note: "At <code>1600px</code> and wider the size stays <code>28px</code>, so headings never grow huge." },
+                { stage: factRow("browser zoom", [{ t: "font-size: 4vw ignores zoom", c: "is-bad" }, { t: "rem parts grow with zoom", c: "is-done" }]), note: "<b>Conclusion.</b> Put a <code>rem</code> term in fluid type and use <code>rem</code> bounds, never pure <code>vw</code>, so users can still zoom text (WCAG 1.4.4)." },
             ]);
         },
     };
@@ -1470,54 +1402,33 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             { value: "vh", label: "Baseline: height: 100vh (Bottom Bar Clipped!)" },
         ],
         build(opt = "dvh") {
+            /* a phone screen lying on its side: drawn widths are shell parts, the numbers are heights */
+            const phone = (title, parts) =>
+                layoutStageSVG(760, 76 + parts.length * 46, title, parts.map((p, i) => ({ x: 180, y: 36 + i * 46, w: 400, h: 36, label: p[0], state: p[1] })));
+            const step = (css, marks, pic, note) => ({ stage: stackHTML(codeHTML(css, marks), pic), note });
             if (opt === "vh") {
+                const css = [".chat-shell { display: flex; flex-direction: column;", "  height: 100vh }", ".messages { flex: 1; overflow-y: auto }"];
                 return buildTraceFrames([
-                    {
-                        stage: rowHTML("Initial Mobile Load", [{ t: "Visible screen = 660px | Browser URL bar = 68px | 100vh = 728px!", c: "is-act" }]),
-                        note: "Step 1: Mobile browsers define <code>100vh</code> equal to <code>100lvh</code> (retracted URL bar height = <code>728px</code>).",
-                    },
-                    {
-                        stage: layoutStageSVG(760, 168, "100vh Shell Overflows Visible 660px Screen by +68px!", [
-                            { x: 180, y: 26, w: 400, h: 70, label: ".messages (flex: 1)", state: "n-idle" },
-                            { x: 180, y: 100, w: 400, h: 32, label: "Browser URL Bar Covers y: 660..728", state: "n-cmp" },
-                            { x: 180, y: 118, w: 400, h: 32, label: ".composer CLIPPED OFF SCREEN!", state: "n-out" },
-                        ]),
-                        note: "Step 2: The bottom <code>.composer</code> input sits at <code>y = 676..728px</code> — completely hidden behind browser chrome!",
-                    },
-                    {
-                        stage: rowHTML("UX Failure", [{ t: "New visitors cannot see or tap the chat message box!", c: "is-out" }]),
-                        note: "Step 3: Because inner <code>.messages</code> captures scroll events, outer browser chrome never even retracts.",
-                    },
-                    {
-                        stage: rowHTML("fix", [{ t: "Cascade block-size: 100vh; block-size: 100dvh;", c: "is-done" }]),
-                        note: "<b>Conclusion.</b> Replace standalone <code>100vh</code> on full-height mobile shells with dynamic <code>100dvh</code>.",
-                    },
+                    step(css, {}, factRow("goal", [{ t: "messages scroll" }, { t: "composer pinned at the bottom" }]), "A chat screen wants a scrolling message list and a message box that always sits at the bottom."),
+                    step(css, {}, factRow("phone on first load", [{ t: "visible 660px", c: "is-done" }, { t: "URL bar 68px", c: "is-cmp" }]), "On first load the browser bar is showing, so only <code>660px</code> of page is visible."),
+                    step(css, { 1: "is-act" }, factRow("100vh", [{ t: "660 + 68 = 728px", c: "is-bad" }]), "On mobile, <code>100vh</code> is the height with the bar hidden: <code>728px</code>. It does not follow the bar."),
+                    step(css, { 2: "is-act" }, phone("Flex column, 728px tall", [["messages: y 0 to 676 (flex: 1)", "n-idle"], ["composer: y 676 to 728", "n-act"]]), "The message list takes all free height, so the <code>52px</code> composer lands at <code>y = 676..728</code>."),
+                    step(css, { 1: "is-out" }, phone("Screen ends at y = 660", [["messages (visible part)", "n-idle"], ["URL bar covers this area", "n-cmp"], ["composer at y 676: off screen", "n-out"]]), "The visible area ends at <code>660</code>. The composer is completely below it."),
+                    step(css, { 2: "is-act" }, factRow("swipe up", [{ t: ".messages takes the scroll", c: "is-cmp" }, { t: "URL bar stays", c: "is-bad" }]), "The user swipes, but the inner <code>.messages</code> list scrolls, not the page. So the bar may never retract."),
+                    step(css, { 1: "is-out" }, factRow("result", [{ t: "cannot see the input", c: "is-bad" }, { t: "cannot tap Send", c: "is-bad" }]), "A new visitor cannot type a message. On a desktop browser the same code looks correct, so the bug is easy to miss."),
+                    step([".chat-shell {", "  block-size: 100vh;   /* fallback */", "  block-size: 100dvh;  /* visible height */", "}"], { 2: "is-done" }, factRow("fix", [{ t: "100dvh = 660px now", c: "is-done" }]), "<b>Conclusion.</b> Do not use <code>100vh</code> alone for a full-height mobile shell. Add <code>100dvh</code>, which follows the visible height."),
                 ]);
             }
+            const css = [".chat-shell {", "  block-size: 100vh;", "  block-size: 100dvh;", "}", ".messages { flex: 1; min-block-size: 0; overflow-y: auto }", ".composer { padding-bottom: calc(0.75rem +", "  env(safe-area-inset-bottom, 0px)) }"];
             return buildTraceFrames([
-                {
-                    stage: rowHTML("Cascaded Declaration", [{ t: "block-size: 100vh;", c: "is-cmp" }, { t: "block-size: 100dvh; (wins on modern engines!)", c: "is-act" }]),
-                    note: "Step 1: Declare <code>100vh</code> first for ancient WebViews and override immediately with <code>100dvh</code>.",
-                },
-                {
-                    stage: layoutStageSVG(760, 168, "URL Bar Expanded: 100dvh = 660px -> Composer Visible Immediately!", [
-                        { x: 180, y: 26, w: 400, h: 58, label: ".messages (flex: 1; min-block-size: 0)", state: "n-act" },
-                        { x: 180, y: 88, w: 400, h: 32, label: ".composer VISIBLE FLUSH ABOVE TOOLBAR!", state: "n-done" },
-                        { x: 180, y: 124, w: 400, h: 28, label: "Browser URL Bar (68px)", state: "n-idle" },
-                    ]),
-                    note: "Step 2: On initial load, <code>100dvh</code> measures <code>660px</code> so the composer sits cleanly above the visible URL bar.",
-                },
-                {
-                    stage: layoutStageSVG(760, 168, "URL Bar Retracted: 100dvh Smoothly Grows to 728px", [
-                        { x: 180, y: 26, w: 400, h: 86, label: ".messages grows +68px", state: "n-done" },
-                        { x: 180, y: 116, w: 400, h: 34, label: ".composer + env(safe-area-inset-bottom)", state: "n-done" },
-                    ]),
-                    note: "Step 3: When chrome retracts, <code>100dvh</code> expands smoothly and <code>env(safe-area-inset-bottom)</code> clears home-gesture bars.",
-                },
-                {
-                    stage: rowHTML("Verified", [{ t: "0 clipped inputs on iOS Safari & Chrome Android", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> <code>100dvh</code> + <code>min-block-size: 0</code> on scroll panes + <code>safe-area-inset-bottom</code> solves mobile app shells cleanly.",
-                },
+                step(css, { 1: "is-act" }, factRow("old engine", [{ t: "knows vh only", c: "is-cmp" }, { t: "uses 100vh", c: "is-done" }]), "Declare <code>100vh</code> first. A browser that does not know <code>dvh</code> ignores the next line and keeps this one."),
+                step(css, { 1: "is-out", 2: "is-act" }, factRow("modern engine", [{ t: "last valid declaration wins", c: "is-act" }, { t: "uses 100dvh", c: "is-done" }]), "A modern browser reads both lines. The later <code>100dvh</code> replaces <code>100vh</code>."),
+                step(css, { 2: "is-done" }, phone("URL bar showing: 100dvh = 660px", [["messages: y 0 to 608", "n-act"], ["composer: y 608 to 660, visible", "n-done"], ["URL bar (68px), outside the shell", "n-idle"]]), "On first load <code>100dvh</code> equals the visible <code>660px</code>, so the composer sits just above the browser bar."),
+                step(css, { 4: "is-act" }, phone("Long history: only .messages scrolls", [["older messages scroll out of view", "n-cmp"], ["composer stays put", "n-done"], ["URL bar", "n-idle"]]), "<code>min-block-size: 0</code> lets the flex item become smaller than its content. The history scrolls inside and cannot push the composer away."),
+                step(css, { 2: "is-act" }, phone("URL bar retracted: 100dvh = 728px", [["messages: y 0 to 676 (+68px)", "n-done"], ["composer: y 676 to 728, visible", "n-done"]]), "When the bar retracts, <code>100dvh</code> grows to <code>728px</code>. The list gets the extra <code>68px</code>."),
+                step(css, { 5: "is-act", 6: "is-act" }, phone("Home indicator at the bottom edge", [["messages", "n-idle"], ["composer + safe-area padding", "n-done"], ["home indicator", "n-cmp"]]), "<code>env(safe-area-inset-bottom)</code> adds padding so the Send button stays clear of the home indicator. It is usually set up with <code>viewport-fit=cover</code>."),
+                step(css, {}, factRow("choose the unit", [{ t: "svh: bar showing" }, { t: "lvh: bar hidden" }, { t: "dvh: follows the bar", c: "is-done" }]), "<code>svh</code> and <code>lvh</code> are fixed sizes for the two bar states. <code>dvh</code> changes between them, which is what an app shell needs."),
+                step(css, { 2: "is-done", 4: "is-done" }, factRow("result", [{ t: "composer visible in both states", c: "is-done" }]), "<b>Conclusion.</b> <code>100dvh</code> with a <code>100vh</code> fallback, <code>min-block-size: 0</code> on the scroll pane and a safe-area padding keep the input reachable."),
             ]);
         },
     };
@@ -1526,34 +1437,30 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         title: "WCAG Contrast Ratios & Dark-Surface Elevation Layering",
         legend: [["lg-out", "fails WCAG AA (< 4.5:1)"], ["lg-done", "passes WCAG AA (>= 4.5:1)"], ["lg-act", "elevation cue"]],
         build() {
+            const head = ["Text on #0f172a", "Luminance", "Contrast", "AA (4.5:1)"];
+            const data = [["#475569", "0.089", "2.36 : 1", "FAIL"], ["#94a3b8", "0.360", "6.96 : 1", "PASS"], ["#f8fafc", "0.954", "17.1 : 1", "PASS AAA"]];
+            const table = (n, last) => {
+                const marks = { "0,0": "is-head", "0,1": "is-head", "0,2": "is-head", "0,3": "is-head" };
+                for (let r = 1; r <= n; r++) marks[`${r},3`] = r === 1 ? "is-cmp" : "is-done";
+                if (last) marks[`${n},0`] = "is-act";
+                return dataGridHTML([head, ...data.slice(0, n)], marks);
+            };
+            const cues = (n, shadowNote) =>
+                stackHTML(
+                    layoutStageSVG(760, 150, "Page floor #0b0d10", [{ x: 230, y: 40, w: 300, h: 60, label: n ? "card surface #11151a" : "card: same colour as floor", state: n > 1 ? "n-done" : n ? "n-act" : "n-idle" }], shadowNote ? [{ x: 380, y: 122, text: shadowNote }] : []),
+                    factRow("depth cues", [{ t: "1. lighter surface", c: n >= 1 ? "is-done" : "is-ghost" }, { t: "2. light 1px rim", c: n >= 2 ? "is-done" : "is-ghost" }, { t: "3. soft shadow", c: n >= 3 ? "is-done" : "is-ghost" }])
+                );
             return buildTraceFrames([
-                {
-                    stage: dataGridHTML(
-                        [
-                            ["Foreground on #0f172a", "Luminance", "Contrast", "WCAG AA (4.5:1)"],
-                            ["#475569 (slate-600)", "0.089", "2.36 : 1", "FAIL"],
-                            ["#94a3b8 (slate-400)", "0.352", "6.96 : 1", "PASS AA"],
-                            ["#f8fafc (slate-50)", "0.956", "17.4 : 1", "PASS AAA"],
-                        ],
-                        { "0,0": "is-head", "0,1": "is-head", "0,2": "is-head", "0,3": "is-head", "1,3": "is-act", "2,3": "is-done", "3,3": "is-done" }
-                    ),
-                    note: "Step 1: Measure relative luminance contrast — <code>#94a3b8</code> reaches <code>6.96:1</code> on <code>#0f172a</code> while <code>#475569</code> fails at <code>2.36:1</code>.",
-                },
-                {
-                    stage: rowHTML("Dark Depth Cue 1 & 2", [
-                        { t: "Surface step: #0b0d10 -> #11151a", c: "is-act" },
-                        { t: "Specular border: 1px solid rgb(255 255 255 / 0.08)", c: "is-act" },
-                    ]),
-                    note: "Step 2: Because black drop shadows vanish into dark page floors, step raised card surfaces slightly lighter with a subtle <code>8%</code> white rim.",
-                },
-                {
-                    stage: rowHTML("Dark Depth Cue 3", [{ t: "box-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 14px 28px -8px rgb(0 0 0 / 0.55)", c: "is-done" }]),
-                    note: "Step 3: Negative spread (<code>-8px</code>) tucks the diffused shadow cleanly under the bottom edge without muddy side halos.",
-                },
-                {
-                    stage: rowHTML("Icon Binding", [{ t: "<svg stroke='currentColor'> -> syncs automatically with text hover & themes", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> Pair verified <code>&gt;= 4.5:1</code> contrast with 3-cue dark elevation and <code>currentColor</code> vector icons.",
-                },
+                { stage: factRow("question", [{ t: "Can people read this text?" }, { t: "Can they see this card?" }]), note: "A dark UI has two separate problems: text must contrast with its background, and raised surfaces must look raised." },
+                { stage: factRow("contrast ratio", [{ t: "(L1 + 0.05) / (L2 + 0.05)", c: "is-act" }, { t: "body text needs 4.5 : 1" }, { t: "large text 3 : 1" }]), note: "WCAG compares relative luminance, from <code>0</code> (black) to <code>1</code> (white). <code>L1</code> is the lighter colour. The background <code>#0f172a</code> is about <code>0.009</code>." },
+                { stage: table(1, true), note: "<code>#475569</code> gives <code>(0.089 + 0.05) / (0.009 + 0.05) = 2.36 : 1</code>. It fails, although it may look fine on a bright monitor." },
+                { stage: table(2, true), note: "<code>#94a3b8</code> reaches <code>6.96 : 1</code>. It passes AA, so it is a safe colour for muted text." },
+                { stage: table(3, true), note: "<code>#f8fafc</code> reaches about <code>17 : 1</code>, above the AAA level of <code>7 : 1</code>. Use it for primary text." },
+                { stage: cues(0, "black shadow on a near-black floor: hardly visible"), note: "Now depth. On a light page a drop shadow is enough. On a dark floor a black shadow almost disappears." },
+                { stage: cues(1), note: "Cue 1: make the raised surface a little lighter, <code>#0b0d10</code> to <code>#11151a</code>." },
+                { stage: cues(2, "border: 1px solid rgb(255 255 255 / 0.08)"), note: "Cue 2: a <code>1px</code> white border at <code>8%</code> opacity looks like light catching the edge." },
+                { stage: cues(3, "0 1px 2px contact + 0 14px 28px -8px soft shadow"), note: "Cue 3: a tight contact shadow plus a soft one. The negative spread <code>-8px</code> keeps the soft shadow under the card instead of a halo at the sides." },
+                { stage: stackHTML(table(3, false), factRow("icon", [{ t: '<svg stroke="currentColor">', c: "is-done" }, { t: "follows text colour on hover", c: "is-done" }])), note: "<b>Conclusion.</b> Check text contrast (<code>4.5 : 1</code> or more), build dark depth from three cues, and tie icons to the text colour with <code>currentColor</code>." },
             ]);
         },
     };
@@ -1566,43 +1473,47 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             { value: "pinched", label: "Baseline: 16px Outer + 16px Inner (Pinched!)" },
         ],
         build(opt = "concentric") {
-            if (opt === "pinched") {
+            const ok = opt !== "pinched";
+            const R = ok ? 20 : 16;
+            const r = ok ? 8 : 16;
+            const pad = 12;
+            /* top-left corner of the card, drawn at 5px per CSS px */
+            const corner = (show) => {
+                const k = 5;
+                const ox = 280;
+                const oy = 16;
+                const end = 34 * k;
+                const arc = (off, rad, state) => `<path d="M${ox + off} ${oy + end} L${ox + off} ${oy + off + rad} A${rad} ${rad} 0 0 1 ${ox + off + rad} ${oy + off} L${ox + end + 40} ${oy + off}" class="${state}" style="fill:none"/>`;
+                /* labels sit to the right of the arcs, joined to their centre by a dashed line */
+                const dot = (c, state, text) => `<line x1="${ox + c}" y1="${oy + c}" x2="${ox + 226}" y2="${oy + c}" class="e-idle" stroke-dasharray="3 5"/><circle cx="${ox + c}" cy="${oy + c}" r="5" class="${state}"/>` + capHTML(ox + 234, oy + c + 4, text, "start");
+                let s = arc(0, R * k, "e-done");
+                if (show >= 1) s += arc(pad * k, r * k, ok ? "e-done" : "e-act");
+                if (show >= 2) s += dot(R * k, "n-done", `outer centre (${R}, ${R})`);
+                if (show >= 3 && !ok) s += dot((pad + r) * k, "n-out", `inner centre (${pad + r}, ${pad + r})`);
+                return svgHTML(760, 196, s);
+            };
+            const step = (show, label, items, note) => ({ stage: stackHTML(corner(show), factRow(label, items)), note });
+            if (!ok) {
                 return buildTraceFrames([
-                    {
-                        stage: rowHTML("Declarations", [{ t: ".card { padding: 12px; border-radius: 16px }", c: "is-act" }, { t: ".thumb { border-radius: 16px }", c: "is-out" }]),
-                        note: "Step 1: Developer copies <code>border-radius: 16px</code> onto both the outer card and inner thumbnail.",
-                    },
-                    {
-                        stage: rowHTML("Curvature Centers", [{ t: "Outer arc center = (16, 16)", c: "is-cmp" }, { t: "Inner arc center = (12+16, 12+16) = (28, 28)!", c: "is-out" }]),
-                        note: "Step 2: The two corner circles do NOT share an origin — their centers are offset diagonally!",
-                    },
-                    {
-                        stage: rowHTML("Gutter Distortion", [{ t: "Straight edge gap = 12.0px | 45-deg corner gap swells to 16.9px!", c: "is-out" }]),
-                        note: "Step 3: The frame thickness looks optically swollen and pinched at all four corners.",
-                    },
-                    {
-                        stage: rowHTML("fix", [{ t: "Set inner radius = max(0px, outer-radius - padding)", c: "is-done" }]),
-                        note: "<b>Conclusion.</b> Equal outer and inner <code>border-radius</code> values always clash across positive padding.",
-                    },
+                    step(0, "outer card", [{ t: "border-radius: 16px", c: "is-act" }, { t: "padding: 12px" }], "A card has <code>padding: 12px</code> and <code>border-radius: 16px</code>. The picture shows its top-left corner, enlarged."),
+                    step(1, "inner thumbnail", [{ t: "border-radius: 16px", c: "is-cmp" }], "The developer copies <code>16px</code> to the thumbnail inside. It starts <code>12px</code> in from both edges."),
+                    step(2, "outer arc", [{ t: "centre (16, 16)", c: "is-act" }], "The outer corner is a quarter circle with radius <code>16</code>, centred <code>16px</code> in from each edge."),
+                    step(3, "inner arc", [{ t: "12 + 16 = 28", c: "is-bad" }, { t: "centre (28, 28)" }], "The inner circle is centred at <code>(28, 28)</code>. The two curves turn around different points."),
+                    step(3, "straight edges", [{ t: "gap = 12px", c: "is-done" }], "Along the top and left edges the frame is the expected <code>12px</code> thick."),
+                    step(3, "45-degree corner", [{ t: "gap = 12 x 1.414 = 17px", c: "is-bad" }], "On the diagonal the gap grows to about <code>17px</code>, the distance between the two centres."),
+                    step(3, "effect", [{ t: "frame thick at corners", c: "is-bad" }, { t: "curves look pinched", c: "is-bad" }], "The eye sees a band that is uneven: thicker in the corners than on the sides."),
+                    step(2, "fix", [{ t: "inner = max(0px, 16 - 12) = 4px", c: "is-done" }], "<b>Conclusion.</b> Equal radii clash whenever there is padding. Set the inner radius to <code>outer - padding</code>, never below <code>0</code>."),
                 ]);
             }
             return buildTraceFrames([
-                {
-                    stage: rowHTML("Step 1: Coupled Tokens", [{ t: "--outer-radius: 20px", c: "is-act" }, { t: "--pad: 12px", c: "is-act" }]),
-                    note: "Step 1: Store outer radius (<code>20px</code>) and padding (<code>12px</code>) as local custom properties on the card.",
-                },
-                {
-                    stage: rowHTML("Step 2: Derived Inner Radius", [{ t: "border-radius: calc(var(--outer-radius) - var(--pad)) -> 8px", c: "is-done" }]),
-                    note: "Step 2: Inner thumbnail computes <code>20px - 12px = 8px</code> automatically.",
-                },
-                {
-                    stage: rowHTML("Shared Arc Origin", [{ t: "Outer center = (20, 20) | Inner center = (12+8, 12+8) = (20, 20)!", c: "is-done" }]),
-                    note: "Step 3: Both arcs sweep around the exact same <code>(20, 20)</code> geometric center point!",
-                },
-                {
-                    stage: rowHTML("Optical Result", [{ t: "Exact 12.0px uniform gutter along straight edges AND 45-deg corners", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> <code>R_inner = R_outer - padding</code> produces crisp, calm concentric card framing.",
-                },
+                step(0, "tokens", [{ t: "--outer-radius: 20px", c: "is-act" }, { t: "--pad: 12px" }], "Store the outer radius and the padding as custom properties on the card. The picture shows the top-left corner, enlarged."),
+                step(0, "card", [{ t: "padding: var(--pad)" }, { t: "border-radius: var(--outer-radius)", c: "is-act" }], "The card uses both tokens: a <code>20px</code> corner and <code>12px</code> of padding."),
+                step(1, "thumbnail", [{ t: "calc(20px - 12px) = 8px", c: "is-done" }], "The thumbnail computes <code>calc(var(--outer-radius) - var(--pad))</code>, which is <code>8px</code>."),
+                step(2, "outer arc", [{ t: "centre (20, 20)", c: "is-act" }], "The outer quarter circle is centred <code>20px</code> in from each edge."),
+                step(2, "inner arc", [{ t: "12 + 8 = 20", c: "is-done" }, { t: "same centre", c: "is-done" }], "The inner circle starts <code>12px</code> in and has radius <code>8</code>, so its centre is also <code>(20, 20)</code>."),
+                step(2, "gap", [{ t: "straight edges 12px", c: "is-done" }, { t: "45 degrees 20 - 8 = 12px", c: "is-done" }], "With one shared centre, the gap is the difference of the radii everywhere: exactly <code>12px</code>."),
+                step(2, "change a token", [{ t: "--pad: 16px", c: "is-act" }, { t: "inner becomes 4px", c: "is-done" }], "If the padding later becomes <code>16px</code>, the inner radius updates to <code>4px</code> with no other edit."),
+                step(2, "rule", [{ t: "R_inner = R_outer - padding", c: "is-done" }], "<b>Conclusion.</b> Derive the inner radius from the outer one with <code>calc()</code>, so nested corners stay concentric."),
             ]);
         },
     };
@@ -1615,49 +1526,41 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             { value: "fixed-px", label: "Baseline: body { line-height: 24px } Collision!" },
         ],
         build(opt = "unitless") {
+            const grid = (rows, marks = {}) =>
+                dataGridHTML([["Element", "font-size", "line-height"], ...rows], Object.assign({ "0,0": "is-head", "0,1": "is-head", "0,2": "is-head" }, marks));
+            /* two heading lines: each glyph box is `size` tall, the next one starts `lh` lower (2x scale) */
+            const lines = (size, lh, title) => {
+                const h = size * 1.5;
+                const d = lh * 1.5;
+                return layoutStageSVG(760, 44 + d + h + 20, title, [
+                    { x: 130, y: 36, w: 500, h, label: "Designing Idempotent", state: lh < size ? "n-out" : "n-done" },
+                    { x: 130, y: 36 + d, w: 500, h, label: "Webhook Consumers", state: lh < size ? "n-out" : "n-done" },
+                ]);
+            };
+            const step = (css, marks, pic, note) => ({ stage: stackHTML(codeHTML(css, marks), pic), note });
             if (opt === "fixed-px") {
+                const css = ["body { font-size: 16px; line-height: 24px }", "h1   { font-size: 36px }"];
                 return buildTraceFrames([
-                    {
-                        stage: rowHTML("1. Root Rule", [{ t: "body { font-size: 16px; line-height: 24px } (or 150%)", c: "is-act" }]),
-                        note: "Step 1: <code>line-height: 24px</code> (or <code>150%</code>) resolves to a fixed computed length of <code>24px</code> on <code>&lt;body&gt;</code>.",
-                    },
-                    {
-                        stage: rowHTML("2. CSS Inheritance", [{ t: "Child <h1> (font-size: 36px) inherits literal 24px line-height!", c: "is-out" }]),
-                        note: "Step 2: Descendants inherit the computed <code>24px</code> length — NOT the <code>1.5</code> ratio!",
-                    },
-                    {
-                        stage: layoutStageSVG(760, 126, "36px Heading Glyphs Inside 24px Line Boxes -> -12px Overlap!", [
-                            { x: 60, y: 32, w: 620, h: 42, label: "Line 1: Designing Idempotent (36px tall)", state: "n-out" },
-                            { x: 60, y: 56, w: 620, h: 42, label: "Line 2: Webhook Consumers (collides 12px into Line 1!)", state: "n-out" },
-                        ]),
-                        note: "Step 3: Whenever <code>&lt;h1&gt;</code> wraps onto two lines on mobile, descenders and ascenders crash into each other!",
-                    },
-                    {
-                        stage: rowHTML("fix", [{ t: "Always write unitless line-height: 1.5 (never px or % on containers!)", c: "is-done" }]),
-                        note: "<b>Conclusion.</b> Length and percentage <code>line-height</code> values break descendant headings; unitless numbers scale cleanly.",
-                    },
+                    step(css, {}, grid([["body", "16px", "?"], ["p", "16px", "?"], ["h1", "36px", "?"]]), "The page sets one line height on <code>body</code> and a large size on <code>h1</code>. Line height is inherited."),
+                    step(css, { 0: "is-act" }, grid([["body", "16px", "24px"], ["p", "16px", "?"], ["h1", "36px", "?"]], { "1,2": "is-act" }), "On <code>body</code> the value is a length: <code>24px</code>. It looks like a comfortable 1.5 times the <code>16px</code> text."),
+                    step(css, {}, grid([["body", "16px", "24px"], ["p", "16px", "24px"], ["h1", "36px", "?"]], { "2,2": "is-done" }), "The paragraph inherits <code>24px</code>. It has <code>16px</code> text, so it still looks fine."),
+                    step(css, { 1: "is-act" }, grid([["body", "16px", "24px"], ["p", "16px", "24px"], ["h1", "36px", "24px"]], { "3,2": "is-cmp" }), "The heading inherits the same <code>24px</code>, not the ratio. Its <code>36px</code> letters are taller than their line box."),
+                    step(css, { 1: "is-act" }, lines(36, 24, "h1 wraps on a phone: second line starts 24px lower"), "When the heading wraps, line 2 starts only <code>24px</code> below line 1 while the text is <code>36px</code> tall: <code>12px</code> of overlap."),
+                    step(["body { font-size: 16px; line-height: 150% }"], { 0: "is-act" }, grid([["body", "16px", "150% = 24px"], ["h1", "36px", "24px"]], { "2,2": "is-cmp" }), "<code>150%</code> does not help. It is turned into <code>24px</code> on <code>body</code> first, and that length is inherited."),
+                    step(css, { 0: "is-out" }, grid([["p", "16px", "24px"], ["h1", "36px", "24px"], ["small", "12px", "24px"]], { "3,2": "is-cmp" }), "Small text gets the same <code>24px</code> too, so its lines look too far apart. One length cannot suit every font size."),
+                    step(["body { line-height: 1.5 }  /* no unit */"], { 0: "is-done" }, lines(36, 54, "1.5 x 36px = 54px line box"), "<b>Conclusion.</b> A length or percentage <code>line-height</code> on a parent is inherited as fixed pixels. Write a unitless number so each element scales it to its own size."),
                 ]);
             }
+            const css = ["body { font-size: 16px; line-height: 1.6 }", "h1, h2 { line-height: 1.15; max-inline-size: 26ch;", "  text-wrap: balance }", "p { max-inline-size: 65ch }", ".timer { font-variant-numeric: tabular-nums }"];
             return buildTraceFrames([
-                {
-                    stage: rowHTML("1. Unitless Multiplier", [{ t: "body { line-height: 1.6 } -> passes raw 1.6 factor to children!", c: "is-act" }]),
-                    note: "Step 1: Declaring unitless <code>1.6</code> tells every descendant to multiply <code>1.6 × its own computed font-size</code>.",
-                },
-                {
-                    stage: rowHTML("2. Heading Tightening", [{ t: "h1, h2 { line-height: 1.15; max-inline-size: 26ch; text-wrap: balance }", c: "is-done" }]),
-                    note: "Step 2: Large headings tighten to <code>1.15</code> (<code>36px × 1.15 = 41.4px</code>) and equalize line widths via <code>text-wrap: balance</code>.",
-                },
-                {
-                    stage: layoutStageSVG(760, 136, "Comfortable 65ch Prose Measure + Balanced Multi-Line Heading", [
-                        { x: 60, y: 28, w: 460, h: 40, label: "h1 (41.4px line box, balanced 2 lines)", state: "n-done" },
-                        { x: 60, y: 78, w: 510, h: 40, label: "p (max-inline-size: 65ch, 25.6px line box)", state: "n-done" },
-                    ]),
-                    note: "Step 3: Body copy caps at <code>65ch</code> (<code>45–75</code> characters), keeping eye return sweeps effortless across wide monitors.",
-                },
-                {
-                    stage: rowHTML("Live Numbers Bonus", [{ t: "font-variant-numeric: tabular-nums -> 0px sideways timer jitter", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> Unitless <code>line-height</code>, <code>65ch</code> measure, <code>text-wrap: balance</code>, and <code>tabular-nums</code> handle 99% of UI typography.",
-                },
+                step(css, { 0: "is-act" }, grid([["body", "16px", "1.6 x 16 = 25.6px"]], { "1,2": "is-act" }), "A unitless value is inherited as the number <code>1.6</code>, not as a length."),
+                step(css, { 0: "is-act" }, grid([["body", "16px", "25.6px"], ["small", "12px", "19.2px"], ["h1", "36px", "57.6px"]], { "2,2": "is-done", "3,2": "is-done" }), "Each descendant multiplies <code>1.6</code> by its own font size: <code>19.2px</code> for small text, <code>57.6px</code> for a <code>36px</code> heading. Nothing collides."),
+                step(css, { 1: "is-act" }, grid([["body", "16px", "25.6px"], ["h1", "36px", "1.15 x 36 = 41.4px"]], { "2,2": "is-done" }), "<code>57.6px</code> is loose for a big heading. Headings override it with a tighter <code>1.15</code>, giving <code>41.4px</code>."),
+                step(css, { 1: "is-done" }, lines(36, 41.4, "h1 lines: 41.4px apart, no overlap"), "The wrapped heading now reads as one block: the lines are close but do not touch."),
+                step(css, { 2: "is-act" }, layoutStageSVG(760, 140, "text-wrap: balance", [{ x: 60, y: 34, w: 300, h: 34, label: "Designing Idempotent", state: "n-done" }, { x: 60, y: 76, w: 300, h: 34, label: "Webhook Consumers", state: "n-done" }], [{ x: 560, y: 80, text: "lines of similar length" }]), "<code>text-wrap: balance</code> evens out the heading lines, so one short word is not left alone on the last line."),
+                step(css, { 3: "is-act" }, layoutStageSVG(760, 140, "Wide monitor", [{ x: 40, y: 34, w: 680, h: 34, label: "no limit: very long line, eye loses its place", state: "n-out" }, { x: 40, y: 80, w: 420, h: 34, label: "65ch: comfortable measure", state: "n-done" }]), "<code>max-inline-size: 65ch</code> caps the line length. <code>1ch</code> is the width of the digit <code>0</code> in the current font."),
+                step(css, { 4: "is-act" }, factRow("timer digits", [{ t: "11:11 and 00:00 same width", c: "is-done" }, { t: "no sideways jitter", c: "is-done" }]), "For changing numbers, <code>tabular-nums</code> gives every digit the same width, so a timer does not shake."),
+                step(css, { 0: "is-done", 1: "is-done", 3: "is-done" }, grid([["p", "16px", "25.6px"], ["h1", "36px", "41.4px"]], { "1,2": "is-done", "2,2": "is-done" }), "<b>Conclusion.</b> Use a unitless <code>line-height</code>, tighten large headings, and limit paragraphs to about <code>65ch</code>."),
             ]);
         },
     };
@@ -1670,43 +1573,32 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             { value: "broken", label: "Baseline: 22px Line-Height + Unbounded URL" },
         ],
         build(opt = "clean") {
+            const step = (css, marks, pic, note) => ({ stage: stackHTML(codeHTML(css, marks), pic), note });
+            const pair = (title, a, b, state) =>
+                layoutStageSVG(760, 140, title, [{ x: 100, y: 34, w: 560, h: 36, label: a, state }, { x: 100, y: 78, w: 560, h: 36, label: b, state }]);
             if (opt === "broken") {
+                const css = ["body { font-size: 16px; line-height: 22px }", ".prose-bad h1 { font-size: 2.5rem }"];
                 return buildTraceFrames([
-                    {
-                        stage: rowHTML("Defect 1: Crushed h1", [{ t: "40px h1 inside inherited 22px line-box -> -18px vertical overlap!", c: "is-out" }]),
-                        note: "Fixed <code>22px</code> body line-height crushes <code>2.5rem (40px)</code> headings.",
-                    },
-                    {
-                        stage: rowHTML("Defect 2: Orphan Title Word", [{ t: "Line 1: 'Designing Idempotent Webhook Consumers at' | Line 2: 'Scale'", c: "is-out" }]),
-                        note: "Default greedy wrapping leaves a lonely 5-letter orphan word dangling on line 2.",
-                    },
-                    {
-                        stage: rowHTML("Defect 3: 145ch Desktop Line", [{ t: "Paragraph stretches 1380px wide across 1440px monitor", c: "is-out" }]),
-                        note: "Unbounded line length causes readers to re-read or skip lines on return eye sweeps.",
-                    },
-                    {
-                        stage: rowHTML("Defect 4: Mobile URL Overflow", [{ t: "96-char hex webhook URL blows 360px screen out to 680px!", c: "is-out" }]),
-                        note: "<b>Conclusion.</b> Unconstrained prose breaks readability on wide screens and overflows narrow screens.",
-                    },
+                    step(css, {}, factRow("content", [{ t: "a long title" }, { t: "a paragraph" }, { t: "a long webhook URL" }]), "An article has a long title and a paragraph that contains a very long URL. The CSS sets only a body line height and a title size."),
+                    step(css, { 0: "is-act" }, factRow("inherited", [{ t: "h1 line box = 22px", c: "is-cmp" }, { t: "h1 text = 40px", c: "is-cmp" }]), "<code>22px</code> is a fixed length, so the <code>2.5rem</code> (<code>40px</code>) heading inherits it unchanged."),
+                    step(css, { 1: "is-act" }, pair("Title wraps: lines 22px apart, text 40px tall", "Designing Idempotent Webhook", "Consumers at Scale", "n-out"), "The two title lines overlap by <code>40 - 22 = 18px</code>."),
+                    step(css, {}, pair("Greedy wrapping", "Designing Idempotent Webhook Consumers at", "Scale", "n-cmp"), "At some widths, normal wrapping fills line 1 as far as it can and leaves one short word alone on line 2."),
+                    step(css, {}, layoutStageSVG(760, 116, "1440px desktop", [{ x: 30, y: 34, w: 700, h: 40, label: "paragraph runs almost the full window", state: "n-out" }]), "The paragraph has no width limit. A line about <code>1380px</code> long is tiring: the eye loses its place on the way back."),
+                    step(css, {}, layoutStageSVG(760, 116, "360px phone", [{ x: 40, y: 34, w: 300, h: 40, label: "card: 360px", state: "n-idle" }, { x: 60, y: 42, w: 650, h: 24, label: "https://hooks.acme.internal/v2/events/0x9f8a7b6c5d4e3f2a1b", state: "n-out" }]), "The URL has no good break point, so it sticks out of the <code>360px</code> screen and the page scrolls sideways."),
+                    step(css, {}, factRow("defects", [{ t: "overlapping title", c: "is-bad" }, { t: "lonely word", c: "is-bad" }, { t: "too-long lines", c: "is-bad" }, { t: "overflowing URL", c: "is-bad" }]), "Four defects, and each one shows only at certain widths, so a quick test on one laptop can miss them."),
+                    step(css, { 0: "is-out" }, factRow("repair", [{ t: "unitless line-height" }, { t: "balance" }, { t: "65ch" }, { t: "break-word" }]), "<b>Conclusion.</b> A pixel line height and unlimited prose break reading on both wide and narrow screens. Each defect has its own one-line CSS fix."),
                 ]);
             }
+            const css = [".prose-clean { line-height: 1.65;", "  overflow-wrap: break-word }", ".prose-clean h1 { line-height: 1.15;", "  max-inline-size: 26ch; text-wrap: balance }", ".prose-clean p { max-inline-size: 65ch;", "  text-wrap: pretty }"];
             return buildTraceFrames([
-                {
-                    stage: rowHTML("1. Unitless Rhythm", [{ t: ".prose-clean { line-height: 1.65; overflow-wrap: break-word }", c: "is-act" }]),
-                    note: "Step 1: Set unitless <code>1.65</code> prose leading and enable emergency soft-breaking on long unspaced URLs.",
-                },
-                {
-                    stage: rowHTML("2. Balanced Heading", [{ t: "h1 { line-height: 1.15; max-inline-size: 26ch; text-wrap: balance }", c: "is-done" }]),
-                    note: "Step 2: <code>text-wrap: balance</code> splits the title into two harmonious half-width lines at <code>46px</code> leading.",
-                },
-                {
-                    stage: rowHTML("3. 65ch Measure + Pretty", [{ t: "p, li { max-inline-size: 65ch; text-wrap: pretty }", c: "is-done" }]),
-                    note: "Step 3: Paragraphs lock at comfortable <code>65ch</code> measure and avoid trailing single-word orphans.",
-                },
-                {
-                    stage: rowHTML("360px Mobile Check", [{ t: "Webhook URL breaks cleanly inside 360px card -> 0px horizontal scroll!", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> Four modern CSS properties make long-form articles effortless to read from 320px phones to 4K screens.",
-                },
+                step(css, {}, factRow("to fix", [{ t: "overlapping title", c: "is-bad" }, { t: "lonely word", c: "is-bad" }, { t: "too-long lines", c: "is-bad" }, { t: "overflowing URL", c: "is-bad" }]), "The same article, with four layout defects to repair."),
+                step(css, { 0: "is-act" }, factRow("line box", [{ t: "p: 1.65 x 16 = 26.4px", c: "is-done" }, { t: "h1: 1.65 x 40 = 66px", c: "is-done" }]), "A unitless <code>1.65</code> scales with each font size, so the title can no longer be crushed."),
+                step(css, { 2: "is-act" }, pair("h1: 40px x 1.15 = 46px line box", "Designing Idempotent Webhook Consumers at", "Scale", "n-cmp"), "Tighten the title to <code>1.15</code>, a <code>46px</code> line box. There is no overlap, but one word can still be left alone."),
+                step(css, { 3: "is-act" }, pair("max-inline-size: 26ch + text-wrap: balance", "Designing Idempotent Webhook", "Consumers at Scale", "n-done"), "<code>26ch</code> limits the title width and <code>balance</code> shares the words evenly between the lines."),
+                step(css, { 4: "is-act" }, layoutStageSVG(760, 116, "1440px desktop", [{ x: 30, y: 34, w: 420, h: 40, label: "paragraph capped at 65ch", state: "n-done" }]), "The paragraph stops growing at <code>65ch</code>, however wide the monitor is."),
+                step(css, { 5: "is-act" }, factRow("last line of a paragraph", [{ t: "before: one stray word", c: "is-cmp" }, { t: "after: several words", c: "is-done" }]), "<code>text-wrap: pretty</code> adjusts paragraph breaks to avoid a single word on the last line. Browsers without it just wrap normally."),
+                step(css, { 1: "is-act" }, layoutStageSVG(760, 140, "360px phone", [{ x: 180, y: 34, w: 400, h: 34, label: "https://hooks.acme.internal/v2/events/", state: "n-done" }, { x: 180, y: 76, w: 400, h: 34, label: "0x9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c", state: "n-done" }]), "<code>overflow-wrap: break-word</code> breaks the long URL only because it cannot fit on a line. Normal words are not split."),
+                step(css, { 0: "is-done", 3: "is-done", 4: "is-done" }, factRow("result", [{ t: "no overlap", c: "is-done" }, { t: "balanced title", c: "is-done" }, { t: "65ch lines", c: "is-done" }, { t: "no sideways scroll", c: "is-done" }]), "<b>Conclusion.</b> Unitless line height, <code>text-wrap</code>, a <code>ch</code> width limit and <code>break-word</code> make one article readable on phones and large monitors."),
             ]);
         },
     };
@@ -1719,43 +1611,21 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         title: "CSS Positioning Modes: static, relative, absolute, fixed & sticky",
         legend: [["lg-idle", "normal flow"], ["lg-act", "positioned element"], ["lg-cmp", "containing anchor / ghost slot"], ["lg-done", "pinned"]],
         build() {
+            const box = (x, y, w, h, label, state = "n-idle") => ({ x, y, w, h, label, state });
+            const pic = (title, boxes, captions = []) => layoutStageSVG(760, 196, title, boxes, captions);
+            const three = (b) => [box(40, 60, 200, 52, "Box A"), ...b, box(480, 60, 200, 52, "Box C")];
+            const card = (state, extra) => [box(40, 40, 420, 130, "", state), ...extra];
             return buildTraceFrames([
-                {
-                    stage: layoutStageSVG(760, 140, "1. position: static (Default Normal Flow — inset & z-index inert)", [
-                        { x: 40, y: 42, w: 200, h: 52, label: "Box A (static)", state: "n-idle" },
-                        { x: 260, y: 42, w: 200, h: 52, label: "Box B (static)", state: "n-idle" },
-                        { x: 480, y: 42, w: 200, h: 52, label: "Box C (static)", state: "n-idle" },
-                    ]),
-                    note: "Mode 1 (<code>static</code>): Elements stack in normal flow; <code>top</code>/<code>left</code> and <code>z-index</code> have no effect.",
-                },
-                {
-                    stage: layoutStageSVG(760, 140, "2. position: relative (Keeps Ghost Slot + Becomes Anchor for Children)", [
-                        { x: 40, y: 42, w: 200, h: 52, label: "Box A", state: "n-idle" },
-                        { x: 260, y: 42, w: 200, h: 52, label: "Ghost Slot Reserved!", state: "n-cmp" },
-                        { x: 276, y: 28, w: 200, h: 52, label: "Box B (top:-14, left:+16)", state: "n-act" },
-                        { x: 480, y: 42, w: 200, h: 52, label: "Box C (0px shift!)", state: "n-idle" },
-                    ]),
-                    note: "Mode 2 (<code>relative</code>): Original flow space remains reserved so siblings never shift, and absolute children anchor here.",
-                },
-                {
-                    stage: layoutStageSVG(760, 140, "3. position: absolute (Out of Flow -> Nearest Non-Static Ancestor)", [
-                        { x: 40, y: 34, w: 360, h: 86, label: "article.card (position: relative)", state: "n-cmp" },
-                        { x: 306, y: 42, w: 84, h: 28, label: ".badge (8,8)", state: "n-act" },
-                        { x: 424, y: 34, w: 280, h: 86, label: "Next Card", state: "n-idle" },
-                    ]),
-                    note: "Mode 3 (<code>absolute</code>): Leaves normal flow completely and measures <code>inset</code> from its nearest positioned ancestor's padding box.",
-                },
-                {
-                    stage: layoutStageSVG(760, 140, "4. position: sticky; top: 16px (Normal Flow Until Threshold -> Pins Inside Parent)", [
-                        { x: 40, y: 34, w: 180, h: 52, label: "aside.toc (pinned @ 16px)", state: "n-done" },
-                        { x: 240, y: 34, w: 480, h: 88, label: "main (scrolling past y = 1200px...)", state: "n-act" },
-                    ]),
-                    note: "Mode 4 (<code>sticky</code>): Scrolls normally until hitting <code>top: 16px</code>, stays pinned within its parent box, and scrolls away with its parent's bottom edge.",
-                },
-                {
-                    stage: rowHTML("Mode 5: position: fixed", [{ t: "Pins to viewport — UNLESS an ancestor sets transform / filter / backdrop-filter!", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> Use <code>relative</code> to anchor <code>absolute</code> badges, <code>sticky</code> for section headers/sidebars, and Top Layer when escaping <code>transform</code> parents.",
-                },
+                { stage: pic("position: static (default)", three([box(260, 60, 200, 52, "Box B")])), note: "<code>static</code> boxes sit in normal flow. <code>top</code>, <code>left</code> and <code>z-index</code> do nothing on them (flex and grid items still honour <code>z-index</code>)." },
+                { stage: pic("position: relative; top: -14px; left: 16px", three([box(260, 60, 200, 52, "slot kept", "n-cmp"), box(276, 46, 200, 52, "Box B moved", "n-act")])), note: "<code>relative</code> nudges the drawing of Box B. Its original slot stays reserved, so A and C do not move." },
+                { stage: pic("A badge inside a card", card("n-idle", [box(70, 90, 200, 44, "card body text"), box(290, 90, 130, 44, ".badge")]), [{ x: 600, y: 100, text: "badge still in flow" }]), note: "Next, a <code>.badge</code> that should sit in the top right corner of its card. At first it is in normal flow." },
+                { stage: pic("position: absolute; top: 8px; right: 8px (card not positioned)", [...card("n-idle", [box(70, 90, 200, 44, "card body text")]), box(620, 34, 110, 28, ".badge", "n-out")]), note: "With <code>absolute</code> the badge leaves the flow. No ancestor is positioned, so it measures from the page's initial containing block and flies to the page corner." },
+                { stage: pic(".card { position: relative }", card("n-cmp", [box(70, 90, 200, 44, "card body text"), box(340, 48, 110, 28, ".badge", "n-act")]), [{ x: 600, y: 100, text: "card is the anchor" }]), note: "Give the card <code>position: relative</code>. It becomes the containing block, and the badge pins <code>8px</code> inside its top right corner." },
+                { stage: pic("position: sticky; top: 16px (before scrolling)", [box(40, 100, 180, 44, "aside.toc", "n-act"), box(240, 40, 480, 130, "main")], [{ x: 130, y: 60, text: "content above" }]), note: "<code>sticky</code> starts in normal flow. The sidebar scrolls with the page like any other box." },
+                { stage: pic("Scrolled: toc reaches 16px from the top", [box(40, 52, 180, 44, "toc: stuck", "n-done"), box(240, 34, 480, 140, "main keeps scrolling", "n-act")], [{ x: 130, y: 44, text: "16px" }]), note: "When its top reaches <code>16px</code>, it stops there while the content keeps moving. It only sticks inside its parent box." },
+                { stage: pic("Parent ends: toc leaves with it", [box(40, 34, 180, 30, "toc leaving", "n-idle"), box(240, 34, 480, 40, "end of parent"), box(40, 100, 680, 60, "next section")]), note: "At the bottom of the parent, the sidebar has no more room and scrolls away with it." },
+                { stage: pic("position: fixed", [box(40, 40, 680, 90, "page scrolls underneath"), box(540, 134, 180, 36, "chat button", "n-done")]), note: "<code>fixed</code> leaves the flow and pins to the viewport. It stays put while the whole page scrolls." },
+                { stage: pic("Ancestor has transform: fixed is trapped", [...card("n-out", [box(280, 118, 160, 36, "chat button", "n-act")])], [{ x: 600, y: 100, text: "pinned to the parent" }]), note: "<b>Conclusion.</b> <code>relative</code> anchors <code>absolute</code> children and <code>sticky</code> pins inside its parent. <code>fixed</code> uses the viewport unless an ancestor has <code>transform</code>, <code>filter</code> or <code>backdrop-filter</code>." },
             ]);
         },
     };
@@ -1768,49 +1638,36 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             { value: "broken", label: "Baseline: overflow: hidden + Stretched 3000px Aside" },
         ],
         build(opt = "fixed") {
+            const step = (css, marks, pic, note) => ({ stage: stackHTML(codeHTML(css, marks), pic), note });
+            const track = (title, tocH, tocY, tocLabel, state) =>
+                layoutStageSVG(760, 196, title, [
+                    { x: 40, y: tocY, w: 190, h: tocH, label: tocLabel, state },
+                    { x: 250, y: 34, w: 460, h: 140, label: "main: 3000px article", state: "n-idle" },
+                ]);
+            const chain = (wrapCls, text) => factRow("ancestors of .toc", [{ t: ".toc" }, { t: ".docs-grid" }, { t: text, c: wrapCls }, { t: "window scroll" }]);
             if (opt === "broken") {
+                const css = [".page-shell-bug { overflow: hidden }", ".docs-grid { display: grid;", "  grid-template-columns: 240px minmax(0, 1fr) }", ".toc-bug { position: sticky; top: 24px }"];
                 return buildTraceFrames([
-                    {
-                        stage: layoutStageSVG(760, 146, "Grid Default align-self: stretch -> .toc Stretches to Full 3000px!", [
-                            { x: 40, y: 34, w: 190, h: 92, label: ".toc (height = 3000px!)", state: "n-out" },
-                            { x: 250, y: 34, w: 460, h: 92, label: "main (height = 3000px)", state: "n-cmp" },
-                        ]),
-                        note: "Culprit 1: Because CSS Grid defaults to <code>align-self: stretch</code>, <code>.toc</code> is already as tall as its parent track — zero room to slide!",
-                    },
-                    {
-                        stage: rowHTML("Culprit 2", [{ t: ".page-shell { overflow: hidden } creates intermediate scroll container!", c: "is-out" }]),
-                        note: "Culprit 2: Any ancestor with <code>overflow: hidden | auto | scroll</code> between <code>.toc</code> and <code>window</code> intercepts sticky scroll tracking!",
-                    },
-                    {
-                        stage: rowHTML("Scroll Test (y = 400px)", [{ t: ".toc scrolls off top of screen as if position: static!", c: "is-out" }]),
-                        note: "Both culprits silently neutralize <code>position: sticky; top: 24px</code> without throwing any console error.",
-                    },
-                    {
-                        stage: rowHTML("diagnosis", [{ t: "Replace overflow:hidden with overflow:clip AND add align-self:start", c: "is-done" }]),
-                        note: "<b>Conclusion.</b> Always verify ancestor <code>overflow</code> and cross-axis <code>align-self</code> whenever <code>sticky</code> refuses to stick.",
-                    },
+                    step(css, { 3: "is-act" }, track("Goal: keep the table of contents in view", 50, 34, ".toc", "n-act"), "The sidebar has <code>position: sticky; top: 24px</code>. It should stay on screen while the <code>3000px</code> article scrolls."),
+                    step(css, { 3: "is-act" }, track("Scroll down 400px", 30, 34, "gone", "n-out"), "It does not. The sidebar scrolls away as if it were <code>static</code>, and the console shows no error."),
+                    step(css, { 0: "is-act" }, chain("is-bad", ".page-shell overflow: hidden"), "Look up the ancestors. <code>.page-shell</code> has <code>overflow: hidden</code>, which makes it a scroll container."),
+                    step(css, { 0: "is-cmp", 3: "is-cmp" }, chain("is-bad", "sticky follows THIS box"), "Sticky works against the nearest scroll container. This one never scrolls, so the threshold of <code>24px</code> is never reached."),
+                    step(css, { 1: "is-act", 2: "is-act" }, track("Second problem: grid stretches the item", 140, 34, ".toc: 3000px tall", "n-out"), "Even without that wrapper there is a second fault. Grid items default to <code>align-self: stretch</code>, so <code>.toc</code> is as tall as the article."),
+                    step(css, { 3: "is-cmp" }, factRow("room to move", [{ t: "row 3000 - toc 3000 = 0px", c: "is-bad" }]), "A sticky box can only move inside its parent track. With no spare height it has nowhere to slide."),
+                    step(css, { 0: "is-out" }, factRow("fix only one culprit", [{ t: "fix overflow only: still stretched", c: "is-bad" }, { t: "fix stretch only: still trapped", c: "is-bad" }]), "Both faults stop sticky on their own, so fixing one and testing looks like the fix did not work."),
+                    step(css, { 0: "is-out", 3: "is-out" }, factRow("checklist", [{ t: "a threshold such as top", c: "is-done" }, { t: "ancestor overflow", c: "is-act" }, { t: "align-self in grid or flex", c: "is-act" }]), "<b>Conclusion.</b> When <code>sticky</code> refuses to stick, check every ancestor's <code>overflow</code> and whether the sticky item is stretched."),
                 ]);
             }
+            const css = [".page-shell-clean { overflow-x: clip }", ".toc-clean {", "  position: sticky; top: 24px;", "  align-self: start;", "  max-block-size: calc(100dvh - 48px);", "  overflow-y: auto }"];
             return buildTraceFrames([
-                {
-                    stage: rowHTML("Fix 1: Lossless Clip", [{ t: ".page-shell { overflow-x: clip } (0 scroll container created!)", c: "is-act" }]),
-                    note: "Step 1: <code>overflow-x: clip</code> clips horizontal decorative glows without creating a scroll container, keeping viewport sticky alive!",
-                },
-                {
-                    stage: layoutStageSVG(760, 146, "Fix 2: .toc { align-self: start } -> Shrinks to 320px Inside 3000px Track", [
-                        { x: 40, y: 34, w: 190, h: 46, label: ".toc (320px tall, pinned @ 24px!)", state: "n-done" },
-                        { x: 250, y: 34, w: 460, h: 92, label: "main (2680px runway for .toc to slide along)", state: "n-act" },
-                    ]),
-                    note: "Step 2: <code>align-self: start</code> shrinks <code>.toc</code> to its natural content height so it slides cleanly down the <code>3000px</code> row.",
-                },
-                {
-                    stage: rowHTML("Fix 3: Tall TOC Guard", [{ t: "max-block-size: calc(100dvh - 48px); overflow-y: auto", c: "is-done" }]),
-                    note: "Step 3: Capping max height lets a 50-item TOC scroll internally while staying pinned at <code>top: 24px</code>.",
-                },
-                {
-                    stage: rowHTML("Verified Scroll", [{ t: "Pins @ 24px through entire article, then exits cleanly with footer", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> <code>overflow-x: clip</code> + <code>align-self: start</code> + <code>max-block-size</code> is the bulletproof sticky-sidebar recipe.",
-                },
+                step(css, {}, track("Before: stretched and trapped", 140, 34, ".toc: 3000px tall", "n-out"), "Start with the broken page: the wrapper uses <code>overflow: hidden</code> and the sidebar is stretched to the full row."),
+                step(css, { 0: "is-act" }, chain("is-done", "overflow-x: clip"), "Change <code>hidden</code> to <code>clip</code>. It still cuts off the decorative glow but creates no scroll container, so sticky follows the window again."),
+                step(css, { 3: "is-act" }, track("align-self: start", 60, 34, ".toc: 320px", "n-act"), "<code>align-self: start</code> shrinks the sidebar to its content height, <code>320px</code> here. Now it has <code>3000 - 320 = 2680px</code> to travel."),
+                step(css, { 2: "is-act" }, track("Top of the page", 50, 34, ".toc (in flow)", "n-act"), "At the top of the page the sidebar sits in its normal grid place."),
+                step(css, { 2: "is-done" }, track("Scrolled 400px: pinned 24px from the top", 50, 50, ".toc pinned", "n-done"), "After scrolling, its top stays <code>24px</code> from the viewport top while the article moves."),
+                step(css, { 4: "is-act", 5: "is-act" }, factRow("50 links, short screen", [{ t: "height capped at 100dvh - 48px", c: "is-act" }, { t: "scrolls inside itself", c: "is-done" }]), "A very long list could be taller than the screen. <code>max-block-size</code> with <code>overflow-y: auto</code> keeps every link reachable."),
+                step(css, { 2: "is-done" }, track("End of the article", 50, 124, ".toc leaves", "n-idle"), "At the end of the grid row the sidebar stops at the bottom and scrolls away with the article, not over the footer."),
+                step(css, { 0: "is-done", 3: "is-done" }, factRow("result", [{ t: "no scroll container", c: "is-done" }, { t: "room to slide", c: "is-done" }, { t: "pins at 24px", c: "is-done" }]), "<b>Conclusion.</b> <code>overflow-x: clip</code> on the wrapper and <code>align-self: start</code> on the item fix sticky. Add a height cap for long lists."),
             ]);
         },
     };
@@ -1823,62 +1680,45 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             { value: "shrink", label: "Overflow Shrink (300px Row, Weighted by Basis!)" },
         ],
         build(opt = "grow") {
-            if (opt === "shrink") {
+            const shrink = opt === "shrink";
+            const bases = shrink ? [200, 300] : [100, 100];
+            const cont = shrink ? 300 : 600;
+            /* widths in CSS px are drawn at 1.1x so that a 600px row fills the picture */
+            const row = (title, widths, labels, state, extra = []) => {
+                let x = 40;
+                const boxes = widths.map((w, i) => {
+                    const b = { x, y: 40, w: w * 1.1 - 4, h: 46, label: labels[i], state: Array.isArray(state) ? state[i] : state };
+                    x += w * 1.1;
+                    return b;
+                });
+                return layoutStageSVG(760, 140, title, [...boxes, ...extra], [{ x: 40 + cont * 1.1, y: 108, text: `container ends at ${cont}px`, anchor: shrink ? "middle" : "end" }]);
+            };
+            const step = (pic, label, items, note) => ({ stage: stackHTML(pic, factRow(label, items)), note });
+            if (shrink) {
+                const basisRow = row("Start: flex-basis sizes in a 300px row", bases, ["A 200px", "B 300px"], "n-cmp");
                 return buildTraceFrames([
-                    {
-                        stage: layoutStageSVG(760, 132, "300px Row | Item A basis=200px, Item B basis=300px (Total = 500px)", [
-                            { x: 40, y: 40, w: 220, h: 50, label: "A (basis: 200px, shrink: 1)", state: "n-cmp" },
-                            { x: 268, y: 40, w: 330, h: 50, label: "B (basis: 300px, shrink: 1)", state: "n-cmp" },
-                        ]),
-                        note: "Step 1: Hypothetical sum is <code>200 + 300 = 500px</code> inside a <code>300px</code> container → <code>-200px</code> negative overflow.",
-                    },
-                    {
-                        stage: rowHTML("Weighted Factors", [
-                            { t: "A: shrink(1) * basis(200) = 200", c: "is-act" },
-                            { t: "B: shrink(1) * basis(300) = 300 (Sum = 500)", c: "is-act" },
-                        ]),
-                        note: "Step 2: CSS Flexbox weights shrinkage by <code>flex-shrink × flex-basis</code> (<code>200 : 300</code> = <code>40% : 60%</code>), NOT naive 50/50!",
-                    },
-                    {
-                        stage: rowHTML("Pixel Deductions", [
-                            { t: "A loses 40% * 200px = -80px -> 120px", c: "is-act" },
-                            { t: "B loses 60% * 200px = -120px -> 180px", c: "is-act" },
-                        ]),
-                        note: "Step 3: Larger <code>300px</code> Item B absorbs <code>-120px</code> while smaller <code>200px</code> Item A absorbs <code>-80px</code>.",
-                    },
-                    {
-                        stage: layoutStageSVG(760, 132, "Resolved 300px Row: A = 120px + B = 180px (Exact 300px Fit!)", [
-                            { x: 40, y: 40, w: 144, h: 50, label: "Item A = 120px", state: "n-done" },
-                            { x: 192, y: 40, w: 216, h: 50, label: "Item B = 180px", state: "n-done" },
-                        ]),
-                        note: "<b>Conclusion.</b> Basis-weighted shrinkage compresses both items by an equal percentage (<code>-40%</code> each) so small items never crush to zero early.",
-                    },
+                    step(basisRow, "setup", [{ t: "A: basis 200, shrink 1" }, { t: "B: basis 300, shrink 1" }], "A <code>300px</code> row holds A with <code>flex-basis: 200px</code> and B with <code>300px</code>. Both have <code>flex-shrink: 1</code>."),
+                    step(basisRow, "free space", [{ t: "300 - (200 + 300)", c: "is-act" }, { t: "= -200px", c: "is-bad" }], "The bases add up to <code>500px</code>. The row is <code>200px</code> too small, so the items must give up <code>200px</code> together."),
+                    step(row("Naive guess: each loses 100px", [100, 200], ["A 100", "B 200"], "n-out"), "naive split", [{ t: "A lost 50%", c: "is-bad" }, { t: "B lost 33%", c: "is-bad" }], "Splitting it <code>100 / 100</code> would take half of A but only a third of B. Flexbox does not do this."),
+                    step(basisRow, "weights", [{ t: "A: 1 x 200 = 200", c: "is-act" }, { t: "B: 1 x 300 = 300", c: "is-act" }, { t: "sum 500" }], "The shrink weight is <code>flex-shrink x flex-basis</code>: <code>200</code> for A and <code>300</code> for B."),
+                    step(row("A gives up 200/500 = 40% of the overflow", [120, 300], ["A 120", "B 300"], ["n-done", "n-cmp"]), "A", [{ t: "40% of 200 = 80px", c: "is-act" }, { t: "200 - 80 = 120px", c: "is-done" }], "A takes <code>40%</code> of the missing <code>200px</code>: it loses <code>80px</code> and becomes <code>120px</code>."),
+                    step(row("B gives up 300/500 = 60%", [120, 180], ["A 120", "B 180"], "n-done"), "B", [{ t: "60% of 200 = 120px", c: "is-act" }, { t: "300 - 120 = 180px", c: "is-done" }], "B takes <code>60%</code>: it loses <code>120px</code> and becomes <code>180px</code>."),
+                    step(row("Check: 120 + 180 = 300", [120, 180], ["A 120", "B 180"], "n-done"), "each shrank by", [{ t: "A: 80 / 200 = 40%", c: "is-done" }, { t: "B: 120 / 300 = 40%", c: "is-done" }], "The row fits exactly. Both items lost the same share of their own size, so the small one is not crushed first."),
+                    step(row("min-width: auto can stop the shrink", [200, 180], ["A: long nowrap text", "B"], ["n-out", "n-cmp"]), "floor", [{ t: "min-width: auto", c: "is-bad" }, { t: "fix: min-width: 0", c: "is-done" }], "If A holds one unbreakable string, its default <code>min-width: auto</code> stops it at that content width and the row overflows. <code>min-width: 0</code> removes the floor."),
+                    step(row("Resolved row", [120, 180], ["A = 120px", "B = 180px"], "n-done"), "rule", [{ t: "weight = shrink x basis", c: "is-done" }], "<b>Conclusion.</b> Missing space is removed in proportion to <code>flex-shrink x flex-basis</code>, down to each item's minimum width."),
                 ]);
             }
+            const basisRow = row("Start: both items at flex-basis 100px", bases, ["A 100", "B 100"], "n-cmp");
             return buildTraceFrames([
-                {
-                    stage: layoutStageSVG(760, 132, "600px Row | Item A (basis: 100px, grow: 1) + Item B (basis: 100px, grow: 3)", [
-                        { x: 40, y: 40, w: 110, h: 50, label: "A (100px)", state: "n-cmp" },
-                        { x: 158, y: 40, w: 110, h: 50, label: "B (100px)", state: "n-cmp" },
-                        { x: 276, y: 40, w: 440, h: 50, label: "+400px Positive Free Space", state: "n-act" },
-                    ]),
-                    note: "Step 1: Reserve base sizes (<code>100px + 100px = 200px</code>), leaving <code>600 - 200 = +400px</code> positive free space.",
-                },
-                {
-                    stage: rowHTML("Grow Ratio (1 : 3)", [{ t: "Total grow units = 1 + 3 = 4 -> 1 unit = 100px", c: "is-act" }]),
-                    note: "Step 2: Sum <code>flex-grow</code> factors (<code>1 + 3 = 4</code>); each grow share is worth <code>400 / 4 = 100px</code>.",
-                },
-                {
-                    stage: rowHTML("Add Shares to Basis", [{ t: "A = 100 + 100 = 200px", c: "is-act" }, { t: "B = 100 + 300 = 400px", c: "is-act" }]),
-                    note: "Step 3: Item A adds <code>1 × 100px</code>; Item B adds <code>3 × 100px</code>.",
-                },
-                {
-                    stage: layoutStageSVG(760, 132, "Resolved 600px Row: Item A = 200px | Item B = 400px", [
-                        { x: 40, y: 40, w: 220, h: 50, label: "Item A = 200px", state: "n-done" },
-                        { x: 268, y: 40, w: 448, h: 50, label: "Item B = 400px", state: "n-done" },
-                    ]),
-                    note: "<b>Conclusion.</b> Positive space divides purely by <code>flex-grow</code>; use <code>flex: 1</code> (<code>basis: 0%</code>) when items must end at equal total widths.",
-                },
+                step(basisRow, "setup", [{ t: "A: basis 100, grow 1" }, { t: "B: basis 100, grow 3" }], "A <code>600px</code> row holds two items with <code>flex-basis: 100px</code>. A has <code>flex-grow: 1</code>, B has <code>3</code>."),
+                step(row("Free space is what is left over", bases, ["A 100", "B 100"], "n-cmp", [{ x: 260, y: 40, w: 440, h: 46, label: "+400px free", state: "n-act" }]), "free space", [{ t: "600 - (100 + 100) = +400px", c: "is-act" }], "First the bases are reserved: <code>200px</code>. That leaves <code>400px</code> of positive free space."),
+                step(basisRow, "grow units", [{ t: "1 + 3 = 4", c: "is-act" }, { t: "1 unit = 400 / 4 = 100px", c: "is-done" }], "Add the grow factors: <code>4</code> shares. Each share is worth <code>100px</code>."),
+                step(row("A takes 1 share", [200, 100], ["A 200", "B 100"], ["n-done", "n-cmp"], [{ x: 370, y: 40, w: 330, h: 46, label: "300px free", state: "n-act" }]), "A", [{ t: "100 + 1 x 100 = 200px", c: "is-done" }], "A receives one share and becomes <code>200px</code>."),
+                step(row("B takes 3 shares", [200, 400], ["A 200", "B 400"], "n-done"), "B", [{ t: "100 + 3 x 100 = 400px", c: "is-done" }], "B receives three shares and becomes <code>400px</code>. The row is full."),
+                step(row("Note: B is 2x as wide as A, not 3x", [200, 400], ["A: +100", "B: +300"], "n-done"), "ratio", [{ t: "extra space 1 : 3", c: "is-done" }, { t: "final widths 1 : 2", c: "is-cmp" }], "<code>flex-grow</code> splits only the extra space, not the final width. The basis is added on top."),
+                step(row("flex: 1 and flex: 3 (basis 0)", [150, 450], ["A 150", "B 450"], "n-done"), "basis 0%", [{ t: "600 / 4 = 150 per share", c: "is-act" }, { t: "150 and 450", c: "is-done" }], "With <code>flex: 1</code> and <code>flex: 3</code> the basis is <code>0%</code>, so all <code>600px</code> is shared and the widths really are <code>1 : 3</code>."),
+                step(row("flex-grow: 0 (default)", bases, ["A 100", "B 100"], "n-cmp"), "default", [{ t: "400px stays empty", c: "is-cmp" }], "The default <code>flex-grow</code> is <code>0</code>: items do not stretch and the <code>400px</code> stays empty."),
+                step(row("Resolved: grow 1 and 3", [200, 400], ["A = 200px", "B = 400px"], "n-done"), "rule", [{ t: "width = basis + share of free space", c: "is-done" }], "<b>Conclusion.</b> Extra space is divided by <code>flex-grow</code> and added to each basis. Use <code>flex: 1</code> on all items for equal widths."),
             ]);
         },
     };

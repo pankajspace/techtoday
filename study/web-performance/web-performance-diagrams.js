@@ -78,6 +78,112 @@
 
     /* ==== Diagrams */
     const DIAGRAMS = {
+    /* ---- basic topics: speed, waterfall, lab/field, bytes, images, code, main thread, rendering */
+    "same-total-time": diagram("Both pages finish at 3.0 s, but B feels far faster", 250, () => {
+        const x0 = 90, f = 190;
+        return note(18, 49, "Page A", "r") + bar(x0, f, 0, 2.6, 32, "white screen", "s") + bar(x0, f, 2.6, 3, 32, "all", "r") +
+            mid(x0 + 2.8 * f, 24, "everything at 3.0 s", "r") +
+            note(18, 115, "Page B", "g") + bar(x0, f, 0, 0.6, 98, "header", "b") + bar(x0, f, 0.6, 1.2, 98, "photo+price", "g") +
+            bar(x0, f, 1.2, 2.2, 98, "reviews", "b") + bar(x0, f, 2.2, 3, 98, "ads", "s") +
+            seg(x0 + 1.2 * f, 90, x0 + 1.2 * f, 148, "g", "4 3") +
+            mid(x0 + 1.2 * f, 160, "1.2 s: I see what I came for", "g") + axis(x0, f, 174, [0, 1, 2, 3], " s");
+    }, "People judge when the useful content appears, not only when loading ends", "g"),
+
+    "waterfall-shapes": diagram("The shape of a waterfall points to the cause", 330, () => {
+        const row = (x, y, w, k = "b") => box(x, y, w, 11, k, 3, 1.3);
+        const wait = (x, y, w) => seg(x, y + 5.5, x + w, y + 5.5, "p", "3 3", 3);
+        return panel(18, 14, 165, 214, "Stairs", "a") + [0, 1, 2, 3].map((i) => row(30 + i * 34, 60 + i * 27, 36, "a")).join("") +
+            mid(100, 188, "chain of finds", "w") + mid(100, 210, "flatten it", "g") +
+            panel(191, 14, 165, 214, "Long wait", "p") + [70, 110].map((y) => wait(203, y, 112) + row(317, y, 26, "p")).join("") +
+            mid(273, 188, "slow server", "w") + mid(273, 210, "cache, closer", "g") +
+            panel(364, 14, 165, 214, "Long download", "r") + wait(376, 70, 14) + row(392, 70, 122, "r") + wait(376, 110, 14) + row(392, 110, 100, "r") +
+            mid(446, 188, "big files", "w") + mid(446, 210, "compress, resize", "g") +
+            panel(537, 14, 165, 214, "Gap", "s") + row(549, 60, 40) + row(549, 84, 40) + box(596, 60, 58, 92, "s", 5, 1) + mid(625, 110, "idle", "") + row(661, 141, 30) +
+            mid(619, 188, "script is busy", "w") + mid(619, 210, "do less, ask sooner", "g") +
+            mid(360, 252, "one row per file, time runs to the right  ·  dotted = waiting, solid = downloading", "");
+    }, "Look at the shape first, then at the single bars", "a"),
+
+    "lab-vs-field": diagram("One lab run cannot show what real visitors get", 290, () => {
+        const x0 = 60, f = 120;
+        const dots = [1.3, 1.5, 1.7, 1.9, 2.1, 2.3, 2.5, 2.7, 3.0, 3.2, 3.4, 3.9, 4.4, 4.9];
+        return note(18, 32, "Lab: one test, fast device", "p") + `<circle cx="${x0 + 1.9 * f}" cy="58" r="8" fill="${P.p[1]}" stroke="${P.p[0]}" stroke-width="2"/>` +
+            note(x0 + 1.9 * f + 16, 62, "LCP 1.9 s  \u2190 \"all green\"", "p") +
+            note(18, 108, "Field: many real visitors (each dot is a group)", "b") +
+            dots.map((v) => `<circle cx="${x0 + v * f}" cy="136" r="7" fill="${P[v > 2.5 ? "r" : "g"][1]}" stroke="${P[v > 2.5 ? "r" : "g"][0]}" stroke-width="1.8"/>`).join("") +
+            seg(x0 + 3.4 * f, 120, x0 + 3.4 * f, 166, "a", "", 2) + note(x0 + 3.4 * f, 181, "p75 = 3.4 s", "a", "middle") +
+            seg(x0 + 2.5 * f, 88, x0 + 2.5 * f, 194, "g", "4 3") + mid(x0 + 2.5 * f, 82, "good \u2264 2.5 s", "g") +
+            axis(x0, f, 200, [0, 1, 2, 3, 4, 5], " s") + mid(360, 234, "slower phones, far countries, cookie banners: the lab saw none of them", "");
+    }, "The field says what is wrong and for whom. The lab says why.", "a"),
+
+    "compress-journey": diagram("Fewer bytes travel, but all the code is unpacked again", 270, () => (
+        card2(18, 62, 130, 52, "source", "900 KB", "s") + arr(148, 88, 188, 88, "p") +
+        card2(192, 62, 130, 52, "minified", "420 KB", "p") + arr(322, 88, 362, 88, "p") +
+        card2(366, 62, 130, 52, "server: Brotli", "112 KB", "a") + arr(496, 88, 568, 88, "a") +
+        card2(572, 62, 130, 52, "browser", "420 KB to run", "r") +
+        mid(170, 40, "build: minify", "p") + mid(532, 80, "network", "a") +
+        curve("M 620 120 C 600 170, 470 170, 440 122", "b") + mid(535, 182, "Accept-Encoding: gzip, br, zstd", "b") +
+        mid(532, 46, "Content-Encoding: br", "a") + mid(170, 148, "drops spaces, comments, long names", "") + mid(170, 168, "example sizes", "")
+    ), "Compression shortens the download. Only less code shortens the work.", "a"),
+
+    "srcset-pick": diagram("The browser takes the smallest file that is wide enough", 280, () => {
+        const x0 = 110, f = 0.33;
+        const row = (w, y, k, why) => note(18, y + 17, `${w}w`, k === "s" ? "" : k) + bar(x0, f, 0, w, y, "", k) + note(x0 + w * f + 10, y + 17, why, k === "s" ? "" : k);
+        return mid(360, 26, "phone: 390 px slot \u00d7 density 2 = 780 pixels needed", "p", 11.2) +
+            row(400, 50, "r", "too small: blurred") + row(800, 90, "g", "\u2190 chosen") + row(1600, 130, "s", "skipped") +
+            seg(x0 + 780 * f, 40, x0 + 780 * f, 178, "a", "5 3", 2) + mid(x0 + 780 * f, 194, "need 780", "a") +
+            mid(360, 218, "srcset lists the files, sizes tells the shown width, the screen gives the density", "");
+    }, "You offer and describe, the browser decides: it knows the screen", "g"),
+
+    "split-by-page": diagram("Code splitting: the home page loads 190 KB, not 600 KB", 306, () => {
+        const x0 = 140, f = 0.88;
+        return note(18, 50, "before", "r") + note(18, 66, "home page") + bar(x0, f, 0, 600, 38, "shared + home + checkout + editor: 600 KB", "r", 32) +
+            note(18, 128, "after", "g") + note(18, 144, "home page") + bar(x0, f, 0, 190, 118, "shared+home 190", "g", 32) +
+            note(18, 192, "go to checkout", "b") + bar(x0, f, 190, 310, 176, "+120 KB", "b", 32) + note(x0 + 320 * f, 197, "only the new part", "b") +
+            note(18, 230, "click \"edit\"", "a") + bar(x0, f, 310, 600, 214, "editor 290 KB, on demand", "a", 32);
+    }, "Load what this page needs now. The rest comes when somebody asks for it.", "g"),
+
+    "tap-three-parts": diagram("INP counts the whole wait, from tap to new screen", 250, () => {
+        const x0 = 60, f = 1.9;
+        return mid(x0, 30, "tap", "a") + arr(x0, 38, x0, 62, "a") +
+            mid(x0 + 310 * f, 30, "new screen", "g") + arr(x0 + 310 * f, 38, x0 + 310 * f, 62, "g") +
+            bar(x0, f, 0, 180, 66, "input delay 180 ms", "r", 36) + bar(x0, f, 180, 270, 66, "processing 90", "a", 36) + bar(x0, f, 270, 310, 66, "40 ms", "p", 36) +
+            mid(x0 + 90 * f, 122, "another task still runs", "r") + mid(x0 + 225 * f, 122, "your handlers", "a") + mid(x0 + 290 * f, 140, "layout + paint", "p") +
+            seg(x0, 158, x0 + 310 * f, 158, "s") + mid(x0 + 155 * f, 178, "INP of this tap = 180 + 90 + 40 = 310 ms  (good is up to 200 ms)", "w", 11.2);
+    }, "Find the longest of the three parts first: each has its own cure", "a"),
+
+    "change-cost": diagram("transform and opacity skip layout and paint", 270, () => {
+        const col = [250, 390, 530];
+        const row = (y, name, on, verdict, k) => card(18, y, 200, 34, name, k) +
+            col.map((x, i) => (i >= 3 - on ? card(x, y, 116, 34, "runs", k, 10.6) : card(x, y, 116, 34, "skipped", "s", 10.6))).join("") +
+            note(656, y + 21, verdict, k);
+        return mid(308, 32, "1 layout", "w") + mid(448, 32, "2 paint", "w") + mid(588, 32, "3 composite", "w") +
+            row(46, "width, top, margin", 3, "slow", "r") + row(96, "color, box-shadow", 2, "medium", "a") + row(146, "transform, opacity", 1, "cheap", "g") +
+            mid(360, 204, "the whole chain must fit into one frame: 16.7 ms at 60 Hz", "");
+    }, "Animate transform or opacity whenever they can give the same effect", "g"),
+
+    "sw-four-strategies": diagram("Each kind of request asks in a different order", 320, () => {
+        const row = (y, name, a, ak, how, b, bk, use) => card(18, y, 176, 40, name, "p", 10.6) + arr(194, y + 20, 214, y + 20, "a") +
+            card(218, y, 100, 40, a, ak) + (b ? arr(318, y + 20, 408, y + 20, "s", how === "also" ? "" : "5 3") + mid(363, y + 13, how, "") + card(412, y, 100, 40, b, bk) : "") +
+            note(530, y + 24, use, "g");
+        return mid(268, 28, "asked first", "a") + mid(462, 28, "then", "") + note(530, 28, "good for") +
+            row(40, "cache first", "cache", "g", "if empty", "network", "b", "hashed files, fonts") +
+            row(90, "network first", "network", "b", "if offline", "cache", "g", "account, prices") +
+            row(140, "stale-while-revalidate", "cache", "g", "also", "network", "b", "avatars, lists") +
+            row(190, "network only", "network", "b", "", "", "", "payment") +
+            mid(360, 254, "stale while revalidate answers from the cache and refreshes it for next time", "");
+    }, "Choose a strategy per type of request, never one for all", "p"),
+
+    "stream-timeline": diagram("Streaming shows the header while the database still works", 290, () => {
+        const x0 = 100, f = 0.66;
+        return note(18, 57, "at once", "r") + bar(x0, f, 0, 600, 40, "database work 600 ms", "p") + bar(x0, f, 600, 700, 40, "HTML", "b") + bar(x0, f, 700, 850, 40, "CSS", "b") +
+            mid(x0 + 850 * f, 30, "first paint 850", "r") + seg(x0 + 850 * f, 36, x0 + 850 * f, 72, "r", "", 2) +
+            note(18, 133, "streaming", "g") + bar(x0, f, 30, 80, 116, "head", "g") + bar(x0, f, 80, 230, 116, "CSS", "b") +
+            mid(x0 + 230 * f, 106, "header painted 230", "g") + seg(x0 + 230 * f, 112, x0 + 230 * f, 146, "g", "", 2) +
+            bar(x0, f, 0, 600, 154, "same database work 600 ms", "p") + bar(x0, f, 600, 700, 154, "content", "g") +
+            mid(x0 + 700 * f, 198, "content 700", "g") + axis(x0, f, 210, [0, 200, 400, 600, 800], " ms") +
+            mid(360, 240, "TTFB: at once 600 ms, streaming 30 ms (example values)", "");
+    }, "The server is not faster. The visitor just waits less for the first thing.", "g"),
+
         "round-trips": diagram("First Visit — Four Round Trips Before the First Byte", 372, () => {
             const B = 200, S = 560, y = (ms) => 48 + ms * 0.46;
             let s = pill(B - 60, 12, 120, 26, "Browser", "b") + pill(S - 60, 12, 120, 26, "Server side", "p");

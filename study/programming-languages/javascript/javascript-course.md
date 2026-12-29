@@ -1140,6 +1140,8 @@ When something goes wrong at runtime, JavaScript throws an exception that unwind
 >
 > `throw` pulls the fire alarm on the current floor. Execution stops immediately and jumps up the call stack until a `catch` block answers the alarm. `finally` is the automatic sprinkler shutoff that always runs at the end, whether there was a fire or a false alarm.
 
+> **Diagram:** `throw-unwinds-to-catch` — A throw Climbs Back Down the Call Stack Until a catch Takes It. A `throw` climbs back down the call stack until a `catch` takes it. `fetchUser()` throws → `loadProfile()` catches, adds `{ cause: err }` and throws again → `loadPage()` handles it.
+
 ```javascript
 try {
   JSON.parse("{bad");
@@ -1251,6 +1253,8 @@ A **Promise** is an object representing the eventual result of an asynchronous o
 > **Picture it — a restaurant pager buzzer**
 >
 > When you order food, the cashier hands you a pager (a Promise). You don't stand frozen at the counter blocking the line; you sit down and chat while the kitchen cooks. When the pager buzzes, it either gives you your food (`fulfilled`) or tells you they ran out of salmon (`rejected`).
+
+> **Diagram:** `sequential-await-vs-promise-all` — Two await Lines Wait in Turn — Promise.all Waits for Both at Once. Two `await` lines wait in turn, `Promise.all` waits for both at once. Two 200 ms requests: one after the other → about 400 ms; together → about 200 ms.
 
 > **Interactive animation:** `promise-states` — rendered by the page script in the HTML version.
 
@@ -1369,6 +1373,8 @@ ES Modules (ESM) let you split a program across files with explicit dependencies
 >
 > Before modules, every `<script>` dumped all its tools onto one giant global workbench where files overwrote each other's names. With ES modules, every file is its own locked toolbox and you explicitly check out only the tools you `import`.
 
+> **Diagram:** `module-exports-and-imports` — A Module Shares Only What It Exports — Everything Else Stays Private. A module shares only what it exports. `math.js` exports `PI`, `area` and a default → `app.js` imports them; the private `cache` cannot be reached.
+
 ```javascript
 // math.js — named exports + one optional default export
 export const PI = 3.14159;
@@ -1444,6 +1450,8 @@ When a browser parses HTML, it builds a live tree of JavaScript objects called t
 > **Picture it — a live family tree with a receptionist**
 >
 > Clicking a `<button>` inside an `<li>` inside a `<ul>` sends a note all the way up the family tree. Instead of hiring a receptionist for every single `<li>`, you put one receptionist on the `<ul>` who checks `event.target.closest("li")` to see which row was clicked.
+
+> **Diagram:** `click-bubbles-to-one-listener` — A Click Bubbles Upward — One Listener on the List Serves Every Item. A click bubbles upward, so one listener on the list serves every item. Click on `li` → `ul` listener → `closest("li")` → keeps bubbling to `document` and `window`.
 
 > **Interactive animation:** `dom-events` — rendered by the page script in the HTML version.
 
@@ -1533,6 +1541,8 @@ The script ran before the browser had read the rest of the page. Add `defer` to 
 > **Picture it — receiving a package at the door**
 >
 > The first `await fetch(url)` is the courier arriving at your door with the shipping label (status `200` or `404` and headers). The second `await res.json()` is opening the box and unpacking its contents.
+
+> **Diagram:** `fetch-two-awaits` — fetch Needs Two awaits — and a 404 Does Not Reject. `fetch` needs two `await`s, and a 404 does not reject. `await fetch(url)` → check `res.ok` → `await res.json()` → data. `res.ok` false → throw yourself; no reply → `fetch` rejects.
 
 ```javascript
 // JSON serialization drops undefined keys and functions
@@ -1701,6 +1711,8 @@ In §1 you saw that ES modules enable strict mode automatically. Under the hood,
 2. **Leading `(`, `[`, `` ` ``, `/`, `+`, `-`:** If a statement has no trailing semicolon and the next line begins with `[` or `(`, the parser reads it as property access or a function call on the previous line!
 3. **Postfix `++` / `--`:** A newline before `++` splits the statement (`a\n++b` parses as `a; ++b;`).
 
+> **Diagram:** `asi-return-newline` — A Newline After return Ends the Statement — ASI Adds the Semicolon There. A newline after `return` ends the statement. `return` then `{ ok: true };` on the next line → `undefined`; `return {` on one line → the object.
+
 ```javascript
 // Trap 1: newline after return triggers ASI -> returns undefined!
 function asiTrap() {
@@ -1761,6 +1773,8 @@ Whenever the engine runs a script or invokes a function, it pushes a new **Execu
 > **Picture it — a spring-loaded stack of cafeteria trays**
 >
 > Calling `first()` places a tray on the stack; when `first()` calls `second()`, a new tray goes on top. The engine can only ever work on the single top tray. When `second()` returns, its tray is removed and work resumes on `first()`. If recursion never stops, the tray stack hits the ceiling (`RangeError`).
+
+> **Diagram:** `context-creation-then-execution` — Every Context Is Built in Two Phases — Names First, Then Line by Line. Every context is built in two phases. Creation: `x` = `undefined`, `y` uninitialized, `f` = the whole function → execution: `x` = `1`, `y` = `2`.
 
 > **Interactive animation:** `call-stack` — rendered by the page script in the HTML version.
 
@@ -1836,6 +1850,8 @@ In §3 you learned that `let` and `const` are block-scoped. The deeper mechanism
 > **Picture it — a backpack packed at birth**
 >
 > When `makeCounter()` creates `inc` and `get`, it packs a shared backpack containing `let count = 10` and straps it onto both functions. Even after `makeCounter()` finishes and pops off the call stack, `inc` and `get` still carry that live backpack everywhere they go.
+
+> **Diagram:** `closure-shared-binding` — Each makeCounter Call Creates One count — Its Two Functions Share It. Each `makeCounter` call creates one `count`, shared by its two functions. `c.inc` twice → `c.get()` is `12`; `d` has its own `count`, so `d.get()` is `0`.
 
 > **Interactive animation:** `scope-chain` — rendered by the page script in the HTML version.
 
@@ -1939,6 +1955,8 @@ Arrow functions opt out of all four rules — they permanently inherit `this` fr
 >
 > `this` is like the word "I": its meaning depends on *who is speaking* at the call-site (`user.greet()` means `user` is speaking). Detaching the method (`const fn = user.greet; fn()`) strips away the speaker, so "I" becomes `undefined`. An arrow function is a tape recording — it always remembers who originally recorded it.
 
+> **Diagram:** `this-four-rules` — Which this? Look at the Call and Take the First Rule That Matches. Which `this`? Take the first rule that matches. `new` → the new object; `call`/`apply`/`bind` → `ctx`; `user.greet()` → `user`; bare call → `undefined` in strict mode.
+
 > **Interactive animation:** `this-binding` — rendered by the page script in the HTML version.
 
 ```javascript
@@ -2029,6 +2047,8 @@ In §7 you used objects as simple key-value maps. Internally, every property is 
 2. **`Object.seal(obj)`:** Prevents extensions AND sets `configurable: false` on all existing properties (values remain writable).
 3. **`Object.freeze(obj)`:** Seals AND sets `writable: false` on all data properties — shallowly immutable!
 
+> **Diagram:** `freeze-levels-table` — Three Lock Levels — Each One Forbids One More Thing. Three lock levels, each forbidding one more thing. `preventExtensions` → no adding; `seal` → also no deleting; `freeze` → also no changing values.
+
 ```javascript
 const cfg = {};
 Object.defineProperty(cfg, "apiKey", {
@@ -2103,6 +2123,8 @@ JavaScript does not copy methods onto every instance like classical class-based 
 > **Picture it — a help-desk escalation chain**
 >
 > You ask Tier-1 support (`dev`) for `greet`. They don't know it, so they escalate to Tier-2 (`proto`), who has the answer. If nobody up to the CEO (`Object.prototype`) knows it, the chain ends at `null` and you get `undefined`.
+
+> **Diagram:** `prototype-lookup-walk` — dev.greet Is Not on dev — the Lookup Follows [[Prototype]] to Find It. `dev.greet` is found through `[[Prototype]]`. `dev` (no `greet`) → `proto` (found) → it runs with `this` = `dev`. A missing name walks to `Object.prototype` → `null` → `undefined`.
 
 > **Interactive animation:** `prototype-chain` — rendered by the page script in the HTML version.
 
@@ -2180,6 +2202,8 @@ console.log(p.hi(), p instanceof Person);   // Hi, Ada true
 - **Hoisting** Name is hoisted but in the TDZ, like let <!-- ok -->
 
 ES6 `class` syntax is a clean, readable layer over JavaScript's prototype system — methods declared inside `class Account` live on `Account.prototype` (shared by all instances, non-enumerable), while class fields live on each instance. Modern JavaScript also adds **true private fields and methods (`#balance`)**, enforced by the engine itself: accessing `acc.#balance` outside the class is a compile-time `SyntaxError`, and private fields never appear in `Object.keys()` or `JSON.stringify()`.
+
+> **Diagram:** `class-fields-vs-prototype` — Each Instance Owns Its Fields — All Instances Share the Methods. `acc` (`owner`, `#balance: 150`) and `bob` (`owner`, `#balance: 20`) each keep their own fields → both link through `[[Prototype]]` to one `Account.prototype` holding `deposit()` and `get balance`.
 
 > **Analogy** 🎬
 >
@@ -2315,6 +2339,8 @@ console.log(new TimedNote().age(5), new TimedNote().text, new TimedPhoto().size)
 
 In §10 you saw that object/array spread (`{ ...a }`, `[...arr]`) only copies the top level — nested objects and arrays still point to the same shared references. The built-in **`structuredClone()`** solves deep copying natively: it handles nested objects, arrays, `Date`, `Map`, `Set`, `RegExp`, `ArrayBuffer`, and even circular references — without the data loss of the old `JSON.parse(JSON.stringify(x))` hack (which silently turns `Date` into strings, drops `undefined`, and crashes on `BigInt` or cycles).
 
+> **Diagram:** `shallow-vs-structured-clone` — push(30) Leaks Through a Shallow Copy, Not a Deep One. Shallow: `orig.scores` and `shallow.scores` point to one array, so `push(30)` changes both. Deep: `structuredClone` makes two arrays, so `orig` stays `[10, 20]`.
+
 > **Analogy** 🎬
 >
 > **Picture it — copying a folder of shortcuts vs copying the actual files**
@@ -2399,6 +2425,8 @@ console.log(deepEqual([1, 2], { 0: 1, 1: 2 }));                          // fals
 - **Overhead** Slower than direct property access in hot loops <!-- ok -->
 
 A **`Proxy`** wraps a target object and intercepts fundamental language operations — property reads (`get`), writes (`set`), `in` checks (`has`), `delete`, and even function calls (`apply`) — via handler **traps**. Unlike getters/setters (§21), which must be defined one property name at a time, a `Proxy` intercepts *every* property, including keys that do not exist yet. Always forward default behaviour through **`Reflect`** (`Reflect.get`, `Reflect.set`), which mirrors every Proxy trap 1-to-1 and preserves the proper `receiver` (`this`) for inherited getters.
+
+> **Diagram:** `proxy-set-trap` — Every Write Passes the set Trap Before It Reaches the Target. `validated.age = 31` → `set` trap check passes → `Reflect.set` writes the target. `validated.age = -5` → check fails → `RangeError`, target stays `31`.
 
 > **Analogy** 🎬
 >
@@ -2512,6 +2540,8 @@ Moving beyond plain objects and arrays: hash collections, unique symbols, lazy g
 
 Plain objects `{}` only accept string or symbol keys and suffer from prototype collisions (`"toString"`, `"constructor"`). **`Map`** is a true hash map: any value (including objects or functions) can be a key, `.size` is `O(1)`, and frequent insertions/deletions are optimized by engines. **`Set`** stores unique values with `O(1)` `.has()` lookup, and ES2025 added mathematical set operations (`.union()`, `.intersection()`, `.difference()`, `.symmetricDifference()`, `.isSubsetOf()`). **`WeakMap`** and **`WeakSet`** hold object keys *weakly*: once no other reference to a key object exists, the garbage collector automatically frees both the key and its associated entry — ideal for attaching metadata or caches to DOM nodes without leaking memory.
 
+> **Diagram:** `map-vs-weakmap-reachability` — After user = null, Map Keeps the Object Alive — WeakMap Does Not. After `user = null`: a `Map` entry still holds `{ id: 1 }` strongly (size 1) → a `WeakMap` entry holds it weakly, so the garbage collector may free both.
+
 > **Analogy** 🎬
 >
 > **Picture it — coat-check tags that evaporate when the guest leaves**
@@ -2615,6 +2645,8 @@ console.log(cache.keys());   // [ 'a', 'c' ]
 
 A **`Symbol`** is a primitive value guaranteed to be unique — `Symbol("id") === Symbol("id")` is always `false`. That makes Symbols collision-free property keys for metadata that won't clash with user properties or show up in `JSON.stringify()`. Even more importantly, JavaScript uses **Well-Known Symbols** (like `Symbol.iterator`, `Symbol.asyncIterator`, and `Symbol.toPrimitive`) as internal protocol hooks: implementing `[Symbol.iterator]()` on any object makes it work natively with `for...of`, spread `[...obj]`, and destructuring.
 
+> **Diagram:** `symbol-iterator-hook` — [...range] Works Because range Has a Symbol.iterator Method. `[...range]` → `range[Symbol.iterator]()` → iterator object → `next()` gives 1, 2, 3, then `done: true` → `[1, 2, 3]`.
+
 > **Analogy** 🎬
 >
 > **Picture it — a standardized USB port on custom hardware**
@@ -2703,6 +2735,8 @@ console.log(`${price}`, price * 2, price > new Money(999));   // $12.50 2500 tru
 - **Delegation** `yield* otherIterable` <!-- good -->
 
 Writing `[Symbol.iterator]()` by hand with manual state variables gets verbose quickly. A **generator function (`function*`)** compiles that state machine for you automatically: calling it does *not* run its body — it returns a lazy **Generator** object (which is both an iterator and an iterable). Each `.next()` call resumes execution until the next `yield` expression, freezes the function's entire stack frame, and returns `{ value, done: false }`.
+
+> **Diagram:** `generator-pause-resume` — Each next() Runs the Generator Only Up to the Next yield. `ids(100)` returns a generator object without running → each `next()` resumes to the next `yield` and pauses → `100`, `101`, `102`.
 
 > **Analogy** 🎬
 >
@@ -2835,6 +2869,8 @@ for (const row of rows()) {
 
 In §5 you saw `0.1 + 0.2 !== 0.3`. When comparing computed floats, check that the difference is tiny **for the size of the numbers**. `Math.abs(a - b) < Number.EPSILON` works only for values around 1, because larger numbers have larger gaps between them. For money, use integers. When working with raw binary data — network packets, WebGL textures, audio buffers, images, cryptography, or file streams — regular JS arrays are a poor fit, because an array can hold any mix of values and gives you no control over how each number is laid out in memory. **TypedArrays** give you C-like contiguous memory: allocate raw bytes with `new ArrayBuffer(n)` and read/write them through fixed-width views like `Uint8Array` (unsigned 8-bit bytes, wrapping mod 256) or `Float32Array`, or use `DataView` when you need explicit endianness control.
 
+> **Diagram:** `arraybuffer-typed-views` — One 4-Byte Buffer, Read Through Different Views. Same 4 bytes: `Uint8Array` → `[255, 0, 0, 0]`, `Uint16Array` → `[255, 0]`, `Int32Array` → `[255]` (little-endian).
+
 > **Analogy** 🎬
 >
 > **Picture it — a block of raw clay vs cookie cutters**
@@ -2904,6 +2940,8 @@ console.log(view.getUint16(0), view.getUint16(0, true));   // 258 513
 - **Security risk** Catastrophic backtracking (ReDoS) <!-- bad -->
 
 Regular expressions match and extract text patterns. Modern JavaScript regexes support **named capture groups (`(?<date>...)`)**, **lookbehind (`(?<=...)` / `(?<!...)`)**, Unicode property escapes (`\p{Emoji}` with `/u`), and `str.matchAll(/.../g)`, which returns a clean iterator of every match along with its capture groups — avoiding the stateful `lastIndex` bug of `regex.exec()` loops.
+
+> **Diagram:** `regex-named-groups` — Each Named Group Catches One Piece of the Log Line. `2026-12-08` → `(?<date>…)` → `groups.date`; `ERROR` → `(?<level>…)` → `groups.level`; `timeout` → `(?<msg>…)` → `groups.msg`.
 
 > **Analogy** 🎬
 >
@@ -2984,6 +3022,8 @@ console.log(new Intl.NumberFormat("de-DE").format(1234567));   // 1.234.567
 - **Legacy quirk** `Date` months are 0-indexed (`0 = Jan`, `11 = Dec`) <!-- bad -->
 
 JavaScript's built-in `Date` wraps a single UTC millisecond timestamp since `1970-01-01T00:00:00Z`, but its mutable API and 0-indexed months (`new Date(2026, 0, 1)` is January!) are notorious footguns. Store and transmit timestamps as UTC ISO 8601 strings (`toISOString()`) or epoch milliseconds (`Date.now()`), and format them for humans with the built-in **`Intl`** namespace — which handles timezones, currencies, plurals, and locale-aware sorting with zero external dependencies. (The newer **`Temporal`** API fixes these problems; see below.)
+
+> **Diagram:** `one-instant-many-zones` — Store One UTC Instant — Format It Only When You Show It. `2026-12-08T12:00:00Z` → `Intl.DateTimeFormat` with a `timeZone` → Kolkata `17:30`, UTC `12:00`, New York `07:00`.
 
 > **Analogy** 🎬
 >
@@ -3094,6 +3134,8 @@ How one thread juggles thousands of concurrent operations without blocking — f
 
 In §18 you saw that JavaScript has one Call Stack. The **Event Loop** is the coordinator that decides what runs next whenever that stack becomes empty. Its single most important rule: **after every synchronous script or macrotask finishes, the engine drains the *entire* Microtask Queue (including any new microtasks queued while draining) before taking the next Macrotask or letting the browser paint a frame.**
 
+> **Diagram:** `event-loop-turn-order` — Sync Code, Then All Microtasks, Then One Task. Call stack (`1-sync`, `2-sync`) → all microtasks (`3-microtask`) → render if needed → one task (`4-macrotask`) → drain microtasks again.
+
 > **Analogy** 🎬
 >
 > **Picture it — a doctor's clinic with VIP follow-ups**
@@ -3179,6 +3221,8 @@ console.log(await sumInSlices(Array(100_000).fill(1)));   // 100000
 - **Bridge** Wrap callback APIs with `new Promise(...)` or `util.promisify` <!-- great -->
 
 Before Promises, asynchronous JavaScript relied on passing callback functions (like Node's error-first `fs.readFile(path, (err, data) => ...)`). The deeper problem with raw callbacks wasn't just nested indentation ("pyramid of doom") — it was **Inversion of Control**: you handed your continuation to another library and had to *trust* it wouldn't call your callback twice, never call it, or call it synchronously on cache hits and asynchronously on cache misses (**releasing Zalgo**, which breaks caller ordering assumptions).
+
+> **Diagram:** `callback-vs-promise-control` — A Callback Hands Over Control — a Promise Takes It Back. Raw callback: the library may call it twice, never, or synchronously. Promise: settles at most once, `then` always runs later, errors become rejections.
 
 > **Analogy** 🎬
 >

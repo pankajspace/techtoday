@@ -1167,19 +1167,26 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     /* ---- 29. lld-goetz-safety-ladder ---- */
     VIZ["lld-goetz-safety-ladder"] = {
         title: "Brian Goetz Concurrency Safety Ladder",
-        legend: [["lg-act", "evaluating tier"], ["lg-done", "safest default"]],
+        legend: [["lg-act", "evaluating tier"], ["lg-done", "safe choice"], ["lg-out", "unsafe"]],
         build() {
-            const tiers = (a) => stackHTML(
-                rowHTML("Tier 1 (Best)", [{ t: "Immutability (0 locks, freely shared)", c: a === 0 ? "is-act" : a > 0 ? "is-done" : "" }]),
-                rowHTML("Tier 2", [{ t: "Thread / Actor Confinement (1 owner)", c: a === 1 ? "is-act" : a > 1 ? "is-done" : "" }]),
-                rowHTML("Tier 3", [{ t: "Explicit Guard Lock (1 lock per invariant)", c: a === 2 ? "is-act" : a > 2 ? "is-done" : "" }]),
-                rowHTML("Tier 4 (Hardest)", [{ t: "Lock-Free CAS Atomics", c: a === 3 ? "is-act" : "" }])
-            );
+            const names = ["1 Immutable value", "2 One owner thread", "3 One guard lock", "4 Lock-free CAS"];
+            const f = (at, ex, note, done = false) => ({
+                stage: rowsHTML([
+                    ...names.map((n, i) => [`tier ${i + 1}`, [[n, i === at ? (done ? "is-done" : "is-act") : ""]]]),
+                    ["example", ex],
+                ]),
+                note,
+            });
             return [
-                { stage: tiers(0), note: "Start at Tier 1: immutable Value Objects (<code>Bounds(20, 40)</code>) need zero synchronization." },
-                { stage: tiers(1), note: "Tier 2: if state mutates, confine it to one stack or single-threaded actor when possible." },
-                { stage: tiers(2), note: "Tier 3: when threads must share mutable state, guard every variable in the same invariant with the SAME lock." },
-                { stage: tiers(3), note: "<b>Conclusion.</b> Climb down the ladder only when profiling proves shared locks are a bottleneck." },
+                f(-1, ["state: prices, counters, a range", "many threads"], "We have shared data and many threads. The ladder lists four ways to stay safe, from the easiest to the hardest. Try them from the top."),
+                f(0, [["Bounds(20, 40) frozen", "is-done"], ["T1 reads", ""], ["T2 reads", ""]], "Tier 1: <code>Bounds(20, 40)</code> can never change. <code>T1</code> and <code>T2</code> read it together with no lock."),
+                f(0, [["old (20, 40)", ""], ["new (30, 50)", "is-done"], ["swap the reference", "is-act"]], "To change it, build a <b>new</b> object <code>(30, 50)</code> and swap the reference. A reader that holds the old one still sees a correct pair."),
+                f(1, [["10,000-item cart", ""], ["1 worker owns it", "is-done"], ["others send messages", ""]], "Copying a big, busy structure costs <code>O(N)</code> each time. Tier 2: give it to <b>one</b> thread or actor. Only that owner touches it, so no lock is needed."),
+                f(2, [["low <= high", "is-act"], ["lock guards low AND high", "is-done"]], "When several threads must change the same data, use tier 3. One lock guards <b>every</b> variable in the rule <code>low &lt;= high</code>."),
+                f(2, [["balance = 100", ""], ["T1: get() -> 100", "is-out"], ["T2: get() -> 100", "is-out"], ["both set(50)", "is-out"]], "Trap: <code>get()</code> and <code>set()</code> are each locked, but the pair is not. Two debits of <code>50</code> leave <code>50</code> instead of <code>0</code>."),
+                f(2, [["withdraw(50): one lock", "is-done"], ["balance 100 -> 50 -> 0", "is-done"], ["return tuple(items)", "is-done"]], "Fix: check and change inside <b>one</b> locked method. Also never hand out the inner list: return a snapshot such as <code>tuple(items)</code>."),
+                f(3, [["CAS(expected 5, new 6)", "is-act"], ["value changed? retry", ""]], "Tier 4: compare-and-swap writes only if the value is still the one you read. It is fast, but easy to get wrong, so start with a proven library."),
+                f(0, ["no change needed: tier 1", "one user: tier 2", "shared and changing: tier 3", "measured hot spot: tier 4"], "<b>Conclusion.</b> Stay as high on the ladder as you can. Go down one step only when the data really needs it.", true),
             ];
         },
     };
@@ -1193,20 +1200,36 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             { value: "broken", label: "Separate Uncoordinated Checks" },
         ],
         build(opt = "safe") {
-            const lanes = [{ x: 92, label: "Thread A" }, { x: 270, label: "Range(0, 10)" }, { x: 448, label: "Thread B" }];
+            const m = (from, y, text, state = "e-idle", to = 1) => ({ from, to, y, text, state });
+            const f = (range, msgs, note, st = "n-idle", sub = "") => ({
+                stage: seqHTML(540, 230, [{ x: 92, label: "Thread A" }, { x: 270, label: range, state: st, sub }, { x: 448, label: "Thread B" }], msgs),
+                note,
+            });
             if (opt === "broken") {
+                const ra = m(0, 100, "read high = 10");
+                const rb = m(2, 130, "read low = 0");
                 return [
-                    { stage: seqHTML(540, 200, lanes, [{ from: 0, to: 1, y: 98, text: "read high=10 (8<=10 OK)", state: "e-act" }]), note: "Thread A wants <code>set_low(8)</code>; checks against current <code>high=10</code> -> passes!" },
-                    { stage: seqHTML(540, 200, lanes, [{ from: 0, to: 1, y: 98, text: "read high=10", state: "e-idle" }, { from: 2, to: 1, y: 126, text: "read low=0 (4>=0 OK)", state: "e-act" }]), note: "Thread B wants <code>set_high(4)</code>; checks against stale <code>low=0</code> -> ALSO passes!" },
-                    { stage: seqHTML(540, 200, [{ ...lanes[0] }, { ...lanes[1], state: "n-out", label: "Range(8, 4)!!" }, { ...lanes[2] }], [{ from: 0, to: 1, y: 152, text: "low = 8", state: "e-act" }, { from: 2, to: 1, y: 178, text: "high = 4", state: "e-act" }]), note: "Both writes land and produce impossible state <code>low=8 &gt; high=4</code>!" },
-                    { stage: stackHTML(rowHTML("Broken", [{ t: "low=8, high=4 -> low <= high is FALSE!", c: "is-out" }])), note: "<b>Conclusion.</b> Guarding single setters separately cannot protect a multi-field invariant." },
+                    f("Range(0, 10)", [], "The rule is <code>low &lt;= high</code>. Thread A will call <code>set_low(8)</code> while thread B calls <code>set_high(4)</code>."),
+                    f("Range(0, 10)", [{ ...ra, state: "e-act" }], "A reads <code>high = 10</code> and keeps that copy."),
+                    f("Range(0, 10)", [ra, { ...rb, state: "e-act" }], "Before A writes anything, B runs and reads <code>low = 0</code>."),
+                    f("Range(0, 10)", [ra, rb, m(0, 165, "8 <= 10: passes", "e-act")], "A checks <code>8 &lt;= 10</code> against its copy. The check passes."),
+                    f("Range(0, 10)", [ra, rb, m(0, 165, "8 <= 10: passes"), m(2, 195, "4 >= 0: passes", "e-act")], "B checks <code>4 &gt;= 0</code> against its copy. This check passes too."),
+                    f("Range(8, 10)", [m(0, 130, "write low = 8", "e-act")], "A writes <code>low = 8</code>. The pair <code>(8, 10)</code> is still valid. B does not know that <code>low</code> moved.", "n-act"),
+                    f("Range(8, 4)", [m(0, 130, "write low = 8"), m(2, 175, "write high = 4", "e-act")], "B writes <code>high = 4</code> using its old check. The pair is now <code>(8, 4)</code>.", "n-out", "8 <= 4 is false"),
+                    f("Range(8, 4)", [m(1, 130, "later read: (8, 4)", "e-act", 0), m(1, 175, "later read: (8, 4)", "e-act", 2)], "No error was raised. Every later reader now gets a range that cannot exist. A lock around only the write would not help, because the check used an old read.", "n-out", "stays broken"),
+                    f("Range(8, 4)", [], "<b>Conclusion.</b> The read, the check and the write must be one step, under one guard shared by <code>low</code> and <code>high</code>.", "n-out", "8 > 4"),
                 ];
             }
             return [
-                { stage: seqHTML(540, 200, lanes, [{ from: 0, to: 1, y: 98, text: "lock + set_low(8) -> OK", state: "e-done" }]), note: "Thread A acquires the single invariant lock, verifies <code>8 &lt;= 10</code>, writes <code>low=8</code>, releases." },
-                { stage: seqHTML(540, 200, [{ ...lanes[0] }, { ...lanes[1], state: "n-act", label: "Range(8, 10)" }, { ...lanes[2] }], [{ from: 2, to: 1, y: 136, text: "lock + check 4 >= 8 -> FAIL", state: "e-act" }]), note: "Thread B enters the same lock, observes updated <code>low=8</code>, and cleanly rejects <code>high=4</code>." },
-                { stage: stackHTML(rowHTML("Snapshot", [{ t: "(8, 10)", c: "is-done" }, { t: "8 <= 10 TRUE", c: "is-done" }])), note: "<code>snapshot()</code> returns an immutable tuple <code>(8, 10)</code>." },
-                { stage: stackHTML(rowHTML("Guarantee", [{ t: "Compound invariant preserved atomically", c: "is-done" }])), note: "<b>Conclusion.</b> Every variable participating in an invariant must share the exact same guard lock." },
+                f("Range(0, 10)", [], "Same two calls, but now <b>one</b> lock guards both <code>low</code> and <code>high</code>.", "n-idle", "lock: free"),
+                f("Range(0, 10)", [m(0, 110, "set_low(8): lock", "e-act")], "Thread A calls <code>set_low(8)</code> and takes the lock.", "n-act", "lock: A"),
+                f("Range(0, 10)", [m(0, 110, "set_low(8): lock"), m(2, 140, "set_high(4): wait", "e-act")], "B calls <code>set_high(4)</code>. The lock is taken, so B waits and reads nothing yet.", "n-act", "lock: A, B waits"),
+                f("Range(0, 10)", [m(2, 140, "set_high(4): wait"), m(0, 180, "8 > 10? no", "e-act")], "Holding the lock, A checks: <code>8 &gt; 10</code> is false, so the write is allowed.", "n-act", "lock: A, B waits"),
+                f("Range(8, 10)", [m(2, 140, "set_high(4): wait"), m(0, 180, "low = 8, True", "e-done")], "A writes <code>low = 8</code> and returns <code>True</code>.", "n-act", "lock: A, B waits"),
+                f("Range(8, 10)", [m(2, 130, "lock is now mine", "e-act")], "A releases the lock. B takes it and now reads the <b>new</b> value <code>low = 8</code>.", "n-act", "lock: B"),
+                f("Range(8, 10)", [m(2, 130, "4 < 8: False", "e-act")], "B checks <code>4 &lt; 8</code>. The new high would be under low, so <code>set_high</code> returns <code>False</code> and writes nothing.", "n-act", "lock: B"),
+                f("Range(8, 10)", [m(1, 130, "snapshot (8, 10)", "e-done", 0)], "<code>snapshot()</code> takes the same lock and returns both numbers together: <code>(8, 10)</code>.", "n-done", "8 <= 10 is true"),
+                f("Range(8, 10)", [], "<b>Conclusion.</b> Every variable in one rule uses the same lock, and check plus write stay inside it. A JavaScript method with no <code>await</code> gets this for free on one thread.", "n-done", "rule holds"),
             ];
         },
     };
@@ -1214,13 +1237,21 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     /* ---- 31. lld-lock-striping ---- */
     VIZ["lld-lock-striping"] = {
         title: "Coarse Global Mutex vs Striped Bucket Locks (16 Stripes)",
-        legend: [["lg-act", "running in parallel"], ["lg-out", "blocked waiting"], ["lg-done", "completed"]],
+        legend: [["lg-act", "running"], ["lg-out", "blocked waiting"], ["lg-done", "completed"], ["lg-cmp", "lock held for total"]],
         build() {
+            const f = (rows, note) => ({ stage: rowsHTML(rows), note });
+            const s = (a, b, c) => [["stripe 3", a], ["stripe 9", b], ["stripe 12", c]];
             return [
-                { stage: stackHTML(rowHTML("Global Lock", [{ t: "T1: inc('hits') [RUN]", c: "is-act" }, { t: "T2: inc('misses') [WAIT]", c: "is-out" }, { t: "T3: inc('err') [WAIT]", c: "is-out" }])), note: "With 1 global lock, 3 threads touching 3 completely unrelated keys serialize one by one." },
-                { stage: panesHTML([{ title: "Stripe 0 (Lock 0)", items: [{ text: "T1: inc('hits')", cls: "is-act" }] }, { title: "Stripe 1 (Lock 1)", items: [{ text: "T2: inc('misses')", cls: "is-act" }] }, { title: "Stripe 2 (Lock 2)", items: [{ text: "T3: inc('err')", cls: "is-act" }] }]), note: "With Striped Locks (<code>hash(key) % M</code>), all 3 threads run simultaneously on separate stripes!" },
-                { stage: panesHTML([{ title: "Stripe 0", items: [{ text: "hits: 2", cls: "is-done" }] }, { title: "Stripe 1", items: [{ text: "misses: 1", cls: "is-done" }] }, { title: "Stripe 2", items: [{ text: "err: 0", cls: "is-done" }] }]), note: "Rare global <code>total_all()</code> acquires stripes in ascending index order <code>0 -&gt; 1 -&gt; 2</code> (deadlock-free)." },
-                { stage: stackHTML(rowHTML("Throughput", [{ t: "Up to M× parallel writers", c: "is-done" }, { t: "O(M) fixed lock memory", c: "is-done" }])), note: "<b>Conclusion.</b> Lock striping delivers multi-core scalability without allocating one lock per key." },
+                f([["counters", ["hits = 0", "misses = 0", "err = 0"]], ["threads", ["T1: inc(hits)", "T2: inc(misses)", "T3: inc(err)"]]], "Three threads add to three <b>different</b> counters. They share no data."),
+                f([["1 lock", [["held by T1", "is-act"]]], ["threads", [["T1 runs", "is-act"], ["T2 waits", "is-out"], ["T3 waits", "is-out"]]]], "With one global lock, <code>T1</code> enters and the other two wait, although they want other keys."),
+                f([["1 lock", [["held by T2", "is-act"]]], ["threads", [["T1 done", "is-done"], ["T2 runs", "is-act"], ["T3 waits", "is-out"]]]], "They go one at a time: 3 updates take 3 turns. Adding more CPU cores does not help."),
+                f([["rule", [["stripe = hash(key) % 16", "is-act"]]], ...s(["lock 3: hits"], ["lock 9: misses"], ["lock 12: err"])], "Striping uses <code>16</code> locks. A hash of the key picks one. Say <code>hits</code> goes to 3, <code>misses</code> to 9 and <code>err</code> to 12."),
+                f(s([["T1 runs", "is-act"]], [["T2 runs", "is-act"]], [["T3 runs", "is-act"]]), "Each thread takes its own stripe lock. All three updates run at the same time."),
+                f(s([["T1 runs", "is-act"], ["T4: inc(users) waits", "is-out"]], [["T2 runs", "is-act"]], [["T3 runs", "is-act"]]), "<code>users</code> also hashes to stripe 3, so <code>T4</code> waits for <code>T1</code>. Two keys on one stripe still take turns."),
+                f(s([["hits = 1", "is-done"], ["users = 1", "is-done"]], [["misses = 1", "is-done"]], [["err = 1", "is-done"]]), "<code>T4</code> runs after <code>T1</code>. Every counter has the right value."),
+                f([["total_all()", [["lock 0, 1, 2 ... 15", "is-cmp"]]], ...s([["held: 2", "is-cmp"]], [["held: 1", "is-cmp"]], [["held: 1", "is-cmp"]])], "A total over all keys needs every lock, taken in the order <code>0, 1, 2 ... 15</code>. It reads <code>4</code>. The fixed order stops two callers from deadlocking."),
+                f([["per-key locks", [["10,000,000 keys = 10,000,000 locks", "is-out"]]], ["16 stripes", [["always 16 locks", "is-done"]]]], "Why not one lock per key? The memory grows with the data. Stripes keep a small, fixed number of locks."),
+                f([["writers", [["up to 16 in parallel", "is-done"]]], ["lock memory", [["fixed", "is-done"]]], ["price", [["same stripe waits, total is costly", ""]]]], "<b>Conclusion.</b> Lock striping lets unrelated keys run in parallel with only a few locks."),
             ];
         },
     };
@@ -1228,25 +1259,50 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     /* ---- 32. q-bounded-blocking-queue ---- */
     VIZ["q-bounded-blocking-queue"] = {
         title: "BoundedBlockingQueue: Condition Variable Producer-Consumer Flow",
-        legend: [["lg-act", "active op"], ["lg-cmp", "parked on Condition"], ["lg-done", "delivered"]],
+        legend: [["lg-act", "active op"], ["lg-cmp", "parked / sleeping"], ["lg-out", "failed try"], ["lg-done", "delivered"]],
         options: [
             { value: "cond", label: "Condition Variables (0% Idle CPU)" },
             { value: "poll", label: "Busy-Wait Polling" },
         ],
         build(opt = "cond") {
+            const f = (q, p, c, out, note) => ({
+                stage: panesHTML([
+                    { title: "Queue (cap 2)", items: q, empty: "empty" },
+                    { title: "Producer", items: p, empty: "idle" },
+                    { title: "Consumer", items: c, empty: "idle" },
+                    { title: "Delivered", items: out, empty: "none yet" },
+                ]),
+                note,
+            });
+            const a = (text) => ({ text, cls: "is-act" });
+            const d = (text) => ({ text, cls: "is-done" });
+            const w = (text) => ({ text, cls: "is-cmp" });
+            const x = (text) => ({ text, cls: "is-out" });
             if (opt === "poll") {
                 return [
-                    { stage: stackHTML(rowHTML("Queue (cap=2)", [{ t: "A" }, { t: "B" }]), rowHTML("Producer", [{ t: "try_put('C') -> False (spin!)", c: "is-out" }])), note: "Queue is full; polling producer loops continuously burning 100% CPU." },
-                    { stage: stackHTML(rowHTML("CPU Impact", [{ t: "Starves consumer thread!", c: "is-out" }])), note: "Spinning burns the exact core the consumer needs to drain the queue." },
-                    { stage: stackHTML(rowHTML("Alternative", [{ t: "sleep(10ms) adds artificial latency", c: "is-cmp" }])), note: "Hardcoded sleeps either waste latency or still waste CPU." },
-                    { stage: stackHTML(rowHTML("Verdict", [{ t: "Use Condition Variables instead", c: "is-out" }])), note: "<b>Conclusion.</b> Never busy-wait on bounded queues; sleep on a Condition until signaled." },
+                    f([], ["has A, B, C"], [], [], "No waiting here: <code>try_put</code> returns <code>True</code> or <code>False</code> at once. The queue holds <code>2</code> items."),
+                    f([a("A"), a("B")], [d("try_put(A) True"), d("try_put(B) True")], [], [], "The first two calls succeed. The queue is now full."),
+                    f(["A", "B"], [x("try_put(C) False")], [], [], "The third call fails. The caller now has to decide what to do with <code>C</code>."),
+                    f(["A", "B"], [x("try 2: False"), x("try 3: False"), x("try 4: False ...")], [], [], "A retry loop asks again and again. Nothing changed, so every try fails."),
+                    f(["A", "B"], [x("loop uses CPU")], [w("waits for a turn")], [], "The loop keeps a core busy and fights the consumer for it. In single-threaded JavaScript such a loop would never let the consumer run at all."),
+                    f(["A", "B"], [w("sleep 10 ms")], [], [], "Adding <code>sleep(10 ms)</code> saves CPU. But the producer is now blind while it sleeps."),
+                    f(["B"], [w("still asleep")], [a("try_get() = A")], [d("A")], "The consumer takes <code>A</code> right away. A slot is free, but no one tells the producer."),
+                    f(["B", a("C")], [d("try_put(C) True")], [], [d("A")], "Only after the sleep ends does <code>C</code> get in. The rest of the 10 ms was wasted delay."),
+                    f(["B", "C"], [x("try_put(D) False"), x("gives up: D lost")], [], [d("A")], "If the caller stops retrying to save CPU, the item is simply dropped."),
+                    f(["B", "C"], [x("spin: burns CPU"), x("sleep: adds delay")], [], [d("A")], "<b>Conclusion.</b> Polling trades CPU against delay. A Condition wakes the producer at the moment a slot opens."),
                 ];
             }
             return [
-                { stage: panesHTML([{ title: "Queue (cap=2)", items: [{ text: "J1", cls: "is-done" }, { text: "J2", cls: "is-done" }] }, { title: "not_full waiters", items: [], empty: "none" }]), note: "Producer puts <code>J1</code> and <code>J2</code>; queue reaches full capacity <code>2</code>." },
-                { stage: panesHTML([{ title: "Queue (cap=2)", items: ["J1", "J2"] }, { title: "not_full waiters", items: [{ text: "Producer(J3) SLEEPING", cls: "is-cmp" }] }]), note: "Producer calls <code>put('J3')</code>: <code>while len == cap: not_full.wait()</code> parks thread with 0% CPU." },
-                { stage: panesHTML([{ title: "Queue (cap=2)", items: ["J2", { text: "J3 (woken!)", cls: "is-act" }] }, { title: "Consumer", items: [{ text: "got J1 -> notify(not_full)", cls: "is-done" }] }]), note: "Consumer pops <code>J1</code> and calls <code>not_full.notify()</code>; Producer wakes, re-checks <code>while</code>, appends <code>J3</code>!" },
-                { stage: panesHTML([{ title: "Queue", items: [], empty: "drained" }, { title: "Delivered", items: [{ text: "J1", cls: "is-done" }, { text: "J2", cls: "is-done" }, { text: "J3", cls: "is-done" }] }]), note: "<b>Conclusion.</b> Condition variables provide instant wakeup, zero idle CPU, and built-in backpressure." },
+                f([], [], [], [], "One lock protects the queue. Two conditions share it: <code>not_full</code> for producers and <code>not_empty</code> for consumers."),
+                f([a("J1")], [a("put(J1)")], [], [], "<code>put(J1)</code>: there is room, so it appends and calls <code>not_empty.notify()</code>. No consumer is waiting yet."),
+                f(["J1", a("J2")], [a("put(J2)")], [], [], "<code>put(J2)</code> fills the queue: <code>len == cap == 2</code>."),
+                f(["J1", "J2"], [w("put(J3): wait on not_full")], [], [], "<code>put(J3)</code> sees a full queue and calls <code>not_full.wait()</code>. It releases the lock and sleeps, using no CPU."),
+                f(["J2"], [w("still asleep")], [a("get() takes J1")], [d("J1")], "The consumer takes the lock, which the sleeper gave up, and removes <code>J1</code>."),
+                f(["J2"], [a("woken, needs the lock")], [a("not_full.notify()")], [d("J1")], "The consumer signals <code>not_full</code>. The producer wakes, but it must get the lock back before it can continue."),
+                f(["J2", a("J3")], [a("while 1 >= 2? no"), d("append J3")], [], [d("J1")], "It checks the <code>while</code> condition again. There is room, so it appends <code>J3</code>. If another producer had taken the slot, it would sleep again."),
+                f(["J3"], [], [a("get() takes J2")], [d("J1"), d("J2")], "The consumer takes <code>J2</code>. Order stays first in, first out."),
+                f([], [], [a("get() takes J3"), w("next get(): wait on not_empty")], [d("J1"), d("J2"), d("J3")], "After <code>J3</code> the queue is empty. One more <code>get()</code> would sleep on <code>not_empty</code> until the next <code>put</code>."),
+                f([], [d("slowed when full")], [d("slept when empty")], [d("J1"), d("J2"), d("J3")], "<b>Conclusion.</b> Conditions give instant wakeup, no idle CPU, and a fast producer is held back by the full queue."),
             ];
         },
     };
@@ -1254,14 +1310,26 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     /* ---- 33. lld-occ-vs-pessimistic ---- */
     VIZ["lld-occ-vs-pessimistic"] = {
         title: "Optimistic Concurrency (Versioned CAS) on Stock = 5, v = 1",
-        legend: [["lg-act", "CAS check"], ["lg-done", "committed"], ["lg-out", "version conflict"]],
+        legend: [["lg-act", "happening now"], ["lg-done", "committed"], ["lg-out", "version conflict / wrong"]],
         build() {
-            const lanes = [{ x: 92, label: "Writer A" }, { x: 270, label: "Inventory (s=5, v=1)" }, { x: 448, label: "Writer B" }];
+            const m = (from, y, text, state = "e-idle", to = 1) => ({ from, to, y, text, state });
+            const f = (inv, msgs, note, st = "n-idle", sub = "", b = "n-idle") => ({
+                stage: seqHTML(540, 230, [{ x: 92, label: "Writer A" }, { x: 270, label: inv, state: st, sub }, { x: 448, label: "Writer B", state: b }], msgs),
+                note,
+            });
+            const one = "stock 5, v 1";
+            const two = "stock 3, v 2";
             return [
-                { stage: seqHTML(540, 200, lanes, [{ from: 0, to: 1, y: 98, text: "read() -> (5, v=1)", state: "e-act" }, { from: 2, to: 1, y: 124, text: "read() -> (5, v=1)", state: "e-act" }]), note: "Both writers read <code>(stock=5, v=1)</code> concurrently with zero read locks." },
-                { stage: seqHTML(540, 200, [{ ...lanes[0] }, { ...lanes[1], state: "n-done", label: "Inventory (s=3, v=2)" }, { ...lanes[2] }], [{ from: 0, to: 1, y: 148, text: "commit(qty=2, exp_v=1) -> OK", state: "e-done" }]), note: "Writer A commits first: <code>v==1</code> matches -> stock becomes <code>3</code>, version increments to <code>2</code>." },
-                { stage: seqHTML(540, 200, [{ ...lanes[0] }, { ...lanes[1], state: "n-act", label: "Inventory (s=3, v=2)" }, { ...lanes[2], state: "n-out" }], [{ from: 2, to: 1, y: 176, text: "commit(qty=2, exp_v=1) -> CONFLICT!", state: "e-act" }]), note: "Writer B tries <code>exp_v=1</code>, sees <code>v=2</code> -> raises <code>VersionConflictError</code> (zero lost update!)." },
-                { stage: stackHTML(rowHTML("Retry", [{ t: "Writer B re-reads (3, v=2) -> commits (1, v=3)", c: "is-done" }])), note: "<b>Conclusion.</b> Optimistic versioning prevents lost updates without holding locks during think-time or I/O." },
+                f(one, [], "The stock is <code>5</code> and the row has version <code>1</code>. Writers A and B each want <code>2</code> items."),
+                f(one, [m(0, 110, "read: (5, v1)", "e-act")], "A reads the stock and the version. It takes <b>no</b> lock."),
+                f(one, [m(0, 110, "read: (5, v1)"), m(2, 145, "read: (5, v1)", "e-act")], "B reads the same pair. Nothing stops it."),
+                f(one, [m(0, 120, "new stock = 3", "e-act"), m(2, 165, "new stock = 3", "e-act")], "Each computes <code>5 - 2 = 3</code> on its own. This slow part holds nothing, so nobody waits."),
+                f(two, [m(0, 130, "write 3 if v == 1", "e-done")], "A commits first. The version is still <code>1</code>, so the write happens and the version becomes <code>2</code>.", "n-done"),
+                f(two, [m(2, 130, "write 3 if v == 1", "e-act")], "B commits with expected version <code>1</code>. The row is at <code>2</code>, so B gets <code>VersionConflictError</code> and nothing is written.", "n-act", "1 != 2: reject", "n-out"),
+                f("stock 3, no v", [m(0, 120, "write 3"), m(2, 165, "write 3", "e-act")], "Compare: with no version check, B would also write <code>3</code>. <code>4</code> items are sold, but the stock says only <code>2</code> are gone: a lost update.", "n-out", "should be 1", "n-out"),
+                f(two, [m(2, 130, "read: (3, v2)", "e-act")], "Back to the versioned row. B retries from the start and reads fresh data: <code>(3, v2)</code>.", "n-idle", "", "n-act"),
+                f("stock 1, v 3", [m(2, 130, "write 1 if v == 2", "e-done")], "B commits <code>3 - 2 = 1</code> with expected version <code>2</code>. It matches, so the version becomes <code>3</code>.", "n-done", "", "n-done"),
+                f("stock 1, v 3", [], "<b>Conclusion.</b> A version check stops lost updates without holding locks. If many writers hit one row, retries pile up, and a pessimistic lock is the better choice.", "n-done", "2 + 2 sold, 1 left"),
             ];
         },
     };
@@ -1269,63 +1337,93 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     /* ---- 34. q-idempotent-charge ---- */
     VIZ["q-idempotent-charge"] = {
         title: "Payment Retries: Double-Charge Bug vs Idempotency Key Store",
-        legend: [["lg-act", "incoming request"], ["lg-done", "safe replay"], ["lg-out", "double-charge / mismatch"]],
+        legend: [["lg-act", "happening now"], ["lg-done", "safe"], ["lg-out", "lost / double-charge / mismatch"]],
         options: [
             { value: "idem", label: "Idempotency Key + Fingerprint" },
             { value: "naive", label: "Non-Idempotent Charge" },
         ],
         build(opt = "idem") {
             if (opt === "naive") {
-                return [
-                    { stage: stackHTML(rowHTML("Balance", [{ t: "u1 = 1000" }]), rowHTML("Req 1", [{ t: "charge(u1, 300) -> TX-1", c: "is-act" }])), note: "First charge deducts 300 (balance = 700), but HTTP response times out!" },
-                    { stage: stackHTML(rowHTML("Retry", [{ t: "charge(u1, 300) -> TX-2", c: "is-out" }]), rowHTML("Balance", [{ t: "u1 = 400 (CHARGED TWICE!)", c: "is-out" }])), note: "Client retries the exact same purchase and gets billed 600!" },
-                    { stage: stackHTML(rowHTML("Damage", [{ t: "2 transactions for 1 order", c: "is-out" }])), note: "Without an idempotency key, network retries corrupt financial balances." },
-                    { stage: stackHTML(rowHTML("Verdict", [{ t: "Unsafe on Retries", c: "is-out" }])), note: "<b>Conclusion.</b> Mutating payment endpoints must always enforce idempotency keys." },
-                ];
+                const f = (client, server, bal, tx, note) => [[["client", client], ["server", server], ["balance", bal], ["charges", tx]], note];
+                const none = [["none", "is-ghost"]];
+                return rowFrames([
+                    f(["buy for 300"], ["idle"], ["u1 = 1000"], none, "A client wants to charge user <code>u1</code> <code>300</code> once. The balance is <code>1000</code>."),
+                    f([["charge(u1, 300)", "is-act"]], ["request arrives"], ["u1 = 1000"], none, "The request carries only the account and the amount. Nothing names <b>this</b> purchase."),
+                    f(["waiting"], [["debit 300", "is-act"]], [["u1 = 700", "is-act"]], [["TX-1: 300", "is-act"]], "The server debits the account: <code>1000 - 300 = 700</code>."),
+                    f([["timeout", "is-out"]], [["reply lost", "is-out"]], ["u1 = 700"], ["TX-1: 300"], "The reply never reaches the client. The money has moved anyway."),
+                    f([["did it work?", "is-out"]], ["idle"], ["u1 = 700"], ["TX-1: 300"], "The client cannot tell a lost request from a lost reply. Both look like a timeout."),
+                    f([["retry charge(u1, 300)", "is-act"]], ["request arrives"], ["u1 = 700"], ["TX-1: 300"], "So it sends the same call again."),
+                    f(["waiting"], [["looks new: debit 300", "is-out"]], [["u1 = 400", "is-out"]], ["TX-1: 300", ["TX-2: 300", "is-out"]], "The server has no memory of the first call. It debits again: <code>700 - 300 = 400</code>."),
+                    f(["got TX-2, thinks 1 charge"], ["idle"], [["u1 = 400", "is-out"]], [["2 charges, 600 taken", "is-out"]], "The client is happy, but <code>600</code> left the account for one purchase."),
+                    f([["never retry?", "is-out"]], ["request never arrived"], ["u1 = 1000"], none, "Never retrying is no fix. If the first request was the one lost, the order stays unpaid."),
+                    f(["must be able to retry"], [["needs a key per purchase", "is-act"]], ["charged once"], ["1"], "<b>Conclusion.</b> Retries will happen, so a payment call must be safe to repeat: give each purchase an idempotency key."),
+                ]);
             }
-            return [
-                { stage: stackHTML(rowHTML("Req 1", [{ t: "key=K-42, u1, 300", c: "is-act" }]), rowHTML("Idem Store", [{ t: "K-42 -> (u1:300, TX-1, bal=700)", c: "is-done" }])), note: "First call deducts 300 and saves <code>(fingerprint, receipt)</code> atomically." },
-                { stage: stackHTML(rowHTML("Retry", [{ t: "key=K-42, u1, 300", c: "is-act" }]), rowHTML("Lookup", [{ t: "HIT + fingerprint matches -> replay TX-1", c: "is-done" }])), note: "Network retry returns exact saved <code>TX-1</code> without touching balance (still <code>700</code>!)." },
-                { stage: stackHTML(rowHTML("Misuse", [{ t: "key=K-42, u1, 500", c: "is-out" }]), rowHTML("Fingerprint", [{ t: "(u1,500) != (u1,300) -> REJECT!", c: "is-out" }])), note: "Reusing <code>K-42</code> with a different amount fails loudly instead of silently returning the wrong receipt." },
-                { stage: stackHTML(rowHTML("Result", [{ t: "Balance = 700 (exactly once)", c: "is-done" }])), note: "<b>Conclusion.</b> Idempotency keys + payload fingerprinting give exactly-once financial effects across retries." },
-            ];
+            const f = (client, server, bal, store, note) => [[["client", client], ["server", server], ["balance", bal], ["key store", store]], note];
+            const empty = [["empty", "is-ghost"]];
+            const saved = [["K-42: (u1, 300) -> TX-1", "is-done"]];
+            return rowFrames([
+                f(["buy for 300, key K-42"], ["idle"], ["u1 = 1000"], empty, "The client makes one key, <code>K-42</code>, for this purchase. It will reuse it on every retry."),
+                f([["charge(K-42, u1, 300)", "is-act"]], [["lock, look up K-42: miss", "is-act"]], ["u1 = 1000"], empty, "The server takes the lock and looks for <code>K-42</code>. It is not there, so this is a first request."),
+                f(["waiting"], [["debit 300", "is-act"]], [["u1 = 700", "is-act"]], empty, "It debits <code>300</code> and creates receipt <code>TX-1</code>."),
+                f(["waiting"], [["save key, unlock", "is-act"]], ["u1 = 700"], saved, "Still under the same lock, it saves the key with a fingerprint <code>(u1, 300)</code> and the receipt. No other request can slip in between."),
+                f([["timeout", "is-out"]], [["reply lost", "is-out"]], ["u1 = 700"], saved, "The reply is lost. The client does not know if the charge happened."),
+                f([["retry with K-42", "is-act"]], [["look up K-42: hit", "is-act"]], ["u1 = 700"], saved, "The retry sends the <b>same</b> key. This time the server finds it."),
+                f([["gets TX-1", "is-done"]], [["fingerprint matches", "is-done"]], [["u1 = 700", "is-done"]], saved, "The fingerprint is equal, so the server returns the saved receipt. It does not debit again."),
+                f([["charge(K-42, u1, 500)", "is-out"]], [["(u1, 500) differs: reject", "is-out"]], ["u1 = 700"], saved, "A bug reuses <code>K-42</code> with <code>500</code>. The fingerprint differs, so the call fails loudly instead of returning the wrong receipt."),
+                f(["second purchase: key K-43"], [["new key: debit 300", "is-act"]], [["u1 = 400", "is-done"]], ["K-42 -> TX-1", ["K-43 -> TX-2", "is-done"]], "A real second purchase gets a new key, so it is charged normally: <code>700 - 300 = 400</code>."),
+                f(["one key per purchase"], ["replay on a known key"], [["each purchase charged once", "is-done"]], ["key + fingerprint + receipt"], "<b>Conclusion.</b> An idempotency key plus a fingerprint makes retries safe: one purchase, one charge."),
+            ]);
         },
     };
 
     /* ---- 35. lld-deadlock-ordering ---- */
     VIZ["lld-deadlock-ordering"] = {
         title: "Breaking Circular Wait via Canonical Lock Ordering (A < B)",
-        legend: [["lg-act", "lock acquired"], ["lg-done", "deadlock-free"], ["lg-out", "deadlock cycle"]],
+        legend: [["lg-act", "lock acquired"], ["lg-cmp", "waiting"], ["lg-done", "finished"], ["lg-out", "deadlock cycle"]],
         options: [
             { value: "ordered", label: "Canonical Order (min -> max)" },
             { value: "deadlock", label: "Unsorted Order (Deadlock!)" },
         ],
         build(opt = "ordered") {
             const N = {
-                t1: { x: 24, y: 24, w: 155, h: 42, label: "T1: transfer(A -> B)" },
-                t2: { x: 24, y: 120, w: 155, h: 42, label: "T2: transfer(B -> A)" },
-                la: { x: 355, y: 24, w: 145, h: 42, label: "Lock(A)" },
-                lb: { x: 355, y: 120, w: 145, h: 42, label: "Lock(B)" },
+                t1: { x: 24, y: 24, w: 160, h: 42, label: "T1: A to B" },
+                t2: { x: 24, y: 120, w: 160, h: 42, label: "T2: B to A" },
+                la: { x: 350, y: 24, w: 150, h: 42, label: "Lock A" },
+                lb: { x: 350, y: 120, w: 150, h: 42, label: "Lock B" },
             };
+            const E = [{ a: "t1", b: "la" }, { a: "t1", b: "lb" }, { a: "t2", b: "la", dash: true }, { a: "t2", b: "lb" }];
+            const run = (steps) =>
+                steps.map(([n, sub, edges, cap, note]) => {
+                    const e = { "t1>la": "hide", "t1>lb": "hide", "t2>la": "hide", "t2>lb": "hide", ...edges };
+                    return { stage: scene(530, 214, N, E, { n, sub, e, caps: [[265, 205, cap]] }), note };
+                });
+            const free = { la: "free", lb: "free" };
             if (opt === "deadlock") {
-                return sceneFrames(530, 190, N, [
-                    { a: "t1", b: "la", label: "holds A" }, { a: "t2", b: "lb", label: "holds B" },
-                    { a: "t1", b: "lb", label: "waits B", dash: true }, { a: "t2", b: "la", label: "waits A", dash: true },
-                ], [
-                    [{ n: { t1: "n-act", la: "n-act", t2: "n-act", lb: "n-act" }, e: { "t1>la": "e-act", "t2>lb": "e-act", "t1>lb": "hide", "t2>la": "hide" } }, "T1 locks <code>A</code>; concurrently T2 locks <code>B</code>."],
-                    [{ n: { t1: "n-out", t2: "n-out", la: "n-out", lb: "n-out" }, e: { "t1>la": "e-act", "t2>lb": "e-act", "t1>lb": "e-act", "t2>la": "e-act" } }, "T1 waits for <code>B</code> (held by T2) while T2 waits for <code>A</code> (held by T1) — CIRCULAR WAIT!"],
-                    [{ n: { t1: "n-out", t2: "n-out", la: "n-out", lb: "n-out" } }, "Both threads freeze permanently; no timeout recovers unless killed."],
-                    [{ n: { t1: "n-out", t2: "n-out" } }, "<b>Conclusion.</b> Taking several locks in whatever order the caller lists them can deadlock as soon as two calls interleave."],
+                const all = { "t1>la": "e-act", "t2>lb": "e-act", "t1>lb": "e-idle", "t2>la": "e-idle" };
+                const dead = { t1: "n-out", t2: "n-out", la: "n-out", lb: "n-out" };
+                return run([
+                    [{}, { t1: "sends to B", t2: "sends to A", ...free }, {}, "each locks its source account first", "Two transfers run at the same time. Each one locks its <b>source</b> account first, then the target."],
+                    [{ t1: "n-act", la: "n-act" }, { t1: "holds A", la: "held by T1", lb: "free" }, { "t1>la": "e-act" }, "T1: lock A", "<code>T1</code> locks <code>A</code>, its source."],
+                    [{ t1: "n-act", la: "n-act", t2: "n-act", lb: "n-act" }, { t1: "holds A", t2: "holds B", la: "held by T1", lb: "held by T2" }, { "t1>la": "e-act", "t2>lb": "e-act" }, "T2: lock B", "At the same moment <code>T2</code> locks <code>B</code>, its source."],
+                    [{ t1: "n-cmp", la: "n-act", t2: "n-act", lb: "n-act" }, { t1: "holds A, waits for B", t2: "holds B", la: "held by T1", lb: "held by T2" }, { "t1>la": "e-act", "t2>lb": "e-act", "t1>lb": "e-idle" }, "T1 waits", "<code>T1</code> now wants <code>B</code>. <code>T2</code> holds it, so <code>T1</code> waits and keeps <code>A</code>."],
+                    [{ t1: "n-cmp", la: "n-act", t2: "n-cmp", lb: "n-act" }, { t1: "holds A, waits for B", t2: "holds B, waits for A", la: "held by T1", lb: "held by T2" }, all, "T2 waits too", "<code>T2</code> wants <code>A</code>. <code>T1</code> holds it, so <code>T2</code> waits and keeps <code>B</code>."],
+                    [dead, { t1: "waits for T2", t2: "waits for T1", la: "never released", lb: "never released" }, { "t1>la": "e-act", "t2>lb": "e-act", "t1>lb": "e-act", "t2>la": "e-act" }, "cycle: T1 -> B -> T2 -> A -> T1", "This is a <b>circular wait</b>. Each thread needs the other to move first, so neither ever does."],
+                    [dead, { t1: "frozen", t2: "frozen", la: "stuck", lb: "stuck" }, {}, "new transfers on A or B also hang", "No error appears. Later transfers that need <code>A</code> or <code>B</code> queue behind these two and hang as well."],
+                    [{ t1: "n-done", t2: "n-cmp", la: "n-idle", lb: "n-idle" }, { t1: "got B, finished", t2: "gave up, released B", ...free }, {}, "timed try_lock + random backoff", "A backup defense: <code>T2</code> waits with a timeout, gives up, releases <code>B</code> and retries after a random pause. It recovers, but work is wasted."],
+                    [dead, { t1: "locks source first", t2: "locks source first", la: "order differs", lb: "order differs" }, all, "caller order = possible cycle", "<b>Conclusion.</b> If each call picks its own lock order, two calls can deadlock. Sort the locks so that everyone uses one order."],
                 ]);
             }
-            return sceneFrames(530, 190, N, [
-                { a: "t1", b: "la", label: "1st: A" }, { a: "t1", b: "lb", label: "2nd: B" },
-                { a: "t2", b: "la", label: "1st: A", off: 12 }, { a: "t2", b: "lb", label: "2nd: B" },
-            ], [
-                [{ n: { t1: "n-act", la: "n-act" }, e: { "t1>la": "e-act", "t1>lb": "hide", "t2>la": "hide", "t2>lb": "hide" } }, "Both threads sort <code>(A, B)</code> ascending so BOTH request <code>Lock(A)</code> first!"],
-                [{ n: { t1: "n-act", la: "n-act", lb: "n-act", t2: "n-cmp" }, e: { "t1>la": "e-act", "t1>lb": "e-act", "t2>la": "e-idle", "t2>lb": "hide" } }, "T1 acquires <code>A</code> then <code>B</code> cleanly while T2 waits on <code>A</code> (holding zero locks!)."],
-                [{ n: { t1: "n-done", t2: "n-act", la: "n-act", lb: "n-act" }, e: { "t2>la": "e-act", "t2>lb": "e-act", "t1>la": "hide", "t1>lb": "hide" } }, "T1 releases <code>B</code> and <code>A</code>; T2 acquires <code>A</code> then <code>B</code> and finishes cleanly!"],
-                [{ n: { t1: "n-done", t2: "n-done", la: "n-done", lb: "n-done" } }, "<b>Conclusion.</b> Total lock ordering breaks Circular Wait mathematically with zero global bottleneck."],
+            return run([
+                [{}, { t1: "sends to B", t2: "sends to A", ...free }, {}, "rule: always lock the smaller id first", "Same two transfers. New rule: lock the accounts in <code>id</code> order, whatever the direction of the money."],
+                [{}, { t1: "plan: A then B", t2: "plan: A then B", ...free }, { "t1>la": "e-idle", "t2>la": "e-idle" }, "both want A first", "<code>T2</code> sends from <code>B</code> to <code>A</code>, but sorting gives <code>(A, B)</code>. Both threads ask for <code>A</code> first."],
+                [{ t1: "n-act", la: "n-act" }, { t1: "holds A", t2: "plan: A then B", la: "held by T1", lb: "free" }, { "t1>la": "e-act", "t2>la": "e-idle" }, "T1 wins lock A", "<code>T1</code> gets <code>A</code> first."],
+                [{ t1: "n-act", la: "n-act", t2: "n-cmp" }, { t1: "holds A", t2: "waits for A, holds nothing", la: "held by T1", lb: "free" }, { "t1>la": "e-act", "t2>la": "e-idle" }, "T2 waits with empty hands", "<code>T2</code> waits for <code>A</code>. It has not touched <code>B</code>, so it blocks nobody."],
+                [{ t1: "n-act", la: "n-act", lb: "n-act", t2: "n-cmp" }, { t1: "holds A and B", t2: "waits for A", la: "held by T1", lb: "held by T1" }, { "t1>la": "e-act", "t1>lb": "e-act", "t2>la": "e-idle" }, "no cycle is possible", "<code>B</code> is free, so <code>T1</code> takes it and now holds both."],
+                [{ t1: "n-done", t2: "n-cmp" }, { t1: "moved money, released", t2: "waits for A", ...free }, { "t2>la": "e-idle" }, "T1 releases B, then A", "<code>T1</code> moves the money and releases both locks."],
+                [{ t1: "n-done", t2: "n-act", la: "n-act" }, { t1: "finished", t2: "holds A", la: "held by T2", lb: "free" }, { "t2>la": "e-act" }, "T2 wakes and locks A", "<code>T2</code> wakes up and gets <code>A</code>."],
+                [{ t1: "n-done", t2: "n-act", la: "n-act", lb: "n-act" }, { t1: "finished", t2: "holds A and B", la: "held by T2", lb: "held by T2" }, { "t2>la": "e-act", "t2>lb": "e-act" }, "T2 moves money", "It takes <code>B</code> and does its transfer."],
+                [{ t1: "n-done", t2: "n-done", la: "n-done", lb: "n-done" }, { t1: "finished", t2: "finished", ...free }, {}, "both transfers done", "<b>Conclusion.</b> One fixed lock order makes circular wait impossible, without a global lock."],
             ]);
         },
     };
@@ -1333,117 +1431,188 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     /* ---- 36. q-seat-canonical-lock ---- */
     VIZ["q-seat-canonical-lock"] = {
         title: "Multi-Seat Hold: Canonical Lock Order + Bounded Admission Gate",
-        legend: [["lg-act", "sorted locks"], ["lg-done", "held / safe"], ["lg-out", "conflict / shed"]],
+        legend: [["lg-act", "sorted locks"], ["lg-done", "held / safe"], ["lg-cmp", "waiting"], ["lg-out", "conflict / shed"]],
         options: [
             { value: "safe", label: "Canonical Order + Admission Cap" },
             { value: "unsorted", label: "Unsorted Multi-Lock" },
         ],
         build(opt = "safe") {
             if (opt === "unsorted") {
-                return [
-                    { stage: stackHTML(rowHTML("User 1", [{ t: "lock(A1) -> wait(B2)", c: "is-out" }]), rowHTML("User 2", [{ t: "lock(B2) -> wait(A1)", c: "is-out" }])), note: "Opposite input arrays create a circular wait cycle instantly." },
-                    { stage: stackHTML(rowHTML("Spike", [{ t: "10,000 threads queued -> OOM", c: "is-out" }])), note: "Unbounded admission lets traffic spikes exhaust threads and RAM." },
-                    { stage: stackHTML(rowHTML("Risk", [{ t: "Deadlock + Cascading Crash", c: "is-out" }])), note: "Both correctness and availability collapse under load." },
-                    { stage: stackHTML(rowHTML("Verdict", [{ t: "Always sort IDs & cap admission", c: "is-out" }])), note: "<b>Conclusion.</b> Sort multi-resource keys canonically and bound concurrent admissions." },
-                ];
+                const f = (u1, u2, a1, b2, queue, note) => [[["user 1", u1], ["user 2", u2], ["seat A1", a1], ["seat B2", b2], ["others", queue]], note];
+                const free = [["lock free", ""]];
+                const q0 = [["none", "is-ghost"]];
+                const h1 = [["locked by user 1", "is-act"]];
+                const h2 = [["locked by user 2", "is-act"]];
+                const stuck1 = [["has A1, waits B2", "is-out"]];
+                const stuck2 = [["has B2, waits A1", "is-out"]];
+                return rowFrames([
+                    f(["wants A1 + B2"], ["wants A1 + B2"], free, free, q0, "Two users want the same two seats. Each seat has its own lock."),
+                    f([["A1, then B2", "is-act"]], [["B2, then A1", "is-act"]], free, free, q0, "The code locks seats in the order the caller sent them. The two lists are opposite."),
+                    f([["has A1", "is-act"]], ["B2, then A1"], h1, free, q0, "User 1 locks <code>A1</code>."),
+                    f(["has A1"], [["has B2", "is-act"]], h1, h2, q0, "User 2 locks <code>B2</code>."),
+                    f([["has A1, waits B2", "is-cmp"]], ["has B2"], h1, h2, q0, "User 1 asks for <code>B2</code> and waits."),
+                    f(stuck1, stuck2, h1, h2, q0, "User 2 asks for <code>A1</code> and waits. Each waits for the other: deadlock."),
+                    f(stuck1, stuck2, h1, h2, [["user 3 waits for A1", "is-cmp"]], "A third user wants <code>A1</code>. It joins the queue behind a lock that will never open."),
+                    f(stuck1, stuck2, h1, h2, [["10,000 threads waiting", "is-out"]], "With no limit on admission, a sales spike adds more and more blocked threads until memory runs out."),
+                    f([["lock sorted: A1, B2", "is-done"]], [["lock sorted: A1, B2", "is-done"]], ["locked first"], ["locked second"], [["capped by a gate", "is-done"]], "<b>Conclusion.</b> Sort the seat IDs before locking, and limit how many requests may be inside at once."),
+                ]);
             }
-            return [
-                { stage: stackHTML(rowHTML("Admission", [{ t: "Semaphore(2): 1/2 OK", c: "is-done" }]), rowHTML("Alice ['B2','A1']", [{ t: "sorted -> ['A1','B2']", c: "is-act" }])), note: "Alice's input is deduplicated and sorted canonically before locking." },
-                { stage: stackHTML(rowHTML("Seats Held", [{ t: "A1: Alice", c: "is-done" }, { t: "B2: Alice", c: "is-done" }]), rowHTML("Bob ['A1','A2']", [{ t: "sees A1 taken -> SEAT_CONFLICT", c: "is-out" }])), note: "Bob checks <code>A1</code> under sorted locks, rejects atomically without holding <code>A2</code>." },
-                { stage: stackHTML(rowHTML("Carol ['B1','A2']", [{ t: "sorted -> ['A2','B1']", c: "is-act" }, { t: "BOTH FREE -> HELD!", c: "is-done" }])), note: "Carol's non-overlapping group succeeds cleanly." },
-                { stage: stackHTML(rowHTML("Overload Test", [{ t: "3rd concurrent req -> OVERLOADED (fail fast)", c: "is-cmp" }])), note: "<b>Conclusion.</b> Sorted locks eliminate deadlocks while bounded semaphores shed excess load gracefully." },
-            ];
+            const f = (gate, req, seats, out, note) => [[["gate (max 2)", gate], ["request", req], ["seats", seats], ["result", out]], note];
+            const seats = (a1, a2, b1, b2) => [[`A1 ${a1[0]}`, a1[1]], [`A2 ${a2[0]}`, a2[1]], [`B1 ${b1[0]}`, b1[1]], [`B2 ${b2[0]}`, b2[1]]];
+            const fr = ["free", ""];
+            const al = ["Alice", "is-done"];
+            const ca = ["Carol", "is-done"];
+            const lk = ["locked", "is-act"];
+            const none = [["-", "is-ghost"]];
+            return rowFrames([
+                f(["0 of 2 inside"], none, seats(fr, fr, fr, fr), none, "Four free seats. A gate lets at most <code>2</code> requests work at the same time."),
+                f([["1 of 2 inside", "is-act"]], [["Alice: B2, A1", "is-act"]], seats(fr, fr, fr, fr), none, "Alice asks for <code>B2</code> and <code>A1</code>. The gate has room, so she enters."),
+                f(["1 of 2 inside"], [["sorted: A1, B2", "is-act"]], seats(lk, fr, fr, lk), none, "Her IDs are de-duplicated and sorted. She locks <code>A1</code> first, then <code>B2</code>."),
+                f(["0 of 2 inside"], ["Alice done"], seats(al, fr, fr, al), [["(True, A1 B2)", "is-done"]], "Both are free, so both are marked as hers. Then she releases the locks and leaves the gate."),
+                f([["1 of 2 inside", "is-act"]], [["Bob: A1, A2", "is-act"]], seats(["Alice", "is-act"], lk, fr, al), none, "Bob asks for <code>A1</code> and <code>A2</code> and locks them in that order."),
+                f(["0 of 2 inside"], ["Bob done"], seats(al, fr, fr, al), [["SEAT_CONFLICT", "is-out"]], "<code>A1</code> is taken, so Bob gets nothing. <code>A2</code> stays free: it is all seats or none."),
+                f(["0 of 2 inside"], [["Carol: B1, A2", "is-act"]], seats(al, ca, ca, al), [["(True, A2 B1)", "is-done"]], "Carol sorts to <code>A2, B1</code>. Both are free, so her group is held."),
+                f([["2 of 2 inside", "is-cmp"]], [["a third request arrives", "is-act"]], seats(al, ca, ca, al), [["OVERLOADED", "is-out"]], "Suppose two requests are still inside. A third one does not queue: it gets <code>OVERLOADED</code> at once."),
+                f(["bounded"], ["sorted before locking"], seats(al, ca, ca, al), [["no deadlock, no pile-up", "is-done"]], "<b>Conclusion.</b> Sorted locks remove deadlock, and a small gate sheds extra load early."),
+            ]);
         },
     };
 
     /* ---- 37. lld-circuit-breaker-fsm ---- */
     VIZ["lld-circuit-breaker-fsm"] = {
         title: "Circuit Breaker State Machine (CLOSED -> OPEN -> HALF_OPEN)",
-        legend: [["lg-act", "active state"], ["lg-done", "healthy"], ["lg-out", "tripped OPEN"]],
+        legend: [["lg-act", "current state"], ["lg-done", "healthy"], ["lg-out", "tripped OPEN"]],
         build() {
             const N = {
-                cl: { x: 24, y: 74, w: 125, h: 48, label: "CLOSED", sub: "failures < 2" },
-                op: { x: 210, y: 74, w: 130, h: 48, label: "OPEN", sub: "fail-fast (0 calls)" },
-                ho: { x: 400, y: 74, w: 125, h: 48, label: "HALF_OPEN", sub: "1 probe call" },
+                cl: { x: 20, y: 34, w: 130, h: 46, label: "CLOSED" },
+                op: { x: 235, y: 154, w: 130, h: 46, label: "OPEN" },
+                ho: { x: 450, y: 34, w: 130, h: 46, label: "HALF_OPEN" },
             };
             const E = [
-                { a: "cl", b: "op", label: "fails >= 2" },
-                { a: "op", b: "ho", label: "cooldown elapsed" },
-                { a: "ho", b: "cl", label: "probe OK", off: 30 },
-                { a: "ho", b: "op", label: "probe fail", off: -22 },
+                { a: "cl", b: "op", label: "2 fails" },
+                { a: "op", b: "ho", off: 14 },
+                { a: "ho", b: "cl", label: "probe OK" },
+                { a: "ho", b: "op", off: 14 },
             ];
-            return sceneFrames(545, 195, N, E, [
-                [{ n: { cl: "n-done" } }, "Starts <code>CLOSED</code>: requests pass through to the downstream payment port."],
-                [{ n: { cl: "n-idle", op: "n-out" }, e: { "cl>op": "e-act" } }, "After 2 consecutive failures, breaker trips <code>OPEN</code> and records <code>opened_at = now</code>."],
-                [{ n: { op: "n-idle", ho: "n-act" }, e: { "op>ho": "e-act" } }, "Once <code>now - opened_at &gt;= cooldown</code>, breaker enters <code>HALF_OPEN</code> to send 1 probe."],
-                [{ n: { cl: "n-done", op: "n-idle", ho: "n-done" }, e: { "ho>cl": "e-done" } }, "<b>Conclusion.</b> Probe succeeds -&gt; resets to <code>CLOSED</code>; failure trips back to <code>OPEN</code> immediately."],
-            ]);
+            const f = (n, sub, e, cap, note) => ({ stage: scene(600, 245, N, E, { n, sub, e, caps: [[300, 236, cap], [392, 100, "probe fail", "end"], [428, 145, "cooldown", "start"]] }), note });
+            return [
+                f({ cl: "n-done" }, { cl: "failures 0" }, {}, "t = 0, limit 2, cooldown 30 s", "The breaker starts <code>CLOSED</code>: calls pass through. It opens after <code>2</code> failures in a row and cools down for <code>30</code> s."),
+                f({ cl: "n-done" }, { cl: "failures 0" }, {}, "call -> 200 OK", "A call succeeds. The failure count stays <code>0</code>."),
+                f({ cl: "n-act" }, { cl: "failures 1" }, {}, "call -> 503", "A call fails. The count is <code>1</code>, still under the limit, so the state stays <code>CLOSED</code>."),
+                f({ op: "n-out" }, { cl: "failures 2", op: "opened_at 0" }, { "cl>op": "e-act" }, "second 503 at t = 0: trip", "The second failure reaches the limit. The breaker goes <code>OPEN</code> and remembers <code>opened_at = 0</code>."),
+                f({ op: "n-out" }, { op: "0 downstream calls" }, {}, "t = 10: rejected (10 < 30)", "At <code>t = 10</code> a call gets <code>CircuitOpenError</code> at once. The sick service is not called."),
+                f({ ho: "n-act" }, { ho: "1 probe" }, { "op>ho": "e-act" }, "t = 35: 35 - 0 >= 30", "At <code>t = 35</code> the cooldown is over. The next call moves the breaker to <code>HALF_OPEN</code> and is used as a test."),
+                f({ op: "n-out" }, { op: "opened_at 35" }, { "ho>op": "e-act" }, "probe -> 503", "The probe fails. One failure is enough in <code>HALF_OPEN</code>: back to <code>OPEN</code>, and the cooldown starts again."),
+                f({ op: "n-out" }, { op: "opened_at 35" }, {}, "t = 50: rejected (15 < 30)", "At <code>t = 50</code> only <code>15</code> s have passed since <code>35</code>, so calls still fail fast."),
+                f({ ho: "n-act" }, { ho: "1 probe" }, { "op>ho": "e-act" }, "t = 70: 70 - 35 >= 30", "At <code>t = 70</code> another probe is allowed."),
+                f({ cl: "n-done" }, { cl: "failures 0" }, { "ho>cl": "e-done" }, "probe -> 200 OK", "<b>Conclusion.</b> The probe works, so the breaker closes and resets the count. It stops calls to a dead service and tests it before trusting it again."),
+            ];
         },
     };
 
     /* ---- 38. q-circuit-breaker-flow ---- */
     VIZ["q-circuit-breaker-flow"] = {
         title: "Downstream Outage: Blind Retries vs Clock-Injected Circuit Breaker",
-        legend: [["lg-act", "request"], ["lg-done", "recovered"], ["lg-out", "short-circuit / storm"]],
+        legend: [["lg-act", "request"], ["lg-done", "recovered"], ["lg-out", "failed / short-circuit / storm"]],
         options: [
             { value: "cb", label: "Circuit Breaker Decorator" },
             { value: "blind", label: "Blind Retry Loop" },
         ],
         build(opt = "cb") {
             if (opt === "blind") {
-                return [
-                    { stage: stackHTML(rowHTML("Req 1", [{ t: "try 1: 503", c: "is-out" }, { t: "try 2: 503", c: "is-out" }, { t: "try 3: 503", c: "is-out" }])), note: "1 request sends 3 doomed calls into an overloaded downstream." },
-                    { stage: stackHTML(rowHTML("Req 2", [{ t: "try 4: 503", c: "is-out" }, { t: "try 5: 503", c: "is-out" }, { t: "try 6: 503", c: "is-out" }])), note: "Total downstream hits = 6 for just 2 user calls — classic retry storm!" },
-                    { stage: stackHTML(rowHTML("Impact", [{ t: "3× load amplification during outage", c: "is-out" }])), note: "Threads block waiting on timeouts until the caller crashes too." },
-                    { stage: stackHTML(rowHTML("Verdict", [{ t: "Wrap retries inside a Circuit Breaker", c: "is-out" }])), note: "<b>Conclusion.</b> Blind retries amplify outages instead of containing blast radius." },
-                ];
+                const f = (req, tries, hits, caller, note) => [[["request", req], ["tries", tries], ["downstream calls", hits], ["caller", caller]], note];
+                const bad = (n) => Array.from({ length: n }, (_, i) => [`try ${i + 1}: 503`, "is-out"]);
+                return rowFrames([
+                    f(["none yet"], [["3 per request", ""]], ["0"], ["healthy"], "The downstream service is down. Our code retries every failed call, up to <code>3</code> tries."),
+                    f([["request 1", "is-act"]], bad(1), ["1"], ["waiting"], "Request 1, first try: <code>503</code>."),
+                    f(["request 1"], bad(2), ["2"], ["waiting"], "It tries again at once. The service is still down."),
+                    f(["request 1"], bad(3), [["3", "is-out"]], [["gets an error", "is-out"]], "Third try, same answer. One user request cost <code>3</code> calls and still failed."),
+                    f([["request 2", "is-act"]], bad(3), [["6", "is-out"]], [["gets an error", "is-out"]], "Request 2 does the same. <code>2</code> requests, <code>6</code> calls."),
+                    f([["100 requests", "is-act"]], ["3 each"], [["300", "is-out"]], ["all fail"], "Under real traffic, <code>100</code> requests become <code>300</code> calls."),
+                    f(["more arriving"], ["each waits for timeouts"], ["300 and rising"], [["threads all busy", "is-out"]], "If each try waits <code>2</code> s for a timeout, one request holds a thread for <code>6</code> s. The caller runs out of threads."),
+                    f(["more arriving"], ["retries keep coming"], [["3x load on a sick service", "is-out"]], [["outage spreads", "is-out"]], "The service tries to restart and is hit with triple the normal load, so it falls over again."),
+                    f(["any"], ["limit them"], ["stop when it is down"], [["fail fast", "is-done"]], "<b>Conclusion.</b> Blind retries make an outage bigger. Put a circuit breaker around them, and retry only brief, safe faults."),
+                ]);
             }
-            return [
-                { stage: stackHTML(rowHTML("t=0", [{ t: "fail #1 -> CLOSED (1/2)", c: "is-cmp" }, { t: "fail #2 -> OPEN!", c: "is-out" }])), note: "Two failures hit threshold -> breaker trips <code>OPEN</code> at <code>t=0</code>." },
-                { stage: stackHTML(rowHTML("t=10", [{ t: "call() -> CircuitOpenError (0 downstream hits!)", c: "is-out" }])), note: "During 30s cooldown, calls fail fast in microseconds without touching the struggling port." },
-                { stage: stackHTML(rowHTML("t=35", [{ t: "35 >= 30 -> HALF_OPEN probe", c: "is-act" }, { t: "returns 200 OK!", c: "is-done" }])), note: "FakeClock advances to <code>t=35</code>; single probe succeeds." },
-                { stage: stackHTML(rowHTML("State", [{ t: "CLOSED (failures=0)", c: "is-done" }])), note: "<b>Conclusion.</b> Circuit Breaker protects downstream recovery and heals deterministically." },
-            ];
+            const f = (clock, call, state, hits, out, note) => [[["clock", [clock]], ["call", call], ["breaker", state], ["downstream calls", [hits]], ["result", out]], note];
+            const c = (n) => [[`CLOSED, failures ${n}`, "is-done"]];
+            const open = [["OPEN, opened_at 0", "is-out"]];
+            const none = [["-", "is-ghost"]];
+            return rowFrames([
+                f("t = 0", none, c(0), "0", none, "The breaker wraps the downstream call. Limit: <code>2</code> failures. Cooldown: <code>30</code> s. The clock is passed in, so a test can set it."),
+                f("t = 0", [["call(fail)", "is-act"]], c(0), "1", none, "The first call passes through to the service."),
+                f("t = 0", ["call(fail)"], c(1), "1", [["503", "is-out"]], "It fails. The breaker counts <code>1</code> and stays <code>CLOSED</code>."),
+                f("t = 0", [["call(fail)", "is-act"]], open, "2", [["503", "is-out"]], "The second failure reaches the limit: <code>OPEN</code>."),
+                f("t = 10", [["call(ok)", "is-act"]], open, "2", [["CircuitOpenError", "is-out"]], "At <code>t = 10</code> the call is rejected without touching the service, even though it might work."),
+                f("t = 20", ["many more calls"], open, "2", [["all rejected at once", "is-out"]], "Every call in the cooldown fails in microseconds. No thread hangs, and the service gets quiet time."),
+                f("t = 35", [["call(ok)", "is-act"]], [["HALF_OPEN", "is-act"]], "2", none, "At <code>t = 35</code>, <code>35 - 0 &gt;= 30</code>. The breaker lets this call through as a probe."),
+                f("t = 35", ["probe"], c(0), "3", [["200 OK", "is-done"]], "The probe succeeds, so the state is <code>CLOSED</code> and the count is back to <code>0</code>."),
+                f("t = 35", ["normal traffic"], c(0), "3 and counting", [["healthy again", "is-done"]], "<b>Conclusion.</b> The breaker fails fast while the service is down and recovers by itself. In production, allow only one probe and count only faults of the service."),
+            ]);
         },
     };
 
     /* ---- 39. lld-cache-lru-lfu ---- */
     VIZ["lld-cache-lru-lfu"] = {
         title: "O(1) LRU + Lazy TTL Cache Structure",
-        legend: [["lg-act", "moved to MRU"], ["lg-done", "hit"], ["lg-out", "evicted / expired"]],
+        legend: [["lg-act", "added / moved to MRU"], ["lg-done", "hit"], ["lg-out", "evicted / expired"]],
         build() {
-            return [
-                { stage: stackHTML(rowHTML("Order (LRU->MRU)", [{ t: "a:1 (exp=10)" }, { t: "b:2 (no ttl)" }]), rowHTML("Clock", [{ t: "now = 0" }])), note: "Inserted <code>a</code> then <code>b</code> (capacity = 2); <code>a</code> sits at LRU tail." },
-                { stage: stackHTML(rowHTML("get('a')", [{ t: "b:2" }, { t: "a:1 (MRU!)", c: "is-act" }])), note: "Accessing <code>a</code> promotes it to MRU in <code>O(1)</code>; <code>b</code> becomes LRU victim." },
-                { stage: stackHTML(rowHTML("put('c', 3)", [{ t: "evict b!", c: "is-out" }, { t: "a:1" }, { t: "c:3 (MRU)", c: "is-done" }])), note: "At capacity, <code>b</code> is popped from LRU tail in <code>O(1)</code>." },
-                { stage: stackHTML(rowHTML("now=12 -> get('a')", [{ t: "12 >= 10 EXPIRED -> None", c: "is-out" }, { t: "remaining: [c:3]", c: "is-done" }])), note: "<b>Conclusion.</b> HashMap + Doubly-Linked List gives <code>O(1)</code> LRU while lazy TTL guarantees fresh reads." },
-            ];
+            const f = (clock, map, list, out, note) => [[["clock", [clock]], ["hash map", map], ["list LRU -> MRU", list], ["result", out]], note];
+            const none = [["-", "is-ghost"]];
+            const empty = [["empty", "is-ghost"]];
+            return rowFrames([
+                f("now = 0", empty, empty, none, "A cache with room for <code>2</code> keys. A hash map finds a key; a doubly linked list keeps the order of use."),
+                f("now = 0", ["a"], [["a:1 (exp 10)", "is-act"]], none, "<code>put(a, 1, ttl=10)</code>: the entry expires at time <code>10</code>."),
+                f("now = 0", ["a", "b"], ["a:1 (exp 10)", ["b:2", "is-act"]], none, "<code>put(b, 2)</code> with no expiry. New entries go to the recent end, so <code>a</code> is now the oldest."),
+                f("now = 0", ["a", "b"], ["b:2", ["a:1 (exp 10)", "is-act"]], [["get(a) = 1", "is-done"]], "<code>get(a)</code>: the map jumps to the node, <code>0 &lt; 10</code> so it is alive, and it moves to the recent end. No scanning."),
+                f("now = 0", ["a", "c"], ["a:1 (exp 10)", ["c:3", "is-act"]], [["evicted b", "is-out"]], "<code>put(c, 3)</code> on a full cache removes the oldest node, <code>b</code>, from both the list and the map."),
+                f("now = 12", ["c"], ["c:3"], [["get(a) = None (expired)", "is-out"]], "At time <code>12</code>, <code>get(a)</code> finds <code>12 &gt;= 10</code>. It deletes the entry and returns nothing. This is <b>lazy</b> expiry."),
+                f("now = 20", ["c", "d"], ["c:3", ["d:4 (exp 15, dead)", "is-out"]], [["d is never read", "is-out"]], "Say <code>d</code> was added with expiry <code>15</code> and nobody reads it. It still uses a slot, so a background sweep must remove it."),
+                f("now = 20", ["c"], ["c:3"], [["sweep removed d", "is-done"]], "The <b>active</b> sweep checks some entries from time to time and frees expired ones."),
+                f("now = 20", ["shard = hash(key) % 16"], ["each shard: own map + list"], ["own lock per shard"], "For many threads, split into shards. Even <code>get</code> changes the list, so a shared read lock is not enough."),
+                f("any", ["find: O(1)"], ["move and evict: O(1)"], [["no stale reads", "is-done"]], "<b>Conclusion.</b> Hash map plus linked list gives <code>O(1)</code> LRU. TTL needs the lazy check and the sweep. LFU would evict the least used key instead."),
+            ]);
         },
     };
 
     /* ---- 40. q-cache-lru-vs-lfu ---- */
     VIZ["q-cache-lru-vs-lfu"] = {
         title: "Pluggable Cache (cap=2): LRU vs O(1) LFU Eviction",
-        legend: [["lg-act", "promoted"], ["lg-done", "kept"], ["lg-out", "evicted"]],
+        legend: [["lg-act", "added / promoted"], ["lg-done", "kept"], ["lg-out", "evicted / miss"]],
         options: [
             { value: "lfu", label: "O(1) LFU Policy (Scan-Resistant)" },
             { value: "lru", label: "O(1) LRU Policy (Recency)" },
         ],
         build(opt = "lfu") {
             if (opt === "lru") {
-                return [
-                    { stage: stackHTML(rowHTML("Order", [{ t: "k1:10" }, { t: "k2:20" }])), note: "Insert <code>k1</code>, then <code>k2</code> (capacity=2)." },
-                    { stage: stackHTML(rowHTML("get('k1')", [{ t: "k2:20 (LRU)" }, { t: "k1:10 (MRU)", c: "is-act" }])), note: "<code>get('k1')</code> moves <code>k1</code> to MRU end." },
-                    { stage: stackHTML(rowHTML("put('k3', 30)", [{ t: "evict k2", c: "is-out" }, { t: "k1:10", c: "is-done" }, { t: "k3:30", c: "is-done" }])), note: "<code>k2</code> is evicted as least-recently used." },
-                    { stage: stackHTML(rowHTML("Trade-off", [{ t: "Best for temporal locality", c: "is-done" }])), note: "<b>Conclusion.</b> LRU is simple and fast, though a one-time scan can evict hot items." },
-                ];
+                const f = (call, order, out, note) => [[["call", call], ["oldest -> newest", order], ["result", out]], note];
+                const none = [["-", "is-ghost"]];
+                return rowFrames([
+                    f(none, [["empty", "is-ghost"]], none, "LRU keeps only the order of use. When the cache is full, the key used longest ago leaves."),
+                    f([["put(k1, 10)", "is-act"]], [["k1:10", "is-act"]], none, "<code>k1</code> is added."),
+                    f([["put(k2, 20)", "is-act"]], ["k1:10", ["k2:20", "is-act"]], none, "<code>k2</code> is added at the newest end. The cache is full."),
+                    f([["get(k1)", "is-act"]], ["k2:20", ["k1:10", "is-act"]], [["10", "is-done"]], "Reading <code>k1</code> moves it to the newest end. Now <code>k2</code> is the oldest."),
+                    f([["put(k3, 30)", "is-act"]], [["k2:20", "is-out"], "k1:10"], [["victim: k2", "is-out"]], "There is no room for <code>k3</code>, so the policy names the oldest key, <code>k2</code>."),
+                    f(["put(k3, 30)"], ["k1:10", ["k3:30", "is-act"]], none, "<code>k2</code> is gone and <code>k3</code> goes in."),
+                    f([["get(k2), get(k1)", "is-act"]], ["k3:30", ["k1:10", "is-act"]], [["None", "is-out"], ["10", "is-done"]], "<code>k2</code> is a miss. <code>k1</code> is a hit and becomes the newest again."),
+                    f([["scan: put(s1), put(s2)", "is-out"]], ["s1", "s2"], [["k3 and the hot k1 evicted", "is-out"]], "Weak spot: a one-time scan over new keys pushes everything out, even the popular <code>k1</code>."),
+                    f(["get / put"], ["hash map + linked list"], [["O(1)", "is-done"]], "<b>Conclusion.</b> LRU is simple and fast and fits data that is reused soon, but a scan can flush hot items."),
+                ]);
             }
-            return [
-                { stage: panesHTML([{ title: "freq=3", items: [{ text: "hot:1", cls: "is-done" }] }, { title: "freq=1 (min_freq)", items: [{ text: "cold:2 (recent!)", cls: "is-cmp" }] }]), note: "<code>hot</code> accessed 3× (freq=3); <code>cold</code> inserted more recently (freq=1)." },
-                { stage: panesHTML([{ title: "put('new', 3)", items: [{ text: "Evict buckets[min_freq=1]", cls: "is-act" }] }, { title: "Victim", items: [{ text: "cold evicted!", cls: "is-out" }] }]), note: "Unlike LRU, LFU pops from <code>buckets[min_freq=1]</code> -> evicts <code>cold</code> and keeps <code>hot</code>!" },
-                { stage: panesHTML([{ title: "freq=3", items: [{ text: "hot:1", cls: "is-done" }] }, { title: "freq=1 (min_freq)", items: [{ text: "new:3", cls: "is-done" }] }]), note: "<code>new</code> enters bucket 1 and resets <code>min_freq = 1</code> in <code>O(1)</code>." },
-                { stage: stackHTML(rowHTML("Result", [{ t: "hot=1 (survived!)", c: "is-done" }, { t: "cold=None", c: "is-out" }, { t: "new=3", c: "is-done" }])), note: "<b>Conclusion.</b> Frequency buckets + <code>min_freq</code> achieve scan-resistant <code>O(1)</code> LFU behind the same policy interface." },
-            ];
+            const f = (call, b3, b2, b1, min, out, note) => [[["call", call], ["freq 3+", b3], ["freq 2", b2], ["freq 1", b1], ["min_freq", [min]], ["result", out]], note];
+            const none = [["-", "is-ghost"]];
+            return rowFrames([
+                f(none, none, none, none, "0", none, "LFU puts each key in a bucket by how often it was used. <code>min_freq</code> points at the lowest bucket in use."),
+                f([["put(hot, 1)", "is-act"]], none, none, [["hot", "is-act"]], "1", none, "A new key starts in bucket <code>1</code>, so <code>min_freq = 1</code>."),
+                f([["get(hot)", "is-act"]], none, [["hot", "is-act"]], none, "2", [["1", "is-done"]], "The read moves <code>hot</code> to bucket <code>2</code>. Bucket 1 is now empty, so <code>min_freq</code> becomes <code>2</code>."),
+                f([["get(hot)", "is-act"]], [["hot (3)", "is-act"]], none, none, "3", [["1", "is-done"]], "One more read: <code>hot</code> has frequency <code>3</code>."),
+                f([["put(cold, 2)", "is-act"]], ["hot (3)"], none, [["cold", "is-act"]], "1", none, "<code>cold</code> is new, so it starts in bucket <code>1</code> and <code>min_freq</code> drops back to <code>1</code>. The cache is full."),
+                f([["put(new, 3)", "is-act"]], ["hot (3)"], none, [["cold", "is-out"]], "1", [["victim: cold", "is-out"]], "To make room, take the oldest key of bucket <code>min_freq</code>. That is <code>cold</code>, although it was used more recently than <code>hot</code>."),
+                f(["put(new, 3)"], ["hot (3)"], none, [["new", "is-act"]], "1", none, "<code>new</code> enters bucket <code>1</code>. Each step moved only a few links: <code>O(1)</code>."),
+                f([["get(hot), get(cold), get(new)", "is-act"]], ["hot (4)"], [["new", "is-act"]], none, "2", [["1", "is-done"], ["None", "is-out"], ["3", "is-done"]], "<code>hot</code> and <code>new</code> are hits, <code>cold</code> is a miss. <code>new</code> moves to bucket 2, so <code>min_freq</code> is <code>2</code>."),
+                f(["same calls on LRU"], [["LRU would evict hot", "is-out"]], none, none, "-", [["get(hot) = None", "is-out"]], "Compare: at <code>put(new)</code>, LRU looks only at recency. <code>hot</code> was touched before <code>cold</code> arrived, so LRU would throw <code>hot</code> away."),
+                f(["pluggable policy"], ["hot keys stay"], none, ["new keys leave first"], "tracked", [["cache code unchanged", "is-done"]], "<b>Conclusion.</b> LFU keeps popular keys through bursts of new ones. It fits the same policy interface as LRU."),
+            ]);
         },
     };
 
@@ -2252,26 +2421,41 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     /* ---- 77. lld-await-gap ---- */
     VIZ["lld-await-gap"] = {
         title: "One Ticket Left, Two Buyers: Where the await Sits",
-        legend: [["lg-act", "running"], ["lg-done", "correct"], ["lg-out", "oversold"]],
+        legend: [["lg-act", "running"], ["lg-done", "correct"], ["lg-out", "oversold / refused"]],
         options: [
             { value: "broken", label: "Check, await, change (broken)" },
             { value: "safe", label: "Check, change, await (safe)" },
         ],
         build(opt = "broken") {
-            const lanes = (left, state) => [{ x: 95, label: "Ana" }, { x: 270, label: "shop", sub: `left = ${left}`, state }, { x: 445, label: "Ben" }];
+            const m = (from, y, text, state = "e-idle", to = 1) => ({ from, to, y, text, state });
+            const f = (left, msgs, note, state = "n-idle", a = "", b = "") => ({
+                stage: seqHTML(540, 230, [{ x: 95, label: "Ana", sub: a }, { x: 270, label: "shop", sub: `left = ${left}`, state }, { x: 445, label: "Ben", sub: b }], msgs),
+                note,
+            });
+            const press = [m(0, 110, "buy"), m(2, 140, "buy")];
             if (opt === "safe") {
                 return [
-                    { stage: seqHTML(540, 220, lanes(1), []), note: "One ticket is left. Ana and Ben press Buy at the same time." },
-                    { stage: seqHTML(540, 220, lanes(0, "n-act"), [{ from: 0, to: 1, y: 110, text: "left > 0, so left = 0", state: "e-act" }]), note: "Ana checks <b>and</b> takes the ticket in one step. There is no <code>await</code> between the two." },
-                    { stage: seqHTML(540, 220, lanes(0, "n-act"), [{ from: 0, to: 1, y: 110, text: "left > 0, so left = 0" }, { from: 2, to: 1, y: 150, text: "left is 0: refused", state: "e-act" }]), note: "Ana now waits for the payment. Ben runs, sees 0, and is refused at once." },
-                    { stage: seqHTML(540, 220, lanes(0, "n-done"), [{ from: 0, to: 1, y: 110, text: "left > 0, so left = 0" }, { from: 2, to: 1, y: 150, text: "left is 0: refused" }, { from: 1, to: 0, y: 190, text: "paid: ticket is yours", state: "e-done" }]), note: "<b>Conclusion.</b> Claim first, then wait. If the payment fails, give the ticket back." },
+                    f(1, [], "One ticket is left. The code will change the count <b>before</b> it waits."),
+                    f(1, press, "Ana and Ben press Buy at the same time. One thread handles one of them first: Ana."),
+                    f(1, [m(0, 120, "left > 0? yes", "e-act")], "Ana's code checks the count: <code>1 &gt; 0</code>.", "n-act", "running", "queued"),
+                    f(0, [m(0, 120, "left > 0? yes"), m(0, 160, "left = 0", "e-act")], "On the next line it takes the ticket: <code>left = 0</code>. No <code>await</code> sits between the check and the change.", "n-act", "running", "queued"),
+                    f(0, [m(0, 120, "await payment", "e-act")], "Only now does Ana wait for the payment. The thread is free for other code.", "n-idle", "waiting", "queued"),
+                    f(0, [m(2, 130, "left > 0? no", "e-act"), m(1, 175, "sold out", "e-act", 2)], "Ben's code runs and sees <code>0</code>. He is refused at once and never starts a payment.", "n-act", "waiting", "refused"),
+                    f(0, [m(1, 140, "paid: ticket yours", "e-done", 0)], "Ana's payment succeeds. One ticket, one owner.", "n-done", "has ticket", "refused"),
+                    f(1, [m(0, 130, "payment failed", "e-act"), m(1, 175, "give back", "e-act", 0)], "The other case: the payment fails. The code must add the ticket back (<code>left = 1</code>) so someone else can buy it.", "n-act", "no ticket", "refused"),
+                    f(0, [], "<b>Conclusion.</b> Check and claim in one step, then wait. Release the claim if the later step fails.", "n-done", "has ticket", "refused"),
                 ];
             }
             return [
-                { stage: seqHTML(540, 220, lanes(1), []), note: "One ticket is left. Ana and Ben press Buy at the same time." },
-                { stage: seqHTML(540, 220, lanes(1), [{ from: 0, to: 1, y: 110, text: "left > 0? yes", state: "e-act" }]), note: "Ana checks: yes, 1 is left. Then her code waits for the payment, and other code may run." },
-                { stage: seqHTML(540, 220, lanes(1), [{ from: 0, to: 1, y: 110, text: "left > 0? yes" }, { from: 2, to: 1, y: 150, text: "left > 0? yes", state: "e-act" }]), note: "Ben checks during that wait. The number has not changed yet, so he also gets a yes." },
-                { stage: seqHTML(540, 220, lanes(-1, "n-out"), [{ from: 0, to: 1, y: 110, text: "left = 0", state: "e-act" }, { from: 2, to: 1, y: 150, text: "left = -1", state: "e-act" }]), note: "<b>Conclusion.</b> Both payments succeed and both subtract 1. The check was out of date after the <code>await</code>." },
+                f(1, [], "One ticket is left. The code checks the count, waits for payment, then changes the count."),
+                f(1, press, "Ana and Ben press Buy at the same time. One thread handles Ana first."),
+                f(1, [m(0, 120, "left > 0? yes", "e-act")], "Ana's check passes: <code>1 &gt; 0</code>.", "n-act", "running", "queued"),
+                f(1, [m(0, 120, "await payment", "e-act")], "Her code reaches <code>await</code> and pauses. The count is still <code>1</code>.", "n-idle", "waiting", "queued"),
+                f(1, [m(0, 120, "await payment"), m(2, 165, "left > 0? yes", "e-act")], "Ben's code runs during the pause. It also sees <code>1</code>, so his check passes.", "n-act", "waiting", "running"),
+                f(1, [m(0, 120, "await payment"), m(2, 165, "await payment", "e-act")], "Ben pauses too. Both buyers now believe the ticket is theirs.", "n-idle", "waiting", "waiting"),
+                f(0, [m(0, 130, "paid, left = 0", "e-act")], "Ana's payment returns. Her code subtracts 1 without checking again.", "n-act", "has ticket", "waiting"),
+                f(-1, [m(0, 130, "paid, left = 0"), m(2, 175, "paid, left = -1", "e-act")], "Ben's payment returns and subtracts 1 as well. The count is <code>-1</code>: the same seat was sold twice.", "n-out", "has ticket", "has ticket?"),
+                f(-1, [], "<b>Conclusion.</b> A check made before an <code>await</code> may be false after it. Claim the ticket before waiting, or check again.", "n-out", "1 ticket", "2 sold"),
             ];
         },
     };
@@ -2279,22 +2463,27 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     /* ---- 78. q-outbox-relay ---- */
     VIZ["q-outbox-relay"] = {
         title: "Transactional Outbox: A Crash Cannot Lose the Event",
-        legend: [["lg-act", "happening now"], ["lg-done", "saved or handled"], ["lg-out", "crash"]],
+        legend: [["lg-act", "happening now"], ["lg-done", "saved or handled"], ["lg-cmp", "duplicate / left out"], ["lg-out", "crash"]],
         build() {
             const N = {
                 shop: { x: 14, y: 74, w: 100, h: 44, label: "Shop" },
-                db: { x: 160, y: 74, w: 120, h: 44, label: "Database" },
-                relay: { x: 326, y: 74, w: 90, h: 44, label: "Relay" },
-                wh: { x: 462, y: 74, w: 110, h: 44, label: "Warehouse" },
+                db: { x: 160, y: 74, w: 130, h: 44, label: "Database" },
+                relay: { x: 336, y: 74, w: 90, h: 44, label: "Relay" },
+                wh: { x: 472, y: 74, w: 110, h: 44, label: "Warehouse" },
             };
             const E = [{ a: "shop", b: "db" }, { a: "db", b: "relay" }, { a: "relay", b: "wh" }];
-            const f = (st, note) => ({ stage: scene(586, 160, N, E, st), note });
+            const f = (st, note) => ({ stage: scene(596, 160, N, E, st), note });
             return [
-                f({ n: { shop: "n-act", db: "n-act" }, e: { "shop>db": "e-act" }, sub: { db: "order + event" } }, "The order <b>and</b> its event are saved in one database transaction. Either both exist or neither does."),
-                f({ n: { db: "n-done", relay: "n-act", wh: "n-act" }, e: { "db>relay": "e-act", "relay>wh": "e-act" }, sub: { db: "event: not sent", wh: "packs O1" } }, "The relay reads the unsent event and delivers it. The warehouse packs the order."),
-                f({ n: { db: "n-done", relay: "n-out", wh: "n-done" }, sub: { db: "event: not sent", relay: "crash!", wh: "seen: evt-O1" } }, "The relay crashes before it can mark the event as sent."),
-                f({ n: { db: "n-done", relay: "n-act", wh: "n-cmp" }, e: { "db>relay": "e-act", "relay>wh": "e-act" }, sub: { wh: "seen before: skip" } }, "After the restart it sends the same event again. The warehouse knows this ID and does nothing."),
-                f({ n: { shop: "n-done", db: "n-done", relay: "n-done", wh: "n-done" }, sub: { db: "event: sent", wh: "packed once" } }, "<b>Conclusion.</b> Never lost, sometimes sent twice. Checking the event ID makes the second delivery harmless."),
+                f({ sub: { shop: "places O1", wh: "must pack O1" } }, "An order <code>O1</code> must be saved, and the warehouse must hear about it. These are two separate systems."),
+                f({ n: { shop: "n-out", db: "n-done", relay: "n-ghost", wh: "n-cmp" }, sub: { shop: "crash!", db: "order saved", wh: "never told" } }, "The simple way: save, then send. If the shop crashes between the two, the order exists but the message is lost."),
+                f({ n: { shop: "n-act", db: "n-act" }, e: { "shop>db": "e-act" }, sub: { db: "order + event" } }, "Outbox way: the order <b>and</b> an event <code>evt-O1</code> are written in one database transaction. Both exist or neither does."),
+                f({ n: { db: "n-done", relay: "n-act" }, e: { "db>relay": "e-act" }, sub: { db: "evt-O1 sent=false", relay: "reads it" } }, "A separate relay reads the events that are not yet marked as sent."),
+                f({ n: { db: "n-done", relay: "n-act", wh: "n-act" }, e: { "relay>wh": "e-act" }, sub: { db: "evt-O1 sent=false", relay: "publish", wh: "packs O1" } }, "It publishes <code>evt-O1</code>. The warehouse packs the order and records the ID."),
+                f({ n: { db: "n-done", relay: "n-out", wh: "n-done" }, sub: { db: "evt-O1 sent=false", relay: "crash!", wh: "seen: evt-O1" } }, "The relay crashes <b>before</b> it can mark the event as sent."),
+                f({ n: { db: "n-done", relay: "n-act", wh: "n-done" }, e: { "db>relay": "e-act" }, sub: { db: "evt-O1 sent=false", relay: "restarted", wh: "seen: evt-O1" } }, "After the restart the database still says <code>sent=false</code>, so the relay picks the event up again."),
+                f({ n: { db: "n-done", relay: "n-act", wh: "n-cmp" }, e: { "relay>wh": "e-act" }, sub: { db: "evt-O1 sent=false", relay: "publish again", wh: "seen before: skip" } }, "It sends <code>evt-O1</code> a second time. The warehouse finds the ID in its list and does nothing."),
+                f({ n: { db: "n-done", relay: "n-done", wh: "n-done" }, e: { "db>relay": "e-done" }, sub: { db: "evt-O1 sent=true", relay: "marks it", wh: "packed once" } }, "Now the relay marks the event as sent. It will not be read again."),
+                f({ n: { shop: "n-done", db: "n-done", relay: "n-done", wh: "n-done" }, sub: { db: "nothing unsent", wh: "packed once" } }, "<b>Conclusion.</b> The event is never lost but may arrive twice. Checking the event ID makes the second delivery harmless."),
             ];
         },
     };

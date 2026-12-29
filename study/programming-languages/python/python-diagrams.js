@@ -323,6 +323,266 @@
             mid(596, 156, "return hands back", "g", 9.6) + mid(596, 171, "one value", "g", 9.6),
         "Positional first, then keyword; the rest take their defaults. After * only keywords are allowed", "b"),
 
+
+        /* ---- Topic 11: Classes */
+        "attribute-lookup-path": diagram("acct.currency: Check the Object, Then Its Class, Then the Parent", 260, () =>
+            card2(14, 80, 118, 52, "acct.currency", "read", "a") + arr(132, 106, 166, 106, "a") +
+            panel(170, 34, 156, 144, "acct.__dict__", "s") +
+            mid(248, 90, "owner = 'Ana'", "w") + mid(248, 112, "balance = 157.5", "w") + mid(248, 134, "rate = 0.05", "w") + mid(248, 163, "no currency") +
+            arr(326, 106, 360, 106, "a") +
+            panel(364, 34, 156, 144, "SavingsAccount", "s") +
+            mid(442, 90, "__init__", "w") + mid(442, 112, "apply_interest", "w") + mid(442, 163, "no currency") +
+            arr(520, 106, 554, 106, "a") +
+            panel(558, 34, 148, 144, "BankAccount", "g") +
+            mid(632, 90, "currency = 'USD'", "g") + mid(632, 112, "deposit", "w") + mid(632, 134, "__repr__", "w") + mid(632, 163, "← found", "g") +
+            mid(360, 200, "acct.deposit is found the same way: not on the object, not on SavingsAccount, then BankAccount"),
+        "The first match wins. Writing acct.x = ... always stores on the object itself, never the class", "b"),
+
+        /* ---- Topic 12: Error handling */
+        "try-except-else-finally": diagram("Three Calls to parse_port, Three Routes — finally Runs on All of Them", 282, () => {
+            const head = (x, label, k) => pill(x, 14, 100, 28, label, k, 11.2);
+            const row = (y, raw, t, ex, el, out, outK) =>
+                card(14, y, 104, 34, raw, "b", 11) +
+                card(138, y, 100, 34, t[0], t[1], 10.4) + card(258, y, 100, 34, ex[0], ex[1], 10.4) +
+                card(378, y, 100, 34, el[0], el[1], 10.4) + card(498, y, 100, 34, "runs", "p", 10.4) +
+                card(618, y, 88, 34, out, outK, 10.4) +
+                [[118, 138], [238, 258], [358, 378], [478, 498], [598, 618]].map(([a, b]) => arr(a, y + 17, b - 3, y + 17, "s")).join("");
+            return head(138, "try", "a") + head(258, "except", "a") + head(378, "else", "a") + head(498, "finally", "p") +
+                mid(66, 33, "argument") + mid(662, 33, "outcome") +
+                row(54, "'8080'", ["int ok", "g"], ["skipped", "s"], ["port ok", "g"], "8080", "g") +
+                row(108, "'abc'", ["ValueError", "r"], ["caught", "a"], ["skipped", "s"], "'invalid…'", "a") +
+                row(162, "'70000'", ["int ok", "g"], ["skipped", "s"], ["raise", "r"], "crashes", "r") +
+                mid(360, 218, "an error raised inside else is not caught by the except above it", "r");
+        }, "except handles errors from try, else runs only on success, finally runs every time", "b"),
+
+        /* ---- Topic 13: Imports */
+        "import-cache-decision": diagram("import tax Runs the File Once — Later Imports Reuse the Cached Module", 282, () =>
+            card2(14, 34, 116, 50, "import tax", "a statement", "a") + arr(130, 59, 172, 59, "a") +
+            card2(176, 34, 164, 50, "in sys.modules?", "the cache", "p") +
+            arr(340, 59, 468, 59, "g") + mid(404, 50, "yes: 2nd time", "g") +
+            card2(472, 34, 234, 50, "bind the name tax", "same object, nothing re-runs", "g") +
+            arr(258, 84, 258, 140, "a") + note(266, 116, "no: 1st time", "a") +
+            card2(176, 144, 164, 50, "find tax.py", "search sys.path in order", "b") + arr(340, 169, 376, 169, "a") +
+            card2(380, 144, 148, 50, "run tax.py", "top to bottom, once", "a") + arr(528, 169, 564, 169, "a") +
+            card2(568, 144, 138, 50, "store module", "sys.modules['tax']", "b") +
+            arr(637, 144, 637, 88, "g") +
+            mid(360, 218, "while tax.py is imported, __name__ is 'tax', so its __main__ block is skipped"),
+        "Module-level code runs on the first import only. Keep side effects behind the __main__ guard", "b"),
+
+        /* ---- Topic 14: Context managers */
+        "with-always-closes": diagram("with open(...) as f: Both Ways Out of the Block Close the File", 274, () =>
+            card2(14, 76, 132, 52, "open the file", "__enter__ gives f", "b") + arr(146, 102, 186, 102, "a") +
+            card2(190, 76, 132, 52, "run the body", "json.load(f)", "a") +
+            arr(322, 90, 402, 52, "g") + mid(346, 56, "finishes", "g") +
+            arr(322, 114, 402, 152, "r") + mid(346, 152, "raises", "r") +
+            card2(406, 24, 132, 52, "__exit__", "f.close()", "p") +
+            card2(406, 128, 132, 52, "__exit__", "f.close()", "p") +
+            arr(538, 50, 574, 50, "g") + card2(578, 24, 128, 52, "next line", "file is closed", "g") +
+            arr(538, 154, 574, 154, "r") + card2(578, 128, 128, 52, "error goes on", "file is closed", "r") +
+            mid(360, 212, "without with, an error before f.close() skips the close line"),
+        "with puts the cleanup in __exit__, so it cannot be forgotten or jumped over", "b"),
+
+        /* ---- Topic 15: Virtual environments */
+        "venv-two-projects": diagram("One .venv per Project Lets Two Versions of requests Live Side by Side", 276, () =>
+            panel(14, 12, 338, 204, "ONE GLOBAL PYTHON", "r") +
+            card(44, 58, 126, 30, "project shop-a", "b", 10.6) + card(196, 58, 126, 30, "project shop-b", "b", 10.6) +
+            arr(107, 88, 160, 124, "r") + arr(259, 88, 206, 124, "r") +
+            card2(92, 128, 182, 48, "one site-packages", "room for one requests", "r") +
+            mid(183, 202, "installing 2.32 replaces 2.28", "r") +
+            panel(368, 12, 338, 204, "A .venv IN EACH PROJECT", "g") +
+            card(398, 58, 126, 30, "project shop-a", "b", 10.6) + card(550, 58, 126, 30, "project shop-b", "b", 10.6) +
+            arr(461, 88, 461, 124, "g") + arr(613, 88, 613, 124, "g") +
+            card2(398, 128, 126, 48, "shop-a/.venv", "requests 2.28", "g") + card2(550, 128, 126, 48, "shop-b/.venv", "requests 2.32", "g") +
+            mid(537, 202, "neither can see the other", "g"),
+        "A venv is just a folder: delete it and recreate it from requirements.txt at any time", "b"),
+
+        /* ---- Topic 17: Object model */
+        "shallow-vs-deep-copy": diagram("After orig[0].append(99): the Shallow Copy Changes Too, the Deep One Does Not", 286, () =>
+            pill(30, 26, 90, 28, "orig", "b", 11.4) + pill(30, 108, 90, 28, "shallow", "a", 11.4) + pill(30, 190, 90, 28, "deep", "g", 11.4) +
+            card(176, 24, 96, 32, "outer list", "b", 10.6) + card(176, 106, 96, 32, "outer list", "a", 10.6) + card(176, 188, 96, 32, "outer list", "g", 10.6) +
+            arr(120, 40, 172, 40, "b") + arr(120, 122, 172, 122, "a") + arr(120, 204, 172, 204, "g") +
+            card(432, 24, 130, 32, "[1, 2, 99]", "a") + card(432, 106, 130, 32, "[3, 4]", "b") +
+            arr(272, 34, 428, 34, "b") + arr(272, 48, 428, 112, "b") +
+            arr(272, 114, 428, 48, "a") + arr(272, 128, 428, 128, "a") +
+            card(432, 170, 130, 28, "[1, 2]", "g") + card(432, 208, 130, 28, "[3, 4]", "g") +
+            arr(272, 198, 428, 184, "g") + arr(272, 210, 428, 222, "g") +
+            note(576, 44, "shared, so both", "a") + note(576, 60, "see the 99", "a") +
+            note(576, 126, "shared") + note(576, 201, "its own copies", "g"),
+        "a.copy() copies only the outer list. copy.deepcopy(a) copies the inner objects too", "b"),
+
+        /* ---- Topic 18: Closures */
+        "late-binding-cells": diagram("Lambdas Made in a Loop Share One i — a Default Argument Saves Each Value", 276, () => {
+            const Y = [58, 100, 142];
+            return panel(14, 12, 338, 204, "lambda: i", "r") +
+                Y.map((y, n) => card(34, y, 86, 30, `fn ${n}`, "b", 11) + arr(120, y + 15, 224, 115, "r")).join("") +
+                card2(228, 90, 104, 50, "cell i", "now 2", "r") +
+                mid(183, 202, "calls give [2, 2, 2]", "r") +
+                panel(368, 12, 338, 204, "lambda i=i: i", "g") +
+                Y.map((y, n) => card(388, y, 86, 30, `fn ${n}`, "b", 11) + arr(474, y + 15, 578, y + 15, "g") + card(582, y, 104, 30, `i = ${n}`, "g", 11)).join("") +
+                mid(537, 202, "calls give [0, 1, 2]", "g");
+        }, "A closure looks the variable up when it is called; a default is evaluated when it is made", "b"),
+
+        /* ---- Topic 19: Parameters */
+        "signature-slot-binding": diagram('request("GET", "/items", 10, "Accept: json", retries=3, page=2)', 268, () => {
+            const col = (i, param, value, rule, k) => {
+                const x = 14 + i * 117;
+                return card(x, 58, 107, 32, param, "b", 11) + arr(x + 53, 90, x + 53, 120, k) + card(x, 124, 107, 34, value, k, 9.2) + mid(x + 53, 178, rule, k, 9.6);
+            };
+            return pill(14, 14, 224, 28, "before /  position only", "p") + pill(248, 14, 224, 28, "either way, extras to *", "a") + pill(482, 14, 224, 28, "after *  keyword only", "g") +
+                col(0, "method", "'GET'", "1st value", "p") + col(1, "url", "'/items'", "2nd value", "p") +
+                col(2, "timeout=5", "10", "3rd value", "a") + col(3, "*headers", "('Accept: json',)", "extra values", "a") +
+                col(4, "retries=1", "3", "by name", "g") + col(5, "**query", "{'page': 2}", "extra names", "g") +
+                mid(360, 206, "/ and the * before headers are markers in the signature, not arguments you pass");
+        }, "Positions fill from the left, *args takes extra values, **kwargs takes unknown names", "b"),
+
+        /* ---- Topic 20: Pattern matching */
+        "match-first-case-wins": diagram("describe(Point(5, 5)): Cases Are Tried Top to Bottom Until One Fits", 312, () => {
+            const row = (y, pat, why, k) => card(196, y, 256, 30, pat, k, 10.6) + note(466, y + 19, why, k === "s" ? "" : k);
+            return card2(14, 74, 130, 52, "Point(5, 5)", "the value", "a") + arr(144, 90, 192, 36, "a") +
+                row(20, 'case {"type": "click", ...}', "not a dict: no", "r") +
+                arr(324, 50, 324, 62, "a") +
+                row(66, "case Point(x=0, y=0)", "x is 5, not 0: no", "r") +
+                arr(324, 96, 324, 108, "a") +
+                row(112, "case Point(x=x, y=y) if x == y", "binds 5 and 5, guard true", "g") +
+                row(158, 'case ["quit" | "exit", *rest]', "never checked", "s") +
+                row(204, "case _", "never checked", "s") +
+                arr(196, 127, 144, 160, "g") + card2(14, 150, 130, 52, "'Diagonal at 5'", "returned", "g") +
+                mid(360, 254, "a case fits only when the shape matches and the if guard is true");
+        }, "Only the first matching case runs. Put narrow patterns first and case _ last", "b"),
+
+        /* ---- Topic 21: Encoding */
+        "str-encode-utf8-bytes": diagram('"café 🐍" Is 6 Code Points but 10 Bytes in UTF-8', 270, () => {
+            const groups = [["c", ["63"], "b"], ["a", ["61"], "b"], ["f", ["66"], "b"], ["é", ["c3", "a9"], "a"], ["space", ["20"], "b"], ["🐍", ["f0", "9f", "90", "8d"], "p"]];
+            let x = 112, s = note(14, 48, "str", "w") + note(14, 64, "len 6") + note(14, 156, "bytes", "w") + note(14, 172, "len 10");
+            for (const [ch, bytes, k] of groups) {
+                const w = bytes.length * 52 - 6;
+                s += card(x, 34, w, 36, ch, k, 12) + arr(x + w / 2, 70, x + w / 2, 140, k) +
+                    bytes.map((b, i) => card(x + i * 52, 144, 46, 34, b, k, 11.2)).join("");
+                x += w + 14;
+            }
+            return s + pill(14, 92, 82, 28, ".encode()", "g") + mid(360, 204, "decode() with the same codec turns the 10 bytes back into the 6 code points");
+        }, "Keep str inside the program; encode when text leaves it and decode when bytes come in", "b"),
+
+        /* ---- Topic 22: OOP in depth */
+        "method-kinds-first-arg": diagram("Three Method Kinds — Each Gets a Different First Argument", 268, () => {
+            const row = (y, call, kind, gets, res, k) => card2(14, y, 250, 46, call, kind, "b") + arr(264, y + 23, 300, y + 23, k) +
+                card(304, y, 190, 46, gets, k, 11) + arr(494, y + 23, 530, y + 23, "g") + card(534, y, 172, 46, res, "g", 10.6);
+            return mid(139, 24, "you call", "b") + mid(399, 24, "Python passes first", "p") + mid(620, 24, "typical use", "g") +
+                row(36, "t.is_freezing()", "instance method", "self = t", "read one object", "a") +
+                row(96, "Temperature.from_fahrenheit(212)", "@classmethod", "cls = Temperature", "cls(100.0) builds one", "p") +
+                row(156, "Temperature.c_to_f(100)", "@staticmethod", "nothing extra", "plain helper: 212.0", "s");
+        }, "Alternative constructor? Use @classmethod, so a subclass gets back its own type", "b"),
+
+        /* ---- Topic 23: Dunder methods */
+        "mutated-key-lost": diagram("Change a Hashed Object and the Set Can No Longer Find It", 296, () => {
+            return panel(14, 14, 214, 222, "1. ADD", "b") + panel(253, 14, 214, 222, "2. MUTATE", "a") + panel(492, 14, 214, 222, "3. LOOK UP", "r") +
+                card2(36, 58, 170, 46, "s = {v1}", "v1 = Vector(1, 2)", "b") + arr(121, 104, 121, 134, "p") +
+                card2(36, 138, 170, 46, "slot for hash((1, 2))", "holds v1", "g") + mid(121, 210, "placed by its hash") +
+                arr(228, 120, 249, 120, "a") +
+                card(275, 58, 170, 46, "v1.x = 9", "a") + arr(360, 104, 360, 134, "a") +
+                card2(275, 138, 170, 46, "same old slot", "v1 is now (9, 2)", "s") + mid(360, 210, "the set does not move it") +
+                arr(467, 120, 488, 120, "a") +
+                card2(514, 58, 170, 46, "v1 in s  ->  False", "searches slot for (9, 2)", "r") +
+                card2(514, 138, 170, 46, "Vector(1, 2) in s", "False: eq fails on (9, 2)", "r") + mid(599, 210, "yet len(s) is still 1");
+        }, "Hash and == must use values that never change while the object is in a set or dict", "r"),
+
+        /* ---- Topic 24: Descriptors */
+        "descriptor-shared-state-on-obj": diagram("One Descriptor on the Class, One Value per Instance", 296, () => {
+            return panel(160, 14, 400, 82, "class Order (shared)", "p") +
+                card(178, 52, 176, 32, "price = PositiveNumber()", "p", 10.2) + card(366, 52, 176, 32, "qty = PositiveNumber()", "p", 10.2) +
+                card2(14, 156, 220, 50, "o.__dict__", "_price: 12.5, _qty: 4", "b") +
+                card2(250, 156, 220, 50, "o2.__dict__", "_price: 3, _qty: 10", "b") +
+                arr(230, 96, 130, 152, "g") + arr(360, 96, 360, 152, "g") + mid(124, 116, "__set__(o, ...)", "g") + mid(414, 130, "__set__(o2, ...)", "g") +
+                card2(500, 156, 206, 50, "o.qty = -2", "__set__ raises ValueError", "r") + arr(520, 96, 590, 152, "r", "5 4") +
+                mid(603, 228, "o._qty stays 4", "r") + mid(242, 228, "setattr(obj, ...) keeps the values apart");
+        }, "Store values on obj, never on self: self is the one descriptor that every instance shares", "p"),
+
+        /* ---- Topic 25: Dataclasses */
+        "pick-record-type": diagram("Which Record Type? Answer Three Questions in Order", 316, () => {
+            const q = (y, s) => card(40, y, 290, 40, s, "p", 11);
+            const a = (y, s, sub) => card2(438, y, 266, 46, s, sub, "g");
+            const yes = (y) => arr(330, y + 20, 434, y + 20, "g") + mid(382, y + 12, "yes", "g");
+            const no = (y) => arr(185, y + 40, 185, y + 64, "a") + note(196, y + 56, "no", "a");
+            return q(16, "Just typing a plain JSON dict?") + yes(16) + a(13, "TypedDict", "still a dict at run time") + no(16) +
+                q(84, "Need tuple unpacking: x, y = pt?") + yes(84) + a(81, "typing.NamedTuple", "small immutable tuple") + no(84) +
+                q(152, "Must be a dict key or never change?") + yes(152) + a(149, "@dataclass(frozen=True, slots=True)", "immutable value object") + no(152) +
+                card2(40, 218, 290, 46, "@dataclass(slots=True)", "mutable model with methods", "g");
+        }, "Start with @dataclass(slots=True) and add frozen=True when the value must not change", "b"),
+
+        /* ---- Topic 26: Generators */
+        "generator-pipeline-pull": diagram('list(only("ERROR", read(log))) Pulls One Line at a Time', 284, () => {
+            const row = (y, n, raw, line, ok, out) => note(14, y + 21, n) + card(70, y, 140, 32, raw, "b", 10.6) + arr(210, y + 16, 240, y + 16, "a") +
+                card(244, y, 130, 32, line, "p", 10.6) + arr(374, y + 16, 404, y + 16, "a") +
+                card(408, y, 110, 32, ok ? "keep" : "skip", ok ? "g" : "r", 10.6) +
+                (ok ? arr(518, y + 16, 548, y + 16, "g") + card(552, y, 154, 32, out, "g", 10) : mid(629, y + 21, "pull the next line", "r"));
+            return mid(140, 30, "log line", "b") + mid(309, 30, "read() yields", "p") + mid(463, 30, 'only("ERROR")', "a") + mid(629, 30, "list so far", "g") +
+                row(42, "pull 1", '"ERROR disk\\n"', "ERROR disk", true, "['ERROR disk']") +
+                row(88, "pull 2", '"INFO ok\\n"', "INFO ok", false, "") +
+                row(134, "", '"ERROR net\\n"', "ERROR net", true, "[..., 'ERROR net']") +
+                mid(360, 206, "no lines left: StopIteration travels up and list() finishes");
+        }, "Nothing is stored between stages, so memory stays flat however long the log is", "b"),
+
+        /* ---- Topic 27: Decorators */
+        "stacked-decorator-order": diagram("@outer Over @inner — a Call Passes Through outer First", 296, () => {
+            return panel(120, 14, 480, 222, "outer wrapper", "p") + panel(210, 54, 300, 144, "inner wrapper", "a") +
+                card(300, 102, 120, 48, "fn()", "g", 12) +
+                arr(14, 112, 116, 112, "b") + mid(62, 103, "call f()", "b") +
+                arr(120, 112, 206, 112, "b") + mid(165, 103, "1. before", "p") +
+                arr(210, 112, 296, 112, "b") + mid(254, 103, "2. before", "a") +
+                mid(360, 168, "3. runs", "g") +
+                arr(296, 140, 214, 140, "g") + mid(254, 158, "4. after", "a") +
+                arr(206, 140, 124, 140, "g") + mid(165, 158, "5. after", "p") +
+                arr(116, 140, 18, 140, "g") + mid(62, 158, "result", "g") +
+                mid(360, 220, "f = outer(inner(fn)): inner wraps first, so it sits inside");
+        }, "Read decorators bottom-up to see the wrapping, and top-down to see the call", "b"),
+
+        /* ---- Topic 28: Context managers */
+        "contextmanager-try-finally": diagram("An Error in the with Block Is Raised at the yield Line", 304, () => {
+            const side = (x, title, k, code, last, sub, lk) => panel(x, 14, 336, 230, title, k) +
+                card(x + 30, 50, 276, 32, "lock.acquire()", "b") + arr(x + 168, 82, x + 168, 94, "a") +
+                card(x + 30, 98, 276, 32, code, "p") + arr(x + 168, 130, x + 168, 142, "r") +
+                card(x + 30, 146, 276, 32, "RuntimeError comes out of yield", "r", 11) + arr(x + 168, 178, x + 168, 194, lk) +
+                card2(x + 30, 200, 276, 36, last, sub, lk);
+            return side(14, "PLAIN yield", "r", "yield  (with block runs)", "lock.release() is skipped", "the lock stays held", "r") +
+                side(370, "try: yield  finally:", "g", "try: yield  (with block runs)", "finally: lock.release()", "runs, then the error carries on", "g");
+        }, "Always write try: yield ... finally: cleanup() inside a @contextmanager", "g"),
+
+        /* ---- Topic 29: Functional tools */
+        "map-filter-reduce-flow": diagram("map Changes Items, a Filter Drops Some, reduce Folds Into One", 286, () => {
+            return note(14, 28, "map, then filter", "w") + cells(['"10"', '"20"', '"30"'], 14, 40, 52) +
+                arr(170, 56, 244, 56, "p") + mid(207, 47, "map(int)", "p") +
+                cells(["10", "20", "30"], 248, 40, 52, { k: "p" }) +
+                arr(404, 56, 530, 56, "a") + mid(467, 47, "keep n > 15", "a") +
+                cells(["20", "30"], 534, 40, 52, { k: "g" }) +
+                seg(14, 100, 706, 100, "s", "4 4", 1) +
+                note(14, 128, "reduce(mul, [2, 3, 4, 5])", "w") +
+                card(14, 156, 70, 40, "2", "b", 12) + arr(84, 176, 160, 176, "a") + mid(122, 167, "x 3", "a") +
+                card(164, 156, 90, 40, "6", "p", 12) + arr(254, 176, 340, 176, "a") + mid(297, 167, "x 4", "a") +
+                card(344, 156, 90, 40, "24", "p", 12) + arr(434, 176, 520, 176, "a") + mid(477, 167, "x 5", "a") +
+                card(524, 156, 90, 40, "120", "g", 12) +
+                mid(360, 224, "each step feeds the running result back in with the next item");
+        }, "For simple totals prefer sum() or math.prod(); use a comprehension instead of lambda", "b"),
+
+        /* ---- Topic 30: Type hints */
+        "protocol-vs-abc": diagram("FakeConn Has close() but No Base Class — Who Accepts It?", 290, () => {
+            const side = (x, title, k, rule, ruleSub, res, resSub) => panel(x, 14, 336, 220, title, k) +
+                card2(x + 40, 54, 256, 44, "class FakeConn", "def close(self), no parent", "b") + arr(x + 168, 98, x + 168, 116, "a") +
+                card2(x + 40, 120, 256, 44, rule, ruleSub, "p") + arr(x + 168, 164, x + 168, 182, k) +
+                card2(x + 40, 186, 256, 40, res, resSub, k);
+            return side(14, "Closable is a Protocol", "g", "has close() -> None?", "structural: look at the shape", "accepted", "shutdown(FakeConn()) type-checks") +
+                side(370, "if Closable were an ABC", "r", "inherits from Closable?", "nominal: look at the parents", "rejected", "the checker reports a type error");
+        }, "Protocol suits classes you do not own; ABC when you want subclasses to opt in by name", "b"),
+
+        /* ---- Topic 31: collections and itertools */
+        "groupby-adjacent-only": diagram('groupby Starts a New Group Every Time the Key Changes', 280, () => {
+            const g = (x, y, w, label, k) => card(x, y, w, 36, label, k, 11);
+            return panel(14, 14, 336, 204, 'UNSORTED  ["a", "b", "a"]', "r") + panel(370, 14, 336, 204, 'SORTED  ["a", "a", "b"]', "g") +
+                cells(["a", "b", "a"], 110, 56, 50, { hl: { 1: "a" } }) + cells(["a", "a", "b"], 466, 56, 50, { hl: { 2: "a" } }) +
+                arr(182, 90, 182, 126, "r") + arr(538, 90, 538, 126, "g") +
+                g(40, 130, 88, "a: [a]", "r") + g(138, 130, 88, "b: [b]", "a") + g(236, 130, 88, "a: [a]", "r") +
+                g(428, 130, 106, "a: [a, a]", "g") + g(544, 130, 90, "b: [b]", "a") +
+                mid(182, 196, '3 groups: key "a" appears twice', "r") + mid(538, 196, "2 groups, one per key", "g");
+        }, "Sort by the same key before groupby, or collect into a defaultdict(list)", "b"),
     };
 
     /* Node: export for check-diagrams.js. Browser: fill the placeholders. */

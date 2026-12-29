@@ -1457,6 +1457,8 @@ Two everyday tools move work between branches without merging whole histories. *
 >
 > `git stash` is a coat check: you hand over your half-finished work, get a numbered ticket (`stash@{0}`), walk into another room empty-handed, and pick your coat back up later. `git cherry-pick` is photocopying one specific page from another binder and inserting the copy into yours.
 
+> **Diagram:** `stash-vs-cherry-pick` — stash parks your edits, cherry-pick copies one commit. Stash: your edits → `git stash push -u` → `stash@{0}` → `git stash pop` → your edits again. Cherry-pick on `main`: `7c201d4` on `feat/pay` → copied to `main` as the new commit `4f8e1a2`; the original stays.
+
 > **Interactive animation:** `stash-flow` — rendered by the page script in the HTML version.
 
 > **Interactive animation:** `cherry-pick` — rendered by the page script in the HTML version.
@@ -1717,6 +1719,8 @@ While a branch pointer moves forward with every new commit, a **tag** is a perma
 >
 > A lightweight tag is a pencil mark in the margin for your own temporary use. An annotated tag is an engraved brass plaque bolted onto the milestone with the date, author, and release notes.
 
+> **Diagram:** `lightweight-vs-annotated-tag` — Only an annotated tag is an object of its own. Lightweight: `refs/tags/tmp` → commit `ba416d7`. Annotated: `refs/tags/v1.0.0` → tag object (tagger, date, message) → the same commit `ba416d7`.
+
 ```bash
 # Create an annotated release tag (recommended for all public releases)
 git tag -a v1.0.0 -m "Release v1.0.0"
@@ -1837,6 +1841,8 @@ Whenever `HEAD` or a branch tip moves — because of a `commit`, `reset --hard`,
 > **Picture it — a GPS breadcrumb trail**
 >
 > Even if you tear up the road map (delete a branch or `reset --hard`), your GPS still recorded every coordinate your `HEAD` visited over the last 30–90 days. Reading `git reflog` lets you walk straight back to any coordinate.
+
+> **Diagram:** `reflog-keeps-lost-commits` — After `reset --hard HEAD~2` the reflog still knows the hashes. `main` and `HEAD` are at `ba416d7`; no branch leads to `9c4e2d1` → `1f3a8b9`, but `HEAD@{1}` still names `9c4e2d1`, so `git reset --hard HEAD@{1}` brings both commits back.
 
 > **Interactive animation:** `reflog-rescue` — rendered by the page script in the HTML version.
 
@@ -1994,19 +2000,7 @@ A Git repository is not a background daemon or a SQL database — it is a plain 
 
 ### Directory layout of `.git/`
 
-```text
-.git/
-├── HEAD              # symbolic ref (ref: refs/heads/main) or raw 40-char hash
-├── config            # repo-local configuration (remotes, branches, hooksPath)
-├── index             # binary staging area + stat cache for fast git status
-├── objects/          # content-addressed store (loose xx/yyyy... + pack/*.pack)
-├── refs/             # loose pointers: heads/, tags/, remotes/<name>/
-├── packed-refs       # consolidated text file of cold refs
-├── logs/             # reflog journals (HEAD + refs/heads/*)
-├── info/exclude      # local-only ignore rules (never committed)
-├── hooks/            # executable scripts triggered on Git lifecycle events
-└── MERGE_HEAD        # transient state files present only mid-operation
-```
+> **Diagram:** `git-directory-map` — Inside `.git/` there are four groups of plain files. Where you are: `HEAD`, `index`. History: `objects/`, `refs/`, `packed-refs`. This clone only: `config`, `info/exclude`, `hooks/`. Journal and pauses: `logs/` (reflog), `MERGE_HEAD` (only during a merge).
 
 ```bash
 ls -1 .git
@@ -2501,6 +2495,8 @@ In §3 you learned that a branch is a 41-byte file in `.git/refs/heads/`. In a r
 >
 > `.git/packed-refs` is the printed directory of all older branches and tags. When a branch moves, Git sticks a fresh loose file in `.git/refs/heads/` that overrides the printed entry until the next `git pack-refs` reprints the book.
 
+> **Diagram:** `loose-ref-beats-packed` — Git reads the loose file first, then `packed-refs`. `main` → loose file `refs/heads/main` (`9f3c2a1`) is used and the old packed line `86b6e8e` is ignored. `v1.0.0` → no loose file → the line in `packed-refs` (`3a1f9c7`) is used.
+
 > **Interactive animation:** `detached-head` — rendered by the page script in the HTML version.
 
 ### Inspecting loose refs, packed refs, and symbolic refs
@@ -2645,6 +2641,8 @@ git grep -n "tax" -- ':(top,icase)*.PY'
 2. `.gitignore` in the same directory as the path, walking up to repo root (last matching line in a file wins; `!pattern` negates a previous rule *unless* a parent directory itself was ignored).
 3. `.git/info/exclude` (repo-local, untracked).
 4. Global excludes file (`core.excludesFile`, usually `~/.config/git/ignore`).
+
+> **Diagram:** `ignored-folder-negation` — `!dist/README.md` works only if Git looks inside `dist/`. With `dist/` → the folder is not opened → the `!` line has no effect. With `dist/*` → the folder is opened → `README.md` is kept and `app.js` is ignored.
 
 ### `.gitattributes` for cross-platform teams
 
@@ -2891,6 +2889,8 @@ git range-diff origin/main..origin/feat/rate main..feat/rate
 
 Symbols in `range-diff` output: `=` identical commit, `!` commit modified (shows a diff-of-diffs!), `<` commit dropped, `>` commit added. Read the two sign columns from the left: the first column says "old version of the patch" (`-`) or "new version" (`+`); the second column is the sign inside the patch itself. So `-+` was an added line in v1 of the PR, and `++` is the added line that replaced it in v2.
 
+> **Diagram:** `range-diff-pairs` — `range-diff` compares the old patch with the new patch. v1 `4160422` (`x * 0.2`) → paired with v2 `9d8a1c3` (`round(x * 0.2, 2)`) → marked `!` (changed). The other signs: `=` same, `<` dropped, `>` added.
+
 ### Reviewing moved and reformatted code
 
 1. `git diff --color-moved=dimmed-zebra` shows lines that only moved in a dim colour. What stays bright is a real change.
@@ -2992,6 +2992,8 @@ Reading *current* code is easy; understanding *why* a mysterious workaround was 
 1. `git log -S "string"` finds commits where the **count of occurrences** of `"string"` changed (added or deleted — ignores commits that merely moved the line inside the same file!).
 2. `git log -G "regex"` finds commits where any **added or deleted diff line** matches `"regex"` (catches edits and moves too).
 
+> **Diagram:** `pickaxe-s-vs-g` — Searching `0.2`: `-S` counts matches, `-G` reads changed lines. `e82015d` (adds `x * 0.1`) → neither lists it. `4160422` (`0.1` → `0.2`) → both list it. `b7d20e4` (`round(x * 0.2, 2)`, count stays 1) → only `-G` lists it.
+
 ```bash
 # Find which commit introduced or removed the literal "0.2"
 git log -S "0.2" --oneline feat/rate
@@ -3092,6 +3094,8 @@ In §7 you saw `git reset --soft`, `--mixed`, and `--hard`. Two deeper behaviors
 > **Picture it — resetting furniture vs sweeping the floor**
 >
 > `git reset --hard` puts every tracked piece of furniture back where it was in the snapshot, but leaves newly dropped boxes (untracked files) lying on the floor. `git clean` sweeps those untracked boxes into the trash — permanently.
+
+> **Diagram:** `path-reset-and-clean` — Which Places Does Each Command Change? `git reset HEAD~1` moves the branch and rewrites the index. With `-- app.py` only that index entry changes. `--hard` also throws away edits in tracked files. Only `git clean -fd` deletes untracked files.
 
 ### Safe `git clean` workflow (always dry-run first!)
 
@@ -3213,6 +3217,8 @@ In §8 you used default `git merge`. Under the hood, Git 2.34+ uses the **`ort`*
 3. **`git merge -X ignore-space-change <branch>`**: treats lines that differ only in the amount of whitespace as unchanged, so a re-indented file does not conflict.
 4. **`git merge -X subtree=vendor/lib <branch>`**: shifts the other tree under a folder before merging. This is how updates of a library that lives in a subfolder are merged (§38).
 
+> **Diagram:** `strategy-vs-option` — -s ours Drops Their Branch, -X ours Only Breaks Ties. main has `port = 4000`, `feat/a` has `port = 3000` and a new `api.js`. `-s ours` keeps only main's files. `-X ours` keeps `port = 4000` and also adds `api.js`.
+
 ```bash
 # Compute the merge base(s) between two branches (add --all to spot criss-cross merges)
 git merge-base --all main feat/a
@@ -3329,6 +3335,8 @@ Two config lines transform painful merge and rebase conflicts into something man
 > **Picture it — muscle memory for conflict resolution**
 >
 > Without `rerere`, rebasing a 10-commit branch or aborting and retrying a merge forces you to solve the exact same conflict repeatedly. With `rerere`, Git fingerprints the conflict ("preimage") and your fix ("postimage") inside `.git/rr-cache/` and applies your fix automatically next time.
+
+> **Diagram:** `rerere-record-replay` — rerere — Solve a Conflict Once, Get the Same Fix Again. conflict → preimage saved → you fix and commit → postimage saved → same conflict later → rerere writes your fix into the file → you check it and stage it.
 
 > **Interactive animation:** `rerere-flow` — rendered by the page script in the HTML version.
 
@@ -3784,6 +3792,8 @@ git apply --check changes.diff
 
 Patches carry only the changes. A **bundle** carries real Git objects, so hashes, merges, tags and signatures stay the same. You can clone and fetch from it like from a server. It is the best tool for a network without internet access, and for a quick backup:
 
+> **Diagram:** `patch-diff-bundle` — Three Ways to Carry a Change to Another Repository. `format-patch` → `.patch` → `git am` → new commit with a new hash. `diff` → `changes.diff` → `git apply` → edited files, no commit. `bundle create` → `shop.bundle` → `git fetch` → the same commit with the same hash.
+
 ```bash
 # First transfer: everything
 git bundle create shop.bundle --all
@@ -3974,6 +3984,8 @@ In §12 you used `git fetch` and `git push`. Under the hood, every remote is jus
 >
 > A refspec is the mapping rule between two airports: "every branch under the server's `refs/heads/*` lands in my local `refs/remotes/origin/*` namespace." You can write custom refspecs to fetch GitHub pull requests (`refs/pull/*/head`) directly into your local repo!
 
+> **Diagram:** `refspec-mapping` — The Fetch Refspec Decides What Lands Where. server `refs/heads/*` → rule `+refs/heads/*:refs/remotes/origin/*` → your `refs/remotes/origin/*`. `refs/pull/42/head` does not match, so it is not fetched unless you ask for it by name.
+
 > **Interactive animation:** `remote-model` — rendered by the page script in the HTML version.
 
 ### Inspecting and customizing refspecs
@@ -4081,6 +4093,8 @@ When you rebase your own PR branch (§10, §28), a normal `git push` is rejected
 > **Picture it — optimistic concurrency (compare-and-swap) for Git**
 >
 > `--force` is blindly overwriting a database row. `--force-with-lease` is `UPDATE ... WHERE version = 42`: if someone else updated it to version 43 behind your back, your write is rejected instead of clobbering their work.
+
+> **Diagram:** `force-push-checks` — Bob Pushed 216d1f7 and a Background Fetch Saw It. Bob pushed `216d1f7` and a background fetch moved `origin/feat/rate`. `--force` and `--force-with-lease` are accepted and lose his commit. Adding `--force-if-includes` rejects the push, because `216d1f7` is not in your reflog.
 
 ### Safe force-pushing after a rebase
 
@@ -4504,6 +4518,8 @@ When a bug appeared somewhere in the last 1,000 commits, reading diffs by hand t
 > **Picture it — finding a torn page in a 1,000-page dictionary**
 >
 > Open straight to page 500. If it is intact, the tear is in 501–1,000; open to 750. After just 10 flips you are staring at the exact guilty page.
+
+> **Diagram:** `bisect-halving` — Each bisect Test Cuts the Suspects in Half. 1000 → 500 → 250 → 125 → 63 → 32 → 16 → 8 → 4 → 2 → 1 suspect commits, about 10 tests.
 
 > **Interactive animation:** `bisect` — rendered by the page script in the HTML version.
 

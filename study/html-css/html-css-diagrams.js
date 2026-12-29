@@ -342,6 +342,256 @@
             });
             return s + seg(440, 20, 440, 230, "p", "6 5");
         }, "The component decides what is open: custom properties and named parts", "p"),
+        "concentric-radius": diagram("Inner Radius = Outer Radius Minus Padding", 312, () => {
+            const half = (x, title, k, rOut, rIn, label, verdict) => panel(x, 12, 330, 240, title, k) +
+                box(x + 65, 52, 200, 144, "b", rOut) + box(x + 95, 82, 140, 84, k, rIn) +
+                mid(x + 165, 128, label, "w", 11) + mid(x + 165, 71, "padding 12px") + mid(x + 165, 222, verdict, k, 11);
+            return half(20, "same radius: 16px and 16px", "r", 40, 40, "inner 16px", "corner gap is uneven: looks pinched") +
+                half(370, "concentric: 20px and 8px", "g", 50, 20, "inner 8px", "both curves share one centre");
+        }, "inner radius = max(0px, outer radius - padding): 20px - 12px = 8px", "g"),
+
+        "line-height-inherit": diagram("A px line-height Is Inherited as px, a Number as a Factor", 312, () => {
+            const half = (x, title, k, passed, lh) => {
+                let s = panel(x, 12, 330, 240, title, k) + mid(x + 165, 62, passed, "w", 11);
+                /* two 36px lines of an h1, drawn to scale (1px = 1.3 units) */
+                [0, 1].forEach((i) => {
+                    const y = 82 + i * lh * 1.3;
+                    s += box(x + 40, y, 250, 36 * 1.3, k, 4, 1.4) + txt(x + 165, y + (i ? 34 : 20), `h1 line ${i + 1} (36px text)`, C.text, 11);
+                });
+                return s;
+            };
+            return half(20, "body: line-height 24px", "r", "h1 gets a 24px line box", 24) +
+                half(370, "body: line-height 1.5", "g", "h1 gets 36 x 1.5 = 54px", 54);
+        }, "Unitless line-height: each child multiplies the number by its own font size", "g"),
+
+        "media-query-gap": diagram("At 767.6px the Old px Pair Matches Neither Query", 288, () => {
+            const x = (px) => 190 + (px - 766.5) * 200;
+            const row = (y, title, k) => note(20, y + 4, title, k, "start", 11);
+            const band = (y, a, b, l, k) => card(x(a), y - 16, x(b) - x(a), 32, l, k, 10.6);
+            let s = row(72, "old pair", "r") + band(72, 766.5, 767, "max 767px", "b") + band(72, 768, 769, "min-width: 768px", "b") + band(72, 767, 768, "no match", "r");
+            s += row(160, "range pair", "g") + band(160, 766.5, 768, "width < 48rem", "g") + band(160, 768, 769, "width >= 48rem", "b");
+            s += seg(x(767.6), 34, x(767.6), 196, "a", "5 4", 2) + mid(x(767.6), 28, "window 767.6px", "a", 11);
+            [767, 768].forEach((v) => { s += seg(x(v), 196, x(v), 204, "s") + mid(x(v), 218, `${v}px`); });
+            return s + mid(360, 234, "48rem = 768px with a 16px default font");
+        }, "Use (width < 48rem) and (width >= 48rem): exactly one of them always matches", "g"),
+
+        "custom-prop-scope": diagram("var(--accent) Takes the Value From the Nearest Ancestor", 300, () => {
+            let s = card2(210, 14, 300, 46, ":root", "--accent: #0284c7 (sky blue)", "b");
+            s += arr(280, 62, 180, 102, "b") + arr(440, 62, 530, 102, "a");
+            s += card2(50, 106, 260, 46, "<button class=\"btn\">", "no own --accent: inherits", "b") +
+                card2(390, 106, 280, 46, "<section class=\"callout-danger\">", "--accent: #f43f5e (rose)", "a");
+            s += arr(530, 154, 530, 190, "a") + arr(180, 154, 180, 190, "b");
+            s += card2(390, 194, 280, 46, "<button class=\"btn\">", "var(--accent) = #f43f5e, rose", "a");
+            return s + card2(50, 194, 260, 46, "button colour", "var(--accent) = #0284c7, blue", "b") +
+                mid(360, 210, "same CSS rule", "p") + mid(360, 226, ".btn", "p");
+        }, "One override on a parent re-themes its whole subtree, with no new button rule", "p"),
+
+        "p-div-autoclose": diagram("A <div> Inside <p> Gives Three Sibling Nodes", 304, () => {
+            let s = note(20, 36, "source", "", "start", 11);
+            [["<p>", "b"], ["Intro", "b"], ["<div>", "a"], ["Box", "b"], ["</div>", "b"], ["</p>", "r"]].forEach(([l, k], i) => { s += card(90 + i * 102, 16, 90, 32, l, k, 11); });
+            s += mid(339, 68, "closes the open <p> first", "a") + mid(645, 68, "no <p> is open", "r");
+            s += card(285, 88, 150, 34, "<body>", "s");
+            s += arr(300, 124, 150, 166, "s") + arr(360, 124, 360, 166, "s") + arr(420, 124, 570, 166, "s");
+            s += card2(60, 170, 180, 50, "<p>", "\"Intro \" only", "b") + card2(270, 170, 180, 50, "<div>", "\"Box\", a sibling", "a") +
+                card2(480, 170, 180, 50, "<p></p>", "empty, made by </p>", "r");
+            return s + mid(360, 244, "p > div matches nothing: the div is not a child of the p");
+        }, "<p> holds phrasing content only. The parser rewrites the tree and shows no error", "a"),
+
+        "accname-ladder": diagram("The First Source That Exists Gives the Accessible Name", 338, () => {
+            let s = mid(360, 24, "<button aria-labelledby=\"hdr action\" aria-label=\"Ignored\">×</button>", "w", 11.5);
+            [["1. aria-labelledby", "\"Billing Plan\" + \"Close\"", "g", "used"], ["2. aria-label", "\"Ignored\"", "s", "not used"],
+             ["3. <label> or alt", "none on this button", "s", "not reached"], ["4. inner text", "\"×\"", "s", "not used"], ["5. title", "none", "s", "not reached"]].forEach(([a, b, k, c], i) => {
+                const y = 40 + i * 42;
+                s += card(60, y, 180, 32, a, k === "g" ? "a" : "s", 11) + card(264, y, 230, 32, b, k, 11) + note(510, y + 20, c, k === "g" ? "g" : "");
+            });
+            return s + arr(34, 50, 34, 238, "p") + mid(34, 256, "lower", "p") + arr(560, 56, 590, 56, "g") + card2(594, 32, 112, 54, "name:", "Billing Plan Close", "g");
+        }, "aria-labelledby beats aria-label and the visible text, even from hidden elements", "g"),
+
+        "roving-tabindex": diagram("Roving tabindex: One Tab Stop, Arrows Move Inside It", 280, () => {
+            const names = ["Overview", "Metrics", "Logs", "Alerts"];
+            const row = (y, on, title) => note(20, y + 27, title, "w", "start", 11) +
+                names.map((n, i) => card2(160 + i * 136, y, 122, 46, n, `tabindex="${i === on ? 0 : -1}"`, i === on ? "a" : "s")).join("");
+            let s = row(30, 0, "Tab enters here") + row(150, 1, "after the key");
+            s += curve("M 221 80 C 221 122, 357 108, 357 145", "a") + note(386, 118, "ArrowRight: swap 0 and -1, call focus()", "a");
+            return s + mid(360, 220, "the next Tab leaves the tab list and goes to the tab panel");
+        }, "Only the active tab has 0, so 4 tabs (or 20) cost one Tab press", "a"),
+
+        "submit-validation-flow": diagram("Submit: checkValidity() Picks One of Two Paths", 320, () => {
+            let s = card2(20, 100, 150, 54, "Submit click", "<form novalidate>", "b") + arr(172, 127, 202, 127, "a");
+            s += card2(206, 100, 170, 54, "checkValidity()", "password \"abc\", min 8", "p");
+            s += arr(291, 98, 291, 50, "g") + note(300, 80, "true", "g") + arr(291, 156, 291, 204, "r") + note(300, 184, "false (tooShort)", "r");
+            s += card(206, 14, 170, 34, "all fields valid", "g", 11);
+            s += arr(378, 31, 408, 31, "g") + card2(412, 10, 288, 44, "send the request", "button: aria-disabled=\"true\"", "g");
+            s += card(206, 208, 170, 40, "preventDefault()", "r") + arr(378, 228, 408, 228, "r");
+            s += card2(412, 76, 288, 44, "1. message in #err-password", "read from el.validity", "a") +
+                card2(412, 142, 288, 44, "2. aria-invalid=\"true\"", "plus aria-describedby", "a") +
+                card2(412, 208, 288, 44, "3. focus the first invalid field", "user lands on error 1", "a");
+            return s + seg(394, 98, 394, 228, "a") + arr(394, 98, 408, 98, "a") + arr(394, 164, 408, 164, "a");
+        }, "Client checks are for comfort only: the server must check every value again", "a"),
+
+        "viewbox-mapping": diagram("viewBox Maps Its Own Units Onto the CSS Box", 324, () => {
+            const axes = (cx, cy, h, k) => box(cx - h, cy - h, h * 2, h * 2, k, 2) + seg(cx - h, cy, cx + h, cy, "s", "4 4", 1) + seg(cx, cy - h, cx, cy + h, "s", "4 4", 1);
+            const ring = (cx, cy, r) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${P.a[0]}" stroke-width="2.4"/><circle cx="${cx}" cy="${cy}" r="3.5" fill="${P.g[0]}"/>`;
+            let s = mid(170, 24, "viewBox=\"-50 -50 100 100\"", "p", 11) + axes(170, 144, 70, "p") + ring(170, 144, 56);
+            s += note(92, 66, "-50,-50", "", "end") + note(248, 228, "50,50") + note(176, 138, "0,0", "g") + mid(170, 234, "circle r=40 units");
+            s += arr(286, 144, 396, 144, "a") + mid(341, 132, "1 unit = 2px", "a", 11);
+            s += mid(530, 24, "<svg width=\"200\" height=\"200\">", "b", 11) + axes(530, 144, 100, "b") + ring(530, 144, 80);
+            s += note(424, 52, "0,0 px", "", "end") + note(536, 138, "100,100 px", "g") + mid(530, 196, "r = 80px", "a", 11);
+            return s + mid(341, 172, "200px / 100 units");
+        }, "width and height size the screen; viewBox chooses which part of the drawing fills it", "p"),
+
+        "has-direction": diagram(":has() Lets the Condition Look Down or Ahead", 312, () => {
+            let s = panel(20, 12, 330, 240, ".card > img  vs  .card:has(> img)", "b") + panel(370, 12, 330, 240, "h2 + p.lead  vs  h2:has(+ p.lead)", "p");
+            s += card(100, 62, 170, 40, ".card", "g") + arr(185, 104, 185, 160, "s") + card(100, 164, 170, 40, "img", "a");
+            s += note(280, 86, "← :has", "g") + note(280, 188, "← >", "a");
+            s += mid(185, 230, ":has selects the parent, .card", "g");
+            s += card(440, 62, 170, 40, "h2", "g") + arr(525, 104, 525, 160, "s") + card(440, 164, 170, 40, "p.lead", "a");
+            s += note(620, 86, "← :has", "g") + note(620, 188, "← +", "a") + note(532, 136, "next sibling");
+            s += note(192, 136, "child");
+            return s + mid(535, 230, ":has selects the earlier h2", "g");
+        }, "The selected element is the one before :has(); the argument is only the test", "g"),
+
+        "fit-content-bars": diagram("fit-content Follows the Space, Between Two Limits", 300, () => {
+            let s = note(24, 28, "min-content = 90px (longest word), max-content = 420px (one line)", "w", "start", 11);
+            const sc = 0.85;
+            [[600, 420, "stops at max-content", "g"], [260, 260, "fills the space, text wraps", "a"], [60, 90, "stops at min-content, overflows", "r"]].forEach(([avail, w, why, k], i) => {
+                const y = 52 + i * 62;
+                s += note(24, y + 21, `space ${avail}px`, "", "start", 11) + box(130, y, avail * sc, 34, "s", 4) + box(130, y + 4, w * sc, 26, k, 4) +
+                    (w > avail ? note(130 + w * sc + 10, y + 21, `${w}px wide`, "w", "start", 11) : txt(130 + w * sc / 2, y + 21, `${w}px`, C.text, 11)) + note(130, y + 48, why, k);
+            });
+            return s + note(696, 28, "grey box = space", "", "end");
+        }, "fit-content = min(max-content, max(min-content, available space))", "g"),
+
+        "transform-order": diagram("The Same Two Transforms in a Different Order End Apart", 324, () => {
+            const half = (x, title, k) => panel(x, 12, 330, 240, title, k);
+            const dot = (cx, cy, k) => `<circle cx="${cx}" cy="${cy}" r="7" fill="${P[k][1]}" stroke="${P[k][0]}" stroke-width="2"/>`;
+            let s = half(20, "translateX(100px) rotate(90deg)", "b") + half(370, "rotate(90deg) translateX(100px)", "a");
+            s += dot(100, 100, "s") + mid(100, 128, "start (0,0)") + arr(110, 100, 232, 100, "b") + mid(170, 90, "1. move +100 on X", "b") + dot(244, 100, "g") +
+                curve("M 254 112 C 282 140, 232 156, 226 120", "p") + mid(248, 168, "2. spin 90deg in place", "p") + mid(185, 222, "ends at (100, 0)", "g", 11.5);
+            s += dot(450, 80, "s") + note(442, 62, "start (0,0)") + curve("M 464 80 C 506 82, 508 116, 468 124", "p") + note(512, 104, "1. turn: local X now points down", "p", "start", 9.6) +
+                arr(450, 92, 450, 182, "a") + note(462, 156, "2. move +100 on local X", "a") + dot(450, 194, "g") + mid(535, 222, "ends at (0, 100)", "g", 11.5);
+            return s;
+        }, "Read functions left to right: each one works in the axes the earlier ones left behind", "p"),
+
+        "shadow-after-clip": diagram("clip-path Cuts Off a Shadow Drawn on the Same Element", 300, () => {
+            const bubble = (x, y, fill, k, dash = "") => `<path d="M ${x} ${y} h 120 v 60 h -70 l -16 22 v -22 h -34 z" fill="${P[k][1]}" stroke="${P[k][0]}" stroke-width="1.8" fill-opacity="${fill}"${dash ? ` stroke-dasharray="${dash}"` : ""}/>`;
+            const col = (x, title, k) => panel(x, 12, 222, 224, title, k);
+            let s = col(14, "box-shadow", "r") + col(249, "same element", "r") + col(484, "wrapper + child", "g");
+            s += box(78, 72, 120, 82, "s", 3) + bubble(66, 60, 1, "b") + mid(125, 180, "shadow = border box,", "r") + mid(125, 196, "a plain rectangle", "r");
+            s += bubble(312, 72, 1, "s", "4 4") + bubble(300, 60, 1, "b") + mid(360, 180, "filter draws shadow,", "w") + mid(360, 196, "then clip-path cuts it off", "r") + mid(360, 214, "dashed = lost shadow");
+            s += bubble(547, 72, 1, "g") + bubble(535, 60, 1, "b") + mid(595, 180, "parent: drop-shadow()", "p") + mid(595, 196, "child: clip-path", "a") + mid(595, 214, "shadow follows the shape", "g");
+            return s;
+        }, "Order on one element: filter, then clip-path, then mask. Put drop-shadow on a wrapper", "g"),
+
+        "import-waterfall": diagram("@import Makes the Second Stylesheet Wait for the First", 280, () => {
+            const bar = (x, y, w, label, k) => box(x, y, w, 26, k, 4, 1.4) + mid(x + w / 2, y + 17, label, k, 10.4);
+            let s = note(20, 30, "@import inside main.css", "r", "start", 11.5) + note(20, 140, "two <link> tags in <head>", "g", "start", 11.5);
+            s += bar(20, 42, 96, "HTML", "b") + bar(120, 42, 190, "main.css", "a") + bar(314, 76, 190, "tokens.css", "r") + bar(508, 76, 120, "first paint", "g");
+            s += arr(300, 68, 318, 76, "r") + note(20, 93, "found only after main.css is read", "r");
+            s += bar(20, 152, 96, "HTML", "b") + bar(120, 152, 190, "main.css", "a") + bar(120, 184, 190, "tokens.css", "a") + bar(314, 152, 120, "first paint", "g");
+            s += seg(508, 140, 508, 214, "s", "4 4") + seg(314, 214, 508, 214, "g") + mid(411, 228, "1 round trip saved", "g", 11);
+            return s + note(630, 30, "time →", "", "start");
+        }, "Use <link> tags: the browser sees both files at once and downloads them in parallel", "g"),
+
+        "hsl-vs-oklch-contrast": diagram("Same HSL Lightness, Very Different Contrast; OKLCH Stays Even", 306, () => {
+            const sc = 24, x0 = 186;
+            const row = (y, label, v, k, text) => note(20, y + 15, label, "w", "start", 10.6) + box(x0, y, v * sc, 21, k, 4, 1.4) + note(x0 + v * sc + 10, y + 15, text, k, "start", 10.6);
+            let s = note(20, 24, "contrast on a #0f172a card", "", "start", 11) + note(20, 50, "hsl(H 100% 50%)", "r", "start", 11);
+            s += row(60, "yellow  H=60", 16.6, "a", "16.6 : 1 glares") + row(86, "blue    H=240", 2.08, "r", "2.08 : 1 fails");
+            s += note(20, 132, "oklch(0.76 0.14 H)", "g", "start", 11);
+            [["amber   H=85", 8.81], ["emerald H=155", 8.25], ["blue    H=250", 8.25], ["violet  H=305", 7.92]].forEach(([l, v], i) => { s += row(142 + i * 26, l, v, "g", `${v} : 1`); });
+            return s + seg(x0 + 4.5 * sc, 44, x0 + 4.5 * sc, 248, "p", "4 4") + note(x0 + 4.5 * sc + 6, 50, "4.5 : 1 minimum", "p");
+        }, "In OKLCH, L follows what the eye sees, so you can change hue and keep contrast", "g"),
+
+        "font-weight-range": diagram("One Weight in @font-face Makes the Browser Fake Bold", 262, () => {
+            const row = (y, decl, k, result, sub) => card2(20, y, 200, 52, "@font-face", decl, k) + arr(222, y + 26, 252, y + 26, "a") +
+                card2(256, y, 170, 52, "<strong>", "asks for weight 700", "b") + arr(428, y + 26, 458, y + 26, k) + card2(462, y, 238, 52, result, sub, k);
+            return note(20, 26, "one variable .woff2 file, two ways to declare it", "", "start", 11) +
+                row(44, "font-weight: 400", "r", "faux bold", "400 glyphs smeared thicker") +
+                row(122, "font-weight: 100 900", "g", "real bold", "the font's own 700 design");
+        }, "Declare the full range in @font-face, and any weight such as 540 works too", "g"),
+
+        "fluid-type-clamp": diagram("clamp() Grows the h1 Smoothly Between Two Screen Widths", 306, () => {
+            const x = (w) => 100 + (w - 200) * 0.4, y = (px) => 210 - (px - 27.6) * 9;
+            let s = seg(100, 232, 660, 232, "s") + seg(100, 40, 100, 232, "s") + note(108, 46, "h1 font size") + note(660, 252, "viewport width", "", "end");
+            s += seg(x(360), y(27.6), x(360), 232, "s", "4 4", 1) + seg(x(1280), y(42.6), x(1280), 232, "s", "4 4", 1);
+            s += seg(100, y(27.6), x(360), y(27.6), "b", "", 3) + seg(x(360), y(27.6), x(1280), y(42.6), "a", "", 3) + seg(x(1280), y(42.6), 660, y(42.6), "g", "", 3);
+            s += `<circle cx="${x(360)}" cy="${y(27.6)}" r="5" fill="${P.b[0]}"/><circle cx="${x(1280)}" cy="${y(42.6)}" r="5" fill="${P.g[0]}"/>`;
+            s += mid(x(360), 248, "360px", "b") + mid(x(1280), 248, "1280px", "g");
+            s += note(108, y(27.6) - 10, "min 1.728rem", "b") + note(x(1280) - 10, y(42.6) - 10, "max 2.665rem", "g", "end") + note(378, 164, "rem + vw slope", "a");
+            return s;
+        }, "--step-3: one clamp() token, about 27.6px on phones and 42.6px on desktop", "a"),
+
+        "forced-colors-survival": diagram("Forced Colors Removes box-shadow; Outlines and Borders Stay", 292, () => {
+            const col = (x, title, k) => panel(x, 12, 336, 216, title, k);
+            let s = col(20, "outline: none + box-shadow", "r") + col(364, "outline: 2px solid transparent", "g");
+            [[20, false], [364, true]].forEach(([x, ok]) => {
+                s += note(x + 16, 66, "normal theme") + box(x + 16, 76, 140, 40, "b", 9, 4) + card(x + 22, 82, 128, 28, "Save", "b") + mid(x + 86, 138, "blue glow", "b");
+                s += note(x + 178, 66, "forced colors") + (ok ? box(x + 178, 76, 140, 40, "a", 9, 3) : "") + card(x + 184, 82, 128, 28, "Save", "s") + mid(x + 248, 138, ok ? "system ring" : "nothing", ok ? "g" : "r");
+                s += mid(x + 168, 180, ok ? "the OS repaints transparent" : "the shadow is stripped and", ok ? "g" : "r") + mid(x + 168, 198, ok ? "in a visible system color" : "keyboard focus is invisible", ok ? "g" : "r");
+            });
+            return s;
+        }, "Cards too: border: 1px solid transparent is invisible normally, visible in forced colors", "a"),
+
+        "print-scroll-clip": diagram("A Screen-High Scroll Box Prints Only What Is in View", 300, () => {
+            const page = (x, y, w, h, label, k) => box(x, y, w, h, k, 4) + mid(x + w / 2, y + h / 2 + 4, label, k === "s" ? "" : "w", 10.4);
+            let s = panel(20, 12, 330, 224, "height: 100dvh; overflow-y: auto", "r") + panel(370, 12, 330, 224, "@media print: height: auto", "g");
+            s += page(50, 56, 110, 140, "invoice 1-20", "b") + mid(105, 216, "printed page 1", "w");
+            s += page(210, 56, 110, 66, "rows 21-40", "r") + page(210, 130, 110, 66, "rows 41-60", "r") + mid(265, 216, "not printed", "r") + arr(162, 90, 206, 90, "r", "5 4");
+            [0, 1, 2].forEach((i) => { s += page(388 + i * 102, 56, 90, 140, `rows ${i * 20 + 1}-${i * 20 + 20}`, "g") + mid(433 + i * 102, 216, `page ${i + 1}`, "g"); });
+            return s;
+        }, "In print styles, undo fixed heights and scrolling so content can flow onto more pages", "g"),
+
+        "css-exfiltration": diagram("Injected CSS Can Leak a Token Without Any JavaScript", 318, () => {
+            let s = note(20, 24, "no strict CSP", "r", "start", 11.5);
+            s += card2(20, 34, 200, 56, "<input value=\"a9f3...\">", "secret in an attribute", "b") + arr(222, 62, 252, 62, "a");
+            s += card2(256, 34, 220, 56, "[value^=\"a9f3\"]", "injected rule matches", "p") + arr(478, 62, 508, 62, "r");
+            s += card2(512, 34, 188, 56, "attacker.example", "gets ?prefix=a9f3", "r") + mid(494, 108, "url()", "r");
+            s += note(20, 134, "with strict CSP", "g", "start", 11.5);
+            s += card2(20, 146, 200, 56, "injected <style>", "has no nonce", "b") + arr(222, 174, 252, 174, "r", "5 4");
+            s += card2(256, 146, 220, 56, "stage 1: refused", "style-src 'self' 'nonce-…'", "g");
+            s += card2(20, 212, 200, 56, "even if a rule runs", "url(attacker.example)", "b") + arr(222, 240, 252, 240, "r", "5 4");
+            s += card2(256, 212, 220, 56, "stage 2: request blocked", "img-src 'self' data:", "g");
+            return s + mid(590, 204, "nothing reaches", "g", 11.5) + mid(590, 222, "the attacker", "g", 11.5);
+        }, "Never put untrusted CSS on a signed-in page; CSP is the second line of defence", "a"),
+
+        "devtools-triage": diagram("Start From the Symptom and Open the One Tool That Answers It", 324, () => {
+            const rows = [["rule is not applied", "Computed tab", "layer, specificity, ⓘ badge"], ["sideways page scroll", "Console rect scan", "right > clientWidth"], ["tooltip disappears", "Styles :hov", "pin :hover, :focus-within"], ["columns not equal", "[grid] badge", "track sizes: minmax(0,1fr)?"], ["animation stutters", "Paint flashing", "green = repaint"]];
+            let s = mid(120, 22, "symptom", "", 11) + mid(354, 22, "tool", "", 11) + mid(580, 22, "what to read", "", 11);
+            rows.forEach(([a, b, c], i) => {
+                const y = 32 + i * 48;
+                s += card(20, y, 200, 36, a, "r", 11) + arr(222, y + 18, 260, y + 18, "a") + card(264, y, 180, 36, b, "a", 11) + arr(446, y + 18, 480, y + 18, "g") + card(484, y, 216, 36, c, "g", 10.6);
+            });
+            return s;
+        }, "Do not guess with random CSS changes: every symptom has a tool that shows the cause", "p"),
+
+        "supports-coupled-fallback": diagram("Lower the Alpha Only When the Blur Really Works", 298, () => {
+            let s = card2(20, 88, 180, 56, ".nav base rule", "background alpha 0.95", "b") + arr(202, 116, 232, 116, "a");
+            s += card2(236, 88, 200, 56, "@supports", "backdrop-filter: blur(12px)?", "p");
+            s += curve("M 438 104 C 462 104, 456 62, 478 62", "g") + curve("M 438 128 C 462 128, 456 170, 478 170", "s");
+            s += card2(482, 34, 218, 56, "yes: alpha 0.68 + blur", "frosted and readable", "g") + card2(482, 142, 218, 56, "no: alpha stays 0.95", "solid and readable", "g");
+            return s + card2(20, 180, 416, 56, "alpha 0.4 outside @supports, blur unsupported", "page text shows through the header: unreadable", "r");
+        }, "Write the fallback first, then change both linked properties together inside @supports", "g"),
+
+        "defensive-card-header": diagram("German Text Breaks a Fixed Header; a Defensive One Wraps", 300, () => {
+            let s = panel(20, 12, 330, 224, "height: 48px", "r") + panel(370, 12, 330, 224, "wrap + gap + min-block-size", "g");
+            s += box(36, 70, 262, 48, "s", 6) + card(44, 78, 236, 32, "Abrechnungseinstellungen (org_9f8a", "r", 10) + card(258, 82, 82, 32, "Bearbeiten", "a", 10);
+            s += mid(185, 156, "title runs into the button", "r") + mid(185, 174, "0px gap, spills past the card", "r") + mid(185, 208, "justify-content: space-between only");
+            s += box(386, 56, 298, 100, "s", 6) + card(396, 66, 278, 40, "Abrechnungseinstellungen (org_9f8a…)", "g", 10) + card(396, 114, 90, 32, "Bearbeiten", "a", 10);
+            s += note(496, 134, "← moved to row 2", "g") + mid(535, 182, "gap: 0.75rem 1rem", "p") + mid(535, 208, "the box grows with its content", "g");
+            return s;
+        }, "Design for long words and zoom: let rows wrap and heights grow", "g"),
+
+        "app-shell-stack": diagram("Each Layer of the App Shell Has One Job", 348, () => {
+            const rows = [["1. HTML spine", "skip link, header, nav, main, dialog, popover, status", "b"], ["2. @layer stack", "reset, tokens, base, vendor, components, utilities", "p"], ["3. outer shell", "grid 240px minmax(0, 1fr) from 56rem, min 100dvh", "a"], ["4. inner cards", "auto-fit grid, container queries, subgrid", "g"], ["5. motion, speed", "transform, reduced motion, content-visibility", "b"]];
+            let s = "";
+            rows.forEach(([name, what, k], i) => {
+                const y = 14 + i * 56;
+                s += box(20, y, 680, 42, k, 8) + note(36, y + 26, name, k, "start", 11.5) + note(184, y + 26, what, "w", "start", 11);
+                if (i < 4) s += arr(100, y + 44, 100, y + 54, "s");
+            });
+            return s;
+        }, "Meaning first, then cascade order, page layout, components, and last motion and speed", "p"),
     };
 
     /* Node: export for check-diagrams.js. Browser: fill the placeholders. */

@@ -490,6 +490,245 @@
             s += arr(210, 199, 282, 199, "s") + mid(246, 190, "pays late", "", 9.4) + card2(286, 176, 184, 46, "refund-k1 in the outbox", "money goes back, once", "g");
             return s + note(490, 196, "every step checks the state", "w", "start", 10.4) + note(490, 212, "in its filter: state = reserved", "w", "start", 10.4);
         }, "Ask at every arrow: what if the process dies exactly here?", "a"),
+
+        "rows-or-document": diagram("One Book: Four Rows in Three Tables, or One Document", 296, () => {
+            let s = panel(18, 14, 300, 220, "Relational: three tables", "s");
+            const row = (y, name, val) => note(34, y, name, "", "start", 10) + pill(34, y + 7, 268, 26, val, "b", 10.4);
+            s += row(62, "books", "1 | Dune | author_id 7") + row(116, "authors", "7 | Frank Herbert | 1920") + row(170, "book_tags (2 rows)", "1 | sf   and   1 | classic");
+            s += arr(322, 124, 388, 124, "a") + mid(355, 114, "join", "a", 10);
+            s += panel(392, 14, 310, 220, "MongoDB: one document in books", "g");
+            ['{', '  _id: "dune",', '  title: "Dune",', '  author: { name: "Frank Herbert",', '            born: 1920 },', '  tags: ["sf", "classic"]', '}'].forEach((t, i) => { s += `<g style="white-space:pre">` + note(420, 66 + i * 23, t.replace(/ /g, "\u00a0"), "w", "start", 11) + "</g>"; });
+            return s;
+        }, "Read one document and you have the book, its author and its tags", "g"),
+
+        "elemmatch-same-element": diagram("$elemMatch: One Element Must Pass Both Tests", 300, () => {
+            let s = "";
+            const side = (x, title, k, m0, m1, res) => {
+                s += panel(x, 14, 336, 226, title, k);
+                [["element 0", 'math, 40 points', m0], ["element 1", 'art, 95 points', m1]].forEach(([n, v, marks], i) => {
+                    const y = 56 + i * 64;
+                    s += card2(x + 14, y, 138, 48, v, n, "b");
+                    marks.forEach(([t, c], j) => { s += pill(x + 168, y + j * 26 - 1, 154, 23, t, c, 10); });
+                });
+                s += pill(x + 14, 196, 308, 30, res, k, 10.8);
+            };
+            side(18, '"scores.subject", "scores.points"', "r", [["math? yes", "a"], ["> 90? no", "s"]], [["math? no", "s"], ["> 90? yes", "a"]], "found: two elements share the work (wrong)");
+            side(366, "scores: { $elemMatch: {...} }", "g", [["math? yes", "g"], ["> 90? no", "r"]], [["math? no", "r"], ["> 90? yes", "g"]], "not found: no element passes both (right)");
+            return s;
+        }, 'Looking for "math above 90"? Put both conditions inside one $elemMatch', "a"),
+
+        "save-or-update-one": diagram("Two Buyers, Stock 3: save() Can Lose a Sale", 322, () => {
+            let s = panel(18, 14, 336, 248, "findById(), change, save()", "r");
+            const step = (x, y, label, k) => pill(x, y, 308, 28, label, k, 10.4);
+            s += step(32, 54, "A reads the book: stock 3", "b") + step(32, 92, "B reads the book: stock 3", "p");
+            s += step(32, 130, "A saves 3 - 1: stock = 2", "b") + step(32, 168, "B saves 3 - 1: stock = 2", "p");
+            s += step(32, 218, "2 books sold, stock 2: one sale lost", "r");
+            s += panel(366, 14, 336, 248, "updateOne({ $inc: { stock: -1 } })", "g");
+            s += step(380, 72, "A: take one away: 3 becomes 2", "b") + step(380, 130, "B: take one away: 2 becomes 1", "p");
+            s += arr(534, 102, 534, 126, "g") + arr(534, 160, 534, 214, "g") + step(380, 218, "2 books sold, stock 1: correct", "g");
+            return s;
+        }, "Editing a form: save(). Counting and stock: updateOne(), one trip and atomic", "a"),
+
+        "four-screen-states": diagram("Every Data Screen Is in One of Four States", 320, () => {
+            let s = card2(30, 100, 160, 58, "loading", "grey placeholder", "a");
+            s += card2(470, 20, 220, 54, "success", "Dune, Emma, Ubik ...", "g");
+            s += card2(470, 102, 220, 54, "empty", '"No books yet" + add button', "s");
+            s += card2(470, 196, 220, 54, "error", '"Could not load" + Try again', "r");
+            s += curve("M 110 96 C 160 30, 320 47, 464 47", "g") + mid(300, 36, "answer with books", "g", 10.4);
+            s += arr(194, 129, 464, 129, "s") + mid(330, 120, "answer with 0 books", "", 10.4);
+            s += curve("M 170 162 C 240 210, 340 214, 464 214", "r") + mid(330, 196, "request fails", "r", 10.4);
+            s += curve("M 500 254 C 420 290, 120 280, 100 164", "a", "5 4") + mid(300, 252, "click Try again", "a", 10.4);
+            return s;
+        }, "Data is not there on the first drawing: design all four faces", "b"),
+
+        "vertical-slice": diagram("Build One Feature Through All Layers, Then the Next", 340, () => {
+            const rows = [["Page", "form and list"], ["API client", "fetch()"], ["API route", "check and answer"], ["Model", "MongoDB"]];
+            const one = ["type 5 stars, click Send", "POST .../dune/reviews", "Zod: 1 to 5? then 201", "Review.create()"];
+            let s = mid(281, 24, "slice 1: add a review", "a", 11) + mid(495, 24, "slice 2: list reviews", "", 11) + mid(637, 24, "slice 3: delete", "", 11);
+            rows.forEach(([n, sub], i) => {
+                const y = 38 + i * 60;
+                s += card2(18, y, 136, 44, n, sub, "b") + card(172, y, 218, 44, one[i], "a", 10.8);
+                s += card(426, y, 138, 44, "later", "s", 10.6) + card(578, y, 118, 44, "later", "s", 10.6);
+                if (i < 3) s += arr(281, y + 46, 281, y + 58, "a");
+            });
+            return s + mid(281, 280, "works from end to end after this column", "g", 10.4);
+        }, "A narrow slice is small but complete: problems show up while they are cheap", "a"),
+
+        "one-origin-routes": diagram("One Server Answers All: the Order of the Routes Decides", 350, () => {
+            let s = mid(100, 24, "request", "", 10.4) + mid(342, 24, "Express tries from top to bottom", "p", 10.4) + mid(600, 24, "answer and cache rule", "", 10.4);
+            const rows = [
+                ["/api/books", "1. an API route?", "JSON 200", "b"],
+                ["/api/nope", "2. any other /api?", "JSON 404, not a page", "r"],
+                ["/assets/app-a1b2.js", "3. a file in assets?", "file, keep for 1 year", "g"],
+                ["/assets/old.js", "4. any other asset?", "404, not a page", "r"],
+                ["/books/dune", "5. anything else", "index.html, no-cache", "a"],
+            ];
+            rows.forEach(([url, rule, out, k], i) => {
+                const y = 36 + i * 52;
+                s += card(18, y, 166, 38, url, "b", 10.6) + card(248, y, 188, 38, rule, "p", 10.8) + card(502, y, 196, 38, out, k, 10.6);
+                s += arr(186, y + 19, 244, y + 19, "s") + arr(438, y + 19, 498, y + 19, k);
+            });
+            return s;
+        }, "Asset names change with the content; index.html does not, so ask for it every time", "a"),
+
+        "stream-backpressure": diagram("Backpressure: a Slow Receiver Slows Down the Sender", 300, () => {
+            let s = card2(18, 80, 164, 62, "readable", "MongoDB cursor", "b");
+            s += panel(264, 46, 192, 130, "buffer (limited)", "a");
+            [0, 1, 2, 3].forEach((i) => { s += card(278 + i * 42, 94, 36, 40, "chunk", "a", 8.6 + 0.4); });
+            s += mid(360, 160, "full", "a", 10.4);
+            s += card2(538, 80, 164, 62, "writable", "res, slow network", "g");
+            s += arr(186, 111, 260, 111, "b") + mid(223, 102, "chunks", "", 9.6) + arr(460, 111, 534, 111, "g") + mid(497, 102, "chunks", "", 9.6);
+            s += curve("M 330 180 C 300 230, 130 225, 102 146", "r") + mid(222, 232, "write() returns false: pause", "r", 10.4);
+            s += curve("M 620 146 C 610 215, 500 222, 420 180", "g", "5 4") + mid(540, 232, '"drain": continue', "g", 10.4);
+            return s;
+        }, "pipeline() obeys both signals, so memory stays small for 1 MB or 10 GB", "g"),
+
+        "threads-or-processes": diagram("Worker Threads Free the Loop; More Processes Use More Cores", 322, () => {
+            let s = panel(18, 14, 336, 248, "one process: worker threads", "p");
+            s += card2(34, 58, 130, 58, "main thread", "answers requests", "g");
+            [0, 1, 2].forEach((i) => { s += card2(216, 58 + i * 62, 122, 48, `worker ${i + 1}`, "calculates", "p"); s += arr(168, 87, 212, 82 + i * 62, "p"); });
+            s += mid(100, 150, "send data: copied", "", 10) + mid(100, 168, "get result back", "", 10) + mid(100, 204, "goal: loop stays free", "g", 10.4);
+            s += panel(366, 14, 336, 248, "several processes: cluster", "b");
+            [0, 1, 2].forEach((i) => { const x = 380 + i * 105; s += card2(x, 100, 98, 50, `server ${i + 1}`, "own memory", "b") + arr(534, 76, x + 49, 96, "b") + arr(x + 49, 154, 534, 190, "a"); });
+            s += pill(448, 50, 172, 25, "one shared port", "b", 10.4) + card2(444, 194, 180, 46, "MongoDB / Redis", "sessions and caches", "a");
+            return s + mid(534, 255, "goal: use all cores", "g", 10.4);
+        }, "Neither one speeds up a database query: that work happens in another program", "a"),
+
+        "heap-sawtooth": diagram("A Leak Shows in the Lowest Points, Not in the Peaks", 300, () => {
+            let s = "";
+            const chart = (x, title, k, pts, low) => {
+                s += panel(x, 14, 336, 226, title, k);
+                s += seg(x + 30, 56, x + 30, 206) + seg(x + 30, 206, x + 318, 206) + note(x + 36, 58, "heapUsed", "", "start", 9.4) + note(x + 318, 222, "time", "", "end", 9.4);
+                const line = (list, col, dash) => `<polyline points="${list.map(([a, b]) => `${x + a},${b}`).join(" ")}" fill="none" stroke="${P[col][0]}" stroke-width="2"${dash ? ` stroke-dasharray="${dash}"` : ""}/>`;
+                s += line(pts, "b") + line(low, k, "5 4");
+            };
+            chart(18, "healthy", "g", [[30, 180], [100, 110], [100, 180], [170, 110], [170, 180], [240, 110], [240, 180], [310, 110]], [[30, 180], [310, 180]]);
+            chart(366, "leaking", "r", [[30, 180], [100, 122], [100, 162], [170, 104], [170, 144], [240, 86], [240, 126], [310, 68]], [[30, 180], [310, 120]]);
+            return s + mid(186, 197, "low points stay level", "g", 10.4) + mid(560, 190, "low points rise", "r", 10.4);
+        }, "Watch the value after each cleanup: a saw that climbs means something is still held", "a"),
+
+        "aggregation-stages": diagram("3 Orders Go In, 2 Bestseller Rows Come Out", 306, () => {
+            const cols = [
+                ["3 orders", "s", ["ann paid", "bob paid", "ann cancelled"], ["b", "b", "s"]],
+                ["$match: 2", "p", ["ann paid", "bob paid"], ["b", "b"]],
+                ["$unwind: 3", "p", ["ann: dune x2", "ann: emma x1", "bob: dune x1"], ["a", "b", "a"]],
+                ["$group: 2", "p", ["dune: sold 3", "emma: sold 1"], ["a", "b"]],
+                ["$sort, $limit", "p", ["1. dune 3", "2. emma 1"], ["g", "g"]],
+            ];
+            let s = "";
+            cols.forEach(([head, hk, rows, ks], i) => {
+                const x = 18 + i * 142;
+                s += pill(x, 24, 116, 28, head, hk, 10.8);
+                rows.forEach((r, j) => { s += card(x, 70 + j * 46, 116, 36, r, ks[j], 10.4); });
+                if (i < 4) s += arr(x + 119, 38, x + 138, 38, "a");
+            });
+            s += mid(76, 220, "cancelled: stops", "", 10) + mid(360, 220, "1 row per book line", "a", 10) + mid(502, 220, "2 + 1 = 3 dune", "a", 10);
+            return s + mid(360, 244, "each stage reads only what the stage before passed on", "", 10.4);
+        }, "Filter first: fewer documents reach every later stage, and $match can use an index", "a"),
+
+        "lookup-left-join": diagram("$lookup Is a Left Join: Every Book Stays", 296, () => {
+            let s = mid(95, 24, "books (input)", "b", 11) + mid(342, 24, "authors (foreign)", "p", 11) + mid(601, 24, "after $first + $ifNull", "g", 11);
+            const rows = [["dune, authorId 7", "_id 7: Herbert", '["Herbert"]', "dune: Herbert", "g"], ["emma, authorId 8", "_id 8: Austen", '["Austen"]', "emma: Austen", "g"], ["anon, authorId 99", "no _id 99", "[ ]", "anon: unknown", "a"]];
+            rows.forEach(([book, author, list, out, k], i) => {
+                const y = 40 + i * 62;
+                s += card(18, y, 154, 40, book, "b", 11) + card(266, y, 152, 40, author, i < 2 ? "p" : "s", 11) + card(520, y, 180, 40, out, k, 11);
+                s += arr(174, y + 20, 262, y + 20, i < 2 ? "p" : "s", i < 2 ? "" : "5 4") + arr(420, y + 20, 516, y + 20, k);
+                s += mid(468, y + 12, list, k, 10.4);
+            });
+            return s + mid(360, 232, "$lookup puts an array into each book, even an empty one", "", 10.4);
+        }, "No partner does not remove the book; index the foreign field to avoid a scan per book", "g"),
+
+        "explain-three-plans": diagram("Read a Plan from the Bottom Up and Compare the Numbers", 340, () => {
+            const col = (x, title, k, top, bottom, keys, docs, ret, verdict) => {
+                let s = panel(x, 14, 220, 270, title, k);
+                if (top) {
+                    s += card(x + 30, 58, 160, 34, top, "p", 10.4) + arr(x + 110, 138, x + 110, 96, "s") + card(x + 30, 142, 160, 34, bottom, k, 10.8);
+                } else {
+                    s += card(x + 30, 142, 160, 34, bottom, k, 10.8);
+                }
+                s += mid(x + 110, 200, `keys ${keys}`, "w", 10.6) + mid(x + 110, 218, `docs ${docs}`, "w", 10.6) + mid(x + 110, 236, `returned ${ret}`, "w", 10.6);
+                return s + mid(x + 110, 266, verdict, k, 10.6);
+            };
+            return col(18, '{ price: 7 }', "r", "", "COLLSCAN", 0, 1000, 12, "reads all to find 12") +
+                col(250, '{ tag: "t7" }', "a", "FETCH", "IXSCAN", 20, 20, 20, "reads just what it returns") +
+                col(482, "tag, price fields only", "g", "PROJECTION_COVERED", "IXSCAN", 20, 0, 20, "covered: no documents");
+        }, "Goal: documents examined is about the same as documents returned, or even 0", "g"),
+
+        "schema-patterns-book": diagram("One Book Page: Keep What It Shows in One Document", 328, () => {
+            let s = panel(196, 14, 328, 252, "books: dune (one read)", "a");
+            s += card2(214, 56, 292, 54, "author: { id: 7, name: \"Herbert\" }", "extended reference", "b");
+            s += card2(214, 124, 292, 54, "ratings: { count: 3, sum: 13, avg: 4.3 }", "computed", "p");
+            s += card2(214, 192, 292, 54, "latestReviews: [ newest 2 ]", "subset", "g");
+            s += card2(18, 56, 138, 54, "authors", "full profile", "s");
+            s += card2(564, 124, 138, 54, "new rating", "4 stars", "a");
+            s += card2(564, 192, 138, 54, "reviews", "all of them", "s");
+            s += arr(158, 83, 210, 83, "b", "5 4") + mid(87, 130, "copy of the name", "", 10);
+            s += arr(562, 151, 510, 151, "p") + mid(633, 112, "updated on write", "p", 10);
+            s += arr(562, 219, 510, 219, "g", "5 4");
+            return s + mid(360, 283, "the full data stays in its own collection", "", 10.4);
+        }, "Each copy saves a read or a calculation, and must be kept in step on every write", "a"),
+
+        "save-hook-bypass": diagram('New Title "Emma": Only save() Runs the pre("save") Hook', 300, () => {
+            const side = (x, k, title, call, hook, hookK, slug, verdict) => {
+                let s = panel(x, 14, 336, 230, title, k);
+                s += card(x + 58, 56, 220, 34, call, "b", 10.6) + arr(x + 168, 92, x + 168, 108, "s");
+                s += card(x + 58, 112, 220, 34, hook, hookK, 10.8) + arr(x + 168, 148, x + 168, 164, k);
+                s += card2(x + 58, 168, 220, 46, 'title "Emma"', slug, k);
+                return s + mid(x + 168, 232, verdict, k, 10.6);
+            };
+            return side(18, "g", "document.save()", 'book.title = "Emma"; save()', "hook runs: makes slug", "p", 'slug "emma"', "title and slug agree") +
+                side(366, "r", "Model.updateOne()", 'updateOne(id, { title: "Emma" })', "hook skipped", "s", 'slug "dune-messiah"', "old slug stays: stale data");
+        }, "Rules in save hooks do not guard updateOne: a password would be stored unhashed", "a"),
+
+        "rank-fusion": diagram("Hybrid Search: Add Points for Places, Not for Scores", 340, () => {
+            let s = mid(108, 24, "word search", "b", 11) + mid(322, 24, "vector search", "p", 11) + mid(584, 24, "sum of 1 / (60 + place)", "g", 11);
+            const words = ["1. dune", "2. desert-cooking", "3. sand-castles"], meaning = ["1. solaris", "2. dune", "3. red-mars"];
+            words.forEach((w, i) => { s += card(26, 40 + i * 48, 164, 36, w, i === 0 ? "a" : "b", 10.8); });
+            meaning.forEach((w, i) => { s += card(240, 40 + i * 48, 164, 36, w, i === 1 ? "a" : "p", 10.8); });
+            const out = [["dune", "1/61 + 1/62 = 0.0325", "g"], ["solaris", "1/61 = 0.0164", "p"], ["desert-cooking", "1/62 = 0.0161", "b"], ["sand-castles", "1/63 = 0.0159", "b"], ["red-mars", "1/63 = 0.0159", "p"]];
+            out.forEach(([n, sum, k], i) => {
+                const y = 38 + i * 45;
+                s += card(468, y, 118, 34, n, k, 10.4) + note(596, y + 21, sum, k === "g" ? "g" : "", "start", 9.4);
+            });
+            s += arr(408, 100, 460, 100, "g") + mid(215, 196, "dune is in both lists,", "a", 10.6) + mid(215, 214, "so it gets two parts", "a", 10.6);
+            return s + mid(215, 250, "raw scores (3.75, 0.81) are never added", "", 10.4);
+        }, "Places can be compared between any two sorted lists; raw scores cannot", "g"),
+
+        "layer-walk": diagram("GET /fail: next() Walks a List of Layers", 322, () => {
+            let s = card2(18, 96, 130, 54, "GET /fail", "i = 0", "b");
+            const rows = [["0  use /: set X-Mini", "runs, calls next()", "a"], ["1  get /hello", "path differs: skip", "s"], ["2  get /fail", 'throws "boom"', "r"], ["3  use: (err, req, res, next)", "answers 500", "g"]];
+            rows.forEach(([layer, what, k], i) => {
+                const y = 18 + i * 62;
+                s += card(212, y, 250, 42, layer, k, 11) + note(478, y + 25, what, k === "s" ? "" : k, "start", 10.8);
+                if (i < 3) s += arr(337, y + 44, 337, y + 60, i === 2 ? "r" : "a");
+            });
+            s += arr(150, 110, 208, 45, "a");
+            return s + note(350, 196, "next(err)", "r", "start", 10.4) + mid(360, 264, "after an error, only layers with four parameters are used", "", 10.4);
+        }, "Order in the list is order of execution: a layer below the answer never runs", "a"),
+
+        "owner-in-query": diagram("Ann Asks for Bob's Order o2", 312, () => {
+            const side = (x, k, title, q1, q2, found, out, sub) => {
+                let s = panel(x, 14, 336, 242, title, k);
+                s += card(x + 58, 56, 220, 32, "ann: GET /orders/o2", "b", 10.8) + arr(x + 168, 90, x + 168, 104, "s");
+                s += card2(x + 38, 108, 260, 46, q1, q2, "p") + arr(x + 168, 156, x + 168, 170, k);
+                s += card(x + 58, 174, 220, 32, found, k, 10.6);
+                return s + mid(x + 168, 226, out, k, 11) + mid(x + 168, 244, sub, "", 10);
+            };
+            return side(18, "r", "only logged in?", 'findOne({ _id: "o2" })', "asks: does o2 exist?", "o2: bob, total 99", "200: ann sees Bob's order", "IDOR / BOLA") +
+                side(366, "g", "owner in the query", 'findOne({ _id: "o2",', 'customer: "ann" })', "null: nothing matches", "404 Not found", "nobody learns that o2 exists");
+        }, "Put the ownership rule inside the query: then it cannot be forgotten in an if", "g"),
+
+        "defence-layers": diagram("Defence in Depth: Each Layer Stops a Different Attack", 340, () => {
+            let s = mid(130, 24, "attack", "r", 11) + mid(394, 24, "layer (habit)", "a", 11) + mid(622, 24, "protects", "g", 11);
+            const rows = [["5 password guesses", "rate limit: 3 per minute"], ["object instead of text", "schema on every input"], ["form on a foreign page", "SameSite + origin check"], ["<img onerror=...>", "React escaping + CSP"], ["server told to fetch inside", "allow only known hosts"]];
+            const goal = ["accounts", "database", "your cookie", "visitors", "internal network"];
+            rows.forEach(([attack, layer], i) => {
+                const y = 38 + i * 50;
+                s += card(18, y, 224, 38, attack, "r", 10.6) + card(286, y, 216, 38, layer, "a", 10.8) + card(546, y, 152, 38, goal[i], "g", 10.8);
+                s += arr(244, y + 19, 282, y + 19, "r") + seg(506, y + 19, 542, y + 19, "g", "4 4");
+            });
+            return s;
+        }, "No layer is perfect: when one fails, another one should still hold", "a"),
     };
 
     /* Node: export for check-diagrams.js. Browser: fill the placeholders. */

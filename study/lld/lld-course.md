@@ -2769,13 +2769,7 @@ SOLID principles are often recited as vague slogans. Pairing Robert Martin's **S
 
 #### How DbC + SOLID Lock Together
 
-```text
-  SRP  ──► Each class owns ONE coherent set of invariants
-  OCP  ──► Extend via new implementations of stable contracts
-  LSP  ──► Subtypes NEVER strengthen preconditions or weaken postconditions
-  ISP  ──► Split fat contracts so no subtype throws UnsupportedOperation
-  DIP  ──► Domain defines the contract; infrastructure implements it
-```
+> **Diagram:** `solid-as-contract-rules` — SOLID: each letter is a rule about a contract. S: one set of invariants per class → O: extend with a new class behind a stable contract → L: accept no less, promise no less → I: small role interfaces → D: the domain owns the contract.
 
 > **Analogy** 🎬
 >
@@ -3111,6 +3105,8 @@ Every class, interface and package you design *is* an API for your teammates and
 1. **Can the edge case have a clean, lossless natural meaning?** (e.g., `remove(absent_item)`, `cancel(already_cancelled)` idempotently, empty list for no search matches) → **Define the error out of existence.**
 2. **Is it an expected business rejection the caller must branch on?** (e.g., `SeatAlreadyTaken`, `CardDeclined`) → **Return a typed `Result(ok, value, error_code)` or raise a specific domain exception.**
 3. **Is it a bug or violated precondition?** (e.g., `limit <= 0`, `currency is None`) → **Fail fast immediately** so bugs never propagate silently.
+
+> **Diagram:** `unusual-case-three-answers` — An unusual case has three possible answers. Clean natural meaning? → define the error away; no, expected business rejection? → typed outcome; no, bug in the calling code? → fail fast.
 
 ```text
   API Surface Checklist (Bloch + Ousterhout + Hyrum)
@@ -3461,22 +3457,7 @@ Even a brilliant set of domain classes rots quickly if SQL queries, HTTP status 
 
 #### Inside a Clean Service (Hexagonal + Functional Core)
 
-```text
-  [HTTP / CLI Adapter] ──► (Driving Port: BookingService / Imperative Shell)
-                                  │
-                     loads state  │  passes pure data
-                                  ▼
-                         ┌─────────────────┐
-                         │ Functional Core │  ◄── Pure domain rules, invariants,
-                         │ (Domain Models) │      pricing, state transitions (0 I/O)
-                         └─────────────────┘
-                                  │
-                  returns new state + events
-                                  ▼
-           (Driven Ports: Repository, PaymentGateway, Clock)
-                    ▲                          ▲
-       [InMemoryRepo (Tests)]         [PostgresRepo (Prod)]
-```
+> **Diagram:** `hexagon-arrows-point-inward` — Every dependency points inward, to a core with no I/O. HTTP / CLI adapter → imperative shell (load state, call the functional core, save) → ports owned by the core ← InMemoryRepo (tests) and PostgresRepo (prod).
 
 > **Analogy** 🎬
 >
@@ -3940,13 +3921,7 @@ Design patterns are **not** a checklist to cram into every problem. In real LLD,
 5. **Stacking cross-cutting wrappers dynamically** → **Decorator**.
 6. **Undo/redo, queuing, or audit replay of actions** → **Command**.
 
-```text
-  Ask: "What changes independently here?"
-    ├── Nothing changes yet           ──► Plain class / function (YAGNI!)
-    ├── Algorithm / policy varies     ──► Strategy
-    ├── Lifecycle rules vary by phase ──► State
-    └── Side-effect subscribers vary  ──► Observer
-```
+> **Diagram:** `variation-picks-the-pattern` — Ask what changes on its own; the answer picks the pattern. Nothing → plain function; algorithm → Strategy; rules per phase → State; class to build → Factory; who reacts → Observer; stacked extras → Decorator; actions to replay → Command.
 
 > **Analogy** 🎬
 >
@@ -4283,14 +4258,7 @@ A **Vending Machine** is the canonical LLD benchmark for **lifecycle-driven syst
 
 #### Vending Machine State Graph & Architecture
 
-```text
-  [IDLE] --select_item(code) [in_stock]--> [ACCEPTING_MONEY]
-     ▲                                        │    │
-     │             cancel() / refund_all      │    │ insert_coin(c) [self-loop]
-     ├────────────────────────────────────────┘    │
-     │                                             ▼
-     └──── dispense() [balance >= price & change ok] / dec_stock + give_change
-```
+> **Diagram:** `vending-two-states-guarded` — Two states, and stock only drops through a guarded `dispense()`. `IDLE` → `select_item("A1")` → `ACCEPTING_MONEY` (coins: 25 → 50 → 75) → `dispense()` when paid >= 65 and change is possible → `IDLE`; `cancel()` refunds all coins.
 
 > **Analogy** 🎬
 >
@@ -4804,18 +4772,7 @@ The **Parking Lot** is the quintessential LLD resource-allocation problem. Its d
 
 #### Parking Lot Boundaries & Compatibility
 
-```text
-  ParkingLot (Aggregate / Coordinator)
-   ├── Floors *── Spots (free pools indexed by SpotType)
-   ├── ActiveTickets: ticket_id -> Ticket(id, plate, spot, entry_ts)
-   ├── AllocationStrategy (SmallestFitNearest / LowestFloor)
-   └── PricingStrategy (HourlyRate / TieredRate)
-
-  Size Compatibility (Smallest-Fit Priority):
-    BIKE  ──► [SMALL, MEDIUM, LARGE]
-    CAR   ──► [MEDIUM, LARGE]
-    TRUCK ──► [LARGE]
-```
+> **Diagram:** `smallest-fit-free-pools` — Smallest fit: try the smallest free pool that can hold the vehicle (SMALL empty, MEDIUM `F1-07, F2-03`, LARGE `F1-01`). BIKE → SMALL is empty → `F1-07`; CAR → `F1-07`; TRUCK → `F1-01`. Each vehicle arrives alone.
 
 > **Analogy** 🎬
 >
@@ -5317,12 +5274,7 @@ Designing **Tic-Tac-Toe** looks deceptively simple — until the interviewer ask
 
 #### Clean Turn-Based Engine Separation
 
-```text
-  GameEngine (Lifecycle + Turn Queue + Move History Stack)
-     ├── Board (N×N occupancy + bounds invariant)
-     ├── WinEvaluator (O(1) N-in-a-row counters OR O(K) directional ray check)
-     └── Players[] (HumanController / BotStrategy)
-```
+> **Diagram:** `one-move-four-owners` — One move, one job each: X plays (2,2) on a 3×3 board. Player → `GameEngine` (turn and status) → `Board` places X → `WinEvaluator` diagonal count 2 → 3 → history stack → status `WON`.
 
 > **Analogy** 🎬
 >
@@ -5842,12 +5794,7 @@ Most engineers treat concurrency as "slap a `Lock` on every method." As Brian Go
 
 #### Goetz's Concurrency Safety Ladder
 
-```text
-  Safest & Fastest ──► [1. Immutable Value Objects]   (0 locks, freely shareable)
-                   ──► [2. Thread / Actor Confined]   (0 locks, 1 owner thread)
-                   ──► [3. Guarded by Explicit Lock]  (1 lock per invariant boundary)
-  Hardest          ──► [4. Lock-Free / CAS Atomics]   (high throughput, subtle memory order)
-```
+> **Diagram:** `thread-safety-ladder-four-steps` — Safety ladder: stop at the first step that works. 1 immutable (0 locks) → 2 confined to one owner thread (0 locks) → 3 guarded by one lock per invariant → 4 atomics / CAS (very subtle).
 
 > **Analogy** 🎬
 >
@@ -6323,12 +6270,7 @@ Choosing the right synchronization primitive is a core LLD skill: using a single
 4. **Waiting for state changes (`not_empty`, `not_full`, `next_job_due`)** → **Condition Variable + `while` loop**.
 5. **High-throughput key-value map / cache / per-key rate limiter** → **Lock Striping (`M` stripe locks)**.
 
-```text
-Coarse Single Lock:  [T1 key=A] ──► [T2 key=B waits!] ──► [T3 key=C waits!]
-Striped Locks (4):   Stripe 0: [T1 key=A]  (runs in parallel!)
-                     Stripe 1: [T2 key=B]  (runs in parallel!)
-                     Stripe 2: [T3 key=C]  (runs in parallel!)
-```
+> **Diagram:** `one-lock-vs-striped-locks` — Three writers, three keys: one lock vs striped locks. One coarse lock → T1 runs, T2 and T3 wait; four stripes → T1, T2, T3 each take their own stripe and run at once.
 
 > **Analogy** 🎬
 >
@@ -6774,15 +6716,9 @@ When two requests try to update the same booking, inventory item, or account bal
 2. **Low-to-moderate contention OR long read/think phase before write** → **Optimistic Versioning (OCC)** (never holds locks while waiting on users/I/O).
 3. **Any mutating command callers might retry on timeout (payments, bookings, ledger posts)** → **Mandatory Idempotency Key** (reject with `409 Conflict` if the same key is reused with a *different* payload!).
 
-```text
-Optimistic Concurrency (Version = 3)
-  Writer A reads v=3 ──► computes v3->v4 ──► CAS(expected=3, new=4) ──► COMMIT (v=4)
-  Writer B reads v=3 ──► computes v3->v4 ──► CAS(expected=3, new=4) ──► CONFLICT (retry from v=4!)
+> **Diagram:** `occ-second-writer-conflicts` — Optimistic writes: both read v3, only the first commit wins. A and B read v3 → A runs `CAS(3 → 4)` and commits → B runs `CAS(3 → 4)`, finds v4 → conflict, read again.
 
-Idempotency Store
-  Req 1 (key="K-9", amt=50) ──► executes charge ──► saves K-9 -> {tx:"TX-1", amt:50}
-  Req 2 (key="K-9", amt=50) ──► cache HIT       ──► returns {tx:"TX-1", amt:50} (0 extra charge!)
-```
+> **Diagram:** `idempotency-key-replay` — Retry with the same key: the card is charged once. `charge K-9, 50` → charge and save `K-9 → TX-1` → reply lost → retry `K-9, 50` → key seen → return saved `TX-1`.
 
 > **Analogy** 🎬
 >
@@ -7202,15 +7138,9 @@ Even when every individual lock is correct, acquiring **multiple locks** can fre
 
 #### Breaking Circular Wait & Applying Backpressure
 
-```text
-Deadlock (Arbitrary Order):
-  T1: transfer(A -> B) locks A, waits for B ──┐
-  T2: transfer(B -> A) locks B, waits for A ◄─┘ (CYCLE -> FROZEN FOREVER)
+> **Diagram:** `lock-order-breaks-the-cycle` — Lock in ID order and the waiting cycle cannot form. Argument order: T1 holds A, T2 holds B, each waits for the other → sorted order: both take A first, so T1 finishes, then T2 runs.
 
-Deadlock-Free (Canonical Order A < B):
-  T1: transfer(A -> B) locks A, then locks B ──► commits, releases B, A
-  T2: transfer(B -> A) locks A (waits for T1), then locks B ──► commits!
-```
+> **Diagram:** `bounded-queue-backpressure` — Queue full at 3: choose what happens to job 7. Producer → queue (4, 5, 6) → block the producer, or reject with `429` / `503`, or drop the oldest job.
 
 > **Analogy** 🎬
 >
@@ -7562,13 +7492,7 @@ When `Order.confirm()` finishes, five downstream subsystems care: email receipts
 
 #### Circuit Breaker Finite State Machine
 
-```text
-  [CLOSED] ──(failures >= threshold)──► [OPEN] (fail fast, 0 downstream load)
-     ▲                                     │
-     │ probe succeeds                      │ (now >= opened_at + cooldown)
-     │                                     ▼
-     └─────────────────────────────── [HALF_OPEN] ──(probe fails)──► [OPEN]
-```
+> **Diagram:** `circuit-breaker-three-states` — A Circuit Breaker Has Three States and One Probe Out of OPEN. The path in words: CLOSED → 3rd failure in a row → OPEN (fail fast) → 30 s cooldown over → HALF_OPEN (1 probe) → success: CLOSED, failure: OPEN again.
 
 > **Analogy** 🎬
 >
@@ -7584,6 +7508,8 @@ When `Order.confirm()` finishes, five downstream subsystems care: email receipts
 2. **Transactional outbox:** save the event in your own database together with the change. A relay sends it later. It may arrive twice, so receivers ignore IDs they have already seen (Question 3).
 3. **Saga:** a business action across several services becomes a row of local steps. Each step has a **compensation** that makes up for it: reserve seat ↔ release seat, charge card ↔ refund card.
 4. **Order the steps by risk.** Put the step that cannot be undone, such as handing over cash, at the very end.
+
+> **Diagram:** `outbox-relay-crash-safe` — Outbox: Save the Order and Its Event in One Transaction. The path in words: one transaction writes order O-7 and event E-1 → relay sends E-1 (maybe twice after a crash) → receiver ignores the ID it has already seen.
 
 #### When to Use It & How to Approach Problems with It
 
@@ -8026,13 +7952,7 @@ Designing an **In-Memory Cache** tests whether you can combine clean LLD seams (
 
 #### LRU vs LFU + Sharded Architecture
 
-```text
-  ShardedCache (S=16 shards)
-    key ──► hash(key) % 16 ──► Shard[i] (own Lock + own EvictionPolicy + own Storage)
-
-  LRU Internals:  HEAD [most recent] ◄──► [B] ◄──► [A] ◄──► TAIL [evict next]
-  LFU Internals:  freq=1: [k3 -> k1] (min_freq=1)  |  freq=3: [k2]
-```
+> **Diagram:** `sharded-cache-lru-lfu` — One Key Goes to One Shard; Its Policy Picks Who Is Evicted. The path in words: `get("u42")` → `hash(key) % 16` = 2 → shard 2 (own lock) → LRU evicts the least recently used `A`; LFU evicts `k1`, the oldest key at the lowest count.
 
 > **Analogy** 🎬
 >
@@ -8560,11 +8480,7 @@ A **Rate Limiter** protects APIs and downstream services from abuse and traffic 
 
 #### Comparing the Three Main Rate-Limiting Algorithms
 
-```text
-Token Bucket:          [Refill at R/s] ──► (Bucket cap B) ──► allows burst up to B, avg R/s
-Sliding Window Log:    Deque [t1, t2, t3] ──► evict <= now-W ──► exact count, O(limit) RAM
-Sliding Window Counter: prev_count * (1 - elapsed/W) + curr_count ──► O(1) RAM, smooth edge
-```
+> **Diagram:** `rate-limit-three-algorithms` — Three Limiters Remember Different Things About Past Requests. The path in words: token bucket: 2 tokens left → allow, 1 left. Sliding log (limit 3 per 10 s, now 20): drop 8, keep 12, 15, 19 → reject. Sliding counter: `8 × 0.75 + 3 = 9 < 10` → allow.
 
 > **Analogy** 🎬
 >
@@ -8987,18 +8903,7 @@ A production **Logging Framework** (like Log4j2, Zap, or Python `logging` + `Que
 
 #### Structured Async Logging Pipeline
 
-```text
-  App Thread: logger.error("db down", {"host":"db1"})
-       │ (level >= threshold?)
-       ▼
-  [Immutable LogRecord] ──► [Bounded Queue (cap=1024)] ──► (returns immediately!)
-                                       │
-                              Background Flusher
-                                       ▼
-                     ┌─────────────────┴─────────────────┐
-                     ▼                                   ▼
-            [ConsoleSink (Text)]              [AlertSink (JSON, ERROR only)]
-```
+> **Diagram:** `async-log-pipeline-two-sinks` — The App Thread Only Queues the Record; a Flusher Does the Slow I/O. The path in words: `logger.error` → level filter → immutable `LogRecord` → bounded queue (1024) → background flusher → ConsoleSink (text) and AlertSink (JSON, ERROR only).
 
 > **Analogy** 🎬
 >
@@ -9414,12 +9319,7 @@ A **Task Scheduler / Delayed Job Queue** (like Java's `ScheduledThreadPoolExecut
 
 #### Delayed Task Scheduler Architecture
 
-```text
-  schedule(fn, delay) ──► Min-Heap [(t=12, J2), (t=15, J1), (t=30, J3)]
-                                   │ (cond.wait until heap[0].run_at)
-                                   ▼
-                             [Dispatcher] ──► [Bounded Ready Queue] ──► [Workers 1..W]
-```
+> **Diagram:** `scheduler-heap-dispatch-workers` — The Dispatcher Sleeps Until the Top of the Heap Is Due. The path in words: min-heap (J2 at 12, J1 at 15, J3 at 30), now 10 → dispatcher waits 2 → ready queue → workers. A new earlier job calls `notify()`; a cancelled job is only flagged and skipped when popped.
 
 > **Analogy** 🎬
 >
@@ -9892,12 +9792,7 @@ A naive Observer list (`for cb in listeners: cb(msg)`) breaks down fast: slow su
 
 #### Append-Only Topic Log + Independent Offsets
 
-```text
-  Topic "orders":  [0: Ord1] [1: Ord2] [2: Ord3] [3: Ord4]
-                                 ▲                   ▲
-                     Group "billing" (off=1)   Group "email" (off=3)
-                                               (independent speeds + replay!)
-```
+> **Diagram:** `topic-log-group-offsets` — One Append-Only Log; Each Group Keeps Its Own Bookmark. The path in words: log `Ord1..Ord4` (offsets 0-3) → publish appends at 4; billing reads next at offset 1, email at offset 3; `reset_offset` 0 replays everything.
 
 > **Analogy** 🎬
 >
@@ -10297,16 +10192,7 @@ Real-world commerce and platform LLD constantly revolves around **dynamic busine
 
 #### Specification Tree + Explainable Rule Pipeline
 
-```text
-  Eligibility Spec Tree:
-        AND
-       /   \
-  MinCart(100)  OR
-               /  \
-          IsVIP    FirstOrder
-
-  Rule Pipeline:  [Subtotal] ──► Rule 1 (if spec) ──► Rule 2 (if stackable & spec) ──► Breakdown
-```
+> **Diagram:** `spec-tree-then-rule-pipeline` — A Spec Tree Answers Yes or No; the Pipeline Applies the Discounts. The path in words: cart $120, not VIP, first order → `AND(MinCart(100), OR(IsVIP, FirstOrder))` = true → $120 − 15% ($18) = $102 → − $5 stackable = $97.
 
 > **Analogy** 🎬
 >
@@ -10686,14 +10572,7 @@ An **Elevator Control System** is a classic two-layer LLD problem: a **Building 
 
 #### Multi-Car Elevator Architecture
 
-```text
-  HallButton(floor, dir) ──► ElevatorDispatcher (DispatchStrategy)
-                                      │ selects lowest-cost car
-                                      ▼
-                     ElevatorCar[i] (FSM: IDLE/UP/DOWN/MAINTENANCE)
-                       ├── up_stops   (min-heap)
-                       └── down_stops (max-heap)
-```
+> **Diagram:** `hall-call-dispatch-costs` — Hall Call at Floor 6 Going UP: the Lowest Cost Car Wins. The path in words: hall call floor 6 UP → dispatcher scores A (at 3, UP, cost 3), B (at 10, idle, cost 4), C (at 7, down to 2, cost 9) → picks A; A keeps its own `up_stops` and `down_stops`.
 
 > **Analogy** 🎬
 >
@@ -11101,14 +10980,7 @@ A **Movie Ticket Booking System** (BookMyShow / Fandango) is the gold-standard L
 
 #### ShowSeat Lifecycle with TTL Hold & Late-Payment Guard
 
-```text
-  [AVAILABLE] ──try_hold(user, ttl)──► [HELD(user, exp)]
-       ▲                                  │         │
-       │  (now >= exp) lazy expiry        │         │ confirm(user) [now < exp]
-       └──────────────────────────────────┘         ▼
-                                                [BOOKED]
-  (If payment arrives when now >= exp ──► Reject + Compensating Refund!)
-```
+> **Diagram:** `seat-hold-late-payment` — A Payment That Arrives After the Hold Expired Must Be Refunded. The path in words: U1 holds A1 at t=0 (exp 300) → hold expires → U2 holds at t=301 (exp 601) → U1 confirms at t=302: rejected and refunded → U2 confirms at t=520: booked.
 
 > **Analogy** 🎬
 >
@@ -11492,11 +11364,7 @@ Unlike a movie seat (booked for one discrete showtime), **Hotels, Car Rentals, a
 
 #### Half-Open `[start, end)` Non-Overlapping Schedule
 
-```text
-  Room 101 Timeline:
-    [Day 1 ────────► Day 4)   [Day 4 ────► Day 6)     (back-to-back: NO overlap!)
-                  [Day 3 ──────► Day 5)                (3 < 4 && 1 < 5: CONFLICT!)
-```
+> **Diagram:** `half-open-interval-overlap` — Half-Open [start, end): Touching Stays Are Fine, Crossing Ones Clash. The path in words: A `[1,4)` and B `[4,6)` only touch → allowed; C `[3,5)` crosses A because `3 < 4` and `1 < 5` → rejected.
 
 > **Analogy** 🎬
 >
@@ -11861,12 +11729,7 @@ A **Ride-Hailing Dispatch System** (Uber / Lyft LLD) blends **spatial proximity 
 
 #### Ride-Hailing Architecture & Trip Lifecycle
 
-```text
-  SpatialGrid: cell(gx, gy) -> set[driver_id] (O(1) move, local 3×3 search)
-  Trip FSM:    [REQUESTED] ──assign──► [ASSIGNED] ──start──► [IN_PROGRESS] ──end──► [COMPLETED]
-                    │                      │
-                    └──────cancel──────────┴──► [CANCELLED] (releases driver!)
-```
+> **Diagram:** `ride-grid-search-and-trip-fsm` — Search Only the 3×3 Cells Around the Rider, Then Track the Trip. The path in words: rider (5,5) is in cell (0,0) → search the 3×3 cells: D1, D3; D2 (50,50) is skipped. Trip: REQUESTED → ASSIGNED → IN_PROGRESS → COMPLETED; cancel before the start → CANCELLED and the driver is released.
 
 > **Analogy** 🎬
 >

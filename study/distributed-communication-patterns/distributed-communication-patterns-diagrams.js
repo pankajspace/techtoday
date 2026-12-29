@@ -449,6 +449,219 @@
             s += arr(170, 62, 276, 99, "a") + arr(420, 98, 536, 58, "a") + ev(160, 46, 1, "b") + ev(290, 112, 2, "a") + ev(408, 112, 3, "b") + ev(552, 46, 4, "a") + ev(340, 178, 1, "b");
             return s + mid(290, 144, "max(0, 1) + 1", "a") + note(576, 34, "max(1, 3) + 1", "a") + note(364, 168, "no message: nothing is known about C");
         }, "If X caused Y, X has the smaller number. A smaller number alone proves nothing", "a"),
+
+        /* 42. async job lifecycle */
+        "job-status-lifecycle": diagram("The Job's State Is in the Body, Not the Error Code", 300, () => {
+            let s = card2(20, 80, 120, 52, "queued", "200 on GET", "b") + card2(250, 80, 130, 52, "running", "200 · 40%", "a") +
+                card2(520, 22, 180, 52, "done", "303 → 2026.pdf", "g") + card2(520, 140, 180, 52, "failed", "200 + reason", "r");
+            s += mid(80, 36, "POST /statements", "w") + mid(80, 52, "202 + Location", "p") + arr(80, 58, 80, 76, "p");
+            s += arr(144, 106, 246, 106, "a") + mid(195, 97, "worker picks", "a");
+            s += arr(384, 94, 516, 52, "g") + note(440, 60, "succeeds", "g", "end");
+            s += arr(384, 118, 516, 164, "r") + note(440, 158, "gives up", "r", "end");
+            return s + pill(150, 208, 420, 28, "after it expires, GET /jobs/job_1 → 410 Gone", "s");
+        }, "A 500 on the status URL means the status page broke, not the job", "a"),
+
+        /* 43. four axes of coupling */
+        "coupling-axes": diagram("A Broker Removes Three Couplings, but Schema Stays", 300, () => {
+            const axes = (x, list) => list.map(([label, k], i) => pill(x + 24 + (i % 2) * 150, 142 + Math.floor(i / 2) * 40, 138, 30, label, k)).join("");
+            let s = panel(14, 12, 336, 224, "DIRECT HTTP CALL", "r") + panel(370, 12, 336, 224, "BROKER EVENT", "g");
+            s += card(38, 66, 96, 36, "checkout") + card(230, 66, 96, 36, "orders") + arr(138, 84, 226, 84, "a") + mid(182, 75, "POST", "a") + mid(182, 124, "caller waits for the reply");
+            s += card(388, 66, 92, 36, "checkout") + card(502, 66, 72, 36, "topic", "p") + card(596, 66, 92, 36, "orders") + arr(484, 84, 498, 84, "a") + arr(578, 84, 592, 84, "a") + mid(538, 124, "publish and move on");
+            s += axes(14, [["temporal: yes", "r"], ["spatial: yes", "r"], ["failure: yes", "r"], ["schema: yes", "a"]]);
+            return s + axes(370, [["temporal: no", "g"], ["spatial: topic", "g"], ["failure: later", "g"], ["schema: yes", "a"]]);
+        }, "Both sides must still agree on what the payload fields mean", "a"),
+
+        /* 44. date-pinned versions */
+        "date-pinned-gates": diagram("One Internal Model, Small Gates Translate for Old Clients", 278, () => {
+            let s = card2(20, 92, 150, 56, "latest model", "total: {amount, ccy}", "b") + card2(270, 92, 170, 56, "gate 2026-03-01", "object → number", "p") +
+                card2(540, 92, 160, 56, "old client", "total: 1250", "a") + card2(540, 22, 160, 48, "new client", "total: {…}", "g");
+            s += arr(174, 120, 266, 120, "a") + arr(444, 120, 536, 120, "a") + mid(220, 111, "respond", "a");
+            s += curve("M 95 88 C 95 40, 300 46, 536 46", "g") + mid(300, 36, "no gate needed", "g");
+            s += note(540, 170, "API-Version: 2025-01-10", "a") + note(540, 24 - 8, "API-Version: 2026-05-01", "g");
+            return s + mid(355, 190, "a gate runs only for clients pinned before its date") + mid(355, 208, "handlers know only the latest model");
+        }, "Each breaking change adds one gate at the edge, not a copy of the codebase", "p"),
+
+        /* 45. gRPC trailers */
+        "grpc-trailers": diagram("gRPC Sends the Real Status After the Body", 270, () => {
+            let s = note(20, 30, "server → client, one HTTP/2 stream, in time order", "w");
+            s += card2(20, 52, 150, 58, "HEADERS", ":status 200", "b") + card2(200, 52, 130, 58, "DATA 1", "message", "b") +
+                card2(360, 52, 130, 58, "DATA 2", "message", "b") + card2(530, 52, 170, 58, "TRAILERS", "grpc-status: 4", "r");
+            s += arr(174, 81, 196, 81, "a") + arr(334, 81, 356, 81, "a") + arr(494, 81, 526, 81, "a");
+            s += mid(95, 130, "sent before the work ends") + mid(345, 130, "the stream is running") + mid(615, 130, "DEADLINE_EXCEEDED", "r");
+            s += pill(130, 152, 460, 30, "each DATA message: 1 byte flag + 4 bytes length + Protobuf", "p");
+            return s + mid(360, 206, "a proxy that drops trailers turns every error into UNKNOWN", "r");
+        }, "200 only means the stream opened. Read grpc-status to know if the call worked", "a"),
+
+        /* 46. N+1 vs DataLoader */
+        "graphql-dataloader": diagram("DataLoader Turns 6 Queries into 2", 306, () => {
+            const q = (x, y, label, k) => pill(x, y, 280, 26, label, k);
+            let s = panel(14, 12, 336, 238, "ONE QUERY PER ORDER", "r") + panel(370, 12, 336, 238, "BATCH ONE TICK", "g");
+            s += q(42, 52, "orders", "b") + [1, 2, 1, 3, 2].map((id, i) => q(42, 84 + i * 30, `customer WHERE id = ${id}`, "r")).join("");
+            s += q(398, 52, "orders", "b") + mid(538, 100, "load(1) load(2) load(1) load(3) load(2)", "a") + arr(538, 110, 538, 134, "a") +
+                pill(428, 138, 220, 28, "unique ids: 1, 2, 3", "p") + arr(538, 170, 538, 194, "a") + q(398, 198, "customers WHERE id IN (1,2,3)", "g");
+            return s;
+        }, "For 50 orders the naive way runs 51 queries. The batched way still runs 2", "g"),
+
+        /* 47. token exchange */
+        "token-exchange": diagram("Give Each Hop a Token That Works Only There", 322, () => {
+            const row = (y, k) => card(40, y, 90, 34, "gateway") + card(290, y, 110, 34, "orders") + card(580, y, 100, 34, "payments") + arr(134, y + 17, 286, y + 17, k) + arr(404, y + 17, 576, y + 17, k);
+            let s = note(20, 24, "FORWARD THE USER'S TOKEN", "r") + row(46, "r") + mid(210, 56, "user JWT", "r") + mid(490, 56, "same user JWT", "r") +
+                mid(360, 104, "a hacked service can replay it anywhere, as the user", "r");
+            s += seg(20, 122, 700, 122, "s", "3 5", 1.2) + note(20, 146, "TOKEN EXCHANGE (RFC 8693)", "g") + row(182, "g") + mid(210, 192, "user JWT", "b") + mid(490, 192, "aud: payments-svc", "g");
+            return s + arr(345, 220, 345, 236, "p") + pill(270, 240, 150, 26, "auth server", "p") + mid(555, 244, "short life, few rights", "g");
+        }, "A stolen exchanged token is useless at any other service", "g"),
+
+        /* 48. webhook receiver and sender checks */
+        "webhook-security-checks": diagram("Two Attacks, Two Checks: Spoofing and SSRF", 310, () => {
+            let s = panel(14, 12, 336, 242, "YOU RECEIVE: CHECK THE SENDER", "b") + panel(370, 12, 336, 242, "YOU SEND: CHECK THE TARGET", "p");
+            s += pill(62, 52, 240, 28, "POST payment.succeeded", "a") + arr(182, 84, 182, 100, "a") +
+                card(62, 104, 240, 32, "timestamp within 300 s?", "p") + arr(182, 140, 182, 156, "a") +
+                card(62, 160, 240, 32, "HMAC of time.body matches?", "p") + arr(182, 196, 182, 212, "g") + pill(122, 216, 120, 28, "accept: ok", "g");
+            s += pill(418, 52, 240, 28, "user's webhook URL", "a") + arr(538, 84, 538, 100, "a") + card(438, 104, 200, 32, "resolve DNS to an IP", "p") +
+                arr(490, 140, 456, 176, "r") + arr(586, 140, 620, 176, "g") +
+                card2(386, 180, 140, 54, "169.254.169.254", "blocked", "r") + card2(550, 180, 140, 54, "93.184.216.34", "connect to it", "g");
+            return s;
+        }, "A failed check rejects the call. Connect to the same IP that you checked", "a"),
+
+        /* 49. retry budget */
+        "retry-budget-load": diagram("A Retry Budget Caps Outage Load at 1.1×, Not 4×", 270, () => {
+            const bar = (y, label, w, k, value) => note(20, y + 21, label, "w") + box(200, y, w, 32, k, 5) + note(208 + w, y + 21, value, k);
+            let s = note(20, 30, "calls sent per second when every call fails (normal = 100)", "");
+            s += bar(48, "normal traffic", 100, "b", "100") + bar(100, "3 retries each", 400, "r", "400 = 4×") + bar(152, "10% retry budget", 110, "g", "110 = 1.1×");
+            return s + seg(300, 42, 300, 194, "s", "4 4", 1.2) + mid(300, 210, "normal load");
+        }, "The budget belongs to the whole client, not to each request", "g"),
+
+        /* 50. AIMD */
+        "aimd-limit": diagram("AIMD: Climb by One, Drop by Half", 290, () => {
+            const v = [20, 21, 22, 23, 24, 12, 13, 14, 15, 16];
+            const X = (i) => 80 + i * 66, Y = (n) => 212 - (n - 8) * 9;
+            let s = note(20, 24, "concurrency limit, one step per check", "w") + seg(56, 218, 700, 218, "s") + seg(56, 34, 56, 218, "s");
+            s += v.slice(1).map((n, i) => seg(X(i), Y(v[i]), X(i + 1), Y(n), n < v[i] ? "r" : "g", "", 2.2)).join("");
+            s += v.map((n, i) => `<circle cx="${X(i)}" cy="${Y(n)}" r="4" fill="${P[i === 5 ? "r" : "g"][0]}"/>` + mid(X(i), Y(n) - 10, n, i === 5 ? "r" : "w")).join("");
+            return s + note(X(4) + 20, 74, "latency rises: halve, send 503", "r") + mid(X(2), 190, "latency near baseline: +1", "g") + mid(X(8), 190, "+1 again", "g");
+        }, "The limit finds the capacity by itself and follows it when it changes", "p"),
+
+        /* 51. idempotent producer */
+        "producer-sequence-dedupe": diagram("A Resent Batch Is Dropped by Its Sequence Number", 300, () => {
+            let s = lane(130, "producer P7", 240) + lane(520, "partition leader", 240, "p", 140);
+            s += msg(130, 520, 76, "send PID 7, seq 0", "a") + pill(540, 64, 160, 26, "append seq 0", "g");
+            s += seg(515, 118, 340, 118, "r", "5 4", 1.8) + cross(332, 118) + mid(428, 110, "ack lost", "r");
+            s += note(20, 150, "timeout", "a") + msg(130, 520, 172, "retry PID 7, seq 0", "a") + pill(540, 160, 160, 26, "seen: not added", "s");
+            s += msg(520, 130, 220, "ack", "g") + pill(540, 208, 160, 26, "log holds 1 copy", "g");
+            return s;
+        }, "This protects the write into Kafka only, not your database or your email", "a"),
+
+        /* 52. retry tiers */
+        "retry-topic-tiers": diagram("A Failing Event Steps Aside So the Partition Keeps Moving", 270, () => {
+            let s = card2(20, 36, 130, 54, "orders", "main topic", "b") + card2(208, 36, 140, 54, "orders.retry.1m", "wait 1 min", "a") +
+                card2(406, 36, 146, 54, "orders.retry.10m", "wait 10 min", "a") + card2(596, 36, 104, 54, "orders.dlq", "a person", "r");
+            s += arr(154, 63, 204, 63, "a") + arr(352, 63, 402, 63, "a") + arr(556, 63, 592, 63, "r") + mid(180, 54, "fail", "r") + mid(378, 54, "fail", "r") + mid(574, 54, "fail", "r");
+            s += note(20, 128, "main partition", "w") + cells(["#2", "#3", "#4", "#5"], 140, 112, 70, { k: "g" }) + note(430, 132, "← keeps flowing", "g") + arr(85, 94, 85, 112, "a");
+            return s + mid(360, 180, "#1 waits in a retry topic, so #2 for the same key can finish first", "r") + mid(360, 200, "guard the write: WHERE version < $new_version", "p");
+        }, "Retry topics trade strict per-key order for a partition that never stalls", "a"),
+
+        /* 53. backpressure */
+        "backpressure-signals": diagram("A Slow Receiver Tells the Sender to Stop", 300, () => {
+            let s = panel(14, 12, 336, 232, "TCP: THE KERNEL DOES IT", "b") + panel(370, 12, 336, 232, "CREDITS: THE APP ASKS", "g");
+            s += card(92, 52, 180, 32, "server stops read()", "r") + arr(182, 88, 182, 104, "a") + card(92, 108, 180, 32, "receive buffer full", "a") +
+                arr(182, 144, 182, 160, "a") + card(92, 164, 180, 32, "advertises rwnd = 0", "p") + arr(182, 200, 182, 208, "a") + pill(92, 210, 180, 26, "sender's write() blocks", "r");
+            s += card(390, 52, 100, 30, "consumer") + card(586, 52, 100, 30, "producer") + seg(440, 86, 440, 228, "s", "3 5", 1.2) + seg(636, 86, 636, 228, "s", "3 5", 1.2);
+            s += msg(440, 636, 112, "request(3)", "p") + msg(636, 440, 142, "item 1, 2, 3", "g") + mid(538, 168, "producer must wait", "r") + msg(440, 636, 200, "request(2)", "p") + msg(636, 440, 228, "item 4, 5", "g");
+            return s;
+        }, "Without a stop signal the buffer grows until the process runs out of memory", "r"),
+
+        /* 33. CQRS projection lag */
+        "cqrs-read-lag": diagram("CQRS: The Read Model Can Lag Behind the Write", 320, () => {
+            let s = lane(80, "client", 262) + lane(260, "write DB", 262, "p") + lane(450, "projector", 262, "p") + lane(630, "read model", 262);
+            s += msg(80, 260, 76, "name = Anne", "a") + msg(260, 80, 108, "200 OK", "g");
+            s += msg(80, 630, 146, "GET profile, 100 ms later", "a") + msg(630, 80, 178, "name = Ann (old)", "r");
+            s += msg(260, 450, 216, "NameChanged event", "p", "5 4") + msg(450, 630, 248, "set name = Anne", "g", "5 4");
+            return s;
+        }, "Return the new version with the write, or let the read wait for that min_version", "a"),
+
+        /* 33. expected version */
+        "expected-version-append": diagram("Expected Version: Only One Writer Can Add Event 3", 320, () => {
+            let s = card2(20, 30, 190, 48, "writer A", "add 5, expects v2", "a") + card2(510, 30, 190, 48, "writer B", "add 9, expects v2", "a");
+            s += note(20, 134, "stream o1", "w") + card2(130, 108, 140, 48, "v1 Placed", "amount 40") + card2(290, 108, 140, 48, "v2 ItemAdded", "amount 15") +
+                card2(450, 108, 140, 48, "v3 ItemAdded", "amount 5", "g");
+            s += curve("M 214 54 C 370 54 520 60 520 103", "g") + mid(330, 45, "1st: found v2, appended", "g");
+            s += arr(652, 82, 652, 184, "r") + card2(510, 188, 190, 48, "conflict", "expected v2, found v3", "r");
+            return s + mid(360, 190, "state = fold of the events", "p") + mid(360, 212, "40 + 15 + 5 = 60", "w", 12);
+        }, "The loser reads the stream again, checks its rule and retries with the new version", "p"),
+
+        /* 34. 2PC blocking */
+        "two-phase-commit-blocked": diagram("2PC: A Dead Coordinator Leaves Rows Locked", 310, () => {
+            let s = lane(130, "orders DB", 250) + lane(360, "coordinator", 134, "p") + lane(590, "payments DB", 250);
+            s += msg(360, 130, 72, "1. prepare", "p") + msg(360, 590, 72, "1. prepare", "p");
+            s += msg(130, 360, 108, "vote YES", "g") + msg(590, 360, 108, "vote YES", "g");
+            s += cross(360, 140) + mid(360, 164, "crash before phase 2", "r");
+            s += pill(52, 148, 156, 28, "row locks held", "r") + pill(512, 148, 156, 28, "row locks held", "r");
+            s += mid(360, 196, "commit? abort? nobody says", "a") + pill(52, 212, 156, 28, "still waiting", "a") + pill(512, 212, 156, 28, "still waiting", "a");
+            return s;
+        }, "After voting YES a participant may not decide alone, so 2PC is a blocking protocol", "r"),
+
+        /* 34. durable replay */
+        "durable-replay-history": diagram("Replay Skips the Steps Already in the History", 310, () => {
+            const col = [150, 334, 518], row = (y, list) => list.map(([label, sub, k], i) => card2(col[i], y, 166, 46, label, sub, k)).join("");
+            let s = note(20, 45, "worker 1", "w") + row(18, [["reserve", "runs", "b"], ["charge", "runs", "b"], ["ship", "worker crashes", "r"]]);
+            s += note(20, 129, "history log", "w") + row(102, [["reserve: res-9", "saved", "p"], ["charge: chg-4", "saved", "p"], ["ship: —", "no result", "s"]]);
+            s += note(20, 213, "worker 2", "w") + row(186, [["reserve", "reads res-9", "s"], ["charge", "reads chg-4", "s"], ["ship", "runs live", "g"]]);
+            s += arr(233, 68, 233, 98, "p") + arr(417, 68, 417, 98, "p") + arr(233, 152, 233, 182, "p") + arr(417, 152, 417, 182, "p");
+            return s + mid(360, 252, "worker 2 starts the function again from line 1", "a");
+        }, "A finished step is not run twice; an unfinished one may be, so it needs an idempotency key", "g"),
+
+        /* 35. claim check */
+        "claim-check-pointer": diagram("Claim Check: Store the File, Send a Pointer", 300, () => {
+            let s = card2(20, 112, 130, 54, "producer", "inv-42.pdf, 30 MB", "b") + card2(280, 24, 160, 54, "object storage", "S3 / GCS", "p") +
+                card2(280, 190, 160, 54, "queue", "small message", "a") + card2(570, 112, 130, 54, "consumer", "needs the PDF", "g");
+            s += arr(108, 108, 274, 52, "p") + note(36, 62, "1. upload file", "p");
+            s += arr(108, 170, 274, 216, "a") + note(30, 214, "2. send claim", "a");
+            s += arr(444, 216, 610, 170, "a") + note(558, 214, "3. read claim", "a");
+            s += arr(444, 52, 610, 108, "g") + note(548, 62, "4. download", "g");
+            return s + mid(360, 124, "claim = { s3_uri, sha256 }", "w", 11.4) + mid(360, 146, "30 MB is far over Kafka's 1 MB default", "r") + mid(360, 164, "a few hundred bytes are not", "g");
+        }, "The broker stays fast; delete old files with a storage lifecycle rule", "b"),
+
+        /* 38. backplane */
+        "websocket-room-fanout": diagram("A Backplane Takes One Room Message to the Right Nodes", 320, () => {
+            let s = card2(230, 16, 260, 50, "backplane", "Redis / NATS pub/sub", "p");
+            s += card2(40, 132, 180, 50, "node-1", "sockets u1, u2", "b") + card2(270, 132, 180, 50, "node-2", "socket u3", "b") + card2(500, 132, 180, 50, "node-3", "socket u4", "s");
+            s += arr(96, 128, 236, 70, "a") + note(40, 90, "1. publish", "a");
+            s += arr(286, 70, 170, 128, "g") + note(232, 112, "2. copy", "g") + arr(360, 70, 360, 128, "g") + note(370, 104, "2. copy", "g");
+            s += seg(470, 70, 590, 128, "s", "5 4") + note(548, 92, "no room member");
+            s += arr(130, 186, 130, 216, "g") + arr(360, 186, 360, 216, "g") + pill(62, 220, 136, 28, "u1: hello", "g") + pill(292, 220, 136, 28, "u3: hello", "g") + pill(522, 220, 136, 28, "nothing sent", "s");
+            return s + mid(245, 262, "room members: u1 and u3", "w");
+        }, "A socket lives on one node only; the backplane connects the nodes but keeps no history", "p"),
+
+        /* 39. webhook isolation */
+        "webhook-endpoint-isolation": diagram("One Slow Customer Must Not Delay the Others", 310, () => {
+            let s = panel(14, 12, 336, 242, "ONE SHARED WORKER POOL", "r") + panel(370, 12, 336, 242, "A QUEUE PER ENDPOINT", "g");
+            s += [0, 1, 2].map((i) => card2(34, 54 + i * 52, 172, 42, `worker ${i + 1}`, "waits 30 s on A", "r")).join("");
+            s += card2(228, 106, 108, 42, "B's event", "waiting", "a") + mid(282, 170, "about 20 min", "r") + mid(282, 188, "late", "r") + mid(182, 232, "all workers are stuck on A");
+            s += card2(390, 60, 120, 46, "queue A", "A hangs", "r") + card2(566, 60, 120, 46, "paused", "retry later", "a") + arr(514, 83, 562, 83, "a") + mid(538, 124, "circuit breaker opens", "a");
+            s += card2(390, 146, 120, 46, "queue B", "healthy", "b") + card2(566, 146, 120, 46, "B gets 200", "on time", "g") + arr(514, 169, 562, 169, "g") + mid(538, 232, "B never waits for A", "g");
+            return s;
+        }, "Give each endpoint a 5–10 s timeout, its own queue and its own health state", "g"),
+
+        /* 42. trace through a queue */
+        "trace-through-queue": diagram("One Trace Crosses the Queue Inside a Message Header", 312, () => {
+            const X = (ms) => 170 + ms * 2.5;
+            const bar = (y, label, from, to, k, inside) => note(20, y + 19, label, "w") + box(X(from), y, X(to) - X(from), 28, k, 5) + mid(X((from + to) / 2), y + 18, inside, k);
+            let s = note(20, 26, "trace-id 4bf92f35… is the same on every span", "p") + note(700, 26, "example times", "", "end");
+            s += bar(44, "gateway", 0, 60, "b", "POST /orders") + bar(92, "orders: publish", 20, 48, "b", "publish") + bar(178, "email consumer", 150, 200, "g", "process");
+            s += seg(X(48), 122, X(48), 148, "a", "4 4") + arr(X(48), 148, X(150), 176, "a", "5 4") + note(X(48) + 8, 142, "header: traceparent", "a");
+            s += seg(X(48), 214, X(150), 214, "r", "", 2.4) + mid(X(99), 232, "time in queue: about 100 ms", "r");
+            s += seg(170, 244, 670, 244, "s") + [0, 100, 200].map((ms) => mid(X(ms), 259, `${ms} ms`)).join("");
+            return s;
+        }, "Drop the header at the broker and the trace breaks into two unrelated halves", "r"),
+
+        /* 43. contract test */
+        "contract-test-gate": diagram("A Contract Test Stops a Breaking Change in CI", 300, () => {
+            let s = card2(20, 100, 140, 54, "checkout", "consumer", "b") + card2(216, 100, 196, 54, "contract", "total_minor: number", "p") + arr(164, 127, 212, 127, "p") + mid(188, 118, "writes", "p");
+            s += mid(314, 180, "checked in the provider's CI,") + mid(314, 196, "no checkout service is started");
+            s += card2(478, 28, 222, 50, "orders returns 4900", "number: PASS, deploy", "g") + card2(478, 176, 222, 50, "orders returns \"49.00\"", "string: FAIL, build stops", "r");
+            s += arr(416, 114, 474, 58, "g") + arr(416, 140, 474, 196, "r");
+            return s + mid(589, 100, "change A: a new field", "g") + mid(589, 156, "change B: new type", "r");
+        }, "The contract lists only what the consumer really uses, so other fields may change", "g"),
     };
 
     /* Node: export for check-diagrams.js. Browser: fill the placeholders. */

@@ -1811,6 +1811,7 @@ export async function answerWithTrace(question, user) {
     <li><strong>The decision log (ADRs)</strong>, recording why rejected designs were ruled out so the next engineer does not repeat a month-long dead end.</li>
 </ol>
 <p><strong>Reverse the pairing direction</strong> from month two: they drive the keyboard, you advise. Taking your hands off the keyboard when it would be faster to type yourself is how the bus factor moves from one to three.</p>
+<div class="cs-diagram" data-cs-diagram="handover-five"></div>
                         </div>
                     </div>
                     <div class="part-section is-collapsed" id="13-handover-questions">
@@ -1895,6 +1896,7 @@ DO        take the run_id from the UI footer, add it to evals/cases.jsonl
 </ul>
 <p>The loop is usually four parts: a behavioural round on ownership, a practical coding round (parse this messy file, expose an API — not LeetCode), a data- or AI-heavy system design round, and the <strong>decomposition case study</strong>. Palantir invented the last one and everybody hiring FDEs now runs a version of it.</p>
 <p>You get a vague, real-world brief and an hour. The single most common failure is a strong engineer reaching for a solution in the first ninety seconds.</p>
+<div class="cs-diagram" data-cs-diagram="scope-first"></div>
 <div class="viz" data-viz="decomposition"></div>
 <div class="callout callout-key">
     <p>You are not scored on the answer. You are scored on: did you scope before solving, did you sequence by dependency, did you propose something genuinely shippable, and did you change your mind when handed new information. Naming a technology earns nothing.</p>
@@ -2090,24 +2092,7 @@ THEM  "No. Crossings and schools first."
 <p>A forward deployed engineer is judged on a system working in an environment they do not control. That means two kinds of competence, and most engineers have only one. The first is the consulting half — find the real workflow, scope it, survive the politics, hand it over. The second is the technical half: when the customer's architect asks why you chose a 384-dimension embedding model, why the agent loop terminates, what happens to the KV cache under their concurrency, or how row-level security reaches the retriever, you answer from mechanism rather than from a framework's README.</p>
 <p>That second half is what this level is about. It is organised bottom-up: the model, then what you put in its context, then retrieval, then agents, then the parts that make any of it deployable inside a bank.</p>
 <h3 id="16-1-the-shape-of-the-stack">16.1 The shape of the stack<a class="headerlink" href="#16-1-the-shape-of-the-stack" title="Permanent link">#</a></h3>
-<div class="ascii">                         what the customer sees
-  ┌───────────────────────────────────────────────────────────────┐
-  │  a claims handler asks a question and gets a cited answer     │
-  └───────────────────────────────────────────────────────────────┘
-        │
-  ┌─────┴──────────────┐  ┌──────────────────┐  ┌────────────────┐
-  │ orchestration      │  │ retrieval        │  │ the model      │
-  │ §35–39 agents,     │  │ §26–34 chunking, │  │ §17–25 decoding│
-  │ LangGraph, MCP     │  │ vectors, graphs  │  │ context, tools │
-  └─────┬──────────────┘  └────────┬─────────┘  └───────┬────────┘
-        └──────────────┬───────────┴────────────────────┘
-                       │
-  ┌────────────────────┴──────────────────────────────────────────┐
-  │ the part that decides whether it ships                        │
-  │ §40–51 tuning, legacy systems, entitlements, guardrails,      │
-  │        gateway, observability, serving, cost                  │
-  │ §55–58 stack choice, cloud and Linux, model theory, IDEs      │
-  └───────────────────────────────────────────────────────────────┘</div>
+<div class="cs-diagram" data-cs-diagram="stack-shape"></div>
 <p>Read the bottom band again. In most failed enterprise AI projects, nothing in the top three boxes was wrong. The pilot answered questions correctly in a notebook and then could not be connected to the system of record, could not honour the permission model, could not be traced, or could not be priced. That is why a third of this course is about the bottom band.</p>
 <h3 id="16-2-what-you-are-assumed-to-know">16.2 What you are assumed to know<a class="headerlink" href="#16-2-what-you-are-assumed-to-know" title="Permanent link">#</a></h3>
 <ul>
@@ -2386,6 +2371,7 @@ first token             1.9 s       6.0 s</div>
 </ul>
 <h3 id="18-2-the-pattern-that-actually-ships-route">18.2 The pattern that actually ships: route<a class="headerlink" href="#18-2-the-pattern-that-actually-ships-route" title="Permanent link">#</a></h3>
 <p>Almost no production system should send every request to a reasoning model, and almost none should send none. Classify cheaply, escalate deliberately, and log the escalation rate — it is one of the most useful cost signals you will have.</p>
+<div class="cs-diagram" data-cs-diagram="reasoning-route"></div>
     <div class="code-tabs" data-label="Escalate on evidence, not on vibes">
         <div class="tab-pane" data-lang="python"><pre><code data-lang="python">
 ROUTINE, HARD = "small-fast", "reasoning"
@@ -2586,6 +2572,7 @@ tiktoken gives a number that is clearly too low.</div>
 <tr><td><strong>Stuffing</strong></td><td>Put everything in one prompt</td><td>1</td><td>It fits with headroom. Always try this first — the others exist only because it fails</td></tr><tr><td><strong>Map-reduce</strong></td><td>Summarise each chunk independently, then combine the summaries</td><td>n + 1, parallel</td><td>Fast, and the default for “summarise these forty tickets”. Loses cross-document relationships</td></tr><tr><td><strong>Refine</strong></td><td>Summarise chunk 1, then ask the model to revise that summary given chunk 2, and so on</td><td>n, strictly serial</td><td>Narrative documents where later text changes the meaning of earlier text. Slow, and early errors propagate</td></tr><tr><td><strong>Sliding window</strong></td><td>Walk a fixed window with overlap, carrying forward a running state</td><td>n, serial</td><td>Transcripts, logs and chat history where locality matters and the whole will never fit</td></tr>
 </tbody>
 </table>
+<div class="cs-diagram" data-cs-diagram="map-reduce-refine"></div>
 <div class="callout callout-tip">
     <p>Map-reduce is parallel and therefore fast; refine is serial and therefore slow but coherent. If you need both, map-reduce into section summaries and then <em>refine</em> over those — a dozen inputs instead of three hundred, at a fraction of the wall-clock time.</p>
 </div>
@@ -2912,14 +2899,7 @@ console.log(estimateCachedCost({ prefixTokens: 12000, dynamicTokens: 800, output
 </ul>
 <p>You already know zero-shot and few-shot. What separates a production prompt from a demo prompt is structure, versioning and the assumption that everything inside it is untrusted. This section covers the patterns worth the complexity and the ones that are usually cargo cult.</p>
 <h3 id="21-1-the-layout-that-survives-caching-and-injection">21.1 The layout that survives caching and injection<a class="headerlink" href="#21-1-the-layout-that-survives-caching-and-injection" title="Permanent link">#</a></h3>
-<div class="ascii">┌ system ──────────────────────────────────────────────┐  stable · cacheable
-│ role, scope, refusal rules, output contract          │
-├ tool schemas ────────────────────────────────────────┤  stable · cacheable
-├ few-shot examples ───────────────────────────────────┤  stable · cacheable
-├ retrieved evidence ──────────────────────────────────┤  volatile · UNTRUSTED
-│ &lt;doc id="CLM-2"&gt; ... &lt;/doc&gt;  (delimited, id'd)       │
-├ conversation history ────────────────────────────────┤  volatile
-└ user question ───────────────────────────────────────┘  volatile · UNTRUSTED</div>
+<div class="cs-diagram" data-cs-diagram="prompt-zones"></div>
 <p>Three rules are doing the work here. Stable content goes first so the cacheable prefix is as long as possible. Retrieved evidence is wrapped in explicit delimiters with ids, so the model can cite and so that instructions embedded in a document are visibly <em>inside</em> a data block. And the instruction that matters most — the refusal rule, the output contract — is repeated at the very end, because that is the other position attention reliably reaches.</p>
 <h3 id="21-2-which-patterns-earn-their-tokens">21.2 Which patterns earn their tokens<a class="headerlink" href="#21-2-which-patterns-earn-their-tokens" title="Permanent link">#</a></h3>
 <table>
@@ -3150,6 +3130,7 @@ export const Result = z.object({
 <p>Two design choices in there are worth copying everywhere. <strong>Closed enums</strong> mean the model cannot invent an outcome your workflow has no branch for. <strong>Required evidence ids</strong> on the decline path mean an unsupported refusal fails validation rather than reaching a customer — the schema is quietly enforcing a policy, which is far more reliable than a sentence in the prompt asking for one.</p>
 <p>Libraries such as <code>instructor</code> wrap the last mile of this: they derive the JSON Schema from your Pydantic model, pass it as <code>response_format</code> or as a tool definition, validate the reply and re-ask on failure — the loop in §22.3, as a decorator. Worth using, with one caveat for field work: know what it does underneath, because when a provider in the customer's estate does not support strict mode you will need to fall back to prompting plus validation yourself, and a library that hides the difference will hide the failure too.</p>
 <h3 id="22-3-the-repair-loop-bounded">22.3 The repair loop, bounded<a class="headerlink" href="#22-3-the-repair-loop-bounded" title="Permanent link">#</a></h3>
+<div class="cs-diagram" data-cs-diagram="repair-loop"></div>
 <p><strong>Retry once with the validation error; then fail honestly</strong></p>
     <div class="code-tabs" data-label="">
         <div class="tab-pane" data-lang="python"><pre><code data-lang="python">
@@ -3381,6 +3362,7 @@ export const FIND_CLAIMS = {
     <li><strong>Doing nothing</strong> The symptom is a model that calls a plausible neighbour of the right tool. The diagnosis looks like a reasoning failure and is actually a namespace problem.</li>
 </ul>
 <h3 id="23-3-executing-calls-safely">23.3 Executing calls safely<a class="headerlink" href="#23-3-executing-calls-safely" title="Permanent link">#</a></h3>
+<div class="cs-diagram" data-cs-diagram="tool-reads-writes"></div>
     <div class="code-tabs" data-label="Parallel where safe, serial where not, errors as data">
         <div class="tab-pane" data-lang="python"><pre><code data-lang="python">
 import asyncio, json
@@ -3554,6 +3536,7 @@ console.log(key === keyFor("run-81", "create_ticket", { title: "Printer offline"
     <span class="analogy-icon">⚙️</span>
     <div class="analogy-body"><b>Picture it — hand-tuned assembly vs a compiler</b><p>Writing prompts by hand is writing assembly: you can do it well, but you are optimising one function at a time against a machine you cannot see inside. A prompt optimiser is a compiler — you declare intent (<em>this step maps a question and context to an answer with citations</em>) and a benchmark, and it generates the actual text. When the model underneath changes, you recompile instead of rewriting.</p></div>
 </div>
+<div class="cs-diagram" data-cs-diagram="optimiser-loop"></div>
 <p><strong>Declare the step, then compile it against data</strong></p>
 <pre><code data-lang="python">
 import dspy
@@ -3653,6 +3636,7 @@ accuracy points: it moves the workload down a price tier.</div>
 </ul>
 <p>An LLM call spends almost all of its wall-clock time waiting on a socket. That single fact means a well-written async service handles hundreds of concurrent requests on one core, and a badly-written one handles about four. The mistakes are few and always the same.</p>
 <h3 id="25-1-the-three-mistakes">25.1 The three mistakes<a class="headerlink" href="#25-1-the-three-mistakes" title="Permanent link">#</a></h3>
+<div class="cs-diagram" data-cs-diagram="async-fanout"></div>
     <div class="code-tabs" data-label="Each of these has shipped to production more than once">
         <div class="tab-pane" data-lang="python"><pre><code data-lang="python">
 # 1. Sequential awaits. Correct, and ten times slower than necessary.
@@ -3816,6 +3800,7 @@ setTimeout(() =&gt; clearInterval(timer), 600);
 </table>
 <h3 id="26-3-give-every-chunk-its-context-back">26.3 Give every chunk its context back<a class="headerlink" href="#26-3-give-every-chunk-its-context-back" title="Permanent link">#</a></h3>
 <p>The highest-leverage trick in chunking costs one ingest-time string concatenation: prepend the chunk's location and, optionally, a one-line generated summary of what the parent document is. The chunk then carries enough context to be embedded and retrieved on its own terms.</p>
+<div class="cs-diagram" data-cs-diagram="chunk-context"></div>
 <p><strong>Contextual chunks: cheap at ingest, large effect on recall</strong></p>
     <div class="code-tabs" data-label="">
         <div class="tab-pane" data-lang="python"><pre><code data-lang="python">
@@ -3995,6 +3980,7 @@ Four times the RAM for a few points of retrieval quality that a
 reranker recovers cheaply. This is the argument you will have with
 somebody who picked the model from a leaderboard.</div>
 <p>Several modern models are trained with Matryoshka representation learning, which means you can truncate the vector — 3072 down to 768 — and renormalise, losing far less quality than a naive truncation would. When the customer's constraint is RAM, that is the first lever, ahead of scalar or binary quantisation of the vectors themselves. It also avoids a limit people meet late: a <code>pgvector</code> HNSW index accepts at most 2,000 dimensions for the normal <code>vector</code> type, or 4,000 with the half-precision <code>halfvec</code> type, so a 3,072-dimension model needs one of these changes before you can index it at all.</p>
+<div class="cs-diagram" data-cs-diagram="dims-ram"></div>
 <h3 id="27-3-choosing-an-embedding-model-in-the-field">27.3 Choosing an embedding model in the field<a class="headerlink" href="#27-3-choosing-an-embedding-model-in-the-field" title="Permanent link">#</a></h3>
 <ul>
     <li><strong>Evaluate on their corpus</strong> Build 40 real questions with known answers and measure recall@10 for three candidates. A day's work that outperforms any leaderboard.</li>
