@@ -2439,7 +2439,7 @@ Running one container locally is easy; running four collaborating microservices 
 
 1. **User-defined networks & internal DNS**: Services on the same network resolve each other by service name (`orders` calls `http://payments:8001`) while keeping internal ports *unpublished* from the host (`expose` instead of `ports`) so you avoid host port collisions.
 2. **Compose Profiles (`profiles`)**: Mark heavy optional services (e.g., Jaeger, Grafana, seeders) with `profiles: ["observability"]` so `docker compose up` stays fast by default, and `docker compose --profile observability up` turns them on only when needed.
-3. **Compose Watch (`develop.watch`)**: Syncs code edits directly into a running container or triggers targeted rebuilds automatically when `package.json` changes — far cleaner than brittle host bind mounts.
+3. **Compose Watch (`develop.watch`)**: Syncs code edits directly into a running container or triggers targeted rebuilds automatically when a dependency file such as `requirements.txt` changes — far cleaner than brittle host bind mounts.
 
 > **Diagram:** `compose-watch` — Compose Watch: Code Is Copied In, New Dependencies Force a Rebuild. Save a file in `orders/src` → `sync` copies it into the running container. Save `requirements.txt` → `rebuild` → new container. `jaeger` starts only with its profile.
 

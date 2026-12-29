@@ -4532,8 +4532,6 @@ Agent architectures, durable state graphs with LangGraph, multi-agent coordinati
 >
 > The classical taxonomy still gets asked about, and it maps cleanly onto what you build. A **reflex** agent maps a percept straight to an action — that is your router, or a classifier with a webhook. A **goal-based** agent searches for a sequence that reaches a stated goal — plan-and-execute. A **utility-based** agent chooses between goals by scoring outcomes — the escalation routing of §18.2, where the utility function is cost against accuracy. A **tool-using** (or model-based) agent maintains an internal picture of a world it cannot fully see and acts on it through tools — which is every production agent in this course.
 
-> **Interactive animation:** `agent-loop` — rendered by the page script in the HTML version.
-
 “Agent” has been stretched to mean anything with a tool call in it. The useful definition is narrow: **an agent is a system where the model decides the control flow**. If you decided the sequence and the model only fills in the steps, you have a workflow — and a workflow is cheaper, faster, more testable and easier to hand over. Prefer it. Use agency only where the space of correct sequences is genuinely too large to enumerate.
 
 <a id="35-1-the-patterns-and-what-each-is-for"></a>

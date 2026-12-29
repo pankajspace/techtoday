@@ -4974,7 +4974,7 @@ In §2 and §17 you learned that Git's *logical* model stores full snapshots, ne
 >
 > **Picture it — vacuum-sealing winter coats while keeping today's jacket on the hook**
 >
-> Loose objects are individual garments hanging in the closet. `git gc` vacuum-seals older versions into a compact `.pack` bag, storing the newest version whole so checking out `HEAD` is instant while storing older versions as tiny diffs against it.
+> Loose objects are individual garments hanging in the closet. `git gc` vacuum-seals older versions into a compact `.pack` bag, storing one version whole and the others as tiny diffs against it. The whole one is the largest, which is usually the newest, so checking out `HEAD` stays fast.
 
 > **Interactive animation:** `packfile` — rendered by the page script in the HTML version.
 

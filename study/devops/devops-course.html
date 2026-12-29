@@ -2784,7 +2784,7 @@ curl -s --head -H &quot;Authorization: Bearer $TOKEN&quot; https://registry-1.do
 <ol>
 <li><strong>User-defined networks &amp; internal DNS</strong>: Services on the same network resolve each other by service name (<code>orders</code> calls <code>http://payments:8001</code>) while keeping internal ports <em>unpublished</em> from the host (<code>expose</code> instead of <code>ports</code>) so you avoid host port collisions.</li>
 <li><strong>Compose Profiles (<code>profiles</code>)</strong>: Mark heavy optional services (e.g., Jaeger, Grafana, seeders) with <code>profiles: [&quot;observability&quot;]</code> so <code>docker compose up</code> stays fast by default, and <code>docker compose --profile observability up</code> turns them on only when needed.</li>
-<li><strong>Compose Watch (<code>develop.watch</code>)</strong>: Syncs code edits directly into a running container or triggers targeted rebuilds automatically when <code>package.json</code> changes — far cleaner than brittle host bind mounts.</li>
+<li><strong>Compose Watch (<code>develop.watch</code>)</strong>: Syncs code edits directly into a running container or triggers targeted rebuilds automatically when a dependency file such as <code>requirements.txt</code> changes — far cleaner than brittle host bind mounts.</li>
 </ol>
 <div class="cs-diagram" data-cs-diagram="compose-watch"></div>
 <div class="analogy"><span class="analogy-icon">🏙️</span><div class="analogy-body"><b>Picture it — a miniature city on your desk</b><p>Every microservice has its own street address on a private road network, optional power plants (profiles) only switch on when you flip their breaker, and healthchecks ensure the bank opens before the shops start sending customers there.</p></div></div>
