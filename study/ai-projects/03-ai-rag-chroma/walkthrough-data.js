@@ -7,10 +7,10 @@ window.PROJECT_WALKTHROUGH = {
     id: "03-ai-rag-chroma",
     icon: "📚",
     title: "AI RAG & Chroma",
-    tagline: "Recursive document chunking, 384-D dense sentence embeddings, and retrieval-augmented generation with Chroma",
+    tagline: "Three demos: cut a document into small pieces, compare what two sentences mean, and have an AI model answer from a paragraph you give it.",
     docLink: {
         href: "theory/rag-embeddings.html",
-        label: "📖 Theory Guide: RAG & Embeddings",
+        label: "📖 Theory guide: RAG and embeddings",
     },
     demos: [
         {
@@ -19,16 +19,20 @@ window.PROJECT_WALKTHROUGH = {
             title: "✂️ Text Chunking",
             concept:
                 "RecursiveCharacterTextSplitter breaking documents along natural hierarchy boundaries (\\n\\n -> \\n -> ' ' -> '') with sliding-window overlap.",
+            summary:
+                "The app cuts a long text into smaller pieces, called chunks, that a search system can handle one at a time. You choose how big each chunk may be and how much text neighbouring chunks share.",
+            watchFor:
+                "Step 4. The end of one chunk appears again at the start of the next. This shared text is called the overlap.",
             endpoint: "POST /api/chunk",
             explainerHref: "explanation/chunking.html",
             actionLabel: "Split into Chunks",
-            busyLabel: "Splitting document on recursive boundaries…",
+            busyLabel: "Splitting the text into chunks…",
             nodes: [
-                { kind: "1. Client", name: "Browser UI", sub: "Size + Overlap + Text" },
-                { kind: "2. Gateway", name: "Flask /api/chunk", sub: "Parse ints + quota" },
-                { kind: "3. Hierarchy", name: "Separator Cascade", sub: "\\n\\n -> \\n -> ' ' -> ''" },
-                { kind: "4. Window", name: "Overlap Merger", sub: "Context glue across cuts" },
-                { kind: "5. Output", name: "Chunk Array", sub: "total_chunks + chunks[]" },
+                { name: "Browser", sub: "the page where you enter the text, chunk size and overlap" },
+                { name: "Flask server", sub: "reads the two numbers and checks that there is text" },
+                { name: "Splitter", sub: "cuts at paragraph breaks first, then line breaks, then spaces" },
+                { name: "Overlap", sub: "repeats some text so a cut does not lose the context" },
+                { name: "Chunks", sub: "the list of pieces and how many there are" },
             ],
             scenarios: [
                 {
@@ -46,39 +50,38 @@ window.PROJECT_WALKTHROUGH = {
                         },
                     ],
                     metrics: [
-                        { k: "Input Length", v: "447 chars" },
-                        { k: "Target / Overlap", v: "250 / 40 chars" },
-                        { k: "Chunks Produced", v: "3 chunks" },
-                        { k: "Compute Cost", v: "0 tokens (CPU <2 ms)" },
+                        { k: "Text length", v: "447 chars" },
+                        { k: "Size / overlap", v: "250 / 40 chars" },
+                        { k: "Chunks made", v: "3 chunks" },
+                        { k: "Cost", v: "0 tokens (CPU <2 ms)" },
                     ],
                     output:
                         "✂️ Split document into 3 chunks (size 250, overlap 40):\n\n[Chunk 1 · 214 chars] \"Retrieval-Augmented Generation (RAG) combines search retrieval with generative AI models. Before documents can be searched efficiently, they must be broken down into smaller pieces. This process is called chunking.\"\n\n[Chunk 2 · 174 chars · 32-char overlap] \"This process is called chunking. RecursiveCharacterTextSplitter splits documents on paragraph breaks, line breaks, and spaces to keep semantically related sentences together.\"\n\n[Chunk 3 · 117 chars · 27-char overlap] \"related sentences together. Chunk overlap ensures that context across boundaries is not lost between adjacent chunks.\"",
                     steps: [
                         {
-                            title: "Configure Chunk Size (250) & Overlap (40)",
-                            layer: "Client UI",
+                            title: "Set size and overlap",
                             uiState: "input",
                             nodeStates: ["active", "idle", "idle", "idle", "idle"],
-                            meta: "chunk_size=250 · chunk_overlap=40",
-                            narrative:
-                                "User selects the default <strong>250 chars</strong> chunk size, <strong>40 chars</strong> overlap, and the 447-character <strong>RAG &amp; Chunking</strong> passage.",
+                            what: "You pick a chunk size of <code>250</code> characters and an overlap of <code>40</code>, using the <strong>RAG &amp; Chunking</strong> passage of 447 characters. A chunk is one piece of the text. The overlap is the text that two neighbouring chunks share.",
+                            why: "The size limits how long each piece can be. The overlap lowers the risk of cutting an idea in half with nothing to connect the halves.",
+                            dataCaption:
+                                "The three values the splitter will work with: chunk size, overlap and the length of the text.",
                             payload: `{
   "chunk_size": 250,
   "chunk_overlap": 40,
   "text_length": 447
 }`,
-                            desc: "Chunk size bounds maximum vector payload length, while overlap prevents splitting a key idea cleanly in half without shared context.",
                         },
                         {
-                            title: "POST /api/chunk to Flask Service",
-                            layer: "Flask Blueprint",
+                            title: "Send it to the server",
                             uiState: "submitting",
-                            buttonText: "POST /api/chunk…",
-                            statusText: "Sending text + chunk_size + chunk_overlap to Flask…",
+                            buttonText: "Sending the text…",
+                            statusText: "Sending the text, chunk size and overlap to the server…",
                             nodeStates: ["done", "active", "idle", "idle", "idle"],
-                            meta: "app.py:chunking_service()",
-                            narrative:
-                                "Flask parses <code>chunk_size=250</code> and <code>chunk_overlap=40</code> as integers, verifies non-empty text, and calls <code>mod_chunk.chunk_text()</code>.",
+                            what: "The browser sends the text and both numbers to the app's server at <code>POST /api/chunk</code>. The server is built with Flask, a Python web framework. It reads the numbers as whole numbers, checks that the text is not empty, and calls <code>mod_chunk.chunk_text()</code>.",
+                            why: "Splitting is ordinary text processing on the app's own server. No AI model is called, so this step costs nothing.",
+                            dataCaption:
+                                "The request the browser sends, with the text cut short here.",
                             payload: `POST /api/chunk HTTP/1.1
 Content-Type: application/json
 
@@ -87,56 +90,52 @@ Content-Type: application/json
   "chunk_size": 250,
   "chunk_overlap": 40
 }`,
-                            desc: "Chunking is purely local string processing—zero external LLM API calls or embedding fees occur at this stage.",
                         },
                         {
-                            title: "Evaluate Recursive Separator Cascade",
-                            layer: "Text Splitter",
+                            title: "Find where to cut",
                             uiState: "processing",
-                            statusText: "Testing separators ['\\n\\n', '\\n', ' ', ''] in priority order…",
+                            statusText: "Looking for paragraph breaks, then line breaks, then spaces…",
                             nodeStates: ["done", "done", "active", "idle", "idle"],
-                            meta: "Single paragraph -> falls back to ' ' (word spaces)",
-                            narrative:
-                                "<code>RecursiveCharacterTextSplitter</code> tries <code>\\n\\n</code> (paragraphs), then <code>\\n</code> (lines), then <code>' '</code> (spaces), and only slices mid-word <code>''</code> as a last resort.",
+                            what: "A tool called <code>RecursiveCharacterTextSplitter</code> looks for a place to cut. It tries paragraph breaks first, then line breaks, then spaces, and cuts inside a word only as a last resort. This passage is one paragraph on one line, so it cuts at spaces.",
+                            why: "Cutting every 250 characters exactly could break words in half. Cutting at a natural break keeps each piece readable.",
+                            dataCaption:
+                                "The Python lines that set up the splitter. The last comment says why this text is cut at spaces.",
                             payload: `splitter = RecursiveCharacterTextSplitter(
     chunk_size=250,
     chunk_overlap=40,
     # default separators: ["\\n\\n", "\\n", " ", ""]
 )
 # No '\\n\\n' or '\\n' in single paragraph -> splits cleanly on word spaces " "`,
-                            desc: "Splitting on the highest available semantic boundary avoids cutting words in half like naive fixed-index slicing (<code>text[0:250]</code>).",
                         },
                         {
-                            title: "Merge Spans Under 250 Chars with 40-Char Overlap",
-                            layer: "Sliding Window",
+                            title: "Add the overlap",
                             uiState: "processing",
-                            statusText: "Accumulating words up to 250 chars and rolling back ≤40 chars…",
+                            statusText: "Filling chunks up to 250 characters, sharing up to 40…",
                             nodeStates: ["done", "done", "done", "active", "idle"],
-                            meta: "3 overlapping windows formed",
-                            narrative:
-                                "Notice how <code>This process is called chunking.</code> (32 chars) appears at the tail of Chunk 1 <em>and</em> the head of Chunk 2—acting as semantic context glue!",
+                            what: "The splitter fills each chunk with words, up to 250 characters, and repeats a few at the start of the next one. Here <code>This process is called chunking.</code> ends chunk 1 and also begins chunk 2. Chunks 2 and 3 share a phrase too.",
+                            why: "A later search may match either chunk, and both contain the sentence around the cut. That way the connection between the two pieces is not lost.",
+                            dataCaption:
+                                "The three chunks, shortened. The rows of ^ marks show the text that two neighbours share: 32 and 27 characters.",
                             payload: `Chunk 1 (214c): "...broken down into smaller pieces. This process is called chunking."
                                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ (32c shared!)
 Chunk 2 (174c): "This process is called chunking. RecursiveCharacterTextSplitter splits... related sentences together."
                                                                                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^ (27c shared!)
 Chunk 3 (117c): "related sentences together. Chunk overlap ensures that context across boundaries is not lost..."`,
-                            desc: "When a user searches for <em>'what is chunking and how does RecursiveCharacterTextSplitter do it?'</em>, Chunk 2 contains both sides of the boundary.",
                         },
                         {
-                            title: "Return Chunk Metadata & Array to UI",
-                            layer: "JSON Response",
+                            title: "Show the chunks",
                             uiState: "complete",
                             nodeStates: ["done", "done", "done", "done", "done"],
-                            meta: "HTTP 200 OK · total_chunks = 3",
-                            narrative:
-                                "Flask returns <code>total_chunks: 3</code> and the <code>chunks</code> array so the frontend can display each numbered segment.",
+                            what: "The server sends back the number of chunks and the list of chunks. The page shows each one with its number.",
+                            why: "Chunks of this size are ready to be turned into embeddings, which are lists of numbers that stand for meaning. The next demo shows how that works.",
+                            dataCaption:
+                                "The JSON answer, a standard text format for data: 3 chunks, with each chunk's text cut short.",
                             payload: `{
   "total_chunks": 3,
   "chunk_size": 250,
   "chunk_overlap": 40,
   "chunks": ["Retrieval-Augmented Generation...", "This process is called chunking...", "related sentences together..."]
 }`,
-                            desc: "Each returned chunk is now sized ideally for a 384-D or 1536-D embedding model.",
                         },
                     ],
                 },
@@ -155,71 +154,66 @@ Chunk 3 (117c): "related sentences together. Chunk overlap ensures that context 
                         },
                     ],
                     metrics: [
-                        { k: "Input Length", v: "376 chars" },
-                        { k: "Target / Overlap", v: "150 / 20 chars" },
-                        { k: "Chunks Produced", v: "3 tight chunks" },
-                        { k: "Granularity", v: "High precision" },
+                        { k: "Text length", v: "376 chars" },
+                        { k: "Size / overlap", v: "150 / 20 chars" },
+                        { k: "Chunks made", v: "3 tight chunks" },
+                        { k: "Chunk style", v: "High precision" },
                     ],
                     output:
                         "✂️ Split document into 3 chunks (size 150, overlap 20):\n\n[Chunk 1 · 144 chars] \"Autonomous AI agents combine large language models with planning, memory, and external tools to accomplish multi-step objectives without\"\n\n[Chunk 2 · 148 chars · 19-char overlap] \"objectives without constant human guidance. They observe their environment, reason about next actions, call external APIs, and iteratively refine\"\n\n[Chunk 3 · 119 chars · 18-char overlap] \"iteratively refine their outputs. Memory allows them to remember past interactions and user preferences across conversation turns.\"",
                     steps: [
                         {
-                            title: "Select AI Agents Preset with Smaller 150-Char Size",
-                            layer: "Client UI",
+                            title: "Set size and overlap",
                             uiState: "input",
                             nodeStates: ["active", "idle", "idle", "idle", "idle"],
-                            meta: "chunk_size=150 · chunk_overlap=20",
-                            narrative:
-                                "User switches to <strong>AI Agents</strong> and shrinks <strong>Chunk Size</strong> to <code>150</code> and <strong>Overlap</strong> to <code>20</code>.",
+                            what: "You switch to the <strong>AI Agents</strong> passage and lower the chunk size to <code>150</code> characters and the overlap to <code>20</code>. A chunk is one piece of the text, and the overlap is what neighbouring chunks share.",
+                            why: "Small chunks make it easier to find one exact fact. Chunks that are too small can split an explanation that needs several sentences.",
+                            dataCaption:
+                                "The new settings and the name of the example.",
                             payload: `{ "chunk_size": 150, "chunk_overlap": 20, "preset": "AI Agents" }`,
-                            desc: "Smaller chunks improve pinpoint fact retrieval, though overly tiny chunks risk truncating multi-sentence explanations.",
                         },
                         {
-                            title: "POST /api/chunk Request",
-                            layer: "Flask Blueprint",
+                            title: "Send it to the server",
                             uiState: "submitting",
-                            buttonText: "POST /api/chunk…",
+                            buttonText: "Sending the text…",
                             nodeStates: ["done", "active", "idle", "idle", "idle"],
-                            meta: "Validated int params",
-                            narrative:
-                                "Flask forwards <code>chunk_size=150</code> and <code>chunk_overlap=20</code> to <code>chunk_text()</code>.",
+                            what: "The server, built with the Python web framework Flask, passes the text to <code>chunk_text()</code> with a size of <code>150</code> and an overlap of <code>20</code>.",
+                            why: "Both numbers are chosen per request. You can try settings here before preparing a large set of documents.",
+                            dataCaption:
+                                "The function call with the new settings.",
                             payload: `chunk_text(text, chunk_size=150, chunk_overlap=20)`,
-                            desc: "Runtime parameters let engineers tune RAG chunking interactively before indexing millions of docs.",
                         },
                         {
-                            title: "Word-Boundary Splitting at 150-Char Ceiling",
-                            layer: "Text Splitter",
+                            title: "Find where to cut",
                             uiState: "processing",
                             nodeStates: ["done", "done", "active", "idle", "idle"],
-                            meta: "First sentence (161c) > 150c -> splits on space",
-                            narrative:
-                                "Because the opening sentence is 161 characters (> 150), the splitter steps down to the <code>' '</code> separator so every word remains intact.",
+                            what: "The first sentence is longer than the 150 characters allowed in one chunk. There are no paragraph or line breaks to use, so the splitter cuts between words. The first chunk ends after <code>without</code>.",
+                            why: "When a sentence does not fit, the splitter still keeps every word whole. It moves to a finer break only as far as it has to.",
+                            dataCaption:
+                                "Two notes on the first cut: the sentence is over the limit, and chunk 1 is 144 characters long.",
                             payload: `# Sentence 1 is 161 chars > 150 limit:
 # Fallback to " " separator cuts cleanly after "without" (144 chars)`,
-                            desc: "Recursive fallback adapts automatically when a single sentence exceeds <code>chunk_size</code>.",
                         },
                         {
-                            title: "Apply 20-Char Bridge Phrases",
-                            layer: "Sliding Window",
+                            title: "Add the overlap",
                             uiState: "processing",
                             nodeStates: ["done", "done", "done", "active", "idle"],
-                            meta: "'objectives without' & 'iteratively refine'",
-                            narrative:
-                                "Two-word bridge spans (<code>objectives without</code>, <code>iteratively refine</code>) stitch the cut sentence back together across chunks.",
+                            what: "The splitter repeats a two-word phrase across each cut. <code>objectives without</code> links chunks 1 and 2, and <code>iteratively refine</code> links chunks 2 and 3.",
+                            why: "Even when a sentence is cut in two, the repeated words show how the two parts join.",
+                            dataCaption:
+                                "The shared phrases and their sizes. Both fit within the limit of 20 characters.",
                             payload: `Overlap 1->2: "objectives without" (18 chars <= 20)
 Overlap 2->3: "iteratively refine" (18 chars <= 20)`,
-                            desc: "Even when a sentence is split across chunks, overlap preserves local phrase continuity.",
                         },
                         {
-                            title: "Render 3 Fine-Grained Chunks",
-                            layer: "JSON Response",
+                            title: "Show the chunks",
                             uiState: "complete",
                             nodeStates: ["done", "done", "done", "done", "done"],
-                            meta: "HTTP 200 OK · 3 chunks",
-                            narrative:
-                                "UI renders all 3 chunks and their exact character counts.",
+                            what: "The page shows all three chunks with the number of characters in each.",
+                            why: "Smaller chunks each cover less ground, so a search can be more focused. The cost is that each one carries less of the surrounding paragraph.",
+                            dataCaption:
+                                "A summary of the answer: the number of chunks and the settings used.",
                             payload: `{ "total_chunks": 3, "chunk_size": 150, "chunk_overlap": 20 }`,
-                            desc: "Smaller chunks yield tighter embedding focus at the cost of less surrounding paragraph context.",
                         },
                     ],
                 },
@@ -238,68 +232,63 @@ Overlap 2->3: "iteratively refine" (18 chars <= 20)`,
                         },
                     ],
                     metrics: [
-                        { k: "Input Length", v: "447 chars" },
-                        { k: "Target / Overlap", v: "400 / 80 chars" },
-                        { k: "Chunks Produced", v: "2 wide chunks" },
-                        { k: "Granularity", v: "Broad context" },
+                        { k: "Text length", v: "447 chars" },
+                        { k: "Size / overlap", v: "400 / 80 chars" },
+                        { k: "Chunks made", v: "2 wide chunks" },
+                        { k: "Chunk style", v: "Broad context" },
                     ],
                     output:
                         "✂️ Split document into 2 chunks (size 400, overlap 80):\n\n[Chunk 1 · 356 chars] \"Retrieval-Augmented Generation (RAG) combines search retrieval with generative AI models. Before documents can be searched efficiently, they must be broken down into smaller pieces. This process is called chunking. RecursiveCharacterTextSplitter splits documents on paragraph breaks, line breaks, and spaces to keep semantically related sentences together.\"\n\n[Chunk 2 · 162 chars · 72-char overlap] \" breaks, line breaks, and spaces to keep semantically related sentences together. Chunk overlap ensures that context across boundaries is not lost between adjacent chunks.\"",
                     steps: [
                         {
-                            title: "Select Wide 400-Char Window & 80-Char Overlap",
-                            layer: "Client UI",
+                            title: "Set size and overlap",
                             uiState: "input",
                             nodeStates: ["active", "idle", "idle", "idle", "idle"],
-                            meta: "chunk_size=400 · chunk_overlap=80",
-                            narrative:
-                                "User increases <strong>Chunk Size</strong> to <code>400</code> and <strong>Overlap</strong> to <code>80</code> on the 447-char RAG passage.",
+                            what: "You raise the chunk size to <code>400</code> characters and the overlap to <code>80</code>, on the same 447-character RAG passage as the first example. A chunk is one piece of the text, and the overlap is what neighbouring chunks share.",
+                            why: "Large chunks can keep an explanation that runs over several sentences together in one piece.",
+                            dataCaption:
+                                "The two new settings.",
                             payload: `{ "chunk_size": 400, "chunk_overlap": 80 }`,
-                            desc: "Larger chunks retain multi-sentence explanations inside a single vector.",
                         },
                         {
-                            title: "POST /api/chunk Request",
-                            layer: "Flask Blueprint",
+                            title: "Send it to the server",
                             uiState: "submitting",
                             nodeStates: ["done", "active", "idle", "idle", "idle"],
-                            meta: "POST /api/chunk",
-                            narrative:
-                                "Flask validates and dispatches <code>chunk_text(text, 400, 80)</code>.",
+                            what: "The server, built with the Python web framework Flask, checks the request and calls <code>chunk_text(text, 400, 80)</code>.",
+                            why: "Only the two numbers differ from the first example. Any change in the result comes from them.",
+                            dataCaption:
+                                "The request in short: where it goes and the settings it carries.",
                             payload: `POST /api/chunk -> size=400, overlap=80`,
-                            desc: "Backend executes splitter with wide window parameters.",
                         },
                         {
-                            title: "Pack 4 Complete Sentences into Chunk 1",
-                            layer: "Text Splitter",
+                            title: "Find where to cut",
                             uiState: "processing",
                             nodeStates: ["done", "done", "active", "idle", "idle"],
-                            meta: "356 chars <= 400 limit",
-                            narrative:
-                                "The first 4 sentences total 356 chars (under 400), while adding sentence 5 would hit 447 (> 400), so Chunk 1 closes cleanly at sentence 4.",
+                            what: "The first four sentences take 356 characters, which fits under 400. Adding the fifth sentence would make 447, which is too long. So chunk 1 ends after the fourth sentence.",
+                            why: "Larger chunks mean fewer pieces to store in ChromaDB, a database that searches by meaning.",
+                            dataCaption:
+                                "The length of chunk 1 and what it holds.",
                             payload: `Chunk 1 length = 356 chars (4 complete sentences)`,
-                            desc: "Larger windows reduce total vector count in ChromaDB.",
                         },
                         {
-                            title: "Roll Back 72 Chars for Chunk 2 Overlap",
-                            layer: "Sliding Window",
+                            title: "Add the overlap",
                             uiState: "processing",
                             nodeStates: ["done", "done", "done", "active", "idle"],
-                            meta: "72-char overlap <= 80 max",
-                            narrative:
-                                "Chunk 2 carries the final 72 characters of Chunk 1 before appending sentence 5.",
+                            what: "Chunk 2 starts with the last 72 characters of chunk 1 and then adds the fifth sentence.",
+                            why: "An overlap of 80 out of 400 is 20%, a common starting point in real search systems.",
+                            dataCaption:
+                                "The text that both chunks contain.",
                             payload: `Overlap = "breaks, line breaks, and spaces to keep semantically related sentences together."`,
-                            desc: "Generous 20% overlap (<code>80 / 400</code>) is a common production RAG baseline.",
                         },
                         {
-                            title: "Return 2 Wide Chunks",
-                            layer: "JSON Response",
+                            title: "Show the chunks",
                             uiState: "complete",
                             nodeStates: ["done", "done", "done", "done", "done"],
-                            meta: "HTTP 200 OK · total_chunks = 2",
-                            narrative:
-                                "Browser displays the 2 resulting chunks.",
+                            what: "The page shows the two chunks, each larger than in the other examples.",
+                            why: "This is the trade-off in chunk size: large chunks keep more context, but a search can point less precisely to one fact.",
+                            dataCaption:
+                                "A summary of the answer: the number of chunks and the settings used.",
                             payload: `{ "total_chunks": 2, "chunk_size": 400, "chunk_overlap": 80 }`,
-                            desc: "Demonstrates the precision-versus-context tradeoff in RAG chunk sizing.",
                         },
                     ],
                 },
@@ -316,274 +305,265 @@ def chunk_text(text: str, chunk_size: int = 250, chunk_overlap: int = 40) -> lis
     )
     return splitter.split_text(text)`,
             takeaways: [
-                "<strong>Hierarchy-Aware Splitting:</strong> <code>RecursiveCharacterTextSplitter</code> preserves paragraphs and whole words before ever resorting to character-level cuts.",
-                "<strong>Overlap Prevents Boundary Blindness:</strong> Sharing ~15–20% overlap ensures facts straddling two sentences remain retrievable in a single vector hit.",
-                "<strong>Precision vs Context Tradeoff:</strong> Small chunks sharpen vector similarity scores; larger chunks give the downstream LLM richer surrounding context.",
+                "<strong>Cut at natural breaks.</strong> <code>RecursiveCharacterTextSplitter</code> tries paragraphs, lines and spaces before it ever cuts inside a word.",
+                "<strong>Let neighbouring chunks share text.</strong> An overlap of about 15 to 20% helps a fact that sits on a cut to be found in a single chunk.",
+                "<strong>Chunk size is a trade-off.</strong> Small chunks make search more precise, while large chunks give the AI model more surrounding text.",
             ],
         },
         {
             id: "embedding",
             number: "02",
-            title: "📐 Semantic Embeddings",
+            title: "📐 Meaning as Numbers",
             concept:
                 "Local 384-dimensional dense sentence embeddings (SentenceTransformer 'all-MiniLM-L6-v2') scored via cosine similarity dot(v1, v2) / (||v1|| * ||v2||).",
+            summary:
+                "The app turns two sentences into lists of numbers, called embeddings, that stand for their meaning. It then compares the lists to score how similar the two sentences are.",
+            watchFor:
+                "Step 4. One score shows how close the meanings are. Try all the examples and see how much the score changes.",
             endpoint: "POST /api/embedding",
             explainerHref: "explanation/embedding.html",
             actionLabel: "Compute Similarity",
-            busyLabel: "Encoding 384-D vectors & cosine similarity…",
+            busyLabel: "Comparing the two sentences…",
             nodes: [
-                { kind: "1. Client", name: "Two Sentences", sub: "text1 & text2 inputs" },
-                { kind: "2. Gateway", name: "Flask /api/embedding", sub: "Validate pair" },
-                { kind: "3. Encoder", name: "all-MiniLM-L6-v2", sub: "Local 384-D vectors" },
-                { kind: "4. Math", name: "Cosine Similarity", sub: "dot(v1,v2)/(||v1||||v2||)" },
-                { kind: "5. Output", name: "Score & Preview", sub: "similarity + v[:5]" },
+                { name: "Sentences", sub: "the two boxes where you type the texts" },
+                { name: "Flask server", sub: "checks that both texts are there" },
+                { name: "Model", sub: "all-MiniLM-L6-v2, which turns each text into 384 numbers" },
+                { name: "Similarity", sub: "measures how closely the two lists of numbers point the same way" },
+                { name: "Score", sub: "the similarity score and the first five numbers of each list" },
             ],
             scenarios: [
                 {
                     label: "Cat vs Kitten (High Similarity)",
-                    chipLabel: "Cat vs Kitten (High)",
+                    chipLabel: "Cat and kitten",
                     fields: [
                         { label: "First Text (text1)", value: "A cat is sleeping on the couch" },
                         { label: "Second Text (text2)", value: "A kitten is napping on the sofa" },
                     ],
                     metrics: [
-                        { k: "Cosine Similarity", v: "0.8412 (High Match)" },
-                        { k: "Shared Content Words", v: "0 (cat!=kitten, couch!=sofa)" },
-                        { k: "Vector Dimensions", v: "384 floats" },
+                        { k: "Similarity score", v: "0.8412 (High Match)" },
+                        { k: "Shared key words", v: "0 (cat!=kitten, couch!=sofa)" },
+                        { k: "Numbers per text", v: "384 floats" },
                         { k: "Model", v: "all-MiniLM-L6-v2 (CPU)" },
                     ],
                     output:
                         "📐 Cosine Similarity: 0.8412 (Dimension: 384) — Strong Semantic Match!\n\n• v1[:5] (\"A cat is sleeping on the couch\"):\n  [0.0614, -0.0287, 0.0419, 0.0532, -0.0741]\n• v2[:5] (\"A kitten is napping on the sofa\"):\n  [0.0589, -0.0241, 0.0394, 0.0498, -0.0685]",
                     steps: [
                         {
-                            title: "Compare Paraphrased Sentences with Zero Keyword Overlap",
-                            layer: "Client UI",
+                            title: "Enter two sentences",
                             uiState: "input",
                             nodeStates: ["active", "idle", "idle", "idle", "idle"],
-                            meta: "cat/sleeping/couch vs kitten/napping/sofa",
-                            narrative:
-                                "User selects <strong>Cat vs Kitten (High)</strong>. Notice every content word differs (<code>cat</code>&rarr;<code>kitten</code>, <code>sleeping</code>&rarr;<code>napping</code>, <code>couch</code>&rarr;<code>sofa</code>)—traditional SQL <code>LIKE</code> or BM25 keyword matching scores near zero!",
+                            what: "You choose <strong>Cat and kitten</strong>. The two sentences mean almost the same thing, yet the main words all differ: <code>cat</code> and <code>kitten</code>, <code>sleeping</code> and <code>napping</code>, <code>couch</code> and <code>sofa</code>.",
+                            why: "A search that only matches words would score this pair near zero. Comparing meaning is what lets RAG, answering with the help of searched text, find the right passage.",
+                            dataCaption:
+                                "The two sentences the page will send.",
                             payload: `{
   "text1": "A cat is sleeping on the couch",
   "text2": "A kitten is napping on the sofa"
 }`,
-                            desc: "This pair illustrates why RAG uses dense vector embeddings instead of exact substring matching.",
                         },
                         {
-                            title: "POST /api/embedding to Flask",
-                            layer: "Flask Blueprint",
+                            title: "Send them to the server",
                             uiState: "submitting",
-                            buttonText: "POST /api/embedding…",
+                            buttonText: "Sending both sentences…",
                             nodeStates: ["done", "active", "idle", "idle", "idle"],
-                            meta: "Both text1 and text2 validated",
-                            narrative:
-                                "Flask verifies both strings are non-empty and calls <code>compute_similarity(text1, text2)</code> in <code>02_embedding.py</code>.",
+                            what: "The browser sends both sentences to <code>POST /api/embedding</code>. The server, built with the Python web framework Flask, checks that neither is empty and calls <code>compute_similarity(text1, text2)</code>.",
+                            why: "The model that does the work runs on the server itself. It is loaded once at startup, so each comparison takes about 12 ms and no paid AI service is called.",
+                            dataCaption:
+                                "The request with both sentences.",
                             payload: `POST /api/embedding HTTP/1.1
 { "text1": "A cat is sleeping on the couch", "text2": "A kitten is napping on the sofa" }`,
-                            desc: "Because <code>SentenceTransformer('all-MiniLM-L6-v2')</code> is loaded once at startup, inference runs locally in ~12 ms with no API fee.",
                         },
                         {
-                            title: "Encode Both Sentences into 384-D Dense Vectors",
-                            layer: "SentenceTransformer",
+                            title: "Turn text into numbers",
                             uiState: "processing",
-                            statusText: "Running Transformer mean-pooling -> 2 x float32[384]…",
+                            statusText: "Turning each sentence into a list of 384 numbers…",
                             nodeStates: ["done", "done", "active", "idle", "idle"],
-                            meta: "v1.shape == (384,), v2.shape == (384,)",
-                            narrative:
-                                "<code>model.encode()</code> tokenizes each sentence, passes it through 6 MiniLM Transformer layers, and mean-pools token states into a 384-number coordinate in semantic space.",
+                            what: "A small AI model, <code>all-MiniLM-L6-v2</code>, turns each sentence into a list of 384 numbers. Such a list is called an embedding, or a vector. It works like a position on a map of meaning.",
+                            why: "Computers cannot compare meanings directly, but they can compare numbers. Sentences with similar meanings get similar lists.",
+                            dataCaption:
+                                "The first five numbers of each list. Their signs match and their sizes are close.",
                             payload: `v1 = model.encode("A cat is sleeping on the couch")
 # v1[:5] -> [ 0.0614, -0.0287,  0.0419,  0.0532, -0.0741, ... 379 more]
 
 v2 = model.encode("A kitten is napping on the sofa")
 # v2[:5] -> [ 0.0589, -0.0241,  0.0394,  0.0498, -0.0685, ... 379 more]`,
-                            desc: "Look at the signs and magnitudes of <code>v1[:5]</code> and <code>v2[:5]</code>: both vectors point in nearly the same direction in 384-D space!",
                         },
                         {
-                            title: "Compute Cosine of the Angle Between v1 & v2",
-                            layer: "NumPy Linear Algebra",
+                            title: "Compare the numbers",
                             uiState: "processing",
-                            statusText: "Evaluating dot(v1, v2) / (norm(v1) * norm(v2))…",
+                            statusText: "Comparing the two lists of numbers…",
                             nodeStates: ["done", "done", "done", "active", "idle"],
-                            meta: "cos(θ) = 0.8412 (θ ≈ 32.7°)",
-                            narrative:
-                                "Cosine similarity divides the dot product by the product of L2 norms, producing a length-invariant score in <code>[-1, 1]</code>—here a high <strong>0.8412</strong>!",
+                            what: "The app measures the angle between the two lists, a method called cosine similarity. It multiplies the matching numbers, adds them up and divides by the length of each list. The result is <strong>0.8412</strong>, which is high.",
+                            why: "The score runs from -1 to 1. Near 1 means very close in meaning, near 0 means unrelated, and -1 means pointing the opposite way.",
+                            dataCaption:
+                                "The calculation in Python. Both lists have length 1, so the division leaves the number unchanged.",
                             payload: `similarity = float(dot(v1, v2) / (norm(v1) * norm(v2)))
 # dot(v1, v2) = 0.8412, ||v1|| = 1.0000, ||v2|| = 1.0000
 # round(similarity, 4) -> 0.8412`,
-                            desc: "Scores near <code>1.0</code> mean identical meaning; <code>0.0</code> means unrelated; <code>-1.0</code> means opposite vector direction.",
                         },
                         {
-                            title: "Return Similarity Score & 5-Float Vector Previews",
-                            layer: "JSON Response",
+                            title: "Show the score",
                             uiState: "complete",
                             nodeStates: ["done", "done", "done", "done", "done"],
-                            meta: "HTTP 200 OK · similarity = 0.8412",
-                            narrative:
-                                "Flask returns the rounded similarity, dimension count (<code>384</code>), and 5-element vector previews for inspection.",
+                            what: "The server sends back the score, the count of numbers in each list (<code>384</code>) and the first five numbers of each. The page shows them.",
+                            why: "The score captures that the two sentences say nearly the same thing. The few numbers shown let you see what an embedding looks like.",
+                            dataCaption:
+                                "The JSON answer (a standard text format for data): score, list size and the two previews.",
                             payload: `{
   "similarity": 0.8412,
   "dimensions": 384,
   "preview_text1": [0.0614, -0.0287, 0.0419, 0.0532, -0.0741],
   "preview_text2": [0.0589, -0.0241, 0.0394, 0.0498, -0.0685]
 }`,
-                            desc: "Dense embeddings capture synonymy and paraphrase automatically.",
                         },
                     ],
                 },
                 {
                     label: "Cat vs Weather (Low Similarity)",
-                    chipLabel: "Cat vs Weather (Low)",
+                    chipLabel: "Cat and weather",
                     fields: [
                         { label: "First Text (text1)", value: "A cat is sleeping on the couch" },
                         { label: "Second Text (text2)", value: "The stormy rain caused severe traffic delays" },
                     ],
                     metrics: [
-                        { k: "Cosine Similarity", v: "0.0318 (Unrelated)" },
-                        { k: "Vector Angle θ", v: "~88.2° (Nearly Orthogonal)" },
-                        { k: "Vector Dimensions", v: "384 floats" },
-                        { k: "RAG Filter Effect", v: "Dropped from Top-k" },
+                        { k: "Similarity score", v: "0.0318 (Unrelated)" },
+                        { k: "Angle between", v: "~88.2° (Nearly Orthogonal)" },
+                        { k: "Numbers per text", v: "384 floats" },
+                        { k: "Effect in RAG", v: "Dropped from Top-k" },
                     ],
                     output:
                         "📐 Cosine Similarity: 0.0318 (Dimension: 384) — Unrelated Topics (Orthogonal Vectors)\n\n• v1[:5] (\"A cat is sleeping on the couch\"):\n  [0.0614, -0.0287, 0.0419, 0.0532, -0.0741]\n• v2[:5] (\"The stormy rain caused severe traffic delays\"):\n  [-0.0192, 0.0745, -0.0518, 0.0114, 0.0623]",
                     steps: [
                         {
-                            title: "Select Unrelated Sentence Pair (Cat vs Weather)",
-                            layer: "Client UI",
+                            title: "Enter two sentences",
                             uiState: "input",
                             nodeStates: ["active", "idle", "idle", "idle", "idle"],
-                            meta: "Pets vs Storm Traffic",
-                            narrative:
-                                "User clicks <strong>Cat vs Weather (Low)</strong> to test how unrelated concepts land in 384-dimensional vector space.",
+                            what: "You choose <strong>Cat and weather</strong>. One sentence is about a sleeping cat and the other about a storm causing traffic delays.",
+                            why: "An unrelated pair gives something to compare the first example with. A search system has to rank good matches well above unrelated text.",
+                            dataCaption:
+                                "The two sentences the page will send.",
                             payload: `{
   "text1": "A cat is sleeping on the couch",
   "text2": "The stormy rain caused severe traffic delays"
 }`,
-                            desc: "Comparing a high-similarity pair against a low-similarity pair shows how vector databases rank relevant chunks above noise.",
                         },
                         {
-                            title: "Submit Pair to /api/embedding",
-                            layer: "Flask Blueprint",
+                            title: "Send them to the server",
                             uiState: "submitting",
-                            buttonText: "POST /api/embedding…",
+                            buttonText: "Sending both sentences…",
                             nodeStates: ["done", "active", "idle", "idle", "idle"],
-                            meta: "POST /api/embedding",
-                            narrative:
-                                "Flask validates both texts and invokes the cached MiniLM encoder.",
+                            what: "The server, built with the Python web framework Flask, checks both sentences and passes them to the model that is already loaded.",
+                            why: "Nothing has to be loaded again, because the server keeps the model in memory between requests.",
+                            dataCaption:
+                                "The function call with both sentences.",
                             payload: `compute_similarity("A cat is sleeping on the couch", "The stormy rain caused severe traffic delays")`,
-                            desc: "Reuses the warm in-memory <code>SentenceTransformer</code> weights.",
                         },
                         {
-                            title: "Encode Divergent 384-D Coordinates",
-                            layer: "SentenceTransformer",
+                            title: "Turn text into numbers",
                             uiState: "processing",
-                            statusText: "Encoding pet sentence and weather/traffic sentence…",
+                            statusText: "Turning both sentences into lists of numbers…",
                             nodeStates: ["done", "done", "active", "idle", "idle"],
-                            meta: "Opposite coordinate signs across dimensions",
-                            narrative:
-                                "Notice <code>v1[:5]</code> and <code>v2[:5]</code> now have uncorrelated signs and magnitudes across dimensions.",
+                            what: "The model turns each sentence into a list of 384 numbers, called an embedding. This time the first numbers of the two lists show no clear pattern: the signs and sizes often differ.",
+                            why: "Different topics end up pointing in very different directions. The next step measures exactly how different.",
+                            dataCaption:
+                                "The first five numbers of each list. Compare the signs, position by position.",
                             payload: `v1[:5] = [ 0.0614, -0.0287,  0.0419,  0.0532, -0.0741]
 v2[:5] = [-0.0192,  0.0745, -0.0518,  0.0114,  0.0623]`,
-                            desc: "Unrelated topics map to nearly perpendicular directions (~90°) in high-dimensional space.",
                         },
                         {
-                            title: "Dot Product Cancels Out Near Zero (0.0318)",
-                            layer: "NumPy Linear Algebra",
+                            title: "Compare the numbers",
                             uiState: "processing",
-                            statusText: "Positive & negative dimension products cancel -> 0.0318…",
+                            statusText: "Comparing the two lists of numbers…",
                             nodeStates: ["done", "done", "done", "warn", "idle"],
-                            nodeSubs: { 3: "cos(θ) = 0.0318 (Low!)" },
-                            meta: "θ ≈ 88.2° (orthogonal)",
-                            narrative:
-                                "Across 384 dimensions, positive and negative products cancel out, yielding a near-zero cosine similarity of <strong>0.0318</strong>.",
+                            nodeSubs: { 3: "the score here is 0.0318, which is very low" },
+                            what: "The app multiplies the two lists position by position and adds the results. Positive and negative values cancel out over 384 positions, so the cosine similarity score is only <strong>0.0318</strong>.",
+                            why: "The gap between <code>0.8412</code> and <code>0.0318</code> is how ChromaDB, a database that searches by embeddings, can separate useful text from irrelevant text.",
+                            dataCaption:
+                                "The same calculation as before. The comment compares this score with the cat and kitten score.",
                             payload: `similarity = float(dot(v1, v2) / (norm(v1) * norm(v2)))
 # -> 0.0318 (vs 0.8412 for Cat vs Kitten!)`,
-                            desc: "This huge gap (<code>0.8412</code> vs <code>0.0318</code>) is how ChromaDB separates matching knowledge chunks from irrelevant ones.",
                         },
                         {
-                            title: "Display Low Similarity & Vector Contrast",
-                            layer: "JSON Response",
+                            title: "Show the score",
                             uiState: "complete",
                             nodeStates: ["done", "done", "done", "done", "done"],
-                            meta: "HTTP 200 OK · similarity = 0.0318",
-                            narrative:
-                                "Browser displays the near-zero score and contrasting vector previews.",
+                            what: "The page shows the score close to zero and the first numbers of both lists.",
+                            why: "A score near zero tells a search system that this text is not about the same thing, so it can rank it at the bottom.",
+                            dataCaption:
+                                "The main part of the answer: the score and the size of each list.",
                             payload: `{ "similarity": 0.0318, "dimensions": 384 }`,
-                            desc: "Confirms semantic embeddings reject off-topic sentences cleanly.",
                         },
                     ],
                 },
                 {
                     label: "Coding vs Debugging (High Domain Match)",
-                    chipLabel: "Coding vs Debugging (High)",
+                    chipLabel: "Coding and bugs",
                     fields: [
                         { label: "First Text (text1)", value: "Software engineers write code to solve business problems" },
                         { label: "Second Text (text2)", value: "Developers debug software and fix logic defects in programs" },
                     ],
                     metrics: [
-                        { k: "Cosine Similarity", v: "0.7185 (Strong Match)" },
-                        { k: "Domain Alignment", v: "Software Engineering" },
-                        { k: "Vector Dimensions", v: "384 floats" },
-                        { k: "Latency", v: "11 ms (Local CPU)" },
+                        { k: "Similarity score", v: "0.7185 (Strong Match)" },
+                        { k: "Shared topic", v: "Software Engineering" },
+                        { k: "Numbers per text", v: "384 floats" },
+                        { k: "Time taken", v: "11 ms (Local CPU)" },
                     ],
                     output:
                         "📐 Cosine Similarity: 0.7185 (Dimension: 384) — Strong Technical Domain Match!\n\n• v1[:5]: [-0.0312, 0.0485, -0.0194, 0.0276, 0.0541]\n• v2[:5]: [-0.0268, 0.0521, -0.0149, 0.0318, 0.0479]",
                     steps: [
                         {
-                            title: "Select Technical Domain Pair (Coding vs Debugging)",
-                            layer: "Client UI",
+                            title: "Enter two sentences",
                             uiState: "input",
                             nodeStates: ["active", "idle", "idle", "idle", "idle"],
-                            meta: "Engineers/code vs Developers/debug",
-                            narrative:
-                                "User clicks <strong>Coding vs Debugging (High)</strong> to test technical vocabulary alignment.",
+                            what: "You choose <strong>Coding and bugs</strong>. One sentence says engineers write code, and the other says developers debug software and fix defects.",
+                            why: "The two describe related work but not the same action. It tests whether the score can show something in between.",
+                            dataCaption:
+                                "The two sentences the page will send.",
                             payload: `{
   "text1": "Software engineers write code to solve business problems",
   "text2": "Developers debug software and fix logic defects in programs"
 }`,
-                            desc: "Tests conceptual similarity across related engineering activities.",
                         },
                         {
-                            title: "POST /api/embedding Request",
-                            layer: "Flask Blueprint",
+                            title: "Send them to the server",
                             uiState: "submitting",
                             nodeStates: ["done", "active", "idle", "idle", "idle"],
-                            meta: "POST /api/embedding",
-                            narrative: "Flask validates and forwards both sentences.",
+                            what: "The server, built with the Python web framework Flask, checks the two sentences and passes them on to be compared.",
+                            why: "The request has to pass the checks and the request limit before any work is done.",
+                            dataCaption:
+                                "The request in short: where it goes and what it carries.",
                             payload: `POST /api/embedding -> 2 technical sentences`,
-                            desc: "Quota check and payload validation succeed.",
                         },
                         {
-                            title: "MiniLM Encodes Software Engineering Semantics",
-                            layer: "SentenceTransformer",
+                            title: "Turn text into numbers",
                             uiState: "processing",
                             nodeStates: ["done", "done", "active", "idle", "idle"],
-                            meta: "384-D embeddings computed",
-                            narrative:
-                                "Pretrained contrastive weights place <code>engineers/write code</code> and <code>developers/debug programs</code> in the same neighborhood.",
+                            what: "The model turns each sentence into an embedding, a list of 384 numbers. It places <code>engineers write code</code> and <code>developers debug programs</code> close together.",
+                            why: "The model was trained on many sentences to put related ideas near each other, even when the wording differs.",
+                            dataCaption:
+                                "The first five numbers of each list. All five pairs have matching signs.",
                             payload: `v1[:5] = [-0.0312, 0.0485, -0.0194, 0.0276, 0.0541]
 v2[:5] = [-0.0268, 0.0521, -0.0149, 0.0318, 0.0479]`,
-                            desc: "Contrastive sentence training aligns related domain concepts.",
                         },
                         {
-                            title: "Cosine Similarity Evaluates to 0.7185",
-                            layer: "NumPy Linear Algebra",
+                            title: "Compare the numbers",
                             uiState: "processing",
                             nodeStates: ["done", "done", "done", "active", "idle"],
-                            meta: "cos(θ) = 0.7185",
-                            narrative:
-                                "Cosine similarity scores <strong>0.7185</strong>—slightly lower than near-exact paraphrases (<code>0.8412</code>), far higher than unrelated text (<code>0.0318</code>).",
+                            what: "The cosine similarity score, which compares the direction of the two lists, is <strong>0.7185</strong>. That is a bit lower than the cat and kitten pair (<code>0.8412</code>) and far higher than the unrelated pair (<code>0.0318</code>).",
+                            why: "The score is a sliding scale, not a yes or no. It can say that two texts are related without being the same.",
+                            dataCaption:
+                                "The line that rounds the score to four decimal places.",
                             payload: `round(similarity, 4)  # -> 0.7185`,
-                            desc: "Demonstrates nuanced continuous grading rather than binary keyword hits.",
                         },
                         {
-                            title: "Render Technical Similarity Result",
-                            layer: "JSON Response",
+                            title: "Show the score",
                             uiState: "complete",
                             nodeStates: ["done", "done", "done", "done", "done"],
-                            meta: "HTTP 200 OK",
-                            narrative: "UI renders the score and vector previews.",
+                            what: "The page shows the score and the first numbers of both lists.",
+                            why: "With three examples you have a feel for the scale: near-identical meaning, related topic and no connection.",
+                            dataCaption:
+                                "The main part of the answer: the score and the size of each list.",
                             payload: `{ "similarity": 0.7185, "dimensions": 384 }`,
-                            desc: "Completed embedding comparison displayed.",
                         },
                     ],
                 },
@@ -611,32 +591,36 @@ def compute_similarity(text1: str, text2: str) -> dict:
         "preview_text2": [round(float(x), 4) for x in v2[:5]],
     }`,
             takeaways: [
-                "<strong>Meaning Beyond Keywords:</strong> SentenceTransformers map synonyms and paraphrases (<em>cat/couch</em> vs <em>kitten/sofa</em>) to nearby 384-D vectors even with zero shared words.",
-                "<strong>Startup Singleton Loading:</strong> Instantiating <code>SentenceTransformer('all-MiniLM-L6-v2')</code> once at module import keeps per-request CPU latency around ~10 ms.",
-                "<strong>Cosine Similarity Normalization:</strong> Dividing <code>dot(v1, v2)</code> by <code>||v1|| * ||v2||</code> measures vector angle rather than raw magnitude, keeping scores comparable across short and long texts.",
+                "<strong>Meaning counts, not spelling.</strong> Sentences such as the <em>cat on the couch</em> and the <em>kitten on the sofa</em> get nearby lists of numbers without sharing a key word.",
+                "<strong>Load the model once.</strong> <code>SentenceTransformer('all-MiniLM-L6-v2')</code> is created when the server starts, so each request takes only about 10 ms on the processor.",
+                "<strong>Cosine similarity compares direction.</strong> Dividing by the length of each list keeps scores comparable for short and long texts.",
             ],
         },
         {
             id: "rag",
             number: "03",
-            title: "🔍 Vector RAG QA",
+            title: "🔍 Answers From Your Text",
             concept:
                 "Complete 4-stage RAG pipeline: Split (200/40) -> Ephemeral Chroma Vector Index (all-MiniLM-L6-v2) -> Top-3 Similarity Search -> Strictly Grounded GPT-5.4-mini Generation.",
+            summary:
+                "You give the app a paragraph and a question. It finds the most relevant pieces of the paragraph and asks an AI model to answer from those pieces only, a method called RAG.",
+            watchFor:
+                "Step 4. The instructions tell the model to use only the text it is given, and what to say if the answer is not there.",
             endpoint: "POST /api/rag",
             explainerHref: "explanation/rag.html",
             actionLabel: "Answer via RAG",
-            busyLabel: "Chunking -> Chroma Index -> Top-3 Retrieval -> GPT-5.4-mini…",
+            busyLabel: "Searching your text for an answer…",
             nodes: [
-                { kind: "1. Split", name: "TextSplitter", sub: "size=200, overlap=40" },
-                { kind: "2. Index", name: "Chroma.from_texts", sub: "384-D MiniLM vectors" },
-                { kind: "3. Retrieve", name: "similarity_search", sub: "Top-3 chunks + cleanup" },
-                { kind: "4. Augment", name: "Grounded Prompt", sub: "ONLY use {context}" },
-                { kind: "5. Generate", name: "ChatOpenAI (temp=0)", sub: "Answer + sources[]" },
+                { name: "Split", sub: "cuts the paragraph into chunks of up to 200 characters" },
+                { name: "Index", sub: "stores each chunk in Chroma as a list of 384 numbers" },
+                { name: "Search", sub: "picks the 3 closest chunks, then clears the store" },
+                { name: "Prompt", sub: "tells the model to use only the chunks it is given" },
+                { name: "Answer", sub: "gpt-5.4-mini replies, and the sources come with it" },
             ],
             scenarios: [
                 {
                     label: "Return Window (30 Days)",
-                    chipLabel: "Return Window",
+                    chipLabel: "Return window",
                     fields: [
                         {
                             label: "Reference Knowledge Paragraph",
@@ -646,67 +630,64 @@ def compute_similarity(text1: str, text2: str) -> dict:
                         { label: "User Question", value: "How long do I have to return something?" },
                     ],
                     metrics: [
-                        { k: "Indexed Chunks", v: "4 chunks (200/40)" },
-                        { k: "Retrieved Top-k", v: "k = 3 chunks" },
-                        { k: "LLM Temperature", v: "0 (Deterministic)" },
-                        { k: "Collection Hygiene", v: "delete_collection()" },
+                        { k: "Chunks stored", v: "4 chunks (200/40)" },
+                        { k: "Chunks fetched", v: "k = 3 chunks" },
+                        { k: "Temperature", v: "0 (Deterministic)" },
+                        { k: "Cleanup", v: "delete_collection()" },
                     ],
                     output:
                         "🔍 Grounded Answer:\nCustomers may return any eligible product within 30 days of the purchase date (merchandise must be unworn, undamaged, and in original packaging with all tags attached).\n\n📄 Top Retrieved Chroma Chunks (sources):\n1. \"TechToday Return Policy: Customers may return any eligible product within 30 days of the purchase date. All returned merchandise must be unworn, undamaged, and in its original packaging...\"\n2. \"International orders and clearance items marked as final sale cannot be returned or exchanged.\"",
                     steps: [
                         {
-                            title: "Chunk Policy Paragraph into 200-Char Windows",
-                            layer: "Stage 1 · Split",
+                            title: "Cut text into chunks",
                             uiState: "input",
                             nodeStates: ["active", "idle", "idle", "idle", "idle"],
-                            meta: "502-char policy -> 4 overlapping chunks",
-                            narrative:
-                                "User asks <code>How long do I have to return something?</code> against the TechToday Return Policy. Step 1 splits the 502-char policy into 4 chunks (<code>chunk_size=200, chunk_overlap=40</code>).",
+                            what: "You ask <code>How long do I have to return something?</code> about the TechToday Return Policy. The app cuts the 502-character policy into 4 chunks, which are small pieces of at most 200 characters that share up to 40.",
+                            why: "Small pieces let the search pick out the part about your question, such as the return window, instead of handing over the whole policy.",
+                            dataCaption:
+                                "The Python lines that split the paragraph. The comments show the number of chunks and how the first one begins.",
                             payload: `splitter = RecursiveCharacterTextSplitter(chunk_size=200, chunk_overlap=40)
 chunks = splitter.split_text(paragraph)
 # len(chunks) == 4
 # chunks[0] = "TechToday Return Policy: Customers may return any eligible product within 30 days of the purchase date. All returned merchandise must be unworn..."`,
-                            desc: "Splitting isolates individual policy clauses (return window, refund timing, shipping fees, final-sale exclusions).",
                         },
                         {
-                            title: "Embed & Index Chunks in Ephemeral Chroma Store",
-                            layer: "Stage 2 · Index",
+                            title: "Store chunks for search",
                             uiState: "submitting",
-                            buttonText: "Indexing in Chroma…",
-                            statusText: "Embedding 4 chunks with all-MiniLM-L6-v2 into Chroma…",
+                            buttonText: "Storing the chunks…",
+                            statusText: "Turning 4 chunks into numbers and storing them in Chroma…",
                             nodeStates: ["done", "active", "idle", "idle", "idle"],
-                            meta: "Chroma.from_texts(chunks, embedder)",
-                            narrative:
-                                "<code>Chroma.from_texts(chunks, embedder)</code> encodes all 4 chunks locally with <code>HuggingFaceEmbeddings('all-MiniLM-L6-v2')</code> and stores them in an in-memory HNSW vector index.",
+                            what: "The browser sends the paragraph and question to <code>POST /api/rag</code>. A model on the server, <code>all-MiniLM-L6-v2</code>, turns each chunk into an embedding, a list of numbers for its meaning. Chroma, a database that searches by meaning, holds them in memory.",
+                            why: "Turning text into numbers on the app's own server is fast and costs nothing per use. It is what makes searching by meaning possible.",
+                            dataCaption:
+                                "The Python lines that load the model and fill the store with 4 lists of 384 numbers each.",
                             payload: `embedder = HuggingFaceEmbeddings(model_name="all-MiniLM-L6-v2")
 db = Chroma.from_texts(chunks, embedder)
 # Indexed 4 vectors x 384 float32 dimensions in memory`,
-                            desc: "Local HuggingFace embeddings keep the indexing step fast and free of per-token embedding API charges.",
                         },
                         {
-                            title: "Retrieve Top-3 Matching Chunks & Clean Up Collection",
-                            layer: "Stage 3 · Retrieve",
+                            title: "Find the best chunks",
                             uiState: "processing",
-                            statusText: "Querying db.similarity_search(question, k=3)…",
+                            statusText: "Searching for the 3 chunks closest to your question…",
                             nodeStates: ["done", "done", "active", "idle", "idle"],
-                            meta: "Top hit: 'within 30 days of the purchase date'",
-                            narrative:
-                                "<code>db.similarity_search(question, k=3)</code> embeds the question, finds the 3 closest chunks, joins them into <code>context</code>, and immediately calls <code>db.delete_collection()</code> so requests never leak state!",
+                            what: "The question is turned into numbers the same way, and Chroma returns the 3 chunks closest to it. The app joins them into one block of text, the <code>context</code>. Then it deletes the stored chunks with <code>db.delete_collection()</code>.",
+                            why: "Only relevant text goes to the AI model. Deleting the chunks stops one person's paragraph from appearing in a later request.",
+                            dataCaption:
+                                "The search and the cleanup. The first comment shows the best match, which mentions the 30 days.",
                             payload: `k = min(3, len(chunks))  # -> 3
 relevant_chunks = [doc.page_content for doc in db.similarity_search(question, k=k)]
 # Hit #1: "TechToday Return Policy: Customers may return any eligible product within 30 days..."
 db.delete_collection()  # Crucial per-request cleanup!`,
-                            desc: "Calling <code>db.delete_collection()</code> prevents stale chunks from an earlier user's paragraph from polluting subsequent requests.",
                         },
                         {
-                            title: "Inject Context into Strictly Grounded Prompt",
-                            layer: "Stage 4 · Augment",
+                            title: "Build the prompt",
                             uiState: "processing",
-                            statusText: "Formatting anti-hallucination RAG prompt…",
+                            statusText: "Writing the prompt for the AI model…",
                             nodeStates: ["done", "done", "done", "active", "idle"],
-                            meta: "Guardrail: 'Answer using ONLY the context below'",
-                            narrative:
-                                "The prompt explicitly forbids outside knowledge: if the retrieved context doesn't hold the answer, the model must say <code>I couldn't find that in the provided paragraph.</code>",
+                            what: "The app writes a prompt, the text sent to the AI model. It holds the instructions, the chunks and your question. The model is told to use only this context, and otherwise to say <code>I couldn't find that in the provided paragraph.</code>",
+                            why: "This guards against hallucination, when a model states something made up as if it were fact. Giving it a way to say it does not know makes guessing less likely.",
+                            dataCaption:
+                                "The full prompt: instructions first, then the context (cut short here), then your question.",
                             payload: `Answer the question using ONLY the context below. If the context doesn't contain
 the answer, say "I couldn't find that in the provided paragraph."
 Be concise and quote facts directly.
@@ -715,27 +696,25 @@ Context:
 TechToday Return Policy: Customers may return any eligible product within 30 days...
 
 Question: How long do I have to return something?`,
-                            desc: "Explicit refusal instructions + retrieved facts form the core defense against LLM hallucination.",
                         },
                         {
-                            title: "Generate Deterministic Answer (temperature=0) & Cite Sources",
-                            layer: "Stage 5 · Generate",
+                            title: "Answer and show sources",
                             uiState: "complete",
                             nodeStates: ["done", "done", "done", "done", "done"],
-                            meta: "HTTP 200 OK · answer + sources[]",
-                            narrative:
-                                "<code>(prompt | ChatOpenAI(temperature=0)).invoke()</code> quotes the exact 30-day window and returns both <code>answer</code> and <code>sources</code> to the UI.",
+                            what: "The model, gpt-5.4-mini, answers with <code>temperature=0</code>, a setting that keeps the wording as predictable as possible. It states the 30-day window. The page shows the answer together with the chunks it came from, the sources.",
+                            why: "With the sources on screen, you can check each claim in the answer against the original text.",
+                            dataCaption:
+                                "What the server sends back: the answer and the source text, cut short here.",
                             payload: `{
   "answer": "Customers may return any eligible product within 30 days of the purchase date (merchandise must be unworn, undamaged, and in original packaging with all tags attached).",
   "sources": ["TechToday Return Policy: Customers may return any eligible product within 30 days..."]
 }`,
-                            desc: "Returning <code>sources</code> alongside <code>answer</code> lets users audit every claim against the retrieved text.",
                         },
                     ],
                 },
                 {
                     label: "Refund Timing (5–7 Business Days)",
-                    chipLabel: "Refund Timing",
+                    chipLabel: "Refund timing",
                     fields: [
                         {
                             label: "Reference Knowledge Paragraph",
@@ -745,78 +724,73 @@ Question: How long do I have to return something?`,
                         { label: "User Question", value: "When will I receive my refund after inspection?" },
                     ],
                     metrics: [
-                        { k: "Top Hit Clause", v: "Chunk #2 (Refunds)" },
-                        { k: "Retrieved Top-k", v: "k = 3 chunks" },
-                        { k: "LLM Temperature", v: "0 (Deterministic)" },
-                        { k: "Latency", v: "640 ms" },
+                        { k: "Best match", v: "Chunk #2 (Refunds)" },
+                        { k: "Chunks fetched", v: "k = 3 chunks" },
+                        { k: "Temperature", v: "0 (Deterministic)" },
+                        { k: "Time taken", v: "640 ms" },
                     ],
                     output:
                         "🔍 Grounded Answer:\nRefunds are processed back to the original payment method within 5 to 7 business days after inspection.\n\n📄 Top Retrieved Chroma Chunk:\n1. \"Refunds are processed back to the original payment method within 5 to 7 business days after inspection. Standard shipping fees are non-refundable...\"",
                     steps: [
                         {
-                            title: "Select Refund Timing Question",
-                            layer: "Stage 1 · Split",
+                            title: "Cut text into chunks",
                             uiState: "input",
                             nodeStates: ["active", "idle", "idle", "idle", "idle"],
-                            meta: "Question targets middle policy clause",
-                            narrative:
-                                "User clicks <strong>Refund Timing</strong> (<code>When will I receive my refund after inspection?</code>) while keeping the same policy paragraph.",
+                            what: "You choose <strong>Refund timing</strong> and ask <code>When will I receive my refund after inspection?</code>. The policy paragraph is the same, so the app cuts it into the same 4 overlapping chunks.",
+                            why: "A new question about the same text shows that the search, not the splitting, decides which part gets used. A chunk is a small piece of the text.",
+                            dataCaption:
+                                "The new question.",
                             payload: `{ "question": "When will I receive my refund after inspection?" }`,
-                            desc: "Splitter breaks the paragraph into the same 4 overlapping 200-char chunks.",
                         },
                         {
-                            title: "Build Ephemeral Chroma Vector Store",
-                            layer: "Stage 2 · Index",
+                            title: "Store chunks for search",
                             uiState: "submitting",
-                            buttonText: "Indexing chunks…",
+                            buttonText: "Storing the chunks…",
                             nodeStates: ["done", "active", "idle", "idle", "idle"],
-                            meta: "4 x 384-D vectors",
-                            narrative:
-                                "Chroma embeds all 4 chunks into a clean in-memory collection.",
+                            what: "Each of the 4 chunks is turned into an embedding, a list of 384 numbers for its meaning. They go into a new, empty store in Chroma, a database that searches by meaning.",
+                            why: "Each request starts with a fresh store, so nothing from an earlier question is mixed in.",
+                            dataCaption:
+                                "The line that builds the store from the chunks.",
                             payload: `db = Chroma.from_texts(chunks, embedder)`,
-                            desc: "Fresh per-request collection guarantees isolation.",
                         },
                         {
-                            title: "Vector Search Ranks Chunk #2 First",
-                            layer: "Stage 3 · Retrieve",
+                            title: "Find the best chunks",
                             uiState: "processing",
-                            statusText: "Ranking refund clause at #1 via cosine similarity…",
+                            statusText: "Ranking the chunks by how close they are to your question…",
                             nodeStates: ["done", "done", "active", "idle", "idle"],
-                            meta: "Chunk #2 ranked highest",
-                            narrative:
-                                "Vector similarity ranks the refund-processing chunk #1 ahead of the 30-day return-window chunk, then deletes the ephemeral collection.",
+                            what: "Chroma compares your question with each chunk. The chunk about refunds comes first, ahead of the one about the 30-day return window. The app then deletes the store.",
+                            why: "The search ranks by meaning, so the part that answers this question rises to the top.",
+                            dataCaption:
+                                "The best match: the text that starts with the sentence about refunds.",
                             payload: `relevant_chunks[0] = "Refunds are processed back to the original payment method within 5 to 7 business days after inspection..."`,
-                            desc: "Semantic ranking surfaces the exact clause matching the question's intent.",
                         },
                         {
-                            title: "Augment Prompt with Retrieved Context",
-                            layer: "Stage 4 · Augment",
+                            title: "Build the prompt",
                             uiState: "processing",
                             nodeStates: ["done", "done", "done", "active", "idle"],
-                            meta: "Context + Question bound",
-                            narrative:
-                                "Top-3 chunks are concatenated with <code>\\n\\n</code> and bound to <code>{context}</code>.",
+                            what: "The app joins the 3 chunks, with a blank line between them, and puts them where the prompt says <code>{context}</code>. The prompt is the text sent to the AI model.",
+                            why: "The model is told to answer from this policy text only, not from what it may know about other shops.",
+                            dataCaption:
+                                "The line that joins the chunks.",
                             payload: `context = "\\n\\n".join(relevant_chunks)`,
-                            desc: "Prompt restricts the LLM strictly to the retrieved policy text.",
                         },
                         {
-                            title: "Synthesize Exact 5–7 Business Days Answer",
-                            layer: "Stage 5 · Generate",
+                            title: "Answer and show sources",
                             uiState: "complete",
                             nodeStates: ["done", "done", "done", "done", "done"],
-                            meta: "HTTP 200 OK",
-                            narrative:
-                                "<code>gpt-5.4-mini</code> quotes <code>within 5 to 7 business days after inspection</code> directly from Chunk #2.",
+                            what: "The model, gpt-5.4-mini, replies with the wording from the policy: <code>within 5 to 7 business days after inspection</code>.",
+                            why: "The figure comes from the retrieved text, so you can check it. The model did not have to guess it.",
+                            dataCaption:
+                                "The answer the server sends back.",
                             payload: `{
   "answer": "Refunds are processed back to the original payment method within 5 to 7 business days after inspection."
 }`,
-                            desc: "Zero guesswork—facts quoted verbatim from the retrieved chunk.",
                         },
                     ],
                 },
                 {
                     label: "Clearance Policy (Exclusion Check)",
-                    chipLabel: "Clearance Policy",
+                    chipLabel: "Clearance items",
                     fields: [
                         {
                             label: "Reference Knowledge Paragraph",
@@ -826,68 +800,65 @@ Question: How long do I have to return something?`,
                         { label: "User Question", value: "Can clearance items be returned?" },
                     ],
                     metrics: [
-                        { k: "Top Hit Clause", v: "Chunk #4 (Exclusions)" },
-                        { k: "Retrieved Top-k", v: "k = 3 chunks" },
-                        { k: "Policy Ruling", v: "Final sale — No returns" },
-                        { k: "Latency", v: "610 ms" },
+                        { k: "Best match", v: "Chunk #4 (Exclusions)" },
+                        { k: "Chunks fetched", v: "k = 3 chunks" },
+                        { k: "Policy says", v: "Final sale — No returns" },
+                        { k: "Time taken", v: "610 ms" },
                     ],
                     output:
                         "🔍 Grounded Answer:\nNo. Clearance items marked as final sale (along with international orders) cannot be returned or exchanged.\n\n📄 Top Retrieved Chroma Chunk:\n1. \"International orders and clearance items marked as final sale cannot be returned or exchanged.\"",
                     steps: [
                         {
-                            title: "Select Clearance Policy Question",
-                            layer: "Stage 1 · Split",
+                            title: "Cut text into chunks",
                             uiState: "input",
                             nodeStates: ["active", "idle", "idle", "idle", "idle"],
-                            meta: "Targets final sentence of paragraph",
-                            narrative:
-                                "User clicks <strong>Clearance Policy</strong> (<code>Can clearance items be returned?</code>) to test retrieval of exception clauses at the end of a document.",
+                            what: "You choose <strong>Clearance items</strong> and ask <code>Can clearance items be returned?</code>. The answer sits in the very last sentence of the policy. The app cuts the paragraph into the same chunks, small pieces of the text.",
+                            why: "Exceptions are often at the end of a policy. Missing one would give a customer the wrong answer.",
+                            dataCaption:
+                                "The new question.",
                             payload: `{ "question": "Can clearance items be returned?" }`,
-                            desc: "Exception rules at the tail of policy documents are critical not to miss.",
                         },
                         {
-                            title: "Index Paragraph Chunks in Chroma",
-                            layer: "Stage 2 · Index",
+                            title: "Store chunks for search",
                             uiState: "submitting",
                             nodeStates: ["done", "active", "idle", "idle", "idle"],
-                            meta: "Chroma.from_texts()",
-                            narrative: "All 4 chunks are embedded into Chroma.",
+                            what: "All 4 chunks are turned into embeddings, lists of numbers for their meaning, and stored in Chroma, a database that searches by meaning.",
+                            why: "The last chunk keeps the whole sentence about final-sale items, so the search can find the complete rule.",
+                            dataCaption:
+                                "The last chunk, which holds the exception.",
                             payload: `chunks[3] = "...International orders and clearance items marked as final sale cannot be returned or exchanged."`,
-                            desc: "Tail chunk preserves the complete final-sale exclusion sentence.",
                         },
                         {
-                            title: "Similarity Search Surfaces Tail Exclusion Chunk",
-                            layer: "Stage 3 · Retrieve",
+                            title: "Find the best chunks",
                             uiState: "processing",
                             nodeStates: ["done", "done", "active", "idle", "idle"],
-                            meta: "Chunk #4 ranked #1",
-                            narrative:
-                                "Chroma matches <em>'clearance items be returned'</em> directly to Chunk #4 and cleans up the collection.",
+                            what: "Chroma matches your question to the last chunk, about final-sale items, and ranks it first. The app fetches 3 chunks and deletes the store.",
+                            why: "Fetching 3 chunks can bring the general return rule along with the exception, so the model sees both.",
+                            dataCaption:
+                                "The best match: the sentence that excludes international orders and clearance items.",
                             payload: `relevant_chunks[0] = "International orders and clearance items marked as final sale cannot be returned or exchanged."`,
-                            desc: "Top-3 retrieval brings both the exclusion rule and general eligibility rule into context.",
                         },
                         {
-                            title: "Build Grounded Prompt",
-                            layer: "Stage 4 · Augment",
+                            title: "Build the prompt",
                             uiState: "processing",
                             nodeStates: ["done", "done", "done", "active", "idle"],
-                            meta: "Prompt formatted",
-                            narrative: "Prompt combines the retrieved exclusion clause with the user's yes/no question.",
+                            what: "The prompt, the text sent to the AI model, puts the retrieved exception together with your yes-or-no question.",
+                            why: "The model sees the exception next to the general 30-day rule, so it does not apply the general rule to clearance items.",
+                            dataCaption:
+                                "The last line of the prompt: your question.",
                             payload: `Question: Can clearance items be returned?`,
-                            desc: "LLM sees the explicit exception alongside the general 30-day rule.",
                         },
                         {
-                            title: "Return Accurate Exclusion Ruling",
-                            layer: "Stage 5 · Generate",
+                            title: "Answer and show sources",
                             uiState: "complete",
                             nodeStates: ["done", "done", "done", "done", "done"],
-                            meta: "HTTP 200 OK",
-                            narrative:
-                                "The model answers clearly that clearance items marked as final sale cannot be returned or exchanged.",
+                            what: "The model answers clearly that clearance items marked as final sale cannot be returned or exchanged. The page shows the answer and its source.",
+                            why: "A short, direct answer backed by the policy sentence is something a customer can trust and check.",
+                            dataCaption:
+                                "The answer the server sends back.",
                             payload: `{
   "answer": "No. Clearance items marked as final sale (along with international orders) cannot be returned or exchanged."
 }`,
-                            desc: "Grounded answer + source citation rendered in UI.",
                         },
                     ],
                 },
@@ -916,9 +887,9 @@ def answer_rag(paragraph: str, question: str) -> dict:
     answer = (prompt | model).invoke({"context": "\\n\\n".join(relevant_chunks), "question": question}).content
     return {"answer": answer.strip(), "sources": relevant_chunks}`,
             takeaways: [
-                "<strong>4-Stage RAG Blueprint:</strong> Every production RAG system follows <em>Chunk &rarr; Embed/Index &rarr; Top-k Retrieve &rarr; Grounded Generate</em>.",
-                "<strong>Ephemeral Collection Hygiene:</strong> Calling <code>db.delete_collection()</code> after retrieval prevents cross-request data leaks when using in-memory Chroma stores.",
-                "<strong>Temperature=0 + Explicit Refusal Rule:</strong> Combining <code>temperature=0</code> with <em>'Answer using ONLY the context below'</em> eliminates creative fabrication.",
+                "<strong>RAG has four stages.</strong> Split the text into chunks, store them for search, fetch the closest ones, and let the model answer from them.",
+                "<strong>Clear the store after each request.</strong> Calling <code>db.delete_collection()</code> stops one person's text from turning up in another person's answer.",
+                "<strong>Limit the model to your text.</strong> <code>temperature=0</code> and the rule to use only the context sharply reduce the chance of made-up answers.",
             ],
         },
     ],

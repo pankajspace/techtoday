@@ -305,6 +305,7 @@
 <tr><td><strong>Forward deployed engineer</strong></td><td>A running system in the customer's environment</td><td>Yes, that is the job</td><td>Yes — same person scopes it and maintains it</td></tr><tr><td>Management consultant</td><td>Report, recommendation, roadmap</td><td>No</td><td>No — engagement ends at delivery</td></tr><tr><td>Solutions / sales engineer</td><td>Demo, PoC, technical win</td><td>Rarely — configures what exists</td><td>No — hands off before production</td></tr><tr><td>Product engineer</td><td>Platform features for every customer</td><td>Yes</td><td>Yes, but one-to-many and never embedded</td></tr><tr><td>ML engineer</td><td>Models, training and serving pipelines</td><td>Yes</td><td>Platform-side, not customer-embedded</td></tr>
 </tbody>
 </table>
+<div class="cs-diagram" data-cs-diagram="role-span"></div>
 <div class="callout callout-warn">
     <p><strong>The distinction people get wrong.</strong> "Customer-facing engineer" is not the definition — plenty of roles talk to customers. The definition is <strong>end-to-end accountability for a system running in someone else's environment</strong>. If you hand off before production, you are doing pre-sales. If you never write the code, you are consulting. The FDE does both halves and stays.</p>
 </div>
@@ -404,6 +405,7 @@ calendar mostly yours                calendar mostly theirs</div>
     <li><strong>Harden → Hand off.</strong> A full week passed without your help. A rollback was practised. The customer's engineer has deployed at least once.</li>
     <li><strong>Hand off → Done.</strong> Their team handled a real alert and shipped a change without you.</li>
 </ol>
+<div class="cs-diagram" data-cs-diagram="stage-gates"></div>
 <div class="callout callout-warn">
     <p>The usual failure is a prototype that people like so much that it becomes production without the hardening stage. Say in week two, in writing: "This version has no audit log and no on-call. It stops on this date or it goes through hardening." Then nobody can be surprised.</p>
 </div>
@@ -641,6 +643,7 @@ NOT DOING    Auto-approval. Anything touching payment. The mobile app.</div>
     <li><strong>Safe to cut in a prototype:</strong> visual polish, horizontal scaling, admin UI screens, test coverage on throwaway glue.</li>
     <li><strong>Never cut, even on day one:</strong> entitlement checks (a permission leak in a demo is a reportable incident), read-only safety against production systems, secrets handling, the eval set, citations/provenance, and using the customer's exact vocabulary.</li>
 </ol>
+<div class="cs-diagram" data-cs-diagram="reversible-cuts"></div>
 <p>When you demo, show operators before sponsors on live data — and <strong>deliberately include one case the system gets wrong</strong>. A flawless demo on five curated inputs compresses timelines falsely and destroys credibility the first time an operator tests a real case.</p>
 <div class="callout callout-warn">
     <p><strong>Ask for read-only first, always.</strong> Write access multiplies the number of people who must approve you, and you do not need it to prove anything in week one. Earn it in week four with a track record behind you.</p>
@@ -789,6 +792,7 @@ app.listen(8080);
     <li><strong>Links</strong> — the verbs (<code>claim → covered_by → policy</code>) encoding joins that previously lived in analysts' heads.</li>
     <li><strong>Actions</strong> — typed, permissioned functions that read or mutate state. This is the <em>only</em> surface the model is allowed to touch, with docstrings written as production documentation for a reader with zero context.</li>
 </ol>
+<div class="cs-diagram" data-cs-diagram="ontology-layers"></div>
 <div class="callout callout-tip">
     <p><strong>Use their words.</strong> If dispatchers say "dark" for a vehicle with no recent ping, the field is called <code>is_dark</code>. Naming entities after the business's own vocabulary is the cheapest adoption win available, and renaming them later is surprisingly expensive.</p>
 </div>
@@ -925,6 +929,7 @@ console.log(isPayingCustomer(c, now), hasOpenContract(c, now));   // false true
     <li><b>Permission check</b> <code class="big-o o-ok">at retrieval</code></li>
 </ul>
 <p>Grounding is how a general model answers a question about a company it was never trained on: find the relevant passages from the customer's own corpus, put them in the prompt, and require the answer to come from them. Everyone calls this RAG. Almost everyone builds the happy path and stops.</p>
+<div class="cs-diagram" data-cs-diagram="ground-permissions"></div>
 <div class="viz" data-viz="grounding-pipeline"></div>
 <div class="analogy">
     <span class="analogy-icon">⚖️</span>
@@ -1058,6 +1063,7 @@ export const SYSTEM =
     <li><b>Autonomy</b> <code class="big-o o-ok">a dial the customer sets</code></li>
 </ul>
 <p>An agent is a loop: the model proposes a tool call, you execute it, you feed the result back, repeat until it produces an answer or you stop it. The loop is trivial. Everything that matters is in the boundary around it — which tools exist, what they are allowed to do, and who approves the ones that cost money.</p>
+<div class="cs-diagram" data-cs-diagram="tool-boundary"></div>
 <div class="viz" data-viz="agent-loop"></div>
 <div class="analogy">
     <span class="analogy-icon">🎓</span>
@@ -1377,6 +1383,7 @@ for (const c of cases) console.log(`${c.claimId}: ${routeDecision(c)}`);
     <li class="is-good"><b>Strength — it makes change safe</b>With a suite you can swap models, rewrite prompts and refactor retrieval, because you will know within minutes what you broke.</li>
     <li class="is-bad"><b>Weakness — aggregate scores lie</b>5/6 to 5/6 can hide a fix and a new break. Always diff per case; a red-to-green-to-red cell is a release blocker.</li>
 </ul>
+<div class="cs-diagram" data-cs-diagram="per-case-diff"></div>
 <h3 id="10-1-where-cases-come-from">Building the golden set: sources, sign-off and stratification<a class="headerlink" href="#10-1-where-cases-come-from" title="Permanent link">#</a></h3>
 <p>Never invent eval cases at a desk. Draw them from four sources in descending order of value: (1) <strong>discovery observations</strong> you watched live, (2) <strong>field failures</strong> from production incidents (every complaint becomes a permanent case), (3) <strong>known-hard historical cases</strong> that caused internal arguments, and (4) <strong>adversarial and entitlement cases</strong> (prompt injection in retrieved text, cross-site permission probes).</p>
 <p>Crucially, the expected answer must be <strong>signed off by the customer's domain expert</strong>, not invented by you or another LLM. Include <code>as_user</code> (to test entitlements), <code>source</code> (why the case exists), and <code>signed_off_by</code> in every <code>evals/cases.jsonl</code> record, and report pass rates <strong>stratified by category</strong> (standard, edge, adversarial, entitlements) so an overall 94% cannot hide a 0% security category.</p>
@@ -1659,6 +1666,7 @@ openssl s_client -connect "$HOST:443" -servername "$HOST" &lt;/dev/null 2&gt;/de
 </ul>
 <p>In a deterministic system, failure is loud: a stack trace, a 500, a page. A probabilistic system fails <em>quietly</em> — it keeps answering, in the same confident tone, slightly worse each week, until users stop trusting it and drift back to the old process. You cannot see that from an uptime dashboard.</p>
 <p>So you instrument differently. Every request emits the full prompt, the retrieved chunks, every tool call, latency per span, tokens, cost, and — the part teams skip — <strong>what happened to the answer</strong>. Accepted? Edited? Ignored? That last field is the only real quality signal you have.</p>
+<div class="cs-diagram" data-cs-diagram="quiet-failure"></div>
 <div class="viz" data-viz="trace-waterfall"></div>
 <div class="callout callout-warn">
     <p><strong>A trace contains the full prompt, and the full prompt contains the record.</strong> Traces are personal data. If the customer's data may not leave their region, neither may your observability backend — this catches more teams than any other single rule.</p>

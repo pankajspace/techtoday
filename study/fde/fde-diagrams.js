@@ -79,6 +79,34 @@
                 card2(294, 76, 132, 62, "FDE", "holds both", "g") + mid(360, 160, "on site, in the code,", "") + mid(360, 175, "until it runs", "");
         }, "Remove the person in the middle and each side waits for the other one", "g"),
 
+        /* ---- Topic 2 */
+        "role-span": diagram("Who Is Still There When It Runs in Month Nine?", 248, () => {
+            const X = [176, 306, 436, 566, 702];
+            const head = ["scope", "demo / PoC", "production", "month nine"].map((t, i) => mid((X[i] + X[i + 1]) / 2, 24, t, "w", 10.8)).join("") +
+                X.slice(1, 4).map((x) => seg(x, 14, x, 190, "s", "3 4")).join("");
+            const row = (y, who, from, to, label, k) => note(164, y + 21, who, "w", "end", 10.8) + card(X[from] + 4, y, X[to] - X[from] - 8, 32, label, k, 10.4);
+            return head + row(40, "consultant", 0, 1, "report", "s") + note(X[1] + 10, 61, "leaves", "r") +
+                row(90, "sales engineer", 1, 2, "technical win", "s") + note(X[2] + 10, 111, "hands off", "r") +
+                box(X[0] + 4, 140, X[4] - X[0] - 8, 32, "s") + row(140, "FDE", 0, 4, "one person scopes it, builds it and maintains it", "g");
+        }, "The test is not who talks to customers: it is who answers for the running system", "g"),
+
+        /* ---- Topic 3 */
+        "stage-gates": diagram("A Stage Ends on a Fact You Can Check, Not on a Date", 342, () => {
+            const rows = [
+                ["Discover", "a named workflow with a baseline, real data access", "operator has corrected your one-page write-up", "b"],
+                ["Prototype", "real users finish real work on 5 different days", "30+ signed golden cases, every gate has an owner", "p"],
+                ["Harden", "a full week without your help, rollback practised", "their engineer has deployed at least once", "a"],
+                ["Hand off", "their team handled a real alert", "and shipped a change without you", "g"],
+            ];
+            return rows.map(([stage, f1, f2, k], i) => {
+                const y = 14 + i * 70;
+                return pill(20, y + 8, 120, 34, stage, k, 11.4) + arr(144, y + 25, 190, y + 25, k) +
+                    box(194, y, 400, 50, k) + note(208, y + 21, f1, "w") + note(208, y + 39, f2, "w") +
+                    note(608, y + 29, i < 3 ? "→ next stage" : "→ done", k, "start", 10.6) +
+                    (i < 3 ? arr(80, y + 46, 80, y + 74, "s") : "");
+            }).join("");
+        }, "A liked prototype that skips Harden reaches production with no audit log and no on-call", "r"),
+
         /* ---- Topic 4 */
         "exception-money": diagram("The Money Is in the Exceptions, Not in the Normal Path", 236, () => {
             const bar = (y, label, share, k1, k2, t1, t2) => {
@@ -90,6 +118,50 @@
                 curve("M 628 78 C 628 92, 560 86, 520 102", "a");
         }, "Ask for the last case that went wrong: it shows the part the wiki does not (typical shares)", "a"),
 
+        /* ---- Topic 5 */
+        "reversible-cuts": diagram("Cut What You Can Fix Later, Never What You Cannot Take Back", 276, () => {
+            const side = (x, title, k, rows) => panel(x, 12, 336, 204, title, k) + rows.map((r, i) => note(x + 18, 66 + i * 26, r, "w", "start", 10.6)).join("");
+            return side(16, "SAFE TO CUT: easy to add later", "g", ["visual polish", "horizontal scaling", "admin UI screens", "tests on throwaway glue code"]) +
+                side(368, "NEVER CUT, EVEN ON DAY ONE", "r", ["entitlement checks (a leak is an incident)", "read-only safety on production", "secrets handling", "the eval set", "citations and provenance", "the customer's own words"]);
+        }, "Ask of every shortcut: if this goes wrong on Tuesday, can it be undone?", "a"),
+
+        /* ---- Topic 6 */
+        "ontology-layers": diagram("One Typed Model Sits Between Raw Tables and Everyone Who Asks", 362, () => {
+            const X = [40, 280, 520];
+            return ["screens", "alerts", "the model"].map((t, i) => pill(X[i], 12, 160, 30, t, "b") + arr(X[i] + 80, 72, X[i] + 80, 46, "g")).join("") +
+                box(16, 76, 688, 166, "g", 10) +
+                note(30, 97, "ACTIONS", "g") + ["find_orders()", "get_status()", "reroute()"].map((t, i) => card(X[i], 104, 160, 30, t, "g", 10.8)).join("") +
+                note(30, 178, "ENTITIES + LINKS", "g") + ["Order", "Customer", "Shipment"].map((t, i) => card2(X[i], 186, 160, 44, t, ["is_overdue", "name, account", "is_dark"][i], "a")).join("") +
+                arr(204, 208, 276, 208, "a") + mid(240, 200, "placed_by", "a", 9.6) +
+                curve("M 160 184 C 220 156, 500 156, 556 182", "a") + mid(360, 156, "fulfilled_by", "a", 9.6) +
+                ["ORD_HDR", "CUST_MSTR", "SHIP_EVT"].map((t, i) => pill(X[i], 270, 160, 30, t, "s") + arr(X[i] + 80, 266, X[i] + 80, 246, "s")).join("");
+        }, "is_overdue is defined once here, so the screen, the alert and the model never disagree", "g"),
+
+        /* ---- Topic 7 */
+        "ground-permissions": diagram("Grounding: Two Pipelines Meet at an Index That Knows Who May Read", 336, () => {
+            return note(20, 26, "INGEST, on a schedule", "b") +
+                card(20, 38, 120, 40, "documents", "b") + arr(144, 58, 172, 58, "b") + card2(176, 36, 128, 44, "chunk + embed", "keep headings", "p") + arr(308, 58, 356, 58, "b") +
+                panel(360, 14, 344, 118, "INDEX: chunk + who may open it", "b") +
+                card(374, 54, 316, 30, "claims-policy.pdf · claims team", "g", 10.4) + card(374, 90, 316, 30, "salary-bands.pdf · HR only", "r", 10.4) +
+                note(20, 166, "SERVE, per question", "a") +
+                card2(20, 178, 150, 52, "claims handler", "asks a question", "a") + arr(174, 204, 214, 204, "a") +
+                card2(218, 178, 170, 52, "search", "filtered by her rights", "p") + curve("M 303 174 C 303 120, 320 96, 356 92", "a") +
+                arr(392, 204, 442, 204, "a") + mid(416, 196, "20", "a") + card(446, 184, 90, 40, "rerank", "p") + arr(540, 204, 590, 204, "a") + mid(564, 196, "5", "a") + card2(594, 178, 110, 52, "answer", "with citations", "g") +
+                mid(532, 154, "salary chunk never leaves the index", "r") + mid(303, 252, "same embedding model as ingest", "");
+        }, "Check permission at retrieval: a prompt cannot take back a passage it was already given", "a"),
+
+        /* ---- Topic 8 */
+        "tool-boundary": diagram("The Model Only Proposes: Your Code Decides What Runs", 318, () => {
+            const row = (y, cost, verdict, k, out, sub) =>
+                card2(20, y, 160, 52, "book_reroute()", cost, "b") + arr(184, y + 26, 272, y + 26, "a") + card2(276, y, 170, 52, "check in code", verdict, "p") +
+                arr(450, y + 26, 536, y + 26, k) + card2(540, y, 164, 52, out, sub, k);
+            return note(20, 24, "model proposes", "w") + note(276, 24, "cap: $2,000 per shipment", "w") +
+                row(36, "$4,180 next-day air", "4,180 > 2,000", "r", "blocked", "nothing is booked") +
+                curve("M 622 92 V 142 H 100 V 172", "r", "5 4") + mid(361, 132, "the reason goes back, the model replans", "r") +
+                row(176, "$860 ground freight", "860 ≤ 2,000", "g", "runs", "booking made") +
+                mid(361, 254, "tool allowlist and sign-off rules are checked here too", "");
+        }, "A limit written in the prompt is a suggestion; a limit inside the tool is a control", "p"),
+
         /* ---- Topic 9 */
         "autonomy-dial": diagram("Autonomy Is a Dial — Evidence Turns It, Not Confidence", 278, () => {
             const steps = [["ASSIST", "shows evidence", "human decides", "b"], ["PROPOSE", "drafts a decision", "human clicks", "p"], ["ACT IN LIMITS", "acts below £500", "human above it", "a"], ["AUTONOMOUS", "acts alone", "human samples", "g"]];
@@ -99,6 +171,16 @@
             }).join("") + [["6 weeks of clicks", 176], ["blind check of 50", 352], ["can it be undone?", 528]].map(([t, x], i) => mid(x + 8, 214 - i * 4, t, "a", 10)).join("") +
                 [176, 352, 528].map((x, i) => arr(x + 8, 202 - i * 4, x + 8, 194 - i * 24, "a", "4 3")).join("");
         }, "Turn it back in one step when a wrong decision appears: that is part of the design", "p"),
+
+        /* ---- Topic 10 */
+        "per-case-diff": diagram("Same Score, Different Failure: Compare Case by Case", 252, () => {
+            const names = ["EV-1", "EV-2", "EV-3", "EV-4", "EV-5", "EV-6"];
+            const row = (y, label, bad) => note(110, y + 24, label, "w", "end", 11.4) +
+                names.map((_, i) => card(124 + i * 80, y, 72, 38, i === bad ? "fail" : "pass", i === bad ? "r" : "g", 11)).join("") + note(612, y + 24, "5 / 6", "w", "start", 12);
+            return names.map((n, i) => mid(160 + i * 80, 24, n, "", 10.6)).join("") + row(36, "v1", 4) + row(92, "v2", 2) +
+                mid(320, 156, "broke: expired cover", "r") + arr(320, 144, 320, 134, "r") + mid(480, 156, "fixed: umlauts", "g") + arr(480, 144, 480, 134, "g") +
+                mid(360, 186, "6 of 340 golden cases shown", "");
+        }, "The total did not move, yet v2 must not ship: a pass that turned into a fail blocks it", "r"),
 
         /* ---- Topic 11 */
         "gates-parallel": diagram("Five Approvals: 18 Weeks in a Row, 6 Weeks Side by Side", 330, () => {
@@ -110,6 +192,15 @@
             g.forEach(([n, w], i) => { s += card(20 + (n === "change" ? 4 * u : 0), 118 + i * 31, w * u - 4, 25, n, n === "privacy" ? "a" : "g", 10.2); });
             return s + note(210, 197, "← the longest one sets the date", "a") + note(210, 259, "week 6", "g");
         }, "Ask on day one: who approves this, and on which day do they meet next? (example times)", "g"),
+
+        /* ---- Topic 12 */
+        "quiet-failure": diagram("No Errors on the Dashboard, Yet the Answers Get Worse", 300, () => {
+            const acc = [90, 87, 82, 74, 66, 58];
+            return note(20, 26, "HTTP errors", "w") + acc.map((_, i) => card(150 + i * 92, 12, 76, 24, "0 errors", "s", 10)).join("") +
+                note(20, 122, "answers accepted", "w") + note(20, 140, "without an edit", "") +
+                acc.map((v, i) => { const x = 150 + i * 92, h = v * 1.6, k = i < 2 ? "g" : i < 4 ? "a" : "r"; return box(x, 214 - h, 76, h, k, 4) + mid(x + 38, 232 - h, `${v}%`, "w", 11) + mid(x + 38, 234, `week ${i + 1}`, ""); }).join("") +
+                seg(146, 215, 690, 215, "s");
+        }, "Log the outcome of every answer: accepted, edited or ignored (figures are illustrative)", "a"),
 
         /* ---- Topic 17 */
         "prefill-decode": diagram("\"It Is Slow\" — Three Waits With Three Different Repairs", 262, () => {

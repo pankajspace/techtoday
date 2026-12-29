@@ -673,19 +673,25 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     /* ---- 15. lld-solid-dbc ---- */
     VIZ["lld-solid-dbc"] = {
         title: "Design by Contract (Meyer) Locking Down LSP & SOLID",
-        legend: [["lg-act", "contract rule"], ["lg-done", "substitutable"], ["lg-out", "LSP break"]],
+        legend: [["lg-act", "being checked"], ["lg-done", "substitutable"], ["lg-out", "LSP break"]],
         build() {
             const N = {
-                base: { x: 185, y: 16, w: 170, h: 46, label: "Base Contract", sub: "Pre: x >= 0 | Post: out > 0" },
-                good: { x: 40, y: 112, w: 185, h: 52, label: "Valid Subtype", sub: "Pre: any x (weaker) | Post: out > 5" },
-                bad: { x: 315, y: 112, w: 195, h: 52, label: "Broken Subtype", sub: "Pre: x > 100 (STRONGER!)" },
+                base: { x: 185, y: 34, w: 170, h: 46, label: "Base Contract" },
+                good: { x: 24, y: 118, w: 205, h: 52, label: "Valid Subtype", sub: "Pre: any x | Post: out > 5" },
+                bad: { x: 311, y: 118, w: 205, h: 52, label: "Broken Subtype", sub: "Pre: x > 100" },
             };
-            const E = [{ a: "good", b: "base", label: "honors DbC" }, { a: "bad", b: "base", label: "breaks LSP" }];
-            return sceneFrames(540, 198, N, E, [
-                [{ n: { base: "n-act" } }, "<b>Design by Contract:</b> Base promises preconditions (caller duty) and postconditions (supplier duty)."],
-                [{ n: { base: "n-idle", good: "n-done" }, e: { "good>base": "e-done" } }, "Valid subtype may <b>weaken</b> preconditions and <b>strengthen</b> postconditions — every caller still works."],
-                [{ n: { base: "n-idle", bad: "n-out" }, e: { "bad>base": "e-act" } }, "Broken subtype strengthens preconditions (e.g., throws <code>UnsupportedOperation</code>) — breaks callers!"],
-                [{ n: { base: "n-done", good: "n-done", bad: "n-out" }, e: { "good>base": "e-done" } }, "<b>Conclusion.</b> Meyer's DbC gives LSP an exact mathematical test: never demand more, never deliver less."],
+            const E = [{ a: "good", b: "base" }, { a: "bad", b: "base" }];
+            const cap = (t) => [[270, 18, "base: pre x >= 0, post out > 0"], [270, 204, t]];
+            return sceneFrames(540, 220, N, E, [
+                [{ n: { base: "n-act", good: "n-ghost", bad: "n-ghost" }, caps: cap("callers only know the base contract") }, "A base class makes a promise. <b>Precondition</b> (the caller's duty): <code>x &gt;= 0</code>. <b>Postcondition</b> (the method's duty): the result is <code>&gt; 0</code>."],
+                [{ n: { base: "n-act", good: "n-ghost", bad: "n-ghost" }, caps: cap("caller: run(5), expects out > 0") }, "A caller written against the base calls it with <code>x = 5</code>. That is legal input, so it may rely on a positive result."],
+                [{ n: { good: "n-act", bad: "n-ghost" }, e: { "good>base": "e-act" }, caps: cap("check 1: precondition not stronger") }, "Now swap in a subtype. First check: it accepts <b>any</b> <code>x</code>. That is weaker than <code>x &gt;= 0</code>, so every old call is still accepted."],
+                [{ n: { good: "n-done", bad: "n-ghost" }, e: { "good>base": "e-done" }, caps: cap("check 2: postcondition not weaker") }, "Second check: it promises <code>out &gt; 5</code>. That is stronger than <code>out &gt; 0</code>, so the caller gets at least what it expected."],
+                [{ n: { base: "n-done", good: "n-done", bad: "n-ghost" }, e: { "good>base": "e-done" }, caps: cap("run(5) works, out > 5 > 0") }, "The same call <code>run(5)</code> works unchanged. The caller cannot tell it got a subtype: that is substitutability."],
+                [{ n: { good: "n-done", bad: "n-act" }, e: { "bad>base": "e-act" }, caps: cap("another subtype demands x > 100") }, "A second subtype adds a rule of its own: it only works when <code>x &gt; 100</code>. The class compiles and the inheritance looks fine."],
+                [{ n: { base: "n-act", good: "n-done", bad: "n-out" }, e: { "bad>base": "e-act" }, caps: cap("run(5) rejected by Broken Subtype") }, "The same legal call <code>run(5)</code> now fails. The <b>stronger precondition</b> broke a caller that did nothing wrong."],
+                [{ n: { base: "n-idle", good: "n-done", bad: "n-out" }, e: { "bad>base": "e-act" }, caps: cap("caller forced to write isinstance checks") }, "The usual patch is <code>isinstance(x, BrokenSubtype)</code> inside callers. Each new subtype then means more edits, which also breaks Open/Closed."],
+                [{ n: { base: "n-done", good: "n-done", bad: "n-out" }, e: { "good>base": "e-done" }, caps: cap("demand no more, deliver no less") }, "<b>Conclusion.</b> A subtype is safe only if it demands no more, delivers no less and keeps the base invariants."],
             ]);
         },
     };
@@ -693,7 +699,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     /* ---- 16. q-lsp-payment-segregation ---- */
     VIZ["q-lsp-payment-segregation"] = {
         title: "Payment Capabilities: Fat Base Class vs Segregated Protocols",
-        legend: [["lg-act", "capability"], ["lg-done", "LSP-safe"], ["lg-out", "NotImplementedError"]],
+        legend: [["lg-act", "being called"], ["lg-done", "works"], ["lg-out", "breaks at run time"]],
         options: [
             { value: "seg", label: "Segregated Chargeable / Refundable" },
             { value: "fat", label: "Fat PaymentMethod Base" },
@@ -701,28 +707,41 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         build(opt = "seg") {
             if (opt === "fat") {
                 const N = {
-                    base: { x: 175, y: 16, w: 190, h: 44, label: "FatPaymentMethod", sub: "charge() + refund()" },
-                    cc: { x: 55, y: 112, w: 150, h: 44, label: "CreditCard", sub: "charge + refund OK" },
-                    gc: { x: 325, y: 112, w: 160, h: 44, label: "GiftCard", sub: "refund() CRASHES!" },
+                    base: { x: 175, y: 34, w: 190, h: 44, label: "FatPaymentMethod" },
+                    cc: { x: 40, y: 112, w: 170, h: 44, label: "CreditCard", sub: "both work" },
+                    gc: { x: 330, y: 112, w: 170, h: 44, label: "GiftCard", sub: "cannot refund" },
                 };
-                return sceneFrames(540, 188, N, [{ a: "cc", b: "base" }, { a: "gc", b: "base" }], [
-                    [{ n: { base: "n-act" } }, "Fat interface forces every payment method to implement both <code>charge()</code> and <code>refund()</code>."],
-                    [{ n: { cc: "n-done" }, e: { "cc>base": "e-done" } }, "<code>CreditCard</code> honors both methods cleanly."],
-                    [{ n: { gc: "n-out" }, e: { "gc>base": "e-act" } }, "<code>GiftCard</code> cannot refund and throws <code>RuntimeError</code> at runtime!"],
-                    [{ n: { base: "n-out", gc: "n-out", cc: "n-done" } }, "<b>Conclusion.</b> Fat interfaces cause ISP and LSP violations simultaneously."],
+                const E = [{ a: "cc", b: "base" }, { a: "gc", b: "base" }];
+                const cap = (t) => [[270, 18, "every subclass must offer charge() and refund()"], [270, 190, t]];
+                return sceneFrames(540, 206, N, E, [
+                    [{ n: { base: "n-act", cc: "n-ghost", gc: "n-ghost" }, caps: cap("one base class for every payment type") }, "<code>FatPaymentMethod</code> promises two things to every caller: <code>charge()</code> and <code>refund()</code>."],
+                    [{ n: { cc: "n-done", gc: "n-ghost" }, e: { "cc>base": "e-done" }, caps: cap("CreditCard keeps both promises") }, "<code>CreditCard</code> implements both. Nothing wrong so far."],
+                    [{ n: { cc: "n-done", gc: "n-act" }, e: { "gc>base": "e-act" }, caps: cap("GiftCard must still define refund()") }, "Product adds <code>GiftCard</code>, which cannot be refunded. The base class forces it to have a <code>refund()</code> anyway, so it raises."],
+                    [{ n: { base: "n-act", cc: "n-act", gc: "n-ghost" }, e: { "cc>base": "e-act" }, caps: cap("charge(500) | cc_refunded:TX-1") }, "A loop treats both cards as <code>FatPaymentMethod</code>. First <code>CreditCard</code>: <code>cc_charged:500</code>, then <code>cc_refunded:TX-1</code>."],
+                    [{ n: { base: "n-act", cc: "n-done", gc: "n-act" }, e: { "gc>base": "e-act" }, caps: cap("charge(500) -> gc_charged:500") }, "Next is <code>GiftCard</code>. <code>charge(500)</code> returns <code>gc_charged:500</code>, so the money is taken."],
+                    [{ n: { base: "n-act", cc: "n-done", gc: "n-out" }, e: { "gc>base": "e-act" }, caps: cap("refund(TX-1) raises RuntimeError") }, "Then <code>refund(\"TX-1\")</code> raises <code>RuntimeError</code>. The type said refunds were fine, and the crash only shows while running."],
+                    [{ n: { base: "n-out", cc: "n-done", gc: "n-out" }, caps: cap("callers need try/except or isinstance") }, "Every caller now has to wrap <code>refund()</code> in <code>try</code> or test the type. The base class promise can no longer be trusted."],
+                    [{ n: { base: "n-out", cc: "n-done", gc: "n-out" }, caps: cap("ISP and LSP broken together") }, "<b>Conclusion.</b> A fat base class forces stubs that raise. That breaks Interface Segregation and Liskov at the same time."],
                 ]);
             }
             const N = {
-                ch: { x: 85, y: 16, w: 145, h: 44, label: "Chargeable", iface: true },
-                rf: { x: 310, y: 16, w: 145, h: 44, label: "Refundable", iface: true },
-                cc: { x: 85, y: 116, w: 150, h: 44, label: "CreditCardGateway" },
-                gc: { x: 310, y: 116, w: 150, h: 44, label: "GiftCardGateway" },
+                ch: { x: 75, y: 16, w: 160, h: 44, label: "Chargeable", iface: true },
+                rf: { x: 310, y: 16, w: 160, h: 44, label: "Refundable", iface: true },
+                cc: { x: 70, y: 116, w: 170, h: 44, label: "CreditCardGateway" },
+                gc: { x: 305, y: 116, w: 170, h: 44, label: "GiftCardGateway" },
             };
-            return sceneFrames(540, 190, N, [{ a: "cc", b: "ch", dash: true }, { a: "cc", b: "rf", dash: true }, { a: "gc", b: "ch", dash: true }], [
-                [{ n: { ch: "n-act", rf: "n-act" } }, "Split fat contract into minimal role protocols: <code>Chargeable</code> and <code>Refundable</code>."],
-                [{ n: { cc: "n-act", ch: "n-done", rf: "n-done" }, e: { "cc>ch": "e-done", "cc>rf": "e-done" } }, "<code>CreditCardGateway</code> implements BOTH capabilities."],
-                [{ n: { gc: "n-done", ch: "n-done" }, e: { "gc>ch": "e-done" } }, "<code>GiftCardGateway</code> implements ONLY <code>Chargeable</code> — zero fake stubs!"],
-                [{ n: { ch: "n-done", rf: "n-done", cc: "n-done", gc: "n-done" }, e: { "cc>ch": "e-done", "cc>rf": "e-done", "gc>ch": "e-done" } }, "<b>Conclusion.</b> <code>process_refund(gateway: Refundable)</code> makes passing a GiftCard impossible by contract."],
+            const E = [{ a: "cc", b: "ch", dash: true }, { a: "cc", b: "rf", dash: true }, { a: "gc", b: "ch", dash: true }];
+            const all = { "cc>ch": "e-done", "cc>rf": "e-done", "gc>ch": "e-done" };
+            const cap = (t) => [[270, 192, t]];
+            return sceneFrames(540, 208, N, E, [
+                [{ n: { ch: "n-act", rf: "n-act", cc: "n-ghost", gc: "n-ghost" }, caps: cap("two small contracts instead of one big one") }, "Split the fat contract by what callers need: <code>Chargeable</code> for checkout and <code>Refundable</code> for the refund service."],
+                [{ n: { ch: "n-done", rf: "n-done", cc: "n-act", gc: "n-ghost" }, e: { "cc>ch": "e-act", "cc>rf": "e-act" }, caps: cap("CreditCardGateway: charge + refund") }, "<code>CreditCardGateway</code> can do both, so it implements both contracts."],
+                [{ n: { cc: "n-done", ch: "n-done", gc: "n-act" }, e: { "gc>ch": "e-act", "cc>ch": "e-done", "cc>rf": "e-done" }, caps: cap("GiftCardGateway: charge only") }, "<code>GiftCardGateway</code> implements only <code>Chargeable</code>. It has no <code>refund()</code> at all, so there is no stub that raises."],
+                [{ n: { ch: "n-act", cc: "n-done", gc: "n-done" }, e: all, caps: cap("cc_charged:500 gc_charged:500") }, "Checkout asks for a <code>Chargeable</code>. Both gateways fit: <code>cc_charged:500</code> and <code>gc_charged:500</code>."],
+                [{ n: { rf: "n-act", cc: "n-act", gc: "n-idle" }, e: { "cc>rf": "e-act" }, caps: cap("isinstance(cc, Refundable) -> True") }, "The refund service asks for a <code>Refundable</code>. <code>process_refund(cc, \"TX-1\")</code> returns <code>cc_refunded:TX-1</code>."],
+                [{ n: { rf: "n-act", cc: "n-done", gc: "n-cmp" }, e: { "cc>rf": "e-done" }, caps: cap("isinstance(gc, Refundable) -> False") }, "<code>GiftCardGateway</code> is not a <code>Refundable</code>. The check says <code>False</code> before any money moves."],
+                [{ n: { ch: "n-done", rf: "n-done", cc: "n-done", gc: "n-done" }, e: all, caps: cap("every class honors 100% of what it claims") }, "Each class now keeps every promise it makes. Adding <code>CashOnDelivery</code> means picking only the contracts it can really keep."],
+                [{ n: { ch: "n-done", rf: "n-done", cc: "n-done", gc: "n-done" }, e: all, caps: cap("wrong use is rejected by the contract") }, "<b>Conclusion.</b> <code>process_refund(gateway: Refundable)</code> states what it needs, so a gift card does not qualify."],
             ]);
         },
     };
@@ -733,23 +752,29 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         legend: [["lg-act", "routing"], ["lg-done", "clean contract"], ["lg-out", "fail-fast bug"]],
         build() {
             const N = {
-                in: { x: 16, y: 74, w: 120, h: 46, label: "Edge Input" },
-                noop: { x: 195, y: 16, w: 150, h: 42, label: "Natural Meaning?", sub: "e.g. delete(missing)" },
-                res: { x: 195, y: 76, w: 150, h: 42, label: "Business Reject?", sub: "e.g. insufficient funds" },
-                bug: { x: 195, y: 136, w: 150, h: 42, label: "Contract Bug?", sub: "e.g. amount <= 0" },
-                out1: { x: 390, y: 16, w: 138, h: 42, label: "Idempotent No-Op" },
-                out2: { x: 390, y: 76, w: 138, h: 42, label: "Typed Result(err)" },
-                out3: { x: 390, y: 136, w: 138, h: 42, label: "Fail-Fast Raise" },
+                in: { x: 16, y: 76, w: 120, h: 46, label: "Unusual Case" },
+                noop: { x: 195, y: 16, w: 150, h: 42, label: "Natural Meaning?", sub: "nothing to do" },
+                res: { x: 195, y: 78, w: 150, h: 42, label: "Business Reject?", sub: "caller decides" },
+                bug: { x: 195, y: 140, w: 150, h: 42, label: "Contract Bug?", sub: "caller is wrong" },
+                out1: { x: 390, y: 16, w: 138, h: 42, label: "No Error" },
+                out2: { x: 390, y: 78, w: 138, h: 42, label: "Typed Result" },
+                out3: { x: 390, y: 140, w: 138, h: 42, label: "Fail-Fast Raise" },
             };
             const E = [
                 { a: "in", b: "noop" }, { a: "in", b: "res" }, { a: "in", b: "bug" },
                 { a: "noop", b: "out1" }, { a: "res", b: "out2" }, { a: "bug", b: "out3" },
             ];
-            return sceneFrames(545, 206, N, E, [
-                [{ n: { in: "n-act", noop: "n-act", out1: "n-done" }, e: { "in>noop": "e-act", "noop>out1": "e-done" } }, "<b>Define out of existence:</b> <code>remove_tag(missing)</code> leaves the postcondition true — clean no-op."],
-                [{ n: { in: "n-act", res: "n-act", out2: "n-done" }, e: { "in>res": "e-act", "res>out2": "e-done" } }, "<b>Expected domain outcome:</b> return structured <code>Result(ok=False, error='INSUFFICIENT_FUNDS')</code>."],
-                [{ n: { in: "n-act", bug: "n-out", out3: "n-out" }, e: { "in>bug": "e-act", "bug>out3": "e-act" } }, "<b>Programmer bug:</b> negative price or null ID fails fast immediately instead of corrupting state."],
-                [{ n: { in: "n-done", out1: "n-done", out2: "n-done", out3: "n-done" }, e: { "noop>out1": "e-done", "res>out2": "e-done", "bug>out3": "e-done" } }, "<b>Conclusion.</b> Matching each failure mode to the right API contract keeps callers linear and bug-free."],
+            const cap = (t) => [[272, 214, t]];
+            return sceneFrames(545, 230, N, E, [
+                [{ n: { in: "n-act" }, caps: cap("ask three questions, in this order") }, "Every unusual case goes through three questions. The first one that says yes decides how the API reports it."],
+                [{ n: { in: "n-act", noop: "n-act" }, e: { "in>noop": "e-act" }, caps: cap('remove_tag("i1", "nonexistent")') }, "Case 1: remove a tag that is not there. Question 1: does it have a clean natural meaning? Yes, the tag is absent already."],
+                [{ n: { noop: "n-done", out1: "n-done" }, e: { "noop>out1": "e-done" }, caps: cap("returns normally, no exception") }, "So <code>remove_tag</code> just returns. The error is <b>defined out of existence</b> and callers need no <code>try</code>."],
+                [{ n: { in: "n-act", noop: "n-act", out1: "n-done" }, e: { "in>noop": "e-act", "noop>out1": "e-done" }, caps: cap('list_tags("unknown") -> []') }, "Case 2: list tags of an unknown item. Return an empty list, never <code>None</code>, so the caller's loop just runs zero times."],
+                [{ n: { in: "n-act", noop: "n-cmp", res: "n-act" }, e: { "in>res": "e-act" }, caps: cap('add_tag("i1", "   ")') }, "Case 3: add a blank tag. There is no sensible meaning, so question 1 says no. But a user can type this: it is an expected rejection."],
+                [{ n: { res: "n-done", out2: "n-done" }, e: { "res>out2": "e-done" }, caps: cap('Result(ok=False, error="EMPTY_TAG")') }, "Return a typed <code>Result</code> with a code the caller can branch on: <code>ok=False</code>, <code>EMPTY_TAG</code>."],
+                [{ n: { in: "n-act", noop: "n-cmp", res: "n-cmp", bug: "n-out" }, e: { "in>bug": "e-act" }, caps: cap("amount_cents = -10") }, "Case 4: a transfer of <code>-10</code> cents. No natural meaning, and no correct program sends it. It is a bug in the calling code."],
+                [{ n: { bug: "n-out", out3: "n-out" }, e: { "bug>out3": "e-act" }, caps: cap("raise ValueError at the boundary") }, "Fail at once with <code>ValueError</code>. A polite return value could be ignored, and the bad number would spread into balances."],
+                [{ n: { in: "n-done", noop: "n-done", res: "n-done", bug: "n-out", out1: "n-done", out2: "n-done", out3: "n-done" }, e: { "noop>out1": "e-done", "res>out2": "e-done", "bug>out3": "e-done" }, caps: cap("no-op | Result | raise") }, "<b>Conclusion.</b> Remove the error when you can, return expected rejections as data, and raise loudly for bugs."],
             ]);
         },
     };
@@ -757,50 +782,67 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     /* ---- 18. q-api-transfer-redesign ---- */
     VIZ["q-api-transfer-redesign"] = {
         title: "Transfer API: Positional Primitives vs Named Contract & Result",
-        legend: [["lg-act", "call"], ["lg-done", "clear contract"], ["lg-out", "ambiguous / bug"]],
+        legend: [["lg-act", "this call"], ["lg-done", "clear outcome"], ["lg-out", "ambiguous / bug"]],
         options: [
             { value: "clean", label: "Named TransferRequest + Result" },
             { value: "legacy", label: "Positional transfer(a, b, amt, flag)" },
         ],
         build(opt = "clean") {
+            const bal = (a, b, ca = "", cb = "") => ["balances", [[`alice = ${a}`, ca], [`bob = ${b}`, cb]]];
             if (opt === "legacy") {
-                return [
-                    { stage: stackHTML(rowHTML("Call", [{ t: 'transfer("alice","bob",200,False)', c: "is-cmp" }])), note: "What does <code>False</code> mean? Dry run? Overdraft? Instant settle?" },
-                    { stage: stackHTML(rowHTML("Return", [{ t: "None", c: "is-out" }]), rowHTML("Call 2", [{ t: 'transfer("alice","bob",-10,False) -> None', c: "is-out" }])), note: "Insufficient funds AND invalid negative amount both silently return <code>None</code>!" },
-                    { stage: stackHTML(rowHTML("Swap Bug", [{ t: 'transfer("bob","alice",40)', c: "is-out" }])), note: "Two consecutive strings invite silent sender/receiver swaps." },
-                    { stage: stackHTML(rowHTML("Verdict", [{ t: "Easy to Misuse", c: "is-out" }])), note: "<b>Conclusion.</b> Positional booleans and ambiguous <code>None</code> returns hide bugs." },
-                ];
+                return rowFrames([
+                    [[bal(100, 50), ["signature", ["transfer(a, b, amt, flag=False)"]]], "The legacy call takes four bare values. Two are strings of the same type, and one is a boolean with no name."],
+                    [[bal(100, 50), ["call 1", [['transfer("alice", "bob", 200, False)', "is-act"]]]], "A reader has to open the function to learn what <code>False</code> means. Here it means overdraft is <b>not</b> allowed."],
+                    [[bal(100, 50), ["call 1", ['transfer("alice", "bob", 200, False)']], ["returns", [["None", "is-out"]]]], "Alice has <code>100</code> and wants to send <code>200</code>. The function returns <code>None</code>."],
+                    [[bal(100, 50), ["call 2", [['transfer("alice", "bob", -10, False)', "is-act"]]], ["returns", [["None", "is-out"]]]], "A negative amount is a programming bug, yet it also returns <code>None</code>. The caller cannot tell the two failures apart."],
+                    [[bal(-100, 250, "is-out", "is-act"), ["call 3", [['transfer("alice", "bob", 200, True)', "is-act"]]], ["returns", [["-100", "is-cmp"]]]], "Someone thinks <code>True</code> means a dry run. It really allows overdraft: the money moves and Alice drops to <code>-100</code>."],
+                    [[bal(-60, 210, "is-out", "is-out"), ["call 4", [['transfer("bob", "alice", 40)', "is-out"]]], ["meant", ["alice pays bob 40"]]], "Next, the two names are typed in the wrong order. Bob pays Alice <code>40</code> instead. Both are strings, so nothing complains."],
+                    [[["mistakes", [["unclear flag", "is-out"], ["two Nones", "is-out"], ["swapped names", "is-out"]]], ["errors raised", [["0", "is-cmp"]]]], "None of these mistakes raised anything. They surface later, as wrong balances."],
+                    [[["verdict", [["easy to misuse", "is-out"]]]], "<b>Conclusion.</b> Same-typed positional arguments, bare booleans and a silent <code>None</code> make wrong calls look right."],
+                ]);
             }
-            return [
-                { stage: stackHTML(rowHTML("Request", [{ t: "from=alice" }, { t: "to=bob" }, { t: "cents=200", c: "is-act" }])), note: "Named fields eliminate argument-swap and boolean-trap bugs." },
-                { stage: stackHTML(rowHTML("Check", [{ t: "balance 100 < 200", c: "is-cmp" }]), rowHTML("Result", [{ t: "ok=False, INSUFFICIENT_FUNDS", c: "is-done" }])), note: "Expected business rejection returns a structured, actionable <code>TransferResult</code>." },
-                { stage: stackHTML(rowHTML("Request 2", [{ t: "from=alice, to=bob, cents=40", c: "is-act" }]), rowHTML("Result", [{ t: "ok=True, bal=60", c: "is-done" }])), note: "Valid transfer succeeds atomically: Alice <code>100 -&gt; 60</code>, Bob <code>50 -&gt; 90</code>." },
-                { stage: stackHTML(rowHTML("Negative Amt", [{ t: "cents=-10 -> ValueError (fail-fast)", c: "is-out" }])), note: "<b>Conclusion.</b> Clear request contracts + typed results + fail-fast guards make APIs hard to misuse." },
-            ];
+            return rowFrames([
+                [[bal(100, 50), ["contract", ["TransferRequest(from_account, to_account, amount_cents, allow_overdraft=False)"]]], "The new API takes one request object with named fields and returns a <code>TransferResult</code>."],
+                [[bal(100, 50), ["request 1", ["from=alice", "to=bob", ["cents=200", "is-act"]]]], "The call site now reads like a sentence. A swapped sender is visible, because each value carries its name."],
+                [[bal(100, 50), ["check 1", [["200 <= 0 ? no", "is-done"]]], ["check 2", [["alice == bob ? no", "is-done"]]], ["check 3", [["100 < 200 ? yes", "is-cmp"]]]], "Guards run first: the amount is positive and it is not a self-transfer. Then the balance check fails, as <code>100 &lt; 200</code>."],
+                [[bal(100, 50), ["result 1", [["ok=False", "is-cmp"], ["INSUFFICIENT_FUNDS", "is-cmp"], ["balance=100", ""]]]], "A normal business rejection comes back as data. The caller can show the message, and no balance changed."],
+                [[bal(100, 50), ["request 2", ["from=alice", "to=bob", ["cents=40", "is-act"]]], ["check 3", [["100 < 40 ? no", "is-done"]]]], "A second request for <code>40</code> passes all three checks."],
+                [[bal(60, 90, "is-done", "is-done"), ["result 2", [["ok=True", "is-done"], ["new_sender_balance=60", "is-done"]]]], "Both balances update together: Alice <code>100 -&gt; 60</code> and Bob <code>50 -&gt; 90</code>."],
+                [[bal(60, 90), ["request 3", ["from=alice", "to=alice", ["cents=5", "is-act"]]], ["result 3", [["ok=True, balance=60 (no-op)", "is-done"]]]], "A transfer to yourself has a natural meaning: nothing changes. The error is defined out of existence."],
+                [[bal(60, 90), ["request 4", [["cents=-10", "is-act"]]], ["raises", [["ValueError: amount_cents must be positive", "is-out"]]]], "A negative amount is a bug in the caller, so it raises immediately and loudly."],
+                [[["rejection", [["Result", "is-done"]]], ["bug", [["raise", "is-done"]]], ["harmless edge", [["no-op", "is-done"]]]], "<b>Conclusion.</b> Named fields stop wrong calls, and each kind of failure gets its own clear outcome."],
+            ]);
         },
     };
 
     /* ---- 19. lld-hexagonal-core-shell ---- */
     VIZ["lld-hexagonal-core-shell"] = {
         title: "Hexagonal Architecture + Functional Core, Imperative Shell",
-        legend: [["lg-act", "request flow"], ["lg-done", "pure core"]],
+        legend: [["lg-act", "working now"], ["lg-done", "pure core done"]],
         build() {
             const N = {
-                http: { x: 16, y: 74, w: 105, h: 46, label: "HTTP / CLI", sub: "Driving Adapter" },
-                shell: { x: 160, y: 74, w: 120, h: 46, label: "App Service", sub: "Imperative Shell" },
-                core: { x: 325, y: 20, w: 185, h: 48, label: "Functional Core", sub: "pure rules, 0 I/O" },
-                port: { x: 325, y: 124, w: 185, h: 48, label: "Repo / Gateway", iface: true, sub: "Driven Ports" },
+                http: { x: 16, y: 74, w: 105, h: 46, label: "HTTP / CLI", sub: "driving side" },
+                shell: { x: 162, y: 74, w: 130, h: 46, label: "App Service", sub: "imperative shell" },
+                core: { x: 350, y: 20, w: 170, h: 48, label: "Functional Core", sub: "pure rules, no I/O" },
+                port: { x: 350, y: 128, w: 170, h: 48, label: "Repo / Gateway", iface: true, sub: "driven ports" },
             };
             const E = [
-                { a: "http", b: "shell", label: "cmd" },
-                { a: "shell", b: "core", label: "pure data" },
-                { a: "shell", b: "port", label: "load / save" },
+                { a: "http", b: "shell" },
+                { a: "shell", b: "core" },
+                { a: "shell", b: "port" },
             ];
-            return sceneFrames(536, 200, N, E, [
-                [{ n: { http: "n-act", shell: "n-act" }, e: { "http>shell": "e-act" } }, "Driving Adapter translates HTTP/CLI input and calls the Imperative Shell."],
-                [{ n: { shell: "n-act", port: "n-act" }, e: { "shell>port": "e-act" } }, "Imperative Shell loads current state from the Driven Repository Port."],
-                [{ n: { shell: "n-idle", core: "n-done" }, e: { "shell>core": "e-done" } }, "Pure Functional Core computes <code>RefundDecision</code> with zero database, network, or clock coupling."],
-                [{ n: { http: "n-done", shell: "n-done", core: "n-done", port: "n-done" }, e: { "shell>port": "e-done", "shell>core": "e-done" } }, "<b>Conclusion.</b> Dependencies point inward; swapping SQL for an in-memory Fake touches zero core code."],
+            const cap = (t) => [[268, 208, t]];
+            return sceneFrames(536, 224, N, E, [
+                [{ caps: cap("example: refund order O1") }, "Three parts: adapters at the edge, a <b>shell</b> that does the I/O, and a <b>core</b> that only makes decisions."],
+                [{ n: { http: "n-act", shell: "n-act" }, e: { "http>shell": "e-act" }, caps: cap('request_refund("O1")') }, "A driving adapter turns the HTTP or CLI input into a plain call: <code>request_refund(\"O1\")</code>. The core never sees the request object."],
+                [{ n: { shell: "n-act", port: "n-act" }, e: { "shell>port": "e-act" }, caps: cap("paid=4000, purchased_hr=10, refunded=0") }, "The shell loads the order through the repository port: paid <code>4000</code> cents, bought at hour <code>10</code>, not refunded."],
+                [{ n: { shell: "n-act", port: "n-act" }, e: { "shell>port": "e-act" }, caps: cap("clock() = 40, age = 30 hours") }, "Even the time comes through a port. The clock says hour <code>40</code>, so the order is <code>30</code> hours old."],
+                [{ n: { shell: "n-act", core: "n-act" }, e: { "shell>core": "e-act" }, caps: cap("evaluate_refund(4000, 0, 30)") }, "The shell hands the core three plain numbers: <code>evaluate_refund(4000, 0, 30)</code>."],
+                [{ n: { core: "n-done" }, e: { "shell>core": "e-done" }, caps: cap("approved, 2000, PARTIAL_72H_WINDOW") }, "The core applies the rules. <code>30</code> hours is past <code>24</code> but within <code>72</code>, so it returns half: <code>2000</code>. It changed nothing."],
+                [{ n: { shell: "n-act", core: "n-done", port: "n-act" }, e: { "shell>port": "e-act" }, caps: cap('gateway.refund("O1", 2000)') }, "Only now does the shell act on the decision: it calls the payment gateway port to send <code>2000</code> cents back."],
+                [{ n: { shell: "n-act", core: "n-done", port: "n-act" }, e: { "shell>port": "e-act" }, caps: cap("repo.save: refunded = 2000") }, "Then it saves the order with <code>refunded = 2000</code> and returns the decision to the adapter."],
+                [{ n: { http: "n-act", shell: "n-act", core: "n-done", port: "n-idle" }, e: { "shell>core": "e-done" }, caps: cap("second call: ALREADY_REFUNDED, no gateway call") }, "A second request loads <code>refunded = 2000</code>. The core says <code>ALREADY_REFUNDED</code>, so no money moves twice."],
+                [{ n: { http: "n-done", shell: "n-done", core: "n-done", port: "n-done" }, e: { "shell>port": "e-done", "shell>core": "e-done", "http>shell": "e-done" }, caps: cap("tests: InMemoryRepo, FakeGateway, fixed clock") }, "<b>Conclusion.</b> Dependencies point inward, so fakes or a new database replace only the outer parts and the rules stay untouched."],
             ]);
         },
     };
@@ -808,31 +850,43 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     /* ---- 20. q-hexagonal-library-repo ---- */
     VIZ["q-hexagonal-library-repo"] = {
         title: "Library Service: Embedded Dicts vs Driven BookRepository Port",
-        legend: [["lg-act", "active layer"], ["lg-done", "clean boundary"], ["lg-out", "tangled indexes"]],
+        legend: [["lg-act", "working now"], ["lg-done", "clean boundary"], ["lg-out", "tangled / broken"]],
         options: [
             { value: "hex", label: "Domain + BookRepository Port" },
             { value: "coupled", label: "Coupled Service Maps" },
         ],
         build(opt = "hex") {
             if (opt === "coupled") {
-                return [
-                    { stage: stackHTML(rowHTML("CoupledLibrary", [{ t: "books{}", c: "is-out" }, { t: "by_author{}", c: "is-out" }, { t: "borrow() logic", c: "is-out" }])), note: "Secondary hash indexes and lending business rules live in the exact same class." },
-                    { stage: stackHTML(rowHTML("Add Delete", [{ t: "forgot by_author cleanup!", c: "is-out" }])), note: "One missed map update silently leaves ghost books in author search." },
-                    { stage: stackHTML(rowHTML("Migrate to SQL", [{ t: "rewrite entire LendingService", c: "is-out" }])), note: "Switching from in-memory dicts to Postgres breaks all business methods." },
-                    { stage: stackHTML(rowHTML("Verdict", [{ t: "Tight Storage Coupling", c: "is-out" }])), note: "<b>Conclusion.</b> Never tangle secondary storage indexes inside domain/service rules." },
-                ];
+                const state = (b, a, cb = "", ca = "") => [["books", [[b, cb]]], ["by_author", [[a, ca]]]];
+                return rowFrames([
+                    [[["CoupledLibrary", ["books{}", "by_author{}", "borrow()"]]], "One class holds two dictionaries and the lending rule."],
+                    [[...state("111: DDIA, borrowed=False", "Kleppmann: [111]", "is-act", "is-act")], "<code>add_book(\"111\", \"DDIA\", \"Kleppmann\")</code> writes both maps by hand."],
+                    [[...state("111: borrowed=True", "Kleppmann: [111]", "is-act"), ["borrow(111)", [["True", "is-done"]]]], "<code>borrow(\"111\")</code> checks the flag, flips it and returns <code>True</code>. A second call returns <code>False</code>."],
+                    [[...state("111 removed", "Kleppmann: [111]", "is-done", "is-out"), ["new method", ["remove_book(111)"]]], "Someone adds <code>remove_book</code> and deletes from <code>books</code>, but forgets the second map."],
+                    [[...state("(no 111)", "Kleppmann: [111]", "", "is-out"), ["author search", [["finds 111, a book that is gone", "is-out"]]]], "An author search still returns <code>111</code>. Looking it up in <code>books</code> then fails."],
+                    [[["move to SQL", [["add_book", "is-out"], ["borrow", "is-out"], ["every method", "is-out"]]]], "Moving to a database means rewriting every method, because each one touches the dictionaries directly."],
+                    [[["test borrow rule", [["needs the whole storage layout", "is-cmp"]]]], "Even testing the one rule, no double borrow, needs the internal dictionaries set up first."],
+                    [[["verdict", [["storage and rules tangled", "is-out"]]]], "<b>Conclusion.</b> Indexes kept inside business methods must be updated everywhere, and one missed spot corrupts the data."],
+                ]);
             }
             const N = {
                 svc: { x: 18, y: 72, w: 135, h: 46, label: "LendingService" },
                 book: { x: 205, y: 20, w: 135, h: 46, label: "Book (Domain)", sub: "checkout() guard" },
                 repo: { x: 205, y: 122, w: 145, h: 46, label: "BookRepository", iface: true },
-                mem: { x: 398, y: 122, w: 130, h: 46, label: "InMemoryRepo", sub: "hides 2 indexes" },
+                mem: { x: 398, y: 122, w: 130, h: 46, label: "InMemoryRepo", sub: "owns 2 indexes" },
             };
-            return sceneFrames(545, 198, N, [{ a: "svc", b: "book" }, { a: "svc", b: "repo" }, { a: "mem", b: "repo", dash: true }], [
-                [{ n: { svc: "n-act", repo: "n-act", mem: "n-act" }, e: { "svc>repo": "e-act", "mem>repo": "e-act" } }, "<code>LendingService</code> fetches <code>Book('111')</code> via the <code>BookRepository</code> port."],
-                [{ n: { book: "n-act" }, e: { "svc>book": "e-act" } }, "<code>Book.checkout()</code> enforces the single-borrower invariant cleanly inside the domain."],
-                [{ n: { repo: "n-done", mem: "n-done" }, e: { "svc>repo": "e-done" } }, "<code>InMemoryRepo.save(book)</code> keeps <code>_by_isbn</code> and <code>_by_author</code> synchronized in one place."],
-                [{ n: { svc: "n-done", book: "n-done", repo: "n-done", mem: "n-done" }, e: { "svc>book": "e-done", "svc>repo": "e-done" } }, "<b>Conclusion.</b> Swapping to Postgres implements one new adapter with zero domain edits."],
+            const E = [{ a: "svc", b: "book" }, { a: "svc", b: "repo" }, { a: "mem", b: "repo", dash: true }];
+            const cap = (t) => [[272, 204, t]];
+            return sceneFrames(545, 220, N, E, [
+                [{ caps: cap("three jobs, three owners") }, "The rule lives in <code>Book</code>, the steps in <code>LendingService</code>, and the storage behind the <code>BookRepository</code> port."],
+                [{ n: { repo: "n-cmp", mem: "n-act" }, e: { "mem>repo": "e-act" }, caps: cap('save(Book("111", "DDIA", "Kleppmann"))') }, "Saving a book updates <code>_by_isbn</code> and <code>_by_author</code> together, inside one method of the adapter."],
+                [{ n: { svc: "n-act" }, caps: cap('checkout_book("111")') }, "A caller asks the service to check out ISBN <code>111</code>. The service holds no dictionaries."],
+                [{ n: { svc: "n-act", repo: "n-act", mem: "n-act" }, e: { "svc>repo": "e-act", "mem>repo": "e-act" }, caps: cap('repo.get("111") -> Book') }, "It asks the port for the book. It only knows the interface, not that a dictionary answers."],
+                [{ n: { svc: "n-act", book: "n-act" }, e: { "svc>book": "e-act" }, caps: cap("book.checkout(): borrowed False -> True") }, "The service calls <code>book.checkout()</code>. The book itself enforces the rule and marks itself borrowed."],
+                [{ n: { svc: "n-act", repo: "n-act", mem: "n-done" }, e: { "svc>repo": "e-act", "mem>repo": "e-done" }, caps: cap('repo.save(book), returns "DDIA"') }, "The changed book goes back through the port, and the service returns the title <code>DDIA</code>."],
+                [{ n: { svc: "n-act", book: "n-out" }, e: { "svc>book": "e-act" }, caps: cap("ValueError: Book 111 already borrowed") }, "A second checkout of <code>111</code> reaches the same guard, which raises. The service needs no check of its own."],
+                [{ n: { repo: "n-done", mem: "n-cmp", svc: "n-done", book: "n-done" }, e: { "mem>repo": "e-act" }, caps: cap("PostgresRepo can replace InMemoryRepo") }, "To move to Postgres, write one new class that implements <code>save</code>, <code>get</code> and <code>find_by_author</code>."],
+                [{ n: { svc: "n-done", book: "n-done", repo: "n-done", mem: "n-done" }, e: { "svc>book": "e-done", "svc>repo": "e-done", "mem>repo": "e-done" }, caps: cap("0 lines change in Book or LendingService") }, "<b>Conclusion.</b> A port owned by the domain keeps indexes in one place and lets storage change without touching the rules."],
             ]);
         },
     };
@@ -840,52 +894,80 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     /* ---- 21. lld-pattern-selection ---- */
     VIZ["lld-pattern-selection"] = {
         title: "Pragmatic Pattern Selection: Match Pattern to Real Variation",
-        legend: [["lg-act", "variation seam"], ["lg-done", "chosen pattern"]],
+        legend: [["lg-act", "what varies"], ["lg-done", "chosen answer"]],
         build() {
-            return [
-                { stage: stackHTML(rowHTML("No variation yet", [{ t: "Plain function / class (YAGNI)", c: "is-done" }])), note: "Rule #1: Do not introduce a pattern before a concrete axis of variation exists." },
-                { stage: stackHTML(rowHTML("Algorithm varies", [{ t: "Pricing / Matching / Eviction", c: "is-act" }, { t: "-> Strategy", c: "is-done" }])), note: "When policy math varies independently, inject a Strategy function or interface." },
-                { stage: stackHTML(rowHTML("Lifecycle varies", [{ t: "Vending / Order / Breaker", c: "is-act" }, { t: "-> State FSM", c: "is-done" }])), note: "When behavior and legal transitions change by phase, model explicit States." },
-                { stage: stackHTML(rowHTML("Side effects / Undo", [{ t: "1->N alerts: Observer", c: "is-done" }, { t: "Undo/Replay: Command", c: "is-done" }])), note: "<b>Conclusion.</b> Six pragmatic patterns cover ~90% of real LLD seams without over-engineering." },
-            ];
+            const q = (what, pick, extra = []) => [["what varies?", [[what, "is-act"]]], ["pick", [[pick, "is-done"]]], ...extra];
+            return rowFrames([
+                [[["ask", [["What changes independently here?", "is-act"]]]], "Start every design choice with one question, not with a pattern name."],
+                [q("nothing yet", "plain function or class", [["code", ["standard_fee(3) = 1500"]]]), "One pricing rule and no second one in sight. Write a plain function: <code>standard_fee(3)</code> gives <code>1500</code> (YAGNI)."],
+                [q("the algorithm / policy", "Strategy", [["code", ["standard_fee(4) = 2000", "weekend_fee(4) = 1200"]]]), "A second rule arrives: a weekend rate. Now the algorithm varies, so pass the rule in as a <b>Strategy</b> (a function is enough)."],
+                [q("optional extras around a call", "Decorator", [["code", ["with_daily_cap(standard_fee, 2000)", "fee(6) = 2000"]]]), "A daily cap should apply on top of any rule. Wrap it: a <b>Decorator</b> turns <code>3000</code> for 6 hours into <code>2000</code>."],
+                [q("behaviour by lifecycle phase", "State", [["example", ["IDLE", "ACCEPTING_MONEY", "DISPENSING"]]]), "A vending machine reacts differently to the same button in each phase. Make the phases explicit with <b>State</b>."],
+                [q("which concrete type to build", "Factory / Registry", [["example", ['kind = "CAR"', 'kind = "TRUCK"']]]), "The type depends on input read while running. Put that choice in one <b>Factory</b> or registry, so callers do not repeat <code>if</code> ladders."],
+                [q("who reacts to an event", "Observer", [["example", ["email", "analytics", "kitchen"]]]), "An order is confirmed and several parts want to know. An <b>Observer</b> lets the core publish without naming them."],
+                [q("actions to queue or undo", "Command", [["example", ["Move(X, 0, 0)", "undo()"]]]), "Moves must be replayed or undone. Turn each action into an object: a <b>Command</b> on a history list."],
+                [[["no variation", [["plain code", "is-done"]]], ["real variation", [["one matching pattern", "is-done"]]]], "<b>Conclusion.</b> Name the thing that varies first. A pattern is worth its extra layer only when that variation is real."],
+            ]);
         },
     };
 
     /* ---- 22. q-strategy-registry ---- */
     VIZ["q-strategy-registry"] = {
         title: "Channel Dispatch: if/elif Ladder vs Strategy Registry",
-        legend: [["lg-act", "dispatching"], ["lg-done", "OCP-open"], ["lg-out", "editing core"]],
+        legend: [["lg-act", "running now"], ["lg-done", "works, untouched"], ["lg-out", "edit inside core"]],
         options: [
             { value: "reg", label: "Strategy Registry (OCP)" },
             { value: "if", label: "Hardcoded if/elif Ladder" },
         ],
         build(opt = "reg") {
             if (opt === "if") {
+                const base = [
+                    "def send_legacy(channel, to, msg):",
+                    '    if channel == "email":',
+                    '        return f"EMAIL({to}): <p>{msg}</p>"',
+                    '    elif channel == "sms":',
+                    '        return f"SMS({to}): {msg[:16]}"',
+                    '    elif channel == "slack":',
+                    '        return f"SLACK(#{to}): *{msg}*"',
+                    '    raise ValueError(f"Unknown channel: {channel}")',
+                ];
+                const added = [...base.slice(0, 7), '    elif channel == "push":', '        return f"PUSH({to}): {msg}"', base[7]];
+                const f = (lines, marks, rows, note) => ({ stage: stackHTML(codeHTML(lines, marks), rowsHTML(rows)), note });
                 return [
-                    { stage: stackHTML(rowHTML("send_legacy()", [{ t: "if email", c: "is-cmp" }, { t: "elif sms", c: "is-cmp" }, { t: "elif slack", c: "is-cmp" }])), note: "Every channel's formatting rules are hardcoded inside one central function." },
-                    { stage: stackHTML(rowHTML("Add Push", [{ t: "Edit core send_legacy()", c: "is-out" }, { t: "Re-test all 4 branches", c: "is-out" }])), note: "Core dispatcher must be reopened and modified for every new channel." },
-                    { stage: stackHTML(rowHTML("Verdict", [{ t: "Violates Open/Closed", c: "is-out" }])), note: "Adding channels scales linearly in merge conflicts and regression risk." },
-                    { stage: stackHTML(rowHTML("Summary", [{ t: "Closed to Extension", c: "is-out" }])), note: "<b>Conclusion.</b> Type-tag <code>if/elif</code> ladders concentrate churn in the core dispatcher." },
+                    f(base, {}, [["channels", ["email", "sms", "slack"]]], "One function knows how every channel formats its message."),
+                    f(base, { 1: "is-act" }, [["call", ['send_legacy("sms", "555", ...)']], ["test", [['"sms" == "email" ? no', "is-cmp"]]]], "A send of <code>\"Your order shipped today\"</code> by SMS first tests the email branch and skips it."),
+                    f(base, { 3: "is-act", 4: "is-act" }, [["returns", [["SMS(555): Your order shipp", "is-done"]]]], "The SMS branch matches and cuts the text to <code>16</code> characters."),
+                    f(base, { 7: "is-out" }, [["call", ['send_legacy("push", ...)']], ["raises", [["Unknown channel: push", "is-out"]]]], "Product wants push notifications. Today that call falls through every branch and raises."),
+                    f(added, { 7: "is-out", 8: "is-out" }, [["edit", [["inside send_legacy", "is-out"]]]], "The only way to add push is to open the core function and add another <code>elif</code>."),
+                    f(added, { 1: "is-cmp", 3: "is-cmp", 5: "is-cmp", 7: "is-cmp" }, [["re-test", [["4 branches", "is-cmp"]]]], "The shared function changed, so all <code>4</code> branches need testing again, not just the new one."),
+                    f(added, { 0: "is-out" }, [["team A", ["adds push"]], ["team B", ["changes slack"]], ["result", [["same function, merge conflict", "is-out"]]]], "Unrelated channel work now collides in one place, and the ladder grows with every channel."),
+                    f(added, {}, [["verdict", [["closed to extension", "is-out"]]]], "<b>Conclusion.</b> A type-tag <code>if/elif</code> ladder makes every new case an edit to working code."),
                 ];
             }
-            return [
-                { stage: stackHTML(rowHTML("Registry", [{ t: "email -> fn" }, { t: "sms -> fn" }]), rowHTML("Register", [{ t: "register('push', fn)", c: "is-act" }])), note: "New <code>push</code> strategy registers at startup without modifying <code>NotificationDispatcher</code>." },
-                { stage: stackHTML(rowHTML("Call", [{ t: "send('sms', '555', msg)", c: "is-act" }]), rowHTML("Lookup", [{ t: "O(1) dict hit -> sms fn", c: "is-done" }])), note: "Dispatches directly to SMS formatter in <code>O(1)</code>." },
-                { stage: stackHTML(rowHTML("Call 2", [{ t: "send('push', 'dev-1', msg)", c: "is-act" }]), rowHTML("Output", [{ t: "PUSH(dev-1): Arriving now", c: "is-done" }])), note: "Push works immediately with zero edits to existing channels or dispatcher." },
-                { stage: stackHTML(rowHTML("Result", [{ t: "Open for Extension, Closed for Modification", c: "is-done" }])), note: "<b>Conclusion.</b> A Strategy Registry turns growing conditional ladders into <code>O(1)</code> pluggable dispatch." },
-            ];
+            const reg = (names, hot = "", cls = "is-act") => ["registry", names.map((n) => [`${n} -> fn`, n === hot ? cls : ""])];
+            return rowFrames([
+                [[["registry", [["empty", "is-ghost"]]], ["dispatcher", ["register(name, fn)", "send(channel, to, msg)"]]], "The dispatcher starts with an empty dictionary and knows no channel at all."],
+                [[reg(["email", "sms"], "email"), ["call", [['register("email", fn)', "is-act"]]]], "Start-up registers one formatting function per channel. First <code>email</code>."],
+                [[reg(["email", "sms"], "sms"), ["call", [['register("sms", fn)', "is-act"]]]], "Then <code>sms</code>. Each function holds only its own formatting rule."],
+                [[reg(["email", "sms"], "sms"), ["call", [['send("sms", "555", "Your order shipped today")', "is-act"]]], ["lookup", [['channels["sms"] found', "is-done"]]]], "<code>send</code> looks the name up in <code>O(1)</code>. No chain of comparisons."],
+                [[reg(["email", "sms"], "sms", "is-done"), ["output", [["SMS(555): Your order shipp", "is-done"]]]], "The SMS function runs and cuts the message to <code>16</code> characters."],
+                [[reg(["email", "sms"]), ["call", [['send("push", "dev-1", ...)', "is-act"]]], ["raises", [["Unsupported channel: push", "is-out"]]]], "An unregistered name fails clearly at the dispatcher, before any formatting."],
+                [[reg(["email", "sms", "push"], "push"), ["call", [['register("push", fn)', "is-act"]]], ["dispatcher edits", [["0", "is-done"]]]], "Adding push is one new function and one <code>register</code> line. The dispatcher code stays as it was."],
+                [[reg(["email", "sms", "push"], "push", "is-done"), ["output", [["PUSH(dev-1): Arriving now", "is-done"]]]], "<code>send(\"push\", \"dev-1\", \"Arriving now\")</code> works at once, and email and SMS need no re-test."],
+                [[["new channel", [["new function + register", "is-done"]]], ["core", [["closed for modification", "is-done"]]]], "<b>Conclusion.</b> A registry of strategies turns a growing ladder into one lookup that you extend by adding, not editing."],
+            ]);
         },
     };
 
     /* ---- 23. lld-vending-fsm ---- */
     VIZ["lld-vending-fsm"] = {
         title: "Vending Machine Finite State Machine & Atomic Change Guard",
-        legend: [["lg-act", "current state"], ["lg-done", "committed"], ["lg-out", "rollback"]],
+        legend: [["lg-act", "current state"], ["lg-done", "committed"], ["lg-out", "rejected / refunded"]],
         build() {
             const N = {
                 idle: { x: 24, y: 72, w: 120, h: 48, label: "IDLE" },
                 pay: { x: 205, y: 72, w: 145, h: 48, label: "ACCEPTING_MONEY" },
-                chk: { x: 405, y: 24, w: 125, h: 44, label: "Exact Change?", sub: "trial CoinBank" },
+                chk: { x: 405, y: 24, w: 125, h: 44, label: "Exact Change?" },
                 disp: { x: 405, y: 122, w: 125, h: 44, label: "DISPENSE + RESET" },
             };
             const E = [
@@ -894,11 +976,18 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
                 { a: "chk", b: "disp", label: "OK" },
                 { a: "pay", b: "idle", label: "cancel()", off: 26 },
             ];
-            return sceneFrames(548, 198, N, E, [
-                [{ n: { idle: "n-act" } }, "Machine rests in <code>IDLE</code>; <code>insert_coin()</code> is rejected until an item is selected."],
-                [{ n: { idle: "n-idle", pay: "n-act" }, e: { "idle>pay": "e-act" } }, "<code>select_item('A1')</code> checks stock &gt; 0 and enters <code>ACCEPTING_MONEY</code>."],
-                [{ n: { pay: "n-idle", chk: "n-act" }, e: { "pay>chk": "e-act" } }, "On <code>dispense()</code>, trial-simulates exact change BEFORE mutating stock or coin counts."],
-                [{ n: { disp: "n-done", idle: "n-done" }, e: { "chk>disp": "e-done" } }, "<b>Conclusion.</b> Validating change atomically first guarantees stock and coins can never go out of sync."],
+            const cap = (t) => [[274, 204, t]];
+            return sceneFrames(548, 220, N, E, [
+                [{ n: { idle: "n-act" }, caps: cap("A1: price 65, stock 2, paid 0") }, "The machine rests in <code>IDLE</code>. Item <code>A1</code> costs <code>65</code> and there are <code>2</code> in stock."],
+                [{ n: { idle: "n-out" }, caps: cap("insert_coin(50) in IDLE: rejected") }, "A coin before a selection is an illegal call in this state, so it is rejected and nothing changes."],
+                [{ n: { pay: "n-act" }, e: { "idle>pay": "e-act" }, caps: cap("select_item(A1): stock 2 > 0") }, "<code>select_item(\"A1\")</code> checks the stock and moves to <code>ACCEPTING_MONEY</code>."],
+                [{ n: { pay: "n-act" }, caps: cap("insert_coin(50): paid 50") }, "<code>insert_coin(50)</code> adds to the inserted coins. The state stays the same."],
+                [{ n: { pay: "n-out" }, caps: cap("dispense(): need 15 more") }, "An early <code>dispense()</code> is refused because <code>50 &lt; 65</code>. The buyer can still add coins or cancel."],
+                [{ n: { pay: "n-act" }, caps: cap("insert_coin(25): paid 75") }, "One more coin makes <code>75</code>, enough to cover the price."],
+                [{ n: { chk: "n-act" }, e: { "pay>chk": "e-act" }, caps: cap("change due = 75 - 65 = 10") }, "<code>dispense()</code> first tries to build <code>10</code> cents of change on a <b>copy</b> of the coin bank. Nothing real has changed yet."],
+                [{ n: { disp: "n-done", chk: "n-done", idle: "n-done" }, e: { "chk>disp": "e-done" }, caps: cap("stock 2 -> 1, change [10], back to IDLE") }, "Change exists, so everything commits together: stock drops to <code>1</code>, the buyer gets <code>10</code> and the machine resets."],
+                [{ n: { chk: "n-out", idle: "n-act" }, e: { "pay>idle": "e-act" }, elabel: { "pay>idle": "refund" }, caps: cap("next buyer pays 100: cannot make 35") }, "The next buyer pays <code>100</code>. <code>35</code> cents of change is impossible, so the exact coins go back, stock stays <code>1</code> and the state is <code>IDLE</code>."],
+                [{ n: { idle: "n-done", pay: "n-done", chk: "n-done", disp: "n-done" }, caps: cap("check everything first, then change anything") }, "<b>Conclusion.</b> Explicit states block illegal calls, and checking change before committing keeps money and stock in step."],
             ]);
         },
     };
@@ -906,39 +995,62 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     /* ---- 24. q-vending-machine-flow ---- */
     VIZ["q-vending-machine-flow"] = {
         title: "Vending Purchase: Exact Change Success vs Atomic Rollback",
-        legend: [["lg-act", "evaluating"], ["lg-done", "dispensed"], ["lg-out", "atomic refund"]],
+        legend: [["lg-act", "changing now"], ["lg-done", "committed"], ["lg-out", "failure"]],
         options: [
             { value: "atomic", label: "State Pattern + Atomic CoinBank" },
             { value: "simple", label: "Simple Integer Balance (No Coins)" },
         ],
         build(opt = "atomic") {
             if (opt === "simple") {
-                return [
-                    { stage: stackHTML(rowHTML("Item A1", [{ t: "price=65, qty=2" }]), rowHTML("Balance", [{ t: "50 + 25 = 75", c: "is-act" }])), note: "Simple integer tracker sums inserted cents without knowing coin denominations." },
-                    { stage: stackHTML(rowHTML("Dispense", [{ t: "qty -> 1", c: "is-done" }, { t: "change = 10", c: "is-done" }])), note: "Computes <code>75 - 65 = 10</code> abstractly." },
-                    { stage: stackHTML(rowHTML("Purchase 2", [{ t: "insert 100 -> needs 35c", c: "is-out" }]), rowHTML("Physical Bank", [{ t: "Only 50s & 25s left!", c: "is-out" }])), note: "Real machine cannot physically return 35c, yet simple code already decremented stock!" },
-                    { stage: stackHTML(rowHTML("Verdict", [{ t: "Trapped Money / Bad Change", c: "is-out" }])), note: "<b>Conclusion.</b> Ignoring physical coin denominations breaks real vending invariants." },
-                ];
+                const m = (qty, bal, cq = "", cb = "") => ["machine", [[`A1 price=65, qty=${qty}`, cq], [`balance=${bal}`, cb]]];
+                return rowFrames([
+                    [[m(2, 0), ["tracks", ["a number only", "no coins"]]], "The baseline keeps one number for money. It has no idea which coins are inside."],
+                    [[m(2, 0), ["call", [['select("A1") -> True', "is-act"]]]], "The buyer selects <code>A1</code>. Stock is <code>2</code>."],
+                    [[m(2, 75, "", "is-act"), ["inserted", ["50", "25"]]], "Coins of <code>50</code> and <code>25</code> become <code>balance = 75</code>. The values of the coins are forgotten."],
+                    [[m(1, 0, "is-done", "is-done"), ["returns", [["(65, 10)", "is-done"]]]], "<code>dispense()</code> subtracts one item and reports <code>10</code> change. It never asks whether a <code>10</code> coin exists."],
+                    [[m(1, 100, "", "is-act"), ["inserted", ["100"]], ["real coin box", ["100 x1", "50 x1", "25 x2", "10 x0"]]], "The next buyer inserts <code>100</code>. In the real box, the only <code>10</code> left with purchase 1."],
+                    [[m(0, 0, "is-out"), ["returns", [["(65, 35)", "is-out"]]]], "The code still sells the item and promises <code>35</code>. Stock is now <code>0</code> and the balance is cleared."],
+                    [[["box can pay", [["25", "is-cmp"]]], ["buyer is owed", [["35", "is-out"]]], ["short by", [["10", "is-out"]]]], "The hardware cannot build <code>35</code> from these coins, and the program no longer remembers the sale to undo it."],
+                    [[["verdict", [["buyer short-changed", "is-out"]]]], "<b>Conclusion.</b> A plain balance cannot guarantee change. The machine must track real coins and check before it commits."],
+                ]);
             }
-            return [
-                { stage: stackHTML(rowHTML("State", [{ t: "ACCEPTING_MONEY (A1=65)", c: "is-act" }]), rowHTML("Bank", [{ t: "25x1" }, { t: "10x1" }]), rowHTML("Inserted", [{ t: "50" }, { t: "25" }])), note: "Purchase 1: paid <code>75</code> for <code>65</code> -> needs <code>10</code> change." },
-                { stage: stackHTML(rowHTML("Trial Bank", [{ t: "50x1, 25x2, 10x0", c: "is-done" }]), rowHTML("Output", [{ t: "('Cola', [10], 'OK')", c: "is-done" }])), note: "Change <code>[10]</code> succeeds! Bank commits and stock drops <code>2 -&gt; 1</code>." },
-                { stage: stackHTML(rowHTML("Purchase 2", [{ t: "Inserted: [100]", c: "is-cmp" }, { t: "Needs 35c change", c: "is-cmp" }]), rowHTML("Trial Bank", [{ t: "100x1, 50x1, 25x2 (0 tens/fives!)", c: "is-out" }])), note: "Trial change for 35c fails: <code>rem = 10 != 0</code>." },
-                { stage: stackHTML(rowHTML("Rollback", [{ t: "Stock stays 1", c: "is-done" }, { t: "Full refund: [100]", c: "is-done" }, { t: "State -> IDLE", c: "is-done" }])), note: "<b>Conclusion.</b> Atomic trial bank preserves stock and refunds exact inserted coins on change failure." },
-            ];
+            const bank = (coins, cls = "") => ["coin bank", coins.map((c) => [c, cls])];
+            const m = (state, qty, cs = "", cq = "") => ["machine", [[state, cs], [`Cola qty=${qty}`, cq]]];
+            return rowFrames([
+                [[m("IDLE", 2), bank(["25 x1", "10 x1"]), ["inserted", [["none", "is-ghost"]]]], "Start: Cola costs <code>65</code>, stock is <code>2</code>, and the bank holds one <code>25</code> and one <code>10</code>."],
+                [[m("ACCEPTING_MONEY", 2, "is-act"), bank(["25 x1", "10 x1"]), ["inserted", [["50", "is-act"], ["25", "is-act"]]]], "After <code>select_item(\"A1\")</code> the buyer inserts <code>50</code> and <code>25</code>. They are held apart from the bank."],
+                [[m("ACCEPTING_MONEY", 2), ["trial copy", [["50 x1", "is-act"], ["25 x2", "is-act"], ["10 x1", "is-act"]]], ["change due", [["75 - 65 = 10", "is-cmp"]]]], "<code>dispense()</code> builds a <b>trial</b> copy: bank plus inserted coins. It needs <code>10</code> cents."],
+                [[m("IDLE", 1, "is-done", "is-done"), bank(["50 x1", "25 x2", "10 x0"], "is-done"), ["returns", [["('Cola', [10], 'OK')", "is-done"]]]], "The <code>10</code> coin covers it. The trial becomes the real bank, stock drops to <code>1</code> and the machine resets."],
+                [[m("ACCEPTING_MONEY", 1, "is-act"), bank(["50 x1", "25 x2", "10 x0"]), ["inserted", [["100", "is-act"]]]], "Purchase 2: the buyer pays with one <code>100</code> coin."],
+                [[m("ACCEPTING_MONEY", 1), ["trial copy", [["100 x1", "is-act"], ["50 x1", "is-act"], ["25 x2", "is-act"], ["10 x0", "is-cmp"]]], ["change due", [["35", "is-cmp"]]]], "Change due is <code>35</code>. The trial skips <code>100</code> and <code>50</code>, which are both too big."],
+                [[m("ACCEPTING_MONEY", 1), ["plan", [["25", "is-cmp"]]], ["remaining", [["10, and no 10s left", "is-out"]]]], "It takes one <code>25</code>, leaving <code>10</code>. A second <code>25</code> is too big and there is no <code>10</code>, so it returns <code>None</code>."],
+                [[m("IDLE", 1, "is-done", "is-done"), bank(["50 x1", "25 x2", "10 x0"], "is-done"), ["returns", [["(None, [100], 'NO_EXACT_CHANGE')", "is-out"]]]], "Only the copy was touched. Stock and bank are unchanged and the buyer gets the <code>100</code> back."],
+                [[["success", [["commit stock + coins", "is-done"]]], ["failure", [["change nothing, refund", "is-done"]]]], "<b>Conclusion.</b> Try on a copy, then commit all or nothing. Money and stock can never drift apart."],
+            ]);
         },
     };
 
     /* ---- 25. lld-parking-lot-alloc ---- */
     VIZ["lld-parking-lot-alloc"] = {
         title: "Parking Lot Smallest-Fit Indexed Free Pools",
-        legend: [["lg-act", "allocating"], ["lg-done", "assigned"], ["lg-out", "pool empty"]],
+        legend: [["lg-act", "being taken / freed"], ["lg-cmp", "pool checked"], ["lg-out", "no spot"]],
         build() {
+            const f = (s, m, l, rows, note) => ({
+                stage: stackHTML(panesHTML([{ title: "SMALL heap", items: s, empty: "empty" }, { title: "MEDIUM heap", items: m, empty: "empty" }, { title: "LARGE heap", items: l, empty: "empty" }]), rowsHTML(rows)),
+                note,
+            });
+            const hot = (t, cls = "is-act") => ({ text: t, cls });
             return [
-                { stage: panesHTML([{ title: "SMALL pool", items: ["F1-S1"] }, { title: "MEDIUM pool", items: ["F1-M1"] }, { title: "LARGE pool", items: ["F1-L1"] }]), note: "Three separate min-heap free pools enable <code>O(log S)</code> lookup instead of scanning all spots." },
-                { stage: panesHTML([{ title: "SMALL pool", items: ["F1-S1"] }, { title: "MEDIUM pool", items: [{ text: "F1-M1 -> CAR #1", cls: "is-act" }] }, { title: "LARGE pool", items: ["F1-L1"] }]), note: "<code>CAR #1</code> checks <code>[MEDIUM, LARGE]</code> in smallest-fit order and claims <code>F1-M1</code>." },
-                { stage: panesHTML([{ title: "SMALL pool", items: ["F1-S1"] }, { title: "MEDIUM pool", items: [], empty: "empty" }, { title: "LARGE pool", items: [{ text: "F1-L1 -> CAR #2", cls: "is-act" }] }]), note: "<code>CAR #2</code> sees <code>MEDIUM</code> empty and gracefully overflows into <code>F1-L1</code>." },
-                { stage: panesHTML([{ title: "SMALL pool", items: ["F1-S1"] }, { title: "MEDIUM pool", items: [], empty: "empty" }, { title: "LARGE pool", items: [{ text: "TRUCK rejected (full)", cls: "is-out" }] }]), note: "<b>Conclusion.</b> Per-size free heaps preserve scarce <code>LARGE</code> spots and run in <code>O(log S)</code>." },
+                f(["F1-S1"], ["F1-M1"], ["F1-L1"], [["parked", [["none", "is-ghost"]]]], "Free spots are kept in one min-heap per size, so no arrival has to scan the whole lot."),
+                f(["F1-S1"], [hot("F1-M1", "is-cmp")], ["F1-L1"], [["arrives", [["CAR #1", "is-act"]]], ["may use", ["MEDIUM", "LARGE"]]], "<code>CAR #1</code> arrives. A car fits <code>MEDIUM</code> or <code>LARGE</code>, tried in that order."),
+                f(["F1-S1"], [], ["F1-L1"], [["parked", [["CAR #1 in F1-M1", "is-done"]]]], "Pop the top of the <code>MEDIUM</code> heap: <code>F1-M1</code>, in <code>O(log S)</code>. The large spot stays free."),
+                f(["F1-S1"], [], [hot("F1-L1", "is-cmp")], [["arrives", [["CAR #2", "is-act"]]], ["MEDIUM", [["empty, try next", "is-cmp"]]]], "<code>CAR #2</code> finds <code>MEDIUM</code> empty and moves on to <code>LARGE</code>."),
+                f(["F1-S1"], [], [], [["parked", ["CAR #1 in F1-M1", ["CAR #2 in F1-L1", "is-done"]]]], "It takes <code>F1-L1</code>. Using a bigger spot is allowed when nothing smaller is free."),
+                f(["F1-S1"], [], [], [["arrives", [["TRUCK", "is-act"]]], ["result", [["None: LARGE is empty", "is-out"]]]], "A <code>TRUCK</code> fits only <code>LARGE</code>. That heap is empty, so it is turned away even though <code>F1-S1</code> is free."),
+                f([hot("F1-S1", "is-cmp")], [], [], [["arrives", [["BIKE", "is-act"]]], ["may use", ["SMALL", "MEDIUM", "LARGE"]]], "A <code>BIKE</code> tries <code>SMALL</code> first, so it never takes a bigger spot while a small one is free."),
+                f([], [], [], [["parked", ["CAR #1 in F1-M1", "CAR #2 in F1-L1", ["BIKE in F1-S1", "is-done"]]]], "The bike takes <code>F1-S1</code>. Every heap is now empty: the lot is full, and checking that took no scan."),
+                f([], [hot("F1-M1")], [], [["leaves", [["CAR #1", "is-act"]]], ["ticket", ["closed, spot pushed back"]]], "<code>CAR #1</code> leaves. Closing its ticket pushes <code>F1-M1</code> back onto the <code>MEDIUM</code> heap."),
+                f([], ["F1-M1"], [], [["smallest fit", [["keeps LARGE for trucks", "is-done"]]], ["cost", [["O(log S)", "is-done"]]]], "<b>Conclusion.</b> One free heap per size gives fast allocation, and trying the smallest size first protects scarce large spots."),
             ];
         },
     };
@@ -953,18 +1065,33 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         ],
         build(opt = "fit") {
             if (opt === "linear") {
-                return [
-                    { stage: stackHTML(rowHTML("Flat List", [{ t: "0: L1 (LARGE)", c: "is-act" }, { t: "1: M1 (MEDIUM)" }])), note: "<code>CAR</code> arrives; linear scan checks index 0 first: <code>L1</code> fits a car!" },
-                    { stage: stackHTML(rowHTML("Flat List", [{ t: "0: L1 -> CAR", c: "is-out" }, { t: "1: M1 (free)" }])), note: "<code>CAR</code> wastes the only <code>LARGE</code> spot while <code>M1</code> sits empty." },
-                    { stage: stackHTML(rowHTML("TRUCK arrives", [{ t: "L1 taken!", c: "is-out" }, { t: "M1 too small!", c: "is-out" }])), note: "<code>TRUCK</code> is turned away even though the lot could fit both vehicles!" },
-                    { stage: stackHTML(rowHTML("Utilization", [{ t: "1/2 parked (50% waste)", c: "is-out" }])), note: "<b>Conclusion.</b> Unsorted linear scans are both <code>O(S)</code> slow and waste scarce large capacity." },
-                ];
+                const list = (a, b, ca = "", cb = "") => ["spot list", [[`0: L1 LARGE ${a}`, ca], [`1: M1 MEDIUM ${b}`, cb]]];
+                return rowFrames([
+                    [[list("free", "free"), ["tickets", [["none", "is-ghost"]]]], "All spots sit in one list. <code>L1</code> happens to be first."],
+                    [[list("free", "free", "is-act"), ["arrives", [["CAR KA-01", "is-act"]]]], "The car scans from index <code>0</code>. Is <code>L1</code> free and allowed for a car? Yes."],
+                    [[list("taken", "free", "is-out"), ["ticket", ["T-1: car in L1"]]], "The scan stops at the first match, so the car takes the only <code>LARGE</code> spot while <code>M1</code> stays empty."],
+                    [[list("taken", "free", "is-act"), ["arrives", [["TRUCK KA-02", "is-act"]]]], "A truck arrives at second <code>60</code> and scans. <code>L1</code> is occupied."],
+                    [[list("taken", "free", "", "is-cmp"), ["M1 fits a truck?", [["no", "is-out"]]]], "<code>M1</code> is free but too small for a truck. The scan has checked every spot."],
+                    [[list("taken", "free"), ["returns", [["None: truck rejected", "is-out"]]]], "The truck is turned away, although a different choice for the car would have fit both."],
+                    [[list("free", "free", "is-done"), ["unpark T-1 at 3700s", ["2 hours x 500", ["('L1', 1000)", "is-done"]]]], "The car leaves. The fee formula is hard-coded inside the lot: <code>2 x 500 = 1000</code> cents."],
+                    [[["cost per arrival", [["O(S) scan", "is-out"]]], ["spot choice", [["depends on list order", "is-out"]]]], "<b>Conclusion.</b> First match in list order is slow on a big lot and can waste the one spot a truck needs."],
+                ]);
             }
+            const f = (m, l, rows, note) => ({
+                stage: stackHTML(panesHTML([{ title: "MEDIUM heap", items: m, empty: "0 free" }, { title: "LARGE heap", items: l, empty: "0 free" }]), rowsHTML(rows)),
+                note,
+            });
+            const hot = (t, cls = "is-act") => ({ text: t, cls });
             return [
-                { stage: panesHTML([{ title: "MEDIUM heap", items: [{ text: "M1", cls: "is-act" }] }, { title: "LARGE heap", items: ["L1"] }]), note: "<code>CAR</code> queries <code>COMPAT['CAR'] = (MEDIUM, LARGE)</code> -> picks <code>M1</code> first." },
-                { stage: panesHTML([{ title: "MEDIUM heap", items: [], empty: "0 free" }, { title: "LARGE heap", items: [{ text: "L1", cls: "is-act" }] }]), note: "<code>TRUCK</code> arrives -> <code>L1</code> is still free and assigned immediately!" },
-                { stage: stackHTML(rowHTML("Clock = 3700s", [{ t: "unpark(T-1)", c: "is-act" }, { t: "ceil(3700/3600) = 2h", c: "is-cmp" }]), rowHTML("TieredPricing", [{ t: "500 + 1*300 = 800c", c: "is-done" }])), note: "Unparking releases <code>M1</code> back to the heap and delegates billing to <code>TieredHourlyPricing</code>." },
-                { stage: stackHTML(rowHTML("Result", [{ t: "2/2 vehicles parked", c: "is-done" }, { t: "O(log S) alloc + decoupled pricing", c: "is-done" }])), note: "<b>Conclusion.</b> Smallest-fit pools maximize utilization while Strategy cleanly decouples billing." },
+                f(["M1"], ["L1"], [["clock", ["0 s"]], ["tickets", [["none", "is-ghost"]]]], "The same two spots, now kept in one heap per size."),
+                f([hot("M1", "is-cmp")], ["L1"], [["arrives", [["CAR KA-01", "is-act"]]], ["COMPAT[CAR]", ["MEDIUM", "LARGE"]]], "The allocator tries the sizes a car fits, smallest first."),
+                f([], ["L1"], [["ticket", [["T-1: car in M1, entry 0", "is-done"]]]], "It pops <code>M1</code> and the lot writes ticket <code>T-1</code> with the entry time."),
+                f([], [hot("L1", "is-cmp")], [["arrives", [["TRUCK KA-02", "is-act"]]], ["COMPAT[TRUCK]", ["LARGE"]]], "A truck only looks at the <code>LARGE</code> heap. <code>L1</code> is still there."),
+                f([], [], [["tickets", ["T-1: M1", ["T-2: L1", "is-done"]]]], "Both vehicles are parked. Each allocation cost <code>O(log S)</code>."),
+                f([], [], [["clock", [["3700 s", "is-act"]]], ["call", [["unpark(T-1)", "is-act"]]]], "Time is injected, so a test just sets the clock to <code>3700</code> seconds and unparks the car."),
+                f([], [], [["hours", ["ceil(3700 / 3600) = 2"]], ["pricing", [["500 + 1 x 300 = 800", "is-act"]]]], "<code>TieredHourlyPricing</code> charges <code>500</code> for the first hour and <code>300</code> for the next: <code>800</code> cents."),
+                f([hot("M1")], [], [["returns", [["('M1', 800)", "is-done"]]], ["tickets", ["T-2: L1"]]], "The ticket is closed and <code>M1</code> goes back to its heap. A second <code>unpark(T-1)</code> would raise."),
+                f(["M1"], [], [["parked", [["2 of 2 vehicles", "is-done"]]], ["pricing", [["swappable", "is-done"]]]], "<b>Conclusion.</b> Smallest-fit heaps serve both vehicles, and pricing is a separate object that can change on its own."),
             ];
         },
     };
@@ -972,16 +1099,25 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     /* ---- 27. lld-board-engine-o1 ---- */
     VIZ["lld-board-engine-o1"] = {
         title: "O(1) Incremental Row/Col/Diagonal Counters for N×N Board",
-        legend: [["lg-act", "placed cell"], ["lg-done", "win counter == N"]],
+        legend: [["lg-act", "placed / updated"], ["lg-done", "win counter == N"]],
         build() {
-            const g1 = [["X", "", ""], ["", "", ""], ["", "", ""]];
-            const g2 = [["X", "O", ""], ["", "X", ""], ["", "", ""]];
-            const g3 = [["X", "O", "O"], ["", "X", ""], ["", "", "X"]];
+            const board = (cells) => [0, 1, 2].map((r) => [0, 1, 2].map((c) => cells[`${r},${c}`] || ""));
+            const f = (cells, marks, rows, note) => ({ stage: stackHTML(gridHTML(board(cells), marks), rowsHTML(rows)), note });
+            const a = { "0,0": "X" };
+            const b = { ...a, "0,1": "O" };
+            const c = { ...b, "1,1": "X" };
+            const d = { ...c, "0,2": "O" };
+            const e = { ...d, "2,2": "X" };
             return [
-                { stage: stackHTML(gridHTML(g1, { "0,0": "is-act" }), rowHTML("X counters", [{ t: "r0=1" }, { t: "c0=1" }, { t: "diag=1", c: "is-act" }])), note: "Move 1: <code>X</code> plays <code>(0,0)</code> — updates 3 counters in <code>O(1)</code>." },
-                { stage: stackHTML(gridHTML(g2, { "1,1": "is-act" }), rowHTML("X counters", [{ t: "r1=1" }, { t: "c1=1" }, { t: "diag=2", c: "is-act" }])), note: "Move 3: <code>X</code> plays center <code>(1,1)</code> — <code>diag</code> increments to <code>2</code>." },
-                { stage: stackHTML(gridHTML(g3, { "0,0": "is-done", "1,1": "is-done", "2,2": "is-done" }), rowHTML("X counters", [{ t: "r2=1" }, { t: "c2=1" }, { t: "diag=3 == N!", c: "is-done" }])), note: "Move 5: <code>X</code> plays <code>(2,2)</code> — <code>diag == 3</code> detects win in <code>O(1)</code>!" },
-                { stage: stackHTML(gridHTML(g2, { "1,1": "is-act" }), rowHTML("undo()", [{ t: "pop (2,2)", c: "is-cmp" }, { t: "diag: 3 -> 2", c: "is-done" }])), note: "<b>Conclusion.</b> Incremental counters check wins and reverse on <code>undo()</code> in strict <code>O(1)</code> time." },
+                f({}, {}, [["X counters", ["rows 0 0 0", "cols 0 0 0", "diag 0", "anti 0"]]], "3×3 board, <code>N = 3</code>. Each player keeps a count per row, per column and per diagonal."),
+                f(a, { "0,0": "is-act" }, [["X counters", [["r0=1", "is-act"], ["c0=1", "is-act"], ["diag=1", "is-act"]]]], "<code>X</code> plays <code>(0,0)</code>. Only the lines through that cell change: row 0, column 0 and the diagonal."),
+                f(b, { "0,1": "is-act" }, [["O counters", [["r0=1", "is-act"], ["c1=1", "is-act"]]]], "<code>O</code> plays <code>(0,1)</code>. Its own counters for row 0 and column 1 go to <code>1</code>."),
+                f(c, { "1,1": "is-act" }, [["X counters", [["r1=1", "is-act"], ["c1=1", "is-act"], ["diag=2", "is-act"], ["anti=1", "is-act"]]]], "<code>X</code> plays the centre. It lies on both diagonals: <code>diag = 2</code>, <code>anti = 1</code>."),
+                f(d, { "0,2": "is-act" }, [["O counters", [["r0=2", "is-act"], ["c2=1", "is-act"], ["anti=1", "is-act"]]]], "<code>O</code> plays <code>(0,2)</code>. Row 0 reaches <code>2</code> for <code>O</code>, still short of <code>3</code>."),
+                f(e, { "2,2": "is-act" }, [["X counters", [["r2=1", "is-act"], ["c2=1", "is-act"], ["diag=3", "is-act"]]]], "<code>X</code> plays <code>(2,2)</code>, updating row 2, column 2 and the diagonal."),
+                f(e, { "0,0": "is-done", "1,1": "is-done", "2,2": "is-done" }, [["check", ["r2=1", "c2=1", ["diag=3 == N", "is-done"], "anti=1"]]], "Only <code>4</code> numbers are checked. <code>diag == 3</code>, so <code>X</code> wins without reading the board."),
+                f(d, { "1,1": "is-cmp", "0,0": "is-cmp" }, [["undo()", [["pop X (2,2)", "is-act"]]], ["X counters", [["r2=0", "is-act"], ["c2=0", "is-act"], ["diag=2", "is-act"]]]], "<code>undo()</code> pops the last move from the history and subtracts <code>1</code> from the same counters."),
+                f(d, {}, [["per move", [["O(1)", "is-done"]]], ["memory", ["O(P x N) counters"]]], "<b>Conclusion.</b> Updating only the lines through the new cell makes both win check and undo constant time."),
             ];
         },
     };
@@ -989,52 +1125,44 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     /* ---- 28. q-board-win-strategies ---- */
     VIZ["q-board-win-strategies"] = {
         title: "Board Win Rules: O(1) Counters (K=N) vs O(K) Ray Scan (Arbitrary K)",
-        legend: [["lg-act", "scanned / counted"], ["lg-done", "win streak"], ["lg-cmp", "origin cell"]],
+        legend: [["lg-act", "last move / counted"], ["lg-cmp", "cell probed"], ["lg-done", "win streak"], ["lg-out", "false win"]],
         options: [
             { value: "ray", label: "O(K) Ray Scan (Connect-K)" },
             { value: "cnt", label: "O(1) Counters (N×N)" },
         ],
         build(opt = "ray") {
+            const board = (n, cells) => Array.from({ length: n }, (_, r) => Array.from({ length: n }, (__, c) => cells[`${r},${c}`] || ""));
+            const f = (n, cells, marks, rows, note) => ({ stage: stackHTML(gridHTML(board(n, cells), marks), rowsHTML(rows)), note });
             if (opt === "cnt") {
+                const g = { "0,0": "X", "0,1": "O", "1,1": "X", "0,2": "O" };
+                const won = { ...g, "2,2": "X" };
+                const gap = { "0,0": "X", "0,2": "X", "0,4": "X" };
                 return [
-                    { stage: stackHTML(rowHTML("Board 3×3", [{ t: "X at (0,0), (1,1), (2,2)", c: "is-done" }]), rowHTML("Counters", [{ t: "diag = 3", c: "is-done" }])), note: "When <code>K == N</code>, row/col/diag totals equal <code>N</code> if and only if every cell is occupied." },
-                    { stage: stackHTML(rowHTML("Test K=3 on 5×5", [{ t: "X at (0,0), (0,2), (0,4)", c: "is-out" }]), rowHTML("r0 counter", [{ t: "3 (FALSE WIN!)", c: "is-out" }])), note: "On a 5×5 board with <code>K=3</code>, non-contiguous marks sum to 3 — counters fail!" },
-                    { stage: stackHTML(rowHTML("Undo", [{ t: "O(1) decrement", c: "is-done" }])), note: "Counter strategy is ideal strictly when <code>K == N</code>." },
-                    { stage: stackHTML(rowHTML("Rule", [{ t: "Use O(1) counters ONLY when K == N", c: "is-done" }])), note: "<b>Conclusion.</b> Swap to Ray Scan Strategy whenever <code>K &lt; N</code> requires contiguous streaks." },
+                    f(3, g, {}, [["to move", [["X", "is-act"]]], ["X diag", ["2"]]], "3×3 game where a full line wins (<code>K = N = 3</code>). <code>X</code> already has two cells on the diagonal."),
+                    f(3, won, { "2,2": "is-act" }, [["play(2, 2)", [["diag 2 -> 3", "is-act"]]]], "<code>play(2, 2)</code> adds <code>1</code> to row 2, column 2 and the diagonal."),
+                    f(3, won, { "0,0": "is-done", "1,1": "is-done", "2,2": "is-done" }, [["returns", [["WIN:X", "is-done"]]]], "The diagonal count equals <code>3</code>. A line of length 3 with 3 marks has no gap, so this is a real win."),
+                    f(3, g, {}, [["undo()", [["('X', 2, 2)", "is-act"]]], ["X diag", ["3 -> 2"]], ["winner", ["None"]]], "<code>undo()</code> removes the mark, lowers the counters and clears the winner, all in <code>O(1)</code>."),
+                    f(5, gap, { "0,0": "is-act", "0,2": "is-act", "0,4": "is-act" }, [["new rule", ["5×5, K = 3"]], ["r0 counter", [["3", "is-cmp"]]]], "Now change the rule: 5×5 board, <code>3</code> in a row wins. Row 0 holds three <code>X</code> marks."),
+                    f(5, gap, { "0,0": "is-out", "0,2": "is-out", "0,4": "is-out", "0,1": "is-cmp", "0,3": "is-cmp" }, [["counter >= K", [["says WIN", "is-out"]]], ["truth", [["gaps at (0,1), (0,3)", "is-cmp"]]]], "Testing the counter against <code>K</code> reports a win, but the marks are not next to each other."),
+                    f(5, gap, {}, [["counter knows", ["how many"]], ["counter forgets", [["where", "is-cmp"]]]], "A counter stores only how many marks a line has. With <code>K &lt; N</code>, position matters, so this data is not enough."),
+                    f(5, gap, {}, [["K == N", [["counters", "is-done"]]], ["K < N", [["ray scan", "is-done"]]]], "<b>Conclusion.</b> Use <code>O(1)</code> counters only when a win needs the whole line. Otherwise plug in the ray-scan evaluator."),
                 ];
             }
-            const g = [
-                ["", "", "", "", ""],
-                ["", "X", "", "", ""],
-                ["", "", "X", "", ""],
-                ["", "", "", "X", ""],
-                ["", "", "", "", ""],
-            ];
+            const xs = { "1,1": "X", "2,2": "X", "3,3": "X" };
+            const m = (extra) => ({ "3,3": "is-act", ...extra });
             return [
-                { stage: gridHTML(g, { "3,3": "is-head" }), note: "Last move at <code>(3,3)</code> on a 5×5 board with <code>K = 3</code>." },
-                { stage: gridHTML(g, { "3,3": "is-head", "3,2": "is-cmp", "3,4": "is-cmp", "2,3": "is-cmp", "4,3": "is-cmp" }), note: "Horizontal and vertical rays from <code>(3,3)</code> stop immediately: streak = 1." },
-                { stage: gridHTML(g, { "3,3": "is-done", "2,2": "is-done", "1,1": "is-done" }), note: "Main-diagonal ray <code>(-1,-1)</code> counts <code>(3,3) -&gt; (2,2) -&gt; (1,1)</code>: contiguous streak = <code>3 == K</code>!" },
-                { stage: stackHTML(rowHTML("Origin check", [{ t: "grid[0][0] != 'X' -> False", c: "is-done" }]), rowHTML("Complexity", [{ t: "O(K) time, O(1) extra space", c: "is-done" }])), note: "<b>Conclusion.</b> Checking 4 axes outward from the last move generalizes cleanly to any <code>M×N</code> Connect-<code>K</code> game." },
+                f(5, xs, m({}), [["rule", ["K = 3 on 5×5"]], ["last move", [["X at (3,3)", "is-act"]]]], "Only lines through the last move can have become winning, so the scan starts at <code>(3,3)</code>."),
+                f(5, xs, m({ "3,2": "is-cmp", "3,4": "is-cmp" }), [["axis", ["horizontal"]], ["count", [["1", "is-cmp"]]]], "Horizontal: <code>(3,4)</code> and <code>(3,2)</code> are empty. The count stays <code>1</code>."),
+                f(5, xs, m({ "2,3": "is-cmp", "4,3": "is-cmp" }), [["axis", ["vertical"]], ["count", [["1", "is-cmp"]]]], "Vertical: <code>(4,3)</code> and <code>(2,3)</code> are empty. Still <code>1</code>."),
+                f(5, xs, m({ "4,4": "is-cmp" }), [["axis", ["diagonal"]], ["direction", ["down-right"]], ["count", [["1", "is-cmp"]]]], "Diagonal, forward: <code>(4,4)</code> is empty, so this side stops at once."),
+                f(5, xs, m({ "2,2": "is-act" }), [["axis", ["diagonal"]], ["direction", ["up-left"]], ["count", [["2", "is-act"]]]], "Diagonal, backward: <code>(2,2)</code> is <code>X</code>. Count <code>2</code>, keep walking."),
+                f(5, xs, m({ "2,2": "is-act", "1,1": "is-act" }), [["axis", ["diagonal"]], ["count", [["3", "is-act"]]]], "<code>(1,1)</code> is also <code>X</code>: count <code>3</code>."),
+                f(5, xs, m({ "2,2": "is-act", "1,1": "is-act", "0,0": "is-cmp" }), [["probe (0,0)", [["empty, stop", "is-cmp"]]], ["count", [["3", "is-act"]]]], "<code>(0,0)</code> is empty, so the streak ends there."),
+                f(5, xs, { "1,1": "is-done", "2,2": "is-done", "3,3": "is-done" }, [["count >= K", [["3 >= 3 -> True", "is-done"]]], ["anti-diagonal", ["not needed"]]], "<code>3 &gt;= K</code>, so <code>is_winner</code> returns <code>True</code> and skips the last axis."),
+                f(5, xs, { "1,1": "is-done", "2,2": "is-done", "3,3": "is-done" }, [["cost per move", [["O(K)", "is-done"]]], ["extra memory", [["none", "is-done"]]]], "<b>Conclusion.</b> Walking outward from the last move finds contiguous streaks of any length on any board size."),
             ];
         },
     };
-});
-
-window.COURSE_VIZ_PLUGINS.push((api) => {
-    const {
-        VIZ,
-        cellsHTML,
-        gridHTML,
-        seqHTML,
-        panesHTML,
-        timelineHTML,
-        scene,
-        rowHTML,
-        stackHTML,
-    } = api;
-
-    const sceneFrames = (W, H, nodes, edges, steps) =>
-        steps.map(([st, note]) => ({ stage: scene(W, H, nodes, edges, st), note }));
 
     /* ---- 29. lld-goetz-safety-ladder ---- */
     VIZ["lld-goetz-safety-ladder"] = {

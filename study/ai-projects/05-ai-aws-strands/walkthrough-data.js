@@ -1,6 +1,7 @@
 /* ==========================================================================
-   05-ai-aws-strands — Interactive Animated Demo Walkthrough Data
-   Covers all 12 AWS Strands Agents & LangGraph Bedrock (Nova Lite) Patterns
+   05-ai-aws-strands — data for the step-by-step demo walkthrough
+   12 AWS Strands Agents and LangGraph patterns on Amazon Bedrock (Nova Lite)
+   The page itself is drawn by ../demo-walkthrough.js.
    ========================================================================== */
 
 window.PROJECT_WALKTHROUGH = {
@@ -8,7 +9,7 @@ window.PROJECT_WALKTHROUGH = {
     icon: "☁️",
     title: "AWS Strands Agents",
     tagline:
-        "12 Amazon Bedrock (Nova Lite), LangGraph ReAct, prebuilt tools, stateful class, and async parallel agent patterns",
+        "Twelve small demos of AI agents on AWS: a model on Amazon Bedrock answers questions and asks your Python code to run tools.",
     docLink: {
         href: "theory/aws-strands.html",
         label: "📖 Theory Guide: AWS Strands & Bedrock Agents",
@@ -23,16 +24,20 @@ window.PROJECT_WALKTHROUGH = {
             title: "👋 Hello World Agent",
             concept:
                 "Minimal single-turn Amazon Nova Lite agent invocation via the AWS Strands Agents SDK wrapping BedrockModel('amazon.nova-lite-v1:0') in an autonomous agentic loop.",
+            summary:
+                "You send one message to an AI agent built with AWS Strands Agents, a Python toolkit from AWS. The agent asks Amazon's Nova Lite model once and shows you the reply.",
+            watchFor:
+                "Step 4. The model says it is finished and asks for no tool, so the agent stops after one call.",
             endpoint: "POST /api/hello-world-agent",
             explainerHref: "explanation/hello-world-agent.html",
             actionLabel: "Run Hello Agent",
-            busyLabel: "Invoking Strands Agent on Bedrock Nova Lite…",
+            busyLabel: "Asking the agent…",
             nodes: [
-                { kind: "1. Client", name: "Browser UI", sub: "#helloInput prompt" },
-                { kind: "2. Gateway", name: "Flask Route", sub: "/api/hello-world-agent" },
-                { kind: "3. SDK Loop", name: "Strands Agent", sub: "Agent(model=model)" },
-                { kind: "4. Bedrock", name: "Nova Lite Converse", sub: "amazon.nova-lite-v1:0" },
-                { kind: "5. Output", name: "AgentResult", sub: "stopReason: end_turn" },
+                { name: "Browser", sub: "the page where you type your message" },
+                { name: "Flask server", sub: "checks the request and the hourly limit" },
+                { name: "Agent", sub: "the Strands agent that runs the conversation with the model" },
+                { name: "Nova Lite", sub: "Amazon's model, running on the Amazon Bedrock service" },
+                { name: "Answer", sub: "the reply text, sent back to the page" },
             ],
             scenarios: [
                 {
@@ -40,39 +45,42 @@ window.PROJECT_WALKTHROUGH = {
                     chipLabel: "What can you do?",
                     fields: [{ label: "Prompt", value: "Hello! What can you do?" }],
                     metrics: [
-                        { k: "Framework", v: "AWS Strands SDK" },
-                        { k: "Bedrock Model", v: "amazon.nova-lite-v1:0" },
-                        { k: "Loop Turns", v: "1 (0 tool calls)" },
-                        { k: "Latency", v: "490 ms" },
+                        { k: "Toolkit", v: "AWS Strands SDK" },
+                        { k: "Model", v: "amazon.nova-lite-v1:0" },
+                        { k: "Model turns", v: "1 (0 tool calls)" },
+                        { k: "Time taken", v: "490 ms" },
                     ],
                     output:
                         "Hello! I'm an AI assistant running on Amazon Nova Lite via the AWS Strands Agents SDK.\n\nRight now I'm configured as a zero-tool conversational agent—I can answer questions, summarize concepts, draft code, and reason step by step. Attach @tool functions and I'll autonomously plan and execute actions too!",
                     steps: [
                         {
-                            title: "Enter Prompt in Hello World Card",
-                            layer: "Client UI",
+                            title: "Type a message",
                             uiState: "input",
                             nodeStates: ["active", "idle", "idle", "idle", "idle"],
-                            meta: "DOM Input · #helloInput",
-                            narrative:
-                                "The user enters <code>Hello! What can you do?</code> in the first demo card. Clicking <strong>Run Hello Agent</strong> prepares a JSON payload for the Flask API.",
+                            what:
+                                "You type <code>Hello! What can you do?</code> into the first demo card. Clicking <strong>Run Hello Agent</strong> gets that text ready to send to the app's server.",
+                            why:
+                                "The page trims extra spaces and checks that the message is not empty, so a blank request is never sent.",
+                            dataCaption:
+                                "What the page holds before sending: the input box and the message in it.",
                             payload: `// Browser input state (src/js/main.js)
 {
   "inputId": "helloInput",
   "prompt": "Hello! What can you do?"
 }`,
-                            desc: "The browser trims whitespace from <code>#helloInput</code> and verifies the prompt is non-empty before dispatching the HTTP request.",
                         },
                         {
-                            title: "POST /api/hello-world-agent & Rate Limit",
-                            layer: "Flask Blueprint",
+                            title: "Send it to the server",
                             uiState: "submitting",
-                            buttonText: "POST /api/hello-world-agent…",
-                            statusText: "Checking SQLite WAL 30 req/hr rate limit and routing prompt…",
+                            buttonText: "Sending your message…",
+                            statusText: "Checking the hourly limit of 30 requests…",
                             nodeStates: ["done", "active", "idle", "idle", "idle"],
-                            meta: "app.py · enforce_rate_limit()",
-                            narrative:
-                                "Flask's <code>@bp.before_request</code> verifies the IP quota (30 POSTs/hour) and passes <code>prompt</code> into <code>s_hello.run_hello_world_agent(prompt)</code>.",
+                            what:
+                                "The browser sends your message to <code>POST /api/hello-world-agent</code> on the app's server, built with Flask, a Python web framework. The server checks that your address (IP) is under 30 requests per hour, then passes the message to <code>run_hello_world_agent()</code>.",
+                            why:
+                                "The limit is checked before the AI model is called, so a flood of requests cannot use up the paid Amazon Bedrock quota.",
+                            dataCaption:
+                                "The request as the browser sends it. The last line shows the hourly-limit check: allowed.",
                             payload: `POST /api/hello-world-agent HTTP/1.1
 Content-Type: application/json
 
@@ -80,32 +88,34 @@ Content-Type: application/json
   "prompt": "Hello! What can you do?"
 }
 # SQLite WAL check_rate_limit(max_requests=30, window_seconds=3600) -> ALLOWED`,
-                            desc: "Centralized rate limiting protects downstream Amazon Bedrock quota before any foundation model tokens are consumed.",
                         },
                         {
-                            title: "Instantiate Strands Agent & BedrockModel",
-                            layer: "Strands SDK",
+                            title: "Create the agent",
                             uiState: "processing",
-                            statusText: "Wrapping BedrockModel('amazon.nova-lite-v1:0') in Strands Agent…",
+                            statusText: "Setting up the agent with the Nova Lite model…",
                             nodeStates: ["done", "done", "active", "idle", "idle"],
-                            meta: "01_hello_world_agent.py · Agent(model=model)",
-                            narrative:
-                                "Strands binds <code>BedrockModel(model_id='amazon.nova-lite-v1:0')</code> inside <code>Agent(model=model)</code> and enters the callable loop <code>agent(prompt)</code> with an empty tool registry.",
+                            what:
+                                "The Python code picks Nova Lite, an AI model that runs on Amazon Bedrock (AWS's service for AI models). It wraps it in an agent from AWS Strands Agents, a toolkit that manages the conversation with a model. This agent has no tools, which are functions a model can ask to run.",
+                            why:
+                                "The agent looks after the message history, the message format and the AWS sign-in, so your code only has to pass in the text.",
+                            dataCaption:
+                                "The Python lines that set up the model and agent. The last comment shows your message added as the user's turn.",
                             payload: `model_id = os.getenv("BEDROCK_NOVA_LITE", "amazon.nova-lite-v1:0")
 model = BedrockModel(model_id=model_id)
 agent = Agent(model=model)  # tools=[] (zero-tool baseline)
 # Appends {"role": "user", "content": [{"text": "Hello! What can you do?"}]}`,
-                            desc: "Even without tools, <code>Agent</code> manages conversation history format, AWS SigV4 signing via <code>boto3</code>, and Bedrock Converse message envelopes.",
                         },
                         {
-                            title: "Amazon Bedrock Converse API Inference",
-                            layer: "Bedrock Converse",
+                            title: "Ask the model",
                             uiState: "processing",
-                            statusText: "Streaming Converse response from amazon.nova-lite-v1:0…",
+                            statusText: "Waiting for Nova Lite to reply…",
                             nodeStates: ["done", "done", "done", "active", "idle"],
-                            meta: "bedrock-runtime · us-east-1 · Converse",
-                            narrative:
-                                "Strands invokes Amazon Bedrock's unified <code>Converse</code> API. Nova Lite generates an assistant message with <code>stopReason: \"end_turn\"</code> (no <code>toolUse</code> blocks requested).",
+                            what:
+                                "The agent sends your message through Converse, Bedrock's common interface for chatting with any of its models. Nova Lite writes a reply and reports <code>stopReason: \"end_turn\"</code>, which means it has finished and wants no tool run.",
+                            why:
+                                "That stop reason tells the agent it can stop. If the model had asked for a tool, the agent would have run it and called the model again.",
+                            dataCaption:
+                                "The model's reply. Note stopReason, and usage: a token is a small piece of text, with 11 sent in and 61 written.",
                             payload: `{
   "output": {
     "message": {
@@ -118,16 +128,17 @@ agent = Agent(model=model)  # tools=[] (zero-tool baseline)
   "stopReason": "end_turn",
   "usage": { "inputTokens": 11, "outputTokens": 61, "totalTokens": 72 }
 }`,
-                            desc: "Because <code>stopReason</code> is <code>end_turn</code> rather than <code>tool_use</code>, the Strands agentic loop terminates cleanly after a single Bedrock round-trip.",
                         },
                         {
-                            title: "Unwrap AgentResult & Render Reply",
-                            layer: "JSON Response",
+                            title: "Show the answer",
                             uiState: "complete",
                             nodeStates: ["done", "done", "done", "done", "done"],
-                            meta: "HTTP 200 OK · Rendered in #helloResult",
-                            narrative:
-                                "<code>str(response)</code> serializes the <code>AgentResult</code> assistant text, Flask returns HTTP <code>200</code> JSON with <code>response</code> and <code>result</code>, and the UI displays the answer.",
+                            what:
+                                "<code>str(response)</code> turns the agent's result into plain text. The server sends it back as JSON, a structured text format, with the code <code>200</code>, which means success, and the page shows it.",
+                            why:
+                                "These few lines of agent code are the base that every later demo builds on by adding tools.",
+                            dataCaption:
+                                "The server's answer to the browser. The same reply appears under both response and result, cut short here.",
                             payload: `HTTP/1.1 200 OK
 Content-Type: application/json
 
@@ -136,7 +147,6 @@ Content-Type: application/json
   "response": "Hello! I'm an AI assistant running on Amazon Nova Lite via the AWS Strands Agents SDK...",
   "result": "Hello! I'm an AI assistant running on Amazon Nova Lite via the AWS Strands Agents SDK..."
 }`,
-                            desc: "Three lines of Strands SDK code establish the baseline agent loop that every subsequent tool-enabled demo extends.",
                         },
                     ],
                 },
@@ -145,77 +155,79 @@ Content-Type: application/json
                     chipLabel: "Fun fact",
                     fields: [{ label: "Prompt", value: "Hello! Tell me a fun fact about AI agents." }],
                     metrics: [
-                        { k: "Framework", v: "AWS Strands SDK" },
-                        { k: "Bedrock Model", v: "amazon.nova-lite-v1:0" },
-                        { k: "Loop Turns", v: "1 (end_turn)" },
-                        { k: "Tokens", v: "14 in / 54 out" },
+                        { k: "Toolkit", v: "AWS Strands SDK" },
+                        { k: "Model", v: "amazon.nova-lite-v1:0" },
+                        { k: "Model turns", v: "1 (end_turn)" },
+                        { k: "Tokens used", v: "14 in / 54 out" },
                     ],
                     output:
                         "Fun fact: The 'ReAct' (Reason + Act) loop behind modern AI agents was inspired by how humans talk themselves through unfamiliar tasks—alternating silent inner reasoning thoughts with concrete external actions and observations!",
                     steps: [
                         {
-                            title: "Select Default Fun-Fact Prompt",
-                            layer: "Client UI",
+                            title: "Pick the fun-fact prompt",
                             uiState: "input",
                             nodeStates: ["active", "idle", "idle", "idle", "idle"],
-                            meta: "HelloWorldAgentRequest default",
-                            narrative:
-                                "User picks the fun-fact prompt matching <code>HelloWorldAgentRequest.prompt</code> in <code>01_hello_world_agent.py</code>.",
+                            what:
+                                "You choose the fun-fact example. It is the same text the code uses as its default message in <code>01_hello_world_agent.py</code>.",
+                            why:
+                                "This is a new, single question. The page keeps no history of the earlier one.",
+                            dataCaption: "The message about to be sent.",
                             payload: `{ "prompt": "Hello! Tell me a fun fact about AI agents." }`,
-                            desc: "Frontend prepares the new single-turn prompt without holding any client-side session history.",
                         },
                         {
-                            title: "Dispatch Request to Flask Service",
-                            layer: "Flask Blueprint",
+                            title: "Send it to the server",
                             uiState: "submitting",
-                            buttonText: "POST /api/hello-world-agent…",
+                            buttonText: "Sending your message…",
                             nodeStates: ["done", "active", "idle", "idle", "idle"],
-                            meta: "POST /api/hello-world-agent",
-                            narrative:
-                                "Flask validates the JSON body and invokes <code>run_hello_world_agent()</code>.",
+                            what:
+                                "The browser sends the new message to the same address. Flask, the app's Python web framework, checks the request and calls <code>run_hello_world_agent()</code>.",
+                            why:
+                                "An empty message is rejected with the error code 400 before any agent is created.",
+                            dataCaption: "The request in short: where it goes and the message it carries.",
                             payload: `POST /api/hello-world-agent -> { "prompt": "Hello! Tell me a fun fact about AI agents." }`,
-                            desc: "Empty prompts are rejected with HTTP 400 before instantiating the Strands agent.",
                         },
                         {
-                            title: "Fresh Stateless Agent Instance",
-                            layer: "Strands SDK",
+                            title: "Create a new agent",
                             uiState: "processing",
                             nodeStates: ["done", "done", "active", "idle", "idle"],
-                            meta: "agent = Agent(model=model)",
-                            narrative:
-                                "Creating a fresh <code>Agent(model=model)</code> per HTTP request guarantees isolated <code>agent.messages</code> memory across concurrent web users.",
+                            what:
+                                "The code creates a fresh <code>Agent(model=model)</code> for this request, using the Strands Agents toolkit. Its list of messages starts empty, so it knows nothing about your first question.",
+                            why:
+                                "Many people can use the web app at once. A separate agent for each request keeps their messages from mixing.",
+                            dataCaption:
+                                "The Python line that creates the agent. The comment notes the message list starts empty.",
                             payload: `agent = Agent(model=model)
 # agent.messages starts empty [] for this request`,
-                            desc: "Per-request <code>Agent</code> instantiation prevents cross-user prompt leakage in multi-tenant web servers.",
                         },
                         {
-                            title: "Nova Lite Single-Turn Generation",
-                            layer: "Bedrock Converse",
+                            title: "Ask the model",
                             uiState: "processing",
                             nodeStates: ["done", "done", "done", "active", "idle"],
-                            meta: "amazon.nova-lite-v1:0 · 465 ms",
-                            narrative:
-                                "Amazon Nova Lite synthesizes a concise fact about ReAct agents over AWS IAM-authenticated HTTPS.",
+                            what:
+                                "The agent sends the message to Nova Lite, an Amazon model, over a secure connection signed with AWS credentials. The model writes a short fact about the ReAct (reason, then act) pattern of agents and finishes in one turn.",
+                            why:
+                                "No third-party API key is involved. The same AWS access rules that protect other services also control who may call the model.",
+                            dataCaption:
+                                "A short view of the reply: the model, why it stopped, and the tokens (14 in, 54 out).",
                             payload: `{
   "modelId": "amazon.nova-lite-v1:0",
   "stopReason": "end_turn",
   "usage": { "inputTokens": 14, "outputTokens": 54 }
 }`,
-                            desc: "Nova Lite delivers sub-second inference cost-effectively via IAM credentials instead of static third-party API keys.",
                         },
                         {
-                            title: "Return Fun Fact to Demo UI",
-                            layer: "JSON Response",
+                            title: "Show the answer",
                             uiState: "complete",
                             nodeStates: ["done", "done", "done", "done", "done"],
-                            meta: "HTTP 200 OK",
-                            narrative:
-                                "Flask serializes the response dictionary and updates <code>#helloResult</code>.",
+                            what:
+                                "Flask packs the fun fact into JSON and the page puts it in the result box.",
+                            why:
+                                "The same five stages as before produced a different answer. Only the message changed.",
+                            dataCaption: "The JSON the browser receives, with the reply cut short here.",
                             payload: `{
   "prompt": "Hello! Tell me a fun fact about AI agents.",
   "response": "Fun fact: The 'ReAct' (Reason + Act) loop behind modern AI agents..."
 }`,
-                            desc: "Browser displays the completed Nova Lite output.",
                         },
                     ],
                 },
@@ -237,9 +249,9 @@ def run_hello_world_agent(prompt: str = "Hello! Tell me a fun fact about AI agen
     response = agent(prompt)
     return {"prompt": prompt, "response": str(response)}`,
             takeaways: [
-                "<strong>Model-Driven Loop Ready:</strong> <code>Agent(model=BedrockModel(...))</code> already runs the full Converse loop—adding tools later requires zero loop rewrite.",
-                "<strong>AWS IAM Authentication:</strong> <code>BedrockModel</code> authenticates through standard <code>boto3</code> IAM roles/credentials rather than bespoke bearer tokens.",
-                "<strong>Per-Request Isolation:</strong> Instantiating <code>Agent(model=model)</code> inside the handler ensures each HTTP caller gets a clean <code>agent.messages</code> buffer.",
+                "<strong>Three lines make an agent.</strong> <code>Agent(model=BedrockModel(...))</code> already runs the conversation with the model, so adding tools later needs no new loop.",
+                "<strong>AWS handles the sign-in.</strong> <code>BedrockModel</code> uses your normal AWS credentials through <code>boto3</code>, AWS's Python library, instead of a separate API key.",
+                "<strong>Each request gets a new agent.</strong> Creating it inside the function gives every user an empty message history, so no one sees another person's messages.",
             ],
         },
 
@@ -249,19 +261,23 @@ def run_hello_world_agent(prompt: str = "Hello! Tell me a fun fact about AI agen
         {
             id: "langgraph-agent",
             number: "02",
-            title: "🕸️ LangGraph ReAct Agent",
+            title: "🕸️ LangGraph Agent",
             concept:
                 "Explicit StateGraph ReAct cycle using LangGraph's create_react_agent with ChatBedrockConverse (Nova Lite) and a @tool greet(name) function.",
+            summary:
+                "You ask to greet some people. An agent built with LangGraph, a Python library that draws an agent's work as boxes and arrows, calls a greeting function once per person and then sums up.",
+            watchFor:
+                "Step 3. The model's requests are carried out by a separate box in the graph, one greeting for each name.",
             endpoint: "POST /api/langgraph-agent",
             explainerHref: "explanation/langgraph-agent.html",
             actionLabel: "Run LangGraph",
-            busyLabel: "Executing LangGraph StateGraph on Bedrock…",
+            busyLabel: "Running the agent graph…",
             nodes: [
-                { kind: "1. Input", name: "User Prompt", sub: "messages state list" },
-                { kind: "2. Graph Node", name: "Agent Node", sub: "ChatBedrockConverse" },
-                { kind: "3. Graph Node", name: "ToolNode", sub: "@tool greet(name)" },
-                { kind: "4. Loop Back", name: "Observe & Reason", sub: "ToolMessage -> Agent" },
-                { kind: "5. Output", name: "Final Reply", sub: "messages[-1].text + log" },
+                { name: "Prompt", sub: "the message that starts the list of messages" },
+                { name: "Agent step", sub: "the box where the Nova Lite model decides what to do" },
+                { name: "Tool step", sub: "the box that runs the greet function" },
+                { name: "Loop back", sub: "the tool results go back to the model" },
+                { name: "Answer", sub: "the final reply and the list of tool calls" },
             ],
             scenarios: [
                 {
@@ -269,37 +285,39 @@ def run_hello_world_agent(prompt: str = "Hello! Tell me a fun fact about AI agen
                     chipLabel: "Alice & Bob",
                     fields: [{ label: "Prompt", value: "Please greet Alice and Bob." }],
                     metrics: [
-                        { k: "Orchestrator", v: "LangGraph StateGraph" },
-                        { k: "Provider", v: "bedrock_converse" },
-                        { k: "Tool Calls", v: "2 × greet(name)" },
-                        { k: "Graph Hops", v: "agent → tools → agent" },
+                        { k: "Agent library", v: "LangGraph StateGraph" },
+                        { k: "Model interface", v: "bedrock_converse" },
+                        { k: "Tool calls", v: "2 × greet(name)" },
+                        { k: "Path taken", v: "agent → tools → agent" },
                     ],
                     output:
                         "I have greeted both Alice and Bob for you!\n\n• Alice: \"Hello, Alice! Welcome to the world of AI agents.\"\n• Bob: \"Hello, Bob! Welcome to the world of AI agents.\"\n\nObserved Tool Calls:\n1. greet -> Hello, Alice! Welcome to the world of AI agents.\n2. greet -> Hello, Bob! Welcome to the world of AI agents.",
                     steps: [
                         {
-                            title: "Submit Multi-Person Greeting Prompt",
-                            layer: "Client UI",
+                            title: "Ask to greet two people",
                             uiState: "input",
                             nodeStates: ["active", "idle", "idle", "idle", "idle"],
-                            meta: "DOM Input · 'Please greet Alice and Bob.'",
-                            narrative:
-                                "The prompt mentions <strong>two entities</strong> (<code>Alice</code> and <code>Bob</code>), allowing us to watch LangGraph's <code>StateGraph</code> route multiple tool calls through its explicit <code>tools</code> node.",
+                            what:
+                                "You type <code>Please greet Alice and Bob.</code> Because it names two people, you can watch the agent make two separate calls to its greeting tool. A tool is a Python function the model can ask to run.",
+                            why:
+                                "With two names, one tool call is not enough, so the path through the graph becomes easy to follow.",
+                            dataCaption: "The message about to be sent.",
                             payload: `{
   "prompt": "Please greet Alice and Bob."
 }`,
-                            desc: "Contrasts Strands' implicit model-driven loop with LangGraph's explicit node-and-edge <code>StateGraph</code> execution.",
                         },
                         {
-                            title: "Initialize Bedrock Converse & StateGraph",
-                            layer: "LangGraph Init",
+                            title: "Start the agent graph",
                             uiState: "submitting",
-                            buttonText: "Invoking StateGraph…",
-                            statusText: "Entering START -> agent node (ChatBedrockConverse)…",
+                            buttonText: "Starting the graph…",
+                            statusText: "Sending your message to the model in the agent box…",
                             nodeStates: ["done", "active", "idle", "idle", "idle"],
-                            meta: "create_react_agent(model=llm, tools=[greet])",
-                            narrative:
-                                "<code>_get_agent()</code> lazily initializes <code>init_chat_model('amazon.nova-lite-v1:0', model_provider='bedrock_converse')</code> and invokes the compiled ReAct graph with <code>HumanMessage</code>.",
+                            what:
+                                "The code connects to Nova Lite, an Amazon model, through Bedrock's Converse interface. It builds a LangGraph graph, a set of boxes joined by arrows, that has one tool, <code>greet</code>. In the first turn the model asks for <code>greet</code> twice.",
+                            why:
+                                "The model cannot run code itself. It only writes down which function it wants and with which inputs, and the graph takes it from there.",
+                            dataCaption:
+                                "The setup code, then the model's two requests, one for Alice and one for Bob, each with its own id.",
                             payload: `llm = init_chat_model("amazon.nova-lite-v1:0", model_provider="bedrock_converse", region_name="us-east-1")
 agent = create_react_agent(model=llm, tools=[greet])
 # Turn 1 AIMessage emits 2 tool_calls:
@@ -307,34 +325,35 @@ tool_calls = [
   {"name": "greet", "args": {"name": "Alice"}, "id": "tooluse_01"},
   {"name": "greet", "args": {"name": "Bob"},   "id": "tooluse_02"}
 ]`,
-                            desc: "The <code>agent</code> node inspects bound tool schemas and emits two structured <code>greet</code> tool calls, triggering the conditional edge to <code>tools</code>.",
                         },
                         {
-                            title: "Execute @tool greet() Inside ToolNode",
-                            layer: "ToolNode Execution",
+                            title: "Run the greet tool",
                             uiState: "processing",
-                            statusText: "ToolNode running greet('Alice') and greet('Bob')…",
+                            statusText: "Running greet('Alice') and greet('Bob')…",
                             nodeStates: ["done", "done", "tool", "idle", "idle"],
                             nodeSubs: { 2: "greet('Alice'), greet('Bob')" },
-                            meta: "LangGraph ToolNode · 2 ToolMessages appended",
-                            narrative:
-                                "LangGraph's conditional router sees non-empty <code>AIMessage.tool_calls</code> and transitions to <code>ToolNode</code>, executing <code>greet('Alice')</code> and <code>greet('Bob')</code>.",
+                            what:
+                                "The graph sees that the model's message contains tool requests, so it moves to the tool box. There Python runs <code>greet('Alice')</code> and <code>greet('Bob')</code> and adds both results to the list of messages.",
+                            why:
+                                "Each result carries the id of the request it answers, so the model can tell which greeting belongs to which call.",
+                            dataCaption: "The two result messages added to the list, one per tool call.",
                             payload: `# Appended to GraphState["messages"]:
 ToolMessage(name="greet", tool_call_id="tooluse_01",
             content="Hello, Alice! Welcome to the world of AI agents."),
 ToolMessage(name="greet", tool_call_id="tooluse_02",
             content="Hello, Bob! Welcome to the world of AI agents.")`,
-                            desc: "Each Python return string is wrapped in a typed <code>ToolMessage</code> keyed by <code>tool_call_id</code> and appended to graph state.",
                         },
                         {
-                            title: "Cycle Back to Agent Node for Synthesis",
-                            layer: "ReAct Observation",
+                            title: "Let the model sum up",
                             uiState: "processing",
-                            statusText: "Routing ToolMessages back to ChatBedrockConverse…",
+                            statusText: "Sending the greetings back to the model…",
                             nodeStates: ["done", "done", "done", "active", "idle"],
-                            meta: "Edge: tools -> agent -> END",
-                            narrative:
-                                "The directed edge routes state back to the <code>agent</code> node. Seeing both greetings satisfied, Nova Lite generates a final natural-language summary with zero new tool calls.",
+                            what:
+                                "An arrow leads from the tool box back to the agent box. The model reads both greetings, sees that nothing is left to do, and writes a final reply without asking for any tool.",
+                            why:
+                                "A reply with no tool requests is the signal to leave the loop. The graph then goes to <code>END</code>, its finishing point.",
+                            dataCaption:
+                                "The model's second message. Its tool_calls list is empty, so the graph ends.",
                             payload: `# Turn 2 AIMessage:
 {
   "type": "ai",
@@ -342,16 +361,17 @@ ToolMessage(name="greet", tool_call_id="tooluse_02",
   "content": "I have greeted both Alice and Bob for you! ..."
 }
 # Conditional edge sees tool_calls == [] -> routes to END`,
-                            desc: "When the model emits no further <code>tool_calls</code>, LangGraph's conditional edge exits to <code>END</code>.",
                         },
                         {
-                            title: "Extract Final Text & Tool Call Audit Log",
-                            layer: "JSON Response",
+                            title: "Show reply and tool log",
                             uiState: "complete",
                             nodeStates: ["done", "done", "done", "done", "done"],
-                            meta: "HTTP 200 OK · tool_calls array included",
-                            narrative:
-                                "Python filters <code>[f\"{m.name} -> {m.content}\" for m in messages if m.type == \"tool\"]</code> alongside <code>messages[-1].text</code> and returns both to the browser.",
+                            what:
+                                "Python takes the text of the last message as the answer. It also collects every tool result from the message list and sends both back to the page.",
+                            why:
+                                "The log shows what the tools actually returned, so you do not have to trust the model's summary alone.",
+                            dataCaption:
+                                "What the browser receives: the reply and a tool_calls list with both greetings.",
                             payload: `{
   "prompt": "Please greet Alice and Bob.",
   "response": "I have greeted both Alice and Bob for you!...",
@@ -360,7 +380,6 @@ ToolMessage(name="greet", tool_call_id="tooluse_02",
     "greet -> Hello, Bob! Welcome to the world of AI agents."
   ]
 }`,
-                            desc: "Inspecting <code>m.type == 'tool'</code> messages gives full observability into every intermediate ReAct action.",
                         },
                     ],
                 },
@@ -369,71 +388,72 @@ ToolMessage(name="greet", tool_call_id="tooluse_02",
                     chipLabel: "Priya, Dev & Maya",
                     fields: [{ label: "Prompt", value: "Say hello to Priya, Dev, and Maya." }],
                     metrics: [
-                        { k: "Orchestrator", v: "LangGraph StateGraph" },
-                        { k: "Bedrock Model", v: "amazon.nova-lite-v1:0" },
-                        { k: "Tool Calls", v: "3 × greet(name)" },
-                        { k: "Cached Graph", v: "_agent Singleton" },
+                        { k: "Agent library", v: "LangGraph StateGraph" },
+                        { k: "Model", v: "amazon.nova-lite-v1:0" },
+                        { k: "Tool calls", v: "3 × greet(name)" },
+                        { k: "Reused graph", v: "_agent Singleton" },
                     ],
                     output:
                         "Everyone has been welcomed!\n\n• Hello, Priya! Welcome to the world of AI agents.\n• Hello, Dev! Welcome to the world of AI agents.\n• Hello, Maya! Welcome to the world of AI agents.",
                     steps: [
                         {
-                            title: "Enter 3-Person Greeting Prompt",
-                            layer: "Client UI",
+                            title: "Ask to greet three people",
                             uiState: "input",
                             nodeStates: ["active", "idle", "idle", "idle", "idle"],
-                            meta: "3 entities in natural language",
-                            narrative:
-                                "User enters <code>Say hello to Priya, Dev, and Maya.</code> without ever naming the <code>greet</code> function explicitly.",
+                            what:
+                                "You type <code>Say hello to Priya, Dev, and Maya.</code> You never name the <code>greet</code> function, a tool the model can ask to run.",
+                            why:
+                                "The model matches your everyday wording to the tool using the tool's description, so users need not know function names.",
+                            dataCaption: "The message about to be sent.",
                             payload: `{ "prompt": "Say hello to Priya, Dev, and Maya." }`,
-                            desc: "The model maps informal phrasing ('Say hello to...') to the <code>greet</code> tool docstring.",
                         },
                         {
-                            title: "Reuse Cached Compiled Graph (_agent)",
-                            layer: "LangGraph Init",
+                            title: "Reuse the same graph",
                             uiState: "submitting",
-                            buttonText: "Invoking cached _agent…",
+                            buttonText: "Reusing the graph…",
                             nodeStates: ["done", "active", "idle", "idle", "idle"],
-                            meta: "_get_agent() -> cached StateGraph",
-                            narrative:
-                                "<code>_get_agent()</code> reuses the compiled <code>StateGraph</code> while passing a fresh <code>{\"messages\": [...]}</code> input dictionary.",
+                            what:
+                                "The code does not build the LangGraph graph (boxes joined by arrows) again. It reuses the one kept in <code>_agent</code> and hands it a new list containing only your message.",
+                            why:
+                                "The graph saves no conversation by itself, so reusing it is safe and saves setup work.",
+                            dataCaption: "The call to the reused graph with a fresh message list.",
                             payload: `# Cached _agent reused; fresh state passed to invoke():
 agent.invoke({"messages": [{"role": "user", "content": "Say hello to Priya, Dev, and Maya."}]})`,
-                            desc: "Because LangGraph compiled graphs are stateless unless a checkpointer is attached, singleton reuse is safe and fast.",
                         },
                         {
-                            title: "Dispatch 3 greet() Calls in ToolNode",
-                            layer: "ToolNode Execution",
+                            title: "Run the greet tool",
                             uiState: "processing",
                             nodeStates: ["done", "done", "tool", "idle", "idle"],
-                            nodeSubs: { 2: "3 × greet(Priya, Dev, Maya)" },
-                            meta: "3 ToolMessage observations",
-                            narrative:
-                                "Nova Lite emits 3 tool calls and <code>ToolNode</code> executes <code>greet</code> for <code>Priya</code>, <code>Dev</code>, and <code>Maya</code>.",
+                            nodeSubs: { 2: "three greet calls: Priya, Dev and Maya" },
+                            what:
+                                "The Nova Lite model asks for <code>greet</code> three times. The tool box runs it for Priya, Dev and Maya.",
+                            why:
+                                "The number of tool calls follows the request. The same graph handled two names before and handles three now.",
+                            dataCaption: "The three calls and the greeting each one returned.",
                             payload: `greet(name="Priya") -> "Hello, Priya! Welcome to the world of AI agents."
 greet(name="Dev")   -> "Hello, Dev! Welcome to the world of AI agents."
 greet(name="Maya")  -> "Hello, Maya! Welcome to the world of AI agents."`,
-                            desc: "All three observations are appended to the message history before returning control to the model.",
                         },
                         {
-                            title: "Observe Tool Outputs & Stop Loop",
-                            layer: "ReAct Observation",
+                            title: "Let the model sum up",
                             uiState: "processing",
                             nodeStates: ["done", "done", "done", "active", "idle"],
-                            meta: "stopReason: end_turn",
-                            narrative:
-                                "<code>ChatBedrockConverse</code> reads all three <code>ToolMessage</code> blocks and composes the final response.",
+                            what:
+                                "The model reads all three results and writes the final reply. It asks for no more tools, so the graph ends.",
+                            why: "The loop stops as soon as the model has nothing more to request.",
+                            dataCaption:
+                                "The note says the last message is from the model and has no tool calls, so the graph ends.",
                             payload: `messages[-1].type == "ai"  # tool_calls == [] -> END`,
-                            desc: "Graph exits cleanly once all three requested greetings are verified in state.",
                         },
                         {
-                            title: "Return Response & 3-Entry Tool Log",
-                            layer: "JSON Response",
+                            title: "Show reply and tool log",
                             uiState: "complete",
                             nodeStates: ["done", "done", "done", "done", "done"],
-                            meta: "HTTP 200 OK",
-                            narrative:
-                                "Flask returns the final greeting summary along with all 3 recorded <code>tool_calls</code>.",
+                            what:
+                                "The server returns the reply together with the record of all three tool calls, and the page shows the list of welcomes.",
+                            why:
+                                "Three entries in the log confirm that each person was greeted by a real call.",
+                            dataCaption: "The tool_calls list the browser receives, one line per person.",
                             payload: `{
   "tool_calls": [
     "greet -> Hello, Priya! Welcome to the world of AI agents.",
@@ -441,7 +461,6 @@ greet(name="Maya")  -> "Hello, Maya! Welcome to the world of AI agents."`,
     "greet -> Hello, Maya! Welcome to the world of AI agents."
   ]
 }`,
-                            desc: "Frontend displays the synthesized welcome list.",
                         },
                     ],
                 },
@@ -466,9 +485,9 @@ def run_langgraph_agent(prompt: str = "Please greet Alice and Bob.") -> dict:
     tool_calls = [f"{m.name} -> {m.content}" for m in messages if m.type == "tool"]
     return {"prompt": prompt, "response": messages[-1].text, "tool_calls": tool_calls}`,
             takeaways: [
-                "<strong>Strands vs LangGraph:</strong> Strands optimizes for concise model-driven Python loops, while LangGraph models every transition as an explicit <code>StateGraph</code> node and conditional edge.",
-                "<strong>Unified Bedrock Converse:</strong> Both frameworks call the exact same Amazon Bedrock <code>Converse</code> API (<code>amazon.nova-lite-v1:0</code>) underneath.",
-                "<strong>Full Message Trace:</strong> LangGraph returns the complete <code>messages</code> state array (<code>HumanMessage</code>, <code>AIMessage</code>, <code>ToolMessage</code>) for deterministic auditing.",
+                "<strong>Two styles, one job.</strong> Strands runs the agent loop for you in a few lines, while LangGraph has you lay out each step as a box and each move as an arrow.",
+                "<strong>The model underneath can be the same.</strong> Here LangGraph calls Nova Lite through Amazon Bedrock's Converse interface, just as the Strands demos do.",
+                "<strong>You can see every message.</strong> LangGraph returns the user's message, the model's messages and each tool's result, so you can check what happened.",
             ],
         },
 
@@ -478,24 +497,28 @@ def run_langgraph_agent(prompt: str = "Please greet Alice and Bob.") -> dict:
         {
             id: "function-to-tool",
             number: "03",
-            title: "⚙️ Function-to-Tool Health Check",
+            title: "⚙️ Function as a Tool",
             concept:
                 "Strands @tool decorator reflection converting check_server_status(server_url: str), its type hints, and its docstring into a Bedrock toolSpec schema for live HTTP probes.",
+            summary:
+                "An ordinary Python function that checks a web address is turned into a tool an AI model can ask for. You ask whether a server is running, and the agent finds out by really contacting it.",
+            watchFor:
+                "Step 2. The function's name, inputs and description are turned into the instructions the model reads.",
             endpoint: "POST /api/function-to-tool",
             explainerHref: "explanation/function-to-tool.html",
             actionLabel: "Run Health Tool",
-            busyLabel: "Probing HTTP endpoint via @tool…",
+            busyLabel: "Checking the server…",
             nodes: [
-                { kind: "1. Client", name: "Health Question", sub: "Natural language + URL" },
-                { kind: "2. Schema", name: "@tool Reflection", sub: "Signature + Docstring" },
-                { kind: "3. Bedrock", name: "Nova Lite Plan", sub: "stopReason: tool_use" },
-                { kind: "4. Python I/O", name: "requests.get()", sub: "5s timeout probe" },
-                { kind: "5. Synthesis", name: "Diagnostic Reply", sub: "Status + tool_calls" },
+                { name: "Question", sub: "a plain question that includes a web address" },
+                { name: "Tool info", sub: "the description of the function that the model reads" },
+                { name: "Model", sub: "Nova Lite decides which function to ask for" },
+                { name: "Web check", sub: "Python contacts the address and waits at most 5 seconds" },
+                { name: "Answer", sub: "a reply about the server and the list of tool calls" },
             ],
             scenarios: [
                 {
                     label: "Live Staging URL (HTTP 200)",
-                    chipLabel: "httpbin.org (200 OK)",
+                    chipLabel: "Server is up",
                     fields: [
                         {
                             label: "Server Health Question",
@@ -503,37 +526,39 @@ def run_langgraph_agent(prompt: str = "Please greet Alice and Bob.") -> dict:
                         },
                     ],
                     metrics: [
-                        { k: "Tool Invoked", v: "check_server_status" },
-                        { k: "HTTP Probe", v: "200 OK (timeout=5s)" },
-                        { k: "Bedrock Model", v: "amazon.nova-lite-v1:0" },
-                        { k: "Converse Turns", v: "2 (tool_use → end_turn)" },
+                        { k: "Tool used", v: "check_server_status" },
+                        { k: "Web reply", v: "200 OK (timeout=5s)" },
+                        { k: "Model", v: "amazon.nova-lite-v1:0" },
+                        { k: "Model turns", v: "2 (tool_use → end_turn)" },
                     ],
                     output:
                         "Yes, the staging server at https://httpbin.org/get is up and responding normally (HTTP Status Code: 200).\n\nTool Call Trace:\n• check_server_status({'server_url': 'https://httpbin.org/get'})",
                     steps: [
                         {
-                            title: "Ask Natural-Language Health Question",
-                            layer: "Client UI",
+                            title: "Ask about a server",
                             uiState: "input",
                             nodeStates: ["active", "idle", "idle", "idle", "idle"],
-                            meta: "DOM Input · #fnToolInput",
-                            narrative:
-                                "User asks <code>Is the staging server running? Check https://httpbin.org/get</code>. Foundation models cannot reach the network on their own—they need an external tool.",
+                            what:
+                                "You ask <code>Is the staging server running? Check https://httpbin.org/get</code>. An AI model cannot open web addresses by itself, so it needs a tool: a function it can ask to run.",
+                            why:
+                                "Without a tool, the model could only refuse or guess whether the server is up.",
+                            dataCaption: "The question about to be sent.",
                             payload: `{
   "question": "Is the staging server running? Check https://httpbin.org/get"
 }`,
-                            desc: "Without a tool, an LLM would have to refuse or hallucinate whether the URL is currently online.",
                         },
                         {
-                            title: "Reflect @tool into Bedrock toolSpec JSON",
-                            layer: "Schema Reflection",
+                            title: "Describe the function",
                             uiState: "submitting",
-                            buttonText: "Building toolSpec…",
-                            statusText: "Introspecting @tool signature, type hints, and docstring…",
+                            buttonText: "Describing the tool…",
+                            statusText: "Reading the function's name, inputs and description…",
                             nodeStates: ["done", "active", "idle", "idle", "idle"],
-                            meta: "03_function_to_tool.py · @tool decorator",
-                            narrative:
-                                "Strands inspects three pieces of <code>check_server_status</code>: <strong>decorator</strong> (<code>@tool</code>), <strong>type hints</strong> (<code>server_url: str -&gt; str</code>), and <strong>Args docstring</strong> to build Bedrock's <code>toolConfig</code>.",
+                            what:
+                                "Strands Agents, AWS's agent toolkit, reads the Python function <code>check_server_status</code>. From the <code>@tool</code> marker, the type hints (this input is text) and the docstring, its built-in description, it builds a tool description for Amazon Bedrock, AWS's model service.",
+                            why:
+                                "The model never sees your code. This description is all it has to decide when to use the tool and what to pass in.",
+                            dataCaption:
+                                "The tool description in the format Bedrock expects. It says server_url is required text.",
                             payload: `{
   "toolSpec": {
     "name": "check_server_status",
@@ -549,17 +574,18 @@ def run_langgraph_agent(prompt: str = "Please greet Alice and Bob.") -> dict:
     }
   }
 }`,
-                            desc: "The docstring is not just a developer comment—it is the manual Nova Lite reads to decide <em>when</em> and <em>how</em> to call the function.",
                         },
                         {
-                            title: "Nova Lite Emits toolUse Block",
-                            layer: "Bedrock Converse",
+                            title: "Model asks for the tool",
                             uiState: "processing",
-                            statusText: "Nova Lite extracting server_url argument…",
+                            statusText: "The model is picking out the address…",
                             nodeStates: ["done", "done", "active", "idle", "idle"],
-                            meta: "Turn 1 · stopReason = 'tool_use'",
-                            narrative:
-                                "Nova Lite matches the user's intent against the docstring, extracts <code>https://httpbin.org/get</code>, and pauses generation with <code>stopReason: \"tool_use\"</code>.",
+                            what:
+                                "The Nova Lite model reads your question and the tool description. It picks out the address and, instead of answering, replies with a request to run the tool. It marks this with <code>stopReason: \"tool_use\"</code>.",
+                            why:
+                                "Bedrock does not run your Python. It only asks, and the toolkit on your server does the running.",
+                            dataCaption:
+                                "The model's request: the tool's name and the address it wants checked.",
                             payload: `{
   "stopReason": "tool_use",
   "output": {
@@ -575,18 +601,18 @@ def run_langgraph_agent(prompt: str = "Please greet Alice and Bob.") -> dict:
     }
   }
 }`,
-                            desc: "Bedrock never executes Python code itself; it returns a structured <code>toolUse</code> request for the Strands runtime to fulfill.",
                         },
                         {
-                            title: "Execute Live requests.get(timeout=5)",
-                            layer: "Python Tool Runtime",
+                            title: "Contact the server",
                             uiState: "processing",
-                            statusText: "Running requests.get('https://httpbin.org/get', timeout=5)…",
+                            statusText: "Contacting https://httpbin.org/get (5-second limit)…",
                             nodeStates: ["done", "done", "done", "tool", "idle"],
-                            nodeSubs: { 3: "GET httpbin.org -> 200" },
-                            meta: "HTTP GET · Status 200",
-                            narrative:
-                                "Strands invokes <code>check_server_status('https://httpbin.org/get')</code> locally. <code>requests.get(..., timeout=5)</code> receives HTTP <code>200</code> and returns a <code>toolResult</code> block.",
+                            nodeSubs: { 3: "httpbin.org answered with code 200" },
+                            what:
+                                "Strands runs <code>check_server_status</code> on your server. <code>requests.get()</code> contacts the address, gets the code <code>200</code> (success), and the result is wrapped up to send back to the model.",
+                            why:
+                                "The 5-second time limit stops a server that never answers from tying up your app.",
+                            dataCaption: "The tool's result, marked success, with the status code it found.",
                             payload: `# Python execution result wrapped in Bedrock toolResult:
 {
   "role": "user",
@@ -598,28 +624,28 @@ def run_langgraph_agent(prompt: str = "Please greet Alice and Bob.") -> dict:
     }
   }]
 }`,
-                            desc: "The 5-second timeout prevents hung upstream servers from blocking the Flask worker indefinitely.",
                         },
                         {
-                            title: "Synthesize Answer & Record toolUse History",
-                            layer: "JSON Response",
+                            title: "Report the result",
                             uiState: "complete",
                             nodeStates: ["done", "done", "done", "done", "done"],
-                            meta: "Turn 2 · stopReason = 'end_turn'",
-                            narrative:
-                                "Nova Lite reads the <code>toolResult</code> and confirms the staging server is healthy. Python extracts <code>toolUse</code> blocks from <code>agent.messages</code> for UI transparency.",
+                            what:
+                                "The model reads the result and answers that the server is up. The code also collects the tool calls from the agent's messages and returns them with the reply.",
+                            why:
+                                "The tool log shows the answer came from a real check, not from the model's guess.",
+                            dataCaption:
+                                "What the browser receives: your question, the reply and the tool call.",
                             payload: `{
   "question": "Is the staging server running? Check https://httpbin.org/get",
   "response": "Yes, the staging server at https://httpbin.org/get is up and responding normally (HTTP Status Code: 200).",
   "tool_calls": ["check_server_status({'server_url': 'https://httpbin.org/get'})"]
 }`,
-                            desc: "Inspecting <code>agent.messages</code> confirms the answer came from a live HTTP probe rather than model guesswork.",
                         },
                     ],
                 },
                 {
                     label: "Unreachable Host (Graceful Catch)",
-                    chipLabel: "Unreachable Host",
+                    chipLabel: "Unreachable host",
                     fields: [
                         {
                             label: "Server Health Question",
@@ -627,79 +653,82 @@ def run_langgraph_agent(prompt: str = "Please greet Alice and Bob.") -> dict:
                         },
                     ],
                     metrics: [
-                        { k: "Tool Invoked", v: "check_server_status" },
-                        { k: "Exception Caught", v: "RequestException" },
-                        { k: "Agent Crash?", v: "No (Graceful String)" },
-                        { k: "Timeout Guard", v: "5.0 seconds" },
+                        { k: "Tool used", v: "check_server_status" },
+                        { k: "Error caught", v: "RequestException" },
+                        { k: "Did it crash?", v: "No (Graceful String)" },
+                        { k: "Time limit", v: "5.0 seconds" },
                     ],
                     output:
                         "The server at https://offline-staging.internal.invalid/healthz appears to be down or unreachable. Please verify DNS settings, firewall rules, or service health.\n\nTool Call Trace:\n• check_server_status({'server_url': 'https://offline-staging.internal.invalid/healthz'})",
                     steps: [
                         {
-                            title: "Query Offline Internal Endpoint",
-                            layer: "Client UI",
+                            title: "Ask about a dead address",
                             uiState: "input",
                             nodeStates: ["active", "idle", "idle", "idle", "idle"],
-                            meta: "Offline domain probe",
-                            narrative:
-                                "User tests failure resilience by asking the agent to check an unreachable host <code>https://offline-staging.internal.invalid/healthz</code>.",
+                            what:
+                                "You ask the agent to check <code>https://offline-staging.internal.invalid/healthz</code>, an address that cannot be reached.",
+                            why:
+                                "Networks fail in real life. This example shows what a tool should do when they do.",
+                            dataCaption: "The question about to be sent.",
                             payload: `{ "question": "Check whether https://offline-staging.internal.invalid/healthz is responding" }`,
-                            desc: "Production tools must handle network failures cleanly instead of raising uncaught Python tracebacks.",
                         },
                         {
-                            title: "Expose check_server_status Schema",
-                            layer: "Schema Reflection",
+                            title: "Describe the function",
                             uiState: "submitting",
-                            buttonText: "POST /api/function-to-tool…",
+                            buttonText: "Sending your question…",
                             nodeStates: ["done", "active", "idle", "idle", "idle"],
-                            meta: "toolSpec registered",
-                            narrative:
-                                "Flask validates the question and initializes <code>Agent(model=BedrockModel(model_id), tools=[check_server_status])</code>.",
+                            what:
+                                "The server checks your question and creates the agent with the same tool. The model is told that <code>server_url</code> must be plain text.",
+                            why:
+                                "The type hint in the code is what tells the model what kind of value to pass.",
+                            dataCaption:
+                                "The tool list given to the agent. The comment notes the required input.",
                             payload: `tools = [check_server_status]  # reflected inputSchema requires server_url: str`,
-                            desc: "Type annotations tell Nova Lite to pass a plain URL string rather than a nested object.",
                         },
                         {
-                            title: "Model Selects Health-Check Tool",
-                            layer: "Bedrock Converse",
+                            title: "Model asks for the tool",
                             uiState: "processing",
                             nodeStates: ["done", "done", "active", "idle", "idle"],
-                            meta: "toolUse emitted",
-                            narrative:
-                                "Nova Lite extracts the target URL and requests <code>check_server_status</code>.",
+                            what:
+                                "The Nova Lite model picks out the address and asks to run <code>check_server_status</code> on it.",
+                            why:
+                                "A differently worded question still leads to the same tool, because the model goes by meaning, not exact words.",
+                            dataCaption: "The model's request, with the unreachable address.",
                             payload: `toolUse = {
   "name": "check_server_status",
   "input": { "server_url": "https://offline-staging.internal.invalid/healthz" }
 }`,
-                            desc: "Intent matching works identically regardless of whether the user says 'Is X running?' or 'Check whether X is responding'.",
                         },
                         {
-                            title: "Catch RequestException & Return Diagnostic Text",
-                            layer: "Python Tool Runtime",
+                            title: "Catch the error",
                             uiState: "processing",
                             nodeStates: ["done", "done", "done", "warn", "idle"],
-                            nodeSubs: { 3: "Caught RequestException" },
-                            meta: "except requests.exceptions.RequestException",
-                            narrative:
-                                "<code>requests.get()</code> raises <code>ConnectionError</code> (a subclass of <code>RequestException</code>). The <code>except</code> block catches it and returns <code>\"Server is down or unreachable\"</code>.",
+                            nodeSubs: { 3: "the connection failed and the tool caught the error" },
+                            what:
+                                "<code>requests.get()</code> fails with a connection error. The <code>except</code> block in the tool catches it and returns the text <code>Server is down or unreachable</code>.",
+                            why:
+                                "Because the tool returns a message instead of crashing, the model can still explain the problem to you.",
+                            dataCaption:
+                                "The part of the tool that handles the failure and returns the message.",
                             payload: `try:
     response = requests.get(server_url, timeout=5)
 except requests.exceptions.RequestException:
     return "Server is down or unreachable"  # Returned cleanly as toolResult!`,
-                            desc: "Returning a diagnostic string lets the LLM reason about the outage instead of aborting the HTTP 500 request.",
                         },
                         {
-                            title: "Report Outage Cleanly to User",
-                            layer: "JSON Response",
+                            title: "Report the outage",
                             uiState: "complete",
                             nodeStates: ["done", "done", "done", "done", "done"],
-                            meta: "HTTP 200 OK · Outage explained",
-                            narrative:
-                                "Nova Lite reads <code>Server is down or unreachable</code> and reports a helpful status summary to the UI.",
+                            what:
+                                "The model reads the message and tells you the server appears to be down or unreachable. The page shows that along with the tool call.",
+                            why:
+                                "A clear message inside the tool turns a program error into an answer a person can act on.",
+                            dataCaption:
+                                "What the browser receives: the reply, cut short here, and the tool call.",
                             payload: `{
   "response": "The server at https://offline-staging.internal.invalid/healthz appears to be down or unreachable...",
   "tool_calls": ["check_server_status({'server_url': 'https://offline-staging.internal.invalid/healthz'})"]
 }`,
-                            desc: "Graceful error strings inside tools turn runtime exceptions into actionable agent responses.",
                         },
                     ],
                 },
@@ -727,9 +756,9 @@ def run_function_to_tool_agent(question: str) -> dict:
     response = agent(question)
     return {"question": question, "response": str(response)}`,
             takeaways: [
-                "<strong>Three Pillars of <code>@tool</code>:</strong> Decorator + Python type hints + Google-style docstring are automatically reflected into Bedrock's JSON Schema <code>toolSpec</code>.",
-                "<strong>Docstrings Are Prompts:</strong> Replacing a clear docstring with <code>\"\"\"Does a thing.\"\"\"</code> causes the model to skip or misuse the tool.",
-                "<strong>Catch &amp; Describe Errors:</strong> Catching <code>RequestException</code> inside the tool lets the agent report outages gracefully instead of crashing.",
+                "<strong>Three things make a tool.</strong> The <code>@tool</code> marker, the type hints and the docstring (the text under the function's first line) become the description the model reads.",
+                "<strong>The docstring is an instruction.</strong> A vague one such as <code>\"\"\"Does a thing.\"\"\"</code> can make the model skip the tool or use it wrongly.",
+                "<strong>Turn errors into messages.</strong> Catching the network error inside the tool lets the agent report that a server is down instead of crashing.",
             ],
         },
 
@@ -739,24 +768,28 @@ def run_function_to_tool_agent(question: str) -> dict:
         {
             id: "tip-calculator",
             number: "04",
-            title: "💳 Multi-Parameter Tip & Split Agent",
+            title: "💳 Tip Calculator",
             concept:
                 "Intent-driven extraction of multiple typed arguments and optional defaults into @tool calculate_tip(bill_amount: float, tip_percentage: float, num_people: int = 1).",
+            summary:
+                "You describe a restaurant bill in everyday English. The AI model picks out the numbers, and a Python function does the tip and split arithmetic.",
+            watchFor:
+                "Step 3. A sentence with a dollar sign, a percent sign and \"4 ways\" becomes three clean numbers.",
             endpoint: "POST /api/tip-calculator",
             explainerHref: "explanation/tip-calculator.html",
             actionLabel: "Calculate Tip",
-            busyLabel: "Extracting typed parameters & computing split…",
+            busyLabel: "Working out the tip…",
             nodes: [
-                { kind: "1. Client", name: "Billing Query", sub: "Free-form English" },
-                { kind: "2. Schema", name: "Typed Signature", sub: "float, float, int=1" },
-                { kind: "3. Bedrock", name: "Slot Extraction", sub: "Nova Lite toolUse" },
-                { kind: "4. Python", name: "calculate_tip()", sub: "Exact rounded dict" },
-                { kind: "5. Output", name: "Split Summary", sub: "Bill + Tip + Per-Person" },
+                { name: "Question", sub: "a bill described in your own words" },
+                { name: "Inputs list", sub: "which numbers the function needs and which are optional" },
+                { name: "Model", sub: "Nova Lite picks the numbers out of your sentence" },
+                { name: "Python maths", sub: "the calculate_tip function does the arithmetic" },
+                { name: "Answer", sub: "the tip, the total and each person's share" },
             ],
             scenarios: [
                 {
                     label: "$85 Bill · 20% · 4 Ways",
-                    chipLabel: "$85 / 20% / 4 ppl",
+                    chipLabel: "$85, split 4 ways",
                     fields: [
                         {
                             label: "Billing Query",
@@ -764,37 +797,39 @@ def run_function_to_tool_agent(question: str) -> dict:
                         },
                     ],
                     metrics: [
-                        { k: "Bill + Tip (20%)", v: "$85.00 + $17.00" },
-                        { k: "Combined Total", v: "$102.00" },
-                        { k: "4-Way Split", v: "$25.50 / person" },
-                        { k: "Extracted Types", v: "float, float, int" },
+                        { k: "Bill and tip", v: "$85.00 + $17.00" },
+                        { k: "Total", v: "$102.00" },
+                        { k: "Share of each", v: "$25.50 / person" },
+                        { k: "Input types", v: "float, float, int" },
                     ],
                     output:
                         "For an $85.00 bill with a 20% tip split 4 ways:\n\n• Tip Amount (20%): $17.00\n• Total Bill: $102.00\n• Per Person (4 people): $25.50 each\n\nTool Call: calculate_tip({'bill_amount': 85, 'tip_percentage': 20, 'num_people': 4})",
                     steps: [
                         {
-                            title: "Enter Conversational Bill-Split Question",
-                            layer: "Client UI",
+                            title: "Ask about a bill",
                             uiState: "input",
                             nodeStates: ["active", "idle", "idle", "idle", "idle"],
-                            meta: "DOM Input · #tipInput",
-                            narrative:
-                                "The user enters a conversational sentence containing currency (<code>$85</code>), percentage (<code>20%</code>), and group size (<code>4 ways</code>).",
+                            what:
+                                "You type one sentence that holds a bill of <code>$85</code>, a tip of <code>20%</code> and a split of <code>4 ways</code>.",
+                            why:
+                                "You do not need three separate boxes. The model will work out which number is which.",
+                            dataCaption: "The question about to be sent.",
                             payload: `{
   "query": "The bill is $85. What's a 20% tip, and how much does each person pay if we're splitting it 4 ways?"
 }`,
-                            desc: "No regex rules or separate form boxes are needed—natural language is parsed directly against the tool schema.",
                         },
                         {
-                            title: "Generate Multi-Parameter JSON Schema",
-                            layer: "Schema Reflection",
+                            title: "List the function inputs",
                             uiState: "submitting",
-                            buttonText: "POST /api/tip-calculator…",
-                            statusText: "Registering required & optional parameters on BedrockModel…",
+                            buttonText: "Listing the inputs…",
+                            statusText: "Telling the model which inputs the function takes…",
                             nodeStates: ["done", "active", "idle", "idle", "idle"],
-                            meta: "2 required floats + 1 optional int (default=1)",
-                            narrative:
-                                "Strands reflects <code>bill_amount: float</code> and <code>tip_percentage: float</code> as <code>required</code>, while <code>num_people: int = 1</code> becomes an optional integer property.",
+                            what:
+                                "The app uses a tool, a Python function the model can ask to run. Strands Agents, AWS's agent toolkit, reads its inputs: the bill and tip percentage are required numbers, and the number of people is optional, with a default of 1.",
+                            why:
+                                "The model follows this list to know which values it must supply. A default value in Python is what makes an input optional.",
+                            dataCaption:
+                                "The list of inputs the model sees. Note that num_people is not under required.",
                             payload: `{
   "properties": {
     "bill_amount":    { "type": "number",  "description": "Total bill amount in dollars" },
@@ -803,17 +838,18 @@ def run_function_to_tool_agent(question: str) -> dict:
   },
   "required": ["bill_amount", "tip_percentage"]
 }`,
-                            desc: "Python default values automatically determine which JSON Schema fields are marked <code>required</code> vs optional.",
                         },
                         {
-                            title: "Nova Lite Extracts Typed Numeric Slots",
-                            layer: "Bedrock Converse",
+                            title: "Pick out the numbers",
                             uiState: "processing",
-                            statusText: "Extracting bill_amount=85, tip_percentage=20, num_people=4…",
+                            statusText: "Reading the bill, tip and number of people…",
                             nodeStates: ["done", "done", "active", "idle", "idle"],
-                            meta: "stopReason = 'tool_use'",
-                            narrative:
-                                "Nova Lite strips symbols like <code>$</code> and <code>%</code>, maps <code>\"splitting it 4 ways\"</code> to <code>num_people: 4</code>, and emits a strongly typed <code>toolUse</code> payload.",
+                            what:
+                                "The Nova Lite model drops the <code>$</code> and <code>%</code> signs, reads \"splitting it 4 ways\" as 4 people, and asks to run <code>calculate_tip</code> with those values.",
+                            why:
+                                "Turning loose wording into exact inputs is the job the model is good at. The arithmetic comes next, elsewhere.",
+                            dataCaption:
+                                "The model's request to run the tool, with the three numbers it found.",
                             payload: `{
   "toolUse": {
     "toolUseId": "tooluse_tip01",
@@ -825,18 +861,18 @@ def run_function_to_tool_agent(question: str) -> dict:
     }
   }
 }`,
-                            desc: "Notice the docstring example <code>(e.g., 15, 18, 20)</code> guides the model to pass <code>20</code> rather than <code>0.20</code>.",
                         },
                         {
-                            title: "Compute Exact Monetary Breakdown in Python",
-                            layer: "Python Tool Runtime",
+                            title: "Do the maths in Python",
                             uiState: "processing",
-                            statusText: "Computing tip=$17.0, total=$102.0, per_person=$25.5…",
+                            statusText: "Calculating the tip, total and share…",
                             nodeStates: ["done", "done", "done", "tool", "idle"],
-                            nodeSubs: { 3: "per_person: $25.50" },
-                            meta: "04_tip_calculator.py · calculate_tip()",
-                            narrative:
-                                "Python performs deterministic arithmetic (<code>85 * 0.20 = 17.0</code>, <code>102.0 / 4 = 25.5</code>) and returns a structured dictionary rounded to 2 decimals.",
+                            nodeSubs: { 3: "each person pays $25.50" },
+                            what:
+                                "The function works out the tip (17 dollars), the total (102 dollars) and each share (25.50 dollars), rounded to two decimals.",
+                            why:
+                                "Language models can make arithmetic mistakes. Ordinary code gives the same correct result every time.",
+                            dataCaption: "The values the function returns: bill, tip, total and per_person.",
                             payload: `# Returned dict serialized into toolResult:
 {
   "bill": 85.0,
@@ -844,27 +880,26 @@ def run_function_to_tool_agent(question: str) -> dict:
   "total": 102.0,
   "per_person": 25.5
 }`,
-                            desc: "Delegating arithmetic to Python guarantees exact cent-level totals without floating-point token hallucinations.",
                         },
                         {
-                            title: "Format Breakdown & Return JSON",
-                            layer: "JSON Response",
+                            title: "Show the split",
                             uiState: "complete",
                             nodeStates: ["done", "done", "done", "done", "done"],
-                            meta: "HTTP 200 OK · Rendered in #tipResult",
-                            narrative:
-                                "Nova Lite formats the dictionary into a friendly itemized receipt and Flask returns both <code>response</code> and <code>tool_calls</code>.",
+                            what:
+                                "The model writes the numbers as a short, readable receipt. The server returns it with the record of the tool call, and the page shows it.",
+                            why: "The function gives exact numbers and the model gives friendly wording.",
+                            dataCaption:
+                                "What the browser receives: the reply and the exact tool call behind it.",
                             payload: `{
   "response": "For an $85.00 bill with a 20% tip split 4 ways: Tip $17.00, Total $102.00, Per Person $25.50.",
   "tool_calls": ["calculate_tip({'bill_amount': 85, 'tip_percentage': 20, 'num_people': 4})"]
 }`,
-                            desc: "The browser displays the itemized tip and per-person share.",
                         },
                     ],
                 },
                 {
                     label: "$142.50 Solo · 18% (Default num_people=1)",
-                    chipLabel: "$142.50 Solo (18%)",
+                    chipLabel: "$142.50, solo",
                     fields: [
                         {
                             label: "Billing Query",
@@ -872,81 +907,79 @@ def run_function_to_tool_agent(question: str) -> dict:
                         },
                     ],
                     metrics: [
-                        { k: "Bill + Tip (18%)", v: "$142.50 + $25.65" },
-                        { k: "Total Due", v: "$168.15" },
-                        { k: "Default Applied", v: "num_people = 1" },
-                        { k: "Tool Calls", v: "1 × calculate_tip" },
+                        { k: "Bill and tip", v: "$142.50 + $25.65" },
+                        { k: "Total due", v: "$168.15" },
+                        { k: "Default used", v: "num_people = 1" },
+                        { k: "Tool calls", v: "1 × calculate_tip" },
                     ],
                     output:
                         "For a solo dinner bill of $142.50 with an 18% tip:\n\n• Tip Amount (18%): $25.65\n• Total to Pay: $168.15",
                     steps: [
                         {
-                            title: "Submit Solo Dining Query",
-                            layer: "Client UI",
+                            title: "Ask about a solo dinner",
                             uiState: "input",
                             nodeStates: ["active", "idle", "idle", "idle", "idle"],
-                            meta: "Optional parameter test",
-                            narrative:
-                                "User enters a solo dinner query with decimal cents (<code>$142.50</code>) and <code>18%</code> tip, testing optional default handling for <code>num_people: int = 1</code>.",
+                            what:
+                                "You say dinner came to <code>$142.50</code> and you want to leave an <code>18%</code> tip just for yourself.",
+                            why:
+                                "This tests an amount with cents and what happens when there is nobody to split with.",
+                            dataCaption: "The question about to be sent.",
                             payload: `{ "query": "Dinner came to $142.50 and I'd like to leave an 18% tip just for myself." }`,
-                            desc: "Tests decimal float parsing and default parameter fallback.",
                         },
                         {
-                            title: "Validate Request in Flask",
-                            layer: "Schema Reflection",
+                            title: "Send it to the server",
                             uiState: "submitting",
-                            buttonText: "POST /api/tip-calculator…",
+                            buttonText: "Sending your question…",
                             nodeStates: ["done", "active", "idle", "idle", "idle"],
-                            meta: "POST /api/tip-calculator",
-                            narrative:
-                                "Flask validates the query and initializes the Strands agent with <code>tools=[calculate_tip]</code>.",
+                            what:
+                                "The server checks the question and creates the agent with the <code>calculate_tip</code> tool, a function the model can ask to run.",
+                            why:
+                                "Because the number of people is optional, the model may leave it out or send 1.",
+                            dataCaption: "The request, marked as allowed by the server's checks.",
                             payload: `POST /api/tip-calculator -> ALLOWED`,
-                            desc: "Optional default <code>num_people=1</code> allows the LLM to omit <code>num_people</code> or explicitly pass <code>1</code>.",
                         },
                         {
-                            title: "Extract Floats & Optional Default",
-                            layer: "Bedrock Converse",
+                            title: "Pick out the numbers",
                             uiState: "processing",
                             nodeStates: ["done", "done", "active", "idle", "idle"],
-                            meta: "bill_amount=142.5, tip_percentage=18",
-                            narrative:
-                                "Nova Lite extracts <code>142.5</code> and <code>18</code>, omitting <code>num_people</code> so Python's signature default <code>1</code> takes effect.",
+                            what:
+                                "The Nova Lite model passes 142.5 as the bill and 18 as the tip percentage. It leaves out <code>num_people</code>, so Python uses the default of 1.",
+                            why: "The model only has to send what differs from the defaults.",
+                            dataCaption: "The model's request. There is no num_people in it.",
                             payload: `{
   "name": "calculate_tip",
   "input": { "bill_amount": 142.5, "tip_percentage": 18 }
 }`,
-                            desc: "Python default arguments keep tool calls compact when optional parameters aren't needed.",
                         },
                         {
-                            title: "Execute Rounded Tip Math",
-                            layer: "Python Tool Runtime",
+                            title: "Do the maths in Python",
                             uiState: "processing",
                             nodeStates: ["done", "done", "done", "tool", "idle"],
-                            nodeSubs: { 3: "tip: $25.65, total: $168.15" },
-                            meta: "num_people defaults to 1",
-                            narrative:
-                                "<code>142.5 * 0.18 = 25.65</code>, giving a total and solo share of <code>$168.15</code>.",
+                            nodeSubs: { 3: "tip $25.65, total $168.15" },
+                            what:
+                                "The function works out a tip of 25.65 dollars and a total of 168.15 dollars. With one person, the share is the whole total.",
+                            why:
+                                "Rounding to two decimals avoids odd computer results such as <code>25.650000000000002</code>.",
+                            dataCaption: "The values the function returns. per_person equals total.",
                             payload: `{
   "bill": 142.5,
   "tip": 25.65,
   "total": 168.15,
   "per_person": 168.15
 }`,
-                            desc: "<code>round(val, 2)</code> avoids IEEE-754 artefacts like <code>25.650000000000002</code>.",
                         },
                         {
-                            title: "Return Solo Receipt Breakdown",
-                            layer: "JSON Response",
+                            title: "Show the receipt",
                             uiState: "complete",
                             nodeStates: ["done", "done", "done", "done", "done"],
-                            meta: "HTTP 200 OK",
-                            narrative:
-                                "Agent summarizes the $25.65 tip and $168.15 total for the browser UI.",
+                            what: "The model sums up the tip and the total, and the page shows them.",
+                            why: "One function served both a group of four and a single diner.",
+                            dataCaption:
+                                "What the browser receives: the reply and the tool call, which has only two inputs.",
                             payload: `{
   "response": "For a solo dinner bill of $142.50 with an 18% tip: Tip $25.65, Total $168.15.",
   "tool_calls": ["calculate_tip({'bill_amount': 142.5, 'tip_percentage': 18})"]
 }`,
-                            desc: "Clean end-to-end execution with default parameter resolution.",
                         },
                     ],
                 },
@@ -977,9 +1010,9 @@ def run_tip_calculator_agent(query: str) -> dict:
     agent = Agent(model=BedrockModel(model_id="amazon.nova-lite-v1:0"), tools=[calculate_tip])
     return {"query": query, "response": str(agent(query))} `,
             takeaways: [
-                "<strong>Intent Over Regex:</strong> The LLM normalizes currency symbols, percentages, and phrases like <em>\"4 ways\"</em> into clean typed primitives.",
-                "<strong>Scale Hints in Docstrings:</strong> Documenting <code>(e.g., 15, 18, 20)</code> eliminates ambiguity over whether 20% should be passed as <code>20</code> or <code>0.20</code>.",
-                "<strong>Optional Defaults:</strong> Giving <code>num_people: int = 1</code> a default makes the schema flexible for both solo diners and group splits.",
+                "<strong>No form is needed.</strong> The model turns money signs, percentages and phrases such as <em>\"4 ways\"</em> into the clean numbers a function expects.",
+                "<strong>Examples in the description help.</strong> Writing <code>(e.g., 15, 18, 20)</code> tells the model to pass <code>20</code> for 20%, not <code>0.20</code>.",
+                "<strong>Defaults make inputs optional.</strong> Because <code>num_people: int = 1</code> has a default, the model may leave it out when you eat alone.",
             ],
         },
 
@@ -989,24 +1022,27 @@ def run_tip_calculator_agent(query: str) -> dict:
         {
             id: "multi-tool-sales",
             number: "05",
-            title: "🏷️ Multi-Tool Sales Pipeline",
+            title: "🏷️ Sales Task Chain",
             concept:
                 "Autonomous multi-tool planning across 3 unordered single-purpose tools: get_sales_data(quarter) → analyze_sales(revenue, deals, quarter) → send_email(to, subject, body).",
+            summary:
+                "An agent gets three separate tools: fetch sales data, analyse it, and send an email. Nobody tells it the order. It works that out from your request and from what each tool needs.",
+            watchFor: "Step 3. The numbers returned by the first tool become the inputs of the second one.",
             endpoint: "POST /api/multi-tool-sales",
             explainerHref: "explanation/multi-tool-sales.html",
             actionLabel: "Run Sales Chain",
-            busyLabel: "Chaining get_sales_data → analyze_sales → send_email…",
+            busyLabel: "Working through the sales task…",
             nodes: [
-                { kind: "1. Task", name: "User Goal", sub: "Unordered 3-tool pool" },
-                { kind: "2. Tool 1", name: "get_sales_data", sub: "$1,250,000 · 47 deals" },
-                { kind: "3. Tool 2", name: "analyze_sales", sub: "$26,596 avg deal" },
-                { kind: "4. Tool 3", name: "send_email", sub: "Dispatch report" },
-                { kind: "5. Output", name: "Pipeline Audit", sub: "Summary + 3 tool_calls" },
+                { name: "Goal", sub: "your task, plus three tools listed in no set order" },
+                { name: "Get data", sub: "returns the revenue and number of deals for a quarter" },
+                { name: "Analyze", sub: "works out the average deal size" },
+                { name: "Send email", sub: "sends the report" },
+                { name: "Answer", sub: "a summary and the list of tool calls" },
             ],
             scenarios: [
                 {
                     label: "Full 3-Step Q4 Pipeline + Email",
-                    chipLabel: "Q4 Fetch + Analyze + Email",
+                    chipLabel: "Q4 report + email",
                     fields: [
                         {
                             label: "Sales Pipeline Task",
@@ -1014,67 +1050,69 @@ def run_tip_calculator_agent(query: str) -> dict:
                         },
                     ],
                     metrics: [
-                        { k: "Quarterly Revenue", v: "$1,250,000 (47 deals)" },
-                        { k: "Avg Deal Size", v: "$26,596" },
-                        { k: "Chained Tools", v: "3 Sequential Calls" },
-                        { k: "Converse Turns", v: "4 Bedrock Rounds" },
+                        { k: "Revenue", v: "$1,250,000 (47 deals)" },
+                        { k: "Avg deal size", v: "$26,596" },
+                        { k: "Tools used", v: "3 Sequential Calls" },
+                        { k: "Model turns", v: "4 Bedrock Rounds" },
                     ],
                     output:
                         "Done! I pulled Q4 sales data, calculated the key metrics, and emailed the executive summary to team@company.com.\n\n• Metrics: Q4: $1,250,000 revenue, 47 deals, $26,596 avg deal size\n• Delivery: Email sent to team@company.com\n\nTool Chain Executed:\n1. get_sales_data({'quarter': '4'})\n2. analyze_sales({'revenue': 1250000, 'deals': 47, 'quarter': '4'})\n3. send_email({'to': 'team@company.com', 'subject': 'Q4 Sales Summary', ...})",
                     steps: [
                         {
-                            title: "Provide High-Level Business Goal",
-                            layer: "Client UI",
+                            title: "Give the goal",
                             uiState: "input",
                             nodeStates: ["active", "idle", "idle", "idle", "idle"],
-                            meta: "3 tools registered in arbitrary order",
-                            narrative:
-                                "The user asks to pull Q4 data, analyze it, and email the team. In Python, <code>tools=[get_sales_data, analyze_sales, send_email]</code> has <strong>zero hardcoded workflow order</strong>—Nova Lite must discover the data dependencies itself.",
+                            what:
+                                "You ask the agent to pull Q4 sales data, analyze it and email the team. The code hands it three tools, which are Python functions it can ask to run, but sets no order: the model has to plan it.",
+                            why:
+                                "<code>analyze_sales</code> needs revenue and deal numbers that only <code>get_sales_data</code> can supply, so there is just one sensible order.",
+                            dataCaption: "The task about to be sent.",
                             payload: `{
   "task": "Pull Q4 sales data, analyze the metrics, and email a summary to team@company.com"
 }`,
-                            desc: "Because <code>analyze_sales</code> requires <code>revenue</code> and <code>deals</code>, the agent cannot call it until <code>get_sales_data</code> runs first.",
                         },
                         {
-                            title: "Step 1 Tool: get_sales_data(quarter='4')",
-                            layer: "Tool 1 · Fetch",
+                            title: "Fetch the sales data",
                             uiState: "submitting",
-                            buttonText: "1/3 Calling get_sales_data…",
-                            statusText: "Turn 1: Fetching quarterly revenue and deal count…",
+                            buttonText: "Tool 1 of 3: fetching data…",
+                            statusText: "Fetching revenue and deal count for Q4…",
                             nodeStates: ["done", "tool", "idle", "idle", "idle"],
-                            meta: "Turn 1 -> get_sales_data('4')",
-                            narrative:
-                                "Nova Lite sees it lacks revenue figures, so its first action is <code>get_sales_data(quarter='4')</code>, which returns <code>$1,250,000</code> across <code>47</code> deals.",
+                            what:
+                                "The Nova Lite model has no sales figures, so it first asks for <code>get_sales_data</code> for quarter 4. The function returns revenue of 1,250,000 dollars from 47 deals.",
+                            why:
+                                "The result is added to the agent's message history, where the model can read it on its next turn.",
+                            dataCaption: "The first tool call and the values it returned.",
                             payload: `# Tool 1 Call & Result:
 get_sales_data(quarter="4")
 -> { "revenue": 1250000, "deals": 47, "quarter": "4" }`,
-                            desc: "Raw data enters <code>agent.messages</code> as a <code>toolResult</code> observation for the next reasoning turn.",
                         },
                         {
-                            title: "Step 2 Tool: analyze_sales(1250000, 47, '4')",
-                            layer: "Tool 2 · Compute",
+                            title: "Work out the figures",
                             uiState: "processing",
-                            buttonText: "2/3 Calling analyze_sales…",
-                            statusText: "Turn 2: Piping revenue=1250000, deals=47 into analyze_sales…",
+                            buttonText: "Tool 2 of 3: analyzing…",
+                            statusText: "Calculating the average deal size…",
                             nodeStates: ["done", "done", "tool", "idle", "idle"],
-                            meta: "Turn 2 -> Avg deal = $26,596",
-                            narrative:
-                                "Observing the dictionary from Tool 1, Nova Lite pipes <code>revenue=1250000</code> and <code>deals=47</code> directly into <code>analyze_sales</code>.",
+                            what:
+                                "The model takes the revenue and deal count from the first result and passes them into <code>analyze_sales</code>. It returns a line of text with an average deal size of 26,596 dollars.",
+                            why:
+                                "You wrote no code to connect the two functions. The model moved the values from one to the other.",
+                            dataCaption: "The second call. Its inputs match what the first tool returned.",
                             payload: `# Tool 2 Call & Result:
 analyze_sales(revenue=1250000, deals=47, quarter="4")
 -> "Q4: $1,250,000 revenue, 47 deals, $26,596 avg deal size"`,
-                            desc: "Each single-purpose tool stays small, testable, and reusable while the agent wires outputs to inputs.",
                         },
                         {
-                            title: "Step 3 Tool: send_email() with Formatted Report",
-                            layer: "Tool 3 · Notify",
+                            title: "Send the email",
                             uiState: "processing",
-                            buttonText: "3/3 Calling send_email…",
-                            statusText: "Turn 3: Dispatching formatted KPI email to team@company.com…",
+                            buttonText: "Tool 3 of 3: sending email…",
+                            statusText: "Sending the summary to team@company.com…",
                             nodeStates: ["done", "done", "done", "tool", "idle"],
-                            meta: "Turn 3 -> send_email(to='team@company.com')",
-                            narrative:
-                                "With the KPI string ready, Nova Lite composes a clean subject and body and calls <code>send_email</code>.",
+                            what:
+                                "With the summary ready, the model writes a subject and body and asks for <code>send_email</code> to <code>team@company.com</code>.",
+                            why:
+                                "Sending an email cannot be undone, so it matters that it happens only after the data and the analysis exist.",
+                            dataCaption:
+                                "The third call, with the address, subject and body, and the confirmation it returned.",
                             payload: `# Tool 3 Call & Result:
 send_email(
   to="team@company.com",
@@ -1082,16 +1120,16 @@ send_email(
   body="Hi team, Here is our Q4 summary — Q4: $1,250,000 revenue, 47 deals, $26,596 avg deal size."
 )
 -> "Email sent to team@company.com"`,
-                            desc: "Only after upstream data and analysis exist does the side-effecting email tool execute.",
                         },
                         {
-                            title: "Complete Loop & Return Ordered Tool Chain",
-                            layer: "JSON Response",
+                            title: "Report what was done",
                             uiState: "complete",
                             nodeStates: ["done", "done", "done", "done", "done"],
-                            meta: "Turn 4 · stopReason = 'end_turn'",
-                            narrative:
-                                "Seeing confirmation that the email was sent, Nova Lite finishes with <code>end_turn</code> and Flask returns the final summary plus the 3-step <code>tool_calls</code> trace.",
+                            what:
+                                "The model sees the email was sent and ends its work. The server returns a summary along with the three tool calls in the order they ran.",
+                            why: "The ordered list lets you check which actions the agent really took.",
+                            dataCaption:
+                                "What the browser receives: a summary, cut short here, and the three calls in order.",
                             payload: `{
   "response": "Done! I pulled Q4 sales data, calculated the key metrics, and emailed the executive summary...",
   "tool_calls": [
@@ -1100,13 +1138,12 @@ send_email(
     "send_email({'to': 'team@company.com', 'subject': 'Q4 Sales Performance Summary', ...})"
   ]
 }`,
-                            desc: "The ordered <code>tool_calls</code> list proves the agent planned a 3-stage DAG autonomously.",
                         },
                     ],
                 },
                 {
                     label: "Q3 Metrics Only (Skips Email Tool)",
-                    chipLabel: "Q3 Analyze Only (No Email)",
+                    chipLabel: "Q3, no email",
                     fields: [
                         {
                             label: "Sales Pipeline Task",
@@ -1114,80 +1151,78 @@ send_email(
                         },
                     ],
                     metrics: [
-                        { k: "Quarterly Revenue", v: "$1,250,000 (47 deals)" },
-                        { k: "Avg Deal Size", v: "$26,596" },
-                        { k: "Tools Used", v: "2 of 3 (send_email skipped)" },
-                        { k: "Dynamic Routing", v: "Goal-Conditioned" },
+                        { k: "Revenue", v: "$1,250,000 (47 deals)" },
+                        { k: "Avg deal size", v: "$26,596" },
+                        { k: "Tools used", v: "2 of 3 (send_email skipped)" },
+                        { k: "Tool choice", v: "Goal-Conditioned" },
                     ],
                     output:
                         "Here is the Q3 sales analysis (no email was sent):\n\n• Q3: $1,250,000 revenue, 47 deals, $26,596 avg deal size\n\nTool Chain Executed:\n1. get_sales_data({'quarter': '3'})\n2. analyze_sales({'revenue': 1250000, 'deals': 47, 'quarter': '3'})",
                     steps: [
                         {
-                            title: "Request Analysis Without Email Side Effect",
-                            layer: "Client UI",
+                            title: "Ask without an email",
                             uiState: "input",
                             nodeStates: ["active", "idle", "idle", "idle", "idle"],
-                            meta: "Selective tool subset test",
-                            narrative:
-                                "Unlike a rigid hardcoded script, an autonomous agent should <strong>skip</strong> <code>send_email</code> when asked for Q3 metrics only.",
+                            what:
+                                "You ask for Q3 numbers and the average deal size, and say not to send any email. The same three tools, functions the model can ask to run, are available.",
+                            why:
+                                "A fixed script would send the email anyway. An agent should leave out steps you do not want.",
+                            dataCaption: "The task about to be sent.",
                             payload: `{ "task": "Fetch Q3 sales numbers and compute the average deal size—do not send any email." }`,
-                            desc: "Demonstrates why composable single-purpose tools beat one monolithic <code>pull_analyze_and_email()</code> mega-tool.",
                         },
                         {
-                            title: "Call get_sales_data(quarter='3')",
-                            layer: "Tool 1 · Fetch",
+                            title: "Fetch the sales data",
                             uiState: "submitting",
-                            buttonText: "1/2 Calling get_sales_data…",
+                            buttonText: "Tool 1 of 2: fetching data…",
                             nodeStates: ["done", "tool", "idle", "idle", "idle"],
-                            meta: "get_sales_data('3')",
-                            narrative:
-                                "Agent retrieves Q3 metrics: <code>{\"revenue\": 1250000, \"deals\": 47, \"quarter\": \"3\"}</code>.",
+                            what:
+                                "The Nova Lite model asks for <code>get_sales_data</code> for quarter 3 and receives the revenue and number of deals.",
+                            why: "The analysis depends on these values, so this still comes first.",
+                            dataCaption: "The first tool call and what it returned.",
                             payload: `get_sales_data(quarter="3") -> {"revenue": 1250000, "deals": 47, "quarter": "3"}`,
-                            desc: "First dependency resolved.",
                         },
                         {
-                            title: "Call analyze_sales(1250000, 47, '3')",
-                            layer: "Tool 2 · Compute",
+                            title: "Work out the figures",
                             uiState: "processing",
-                            buttonText: "2/2 Calling analyze_sales…",
+                            buttonText: "Tool 2 of 2: analyzing…",
                             nodeStates: ["done", "done", "tool", "idle", "idle"],
-                            meta: "analyze_sales -> $26,596 avg",
-                            narrative:
-                                "Agent pipes Q3 revenue and deals into <code>analyze_sales</code> to compute the $26,596 average deal size.",
+                            what:
+                                "The model passes the Q3 values into <code>analyze_sales</code>, which calculates an average deal size of 26,596 dollars.",
+                            why:
+                                "The summary line is now in the conversation, so the model has all it needs to answer.",
+                            dataCaption: "The second call and the summary text it returned.",
                             payload: `analyze_sales(revenue=1250000, deals=47, quarter="3")
 -> "Q3: $1,250,000 revenue, 47 deals, $26,596 avg deal size"`,
-                            desc: "KPI string returned to the agent conversation state.",
                         },
                         {
-                            title: "Evaluate Goal & Skip send_email",
-                            layer: "Planner Decision",
+                            title: "Skip the email",
                             uiState: "processing",
-                            statusText: "Goal satisfied; skipping send_email tool…",
+                            statusText: "The task is done, so no email is sent…",
                             nodeStates: ["done", "done", "done", "idle", "active"],
-                            nodeSubs: { 3: "Skipped (not requested)" },
-                            meta: "send_email bypassed",
-                            narrative:
-                                "Nova Lite checks the user constraint (<em>\"do not send any email\"</em>), leaves <code>send_email</code> untouched, and emits <code>stopReason: \"end_turn\"</code>.",
+                            nodeSubs: { 3: "skipped because you asked for no email" },
+                            what:
+                                "The model notes your instruction <em>\"do not send any email\"</em>. It leaves <code>send_email</code> unused and ends its turn.",
+                            why: "The agent adjusts how many steps it takes to what you asked for.",
+                            dataCaption:
+                                "Only two tool calls were made, and the model reports that it is finished.",
                             payload: `# tool_calls count == 2 (send_email never invoked)
 stopReason = "end_turn"`,
-                            desc: "Node 4 stays idle because the planner dynamically adapts the chain length to user intent.",
                         },
                         {
-                            title: "Return 2-Step Q3 Summary",
-                            layer: "JSON Response",
+                            title: "Report the Q3 numbers",
                             uiState: "complete",
                             nodeStates: ["done", "done", "done", "idle", "done"],
-                            nodeSubs: { 3: "Skipped cleanly" },
-                            meta: "HTTP 200 OK · 2 tool calls",
-                            narrative:
-                                "UI displays the Q3 KPI breakdown and confirms only 2 tools were invoked.",
+                            nodeSubs: { 3: "skipped, so nothing was emailed" },
+                            what:
+                                "The page shows the Q3 figures, and the tool list confirms that only two tools ran.",
+                            why: "The same setup can carry out a shorter job without any change to the code.",
+                            dataCaption: "The tool_calls list the browser receives. It has two entries.",
                             payload: `{
   "tool_calls": [
     "get_sales_data({'quarter': '3'})",
     "analyze_sales({'revenue': 1250000, 'deals': 47, 'quarter': '3'})"
   ]
 }`,
-                            desc: "Single-responsibility tools enable arbitrary workflow subsets from one agent configuration.",
                         },
                     ],
                 },
@@ -1218,9 +1253,9 @@ def run_multi_tool_sales_agent(task: str) -> dict:
                   tools=[get_sales_data, analyze_sales, send_email])
     return {"task": task, "response": str(agent(task))}`,
             takeaways: [
-                "<strong>Emergent DAG Planning:</strong> Input/output signatures alone let Nova Lite infer that <code>get_sales_data</code> must precede <code>analyze_sales</code> and <code>send_email</code>.",
-                "<strong>Single-Purpose Tool Rule:</strong> Three focused tools can be composed or skipped dynamically, whereas one monolithic tool locks you into a rigid side effect.",
-                "<strong>Data Piping Through Context:</strong> Structured dict outputs in <code>toolResult</code> feed exact integer arguments into downstream tool calls.",
+                "<strong>The order comes from the inputs.</strong> The analysis needs revenue and deal counts, so the model knows it must fetch the data first.",
+                "<strong>Small tools beat one big tool.</strong> Three focused functions can be combined or skipped, while a single do-everything function would always send the email.",
+                "<strong>Results feed the next call.</strong> Each tool's result goes back to the model, which passes the exact values on to the next tool.",
             ],
         },
 
@@ -1230,24 +1265,27 @@ def run_multi_tool_sales_agent(task: str) -> dict:
         {
             id: "custom-inventory",
             number: "06",
-            title: "📦 Custom Inventory Lookup Tool",
+            title: "📦 Stock Lookup",
             concept:
                 "Domain-specific @tool check_inventory(product_id: str) grounding Amazon Nova Lite against a proprietary SKU catalog (PROD-123, PROD-456, PROD-789) with zero hallucination.",
+            summary:
+                "You ask whether products are in stock. The AI model cannot know your stock levels, so it asks a function you wrote, which looks them up in a small product list.",
+            watchFor: "Step 3. Two products lead to two tool requests in the same reply from the model.",
             endpoint: "POST /api/custom-inventory",
             explainerHref: "explanation/custom-inventory.html",
             actionLabel: "Query Stock",
-            busyLabel: "Querying custom SKU inventory catalog…",
+            busyLabel: "Looking up the stock…",
             nodes: [
-                { kind: "1. Client", name: "SKU Question", sub: "1 or more product IDs" },
-                { kind: "2. Gateway", name: "Flask Route", sub: "/api/custom-inventory" },
-                { kind: "3. Bedrock", name: "Nova Lite Planner", sub: "Multi-SKU toolUse" },
-                { kind: "4. Catalog DB", name: "check_inventory()", sub: "PROD-123/456/789" },
-                { kind: "5. Output", name: "Grounded Stock", sub: "Exact unit counts" },
+                { name: "Question", sub: "a question naming one or more product codes" },
+                { name: "Server", sub: "checks the request and creates the agent" },
+                { name: "Model", sub: "Nova Lite asks for the lookups it needs" },
+                { name: "Stock lookup", sub: "your function reads the product list" },
+                { name: "Answer", sub: "unit counts taken from the lookup" },
             ],
             scenarios: [
                 {
                     label: "PROD-123 (In Stock) & PROD-456 (Out)",
-                    chipLabel: "PROD-123 + PROD-456",
+                    chipLabel: "Two products",
                     fields: [
                         {
                             label: "Inventory Question",
@@ -1255,76 +1293,76 @@ def run_multi_tool_sales_agent(task: str) -> dict:
                         },
                     ],
                     metrics: [
-                        { k: "PROD-123 Status", v: "15 units in stock" },
-                        { k: "PROD-456 Status", v: "0 (Out of stock)" },
-                        { k: "Tool Invocations", v: "2 × check_inventory" },
-                        { k: "Hallucination Risk", v: "Eliminated (DB Grounded)" },
+                        { k: "PROD-123", v: "15 units in stock" },
+                        { k: "PROD-456", v: "0 (Out of stock)" },
+                        { k: "Tool calls", v: "2 × check_inventory" },
+                        { k: "Made-up answers", v: "Eliminated (DB Grounded)" },
                     ],
                     output:
                         "Here is the current stock status for both items:\n\n• PROD-123: In stock — 15 units available.\n• PROD-456: Currently out of stock (0 units).\n\nTool Calls:\n1. check_inventory({'product_id': 'PROD-123'})\n2. check_inventory({'product_id': 'PROD-456'})",
                     steps: [
                         {
-                            title: "Ask About Two Proprietary Product SKUs",
-                            layer: "Client UI",
+                            title: "Ask about two products",
                             uiState: "input",
                             nodeStates: ["active", "idle", "idle", "idle", "idle"],
-                            meta: "DOM Input · #invInput",
-                            narrative:
-                                "Pre-trained foundation models know nothing about your internal SKUs <code>PROD-123</code> and <code>PROD-456</code>. Custom domain tools bridge private business data into the agent loop.",
+                            what:
+                                "You ask whether <code>PROD-123</code> is in stock and to check <code>PROD-456</code> too. These product codes (SKUs) are private, so the AI model knows nothing about them on its own.",
+                            why:
+                                "To answer correctly, the agent has to fetch the real numbers instead of guessing.",
+                            dataCaption: "The question about to be sent.",
                             payload: `{
   "question": "Is PROD-123 in stock? Also check PROD-456."
 }`,
-                            desc: "User submits a multi-SKU availability check in natural language.",
                         },
                         {
-                            title: "Route Request Through Flask Blueprint",
-                            layer: "Flask Blueprint",
+                            title: "Send it to the server",
                             uiState: "submitting",
-                            buttonText: "POST /api/custom-inventory…",
+                            buttonText: "Sending your question…",
                             nodeStates: ["done", "active", "idle", "idle", "idle"],
-                            meta: "s_inv.run_custom_inventory_agent()",
-                            narrative:
-                                "Flask validates the question and constructs <code>Agent(model=BedrockModel(model_id), tools=[check_inventory])</code>.",
+                            what:
+                                "The server, built with Flask, a Python web framework, checks your question and creates an agent with one tool, <code>check_inventory</code>. A tool is a function the model can ask to run.",
+                            why:
+                                "The tool's description includes the example <code>\"PROD-123\"</code>, which shows the model what a product code looks like.",
+                            dataCaption: "The request the browser sends.",
                             payload: `POST /api/custom-inventory -> { "question": "Is PROD-123 in stock? Also check PROD-456." }`,
-                            desc: "The docstring pattern example <code>(e.g., \"PROD-123\")</code> teaches Nova Lite the exact uppercase SKU format.",
                         },
                         {
-                            title: "Emit Dual check_inventory toolUse Blocks",
-                            layer: "Bedrock Converse",
+                            title: "Ask for both lookups",
                             uiState: "processing",
-                            statusText: "Nova Lite requesting lookups for PROD-123 and PROD-456…",
+                            statusText: "Asking for stock of PROD-123 and PROD-456…",
                             nodeStates: ["done", "done", "active", "idle", "idle"],
-                            meta: "Turn 1 · 2 toolUse blocks in 1 turn",
-                            narrative:
-                                "Because the two SKU lookups don't depend on each other, Nova Lite emits <strong>both</strong> <code>check_inventory</code> tool calls in a single assistant message.",
+                            what:
+                                "The Nova Lite model sees that the two lookups do not depend on each other. It asks for <code>check_inventory</code> twice in one reply.",
+                            why: "One reply with two requests avoids an extra round trip to the model.",
+                            dataCaption: "Two tool requests in a single message, one for each product code.",
                             payload: `"content": [
   { "toolUse": { "toolUseId": "tu_1", "name": "check_inventory", "input": { "product_id": "PROD-123" } } },
   { "toolUse": { "toolUseId": "tu_2", "name": "check_inventory", "input": { "product_id": "PROD-456" } } }
 ]`,
-                            desc: "Batching independent tool calls in one Converse turn cuts LLM network round-trips in half.",
                         },
                         {
-                            title: "Lookup SKUs in Warehouse Catalog Dictionary",
-                            layer: "Custom Domain Tool",
+                            title: "Look up the stock",
                             uiState: "processing",
-                            statusText: "Querying inventory dict for PROD-123 (15) and PROD-456 (0)…",
+                            statusText: "Reading the product list for both codes…",
                             nodeStates: ["done", "done", "done", "tool", "idle"],
-                            nodeSubs: { 3: "123->15 units, 456->0" },
-                            meta: "06_custom_tool_inventory.py · check_inventory()",
-                            narrative:
-                                "<code>check_inventory</code> queries the catalog (<code>{\"PROD-123\": 15, \"PROD-456\": 0, \"PROD-789\": 8}</code>) and returns human-readable stock strings.",
+                            nodeSubs: { 3: "PROD-123 has 15 units, PROD-456 has none" },
+                            what:
+                                "The function looks each code up in a small product list kept in the code. It returns a sentence for each: 15 units for <code>PROD-123</code> and out of stock for <code>PROD-456</code>.",
+                            why:
+                                "In a real system the list could be replaced by a database query inside the function, and the agent would not need to change.",
+                            dataCaption: "The two sentences the function returned.",
                             payload: `check_inventory("PROD-123") -> "Product PROD-123 is in stock. We have 15 units available."
 check_inventory("PROD-456") -> "Product PROD-456 is currently out of stock."`,
-                            desc: "In production, replacing <code>inventory.get(product_id, 0)</code> with a DynamoDB or RDS query requires zero changes to the agent.",
                         },
                         {
-                            title: "Synthesize Grounded Inventory Report",
-                            layer: "JSON Response",
+                            title: "Report the stock",
                             uiState: "complete",
                             nodeStates: ["done", "done", "done", "done", "done"],
-                            meta: "HTTP 200 OK · Grounded in catalog data",
-                            narrative:
-                                "Nova Lite combines both <code>toolResult</code> observations into a clear answer and Flask returns the reply with the <code>tool_calls</code> log.",
+                            what:
+                                "The model combines both results into one answer. The server returns it with the list of tool calls.",
+                            why:
+                                "Every unit count in the answer comes from the lookup, not from the model's memory.",
+                            dataCaption: "What the browser receives: the reply and the two tool calls.",
                             payload: `{
   "response": "Here is the current stock status for both items: PROD-123 has 15 units available; PROD-456 is out of stock.",
   "tool_calls": [
@@ -1332,13 +1370,12 @@ check_inventory("PROD-456") -> "Product PROD-456 is currently out of stock."`,
     "check_inventory({'product_id': 'PROD-456'})"
   ]
 }`,
-                            desc: "Every unit count shown to the user is strictly grounded in the Python data store.",
                         },
                     ],
                 },
                 {
                     label: "Low-Stock PROD-789 & Unknown PROD-999",
-                    chipLabel: "PROD-789 + Unknown SKU",
+                    chipLabel: "Unknown product",
                     fields: [
                         {
                             label: "Inventory Question",
@@ -1346,73 +1383,75 @@ check_inventory("PROD-456") -> "Product PROD-456 is currently out of stock."`,
                         },
                     ],
                     metrics: [
-                        { k: "PROD-789 Status", v: "8 units available" },
-                        { k: "PROD-999 Fallback", v: "0 (Safe dict.get default)" },
-                        { k: "KeyError Raised?", v: "No (inventory.get(..., 0))" },
-                        { k: "Tool Invocations", v: "2 × check_inventory" },
+                        { k: "PROD-789", v: "8 units available" },
+                        { k: "PROD-999", v: "0 (Safe dict.get default)" },
+                        { k: "Lookup crashed?", v: "No (inventory.get(..., 0))" },
+                        { k: "Tool calls", v: "2 × check_inventory" },
                     ],
                     output:
                         "Stock check complete:\n\n• PROD-789: In stock — 8 units available.\n• PROD-999: Currently out of stock.\n\nTool Calls:\n1. check_inventory({'product_id': 'PROD-789'})\n2. check_inventory({'product_id': 'PROD-999'})",
                     steps: [
                         {
-                            title: "Query Tracked SKU Alongside Unlisted SKU",
-                            layer: "Client UI",
+                            title: "Include an unknown code",
                             uiState: "input",
                             nodeStates: ["active", "idle", "idle", "idle", "idle"],
-                            meta: "Safe dictionary fallback test",
-                            narrative:
-                                "User queries tracked SKU <code>PROD-789</code> alongside non-existent <code>PROD-999</code> to verify safe lookup defaults.",
+                            what:
+                                "You ask about <code>PROD-789</code>, which is in the list, and <code>PROD-999</code>, which is not.",
+                            why:
+                                "People mistype codes or ask about discontinued items, so a tool must cope with them.",
+                            dataCaption: "The question about to be sent.",
                             payload: `{ "question": "Check stock levels for PROD-789 and PROD-999." }`,
-                            desc: "Users frequently mistype or ask about discontinued SKUs.",
                         },
                         {
-                            title: "POST /api/custom-inventory",
-                            layer: "Flask Blueprint",
+                            title: "Send it to the server",
                             uiState: "submitting",
-                            buttonText: "POST /api/custom-inventory…",
+                            buttonText: "Sending your question…",
                             nodeStates: ["done", "active", "idle", "idle", "idle"],
-                            meta: "Validated & rate-limited",
-                            narrative: "Flask forwards the question to <code>run_custom_inventory_agent()</code>.",
+                            what:
+                                "The server checks the question and the hourly limit, then hands it to <code>run_custom_inventory_agent()</code>.",
+                            why: "Only a request that passes these checks reaches the agent.",
+                            dataCaption: "The request, marked as allowed.",
                             payload: `POST /api/custom-inventory -> ALLOWED`,
-                            desc: "Request enters the Strands agent loop.",
                         },
                         {
-                            title: "Nova Lite Requests Both Product IDs",
-                            layer: "Bedrock Converse",
+                            title: "Ask for both lookups",
                             uiState: "processing",
                             nodeStates: ["done", "done", "active", "idle", "idle"],
-                            meta: "2 × toolUse",
-                            narrative: "Model extracts <code>PROD-789</code> and <code>PROD-999</code>.",
+                            what:
+                                "The Nova Lite model picks out both codes and asks for one lookup each, using its <code>check_inventory</code> tool.",
+                            why: "The model cannot tell which code is real. Finding out is the tool's job.",
+                            dataCaption: "The two tool requests, one for each code.",
                             payload: `[
   { "name": "check_inventory", "input": { "product_id": "PROD-789" } },
   { "name": "check_inventory", "input": { "product_id": "PROD-999" } }
 ]`,
-                            desc: "Both SKU strings match the documented pattern.",
                         },
                         {
-                            title: "Safe inventory.get(product_id, 0) Lookup",
-                            layer: "Custom Domain Tool",
+                            title: "Handle the unknown code",
                             uiState: "processing",
                             nodeStates: ["done", "done", "done", "tool", "idle"],
-                            nodeSubs: { 3: "789->8, 999->0 default" },
-                            meta: "Zero KeyError exceptions",
-                            narrative:
-                                "<code>inventory.get('PROD-789', 0)</code> returns <code>8</code>; <code>inventory.get('PROD-999', 0)</code> safely defaults to <code>0</code> without raising <code>KeyError</code>.",
+                            nodeSubs: { 3: "PROD-789 has 8 units, PROD-999 counts as 0" },
+                            what:
+                                "The function finds 8 units for <code>PROD-789</code>. For <code>PROD-999</code> it uses <code>inventory.get(product_id, 0)</code>, which gives 0 for a missing code instead of raising an error.",
+                            why:
+                                "A safe default keeps the tool working on unexpected input. Note that the reply then says out of stock, not unknown product.",
+                            dataCaption:
+                                "The two sentences returned. The unknown code is reported as out of stock.",
                             payload: `PROD-789 -> "Product PROD-789 is in stock. We have 8 units available."
 PROD-999 -> "Product PROD-999 is currently out of stock."`,
-                            desc: "Defensive defaults keep custom tools resilient to unexpected LLM or user inputs.",
                         },
                         {
-                            title: "Render Combined Stock Summary",
-                            layer: "JSON Response",
+                            title: "Report the stock",
                             uiState: "complete",
                             nodeStates: ["done", "done", "done", "done", "done"],
-                            meta: "HTTP 200 OK",
-                            narrative: "Agent reports 8 units for PROD-789 and out-of-stock for PROD-999.",
+                            what:
+                                "The model reports 8 units for <code>PROD-789</code> and says <code>PROD-999</code> is out of stock. The page shows the reply.",
+                            why:
+                                "The answer is only as precise as the tool. To say a code does not exist, the function would need its own message.",
+                            dataCaption: "The reply the browser receives.",
                             payload: `{
   "response": "PROD-789 is in stock with 8 units available, while PROD-999 is currently out of stock."
 }`,
-                            desc: "Result panel updates cleanly.",
                         },
                     ],
                 },
@@ -1438,9 +1477,9 @@ def run_custom_inventory_agent(question: str = "Is PROD-123 in stock?") -> dict:
     agent = Agent(model=BedrockModel(model_id="amazon.nova-lite-v1:0"), tools=[check_inventory])
     return {"question": question, "response": str(agent(question))}`,
             takeaways: [
-                "<strong>Enterprise Data Bridge:</strong> Custom <code>@tool</code> wrappers give Bedrock real-time read access to private catalogs without fine-tuning model weights.",
-                "<strong>Format Examples in Args:</strong> Writing <code>(e.g., \"PROD-123\")</code> ensures the LLM normalizes SKU casing and hyphens before querying your DB.",
-                "<strong>Multi-Call Batching:</strong> When users ask about multiple SKUs at once, Bedrock emits parallel <code>toolUse</code> blocks in a single Converse turn.",
+                "<strong>Tools connect your own data.</strong> A function marked <code>@tool</code> lets the model read private records without being retrained on them.",
+                "<strong>Show the format you expect.</strong> Writing <code>(e.g., \"PROD-123\")</code> in the description helps the model send product codes in the right shape.",
+                "<strong>Several calls can go out at once.</strong> When the lookups do not depend on each other, the model can ask for all of them in one reply.",
             ],
         },
 
@@ -1450,57 +1489,63 @@ def run_custom_inventory_agent(question: str = "Is PROD-123 in stock?") -> dict:
         {
             id: "prebuilt-calculator",
             number: "07",
-            title: "🧮 Prebuilt Calculator Tool",
+            title: "🧮 Ready-Made Calculator",
             concept:
                 "Off-the-shelf SymPy-backed calculator from strands_tools paired with a standing system_prompt ('You are a helpful math assistant.') for exact high-precision math.",
+            summary:
+                "Instead of writing your own tool, you use a ready-made calculator that comes with the Strands toolkit. The AI model turns your question into a sum, and the calculator works it out.",
+            watchFor:
+                "Step 3. The model only rewrites your words as a formula. It leaves the arithmetic to the tool.",
             endpoint: "POST /api/prebuilt-calculator",
             explainerHref: "explanation/prebuilt-calculator.html",
             actionLabel: "Compute Expression",
-            busyLabel: "Evaluating exact math via strands_tools.calculator…",
+            busyLabel: "Calculating…",
             nodes: [
-                { kind: "1. Client", name: "Math Query", sub: "#calcInput expression" },
-                { kind: "2. Persona", name: "system_prompt", sub: "Helpful math assistant" },
-                { kind: "3. Bedrock", name: "Nova Lite Plan", sub: "Selects calculator" },
-                { kind: "4. Prebuilt", name: "strands_tools", sub: "SymPy calculator()" },
-                { kind: "5. Output", name: "Exact Answer", sub: "15-digit precision" },
+                { name: "Question", sub: "a maths question in plain English" },
+                { name: "Setup", sub: "a standing instruction and the ready-made calculator" },
+                { name: "Model", sub: "Nova Lite decides to use the calculator" },
+                { name: "Calculator", sub: "the ready-made tool that does the exact maths" },
+                { name: "Answer", sub: "the exact result and the tool call" },
             ],
             scenarios: [
                 {
                     label: "42 Raised to Power of 9",
-                    chipLabel: "42^9 Exponentiation",
+                    chipLabel: "42 to the power 9",
                     fields: [{ label: "Math Problem", value: "What's 42 raised to the power of 9?" }],
                     metrics: [
-                        { k: "Prebuilt Package", v: "strands_tools.calculator" },
-                        { k: "Expression", v: "42 ** 9" },
-                        { k: "Exact Result", v: "406,671,383,849,472" },
-                        { k: "Custom Tool Code", v: "0 Lines Written" },
+                        { k: "Ready-made tool", v: "strands_tools.calculator" },
+                        { k: "Sum sent", v: "42 ** 9" },
+                        { k: "Exact result", v: "406,671,383,849,472" },
+                        { k: "Your tool code", v: "0 Lines Written" },
                     ],
                     output:
                         "42 raised to the power of 9 is 406,671,383,849,472.\n\nTool Call:\n• calculator({'expression': '42**9', 'mode': 'evaluate'})",
                     steps: [
                         {
-                            title: "Submit High-Exponent Arithmetic Query",
-                            layer: "Client UI",
+                            title: "Ask a maths question",
                             uiState: "input",
                             nodeStates: ["active", "idle", "idle", "idle", "idle"],
-                            meta: "DOM Input · #calcInput",
-                            narrative:
-                                "Next-token prediction frequently hallucinates middle digits of 15-digit powers like <code>42^9</code>. Delegating math to a deterministic prebuilt tool guarantees accuracy.",
+                            what:
+                                "You ask what 42 raised to the power of 9 is. AI models write text piece by piece and often get digits wrong in numbers this long.",
+                            why:
+                                "A tool, which is a function the model can ask to run, can calculate the answer exactly instead.",
+                            dataCaption: "The question about to be sent.",
                             payload: `{
   "query": "What's 42 raised to the power of 9?"
 }`,
-                            desc: "User asks a high-precision exponentiation problem.",
                         },
                         {
-                            title: "Configure Agent with Prebuilt Tool & System Prompt",
-                            layer: "Strands Config",
+                            title: "Add a ready-made tool",
                             uiState: "submitting",
-                            buttonText: "POST /api/prebuilt-calculator…",
-                            statusText: "Initializing Agent with strands_tools.calculator + system_prompt…",
+                            buttonText: "Setting up the agent…",
+                            statusText: "Adding the calculator tool and the instruction…",
                             nodeStates: ["done", "active", "idle", "idle", "idle"],
-                            meta: "from strands_tools import calculator",
-                            narrative:
-                                "Instead of writing a custom <code>@tool</code>, Python imports <code>calculator</code> from <code>strands_tools</code> and sets <code>system_prompt=\"You are a helpful math assistant.\"</code>",
+                            what:
+                                "The code imports <code>calculator</code> from <code>strands_tools</code>, a package of ready-made tools for Strands Agents, AWS's agent toolkit. It also sets a system prompt, a standing instruction: \"You are a helpful math assistant.\"",
+                            why:
+                                "You write no tool of your own. The tool already comes with the description the model needs.",
+                            dataCaption:
+                                "The Python lines: one import, then the agent with its model, tool and system prompt.",
                             payload: `from strands_tools import calculator
 
 agent = Agent(
@@ -1508,17 +1553,17 @@ agent = Agent(
     tools=[calculator],
     system_prompt="You are a helpful math assistant.",
 )`,
-                            desc: "<code>strands_tools</code> ships battle-tested schemas for math, HTTP, file I/O, and AWS operations out of the box.",
                         },
                         {
-                            title: "Translate English to Symbolic Expression",
-                            layer: "Bedrock Converse",
+                            title: "Turn words into a formula",
                             uiState: "processing",
-                            statusText: "Nova Lite translating '42 raised to the power of 9' -> '42**9'…",
+                            statusText: "Writing your question as 42**9…",
                             nodeStates: ["done", "done", "active", "idle", "idle"],
-                            meta: "stopReason = 'tool_use'",
-                            narrative:
-                                "Nova Lite converts the English phrase into symbolic syntax <code>42**9</code> matching <code>calculator</code>'s schema.",
+                            what:
+                                "The Nova Lite model reads your sentence and asks to run the calculator with the expression <code>42**9</code>, where <code>**</code> means \"to the power of\".",
+                            why:
+                                "The model is good at understanding the wording. The tool is good at the arithmetic.",
+                            dataCaption: "The model's request. The expression is the only input.",
                             payload: `{
   "toolUse": {
     "toolUseId": "tu_calc_01",
@@ -1526,45 +1571,44 @@ agent = Agent(
     "input": { "expression": "42**9" }
   }
 }`,
-                            desc: "The LLM handles natural-language parsing while SymPy handles exact computation.",
                         },
                         {
-                            title: "SymPy Engine Computes 406,671,383,849,472",
-                            layer: "SymPy Calculator",
+                            title: "Calculate exactly",
                             uiState: "processing",
-                            statusText: "SymPy evaluating 42**9 with arbitrary-precision integers…",
+                            statusText: "The calculator is working out 42**9…",
                             nodeStates: ["done", "done", "done", "tool", "idle"],
-                            nodeSubs: { 3: "406671383849472" },
-                            meta: "Exact arbitrary-precision integer",
-                            narrative:
-                                "The prebuilt <code>calculator</code> evaluates <code>42**9</code> safely (without raw <code>eval()</code> code-injection risks) and returns <code>406671383849472</code>.",
+                            nodeSubs: { 3: "42**9 gives 406671383849472" },
+                            what:
+                                "The calculator works out <code>42**9</code> using SymPy, a Python maths library, and returns <code>406671383849472</code>.",
+                            why:
+                                "It gives an exact result without using Python's <code>eval()</code>, which could run harmful code hidden in an input.",
+                            dataCaption: "The tool's result, marked success, with the full number.",
                             payload: `toolResult = {
   "toolUseId": "tu_calc_01",
   "status": "success",
   "content": [{ "text": "Result: 406671383849472" }]
 }`,
-                            desc: "Symbolic evaluation avoids both LLM arithmetic errors and unsafe Python <code>eval()</code> vulnerabilities.",
                         },
                         {
-                            title: "Format Comma-Grouped Answer in UI",
-                            layer: "JSON Response",
+                            title: "Show the answer",
                             uiState: "complete",
                             nodeStates: ["done", "done", "done", "done", "done"],
-                            meta: "HTTP 200 OK · Rendered in #calcResult",
-                            narrative:
-                                "Guided by its math assistant system prompt, Nova Lite presents <code>406,671,383,849,472</code> clearly alongside the tool trace.",
+                            what:
+                                "The model writes the number with commas so it is easy to read, and the page shows it with the tool call.",
+                            why: "You got exact maths without writing any tool code.",
+                            dataCaption:
+                                "What the browser receives: the question, the reply and the tool call.",
                             payload: `{
   "query": "What's 42 raised to the power of 9?",
   "response": "42 raised to the power of 9 is 406,671,383,849,472.",
   "tool_calls": ["calculator({'expression': '42**9'})"]
 }`,
-                            desc: "Zero custom tool code was needed to give the agent exact mathematical reasoning.",
                         },
                     ],
                 },
                 {
                     label: "5-Year 10% Compound Interest",
-                    chipLabel: "Compound Interest",
+                    chipLabel: "Compound interest",
                     fields: [
                         {
                             label: "Math Problem",
@@ -1573,66 +1617,68 @@ agent = Agent(
                     ],
                     metrics: [
                         { k: "Formula", v: "100000 * (1.10**5) - 100000" },
-                        { k: "Maturity Value", v: "161,051" },
-                        { k: "Interest Earned", v: "61,051" },
-                        { k: "Engine", v: "strands_tools.calculator" },
+                        { k: "Final value", v: "161,051" },
+                        { k: "Interest earned", v: "61,051" },
+                        { k: "Calculator", v: "strands_tools.calculator" },
                     ],
                     output:
                         "Investing 100,000 at 10% compounded annually for 5 years grows to 161,051, earning you exactly 61,051 in compound interest.\n\nTool Call:\n• calculator({'expression': '100000 * (1 + 0.10)**5 - 100000'})",
                     steps: [
                         {
-                            title: "Enter Multi-Term Word Problem",
-                            layer: "Client UI",
+                            title: "Ask about interest",
                             uiState: "input",
                             nodeStates: ["active", "idle", "idle", "idle", "idle"],
-                            meta: "Financial word problem",
-                            narrative:
-                                "User submits a compound-interest word problem requiring formula formulation plus exponentiation.",
+                            what:
+                                "You ask how much interest 100000 earns at 10% a year, compounded, over 5 years. Compounded means each year's interest also earns interest.",
+                            why: "This needs the right formula first, not only a calculation.",
+                            dataCaption: "The question about to be sent.",
                             payload: `{ "query": "If I invest 100000 at 10% annual compound interest for 5 years, how much interest do I earn?" }`,
-                            desc: "Tests translating financial domain concepts into an algebraic expression.",
                         },
                         {
-                            title: "Attach Standing Math System Prompt",
-                            layer: "Strands Config",
+                            title: "Add the instruction",
                             uiState: "submitting",
-                            buttonText: "POST /api/prebuilt-calculator…",
+                            buttonText: "Sending your question…",
                             nodeStates: ["done", "active", "idle", "idle", "idle"],
-                            meta: "system_prompt active",
-                            narrative: "Flask invokes <code>run_prebuilt_calculator_agent()</code>.",
+                            what:
+                                "The server calls <code>run_prebuilt_calculator_agent()</code>, which builds the agent with the same calculator tool and system prompt, a standing instruction to the model.",
+                            why:
+                                "The system prompt applies to every question, so you do not repeat it in your message.",
+                            dataCaption: "The standing instruction given to the model.",
                             payload: `system_prompt = "You are a helpful math assistant."`,
-                            desc: "System prompt keeps explanations focused and step-by-step.",
                         },
                         {
-                            title: "Formulate Compound Interest Expression",
-                            layer: "Bedrock Converse",
+                            title: "Turn words into a formula",
                             uiState: "processing",
                             nodeStates: ["done", "done", "active", "idle", "idle"],
-                            meta: "P * (1 + r)^t - P",
-                            narrative:
-                                "Nova Lite writes <code>100000 * (1 + 0.10)**5 - 100000</code> and invokes <code>calculator</code>.",
+                            what:
+                                "The Nova Lite model writes the formula <code>100000 * (1 + 0.10)**5 - 100000</code> and asks the calculator to work it out.",
+                            why:
+                                "The model supplies the knowledge of how compound interest works. The tool supplies the exact numbers.",
+                            dataCaption: "The model's request with the full formula.",
                             payload: `{ "name": "calculator", "input": { "expression": "100000 * (1 + 0.10)**5 - 100000" } }`,
-                            desc: "The LLM supplies the formula structure; the tool supplies exact arithmetic.",
                         },
                         {
-                            title: "Evaluate Exact Compound Growth",
-                            layer: "SymPy Calculator",
+                            title: "Calculate exactly",
                             uiState: "processing",
                             nodeStates: ["done", "done", "done", "tool", "idle"],
-                            nodeSubs: { 3: "Result: 61051" },
-                            meta: "1.10^5 = 1.61051 -> 61,051",
-                            narrative: "<code>100000 * 1.61051 - 100000</code> evaluates to <code>61051</code>.",
+                            nodeSubs: { 3: "the interest comes to 61051" },
+                            what:
+                                "The calculator multiplies the growth over five years and subtracts the starting 100000. The result is <code>61051</code>.",
+                            why:
+                                "The result goes back into the agent's messages, so the model can quote it instead of estimating.",
+                            dataCaption: "The value the calculator returned.",
                             payload: `Result: 61051.0`,
-                            desc: "Exact result returned into <code>agent.messages</code>.",
                         },
                         {
-                            title: "Deliver Clear Financial Answer",
-                            layer: "JSON Response",
+                            title: "Explain the result",
                             uiState: "complete",
                             nodeStates: ["done", "done", "done", "done", "done"],
-                            meta: "HTTP 200 OK",
-                            narrative: "Agent explains both the 161,051 final balance and 61,051 interest earned.",
+                            what:
+                                "The model explains that the money grows to 161,051, of which 61,051 is interest. The page shows this.",
+                            why:
+                                "The answer gives both numbers, so you can see what you started with and what you gained.",
+                            dataCaption: "The reply the browser receives.",
                             payload: `{ "response": "Investing 100,000 at 10% compounded annually for 5 years earns 61,051 in interest (total 161,051)." }`,
-                            desc: "Rendered in <code>#calcResult</code>.",
                         },
                     ],
                 },
@@ -1652,9 +1698,9 @@ def run_prebuilt_calculator_agent(query: str = "What's 42 raised to the power of
     response = agent(query)
     return {"query": query, "response": str(response)}`,
             takeaways: [
-                "<strong>Don't Reinvent Commodity Tools:</strong> <code>strands-agents-tools</code> provides ready-made SymPy math, HTTP, and AWS tools with vetted JSON schemas.",
-                "<strong>LLMs Formulate, Tools Compute:</strong> Let the language model translate word problems into formulas while SymPy executes exact arithmetic.",
-                "<strong>Standing <code>system_prompt</code>:</strong> Pairing tools with a concise <code>system_prompt</code> shapes tone and reasoning style across every turn.",
+                "<strong>Reuse ready-made tools.</strong> The <code>strands-agents-tools</code> package includes tools for maths, web requests and AWS, so you do not write them yourself.",
+                "<strong>The model sets up, the tool computes.</strong> The language model turns words into a formula and the calculator does the exact arithmetic.",
+                "<strong>A system prompt stays in force.</strong> This standing instruction shapes how the model behaves on every turn of the agent.",
             ],
         },
 
@@ -1664,24 +1710,28 @@ def run_prebuilt_calculator_agent(query: str = "What's 42 raised to the power of
         {
             id: "multi-prebuilt-tools",
             number: "08",
-            title: "🧰 Multi-Prebuilt Tools (HTTP + Calculator)",
+            title: "🧰 Web Data + Calculator",
             concept:
                 "Chaining two prebuilt strands_tools—http_request (live external JSON fetch) and calculator (exact arithmetic)—inside a single data-analysis agent pipeline.",
+            summary:
+                "An agent uses two ready-made tools together. One fetches data from a web address and the other calculates. The AI model reads the data and decides what to do with it.",
+            watchFor:
+                "Step 3. The model reads the fetched data itself and writes the sum for the second tool.",
             endpoint: "POST /api/multi-prebuilt-tools",
             explainerHref: "explanation/multi-prebuilt-tools.html",
             actionLabel: "Run Suite",
-            busyLabel: "Running http_request + calculator pipeline…",
+            busyLabel: "Fetching and calculating…",
             nodes: [
-                { kind: "1. Client", name: "Analysis Task", sub: "URL + Math goal" },
-                { kind: "2. Prebuilt 1", name: "http_request", sub: "Live GET JSON API" },
-                { kind: "3. Extract", name: "Nova Lite Parse", sub: "Reads JSON fields" },
-                { kind: "4. Prebuilt 2", name: "calculator", sub: "Exact math on data" },
-                { kind: "5. Output", name: "Summary + Trace", sub: "tool_sequence list" },
+                { name: "Task", sub: "a job that needs web data and a calculation" },
+                { name: "Web request", sub: "the ready-made tool that fetches the data" },
+                { name: "Read data", sub: "Nova Lite reads the data and plans the sum" },
+                { name: "Calculator", sub: "the ready-made tool that does the exact maths" },
+                { name: "Answer", sub: "a summary and the list of tool calls" },
             ],
             scenarios: [
                 {
                     label: "Fetch httpbin JSON + 18% Tax Calc",
-                    chipLabel: "httpbin JSON + 1250×1.18",
+                    chipLabel: "Web data + tax",
                     fields: [
                         {
                             label: "Multi-Tool Data Task",
@@ -1689,37 +1739,39 @@ def run_prebuilt_calculator_agent(query: str = "What's 42 raised to the power of
                         },
                     ],
                     metrics: [
-                        { k: "Tool 1", v: "http_request (GET 200)" },
-                        { k: "Tool 2", v: "calculator (1475.0)" },
-                        { k: "System Persona", v: "Data analysis helper" },
-                        { k: "Server Disk Writes", v: "0 (Safe UI Return)" },
+                        { k: "First tool", v: "http_request (GET 200)" },
+                        { k: "Second tool", v: "calculator (1475.0)" },
+                        { k: "Instruction", v: "Data analysis helper" },
+                        { k: "Disk writes", v: "0 (Safe UI Return)" },
                     ],
                     output:
                         "Data fetch & calculation complete:\n\n1. Live JSON (https://httpbin.org/json): Retrieved slideshow \"Sample Slide Show\" by Yours Truly (2 slides: \"Wake up to WonderWidgets!\" and \"Overview\").\n2. Calculation (1250 * 1.18): 1,475.00\n\nTool Sequence:\n• http_request({'method': 'GET', 'url': 'https://httpbin.org/json'})\n• calculator({'expression': '1250 * 1.18'})",
                     steps: [
                         {
-                            title: "Submit Combined Fetch & Compute Task",
-                            layer: "Client UI",
+                            title: "Give a two-part task",
                             uiState: "input",
                             nodeStates: ["active", "idle", "idle", "idle", "idle"],
-                            meta: "DOM Input · #multiPreInput",
-                            narrative:
-                                "The default card prompt asks the agent to both fetch live JSON from <code>https://httpbin.org/json</code> and compute <code>1250 * 1.18</code> via the calculator.",
+                            what:
+                                "You ask the agent to fetch <code>https://httpbin.org/json</code> and also calculate <code>1250 * 1.18</code>. It has two ready-made tools, which are functions it can ask to run.",
+                            why:
+                                "One part needs the internet and the other needs exact maths. The model cannot do either reliably alone.",
+                            dataCaption: "The task about to be sent.",
                             payload: `{
   "task": "Fetch https://httpbin.org/json and use the calculator to compute 1250 * 1.18"
 }`,
-                            desc: "Combines external network I/O and symbolic computation using zero custom tool definitions.",
                         },
                         {
-                            title: "Execute Prebuilt http_request(GET)",
-                            layer: "Prebuilt Tool 1",
+                            title: "Fetch the web data",
                             uiState: "submitting",
-                            buttonText: "1/2 Fetching httpbin.org/json…",
-                            statusText: "http_request performing HTTPS GET to https://httpbin.org/json…",
+                            buttonText: "Tool 1 of 2: fetching data…",
+                            statusText: "Reading data from https://httpbin.org/json…",
                             nodeStates: ["done", "tool", "idle", "idle", "idle"],
-                            meta: "strands_tools.http_request · HTTP 200",
-                            narrative:
-                                "Nova Lite selects <code>http_request</code> with <code>method='GET'</code> and retrieves the live JSON slideshow payload from <code>httpbin.org</code>.",
+                            what:
+                                "The Nova Lite model asks for the <code>http_request</code> tool with a <code>GET</code> request, which means \"read this address\". The tool comes back with JSON, a structured text format, describing a slide show.",
+                            why:
+                                "The ready-made tool handles the connection details, so you write no networking code.",
+                            dataCaption:
+                                "The request and the reply: code 200 (success) and the slide show's author, title and slides.",
                             payload: `http_request(method="GET", url="https://httpbin.org/json")
 -> 200 OK: {
   "slideshow": {
@@ -1728,46 +1780,45 @@ def run_prebuilt_calculator_agent(query: str = "What's 42 raised to the power of
     "slides": [{ "title": "Wake up to WonderWidgets!" }, { "title": "Overview" }]
   }
 }`,
-                            desc: "<code>http_request</code> handles headers, TLS verification, status codes, and response body truncation automatically.",
                         },
                         {
-                            title: "Parse JSON Payload & Queue Math Step",
-                            layer: "Bedrock Converse",
+                            title: "Read it and plan the sum",
                             uiState: "processing",
-                            statusText: "Extracting JSON metadata and invoking calculator…",
+                            statusText: "Reading the data, then calling the calculator…",
                             nodeStates: ["done", "done", "active", "idle", "idle"],
-                            meta: "Context handoff between tools",
-                            narrative:
-                                "Nova Lite digests the returned JSON structure in <code>agent.messages</code> and prepares the second prebuilt tool call for <code>1250 * 1.18</code>.",
+                            what:
+                                "The fetched data is now in the agent's messages. The model reads it, then asks for the <code>calculator</code> tool with <code>1250 * 1.18</code>.",
+                            why:
+                                "The model links the two tools: it reads one result and decides the next call.",
+                            dataCaption: "The model's request to the calculator.",
                             payload: `# Assistant Turn 2 emits calculator toolUse:
 {
   "name": "calculator",
   "input": { "expression": "1250 * 1.18" }
 }`,
-                            desc: "The model acts as universal glue between arbitrary REST JSON payloads and downstream math expressions.",
                         },
                         {
-                            title: "Evaluate 1250 * 1.18 in Prebuilt Calculator",
-                            layer: "Prebuilt Tool 2",
+                            title: "Calculate exactly",
                             uiState: "processing",
-                            buttonText: "2/2 Running calculator…",
-                            statusText: "Computing 1250 * 1.18 -> 1475.0…",
+                            buttonText: "Tool 2 of 2: calculating…",
+                            statusText: "Working out 1250 * 1.18…",
                             nodeStates: ["done", "done", "done", "tool", "idle"],
-                            nodeSubs: { 3: "1250 * 1.18 = 1475.0" },
-                            meta: "strands_tools.calculator",
-                            narrative:
-                                "<code>calculator</code> evaluates <code>1250 * 1.18</code> deterministically and returns <code>1475.0</code>.",
+                            nodeSubs: { 3: "1250 * 1.18 gives 1475.0" },
+                            what:
+                                "The calculator works out <code>1250 * 1.18</code> and returns <code>1475.0</code>.",
+                            why: "Both results are now in the conversation, so the answer can rest on them.",
+                            dataCaption: "The value the calculator returned.",
                             payload: `toolResult -> "Result: 1475.0"`,
-                            desc: "Both tool observations are now verified in conversation memory.",
                         },
                         {
-                            title: "Return Combined Summary & tool_sequence",
-                            layer: "JSON Response",
+                            title: "Return the summary",
                             uiState: "complete",
                             nodeStates: ["done", "done", "done", "done", "done"],
-                            meta: "HTTP 200 OK · No server file writes",
-                            narrative:
-                                "Flask returns <code>response</code> and <code>tool_sequence</code> directly to the UI (omitting <code>file_write</code> so untrusted web users cannot write files on the container).",
+                            what:
+                                "The server sends back the reply and <code>tool_sequence</code>, the ordered list of tool calls. The agent was not given a tool for writing files.",
+                            why:
+                                "On a public website, leaving out file writing stops strangers from changing files on your server.",
+                            dataCaption: "What the browser receives: a summary and the two calls in order.",
                             payload: `{
   "response": "Retrieved 'Sample Slide Show' (2 slides) from httpbin.org/json, and 1250 * 1.18 = 1,475.00.",
   "tool_sequence": [
@@ -1775,13 +1826,12 @@ def run_prebuilt_calculator_agent(query: str = "What's 42 raised to the power of
     "calculator({'expression': '1250 * 1.18'})"
   ]
 }`,
-                            desc: "Omitting filesystem write tools in public web endpoints is a key production sandboxing practice.",
                         },
                     ],
                 },
                 {
                     label: "5-Day AAPL Closing Price Mean",
-                    chipLabel: "AAPL 5-Day Mean",
+                    chipLabel: "AAPL average",
                     fields: [
                         {
                             label: "Multi-Tool Data Task",
@@ -1789,74 +1839,73 @@ def run_prebuilt_calculator_agent(query: str = "What's 42 raised to the power of
                         },
                     ],
                     metrics: [
-                        { k: "Fetched Closes", v: "5 Daily Close Prices" },
-                        { k: "5-Day Mean", v: "$226.80" },
-                        { k: "Tool Pipeline", v: "http_request → calculator" },
-                        { k: "Custom Glue Code", v: "0 JSON Parsers Written" },
+                        { k: "Prices fetched", v: "5 Daily Close Prices" },
+                        { k: "5-day average", v: "$226.80" },
+                        { k: "Tool order", v: "http_request → calculator" },
+                        { k: "Parsing code", v: "0 JSON Parsers Written" },
                     ],
                     output:
                         "5-Day AAPL Closing Price Summary:\n\n• Daily Closes: $224.50, $226.10, $225.80, $228.40, $229.20\n• 5-Day Average Price: $226.80 (up +2.09% over the window)\n\nTool Sequence:\n1. http_request({'method': 'GET', 'url': 'https://query1.finance.yahoo.com/v8/finance/chart/AAPL?interval=1d&range=5d'})\n2. calculator({'expression': '(224.50 + 226.10 + 225.80 + 228.40 + 229.20) / 5'})",
                     steps: [
                         {
-                            title: "Request Live Market Fetch + Statistical Mean",
-                            layer: "Client UI",
+                            title: "Ask for a price average",
                             uiState: "input",
                             nodeStates: ["active", "idle", "idle", "idle", "idle"],
-                            meta: "MultiPrebuiltToolsRequest default workflow",
-                            narrative:
-                                "Matches the canonical pipeline in <code>08_multi_prebuilt_tools.py</code>: fetch 5-day AAPL JSON, extract nested close prices, and compute the exact mean.",
+                            what:
+                                "You ask for five days of AAPL (Apple share) prices from Yahoo Finance and their average closing price, the price at the end of each day.",
+                            why:
+                                "Normally you would write code to dig the prices out of the reply. Here the model will do that.",
+                            dataCaption: "The task about to be sent.",
                             payload: `{ "task": "Fetch 5-day AAPL chart data from Yahoo Finance, extract the closing prices, and calculate the 5-day average price" }`,
-                            desc: "Traditionally this requires bespoke JSON path traversal code; here the LLM bridges the two tools.",
                         },
                         {
-                            title: "GET 5-Day Chart JSON via http_request",
-                            layer: "Prebuilt Tool 1",
+                            title: "Fetch the web data",
                             uiState: "submitting",
-                            buttonText: "Fetching AAPL 5d JSON…",
+                            buttonText: "Fetching AAPL prices…",
                             nodeStates: ["done", "tool", "idle", "idle", "idle"],
-                            meta: "GET /v8/finance/chart/AAPL",
-                            narrative:
-                                "<code>http_request</code> fetches the nested Yahoo Finance chart JSON containing <code>indicators.quote[0].close</code>.",
+                            what:
+                                "The <code>http_request</code> tool fetches the chart data from Yahoo Finance. It is JSON, a structured text format, with the closing prices nested several levels deep.",
+                            why: "The whole reply is added to what the model can read.",
+                            dataCaption:
+                                "The part of the reply that matters: the list of five closing prices.",
                             payload: `"indicators": {
   "quote": [{ "close": [224.50, 226.10, 225.80, 228.40, 229.20] }]
 }`,
-                            desc: "Raw JSON arrives in the agent's context window.",
                         },
                         {
-                            title: "Extract 5 Closing Floats from Nested JSON",
-                            layer: "Bedrock Converse",
+                            title: "Read it and plan the sum",
                             uiState: "processing",
                             nodeStates: ["done", "done", "active", "idle", "idle"],
-                            meta: "Schema-free JSON extraction",
-                            narrative:
-                                "Nova Lite locates the <code>close</code> array inside the JSON payload and constructs an exact arithmetic mean expression for <code>calculator</code>.",
+                            what:
+                                "The Nova Lite model finds the <code>close</code> list in the data. It writes a sum for the <code>calculator</code> tool that adds the five prices and divides by 5.",
+                            why: "No fixed path through the data had to be coded by hand.",
+                            dataCaption: "The expression the model wrote for the calculator.",
                             payload: `expression = "(224.50 + 226.10 + 225.80 + 228.40 + 229.20) / 5"`,
-                            desc: "No brittle <code>resp['chart']['result'][0]['indicators']...</code> indexing code needed.",
                         },
                         {
-                            title: "Compute Exact Mean ($226.80) in Calculator",
-                            layer: "Prebuilt Tool 2",
+                            title: "Calculate exactly",
                             uiState: "processing",
                             nodeStates: ["done", "done", "done", "tool", "idle"],
-                            nodeSubs: { 3: "1134.0 / 5 = 226.80" },
-                            meta: "Exact mean = 226.80",
-                            narrative:
-                                "<code>calculator</code> sums the 5 closes (<code>1134.0</code>) and divides by <code>5</code> to yield <code>226.80</code>.",
+                            nodeSubs: { 3: "1134.0 divided by 5 is 226.80" },
+                            what:
+                                "The calculator adds the five prices to get 1134.0, divides by 5, and returns <code>226.8</code>.",
+                            why:
+                                "Letting the tool do the average avoids the adding mistakes a language model can make.",
+                            dataCaption: "The value the calculator returned.",
                             payload: `Result: 226.8`,
-                            desc: "Prevents averaging mistakes common in pure LLM arithmetic.",
                         },
                         {
-                            title: "Render Market Summary & Tool Sequence",
-                            layer: "JSON Response",
+                            title: "Show the average",
                             uiState: "complete",
                             nodeStates: ["done", "done", "done", "done", "done"],
-                            meta: "HTTP 200 OK",
-                            narrative: "UI displays the 5 closing prices, the $226.80 average, and the ordered <code>tool_sequence</code>.",
+                            what:
+                                "The page shows the five prices, their average and <code>tool_sequence</code>, the list of tool calls in order.",
+                            why: "A short piece of Python fetched live data and analyzed it.",
+                            dataCaption: "What the browser receives. The tool calls are shortened here.",
                             payload: `{
   "response": "AAPL 5-day average closing price is $226.80 across [224.50, 226.10, 225.80, 228.40, 229.20].",
   "tool_sequence": ["http_request(...)", "calculator(...)"]
 }`,
-                            desc: "End-to-end live ETL + math analysis in 15 lines of Python.",
                         },
                     ],
                 },
@@ -1881,9 +1930,9 @@ def run_multi_prebuilt_tools_agent(task: str) -> dict:
     ]
     return {"task": task, "response": str(response), "tool_sequence": tool_calls}`,
             takeaways: [
-                "<strong>LLM as Universal Adapter:</strong> Nova Lite extracts numbers from deeply nested REST JSON responses and pipes them straight into <code>calculator</code>.",
-                "<strong>Least-Privilege Tool Sets:</strong> Notice the web service omits <code>file_write</code> from <code>tools=[...]</code> so public HTTP callers cannot touch server disk.",
-                "<strong>Auditability via <code>tool_sequence</code>:</strong> Recording every URL fetched and expression evaluated makes data-analysis pipelines reproducible.",
+                "<strong>The model reads the data.</strong> It picks numbers out of nested JSON and passes them to the calculator, so you write no code to dig through it.",
+                "<strong>Give only the tools needed.</strong> This web app leaves out <code>file_write</code>, so people using it cannot write files on the server.",
+                "<strong>Keep a record of the calls.</strong> <code>tool_sequence</code> lists every address fetched and sum worked out, so you can check or repeat the run.",
             ],
         },
 
@@ -1893,57 +1942,62 @@ def run_multi_prebuilt_tools_agent(task: str) -> dict:
         {
             id: "use-aws",
             number: "09",
-            title: "☁️ Natural-Language AWS CLI (use_aws)",
+            title: "☁️ Ask AWS in English",
             concept:
                 "Prebuilt use_aws tool from strands_tools translating plain-English cloud questions into live boto3 service_name + operation_name + parameters calls under IAM guardrails.",
+            summary:
+                "You ask about your AWS cloud account in plain English. The agent turns the question into a real AWS request with a ready-made tool called use_aws.",
+            watchFor:
+                "Step 3. The tool is held to read-only actions, both by a confirmation check and by AWS permissions.",
             endpoint: "POST /api/use-aws",
             explainerHref: "explanation/use-aws.html",
             actionLabel: "Run AWS Tool",
-            busyLabel: "Executing boto3 call via strands_tools.use_aws…",
+            busyLabel: "Asking AWS…",
             nodes: [
-                { kind: "1. Client", name: "Cloud Prompt", sub: "Plain-English AWS query" },
-                { kind: "2. Bedrock", name: "API Translator", sub: "service + operation" },
-                { kind: "3. Guardrail", name: "IAM + Read-Only", sub: "Mutating ops blocked" },
-                { kind: "4. Boto3 SDK", name: "use_aws()", sub: "SigV4 AWS API call" },
-                { kind: "5. Output", name: "Cloud Inventory", sub: "operations_executed" },
+                { name: "Question", sub: "a plain-English question about your AWS account" },
+                { name: "Translate", sub: "Nova Lite picks the AWS service and action" },
+                { name: "Safety", sub: "read-only actions pass, changes are blocked" },
+                { name: "AWS call", sub: "the use_aws tool sends the request to AWS" },
+                { name: "Answer", sub: "a summary and the calls that were made" },
             ],
             scenarios: [
                 {
                     label: "List All S3 Buckets",
-                    chipLabel: "List S3 Buckets",
+                    chipLabel: "List S3 buckets",
                     fields: [{ label: "AWS Resource Query", value: "List all S3 buckets in my account" }],
                     metrics: [
-                        { k: "Boto3 Service", v: "s3" },
-                        { k: "Operation", v: "list_buckets" },
-                        { k: "IAM Posture", v: "ReadOnly Policy" },
+                        { k: "AWS service", v: "s3" },
+                        { k: "Action", v: "list_buckets" },
+                        { k: "Permissions", v: "ReadOnly Policy" },
                         { k: "Region", v: "us-east-1" },
                     ],
                     output:
                         "Here are the S3 buckets in your AWS account:\n\n1. techtoday-ai-artifacts-prod (Created: 2025-08-14)\n2. strands-agent-eval-datasets (Created: 2025-09-03)\n3. cloudtrail-audit-logs-useast1 (Created: 2025-04-21)\n\nAWS Operations Executed:\n• use_aws({'service_name': 's3', 'operation_name': 'list_buckets', 'parameters': {}, 'region': 'us-east-1', 'label': 'List all S3 buckets'})",
                     steps: [
                         {
-                            title: "Ask Plain-English AWS Inventory Question",
-                            layer: "Client UI",
+                            title: "Ask about your buckets",
                             uiState: "input",
                             nodeStates: ["active", "idle", "idle", "idle", "idle"],
-                            meta: "DOM Input · #awsInput",
-                            narrative:
-                                "Instead of memorizing <code>aws s3api list-buckets --query ...</code> flags, the operator asks <code>List all S3 buckets in my account</code>.",
+                            what:
+                                "You ask <code>List all S3 buckets in my account</code>. S3 is AWS's file storage service, and a bucket is a top-level container in it.",
+                            why: "You do not need to remember any command-line options.",
+                            dataCaption: "The question about to be sent.",
                             payload: `{
   "prompt": "List all S3 buckets in my account"
 }`,
-                            desc: "Natural-language cloud query enters the AWS assistant card.",
                         },
                         {
-                            title: "Map English Intent to boto3 Service & Operation",
-                            layer: "Bedrock Converse",
+                            title: "Translate into an AWS call",
                             uiState: "submitting",
-                            buttonText: "Mapping to boto3 operation…",
-                            statusText: "Nova Lite resolving service_name='s3', operation_name='list_buckets'…",
+                            buttonText: "Choosing the AWS action…",
+                            statusText: "Picking the S3 service and the list_buckets action…",
                             nodeStates: ["done", "active", "idle", "idle", "idle"],
-                            meta: "use_aws structured schema",
-                            narrative:
-                                "Nova Lite translates the prompt into <code>use_aws</code>'s universal boto3 schema: <code>service_name=\"s3\"</code>, <code>operation_name=\"list_buckets\"</code>, <code>parameters={}</code>.",
+                            what:
+                                "The Nova Lite model fills in the inputs of <code>use_aws</code>, a ready-made tool (a function the model can ask to run). It chooses the service <code>s3</code>, the action <code>list_buckets</code>, no extra settings and the region <code>us-east-1</code>.",
+                            why:
+                                "The same small set of inputs can describe a request to many AWS services, so one tool is enough.",
+                            dataCaption:
+                                "The model's request. A region is the area of the world where AWS runs the service.",
                             payload: `{
   "toolUse": {
     "name": "use_aws",
@@ -1956,32 +2010,32 @@ def run_multi_prebuilt_tools_agent(task: str) -> dict:
     }
   }
 }`,
-                            desc: "One single <code>use_aws</code> tool schema unlocks hundreds of AWS services via <code>boto3.client(service_name)</code>.",
                         },
                         {
-                            title: "Verify Read-Only Safety & IAM Permissions",
-                            layer: "Safety Guardrail",
+                            title: "Check that it is safe",
                             uiState: "processing",
-                            statusText: "Confirming list_buckets is non-mutating and IAM-authorized…",
+                            statusText: "Checking that the action only reads…",
                             nodeStates: ["done", "done", "active", "idle", "idle"],
-                            meta: "Non-mutating list_* operation",
-                            narrative:
-                                "<code>use_aws</code> classifies <code>list_buckets</code> as a safe read operation. Mutating calls (like <code>delete_bucket</code>) trigger interactive confirmation, which headless servers automatically refuse—backed up by a read-only IAM role.",
+                            what:
+                                "<code>list_buckets</code> only reads, so it may run. An action such as <code>delete_bucket</code> would ask for confirmation, which a server with no keyboard refuses. AWS permissions for the app (IAM) also allow reading only.",
+                            why:
+                                "Instructions to a model can be ignored or misread. Permissions enforced by AWS cannot be talked around.",
+                            dataCaption: "The two layers of protection, written as comments.",
                             payload: `# Defense in depth:
 # Layer 1: use_aws mutating-op confirmation gate (refused when no TTY)
 # Layer 2: EC2 / container IAM Role restricted to ReadOnlyAccess`,
-                            desc: "Never rely on prompt instructions alone for cloud safety; enforce least-privilege IAM policies on the execution role.",
                         },
                         {
-                            title: "Invoke boto3.client('s3').list_buckets()",
-                            layer: "Boto3 AWS SDK",
+                            title: "Call AWS",
                             uiState: "processing",
-                            statusText: "Calling AWS S3 control plane over SigV4 HTTPS…",
+                            statusText: "Requesting the bucket list from AWS…",
                             nodeStates: ["done", "done", "done", "tool", "idle"],
-                            nodeSubs: { 3: "s3.list_buckets() -> 3" },
-                            meta: "AWS S3 API · HTTP 200",
-                            narrative:
-                                "<code>use_aws</code> dynamically dispatches <code>getattr(boto3.client('s3'), 'list_buckets')(**{})</code> and returns the bucket metadata JSON.",
+                            nodeSubs: { 3: "S3 returned 3 buckets" },
+                            what:
+                                "The tool uses <code>boto3</code>, AWS's Python library, to run <code>list_buckets()</code>. AWS returns the bucket names and creation dates.",
+                            why:
+                                "This is live data from the account. It goes back to the model as the tool's result.",
+                            dataCaption: "The reply from S3 with three buckets.",
                             payload: `{
   "Buckets": [
     { "Name": "techtoday-ai-artifacts-prod", "CreationDate": "2025-08-14T09:12:00Z" },
@@ -1989,29 +2043,29 @@ def run_multi_prebuilt_tools_agent(task: str) -> dict:
     { "Name": "cloudtrail-audit-logs-useast1", "CreationDate": "2025-04-21T06:00:00Z" }
   ]
 }`,
-                            desc: "Live account metadata flows back into <code>agent.messages</code> as a <code>toolResult</code>.",
                         },
                         {
-                            title: "Format Bucket Inventory & Audit Log",
-                            layer: "JSON Response",
+                            title: "Show the buckets",
                             uiState: "complete",
                             nodeStates: ["done", "done", "done", "done", "done"],
-                            meta: "HTTP 200 OK · operations_executed logged",
-                            narrative:
-                                "Nova Lite summarizes the bucket names and creation dates while Python returns <code>operations_executed</code> for compliance auditing.",
+                            what:
+                                "The model lists the buckets and their dates. The code also returns <code>operations_executed</code>, the record of AWS calls made.",
+                            why:
+                                "You can see both the readable summary and the exact call, which helps when reviewing what was done.",
+                            dataCaption:
+                                "What the browser receives: your question and the recorded AWS call.",
                             payload: `{
   "prompt": "List all S3 buckets in my account",
   "operations_executed": [
     "use_aws({'service_name': 's3', 'operation_name': 'list_buckets', 'parameters': {}, 'region': 'us-east-1'})"
   ]
 }`,
-                            desc: "Operators see both the human summary and the exact boto3 call executed.",
                         },
                     ],
                 },
                 {
                     label: "Describe Running EC2 in us-west-2",
-                    chipLabel: "Running EC2 (us-west-2)",
+                    chipLabel: "EC2 in us-west-2",
                     fields: [
                         {
                             label: "AWS Resource Query",
@@ -2019,34 +2073,36 @@ def run_multi_prebuilt_tools_agent(task: str) -> dict:
                         },
                     ],
                     metrics: [
-                        { k: "Boto3 Service", v: "ec2" },
-                        { k: "Operation", v: "describe_instances" },
-                        { k: "Filter Applied", v: "instance-state-name=running" },
-                        { k: "Target Region", v: "us-west-2" },
+                        { k: "AWS service", v: "ec2" },
+                        { k: "Action", v: "describe_instances" },
+                        { k: "Filter", v: "instance-state-name=running" },
+                        { k: "Region", v: "us-west-2" },
                     ],
                     output:
                         "Running EC2 instances in us-west-2:\n\n• i-0a94f21c8e7b10432 — t3.medium (strands-demo-host, Private IP: 10.0.1.42)\n• i-0f31d88b4c2019aa7 — g5.xlarge (inference-worker-01, Private IP: 10.0.2.19)\n\nAWS Operations Executed:\n• use_aws({'service_name': 'ec2', 'operation_name': 'describe_instances', 'region': 'us-west-2', 'parameters': {'Filters': [{'Name': 'instance-state-name', 'Values': ['running']}]}})",
                     steps: [
                         {
-                            title: "Query Regional EC2 Fleet State",
-                            layer: "Client UI",
+                            title: "Ask about your servers",
                             uiState: "input",
                             nodeStates: ["active", "idle", "idle", "idle", "idle"],
-                            meta: "Region + state filter in plain English",
-                            narrative:
-                                "User asks for running EC2 instances specifically in <code>us-west-2</code>.",
+                            what:
+                                "You ask for the running EC2 instances in <code>us-west-2</code> with their types. An EC2 instance is a virtual server, and a region such as this is an AWS location.",
+                            why:
+                                "The question names a region and a condition, so the request has more detail to fill in.",
+                            dataCaption: "The question about to be sent.",
                             payload: `{ "prompt": "Show all running EC2 instances in us-west-2 with their instance types" }`,
-                            desc: "Tests nested boto3 <code>Filters</code> parameter construction and region override.",
                         },
                         {
-                            title: "Construct EC2 describe_instances Filters",
-                            layer: "Bedrock Converse",
+                            title: "Translate into an AWS call",
                             uiState: "submitting",
-                            buttonText: "Building boto3 EC2 filter…",
+                            buttonText: "Building the EC2 filter…",
                             nodeStates: ["done", "active", "idle", "idle", "idle"],
-                            meta: "ec2.describe_instances",
-                            narrative:
-                                "Nova Lite constructs boto3's exact uppercase <code>Filters=[{\"Name\": \"instance-state-name\", \"Values\": [\"running\"]}]</code> structure and sets <code>region=\"us-west-2\"</code>.",
+                            what:
+                                "The Nova Lite model chooses the service <code>ec2</code> and the action <code>describe_instances</code> for the <code>use_aws</code> tool. It adds a filter so that only running servers are returned.",
+                            why:
+                                "AWS expects the filter in an exact nested shape, and the model writes it for you.",
+                            dataCaption:
+                                "The request: service, action, region and the filter for running instances.",
                             payload: `{
   "service_name": "ec2",
   "operation_name": "describe_instances",
@@ -2055,41 +2111,42 @@ def run_multi_prebuilt_tools_agent(task: str) -> dict:
     "Filters": [{ "Name": "instance-state-name", "Values": ["running"] }]
   }
 }`,
-                            desc: "Saves developers from looking up boto3's PascalCase parameter conventions.",
                         },
                         {
-                            title: "Pass Read-Only Guardrail Check",
-                            layer: "Safety Guardrail",
+                            title: "Check that it is safe",
                             uiState: "processing",
                             nodeStates: ["done", "done", "active", "idle", "idle"],
-                            meta: "describe_* -> read-only allowed",
-                            narrative: "<code>describe_instances</code> is non-destructive and permitted by <code>ec2:DescribeInstances</code> IAM policy.",
+                            what:
+                                "<code>describe_instances</code> only reads information, and the app's AWS permissions (IAM) allow it in <code>us-west-2</code>.",
+                            why:
+                                "Actions that destroy things, such as <code>terminate_instances</code>, stay blocked by both the tool and the permissions.",
+                            dataCaption: "The permission check and its result: allowed.",
                             payload: `IAM check: ec2:DescribeInstances on us-west-2 -> ALLOW`,
-                            desc: "Destructive actions like <code>terminate_instances</code> remain blocked at both tool and IAM layers.",
                         },
                         {
-                            title: "Execute Regional boto3 EC2 Call",
-                            layer: "Boto3 AWS SDK",
+                            title: "Call AWS",
                             uiState: "processing",
                             nodeStates: ["done", "done", "done", "tool", "idle"],
-                            nodeSubs: { 3: "ec2 us-west-2 -> 2 running" },
-                            meta: "ec2.us-west-2.amazonaws.com",
-                            narrative: "<code>boto3.client('ec2', region_name='us-west-2')</code> returns Reservations JSON for 2 running instances.",
+                            nodeSubs: { 3: "AWS returned 2 running servers" },
+                            what:
+                                "The tool asks the EC2 service in <code>us-west-2</code> with <code>boto3</code>, AWS's Python library. AWS returns detailed data about 2 running instances.",
+                            why: "The raw reply is long and nested, so it is handed to the model to tidy up.",
+                            dataCaption: "A short view of the reply: the two instance ids and their types.",
                             payload: `Reservations -> 2 instances: i-0a94f21c8e7b10432 (t3.medium), i-0f31d88b4c2019aa7 (g5.xlarge)`,
-                            desc: "Verbose AWS Reservation envelopes are returned to the model for cleanup.",
                         },
                         {
-                            title: "Summarize Instance IDs, Types & IPs",
-                            layer: "JSON Response",
+                            title: "Show the servers",
                             uiState: "complete",
                             nodeStates: ["done", "done", "done", "done", "done"],
-                            meta: "HTTP 200 OK",
-                            narrative: "Nova Lite distills 120+ lines of EC2 JSON into a crisp 2-bullet summary.",
+                            what:
+                                "The model cuts the long AWS reply down to two lines, one for each server, and the page shows them.",
+                            why: "A dense technical reply becomes something you can read at a glance.",
+                            dataCaption:
+                                "What the browser receives: the reply and the AWS call, cut short here.",
                             payload: `{
   "response": "Running EC2 instances in us-west-2: i-0a94f21c8e7b10432 (t3.medium), i-0f31d88b4c2019aa7 (g5.xlarge).",
   "operations_executed": ["use_aws({'service_name': 'ec2', 'operation_name': 'describe_instances', ...})"]
 }`,
-                            desc: "Turns dense cloud API responses into instant operational visibility.",
                         },
                     ],
                 },
@@ -2114,9 +2171,9 @@ def run_use_aws_agent(prompt: str = "List all S3 buckets in my account") -> dict
     ]
     return {"prompt": prompt, "response": str(response), "operations_executed": ops}`,
             takeaways: [
-                "<strong>One Tool, Entire AWS SDK:</strong> <code>use_aws</code> multiplexes any <code>boto3</code> service, operation, parameter map, and region through one unified tool schema.",
-                "<strong>Enforce IAM Least Privilege:</strong> Because calls execute against real AWS accounts, always scope the container's IAM role to read-only actions.",
-                "<strong>Headless Confirmation Gate:</strong> <code>use_aws</code> prompts for confirmation on mutating/secret operations, which non-TTY web servers safely refuse.",
+                "<strong>One tool reaches many services.</strong> <code>use_aws</code> takes a service, an action, its settings and a region, so it covers what AWS's Python library can do.",
+                "<strong>Give it the least access.</strong> These are real account calls, so the role (the identity the app runs as) should be allowed to read only.",
+                "<strong>Changes need a yes.</strong> <code>use_aws</code> asks for confirmation before actions that change things or reveal secrets, and a web server with no keyboard cannot give it.",
             ],
         },
 
@@ -2126,24 +2183,27 @@ def run_use_aws_agent(prompt: str = "List all S3 buckets in my account") -> dict
         {
             id: "class-based-tools",
             number: "10",
-            title: "🏛️ Stateful Class-Based Inventory Tools",
+            title: "🏛️ Tools That Share Data",
             concept:
                 "Shared-resource class pattern: InventoryTools encapsulates persistent state (self.products / shared inventory store) across bound @tool methods check_stock and update_stock.",
+            summary:
+                "Two tools, one to read stock and one to change it, belong to the same Python object, so they share the same data. You update a product and then check that the change is there.",
+            watchFor: "Step 4. The read sees the new value, because both tools work on the same object.",
             endpoint: "POST /api/class-based-tools",
             explainerHref: "explanation/class-based-tools.html",
             actionLabel: "Execute Class Tool",
-            busyLabel: "Mutating & verifying shared InventoryTools state…",
+            busyLabel: "Updating and checking stock…",
             nodes: [
-                { kind: "1. Client", name: "Mutation Query", sub: "Update + confirm" },
-                { kind: "2. Singleton", name: "InventoryTools()", sub: "Shared self.products" },
-                { kind: "3. Method 1", name: "update_stock()", sub: "Mutates self state" },
-                { kind: "4. Method 2", name: "check_stock()", sub: "Reads mutated state" },
-                { kind: "5. Output", name: "State Snapshot", sub: "current_inventory dict" },
+                { name: "Request", sub: "what you want to change or check" },
+                { name: "Shared object", sub: "one InventoryTools object holding the product list" },
+                { name: "Update", sub: "the tool that changes a stock number" },
+                { name: "Check", sub: "the tool that reads stock and price" },
+                { name: "Answer", sub: "a reply based on the shared stock data" },
             ],
             scenarios: [
                 {
                     label: "Restock PROD-456 to 25 & Confirm",
-                    chipLabel: "Update PROD-456 → 25",
+                    chipLabel: "Restock PROD-456",
                     fields: [
                         {
                             label: "Class Tool Query",
@@ -2151,84 +2211,87 @@ def run_use_aws_agent(prompt: str = "List all S3 buckets in my account") -> dict
                         },
                     ],
                     metrics: [
-                        { k: "Initial PROD-456", v: "0 units (USB-C Cable)" },
-                        { k: "Mutated PROD-456", v: "25 units ($12.99)" },
-                        { k: "Bound Methods", v: "update_stock → check_stock" },
-                        { k: "Shared Instance", v: "inventory = InventoryTools()" },
+                        { k: "Before", v: "0 units (USB-C Cable)" },
+                        { k: "After", v: "25 units ($12.99)" },
+                        { k: "Methods used", v: "update_stock → check_stock" },
+                        { k: "Shared object", v: "inventory = InventoryTools()" },
                     ],
                     output:
                         "PROD-456 (USB-C Cable) has been updated and verified:\n\n• Action: Updated PROD-456 from 0 to 25 units.\n• Confirmed Stock: USB-C Cable — 25 units at $12.99.\n• Live Inventory Snapshot: {'PROD-123': 15, 'PROD-456': 25, 'PROD-789': 8}\n\nTool Calls:\n1. update_stock({'product_id': 'PROD-456', 'quantity': 25})\n2. check_stock({'product_id': 'PROD-456'})",
                     steps: [
                         {
-                            title: "Request State Mutation Followed by Read Verification",
-                            layer: "Client UI",
+                            title: "Ask to change and check",
                             uiState: "input",
                             nodeStates: ["active", "idle", "idle", "idle", "idle"],
-                            meta: "DOM Input · #clsToolInput",
-                            narrative:
-                                "Standalone functions that re-create local dictionaries or open fresh DB connections on every call either lose mutations or exhaust connection pools. Grouping <code>@tool</code> methods on a class solves both.",
+                            what:
+                                "You ask to set <code>PROD-456</code> to 25 units and then confirm the new level. That takes two tools, which are functions the model can ask to run.",
+                            why:
+                                "If each function kept its own copy of the data, the check might not see the change.",
+                            dataCaption: "The request about to be sent.",
                             payload: `{
   "query": "Update PROD-456 stock to 25 units, then confirm the new level"
 }`,
-                            desc: "User asks to restock out-of-stock <code>PROD-456</code> to 25 units and immediately verify the persisted count.",
                         },
                         {
-                            title: "Bind Methods from Shared InventoryTools Instance",
-                            layer: "Shared Class Instance",
+                            title: "Share one stock object",
                             uiState: "submitting",
-                            buttonText: "Binding inventory methods…",
-                            statusText: "Attaching inventory.check_stock and inventory.update_stock…",
+                            buttonText: "Connecting the two tools…",
+                            statusText: "Giving the agent both methods of the shared object…",
                             nodeStates: ["done", "active", "idle", "idle", "idle"],
-                            meta: "tools=[inventory.check_stock, inventory.update_stock]",
-                            narrative:
-                                "Module-level <code>inventory = InventoryTools()</code> holds <code>self.products</code> in memory (representing a shared DB connection pool). Both bound methods share the exact same <code>self</code> reference.",
+                            what:
+                                "The code creates one object from the class <code>InventoryTools</code>. It holds the product list in memory and gives the agent two methods, functions that belong to the object: <code>check_stock</code> and <code>update_stock</code>.",
+                            why:
+                                "Both methods use the same list, which here stands in for a shared database connection.",
+                            dataCaption: "The product list before any change. PROD-456 has 0 units.",
                             payload: `# Shared instance state before mutation:
 inventory.products = {
   "PROD-123": {"name": "Wireless Mouse", "quantity": 15, "price": 29.99},
   "PROD-456": {"name": "USB-C Cable",    "quantity": 0,  "price": 12.99},
   "PROD-789": {"name": "Laptop Stand",   "quantity": 8,  "price": 49.99}
 }`,
-                            desc: "Strands strips <code>self</code> from the reflected Bedrock JSON schema automatically when registering bound methods.",
                         },
                         {
-                            title: "Call inventory.update_stock('PROD-456', 25)",
-                            layer: "Write Method (@tool)",
+                            title: "Update the stock",
                             uiState: "processing",
-                            buttonText: "1/2 Mutating PROD-456…",
-                            statusText: "Executing self.products['PROD-456']['quantity'] = 25…",
+                            buttonText: "Tool 1 of 2: updating…",
+                            statusText: "Setting PROD-456 to 25 units…",
                             nodeStates: ["done", "done", "tool", "idle", "idle"],
-                            nodeSubs: { 2: "PROD-456: 0 -> 25" },
-                            meta: "Turn 1 · update_stock",
-                            narrative:
-                                "Nova Lite calls <code>update_stock(product_id='PROD-456', quantity=25)</code>, mutating <code>self.products['PROD-456']['quantity']</code> in place from <code>0</code> to <code>25</code>.",
+                            nodeSubs: { 2: "PROD-456 changes from 0 to 25" },
+                            what:
+                                "The Nova Lite model asks for <code>update_stock</code> with <code>PROD-456</code> and 25. The method changes the quantity from 0 to 25 inside the shared object.",
+                            why:
+                                "The object stays alive after the call, so the new number is still there for later calls and requests.",
+                            dataCaption: "The call, the line of data it changes and the message it returns.",
                             payload: `update_stock(self, product_id="PROD-456", quantity=25)
 # self.products["PROD-456"]["quantity"] = 25
 -> "Updated PROD-456 to 25 units"`,
-                            desc: "Because <code>inventory</code> is a persistent object instance, the mutation survives across subsequent tool calls and HTTP requests.",
                         },
                         {
-                            title: "Call inventory.check_stock('PROD-456') on Same self",
-                            layer: "Read Method (@tool)",
+                            title: "Confirm the new level",
                             uiState: "processing",
-                            buttonText: "2/2 Confirming PROD-456…",
-                            statusText: "Reading updated quantity from shared self.products…",
+                            buttonText: "Tool 2 of 2: confirming…",
+                            statusText: "Reading the new quantity…",
                             nodeStates: ["done", "done", "done", "tool", "idle"],
-                            nodeSubs: { 3: "USB-C Cable: 25 @ $12.99" },
-                            meta: "Turn 2 · check_stock sees 25",
-                            narrative:
-                                "To satisfy <em>\"then confirm the new level\"</em>, Nova Lite calls <code>check_stock('PROD-456')</code>, which reads the updated <code>25</code> units from the shared <code>self.products</code> store.",
+                            nodeSubs: { 3: "USB-C Cable now has 25 units at $12.99" },
+                            what:
+                                "Because you asked to confirm, the model then calls <code>check_stock</code>. It reads 25 units from the same product list.",
+                            why:
+                                "The second tool sees what the first one wrote. That is the point of sharing one object.",
+                            dataCaption:
+                                "The second call and the text it returns, with the new quantity and price.",
                             payload: `check_stock(self, product_id="PROD-456")
 -> "USB-C Cable: 25 units at $12.99"`,
-                            desc: "Read-after-write consistency succeeds because both tools close over the same class instance.",
                         },
                         {
-                            title: "Return Confirmation & Live Inventory Snapshot",
-                            layer: "JSON Response",
+                            title: "Show the confirmation",
                             uiState: "complete",
                             nodeStates: ["done", "done", "done", "done", "done"],
-                            meta: "HTTP 200 OK · current_inventory returned",
-                            narrative:
-                                "Flask returns the natural-language confirmation, the 2-step <code>tool_calls</code> list, and <code>current_inventory</code> proving <code>PROD-456</code> is now <code>25</code>.",
+                            what:
+                                "The server returns the reply, the two tool calls and <code>current_inventory</code>, a snapshot of the stock that shows <code>PROD-456</code> at 25.",
+                            why:
+                                "The snapshot lets you verify the change directly, not only from the model's words.",
+                            dataCaption:
+                                "What the browser receives. current_inventory shows the stock after the change.",
                             payload: `{
   "response": "Updated PROD-456 (USB-C Cable) to 25 units and confirmed: 25 units in stock at $12.99.",
   "tool_calls": [
@@ -2237,13 +2300,12 @@ inventory.products = {
   ],
   "current_inventory": { "PROD-123": 15, "PROD-456": 25, "PROD-789": 8 }
 }`,
-                            desc: "Class-based tools are the standard pattern for DB pools, authenticated HTTP sessions, and stateful caches.",
                         },
                     ],
                 },
                 {
                     label: "Audit PROD-123 & PROD-789 Catalog Value",
-                    chipLabel: "Audit 123 & 789",
+                    chipLabel: "Check 123 & 789",
                     fields: [
                         {
                             label: "Class Tool Query",
@@ -2253,70 +2315,71 @@ inventory.products = {
                     metrics: [
                         { k: "PROD-123", v: "Wireless Mouse (15 @ $29.99)" },
                         { k: "PROD-789", v: "Laptop Stand (8 @ $49.99)" },
-                        { k: "Method Used", v: "2 × inventory.check_stock" },
-                        { k: "DB Connections", v: "1 Shared Instance" },
+                        { k: "Method used", v: "2 × inventory.check_stock" },
+                        { k: "Shared data", v: "1 Shared Instance" },
                     ],
                     output:
                         "Current catalog levels from shared inventory:\n\n• PROD-123 (Wireless Mouse): 15 units at $29.99\n• PROD-789 (Laptop Stand): 8 units at $49.99\n\nTool Calls:\n1. check_stock({'product_id': 'PROD-123'})\n2. check_stock({'product_id': 'PROD-789'})",
                     steps: [
                         {
-                            title: "Submit Multi-SKU Read Audit",
-                            layer: "Client UI",
+                            title: "Ask to check two items",
                             uiState: "input",
                             nodeStates: ["active", "idle", "idle", "idle", "idle"],
-                            meta: "Read-only audit on shared instance",
-                            narrative:
-                                "User inspects prices and quantities for <code>PROD-123</code> and <code>PROD-789</code> without mutating stock.",
+                            what:
+                                "You ask for the stock and price of <code>PROD-123</code> and <code>PROD-789</code>. Nothing should change.",
+                            why: "The agent has a read tool and a write tool, so it has to choose correctly.",
+                            dataCaption: "The request about to be sent.",
                             payload: `{ "query": "Check current stock and unit prices for PROD-123 and PROD-789" }`,
-                            desc: "Tests selective read-only method choice when both read and write methods are bound.",
                         },
                         {
-                            title: "Attach Shared InventoryTools Instance",
-                            layer: "Shared Class Instance",
+                            title: "Share one stock object",
                             uiState: "submitting",
-                            buttonText: "POST /api/class-based-tools…",
+                            buttonText: "Sending your request…",
                             nodeStates: ["done", "active", "idle", "idle", "idle"],
-                            meta: "Reuses existing inventory singleton",
-                            narrative: "The handler reuses the module-level <code>inventory</code> object—no new connection pool or state re-init.",
+                            what:
+                                "The server reuses the <code>inventory</code> object that already exists. It hands the agent both of its methods as tools.",
+                            why:
+                                "Nothing is set up again, so an earlier restock of <code>PROD-456</code> would still be in the data.",
+                            dataCaption: "The two tools taken from the shared object.",
                             payload: `tools = [inventory.check_stock, inventory.update_stock]`,
-                            desc: "Any earlier <code>PROD-456</code> restock remains intact in <code>inventory.products</code>.",
                         },
                         {
-                            title: "Skip update_stock (No Mutation Requested)",
-                            layer: "Planner Decision",
+                            title: "Skip the update",
                             uiState: "processing",
                             nodeStates: ["done", "done", "idle", "active", "idle"],
-                            nodeSubs: { 2: "Skipped (read-only query)" },
-                            meta: "Selects check_stock × 2",
-                            narrative: "Nova Lite leaves <code>update_stock</code> idle and emits two <code>check_stock</code> calls.",
+                            nodeSubs: { 2: "skipped, because you only asked to look" },
+                            what:
+                                "The Nova Lite model leaves <code>update_stock</code> unused and asks for <code>check_stock</code> twice.",
+                            why:
+                                "Clear descriptions of each tool help the model avoid changing data when you only asked to look.",
+                            dataCaption: "The two read requests. There is no update call.",
                             payload: `toolUse -> check_stock("PROD-123"), check_stock("PROD-789")`,
-                            desc: "Clear method docstrings ensure read queries never accidentally mutate state.",
                         },
                         {
-                            title: "Read Prices & Quantities from self.products",
-                            layer: "Read Method (@tool)",
+                            title: "Read the stock",
                             uiState: "processing",
                             nodeStates: ["done", "done", "idle", "tool", "idle"],
-                            nodeSubs: { 3: "15 @ $29.99, 8 @ $49.99" },
-                            meta: "2 lookups on shared dict",
-                            narrative:
-                                "<code>check_stock</code> returns <code>Wireless Mouse: 15 units at $29.99</code> and <code>Laptop Stand: 8 units at $49.99</code>.",
+                            nodeSubs: { 3: "15 units at $29.99 and 8 units at $49.99" },
+                            what:
+                                "<code>check_stock</code> returns the name, quantity and price of each product from the shared list.",
+                            why: "Both reads come from the one copy of the data.",
+                            dataCaption: "The text returned for each product.",
                             payload: `PROD-123 -> "Wireless Mouse: 15 units at $29.99"
 PROD-789 -> "Laptop Stand: 8 units at $49.99"`,
-                            desc: "Both lookups share the single in-memory store.",
                         },
                         {
-                            title: "Return Audit Summary & Snapshot",
-                            layer: "JSON Response",
+                            title: "Show the results",
                             uiState: "complete",
                             nodeStates: ["done", "done", "idle", "done", "done"],
-                            meta: "HTTP 200 OK",
-                            narrative: "UI renders product names, stock counts, and unit prices.",
+                            what:
+                                "The page shows both product names with their stock counts and unit prices.",
+                            why:
+                                "Keeping reading and changing in separate tools lets the agent do one without the other.",
+                            dataCaption: "What the browser receives: the reply and the two read calls.",
                             payload: `{
   "response": "Wireless Mouse (PROD-123): 15 units at $29.99; Laptop Stand (PROD-789): 8 units at $49.99.",
   "tool_calls": ["check_stock({'product_id': 'PROD-123'})", "check_stock({'product_id': 'PROD-789'})"]
 }`,
-                            desc: "Demonstrates clean separation of read vs write methods on one shared resource.",
                         },
                     ],
                 },
@@ -2350,9 +2413,9 @@ inventory = InventoryTools()  # Shared stateful instance
 agent = Agent(model=BedrockModel(model_id="amazon.nova-lite-v1:0"),
               tools=[inventory.check_stock, inventory.update_stock])`,
             takeaways: [
-                "<strong>Connection-Pool Friendly:</strong> Class-based tools initialize heavy clients (RDS pools, Redis, HTTP sessions) once in <code>__init__</code> instead of per tool call.",
-                "<strong>Automatic <code>self</code> Filtering:</strong> Strands omits <code>self</code> from the Bedrock JSON schema when reflecting bound <code>@tool</code> methods.",
-                "<strong>Read-After-Write Consistency:</strong> Mutating <code>self.products</code> in <code>update_stock</code> is immediately visible to <code>check_stock</code> in the next turn.",
+                "<strong>Set things up once.</strong> A class can open costly connections, such as to a database, when it is created and reuse them on every tool call.",
+                "<strong><code>self</code> stays hidden.</strong> Strands leaves out <code>self</code>, Python's name for the object itself, from the inputs the model sees.",
+                "<strong>Changes are seen at once.</strong> What <code>update_stock</code> writes into <code>self.products</code>, <code>check_stock</code> reads on the next turn.",
             ],
         },
 
@@ -2362,24 +2425,27 @@ agent = Agent(model=BedrockModel(model_id="amazon.nova-lite-v1:0"),
         {
             id: "async-tools",
             number: "11",
-            title: "⚡ Async Parallel Warehouse Tools",
+            title: "⚡ Checks in Parallel",
             concept:
                 "Non-blocking @tool async def check_warehouse_inventory(product_id, warehouse) executed via await agent.invoke_async()—cutting 3 × 2s warehouse probes from ~6.0s sequential to ~2.1s parallel.",
+            summary:
+                "You ask whether three warehouses together hold enough of a product. The agent checks all three at the same time, so the wait is about 2 seconds instead of about 6.",
+            watchFor: "Step 4. Three 2-second waits overlap, so together they take about 2 seconds.",
             endpoint: "POST /api/async-tools",
             explainerHref: "explanation/async-tools.html",
             actionLabel: "Run Async Parallel",
-            busyLabel: "Awaiting concurrent east/west/central coroutines (~2s)…",
+            busyLabel: "Checking three warehouses…",
             nodes: [
-                { kind: "1. Client", name: "Fulfillment Query", sub: "3 warehouses check" },
-                { kind: "2. Event Loop", name: "invoke_async()", sub: "asyncio.run() in Flask" },
-                { kind: "3. Bedrock", name: "3 × toolUse Batch", sub: "east, west, central" },
-                { kind: "4. Parallel I/O", name: "asyncio.sleep(2)", sub: "3 coroutines @ ~2.1s" },
-                { kind: "5. Output", name: "Ship Decision", sub: "Sum + elapsed timer" },
+                { name: "Question", sub: "how many units you want to ship" },
+                { name: "Async run", sub: "an agent run that can wait on several tasks at once" },
+                { name: "3 calls", sub: "the model asks for all three checks together" },
+                { name: "Warehouses", sub: "three 2-second lookups that overlap" },
+                { name: "Answer", sub: "the total, the decision and the time taken" },
             ],
             scenarios: [
                 {
                     label: "Ship 100 × PROD-123 (135 Available · ~2.1s)",
-                    chipLabel: "100 × PROD-123 (Can Ship)",
+                    chipLabel: "Ship 100 units",
                     fields: [
                         {
                             label: "Multi-Warehouse Fulfillment Query",
@@ -2387,83 +2453,83 @@ agent = Agent(model=BedrockModel(model_id="amazon.nova-lite-v1:0"),
                         },
                     ],
                     metrics: [
-                        { k: "East + West + Central", v: "45 + 30 + 60 = 135" },
-                        { k: "Can Ship 100?", v: "Yes (+35 surplus)" },
-                        { k: "Parallel Wall Time", v: "2.1 s (3 coroutines)" },
-                        { k: "Sequential Baseline", v: "~6.0 s (2.9× slower)" },
+                        { k: "Warehouse total", v: "45 + 30 + 60 = 135" },
+                        { k: "Can ship 100?", v: "Yes (+35 surplus)" },
+                        { k: "Time taken", v: "2.1 s (3 coroutines)" },
+                        { k: "One at a time", v: "~6.0 s (2.9× slower)" },
                     ],
                     output:
                         "Yes, we can ship 100 units of PROD-123! Across all three warehouses we have 135 units total (35 units remaining after fulfillment):\n\n• East Warehouse: 45 units\n• West Warehouse: 30 units\n• Central Warehouse: 60 units\n\n⚡ Parallel Tool Duration: 2.1s (vs ~6.0s sequential)",
                     steps: [
                         {
-                            title: "Ask Multi-Region Warehouse Fulfillment Question",
-                            layer: "Client UI",
+                            title: "Ask about shipping",
                             uiState: "input",
                             nodeStates: ["active", "idle", "idle", "idle", "idle"],
-                            meta: "DOM Input · #asyncToolInput",
-                            narrative:
-                                "Checking 3 regional warehouse APIs that each take <code>2 seconds</code> of network I/O would cost <strong>6 seconds</strong> sequentially. Async tools collapse all 3 waits into a single ~2-second window.",
+                            what:
+                                "You ask whether 100 units of <code>PROD-123</code> can be shipped from the east, west and central warehouses. In this demo each warehouse takes 2 seconds to answer.",
+                            why: "Asked one after another, the three checks would take about 6 seconds.",
+                            dataCaption: "The question about to be sent.",
                             payload: `{
   "query": "Can we ship 100 units of PROD-123? Check all warehouses: east, west, and central."
 }`,
-                            desc: "User asks whether 100 units of <code>PROD-123</code> can be fulfilled across <code>east</code>, <code>west</code>, and <code>central</code>.",
                         },
                         {
-                            title: "Enter Async Event Loop via agent.invoke_async()",
-                            layer: "Asyncio Runtime",
+                            title: "Start an async run",
                             uiState: "submitting",
-                            buttonText: "Starting asyncio.run()…",
-                            statusText: "Flask launching asyncio.run(run_async_tools_agent(query))…",
+                            buttonText: "Starting the run…",
+                            statusText: "Starting the timer and the async agent run…",
                             nodeStates: ["done", "active", "idle", "idle", "idle"],
-                            meta: "start = time.time() · await agent.invoke_async()",
-                            narrative:
-                                "Flask bridges sync HTTP into Python's event loop with <code>asyncio.run(...)</code>, recording <code>start = time.time()</code> before awaiting <code>agent.invoke_async(query)</code>.",
+                            what:
+                                "The server starts a timer and calls <code>agent.invoke_async()</code>. Async means the program can start a task, and work on others while it waits.",
+                            why:
+                                "The tool is written with <code>async def</code> and the agent is called this way. Both are needed for the checks to overlap.",
+                            dataCaption: "The three Python lines that time the run.",
                             payload: `start = time.time()
 response = await agent.invoke_async(query)
 elapsed = round(time.time() - start, 1)`,
-                            desc: "Using <code>async def</code> on the <code>@tool</code> + <code>await agent.invoke_async()</code> enables non-blocking concurrent scheduling.",
                         },
                         {
-                            title: "Nova Lite Emits 3 Warehouse toolUse Blocks Together",
-                            layer: "Bedrock Converse",
+                            title: "Ask for all three checks",
                             uiState: "processing",
-                            statusText: "Nova Lite batching east, west, and central lookups in Turn 1…",
+                            statusText: "Asking for east, west and central together…",
                             nodeStates: ["done", "done", "active", "idle", "idle"],
-                            meta: "Turn 1 · 3 parallel toolUse blocks",
-                            narrative:
-                                "Because none of the three warehouse checks depend on another's result, Nova Lite requests all three in a single Converse turn.",
+                            what:
+                                "The Nova Lite model asks for the <code>check_warehouse_inventory</code> tool (a function it can ask to run) three times in one reply, once per warehouse.",
+                            why:
+                                "No check needs another's result, so there is no reason to ask one at a time.",
+                            dataCaption:
+                                "Three tool requests in one message. Only the warehouse name differs.",
                             payload: `"content": [
   { "toolUse": { "name": "check_warehouse_inventory", "input": { "product_id": "PROD-123", "warehouse": "east" } } },
   { "toolUse": { "name": "check_warehouse_inventory", "input": { "product_id": "PROD-123", "warehouse": "west" } } },
   { "toolUse": { "name": "check_warehouse_inventory", "input": { "product_id": "PROD-123", "warehouse": "central" } } }
 ]`,
-                            desc: "Concurrent execution requires both multi-tool emission from the model and async coroutine scheduling in the SDK.",
                         },
                         {
-                            title: "Run 3 × await asyncio.sleep(2) Concurrently (~2.0s)",
-                            layer: "Concurrent Coroutines",
+                            title: "Check them side by side",
                             uiState: "processing",
-                            buttonText: "Awaiting 3 warehouses concurrently…",
-                            statusText: "east (45), west (30), central (60) resolving in parallel (~2s)…",
+                            buttonText: "Waiting on 3 warehouses…",
+                            statusText: "east, west and central are answering at once…",
                             nodeStates: ["done", "done", "done", "tool", "idle"],
-                            nodeSubs: { 3: "45 + 30 + 60 in ~2.0s" },
-                            meta: "Wall-clock I/O = max(2s, 2s, 2s) = 2.0s",
-                            narrative:
-                                "All three <code>check_warehouse_inventory</code> coroutines yield at <code>await asyncio.sleep(2)</code> simultaneously and wake up together 2 seconds later.",
+                            nodeSubs: { 3: "45, 30 and 60 units arrive after about 2 seconds" },
+                            what:
+                                "All three tool calls start and pause at <code>await asyncio.sleep(2)</code>, which stands in for a slow network lookup. They finish together about 2 seconds later with 45, 30 and 60 units.",
+                            why:
+                                "<code>await</code> lets the other calls run during a pause. A plain <code>time.sleep(2)</code> would stop everything and add the waits up to 6 seconds.",
+                            dataCaption: "The three results, which arrive together after about 2 seconds.",
                             payload: `# Concurrent coroutine completions at t ≈ 2.0s:
 east    -> {"warehouse": "east",    "product_id": "PROD-123", "quantity": 45}
 west    -> {"warehouse": "west",    "product_id": "PROD-123", "quantity": 30}
 central -> {"warehouse": "central", "product_id": "PROD-123", "quantity": 60}`,
-                            desc: "A blocking <code>time.sleep(2)</code> would freeze the event loop for 6s; <code>await asyncio.sleep(2)</code> overlaps all three waits.",
                         },
                         {
-                            title: "Aggregate 135 Units & Report 2.1s Parallel Duration",
-                            layer: "JSON Response",
+                            title: "Total the stock",
                             uiState: "complete",
                             nodeStates: ["done", "done", "done", "done", "done"],
-                            meta: "HTTP 200 OK · parallel_duration_seconds = 2.1",
-                            narrative:
-                                "Nova Lite sums <code>45 + 30 + 60 = 135 &gt;= 100</code>, confirms shipment is feasible, and returns <code>parallel_duration_seconds</code>.",
+                            what:
+                                "The model adds 45, 30 and 60 to get 135, which is enough for 100. The server also returns <code>parallel_duration_seconds</code>, the time the run took: 2.1.",
+                            why: "The whole job took about as long as one warehouse check, not three.",
+                            dataCaption: "The reply, the measured time and the three tool calls.",
                             payload: `{
   "response": "Yes, we can ship 100 units of PROD-123! Total available is 135 units (east: 45, west: 30, central: 60).",
   "parallel_duration_seconds": 2.1,
@@ -2473,13 +2539,12 @@ central -> {"warehouse": "central", "product_id": "PROD-123", "quantity": 60}`,
     "check_warehouse_inventory({'product_id': 'PROD-123', 'warehouse': 'central'})"
   ]
 }`,
-                            desc: "Fan-out microservice calls finish in the latency of the slowest single branch instead of the sum of all branches.",
                         },
                     ],
                 },
                 {
                     label: "Ship 50 × PROD-456 (37 Available · Shortfall)",
-                    chipLabel: "50 × PROD-456 (Shortfall)",
+                    chipLabel: "Ship 50 units",
                     fields: [
                         {
                             label: "Multi-Warehouse Fulfillment Query",
@@ -2487,69 +2552,70 @@ central -> {"warehouse": "central", "product_id": "PROD-123", "quantity": 60}`,
                         },
                     ],
                     metrics: [
-                        { k: "East + West + Central", v: "12 + 0 + 25 = 37" },
-                        { k: "Can Ship 50?", v: "No (13-unit shortfall)" },
-                        { k: "Parallel Wall Time", v: "2.1 s (3 coroutines)" },
-                        { k: "Speedup vs Sync", v: "~3× Faster" },
+                        { k: "Warehouse total", v: "12 + 0 + 25 = 37" },
+                        { k: "Can ship 50?", v: "No (13-unit shortfall)" },
+                        { k: "Time taken", v: "2.1 s (3 coroutines)" },
+                        { k: "Speed-up", v: "~3× Faster" },
                     ],
                     output:
                         "No, we cannot fulfill 50 units of PROD-456 right now. Total stock across all warehouses is 37 units (short by 13 units):\n\n• East Warehouse: 12 units\n• West Warehouse: 0 units\n• Central Warehouse: 25 units\n\n⚡ Parallel Tool Duration: 2.1s",
                     steps: [
                         {
-                            title: "Query PROD-456 Across All Three Warehouses",
-                            layer: "Client UI",
+                            title: "Ask about shipping",
                             uiState: "input",
                             nodeStates: ["active", "idle", "idle", "idle", "idle"],
-                            meta: "Inventory shortfall scenario",
-                            narrative: "User checks if 50 units of <code>PROD-456</code> can be sourced across <code>east</code>, <code>west</code>, and <code>central</code>.",
+                            what:
+                                "You ask whether there are 50 units of <code>PROD-456</code> across the three warehouses.",
+                            why:
+                                "This time there is not enough stock, so the agent has to report a shortfall.",
+                            dataCaption: "The question about to be sent.",
                             payload: `{ "query": "Do we have 50 units of PROD-456 across east, west, and central warehouses?" }`,
-                            desc: "Tests concurrent aggregation when combined stock falls below the requested threshold.",
                         },
                         {
-                            title: "Launch Async Agent Invocation",
-                            layer: "Asyncio Runtime",
+                            title: "Start an async run",
                             uiState: "submitting",
-                            buttonText: "Running invoke_async()…",
+                            buttonText: "Starting the run…",
                             nodeStates: ["done", "active", "idle", "idle", "idle"],
-                            meta: "await agent.invoke_async()",
-                            narrative: "Event loop starts timing the async agent run.",
+                            what:
+                                "The server calls <code>agent.invoke_async()</code> and times it. Async means tasks can wait side by side.",
+                            why: "The same setup as before lets the lookups overlap.",
+                            dataCaption: "The call that runs the agent.",
                             payload: `await agent.invoke_async(query)`,
-                            desc: "Non-blocking execution begins.",
                         },
                         {
-                            title: "Emit 3 Concurrent PROD-456 Warehouse Calls",
-                            layer: "Bedrock Converse",
+                            title: "Ask for all three checks",
                             uiState: "processing",
                             nodeStates: ["done", "done", "active", "idle", "idle"],
-                            meta: "3 × toolUse (PROD-456)",
-                            narrative: "Nova Lite emits parallel lookups for <code>east</code>, <code>west</code>, and <code>central</code>.",
+                            what:
+                                "The Nova Lite model asks for the east, west and central lookups in one batch, using the warehouse tool, a function it can ask to run.",
+                            why: "Asking together is what lets the three waits happen at the same time.",
+                            dataCaption: "The three calls, written in one line.",
                             payload: `check_warehouse_inventory("PROD-456", "east" | "west" | "central")`,
-                            desc: "All three calls scheduled in one batch.",
                         },
                         {
-                            title: "Resolve East (12), West (0), Central (25) in ~2s",
-                            layer: "Concurrent Coroutines",
+                            title: "Check them side by side",
                             uiState: "processing",
                             nodeStates: ["done", "done", "done", "warn", "idle"],
-                            nodeSubs: { 3: "12 + 0 + 25 = 37 (<50)" },
-                            meta: "37 total units found",
-                            narrative:
-                                "After a single 2-second parallel wait, the warehouses report <code>12</code>, <code>0</code>, and <code>25</code> units respectively.",
+                            nodeSubs: { 3: "12, 0 and 25 make 37, which is under 50" },
+                            what:
+                                "After one shared wait of about 2 seconds, the warehouses report 12, 0 and 25 units.",
+                            why:
+                                "A warehouse with no stock takes just as long to answer, but its wait overlaps the others.",
+                            dataCaption: "The three counts and their sum, 37.",
                             payload: `east -> 12, west -> 0, central -> 25  # sum = 37`,
-                            desc: "West warehouse has 0 units; combined stock is 13 units short.",
                         },
                         {
-                            title: "Report 13-Unit Shortfall & 2.1s Elapsed Time",
-                            layer: "JSON Response",
+                            title: "Report the shortfall",
                             uiState: "complete",
                             nodeStates: ["done", "done", "done", "done", "done"],
-                            meta: "HTTP 200 OK · 2.1s total",
-                            narrative: "Agent clearly explains the 13-unit shortfall and per-warehouse breakdown.",
+                            what:
+                                "The model says 37 units are available, 13 fewer than you need, and lists each warehouse. The page shows this with the 2.1-second time.",
+                            why: "You learn quickly that the order cannot be filled, and by how much.",
+                            dataCaption: "The reply and the measured time.",
                             payload: `{
   "response": "No — only 37 units of PROD-456 are available across east (12), west (0), and central (25), leaving a 13-unit shortfall.",
   "parallel_duration_seconds": 2.1
 }`,
-                            desc: "Fast failure detection lets operations teams trigger restocking immediately.",
                         },
                     ],
                 },
@@ -2579,9 +2645,9 @@ async def run_async_tools_agent(query: str) -> dict:
     return {"query": query, "response": str(response),
             "parallel_duration_seconds": round(time.time() - start, 1)}`,
             takeaways: [
-                "<strong><code>O(max)</code> vs <code>O(sum)</code> Latency:</strong> Parallel async tools reduce <code>N</code> independent 2-second API lookups from <code>2N</code> seconds down to ~2 seconds.",
-                "<strong>Never Block the Event Loop:</strong> Inside <code>async def</code> tools, always use non-blocking clients (<code>httpx.AsyncClient</code>, <code>aioboto3</code>, <code>asyncio.sleep</code>) rather than blocking <code>requests</code> or <code>time.sleep</code>.",
-                "<strong><code>agent.invoke_async()</code>:</strong> Pair <code>async def</code> tools with <code>await agent.invoke_async(query)</code> so Strands awaits tool coroutines concurrently.",
+                "<strong>Overlap the waiting.</strong> When lookups are independent, running them together takes about as long as the slowest one, not all of them added up.",
+                "<strong>Do not block inside async tools.</strong> Use waits that let other work continue, such as <code>asyncio.sleep</code> or <code>httpx.AsyncClient</code>, not <code>time.sleep</code> or <code>requests</code>.",
+                "<strong>Call the agent the async way.</strong> Pair <code>async def</code> tools with <code>await agent.invoke_async(query)</code> so their waits can run side by side.",
             ],
         },
 
@@ -2591,24 +2657,27 @@ async def run_async_tools_agent(query: str) -> dict:
         {
             id: "travel-assistant",
             number: "12",
-            title: "🌍 Multi-Tool Travel Assistant Capstone",
+            title: "🌍 Travel Assistant",
             concept:
                 "Capstone 4-tool orchestrator combining get_weather_forecast, suggest_packing_list, estimate_trip_cost (INR), and prebuilt calculator under a structured travel-planner system_prompt.",
+            summary:
+                "This last demo puts it together. One agent uses four tools to plan a trip: check the weather, suggest what to pack, estimate the cost and compare it with your budget.",
+            watchFor: "Step 2. The weather returned by the first tool is passed into the packing tool.",
             endpoint: "POST /api/travel-assistant",
             explainerHref: "explanation/travel-assistant.html",
             actionLabel: "Plan Entire Trip",
-            busyLabel: "Orchestrating weather → packing → INR cost → calculator…",
+            busyLabel: "Planning your trip…",
             nodes: [
-                { kind: "1. Tool 1", name: "get_weather_forecast", sub: "City °C + conditions" },
-                { kind: "2. Tool 2", name: "suggest_packing_list", sub: "Weather-driven gear" },
-                { kind: "3. Tool 3", name: "estimate_trip_cost", sub: "Stay + Food + Local ₹" },
-                { kind: "4. Tool 4", name: "calculator", sub: "INR budget delta" },
-                { kind: "5. Output", name: "Trip Plan + Verdict", sub: "workflow_steps trace" },
+                { name: "Weather", sub: "gets the temperatures and conditions for the city" },
+                { name: "Packing", sub: "suggests what to take, based on the weather" },
+                { name: "Cost", sub: "adds up stay, food and local travel in rupees" },
+                { name: "Budget", sub: "the ready-made calculator compares cost with budget" },
+                { name: "Trip plan", sub: "the plan, the verdict and the list of tool calls" },
             ],
             scenarios: [
                 {
                     label: "Goa · 3 Days · 3 Travellers · ₹20,000 Budget",
-                    chipLabel: "Goa (3d / 3 ppl / ₹20k)",
+                    chipLabel: "Goa, 3 people",
                     fields: [
                         {
                             label: "Travel Planning Query",
@@ -2616,22 +2685,24 @@ async def run_async_tools_agent(query: str) -> dict:
                         },
                     ],
                     metrics: [
-                        { k: "Goa Weather", v: "32°C / 26°C (Showers)" },
-                        { k: "3-Person Cost", v: "₹23,700 (₹7,900/person)" },
-                        { k: "vs ₹20,000 Budget", v: "₹3,700 Over Group Budget" },
-                        { k: "Chained Tools", v: "4 Tools Orchestrated" },
+                        { k: "Goa weather", v: "32°C / 26°C (Showers)" },
+                        { k: "Cost for 3", v: "₹23,700 (₹7,900/person)" },
+                        { k: "Vs ₹20,000", v: "₹3,700 Over Group Budget" },
+                        { k: "Tools used", v: "4 Tools Orchestrated" },
                     ],
                     output:
                         "🌴 3-Day Goa Trip Plan (You + 2 Friends = 3 Travellers)\n\n1. Weather: 32°C high / 26°C low — humid, occasional showers.\n2. Packing List: 4 sets of clothes, toiletries, phone charger, light cotton clothing, sunscreen, sunglasses, reusable water bottle, compact umbrella, quick-dry footwear.\n3. Estimated Group Cost (INR):\n   • Stay (₹3,500 × 3 nights): ₹10,500\n   • Food (₹1,200 × 3 days × 3 travellers): ₹10,800\n   • Local Travel (₹800 × 3 days): ₹2,400\n   • Total Group Cost: ₹23,700 (₹7,900 per person)\n4. Budget Verdict: Total group cost (₹23,700) exceeds a ₹20,000 group budget by ₹3,700—though if ₹20,000 is your personal share (₹7,900/person), you fit comfortably with ₹12,100 to spare!",
                     steps: [
                         {
-                            title: "Tool 1: Fetch Goa 3-Day Weather Forecast",
-                            layer: "Step 1 · Weather Tool",
+                            title: "Check the weather",
                             uiState: "input",
                             nodeStates: ["active", "idle", "idle", "idle", "idle"],
-                            meta: "get_weather_forecast(city='Goa', days=3)",
-                            narrative:
-                                "User asks about a 3-day Goa trip with 2 friends (<strong>3 travellers total</strong>) and a <code>₹20,000</code> budget. Guided by <code>system_prompt</code> (<em>\"check the weather first\"</em>), Nova Lite starts with <code>get_weather_forecast('Goa', 3)</code>.",
+                            what:
+                                "You ask about 3 days in Goa with 2 friends on a ₹20,000 budget. The system prompt, a standing instruction, says to check weather first, so the Nova Lite model asks for <code>get_weather_forecast</code>, a tool (function it can ask to run).",
+                            why:
+                                "Packing depends on the weather, so it has to be known first. The model also counts you plus 2 friends as 3 travellers.",
+                            dataCaption:
+                                "The weather call and its result: 32 high, 26 low, humid with occasional showers.",
                             payload: `get_weather_forecast(city="Goa", days=3)
 -> {
   "city": "Goa",
@@ -2640,38 +2711,38 @@ async def run_async_tools_agent(query: str) -> dict:
   "low_c": 26,
   "conditions": "humid, occasional showers"
 }`,
-                            desc: "Notice the agent infers <code>travellers = 1 + 2 = 3</code> from <em>\"with 2 friends\"</em> and begins with weather data needed by the packing tool.",
                         },
                         {
-                            title: "Tool 2: Pipe Weather into suggest_packing_list()",
-                            layer: "Step 2 · Packing Tool",
+                            title: "Build the packing list",
                             uiState: "submitting",
-                            buttonText: "2/4 Building Goa packing list…",
-                            statusText: "Piping 32°C/26°C + 'humid, occasional showers' into suggest_packing_list…",
+                            buttonText: "Step 2 of 4: packing list…",
+                            statusText: "Using the Goa weather to build a packing list…",
                             nodeStates: ["done", "tool", "idle", "idle", "idle"],
-                            nodeSubs: { 1: "9 tropical + rain items" },
-                            meta: "high_c=32 (>=30) + 'showers' rule triggered",
-                            narrative:
-                                "Nova Lite feeds Tool 1's exact output (<code>high_c=32, low_c=26, days=3, conditions='humid, occasional showers'</code>) into <code>suggest_packing_list</code>, triggering both the heat (<code>&gt;=30°C</code>) and rain (<code>shower</code>) branches.",
+                            nodeSubs: { 1: "9 items for hot, rainy weather" },
+                            what:
+                                "The model passes the temperatures, days and conditions into <code>suggest_packing_list</code>. The heat and the showers each add items, giving 9 in all.",
+                            why:
+                                "Feeding one tool's result into the next means the advice fits this city's weather.",
+                            dataCaption: "The call, using the weather values, and the list it returned.",
                             payload: `suggest_packing_list(high_c=32, low_c=26, days=3, conditions="humid, occasional showers")
 -> [
   "4 sets of clothes", "toiletries", "phone charger",
   "light cotton clothing", "sunscreen", "sunglasses", "reusable water bottle",
   "compact umbrella", "quick-dry footwear"
 ]`,
-                            desc: "Cross-tool data flow ensures packing advice directly reflects Goa's humidity and showers.",
                         },
                         {
-                            title: "Tool 3: Estimate Itemized INR Trip Cost (3 Travellers)",
-                            layer: "Step 3 · Cost Tool",
+                            title: "Estimate the cost",
                             uiState: "processing",
-                            buttonText: "3/4 Estimating INR trip cost…",
-                            statusText: "Computing Goa stay (₹10,500) + food (₹10,800) + local travel (₹2,400)…",
+                            buttonText: "Step 3 of 4: trip cost…",
+                            statusText: "Adding up stay, food and local travel…",
                             nodeStates: ["done", "done", "tool", "idle", "idle"],
-                            nodeSubs: { 2: "total_inr: ₹23,700" },
-                            meta: "estimate_trip_cost('Goa', days=3, travellers=3)",
-                            narrative:
-                                "Next, Nova Lite calls <code>estimate_trip_cost(city='Goa', days=3, travellers=3)</code>: stay <code>3500*3 = ₹10,500</code>, food <code>1200*3*3 = ₹10,800</code>, local travel <code>800*3 = ₹2,400</code>, totaling <code>₹23,700</code>.",
+                            nodeSubs: { 2: "the total comes to ₹23,700" },
+                            what:
+                                "The model calls <code>estimate_trip_cost</code> for 3 days and 3 travellers. It returns ₹10,500 for the stay, ₹10,800 for food and ₹2,400 for local travel: ₹23,700 in total.",
+                            why:
+                                "The prices and the formula live in your Python code, so the model does not invent them.",
+                            dataCaption: "The cost call and its breakdown in Indian rupees (INR).",
                             payload: `estimate_trip_cost(city="Goa", days=3, travellers=3)
 -> {
   "city": "Goa", "days": 3, "travellers": 3,
@@ -2680,31 +2751,30 @@ async def run_async_tools_agent(query: str) -> dict:
   "local_travel_inr": 2400,
   "total_inr": 23700
 }`,
-                            desc: "Domain pricing logic lives cleanly in Python while the LLM handles entity extraction (<code>travellers=3</code>).",
                         },
                         {
-                            title: "Tool 4: Verify Budget Delta with Prebuilt Calculator",
-                            layer: "Step 4 · Budget Math",
+                            title: "Compare with the budget",
                             uiState: "processing",
-                            buttonText: "4/4 Checking ₹20,000 budget…",
-                            statusText: "Running calculator for 23700 - 20000 and 23700 / 3…",
+                            buttonText: "Step 4 of 4: budget check…",
+                            statusText: "Comparing the total with ₹20,000…",
                             nodeStates: ["done", "done", "done", "tool", "idle"],
-                            nodeSubs: { 3: "23700 - 20000 = +3700" },
-                            meta: "strands_tools.calculator · exact INR delta",
-                            narrative:
-                                "Combining custom and prebuilt tools, Nova Lite invokes <code>calculator</code> to verify the exact budget difference (<code>23700 - 20000 = 3700</code> over group budget; <code>23700 / 3 = 7900</code> per person).",
+                            nodeSubs: { 3: "the cost is ₹3,700 over the budget" },
+                            what:
+                                "The model asks the ready-made <code>calculator</code> tool for two sums: the total minus ₹20,000, and the total divided by 3. The trip is ₹3,700 over the group budget, or ₹7,900 per person.",
+                            why: "A budget verdict must be exact, so the arithmetic goes to a tool.",
+                            dataCaption: "The two calculations and their results.",
                             payload: `calculator(expression="23700 - 20000") -> 3700
 calculator(expression="23700 / 3")     -> 7900.0`,
-                            desc: "Hybrid custom + prebuilt tool composition keeps budget comparisons 100% arithmetic-accurate.",
                         },
                         {
-                            title: "Synthesize Concise Itinerary, Checklist & Budget Verdict",
-                            layer: "JSON Response",
+                            title: "Show the trip plan",
                             uiState: "complete",
                             nodeStates: ["done", "done", "done", "done", "done"],
-                            meta: "HTTP 200 OK · 4 workflow_steps logged",
-                            narrative:
-                                "Nova Lite delivers the weather summary, 9-item packing checklist, itemized INR table, and budget verdict, while Flask returns <code>workflow_steps</code>.",
+                            what:
+                                "The model writes the weather, the packing list, the costs and the verdict as one plan. The server also returns <code>workflow_steps</code>, the list of tool calls.",
+                            why:
+                                "One request led to several tools, each feeding what came next, and the list shows the path taken.",
+                            dataCaption: "The list of tool calls the server records, in order.",
                             payload: `{
   "workflow_steps": [
     "get_weather_forecast({'city': 'Goa', 'days': 3})",
@@ -2713,13 +2783,12 @@ calculator(expression="23700 / 3")     -> 7900.0`,
     "calculator({'expression': '23700 - 20000'})"
   ]
 }`,
-                            desc: "Capstone pattern uniting system prompts, multi-turn state piping, custom domain tools, and prebuilt utilities.",
                         },
                     ],
                 },
                 {
                     label: "Manali · 4 Days · 2 Travellers · ₹30,000 Budget",
-                    chipLabel: "Manali Snow (4d / 2 ppl / ₹30k)",
+                    chipLabel: "Manali, 2 people",
                     fields: [
                         {
                             label: "Travel Planning Query",
@@ -2727,81 +2796,82 @@ calculator(expression="23700 / 3")     -> 7900.0`,
                         },
                     ],
                     metrics: [
-                        { k: "Manali Weather", v: "14°C / 3°C (Chance of Snow)" },
-                        { k: "2-Person Cost", v: "₹24,000 (₹12,000/person)" },
-                        { k: "vs ₹30,000 Budget", v: "Fits! ₹6,000 Under Budget" },
-                        { k: "Snow Gear Rules", v: "Thermals + Boots + Gloves" },
+                        { k: "Manali weather", v: "14°C / 3°C (Chance of Snow)" },
+                        { k: "Cost for 2", v: "₹24,000 (₹12,000/person)" },
+                        { k: "Vs ₹30,000", v: "Fits! ₹6,000 Under Budget" },
+                        { k: "Snow gear", v: "Thermals + Boots + Gloves" },
                     ],
                     output:
                         "🏔️ 4-Day Manali Trip Plan (2 Travellers)\n\n1. Weather: 14°C high / 3°C low — cold, chance of snow.\n2. Winter Packing List: 5 sets of clothes, toiletries, phone charger, warm jacket, thermal layer, gloves, woollen cap, waterproof boots.\n3. Estimated Cost (INR):\n   • Stay (₹2,800 × 4 nights): ₹11,200\n   • Food (₹1,200 × 4 days × 2 travellers): ₹9,600\n   • Local Travel (₹800 × 4 days): ₹3,200\n   • Total Cost: ₹24,000 (₹12,000 per person)\n4. Budget Verdict: Yes! ₹24,000 fits comfortably inside your ₹30,000 budget with ₹6,000 to spare.",
                     steps: [
                         {
-                            title: "Tool 1: Fetch Manali Alpine Weather Forecast",
-                            layer: "Step 1 · Weather Tool",
+                            title: "Check the weather",
                             uiState: "input",
                             nodeStates: ["active", "idle", "idle", "idle", "idle"],
-                            meta: "get_weather_forecast('Manali', 4)",
-                            narrative:
-                                "User plans a 4-day Manali trip for 2 people with a <code>₹30,000</code> budget. Tool 1 returns alpine conditions: <code>14°C / 3°C, cold, chance of snow</code>.",
+                            what:
+                                "You ask for 4 days in Manali for 2 people on a ₹30,000 budget. The model first calls <code>get_weather_forecast</code>, a tool (function it can ask to run), which returns 14 high, 3 low, cold with a chance of snow.",
+                            why:
+                                "The weather is very different from Goa, so the later advice will differ too.",
+                            dataCaption: "The weather call and its result.",
                             payload: `get_weather_forecast(city="Manali", days=4)
 -> { "city": "Manali", "days": 4, "high_c": 14, "low_c": 3, "conditions": "cold, chance of snow" }`,
-                            desc: "Completely different climate branch from Goa.",
                         },
                         {
-                            title: "Tool 2: Generate Cold & Snow Packing List",
-                            layer: "Step 2 · Packing Tool",
+                            title: "Build the packing list",
                             uiState: "submitting",
-                            buttonText: "2/4 Generating snow gear list…",
+                            buttonText: "Step 2 of 4: packing list…",
                             nodeStates: ["done", "tool", "idle", "idle", "idle"],
-                            nodeSubs: { 1: "Thermals + waterproof boots" },
-                            meta: "low_c <= 15 and 'snow' rules triggered",
-                            narrative:
-                                "<code>low_c=3 (&lt;=15)</code> adds <code>warm jacket</code> &amp; <code>thermal layer</code>, while <code>\"snow\"</code> adds <code>gloves</code>, <code>woollen cap</code>, and <code>waterproof boots</code>.",
+                            nodeSubs: { 1: "warm layers and waterproof boots" },
+                            what:
+                                "<code>suggest_packing_list</code> sees a low of 3 degrees and the word snow. It adds a warm jacket, a thermal layer, gloves, a woollen cap and waterproof boots.",
+                            why:
+                                "These rules are written in Python, so the cold-weather items are added every time the conditions match.",
+                            dataCaption: "The call and the list it returned.",
                             payload: `suggest_packing_list(high_c=14, low_c=3, days=4, conditions="cold, chance of snow")
 -> ["5 sets of clothes", "toiletries", "phone charger", "warm jacket", "thermal layer", "gloves", "woollen cap", "waterproof boots"]`,
-                            desc: "Deterministic Python rules guarantee critical winter safety items are never omitted.",
                         },
                         {
-                            title: "Tool 3: Compute 4-Day Manali Cost in INR",
-                            layer: "Step 3 · Cost Tool",
+                            title: "Estimate the cost",
                             uiState: "processing",
-                            buttonText: "3/4 Calculating INR budget…",
+                            buttonText: "Step 3 of 4: trip cost…",
                             nodeStates: ["done", "done", "tool", "idle", "idle"],
-                            nodeSubs: { 2: "total_inr: ₹24,000" },
-                            meta: "Stay ₹11,200 + Food ₹9,600 + Local ₹3,200",
-                            narrative:
-                                "<code>estimate_trip_cost('Manali', 4, 2)</code> computes <code>2800*4 + 1200*4*2 + 800*4 = ₹24,000</code>.",
+                            nodeSubs: { 2: "the total comes to ₹24,000" },
+                            what:
+                                "<code>estimate_trip_cost</code> adds ₹11,200 for the stay, ₹9,600 for food and ₹3,200 for local travel, giving ₹24,000.",
+                            why:
+                                "The tool returns each part separately, so the answer can show where the money goes.",
+                            dataCaption: "The cost breakdown in Indian rupees (INR).",
                             payload: `{
   "stay_inr": 11200,
   "food_inr": 9600,
   "local_travel_inr": 3200,
   "total_inr": 24000
 }`,
-                            desc: "Exact INR breakdown returned as structured dict.",
                         },
                         {
-                            title: "Tool 4: Calculate ₹6,000 Surplus via Calculator",
-                            layer: "Step 4 · Budget Math",
+                            title: "Compare with the budget",
                             uiState: "processing",
                             nodeStates: ["done", "done", "done", "tool", "idle"],
-                            nodeSubs: { 3: "30000 - 24000 = ₹6,000" },
-                            meta: "₹6,000 remaining buffer",
-                            narrative: "<code>calculator('30000 - 24000')</code> confirms a <code>₹6,000</code> budget surplus.",
+                            nodeSubs: { 3: "₹6,000 of the budget is left" },
+                            what:
+                                "The <code>calculator</code> tool subtracts ₹24,000 from ₹30,000 and returns 6000.",
+                            why: "The trip fits, with ₹6,000 left over.",
+                            dataCaption: "The calculation and its result.",
                             payload: `calculator(expression="30000 - 24000") -> 6000`,
-                            desc: "Confirms the trip is well within the ₹30,000 cap.",
                         },
                         {
-                            title: "Deliver Complete Manali Plan & Surplus Verdict",
-                            layer: "JSON Response",
+                            title: "Show the trip plan",
                             uiState: "complete",
                             nodeStates: ["done", "done", "done", "done", "done"],
-                            meta: "HTTP 200 OK · Fits budget (+₹6,000)",
-                            narrative: "UI renders the winter packing checklist, ₹24,000 breakdown, and ₹6,000 surplus confirmation.",
+                            what:
+                                "The page shows the winter packing list, the ₹24,000 cost and the ₹6,000 left over.",
+                            why:
+                                "The same four tools handled a hot, rainy trip and a snowy one without any change to the code.",
+                            dataCaption: "The reply and the list of tool calls, shortened here.",
                             payload: `{
   "response": "Manali 4-day trip for 2 costs ₹24,000 (₹6,000 under your ₹30,000 budget). Pack thermals, warm jacket, gloves, woollen cap, and waterproof boots.",
   "workflow_steps": ["get_weather_forecast(...)", "suggest_packing_list(...)", "estimate_trip_cost(...)", "calculator(...)"]
 }`,
-                            desc: "Same 4-tool agent seamlessly adapts across coastal monsoon and Himalayan snow trips.",
                         },
                     ],
                 },
@@ -2833,9 +2903,9 @@ agent = Agent(
     system_prompt="You are a practical travel assistant. Check weather first, suggest packing, estimate cost, and verify budget.",
 )`,
             takeaways: [
-                "<strong>Hybrid Tool Composition:</strong> Production agents routinely mix proprietary domain tools (<code>estimate_trip_cost</code>) with prebuilt utilities (<code>calculator</code>).",
-                "<strong>Workflow Guardrails via <code>system_prompt</code>:</strong> Explicitly stating the preferred order (<em>weather → packing → cost → budget</em>) keeps multi-tool chains predictable.",
-                "<strong>Implicit Entity Resolution:</strong> Nova Lite translates conversational phrasing like <em>\"going with 2 friends\"</em> into <code>travellers=3</code> before calling downstream pricing tools.",
+                "<strong>Mix your own and ready-made tools.</strong> Your own functions hold the trip rules and prices, and the ready-made calculator handles the arithmetic.",
+                "<strong>A system prompt can set the order.</strong> Saying weather first, then packing, cost and budget keeps a chain of tools predictable.",
+                "<strong>The model reads between the lines.</strong> From <em>\"with 2 friends\"</em> it works out <code>travellers=3</code> before calling the pricing tool.",
             ],
         },
     ],

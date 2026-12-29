@@ -12,35 +12,35 @@ Navigation: [TechToday](../../index.html) · [← Home](../../index.html)
 Small projects that show big AI ideas
 
 1. **AI Basics** ([ⓘ Theory](01-ai-basics/theory/llms-prompting.html))
-   - Direct OpenAI (GPT-5.4 mini) and Groq LPU (LLaMA 3.3 70B) chat completions: system personas and prompts, temperature tuning, low-latency inference, and Pydantic schema validation.
+   - Build a travel guide with OpenAI and a joke generator with Groq. You will see how a prompt is put together, sent to a model and turned into an answer on screen.
    - [Open project →](01-ai-basics/index.html)
 2. **LangChain & Agents** ([ⓘ Theory](02-langchain-agents/theory/langchain-agents.html))
-   - LangChain Expression Language (LCEL) chains, multi-turn conversational memory, native OpenAI function calling execution loops, and LangGraph cyclical ReAct agent graphs.
+   - Use LangChain to build a text summarizer and a chatbot that remembers what you said. Then watch agents pick the right tool to answer a question.
    - [Open project →](02-langchain-agents/index.html)
 3. **AI RAG & Chroma** ([ⓘ Theory](03-ai-rag-chroma/theory/rag-embeddings.html))
-   - Retrieval-Augmented Generation (RAG) architecture: recursive text chunking with overlap, 384-D dense vector embeddings (MiniLM), Chroma vector similarity search (cosine / k-NN), and context-grounded LLM generation.
+   - See how a document is cut into chunks and how sentences are compared by meaning. Then ask a question about a piece of text and get an answer based on the parts Chroma finds in it.
    - [Open project →](03-ai-rag-chroma/index.html)
 4. **AI Model Training & ChromaDB** ([ⓘ Theory](04-ai-model-training-chromadb/theory/docker.html))
-   - Supervised machine learning regression (scikit-learn RandomForestRegressor), persistent vector database indexing and semantic retrieval (ChromaDB), and distributed LLM agent session memory (Redis).
+   - Train a model that predicts food delivery times. Then ask questions about course notes stored in ChromaDB, and chat with an agent that uses Redis to remember the conversation.
    - [Open project →](04-ai-model-training-chromadb/index.html)
 5. **AWS Strands Agents** ([ⓘ Theory](05-ai-aws-strands/theory/aws-strands.html))
-   - Amazon Bedrock (Nova Lite Converse API), AWS Strands Agents SDK, LangGraph ReAct agents, dynamic tool schema reflection (`@tool`), stateful class tools, and async parallel tool orchestration.
+   - Build agents with AWS Strands and Amazon Bedrock, starting with a simple hello. Then give them tools, from a calculator to AWS commands, and see how LangGraph does the same job.
    - [Open project →](05-ai-aws-strands/index.html)
 6. **AI Systems** ([ⓘ Theory](06-ai-systems/theory/ai-systems.html))
-   - Prompt engineering paradigms (Direct, Zero-Shot CoT, Few-Shot CoT), model alignment and sycophancy evaluation under adversarial pressure, and multi-model LLM-as-a-Judge jury consensus.
+   - Compare different ways of writing a prompt and see whether a model gives in when you keep telling it that it is wrong. Then let several AI judges decide a food refund dispute.
    - [Open project →](06-ai-systems/index.html)
 7. **AI Reliability** ([ⓘ Theory](07-ai-reliability/theory/ai-systems.html))
-   - Chain-of-Thought (CoT) reasoning traces, Structured Outputs JSON Schema determinism, 2×2 tool schema routing calibration, and tool fault injection with hallucination prevention.
+   - Find out how to make AI answers more dependable. You will compare step-by-step reasoning with direct answers, get clean JSON back, and see what happens when a tool fails.
    - [Open project →](07-ai-reliability/index.html)
 8. **AI MCP & Evals** ([ⓘ Theory](08-ai-mcp-evals/theory/mcp-evals.html))
-   - Model Context Protocol (MCP) client-server architecture via FastMCP, dynamic tool discovery and tool-calling agent loops, and automated tool routing and factual grounding evaluations.
+   - Connect a model to tools using MCP (Model Context Protocol) and watch it choose which one to call, using cricket questions. Then run automatic tests that check its answers.
    - [Open project →](08-ai-mcp-evals/index.html)
 9. **InterviewIQ** ([ⓘ Explanation](09-interviewiq/explanation/interviewiq.html))
-   - Multi-agent orchestration architecture (Interviewer & Evaluator agents), ReAct reasoning and tool-calling execution loops, heuristic evaluation metrics, and shared conversational session memory.
+   - Practise a mock job interview with two AI agents. One gives feedback on your answer and the other picks the next question, and you end with a report on how you did.
    - [Open project →](09-interviewiq/index.html)
 10. **Shipment Exception Desk** ([ⓘ Explanation](10-shipment-exception-desk/explanation/shipment-exception-desk.html))
-    - LangChain Expression Language (LCEL) pipelines, LLM classification and conditional routing logic, policy-grounded prompt templates, and deterministic tool execution.
+    - Follow a shipping company's problem reports as LangChain sorts them. You will see how compensation is worked out, when a manager is brought in and what the customer is told.
     - [Open project →](10-shipment-exception-desk/index.html)
 11. **AI Reusable Snippets** ([ⓘ Snippets Guide](ai-reusable-snippets.html))
-    - Domain-agnostic, copy-paste-ready Python & AI engineering templates: multi-provider LLM clients, LCEL chains, local RAG, Strands agents, MCP servers, and eval suites.
+    - Browse ready-to-copy Python code for common AI tasks, such as calling models, searching your own documents, building agents and MCP servers, and testing answers.
     - [Open snippets →](ai-reusable-snippets.html)

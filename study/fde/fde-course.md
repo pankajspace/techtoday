@@ -217,6 +217,8 @@ Three properties separate the role from everything adjacent to it:
 | Product engineer | Platform features for every customer | Yes | Yes, but one-to-many and never embedded |
 | ML engineer | Models, training and serving pipelines | Yes | Platform-side, not customer-embedded |
 
+> **Diagram:** `role-span` — Who is still there when it runs in month nine? Consultant: scope → report, then leaves. Sales engineer: demo → technical win, then hands off. FDE: scope → demo → production → month nine.
+
 > **Warning**
 >
 > **The distinction people get wrong.** "Customer-facing engineer" is not the definition — plenty of roles talk to customers. The definition is **end-to-end accountability for a system running in someone else's environment**. If you hand off before production, you are doing pre-sales. If you never write the code, you are consulting. The FDE does both halves and stays.
@@ -293,6 +295,8 @@ A stage does not end on a date. It ends when somebody outside your team can conf
 2. **Prototype → Harden.** Real users have finished real work with it on at least five different days. The golden set has 30 or more cases with a signature from the customer's expert. You know the owner of every production gate.
 3. **Harden → Hand off.** A full week passed without your help. A rollback was practised. The customer's engineer has deployed at least once.
 4. **Hand off → Done.** Their team handled a real alert and shipped a change without you.
+
+> **Diagram:** `stage-gates` — A stage ends on a fact you can check, not on a date. Discover → Prototype → Harden → Hand off → done, each step only when its facts are true.
 
 > **Warning**
 >
@@ -487,6 +491,8 @@ The dividing line for which corners are safe to cut is **reversibility**:
 1. **Safe to cut in a prototype:** visual polish, horizontal scaling, admin UI screens, test coverage on throwaway glue.
 2. **Never cut, even on day one:** entitlement checks (a permission leak in a demo is a reportable incident), read-only safety against production systems, secrets handling, the eval set, citations/provenance, and using the customer's exact vocabulary.
 
+> **Diagram:** `reversible-cuts` — Cut what you can fix later, never what you cannot take back. Safe: polish, scaling, admin screens, glue tests. Never: entitlements, read-only safety, secrets, eval set, provenance, the customer's words.
+
 When you demo, show operators before sponsors on live data — and **deliberately include one case the system gets wrong**. A flawless demo on five curated inputs compresses timelines falsely and destroys credibility the first time an operator tests a real case.
 
 **The day-one artefact**
@@ -606,6 +612,8 @@ Palantir productised this in Foundry and every serious AI deployment has redisco
 3. **Links** — the verbs (`claim → covered_by → policy`) encoding joins that previously lived in analysts' heads.
 4. **Actions** — typed, permissioned functions that read or mutate state. This is the *only* surface the model is allowed to touch, with docstrings written as production documentation for a reader with zero context.
 
+> **Diagram:** `ontology-layers` — One typed model sits between raw tables and everyone who asks. ORD_HDR, CUST_MSTR, SHIP_EVT → Order, Customer, Shipment and their links → actions → screens, alerts and the model.
+
 **Field practice**
 
 *How do you express an ontology in ordinary code, without a platform?*
@@ -710,6 +718,8 @@ One customer, two answers, and both are correct. That line is also the best thin
 
 Grounding is how a general model answers a question about a company it was never trained on: find the relevant passages from the customer's own corpus, put them in the prompt, and require the answer to come from them. Everyone calls this RAG. Almost everyone builds the happy path and stops.
 
+> **Diagram:** `ground-permissions` — Grounding: two pipelines meet at an index that knows who may read. Ingest: documents → chunk + embed → index with permissions. Serve: question → search filtered by her rights → 20 → rerank → 5 → cited answer; the HR-only salary chunk is never retrieved.
+
 > **Interactive animation:** `grounding-pipeline` — rendered by the page script in the HTML version.
 
 > **Analogy** ⚖️
@@ -812,6 +822,8 @@ Tell the user what you found and add the question to the golden set with the rig
 - **Autonomy** `a dial the customer sets`
 
 An agent is a loop: the model proposes a tool call, you execute it, you feed the result back, repeat until it produces an answer or you stop it. The loop is trivial. Everything that matters is in the boundary around it — which tools exist, what they are allowed to do, and who approves the ones that cost money.
+
+> **Diagram:** `tool-boundary` — The model only proposes, your code decides what runs. `book_reroute` $4,180 → check against the $2,000 cap → blocked, reason goes back → $860 → check passes → booked.
 
 > **Interactive animation:** `agent-loop` — rendered by the page script in the HTML version.
 
@@ -1080,6 +1092,8 @@ The set is not invented at a desk. Every case comes from a real one an operator 
 - **Strength — it makes change safe** — With a suite you can swap models, rewrite prompts and refactor retrieval, because you will know within minutes what you broke.
 - **Weakness — aggregate scores lie** — 5/6 to 5/6 can hide a fix and a new break. Always diff per case; a red-to-green-to-red cell is a release blocker.
 
+> **Diagram:** `per-case-diff` — Same score, different failure. v1 fails only EV-5 (5/6) → v2 fixes EV-5 but breaks EV-3 (5/6) → release blocked.
+
 <a id="10-1-where-cases-come-from"></a>
 
 ### Building the golden set: sources, sign-off and stratification
@@ -1311,6 +1325,8 @@ Two answers fail this question. "I convince security" ignores that they can stop
 In a deterministic system, failure is loud: a stack trace, a 500, a page. A probabilistic system fails *quietly* — it keeps answering, in the same confident tone, slightly worse each week, until users stop trusting it and drift back to the old process. You cannot see that from an uptime dashboard.
 
 So you instrument differently. Every request emits the full prompt, the retrieved chunks, every tool call, latency per span, tokens, cost, and — the part teams skip — **what happened to the answer**. Accepted? Edited? Ignored? That last field is the only real quality signal you have.
+
+> **Diagram:** `quiet-failure` — No errors on the dashboard, yet the answers get worse. 0 HTTP errors every week, while answers accepted without an edit fall 90% → 87% → 82% → 74% → 66% → 58% (illustrative).
 
 > **Interactive animation:** `trace-waterfall` — rendered by the page script in the HTML version.
 

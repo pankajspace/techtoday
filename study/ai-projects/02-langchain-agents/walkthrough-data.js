@@ -8,7 +8,8 @@ window.PROJECT_WALKTHROUGH = {
     id: "02-langchain-agents",
     icon: "🦜",
     title: "LangChain & Agents",
-    tagline: "LCEL prompt chains, conversation memory buffers, manual OpenAI function calling, and multi-tool ReAct agents",
+    tagline:
+        "Five small apps built on AI models: summarize text, chat with memory, and let a model ask your Python code to run tools.",
     docLink: {
         href: "theory/langchain-agents.html",
         label: "📖 Theory Guide: LangChain & Agents",
@@ -20,16 +21,20 @@ window.PROJECT_WALKTHROUGH = {
             title: "📝 LangChain Summarizer",
             concept:
                 "Declarative LangChain Expression Language (LCEL) pipe chain: ChatPromptTemplate | ChatOpenAI(temperature=0.3) | StrOutputParser.",
+            summary:
+                "You paste a passage and an AI model writes a short, friendly summary of it. LangChain, a Python library for building apps on AI models, links three parts: the prompt, the model and a parser that keeps only the text.",
+            watchFor:
+                "Step 3. A fixed instruction stays the same, and only the passage is dropped into its empty slot.",
             endpoint: "POST /api/summarize",
             explainerHref: "explanation/summarizer.html",
             actionLabel: "Summarize Text",
-            busyLabel: "Running LCEL prompt | model | parser…",
+            busyLabel: "Summarizing with LangChain…",
             nodes: [
-                { kind: "1. Client", name: "Browser UI", sub: "Passage + Quick Pick" },
-                { kind: "2. Gateway", name: "Flask /api/summarize", sub: "Validate + 30/hr Limit" },
-                { kind: "3. Prompt", name: "ChatPromptTemplate", sub: "Fills {data} slot" },
-                { kind: "4. LLM", name: "ChatOpenAI", sub: "gpt-5.4-mini (temp=0.3)" },
-                { kind: "5. Parser", name: "StrOutputParser", sub: "AIMessage -> str" },
+                { name: "Browser", sub: "the page where you paste the passage" },
+                { name: "Flask server", sub: "checks the request and the limit of 30 per hour" },
+                { name: "Prompt", sub: "the fixed instruction with a slot for your text" },
+                { name: "Model", sub: "gpt-5.4-mini, called through LangChain's ChatOpenAI" },
+                { name: "Parser", sub: "keeps only the text of the model's reply" },
             ],
             scenarios: [
                 {
@@ -43,57 +48,52 @@ window.PROJECT_WALKTHROUGH = {
                         },
                     ],
                     metrics: [
-                        { k: "Pipeline", v: "prompt | model | parser" },
+                        { k: "Chain of parts", v: "prompt | model | parser" },
                         { k: "Model", v: "gpt-5.4-mini (temp 0.3)" },
-                        { k: "Compression", v: "332 -> 168 chars" },
-                        { k: "Latency", v: "620 ms" },
+                        { k: "Text length", v: "332 -> 168 chars" },
+                        { k: "Time taken", v: "620 ms" },
                     ],
                     output:
                         "📝 Friendly Summary:\n\nRetrieval-Augmented Generation (RAG) improves LLM accuracy by looking up trusted external knowledge before answering. This lets teams build domain-expert AI assistants without costly model fine-tuning.",
                     steps: [
                         {
-                            title: "Select Passage in Summarizer Card",
-                            layer: "Client UI",
+                            title: "Choose a passage",
                             uiState: "input",
                             nodeStates: ["active", "idle", "idle", "idle", "idle"],
-                            meta: "DOM Textarea · 332 chars",
-                            narrative:
-                                "User picks the <strong>RAG</strong> preset chip (or pastes an article into <code>#summarizerInput</code>). Non-empty validation enables <strong>Summarize Text</strong>.",
+                            what: "You click the <strong>RAG</strong> example, or paste an article into the text box (<code>#summarizerInput</code>). RAG, short for Retrieval-Augmented Generation, is the topic of the sample passage. Once the box is not empty, the page switches on <strong>Summarize Text</strong>.",
+                            why: "Nothing has left the browser yet. Checking for empty text first stops a pointless request.",
+                            dataCaption: "What the page holds: which text box it is, which example you picked and how many characters the passage has.",
                             payload: `// Browser input payload (src/index.html)
 {
   "inputId": "summarizerInput",
   "preset": "RAG",
   "charCount": 332
 }`,
-                            desc: "The browser captures the raw passage text and ensures it is non-empty before enabling API submission.",
                         },
                         {
-                            title: "POST /api/summarize & Rate-Limit Check",
-                            layer: "Flask Blueprint",
+                            title: "Send it to the server",
                             uiState: "submitting",
-                            buttonText: "POST /api/summarize…",
-                            statusText: "Validating JSON body and sliding-window SQLite quota…",
+                            buttonText: "Sending the passage…",
+                            statusText: "Checking the request and the hourly limit…",
                             nodeStates: ["done", "active", "idle", "idle", "idle"],
-                            meta: "HTTP POST · app.py:summarizer_service()",
-                            narrative:
-                                "Flask verifies the 30-requests/hr IP rate limit, extracts <code>data.get('text')</code>, and invokes <code>mod_summarize.summarize(text)</code>.",
+                            what: "The browser sends your text to <code>POST /api/summarize</code> on the app's server, built with Flask, a Python web framework. The server checks the limit of 30 requests per hour for your address (IP). It then passes the text to the <code>summarize(text)</code> function.",
+                            why: "Empty text is rejected with an error (HTTP 400) before the AI model is involved, so no call is made for nothing.",
+                            dataCaption: "The request the browser sends. The passage is shortened here with three dots.",
                             payload: `POST /api/summarize HTTP/1.1
 Content-Type: application/json
 
 {
   "text": "Retrieval-Augmented Generation (RAG) is an architectural pattern..."
 }`,
-                            desc: "Flask boundary checks reject empty strings with HTTP 400 before dispatching to <code>01_langchain_summarizer.py</code>.",
                         },
                         {
-                            title: "Interpolate {data} in ChatPromptTemplate",
-                            layer: "LCEL Step 1",
+                            title: "Fill in the prompt",
                             uiState: "processing",
-                            statusText: "Formatting PromptValue via ChatPromptTemplate…",
+                            statusText: "Putting your passage into the prompt…",
                             nodeStates: ["done", "done", "active", "idle", "idle"],
-                            meta: "chain.invoke({'data': long_text})",
-                            narrative:
-                                "<code>chain.invoke({'data': long_text})</code> feeds the dictionary into the first pipe stage: <code>ChatPromptTemplate</code> fills <code>{data}</code> and emits a <code>ChatPromptValue</code>.",
+                            what: "The code runs <code>chain.invoke()</code> with your text under the name <code>data</code>. A chain is a set of parts run one after another. The first part, a prompt template, puts your text into the <code>{data}</code> slot of a fixed instruction. A prompt is the text given to an AI model.",
+                            why: "The instruction is written once and reused for any passage. The finished prompt then goes to the model automatically.",
+                            dataCaption: "The template in Python, and the finished message with the passage placed after the instruction.",
                             payload: `prompt = ChatPromptTemplate.from_template(
     "Give a short, friendly summary of this long text:\\n\\n{data}"
 )
@@ -101,39 +101,34 @@ Content-Type: application/json
 messages = [
   HumanMessage(content="Give a short, friendly summary of this long text:\\n\\nRetrieval-Augmented Generation (RAG) is an architectural pattern...")
 ]`,
-                            desc: "LCEL's pipe operator (<code>|</code>) passes the output of <code>prompt</code> automatically as the input to <code>model</code>.",
                         },
                         {
-                            title: "Generate AIMessage with ChatOpenAI",
-                            layer: "LCEL Step 2",
+                            title: "Ask the model",
                             uiState: "processing",
-                            statusText: "Running ChatOpenAI(model='gpt-5.4-mini', temperature=0.3)…",
+                            statusText: "Waiting for gpt-5.4-mini to write the summary…",
                             nodeStates: ["done", "done", "done", "active", "idle"],
-                            meta: "temperature=0.3 · timeout=20.0s",
-                            narrative:
-                                "<code>ChatOpenAI</code> sends the formatted prompt to <code>gpt-5.4-mini</code> at low temperature (<code>0.3</code>) for faithful, low-drift summarization and returns an <code>AIMessage</code>.",
+                            what: "<code>ChatOpenAI</code>, LangChain's connector to the model, sends the prompt to <code>gpt-5.4-mini</code> and waits at most 20 seconds. Temperature, a setting for how varied the wording is, is set low at <code>0.3</code>. The reply comes back as an <code>AIMessage</code> object.",
+                            why: "A low temperature keeps the summary close to the source text and makes invented details less likely.",
+                            dataCaption: "The model's reply object. It counts tokens, which are small pieces of text: 64 sent in, 35 written.",
                             payload: `AIMessage(
   content="Retrieval-Augmented Generation (RAG) improves LLM accuracy by looking up trusted external knowledge before answering. This lets teams build domain-expert AI assistants without costly model fine-tuning.",
   response_metadata={"model_name": "gpt-5.4-mini", "finish_reason": "stop"},
   usage_metadata={"input_tokens": 64, "output_tokens": 35, "total_tokens": 99}
 )`,
-                            desc: "Setting <code>temperature=0.3</code> keeps the summary readable while discouraging hallucinated details.",
                         },
                         {
-                            title: "Unwrap via StrOutputParser & Return JSON",
-                            layer: "LCEL Step 3",
+                            title: "Show the summary",
                             uiState: "complete",
                             nodeStates: ["done", "done", "done", "done", "done"],
-                            meta: "HTTP 200 OK · Plain str returned",
-                            narrative:
-                                "<code>StrOutputParser()</code> strips the <code>AIMessage</code> wrapper down to a plain Python <code>str</code>, which Flask serializes into <code>{ result, summary }</code>.",
+                            what: "The last part of the chain, <code>StrOutputParser()</code>, takes the plain text out of the <code>AIMessage</code>. The server sends that text back to the browser as JSON, a simple data format, and the page shows it.",
+                            why: "The rest of the program gets an ordinary string. It does not need to know anything about LangChain's reply objects.",
+                            dataCaption: "The server's answer: the code 200 (OK) and the summary as JSON.",
                             payload: `HTTP/1.1 200 OK
 Content-Type: application/json
 
 {
   "summary": "Retrieval-Augmented Generation (RAG) improves LLM accuracy by looking up trusted external knowledge before answering. This lets teams build domain-expert AI assistants without costly model fine-tuning."
 }`,
-                            desc: "<code>StrOutputParser</code> makes downstream Python code clean by returning a ready-to-serialize string instead of a framework object.",
                         },
                     ],
                 },
@@ -148,73 +143,63 @@ Content-Type: application/json
                         },
                     ],
                     metrics: [
-                        { k: "Pipeline", v: "prompt | model | parser" },
+                        { k: "Chain of parts", v: "prompt | model | parser" },
                         { k: "Model", v: "gpt-5.4-mini (temp 0.3)" },
-                        { k: "Compression", v: "223 -> 142 chars" },
-                        { k: "Latency", v: "540 ms" },
+                        { k: "Text length", v: "223 -> 142 chars" },
+                        { k: "Time taken", v: "540 ms" },
                     ],
                     output:
                         "📝 Friendly Summary:\n\nAutonomous AI agents pair reasoning models with memory, planning, and external tools so they can execute multi-step tasks and adapt to live feedback.",
                     steps: [
                         {
-                            title: "Switch Preset Chip to Agents",
-                            layer: "Client UI",
+                            title: "Choose a passage",
                             uiState: "input",
                             nodeStates: ["active", "idle", "idle", "idle", "idle"],
-                            meta: "DOM Textarea · 223 chars",
-                            narrative:
-                                "Clicking the <strong>Agents</strong> quick-pick chip replaces the textarea with the autonomous AI agents passage.",
+                            what: "You click the <strong>Agents</strong> example. The text box now holds a passage about autonomous AI agents, which are programs that use a model and tools to work through a task in steps.",
+                            why: "The box changes at once, inside the browser. Nothing has been sent to the server yet.",
+                            dataCaption: "What the page holds now: the example you picked and the passage length of 223 characters.",
                             payload: `{ "preset": "Agents", "charCount": 223 }`,
-                            desc: "Frontend updates the passage input immediately.",
                         },
                         {
-                            title: "Submit Passage to /api/summarize",
-                            layer: "Flask Blueprint",
+                            title: "Send it to the server",
                             uiState: "submitting",
-                            buttonText: "POST /api/summarize…",
+                            buttonText: "Sending the passage…",
                             nodeStates: ["done", "active", "idle", "idle", "idle"],
-                            meta: "HTTP POST · Validated",
-                            narrative:
-                                "Flask validates the payload and invokes the pre-built module-level LCEL <code>chain</code>.",
+                            what: "The browser sends the new passage to the same address. Flask, the app's Python web server, checks the request and runs the chain, meaning the prompt, model and parser linked together.",
+                            why: "The chain is built once, when the server's code is loaded. Every request reuses it and only supplies new text.",
+                            dataCaption: "The request in short: where it goes and the start of the passage.",
                             payload: `POST /api/summarize -> { "text": "Autonomous AI agents leverage reasoning engines..." }`,
-                            desc: "Because <code>chain = prompt | model | parser</code> is compiled once at import time, each request simply calls <code>chain.invoke()</code>.",
                         },
                         {
-                            title: "Bind {data} Variable in PromptTemplate",
-                            layer: "LCEL Step 1",
+                            title: "Fill in the prompt",
                             uiState: "processing",
                             nodeStates: ["done", "done", "active", "idle", "idle"],
-                            meta: "ChatPromptTemplate.from_template()",
-                            narrative:
-                                "The reusable template injects the new passage into <code>{data}</code> without changing any prompt instructions.",
+                            what: "The same prompt template receives the new passage in its <code>{data}</code> slot. The instruction around it stays word for word the same.",
+                            why: "A template separates what you ask for from the text you ask about. Changing the text cannot change your wording of the task.",
+                            dataCaption: "The finished message: the same instruction, followed by the start of the Agents passage.",
                             payload: `HumanMessage(
   content="Give a short, friendly summary of this long text:\\n\\nAutonomous AI agents leverage reasoning engines and tools..."
 )`,
-                            desc: "Template parameterization cleanly separates fixed summarization instructions from user-supplied text.",
                         },
                         {
-                            title: "ChatOpenAI Summarization Call",
-                            layer: "LCEL Step 2",
+                            title: "Ask the model",
                             uiState: "processing",
                             nodeStates: ["done", "done", "done", "active", "idle"],
-                            meta: "gpt-5.4-mini · 540 ms",
-                            narrative:
-                                "<code>ChatOpenAI</code> condenses the 3-concept passage (reasoning, memory/tools, feedback adaptation) into a crisp sentence.",
+                            what: "<code>gpt-5.4-mini</code> condenses the passage into one sentence. The passage talks about reasoning, memory and tools, and adapting to feedback.",
+                            why: "Each call starts fresh. Nothing from the earlier RAG passage is carried into this summary.",
+                            dataCaption: "The model's reply object, with the start of the summary.",
                             payload: `AIMessage(content="Autonomous AI agents pair reasoning models with memory, planning, and external tools...")`,
-                            desc: "Stateless LCEL invocation ensures zero bleed-over from the previous RAG passage.",
                         },
                         {
-                            title: "Parse AIMessage & Render Summary",
-                            layer: "LCEL Step 3",
+                            title: "Show the summary",
                             uiState: "complete",
                             nodeStates: ["done", "done", "done", "done", "done"],
-                            meta: "HTTP 200 OK · Rendered in #summarizerResult",
-                            narrative:
-                                "<code>StrOutputParser</code> extracts the string and the UI renders the summary.",
+                            what: "<code>StrOutputParser</code> takes the text out of the reply, and the page shows the summary in the result box.",
+                            why: "Both examples took the same path. Only the text going in and the summary coming out were different.",
+                            dataCaption: "The JSON sent back to the browser, holding the finished summary.",
                             payload: `{
   "summary": "Autonomous AI agents pair reasoning models with memory, planning, and external tools so they can execute multi-step tasks and adapt to live feedback."
 }`,
-                            desc: "Summary rendered cleanly inside the Summarizer demo card.",
                         },
                     ],
                 },
@@ -243,9 +228,9 @@ chain = prompt | model | StrOutputParser()
 def summarize(long_text: str) -> str:
     return chain.invoke({"data": long_text})`,
             takeaways: [
-                "<strong>Declarative LCEL Composition:</strong> The pipe operator (<code>prompt | model | parser</code>) chains Runnable stages with unified <code>.invoke()</code>, <code>.batch()</code>, and <code>.stream()</code> interfaces.",
-                "<strong>Prompt Parameterization:</strong> Named placeholders like <code>{data}</code> decouple fixed task instructions from untrusted user text.",
-                "<strong>Output Parsers Simplify Callers:</strong> Appending <code>StrOutputParser()</code> unwraps <code>AIMessage.content</code> automatically so service functions return plain strings.",
+                "<strong>A chain is three parts in a row.</strong> In <code>prompt | model | parser</code>, the <code>|</code> sign passes each part's result to the next, and <code>.invoke()</code> runs them all.",
+                "<strong>Keep instructions and user text apart.</strong> A named slot such as <code>{data}</code> keeps your instruction fixed while the text changes.",
+                "<strong>A parser hands back plain text.</strong> <code>StrOutputParser()</code> takes the text out of the model's reply, so the rest of your code gets an ordinary string.",
             ],
         },
         {
@@ -254,99 +239,94 @@ def summarize(long_text: str) -> str:
             title: "💬 Memory Chat",
             concept:
                 "Multi-turn conversation memory over stateless LLMs by injecting client-persisted chat history into MessagesPlaceholder('history').",
+            summary:
+                "You chat with an AI model that seems to remember your name. The model keeps no memory of its own, so the app sends the earlier messages again with every new question.",
+            watchFor:
+                "Step 3. The earlier messages are slotted into the prompt, between the instructions and your new question.",
             endpoint: "POST /api/memory-chat",
             explainerHref: "explanation/memory-chat.html",
             actionLabel: "Send Message",
-            busyLabel: "Injecting history into MessagesPlaceholder…",
+            busyLabel: "Sending chat with its history…",
             nodes: [
-                { kind: "1. Client", name: "Browser State", sub: "message + history[]" },
-                { kind: "2. Gateway", name: "Flask /api/memory-chat", sub: "Pydantic ChatMessage" },
-                { kind: "3. Memory", name: "MessagesPlaceholder", sub: "Expands prior turns" },
-                { kind: "4. LLM", name: "ChatOpenAI", sub: "gpt-5.4-mini" },
-                { kind: "5. Persist", name: "Updated History", sub: "Appends user + assistant" },
+                { name: "Browser", sub: "the page that stores the chat so far" },
+                { name: "Flask server", sub: "checks your message and the earlier ones" },
+                { name: "Prompt", sub: "instructions, earlier messages, then your new question" },
+                { name: "Model", sub: "gpt-5.4-mini, called through ChatOpenAI" },
+                { name: "New history", sub: "your question and the reply added to the list" },
             ],
             scenarios: [
                 {
                     label: "Step 1: Introduction (Turn 1)",
-                    chipLabel: "Step 1: Introduction",
+                    chipLabel: "1. Say your name",
                     fields: [
                         { label: "Stored History Sent", value: "[] (0 prior messages — fresh conversation)" },
                         { label: "Current Message", value: "Hi, my name is Alex." },
                     ],
                     metrics: [
-                        { k: "Prior Turns", v: "0 messages" },
-                        { k: "Prompt Messages", v: "2 (system + human)" },
-                        { k: "Returned History", v: "2 messages stored" },
-                        { k: "Latency", v: "510 ms" },
+                        { k: "Earlier messages", v: "0 messages" },
+                        { k: "Messages sent", v: "2 (system + human)" },
+                        { k: "History now", v: "2 messages stored" },
+                        { k: "Time taken", v: "510 ms" },
                     ],
                     output:
                         "💬 Assistant:\nHello Alex! Nice to meet you—how can I help you today?\n\n🗂️ Updated Client History (2 messages):\n[1] user: \"Hi, my name is Alex.\"\n[2] assistant: \"Hello Alex! Nice to meet you—how can I help you today?\"",
                     steps: [
                         {
-                            title: "Send Turn 1 Introduction with Empty History",
-                            layer: "Client UI",
+                            title: "Say your name",
                             uiState: "input",
                             nodeStates: ["active", "idle", "idle", "idle", "idle"],
-                            meta: "Turn 1 · history.length = 0",
-                            narrative:
-                                "User selects <strong>Step 1: Introduction</strong> (<code>Hi, my name is Alex.</code>). The browser's in-memory <code>chatHistory</code> array starts empty <code>[]</code>.",
+                            what: "You pick the first example, <code>Hi, my name is Alex.</code> The page keeps the chat so far in a list called <code>chatHistory</code>. This is the first message, so the list is empty.",
+                            why: "The server does not remember earlier requests, so the browser has to keep the chat for each tab.",
+                            dataCaption: "What will be sent: your new message and an empty history.",
                             payload: `{
   "message": "Hi, my name is Alex.",
   "history": []
 }`,
-                            desc: "Because the backend is stateless across HTTP calls, the browser tracks the running <code>history</code> array per tab.",
                         },
                         {
-                            title: "Validate History Schema with Pydantic",
-                            layer: "Flask Blueprint",
+                            title: "Check the message",
                             uiState: "submitting",
-                            buttonText: "POST /api/memory-chat…",
-                            statusText: "Parsing message and validating ChatMessage list…",
+                            buttonText: "Sending your message…",
+                            statusText: "Checking the message and the chat history…",
                             nodeStates: ["done", "active", "idle", "idle", "idle"],
-                            meta: "ChatMessage(role, content)",
-                            narrative:
-                                "Flask parses <code>message</code> and converts any prior history dicts into typed Pydantic <code>ChatMessage</code> instances before calling <code>chat_with_memory()</code>.",
+                            what: "The browser sends the message and history to the server, built with Flask, a Python web framework. Flask turns each earlier entry into a <code>ChatMessage</code>, using Pydantic, a library that checks data has the right shape. Then it calls <code>chat_with_memory()</code>.",
+                            why: "Every history entry must say who spoke (<code>role</code>) and what was said (<code>content</code>). Bad data is caught before it reaches the model.",
+                            dataCaption: "The Python lines in the server. The history list is empty, shown as [].",
                             payload: `# app.py
 chat_history = [ChatMessage(**m) for m in history]  # -> []
 reply, updated_history = chat_with_memory("Hi, my name is Alex.", [])`,
-                            desc: "Pydantic validation guarantees every turn in <code>history</code> has valid <code>role</code> and <code>content</code> strings.",
                         },
                         {
-                            title: "Expand MessagesPlaceholder('history')",
-                            layer: "Prompt Builder",
+                            title: "Build the prompt",
                             uiState: "processing",
-                            statusText: "Injecting system persona + empty history + current question…",
+                            statusText: "Combining instructions, empty history and your message…",
                             nodeStates: ["done", "done", "active", "idle", "idle"],
-                            meta: "02_langchain_memory_chat.py",
-                            narrative:
-                                "With <code>lc_history = []</code>, <code>MessagesPlaceholder('history')</code> expands to zero messages, leaving the <code>system</code> prompt and current <code>human</code> message.",
+                            what: "LangChain, a library for building AI apps, assembles the prompt, the text the model will read. A slot called <code>MessagesPlaceholder('history')</code> is filled with the earlier messages. There are none yet, so only the system instruction and your message remain.",
+                            why: "The same slot works whether the chat has no earlier messages or many, so the code never changes as the chat grows.",
+                            dataCaption: "The two messages sent: the system instruction, which sets how to behave, and yours.",
                             payload: `messages = [
   SystemMessage(content="You are a friendly assistant. Use the conversation history to stay consistent."),
   # MessagesPlaceholder("history") -> [] (0 messages on Turn 1)
   HumanMessage(content="Hi, my name is Alex.")
 ]`,
-                            desc: "<code>MessagesPlaceholder</code> dynamically splices 0 to N historical messages directly between the system prompt and the latest user turn.",
                         },
                         {
-                            title: "ChatOpenAI Generates Greeting",
-                            layer: "ChatOpenAI",
+                            title: "Ask the model",
                             uiState: "processing",
-                            statusText: "Awaiting ChatOpenAI response…",
+                            statusText: "Waiting for the model's reply…",
                             nodeStates: ["done", "done", "done", "active", "idle"],
-                            meta: "gpt-5.4-mini · 510 ms",
-                            narrative:
-                                "<code>gpt-5.4-mini</code> greets Alex warmly based on the current turn.",
+                            what: "<code>ChatOpenAI</code>, LangChain's connector to the model, sends the prompt to <code>gpt-5.4-mini</code>. The model writes a greeting to Alex.",
+                            why: "After sending this reply the model keeps nothing. If the name is to be remembered, the app must do it.",
+                            dataCaption: "The reply object from the model, holding the greeting.",
                             payload: `AIMessage(content="Hello Alex! Nice to meet you—how can I help you today?")`,
-                            desc: "The LLM itself still retains zero state after returning this <code>AIMessage</code>.",
                         },
                         {
-                            title: "Append Turn Pair & Return Updated History",
-                            layer: "State Persistence",
+                            title: "Save the chat",
                             uiState: "complete",
                             nodeStates: ["done", "done", "done", "done", "done"],
-                            meta: "HTTP 200 OK · history.length = 2",
-                            narrative:
-                                "<code>chat_with_memory()</code> appends both the user turn and assistant answer to <code>history</code> and returns all 2 messages so the browser can replay them on Turn 2.",
+                            what: "<code>chat_with_memory()</code> adds your message and the reply to the history. The server sends the reply and the updated list of 2 messages back to the browser.",
+                            why: "The browser now holds what it needs to send along with your next question.",
+                            dataCaption: "The server's answer: the reply plus the history, now 2 entries long.",
                             payload: `{
   "response": "Hello Alex! Nice to meet you—how can I help you today?",
   "history": [
@@ -354,34 +334,32 @@ reply, updated_history = chat_with_memory("Hi, my name is Alex.", [])`,
     {"role": "assistant", "content": "Hello Alex! Nice to meet you—how can I help you today?"}
   ]
 }`,
-                            desc: "Returning the updated history array lets the client pass full context back on the next turn.",
                         },
                     ],
                 },
                 {
                     label: "Step 2: Recall Name (Turn 2)",
-                    chipLabel: "Step 2: Recall name",
+                    chipLabel: "2. Ask your name",
                     fields: [
                         { label: "Stored History Sent", value: "[user: 'Hi, my name is Alex.', assistant: 'Hello Alex!...'] (2 msgs)" },
                         { label: "Current Message", value: "What is my name?" },
                     ],
                     metrics: [
-                        { k: "Prior Turns", v: "2 messages replayed" },
-                        { k: "Prompt Messages", v: "4 (sys + 2 hist + human)" },
-                        { k: "Returned History", v: "4 messages stored" },
-                        { k: "Latency", v: "535 ms" },
+                        { k: "Earlier messages", v: "2 messages replayed" },
+                        { k: "Messages sent", v: "4 (sys + 2 hist + human)" },
+                        { k: "History now", v: "4 messages stored" },
+                        { k: "Time taken", v: "535 ms" },
                     ],
                     output:
                         "💬 Assistant:\nYour name is Alex!\n\n🗂️ Updated Client History (4 messages):\n[1] user: \"Hi, my name is Alex.\"\n[2] assistant: \"Hello Alex! Nice to meet you—how can I help you today?\"\n[3] user: \"What is my name?\"\n[4] assistant: \"Your name is Alex!\"",
                     steps: [
                         {
-                            title: "Ask Follow-Up Question Using Stored History",
-                            layer: "Client UI",
+                            title: "Ask for your name",
                             uiState: "input",
                             nodeStates: ["active", "idle", "idle", "idle", "idle"],
-                            meta: "Turn 2 · history.length = 2",
-                            narrative:
-                                "User clicks <strong>Step 2: Recall name</strong> (<code>What is my name?</code>). Notice the question itself never mentions <code>Alex</code>—only the attached <code>history</code> array contains it!",
+                            what: "You click the second example, <code>What is my name?</code> The question never says Alex. The name is only in the 2 earlier messages that the browser sends along with it.",
+                            why: "A model that was given this question alone would have no way to know the answer.",
+                            dataCaption: "What will be sent: the new question and the 2 earlier messages.",
                             payload: `{
   "message": "What is my name?",
   "history": [
@@ -389,63 +367,55 @@ reply, updated_history = chat_with_memory("Hi, my name is Alex.", [])`,
     {"role": "assistant", "content": "Hello Alex! Nice to meet you—how can I help you today?"}
   ]
 }`,
-                            desc: "Without replaying prior turns, a stateless LLM asked <em>'What is my name?'</em> would say it doesn't know.",
                         },
                         {
-                            title: "Deserialize 2 Historical ChatMessages",
-                            layer: "Flask Blueprint",
+                            title: "Check the message",
                             uiState: "submitting",
-                            buttonText: "POST /api/memory-chat…",
+                            buttonText: "Sending chat so far…",
                             nodeStates: ["done", "active", "idle", "idle", "idle"],
-                            meta: "2 prior ChatMessage objects",
-                            narrative:
-                                "Flask validates the 2-element <code>history</code> array into Pydantic <code>ChatMessage</code> models and converts them to <code>(role, content)</code> tuples.",
+                            what: "Flask, the app's web server, checks the 2 history entries as <code>ChatMessage</code> objects. They are then turned into pairs of speaker and text, a form LangChain understands.",
+                            why: "LangChain reads each pair as either a message from you or a message from the model, so the model can tell who said what.",
+                            dataCaption: "The history as pairs: one from the user and one from the assistant.",
                             payload: `lc_history = [
   ("user", "Hi, my name is Alex."),
   ("assistant", "Hello Alex! Nice to meet you—how can I help you today?")
 ]`,
-                            desc: "LangChain converts <code>('user', ...)</code> and <code>('assistant', ...)</code> tuples into <code>HumanMessage</code> and <code>AIMessage</code> objects.",
                         },
                         {
-                            title: "Splice History into MessagesPlaceholder",
-                            layer: "Prompt Builder",
+                            title: "Build the prompt",
                             uiState: "processing",
-                            statusText: "Building 4-message contextual prompt…",
+                            statusText: "Building a prompt with 4 messages…",
                             nodeStates: ["done", "done", "active", "idle", "idle"],
-                            meta: "4 total messages sent to LLM",
-                            narrative:
-                                "<code>MessagesPlaceholder('history')</code> injects Turn 1's user and assistant messages right before <code>What is my name?</code>.",
+                            what: "The <code>MessagesPlaceholder('history')</code> slot now receives the first question and its reply. They sit just before <code>What is my name?</code> in the prompt, after the system instruction.",
+                            why: "For the model, memory is just reading the whole conversation again in one go.",
+                            dataCaption: "The 4 messages sent: system instruction, your greeting, the reply and the new question.",
                             payload: `[
   SystemMessage(content="You are a friendly assistant. Use the conversation history to stay consistent."),
   HumanMessage(content="Hi, my name is Alex."),
   AIMessage(content="Hello Alex! Nice to meet you—how can I help you today?"),
   HumanMessage(content="What is my name?")
 ]`,
-                            desc: "From the LLM's perspective, &ldquo;memory&rdquo; is simply re-reading the entire transcript in a single prompt window.",
                         },
                         {
-                            title: "Contextual Recall by ChatOpenAI",
-                            layer: "ChatOpenAI",
+                            title: "Ask the model",
                             uiState: "processing",
-                            statusText: "Attending over prior HumanMessage tokens…",
+                            statusText: "The model is reading the earlier messages…",
                             nodeStates: ["done", "done", "done", "active", "idle"],
-                            meta: "Self-attention resolves 'Alex'",
-                            narrative:
-                                "Transformer attention links <code>my name</code> in message #4 back to <code>my name is Alex</code> in message #2 and answers accurately.",
+                            what: "The model reads all 4 messages. It connects <code>my name</code> in the new question to <code>my name is Alex</code> in your first message and answers correctly.",
+                            why: "Everything sent again counts as input, so each turn of a chat sends more text than the one before.",
+                            dataCaption: "The reply, with its token counts (tokens are small pieces of text): 58 sent in, 6 written.",
                             payload: `AIMessage(
   content="Your name is Alex!",
   usage_metadata={"input_tokens": 58, "output_tokens": 6}
 )`,
-                            desc: "Notice <code>input_tokens</code> grows with each turn as accumulated conversation history is re-sent.",
                         },
                         {
-                            title: "Return Answer & 4-Message Transcript",
-                            layer: "State Persistence",
+                            title: "Save the chat",
                             uiState: "complete",
                             nodeStates: ["done", "done", "done", "done", "done"],
-                            meta: "HTTP 200 OK · history.length = 4",
-                            narrative:
-                                "The backend appends Turn 2's question and answer and returns the 4-message history to the browser.",
+                            what: "The server adds the second question and answer to the history. It returns the answer and the list, now 4 messages, to the browser.",
+                            why: "A third question would be sent with all 4 messages, so the conversation carries on where it left off.",
+                            dataCaption: "The server's answer: the reply and the history of 4 messages.",
                             payload: `{
   "response": "Your name is Alex!",
   "history": [
@@ -455,7 +425,6 @@ reply, updated_history = chat_with_memory("Hi, my name is Alex.", [])`,
     {"role": "assistant", "content": "Your name is Alex!"}
   ]
 }`,
-                            desc: "Client updates its local buffer so Turn 3 continues seamlessly.",
                         },
                     ],
                 },
@@ -485,9 +454,9 @@ def chat_with_memory(question: str, history: list[ChatMessage]):
         ChatMessage(role="assistant", content=answer),
     ]`,
             takeaways: [
-                "<strong>LLMs Are Stateless—Memory Is Prompt Replay:</strong> Conversational memory works by storing prior <code>(role, content)</code> turns and re-injecting them on every call via <code>MessagesPlaceholder</code>.",
-                "<strong>Stateless Server Scaling:</strong> Returning the updated <code>history</code> list to the client (or persisting it in Redis) lets any Flask worker handle any follow-up request.",
-                "<strong>Token Growth Awareness:</strong> Because input tokens grow linearly with conversation length, production apps pair <code>MessagesPlaceholder</code> with sliding-window trimming or summarization.",
+                "<strong>The model itself remembers nothing.</strong> The app stores earlier messages and sends them again on every call, using <code>MessagesPlaceholder</code> to slot them into the prompt.",
+                "<strong>The history travels with the request.</strong> Because the browser (or a shared store such as Redis) holds it, any copy of the server can answer the next question.",
+                "<strong>Long chats cost more.</strong> The text sent grows with every turn, so real apps keep only the latest messages or summarize the older ones.",
             ],
         },
         {
@@ -496,16 +465,20 @@ def chat_with_memory(question: str, history: list[ChatMessage]):
             title: "🔧 OpenAI Tool Agent",
             concept:
                 "Under-the-hood OpenAI Function Calling loop: LLM emits structured tool_calls JSON -> Python executes local get_price(item) -> LLM synthesizes final answer.",
+            summary:
+                "You ask about a shop price, and an AI model asks your Python code to look it up. A function the model can ask for like this is called a tool, and a program that works this way is called an agent.",
+            watchFor:
+                "Step 2. The model does not answer yet. It replies with a request to run a function called get_price.",
             endpoint: "POST /api/agent",
             explainerHref: "explanation/agent-one-tool.html",
             actionLabel: "Ask Agent",
-            busyLabel: "Running OpenAI tool-calling loop…",
+            busyLabel: "Running the price agent…",
             nodes: [
-                { kind: "1. Client", name: "Browser UI", sub: "Catalog query" },
-                { kind: "2. LLM Pass 1", name: "Decide Tool Call", sub: "messages + TOOLS" },
-                { kind: "3. Local Python", name: "get_price(item)", sub: "PRICES dict lookup" },
-                { kind: "4. LLM Pass 2", name: "Synthesize Answer", sub: "Reads role='tool'" },
-                { kind: "5. Output", name: "Final Reply", sub: "HTTP 200 JSON" },
+                { name: "Browser", sub: "the page where you ask about prices" },
+                { name: "Model", sub: "reads your question and the list of tools it may ask for" },
+                { name: "get_price", sub: "a Python function that looks up the price list" },
+                { name: "Model again", sub: "gpt-5.4-mini writes the answer from the tool's result" },
+                { name: "Reply", sub: "the finished answer, sent back to the page" },
             ],
             scenarios: [
                 {
@@ -513,36 +486,33 @@ def chat_with_memory(question: str, history: list[ChatMessage]):
                     chipLabel: "Shoes",
                     fields: [{ label: "Customer Question", value: "How much are the shoes?" }],
                     metrics: [
-                        { k: "LLM Calls", v: "2 (Plan + Synthesize)" },
-                        { k: "Tool Invoked", v: "get_price('shoes')" },
-                        { k: "Tool Output", v: "₹799" },
-                        { k: "Latency", v: "940 ms" },
+                        { k: "Model calls", v: "2 (Plan + Synthesize)" },
+                        { k: "Tool used", v: "get_price('shoes')" },
+                        { k: "Tool result", v: "₹799" },
+                        { k: "Time taken", v: "940 ms" },
                     ],
                     output:
                         "🔧 Tool Trace:\n• get_price(item='shoes') -> '₹799'\n\n💬 Agent Answer:\nThe shoes cost ₹799.",
                     steps: [
                         {
-                            title: "Ask Store Price Question",
-                            layer: "Client UI",
+                            title: "Ask for a price",
                             uiState: "input",
                             nodeStates: ["active", "idle", "idle", "idle", "idle"],
-                            meta: "Catalog: shoes ₹799, hat ₹399, bag ₹1420…",
-                            narrative:
-                                "User selects <strong>Shoes</strong> (<code>How much are the shoes?</code>). GPT-5.4 mini has no built-in knowledge of our private <code>PRICES</code> dictionary.",
+                            what: "You pick <strong>Shoes</strong>, which asks <code>How much are the shoes?</code> The shop's prices sit in a Python dictionary called <code>PRICES</code>, a list of names with their values. The model, <code>gpt-5.4-mini</code>, has never seen that list.",
+                            why: "The price exists only in your program, so the model needs a way to ask your code for it.",
+                            dataCaption: "The request the browser sends: just your question.",
                             payload: `POST /api/agent
 { "message": "How much are the shoes?" }`,
-                            desc: "Private store prices live only inside Python's <code>PRICES</code> dictionary, so the LLM must request a tool lookup.",
                         },
                         {
-                            title: "LLM Pass 1: Send Question + TOOLS JSON Schema",
-                            layer: "OpenAI Pass 1",
+                            title: "Model asks for a tool",
                             uiState: "submitting",
-                            buttonText: "LLM Pass 1: Planning…",
-                            statusText: "Sending prompt + get_price JSON Schema to gpt-5.4-mini…",
+                            buttonText: "Asking the model what to do…",
+                            statusText: "Sending the question and tool list to gpt-5.4-mini…",
                             nodeStates: ["done", "active", "idle", "idle", "idle"],
-                            meta: "finish_reason = 'tool_calls'",
-                            narrative:
-                                "We call <code>chat.completions.create(messages=messages, tools=TOOLS)</code>. Instead of guessing a price, the LLM returns <code>msg.tool_calls</code> requesting <code>get_price(item='shoes')</code>!",
+                            what: "The server sends your question to the model, along with <code>TOOLS</code>, a description of the functions it may ask for. Instead of guessing a price, the model replies in <code>msg.tool_calls</code>: please run <code>get_price</code> for <code>shoes</code>.",
+                            why: "The model never runs any code itself. It only returns a structured request, and your app carries it out.",
+                            dataCaption: "The model's first reply: the text is empty (None) and it names the function and input it wants.",
                             payload: `# LLM Pass 1 response (content is null; tool_calls populated!)
 ChatCompletionMessage(
   role="assistant",
@@ -553,18 +523,16 @@ ChatCompletionMessage(
     "function": { "name": "get_price", "arguments": "{\\"item\\": \\"shoes\\"}" }
   }]
 )`,
-                            desc: "Crucial insight: the LLM <strong>never executes Python code</strong>—it only outputs structured JSON asking your app to run <code>get_price</code>.",
                         },
                         {
-                            title: "Execute Local Python get_price('shoes')",
-                            layer: "Local Tool",
+                            title: "Run the price lookup",
                             uiState: "processing",
-                            statusText: "Executing local get_price('shoes') against PRICES dict…",
+                            statusText: "Looking up shoes in the price list…",
                             nodeStates: ["done", "done", "tool", "idle", "idle"],
-                            nodeSubs: { 2: "get_price('shoes') -> ₹799" },
-                            meta: "03_agent_one_tool.py · PRICES['shoes']",
-                            narrative:
-                                "Python appends the assistant's <code>tool_calls</code> message, parses <code>json.loads(call.function.arguments)</code>, runs <code>get_price('shoes')</code> locally, and appends a <code>role='tool'</code> message linked by <code>tool_call_id</code>.",
+                            nodeSubs: { 2: "looking up shoes, which returns ₹799" },
+                            what: "Your Python code reads the request and runs <code>get_price('shoes')</code>. It adds the model's request to the list of messages, then the result, marked <code>role='tool'</code>. A matching <code>tool_call_id</code> links the result to the request.",
+                            why: "OpenAI requires the request to come before its result and both to share the same id, so the model knows what the result answers.",
+                            dataCaption: "The Python that reads the input, runs the lookup and records the result under the request's id.",
                             payload: `args = json.loads('{"item": "shoes"}')
 result = get_price(args["item"])  # -> "₹799"
 
@@ -573,37 +541,32 @@ messages.append({
   "tool_call_id": "call_9xK2mQp1",
   "content": "₹799"
 })`,
-                            desc: "OpenAI strictly requires the assistant's <code>tool_calls</code> message to precede the matching <code>role='tool'</code> result with the exact same <code>tool_call_id</code>.",
                         },
                         {
-                            title: "LLM Pass 2: Synthesize Grounded Answer",
-                            layer: "OpenAI Pass 2",
+                            title: "Model writes the answer",
                             uiState: "processing",
-                            statusText: "Feeding tool output back to gpt-5.4-mini for final answer…",
+                            statusText: "Sending the price back to gpt-5.4-mini…",
                             nodeStates: ["done", "done", "done", "active", "idle"],
-                            meta: "3 messages in transcript",
-                            narrative:
-                                "A second <code>chat.completions.create(messages=messages)</code> sends the user prompt + tool call + <code>₹799</code> observation so the LLM can write a natural-language sentence.",
+                            what: "The server calls the model a second time. It sends your question, the tool request and the result <code>₹799</code>. The model turns these into a normal sentence.",
+                            why: "A bare value is not a reply. The second call turns the looked-up fact into an answer a person can read.",
+                            dataCaption: "The three messages sent on the second call, and the sentence that comes out.",
                             payload: `messages = [
   {"role": "user", "content": "How much are the shoes?"},
   ChatCompletionMessage(role="assistant", tool_calls=[...]),
   {"role": "tool", "tool_call_id": "call_9xK2mQp1", "content": "₹799"}
 ]
 # Pass 2 output -> "The shoes cost ₹799."`,
-                            desc: "In Pass 2, the LLM reads the authoritative tool result and turns <code>₹799</code> into a polite user-facing answer.",
                         },
                         {
-                            title: "Return Grounded Price Response",
-                            layer: "JSON Response",
+                            title: "Show the answer",
                             uiState: "complete",
                             nodeStates: ["done", "done", "done", "done", "done"],
-                            meta: "HTTP 200 OK · Rendered in #agentOneToolResult",
-                            narrative:
-                                "Flask returns the verified price response to the browser.",
+                            what: "The server, built with Flask, a Python web framework, sends the finished sentence back to the browser, which shows it.",
+                            why: "The price came from your own dictionary, not from the model's guess, so you can trust where it came from.",
+                            dataCaption: "The JSON, a simple data format, that the browser receives.",
                             payload: `{
   "response": "The shoes cost ₹799."
 }`,
-                            desc: "Zero hallucination: the price came deterministically from Python's dictionary.",
                         },
                     ],
                 },
@@ -612,75 +575,65 @@ messages.append({
                     chipLabel: "Bag & Hat",
                     fields: [{ label: "Customer Question", value: "What is the price of the bag and the hat?" }],
                     metrics: [
-                        { k: "LLM Calls", v: "2 (Parallel Tool Calls)" },
-                        { k: "Tools Invoked", v: "2x get_price()" },
-                        { k: "Tool Outputs", v: "₹1420 + ₹399" },
-                        { k: "Latency", v: "1.02 s" },
+                        { k: "Model calls", v: "2 (Parallel Tool Calls)" },
+                        { k: "Tools used", v: "2x get_price()" },
+                        { k: "Tool results", v: "₹1420 + ₹399" },
+                        { k: "Time taken", v: "1.02 s" },
                     ],
                     output:
                         "🔧 Parallel Tool Trace:\n• get_price(item='bag') -> '₹1420'\n• get_price(item='hat') -> '₹399'\n\n💬 Agent Answer:\nThe bag costs ₹1,420 and the hat costs ₹399 (₹1,819 total for both).",
                     steps: [
                         {
-                            title: "Select Compound Two-Item Query",
-                            layer: "Client UI",
+                            title: "Ask for a price",
                             uiState: "input",
                             nodeStates: ["active", "idle", "idle", "idle", "idle"],
-                            meta: "2 items in 1 question",
-                            narrative:
-                                "User clicks <strong>Bag &amp; Hat</strong> asking for two catalog items at once.",
+                            what: "You click <strong>Bag &amp; Hat</strong>, which asks for the prices of two items in one question.",
+                            why: "This shows that one question can need more than one lookup.",
+                            dataCaption: "The request the browser sends, naming both items.",
                             payload: `{ "message": "What is the price of the bag and the hat?" }`,
-                            desc: "Modern tool-calling models can emit multiple parallel tool invocations in a single completion turn.",
                         },
                         {
-                            title: "LLM Pass 1 Emits 2 Parallel tool_calls",
-                            layer: "OpenAI Pass 1",
+                            title: "Model asks for a tool",
                             uiState: "submitting",
-                            buttonText: "LLM Pass 1: 2 tool_calls…",
+                            buttonText: "Model asks for 2 lookups…",
                             nodeStates: ["done", "active", "idle", "idle", "idle"],
-                            meta: "len(msg.tool_calls) == 2",
-                            narrative:
-                                "<code>gpt-5.4-mini</code> emits <strong>two</strong> entries inside <code>msg.tool_calls</code>—one for <code>bag</code> and one for <code>hat</code>—each with its own unique <code>call.id</code>.",
+                            what: "The model, <code>gpt-5.4-mini</code>, returns two tool requests at once in <code>msg.tool_calls</code>: one for the bag and one for the hat. A tool is a function it may ask your code to run. Each request has its own id.",
+                            why: "The two lookups do not depend on each other, so asking for both together saves an extra trip to the model.",
+                            dataCaption: "The two requests. Each has its own id, the function name and the item.",
                             payload: `msg.tool_calls = [
   {"id": "call_bag_01", "function": {"name": "get_price", "arguments": "{\\"item\\": \\"bag\\"}"}},
   {"id": "call_hat_02", "function": {"name": "get_price", "arguments": "{\\"item\\": \\"hat\\"}"}}
 ]`,
-                            desc: "Parallel function calling avoids wasting two separate network round-trips when lookups are independent.",
                         },
                         {
-                            title: "Loop Through Both Local Tool Executions",
-                            layer: "Local Tool",
+                            title: "Run the price lookup",
                             uiState: "processing",
-                            statusText: "Running for call in msg.tool_calls -> bag & hat…",
+                            statusText: "Looking up the bag and the hat…",
                             nodeStates: ["done", "done", "tool", "idle", "idle"],
-                            nodeSubs: { 2: "bag->₹1420, hat->₹399" },
-                            meta: "2 role='tool' results appended",
-                            narrative:
-                                "The <code>for call in msg.tool_calls:</code> loop runs <code>get_price('bag')</code> and <code>get_price('hat')</code> and appends two <code>role='tool'</code> messages.",
+                            nodeSubs: { 2: "bag is ₹1420 and hat is ₹399" },
+                            what: "A <code>for</code> loop goes through every request. It runs <code>get_price('bag')</code> and <code>get_price('hat')</code> and adds two result messages, each marked <code>role='tool'</code>.",
+                            why: "Because the code loops over all requests, it handles one item or several without any change.",
+                            dataCaption: "The two results, each tied to its request by id: ₹1420 and ₹399.",
                             payload: `messages.append({"role": "tool", "tool_call_id": "call_bag_01", "content": "₹1420"})
 messages.append({"role": "tool", "tool_call_id": "call_hat_02", "content": "₹399"})`,
-                            desc: "Because our loop iterates over every entry in <code>msg.tool_calls</code>, multi-item queries work automatically.",
                         },
                         {
-                            title: "LLM Pass 2 Combines Both Prices",
-                            layer: "OpenAI Pass 2",
+                            title: "Model writes the answer",
                             uiState: "processing",
                             nodeStates: ["done", "done", "done", "active", "idle"],
-                            meta: "4 messages in transcript",
-                            narrative:
-                                "Pass 2 reads both tool outputs and formats a clear comparison for the shopper.",
+                            what: "The second model call reads both results and writes one reply that gives each price and the total for the two.",
+                            why: "Both prices are in the messages before the model writes, so the answer rests on looked-up values.",
+                            dataCaption: "The model's final sentence, with both prices and the total.",
                             payload: `AIMessage -> "The bag costs ₹1,420 and the hat costs ₹399 (₹1,819 total for both)."`,
-                            desc: "Both tool observations are grounded before the final text is generated.",
                         },
                         {
-                            title: "Display Multi-Item Price Breakdown",
-                            layer: "JSON Response",
+                            title: "Show the answer",
                             uiState: "complete",
                             nodeStates: ["done", "done", "done", "done", "done"],
-                            meta: "HTTP 200 OK",
-                            narrative:
-                                "Browser renders the synthesized two-item answer.",
+                            what: "The browser shows the reply covering both items.",
+                            why: "One question needed two lookups, yet the path through the app was the same as for one item.",
+                            dataCaption: "The JSON the browser receives.",
                             payload: `{ "response": "The bag costs ₹1,420 and the hat costs ₹399 (₹1,819 total for both)." }`,
-                            desc: "Completed multi-item lookup rendered in UI.",
                         },
                     ],
                 },
@@ -689,72 +642,62 @@ messages.append({"role": "tool", "tool_call_id": "call_hat_02", "content": "₹3
                     chipLabel: "Unknown Item",
                     fields: [{ label: "Customer Question", value: "Do you sell jackets?" }],
                     metrics: [
-                        { k: "LLM Calls", v: "2 (Lookup + Fallback)" },
-                        { k: "Tool Invoked", v: "get_price('jackets')" },
-                        { k: "Tool Output", v: "₹unknown" },
+                        { k: "Model calls", v: "2 (Lookup + Fallback)" },
+                        { k: "Tool used", v: "get_price('jackets')" },
+                        { k: "Tool result", v: "₹unknown" },
                         { k: "Safety", v: "No KeyError / No Guess" },
                     ],
                     output:
                         "🔧 Tool Trace:\n• get_price(item='jackets') -> '₹unknown'\n\n💬 Agent Answer:\nSorry, I couldn't find jackets in our current price catalog—we currently have pricing for items like shoes, hats, bags, shorts, and pants.",
                     steps: [
                         {
-                            title: "Query Out-of-Catalog Item",
-                            layer: "Client UI",
+                            title: "Ask for a price",
                             uiState: "input",
                             nodeStates: ["active", "idle", "idle", "idle", "idle"],
-                            meta: "item = 'jackets' (not in PRICES)",
-                            narrative:
-                                "User clicks <strong>Unknown Item</strong> (<code>Do you sell jackets?</code>) to test how the agent handles missing catalog entries.",
+                            what: "You click <strong>Unknown Item</strong>, which asks <code>Do you sell jackets?</code> Jackets are not in the price list.",
+                            why: "A good agent has to cope with things it has no data for. This example tests that.",
+                            dataCaption: "The request the browser sends.",
                             payload: `{ "message": "Do you sell jackets?" }`,
-                            desc: "Testing missing keys verifies defensive tool design.",
                         },
                         {
-                            title: "LLM Requests get_price('jackets')",
-                            layer: "OpenAI Pass 1",
+                            title: "Model asks for a tool",
                             uiState: "submitting",
                             nodeStates: ["done", "active", "idle", "idle", "idle"],
-                            meta: "tool_call: get_price",
-                            narrative:
-                                "Pass 1 checks the store catalog by requesting <code>get_price(item='jackets')</code>.",
+                            what: "The model asks your code to run <code>get_price</code> for <code>jackets</code>. A tool is a function it may ask your app to run.",
+                            why: "The model checks the shop's own data instead of guessing what the shop sells.",
+                            dataCaption: "The requested function and its input.",
                             payload: `function: { "name": "get_price", "arguments": "{\\"item\\": \\"jackets\\"}" }`,
-                            desc: "The model queries the authoritative tool rather than guessing store inventory.",
                         },
                         {
-                            title: "Safe Dictionary Fallback Returns '₹unknown'",
-                            layer: "Local Tool",
+                            title: "Run the price lookup",
                             uiState: "processing",
-                            statusText: "PRICES.get('jackets', 'unknown') -> safe fallback…",
+                            statusText: "Jackets are not in the list, so returning unknown…",
                             nodeStates: ["done", "done", "warn", "idle", "idle"],
-                            nodeSubs: { 2: "Fallback -> '₹unknown'" },
-                            meta: "No exception raised",
-                            narrative:
-                                "<code>PRICES.get(item.lower(), 'unknown')</code> avoids a Python <code>KeyError</code> and returns the explicit sentinel <code>'₹unknown'</code> to the LLM.",
+                            nodeSubs: { 2: "jackets not found, so it returns ₹unknown" },
+                            what: "The lookup uses <code>PRICES.get(item.lower(), 'unknown')</code>. Jackets are missing, so instead of failing with a <code>KeyError</code> the function returns the text <code>'₹unknown'</code>.",
+                            why: "A clear not-found value lets the model reply politely. An unhandled error would break the request with a server error (500).",
+                            dataCaption: "The lookup and the result message sent to the model, containing ₹unknown.",
                             payload: `PRICES.get("jackets", "unknown")  # -> "unknown"
 # Appended tool result:
 {"role": "tool", "tool_call_id": "call_jkt_01", "content": "₹unknown"}`,
-                            desc: "Returning a descriptive sentinel string lets the LLM recover gracefully instead of crashing the HTTP request with a 500 error.",
                         },
                         {
-                            title: "LLM Pass 2 Crafts Helpful Not-Found Reply",
-                            layer: "OpenAI Pass 2",
+                            title: "Model writes the answer",
                             uiState: "processing",
                             nodeStates: ["done", "done", "done", "active", "idle"],
-                            meta: "Interprets '₹unknown'",
-                            narrative:
-                                "Seeing <code>₹unknown</code>, the model honestly reports that jackets have no listed price instead of inventing a number.",
+                            what: "The model reads <code>₹unknown</code> and says it could not find jackets in the price catalog. It does not make up a number.",
+                            why: "Giving the model an honest tool result is what keeps it from inventing a price.",
+                            dataCaption: "The start of the model's reply.",
                             payload: `msg.content = "Sorry, I couldn't find jackets in our current price catalog..."`,
-                            desc: "Grounded tool feedback prevents price hallucination.",
                         },
                         {
-                            title: "Render Honest Out-of-Stock Reply",
-                            layer: "JSON Response",
+                            title: "Show the answer",
                             uiState: "complete",
                             nodeStates: ["done", "done", "done", "done", "done"],
-                            meta: "HTTP 200 OK",
-                            narrative:
-                                "UI displays the graceful fallback answer.",
+                            what: "The browser shows the polite reply that jackets were not found.",
+                            why: "A missing item still ends in a normal answer, not an error page.",
+                            dataCaption: "The JSON the browser receives.",
                             payload: `{ "response": "Sorry, I couldn't find jackets in our current price catalog..." }`,
-                            desc: "Safe end-to-end handling of unknown catalog items.",
                         },
                     ],
                 },
@@ -791,9 +734,9 @@ def run_agent_with_tool(question: str) -> str:
         model="gpt-5.4-mini", messages=messages
     ).choices[0].message.content or ""`,
             takeaways: [
-                "<strong>LLMs Emit Intent, Python Executes Code:</strong> Function calling returns JSON arguments (<code>msg.tool_calls</code>); your server owns actual execution and security boundaries.",
-                "<strong>Strict Transcript Ordering:</strong> Every <code>role='tool'</code> message must immediately follow the assistant's <code>tool_calls</code> turn and match its <code>tool_call_id</code>.",
-                "<strong>Defensive Tool Return Values:</strong> Using <code>PRICES.get(..., 'unknown')</code> turns missing records into informative observations instead of unhandled exceptions.",
+                "<strong>The model asks, your code acts.</strong> It returns the function name and inputs in <code>msg.tool_calls</code>, and your server decides what actually runs.",
+                "<strong>Order and ids matter.</strong> Each result with <code>role='tool'</code> must come after the model's request and carry the same <code>tool_call_id</code>.",
+                "<strong>Plan for missing data.</strong> <code>PRICES.get(..., 'unknown')</code> gives the model a clear answer to work with instead of crashing the request.",
             ],
         },
         {
@@ -802,53 +745,54 @@ def run_agent_with_tool(question: str) -> str:
             title: "🌤️ LangChain One-Tool Agent",
             concept:
                 "LangChain create_agent auto-deriving tool schemas from Python type hints + docstrings, dynamically invoking get_weather(city) only when needed.",
+            summary:
+                "An agent is an AI model that can ask your code to run functions, called tools. This one, built with the LangChain library, has a single weather tool and uses it only when the question needs it.",
+            watchFor:
+                "Step 3. Run both examples and see the model ask for the weather tool in one and answer directly in the other.",
             endpoint: "POST /api/langchain-one-tool",
             explainerHref: "explanation/langchain-one-tool.html",
             actionLabel: "Run Agent",
-            busyLabel: "Running LangChain create_agent…",
+            busyLabel: "Running the weather agent…",
             nodes: [
-                { kind: "1. Client", name: "Browser UI", sub: "Weather vs General Q" },
-                { kind: "2. Schema", name: "create_agent", sub: "Inspects docstring/types" },
-                { kind: "3. Router", name: "Groq LLM Decision", sub: "Call tool or answer?" },
-                { kind: "4. Tool Node", name: "get_weather(city)", sub: "Conditional execution" },
-                { kind: "5. Output", name: "Trace + Answer", sub: "tool_called boolean" },
+                { name: "Browser", sub: "the page where you ask a question" },
+                { name: "Agent", sub: "LangChain's create_agent, which describes the tool to the model" },
+                { name: "Model", sub: "hosted by Groq, decides to use the tool or to answer" },
+                { name: "get_weather", sub: "a Python function, run only if the model asks" },
+                { name: "Answer", sub: "the reply, plus whether a tool was used" },
             ],
             scenarios: [
                 {
                     label: "Weather Query (Calls Tool)",
-                    chipLabel: "Weather (Calls Tool)",
+                    chipLabel: "Weather question",
                     fields: [{ label: "User Question", value: "What is the weather like in New York?" }],
                     metrics: [
-                        { k: "Provider", v: "Groq (temperature=0)" },
-                        { k: "tool_called", v: "true (ToolMessage found)" },
-                        { k: "Tool Executed", v: "get_weather('New York')" },
-                        { k: "Trace Length", v: "4 messages" },
+                        { k: "AI service", v: "Groq (temperature=0)" },
+                        { k: "Tool used?", v: "true (ToolMessage found)" },
+                        { k: "Tool run", v: "get_weather('New York')" },
+                        { k: "Messages", v: "4 messages" },
                     ],
                     output:
                         "🛠️ tool_called: true — get_weather(city='New York')\n\n🌤️ Agent Response:\nThe current weather in New York is 28°C (too hot to handle!).",
                     steps: [
                         {
-                            title: "Select Weather Preset (Requires External Data)",
-                            layer: "Client UI",
+                            title: "Ask about the weather",
                             uiState: "input",
                             nodeStates: ["active", "idle", "idle", "idle", "idle"],
-                            meta: "Preset: Weather (Calls Tool)",
-                            narrative:
-                                "User clicks <strong>Weather (Calls Tool)</strong> (<code>What is the weather like in New York?</code>). Live weather cannot be answered from static training weights.",
+                            what: "You click the weather example, which asks <code>What is the weather like in New York?</code> A model only knows what it learned in training, so it cannot know the current weather by itself.",
+                            why: "This question needs outside information, which is the case where a tool is useful.",
+                            dataCaption: "The request the browser sends to the server.",
                             payload: `POST /api/langchain-one-tool
 { "message": "What is the weather like in New York?" }`,
-                            desc: "This query tests the tool-invocation branch of the LangChain agent.",
                         },
                         {
-                            title: "Auto-Introspect get_weather Signature & Docstring",
-                            layer: "LangChain Agent",
+                            title: "Describe the tool",
                             uiState: "submitting",
-                            buttonText: "Invoking create_agent…",
-                            statusText: "Binding auto-generated get_weather schema to ChatOpenAI(Groq)…",
+                            buttonText: "Starting the agent…",
+                            statusText: "Giving the model a description of get_weather…",
                             nodeStates: ["done", "active", "idle", "idle", "idle"],
-                            meta: "def get_weather(city: str) -> str",
-                            narrative:
-                                "Unlike Demo 03's 15-line manual JSON Schema, <code>create_agent(tools=[get_weather])</code> inspects Python type hints (<code>city: str</code>) and the docstring (<code>Get the current weather for a given city.</code>) automatically!",
+                            what: "<code>create_agent</code> reads your <code>get_weather</code> function. From its input type (<code>city: str</code>, meaning text) and its docstring, the description written inside the function, it builds the tool description that the model receives.",
+                            why: "In the OpenAI Tool Agent demo this description was written by hand. Here your docstring becomes part of what the model reads.",
+                            dataCaption: "The description built automatically from the Python function.",
                             payload: `# Auto-generated tool schema from Python signature:
 {
   "name": "get_weather",
@@ -859,141 +803,124 @@ def run_agent_with_tool(question: str) -> str:
     "required": ["city"]
   }
 }`,
-                            desc: "Clear Python docstrings and type annotations act directly as prompt instructions for the LLM's tool router.",
                         },
                         {
-                            title: "LLM Router Emits get_weather Tool Call",
-                            layer: "Agent Reasoning",
+                            title: "Model picks the tool",
                             uiState: "processing",
-                            statusText: "LLM matched query intent to get_weather docstring…",
+                            statusText: "The model sees that this question needs the weather tool…",
                             nodeStates: ["done", "done", "active", "idle", "idle"],
-                            meta: "AIMessage.tool_calls -> get_weather",
-                            narrative:
-                                "At <code>temperature=0</code>, the Groq-backed <code>ChatOpenAI</code> model sees a city weather query and emits a tool call with <code>city='New York'</code>.",
+                            what: "The model, hosted by the Groq service, sees a question about a city's weather. Its reply is not an answer but a tool call: run <code>get_weather</code> with the city <code>New York</code>.",
+                            why: "Temperature, a setting for randomness, is <code>0</code>, so the model makes its choice as consistently as it can.",
+                            dataCaption: "The model's reply: empty text, plus the tool name, the city and an id.",
                             payload: `AIMessage(
   content="",
   tool_calls=[{"name": "get_weather", "args": {"city": "New York"}, "id": "call_ny_01"}]
 )`,
-                            desc: "Deterministic <code>temperature=0</code> prevents flaky tool routing.",
                         },
                         {
-                            title: "Agent Graph Executes get_weather('New York')",
-                            layer: "Tool Node",
+                            title: "Run the tool",
                             uiState: "processing",
-                            statusText: "Running get_weather('New York') and feeding ToolMessage back…",
+                            statusText: "Running get_weather and sending the result to the model…",
                             nodeStates: ["done", "done", "done", "tool", "idle"],
-                            nodeSubs: { 3: "28°C ('too hot to handle')" },
-                            meta: "ToolMessage appended to state['messages']",
-                            narrative:
-                                "LangChain's agent loop automatically runs <code>get_weather('New York')</code>, wraps the return string in a <code>ToolMessage(type='tool')</code>, and loops back to the LLM.",
+                            nodeSubs: { 3: "returns 28 degrees C, too hot to handle" },
+                            what: "The agent runs <code>get_weather('New York')</code> in Python. It wraps the returned text in a <code>ToolMessage</code> and sends everything back to the model.",
+                            why: "The agent handles this loop for you. You no longer read the request or match ids by hand, as in the OpenAI Tool Agent demo.",
+                            dataCaption: "The tool's result message, linked to the request by the same id.",
                             payload: `ToolMessage(
   type="tool",
   name="get_weather",
   tool_call_id="call_ny_01",
   content="The weather in New York is too hot to handle, 28 degrees C."
 )`,
-                            desc: "<code>create_agent</code> eliminates all manual <code>json.loads</code> and <code>tool_call_id</code> plumbing from Demo 03.",
                         },
                         {
-                            title: "Detect tool_called=True & Return Final Reply",
-                            layer: "JSON Response",
+                            title: "Show the answer",
                             uiState: "complete",
                             nodeStates: ["done", "done", "done", "done", "done"],
-                            meta: "any(m.type == 'tool' for m in messages) -> True",
-                            narrative:
-                                "Python checks <code>any(m.type == 'tool' for m in messages)</code> (<code>True</code>) and returns <code>messages[-1].content</code> along with the <code>tool_called</code> badge.",
+                            what: "The code checks whether any message came from a tool. One did, so <code>tool_called</code> is <code>true</code>. The server returns that flag with the model's final sentence.",
+                            why: "The flag lets the page show that a tool was used, so you are not left guessing where the answer came from.",
+                            dataCaption: "The server's answer: the reply text and the tool_called flag.",
                             payload: `{
   "response": "The current weather in New York is 28°C (too hot to handle!).",
   "tool_called": true
 }`,
-                            desc: "Inspecting the returned message trace tells the UI whether external tools were triggered.",
                         },
                     ],
                 },
                 {
                     label: "General Knowledge (No Tool Called)",
-                    chipLabel: "Capital (No Tool)",
+                    chipLabel: "Capital question",
                     fields: [{ label: "User Question", value: "What is the capital of France?" }],
                     metrics: [
-                        { k: "Provider", v: "Groq (temperature=0)" },
-                        { k: "tool_called", v: "false (Direct Answer)" },
-                        { k: "Tool Executed", v: "None (Skipped!)" },
-                        { k: "Trace Length", v: "2 messages (1 hop)" },
+                        { k: "AI service", v: "Groq (temperature=0)" },
+                        { k: "Tool used?", v: "false (Direct Answer)" },
+                        { k: "Tool run", v: "None (Skipped!)" },
+                        { k: "Messages", v: "2 messages (1 hop)" },
                     ],
                     output:
                         "⚡ tool_called: false — Answered directly without calling get_weather\n\n💬 Agent Response:\nThe capital of France is Paris.",
                     steps: [
                         {
-                            title: "Select Capital Preset (Static World Knowledge)",
-                            layer: "Client UI",
+                            title: "Ask about a capital",
                             uiState: "input",
                             nodeStates: ["active", "idle", "idle", "idle", "idle"],
-                            meta: "Preset: Capital (No Tool)",
-                            narrative:
-                                "User clicks <strong>Capital (No Tool)</strong> (<code>What is the capital of France?</code>) to verify the agent does <em>not</em> blindly call <code>get_weather</code> on every prompt.",
+                            what: "You click the capital example, which asks <code>What is the capital of France?</code> This is general knowledge the model already has.",
+                            why: "It tests that the agent does <em>not</em> call the weather tool for every question.",
+                            dataCaption: "The request the browser sends to the server.",
                             payload: `POST /api/langchain-one-tool
 { "message": "What is the capital of France?" }`,
-                            desc: "A well-designed agent only invokes tools when the user's question matches a tool's domain.",
                         },
                         {
-                            title: "Agent Binds Same get_weather Tool Schema",
-                            layer: "LangChain Agent",
+                            title: "Describe the tool",
                             uiState: "submitting",
-                            buttonText: "Invoking create_agent…",
+                            buttonText: "Starting the agent…",
                             nodeStates: ["done", "active", "idle", "idle", "idle"],
-                            meta: "tools=[get_weather] still available",
-                            narrative:
-                                "The exact same <code>agent.invoke()</code> runs with <code>get_weather</code> bound—nothing is hardcoded to disable the tool.",
+                            what: "The same agent runs, and <code>get_weather</code> is still available to the model. Nothing in the code switches the tool off.",
+                            why: "The choice is made by the model while it reads your question, by comparing the question with the tool's description.",
+                            dataCaption: "The line that runs the agent with your question.",
                             payload: `agent.invoke({"messages": [{"role": "user", "content": "What is the capital of France?"}]})`,
-                            desc: "Tool selection is decided dynamically at inference time by comparing query semantics against tool docstrings.",
                         },
                         {
-                            title: "LLM Router Decides No Tool Is Needed",
-                            layer: "Agent Reasoning",
+                            title: "Model answers itself",
                             uiState: "processing",
-                            statusText: "get_weather docstring irrelevant -> answering directly…",
+                            statusText: "No weather needed, so the model answers directly…",
                             nodeStates: ["done", "done", "active", "idle", "idle"],
-                            nodeSubs: { 3: "Bypassed (not needed)" },
-                            meta: "AIMessage.tool_calls == []",
-                            narrative:
-                                "Comparing <em>'capital of France'</em> against <em>'Get the current weather for a given city'</em>, the LLM emits an empty <code>tool_calls</code> list and writes the final answer immediately in 1 hop!",
+                            nodeSubs: { 3: "not needed for this question" },
+                            what: "The model compares the question with the docstring, <em>Get the current weather for a given city.</em> They do not match, so it asks for no tool and writes the answer straight away.",
+                            why: "Skipping a tool that is not needed avoids extra work and a second call to the model.",
+                            dataCaption: "The model's reply: the answer text and an empty tool_calls list.",
                             payload: `AIMessage(
   content="The capital of France is Paris.",
   tool_calls=[]
 )`,
-                            desc: "Skipping unnecessary tool calls cuts latency and token usage in half.",
                         },
                         {
-                            title: "Tool Node Bypassed Completely",
-                            layer: "Graph Exit",
+                            title: "Skip the tool",
                             uiState: "processing",
-                            statusText: "No tool_calls present -> exiting agent loop…",
+                            statusText: "No tool requested, so the agent is finishing…",
                             nodeStates: ["done", "done", "done", "idle", "active"],
-                            nodeSubs: { 3: "0 invocations (idle)" },
-                            meta: "Trace has only HumanMessage + AIMessage",
-                            narrative:
-                                "Because <code>AIMessage.tool_calls</code> is empty, the LangGraph ReAct state machine routes straight to <code>END</code> without touching node 4 (<code>get_weather</code> stays idle).",
+                            nodeSubs: { 3: "was never run" },
+                            what: "Because the list of tool calls is empty, the agent's loop ends here. <code>get_weather</code> is never run.",
+                            why: "The agent loops only while the model keeps asking for tools. An answer with no request ends it.",
+                            dataCaption: "Just two messages: your question and the answer. No message came from a tool.",
                             payload: `messages = [
   HumanMessage(content="What is the capital of France?"),
   AIMessage(content="The capital of France is Paris.")
 ]
 # any(m.type == "tool" for m in messages) -> False`,
-                            desc: "Notice node 4 remains untouched while the trace finishes cleanly in two messages.",
                         },
                         {
-                            title: "Return Direct Answer with tool_called=False",
-                            layer: "JSON Response",
+                            title: "Show the answer",
                             uiState: "complete",
                             nodeStates: ["done", "done", "done", "idle", "done"],
-                            nodeSubs: { 3: "Skipped (tool_called: false)" },
-                            meta: "HTTP 200 OK · tool_called = false",
-                            narrative:
-                                "Flask returns <code>tool_called: false</code> alongside <code>The capital of France is Paris.</code> so students can contrast both execution paths.",
+                            nodeSubs: { 3: "skipped, so tool_called is false" },
+                            what: "The server returns the answer with <code>tool_called</code> set to <code>false</code>, and the page shows both.",
+                            why: "Compare this with the weather example: same agent and same tool, but a different path.",
+                            dataCaption: "The server's answer: the reply text and tool_called set to false.",
                             payload: `{
   "response": "The capital of France is Paris.",
   "tool_called": false
 }`,
-                            desc: "Side-by-side presets make conditional tool routing transparent.",
                         },
                     ],
                 },
@@ -1021,27 +948,31 @@ def run_langchain_one_tool(question: str) -> tuple[str, bool]:
     tool_called = any(m.type == "tool" for m in messages)
     return messages[-1].content, tool_called`,
             takeaways: [
-                "<strong>Docstrings Are Routing Prompts:</strong> <code>create_agent</code> converts Python type hints and docstrings directly into function-calling schemas—vague docstrings cause misrouted tool calls.",
-                "<strong>Selective Tool Invocation:</strong> Agents don't call tools blindly; they invoke <code>get_weather</code> for weather queries and answer factual questions like capitals in a single LLM hop.",
-                "<strong>Trace Introspection:</strong> Checking <code>any(m.type == 'tool' for m in messages)</code> gives full observability into whether external tools contributed to an answer.",
+                "<strong>A docstring guides the model.</strong> <code>create_agent</code> builds the tool description from the type hints and docstring, so a vague docstring leads to wrong choices.",
+                "<strong>Tools are used only when needed.</strong> The agent calls <code>get_weather</code> for a weather question and answers a capital-city question in one model call.",
+                "<strong>Check the messages to see what happened.</strong> <code>any(m.type == 'tool' for m in messages)</code> tells you whether a tool contributed to the answer.",
             ],
         },
         {
             id: "multi-tool-agent",
             number: "05",
-            title: "🤖 LangChain Multi-Tool Agent",
+            title: "🤖 Multi-Tool Agent",
             concept:
                 "Multi-tool ReAct agent orchestrating 4 distinct Python tools (get_weather, add, multiply, get_population) across parallel and chained reasoning steps.",
+            summary:
+                "This agent is an AI model that can ask your code to run four Python functions, called tools. It picks the ones a question needs, running them together or one after another.",
+            watchFor:
+                "Step 3. Compare the examples: two tools are requested at once in one, but only the first of two in the other.",
             endpoint: "POST /api/multi-tool-agent",
             explainerHref: "explanation/multi-tool-agent.html",
             actionLabel: "Execute Multi-Tool Agent",
-            busyLabel: "Orchestrating 4-tool ReAct loop…",
+            busyLabel: "Running the four-tool agent…",
             nodes: [
-                { kind: "1. Client", name: "Compound Query", sub: "Multi-intent prompt" },
-                { kind: "2. Registry", name: "4 Bound Tools", sub: "weather, add, mul, pop" },
-                { kind: "3. ReAct Plan", name: "Tool Selection", sub: "Picks matching tools" },
-                { kind: "4. Execution", name: "Python Tool Runs", sub: "Parallel or chained" },
-                { kind: "5. Synthesis", name: "Unified Answer", sub: "Combines all results" },
+                { name: "Browser", sub: "the page where you ask a question with two parts" },
+                { name: "4 tools", sub: "weather, add, multiply and population" },
+                { name: "Model", sub: "chooses which tools the question needs" },
+                { name: "Run tools", sub: "Python runs the chosen functions" },
+                { name: "Answer", sub: "one reply that combines the results" },
             ],
             scenarios: [
                 {
@@ -1054,91 +985,81 @@ def run_langchain_one_tool(question: str) -> tuple[str, bool]:
                         },
                     ],
                     metrics: [
-                        { k: "Registered Tools", v: "4 tools bound" },
-                        { k: "Tools Triggered", v: "get_weather + multiply" },
-                        { k: "Tools Ignored", v: "add, get_population" },
-                        { k: "tool_called", v: "true (2 ToolMessages)" },
+                        { k: "Tools offered", v: "4 tools bound" },
+                        { k: "Tools used", v: "get_weather + multiply" },
+                        { k: "Tools skipped", v: "add, get_population" },
+                        { k: "Tool used?", v: "true (2 ToolMessages)" },
                     ],
                     output:
                         "🛠️ Tools Executed:\n1. get_weather(city='Tokyo') -> 'The weather in Tokyo is sunny, 28 degrees C.'\n2. multiply(a=12, b=12) -> 144.0\n\n🤖 Final Agent Answer:\nThe weather in Tokyo is currently sunny and 28°C, and 12 times 12 is 144.",
                     steps: [
                         {
-                            title: "Enter Compound Two-Domain Prompt",
-                            layer: "Client UI",
+                            title: "Ask two things at once",
                             uiState: "input",
                             nodeStates: ["active", "idle", "idle", "idle", "idle"],
-                            meta: "2 independent sub-questions",
-                            narrative:
-                                "User selects <strong>Weather + Math</strong>: one prompt combining meteorology (<em>weather in Tokyo</em>) and arithmetic (<em>12 times 12</em>).",
+                            what: "You pick <strong>Weather + Math</strong>. One question asks about the weather in Tokyo and also what 12 times 12 is.",
+                            why: "The two parts need different tools, so this shows whether the agent can choose well and combine the results.",
+                            dataCaption: "The request the browser sends.",
                             payload: `POST /api/multi-tool-agent
 { "message": "What's the weather in Tokyo, and what is 12 times 12?" }`,
-                            desc: "Compound prompts test whether the agent can discriminate among 4 registered tools and combine multiple outputs.",
                         },
                         {
-                            title: "Expose All 4 Tool Schemas to Agent",
-                            layer: "Tool Registry",
+                            title: "Offer the four tools",
                             uiState: "submitting",
-                            buttonText: "Loading 4-tool registry…",
+                            buttonText: "Loading the four tools…",
                             nodeStates: ["done", "active", "idle", "idle", "idle"],
-                            meta: "get_weather, add, multiply, get_population",
-                            narrative:
-                                "<code>create_agent</code> binds four typed Python functions so the LLM can choose the exact subset needed.",
+                            what: "<code>create_agent</code>, from the LangChain library, gives the model four Python functions: get the weather, add, multiply and get a city's population. Each has typed inputs and a short description.",
+                            why: "The descriptions are clearly different from one another, so the model can tell which tool fits which question.",
+                            dataCaption: "The four functions with the types of their inputs (str is text, float is a number).",
                             payload: `tools = [
   get_weather,     # (city: str) -> str
   add,             # (a: float, b: float) -> float
   multiply,        # (a: float, b: float) -> float
   get_population,  # (city: str) -> str
 ]`,
-                            desc: "Clear, non-overlapping docstrings keep <code>add</code> vs <code>multiply</code> and <code>get_weather</code> vs <code>get_population</code> unambiguous.",
                         },
                         {
-                            title: "ReAct Planner Selects get_weather & multiply",
-                            layer: "ReAct Planner",
+                            title: "Model picks two tools",
                             uiState: "processing",
-                            statusText: "Decomposing compound query into 2 tool calls…",
+                            statusText: "Splitting the question into 2 tool requests…",
                             nodeStates: ["done", "done", "active", "idle", "idle"],
-                            meta: "Ignores add & get_population",
-                            narrative:
-                                "Because neither sub-question depends on the other's output, the LLM dispatches <code>get_weather(city='Tokyo')</code> and <code>multiply(a=12, b=12)</code> together.",
+                            what: "The model asks for <code>get_weather</code> for Tokyo and <code>multiply</code> for 12 and 12, both in the same reply. It leaves the other two tools alone.",
+                            why: "Neither part needs the other's result, so both can be requested together. A tool also does the sum exactly, instead of the model guessing it.",
+                            dataCaption: "The model's reply with two tool requests, each with its own id.",
                             payload: `AIMessage(tool_calls=[
   {"name": "get_weather", "args": {"city": "Tokyo"}, "id": "call_w1"},
   {"name": "multiply",    "args": {"a": 12, "b": 12}, "id": "call_m2"}
 ])`,
-                            desc: "Delegating arithmetic to <code>multiply(12, 12)</code> guarantees exact floating-point math instead of token-prediction arithmetic.",
                         },
                         {
-                            title: "Execute Both Python Functions & Collect ToolMessages",
-                            layer: "Tool Execution",
+                            title: "Run both tools",
                             uiState: "processing",
-                            statusText: "Running get_weather('Tokyo') and multiply(12, 12)…",
+                            statusText: "Running get_weather and multiply…",
                             nodeStates: ["done", "done", "done", "tool", "idle"],
-                            nodeSubs: { 3: "sunny 28°C + 144.0" },
-                            meta: "2 ToolMessages appended",
-                            narrative:
-                                "LangChain invokes both functions in Python and appends two <code>ToolMessage</code> observations to the state.",
+                            nodeSubs: { 3: "weather is sunny at 28°C, and the product is 144.0" },
+                            what: "LangChain runs both functions in Python. Each result is added to the conversation as a <code>ToolMessage</code>, a message that carries what a tool returned.",
+                            why: "The model can only use a result once it is part of the messages it reads.",
+                            dataCaption: "The two results: the weather sentence and the product, 144.0.",
                             payload: `ToolMessage(name="get_weather", content="The weather in Tokyo is sunny, 28 degrees C.")
 ToolMessage(name="multiply",    content="144.0")`,
-                            desc: "Each tool executes deterministically and returns typed results into the message graph.",
                         },
                         {
-                            title: "Synthesize Complete Answer from Both Observations",
-                            layer: "JSON Response",
+                            title: "Show the answer",
                             uiState: "complete",
                             nodeStates: ["done", "done", "done", "done", "done"],
-                            meta: "HTTP 200 OK · tool_called = true",
-                            narrative:
-                                "Guided by the tight system prompt (<em>'Always state the final result clearly and completely'</em>), the agent reports both 28°C sunny weather and 144.",
+                            what: "The model reads both results and writes one reply covering the sunny 28°C weather and the number 144. The server sends it to the page with <code>tool_called</code> set to <code>true</code>.",
+                            why: "The system prompt, the standing instruction to the model, asks it to state results clearly and completely, so the numbers are not left out.",
+                            dataCaption: "The server's answer: the reply text and the tool_called flag.",
                             payload: `{
   "response": "The weather in Tokyo is currently sunny and 28°C, and 12 times 12 is 144.",
   "tool_called": true
 }`,
-                            desc: "Tight system prompting ensures the LLM quotes concrete numbers instead of vague summaries.",
                         },
                     ],
                 },
                 {
                     label: "Population + Addition (Chained Multi-Step)",
-                    chipLabel: "Population + Addition",
+                    chipLabel: "Population + sum",
                     fields: [
                         {
                             label: "Chained Question",
@@ -1146,82 +1067,72 @@ ToolMessage(name="multiply",    content="144.0")`,
                         },
                     ],
                     metrics: [
-                        { k: "Reasoning Mode", v: "Sequential 2-Hop ReAct" },
-                        { k: "Hop 1 Tool", v: "get_population('Tokyo')" },
-                        { k: "Hop 2 Tool", v: "add(14000000, 500000)" },
-                        { k: "Final Value", v: "14,500,000" },
+                        { k: "How it ran", v: "Sequential 2-Hop ReAct" },
+                        { k: "First tool", v: "get_population('Tokyo')" },
+                        { k: "Second tool", v: "add(14000000, 500000)" },
+                        { k: "Final number", v: "14,500,000" },
                     ],
                     output:
                         "🛠️ Sequential ReAct Trace:\n• Hop 1: get_population(city='Tokyo') -> '14 million'\n• Hop 2: add(a=14000000, b=500000) -> 14500000.0\n\n🤖 Final Agent Answer:\nThe approximate population of Tokyo is 14 million (14,000,000). Adding 500,000 gives 14,500,000 (14.5 million).",
                     steps: [
                         {
-                            title: "Ask Dependent Two-Step Question",
-                            layer: "Client UI",
+                            title: "Ask a two-step question",
                             uiState: "input",
                             nodeStates: ["active", "idle", "idle", "idle", "idle"],
-                            meta: "Step 2 depends on Step 1's output!",
-                            narrative:
-                                "User selects <strong>Population + Addition</strong> (<code>What is the population of Tokyo plus 500,000?</code>). The agent cannot call <code>add(a, 500000)</code> until it first discovers Tokyo's population!",
+                            what: "You pick the population example, which asks <code>What is the population of Tokyo plus 500,000?</code> The agent cannot add until it has found the population.",
+                            why: "Here the second step depends on the first, unlike the weather and maths example.",
+                            dataCaption: "The request the browser sends.",
                             payload: `{ "message": "What is the population of Tokyo plus 500,000?" }`,
-                            desc: "Unlike parallel queries, dependent calculations require multi-hop ReAct (Reason -> Act -> Observe -> Reason -> Act).",
                         },
                         {
-                            title: "Hop 1 Plan: Look Up Tokyo Population First",
-                            layer: "ReAct Hop 1",
+                            title: "Find the population",
                             uiState: "submitting",
-                            buttonText: "Hop 1: get_population…",
+                            buttonText: "Asking for the population…",
                             nodeStates: ["done", "done", "active", "idle", "idle"],
-                            meta: "Calls get_population('Tokyo')",
-                            narrative:
-                                "The planner inspects the 4 tools and first calls <code>get_population(city='Tokyo')</code>.",
+                            what: "The model has the same four tools, which are Python functions it can ask for. It first asks only for <code>get_population</code> with the city Tokyo.",
+                            why: "This pattern is often called ReAct: the model reasons, acts with a tool, reads the result, then decides what to do next.",
+                            dataCaption: "The first tool request: get_population for Tokyo.",
                             payload: `AIMessage(tool_calls=[
   {"name": "get_population", "args": {"city": "Tokyo"}, "id": "call_pop_1"}
 ])`,
-                            desc: "ReAct solves missing variables one hop at a time.",
                         },
                         {
-                            title: "Hop 1 Observe & Hop 2 Plan: Convert '14 million' -> add()",
-                            layer: "Tool + ReAct Hop 2",
+                            title: "Turn words into a number",
                             uiState: "processing",
-                            statusText: "Observed '14 million' -> invoking add(14000000, 500000)…",
+                            statusText: "Got '14 million', now asking to add 500000…",
                             nodeStates: ["done", "done", "active", "tool", "idle"],
-                            nodeSubs: { 3: "get_population -> '14 million'" },
-                            meta: "Bridges natural text to float args",
-                            narrative:
-                                "<code>get_population('Tokyo')</code> returns the string <code>'14 million'</code>. The LLM parses <code>'14 million'</code> into the numeric float <code>14000000</code> and dispatches <code>add(a=14000000, b=500000)</code>!",
+                            nodeSubs: { 3: "get_population returned '14 million'" },
+                            what: "<code>get_population</code> returns the text <code>'14 million'</code>. The model reads it, rewrites it as the number <code>14000000</code> and asks for <code>add</code> with 14000000 and 500000.",
+                            why: "Each side does what it is good at: the model turns words into numbers, and Python does the exact sum.",
+                            dataCaption: "The population result, then the model's second request with numbers as inputs.",
                             payload: `ToolMessage(name="get_population", content="14 million")
 # LLM Hop 2 reasoning converts "14 million" -> 14000000:
 AIMessage(tool_calls=[
   {"name": "add", "args": {"a": 14000000, "b": 500000}, "id": "call_add_2"}
 ])`,
-                            desc: "Notice why LLM + Python tools complement each other: the LLM translates prose (<code>'14 million'</code>) into typed floats while Python performs exact addition.",
                         },
                         {
-                            title: "Hop 2 Execute: add(14000000, 500000)",
-                            layer: "Tool Execution",
+                            title: "Do the addition",
                             uiState: "processing",
-                            statusText: "Computing 14000000 + 500000 in Python…",
+                            statusText: "Adding 14000000 and 500000 in Python…",
                             nodeStates: ["done", "done", "done", "tool", "idle"],
-                            nodeSubs: { 3: "add() -> 14500000.0" },
-                            meta: "Exact arithmetic result",
-                            narrative:
-                                "Python executes <code>add(14000000, 500000)</code> and appends <code>ToolMessage(content='14500000.0')</code>.",
+                            nodeSubs: { 3: "add returned 14500000.0" },
+                            what: "Python runs <code>add(14000000, 500000)</code> and records the result, <code>14500000.0</code>, as another <code>ToolMessage</code> (a message holding what a tool returned).",
+                            why: "Both results are now in the conversation, so the model has what it needs to answer.",
+                            dataCaption: "The result of the add tool, tied to its request by id.",
                             payload: `ToolMessage(name="add", tool_call_id="call_add_2", content="14500000.0")`,
-                            desc: "Both tool hops are now recorded in the agent's message state.",
                         },
                         {
-                            title: "Synthesize Chained Result",
-                            layer: "JSON Response",
+                            title: "Show the answer",
                             uiState: "complete",
                             nodeStates: ["done", "done", "done", "done", "done"],
-                            meta: "HTTP 200 OK · 2 sequential hops",
-                            narrative:
-                                "With both facts resolved, the agent exits the loop and states the complete answer clearly.",
+                            what: "With no more tools needed, the model states the population and the total, and the server sends that reply to the page.",
+                            why: "Neither tool could answer this alone. Chaining them, one result feeding the next, solved it.",
+                            dataCaption: "The server's answer: the reply text and the tool_called flag.",
                             payload: `{
   "response": "The approximate population of Tokyo is 14 million (14,000,000). Adding 500,000 gives 14,500,000 (14.5 million).",
   "tool_called": true
 }`,
-                            desc: "Chained multi-tool reasoning solved a composite question neither single tool could answer alone.",
                         },
                     ],
                 },
@@ -1250,9 +1161,9 @@ agent = create_agent(
     system_prompt="You are a helpful assistant. Use the available tools when needed. Always state the final result clearly and completely in your answer.",
 )`,
             takeaways: [
-                "<strong>Parallel vs Sequential ReAct:</strong> Independent sub-questions trigger parallel tool calls in 1 hop, while dependent calculations chain across multiple Reason -> Act -> Observe hops.",
-                "<strong>Semantic-to-Symbolic Bridging:</strong> LLMs excel at translating prose tool outputs (like <code>'14 million'</code>) into typed numeric arguments (<code>14000000</code>) for downstream math tools.",
-                "<strong>Explicit Synthesis Guardrails:</strong> Instructing the agent to <em>'Always state the final result clearly and completely'</em> prevents terse replies that omit computed values.",
+                "<strong>Together or in turn.</strong> Parts that do not depend on each other can be requested at once. A part that needs an earlier result has to wait for it.",
+                "<strong>Models can prepare inputs for tools.</strong> The model turned the text <code>'14 million'</code> into the number <code>14000000</code>, and Python did the addition.",
+                "<strong>Say how you want the answer.</strong> The system prompt asks to <em>always state the final result clearly and completely</em>, which guards against replies that leave out the numbers.",
             ],
         },
     ],
