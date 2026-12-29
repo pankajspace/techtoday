@@ -1640,6 +1640,7 @@ head -4 /proc/interrupts
 #  29:     184210      92104   PCI-MSI   nvme0q1
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-12-epoll-idle-sockets"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -1781,6 +1782,7 @@ cat /sys/fs/cgroup/memory.max
 # 536870912
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-13-shared-kernel"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -1948,6 +1950,7 @@ console.log(&quot;timestamp digits:&quot;, String(stamp).length); // timestamp d
 <p class="worked-q">What exactly stops a program from jumping into the middle of a kernel function?</p>
 <h4 id="15-kernel-mode-and-traps-q1-guarded-pages-and-fixed-entry" class="theory-subheading">1. Guarded Pages and Fixed Entry <span class="sol-complexity">Two independent checks</span><a class="headerlink" href="#15-kernel-mode-and-traps-q1-guarded-pages-and-fixed-entry" title="Permanent link">#</a></h4>
 <p>Two independent checks. First, the kernel&#x27;s pages are marked <em>supervisor-only</em> in the page table (or are not mapped at all under page-table isolation), so a plain <code>jmp</code> to a kernel address faults before a single instruction runs. Second, the only instructions that raise privilege — <code>syscall</code>, <code>int</code>, or an exception — take their destination from a register or table that only ring 0 can write. The program chooses the <em>request number</em>; the kernel chooses the <em>entry point</em>, and validates every argument from there. Remove either check and the other is worthless.</p>
+<div class="viz" data-viz="q-15-two-checks"></div>
 </div>
                         </div>
                     </div>
@@ -2085,6 +2088,7 @@ strace -c -f python3 write_test.py
 perf stat -e &#x27;syscalls:sys_enter_write&#x27; -p &lt;pid&gt; sleep 5
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-16-buffered-lines"></div>
 </div>
                         </div>
                     </div>
@@ -2152,6 +2156,7 @@ perf stat -e &#x27;syscalls:sys_enter_write&#x27; -p &lt;pid&gt; sleep 5
 <p>A buggy graphics driver crashes. What happens on Linux, and what would happen on a microkernel?</p>
 <h4 id="17-kernel-architectures-q1-compare-the-fault-isolation" class="theory-subheading">1. Compare the Fault Isolation <span class="sol-complexity">Panic versus restart</span><a class="headerlink" href="#17-kernel-architectures-q1-compare-the-fault-isolation" title="Permanent link">#</a></h4>
 <p>On Linux the driver runs in ring 0 and shares one address space with the scheduler, the file systems and everything else. A bad pointer triggers a kernel <em>oops</em>; if it happened in an interrupt handler or held a critical lock, the machine panics, and if it silently corrupted memory the crash appears later in unrelated code. On a microkernel the driver is an ordinary process: it segfaults, a supervisor restarts it, and clients see a failed request. The price is that every driver call becomes a message between processes instead of a function call. Linux narrows the gap from its own side — drivers in Rust rule out whole classes of memory bug, and eBPF code is verified before it is allowed to load.</p>
+<div class="viz" data-viz="q-17-driver-fault"></div>
 </div>
                         </div>
                     </div>
@@ -2244,6 +2249,7 @@ docker run --init my-image
 docker exec my-container cat /proc/1/cmdline | tr &#x27;\0&#x27; &#x27; &#x27;
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-18-sigterm-pid1"></div>
 </div>
                         </div>
                     </div>
@@ -2529,6 +2535,7 @@ except ChildProcessError:
 # xxxxxxxx
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-19-three-forks"></div>
 </div>
                         </div>
                     </div>
@@ -2644,6 +2651,7 @@ perf stat -e context-switches,cpu-migrations,page-faults ./your-program
 perf sched latency --sort max
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-20-pipe-pingpong"></div>
 </div>
                         </div>
                     </div>
@@ -2801,6 +2809,7 @@ for (let i = 1; i &lt;= 8; i++) {
 //   UV_THREADPOOL_SIZE=8 node pool.js   -&gt; one wave, if you have 8 cores
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-21-libuv-pool"></div>
 </div>
                         </div>
                     </div>
@@ -2995,6 +3004,7 @@ renice -n -5 -p &lt;pid&gt;         # negative nice needs privilege
 chrt -p &lt;pid&gt;
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-22-four-policies"></div>
 </div>
                         </div>
                     </div>
@@ -3097,6 +3107,7 @@ for (const t of tasks) {
 // nice 5 cpu: 247 ms  vruntime: 755      &lt;- a 3:1 CPU split, equal vruntime
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-23-nice-split"></div>
 </div>
                         </div>
                     </div>
@@ -3204,6 +3215,7 @@ except FileNotFoundError:
 <p>A service gets slower after moving from an 8-core machine to a 2-socket, 64-core one. What do you check first?</p>
 <h4 id="24-multiprocessor-scheduling-q1-check-memory-locks-pools" class="theory-subheading">1. Check Memory, Locks, Pools <span class="sol-complexity">Remote memory first</span><a class="headerlink" href="#24-multiprocessor-scheduling-q1-check-memory-locks-pools" title="Permanent link">#</a></h4>
 <p>Three things, in this order. <strong>Remote memory:</strong> if threads run on both sockets but the heap was first touched on one, half of all misses cross the interconnect — <code>numastat -p</code> shows it. <strong>Shared cache lines:</strong> a lock or counter bouncing between 64 cores costs far more than between 8, and more still across sockets. <strong>Pool sizing:</strong> thread pools derived from the core count just grew eightfold, and so did contention. A quick experiment separates them: run <code>numactl --cpunodebind=0 --membind=0 ./service</code>. If one socket is <em>faster</em> than two, the problem is locality or sharing, not a lack of CPU.</p>
+<div class="viz" data-viz="q-24-two-socket-slowdown"></div>
 </div>
                         </div>
                     </div>
@@ -3422,6 +3434,7 @@ if (isMainThread) {
 // counter: 200000
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-25-futex-mutex"></div>
 </div>
                         </div>
                     </div>
@@ -3586,6 +3599,7 @@ Promise.all(Array.from({ length: 10 }, query))
 // 10 queries, peak in flight: 3
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-26-three-connections"></div>
 </div>
                         </div>
                     </div>
@@ -3724,6 +3738,7 @@ int main(void) {
 <p>You guard a cache with a reader–writer lock. Under heavy traffic, updates stop happening. What is wrong?</p>
 <h4 id="27-classic-synchronisation-problems-q1-prevent-writer-starvation" class="theory-subheading">1. Prevent Writer Starvation <span class="sol-complexity">Readers never drain</span><a class="headerlink" href="#27-classic-synchronisation-problems-q1-prevent-writer-starvation" title="Permanent link">#</a></h4>
 <p>Writer starvation. With a reader-preferring lock, a new reader may join while other readers hold it; if reads overlap continuously, the reader count never reaches zero and the writer waits forever. Glibc&#x27;s <code>pthread_rwlock_t</code> prefers readers by default, so this is not hypothetical. Three fixes, simplest first: use a plain mutex if the critical section is short, choose a writer-preferring or fair lock, or stop locking readers at all — build a new immutable copy and swap one pointer to it, which is what RCU does inside the kernel.</p>
+<div class="viz" data-viz="q-27-writer-starvation"></div>
 </div>
                         </div>
                     </div>
@@ -3877,6 +3892,7 @@ console.log(findCycle({ T1: [&quot;T2&quot;], T2: [&quot;T3&quot;], T4: [&quot;T
 // null
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-28-find-cycle"></div>
 </div>
                         </div>
                     </div>
@@ -4009,6 +4025,7 @@ for flag, count in perms.most_common():
 <p>A system has 500 MB free, yet an allocation of 2 MB fails. How is that possible?</p>
 <h4 id="29-segmentation-and-fragmentation-q1-spot-external-fragmentation" class="theory-subheading">1. Spot External Fragmentation <span class="sol-complexity">Contiguous memory runs out</span><a class="headerlink" href="#29-segmentation-and-fragmentation-q1-spot-external-fragmentation" title="Permanent link">#</a></h4>
 <p>External fragmentation: the free memory is in pieces smaller than the request. For ordinary processes this cannot happen, because paging lets any free 4 KB frame back any page. It still happens when <em>physically contiguous</em> memory is needed — a 2 MB huge page, or a buffer for a device without an IOMMU. Look at <code>/proc/buddyinfo</code>: plenty of blocks in the left columns and zeros on the right is the signature. The kernel&#x27;s remedy is <strong>compaction</strong>, moving pages aside to build a large run, and that is where the latency spikes blamed on huge pages come from.</p>
+<div class="viz" data-viz="q-29-fragmented-huge-page"></div>
 </div>
                         </div>
                     </div>
@@ -4160,6 +4177,7 @@ console.log(split(0x7ffd4a1b0123n));
 // { pml4: 255, pdpt: 501, pd: 80, pt: 432, offset: 291 }
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-30-split-address"></div>
 </div>
                         </div>
                     </div>
@@ -4282,6 +4300,7 @@ cat /sys/fs/cgroup/memory.events      # oom_kill counter lives here
 <p>A process has mapped a 10 GB file, but its RSS is 200 MB. Then RSS climbs to 6 GB and nobody calls it a leak. Why?</p>
 <h4 id="31-demand-paging-and-mmap-q1-read-rss-as-page-cache" class="theory-subheading">1. Read RSS as Page Cache <span class="sol-complexity">Clean pages, droppable</span><a class="headerlink" href="#31-demand-paging-and-mmap-q1-read-rss-as-page-cache" title="Permanent link">#</a></h4>
 <p><code>mmap</code> creates only the mapping; pages enter RSS when they are touched, so 200 MB means 200 MB of the file has been read so far. The later 6 GB is page cache that happens to be mapped into this process. It is <em>clean</em> and file-backed, so under memory pressure the kernel can drop it instantly without writing anything. What you should worry about is <strong>anonymous</strong> memory, which has nowhere to go but swap. <code>/proc/PID/status</code> separates the two as <code>RssFile</code> and <code>RssAnon</code> — alert on the second.</p>
+<div class="viz" data-viz="q-31-rss-page-cache"></div>
 </div>
                         </div>
                     </div>
@@ -4379,6 +4398,7 @@ for (const policy of [&quot;fifo&quot;, &quot;lru&quot;]) {
 // lru 3 frames: 10  4 frames: 8
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-32-belady"></div>
 </div>
                         </div>
                     </div>
@@ -4474,6 +4494,7 @@ for (const oneIn of [1_000_000, 10_000, 1_000, 100]) {
 // 1 fault per 100: 1099.0 ns, 11.0x slower
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-33-fault-rate"></div>
 </div>
                         </div>
                     </div>
@@ -4658,6 +4679,7 @@ console.log(String(mem));
 // 1:[] 2:[] 4:[] 8:[] 16:[0]          &lt;- and merged all the way back
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-34-buddy-xor"></div>
 </div>
                         </div>
                     </div>
@@ -4797,6 +4819,7 @@ async function time(label, slotB) {
 // separate lines  (256 bytes apart): 240 ms      (4-core x86 VM; ratio varies)
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-35-false-sharing"></div>
 </div>
                         </div>
                     </div>
@@ -4951,6 +4974,7 @@ int main(void) {
 <p>A parent and child exchange data through two pipes, and with large messages both hang. What happened?</p>
 <h4 id="36-ipc-internals-q1-drain-while-you-write" class="theory-subheading">1. Drain While You Write <span class="sol-complexity">64 KB per pipe</span><a class="headerlink" href="#36-ipc-internals-q1-drain-while-you-write" title="Permanent link">#</a></h4>
 <p>A pipe deadlock. The parent writes a large request while the child, having produced a large reply, is blocked writing it. Each pipe holds only 64 KB, so both writers are asleep waiting for a reader that is itself asleep in <code>write</code>. With small messages everything fits in the buffers and the bug is invisible, which is why it survives testing. Always drain the output <em>while</em> writing the input: a second thread, non-blocking descriptors with <code>epoll</code>, or a helper that does it for you such as Python&#x27;s <code>subprocess.communicate()</code>.</p>
+<div class="viz" data-viz="q-36-pipe-deadlock"></div>
 </div>
                         </div>
                     </div>
@@ -5107,6 +5131,7 @@ setTimeout(() =&gt; process.kill(process.pid, &quot;SIGTERM&quot;), 100);   // s
 // last request done, exiting
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-37-drain-order"></div>
 </div>
                         </div>
                     </div>
@@ -5242,6 +5267,7 @@ sh -c &#x27;echo out; echo err &gt;&amp;2&#x27; 2&gt;&amp;1 &gt;log ; cat log
 # out        &lt;- only stdout reached the file
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-38-redirect-order"></div>
 </div>
                         </div>
                     </div>
@@ -5338,6 +5364,7 @@ console.log(&quot;max file:&quot;, (maxBlocks * BLOCK / 1024 ** 4).toFixed(2), &
 // max file: 4.00 TiB
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-39-locate-byte"></div>
 </div>
                         </div>
                     </div>
@@ -5483,6 +5510,7 @@ console.log(JSON.stringify(recover({ ...once }, log)) === JSON.stringify(once));
 // true                                    &lt;- replaying twice changes nothing
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-40-replay-log"></div>
 </div>
                         </div>
                     </div>
@@ -5650,6 +5678,7 @@ http.createServer((req, res) =&gt; {
 <p class="worked-q">When does <code>io_uring</code> beat <code>epoll</code>, and when is it not worth it?</p>
 <h4 id="41-io-subsystem-q1-readiness-versus-completion" class="theory-subheading">1. Readiness Versus Completion <span class="sol-complexity">Batching and regular files</span><a class="headerlink" href="#41-io-subsystem-q1-readiness-versus-completion" title="Permanent link">#</a></h4>
 <p>They answer different questions. <code>epoll</code> says &quot;this descriptor is <em>ready</em>, now make a syscall&quot;; <code>io_uring</code> says &quot;this operation is <em>finished</em>, here is the result&quot;. That gives <code>io_uring</code> two real advantages: it batches many operations into one crossing, and it works for <strong>ordinary files</strong>, which <code>epoll</code> cannot handle because a file always claims to be ready and then blocks. It shines for storage engines and proxies doing hundreds of thousands of operations per second. For a typical web service the database dominates and you will not measure a difference. Check your platform too: because of its record of kernel vulnerabilities, Docker&#x27;s default seccomp profile blocks it.</p>
+<div class="viz" data-viz="q-41-uring-or-epoll"></div>
 </div>
                         </div>
                     </div>
@@ -5798,6 +5827,7 @@ for (const [name, order] of Object.entries(policies)) {
 // look 299 tracks
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-42-head-travel"></div>
 </div>
                         </div>
                     </div>
@@ -5932,6 +5962,7 @@ grep Seccomp /proc/&lt;pid&gt;/status
 <p>An attacker gains code execution inside your image-processing service. Which defences limit the damage, and in what order would you add them?</p>
 <h4 id="43-protection-and-security-q1-shrink-what-it-can-reach" class="theory-subheading">1. Shrink What It Can Reach <span class="sol-complexity">Least privilege comes first</span><a class="headerlink" href="#43-protection-and-security-q1-shrink-what-it-can-reach" title="Permanent link">#</a></h4>
 <p>Assume the bug exists and shrink what it can reach. <strong>1.</strong> Run as an unprivileged user with every capability dropped, which costs nothing. <strong>2.</strong> Set <code>no_new_privs</code>, so no setuid binary can hand privilege back. <strong>3.</strong> Apply a seccomp allowlist: an image decoder needs neither <code>socket</code> nor <code>execve</code>, and without them there is no reverse shell. <strong>4.</strong> Give it a read-only root file system and no network namespace access. <strong>5.</strong> For untrusted input at scale, put it in a microVM so that a kernel bug is not game over. ASLR, NX and stack canaries make the <em>first</em> step harder, but they never limit what happens after it.</p>
+<div class="viz" data-viz="q-43-shrink-reach"></div>
 </div>
                         </div>
                     </div>
@@ -6091,6 +6122,7 @@ console.log(&quot;workers to start:&quot;, Math.max(1, Math.floor(quota ?? os.av
 // In `docker run --cpus 2` there:   host cores 4, quota 2,    workers 2
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-44-quota-throttle"></div>
 </div>
                         </div>
                     </div>
@@ -6214,6 +6246,7 @@ strace -f -T -p &lt;pid&gt; -e trace=network,futex,read 2&gt;&amp;1 | awk -F&#x2
 ss -tnp | grep &#x27;pid=812,fd=14&#x27;
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-45-find-the-wait"></div>
 </div>
                         </div>
                     </div>

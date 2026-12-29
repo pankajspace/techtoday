@@ -1394,6 +1394,8 @@ head -4 /proc/interrupts
 #  29:     184210      92104   PCI-MSI   nvme0q1
 ```
 
+> **Interactive animation:** `q-12-epoll-idle-sockets`
+
 2. Why does reading a file with async code in Node still use threads?
 
 #### 1. Thread Pool for File Reads **Files always look ready**
@@ -1510,6 +1512,8 @@ ls -l /proc/self/ns | head -4
 cat /sys/fs/cgroup/memory.max
 # 536870912
 ```
+
+> **Interactive animation:** `q-13-shared-kernel`
 
 2. Why can you not run a Windows container on a Linux host?
 
@@ -1646,6 +1650,8 @@ console.log("timestamp digits:", String(stamp).length); // timestamp digits: 13
 
 Two independent checks. First, the kernel's pages are marked *supervisor-only* in the page table (or are not mapped at all under page-table isolation), so a plain `jmp` to a kernel address faults before a single instruction runs. Second, the only instructions that raise privilege — `syscall`, `int`, or an exception — take their destination from a register or table that only ring 0 can write. The program chooses the *request number*; the kernel chooses the *entry point*, and validates every argument from there. Remove either check and the other is worthless.
 
+> **Interactive animation:** `q-15-two-checks`
+
 <a id="16-system-calls-internals"></a>
 
 ## 16. System Calls Under the Hood
@@ -1765,6 +1771,8 @@ strace -c -f python3 write_test.py
 perf stat -e 'syscalls:sys_enter_write' -p <pid> sleep 5
 ```
 
+> **Interactive animation:** `q-16-buffered-lines`
+
 <a id="17-kernel-architectures"></a>
 
 ## 17. Kernel Architectures
@@ -1805,6 +1813,8 @@ A buggy graphics driver crashes. What happens on Linux, and what would happen on
 #### 1. Compare the Fault Isolation **Panic versus restart**
 
 On Linux the driver runs in ring 0 and shares one address space with the scheduler, the file systems and everything else. A bad pointer triggers a kernel *oops*; if it happened in an interrupt handler or held a critical lock, the machine panics, and if it silently corrupted memory the crash appears later in unrelated code. On a microkernel the driver is an ordinary process: it segfaults, a supervisor restarts it, and clients see a failed request. The price is that every driver call becomes a message between processes instead of a function call. Linux narrows the gap from its own side — drivers in Rust rule out whole classes of memory bug, and eBPF code is verified before it is allowed to load.
+
+> **Interactive animation:** `q-17-driver-fault`
 
 <a id="18-boot-sequence"></a>
 
@@ -1881,6 +1891,8 @@ docker run --init my-image
 # Check who PID 1 really is inside the container:
 docker exec my-container cat /proc/1/cmdline | tr '\0' ' '
 ```
+
+> **Interactive animation:** `q-18-sigterm-pid1`
 
 <a id="unit-6"></a>
 
@@ -2181,6 +2193,8 @@ except ChildProcessError:
 # xxxxxxxx
 ```
 
+> **Interactive animation:** `q-19-three-forks`
+
 <a id="20-context-switching"></a>
 
 ## 20. Context Switching
@@ -2270,6 +2284,8 @@ perf stat -e context-switches,cpu-migrations,page-faults ./your-program
 # guaranteed cold cache on the destination.
 perf sched latency --sort max
 ```
+
+> **Interactive animation:** `q-20-pipe-pingpong`
 
 <a id="21-thread-models"></a>
 
@@ -2407,6 +2423,8 @@ for (let i = 1; i <= 8; i++) {
 // long again (~370 ms): the second four were QUEUED, not running.
 //   UV_THREADPOOL_SIZE=8 node pool.js   -> one wave, if you have 8 cores
 ```
+
+> **Interactive animation:** `q-21-libuv-pool`
 
 <a id="22-scheduling-metrics-and-algorithms"></a>
 
@@ -2605,6 +2623,8 @@ renice -n -5 -p <pid>         # negative nice needs privilege
 chrt -p <pid>
 ```
 
+> **Interactive animation:** `q-22-four-policies`
+
 <a id="23-mlfq-and-linux-cfs-eevdf"></a>
 
 ## 23. MLFQ and the Linux Scheduler (CFS / EEVDF)
@@ -2694,6 +2714,8 @@ for (const t of tasks) {
 // nice 5 cpu: 247 ms  vruntime: 755      <- a 3:1 CPU split, equal vruntime
 ```
 
+> **Interactive animation:** `q-23-nice-split`
+
 <a id="24-multiprocessor-scheduling"></a>
 
 ## 24. Multiprocessor & NUMA Scheduling
@@ -2777,6 +2799,8 @@ A service gets slower after moving from an 8-core machine to a 2-socket, 64-core
 #### 1. Check Memory, Locks, Pools **Remote memory first**
 
 Three things, in this order. **Remote memory:** if threads run on both sockets but the heap was first touched on one, half of all misses cross the interconnect — `numastat -p` shows it. **Shared cache lines:** a lock or counter bouncing between 64 cores costs far more than between 8, and more still across sockets. **Pool sizing:** thread pools derived from the core count just grew eightfold, and so did contention. A quick experiment separates them: run `numactl --cpunodebind=0 --membind=0 ./service`. If one socket is *faster* than two, the problem is locality or sharing, not a lack of CPU.
+
+> **Interactive animation:** `q-24-two-socket-slowdown`
 
 <a id="unit-7"></a>
 
@@ -2991,6 +3015,8 @@ if (isMainThread) {
 // counter: 200000
 ```
 
+> **Interactive animation:** `q-25-futex-mutex`
+
 <a id="26-semaphores-and-condvars"></a>
 
 ## 26. Semaphores & Condition Variables
@@ -3141,6 +3167,8 @@ Promise.all(Array.from({ length: 10 }, query))
 // 10 queries, peak in flight: 3
 ```
 
+> **Interactive animation:** `q-26-three-connections`
+
 <a id="27-classic-synchronisation-problems"></a>
 
 ## 27. Classic Synchronisation Problems
@@ -3265,6 +3293,8 @@ You guard a cache with a reader–writer lock. Under heavy traffic, updates stop
 #### 1. Prevent Writer Starvation **Readers never drain**
 
 Writer starvation. With a reader-preferring lock, a new reader may join while other readers hold it; if reads overlap continuously, the reader count never reaches zero and the writer waits forever. Glibc's `pthread_rwlock_t` prefers readers by default, so this is not hypothetical. Three fixes, simplest first: use a plain mutex if the critical section is short, choose a writer-preferring or fair lock, or stop locking readers at all — build a new immutable copy and swap one pointer to it, which is what RCU does inside the kernel.
+
+> **Interactive animation:** `q-27-writer-starvation`
 
 <a id="28-deadlock-handling"></a>
 
@@ -3400,6 +3430,8 @@ console.log(findCycle({ T1: ["T2"], T2: ["T3"], T4: ["T3"] }));
 // null
 ```
 
+> **Interactive animation:** `q-28-find-cycle`
+
 <a id="unit-8"></a>
 
 ## Unit 8 — Virtual Memory Internals & Allocators
@@ -3522,6 +3554,8 @@ A system has 500 MB free, yet an allocation of 2 MB fails. How is that possible?
 #### 1. Spot External Fragmentation **Contiguous memory runs out**
 
 External fragmentation: the free memory is in pieces smaller than the request. For ordinary processes this cannot happen, because paging lets any free 4 KB frame back any page. It still happens when *physically contiguous* memory is needed — a 2 MB huge page, or a buffer for a device without an IOMMU. Look at `/proc/buddyinfo`: plenty of blocks in the left columns and zeros on the right is the signature. The kernel's remedy is **compaction**, moving pages aside to build a large run, and that is where the latency spikes blamed on huge pages come from.
+
+> **Interactive animation:** `q-29-fragmented-huge-page`
 
 <a id="30-page-tables-and-tlb"></a>
 
@@ -3658,6 +3692,8 @@ console.log(split(0x7ffd4a1b0123n));
 // { pml4: 255, pdpt: 501, pd: 80, pt: 432, offset: 291 }
 ```
 
+> **Interactive animation:** `q-30-split-address`
+
 <a id="31-demand-paging-and-mmap"></a>
 
 ## 31. Demand Paging, Swap & mmap
@@ -3765,6 +3801,8 @@ A process has mapped a 10 GB file, but its RSS is 200 MB. Then RSS climbs to 6 G
 
 `mmap` creates only the mapping; pages enter RSS when they are touched, so 200 MB means 200 MB of the file has been read so far. The later 6 GB is page cache that happens to be mapped into this process. It is *clean* and file-backed, so under memory pressure the kernel can drop it instantly without writing anything. What you should worry about is **anonymous** memory, which has nowhere to go but swap. `/proc/PID/status` separates the two as `RssFile` and `RssAnon` — alert on the second.
 
+> **Interactive animation:** `q-31-rss-page-cache`
+
 <a id="32-page-replacement"></a>
 
 ## 32. Page Replacement Algorithms
@@ -3841,6 +3879,8 @@ for (const policy of ["fifo", "lru"]) {
 // lru 3 frames: 10  4 frames: 8
 ```
 
+> **Interactive animation:** `q-32-belady`
+
 <a id="33-thrashing-and-working-set"></a>
 
 ## 33. Thrashing, Working Set & OOM Killer
@@ -3909,6 +3949,8 @@ for (const oneIn of [1_000_000, 10_000, 1_000, 100]) {
 // 1 fault per 1000: 199.9 ns, 2.0x slower
 // 1 fault per 100: 1099.0 ns, 11.0x slower
 ```
+
+> **Interactive animation:** `q-33-fault-rate`
 
 <a id="34-memory-allocators"></a>
 
@@ -4078,6 +4120,8 @@ console.log(String(mem));
 // 1:[] 2:[] 4:[] 8:[] 16:[0]          <- and merged all the way back
 ```
 
+> **Interactive animation:** `q-34-buddy-xor`
+
 <a id="35-cpu-caches-and-coherence"></a>
 
 ## 35. CPU Caches, MESI & False Sharing
@@ -4199,6 +4243,8 @@ async function time(label, slotB) {
 // same cache line (4 bytes apart)  : 2055 ms
 // separate lines  (256 bytes apart): 240 ms      (4-core x86 VM; ratio varies)
 ```
+
+> **Interactive animation:** `q-35-false-sharing`
 
 <a id="unit-9"></a>
 
@@ -4337,6 +4383,8 @@ A parent and child exchange data through two pipes, and with large messages both
 
 A pipe deadlock. The parent writes a large request while the child, having produced a large reply, is blocked writing it. Each pipe holds only 64 KB, so both writers are asleep waiting for a reader that is itself asleep in `write`. With small messages everything fits in the buffers and the bug is invisible, which is why it survives testing. Always drain the output *while* writing the input: a second thread, non-blocking descriptors with `epoll`, or a helper that does it for you such as Python's `subprocess.communicate()`.
 
+> **Interactive animation:** `q-36-pipe-deadlock`
+
 <a id="37-signals"></a>
 
 ## 37. Signals
@@ -4467,6 +4515,8 @@ setTimeout(() => process.kill(process.pid, "SIGTERM"), 100);   // simulate the o
 // last request done, exiting
 ```
 
+> **Interactive animation:** `q-37-drain-order`
+
 <a id="38-vfs-and-descriptors"></a>
 
 ## 38. VFS, File Descriptors & Open File Table
@@ -4580,6 +4630,8 @@ sh -c 'echo out; echo err >&2' 2>&1 >log ; cat log
 # out        <- only stdout reached the file
 ```
 
+> **Interactive animation:** `q-38-redirect-order`
+
 <a id="39-file-system-implementation"></a>
 
 ## 39. File System Implementation
@@ -4652,6 +4704,8 @@ console.log("max file:", (maxBlocks * BLOCK / 1024 ** 4).toFixed(2), "TiB");
 // 10737418240  triple -> [1] -> ...
 // max file: 4.00 TiB
 ```
+
+> **Interactive animation:** `q-39-locate-byte`
 
 <a id="40-crash-consistency-and-journalling"></a>
 
@@ -4782,6 +4836,8 @@ console.log(JSON.stringify(recover({ ...once }, log)) === JSON.stringify(once));
 // { 'bitmap[7]': 1, 'inode.ptr': 7 }      <- tx 1 finished, tx 2 never happened
 // true                                    <- replaying twice changes nothing
 ```
+
+> **Interactive animation:** `q-40-replay-log`
 
 <a id="41-io-subsystem"></a>
 
@@ -4939,6 +4995,8 @@ http.createServer((req, res) => {
 
 They answer different questions. `epoll` says "this descriptor is *ready*, now make a syscall"; `io_uring` says "this operation is *finished*, here is the result". That gives `io_uring` two real advantages: it batches many operations into one crossing, and it works for **ordinary files**, which `epoll` cannot handle because a file always claims to be ready and then blocks. It shines for storage engines and proxies doing hundreds of thousands of operations per second. For a typical web service the database dominates and you will not measure a difference. Check your platform too: because of its record of kernel vulnerabilities, Docker's default seccomp profile blocks it.
 
+> **Interactive animation:** `q-41-uring-or-epoll`
+
 <a id="42-disks-ssds-and-io-scheduling"></a>
 
 ## 42. Disks, SSDs & I/O Scheduling
@@ -5075,6 +5133,8 @@ for (const [name, order] of Object.entries(policies)) {
 // look 299 tracks
 ```
 
+> **Interactive animation:** `q-42-head-travel`
+
 <a id="unit-10"></a>
 
 ## Unit 10 — Security, Virtualisation & Practice
@@ -5184,6 +5244,8 @@ An attacker gains code execution inside your image-processing service. Which def
 #### 1. Shrink What It Can Reach **Least privilege comes first**
 
 Assume the bug exists and shrink what it can reach. **1.** Run as an unprivileged user with every capability dropped, which costs nothing. **2.** Set `no_new_privs`, so no setuid binary can hand privilege back. **3.** Apply a seccomp allowlist: an image decoder needs neither `socket` nor `execve`, and without them there is no reverse shell. **4.** Give it a read-only root file system and no network namespace access. **5.** For untrusted input at scale, put it in a microVM so that a kernel bug is not game over. ASLR, NX and stack canaries make the *first* step harder, but they never limit what happens after it.
+
+> **Interactive animation:** `q-43-shrink-reach`
 
 <a id="44-virtualisation-and-containers-internals"></a>
 
@@ -5329,6 +5391,8 @@ console.log("workers to start:", Math.max(1, Math.floor(quota ?? os.availablePar
 // In `docker run --cpus 2` there:   host cores 4, quota 2,    workers 2
 ```
 
+> **Interactive animation:** `q-44-quota-throttle`
+
 <a id="45-linux-performance-debugging"></a>
 
 ## 45. Performance Debugging on Linux
@@ -5436,6 +5500,8 @@ strace -f -T -p <pid> -e trace=network,futex,read 2>&1 | awk -F'<' '$NF+0 > 0.1'
 # fd 14 took 1.94 s to answer. Who is on the other end?
 ss -tnp | grep 'pid=812,fd=14'
 ```
+
+> **Interactive animation:** `q-45-find-the-wait`
 
 <a id="46-case-study"></a>
 

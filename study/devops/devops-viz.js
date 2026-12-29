@@ -3836,4 +3836,1170 @@ VIZ["case-express-launch"] = {
         return f;
     },
 };
+
+/* ---- question animations, batch 1 ---- */
+
+VIZ["q-1-rework-split"] = {
+    title: "Deploys doubled: how much of it is real progress?",
+    legend: [["lg-act", "working out"], ["lg-done", "planned work"], ["lg-out", "repair work"], ["lg-cmp", "headline figure"]],
+    build() {
+        const pane = (title, items) => ({ title, items: items.map(([text, cls]) => ({ text, cls })), empty: "not worked out" });
+        const view = (b, a, extra = "") => stackHTML(panesHTML([pane("Before", b), pane("After", a)]), extra);
+        const b0 = [["20 deploys a week"], ["rework 8%"]];
+        const a0 = [["40 deploys a week"], ["rework 25%"]];
+        const bR = [...b0, ["repair: 1.6, about 2", "is-out"]];
+        const aR = [...a0, ["repair: 10", "is-out"]];
+        const bP = [...bR, ["planned: about 18", "is-done"]];
+        const aP = [...aR, ["planned: 30", "is-done"]];
+        const real = rowHTML("Real progress", [{ t: "18 to 30", c: "is-done" }]);
+        const repair = rowHTML("Repair work", [{ t: "2 to 10", c: "is-out" }]);
+        const f = [];
+        f.push({ stage: view([["20 deploys a week"]], [["40 deploys a week", "is-cmp"]]), note: "The headline: deployment frequency doubled and lead time halved. Management wants to celebrate." });
+        f.push({ stage: view([["20 deploys a week"], ["rework 8%", "is-act"]], [["40 deploys a week"], ["rework 25%", "is-act"]]), note: "In the same quarter the <b>rework rate</b> rose from 8% to 25%. These are deploys that only repair an earlier one." });
+        f.push({ stage: view(bR, a0), note: "Before: 8% of 20 deploys is 1.6, so about 2 repair deploys a week." });
+        f.push({ stage: view(bP, a0), note: "That leaves about <b>18 planned</b> deploys a week before the change." });
+        f.push({ stage: view(bP, aR), note: "After: 25% of 40 is <b>10</b> repair deploys. One deploy in four only fixes an earlier one." });
+        f.push({ stage: view(bP, aP), note: "That leaves <b>30 planned</b> deploys a week." });
+        f.push({ stage: view(bP, aP, real), note: "Real progress is 18 to 30, not 20 to 40. It is still a gain, but smaller than the headline." });
+        f.push({ stage: view(bP, aP, real + repair), note: "Repair work grew about five times. Throughput went up and stability went down." });
+        f.push({ stage: view(bP, aP, real + repair + rowHTML("Cause", [{ t: "faster code", c: "is-act" }, { t: "same gates", c: "is-out" }])), note: "Why: writing code got faster, but review, tests and rollout did not. More code reaches the same gates and more mistakes get through." });
+        f.push({ stage: view(bP, aP, real + repair + rowHTML("Change", [{ t: "small PRs", c: "is-act" }, { t: "better tests", c: "is-act" }, { t: "canary or flag", c: "is-act" }])), note: "Change the process: keep changes small, strengthen tests on the paths that failed, and put risky changes behind a canary or a flag." });
+        f.push({ stage: view(bP, aP, rowHTML("Report", [{ t: "planned deploys", c: "is-done" }, { t: "rework rate", c: "is-out" }])), note: "<b>Conclusion.</b> Report planned deploys per week next to the rework rate. If planned deploys do not rise, delivery did not get faster." });
+        return f;
+    },
+};
+
+VIZ["q-2-hotfix-path"] = {
+    title: "Shipping a critical fix with 14 new commits on main",
+    legend: [["lg-act", "doing now"], ["lg-done", "safe or shipped"], ["lg-out", "bug or blocked"], ["lg-cmp", "waiting"]],
+    build() {
+        const view = (prod, main, branch, step) => stackHTML(
+            rowHTML("Production", prod), rowHTML("main", main), rowHTML("Branch", branch), rowHTML("Step", step));
+        const A = { t: "9f4c2a1 (A)", c: "is-out" };
+        const M = { t: "14 commits", c: "is-cmp" };
+        const F = { t: "2 flags off", c: "is-cmp" };
+        const fix = { t: "fix f13d42a", c: "is-done" };
+        const none = [{ t: "none", c: "is-ghost" }];
+        const f = [];
+        f.push({ stage: view([A], [M, F], none, [{ t: "bug found", c: "is-out" }]), note: "Production runs commit A. 14 more commits are on main, two of them behind flags that are still off. A critical bug appears." });
+        f.push({ stage: view([A], [M, F], none, [{ t: "flag or rollback", c: "is-act" }]), note: "<b>Stop the damage first.</b> Turn the flag off, or roll back to the previous digest if the bug came with the last deploy. Often this ends the emergency." });
+        f.push({ stage: view([A], [M, F, { t: "fix + test", c: "is-act" }], none, [{ t: "fix on main", c: "is-act" }]), note: "Write the fix on <code>main</code>, with a test. Fix on main first, always." });
+        f.push({ stage: view([A], [M, F, fix], none, [{ t: "all releasable?", c: "is-act" }]), note: "The fix is merged as <code>f13d42a</code>. Now decide: may all 14 commits go out now? If yes, just deploy main." });
+        f.push({ stage: view([A], [M, F, fix], none, [{ t: "one must wait", c: "is-out" }]), note: "Take the exception case: one of the 14 commits must not go out yet. Deploying main is not possible." });
+        f.push({ stage: view([A], [M, fix], [{ t: "hotfix from A", c: "is-act" }], [{ t: "git switch -c", c: "is-act" }]), note: "Create a short release branch <code>hotfix/2026-12-08</code> from <code>9f4c2a1</code>, the commit that production runs." });
+        f.push({ stage: view([A], [M, fix], [{ t: "A", c: "is-done" }, { t: "picked fix", c: "is-act" }], [{ t: "cherry-pick -x", c: "is-act" }]), note: "<code>git cherry-pick -x f13d42a</code> copies only the fix. <code>-x</code> records the original commit id in the message." });
+        f.push({ stage: view([A], [M, fix], [{ t: "A + fix", c: "is-done" }, { t: "one image", c: "is-act" }], [{ t: "push, CI builds", c: "is-act" }]), note: "Push the branch. CI builds one image and records its digest." });
+        f.push({ stage: view([{ t: "A + fix", c: "is-done" }], [M, fix], [{ t: "A + fix", c: "is-done" }], [{ t: "deploy digest", c: "is-done" }]), note: "Deploy that image. Production has the fix and none of the 14 new commits." });
+        f.push({ stage: view([{ t: "A + fix", c: "is-done" }], [M, fix], [{ t: "deleted", c: "is-ghost" }], [{ t: "delete branch", c: "is-act" }]), note: "The branch has done its job, so delete it. The fix is already on main, so the next normal deploy keeps it." });
+        f.push({ stage: view([{ t: "fixed", c: "is-done" }], [M, fix], none, [{ t: "fix on main", c: "is-done" }]), note: "<b>Conclusion.</b> Stop the damage, then fix forward on main. Use a short release branch only as an exception. A fix that exists only there comes back as a bug on the next deploy." });
+        return f;
+    },
+};
+
+VIZ["q-3-bad-patch-defences"] = {
+    title: "Which defence stops a malicious 4.1.3?",
+    legend: [["lg-act", "checking"], ["lg-done", "would have helped"], ["lg-out", "did not help"], ["lg-idle", "not checked"]],
+    build() {
+        const names = ["lockfile", "npm ci", "integrity hash", "cool-down", "block scripts"];
+        const view = (marks, facts) => stackHTML(
+            panesHTML([{ title: "Releases", items: facts }, { title: "Defences", items: names.map((n, i) => ({ text: n, cls: marks[i] })) }]));
+        const pr = [{ text: "4.1.2 in use", cls: "is-done" }, { text: "PR: 4.1.3" }];
+        const bad = [{ text: "4.1.2 in use", cls: "is-done" }, { text: "4.1.3 steals env", cls: "is-out" }];
+        const age = [{ text: "4.1.2: 67 days old", cls: "is-done" }, { text: "4.1.3: 13 hours old", cls: "is-out" }];
+        const x = "is-out", d = "is-done", a = "is-act";
+        const f = [];
+        f.push({ stage: view([], pr), note: "Renovate opens a PR from 4.1.2 to 4.1.3. CI runs <code>npm ci</code>, tests are green, and it is merged." });
+        f.push({ stage: view([], bad), note: "On Wednesday it becomes known that 4.1.3 steals environment variables in a <code>postinstall</code> script." });
+        f.push({ stage: view([a], bad), note: "<b>Lockfile?</b> It guarantees that you install exactly what the PR recorded." });
+        f.push({ stage: view([x, a], bad), note: "The PR recorded the bad version, so the lockfile did not help. Next: <code>npm ci</code> installs strictly from that lockfile." });
+        f.push({ stage: view([x, x, a], bad), note: "<code>npm ci</code> did its job and did not help. The <b>integrity hash</b> only proves the download matches the recorded package." });
+        f.push({ stage: view([x, x, x, a], age), note: "All three worked as designed. <b>Cool-down:</b> at 2026-12-08 10:00, version 4.1.3 is only 13 hours old." });
+        f.push({ stage: view([x, x, x, d], age), note: "With a 7-day cool-down the newest allowed version is 4.1.2. The registry removed 4.1.3 before the wait was over, so <b>this helps</b>." });
+        f.push({ stage: view([x, x, x, d, a], bad), note: "<b>Blocked install scripts:</b> the payload is in <code>postinstall</code>, which would run during the install." });
+        f.push({ stage: view([x, x, x, d, d], bad), note: "Blocked scripts stop this attack. Code inside the library itself would still run when your app imports it." });
+        f.push({ stage: view([x, x, x, d, d], [{ text: "rotate every secret", cls: "is-act" }, { text: "pin 4.1.2", cls: "is-act" }, { text: "rebuild", cls: "is-act" }]), note: "Now: treat every machine that installed 4.1.3 as compromised, including the CI runner that tested the PR. Rotate secrets, pin 4.1.2 and rebuild." });
+        f.push({ stage: view([x, x, x, d, d], [{ text: "same bytes: lockfile" }, { text: "safe bytes: not proven", cls: "is-out" }]), note: "<b>Conclusion.</b> A lockfile, <code>npm ci</code> and hashes make installs repeatable, not safe. A cool-down and blocked install scripts defend against a freshly published attack." });
+        return f;
+    },
+};
+
+VIZ["q-4-cpu-limit-workers"] = {
+    title: "--cpus=1 on a 64-core server: 64 workers, 1 CPU",
+    legend: [["lg-act", "acting now"], ["lg-done", "healthy"], ["lg-out", "problem"], ["lg-cmp", "visible only"]],
+    build() {
+        const view = (seen, limit, workers, effect) => stackHTML(
+            rowHTML("Cores seen", [seen]), rowHTML("CPU time", [limit]), rowHTML("Workers", workers), rowHTML("Effect", effect));
+        const none = [{ t: "none yet", c: "is-ghost" }];
+        const many = [{ t: "w1" }, { t: "w2" }, { t: "w3" }, { t: "..." }, { t: "w64", c: "is-out" }];
+        const host = { t: "64 cores", c: "is-cmp" };
+        const one = { t: "1 CPU", c: "is-out" };
+        const f = [];
+        f.push({ stage: view({ t: "64 on host", c: "is-cmp" }, { t: "not limited" }, none, none), note: "The server has 64 cores. You are about to start a Node.js container on it." });
+        f.push({ stage: view({ t: "64 on host", c: "is-cmp" }, { t: "--cpus=1", c: "is-act" }, none, none), note: "<code>--cpus=1</code> sets a <b>cgroup</b> limit: how much CPU <em>time</em> the container gets." });
+        f.push({ stage: view(host, { t: "1 CPU", c: "is-act" }, none, none), note: "It is not a namespace, so it hides nothing. <code>/proc/cpuinfo</code> inside the container still shows all cores." });
+        f.push({ stage: view({ t: "64 cores", c: "is-act" }, one, none, none), note: "The app asks <code>os.cpus().length</code> and gets the host's count, 64." });
+        f.push({ stage: view(host, one, many, none), note: "So it starts <b>64 workers</b>, one per core it believes it has." });
+        f.push({ stage: view(host, one, many, [{ t: "shared 1 CPU", c: "is-out" }]), note: "All 64 workers share one core of CPU time and switch constantly." });
+        f.push({ stage: view(host, one, many, [{ t: "shared 1 CPU", c: "is-out" }, { t: "64x memory", c: "is-out" }]), note: "You also pay for the memory of 64 processes." });
+        f.push({ stage: view(host, { t: "quota used up", c: "is-out" }, many, [{ t: "group paused", c: "is-out" }]), note: "Each time the quota is used up, the kernel stops the whole group until the next period. That is why the app is so slow." });
+        f.push({ stage: view(host, { t: "1 CPU", c: "is-act" }, [{ t: "set in config", c: "is-act" }], [{ t: "next to limit", c: "is-act" }]), note: "Fix: pass the worker count as configuration, next to the CPU limit in the same file." });
+        f.push({ stage: view(host, { t: "1 CPU", c: "is-done" }, [{ t: "fits the limit", c: "is-done" }], [{ t: "no crowding", c: "is-done" }]), note: "The worker count now matches the CPU time available. The app still <em>sees</em> 64 cores, but no longer sizes itself from that." });
+        f.push({ stage: view({ t: "check runtime", c: "is-act" }, { t: "1 CPU", c: "is-done" }, [{ t: "set explicitly", c: "is-done" }], [{ t: "do not guess", c: "is-act" }]), note: "<b>Conclusion.</b> A CPU limit caps time, not visible cores. Some runtimes read it (JVM, Go since 1.25), others do not, so set the worker count yourself." });
+        return f;
+    },
+};
+
+VIZ["q-5-apt-cache-404"] = {
+    title: "Why apt-get install suddenly gets a 404",
+    legend: [["lg-act", "running now"], ["lg-done", "fresh"], ["lg-cmp", "reused from cache"], ["lg-out", "stale or failed"]],
+    build() {
+        const two = ["FROM <base>", "RUN apt-get update", "RUN apt-get install -y curl"];
+        const git = ["FROM <base>", "RUN apt-get update", "RUN apt-get install -y curl git"];
+        const one = ["FROM <base>", "RUN apt-get update \\", " && apt-get install -y curl git \\", " && rm -rf /var/lib/apt/lists/*"];
+        const view = (code, marks, label, chip, cls) => stackHTML(codeHTML(code, marks), rowHTML(label, [{ t: chip, c: cls }]));
+        const f = [];
+        f.push({ stage: view(two, {}, "Index", "none yet", "is-ghost"), note: "The Dockerfile updates the package index in one <code>RUN</code> and installs in the next." });
+        f.push({ stage: view(two, { 1: "is-act" }, "Index", "fresh then", "is-done"), note: "First build, months ago: line 2 downloads the package index and it is saved in that layer." });
+        f.push({ stage: view(two, { 1: "is-done", 2: "is-done" }, "Index", "cached layer", "is-cmp"), note: "curl installs and both layers are cached. It keeps working for months." });
+        f.push({ stage: view(git, { 2: "is-act" }, "Change", "git added", "is-act"), note: "Today you add <code>git</code> to the install line. Nothing else changes." });
+        f.push({ stage: view(git, { 1: "is-cmp" }, "Index", "months old", "is-out"), note: "Line 2 has the same text and the same layers below, so the builder <b>reuses the cache</b>. <code>update</code> does not run." });
+        f.push({ stage: view(git, { 1: "is-cmp", 2: "is-act" }, "Asks for", "old versions", "is-out"), note: "Line 3 changed, so it runs. It asks for the exact versions named in the old index." });
+        f.push({ stage: view(git, { 1: "is-cmp", 2: "is-out" }, "Mirror", "404 Not Found", "is-out"), note: "The mirror deleted those files long ago, so the download fails with <code>404</code>." });
+        f.push({ stage: view(one, { 1: "is-act", 2: "is-act", 3: "is-act" }, "Fix", "one RUN", "is-act"), note: "Fix: join them in <b>one</b> <code>RUN</code>. Update and install are now always cached together or run together." });
+        f.push({ stage: view(one, { 1: "is-done", 2: "is-done", 3: "is-act" }, "Index", "fresh, then removed", "is-done"), note: "The changed line runs <code>update</code> again, installs both packages, and deletes the index in the same layer to save size." });
+        f.push({ stage: view(one, { 1: "is-done", 2: "is-done", 3: "is-done" }, "Refresh", "--no-cache", "is-act"), note: "To refresh OS packages on purpose, build with <code>--pull --no-cache</code>, for example in a weekly job." });
+        f.push({ stage: view(one, { 1: "is-done", 2: "is-done", 3: "is-done" }, "Cache key", "text + layers below", "is-done"), note: "<b>Conclusion.</b> A <code>RUN</code> cache key is its text plus the layers below it, not what the network would return. Keep update and install in one line." });
+        return f;
+    },
+};
+
+VIZ["q-6-leaked-token"] = {
+    title: "A deleted .npmrc and a leaked npm token",
+    legend: [["lg-act", "doing now"], ["lg-done", "safe"], ["lg-out", "token exposed"], ["lg-cmp", "hidden only"]],
+    build() {
+        const layer = (text, cls) => ({ text, cls });
+        const view = (layers, token, step) => stackHTML(
+            panesHTML([{ title: "Image layers", items: layers, empty: "no layers" }]), rowHTML("Token", [token]), rowHTML("Step", [step]));
+        const arg = layer("ARG NPM_TOKEN");
+        const w = layer("write .npmrc");
+        const ci = layer("npm ci");
+        const rm = layer("rm .npmrc");
+        const all = [layer("ARG: in history", "is-out"), layer("file still here", "is-out"), ci, layer("rm: only hides", "is-cmp")];
+        const live = { t: "valid, public", c: "is-out" };
+        const dead = { t: "revoked", c: "is-done" };
+        const f = [];
+        f.push({ stage: view([arg], { t: "build argument", c: "is-act" }, { t: "build starts" }), note: "The Dockerfile takes the token as <code>ARG NPM_TOKEN</code>." });
+        f.push({ stage: view([arg, layer("write .npmrc", "is-act"), ci], { t: "in a file", c: "is-act" }, { t: "install" }), note: "The token is written to <code>.npmrc</code> and <code>npm ci</code> uses it. That layer is now finished." });
+        f.push({ stage: view([arg, w, ci, layer("rm .npmrc", "is-act")], { t: "looks deleted", c: "is-cmp" }, { t: "delete file" }), note: "The next line deletes <code>.npmrc</code>. It adds a new layer and does not change the earlier one." });
+        f.push({ stage: view([arg, layer("file still here", "is-out"), ci, layer("rm: only hides", "is-cmp")], live, { t: "unpack layer", c: "is-out" }), note: "Anyone can unpack the earlier layer and read the file." });
+        f.push({ stage: view(all, live, { t: "read history", c: "is-out" }), note: "The argument also shows in <code>docker history --no-trunc</code>. Even a single <code>RUN</code> would not have hidden it." });
+        f.push({ stage: view(all, dead, { t: "1. revoke", c: "is-act" }), note: "<b>First revoke the token.</b> The image is public and may be copied anywhere, so deleting the tag does not help." });
+        f.push({ stage: view([layer("RUN with secret", "is-act")], dead, { t: "2. fix build", c: "is-act" }), note: "Then fix the Dockerfile with a <b>secret mount</b>: the token is available only while that step runs." });
+        f.push({ stage: view([layer("RUN with secret", "is-done"), layer("no token inside", "is-done")], dead, { t: "3. rebuild", c: "is-act" }), note: "Rebuild the image. No layer and no history line holds a token." });
+        f.push({ stage: view([layer("new image", "is-done"), layer("old tags deleted", "is-act")], dead, { t: "4. delete tags", c: "is-act" }), note: "Delete the old tags, so nobody pulls the leaking image by accident." });
+        f.push({ stage: view([layer("new image", "is-done")], { t: "read-only", c: "is-done" }, { t: "5. CI scan", c: "is-act" }), note: "Prevent a repeat: use a read-only token that can only install, and run <code>trivy image --scanners secret</code> in CI." });
+        f.push({ stage: view([layer("no secrets in layers", "is-done")], { t: "safe", c: "is-done" }, { t: "done", c: "is-done" }), note: "<b>Conclusion.</b> Deleting a file does not remove it from an image. Revoke first, then rebuild with a secret mount." });
+        return f;
+    },
+};
+
+VIZ["q-7-postgres-upgrade"] = {
+    title: "Upgrading Postgres 16 to 18 without losing data",
+    legend: [["lg-act", "doing now"], ["lg-done", "working"], ["lg-out", "failed"], ["lg-cmp", "kept as backup"]],
+    build() {
+        const W = 340, H = 250;
+        const nodes = {
+            db: { x: 100, y: 10, w: 140, h: 40, label: "db" },
+            old: { x: 10, y: 110, w: 140, h: 40, label: "pgdata", sub: "16 files" },
+            neu: { x: 190, y: 110, w: 140, h: 40, label: "pgdata18", sub: "empty" },
+            dump: { x: 100, y: 190, w: 140, h: 40, label: "dump.sql", sub: "on the host" },
+        };
+        const edges = [{ a: "db", b: "old" }, { a: "db", b: "neu" }, { a: "old", b: "dump" }, { a: "dump", b: "neu" }];
+        const view = (n, label, e = {}, sub = {}) => scene(W, H, nodes, edges, {
+            n: { neu: "hide", dump: "hide", ...n }, label: { db: label }, sub,
+            e: { "db>old": "hide", "db>neu": "hide", "old>dump": "hide", "dump>neu": "hide", ...e },
+        });
+        const f = [];
+        f.push({ stage: view({ db: "n-done", old: "n-done" }, "postgres 16", { "db>old": "e-done" }), note: "For a year Postgres 16 has kept its data in the volume <code>pgdata</code>, mounted at <code>/var/lib/postgresql/data</code>." });
+        f.push({ stage: view({ db: "n-out", old: "n-done" }, "18 exits", { "db>old": "e-act" }), note: "You change the tag to 18. The container exits: the files belong to another major version, and 18 expects the mount at <code>/var/lib/postgresql</code>." });
+        f.push({ stage: view({ db: "n-done", old: "n-done" }, "back to 16", { "db>old": "e-done" }), note: "Nothing is lost. Set the tag back to <code>16-alpine</code> and the old database is there again." });
+        f.push({ stage: view({ db: "n-act", old: "n-done", dump: "n-act" }, "postgres 16", { "db>old": "e-done", "old>dump": "e-act" }), note: "Still on 16, write a dump to the host with <code>pg_dumpall</code>." });
+        f.push({ stage: view({ db: "n-idle", old: "n-cmp", dump: "n-done" }, "stopped"), note: "<code>docker compose down</code> removes the containers and keeps the old volume." });
+        f.push({ stage: view({ db: "n-act", old: "n-cmp", neu: "n-act", dump: "n-done" }, "postgres 18", { "db>neu": "e-act" }), note: "In <code>compose.yaml</code> use image 18 and a <b>new</b> volume <code>pgdata18</code> at <code>/var/lib/postgresql</code>. Start it with <code>--wait</code>." });
+        f.push({ stage: view({ db: "n-done", old: "n-cmp", neu: "n-act", dump: "n-act" }, "postgres 18", { "db>neu": "e-done", "dump>neu": "e-act" }, { neu: "restoring" }), note: "Restore the dump with <code>psql</code>. An error that the role <code>app</code> already exists is harmless." });
+        f.push({ stage: view({ db: "n-act", old: "n-cmp", neu: "n-done", dump: "n-done" }, "check data", { "db>neu": "e-done" }, { neu: "data restored" }), note: "Check the data in version 18 while the old volume is still there as a way back." });
+        f.push({ stage: view({ db: "n-done", neu: "n-done", dump: "n-done" }, "postgres 18", { "db>neu": "e-done" }, { neu: "data restored" }), note: "Only now delete the old volume: <code>docker volume rm app_pgdata</code>." });
+        f.push({ stage: view({ db: "n-done", neu: "n-done" }, "pinned: 18", { "db>neu": "e-done" }, { neu: "data restored" }), note: "<b>Conclusion.</b> A database's major version is part of its data format. Dump with the old version, restore into a new volume, and never use <code>postgres:latest</code>." });
+        return f;
+    },
+};
+
+VIZ["q-8-pid1-sigterm"] = {
+    title: "Why PID 1 ignores SIGTERM and ends with 137",
+    legend: [["lg-act", "signal arriving"], ["lg-done", "clean stop"], ["lg-out", "dropped or killed"], ["lg-cmp", "waiting or partial"]],
+    build() {
+        const view = (where, proc, signal, result) => stackHTML(
+            rowHTML("Running on", [where]), rowHTML("Processes", proc), rowHTML("Signal", [signal]), rowHTML("Result", [result]));
+        const lap = { t: "laptop" };
+        const box = { t: "container" };
+        const no = { t: "none yet", c: "is-ghost" };
+        const pid1 = [{ t: "PID 1: node" }];
+        const init = [{ t: "PID 1: init", c: "is-act" }, { t: "child: node" }];
+        const f = [];
+        f.push({ stage: view(lap, [{ t: "node, no handler" }], { t: "SIGTERM", c: "is-act" }, no), note: "On the laptop you send <code>kill</code> to a normal process that has no <code>SIGTERM</code> handler." });
+        f.push({ stage: view(lap, [{ t: "node ended", c: "is-done" }], { t: "SIGTERM", c: "is-done" }, { t: "default: exit", c: "is-done" }), note: "The kernel applies the default action, terminate. It ends immediately." });
+        f.push({ stage: view(box, pid1, { t: "SIGTERM", c: "is-act" }, no), note: "In the container the same program is <b>PID 1</b>. <code>docker stop</code> sends <code>SIGTERM</code>, and it reaches Node." });
+        f.push({ stage: view(box, pid1, { t: "dropped", c: "is-out" }, { t: "still running", c: "is-cmp" }), note: "The kernel protects PID 1: a signal without a handler is simply dropped." });
+        f.push({ stage: view(box, pid1, { t: "10 s pass", c: "is-cmp" }, { t: "still running", c: "is-cmp" }), note: "Docker waits ten seconds for the process to leave." });
+        f.push({ stage: view(box, [{ t: "node killed", c: "is-out" }], { t: "SIGKILL", c: "is-out" }, { t: "exit 137", c: "is-out" }), note: "Then it sends <code>SIGKILL</code>, which cannot be ignored: exit code <code>137</code>, open requests cut off." });
+        f.push({ stage: view(box, [{ t: "PID 1: node" }, { t: "has handler", c: "is-done" }], { t: "SIGTERM", c: "is-act" }, no), note: "<b>Fix A</b>, right for a server: install a <code>SIGTERM</code> handler. Now the signal is delivered." });
+        f.push({ stage: view(box, [{ t: "node drained", c: "is-done" }], { t: "handled", c: "is-done" }, { t: "exit 0", c: "is-done" }), note: "The server drains its requests and exits with code 0. No request is broken." });
+        f.push({ stage: view(box, init, { t: "SIGTERM", c: "is-act" }, no), note: "<b>Fix B</b>, for tools you cannot change: <code>docker run --init</code> or <code>tini</code>. A tiny init is PID 1 and forwards the signal." });
+        f.push({ stage: view(box, [{ t: "node ended", c: "is-cmp" }], { t: "forwarded", c: "is-done" }, { t: "exit 143", c: "is-cmp" }), note: "Node is no longer PID 1, so the default action works again. The stop is fast with code <code>143</code>, but open requests are still cut off." });
+        f.push({ stage: view(box, [{ t: "handler: exit 0", c: "is-done" }, { t: "init: exit 143", c: "is-cmp" }], { t: "no 10 s wait", c: "is-done" }, { t: "prefer handler", c: "is-done" }), note: "<b>Conclusion.</b> PID 1 gets no default signal action. Handle <code>SIGTERM</code> in the app; use an init only when you cannot change the program." });
+        return f;
+    },
+};
+
+VIZ["q-9-quarantine-pod"] = {
+    title: "One label change takes a Pod out of traffic",
+    legend: [["lg-done", "serving"], ["lg-act", "acting or starting"], ["lg-out", "odd Pod"], ["lg-cmp", "quarantined"]],
+    build() {
+        const view = (pods, svc, rs, step) => stackHTML(
+            rowHTML("Pods", pods.slice(0, 4)), rowHTML("", pods.slice(4)),
+            rowHTML("Service", [svc]), rowHTML("ReplicaSet", [rs]), rowHTML("Command", [step]));
+        const ok = (n) => ({ t: n, c: "is-done" });
+        const five = [ok("pod 1"), ok("pod 2"), ok("pod 3"), ok("pod 4"), ok("pod 5")];
+        const odd = (t, c) => ({ t, c });
+        const six = { t: "6 endpoints", c: "is-done" };
+        const rs6 = { t: "counts 6 of 6", c: "is-done" };
+        const none = { t: "none yet", c: "is-ghost" };
+        const q = odd("87mds quarantine", "is-cmp");
+        const f = [];
+        f.push({ stage: view([...five, ok("87mds")], six, rs6, none), note: "A Deployment runs six Pods. The Service and the ReplicaSet both find them by the label <code>app=orders-api</code>." });
+        f.push({ stage: view([...five, odd("87mds slow", "is-out")], six, rs6, none), note: "One Pod uses a lot of memory and answers slowly. You want it out of traffic but still running." });
+        f.push({ stage: view([...five, odd("87mds relabel", "is-act")], six, rs6, { t: "label pod", c: "is-act" }), note: "The one command: <code>kubectl label pod &lt;pod&gt; app=orders-api-quarantine --overwrite</code>." });
+        f.push({ stage: view([...five, q], { t: "5 endpoints", c: "is-act" }, rs6, { t: "labeled", c: "is-done" }), note: "The Pod no longer matches the Service selector. It leaves the EndpointSlice and gets no new requests." });
+        f.push({ stage: view([...five, q], { t: "5 endpoints", c: "is-cmp" }, { t: "counts 5 of 6", c: "is-out" }, { t: "labeled", c: "is-done" }), note: "The ReplicaSet also selects by label. It now counts five Pods instead of six." });
+        f.push({ stage: view([...five, q, odd("new pod", "is-act")], { t: "5 endpoints", c: "is-cmp" }, { t: "creates 1", c: "is-act" }, { t: "labeled", c: "is-done" }), note: "To close the gap it creates a replacement Pod." });
+        f.push({ stage: view([...five, q, ok("new pod")], six, rs6, { t: "labeled", c: "is-done" }), note: "The new Pod becomes Ready and joins the Service. Capacity is full again." });
+        f.push({ stage: view([...five, odd("87mds inspect", "is-act"), ok("new pod")], six, rs6, { t: "heap dump", c: "is-act" }), note: "No controller owns the odd Pod now. It keeps running: take a heap dump or attach a debug container as long as you like." });
+        f.push({ stage: view([...five, odd("87mds deleted", "is-ghost"), ok("new pod")], six, rs6, { t: "delete pod", c: "is-act" }), note: "When you have finished, delete it by hand. Nothing will do it for you." });
+        f.push({ stage: view([...five, ok("new pod")], six, rs6, { t: "done", c: "is-done" }), note: "<b>Conclusion.</b> Kubernetes objects are not nested in each other. Labels and controllers that keep counting connect them, so one label change does it all." });
+        return f;
+    },
+};
+
+VIZ["q-10-rollout-rounding"] = {
+    title: "Default 25% rollout limits for 4, 10 and 1 replicas",
+    legend: [["lg-act", "working out"], ["lg-done", "result"], ["lg-out", "Pods missing"], ["lg-idle", "not yet"]],
+    build() {
+        const rows = [["replicas", "surge", "missing"], ["4", "?", "?"], ["10", "?", "?"], ["1", "?", "?"]];
+        const view = (vals, marks, label, chips) => {
+            const grid = rows.map((r) => r.slice());
+            Object.entries(vals).forEach(([k, v]) => { const [r, c] = k.split(",").map(Number); grid[r][c] = v; });
+            return stackHTML(dataGridHTML(grid, marks), rowHTML(label, chips));
+        };
+        const chip = (t, c) => ({ t, c });
+        const a = "is-act", d = "is-done", x = "is-out";
+        const v4 = { "1,1": "1", "1,2": "1" };
+        const v10 = { ...v4, "2,1": "3", "2,2": "2" };
+        const v1 = { ...v10, "3,1": "1", "3,2": "0" };
+        const m4 = { "1,1": d, "1,2": d };
+        const m10 = { ...m4, "2,1": d, "2,2": d };
+        const m1 = { ...m10, "3,1": d, "3,2": d };
+        const f = [];
+        f.push({ stage: view({}, {}, "Defaults", [chip("surge 25%"), chip("unavailable 25%")]), note: "No <code>strategy</code> block, so <code>maxSurge</code> and <code>maxUnavailable</code> are both 25%." });
+        f.push({ stage: view({}, {}, "Rounding", [chip("surge: up", a), chip("missing: down", a)]), note: "Percentages become whole Pods: <code>maxSurge</code> is rounded <b>up</b>, <code>maxUnavailable</code> is rounded <b>down</b>." });
+        f.push({ stage: view(v4, { "1,0": a, "1,1": a, "1,2": a }, "25% of 4", [chip("exactly 1", a)]), note: "4 replicas: 25% is exactly 1, so 1 extra Pod and 1 missing." });
+        f.push({ stage: view(v4, m4, "4 replicas", [chip("max 5", d), chip("min 3", x)]), note: "At most 5 Pods and at least 3 available. For a moment you have only 75% of your capacity." });
+        f.push({ stage: view(v10, { ...m4, "2,0": a, "2,1": a, "2,2": a }, "25% of 10", [chip("2.5", a)]), note: "10 replicas: 25% is 2.5. Surge rounds up to 3, missing rounds down to 2." });
+        f.push({ stage: view(v10, m10, "10 replicas", [chip("max 13", d), chip("min 8", x)]), note: "At most 13 Pods, and 8 must always be available." });
+        f.push({ stage: view(v1, { ...m10, "3,0": a, "3,1": a, "3,2": a }, "25% of 1", [chip("0.25", a)]), note: "1 replica: 25% is 0.25. Surge rounds up to 1, missing rounds down to 0." });
+        f.push({ stage: view(v1, m1, "1 replica", [chip("max 2", d), chip("min 1", d)]), note: "The new Pod must be Ready before the old one goes, so there is no gap. It still does not survive a node failure." });
+        f.push({ stage: view(v1, { ...m1, "1,0": x, "1,2": x }, "Peak load 85%", [chip("25% missing", x), chip("overloaded", x)]), note: "It matters under load: a service at 85% in peak time is overloaded in every deploy if 25% of it is missing." });
+        f.push({ stage: view({ ...v1, "1,2": "0", "2,2": "0" }, m1, "Set", [chip("maxUnavailable: 0", d)]), note: "<b>Conclusion.</b> Surge rounds up and unavailable rounds down, so small sets feel it most. For user-facing services set <code>maxUnavailable: 0</code>." });
+        return f;
+    },
+};
+
+/* ---- question animations, batch 2 ---- */
+
+VIZ["q-11-startup-budget"] = {
+    title: "A 60 s startup budget against a 70 s start",
+    legend: [["lg-act", "probing now"], ["lg-done", "succeeded"], ["lg-out", "failed or killed"], ["lg-idle", "not reached"]],
+    build() {
+        const at = (s) => s / 130;
+        const line = (app, probe, items) => {
+            const lane = (label, m) => ({ label, marks: m ? [{ at: 0, width: at(m[0]), state: m[1], label: m[2] }] : [] });
+            return timelineHTML(340, [lane("app start", app), lane("startup", probe)],
+                [{ at: 0, label: "0 s" }, { at: at(60), label: "60 s" }, { at: at(120), label: "120 s" }]) +
+                panesHTML(items.map(([title, list]) => ({ title, items: list.map(([text, cls]) => ({ text, cls })) })));
+        };
+        const f = [];
+        const add = (stage, note) => f.push({ stage, note });
+        add(line(null, null, [["Startup probe", [["period: 2 s"], ["failures: 30"]]], ["Java app", [["needs 70 s"]]]]),
+            "The Java service needs about 70 seconds to start. Its <code>startupProbe</code> runs every 2 seconds and tolerates 30 failures.");
+        add(line(null, null, [["Budget", [["30 × 2 = 60 s", "is-act"]]], ["Java app", [["needs 70 s"]]]]),
+            "Do the arithmetic first: the probe allows <b>30 × 2 = 60 seconds</b>. That is 10 seconds less than the app needs.");
+        add(line([30, "n-act", "boot"], [30, "n-act", "fails"], [["Liveness probe", [["held back"]]]]),
+            "At 30 seconds the app is still starting. Failures are expected now, and the liveness probe waits until the startup probe succeeds.");
+        add(line([60, "n-act", "starting"], [60, "n-out", "30 fails"], [["kubelet", [["kills container", "is-out"]]]]),
+            "At 60 seconds the 30th failure arrives and the kubelet kills the container. The app was still 10 seconds short.");
+        add(line(null, null, [["Events", [["Startup probe failed", "is-out"], ["will be restarted", "is-out"]]], ["Exit code", [["137 or 143", "is-out"]]]]),
+            "<code>kubectl describe pod</code> shows <code>Startup probe failed</code>. The exit code is 137 or 143, so the log holds no application error.");
+        add(line([60, "n-out", "killed"], [60, "n-out", "again"], [["Next start", [["from 0 s", "is-cmp"], ["not faster", "is-out"]]]]),
+            "The next container starts from zero and is no faster. It is killed at 60 seconds again: an endless restart loop with only start-up messages.");
+        add(line(null, null, [["New budget", [["failures: 60", "is-act"], ["60 × 2 = 120 s", "is-act"]]]]),
+            "Fix: raise <code>failureThreshold</code> to 60. The budget becomes 120 seconds, which leaves a margin for slow days.");
+        add(line([70, "n-done", "ready 70 s"], [70, "n-done", "success"], [["Liveness probe", [["starts now", "is-done"]]]]),
+            "At 70 seconds the startup probe succeeds once and stops. The liveness probe takes over, and the unused 50 seconds cost nothing.");
+        add(line([40, "n-done", "ready"], null, [["Delay 90 s", [["waits until 90", "is-out"], ["50 s unwatched", "is-out"]]]]),
+            "Compare <code>initialDelaySeconds: 90</code>. It is a fixed wait: a Pod that starts in 40 seconds is not watched for another 50.");
+        add(line(null, null, [["Fixed delay", [["may be too short", "is-out"], ["does not adapt", "is-out"]]], ["Startup probe", [["ends on success", "is-done"], ["adapts", "is-done"]]]]),
+            "<b>Conclusion.</b> Size the startup budget, <code>periodSeconds × failureThreshold</code>, above the slowest start. It adapts to each start; a fixed liveness delay does not.");
+        return f;
+    },
+};
+
+VIZ["q-12-refused-services"] = {
+    title: "Two Services refuse connections: find both bugs",
+    legend: [["lg-act", "checking"], ["lg-done", "ruled out or fixed"], ["lg-out", "the bug"], ["lg-idle", "not checked"]],
+    build() {
+        const show = (ship, inv) => panesHTML([["shipping", ship], ["invoices", inv]].map(([title, list]) =>
+            ({ title, items: list.map(([text, cls]) => ({ text, cls })) })));
+        const f = [];
+        const add = (s, i, note) => f.push({ stage: show(s, i), note });
+        const idle = [["Pods 1/1"], ["refused"]];
+        add(idle, idle, "Both Services answer <code>Connection refused</code>, and all their Pods are <code>1/1 Running</code>. Readiness is not the problem.");
+        const s1 = [["endpoints: <unset>", "is-act"]];
+        const i1 = [["2 endpoints :8080", "is-act"]];
+        add(s1, i1, "Check the endpoint slices first. <code>shipping</code> has no endpoints at all; <code>invoices</code> has <code>10.42.0.52</code> and <code>10.42.0.63</code> on port 8080.");
+        add([["endpoints: <unset>", "is-out"], ["refused at once", "is-out"]], i1,
+            "With no endpoints, the node rejects the connection to <code>shipping</code> immediately. The Pods are Ready, so suspect the selector.");
+        add([["app: shiping", "is-out"]], i1,
+            "Read the selector with <code>kubectl get service shipping</code>. It asks for <code>app: shiping</code>, with one <b>p</b>.");
+        add([["app: shiping", "is-out"], ["0 Pods match", "is-out"]], i1,
+            "<code>kubectl get pods -l app=shiping</code> returns <code>No resources found</code>. That is bug one: the selector matches nothing.");
+        const s2 = [["fix selector", "is-done"], ["gets endpoints", "is-done"]];
+        add(s2, [["selector OK", "is-done"], ["refused at Pod", "is-act"]],
+            "Correcting the label gives <code>shipping</code> endpoints. <code>invoices</code> already has them, so its connection reaches a Pod and is refused there.");
+        add(s2, [["netstat -tln", "is-act"], ["0.0.0.0:8000", "is-act"]],
+            "Look inside the Pod with a debug container and <code>netstat -tln</code>. The process listens on port <b>8000</b>.");
+        add(s2, [["sends to 8080", "is-out"], ["app on 8000", "is-out"]],
+            "Bug two: the Service sends to 8080, where nobody listens. The <code>targetPort</code> is wrong.");
+        add(s2, [["9000:8000 works", "is-done"], ["9000:8080 fails", "is-out"]],
+            "Prove it by going around the Service with <code>kubectl port-forward</code>: forwarding to 8000 works, forwarding to 8080 fails.");
+        add(s2, [["name: http", "is-done"], ["targetPort: http", "is-done"]],
+            "Fix it with a named port: call the container port <code>http</code> and use <code>targetPort: http</code>. The number then lives in one place.");
+        add([["no endpoints", "is-cmp"], ["check selector", "is-done"]], [["has endpoints", "is-cmp"], ["check port", "is-done"]],
+            "<b>Conclusion.</b> The same error has two causes. Look at endpoints first: none means a selector or readiness problem; some means a port or listen-address problem.");
+        return f;
+    },
+};
+
+VIZ["q-13-critical-path"] = {
+    title: "Pipeline time: the sum of jobs or the longest path",
+    legend: [["lg-act", "running"], ["lg-done", "finished"], ["lg-cmp", "waiting or compared"], ["lg-idle", "not started"]],
+    build() {
+        const show = (states, lines) => {
+            const jobs = [["lint 1m", 0], ["unit 4m", 1], ["build 5m", 2], ["integration 8m", 3]];
+            const job = (i) => ({ text: jobs[i][0], cls: states[i] });
+            return panesHTML([
+                { title: "first", items: [job(0)] },
+                { title: "needs lint", items: [job(1), job(2)] },
+                { title: "needs build", items: [job(3)] },
+            ]) + stackHTML(...lines.map(([l, items]) => rowHTML(l, items)));
+        };
+        const f = [];
+        const add = (s, l, note) => f.push({ stage: show(s, l), note });
+        const d = "is-done", a = "is-act", c = "is-cmp";
+        add([], [["minute", ["0"]]], "Take four jobs with their dependencies. <code>unit</code> and <code>build</code> need <code>lint</code>; <code>integration</code> needs <code>build</code>.");
+        add([a, a, a, a], [["one by one", ["1 + 4 + 5 + 8", { t: "18m", c: a }]]], "Run one after another, the times add up: <b>18 minutes</b>.");
+        add([a], [["minute", ["0"]]], "Now run in parallel. A job starts as soon as everything it needs is finished, so only <code>lint</code> can start at minute 0.");
+        add([d, a, a], [["minute", ["1"]]], "At minute 1, <code>lint</code> is done. <code>unit</code> and <code>build</code> start side by side.");
+        add([d, d, a], [["minute", ["5"]]], "At minute 5, <code>unit</code> finishes after its 4 minutes. <code>build</code> needs one more minute.");
+        add([d, d, d, a], [["minute", ["6"]]], "At minute 6, <code>build</code> is done, so <code>integration</code> starts.");
+        add([d, d, d, d], [["minute", [{ t: "14", c: d }]], ["saved", ["18m → 14m"]]], "<code>integration</code> ends at minute 14. That is the whole run, 4 minutes less than one by one.");
+        add([c, d, c, c], [["longest", ["lint 1", "build 5", "integration 8"]]], "The total is the longest path: 1 + 5 + 8 = 14. Making <code>unit</code> faster would change nothing, because it is not on that path.");
+        add([d, d, a, a], [["cache", [{ t: "dependencies", c: a }, { t: "Docker layers", c: a }]]], "Second change: cache dependencies and Docker layers, so <code>build</code> and test jobs stop redoing unchanged work.");
+        add([d, d, d, d], [["each push", [{ t: "unit", c: d }, { t: "contract", c: d }]], ["merge queue", [{ t: "browser E2E", c }]]], "Third change: keep fast tests on every push and move slow browser tests to the merge queue or a nightly run. They still run.");
+        add([d, d, d, d], [["do", [{ t: "parallel", c: d }, { t: "cache", c: d }, { t: "defer E2E", c: d }]]], "<b>Conclusion.</b> Shorten the longest path: run jobs in parallel, cache repeated work and defer slow end-to-end tests. Coverage stays, only the waiting goes.");
+        return f;
+    },
+};
+
+VIZ["q-14-exit-zero-loop"] = {
+    title: "Exit code 0 and still CrashLoopBackOff",
+    legend: [["lg-act", "current"], ["lg-done", "healthy or fixed"], ["lg-cmp", "waiting"], ["lg-out", "the problem"]],
+    build() {
+        const show = (proc, kubelet, status) => panesHTML([["Process", proc], ["kubelet", kubelet], ["STATUS", status]].map(([title, list]) =>
+            ({ title, items: list.map(([text, cls]) => ({ text, cls })) })));
+        const f = [];
+        const add = (p, k, s, note) => f.push({ stage: show(p, k, s), note });
+        add([["command: true"]], [["policy: Always", "is-act"]], [["Pending"]], "A Deployment runs the command <code>true</code>, which ends at once. A Deployment always has <code>restartPolicy: Always</code>: it wants a process that never ends.");
+        add([["running", "is-act"]], [["starts it", "is-act"]], [["Running", "is-act"]], "The kubelet starts the container and the program runs normally.");
+        add([["exit 0", "is-done"]], [["sees an exit", "is-act"]], [["Completed", "is-done"]], "The program finishes with <b>exit code 0</b>. By its own measure it succeeded.");
+        add([["running", "is-act"]], [["restarts it", "is-act"]], [["restarts: 1", "is-act"]], "The process ended, so the kubelet starts it again. The exit code does not change that decision.");
+        add([["exit 0", "is-done"]], [["waits a bit", "is-cmp"]], [["CrashLoopBackOff", "is-out"]], "It ends again. After repeated exits the kubelet waits before the next try, and the status reads <code>CrashLoopBackOff</code>.");
+        add([["exit 0", "is-done"]], [["waits longer", "is-cmp"]], [["restarts: 3", "is-out"]], "Each round the wait grows. <code>CrashLoopBackOff</code> means <b>keeps exiting</b>, not keeps failing.");
+        add([["script ends", "is-out"], ["server in &", "is-out"], ["shell, no input", "is-out"]], [["restarts it", "is-cmp"]], [["CrashLoopBackOff", "is-out"]], "Real causes look alike: a migration script that finishes, a server started in the background, or an interactive shell as <code>CMD</code>.");
+        add([["0: finished", "is-act"], ["1: app error"], ["137: killed"], ["127: no command"]], [["read code", "is-act"]], [["Last State"]], "Read the exit code in <code>describe</code>. Here it is 0 with reason <code>Completed</code>, so the process thinks it is finished.");
+        add([["work that ends", "is-cmp"]], [["Job / CronJob", "is-done"]], [["Completed", "is-done"]], "Fix one: if the work is supposed to end, run it as a <code>Job</code> or <code>CronJob</code> instead of a Deployment.");
+        add([["server", "is-cmp"], ["foreground", "is-done"]], [["no restarts", "is-done"]], [["Running", "is-done"]], "Fix two: if it is a server, start it in the foreground, for example <code>nginx</code> with <code>daemon off;</code>. The main process then stays alive.");
+        add([["ends = restart", "is-cmp"]], [["Job if it ends", "is-done"]], [["stay up if not", "is-done"]], "<b>Conclusion.</b> A Deployment restarts any process that exits, even successfully. Keep the server as the main process, or use a Job for work that ends.");
+        return f;
+    },
+};
+
+VIZ["q-15-silent-queue"] = {
+    title: "Green request metrics, missing e-mails",
+    legend: [["lg-act", "working or checking"], ["lg-done", "healthy"], ["lg-cmp", "waiting"], ["lg-out", "broken"]],
+    build() {
+        const show = (req, queue, worker, extra) => panesHTML([["POST /checkout", req], ["Queue", queue], ["E-mail worker", worker], ["Watch", extra]].map(([title, list]) =>
+            ({ title, items: list.map(([text, cls]) => ({ text, cls })) })));
+        const f = [];
+        const add = (r, q, w, x, note) => f.push({ stage: show(r, q, w, x), note });
+        const ok = [["200, fast", "is-done"]];
+        add(ok, [["empty"]], [["idle"]], [["errors 0.0%", "is-done"]], "The dashboard shows an error rate of 0.0% and normal rate and latency, yet support has twenty tickets about missing confirmation e-mails.");
+        add(ok, [["1 message", "is-act"]], [["idle"]], [["RED: green", "is-done"]], "<code>POST /checkout</code> takes the payment, puts an e-mail job on the queue and answers 200. The request is now over.");
+        add(ok, [["1 message", "is-cmp"]], [["fails", "is-out"]], [["RED: green", "is-done"]], "The worker sends the e-mail later and fails. It is not part of any HTTP request, so no RED number moves.");
+        add(ok, [["backing up", "is-out"]], [["stuck", "is-out"]], [["RED: green", "is-done"]], "New orders keep succeeding and their messages pile up. Customers see the problem; the request metrics cannot.");
+        add(ok, [["oldest: aging", "is-out"]], [["stuck", "is-out"]], [["queue age", "is-act"]], "Look at the queue now: its length and, better, the <b>age of the oldest message</b>. A growing age means the worker is stuck or too slow.");
+        add(ok, [["order id", "is-act"]], [["read logs", "is-act"]], [["from a ticket"]], "Then search the worker's logs for the order id from a support ticket to find why sending fails.");
+        add(ok, [["age", "is-cmp"]], [["sent / s", "is-act"], ["failed", "is-act"], ["time to done", "is-act"]], [["per worker"]], "Add for every queue worker: messages processed per second, messages failed, and time from written to done.");
+        add(ok, [["age > 300 s", "is-out"]], [["stuck", "is-out"]], [["for 5m", "is-act"], ["page", "is-act"]], "Alert on the age, which is what the customer feels: oldest message more than 300 seconds old, for 5 minutes, pages someone.");
+        add(ok, [["age"]], [["processing"]], [["orders_paid", "is-cmp"], ["confirms_sent", "is-cmp"]], "Also measure the business event itself. <code>orders_paid</code> and <code>confirmations_sent</code> should run in parallel; a growing gap reveals the bug.");
+        add(ok, [["draining", "is-done"]], [["sending", "is-done"]], [["gap closes", "is-done"]], "Once the worker is fixed, the oldest age falls and the two business counters come together again.");
+        add([["RED: requests", "is-done"]], [["message age", "is-done"]], [["own metrics", "is-done"]], [["business count", "is-done"]], "<b>Conclusion.</b> RED covers only requests. Give background work its own metrics, alert on the oldest message's age, and count the business outcome.");
+        return f;
+    },
+};
+
+VIZ["q-17-deleted-open-file"] = {
+    title: "Disk full, but du finds only 40 GB",
+    legend: [["lg-act", "checking"], ["lg-done", "freed or healthy"], ["lg-cmp", "hidden from du"], ["lg-out", "problem"]],
+    build() {
+        const show = (name, data, holder, df, du) => panesHTML([["File name", name], ["Data", data], ["Process", holder]].map(([title, list]) =>
+            ({ title, items: list.map(([text, cls]) => ({ text, cls })) }))) +
+            stackHTML(rowHTML("df", [df]), rowHTML("du", [du]));
+        const f = [];
+        const add = (n, d, h, df, du, note) => f.push({ stage: show(n, d, h, df, du), note });
+        const full = { t: "100% of 100 GB", c: "is-out" };
+        add([["app.log", "is-act"]], [["60 GB"]], [["has it open"]], full, "100 GB", "Before the delete: a process writes a huge log and keeps it open. The disk of 100 GB is full.");
+        add([["removed by rm", "is-act"]], [["60 GB"]], [["has it open"]], full, "not run", "Someone runs <code>rm</code> on the log. That removes the file's <b>name</b>.");
+        add([["no name"]], [["60 GB stays", "is-cmp"]], [["holds fd", "is-act"]], full, "not run", "The data stays as long as a process holds the file open through a file descriptor. Nothing is freed.");
+        add([["no name"]], [["60 GB hidden", "is-cmp"]], [["holds fd"]], full, { t: "40 GB", c: "is-act" }, "<code>du</code> walks through file names, so it cannot see this file and counts only 40 GB.");
+        add([["no name"]], [["60 GB hidden", "is-cmp"]], [["holds fd"]], { t: "counts blocks: 100%", c: "is-act" }, "40 GB", "<code>df</code> asks the file system how many blocks are in use, so it still counts the 60 GB. That explains the gap.");
+        add([["(deleted)", "is-act"]], [["60 GB", "is-cmp"]], [["PID found", "is-act"]], full, "40 GB", "Find the holder: run <code>lsof +L1</code>, or look for <code>(deleted)</code> in <code>/proc/&lt;pid&gt;/fd</code>.");
+        add([["(deleted)"]], [["empty via fd", "is-act"]], [["keeps running", "is-done"]], full, "40 GB", "If a restart must wait, empty the file through the descriptor: <code>: &gt; /proc/&lt;pid&gt;/fd/&lt;n&gt;</code>. A restart of the process also works.");
+        add([["(deleted)"]], [["0 GB", "is-done"]], [["keeps running", "is-done"]], { t: "40 GB used", c: "is-done" }, { t: "40 GB", c: "is-done" }, "The 60 GB are free again without a reboot, and <code>df</code> now agrees with <code>du</code>.");
+        add([["rotate + reopen", "is-done"]], [["stays small", "is-done"]], [["or log stdout", "is-done"]], { t: "40 GB used", c: "is-done" }, "40 GB", "Prevent it: rotate logs with a tool that tells the process to reopen its file, or log to stdout.");
+        add([["rm: name only", "is-cmp"]], [["freed at close", "is-done"]], [["lsof +L1", "is-act"]], "blocks", "names", "<b>Conclusion.</b> <code>rm</code> removes a name, not open data. When <code>df</code> and <code>du</code> disagree, look for deleted files that a process still holds, then empty or restart.");
+        return f;
+    },
+};
+
+VIZ["q-18-whiteout-layers"] = {
+    title: "Deleting in a later layer hides bytes, not removes them",
+    legend: [["lg-act", "being added"], ["lg-done", "visible"], ["lg-out", "hidden but shipped"], ["lg-cmp", "whiteout"]],
+    build() {
+        const show = (layers, visible, shipped) => panesHTML([{ title: "Layers (top to bottom)", stack: true, empty: "no layers", items: layers.map(([text, cls]) => ({ text, cls })) }]) +
+            stackHTML(rowHTML("visible", [visible]), rowHTML("shipped", [shipped]));
+        const f = [];
+        const add = (l, v, s, note) => f.push({ stage: show(l, v, s), note });
+        add([["base 80 MB", "is-done"]], "80 MB", "80 MB", "The image starts with an 80 MB base layer. It is read-only.");
+        add([["archive 200 MB", "is-act"], ["base 80 MB", "is-done"]], "280 MB", "280 MB", "A <code>RUN</code> step downloads 200 MB. When the step ends, the files are committed in a new layer.");
+        add([["archive 200 MB", "is-done"], ["base 80 MB", "is-done"]], "280 MB", "280 MB", "That layer is now read-only. No later step can change what it contains.");
+        add([["new RUN: rm -rf", "is-act"], ["archive 200 MB", "is-done"], ["base 80 MB", "is-done"]], "280 MB", "280 MB", "A new <code>RUN</code> step deletes the files. It can write only into its own new upper layer.");
+        add([["whiteout ~0 MB", "is-cmp"], ["archive 200 MB", "is-done"], ["base 80 MB", "is-done"]], "280 MB", "280 MB", "OverlayFS records the delete as a tiny <b>whiteout</b> entry, a 0/0 character device, in the upper layer.");
+        add([["whiteout ~0 MB", "is-cmp"], ["archive 200 MB", "is-out"], ["base 80 MB", "is-done"]], { t: "80 MB", c: "is-done" }, "280 MB", "In the merged view the whiteout hides the files below, so the container sees only 80 MB.");
+        add([["whiteout ~0 MB", "is-cmp"], ["archive 200 MB", "is-out"], ["base 80 MB", "is-done"]], { t: "80 MB", c: "is-done" }, { t: "280 MB", c: "is-out" }, "The 200 MB are still in the lower layer and are pushed and pulled: 80 + 200 + 0 = <b>280 MB</b> shipped.");
+        add([["one RUN step", "is-act"], ["base 80 MB", "is-done"]], "80 MB", "80 MB", "Fix: download, use and delete inside the <b>same</b> <code>RUN</code> step. The layer is committed only after the delete.");
+        add([["step result ~0 MB", "is-done"], ["base 80 MB", "is-done"]], { t: "80 MB", c: "is-done" }, { t: "80 MB", c: "is-done" }, "<b>Conclusion.</b> Each <code>RUN</code> freezes a layer. A later delete only hides files, so remove temporary data in the step that created it.");
+        return f;
+    },
+};
+
+VIZ["q-19-pull-rate-limit"] = {
+    title: "Why only the new nodes hit 429",
+    legend: [["lg-act", "pulling or changing"], ["lg-done", "running"], ["lg-cmp", "shared limit"], ["lg-out", "blocked"]],
+    build() {
+        const show = (old, neu, reg) => panesHTML([["Old nodes", old], ["12 new nodes", neu], ["Registry", reg]].map(([title, list]) =>
+            ({ title, items: list.map(([text, cls]) => ({ text, cls })) })));
+        const f = [];
+        const add = (o, n, r, note) => f.push({ stage: show(o, n, r), note });
+        const old = [["image on disk", "is-done"], ["Pods run", "is-done"]];
+        add(old, [["not yet added"]], [["100 pulls / 6 h", "is-cmp"]], "Monday 09:00. Old nodes already have the images on disk. Unauthenticated pulls from Docker Hub are limited to 100 per 6 hours.");
+        add(old, [["empty disks", "is-act"]], [["100 pulls / 6 h", "is-cmp"]], "The autoscaler adds twelve nodes. Their disks are empty, so they must download everything.");
+        add(old, [["all images", "is-act"], ["DaemonSets too", "is-act"]], [["many pulls", "is-act"]], "All twelve pull at the same time, application images and DaemonSet images alike.");
+        add(old, [["one shared IP", "is-cmp"], ["no login", "is-cmp"]], [["counted per IP", "is-cmp"]], "They have no login, so the registry counts all pulls against one shared IP address.");
+        add(old, [["ImagePullBackOff", "is-out"]], [["429 refused", "is-out"]], "The limit is used up. Further pulls get <code>429 Too Many Requests</code> and the Pods on new nodes hang.");
+        add(old, [["add pull secret", "is-act"]], [["counts account", "is-act"]], "End the incident: add an <code>imagePullSecret</code> for an account. The limit then counts per account instead of per address.");
+        add(old, [["Pods run", "is-done"]], [["pulls accepted", "is-done"]], "The retries now succeed. If the image is also in your own registry, pointing the Deployment there works too.");
+        add(old, [["pull via cache", "is-act"]], [["own registry", "is-act"]], "Make it impossible: production never pulls from Docker Hub directly, only through your own registry or a pull-through cache.");
+        add(old, [["from own cache", "is-done"]], [["Hub down? OK", "is-done"]], "A scale-up no longer spends Docker Hub quota, and images stay available when Docker Hub is down.");
+        add(old, [["from own cache", "is-done"]], [["check remaining", "is-act"]], "Notice earlier: the registry sends <code>ratelimit-remaining</code> in a response header, for example 76 of 100. Check it in CI.");
+        add([["cached image", "is-cmp"]], [["must pull", "is-cmp"]], [["own registry", "is-done"]], "<b>Conclusion.</b> A missing login stays hidden until new nodes pull everything at once. Authenticate pulls and serve production images from your own registry or cache.");
+        return f;
+    },
+};
+
+VIZ["q-20-localhost-call"] = {
+    title: "gateway calls localhost and finds only itself",
+    legend: [["lg-act", "sending"], ["lg-done", "answered"], ["lg-cmp", "listening"], ["lg-out", "refused"]],
+    build() {
+        const show = (gw, orders, via) => panesHTML([["gateway container", gw], ["Network", via], ["orders container", orders]].map(([title, list]) =>
+            ({ title, items: list.map(([text, cls]) => ({ text, cls })) })));
+        const f = [];
+        const add = (g, o, v, note) => f.push({ stage: show(g, o, v), note });
+        const lis = [[":8000 listening", "is-cmp"]];
+        add([["app"]], lis, [["Compose net"]], "Compose runs <code>gateway</code> and <code>orders</code> in separate containers. <code>orders</code> listens on port 8000.");
+        add([["own namespace", "is-act"]], [["own namespace", "is-act"]], [["Compose net"]], "Each container has its own network namespace, with its own <code>127.0.0.1</code>.");
+        add([["URL: localhost", "is-act"]], lis, [["Compose net"]], "<code>gateway</code> is configured to call <code>localhost:8000</code>.");
+        add([["127.0.0.1:8000", "is-act"]], lis, [["not used"]], "<code>localhost</code> resolves to <code>127.0.0.1</code>, so the request loops back inside <code>gateway</code> and never leaves it.");
+        add([["ECONNREFUSED", "is-out"]], lis, [["not used"]], "Nothing in <code>gateway</code> listens on 8000, so the connection is refused. Exposing port 8000 on <code>orders</code> does not help.");
+        add([["URL: orders:8000", "is-act"]], lis, [["Compose net"]], "Fix the URL: call the service by its name, <code>http://orders:8000</code>.");
+        add([["asks: orders?", "is-act"]], lis, [["Compose DNS", "is-act"]], "Compose's built-in DNS server turns the name <code>orders</code> into the address of the <code>orders</code> container.");
+        add([["request sent", "is-act"]], [["receives", "is-act"]], [["to orders:8000", "is-act"]], "The request now crosses the Compose network and reaches the process that is listening.");
+        add([["response", "is-done"]], [["answers", "is-done"]], [["connected", "is-done"]], "<code>orders</code> answers and the error is gone.");
+        add([["check at start", "is-act"], ["no localhost", "is-done"]], lis, [["Compose DNS"]], "Guard it: at start-up, reject a URL that points to <code>localhost</code> inside a container, with a clear message.");
+        add([["localhost = me", "is-cmp"]], [["name = peer", "is-done"]], [["DNS by name", "is-done"]], "<b>Conclusion.</b> Inside a container, <code>localhost</code> is that container. Call another service by its service name.");
+        return f;
+    },
+};
+
+VIZ["q-21-numeric-user"] = {
+    title: "runAsNonRoot needs a numeric user",
+    legend: [["lg-act", "checking"], ["lg-done", "proven or fixed"], ["lg-cmp", "unknown"], ["lg-out", "refused"]],
+    build() {
+        const show = (img, kube, pod) => panesHTML([["Image config", img], ["kubelet check", kube], ["Pod", pod]].map(([title, list]) =>
+            ({ title, items: list.map(([text, cls]) => ({ text, cls })) })));
+        const f = [];
+        const add = (i, k, p, note) => f.push({ stage: show(i, k, p), note });
+        const rule = ["runAsNonRoot", "is-act"];
+        add([["USER node"]], [["not started"]], [["runAsNonRoot"]], "The Dockerfile ends with <code>USER node</code> and the Deployment now sets <code>runAsNonRoot: true</code>.");
+        add([["USER node"]], [["UID not 0?", "is-act"]], [rule], "Before it starts the container, the kubelet must prove that the user is not UID 0.");
+        add([["user: node", "is-act"]], [["finds a name", "is-cmp"]], [rule], "It reads the user from the image configuration and finds a name, <code>node</code>, not a number.");
+        add([["/etc/passwd", "is-cmp"]], [["does not read", "is-cmp"]], [rule], "It will not open <code>/etc/passwd</code> in the image. The image controls that file and could map <code>node</code> to 0.");
+        add([["user: node", "is-cmp"]], [["cannot verify", "is-out"]], [["ConfigError", "is-out"]], "So it refuses, although the user is not root. The Pod is stuck in <code>CreateContainerConfigError</code>.");
+        add([["id node", "is-act"], ["uid=1000", "is-act"]], [["cannot verify", "is-out"]], [["ConfigError", "is-out"]], "Find the number: <code>docker run --rm node:26-alpine id node</code> shows <code>uid=1000</code>.");
+        add([["USER 1000", "is-done"]], [["reads 1000", "is-act"]], [["or runAsUser", "is-done"]], "Smallest fix: write <code>USER 1000</code> in the Dockerfile, or set <code>runAsUser: 1000</code> in the <code>securityContext</code>.");
+        add([["USER 1000", "is-done"]], [["1000 is not 0", "is-done"]], [["starts", "is-done"]], "The kubelet can now compare numbers: 1000 is not 0, so the container starts.");
+        add([["root-only files?", "is-out"]], [["passed", "is-done"]], [["read may fail", "is-out"]], "Check files too: with a new UID, the app may be unable to read files copied as root with tight permissions.");
+        add([["--chown=1000:1000", "is-done"]], [["passed", "is-done"]], [["reads files", "is-done"]], "<code>COPY --chown=1000:1000</code> gives those files to the user that runs the app.");
+        add([["numeric UID", "is-done"]], [["can verify", "is-done"]], [["keep the rule", "is-done"]], "<b>Conclusion.</b> Keep <code>runAsNonRoot</code> and give the user as a number. The kubelet cannot prove that a user name is not root.");
+        return f;
+    },
+};
+
+/* ---- question animations, batch 3 ---- */
+
+VIZ["q-22-sigkill-137"] = {
+    title: "Stuck in Terminating: 30 seconds, then exit code 137",
+    legend: [["lg-act", "working now"], ["lg-cmp", "waiting"], ["lg-done", "safe"], ["lg-out", "failed"]],
+    build() {
+        const draw = (api, kubelet, pid, clock, sig = "e-idle", cap = "") => {
+            let s = boxHTML(20, 16, 150, 40, "API server", api);
+            s += boxHTML(190, 16, 150, 40, "kubelet", kubelet);
+            s += arrowHTML(265, 58, 265, 104, sig);
+            s += boxHTML(190, 108, 150, 44, pid[0], pid[1]);
+            s += boxHTML(20, 108, 150, 44, clock[0], clock[1]);
+            if (cap) s += capHTML(180, 180, cap);
+            return svgHTML(360, 196, s);
+        };
+        const f = [];
+        f.push({ stage: draw("n-idle", "n-idle", ["PID 1 running", "n-idle"], ["grace 30 s", "n-idle"]), note: "The Pod runs one container. <code>terminationGracePeriodSeconds</code> is 30. Every deploy removes this Pod." });
+        f.push({ stage: draw("n-act", "n-idle", ["PID 1 running", "n-idle"], ["t = 0 s", "n-act"], "e-idle", "deletionTimestamp set"), note: "At t=0s Kubernetes sets <code>deletionTimestamp</code>. The Pod now shows as <b>Terminating</b>." });
+        f.push({ stage: draw("n-done", "n-act", ["PID 1 running", "n-idle"], ["t = 0 s", "n-act"], "e-act", "SIGTERM"), note: "<code>SIGTERM</code> is sent to <b>PID 1</b> in the container. This is the polite request to stop." });
+        f.push({ stage: draw("n-done", "n-cmp", ["/bin/sh?", "n-act"], ["t = 0 s", "n-act"], "e-done", "cause 1: shell-form CMD"), note: "First possible cause: a shell-form <code>CMD</code> makes PID 1 <code>/bin/sh</code>, which ignores <code>SIGTERM</code>. The app never hears it." });
+        f.push({ stage: draw("n-done", "n-cmp", ["app, no handler", "n-act"], ["t = 0 s", "n-act"], "e-done", "cause 2: no handler, or it hangs"), note: "Other possible cause: the app is PID 1 but has no <code>SIGTERM</code> handler, or its handler hangs on an idle database connection." });
+        f.push({ stage: draw("n-done", "n-cmp", ["still running", "n-cmp"], ["waiting...", "n-cmp"], "e-done", "Pod stays Terminating"), note: "Nothing exits. The kubelet waits out the grace period, so the Pod sits in <b>Terminating</b>." });
+        f.push({ stage: draw("n-done", "n-act", ["SIGKILL", "n-out"], ["t = 30 s", "n-out"], "e-act", "grace period is over"), note: "At t=30s the kubelet gives up and sends <code>SIGKILL</code>. A process cannot catch or ignore it." });
+        f.push({ stage: draw("n-done", "n-done", ["exit 137", "n-out"], ["t = 30 s", "n-out"], "e-done", "137 = 128 + 9 (SIGKILL)"), note: "The container ends with exit code <b>137</b>. Open requests and connections are cut off." });
+        f.push({ stage: panesHTML([{ title: "Budget: grace 30 s", items: [{ text: "preStop: 5 s", cls: "is-cmp" }, { text: "longest request: 60 s", cls: "is-out" }, { text: "close pools: 2 s", cls: "is-cmp" }, { text: "67 s of 30 s: cut off", cls: "is-out" }] }]), note: "A handler alone may not be enough. Everything must fit in the grace period: 5 + 60 + 2 = 67s does not fit in 30s." });
+        f.push({ stage: panesHTML([{ title: "Budget: grace 35 s", items: [{ text: "preStop: 5 s", cls: "is-done" }, { text: "longest request: 18 s", cls: "is-done" }, { text: "close pools: 2 s", cls: "is-done" }, { text: "25 s of 35 s: safe", cls: "is-done" }] }]), note: "With requests of 18s and a grace period of 35s, the total is 25s. The process can finish before <code>SIGKILL</code>." });
+        f.push({ stage: panesHTML([{ title: "Fix checklist", items: [{ text: "app receives SIGTERM", cls: "is-done" }, { text: "handler closes connections", cls: "is-done" }, { text: "work fits the grace period", cls: "is-done" }] }]), note: "<b>Conclusion.</b> Exit 137 here means the process never finished after <code>SIGTERM</code>. Make sure the app gets the signal, handles it, and finishes inside the grace period." });
+        return f;
+    },
+};
+
+VIZ["q-23-job-sidecar"] = {
+    title: "A log shipper that keeps a nightly Job from completing",
+    legend: [["lg-act", "running"], ["lg-done", "finished"], ["lg-out", "stuck or skipped"], ["lg-idle", "not started"]],
+    build() {
+        const draw = (boxes, job, next) => {
+            let s = bandHTML(10, 8, 340, 100, "Pod of the Job");
+            s += boxHTML(24, 40, 150, 44, boxes[0][0], boxes[0][1]);
+            s += boxHTML(186, 40, 150, 44, boxes[1][0], boxes[1][1]);
+            s += arrowHTML(180, 112, 180, 134, "e-idle");
+            s += boxHTML(24, 138, 150, 44, job[0], job[1]);
+            s += boxHTML(186, 138, 150, 44, next[0], next[1]);
+            return svgHTML(360, 196, s);
+        };
+        const f = [];
+        f.push({ stage: draw([["invoices", "n-act"], ["log shipper", "n-act"]], ["Job active", "n-act"], ["Forbid", "n-idle"]), note: "The Pod now has two normal containers: the invoice job and the new log shipper. <code>concurrencyPolicy</code> is <code>Forbid</code>." });
+        f.push({ stage: draw([["exit after 4 min", "n-done"], ["log shipper", "n-act"]], ["Job active", "n-act"], ["Forbid", "n-idle"]), note: "After four minutes the invoice container ends. The shipper keeps running, because it is built to run forever." });
+        f.push({ stage: draw([["1/2 done", "n-done"], ["never exits", "n-out"]], ["Job not done", "n-out"], ["no alert", "n-cmp"]), note: "A Job is finished only when <b>all normal containers</b> have ended. The Pod shows <code>1/2 NotReady</code>. Nothing failed, so nothing alerted." });
+        f.push({ stage: draw([["1/2 done", "n-done"], ["never exits", "n-out"]], ["still active", "n-out"], ["night 2 skipped", "n-out"]), note: "The next night comes. The old Job is still active, so <code>Forbid</code> does what it says and skips the new run." });
+        f.push({ stage: draw([["1/2 done", "n-done"], ["never exits", "n-out"]], ["still active", "n-out"], ["6 days skipped", "n-out"]), note: "This repeats every night. No new run has started for six days." });
+        f.push({ stage: panesHTML([{ title: "The fix", items: [{ text: "initContainers:", cls: "is-act" }, { text: "- name: log shipper", cls: "is-act" }, { text: "  restartPolicy: Always", cls: "is-act" }] }]), note: "The modern fix is a <b>native sidecar</b>: move the shipper to <code>initContainers</code> and give it <code>restartPolicy: Always</code>." });
+        f.push({ stage: draw([["invoices", "n-act"], ["sidecar", "n-act"]], ["Job active", "n-act"], ["new run", "n-act"]), note: "With the fix, a run starts. The sidecar ships logs while the invoice container works." });
+        f.push({ stage: draw([["exit 0", "n-done"], ["sidecar", "n-cmp"]], ["Job active", "n-act"], ["new run", "n-act"]), note: "The main container ends. A sidecar does not count towards completion, so Kubernetes now stops it." });
+        f.push({ stage: draw([["completed", "n-done"], ["stopped", "n-done"]], ["Job complete", "n-done"], ["next night runs", "n-done"]), note: "The Pod shows <code>0/2 Completed</code> and the Job is <code>1/1</code>. The next night is no longer blocked." });
+        f.push({ stage: panesHTML([{ title: "Safety nets", items: [{ text: "activeDeadlineSeconds", cls: "is-done" }, { text: "alert: last success too old", cls: "is-done" }] }]), note: "<b>Conclusion.</b> Run helpers as native sidecars. Always set <code>activeDeadlineSeconds</code>, and alert on a missing success, not only on failures." });
+        return f;
+    },
+};
+
+VIZ["q-24-egress-dns"] = {
+    title: "An egress policy that forgets DNS",
+    legend: [["lg-act", "in use"], ["lg-done", "allowed"], ["lg-out", "blocked"], ["lg-idle", "not used"]],
+    build() {
+        const draw = (pod, pg, dns, ext, e1 = "e-idle", e2 = "e-idle", e3 = "e-idle") => {
+            let s = boxHTML(105, 12, 150, 44, "API Pod", pod);
+            s += arrowHTML(125, 58, 62, 122, e1);
+            s += arrowHTML(180, 58, 180, 122, e2);
+            s += arrowHTML(235, 58, 298, 122, e3);
+            s += boxHTML(8, 126, 108, 44, "Postgres", pg);
+            s += boxHTML(126, 126, 108, 44, "CoreDNS", dns, "port 53");
+            s += boxHTML(244, 126, 108, 44, "Stripe API", ext);
+            return svgHTML(360, 196, s);
+        };
+        const f = [];
+        f.push({ stage: draw("n-idle", "n-idle", "n-idle", "n-idle"), note: "The API Pods talk to Postgres and also call outside services such as <code>api.stripe.com</code>. No egress policy yet." });
+        f.push({ stage: draw("n-act", "n-done", "n-idle", "n-idle", "e-done"), note: "You add an egress <code>NetworkPolicy</code> that allows <b>only Postgres</b>. Database traffic still works." });
+        f.push({ stage: draw("n-act", "n-done", "n-act", "n-idle", "e-idle", "e-act"), note: "An HTTP call starts. Before it can connect, the Pod must ask CoreDNS in <code>kube-system</code> for the address." });
+        f.push({ stage: draw("n-out", "n-done", "n-out", "n-idle", "e-idle", "e-idle"), note: "The policy also blocks UDP and TCP port <code>53</code>. The question never reaches CoreDNS." });
+        f.push({ stage: draw("n-out", "n-done", "n-out", "n-out", "e-idle", "e-idle"), note: "The call fails with <code>Could not resolve host</code>. Internal names fail the same way. A plain IP call works only if the policy allows that IP." });
+        f.push({ stage: draw("n-act", "n-done", "n-done", "n-idle", "e-done", "e-done"), note: "Add an egress rule to the <code>kube-dns</code> Pods in <code>kube-system</code>, for both <code>UDP 53</code> and <code>TCP 53</code>." });
+        f.push({ stage: codeHTML(["api.stripe.com.prod.svc.cluster.local", "api.stripe.com.svc.cluster.local", "api.stripe.com.cluster.local", "api.stripe.com"], { 0: "is-act" }), note: "DNS works again. <code>api.stripe.com</code> has 2 dots, fewer than <code>ndots</code> 5, so a search domain is tried first." });
+        f.push({ stage: codeHTML(["api.stripe.com.prod.svc.cluster.local", "api.stripe.com.svc.cluster.local", "api.stripe.com.cluster.local", "api.stripe.com"], { 0: "is-out", 1: "is-out", 2: "is-out", 3: "is-done" }), note: "The three cluster names do not exist. The fourth lookup, the real name, succeeds." });
+        f.push({ stage: draw("n-act", "n-done", "n-done", "n-cmp", "e-done", "e-done", "e-idle"), note: "Resolving is not connecting. The external call also needs its own egress rule, because this policy still lists only Postgres and DNS." });
+        f.push({ stage: draw("n-done", "n-done", "n-done", "n-done", "e-done", "e-done", "e-done"), note: "<b>Conclusion.</b> An egress policy blocks everything it does not list. Allow DNS on port 53 (UDP and TCP) first, then each destination the Pods really need." });
+        return f;
+    },
+};
+
+VIZ["q-25-drain-pdb"] = {
+    title: "kubectl drain against a budget that allows 0 disruptions",
+    legend: [["lg-act", "being changed"], ["lg-done", "Ready"], ["lg-out", "refused"], ["lg-idle", "empty"]],
+    build() {
+        const draw = (a, b, c, budget, drain) => {
+            let s = bandHTML(8, 8, 110, 120, "node 1 (drain)");
+            s += bandHTML(125, 8, 227, 120, "other nodes");
+            s += boxHTML(18, 52, 90, 40, a[0], a[1]);
+            s += boxHTML(138, 52, 96, 40, b[0], b[1]);
+            s += boxHTML(244, 52, 96, 40, c[0], c[1]);
+            s += boxHTML(20, 142, 155, 40, budget[0], budget[1]);
+            s += boxHTML(185, 142, 155, 40, drain[0], drain[1]);
+            return svgHTML(360, 196, s);
+        };
+        const A = ["pod 1", "n-done"], B = ["pod 2", "n-done"], none = ["no pod", "n-idle"];
+        const f = [];
+        f.push({ stage: draw(A, B, none, ["minAvailable: 2", "n-cmp"], ["upgrade due", "n-idle"]), note: "The Deployment has 2 replicas, both healthy. Its PDB says <code>minAvailable: 2</code>. The platform team wants to upgrade the nodes." });
+        f.push({ stage: draw(A, B, none, ["allowed: 0", "n-out"], ["upgrade due", "n-idle"]), note: "The arithmetic: 2 healthy Pods minus <code>minAvailable</code> 2 leaves <b>0 allowed disruptions</b>." });
+        f.push({ stage: draw(["pod 1", "n-act"], B, none, ["allowed: 0", "n-out"], ["drain: evict", "n-act"]), note: "<code>kubectl drain</code> asks to evict the Pod on node 1." });
+        f.push({ stage: draw(A, B, none, ["allowed: 0", "n-out"], ["refused", "n-out"]), note: "The eviction would violate the budget, so it is refused. Without an eviction no new Pod appears elsewhere, so it is refused forever." });
+        f.push({ stage: draw(A, B, ["starting", "n-act"], ["allowed: 0", "n-out"], ["waiting", "n-cmp"]), note: "Fix without risk: <code>kubectl scale --replicas=3</code> (with an HPA, raise <code>minReplicas</code>). A third Pod starts, but it does not count until Ready." });
+        f.push({ stage: draw(A, B, ["pod 3", "n-done"], ["allowed: 1", "n-done"], ["retrying", "n-act"]), note: "The third Pod is Ready: 3 minus 2 leaves <b>1 allowed disruption</b>." });
+        f.push({ stage: draw(["evicted", "n-act"], B, ["pod 3", "n-done"], ["allowed: 0", "n-cmp"], ["drain goes on", "n-done"]), note: "The eviction is accepted. Two healthy Pods remain, so users are still protected and the drain continues." });
+        f.push({ stage: draw(none, B, ["pod 3", "n-done"], ["maxUnavailable: 1", "n-done"], ["drained", "n-done"]), note: "For good, write <code>maxUnavailable: 1</code> in the PDB. It stays correct when the replica count changes." });
+        f.push({ stage: panesHTML([{ title: "Not a solution", items: [{ text: "drain --disable-eviction", cls: "is-out" }, { text: "delete Pods by hand", cls: "is-out" }] }]), note: "Both of these go around the budget, which exists to protect users." });
+        f.push({ stage: panesHTML([{ title: "The mistake", items: [{ text: "in the PDB", cls: "is-out" }, { text: "not in the drain", cls: "is-done" }] }]), note: "<b>Conclusion.</b> <code>minAvailable</code> equal to the replica count means never touch this service. Add a spare replica now, and use <code>maxUnavailable: 1</code> from then on." });
+        return f;
+    },
+};
+
+VIZ["q-26-retry-charges"] = {
+    title: "Timeout budgets and double charges",
+    legend: [["lg-act", "working now"], ["lg-cmp", "waiting"], ["lg-done", "succeeded"], ["lg-out", "failed or harmful"]],
+    build() {
+        const draw = (web, ord, pay, clock, state = "n-cmp", e1 = "e-idle", e2 = "e-idle") => {
+            let s = boxHTML(80, 8, 200, 38, web[0], web[1]);
+            s += arrowHTML(180, 48, 180, 72, e1);
+            s += boxHTML(80, 76, 200, 38, ord[0], ord[1]);
+            s += arrowHTML(180, 116, 180, 140, e2);
+            s += boxHTML(80, 144, 200, 38, pay[0], pay[1]);
+            s += boxHTML(292, 76, 62, 38, clock, state);
+            return svgHTML(360, 196, s);
+        };
+        const f = [];
+        f.push({ stage: draw(["web: waits 2 s", "n-idle"], ["orders: 3 x 1 s", "n-idle"], ["payments: slow", "n-cmp"], "0 s", "n-idle"), note: "<code>web</code> gives up after 2s. <code>orders</code> calls <code>payments</code> with a 1s timeout and up to 3 attempts. Payments is slow." });
+        f.push({ stage: draw(["web waiting", "n-cmp"], ["attempt 1", "n-act"], ["charging...", "n-act"], "0 s", "n-act", "e-act", "e-act"), note: "The customer presses buy. <code>orders</code> starts attempt 1." });
+        f.push({ stage: draw(["web waiting", "n-cmp"], ["attempt 2", "n-act"], ["still slow", "n-cmp"], "1 s", "n-act", "e-act", "e-act"), note: "After 1s attempt 1 times out. The retry puts more load on a service that is already slow." });
+        f.push({ stage: draw(["web: error", "n-out"], ["attempt 3", "n-act"], ["still slow", "n-cmp"], "2 s", "n-out", "e-idle", "e-act"), note: "At 2s <code>web</code> gives up and shows an error. <code>orders</code> keeps going, but nobody is listening. Mistake 1: inner budget of 3s, outer budget of 2s." });
+        f.push({ stage: draw(["web: error", "n-out"], ["attempt 3", "n-done"], ["charged", "n-done"], "< 3 s", "n-cmp", "e-idle", "e-done"), note: "Attempt 3 can still succeed. The customer is charged, but sees an error." });
+        f.push({ stage: draw(["click again", "n-act"], ["new order", "n-act"], ["charged twice", "n-out"], "later", "n-cmp", "e-act", "e-act"), note: "The customer presses buy again. For the server this is a new order, so it charges again. Mistake 2: no idempotency key." });
+        f.push({ stage: draw(["key: per checkout", "n-done"], ["same key sent", "n-done"], ["stores key+result", "n-done"], "fix 1", "n-done", "e-done", "e-done"), note: "Fix the double charge: the browser makes one <code>Idempotency-Key</code> per checkout. <code>orders</code> sends it on each attempt, and payments stores it with the result." });
+        f.push({ stage: draw(["click again", "n-act"], ["same key", "n-act"], ["stored result", "n-done"], "replay", "n-done", "e-act", "e-done"), note: "A second click reuses the key. Payments returns the stored result and does not charge again." });
+        f.push({ stage: draw(["sends deadline", "n-done"], ["retry only if fits", "n-done"], ["payments: slow", "n-cmp"], "2 s", "n-done", "e-done", "e-done"), note: "Fix the budget: pass the remaining time along (a deadline). <code>orders</code> starts an attempt only if it can finish in time, for example 3 x 0.5s = 1.5s." });
+        f.push({ stage: draw(["checking payment", "n-cmp"], ["status query", "n-act"], ["result known", "n-done"], "after", "n-cmp", "e-act", "e-act"), note: "Fix the message: after a timeout the state is <b>unknown</b>, not failed. Show \"we are checking your payment\" and ask for the status." });
+        f.push({ stage: panesHTML([{ title: "Two design mistakes", items: [{ text: "inner budget > outer budget", cls: "is-out" }, { text: "no idempotency key", cls: "is-out" }] }, { title: "Fixes", items: [{ text: "pass a deadline", cls: "is-done" }, { text: "one key per checkout", cls: "is-done" }] }]), note: "<b>Conclusion.</b> Retries are safe only when the callee can recognise a repeat, and useful only while the caller is still waiting." });
+        return f;
+    },
+};
+
+VIZ["q-27-connection-cap"] = {
+    title: "Scaling up runs out of database connections",
+    legend: [["lg-act", "changing"], ["lg-done", "healthy"], ["lg-out", "over the limit"], ["lg-cmp", "fixed limit"]],
+    build() {
+        const draw = (pods, conns, db, hpa = ["HPA", "n-idle"], mid = "", e = "e-idle") => {
+            let s = boxHTML(105, 8, 150, 38, hpa[0], hpa[1]);
+            s += arrowHTML(180, 48, 180, 66, e);
+            s += boxHTML(70, 70, 220, 42, pods[0], pods[1]);
+            s += arrowHTML(180, 114, 180, 142, e);
+            if (mid) s += capHTML(270, 132, mid);
+            s += boxHTML(20, 146, 160, 42, conns[0], conns[1]);
+            s += boxHTML(190, 146, 160, 42, db[0], db[1]);
+            return svgHTML(360, 196, s);
+        };
+        const max = ["Postgres max 500", "n-cmp"];
+        const f = [];
+        f.push({ stage: draw(["10 Pods x 20", "n-done"], ["200 conns", "n-done"], max), note: "The API runs 10 Pods, each with a pool of 20. That is 200 connections. Postgres allows 500." });
+        f.push({ stage: draw(["10 Pods x 20", "n-act"], ["200 conns", "n-done"], max, ["traffic x2", "n-act"], "", "e-act"), note: "Traffic doubles and the HPA reacts, exactly as configured." });
+        f.push({ stage: draw(["40 Pods x 20", "n-act"], ["800 wanted", "n-out"], max, ["HPA: 40", "n-act"], "", "e-act"), note: "At 40 Pods the pools want 40 x 20 = 800 connections, far above 500." });
+        f.push({ stage: draw(["new Pods fail", "n-out"], ["slots reserved", "n-out"], ["DB busy", "n-out"], ["HPA: 40", "n-idle"], "", "e-idle"), note: "The database refuses connections (<code>remaining connection slots are reserved</code>) and spends time on connections, not queries. New Pods fail readiness or crash." });
+        f.push({ stage: draw(["old Pods slower", "n-out"], ["CPU goes up", "n-out"], ["DB busy", "n-out"], ["adds more Pods", "n-out"], "", "e-idle"), note: "Old Pods get slower and their CPU rises, so the HPA asks for even more Pods. Scaling feeds the problem." });
+        f.push({ stage: codeHTML(["max connections        500", "- reserved for admins   20", "= for the API          480", "/ pool per Pod          20   -> 24", "- surge Pod in rollout   1   -> 23"], { 4: "is-act" }), note: "Immediate action: cap <code>maxReplicas</code> from the database limit: (500 - 20) / 20 - 1 = <b>23</b>." });
+        f.push({ stage: draw(["23 Pods x 20", "n-done"], ["460 conns", "n-done"], max, ["maxReplicas 23", "n-cmp"], "", "e-done"), note: "With 23 Pods the API opens 460 connections. The database accepts them all, even with one surge Pod." });
+        f.push({ stage: draw(["23 Pods x 5", "n-act"], ["pooler", "n-act"], max, ["maxReplicas 23", "n-cmp"], "PgBouncer", "e-act"), note: "Real fix: put a pooler (PgBouncer, RDS Proxy) in front of the database and make each Pod's pool small. Most services need far fewer than 20." });
+        f.push({ stage: codeHTML(["(500 - 20) / 5 = 96", "96 - 1 surge Pod = 95"], { 1: "is-done" }), note: "With 5 connections per Pod the same formula gives <code>maxReplicas</code> 95, so 40 Pods now fit." });
+        f.push({ stage: draw(["40 Pods x 5", "n-done"], ["200 via pooler", "n-done"], ["DB healthy", "n-done"], ["HPA: 40", "n-done"], "PgBouncer", "e-done"), note: "<b>Conclusion.</b> An autoscaler moves the bottleneck to the next part that cannot scale. Calculate <code>maxReplicas</code> from the weakest dependency." });
+        return f;
+    },
+};
+
+VIZ["q-28-helm-checksum"] = {
+    title: "helm upgrade succeeded, but the Pods keep the old log level",
+    legend: [["lg-act", "changed"], ["lg-done", "new value"], ["lg-out", "old value"], ["lg-cmp", "unchanged"]],
+    build() {
+        const draw = (cm, tpl, pods) => {
+            let s = boxHTML(20, 8, 155, 42, cm[0], cm[1]);
+            s += boxHTML(185, 8, 155, 42, tpl[0], tpl[1]);
+            s += capHTML(180, 82, "Pods");
+            pods.forEach((p, i) => { s += boxHTML(10 + i * 86, 94, 80, 42, p[0], p[1]); });
+            return svgHTML(360, 150, s);
+        };
+        const all = (l, c) => [[l, c], [l, c], [l, c], [l, c]];
+        const tpl = ["template", "n-cmp"];
+        const f = [];
+        f.push({ stage: draw(["ConfigMap: old", "n-cmp"], tpl, all("old", "n-cmp")), note: "The Pods read their environment from the ConfigMap <code>orders-config</code>. Four Pods are drawn here, all with the old level." });
+        f.push({ stage: draw(["ConfigMap: new", "n-act"], tpl, all("old", "n-out")), note: "<code>helm upgrade</code> writes the new value into the ConfigMap. That is what \"success\" means, and <code>helm get values</code> shows it." });
+        f.push({ stage: draw(["ConfigMap: new", "n-done"], ["same template", "n-cmp"], all("old", "n-out")), note: "The Pod template still says \"take env from <code>orders-config</code>\". It did not change, so there is <b>no rollout</b>. Environment variables are read only at start." });
+        f.push({ stage: draw(["ConfigMap: new", "n-done"], tpl, [["new", "n-done"], ["old", "n-out"], ["old", "n-out"], ["old", "n-out"]]), note: "Later a node drain replaces one Pod. The replacement starts fresh and reads the new value." });
+        f.push({ stage: draw(["ConfigMap: new", "n-done"], tpl, [["new", "n-done"], ["new", "n-done"], ["old", "n-out"], ["old", "n-out"]]), note: "The HPA replaces or adds another one. Now two Pods behave differently, although nobody deployed anything." });
+        f.push({ stage: codeHTML(["spec:", "  template:", "    metadata:", "      annotations:", "        checksum/config: <sha256>"], { 4: "is-act" }), note: "Fix in Helm: put a checksum of the ConfigMap into an annotation of the Pod template." });
+        f.push({ stage: draw(["ConfigMap: new", "n-done"], ["new checksum", "n-act"], [["new", "n-done"], ["new", "n-done"], ["old", "n-out"], ["old", "n-out"]]), note: "Now a new value gives a new checksum. The template has changed, so a normal rollout starts." });
+        f.push({ stage: draw(["ConfigMap: new", "n-done"], ["new checksum", "n-done"], all("new", "n-done")), note: "The rollout replaces the remaining old Pods. Every Pod now has the same level." });
+        f.push({ stage: panesHTML([{ title: "Kustomize", items: [{ text: "configMapGenerator", cls: "is-act" }, { text: "hash in ConfigMap name", cls: "is-act" }, { text: "old map stays: rollback works", cls: "is-done" }] }]), note: "Kustomize does the same with <code>configMapGenerator</code>: a new value gives a new ConfigMap name, so the template changes." });
+        f.push({ stage: panesHTML([{ title: "Three observations", items: [{ text: "success: ConfigMap updated", cls: "is-done" }, { text: "old level: no rollout", cls: "is-out" }, { text: "two differ: restarted later", cls: "is-cmp" }] }]), note: "<b>Conclusion.</b> A config change reaches running Pods only through a rollout. Tie the config's hash to the Pod template so the rollout happens by itself." });
+        return f;
+    },
+};
+
+VIZ["q-29-merge-queue"] = {
+    title: "Two green PRs, one broken main",
+    legend: [["lg-act", "running now"], ["lg-done", "green"], ["lg-out", "broken"], ["lg-cmp", "waiting"]],
+    build() {
+        const draw = (p1, p2, main) => {
+            let s = boxHTML(12, 10, 160, 44, p1[0], p1[1], p1[2]);
+            s += boxHTML(188, 10, 160, 44, p2[0], p2[1], p2[2]);
+            s += arrowHTML(92, 76, 150, 112, "e-idle");
+            s += arrowHTML(268, 76, 210, 112, "e-idle");
+            s += boxHTML(80, 116, 200, 44, main[0], main[1], main[2]);
+            return svgHTML(360, 184, s);
+        };
+        const f = [];
+        f.push({ stage: draw(["PR #101", "n-idle", "rename helper"], ["PR #102", "n-idle", "new caller"], ["main", "n-done", "has calc_tax"]), note: "<code>#101</code> renames <code>calc_tax</code> to <code>compute_tax</code>. <code>#102</code> adds a new caller of <code>calc_tax</code>." });
+        f.push({ stage: draw(["CI green", "n-done", "#101 + main"], ["PR #102", "n-cmp", "new caller"], ["main", "n-done", "has calc_tax"]), note: "CI tests <code>#101</code> against <code>main</code>: the rename is complete, so it passes." });
+        f.push({ stage: draw(["CI green", "n-done", "#101 + main"], ["CI green", "n-done", "#102 + main"], ["main", "n-done", "has calc_tax"]), note: "CI tests <code>#102</code> against the same <code>main</code>: <code>calc_tax</code> still exists, so it passes too. The two were never tested together." });
+        f.push({ stage: draw(["merged", "n-done", "#101"], ["CI green", "n-done", "old result"], ["main", "n-act", "compute_tax only"]), note: "<code>#101</code> is merged. <code>calc_tax</code> is now gone from <code>main</code>." });
+        f.push({ stage: draw(["merged", "n-done", "#101"], ["merged", "n-act", "#102"], ["main", "n-act", "clean merge"]), note: "Within 2 minutes <code>#102</code> is merged too. They touched different lines, so Git reports no conflict." });
+        f.push({ stage: draw(["merged", "n-done", "#101"], ["merged", "n-done", "#102"], ["main broken", "n-out", "calls calc_tax"]), note: "<code>main</code> now calls a function that no longer exists. This is a <b>semantic conflict</b>." });
+        f.push({ stage: draw(["#101 queued", "n-act", "test main+101"], ["#102 queued", "n-cmp", "waits"], ["main", "n-done", "has calc_tax"]), note: "Replay with a <b>merge queue</b>. <code>#101</code> is tested on top of <code>main</code> before <code>main</code> advances." });
+        f.push({ stage: draw(["green", "n-done", "main+101"], ["#102 queued", "n-act", "main+101+102"], ["main", "n-done", "not moved by 102"]), note: "<code>#102</code> is tested on the combined tree: <code>main</code> plus <code>#101</code> plus <code>#102</code>." });
+        f.push({ stage: draw(["merged", "n-done", "#101"], ["CI red", "n-out", "calc_tax missing"], ["main green", "n-done", "compute_tax"]), note: "That run fails, so <code>#102</code> is not merged. <code>main</code> stays green and its author updates the call." });
+        f.push({ stage: panesHTML([{ title: "Either option", items: [{ text: "merge queue", cls: "is-done" }, { text: "require up-to-date branch", cls: "is-done" }] }]), note: "<b>Conclusion.</b> A green PR proves only that it works with the <code>main</code> it was tested against. Test the combined tree before <code>main</code> moves." });
+        return f;
+    },
+};
+
+VIZ["q-30-concurrency"] = {
+    title: "Cancel old runs on pull requests, queue them on main",
+    legend: [["lg-act", "running"], ["lg-done", "finished"], ["lg-out", "cancelled or damaged"], ["lg-cmp", "waiting"]],
+    build() {
+        const draw = (title, a, b, c, target) => {
+            let s = capHTML(180, 18, title);
+            [a, b, c].forEach((x, i) => { s += boxHTML(10 + i * 116, 34, 108, 44, x[0], x[1]); });
+            s += arrowHTML(180, 82, 180, 112, "e-idle");
+            s += boxHTML(80, 116, 200, 44, target[0], target[1]);
+            return svgHTML(360, 174, s);
+        };
+        const no = ["no run", "n-idle"];
+        const f = [];
+        f.push({ stage: draw("pull request, cancel: true", ["run 1", "n-act"], no, no, ["test result", "n-idle"]), note: "A commit on a pull request starts a test run." });
+        f.push({ stage: draw("pull request, cancel: true", ["cancelled", "n-out"], ["run 2", "n-act"], no, ["test result", "n-idle"]), note: "A new commit makes run 1 obsolete. It is cancelled, which saves CI minutes." });
+        f.push({ stage: draw("pull request, cancel: true", ["cancelled", "n-out"], ["run 2 done", "n-done"], no, ["newest tested", "n-done"]), note: "Feedback arrives sooner, and nothing is harmed: a test run changes nothing outside." });
+        f.push({ stage: draw("main deploy, cancel: true", ["deploy 1", "n-act"], no, no, ["half applied", "n-cmp"]), note: "Now on <code>main</code>: deploy 1 is in the middle of a <code>terraform apply</code> or a Kubernetes rollout." });
+        f.push({ stage: draw("main deploy, cancel: true", ["killed", "n-out"], ["deploy 2", "n-cmp"], no, ["lock still held", "n-out"]), note: "Cancelling it mid-flight can leave the state lock held or the rollout half finished. That is why it is dangerous." });
+        f.push({ stage: draw("main deploy, cancel: false", ["deploy 1", "n-act"], ["waiting", "n-cmp"], no, ["rolling out", "n-act"]), note: "Set <code>cancel-in-progress: false</code>. Deploy 1 finishes, and deploy 2 waits in the group." });
+        f.push({ stage: draw("main deploy, cancel: false", ["deploy 1", "n-act"], ["replaced", "n-out"], ["waiting", "n-cmp"], ["rolling out", "n-act"]), note: "By default only one run can wait. A third commit cancels the waiting run 2 and takes its place. Run 1 is not touched." });
+        f.push({ stage: draw("main deploy, cancel: false", ["done", "n-done"], ["replaced", "n-out"], ["deploy 3", "n-act"], ["newest rolling", "n-act"]), note: "Run 3 starts after run 1. This is usually fine, because the newest commit contains the older ones." });
+        f.push({ stage: draw("main, queue: max", ["running", "n-act"], ["waiting", "n-cmp"], ["waiting", "n-cmp"], ["every run", "n-done"]), note: "When every run must happen, such as one migration per commit, set <code>queue: max</code>. Up to 100 runs wait in order." });
+        f.push({ stage: panesHTML([{ title: "Pull request", items: [{ text: "cancel-in-progress: true", cls: "is-done" }] }, { title: "main deploy", items: [{ text: "cancel-in-progress: false", cls: "is-done" }] }]), note: "<b>Conclusion.</b> Cancel runs whose result nobody needs. Never interrupt a run that is changing real infrastructure: queue it." });
+        return f;
+    },
+};
+
+VIZ["q-31-moved-block"] = {
+    title: "A rename that plans a destroy, fixed with a moved block",
+    legend: [["lg-act", "being compared"], ["lg-done", "matched"], ["lg-out", "destroy"], ["lg-cmp", "to create"]],
+    build() {
+        const draw = (code, state, bucket, plan) => {
+            let s = boxHTML(8, 24, 164, 42, code[0], code[1]);
+            s += boxHTML(188, 24, 164, 42, state[0], state[1]);
+            s += capHTML(90, 16, "code") + capHTML(270, 16, "state");
+            s += arrowHTML(270, 68, 270, 92, "e-idle");
+            s += boxHTML(188, 96, 164, 42, bucket[0], bucket[1]);
+            s += boxHTML(40, 156, 280, 40, plan[0], plan[1]);
+            return svgHTML(360, 204, s);
+        };
+        const real = ["real bucket", "n-done"];
+        const f = [];
+        f.push({ stage: draw(["uploads", "n-done"], ["uploads", "n-done"], real, ["no changes", "n-done"]), note: "The state maps the address <code>aws_s3_bucket.uploads</code> to the real bucket <code>acme-orders-uploads-prod</code>. Code and state agree." });
+        f.push({ stage: draw(["order_files", "n-act"], ["uploads", "n-done"], real, ["not planned yet", "n-idle"]), note: "You rename the resource to <code>order_files</code> in the code only. The bucket is not touched." });
+        f.push({ stage: draw(["order_files", "n-cmp"], ["uploads", "n-done"], real, ["1 to add", "n-cmp"]), note: "The state does not know the address <code>order_files</code>, so Terraform plans to create it." });
+        f.push({ stage: draw(["order_files", "n-cmp"], ["uploads", "n-out"], ["real bucket", "n-out"], ["1 to add, 1 to destroy", "n-out"]), note: "The code no longer has <code>uploads</code>, so Terraform plans to destroy it, with its customer files." });
+        f.push({ stage: draw(["order_files", "n-cmp"], ["uploads", "n-out"], ["files at risk", "n-out"], ["do not apply", "n-out"]), note: "An apply would try to delete the bucket. <code>prevent_destroy</code> stops it; without that, only S3's refusal to delete a non-empty bucket saves you." });
+        f.push({ stage: codeHTML(["moved {", "  from = aws_s3_bucket.uploads", "  to   = aws_s3_bucket.order_files", "}"], { 1: "is-act", 2: "is-act" }), note: "Fix: add a <code>moved</code> block. It tells Terraform that the old and new addresses are the same object." });
+        f.push({ stage: draw(["order_files + moved", "n-act"], ["uploads", "n-act"], real, ["planning", "n-act"]), note: "On the next plan, Terraform reads the block and looks up <code>uploads</code> in the state." });
+        f.push({ stage: draw(["order_files + moved", "n-done"], ["order_files", "n-done"], real, ["0 add, 0 destroy", "n-done"]), note: "The plan says <code>uploads has moved to order_files</code>: 0 to add, 0 to change, 0 to destroy." });
+        f.push({ stage: panesHTML([{ title: "moved block", items: [{ text: "reviewed in the PR", cls: "is-done" }, { text: "works in every environment", cls: "is-done" }] }, { title: "terraform state mv", items: [{ text: "manual, per state", cls: "is-out" }] }]), note: "The block beats a manual <code>terraform state mv</code>. Delete it only after all environments have applied it once." });
+        f.push({ stage: draw(["order_files", "n-done"], ["order_files", "n-done"], real, ["no changes", "n-done"]), note: "<b>Conclusion.</b> Terraform tracks addresses, not intentions. Record a rename as a move, and read every plan for a destroy before you apply." });
+        return f;
+    },
+};
+
+/* ---- question animations, batch 4 ---- */
+
+VIZ["q-32-canary-share"] = {
+    title: "Why a 5% canary gets 10% or 33% of the traffic",
+    legend: [["lg-act", "canary Pod"], ["lg-done", "stable Pod"], ["lg-cmp", "being worked out"], ["lg-idle", "idle"]],
+    build() {
+        const draw = (states, top, caption, sub = "") => {
+            let s = boxHTML(110, 8, 130, 38, top, "n-cmp") + capHTML(175, 64, sub);
+            states.forEach((st, i) => {
+                const x = 8 + (i % 5) * 69;
+                const y = 78 + Math.floor(i / 5) * 48;
+                s += boxHTML(x, y, 62, 38, st === "n-act" ? "canary" : "stable", st);
+            });
+            s += capHTML(175, 190, caption);
+            return svgHTML(350, 200, s);
+        };
+        const ten = (first) => [first, ...runOf(9)];
+        const three = (first) => [first, ...runOf(2)];
+        const f = [];
+        f.push({ stage: draw(runOf(10), "Service", "10 replicas, all stable"), note: "The rollout has 10 replicas, a first step of <code>setWeight: 5</code> and no traffic router." });
+        f.push({ stage: draw(ten("n-cmp"), "Service", "5% of 10 Pods = 0.5 Pod", "no router: only Pod count"), note: "Without a router the only tool is the <b>number of Pods</b>. 5% of 10 Pods is 0.5 Pod." });
+        f.push({ stage: draw(ten("n-act"), "Service", "rounded up: 1 canary + 9 stable"), note: "Pods are whole numbers, so 0.5 is rounded up to <b>1 canary Pod</b>. It stands beside 9 stable ones." });
+        f.push({ stage: draw(ten("n-act"), "Service", "1 of 10 Pods = 10% of requests", "even spread over Ready Pods"), note: "The Service spreads requests evenly over all Ready Pods. The canary gets <b>10%</b>, not 5%. This is what the dashboard shows." });
+        f.push({ stage: draw(runOf(3), "Service", "second service: 3 replicas"), note: "Two days later the same step runs on a service with only 3 replicas." });
+        f.push({ stage: draw(three("n-act"), "Service", "1 canary + 2 stable = 33%"), note: "5% of 3 is 0.15 Pod, rounded up to 1. One Pod of three is <b>33%</b> of all users." });
+        f.push({ stage: stackHTML(panesHTML([{ title: "100 replicas, 1% step", items: [{ text: "1 canary Pod", cls: "is-act" }, { text: "99 stable Pods", cls: "is-done" }, { text: "canary share: 1%", cls: "is-cmp" }] }])), note: "The smallest step without a router is <b>one Pod</b>. A real 1% step would need about 100 Pods." });
+        f.push({ stage: draw(ten("n-act"), "Router 95 / 5", "canary gets 5%", "Gateway API, mesh or load balancer"), note: "The fix is to let something in the request path split by weight. The same 10 Pods now give the canary <b>5%</b>." });
+        f.push({ stage: draw(three("n-act"), "Router 95 / 5", "3 replicas: canary still 5%", "weight ignores Pod count"), note: "With a router the weight no longer depends on the number of Pods. The small service also gets 5%." });
+        f.push({ stage: panesHTML([{ title: "Weight on requests", items: [{ text: "request 1: new version", cls: "is-act" }, { text: "request 2: old version", cls: "is-done" }] }, { title: "Split by user", items: [{ text: "header or cookie", cls: "is-cmp" }, { text: "feature flag", cls: "is-cmp" }] }]), note: "A weight on requests means one user can meet both versions. If that hurts, split by header or cookie, or use a feature flag." });
+        f.push({ stage: panesHTML([{ title: "No router", items: [{ text: "10 Pods: 10%", cls: "is-out" }, { text: "3 Pods: 33%", cls: "is-out" }] }, { title: "With router", items: [{ text: "10 Pods: 5%", cls: "is-done" }, { text: "3 Pods: 5%", cls: "is-done" }] }]), note: "<b>Conclusion.</b> It is not a bug. Without a router the canary share is its share of Pods, rounded up. Add a traffic router to get exact weights." });
+        return f;
+    },
+};
+
+VIZ["q-33-hpa-flap"] = {
+    title: "Argo CD and an HPA fight over one field",
+    legend: [["lg-act", "writing now"], ["lg-cmp", "comparing"], ["lg-done", "settled"], ["lg-out", "conflict"]],
+    build() {
+        const draw = (git, live, o = {}) => {
+            let s = boxHTML(10, 20, 120, 46, "Git", o.git || "n-idle", git);
+            s += boxHTML(215, 20, 120, 46, "Argo CD", o.argo || "n-idle", "selfHeal: true");
+            s += boxHTML(110, 130, 130, 46, "Cluster", o.live || "n-idle", "replicas: " + live);
+            s += boxHTML(110, 238, 130, 46, "HPA", o.hpa || "n-idle", o.cpu || "CPU normal");
+            s += arrowHTML(132, 43, 211, 43, o.read || "e-idle");
+            s += arrowHTML(270, 88, 225, 126, o.sync || "e-idle");
+            s += arrowHTML(175, 234, 175, 198, o.scale || "e-idle");
+            return svgHTML(345, 305, s);
+        };
+        const hot = "CPU high";
+        const f = [];
+        f.push({ stage: draw("replicas: 3", 3, { git: "n-done", live: "n-done" }), note: "Git says <code>replicas: 3</code> and the cluster runs 3 Pods. An HPA has just been added." });
+        f.push({ stage: draw("replicas: 3", 3, { hpa: "n-act", cpu: hot }), note: "A traffic peak arrives. CPU is high, so the HPA decides on 9 Pods." });
+        f.push({ stage: draw("replicas: 3", 9, { hpa: "n-act", live: "n-act", scale: "e-act", cpu: hot }), note: "The HPA writes <code>replicas: 9</code> to the Deployment." });
+        f.push({ stage: draw("replicas: 3", 9, { argo: "n-cmp", git: "n-cmp", live: "n-cmp", read: "e-act", cpu: hot }), note: "Argo CD compares: the cluster says 9, Git says 3. For Argo CD this is drift." });
+        f.push({ stage: draw("replicas: 3", 3, { argo: "n-act", live: "n-out", sync: "e-act", cpu: hot }), note: "<code>selfHeal</code> sets the value back to 3 within seconds. Six Pods are removed in the middle of the peak." });
+        f.push({ stage: draw("replicas: 3", 9, { hpa: "n-act", live: "n-out", scale: "e-act", cpu: "CPU higher" }), note: "The HPA sees overloaded Pods and writes 9 again. The count jumps between 3 and 9, and errors rise." });
+        f.push({ stage: draw("replicas: 3", "3 / 9", { argo: "n-out", hpa: "n-out", live: "n-out", sync: "e-act", scale: "e-act", cpu: hot }), note: "Both controllers work correctly. The mistake is the configuration: <b>one field has two owners</b>." });
+        f.push({ stage: draw("no replicas line", 9, { git: "n-act", hpa: "n-done", cpu: hot }), note: "The fix: delete the <code>replicas</code> line from the manifest in Git." });
+        f.push({ stage: draw("no replicas line", 9, { argo: "n-done", git: "n-done", live: "n-done", hpa: "n-done", read: "e-done", scale: "e-done", cpu: hot }), note: "Argo CD now has no opinion about the field. The HPA is the only owner, and 9 Pods stay." });
+        f.push({ stage: codeHTML(["ignoreDifferences:", "  - group: apps", "    kind: Deployment", "    jsonPointers:", "      - /spec/replicas", "syncPolicy:", "  syncOptions:", "    - RespectIgnoreDifferences=true"], { 4: "is-act", 7: "is-act" }), note: "If a chart you cannot change sets the line, tell Argo CD to ignore <code>/spec/replicas</code>, also while a sync is applied." });
+        f.push({ stage: panesHTML([{ title: "One owner per field", items: [{ text: "image: Git", cls: "is-done" }, { text: "replicas: HPA", cls: "is-done" }] }, { title: "Same pattern elsewhere", items: [{ text: "VPA and requests", cls: "is-cmp" }, { text: "mesh sidecar", cls: "is-cmp" }, { text: "CA bundle", cls: "is-cmp" }] }]), note: "<b>Conclusion.</b> A field in the desired state must have exactly one owner. Remove <code>replicas</code> from Git when an HPA manages it." });
+        return f;
+    },
+};
+
+VIZ["q-34-kill-switch"] = {
+    title: "Why a kill switch needs a full minute",
+    legend: [["lg-act", "polls now"], ["lg-done", "flag off"], ["lg-out", "still broken"], ["lg-idle", "idle"]],
+    build() {
+        const OFFSETS = [2, 11, 19, 33, 47, 58];
+        const draw = (t, now, caption) => {
+            let s = boxHTML(100, 8, 150, 38, "Flag service", t < 0 ? "n-idle" : "n-done", t < 0 ? "flag: on" : "flag: off");
+            OFFSETS.forEach((o, i) => {
+                const x = 8 + (i % 3) * 114;
+                const y = 80 + Math.floor(i / 3) * 70;
+                const st = o === now ? "n-act" : t >= o ? "n-done" : "n-out";
+                s += boxHTML(x, y, 106, 38, "polls at :" + String(o).padStart(2, "0"), st, t >= o ? "off" : "on");
+            });
+            s += capHTML(175, 228, caption);
+            return svgHTML(350, 238, s);
+        };
+        const f = [];
+        f.push({ stage: draw(-1, null, "13:59: feature on, and broken"), note: "Six groups of Pods keep the flag rules in memory. Each polls every 60 seconds, at its own second of the minute." });
+        f.push({ stage: draw(0, null, "14:00:00: 100% use the old value"), note: "At 14:00:00 the operator turns the flag off. The service knows at once, but no Pod has asked yet." });
+        const notes = [
+            "The group that polls at second 2 learns of the change. Errors drop by one step.",
+            "Second 11: another group polls. Evaluation is local, so a Pod knows nothing until its own poll.",
+            "Second 19: half of the groups now have the new rules.",
+            "Second 33: two thirds are fixed. Each step in the error graph is one group of Pods.",
+            "Second 47: only the last group still serves the broken feature.",
+            "Second 58: the last group polls. By 14:01:00 no Pod uses the old value.",
+        ];
+        const pct = [83, 67, 50, 33, 17, 0];
+        OFFSETS.forEach((o, i) => {
+            f.push({ stage: draw(o, o, `second ${o}: ${pct[i]}% use the old value`), note: notes[i] });
+        });
+        f.push({ stage: panesHTML([{ title: "Polling", items: [{ text: "SDK asks every 60 s", cls: "is-out" }, { text: "up to 1 minute late", cls: "is-out" }] }, { title: "Streaming", items: [{ text: "open connection", cls: "is-done" }, { text: "push in milliseconds", cls: "is-done" }] }]), note: "\"Milliseconds\" means streaming. A proxy or firewall often closes that connection, and the SDK silently falls back to polling. Check its log." });
+        f.push({ stage: panesHTML([{ title: "Payment kill switch", items: [{ text: "use streaming", cls: "is-done" }, { text: "fast poll as fallback", cls: "is-done" }, { text: "metric: age of rules", cls: "is-act" }, { text: "check CDN and Redis", cls: "is-cmp" }] }]), note: "Also watch caches: output cached in a CDN or Redis lives on until it expires, whatever the flag says." });
+        f.push({ stage: panesHTML([{ title: "Release flag", items: [{ text: "1 minute is fine", cls: "is-done" }] }, { title: "Kill switch for payments", items: [{ text: "1 minute is too slow", cls: "is-out" }] }]), note: "<b>Conclusion.</b> The minute is the SDK polling interval. That is fine for a release flag, but a critical kill switch needs streaming and monitoring of rule age." });
+        return f;
+    },
+};
+
+VIZ["q-35-rename-lost"] = {
+    title: "How an old name comes back during a column rename",
+    legend: [["lg-act", "writing"], ["lg-cmp", "reading"], ["lg-done", "correct"], ["lg-out", "wrong or stale"]],
+    build() {
+        const draw = (step, name, full, shown, c = {}) => panesHTML([
+            { title: "Who acts", items: [{ text: step, cls: c.step || "is-cmp" }] },
+            { title: "Row of Ada", items: [{ text: "name: " + name, cls: c.name }, { text: "full_name: " + full, cls: c.full }] },
+            { title: "Profile shows", items: [{ text: shown, cls: c.shown }] },
+        ]);
+        const L = "Ada Lovelace";
+        const K = "Ada King";
+        const f = [];
+        f.push({ stage: draw("rollout starts", "Ada", "NULL", "Ada"), note: "Version 2 writes both columns and reads <code>COALESCE(full_name, name)</code>. Old and new Pods run side by side for 20 minutes." });
+        f.push({ stage: draw("min 3: new Pod", L, L, L, { step: "is-act", name: "is-act", full: "is-act", shown: "is-done" }), note: "Minute 3: Ada saves \"Ada Lovelace\". A new Pod handles it and writes <b>both</b> columns." });
+        f.push({ stage: draw("min 9: old Pod", K, L, "not read yet", { step: "is-act", name: "is-act", full: "is-out" }), note: "Minute 9: Ada changes it to \"Ada King\". An old Pod updates only <code>name</code>, so <code>full_name</code> is now stale." });
+        f.push({ stage: draw("min 10: new Pod", K, L, L, { name: "is-done", full: "is-cmp", shown: "is-out" }), note: "Minute 10: a new Pod reads the profile. <code>full_name</code> is not empty, so <code>COALESCE</code> returns the old name. No error is logged." });
+        f.push({ stage: draw("backfill job", K, L, L, { full: "is-out", shown: "is-out" }), note: "The backfill skips this row, because <code>full_name</code> is already filled. The stale value survives." });
+        f.push({ stage: draw("drop name", "(dropped)", L, L, { step: "is-out", name: "is-out", full: "is-out", shown: "is-out" }), note: "If <code>name</code> is dropped now, the only correct value is gone for good." });
+        f.push({ stage: draw("fix: read name", K, L, K, { step: "is-act", name: "is-done", full: "is-out", shown: "is-done" }), note: "The fix: while old Pods run, <code>name</code> is the only truth. New Pods write both, but read <code>name</code>." });
+        f.push({ stage: draw("all Pods are new", K, L, K, { name: "is-done", full: "is-out", shown: "is-done" }), note: "The rollout ends. Every write now sets both columns, but rows written by old Pods can still differ." });
+        f.push({ stage: stackHTML(draw("repair", K, K, K, { step: "is-act", name: "is-done", full: "is-act", shown: "is-done" }), codeHTML(["UPDATE users SET full_name = name", " WHERE full_name", "   IS DISTINCT FROM name;"], { 0: "is-act" })), note: "Before you switch the reads, run a repair that copies <code>name</code> into every row where the two differ." });
+        f.push({ stage: draw("read full_name", K, K, K, { name: "is-done", full: "is-done", shown: "is-done" }), note: "Now it is safe to read <code>full_name</code>. Both columns hold \"Ada King\"." });
+        f.push({ stage: panesHTML([{ title: "Safe order", items: [{ text: "write both, read name", cls: "is-done" }, { text: "repair differences", cls: "is-done" }, { text: "read full_name", cls: "is-done" }] }, { title: "Alternative", items: [{ text: "trigger copies name", cls: "is-cmp" }] }]), note: "<b>Conclusion.</b> Mixed versions are normal in a rollout. Keep the old column as the truth until no old Pod writes, then repair, then switch reads. A database trigger also works." });
+        return f;
+    },
+};
+
+VIZ["q-36-rotation"] = {
+    title: "A password rotation without overlap",
+    legend: [["lg-act", "changes now"], ["lg-done", "works"], ["lg-out", "fails"], ["lg-cmp", "still old"]],
+    build() {
+        const draw = (time, sm, sec, pod, db, c = {}) => stackHTML(
+            panesHTML([{ title: "Time", items: [time] }]),
+            panesHTML([
+                { title: "Secrets Manager", items: [{ text: sm, cls: c.sm }] },
+                { title: "K8s Secret", items: [{ text: sec, cls: c.sec }] },
+                { title: "Pod env var", items: [{ text: pod, cls: c.pod }] },
+                { title: "Database", items: [{ text: db, cls: c.db }] },
+            ]));
+        const f = [];
+        f.push({ stage: draw("09:59", "old", "old", "old", "accepts old", { sm: "is-done", sec: "is-done", pod: "is-done", db: "is-done" }), note: "ESO copies the password into a Kubernetes Secret every hour. The Pods read it once, from an environment variable." });
+        f.push({ stage: draw("10:00", "new", "old", "old", "accepts new only", { sm: "is-act", db: "is-act", sec: "is-cmp", pod: "is-cmp" }), note: "10:00: the team rotates the password and deletes the old one. Only the new one is valid." });
+        f.push({ stage: draw("just after 10:00", "new", "old", "open connections OK", "accepts new only", { sm: "is-done", sec: "is-cmp", pod: "is-done", db: "is-done" }), note: "Open connections keep working, because the database checks a password only when a connection is opened." });
+        f.push({ stage: draw("a little later", "new", "old", "new connection fails", "rejects old", { sm: "is-done", sec: "is-cmp", pod: "is-out", db: "is-out" }), note: "The pool opens a new connection with the old password. The <b>first errors</b> appear, late enough to hide the cause." });
+        f.push({ stage: draw("by 11:00", "new", "new", "old", "rejects old", { sm: "is-done", sec: "is-act", pod: "is-out", db: "is-out" }), note: "At its next refresh, up to an hour later, ESO copies the new value into the Secret." });
+        f.push({ stage: draw("after refresh", "new", "new", "old: still errors", "rejects old", { sm: "is-done", sec: "is-done", pod: "is-out", db: "is-out" }), note: "Errors continue. A running process never reads its environment variables again." });
+        f.push({ stage: draw("one Pod crashes", "new", "new", "mixed: old and new", "rejects old", { sm: "is-done", sec: "is-done", pod: "is-cmp", db: "is-cmp" }), note: "A Pod that crashes and restarts gets the new value. Some Pods work and others fail." });
+        f.push({ stage: draw("rollout restart", "new", "new", "new", "accepts new", { sm: "is-done", sec: "is-done", pod: "is-act", db: "is-done" }), note: "Replacing the Pods ends the errors. <code>force-sync</code> plus <code>kubectl rollout restart</code> does this without waiting." });
+        f.push({ stage: draw("next time: 1. issue", "new", "old", "old", "accepts old + new", { sm: "is-act", sec: "is-cmp", pod: "is-done", db: "is-done" }), note: "The correct order starts with <b>issue</b>: create the new credential while the old one stays valid." });
+        f.push({ stage: draw("2. switch, 3. check", "new", "new", "new", "old user: 0 sessions", { sm: "is-done", sec: "is-done", pod: "is-act", db: "is-cmp" }), note: "Switch the Pods, then check <code>pg_stat_activity</code> that nobody uses the old user any more." });
+        f.push({ stage: draw("4. revoke", "new", "new", "new", "accepts new", { sm: "is-done", sec: "is-done", pod: "is-done", db: "is-done" }), note: "Only now revoke the old one. Stakater Reloader, or a mounted file read per connection, makes the switch automatic." });
+        f.push({ stage: panesHTML([{ title: "Broken", items: [{ text: "revoke, then switch", cls: "is-out" }] }, { title: "Safe", items: [{ text: "issue", cls: "is-done" }, { text: "switch", cls: "is-done" }, { text: "check", cls: "is-done" }, { text: "revoke", cls: "is-done" }] }]), note: "<b>Conclusion.</b> Old and new credentials must be valid at the same time. Issue, switch, check that the old one is unused, then revoke." });
+        return f;
+    },
+};
+
+VIZ["q-37-flat-p99"] = {
+    title: "Why the p99 line is stuck at 2.5 s",
+    legend: [["lg-act", "counted now"], ["lg-done", "counted"], ["lg-out", "no upper end"], ["lg-idle", "not counted"]],
+    build() {
+        const LE = ["le 0.1", "le 0.25", "le 0.5", "le 1", "le 2.5", "le +Inf"];
+        const draw = (counts, shown, states, caption) => {
+            let s = "";
+            LE.forEach((label, i) => {
+                const x = 8 + (i % 3) * 114;
+                const y = 12 + Math.floor(i / 3) * 72;
+                s += boxHTML(x, y, 106, 40, label, states[i] || "n-idle", i < shown ? String(counts[i]) : "");
+            });
+            s += capHTML(175, 165, caption);
+            return svgHTML(350, 175, s);
+        };
+        const SLOW = [600, 850, 900, 920, 940, 1000];
+        const fill = (n) => [...runOf(n - 1), "n-act"];
+        const f = [];
+        f.push({ stage: draw(SLOW, 0, [], "dashboard: p99 = 2.5 s, flat for days"), note: "The histogram has limits 0.1, 0.25, 0.5, 1 and 2.5 s, plus <code>+Inf</code>. Users report waits of 20 s and more." });
+        const notes = [
+            "Counts are cumulative. Of 1000 requests in this example, 600 took at most 0.1 s.",
+            "850 requests took at most 0.25 s.",
+            "900 requests took at most 0.5 s.",
+            "920 requests took at most 1 s.",
+            "940 requests took at most 2.5 s. This is the highest real limit.",
+            "<code>+Inf</code> holds all 1000. The other 60 requests, 6%, were slower than 2.5 s, with no upper end.",
+        ];
+        notes.forEach((note, i) => {
+            const n = i + 1;
+            const states = fill(n);
+            if (n === 6) states[5] = "n-out";
+            f.push({ stage: draw(SLOW, n, states, n === 6 ? "60 of 1000 are above 2.5 s" : `${SLOW[i]} of 1000 counted`), note });
+        });
+        f.push({ stage: draw(SLOW, 6, [...runOf(5), "n-out"], "p99 = request number 990: in +Inf"), note: "The p99 is request number 990. That is above 940, so it falls into <code>+Inf</code>." });
+        f.push({ stage: draw(SLOW, 6, [...runOf(4), "n-act", "n-out"], "answer: 2.5, meaning 2.5 s or more"), note: "Prometheus cannot interpolate without an upper end. It returns the highest known limit, <b>2.5</b>, however slow requests get." });
+        f.push({ stage: draw([600, 900, 980, 995, 1000, 1000], 6, [...runOf(3), "n-act", ...runOf(2)], "healthy data: p99 = 0.83 s"), note: "Compare healthy data: request 990 falls between 0.5 and 1 s, so the value can be interpolated to <code>0.83</code>." });
+        f.push({ stage: panesHTML([{ title: "Add buckets", items: [{ text: "5 s, 10 s, 30 s", cls: "is-act" }, { text: "up to your timeout", cls: "is-cmp" }] }, { title: "Near the target", items: [{ text: "SLO 300 ms: le 0.3", cls: "is-done" }, { text: "or native histograms", cls: "is-done" }] }]), note: "The fix is more buckets above 2.5, up to the timeout, and a limit exactly at your SLO target." });
+        f.push({ stage: panesHTML([{ title: "Warning signs", items: [{ text: "flat line", cls: "is-out" }, { text: "value equals a limit", cls: "is-out" }] }, { title: "Meaning", items: [{ text: "2.5 s or more", cls: "is-cmp" }] }]), note: "<b>Conclusion.</b> A flat p99 that equals the top bucket limit means the real value is unknown and higher. Extend the buckets." });
+        return f;
+    },
+};
+
+VIZ["q-38-queue-trace"] = {
+    title: "Carrying the trace across a queue",
+    legend: [["lg-act", "working now"], ["lg-done", "in trace A"], ["lg-out", "context lost"], ["lg-idle", "idle"]],
+    build() {
+        const draw = (o) => {
+            let s = boxHTML(90, 10, 170, 44, "POST /orders", o.api || "n-idle", o.apiSub || "");
+            s += boxHTML(90, 108, 170, 44, "Queue message", o.q || "n-idle", o.qSub || "no message yet");
+            s += boxHTML(90, 206, 170, 44, "E-mail worker", o.w || "n-idle", o.wSub || "");
+            s += arrowHTML(175, 76, 175, 104, o.e1 || "e-idle");
+            s += arrowHTML(175, 174, 175, 202, o.e2 || "e-idle");
+            return svgHTML(350, 270, s);
+        };
+        const a = "trace A, 180 ms";
+        const f = [];
+        f.push({ stage: draw({ api: "n-done", apiSub: a }), note: "The trace of <code>POST /orders</code> shows all database calls, 180 ms, everything green. The e-mail is not in it." });
+        f.push({ stage: panesHTML([{ title: "HTTP call", items: [{ text: "out: write traceparent", cls: "is-done" }, { text: "in: read traceparent", cls: "is-done" }] }, { title: "Queue", items: [{ text: "no automatic header", cls: "is-out" }] }]), note: "HTTP \"just works\" because the instrumentation writes and reads the <code>traceparent</code> header. A queue message has no automatic header." });
+        f.push({ stage: draw({ api: "n-act", apiSub: a, q: "n-out", qSub: "headers: empty", e1: "e-act" }), note: "The API puts the message on the queue. Nobody copies the context into it." });
+        f.push({ stage: draw({ api: "n-done", apiSub: a, q: "n-out", qSub: "headers: empty", w: "n-act", wSub: "finds no parent", e1: "e-done", e2: "e-act" }), note: "The worker receives the message and finds no context." });
+        f.push({ stage: draw({ api: "n-done", apiSub: a, q: "n-idle", qSub: "consumed", w: "n-out", wSub: "new trace B" }), note: "So it starts a new trace with its own <code>trace_id</code>. You see two separate traces." });
+        f.push({ stage: draw({ api: "n-act", apiSub: "propagation.inject", q: "n-done", qSub: "has traceparent", e1: "e-act" }), note: "The fix on the producer side: <code>propagation.inject</code> writes <code>traceparent</code> into the message headers." });
+        f.push({ stage: draw({ api: "n-done", apiSub: a, q: "n-done", qSub: "has traceparent", w: "n-act", wSub: "propagation.extract", e1: "e-done", e2: "e-act" }), note: "The consumer reads the headers with <code>propagation.extract</code> and gets the parent context." });
+        f.push({ stage: draw({ api: "n-done", apiSub: a, q: "n-done", qSub: "consumed", w: "n-done", wSub: "trace A, child span", e1: "e-done", e2: "e-done" }), note: "The span <code>send-confirmation</code> has the same <code>trace_id</code>, and its parent is the producer span." });
+        f.push({ stage: panesHTML([{ title: "Usually automatic", items: [{ text: "Kafka, AMQP", cls: "is-done" }] }, { title: "Check yourself", items: [{ text: "SQS", cls: "is-cmp" }, { text: "database queue", cls: "is-cmp" }] }]), note: "Many Kafka and AMQP instrumentations do this for you. For SQS or your own database queue, check it." });
+        f.push({ stage: panesHTML([{ title: "500 messages", items: [{ text: "from 500 traces", cls: "is-cmp" }] }, { title: "One worker run", items: [{ text: "cannot have 500 parents", cls: "is-out" }, { text: "span link to each", cls: "is-done" }] }]), note: "A batch is the exception: one run cannot have 500 parents. Add a <b>span link</b> to each producer instead." });
+        f.push({ stage: panesHTML([{ title: "Send", items: [{ text: "inject into headers", cls: "is-done" }] }, { title: "Receive", items: [{ text: "extract from headers", cls: "is-done" }] }]), note: "<b>Conclusion.</b> Context travels only if something carries it. Across a queue, inject it into the message headers and extract it in the worker." });
+        return f;
+    },
+};
+
+VIZ["q-39-slow-burn"] = {
+    title: "A slow burn empties the budget without a page",
+    legend: [["lg-act", "changes now"], ["lg-done", "catches it"], ["lg-out", "misses it"], ["lg-idle", "not there"]],
+    build() {
+        const draw = (day, used, rules) => {
+            let s = capHTML(175, 16, `${day}: ${used}% of the budget used`);
+            s += `<rect x="25" y="26" width="300" height="24" rx="6" class="n-idle" stroke-width="2"/>`;
+            if (used) s += `<rect x="25" y="26" width="${3 * used}" height="24" rx="6" class="${used >= 100 ? "n-out" : "n-act"}" stroke-width="2"/>`;
+            [["14.4x: page", 0], ["6x, 6 h: page", 1], ["1x, 3 d: ticket", 2]].forEach(([label, i]) => {
+                s += boxHTML(90, 72 + i * 52, 170, 38, label, rules[i] || "n-idle");
+            });
+            return svgHTML(350, 230, s);
+        };
+        const f = [];
+        f.push({ stage: draw("day 0", 0, ["n-cmp"]), note: "The only alert pages at a burn rate of 14.4. The error budget covers 30 days." });
+        f.push({ stage: draw("day 0, 1 endpoint breaks", 0, ["n-out"]), note: "A small endpoint breaks and causes a constant burn rate of <b>2</b>. That is far below 14.4, so nothing fires." });
+        f.push({ stage: draw("day 5", 33, ["n-out"]), note: "At rate 2 the 30-day budget lasts 30 / 2 = 15 days. After 5 days a third is gone." });
+        f.push({ stage: draw("day 10", 67, ["n-out"]), note: "Day 10: two thirds are used. Still nobody has been paged." });
+        f.push({ stage: draw("day 15", 100, ["n-out"]), note: "Day 15: the budget is used up, and no alert ever fired." });
+        f.push({ stage: draw("add a second alert", 0, ["n-cmp", "n-act"]), note: "Missing alert one: burn <b>6x</b> over six hours pages. At 6x the budget would last only 5 days." });
+        f.push({ stage: draw("add a third alert", 0, ["n-cmp", "n-cmp", "n-act"]), note: "Missing alert two: burn rate <b>1</b> over three days opens a ticket, not a page." });
+        f.push({ stage: draw("replay: day 3", 20, ["n-out", "n-out", "n-done"]), note: "Replay the rate-2 fault. Over 3 days it is above 1x, so a ticket exists with about 80% of the budget left." });
+        f.push({ stage: panesHTML([{ title: "Ticket", items: [{ text: "no one woken", cls: "is-done" }, { text: "read on a workday", cls: "is-act" }] }, { title: "Weekly review", items: [{ text: "budget remaining", cls: "is-act" }, { text: "steers decisions", cls: "is-cmp" }] }]), note: "Somebody must look at the ticket on a working day. Also review the remaining budget every week." });
+        f.push({ stage: panesHTML([{ title: "Burn rate to days", items: [{ text: "1x: 30 days", cls: "is-cmp" }, { text: "2x: 15 days", cls: "is-cmp" }, { text: "6x: 5 days", cls: "is-act" }, { text: "14.4x: 2.1 days", cls: "is-out" }] }]), note: "<b>Conclusion.</b> One fast-burn alert is not enough. Add a slower page at 6x and a ticket at 1x, so that slow burns are seen too." });
+        return f;
+    },
+};
+
+VIZ["q-40-first-five"] = {
+    title: "The first five minutes after a bad deploy",
+    legend: [["lg-act", "doing now"], ["lg-done", "done or healthy"], ["lg-out", "broken"], ["lg-cmp", "later or checking"]],
+    build() {
+        const draw = (time, version, vc, rate, rc, action, ac = "is-act") => panesHTML([
+            { title: "Clock", items: [time] },
+            { title: "Serving", items: [{ text: version, cls: vc }] },
+            { title: "5xx rate", items: [{ text: rate, cls: rc }] },
+            { title: "You", items: [{ text: action, cls: ac }] },
+        ]);
+        const bad = "v2.8.0";
+        const good = "v2.7.9";
+        const f = [];
+        f.push({ stage: draw("2:14 PM", bad, "is-act", "0.05%", "is-done", "deploy v2.8.0"), note: "At 2:14 PM you deploy v2.8.0 of <code>checkout-api</code>. The 5xx rate is 0.05%." });
+        f.push({ stage: draw("2:18 PM", bad, "is-out", "8%", "is-out", "alert fires", "is-out"), note: "Four minutes later the SLO burn-rate alert fires. The 5xx rate is now 8%." });
+        f.push({ stage: draw("minute 0", bad, "is-out", "8%", "is-out", "ack page, declare"), note: "Acknowledge the page and declare an incident in the team channel." });
+        f.push({ stage: draw("minute 1", bad, "is-cmp", "8%", "is-out", "check recent changes"), note: "Check recent deploys and config changes. v2.8.0 landed just before the alert, so it is the first suspect." });
+        f.push({ stage: draw("minute 1 to 3", good, "is-act", "8%", "is-out", "roll back"), note: "Mitigate before you diagnose: <code>kubectl rollout undo</code>, a GitOps <code>git revert</code>, or turn the feature flag off." });
+        f.push({ stage: draw("minute 3", good, "is-done", "falling", "is-cmp", "watch dashboard"), note: "Do not assume the rollback worked. Watch the 5xx dashboard." });
+        f.push({ stage: draw("minute 4", good, "is-done", "0.05%", "is-done", "confirm baseline", "is-done"), note: "The rate is back at its baseline of 0.05%. Users are no longer affected." });
+        f.push({ stage: draw("minute 5", good, "is-done", "0.05%", "is-done", "post all-clear"), note: "Post an all-clear status update, so that others stop guessing." });
+        f.push({ stage: draw("after minute 5", good, "is-done", "0.05%", "is-done", "read v2.8.0 logs"), note: "Only now inspect the captured logs and traces of v2.8.0 to find the root cause." });
+        f.push({ stage: draw("follow-up", good, "is-done", "0.05%", "is-done", "regression test"), note: "Write a regression test, so that the same fault is caught before the next deploy." });
+        f.push({ stage: panesHTML([{ title: "First", items: [{ text: "declare", cls: "is-done" }, { text: "mitigate", cls: "is-done" }, { text: "verify", cls: "is-done" }] }, { title: "Then", items: [{ text: "diagnose", cls: "is-cmp" }, { text: "prevent", cls: "is-cmp" }] }]), note: "<b>Conclusion.</b> Restore service first and find the cause afterwards. A rollback within minutes beats debugging while 8% of requests fail." });
+        return f;
+    },
+};
+
+VIZ["q-41-sbom-query"] = {
+    title: "Asking the SBOMs who is affected",
+    legend: [["lg-act", "checking"], ["lg-out", "affected"], ["lg-done", "safe"], ["lg-cmp", "known, not yet checked"]],
+    build() {
+        const NAMES = ["orders", "billing", "gateway", "reports"];
+        const VERS = ["3.0.12", "3.0.15", "3.0.9", "none"];
+        const VERDICT = ["affected", "safe", "affected", "safe"];
+        const draw = (checked, active, fill = "is-cmp") => {
+            const rows = [["service", "openssl", "result"]];
+            const marks = { "0,0": "is-head", "0,1": "is-head", "0,2": "is-head" };
+            NAMES.forEach((n, i) => {
+                const done = i < checked;
+                rows.push([n, VERS[i], done ? VERDICT[i] : "?"]);
+                const cls = i === active ? "is-act" : done ? (VERDICT[i] === "affected" ? "is-out" : "is-done") : fill;
+                marks[`${i + 1},0`] = cls;
+                marks[`${i + 1},1`] = cls;
+                marks[`${i + 1},2`] = cls;
+            });
+            return dataGridHTML(rows, marks);
+        };
+        const f = [];
+        f.push({ stage: panesHTML([{ title: "Announcement", items: [{ text: "openssl 3.0.12 flaw", cls: "is-out" }, { text: "fixed in 3.0.13", cls: "is-done" }] }]), note: "A critical flaw in <code>openssl 3.0.12</code> is announced. The fix is 3.0.13, so every older version is affected." });
+        f.push({ stage: draw(0, -1), note: "One SBOM is stored for each deployed image digest. The index already lists the packages of all four services." });
+        f.push({ stage: draw(0, 0), note: "Query: which services have <code>openssl</code> older than 3.0.13? First row: <code>orders</code>." });
+        f.push({ stage: draw(1, 1), note: "<code>orders</code> has 3.0.12, so it is <b>affected</b>. Next: <code>billing</code>." });
+        f.push({ stage: draw(2, 2), note: "<code>billing</code> has 3.0.15, newer than the fix, so it is safe. Next: <code>gateway</code>." });
+        f.push({ stage: draw(3, 3), note: "<code>gateway</code> has 3.0.9. Compared as numbers, 9 is older than 13, so it is affected. A text search for 3.0.12 would miss it." });
+        f.push({ stage: draw(4, -1), note: "<code>reports</code> has no openssl. In seconds the answer is <code>['orders', 'gateway']</code>." });
+        f.push({ stage: panesHTML([{ title: "orders + gateway", items: [{ text: "bump base image", cls: "is-act" }, { text: "rebuild", cls: "is-cmp" }, { text: "re-scan and sign", cls: "is-cmp" }, { text: "roll out", cls: "is-cmp" }] }]), note: "Bump the base image in the two Dockerfiles. CI rebuilds, re-scans, signs and rolls out." });
+        f.push({ stage: panesHTML([{ title: "Without SBOMs", items: [{ text: "inspect 40 repos", cls: "is-out" }, { text: "exec into clusters", cls: "is-out" }, { text: "guess; takes days", cls: "is-out" }] }]), note: "Without SBOMs, engineers inspect 40 repositories by hand and exec into containers to guess what they hold." });
+        f.push({ stage: panesHTML([{ title: "With SBOMs", items: [{ text: "one query", cls: "is-done" }, { text: "exact service list", cls: "is-done" }] }, { title: "Without", items: [{ text: "manual search", cls: "is-out" }] }]), note: "<b>Conclusion.</b> Store an SBOM for every deployed digest. Then a new flaw becomes a quick query instead of a days-long hunt." });
+        return f;
+    },
+};
+
 });

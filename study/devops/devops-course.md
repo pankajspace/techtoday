@@ -227,6 +227,8 @@ console.log("after:", split(after));     // after: { planned: 30, rework: 10 }
 // Real progress is 18 -> 30, not 20 -> 40, and repair work grew five times
 ```
 
+> **Interactive animation:** `q-1-rework-split`
+
 <a id="2-git-workflow"></a>
 
 ## 2. Trunk-Based Development, PRs & Immutable Artifacts
@@ -323,6 +325,8 @@ git push origin hotfix/2026-12-08            # CI builds one image and records i
 # After the deploy: the branch has done its job
 git push origin --delete hotfix/2026-12-08
 ```
+
+> **Interactive animation:** `q-2-hotfix-path`
 
 <a id="3-dependencies-lockfiles"></a>
 
@@ -469,6 +473,8 @@ console.log("no cool-down:", allowed(0));   // no cool-down: 4.1.3
 console.log("7 days:", allowed(7));         // 7 days: 4.1.2
 ```
 
+> **Interactive animation:** `q-3-bad-patch-defences`
+
 <a id="unit-2"></a>
 
 ## Unit 2 — Docker for Developers
@@ -584,6 +590,8 @@ const workers = (env) => {
 console.log(workers({ WEB_CONCURRENCY: "2" }));   // 2
 console.log(workers({}));                         // 1
 ```
+
+> **Interactive animation:** `q-4-cpu-limit-workers`
 
 <a id="5-images-dockerfile"></a>
 
@@ -734,6 +742,8 @@ RUN apt-get update \
 docker build --pull --no-cache -t acme/api:weekly .
 ```
 
+> **Interactive animation:** `q-5-apt-cache-404`
+
 <a id="6-multi-stage-builds"></a>
 
 ## 6. Multi-Stage Builds, Build Secrets & Slim Images
@@ -874,6 +884,8 @@ docker history --no-trunc argtest --format '{{.CreatedBy}}' | head -2
 # RUN |1 NPM_TOKEN=demo-value /bin/sh -c echo installing # buildkit
 # ARG NPM_TOKEN=demo-value
 ```
+
+> **Interactive animation:** `q-6-leaked-token`
 
 <a id="7-ports-volumes-compose"></a>
 
@@ -1017,6 +1029,8 @@ docker compose up -d --wait db
 docker compose exec -T db psql -U app -d postgres < dump.sql   # "app already exists" errors are harmless
 docker volume rm app_pgdata
 ```
+
+> **Interactive animation:** `q-7-postgres-upgrade`
 
 <a id="8-docker-debugging"></a>
 
@@ -1182,6 +1196,8 @@ time docker stop api2                                # real 0m0.2s
 docker inspect api2 --format '{{.State.ExitCode}}'   # 143
 ```
 
+> **Interactive animation:** `q-8-pid1-sigterm`
+
 <a id="unit-3"></a>
 
 ## Unit 3 — Kubernetes for Developers
@@ -1310,6 +1326,8 @@ kubectl get pods -L app
 # orders-api-5ff67cf47f-87mds   1/1     Running   0          8m    orders-api-quarantine
 # orders-api-5ff67cf47f-8xwql   1/1     Running   0          8m    orders-api
 ```
+
+> **Interactive animation:** `q-9-quarantine-pod`
 
 <a id="10-pods-deployments"></a>
 
@@ -1443,6 +1461,8 @@ kubectl get pods -l app=orders-api
 # orders-api-5ff67cf47f-87mds   1/1     Running            0          79s
 # orders-api-5ff67cf47f-8xwql   1/1     Running            0          79s
 ```
+
+> **Interactive animation:** `q-10-rollout-rounding`
 
 <a id="11-probes-resources"></a>
 
@@ -1613,6 +1633,8 @@ for (const p of [{ periodSeconds: 2, failureThreshold: 30 }, { periodSeconds: 2,
 // 60s budget: killed again and again
 // 120s budget: starts
 ```
+
+> **Interactive animation:** `q-11-startup-budget`
 
 <a id="12-k8s-config-networking"></a>
 
@@ -1811,6 +1833,8 @@ kubectl debug -it pod/invoices-6f9c7d5b8-x2k9p --image=busybox:1.37 --target=api
 # tcp        0      0 0.0.0.0:8000            0.0.0.0:*               LISTEN
 ```
 
+> **Interactive animation:** `q-12-refused-services`
+
 <a id="unit-4"></a>
 
 ## Unit 4 — Shipping & Debugging Basics
@@ -1919,6 +1943,8 @@ parallel_after_lint = stages_mins["lint"] + max(stages_mins["unit"], stages_mins
 print(f"Sequential: {sequential}m, Parallelized: {parallel_after_lint}m")
 # Sequential: 18m, Parallelized: 14m
 ```
+
+> **Interactive animation:** `q-13-critical-path`
 
 2. Tests fail only on pull requests from forks. What must you refuse?
 
@@ -2071,6 +2097,8 @@ kubectl get pods -l app=done
 # (between two attempts the STATUS changes to CrashLoopBackOff)
 ```
 
+> **Interactive animation:** `q-14-exit-zero-loop`
+
 <a id="15-observability-basics"></a>
 
 ## 15. Observability Basics — Structured Logs, Metrics & Health
@@ -2204,6 +2232,8 @@ groups:
           summary: "The oldest unsent confirmation e-mail is more than 5 minutes old"
           runbook: "https://wiki.acme.com/runbooks/confirmation-email"
 ```
+
+> **Interactive animation:** `q-15-silent-queue`
 
 <a id="16-basic-recap"></a>
 
@@ -2367,6 +2397,8 @@ ls -l /proc/7/fd | grep deleted
 df -h /data | tail -1          # tmpfs   100.0M       0  100.0M   0% /data
 ```
 
+> **Interactive animation:** `q-17-deleted-open-file`
+
 <a id="18-container-internals"></a>
 
 ## 18. Container Internals: OverlayFS, Namespaces & cgroups v2
@@ -2479,6 +2511,8 @@ actual_image_mb = sum(layers_mb.values())
 print(f"Visible: {visible_disk_mb} MB, Shipped: {actual_image_mb} MB")
 # Visible: 80 MB, Shipped: 280 MB
 ```
+
+> **Interactive animation:** `q-18-whiteout-layers`
 
 2. Node.js is OOMKilled while its heap stays small. What uses memory?
 
@@ -2627,6 +2661,8 @@ curl -s --head -H "Authorization: Bearer $TOKEN" https://registry-1.docker.io/v2
 # ratelimit-remaining: 76;w=21600
 ```
 
+> **Interactive animation:** `q-19-pull-rate-limit`
+
 <a id="20-local-microservices"></a>
 
 ## 20. Local Microservices with Compose
@@ -2749,6 +2785,8 @@ import os
 orders_url = os.environ.get("ORDERS_URL", "http://orders:8000")
 print("Calling:", orders_url)   # Calling: http://orders:8000
 ```
+
+> **Interactive animation:** `q-20-localhost-call`
 
 2. A slim image turns a working service unhealthy. Find out why
 
@@ -2917,6 +2955,8 @@ docker run --rm node:26-alpine id node
 # uid=1000(node) gid=1000(node) groups=1000(node),1000(node)
 ```
 
+> **Interactive animation:** `q-21-numeric-user`
+
 <a id="unit-6"></a>
 
 ## Unit 6 — Kubernetes in Depth for Developers
@@ -3044,6 +3084,8 @@ safe = (pre_stop_sec + drain_sec) < grace_period_sec
 print(f"Budget: {pre_stop_sec + drain_sec}s / {grace_period_sec}s -> safe={safe}")
 # Budget: 25s / 35s -> safe=True
 ```
+
+> **Interactive animation:** `q-22-sigkill-137`
 
 2. The control plane is down for ten minutes. What still works?
 
@@ -3207,6 +3249,8 @@ spec:
           image: ghcr.io/acme/billing@sha256:7d3e9f8c...
 ```
 
+> **Interactive animation:** `q-23-job-sidecar`
+
 <a id="24-k8s-networking-deep"></a>
 
 ## 24. Kubernetes Networking, CoreDNS, kube-proxy & NetworkPolicies
@@ -3322,6 +3366,8 @@ for i, q in enumerate(lookups, 1):
 # Lookup 3: api.stripe.com.cluster.local
 # Lookup 4: api.stripe.com
 ```
+
+> **Interactive animation:** `q-24-egress-dns`
 
 2. A NetworkPolicy does not block traffic. Give three reasons
 
@@ -3484,6 +3530,8 @@ kubectl get pdb orders-api-pdb
 # NAME             MIN AVAILABLE   MAX UNAVAILABLE   ALLOWED DISRUPTIONS   AGE
 # orders-api-pdb   2               N/A               1                     55s
 ```
+
+> **Interactive animation:** `q-25-drain-pdb`
 
 <a id="26-k8s-microservices"></a>
 
@@ -3669,6 +3717,8 @@ console.log(waste({ callerTimeout: 2, perTry: 1, attempts: 3 }));     // { inner
 console.log(waste({ callerTimeout: 2, perTry: 0.5, attempts: 3 }));   // { innerWorst: 1.5, wasted: 0 }
 ```
 
+> **Interactive animation:** `q-26-retry-charges`
+
 <a id="27-k8s-scaling"></a>
 
 ## 27. Autoscaling (HPA, VPA, KEDA) & Cost Awareness
@@ -3804,6 +3854,8 @@ console.log(maxReplicas({ dbMaxConnections: 500, reservedForAdmins: 20, poolPerP
 console.log(maxReplicas({ dbMaxConnections: 500, reservedForAdmins: 20, poolPerPod: 5, surge: 1 }));    // 95
 ```
 
+> **Interactive animation:** `q-27-connection-cap`
+
 <a id="28-helm-kustomize"></a>
 
 ## 28. Helm, Kustomize & Manifest Management
@@ -3924,6 +3976,8 @@ spec:
         checksum/config: '{{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}'
 ```
 
+> **Interactive animation:** `q-28-helm-checksum`
+
 <a id="unit-7"></a>
 
 ## Unit 7 — CI/CD, IaC & Safe Delivery
@@ -4010,6 +4064,8 @@ fail_prob = 1 - (1 - flake_rate) ** e2e_count
 print(f"Chance at least one test flakes: {fail_prob:.1%}")
 # Chance at least one test flakes: 64.2%
 ```
+
+> **Interactive animation:** `q-29-merge-queue`
 
 2. Parallel integration tests fail at random. Pick the best fix
 
@@ -4184,6 +4240,8 @@ PR_TITLE='Fix bug $(whoami)'
 printf 'PR title: %s\n' "$PR_TITLE"
 # PR title: Fix bug $(whoami)
 ```
+
+> **Interactive animation:** `q-30-concurrency`
 
 2. Find the security problems in this public workflow and rewrite it
 
@@ -4382,6 +4440,8 @@ terraform plan        # with the moved block
 # Plan: 0 to add, 0 to change, 0 to destroy.
 ```
 
+> **Interactive animation:** `q-31-moved-block`
+
 <a id="32-deploy-strategies"></a>
 
 ## 32. Deployment Strategies: Rolling, Blue-Green & Canary
@@ -4537,6 +4597,8 @@ console.log(share(3, 5));     // 1 canary + 2 stable: 33%
 console.log(share(100, 1));   // 1 canary + 99 stable: 1%
 ```
 
+> **Interactive animation:** `q-32-canary-share`
+
 <a id="33-gitops"></a>
 
 ## 33. GitOps & Pull-Based Delivery
@@ -4667,6 +4729,8 @@ spec:
     syncOptions:
       - RespectIgnoreDifferences=true
 ```
+
+> **Interactive animation:** `q-33-hpa-flap`
 
 <a id="34-feature-flags"></a>
 
@@ -4800,6 +4864,8 @@ for (const t of [0, 15, 30, 45, 60]) console.log(`${t}s: ${Math.round(stillBroke
 // 45s: 33% of Pods still use the old value
 // 60s: 0% of Pods still use the old value
 ```
+
+> **Interactive animation:** `q-34-kill-switch`
 
 <a id="35-zero-downtime-migrations"></a>
 
@@ -4947,6 +5013,8 @@ SQL
 #   1 | Ada King | Ada Lovelace | Ada Lovelace      <- wrong
 #   2 | Grace    |              | Grace
 ```
+
+> **Interactive animation:** `q-35-rename-lost`
 
 3. Sign-ups fail after code stops writing a column. What was skipped?
 
@@ -5121,6 +5189,8 @@ kubectl rollout status deployment/orders-api -n prod
 psql "$ADMIN_URL" -c "SELECT usename, count(*) FROM pg_stat_activity GROUP BY usename;"
 ```
 
+> **Interactive animation:** `q-36-rotation`
+
 <a id="37-logs-metrics"></a>
 
 ## 37. Observability I: Structured Logging & RED/USE Metrics
@@ -5238,6 +5308,8 @@ const b = (rows) => rows.map(([le, count]) => ({ le, count }));
 console.log(quantile(0.99, b(ok)).toFixed(2));     // 0.83
 console.log(quantile(0.99, b(slow)).toFixed(2));   // 2.50      6% of the requests were slower than this
 ```
+
+> **Interactive animation:** `q-37-flat-p99`
 
 <a id="38-tracing-otel"></a>
 
@@ -5376,6 +5448,8 @@ console.log(consumer.traceId === producer.traceId);                           //
 console.log(message.headers.traceparent.split("-")[2] === producer.spanId);   // true
 ```
 
+> **Interactive animation:** `q-38-queue-trace`
+
 <a id="39-slos-alerting"></a>
 
 ## 39. SLIs, SLOs, Error Budgets & Burn-Rate Alerting
@@ -5510,6 +5584,8 @@ for (const r of [1, 2, 6, 14.4]) console.log(`${r}x: ${daysLeft(r).toFixed(1)} d
 // 14.4x: 2.1 days -> page
 ```
 
+> **Interactive animation:** `q-39-slow-burn`
+
 <a id="40-incidents-postmortems"></a>
 
 ## 40. Incident Response, Runbooks & Blameless Postmortems
@@ -5602,6 +5678,8 @@ for item, systemic in actions:
 # [SYSTEMIC] Add CI check failing PR if plan contains -/+ on aws_db_instance
 # [SYSTEMIC] Add prevent_destroy = true lifecycle block to prod RDS
 ```
+
+> **Interactive animation:** `q-40-first-five`
 
 2. A rollback did not lower the error rate. What do you check and say?
 
@@ -5758,6 +5836,8 @@ sbom = [
 affected = [s["service"] for s in sbom if s["packages"].get("openssl") == "3.0.12"]
 print("Affected services:", affected)   # Affected services: ['orders', 'gateway']
 ```
+
+> **Interactive animation:** `q-41-sbom-query`
 
 2. A trusted scanner action turned malicious. Which defences work?
 
