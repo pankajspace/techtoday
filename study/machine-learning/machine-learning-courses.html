@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TechToday - Machine Learning Courses</title>
+    <meta name="description"
+        content="Complete Machine Learning course: 63 topics across Basic (models, splits, linear and logistic regression, gradient descent, k-NN, trees, random forests, overfitting, metrics, preprocessing, pipelines, cross-validation, k-means, PCA) and Advanced (regularisation, GLMs, SVMs, boosting, XGBoost, LightGBM, feature engineering, text, imbalanced data, leakage, calibration, interpretation, clustering, anomaly detection, time series, neural networks, MLOps), a rent estimator case study, playbooks, and a cheat sheet with 63 animations, 86 diagrams and runnable Python and JavaScript code." />
+    <link rel="icon" href="../../logo.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="../../style.css" />
+</head>
+
+<body>
+    <header>
+        <nav class="nav container">
+            <a href="../../index.html" class="brand">
+                <span class="logo" aria-hidden="true"></span>
+                <span>TechToday</span>
+            </a>
+            <a href="../../index.html" class="nav-back-link">&larr; Home</a>
+        </nav>
+    </header>
+
+    <main>
+        <section class="project-shell" id="top">
+            <div class="container">
+                <div class="app-header">
+                    <div class="brand-wrapper">
+                        <div class="brand-icon" aria-hidden="true">
+                            <svg class="ml-icon" viewBox="0 0 24 24" width="24" height="24" fill="none"
+                                xmlns="http://www.w3.org/2000/svg">
+                                <defs>
+                                    <linearGradient id="mlHeaderGrad" x1="3" y1="5" x2="21" y2="19"
+                                        gradientUnits="userSpaceOnUse">
+                                        <stop offset="0%" stop-color="#a78bfa" />
+                                        <stop offset="100%" stop-color="#f472b6" />
+                                    </linearGradient>
+                                    <linearGradient id="mlHeaderFill" x1="12" y1="8" x2="12" y2="16"
+                                        gradientUnits="userSpaceOnUse">
+                                        <stop offset="0%" stop-color="#a78bfa" stop-opacity="0.35" />
+                                        <stop offset="100%" stop-color="#f472b6" stop-opacity="0.12" />
+                                    </linearGradient>
+                                    <filter id="mlHeaderGlow" x="-30%" y="-30%" width="160%" height="160%">
+                                        <feDropShadow dx="0" dy="0" stdDeviation="1" flood-color="#a78bfa"
+                                            flood-opacity="0.5" />
+                                    </filter>
+                                </defs>
+                                <path d="M5 6.5L12 12L5 17.5M19 6.5L12 12L19 17.5M5 12H19" stroke="url(#mlHeaderGrad)"
+                                    stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
+                                <circle cx="12" cy="12" r="3.1" fill="#12151b" stroke="url(#mlHeaderGrad)" stroke-width="1.6"
+                                    filter="url(#mlHeaderGlow)" />
+                                <circle cx="12" cy="12" r="3.1" fill="url(#mlHeaderFill)" />
+                                <circle cx="5" cy="6.5" r="1.7" fill="#a78bfa" />
+                                <circle cx="5" cy="12" r="1.7" fill="#b98ff3" />
+                                <circle cx="5" cy="17.5" r="1.7" fill="#cc8fe6" />
+                                <circle cx="19" cy="6.5" r="1.7" fill="#dd8ad6" />
+                                <circle cx="19" cy="12" r="1.7" fill="#ea83c6" />
+                                <circle cx="19" cy="17.5" r="1.7" fill="#f472b6" />
+                            </svg>
+                        </div>
+                        <div>
+                            <h1 class="brand-title">Machine Learning</h1>
+                            <p class="brand-tagline">Models that learn from data: regression, classification, trees, boosting, clustering, neural networks &amp; the craft of evaluating and shipping them</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section>
+            <div class="container">
+                <div class="grid">
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="icon" aria-hidden="true">
+                                <svg class="ml-icon" viewBox="0 0 24 24" width="22" height="22" fill="none"
+                                    xmlns="http://www.w3.org/2000/svg">
+                                    <defs>
+                                        <linearGradient id="mlCardGrad" x1="3" y1="5" x2="21" y2="19"
+                                            gradientUnits="userSpaceOnUse">
+                                            <stop offset="0%" stop-color="#a78bfa" />
+                                            <stop offset="100%" stop-color="#f472b6" />
+                                        </linearGradient>
+                                        <linearGradient id="mlCardFill" x1="12" y1="8" x2="12" y2="16"
+                                            gradientUnits="userSpaceOnUse">
+                                            <stop offset="0%" stop-color="#a78bfa" stop-opacity="0.35" />
+                                            <stop offset="100%" stop-color="#f472b6" stop-opacity="0.12" />
+                                        </linearGradient>
+                                        <filter id="mlCardGlow" x="-30%" y="-30%" width="160%" height="160%">
+                                            <feDropShadow dx="0" dy="0" stdDeviation="1" flood-color="#a78bfa"
+                                                flood-opacity="0.5" />
+                                        </filter>
+                                    </defs>
+                                    <path d="M5 6.5L12 12L5 17.5M19 6.5L12 12L19 17.5M5 12H19" stroke="url(#mlCardGrad)"
+                                        stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
+                                    <circle cx="12" cy="12" r="3.1" fill="#12151b" stroke="url(#mlCardGrad)" stroke-width="1.6"
+                                        filter="url(#mlCardGlow)" />
+                                    <circle cx="12" cy="12" r="3.1" fill="url(#mlCardFill)" />
+                                    <circle cx="5" cy="6.5" r="1.7" fill="#a78bfa" />
+                                    <circle cx="5" cy="12" r="1.7" fill="#b98ff3" />
+                                    <circle cx="5" cy="17.5" r="1.7" fill="#cc8fe6" />
+                                    <circle cx="19" cy="6.5" r="1.7" fill="#dd8ad6" />
+                                    <circle cx="19" cy="12" r="1.7" fill="#ea83c6" />
+                                    <circle cx="19" cy="17.5" r="1.7" fill="#f472b6" />
+                                </svg>
+                            </span>
+                            <h3>Machine Learning Course</h3>
+                        </div>
+                        <p>
+                            63 topics (18 Basic, 45 Advanced) with 60 worked questions, 63 animations, 86 diagrams and runnable Python and JavaScript code &mdash; covering what a model is, train/test splits, linear and logistic regression, gradient descent, k-nearest neighbours, decision trees, random forests, overfitting, metrics, preprocessing, pipelines, cross-validation, tuning, k-means and PCA, then solvers and regularisation, GLMs, SVMs and kernels, Naive Bayes, tree internals, gradient boosting, XGBoost and LightGBM, stacking, feature engineering, text, imputation, feature selection, imbalanced data, leakage, cross-validation strategies, hyper-parameter search, ROC and calibration, interpretation, clustering, mixtures, manifold learning, anomaly detection, time series, neural networks, backpropagation, persistence, scaling and MLOps, a flat-rental rent estimator case study, playbooks, and a cheat sheet.
+                        </p>
+                        <a href="machine-learning-course.html">Start learning &rarr;</a>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <footer>
+        <div class="container">
+            <p>&copy; 2026 TechToday.</p>
+        </div>
+    </footer>
+
+</body>
+
+</html>
