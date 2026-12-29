@@ -1760,6 +1760,63 @@
             return s;
         }, "Index i in every array is node i; -1 means no child, -2 means unused", "a"),
 
+        /* ---- 29. Bagging, Random Forests & Extra-Trees in Depth */
+        "ml29-floor": diagram("Less Alike Trees Have a Lower Floor", 330, () => {
+            const c = plot(70, 30, 440, 210, { xr: [0, 100], yr: [0, 160], xl: "number of trees", yl: "spread of the average, EUR", xt: [1, 25, 50, 75, 100], yt: [0, 40, 80, 120, 160] });
+            const f = (s, r) => (n) => (n < 1 ? Infinity : s * Math.sqrt(r + (1 - r) / n));
+            let s = c.frame + c.hline(44, "a") + c.hline(38, "g");
+            s += c.fn(f(99.8, 0.196), "a", "", 200) + c.fn(f(149.1, 0.065), "g", "", 200);
+            s += c.dot(100, 45, "a") + c.dot(100, 41, "g");
+            s += card2(540, 40, 156, 50, "all 5 features", "ρ 0.196, floor 44", "a");
+            s += card2(540, 108, 156, 50, "2 features", "ρ 0.065, floor 38", "g");
+            s += card2(540, 176, 156, 50, "at 100 trees", "45 vs 41 EUR", "b");
+            return s;
+        }, "Floor = σ·√ρ. More trees cannot pass it; less correlation lowers it.", "a"),
+        "ml29-draws": diagram("Four Ways to Hand Each Model Part of the Table", 320, () => {
+            let s = "";
+            const grid = (x, title, sub, rows, cols, k) => {
+                let g = panel(x, 14, 162, 254, title, k);
+                const names = ["f1", "f2", "f3", "f4", "f5"];
+                names.forEach((n, j) => { g += mid(x + 45 + j * 23, 60, n, "", 9.4); });
+                rows.forEach((r, i) => {
+                    g += note(x + 14, 82 + i * 24, "r" + r, "", "start", 9.6);
+                    names.forEach((_, j) => { g += box(x + 36 + j * 23, 70 + i * 24, 19, 17, cols.includes(j) ? k : "s", 3, 1.3); });
+                });
+                return g + mid(x + 81, 221, sub[0], "w") + mid(x + 81, 238, sub[1], k) + mid(x + 81, 256, sub[2], "w");
+            };
+            s += grid(14, "Pasting", ["rows once each", "all features", "RMSE 98"], [2, 5, 7, 8], [0, 1, 2, 3, 4], "b");
+            s += grid(190, "Bagging", ["rows can repeat", "all features", "RMSE 101"], [2, 2, 5, 8, 8, 7], [0, 1, 2, 3, 4], "g");
+            s += grid(366, "Subspaces", ["all rows", "some features", "RMSE 129"], [1, 2, 3, 4, 5, 6], [0, 2, 4], "p");
+            s += grid(542, "Patches", ["some rows", "some features", "RMSE 119"], [2, 2, 7], [0, 2, 4], "a");
+            return s;
+        }, "Grey cells are hidden from that model. RMSE: 100 trees on the Nestly test flats.", "b"),
+        "ml29-thresholds": diagram("A Forest Tries Every Cut, Extra-Trees Draws One", 300, () => {
+            const X = (a) => 150 + ((a - 30) / 90) * 540;
+            const areas = [30, 45, 50, 62, 70, 85, 100, 120];
+            let s = "";
+            const line = (y, k) => seg(X(30), y, X(120), y, "s") + areas.map((a) => `<circle cx="${X(a)}" cy="${y}" r="5" fill="${P[k][0]}"/>` + mid(X(a), y + 22, a, "", 9.6)).join("");
+            s += note(18, 66, "Random forest", "b", "start", 11.2) + note(18, 84, "7 midpoints", "");
+            s += line(74, "b");
+            [37.5, 47.5, 56, 66, 77.5, 110].forEach((t) => { s += seg(X(t), 60, X(t), 88, "s", "3 3"); });
+            s += seg(X(92.5), 40, X(92.5), 90, "g", "", 3) + mid(X(92.5), 30, "92.5 ← best of 7", "g");
+            s += note(18, 176, "Extra-trees", "a", "start", 11.2) + note(18, 194, "1 random cut", "");
+            s += line(184, "a");
+            s += seg(X(85.8), 150, X(85.8), 200, "a", "", 3) + mid(X(85.8), 140, "85.8 ← drawn", "a");
+            s += mid(420, 232, "area_m2 of the eight flats: both cuts put 6 left and 2 right", "w");
+            return s;
+        }, "One draw per feature is cheaper, and each tree can cut in a different place.", "a"),
+        "ml29-mdi": diagram("Useless Columns Gain Importance With More Values", 320, () => {
+            const c = plot(70, 36, 420, 195, { xr: [0, 3], yr: [0, 0.2], yl: "importance", yt: [0, 0.05, 0.1, 0.15, 0.2] });
+            let s = c.frame;
+            [["coin (2)", 0.032, 0.003], ["digit (10)", 0.1, 0.009], ["serial (1000)", 0.177, 0.002]].forEach(([name, mdi, perm], i) => {
+                s += c.bar(i + 0.34, mdi, 0.28, "r", mdi.toFixed(3)) + c.bar(i + 0.68, perm, 0.28, "g", perm.toFixed(3));
+                s += mid(c.X(i + 0.51), 249, name, "w");
+            });
+            s += card2(520, 56, 176, 52, "MDI (red)", "rises with values", "r");
+            s += card2(520, 128, 176, 52, "permutation (green)", "stays near 0", "g");
+            return s;
+        }, "Columns of pure chance. Check importance by permutation on unseen rows.", "r"),
+
         /* ---- 30. Gradient Boosting & HistGradientBoosting */
         "ml30-two-rounds": diagram("Each Stump Bends the Prediction a Little Closer to the Flats", 320, () => {
             const areas = [30, 45, 50, 62, 70, 85, 100, 120], rents = [700, 780, 950, 900, 1150, 1100, 1500, 1450];
@@ -2160,7 +2217,7 @@
             s += arr(430, 118, 534, 118, "g") + mid(482, 108, "stops early", "g");
             s += mid(319, 240, "one trip round the loop = one round (max_iter = 10)", "", 10.2);
             return s;
-        }, "Fit on rows where the target is known, predict where it is not, repeat", "a"),
+        }, "Fit where the target is known, predict where it is not, repeat (least squares here)", "a"),
         "ml35-native-nan": diagram("A Tree Sends the Holes Down One Side", 280, () => {
             let s = "";
             s += card2(260, 18, 200, 50, "area ≤ 72.5 m²?", "learned at fit", "p");
@@ -2173,17 +2230,17 @@
         }, "The split chooses the side for missing values by which gives the better split", "g"),
         "ml35-flag-scores": diagram("A Flag Pays Off When the Hole Carries a Message", 320, () => {
             let s = "";
-            const panels = [["random holes (MCAR)", 40, [164.0, 166.4, 128.3], 1], ["large values hidden (MNAR)", 400, [179.2, 122.1, 139.8], 2]];
+            const panels = [["random holes (MCAR)", 40, [164.0, 166.4, 128.3, 129.4], 1], ["large values hidden (MNAR)", 400, [179.2, 122.1, 139.8, 116.4], 2]];
             panels.forEach(([title, x, vals, mode]) => {
                 s += mid(x + 140, 24, title, "p", 11);
-                const c = plot(x + 10, 52, 260, 160, { xr: [0, 3], yr: [0, 200], yl: "RMSE EUR", yt: [0, 100, 200] });
+                const c = plot(x + 10, 52, 260, 160, { xr: [0, 4], yr: [0, 200], yl: "RMSE EUR", yt: [0, 100, 200] });
                 s += c.frame;
-                ["median", "median+flag", "iterative"].forEach((name, i) => {
-                    const best = mode === 1 ? i === 2 : i === 1;
+                ["median", "med+flag", "iterative", "iter+flag"].forEach((name, i) => {
+                    const best = mode === 1 ? i === 2 : i === 3;
                     s += c.bar(i + 0.5, vals[i], 0.62, best ? "g" : "s", vals[i].toFixed(1));
-                    s += mid(c.X(i + 0.5), 228, name, best ? "g" : "", 9.8);
+                    s += mid(c.X(i + 0.5), 228, name, best ? "g" : "", 9.4);
                 });
-                s += mid(x + 140, 248, mode === 1 ? "best: guess from columns" : "best: cheap fill + flag", "g", 10.2);
+                s += mid(x + 140, 248, mode === 1 ? "best: guess from columns" : "best: iterative fill + flag", "g", 10.2);
             });
             return s;
         }, "Lower is better. Measure on your own table before choosing an imputer.", "a"),
@@ -2635,13 +2692,13 @@
         }, "Neighbours in the wrong order are merged into their average.", "g"),
         "ml43-cost": diagram("The Cheapest Threshold Is Far Below 0.5", 330, () => {
             const c = plot(78, 36, 420, 208, { xr: [0, 0.75], yr: [0, 4500], xl: "threshold", yl: "cost per validation fold (EUR)", xt: [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7], yt: [0, 1000, 2000, 3000, 4000] });
-            const pts = [[0.05, 2521], [0.1, 1938], [0.15, 1623], [0.2, 1512], [0.263, 1435], [0.3, 1466], [0.4, 1703], [0.5, 2245], [0.6, 2901], [0.7, 3907]];
+            const pts = [[0.05, 2522], [0.1, 1954], [0.15, 1632], [0.2, 1520], [0.263, 1435], [0.3, 1460], [0.4, 1686], [0.5, 2300], [0.6, 2970], [0.7, 3914]];
             let s = c.frame + c.vline(0.2, "a") + c.vline(0.5, "r") + c.path(pts, "b", "", 2.2);
             pts.forEach(([x, y]) => { s += c.dot(x, y, "b", "", 3.5); });
-            s += c.dot(0.263, 1435, "g", "", 6) + c.dot(0.5, 2245, "r", "", 6);
-            s += card2(516, 44, 184, 46, "0.2 from the prices", "1512 EUR", "a");
+            s += c.dot(0.263, 1435, "g", "", 6) + c.dot(0.5, 2300, "r", "", 6);
+            s += card2(516, 44, 184, 46, "0.2 from the prices", "1520 EUR", "a");
             s += card2(516, 104, 184, 46, "0.263 tuned, lowest", "1435 EUR", "g");
-            s += card2(516, 164, 184, 46, "0.5 default", "2245 EUR", "r");
+            s += card2(516, 164, 184, 46, "0.5 default", "2300 EUR", "r");
             s += mid(608, 232, "40 EUR per miss", "w") + mid(608, 248, "10 EUR per false alarm", "w");
             return s;
         }, "Unequal prices move the threshold. The valley is flat, so small shifts cost little.", "a"),
@@ -2674,16 +2731,18 @@
             s += card2(566, 40, 140, 46, "k = 1", "0 vs 127: overfit", "r") + card2(566, 102, 140, 46, "k = 5", "83 vs 100: chosen", "g") + card2(566, 164, 140, 46, "k = 60", "143 vs 143: underfit", "r");
             return s;
         }, "Best k = 5 (100 EUR); k = 9 is within the fold-to-fold noise", "g"),
-        "ml44-fit-time": diagram("Fit Time Grows at Very Different Speeds", 300, () => {
-            const c = plot(70, 34, 440, 180, { xr: [0, 17], yr: [0, 20], xl: "training rows, thousands", yl: "seconds per fit", xt: [1, 2, 4, 8, 16], yt: [0, 5, 10, 15, 20] });
-            const forest = [[1, 1.4], [2, 2.4], [4, 4.8], [8, 9.0], [16, 18.6]], svr = [[0.5, 0.1], [1, 0.2], [2, 0.8], [4, 3.4]], line = [[1, 0.05], [2, 0.03], [4, 0.02], [8, 0.03], [16, 0.04]];
-            let s = c.frame + c.path(forest, "a") + c.path(svr, "p", "6 4") + c.path(line, "g");
-            forest.forEach(([x, y]) => { s += c.dot(x, y, "a", "", 4); });
-            svr.forEach(([x, y]) => { s += c.ring(x, y, "p", "", 4); });
-            line.forEach(([x, y]) => { s += c.dot(x, y, "g", "", 3); });
-            s += card2(540, 40, 164, 46, "forest: 18.6 s", "about ×2 per doubling", "a") + card2(540, 102, 164, 46, "SVR: 3.4 s at 4000", "about ×4 per doubling", "p") + card2(540, 164, 164, 46, "line: under 0.1 s", "no visible trend", "g");
+        "ml44-fit-time": diagram("Doubling the Rows Costs a Kernel SVR Far More Than a Line", 280, () => {
+            let s = note(24, 30, "work of one fit, compared with 1000 rows", "w", "start", 11.2);
+            ["1000 rows", "2000 rows", "4000 rows", "8000 rows"].forEach((t, i) => { s += mid(286 + i * 118, 56, t, "", 10.4); });
+            [["linear regression", "about n", ["1×", "2×", "4×", "8×"], "g"],
+             ["kernel SVR, low end", "about n²", ["1×", "4×", "16×", "64×"], "a"],
+             ["kernel SVR, high end", "about n³", ["1×", "8×", "64×", "512×"], "r"]].forEach(([name, order, vals, k], r) => {
+                const y = 68 + r * 52;
+                s += card2(20, y, 200, 40, name, order, k);
+                vals.forEach((v, i) => { s += card(236 + i * 118, y, 100, 40, v, k, 12); });
+            });
             return s;
-        }, "One run on 4 cores: measure your own before planning retraining", "a"),
+        }, "Documented scaling, not seconds: time a few sizes on your own machine", "a"),
         "ml44-residual-shape": diagram("Good Residuals Stay Around Zero Everywhere", 300, () => {
             let s = "";
             const draw = (x, title, vals, k, verdict) => {
@@ -2765,7 +2824,7 @@
             s += card2(520, 104, 180, 50, "green: PD line", "average of all 150", "g");
             s += card2(520, 168, 180, 50, "635 → 1591 EUR", "28 → 134 m²", "a");
             return s;
-        }, "PD answers for the average flat; ICE shows how single flats differ from it", "g"),
+        }, "PD averages over all flats; ICE shows how single flats differ from that average", "g"),
         "ml45-waterfall": diagram("SHAP Walks from the Average Rent to Lena's Flat", 310, () => {
             const c = plot(78, 30, 610, 196, { xr: [0, 7], yr: [1050, 1480], yl: "EUR", yt: [1100, 1200, 1300, 1400] });
             const steps = [["base", 1122, 1122, "b", "1122"], ["area 111", 1122, 1428, "g", "+306"], ["distance 7.7", 1428, 1400, "r", "−28"], ["age 50", 1400, 1393, "r", "−6"], ["balcony 1", 1393, 1398, "g", "+5"], ["rooms 4", 1398, 1395, "r", "−3"], ["prediction", 1395, 1395, "a", "1395"]];
@@ -2807,16 +2866,19 @@
             return s;
         }, "One tree holds every number of groups; the cut picks one", "g"),
 
-        "ml46-dbscan-kinds": diagram("Core Rows Grow the Group, Border Rows Only Join", 320, () => {
-            const c = plot(60, 30, 400, 200, { xr: [5, 10], yr: [1, 5.5], xl: "budget in 100 EUR", yl: "area in 10 m2", xt: [5, 6, 7, 8, 9, 10], yt: [1, 2, 3, 4, 5] });
-            const R = c.X(6.5) - c.X(5);
-            const ry = c.Y(3) - c.Y(4.5);
+        "ml46-dbscan-kinds": diagram("Core Rows Grow the Group, Border Rows Only Join", 340, () => {
+            const c = plot(60, 30, 240, 220, { xr: [4, 16], yr: [1, 12], xl: "budget in 100 EUR", yl: "area in 10 m2", xt: [4, 6, 8, 10, 12, 14, 16], yt: [2, 4, 6, 8, 10, 12] });
+            const R = c.X(8.5) - c.X(7), ry = c.Y(3) - c.Y(4.5);
             let s = c.frame;
             s += `<ellipse cx="${c.X(7)}" cy="${c.Y(3)}" rx="${R}" ry="${ry}" fill="rgba(224,175,104,0.07)" stroke="#e0af68" stroke-dasharray="4 4"/>`;
-            [["A", 6, 3], ["B", 7, 3], ["C", 6, 4], ["D", 7, 4]].forEach(([n, x, y]) => { s += c.dot(x, y, "g", n, 7); });
-            s += c.ring(8, 4, "a", "E", 7) + c.ring(9.5, 2.5, "r", "K (noise)", 7);
-            s += c.label(5.1, 5.2, "eps = 1.5 around B", "a");
-            s += card2(520, 40, 176, 48, "core: A B C D", "4 or more within eps", "g") + card2(520, 110, 176, 48, "border: E", "3 within, but near D", "a") + card2(520, 180, 176, 48, "noise: K", "no core within eps", "r");
+            [["A", 6, 3], ["B", 7, 3], ["C", 6, 4], ["D", 7, 4]].forEach(([n, x, y]) => {
+                s += c.dot(x, y, "g", "", 5) + mid(c.X(x) + (x === 6 ? -12 : 0), c.Y(y) + (x === 6 ? 4 : y === 3 ? 17 : -9), n, "g");
+            });
+            [[11, 7], [12, 7], [11, 8], [12, 8]].forEach(([x, y]) => { s += c.dot(x, y, "b", "", 5); });
+            s += c.ring(8, 4, "a", "E", 5) + c.ring(13, 9, "a", "J", 5) + c.ring(9, 11, "r", "K", 5);
+            s += c.label(5, 6.2, "eps = 1.5 around B", "a") + c.label(10.6, 5.8, "F G H I: core", "b");
+            s += card2(430, 40, 260, 48, "core: A B C D, F G H I", "4 or more within eps", "g") + card2(430, 118, 260, 48, "border: E and J", "too few, but near a core point", "a") +
+                card2(430, 196, 260, 48, "noise: K", "no core point within eps", "r");
             return s;
         }, "min_samples = 4 counts the point itself; noise gets the label -1", "a"),
 
@@ -2986,10 +3048,10 @@
             s += dot(52, 130, 11, "b", "A") + dot(100, 130, 11, "b", "B") + dot(296, 130, 40, "b", "C");
             s += mid(76, 164, "gap 9.9") + mid(196, 120, "gap 48.7") + seg(114, 130, 252, 130, "s", "4 4");
             s += mid(186, 214, "C is 9.0 × as wide", "b");
-            s += dot(410, 130, 17, "a", "A") + dot(534, 130, 17, "a", "B") + dot(658, 130, 17, "a", "C");
-            s += seg(430, 130, 514, 130, "s", "4 4") + seg(554, 130, 638, 130, "s", "4 4");
-            s += mid(472, 120, "gap 31.4") + mid(596, 120, "gap 33.8");
-            s += mid(534, 214, "all one size ← lost", "r");
+            s += seg(492, 180, 576, 180, "s", "4 4") + seg(482, 163, 516, 88, "s", "4 4") + seg(586, 163, 533, 87, "s", "4 4");
+            s += dot(474, 180, 17, "a", "A") + dot(594, 180, 17, "a", "B") + dot(524, 71, 17, "a", "C");
+            s += mid(534, 196, "gap 31.4") + mid(456, 122, "gap 31.3") + mid(606, 122, "gap 33.8");
+            s += mid(534, 222, "all one size ← lost", "r");
             return s;
         }, "Read a map for who belongs together; measure sizes and gaps in the data", "a"),
 
@@ -3093,9 +3155,9 @@
             head.forEach(([m, val], i) => { s += card2(xs[i], 34, 90, 42, val, m, i === 4 ? "g" : "b"); });
             s += mid(170, 60, "· · ·", "", 14);
             const cols = [["lag_12", "961", 20, 90], ["roll_3", "1155.3", 360, 90], ["lag_1", "1091", 490, 90], ["target y", "1063", 610, 90]];
-            s += seg(275, 82, 585, 82, "p") + seg(275, 76, 275, 82, "p") + seg(585, 76, 585, 82, "p");
-            s += arr(65, 80, 65, 152, "b") + arr(405, 84, 405, 152, "p") + arr(535, 84, 535, 152, "b") + arr(655, 80, 655, 152, "g");
-            s += note(74, 120, "shift(12)", "b") + note(398, 120, "mean of 3", "p", "end") + note(544, 120, "shift(1)", "b") + note(646, 120, "today", "g", "end");
+            s += seg(275, 82, 535, 82, "p") + seg(275, 76, 275, 82, "p") + seg(535, 76, 535, 82, "p") + seg(405, 76, 405, 82, "p");
+            s += arr(65, 80, 65, 152, "b") + arr(405, 84, 405, 152, "p") + arr(562, 80, 562, 152, "b") + arr(655, 80, 655, 152, "g");
+            s += note(74, 120, "shift(12)", "b") + note(398, 120, "mean of 3", "p", "end") + note(570, 120, "shift(1)", "b") + note(663, 120, "today", "g");
             cols.forEach(([name, val, x, w]) => { s += card2(x, 156, w, 46, val, name, name === "target y" ? "g" : name === "roll_3" ? "p" : "b"); });
             s += card2(130, 156, 90, 46, "36", "t", "s") + note(20, 224, "one training row of the table; every input was known on 31 December 2025", "w");
             return s;
@@ -3191,7 +3253,7 @@
             let s = note(24, 24, "question") + note(250, 24, "last layer") + note(490, 24, "loss");
             [["What rent?", "a number", "identity", "z stays as it is", "squared error", "(rent − z)²", "b"],
                 ["Rented fast?", "two classes", "sigmoid", "one p", "log loss", "−ln(p of truth)", "p"],
-                ["How soon?", "three classes", "softmax", "0.659 0.242 0.099", "cross-entropy", "−ln 0.242 = 1.417", "g"]]
+                ["How soon?", "three classes", "softmax", "0.659 0.242 0.099", "cross-entropy", "−ln 0.2424 = 1.417", "g"]]
                 .forEach(([q, qs, out, outs, loss, ls, k], i) => {
                     const y = 34 + i * 62;
                     s += card2(24, y, 180, 48, q, qs, k) + arr(208, y + 24, 246, y + 24, k) + card2(250, y, 194, 48, out, outs, k) + arr(448, y + 24, 486, y + 24, k) + card2(490, y, 206, 48, loss, ls, k);
@@ -3225,7 +3287,7 @@
                 [["x1", "h1"], ["x2", "h2"], ["x1", "h2"], ["x2", "h1"], ["h1", "p"], ["h2", "p"]], false, 20);
             s += mid(70, 48, "0.5", "b") + mid(70, 232, "−1.0", "b");
             s += mid(195, 72, "w11: −0.0421", "g") + mid(195, 214, "w22: −0.0649", "g");
-            s += note(150, 108, "w21: 0.0324", "g") + note(150, 176, "w12: 0.0841", "g");
+            s += note(128, 103, "w21: 0.0324", "g") + note(128, 181, "w12: 0.0841", "g");
             s += note(408, 96, "v1: −0.3148", "g") + note(408, 190, "v2: −0.1435", "g");
             s += mid(320, 48, "δ1 = −0.0841", "a") + mid(320, 232, "δ2 = 0.0649", "a");
             s += mid(520, 106, "δ = −0.4050", "r") + mid(520, 176, "p − y", "r");
@@ -3421,8 +3483,7 @@
             return s;
         }, "Blocks repeat; residual + layer norm wrap each part (not drawn)", "b"),
         "ml55-transfer": diagram("Keep the Trained Body, Replace the Head", 250, () => {
-            let s = mid(20, 46, "pretraining", "", "start");
-            s = note(18, 48, "1. pretrain") + note(18, 134, "2. reuse");
+            let s = note(18, 48, "1. pretrain") + note(18, 134, "2. reuse");
             s += card2(110, 22, 150, 46, "large dataset", "millions of items", "b") + arr(264, 45, 298, 45, "b");
             s += card2(302, 22, 180, 46, "body", "learns edges, words", "p") + arr(486, 45, 526, 45, "p") + card(530, 22, 160, 46, "old head", "s");
             s += card2(110, 108, 150, 46, "500 floor plans", "labelled by Nestly", "b") + arr(264, 131, 298, 131, "b");
@@ -3492,10 +3553,80 @@
             return s;
         }, "Same file for both; choose by when the input becomes known", "a"),
 
+        /* ---- 57. Scaling & Performance: Parallelism, Big Data & GPUs */
+        "ml57-growth": diagram("Twice the Rows Can Mean Eight Times the Work", 300, () => {
+            const c = plot(90, 30, 430, 190, { xr: [0.5, 8.5], yr: [0, 9], xl: "rows, times the start", xt: [1, 2, 4, 8], yl: "work, as doublings (log scale)" });
+            const lg = (v) => Math.log2(v);
+            const line = (p, k) => c.path([1, 2, 4, 8].map((n) => [n, lg(n ** p)]), k) + [1, 2, 4, 8].map((n) => c.dot(n, lg(n ** p), k, "", 4)).join("");
+            let s = c.frame + line(1, "g") + line(2, "a") + line(3, "r");
+            s += card2(548, 40, 150, 46, "cube: × 512", "worst case SVC fit", "r");
+            s += card2(548, 104, 150, 46, "square: × 64", "best case SVC fit", "a");
+            s += card2(548, 168, 150, 46, "linear: × 8", "SGD, per pass", "g");
+            return s;
+        }, "Rows × 8: linear work × 8, square × 64, cube × 512", "a"),
+        "ml57-three-layers": diagram("Three Kinds of Parallelism, Three Different Switches", 300, () => {
+            let s = card2(20, 100, 130, 52, "GridSearchCV", "your call", "b");
+            s += panel(205, 30, 200, 200, "joblib: n_jobs", "a");
+            [0, 1, 2].forEach((i) => { s += card(225, 72 + i * 50, 160, 36, `worker ${i + 1}: one fit`, "a", 10.8); });
+            s += arr(154, 126, 200, 126, "a");
+            s += card2(480, 52, 216, 60, "OpenMP threads", "OMP_NUM_THREADS", "p");
+            s += card2(480, 156, 216, 60, "BLAS threads", "OPENBLAS_NUM_THREADS", "g");
+            s += arr(409, 110, 474, 84, "p") + arr(409, 150, 474, 182, "g");
+            s += mid(588, 132, "both: threadpoolctl", "w");
+            return s;
+        }, "n_jobs sets workers only; threads inside them have their own limits", "a"),
+        "ml57-oversubscribed": diagram("8 Workers Times 8 Threads Is 64 Threads on 8 Cores", 300, () => {
+            const grid = (x0, per, k) => {
+                let s = "";
+                for (let w = 0; w < 8; w++) {
+                    s += note(x0, 74 + w * 19, `worker ${w + 1}`, "", "start", 9.4);
+                    for (let t = 0; t < per; t++) s += box(x0 + 62 + t * 28, 64 + w * 19, 22, 13, k, 3, 1.3);
+                }
+                return s;
+            };
+            let s = panel(20, 16, 330, 220, "OMP_NUM_THREADS=8 ← wrong", "r") + grid(36, 8, "r");
+            s += panel(370, 16, 330, 220, "cores // n_jobs = 1 ← good", "g") + grid(386, 1, "g");
+            s += mid(535, 130, "8 threads", "g", 12) + mid(535, 148, "one per core", "g");
+            return s;
+        }, "Keep jobs × threads at or below the number of cores", "r"),
+        "ml57-out-of-core": diagram("Only One Chunk Is Ever in Memory", 290, () => {
+            let s = panel(20, 24, 140, 180, "file on disk", "s");
+            ["rows 1-1000", "rows 1001-2000", "rows 2001-3000", "…10,000 rows"].forEach((t, i) => { s += card(34, 64 + i * 33, 112, 26, t, i === 1 ? "a" : "s", 9.8); });
+            s += card2(205, 82, 130, 54, "chunk 2", "1,000 rows in RAM", "a");
+            s += card2(380, 82, 130, 54, "scale", "fitted earlier", "p");
+            s += card2(555, 82, 140, 54, "partial_fit", "model is updated", "g");
+            s += arr(150, 110, 200, 110, "a") + arr(339, 109, 375, 109, "a") + arr(514, 109, 550, 109, "a");
+            s += mid(450, 180, "test RMSE after chunk 1, 2, 3:", "w") + mid(450, 200, "124.2 → 63.7 → 60.9", "g", 12);
+            s += mid(270, 160, "then thrown away", "a");
+            return s;
+        }, "Memory is set by the chunk size, not by the length of the file", "g"),
+        "ml57-csr": diagram("CSR Keeps Only the Non-Zeros", 290, () => {
+            let s = mid(114, 34, "dense: 12 cells", "w");
+            const m = [[0, 5, 0, 0], [0, 0, 0, 2], [7, 0, 1, 0]];
+            m.forEach((row, r) => row.forEach((v, c) => { s += card(30 + c * 43, 50 + r * 40, 38, 34, v, v ? "b" : "s", 11.5); }));
+            s += arr(208, 106, 262, 106, "a");
+            const row = (y, name, list, k) => note(272, y + 20, name, k) + cells(list, 380, y, 46, { k, h: 30 });
+            s += row(48, "values", [5, 2, 7, 1], "b") + row(94, "columns", [1, 3, 0, 2], "p") + row(140, "row starts", [0, 1, 2, 4], "a");
+            s += card2(150, 190, 420, 40, "12 listings × 262,144 columns", "25,165,824 bytes dense → 1,576 bytes CSR", "g");
+            return s;
+        }, "Cost follows the non-zeros, not the size of the table", "g"),
+        "ml57-bulk": diagram("One Big Call Pays the Fixed Cost Once", 280, () => {
+            let s = note(20, 34, "4 single calls", "r");
+            for (let i = 0; i < 4; i++) {
+                const x = 20 + i * 172;
+                s += card(x, 46, 96, 36, "check + setup", "r", 9.8) + card(x + 100, 46, 56, 36, `row ${i + 1}`, "b", 9.8);
+            }
+            s += note(20, 132, "1 bulk call", "g");
+            s += card(20, 144, 96, 36, "check + setup", "g", 9.8);
+            for (let i = 0; i < 4; i++) s += card(120 + i * 60, 144, 56, 36, `row ${i + 1}`, "b", 9.8);
+            s += mid(530, 160, "1,000 flats: 1,000 set-ups", "r") + mid(530, 180, "against 1", "g");
+            return s;
+        }, "Same predictions; gather the rows, then call predict once", "g"),
+
         /* ---- 58. MLOps: Tracking, Reproducibility, Monitoring & Fairness */
         "ml58-run-record": diagram("One Run Records Everything Needed to Explain a Model", 310, () => {
             let s = "";
-            const inputs = [["data", "sha 3208fba45aee", "b"], ["code", "commit id", "b"], ["libraries", "sklearn 1.10.0", "b"], ["settings", "alpha = 10, seed", "b"]];
+            const inputs = [["data", "sha 3208fba45aee", "b"], ["code", "commit id", "b"], ["libraries", "sklearn 1.10.0", "b"], ["settings", "alpha = 10", "b"]];
             inputs.forEach(([a, b, k], i) => {
                 const y = 24 + i * 56;
                 s += card2(20, y, 170, 44, a, b, k) + arr(194, y + 22, 268, 128, "s");
@@ -3571,7 +3702,286 @@
             });
             s += note(568, c.Y(0.766) + 4, "overall 0.766", "p") + note(568, 160, "accuracy 0.868", "") + note(568, 178, "overall", "");
             return s;
-        }, "Read every metric per group: West's fast flats are missed most often", "r"),
+        }, "Read every metric per group, with its count: West is lowest here", "r"),
+
+        /* ---- 59. Case Study: The Nestly Rent Estimator */
+        "ml59-models": diagram("The Simplest Real Model Has the Smallest Error", 300, () => {
+            const x0 = 190, X = (v) => x0 + (v / 320) * 390;
+            const rows = [["median rent", 301.5, "s", "baseline"], ["random forest", 56.0, "b", ""], ["boosting", 53.1, "b", ""], ["Ridge", 47.7, "g", "← chosen"]];
+            let s = note(x0, 26, "CV MAE in EUR on the same 5 folds (shorter is better)", "w");
+            rows.forEach(([name, v, k, tag], i) => {
+                const y = 46 + i * 44;
+                s += note(x0 - 12, y + 18, name, "w", "end", 11.4) + box(x0, y, X(v) - x0, 28, k, 4) +
+                    note(X(v) + 10, y + 18, `${v.toFixed(1)} ${tag}`, k === "g" ? "g" : "", "start", 11.4);
+            });
+            s += seg(X(48), 40, X(48), 222, "r", "4 4", 1.6) + note(X(48) + 8, 240, "MAE noise floor ≈ 48: little room left", "r");
+            return s;
+        }, "Compare with a baseline and with the noise, not only with each other", "g"),
+        "ml59-range": diagram("A Narrow Range Is Worthless If It Misses", 290, () => {
+            const x0 = 200, X = (v) => x0 + v * 3.8;
+            let s = note(x0, 26, "share of flats inside the range (both claim 80%)", "w");
+            [["default boosting", 62, 122, "r", "too few"], ["linear quantile", 79, 152, "g", "← chosen"]].forEach(([name, cov, width, k, tag], i) => {
+                const y = 56 + i * 78;
+                s += note(x0 - 14, y + 16, name, "w", "end", 11.6) + note(x0 - 14, y + 34, `width ${width} EUR`, "", "end") +
+                    box(x0, y, 380, 40, "s", 4) + box(x0, y, cov * 3.8, 40, k, 4) + mid(x0 + cov * 1.9, y + 25, `${cov}% inside`, "w", 11.6) +
+                    note(X(100) + 14, y + 25, tag, k, "start", 11);
+            });
+            s += seg(X(80), 44, X(80), 186, "a", "5 4", 2.2) + mid(X(80), 206, "promise: 80%", "a", 11);
+            return s;
+        }, "Count how often the truth falls inside before you show a range", "a"),
+        "ml59-threshold": diagram("Costs Put the Cut at 0.2, Not 0.5", 330, () => {
+            const c = plot(78, 34, 420, 200, { xr: [0, 0.9], yr: [0, 4500], xl: "cut: act when p ≥ cut", yl: "cost on 500 test flats (EUR)", xt: [0, 0.25, 0.5, 0.75], yt: [1000, 2000, 3000, 4000] });
+            const pts = [[0, 3120], [0.05, 1690], [0.1, 1400], [0.15, 1080], [0.2, 1120], [0.25, 1130], [0.3, 1200], [0.35, 1350], [0.4, 1490], [0.45, 1600], [0.5, 1650], [0.55, 1870], [0.6, 2160], [0.7, 2530], [0.8, 3300], [0.9, 4130]];
+            let s = c.frame + c.vline(0.2, "g") + c.vline(0.5, "s") + c.path(pts, "b");
+            s += c.dot(0, 3120, "s") + c.label(0.03, 3150, "always: 3120") + c.dot(0.2, 1120, "g") + c.dot(0.5, 1650, "a");
+            s += card2(530, 52, 166, 46, "miss: 40 EUR", "false alarm: 10 EUR", "p") + card2(530, 116, 166, 46, "cut 0.2: 1120", "10 / (10 + 40) ← chosen", "g") + card2(530, 180, 166, 46, "cut 0.5: 1650", "the default", "a");
+            return s;
+        }, "With honest probabilities, the costs alone set the cut", "g"),
+
+        /* ---- 60. How to Approach Different Kinds of Machine Learning Problems */
+        "ml60-decision-tree": diagram("Two Questions Name the Kind of Problem", 340, () => {
+            let s = card(230, 12, 260, 34, "1. Is there a target column?", "p");
+            s += seg(300, 46, 185, 74, "s") + seg(420, 46, 535, 74, "s");
+            s += note(226, 60, "no", "", "end") + note(494, 60, "yes");
+            s += card(20, 76, 330, 32, "no: what do you want?", "s") + card(370, 76, 330, 32, "yes: 2. what is the answer?", "s");
+            const column = (x, rows) => {
+                const last = 122 + (rows.length - 1) * 40 + 16;
+                let out = seg(x + 14, 108, x + 14, last, "s");
+                rows.forEach(([a, b, k], i) => {
+                    const y = 122 + i * 40;
+                    out += seg(x + 14, y + 16, x + 28, y + 16, "s") + box(x + 30, y, 300, 32, k) +
+                        note(x + 40, y + 20, a, "w", "start", 11) + note(x + 320, y + 20, b, k, "end", 10.2);
+                });
+                return out;
+            };
+            s += column(20, [["kinds of renter", "k-means, GMM", "b"], ["odd listings", "IsolationForest", "b"], ["fewer columns", "PCA", "b"]]);
+            s += column(370, [["a number: rent", "regression", "g"], ["yes/no: rented fast?", "classification", "g"],
+                ["rare yes: scam?", "AP + threshold", "a"], ["a list: fastest first", "rank by probability", "a"]]);
+            return s;
+        }, "Then check: time order? text? more columns than rows? huge data?", "p"),
+        "ml60-split-mimics-use": diagram("The Split Must Copy What Will Be New", 300, () => {
+            let s = mid(345, 18, "what scores the model (test) vs what it learns from (fit)", "", 10);
+            const row = (y, what, cells60, how, sub, k) => {
+                let out = note(18, y + 20, what, "w", "start", 11.2);
+                cells60.forEach(([label, c], i) => { out += card(130 + i * 39, y, 35, 32, label, c, 10); });
+                return out + card2(540, y - 6, 162, 44, how, sub, k);
+            };
+            const f = ["fit", "b"], t = ["test", "a"];
+            s += row(40, "new flat", [f, f, t, f, f, f, t, f, f, f], "shuffled folds", "rows independent", "g");
+            s += row(114, "new landlord", [["L1", "b"], ["L1", "b"], ["L2", "b"], ["L2", "b"], ["L3", "b"], ["L3", "b"], ["L4", "b"], ["L4", "b"], ["L5", "a"], ["L5", "a"]],
+                "group folds", "MAE 74.7 → 130.6", "g");
+            s += row(188, "next month", [["Jan", "b"], ["Feb", "b"], ["Mar", "b"], ["Apr", "b"], ["May", "b"], ["Jun", "b"], ["Jul", "a"], ["Aug", "a"], ["Sep", "s"], ["Oct", "s"]],
+                "time splits", "past → future", "g");
+            s += mid(408, 164, "amber L5 = a landlord held out whole", "a", 10) + mid(384, 238, "amber = scored; grey = not used yet", "a", 10);
+            return s;
+        }, "Shuffled folds flatter a model that must price a new landlord's flats: 74.7 is not 130.6", "a"),
+        "ml60-workflow": diagram("One Loop from a Sentence to a Monitored Model", 310, () => {
+            let s = "";
+            const xs = [18, 194, 370, 546];
+            [["1. decide", "cost of a mistake"], ["2. split", "lock the test set"], ["3. baseline", "the bar to beat"], ["4. pipeline", "no leaks"]]
+                .forEach(([a, b], i) => { s += card2(xs[i], 26, 156, 52, a, b, "b"); if (i < 3) s += arr(xs[i] + 158, 52, xs[i + 1] - 4, 52, "s"); });
+            [["5. diagnose", "train vs validation", "a"], ["6. improve", "data, then model", "a"], ["7. test once", "everything fixed", "g"], ["8. monitor", "inputs, then errors", "g"]]
+                .forEach(([a, b, k], i) => { s += card2(xs[3 - i], 148, 156, 52, a, b, k); if (i < 3) s += arr(xs[3 - i] - 2, 174, xs[2 - i] + 160, 174, "s"); });
+            s += arr(624, 78, 624, 143, "s");
+            s += curve("M448 200 C448 240 624 240 624 205", "a");
+            s += mid(536, 250, "not good enough: look again", "a");
+            s += card(18, 96, 436, 34, "steps 2-6 never look at the test rows", "p", 11);
+            return s;
+        }, "Loop between diagnose and improve on training data; open the test set once", "g"),
+        "ml60-data-before-model": diagram("A Missing Column Mattered More Than the Model", 320, () => {
+            const c = plot(60, 34, 640, 188, { xr: [0.4, 5.6], yr: [0, 1], yl: "cross-validated accuracy, 150 training flats", yt: [0, 0.5, 1] });
+            let s = c.frame;
+            [[1, 0.627, "s", "baseline", "ignores columns"], [2, 0.667, "b", "logistic", "no rent"], [3, 0.593, "b", "forest", "no rent"],
+                [4, 0.793, "g", "logistic", "with rent ← best"], [5, 0.68, "g", "forest", "with rent"]].forEach(([x, v, k, name, sub]) => {
+                s += c.bar(x, v, 0.6, k) + mid(c.X(x), c.Y(0.34), v.toFixed(3), "w", 12) + mid(c.X(x), 238, name, "w") + mid(c.X(x), 254, sub, k);
+            });
+            s += c.hline(0.627, "a");
+            return s;
+        }, "Swap the model: 0.667 → 0.593. Add the rent column: 0.667 → 0.793", "g"),
+
+        /* ---- 61. Mental Models & Visualisation Guide */
+        "ml61-wall": diagram("Nothing Learned Crosses the Wall Backwards", 300, () => {
+            let s = panel(20, 16, 300, 186, "train: 150 flats", "b");
+            s += card2(40, 60, 116, 52, "area_m2", "150 values", "b") + arr(156, 86, 186, 86, "p") + card2(190, 60, 116, 52, "scaler learns", "82.4, std 33.4", "p");
+            s += card2(40, 134, 116, 52, "rent answers", "150 values", "b") + arr(156, 160, 186, 160, "p") + card2(190, 134, 116, 52, "model learns", "weights", "p");
+            s += seg(358, 16, 358, 210, "a", "", 7) + mid(358, 232, "the wall", "a", 11);
+            s += panel(396, 16, 304, 186, "test: 50 flats", "g");
+            s += card2(474, 60, 150, 52, "flat of 103 m2", "never read by fit", "g") + arr(549, 112, 549, 130, "g");
+            s += card2(474, 134, 150, 52, "scaled 0.62", "(103 − 82.4) / 33.4", "g");
+            s += arr(310, 86, 470, 154, "p") + mid(440, 188, "same numbers", "p");
+            return s;
+        }, "Learn on the left, only apply on the right", "a"),
+        "ml61-valley": diagram("Round Rings Walk Straight, a Narrow Valley Zigzags", 310, () => {
+            const ring = (cx, cy, rx, ry, rot = 0) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" transform="rotate(${rot} ${cx} ${cy})" fill="none" stroke="${P.s[0]}" stroke-width="1.2" stroke-opacity="0.7"/>`;
+            const dot = (x, y, k, r = 5) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${P[k][0]}"/>`;
+            let s = panel(20, 14, 332, 240, "standardised area", "g") + panel(368, 14, 332, 240, "raw area", "r");
+            [28, 56, 84].forEach((r) => { s += ring(214, 146, r, r); });
+            const at = (k) => [214 - 117 * 0.8 ** k, 146 + 28.5 * 0.8 ** k];
+            const path = [0, 1, 2, 3, 4, 5, 6].map(at);
+            path.slice(1).forEach(([x, y], i) => { s += seg(path[i][0], path[i][1], x, y, "a", "", 2); });
+            path.forEach(([x, y]) => { s += dot(x, y, "a", 3.5); });
+            s += dot(214, 146, "g") + mid(214, 134, "bottom", "g") + note(52, 196, "start (0, 0)", "a") + mid(186, 244, "bottom: b = 1066, w = 259", "");
+            [[150, 22], [106, 14], [62, 7]].forEach(([rx, ry]) => { s += ring(534, 148, rx, ry, -20); });
+            const zig = [[420, 214], [442, 148], [456, 200], [470, 148], [481, 189], [492, 148], [501, 180]];
+            zig.slice(1).forEach(([x, y], i) => { s += seg(zig[i][0], zig[i][1], x, y, "r", "", 2); });
+            zig.forEach(([x, y]) => { s += dot(x, y, "r", 3.5); });
+            s += dot(534, 148, "g") + note(541, 179, "bottom", "g") + note(386, 232, "start", "r");
+            s += mid(186, 58, "steps head for the bottom", "g") + mid(534, 58, "bounce across, crawl along", "r");
+            s += mid(534, 244, "shape sketched, not to scale", "");
+            return s;
+        }, "Invariant: each step goes against the slope. Scaling rounds the rings", "a"),
+        "ml61-boxes": diagram("A Tree Cuts Boxes Where a Line Cuts Once", 340, () => {
+            const opt = { xr: [0, 12], yr: [10, 26], xl: "distance in km", yl: "rent per m2, EUR", xt: [0, 2, 4, 6, 8, 10, 12], yt: [10, 14, 18, 22, 26] };
+            const a = plot(50, 40, 270, 200, opt), t = plot(410, 40, 270, 200, opt);
+            const pts = [[2.3, 23.57, 1], [11.4, 10.59, 1], [5.6, 13.89, 0], [2.0, 14.34, 1], [0.8, 13.92, 1], [9.5, 10.83, 0], [5.0, 13.29, 0], [3.6, 12.18, 1], [1.7, 14.88, 0], [2.3, 21.9, 0], [6.7, 15.28, 1], [11.5, 12.12, 0], [1.0, 16.09, 1], [3.1, 20.4, 0], [6.0, 19.17, 0], [8.8, 22.96, 0]];
+            const dots = (c) => pts.map(([x, y, k]) => (k ? c.dot(x, y, "g", "", 4) : c.ring(x, y, "r", "", 3.5))).join("");
+            let s = a.frame + dots(a) + a.line(0, 18.45, 7.49, 10, "a");
+            s += t.frame + t.area(0, 10, 1.45, 26, "g") + dots(t);
+            s += t.line(2.05, 10, 2.05, 26, "a") + t.line(1.45, 10, 1.45, 26, "p") + t.line(2.05, 13.29, 12, 13.29, "p");
+            s += a.label(4.6, 16.5, "line: yes below", "a") + a.label(4.6, 25, "dot fast, ring slow", "");
+            s += t.label(0.15, 25, "8/8", "g") + t.label(2.25, 25, "1.45-2.05 km: 5/7", "");
+            s += t.label(7, 17.6, "11/69", "", "start") + t.label(7, 10.9, "32/66", "", "start");
+            s += note(330, 140, "vs", "w", "middle", 12);
+            s += mid(185, 16, "logistic regression", "a") + mid(545, 16, "tree of depth 2", "p");
+            return s;
+        }, "Box counts: fast flats / all training flats (16 of the 150 drawn)", "a"),
+        "ml61-stack": diagram("Each Tree Adds a Correction to the Sum Below It", 320, () => {
+            const c = plot(70, 30, 400, 196, { xr: [0.4, 4.6], yr: [950, 1180], yl: "rent in EUR", yt: [950, 1000, 1050, 1100, 1150] });
+            let s = c.frame + c.hline(1150, "g") + c.label(2.5, 1158, "real rent 1150", "g", "middle");
+            s += c.bar(1, 1066.25, 0.6, "b", "1066.25");
+            s += c.area(1.7, 998.12, 2.3, 1066.25, "r") + c.path([[1.7, 1066.25], [2.3, 1066.25], [2.3, 998.12], [1.7, 998.12], [1.7, 1066.25]], "r");
+            s += c.label(2, 1074, "−68.12", "r", "middle");
+            s += c.area(2.7, 998.12, 3.3, 1080.94, "a") + c.path([[2.7, 998.12], [3.3, 998.12], [3.3, 1080.94], [2.7, 1080.94], [2.7, 998.12]], "a");
+            s += c.label(3, 1089, "+82.81", "a", "middle");
+            s += c.bar(4, 1080.94, 0.6, "g", "1080.94");
+            ["mean", "tree 1", "tree 2", "sum"].forEach((t, i) => { s += c.label(i + 1, 936, t, "w", "middle"); });
+            s += card2(500, 40, 196, 46, "tree 1: area ≤ 92.5", "70 m2 goes left", "r");
+            s += card2(500, 106, 196, 46, "tree 2: area ≤ 66", "70 m2 goes right", "a");
+            s += card2(500, 172, 196, 46, "still missing 69", "what tree 3 would aim at", "p");
+            return s;
+        }, "Prediction = first guess + learning_rate × (tree 1 + tree 2 + ...)", "a"),
+        "ml61-ucurve": diagram("Read the Two Errors Together, Not One Alone", 320, () => {
+            const c = plot(60, 30, 450, 200, { xr: [0.5, 10.5], yr: [0, 220], xl: "tree depth (complexity)", yl: "RMSE in EUR", xt: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], yt: [0, 60, 120, 180] });
+            const train = [199, 136, 108, 81, 63, 41, 26, 14, 4, 2], test = [199, 125, 126, 107, 107, 127, 132, 134, 148, 133];
+            let s = c.frame + c.hline(60, "s") + c.label(0.8, 47, "noise floor 60", "");
+            s += c.path(train.map((v, i) => [i + 1, v]), "b") + c.path(test.map((v, i) => [i + 1, v]), "a");
+            train.forEach((v, i) => { s += c.dot(i + 1, v, "b", "", 3.5) + c.dot(i + 1, test[i], "a", "", 3.5); });
+            s += c.line(9, 6, 9, 146, "r", "4 3") + c.label(8.8, 80, "gap", "r", "end");
+            s += c.label(7, 148, "unseen rows", "a") + c.label(3.2, 30, "training rows", "b") + c.ring(4, 107, "g", "", 8);
+            s += card2(528, 36, 172, 50, "both high", "too simple", "r") + card2(528, 104, 172, 50, "depth 4", "81 and 107", "g") + card2(528, 172, 172, 50, "wide gap", "too complex", "r");
+            return s;
+        }, "Invariant: judge complexity on rows that were not used to fit", "a"),
+        "ml61-threshold": diagram("Moving the Bar Trades Missed Flats for False Alarms", 320, () => {
+            const pos = [0.218, 0.286, 0.289, 0.357, 0.366, 0.403, 0.423, 0.447, 0.473, 0.544, 0.546, 0.558, 0.601, 0.615, 0.631, 0.673, 0.703, 0.735];
+            const neg = [0.077, 0.104, 0.112, 0.116, 0.125, 0.125, 0.135, 0.137, 0.141, 0.142, 0.152, 0.153, 0.158, 0.159, 0.196, 0.207, 0.218, 0.233, 0.238, 0.239, 0.241, 0.301, 0.31, 0.314, 0.332, 0.377, 0.38, 0.416, 0.428, 0.488, 0.488, 0.489];
+            const c = plot(120, 34, 420, 140, { xr: [0, 0.8], yr: [0, 3], xl: "predicted probability of fast", xt: [0, 0.1, 0.3, 0.5, 0.7, 0.8] });
+            const row = (list, y, k) => {
+                const used = [];
+                return list.map((v) => {
+                    let lvl = 0;
+                    while (used.some(([u, l]) => l === lvl && Math.abs(u - v) < 0.017)) lvl++;
+                    used.push([v, lvl]);
+                    return c.dot(v, y + lvl * 0.19, k, "", 3.6);
+                }).join("");
+            };
+            let s = c.frame + row(pos, 1.95, "g") + row(neg, 0.45, "r");
+            s += c.vline(0.3, "a", "5 4") + c.vline(0.5, "p", "");
+            s += c.label(0.3, 3.1, "cut at 0.3", "a", "middle") + c.label(0.5, 3.1, "cut at 0.5", "p", "middle");
+            s += note(20, 84, "18 fast", "g") + note(20, 148, "32 slow", "r");
+            s += box(556, 30, 144, 70, "p") + mid(628, 50, "at 0.5", "w", 12) + mid(628, 70, "TP 9 · FN 9", "p") + mid(628, 88, "FP 0 · TN 32", "p");
+            s += box(556, 120, 144, 70, "a") + mid(628, 140, "at 0.3", "w", 12) + mid(628, 160, "TP 15 · FN 3", "a") + mid(628, 178, "FP 11 · TN 21", "a");
+            s += mid(330, 238, "right of the bar: the model says yes", "w");
+            return s;
+        }, "Invariant: TP + FN = 18 and FP + TN = 32 wherever the bar stands", "a"),
+
+        /* ---- 62. Tips, Heuristics & Common Pitfalls */
+        "ml62-shuffle": diagram("Real Labels Beat All 100 Shuffles", 300, () => {
+            const bins = [2, 3, 8, 12, 18, 12, 14, 19, 8, 3, 1];
+            const c = plot(70, 24, 610, 180, { xr: [0.5, 0.84], yr: [0, 24], xl: "cross-validated accuracy", yl: "shuffles", xt: [0.5, 0.6, 0.7, 0.8], yt: [0, 10, 20] });
+            let s = c.frame;
+            bins.forEach((n, i) => { const lo = (78 + 2 * i) / 150 + 0.001, hi = (78 + 2 * i) / 150 + 0.012; s += `<rect x="${c.X(lo)}" y="${c.Y(n)}" width="${c.X(hi) - c.X(lo)}" height="${c.Y(0) - c.Y(n)}" fill="rgba(140,200,255,0.25)" stroke="#8cc8ff"/>`; });
+            s += seg(c.X(0.78), c.Y(0), c.X(0.78), c.Y(18), "g", "", 2.6);
+            s += note(c.X(0.78), c.Y(20), "real labels 0.78", "g", "middle", 11);
+            s += note(c.X(0.6), c.Y(22), "shuffled: mean 0.60, max 0.67", "b", "middle", 11);
+            return s;
+        }, "p = 1/101 = 0.010: no shuffle came near, so the columns carry some signal", "g"),
+
+        "ml62-ladder": diagram("Read Every Error Between the Floor and the Baseline", 260, () => {
+            const X = (v) => 40 + v * 1.75;
+            let s = seg(40, 130, 690, 130, "s", "", 2);
+            [0, 100, 200, 300].forEach((v) => { s += seg(X(v), 126, X(v), 134, "s") + mid(X(v), 148, v); });
+            s += box(40, 116, X(60) - 40, 28, "r", 4) + mid((40 + X(60)) / 2, 164, "below the floor", "r");
+            const mark = (v, y, label, k, x) => seg(X(v), 130, X(v), y + 6, k, "3 3") + `<circle cx="${X(v)}" cy="130" r="5" fill="#0d1116" stroke="${{ r: "#f7768e", g: "#73c991", a: "#e0af68", b: "#8cc8ff", p: "#c586c0" }[k]}" stroke-width="2"/>` + note(x, y, label, k, "middle", 11);
+            s += mark(36, 36, "forest, training 36", "r", 100);
+            s += mark(60, 68, "noise floor 60", "p", 150);
+            /* below the axis, so that no other leader crosses the label */
+            s += seg(X(70), 130, X(70), 158, "g", "3 3") + `<circle cx="${X(70)}" cy="130" r="5" fill="#0d1116" stroke="#73c991" stroke-width="2"/>` + note(X(70) + 34, 170, "line, test 70", "g", "middle", 11);
+            s += mark(100, 60, "forest, test 100", "a", 290);
+            s += mark(344, 90, "mean baseline 344", "b", X(344));
+            s += mid(400, 190, "RMSE in EUR on 50 test flats (training error marked as such)", "", 10.6);
+            return s;
+        }, "Under 60 in training means memorised; under 60 on new flats means suspect a leak", "a"),
+
+        "ml62-serve": diagram("A Pipeline Answers Bad Rows Without Complaint", 300, () => {
+            let s = note(30, 26, "row sent to predict", "", "start", 10.6) + note(318, 26, "same fitted pipeline", "", "start", 10.6) + note(500, 26, "what comes back", "", "start", 10.6);
+            const rows = [["normal flat", "1188 EUR", "fine", "g"], ["district = Harbour", "1185 EUR", "silently ignored", "a"], ["age missing", "1239 EUR", "silently filled", "a"], ["area = −70 m²", "−447 EUR", "nonsense", "r"]];
+            rows.forEach(([a, out, why, k], i) => {
+                const y = 38 + i * 50;
+                s += card(30, y, 210, 38, a, k === "g" ? "g" : "b") + arr(246, y + 19, 312, y + 19, "s") + card(318, y, 120, 38, "predict", "p") + arr(444, y + 19, 494, y + 19, k) + card2(500, y, 190, 38, out, why, k);
+            });
+            return s;
+        }, "No error in any row: check ranges and categories before you call predict", "r"),
+
+        /* ---- 63. Cheat Sheet, Templates & Where to Go Next */
+        "ml63-metric-chooser": diagram("What the Product Uses Picks the Metric", 300, () => {
+            let s = card(210, 14, 300, 38, "What does the product use?", "p");
+            const cols = [
+                ["a number", "rent estimate", "MAE", "big miss: RMSE"],
+                ["a class", "block a listing", "precision, recall", "or your cost"],
+                ["a ranking", "fastest flats first", "ROC AUC", "rare: avg precision"],
+                ["a probability", "\"80% rented fast\"", "log loss", "or Brier score"],
+            ];
+            cols.forEach(([what, eg, m, alt], i) => {
+                const x = 18 + i * 174;
+                s += arr(360, 52, x + 81, 90, "s");
+                s += card2(x, 94, 162, 52, what, eg, "b");
+                s += arr(x + 81, 146, x + 81, 178, "g");
+                s += card2(x, 182, 162, 52, m, alt, "g");
+            });
+            return s;
+        }, "Name the output first, then the metric, then compare with a baseline.", "g"),
+
+        "ml63-cost-tiers": diagram("More Rows Rule Out the Expensive Methods", 320, () => {
+            const rows = [
+                ["a few thousand", 150, "all, incl. SVC, kernel ridge, GP", "g"],
+                ["about 10,000 up", 250, "SGD joins; kernels get slow", "b"],
+                ["tens of thousands", 350, "HistGradientBoosting; SVC impractical", "a"],
+                ["hundreds of thousands", 450, "linear, Nystroem, trees", "p"],
+                ["over memory", 540, "partial_fit in chunks", "r"],
+            ];
+            let s = note(18, 20, "rows (longer bar = more data)", "", "start");
+            rows.forEach(([n, w, what, k], i) => {
+                const y = 30 + i * 46;
+                s += box(18, y, w, 36, k) + txt(28, y + 22, n, "#f3f8fc", 11, "start");
+                s += note(w + 30, y + 22, what, k, "start", i === 4 ? 10.2 : 10.4);
+            });
+            return s;
+        }, "Rules of thumb: time a sample before you commit to a method.", "a"),
+
+        "ml63-template-anatomy": diagram("Every Learning Step Sits Inside the Pipeline", 300, () => {
+            let s = card2(18, 100, 108, 52, "150 flats", "training only", "b");
+            s += panel(158, 14, 396, 224, "search: 20 values of alpha × 5 folds", "p");
+            s += card2(174, 60, 150, 52, "6 number columns", "median → scale", "b");
+            s += card2(174, 140, 150, 52, "2 word columns", "mode → one-hot", "b");
+            s += card2(400, 100, 136, 52, "logistic", "alpha 0.042", "a");
+            s += arr(126, 116, 170, 90, "s") + arr(126, 136, 170, 164, "s");
+            s += arr(324, 86, 396, 116, "s") + arr(324, 166, 396, 136, "s");
+            s += mid(356, 220, "refitted inside every fold", "p");
+            s += card2(590, 100, 112, 52, "50 test flats", "used once", "g");
+            s += arr(540, 126, 586, 126, "g");
+            s += mid(646, 176, "log loss 0.475", "g") + mid(646, 194, "baseline 0.654", "");
+            return s;
+        }, "Imputers, scaler, encoder and alpha are all learned without the 50 test flats.", "p"),
     };
 
     /* Node: export for check-diagrams.js. Browser: fill the placeholders. */

@@ -59,7 +59,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         (spec.vlines || []).forEach((v) => { if (v.label) out += lab(X(v.x) + 5, 12, v.label); });
         (spec.hlines || []).forEach((v) => { if (v.label) out += lab(pw - 4, Y(v.y) - 6, v.label, "end"); });
         (spec.caps || []).forEach((c) => { out += lab(X(c.x), Y(c.y), c.text, c.anchor || "start"); });
-        return svgHTML(w, h, out);
+        return `<svg class="ml-chart" viewBox="0 0 ${w} ${h}" width="${w}" role="img" aria-hidden="true">${out}</svg>`;
     };
 
     /* ---- 1. What Machine Learning Is */
@@ -3966,6 +3966,134 @@ VIZ["ml28-q2-alpha"] = {
 };
     }
 
+    /* ---- 29. Bagging, Random Forests & Extra-Trees in Depth */
+    {
+const spread29 = (var1, rho, n) => Math.sqrt(var1 * (rho + (1 - rho) / n));
+const all29 = (n) => spread29(99.8 * 99.8, 0.196, n);
+const two29 = (n) => spread29(149.1 * 149.1, 0.065, n);
+
+VIZ["ml29-averaging"] = {
+    title: "Adding trees: how far the average still moves",
+    legend: [["lg-act", "all 5 features per split"], ["lg-done", "2 features per split"]],
+    build() {
+        const chart = (n, floors) => chartHTML({
+            w: 560, h: 300, x: [0, 104], y: [0, 160], xlabel: "number of trees B", ylabel: "spread in EUR", xticks: [1, 25, 50, 75, 100], yticks: [0, 40, 80, 120, 160],
+            curves: [
+                { pts: Array.from({ length: n }, (_, i) => [i + 1, all29(i + 1)]), s: "e-act" },
+                { pts: Array.from({ length: n }, (_, i) => [i + 1, two29(i + 1)]), s: "e-done" },
+            ],
+            hlines: floors ? [{ y: 99.8 * Math.sqrt(0.196), s: "e-act" }, { y: 149.1 * Math.sqrt(0.065), s: "e-done" }] : [],
+            points: [{ x: n, y: all29(n), s: "n-act" }, { x: n, y: two29(n), s: "n-done" }],
+            caps: floors ? [{ x: 35, y: 18, text: "dashed floors: 44 (all features), 38 (2 features)" }] : [],
+        });
+        const frames = [{ stage: chart(1, false), note: `One tree. Across training sets its prediction has a spread of <code>${Math.round(all29(1))}</code> EUR with all features and <code>${Math.round(two29(1))}</code> with 2.` }];
+        const text = {
+            2: "The second tree already cancels part of the noise.",
+            3: "Each tree adds less than the one before.",
+            5: "The <code>(1 − ρ) / B</code> part is shrinking fast.",
+            10: "Ten trees. The all-features forest is still ahead.",
+            25: "The curves meet: the less alike trees have caught up.",
+            50: "Now 2 features per split is steadier.",
+            100: "A hundred trees. Both curves are almost flat.",
+        };
+        Object.entries(text).forEach(([n, t]) => frames.push({ stage: chart(+n, false), note: `B = <code>${n}</code>: <code>${Math.round(all29(+n))}</code> vs <code>${Math.round(two29(+n))}</code> EUR. ${t}` }));
+        frames.push({ stage: chart(100, true), note: "The floor is <code>σ·√ρ</code>, the value as B goes to ∞. All features: <code>44</code> EUR. Two features: <code>38</code> EUR." });
+        frames.push({ stage: stackHTML(chart(100, true), rowHTML("correlation ρ", [{ t: "all features 0.196", c: "is-act" }, { t: "2 features 0.065", c: "is-done" }])), note: "<b>Conclusion.</b> More trees only shrink the unshared part. To lower the floor, make trees less alike, and check that each tree does not become too weak." });
+        return frames;
+    },
+};
+
+const area29 = [30, 45, 50, 62, 70, 85, 100, 120];
+const rooms29 = [1, 2, 2, 2, 3, 3, 4, 4];
+const dist29 = [2, 5, 1, 6, 3, 8, 4, 10];
+const rent29 = [700, 780, 950, 900, 1150, 1100, 1500, 1450];
+const cols29 = [["area_m2", area29], ["rooms", rooms29], ["distance_km", dist29]];
+const score29 = (col, t) => {
+    const sides = [rent29.filter((_, i) => col[i] <= t), rent29.filter((_, i) => col[i] > t)];
+    const means = sides.map((s) => s.reduce((a, r) => a + r, 0) / s.length);
+    const sse = sides.reduce((sum, s, k) => sum + s.reduce((a, r) => a + (r - means[k]) ** 2, 0), 0);
+    return { sse, means, n: sides[0].length };
+};
+
+VIZ["ml29-q1-cuts"] = {
+    title: "Finding the root split of the eight flats",
+    legend: [["lg-act", "current cut"], ["lg-cmp", "left of the cut"], ["lg-done", "chosen"]],
+    options: [{ value: "best", label: "Every midpoint" }, { value: "random", label: "One random cut each" }],
+    build(opt = "best") {
+        const frames = [];
+        const table = (col, t) => dataGridHTML([
+            ["value", ...col[1].map(String)],
+            ["rent", ...rent29.map(String)],
+        ], Object.fromEntries([["0,0", "is-head"], ["1,0", "is-head"], ...col[1].flatMap((v, i) => (t !== null && v <= t ? [[`0,${i + 1}`, "is-cmp"], [`1,${i + 1}`, "is-cmp"]] : []))]));
+        const view = (col, t, chips) => stackHTML(rowHTML("feature", [{ t: col[0], c: "is-act" }]), table(col, t), rowHTML("scores", chips));
+        if (opt === "best") {
+            frames.push({ stage: view(cols29[0], null, [{ t: "nothing scored yet" }]), note: "A forest with <code>max_features=1.0</code> scores every midpoint of every feature. Lower squared error is better." });
+            const chips = [];
+            let best = Infinity;
+            const show = [[0, [37.5, 56, 77.5, 92.5, 110]], [1, [1.5, 3.5]], [2, [4.5, 9]]];
+            show.forEach(([j, ts]) => ts.forEach((t) => {
+                const s = score29(cols29[j][1], t);
+                best = Math.min(best, s.sse);
+                chips.push({ t: `${cols29[j][0].split("_")[0]} ≤ ${t}: ${Math.round(s.sse)}`, c: "is-act" });
+                frames.push({ stage: view(cols29[j], t, chips.map((c) => ({ ...c }))), note: `Cut <code>${cols29[j][0]} ≤ ${t}</code>: ${s.n} flats left, squared error <code>${Math.round(s.sse)}</code>. Best so far <code>${Math.round(best)}</code>.` });
+                chips[chips.length - 1].c = "";
+            }));
+            chips.forEach((c) => { if (c.t.includes("155250")) c.c = "is-done"; });
+            frames.push({ stage: view(cols29[0], 92.5, chips), note: "<b>Conclusion.</b> After all 17 cuts (some are skipped here) <code>area_m2 ≤ 92.5</code> wins (tied with <code>rooms ≤ 3.5</code>), so a 70 m2 flat gets <code>930</code>. Thorough, but every tree on the same rows would choose it." });
+            return frames;
+        }
+        const draws = [["A", [0.62, 0.35, 0.81]], ["B", [0.30, 0.35, 0.15]], ["C", [0.45, 0.80, 0.40]]];
+        const flat = [70, 3, 3];
+        const answers = [];
+        const done = () => (answers.length ? answers.map(([n, v]) => ({ t: `tree ${n}: ${v}`, c: "is-done" })) : [{ t: "none yet" }]);
+        frames.push({ stage: stackHTML(view(cols29[0], null, [{ t: "one draw per feature" }]), rowHTML("answers", done())), note: "Extra-trees draws <b>one</b> threshold per feature, uniformly between its minimum and maximum. Predict a 70 m2, 3 room, 3 km flat." });
+        draws.forEach(([name, us]) => {
+            const opts = cols29.map((col, j) => {
+                const lo = Math.min(...col[1]), hi = Math.max(...col[1]);
+                const t = lo + us[j] * (hi - lo);
+                return { j, t, ...score29(col[1], t) };
+            });
+            const best = opts.reduce((a, b) => (b.sse < a.sse ? b : a));
+            const chips = opts.map((o) => ({ t: `${cols29[o.j][0].split("_")[0]} ≤ ${o.t.toFixed(2)}: ${Math.round(o.sse)}`, c: "" }));
+            frames.push({ stage: stackHTML(view(cols29[0], opts[0].t, [{ ...chips[0], c: "is-act" }]), rowHTML("answers", done())), note: `Tree ${name} draws <code>area_m2 ≤ ${opts[0].t.toFixed(2)}</code>: squared error <code>${Math.round(opts[0].sse)}</code>.` });
+            frames.push({ stage: stackHTML(view(cols29[1], opts[1].t, [chips[0], { ...chips[1], c: "is-act" }]), rowHTML("answers", done())), note: `Its rooms cut is <code>≤ ${opts[1].t.toFixed(2)}</code>: <code>${Math.round(opts[1].sse)}</code>. The distance cut <code>≤ ${opts[2].t.toFixed(2)}</code> scores <code>${Math.round(opts[2].sse)}</code>.` });
+            const value = Math.round(best.means[flat[best.j] <= best.t ? 0 : 1]);
+            answers.push([name, value]);
+            chips[best.j].c = "is-done";
+            frames.push({ stage: stackHTML(view(cols29[best.j], best.t, chips), rowHTML("answers", done())), note: `Tree ${name} keeps the <code>${cols29[best.j][0]}</code> cut. The flat lands on a side with mean <code>${value}</code>.` });
+        });
+        const avg = Math.round(answers.reduce((a, [, v]) => a + v, 0) / 3);
+        frames.push({ stage: stackHTML(rowHTML("answers", done()), rowHTML("average", [{ t: `${avg} EUR`, c: "is-act" }])), note: `<b>Conclusion.</b> Average <code>${avg}</code> EUR. Each tree compared only 3 cuts, one of them chose a worse one, and the trees now disagree: cheaper splits and more variety.` });
+        return frames;
+    },
+};
+
+VIZ["ml29-q3-oob-leak"] = {
+    title: "Why OOB is fooled by a flat that appears three times",
+    legend: [["lg-act", "row being judged"], ["lg-done", "honestly unseen"], ["lg-out", "leak"]],
+    build() {
+        const pane = (items) => items.map(([text, cls]) => ({ text, cls }));
+        const view = (bag, out, chips) => stackHTML(panesHTML([
+            { title: "tree's bootstrap bag", items: pane(bag), empty: "not drawn yet" },
+            { title: "out of bag", items: pane(out), empty: "not drawn yet" },
+        ]), rowHTML("OOB RMSE", chips));
+        const none = [{ t: "?" }];
+        const three = [["flat 17, copy 1", ""], ["flat 17, copy 2", ""], ["flat 17, copy 3", ""]];
+        return [
+            { stage: view([], three, none), note: "Flat 17 was scraped three times, so the table holds three identical rows with the same rent." },
+            { stage: view([["flat 17, copy 2", "is-act"], ["flat 3, copy 1", ""], ["flat 90, copy 3", ""]], [["flat 17, copy 1", ""], ["flat 17, copy 3", ""]], none), note: "A tree draws rows with replacement. Copy 2 is drawn. Copies 1 and 3 are not." },
+            { stage: view([["flat 17, copy 2", ""], ["flat 3, copy 1", ""], ["flat 90, copy 3", ""]], [["flat 17, copy 1", "is-act"], ["flat 17, copy 3", ""]], none), note: "OOB asks this tree to judge copy 1, because copy 1 itself is not in its bag." },
+            { stage: view([["flat 17, copy 2", "is-out"], ["flat 3, copy 1", ""], ["flat 90, copy 3", ""]], [["flat 17, copy 1", "is-out"], ["flat 17, copy 3", ""]], [{ t: "too low", c: "is-out" }]), note: "But a full tree has a leaf built from copy 2. Copy 1 has the same features, lands there and reads back its own rent." },
+            { stage: view([["flat 17, copy 2", "is-out"], ["...", ""]], [["flat 17, copy 1", "is-out"]], [{ t: "copy in the bag: 87% of cases", c: "is-out" }]), note: "This is the usual case: for <code>0.87</code> of the out-of-bag judgements, some copy of the flat was in the bag." },
+            { stage: view([["many rows", ""]], [["many rows", ""]], [{ t: "reported 15", c: "is-out" }, { t: "noise about 60" }]), note: "The forest reports <code>15</code> EUR. No model can honestly go far below the noise of about 60 EUR." },
+            { stage: view([["flat 3, all copies", ""], ["flat 90, all copies", ""]], [["flat 17, copy 1", "is-done"], ["flat 17, copy 2", "is-done"], ["flat 17, copy 3", "is-done"]], [{ t: "grouped CV 108", c: "is-done" }]), note: "<code>GroupKFold</code> keeps all copies of a flat on the same side. The honest error is <code>108</code> EUR." },
+            { stage: view([["200 unique flats, sampled", ""]], [["unique flats", "is-done"]], [{ t: "OOB 94", c: "is-done" }, { t: "new flats 78", c: "is-done" }]), note: "Removing the copies gives OOB <code>94</code>, and error on 1000 new flats drops from <code>86</code> to <code>78</code>." },
+            { stage: view([["one row per flat", "is-done"]], [["one row per flat", "is-done"]], [{ t: "15 (leak)", c: "is-out" }, { t: "108 grouped", c: "is-done" }, { t: "94 dedup OOB", c: "is-done" }]), note: "<b>Conclusion.</b> OOB assumes rows are independent. With repeats or groups, deduplicate or split by group; you pay a few extra fits for an honest number." },
+        ];
+    },
+};
+    }
+
     /* ---- 30. Gradient Boosting & HistGradientBoosting */
     {
 const AREAS = [30, 45, 50, 62, 70, 85, 100, 120];
@@ -4359,7 +4487,7 @@ VIZ["ml32-adaboost-rounds"] = {
             const err = w.reduce((t, wi, j) => t + (h[j] !== Y32[j] ? wi : 0), 0);
             const alpha = Math.log((1 - err) / err);
             frames.push({ stage: flats32(w, { cut: r }), note: `<b>Round ${k + 1}.</b> Pick the stump with the smallest weighted error: cut at <code>${r.c} km</code>.` });
-            frames.push({ stage: flats32(w, { cut: r, h }), note: `It misses two flats. Their weights add to <code>err = ${err.toFixed(3)}</code>, so its say is <code>alpha = ${alpha.toFixed(3)}</code>.` });
+            frames.push({ stage: flats32(w, { cut: r, h }), note: `It misses ${h.filter((p, j) => p !== Y32[j]).length === 2 ? "two" : "four"} flats. Their weights add to <code>err = ${err.toFixed(3)}</code>, so its say is <code>alpha = ${alpha.toFixed(3)}</code>.` });
             w = w.map((wi, j) => wi * Math.exp(h[j] !== Y32[j] ? alpha : 0));
             const sum = w.reduce((t, v) => t + v, 0);
             w = w.map((v) => v / sum);
@@ -4414,7 +4542,7 @@ VIZ["ml32-q1-vote"] = {
 
 VIZ["ml32-q2-leak"] = {
     title: "Where the final model's training columns come from",
-    legend: [["lg-act", "fold being predicted"], ["lg-done", "honest"], ["lg-out", "leaked"]],
+    legend: [["lg-act", "fold being predicted"], ["lg-done", "honest"], ["lg-cmp", "seen rows"], ["lg-out", "leaked result"]],
     options: [{ value: "in", label: "Predict training rows" }, { value: "oof", label: "Out of fold" }],
     build(opt = "in") {
         const oof = opt === "oof";
@@ -4467,7 +4595,7 @@ VIZ["ml32-q3-average"] = {
         });
         const out = stack ? 1357 : 1331;
         const score = stack ? 70.5 : 89.7;
-        frames.push({ stage: view(-1, 3, ["real rent 1270", `combined ${out}`]), note: stack ? `Weighted sum plus the intercept <code>8.9</code> gives <code>${out}</code>: close to the linear model's <code>1352</code>.` : `The mean of the three is <code>${out}</code>. For this one flat it is closer to 1270 than the linear model.` });
+        frames.push({ stage: view(-1, 3, ["real rent 1270", `combined ${out}`]), note: stack ? `Weighted sum plus the intercept <code>8.9</code> gives <code>${out}</code> (computed with unrounded weights): close to the linear model's <code>1352</code>.` : `The mean of the three is <code>${out}</code>. For this one flat it is closer to 1270 than the linear model.` });
         frames.push({ stage: view(-1, 3, ["real rent 1270", { t: `combined ${out}`, c: "is-cmp" }, { t: `test RMSE ${score}`, c: stack ? "is-done" : "is-out" }]), note: stack ? `Over all 50 test flats the error is <code>${score}</code>, against <code>70.4</code> for linear alone.` : `One flat is not the whole story. Over all 50 test flats the error is <code>${score}</code>, against <code>70.4</code> for linear alone.` });
         frames.push({ stage: view(-1, 3, [{ t: "ship: linear alone", c: "is-done" }, `combined RMSE ${score}`]), note: stack ? "<b>Conclusion.</b> Stacking found that the linear model is enough. It costs 19 fits and adds nothing, so ship the single model." : "<b>Conclusion.</b> An equal average lets weak members dilute a strong one. Drop them, or learn the weights." });
         return frames;
@@ -4519,7 +4647,7 @@ const season33 = months33.map((_, i) => Math.round(120 * Math.cos((2 * Math.PI *
 const lineChart33 = (upto, line, hi = []) => chartHTML({
     w: 540, h: 300, x: [0, 13], y: [-160, 190], xlabel: "month number", ylabel: "season effect on requests",
     xticks: [1, 3, 5, 7, 9, 12], yticks: [-120, 0, 120],
-    lines: line ? [{ x1: 1, y1: 19.5 * (1 - 6.5), x2: 12, y2: 19.5 * (12 - 6.5), s: "e-act", label: "straight line" }] : [],
+    lines: line ? [{ x1: 1, y1: -103.4, x2: 12, y2: 103.4, s: "e-act" }] : [],
     points: season33.slice(0, upto).map((v, i) => ({ x: i + 1, y: v, s: hi.includes(i) ? "n-act" : "n-cmp", label: hi.includes(i) ? months33[i] : "" })),
 });
 const clock33 = (upto, hi = [], link = null, waveAt = -1) => {
@@ -4549,7 +4677,7 @@ VIZ["ml33-q2-clock"] = {
             add(lineChart33(9, false, [8]), "It peaks in <code>Sep</code> at <code>+120</code> requests.");
             add(lineChart33(12, false), "Autumn: it falls again. The year is a wave.");
             add(lineChart33(12, false, [0, 11]), "<code>Dec</code> and <code>Jan</code> are one month apart, but their numbers differ by <code>11</code>.");
-            add(lineChart33(12, true), "A line has one weight for the month (<code>19.5</code> per step here), so it can only rise or fall.");
+            add(lineChart33(12, true), "A line has one weight for the month (<code>18.8</code> per step here), so it can only rise or fall.");
             add(lineChart33(12, true, [8]), "September is the peak, yet the line gives December more than September.");
             add(lineChart33(12, true, [0]), "<b>Conclusion.</b> Test <code>MAE 52.2</code>. One column is cheap, but it forces the wrong shape on a line.");
         } else {
@@ -4887,7 +5015,7 @@ VIZ["ml35-round-robin"] = {
         add(stackHTML(table(), rowHTML("round", ["0: two holes"])), "Flat 4 lost its <code>area</code>. Flat 7 lost its <code>rooms</code>.");
         cur.a[3] = meanOf(area);
         cur.r[6] = meanOf(rooms);
-        add(stackHTML(table("is-cmp", "is-cmp"), rowHTML("round", ["0: mean fill"])), `Start: each hole gets its column mean, area <code>${cur.a[3].toFixed(2)}</code> and rooms <code>${cur.r[6].toFixed(2)}</code>.`);
+        add(stackHTML(table("is-cmp", "is-cmp"), rowHTML("round", ["0: mean fill"])), `The regressor here is plain least squares. Start: each hole gets its column mean, area <code>${cur.a[3].toFixed(2)}</code> and rooms <code>${cur.r[6].toFixed(2)}</code>.`);
         for (let round = 1; round <= 3; round++) {
             const rowsA = [0, 1, 2, 4, 5, 6, 7];
             const fa = fit(rowsA.map((i) => cur.r[i]), rowsA.map((i) => cur.a[i]));
@@ -5016,7 +5144,7 @@ VIZ["ml35-q4-leak"] = {
             add({ n: { tr: "n-act", m: "n-act", te: "n-cmp" }, e: { "tr>m": "e-act" }, sub: { m: "fit" } }, "The pipeline fits the imputer and then the model on the <code>300</code> training flats only.");
             add({ n: { te: "n-act", m: "n-act" }, e: { "te>m": "e-act" }, sub: { m: "transform" } }, "Test holes are filled by what was learned from training, without any rent.");
             add({ n: { m: "n-done", te: "n-done" }, sub: { m: "RMSE 127.9" } }, "Test RMSE <code>127.9</code> EUR.");
-            add({ n: { t: "n-done", s: "n-done", tr: "n-done", te: "n-done", m: "n-done" }, sub: { m: "RMSE 127.9" } }, "<b>Conclusion.</b> <code>127.9</code> is what live requests with a missing area get. Collecting the area helps more than a cleverer fill.");
+            add({ n: { t: "n-done", s: "n-done", tr: "n-done", te: "n-done", m: "n-done" }, sub: { m: "RMSE 127.9" } }, "<b>Conclusion.</b> <code>127.9</code> is what to expect live if about 40% of requests lack the area. Collecting the area helps more than a cleverer fill.");
         }
         return frames;
     },
@@ -5762,7 +5890,7 @@ VIZ["ml40-q2-forecast"] = {
                 stage: stackHTML(chart(k, false), maes(k)),
                 note: opt === "bad"
                     ? `Fold ${k + 1}: the 12 test months are scattered. Most have training months right next to them.`
-                    : `Fold ${k + 1}: train on months 0 to ${f.te[0] - 4}, skip 3 (grey), test months ${f.te[0]} to ${f.te[5]}.`,
+                    : `Fold ${k + 1}: train on months 0 to ${f.te[0] - 4}, skip the next 3, test months ${f.te[0]} to ${f.te[5]}. Grey months take no part.`,
             });
             frames.push({
                 stage: stackHTML(chart(k, true), maes(k + 1)),
@@ -5971,7 +6099,8 @@ const sweepCharts = (k) => {
     const pr = chartHTML({
         w: 286, h: 240, x: [-0.04, 1.08], y: [-0.04, 1.08], xlabel: "recall", ylabel: "PR: precision",
         xticks: [0, 0.5, 1], yticks: [0, 0.5, 1],
-        curves: [{ pts: prPts.slice(0, k), s: "e-act" }],
+        /* steps, as average precision sums them: each rise in recall is drawn at the precision reached there */
+        curves: [{ pts: prPts.slice(0, k).flatMap(([r, p], i) => (T[i] ? [[r - 0.25, p], [r, p]] : [])), s: "e-act" }],
         points: prPts.slice(0, k).map(([x, y], i) => ({ x, y, r: 4, s: i === k - 1 ? "n-act" : "n-done" })),
     });
     return `<div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px">${roc}${pr}</div>`;
@@ -6005,7 +6134,7 @@ VIZ["ml42-sweep"] = {
 
 VIZ["ml42-q1-pairs"] = {
     title: "AUC of eight flats: pairs, or the area under the staircase",
-    legend: [["lg-act", "current"], ["lg-done", "fast flat ranked higher"], ["lg-out", "wrong order"]],
+    legend: [["lg-act", "current"], ["lg-done", "fast flat ranked higher"], ["lg-cmp", "wrong order"]],
     options: [{ value: "pairs", label: "Count the pairs" }, { value: "area", label: "Area under roc_curve" }],
     build(opt = "pairs") {
         const pos = [0.9, 0.8, 0.6, 0.3], neg = [0.7, 0.5, 0.4, 0.1];
@@ -6119,7 +6248,7 @@ VIZ["ml43-reliability-build"] = {
         const frames = [{ stage: view(0, -1), note: "1000 test flats get a probability from Naive Bayes. Five bins of equal width. The dashed diagonal means said = happened." }];
         const text = ["It said very unlikely, yet about 1 in 7 rented fast.", "A small bin, so its dot is less certain.", "Close to even. The dot is already below the diagonal.", "It said 7 in 10, but fewer than half rented fast.", "The worst bin and a big one: 376 flats."];
         said.forEach((p, i) => frames.push({ stage: view(i + 1, i), note: `Bin <code>${names[i]}</code>: mean said <code>${p.toFixed(2)}</code>, rented fast <code>${was[i].toFixed(2)}</code>. ${text[i]}` }));
-        frames.push({ stage: view(5, -1), note: "The red curve is much flatter than the diagonal. That is <b>over-confidence</b>: the ends are too extreme." });
+        frames.push({ stage: view(5, -1), note: "The Naive Bayes curve (red dots) is much flatter than the diagonal. That is <b>over-confidence</b>: the ends are too extreme." });
         const good = { pts: lr, e: "e-done", n: "n-done", act: -1 };
         frames.push({ stage: view(5, -1, good), note: "Logistic regression on the same flats stays near the diagonal. Brier score <code>0.091</code> against <code>0.237</code>." });
         frames.push({ stage: stackHTML(relChart43([{ pts: nb, e: "e-act", n: "n-out", act: -1 }, good]), rowHTML("Brier", ["logistic 0.091", "Naive Bayes 0.237", "Naive Bayes + sigmoid 0.180"])), note: "<b>Conclusion.</b> A calibrator brings Naive Bayes to <code>0.180</code>. It repairs the confidence, but cannot give the model knowledge it lacks." });
@@ -6228,7 +6357,7 @@ VIZ["ml43-q4-threshold"] = {
             return [intro, compare(0.1), compare(0.2), compare(0.5), ...count(0.2, 188, 8, 2200, "Far cheaper than 3520."),
                 { stage: stackHTML(money(["0.5: 3520 EUR", { t: "0.2: 2200 EUR", c: "is-done" }])), note: "<b>Conclusion.</b> With known prices the threshold is <code>10 / 50 = 0.2</code>. It relies on calibrated probabilities." }];
         }
-        const pts = [[0.05, 2521], [0.1, 1938], [0.2, 1512], [0.263, 1435], [0.3, 1466], [0.4, 1703], [0.5, 2245]];
+        const pts = [[0.05, 2522], [0.1, 1954], [0.2, 1520], [0.263, 1435], [0.3, 1460], [0.4, 1686], [0.5, 2300]];
         const sweep = (k, best) => chartHTML({
             w: 540, h: 260, x: [0, 0.6], y: [1000, 2800], xlabel: "threshold", ylabel: "cost per fold (EUR)", xticks: [0, 0.1, 0.2, 0.3, 0.4, 0.5], yticks: [1500, 2000, 2500],
             curves: k > 1 ? [{ pts: pts.slice(0, k), s: "e-act" }] : [],
@@ -6237,7 +6366,7 @@ VIZ["ml43-q4-threshold"] = {
         const frames = [intro];
         pts.forEach(([t, c], i) => frames.push({ stage: sweep(i + 1, false), note: `Training folds only. Threshold <code>${t}</code>: mean cost <code>${c}</code> EUR per 600 validation flats.` }));
         frames.push({ stage: sweep(7, true), note: "The lowest of all 100 candidates is at <code>0.263</code>: <code>1435</code> EUR." });
-        frames.push({ stage: stackHTML(table(479, 147, 16, 358, ""), money(["test: 147 × 10 + 16 × 40", { t: "2110 EUR", c: "is-done" }])), note: "<b>Conclusion.</b> The tuned cut costs <code>2110</code> EUR on the test flats, close to the <code>2200</code> of 0.2. Tuning helps most when probabilities or prices are not this clean." });
+        frames.push({ stage: stackHTML(table(479, 147, 16, 358, ""), money(["test: 147 × 10 + 16 × 40", { t: "2110 EUR", c: "is-done" }])), note: "<b>Conclusion.</b> The tuned cut costs <code>2110</code> EUR on the test flats, close to the <code>2200</code> of 0.2. Tuning matters most when the probabilities are poorly calibrated or the cost is not a fixed price per mistake." });
         return frames;
     },
 };
@@ -6258,7 +6387,7 @@ const curve44 = (key, n) => {
     return chartHTML({
         w: 560, h: 300, x: [0.5, 5.5], y: [0, 140], ylabel: "RMSE in EUR: " + c.name, xlabel: "training rows: 30, 60, 120, 240, 480",
         yticks: [0, 30, 60, 90, 120], hlines: [{ y: 60, s: "e-done" }], caps: [{ x: 0.6, y: 14, text: "green dashes: noise floor 60" }],
-        curves: n > 1 ? [{ pts: pts(c.train), s: "e-idle", dash: true }, { pts: pts(c.valid), s: "e-act" }] : [],
+        curves: n > 1 ? [{ pts: pts(c.train), s: "e-thread", dash: true }, { pts: pts(c.valid), s: "e-act" }] : [],
         points: pts(c.train).map(([x, y]) => ({ x, y, s: "n-cmp" })).concat(pts(c.valid).map(([x, y]) => ({ x, y, s: "n-act" }))),
     });
 };
@@ -6324,11 +6453,11 @@ VIZ["ml44-q4-slices"] = {
         const view = (shown, active) => stackHTML(
             rowHTML("group by", [{ t: key, c: "is-cmp" }]),
             chartHTML({
-                w: 520, h: 270, x: [0.4, 3.6], y: [-200, 200], ylabel: "average real − predicted, EUR", xlabel: "cheap, middle, dear third", yticks: [-150, 0, 150],
+                w: 520, h: 270, x: [0.4, 3.6], y: [-230, 200], ylabel: "average real − predicted, EUR", xlabel: "cheap, middle, dear third", yticks: [-150, 0, 150],
                 hlines: [{ y: 0, s: "e-idle" }],
                 areas: res.slice(0, shown).map((v, i) => ({ x1: i + 0.75, y1: 0, x2: i + 1.25, y2: v, s: Math.abs(v) > 50 ? "is-out" : "is-done" })),
                 points: res.slice(0, shown).map((v, i) => ({ x: i + 1, y: v, s: i === active ? "n-act" : Math.abs(v) > 50 ? "n-out" : "n-done" })),
-                caps: res.slice(0, shown).map((v, i) => ({ x: i + 1, y: v < 0 ? v - 24 : v + 18, text: (v > 0 ? "+" : "") + v, anchor: "middle" })),
+                caps: res.slice(0, shown).map((v, i) => ({ x: i + 1, y: v < 0 ? v - 36 : v + 18, text: (v > 0 ? "+" : "") + v, anchor: "middle" })),
             }));
         const frames = [{ stage: view(0, -1), note: `600 flats, predicted out of fold from rooms and distance. We sort them into thirds by <b>${key}</b>.` }];
         if (opt === "true") {
@@ -6865,7 +6994,7 @@ VIZ["ml48-rank"] = {
         const s2 = [26.741, 5.042, 0.205, 0.012];
         const s = ["5.17", "2.25", "0.45", "0.11"];
         const rebuilt = [null, ["85.3", "3.1", "6.0", "1205"], ["85.3", "2.9", "8.0", "1114"], ["84.3", "3.0", "8.0", "1106"], ["85.0", "3.0", "8.0", "1100"]];
-        const error = [32, 5.259, 0.217, 0.012, 0];
+        const error = [32, 5.259, 0.216, 0.012, 0];
         const stage = (k, active) => {
             const rows = [["flat 6", "area m2", "rooms", "distance km", "rent EUR"], ["original", "85", "3", "8.0", "1100"],
                 [k ? `rebuilt, k = ${k}` : "rebuilt", ...(k ? rebuilt[k] : ["", "", "", ""])]];
@@ -6881,7 +7010,7 @@ VIZ["ml48-rank"] = {
             { stage: stage(0, 0), note: "Take the strongest direction. Its strength squared is <code>26.741</code>: that much of the total 32 it will explain." },
             { stage: stage(1, -1), note: "Scores times direction, then undo the scaling. Flat 6 is now close in area and rooms, but its distance reads <code>6.0</code> and its rent <code>1205</code>." },
             { stage: stage(1, 1), note: "Add the second direction. It is worth <code>5.042</code> and mostly carries what the first one missed." },
-            { stage: stage(2, -1), note: "Distance is now <code>8.0</code> and rent <code>1114</code>. The error over all flats fell from <code>5.259</code> to <code>0.217</code>." },
+            { stage: stage(2, -1), note: "Distance is now <code>8.0</code> and rent <code>1114</code>. The error over all flats fell from <code>5.259</code> to <code>0.216</code>." },
             { stage: stage(2, 2), note: "The third direction is weak: <code>0.205</code>." },
             { stage: stage(3, -1), note: "Flat 6 barely moves: rent <code>1106</code>. The error is <code>0.012</code>, the square of the one strength left out." },
             { stage: stage(4, -1), note: "With all 4 directions the table comes back exactly. Nothing was lost, and nothing was saved." },
@@ -7062,9 +7191,9 @@ VIZ["ml49-tsne-steps"] = {
             8: "Pairs with <code>p</code> above <code>q</code> attract; pairs with <code>p</code> below <code>q</code> repel.",
             20: "Each group has pulled into a tight clump.",
             50: "End of early exaggeration: tight clumps, not all apart yet. From now on the true <code>p</code> is used.",
-            100: "With the true <code>p</code> the groups move apart and each takes more room.",
-            150: "Moves get smaller as <code>q</code> approaches <code>p</code>.",
-            400: "After 400 steps the map has settled.",
+            60: "Ten steps later the groups are coming apart, and <code>KL</code> falls fast as <code>q</code> approaches <code>p</code>.",
+            100: "The groups now sit well apart and each takes more room.",
+            400: "After 400 steps the map has hardly changed since step 100: it has settled.",
         };
         Object.keys(say).map(Number).forEach((it) => {
             const s = snaps[it];
@@ -7174,9 +7303,14 @@ VIZ["ml49-q3-map"] = {
                 xs.map((x, i) => nodeHTML(x, y, groups[i], marks[i] || "n-idle", rs[i])).join("");
             /* data centres 0, 10, 60 and spreads 0.6, 0.6, 5.5; map gaps 31.4 and 33.8, spreads 1.7 */
             let body = row(80, "data", [50, 140, 590], [13, 13, 40], dataMarks);
-            if (mapOn) body += row(200, "t-SNE map", [50, 312, 594], [17, 17, 17], mapMarks);
-            else body += textSVG(320, 200, "map not drawn yet");
-            return stackHTML(svgHTML(640, 240, body), rowHTML("measured", chips.length ? chips : ["nothing yet"]));
+            if (mapOn) {
+                /* the map centres form a near-equal triangle: sides 31.4, 33.8 and 31.3 */
+                const at = [[245, 300], [395, 300], [307, 164]];
+                body += textSVG(70, 154, "t-SNE map") +
+                    [[0, 1], [1, 2], [0, 2]].map(([a, b]) => edgeHTML(at[a][0], at[a][1], at[b][0], at[b][1], "e-idle")).join("") +
+                    at.map((p, i) => nodeHTML(p[0], p[1], groups[i], mapMarks[i] || "n-idle", 17)).join("");
+            } else body += textSVG(320, 230, "map not drawn yet");
+            return stackHTML(svgHTML(640, 330, body), rowHTML("measured", chips.length ? chips : ["nothing yet"]));
         };
         const c = (t, k = "") => ({ t, c: k });
         return [
@@ -7186,7 +7320,7 @@ VIZ["ml49-q3-map"] = {
             { stage: pic({ 2: "n-act" }, false, {}, [c("gap ratio 4.9"), c("spread ratio 9.0", "is-act")]), note: "C is <code>9.0</code> times as wide as the narrowest group." },
             { stage: pic({}, true, {}, [c("data: gaps 4.9, spread 9.0")]), note: "Now run t-SNE with perplexity 30 and measure the same two things on the map." },
             { stage: pic({}, true, { 0: "n-act", 1: "n-act" }, [c("data: gaps 4.9, spread 9.0"), c("map gap A–B 31.4", "is-act")]), note: "On the map A and B are <code>31.4</code> apart." },
-            { stage: pic({}, true, { 1: "n-act", 2: "n-act" }, [c("map gap A–B 31.4"), c("map gap B–C 33.8", "is-act")]), note: "B and C are <code>33.8</code> apart. The ratio fell from 4.9 to <code>1.1</code>." },
+            { stage: pic({}, true, { 1: "n-act", 2: "n-act" }, [c("map gap A–B 31.4"), c("map gap B–C 33.8", "is-act")]), note: "B–C is <code>33.8</code> and A–C is <code>31.3</code>: nearly an equal triangle. The gap ratio B–C to A–B fell from 4.9 to <code>1.1</code>." },
             { stage: pic({ 2: "n-out" }, true, { 2: "n-out" }, [c("gap ratio 4.9 → 1.1", "is-out"), c("spread ratio 9.0 → 1.0", "is-out")]), note: "The wide group now looks the same size as the others: spread ratio <code>1.0</code>." },
             { stage: pic({ 0: "n-done", 1: "n-done", 2: "n-done" }, true, { 0: "n-done", 1: "n-done", 2: "n-done" }, [c("three separate groups", "is-done"), c("sizes and gaps lost", "is-out")]), note: "<b>Conclusion.</b> The map shows that there are three groups. It does not show how big they are or how far apart: measure that in the original columns." },
         ];
@@ -7488,13 +7622,15 @@ VIZ["ml51-q3-splits"] = {
         const frames = [{ stage: stackHTML(chart(-1), row(0)), note: opt === "shuffle" ? "Shuffled 4-fold: each fold picks 12 months from anywhere in the four years." : "Walk-forward: each fold tests six months that come after all its training months." }];
         folds.forEach((f, k) => {
             frames.push({ stage: stackHTML(chart(k), row(k)), note: opt === "shuffle"
-                ? `Fold ${k + 1}: the test months (amber) are surrounded by training months. The forest only fills gaps.`
-                : `Fold ${k + 1}: train on <code>${f[0]}</code> months, test the next six. The forest has never seen values this high or this late.` });
+                ? `Fold ${k + 1}: the test months (amber) are surrounded by training months. The forest mostly fills gaps.`
+                : `Fold ${k + 1}: train on <code>${f[0]}</code> months, test the next six. ${Math.max(...f.map((i) => Y51[i])) > Math.max(...Y51.slice(0, f[0]))
+                    ? `Some are higher than anything in training (top <code>${Math.max(...Y51.slice(0, f[0]))}</code>).`
+                    : "All lie below the training top, but none of these months was seen."}` });
             frames.push({ stage: stackHTML(chart(k), row(k + 1)), note: `Forest MAE on fold ${k + 1}: <code>${mae[k].toFixed(1)}</code> requests.` });
         });
         frames.push({ stage: stackHTML(chart(-1), row(4), rowHTML("mean", [{ t: total, c: opt === "shuffle" ? "is-out" : "is-done" }])), note: opt === "shuffle"
             ? "<b>Conclusion.</b> Mean <code>35.6</code> looks fine, but it measures gap filling. Production asks for later months and got about 73."
-            : "<b>Conclusion.</b> Mean <code>79.3</code> matches the trouble seen in production. It costs training data in early folds, but it tests the real job." });
+            : "<b>Conclusion.</b> Mean <code>79.3</code> is close to the error seen in production. It costs training data in early folds, but it tests the real job." });
         return frames;
     },
 };
@@ -7553,11 +7689,11 @@ const fwdNodes = {
     p: { x: 500, y: 110, w: 110, h: 46, label: "p", sub: "?" },
 };
 const fwdEdges = [["x1", "h1"], ["x1", "h2"], ["x2", "h1"], ["x2", "h2"], ["h1", "p"], ["h2", "p"]].map(([a, b]) => ({ a, b }));
-const fwd = (act, done, edges, sub, calc) => {
+const fwd = (act, done, edges, sub, calc, cls = "e-act") => {
     const n = {}, e = {};
     done.forEach((id) => { n[id] = "n-done"; });
     act.forEach((id) => { n[id] = "n-act"; });
-    edges.forEach((id) => { e[id] = "e-act"; });
+    edges.forEach((id) => { e[id] = cls; });
     return stackHTML(scene(630, 260, fwdNodes, fwdEdges, { n, e, sub }), rowHTML("now", [{ t: calc, c: "is-act" }]));
 };
 
@@ -7580,7 +7716,7 @@ VIZ["ml52-forward"] = {
             { stage: fwd(["p"], [...inp, "h1", "h2"], ["h1>p", "h2>p"], { ...s2, p: `z = ${f4(ZO)}` }, `z = 1.2×${f4(H1)} - 0.7×${f4(H2)} - 0.3`), note: `The output neuron uses the hidden values as its inputs: <code>z = ${f4(ZO)}</code>.` },
             { stage: fwd(["p"], [...inp, "h1", "h2"], [], s3, `p = sigmoid(${f4(ZO)}) = ${f4(P)}`), note: `The probability of "rented within 7 days" is <code>${f4(P)}</code>.` },
             { stage: fwd([], [...inp, "h1", "h2", "p"], [], s3, `loss = -ln(${f4(P)}) = ${f4(-Math.log(P))}`), note: `The flat was rented fast (<code>y = 1</code>), so the log loss is <code>${f4(-Math.log(P))}</code>.` },
-            { stage: fwd([], [...inp, "h1", "h2", "p"], fwdEdges.map((e) => `${e.a}>${e.b}`), s3, "9 parameters: 6 weights + 3 biases"), note: "<b>Conclusion.</b> A forward pass is only sums and bends, layer by layer. Training changes the 9 numbers so that the loss shrinks; topic 53 shows how." },
+            { stage: fwd([], [...inp, "h1", "h2", "p"], fwdEdges.map((e) => `${e.a}>${e.b}`), s3, "9 parameters: 6 weights + 3 biases", "e-done"), note: "<b>Conclusion.</b> A forward pass is only sums and bends, layer by layer. Training changes the 9 numbers so that the loss shrinks; topic 53 shows how." },
         ];
     },
 };
@@ -7619,7 +7755,7 @@ VIZ["ml52-q2-xor"] = {
                 add(stackHTML(inputPlot(st, [{ x1, y1, x2, y2, s: "e-act" }]), rows([`say fast if ${text}`, `${right} of 4 right`])),
                     `Line ${i + 1}: answer fast if <code>${text}</code>. It gets <code>${right}</code> of 4.`);
             });
-            add(stackHTML(inputPlot(truth), rows(["w = [0, 0], b = 0", "every p = 0.5"])), "Logistic regression settles on <code>w = [0, 0]</code>: no line beats another by symmetry.");
+            add(stackHTML(inputPlot(truth), rows(["w = [0, 0], b = 0", "every p = 0.5"])), "Logistic regression settles on <code>w = [0, 0]</code>: by symmetry, no line has a lower log loss than <code>p = 0.5</code> for every flat.");
             add(stackHTML(inputPlot(["n-cmp", "n-out", "n-out", "n-cmp"]), rows(["all answered 'waits'", "accuracy 0.5"])), "With <code>p = 0.5</code> for all, every flat gets class 0. The two fast ones are wrong.");
             add(stackHTML(inputPlot(truth), rows(["one neuron = one straight line"])), "<b>Conclusion.</b> No single line separates XOR. One layer is not enough, however long you train; you need a new feature or a hidden layer.");
         } else {
@@ -7668,7 +7804,7 @@ VIZ["ml52-q3-scaling"] = {
             add(["x", "n-act"], { x: "raw", out: "starts near 0", eur: "about 1100" }, 0, "First try: nothing is scaled. Training stops at <code>max_iter</code> with a warning.", ["mean prediction 505"]);
             add(["out", "n-out"], { x: "raw", out: "mean 505", eur: "mean 505" }, 1, "Raw inputs and raw rent give an RMSE of <code>701.1</code> EUR.", ["ConvergenceWarning"]);
             add(["x", "n-done"], { x: "scaled", out: "starts near 0", eur: "about 1100" }, 1, "Now scale the inputs with <code>StandardScaler</code> and leave the rent in EUR.", ["batch = all 150 rows", "1 step per epoch"]);
-            add(["net", "n-act"], { x: "scaled", net: "200 steps", out: "starts near 0", eur: "about 1100" }, 1, "<code>adam</code> moves a weight by only about <code>0.001</code> per step, and there are just 200 steps.", ["200 epochs = 200 steps"]);
+            add(["net", "n-act"], { x: "scaled", net: "200 steps", out: "starts near 0", eur: "about 1100" }, 1, "An <code>adam</code> step moves a weight by roughly <code>0.001</code>, however large the error. There are just 200 steps.", ["200 epochs = 200 steps"]);
             add(["out", "n-out"], { x: "scaled", net: "200 steps", out: "mean 11", eur: "mean 11" }, 2, "After 200 steps the mean prediction is <code>11</code> EUR, not 1100. RMSE <code>1192.6</code>.", ["ConvergenceWarning"]);
             add(["net", "n-act"], { x: "scaled", net: "2000 steps", out: "mean 834", eur: "mean 834" }, 2, "Ten times more epochs still fall short: mean <code>834</code>, RMSE <code>374.6</code>.", ["max_iter = 2000: RMSE 374.6"]);
             add(["out", "n-out"], { x: "scaled", out: "far to travel", eur: "about 1100" }, 2, "<b>Conclusion.</b> Scaling the inputs alone is half a fix for regression. The output has too far to travel; scale the target too.", ["switch to 'Inputs and target'"]);
@@ -7708,12 +7844,12 @@ const F1 = fwd(T1);
 /* network picture: values above or below the neurons, one label near the start of each line */
 const P53 = { x1: [70, 70], x2: [70, 210], h1: [300, 70], h2: [300, 210], p: [520, 140] };
 const netSVG = (n, e, sub, lab) => {
-    const lines = [["x1", "h1", 185, 62], ["x1", "h2", 178, 108], ["x2", "h1", 178, 180], ["x2", "h2", 185, 228], ["h1", "p", 410, 92], ["h2", "p", 410, 196]];
+    const lines = [["x1", "h1", 185, 62], ["x1", "h2", 126, 99], ["x2", "h1", 126, 190], ["x2", "h2", 185, 228], ["h1", "p", 410, 92], ["h2", "p", 410, 196]];
     let s = "";
     lines.forEach(([a, b, lx, ly]) => {
         const id = `${a}>${b}`, [x1, y1] = P53[a], [x2, y2] = P53[b];
         s += edgeHTML(x1, y1, x2, y2, e[id] || "e-idle");
-        if (lab[id]) s += capHTML(lx, ly, lab[id], a === "h1" || a === "h2" ? "start" : "middle");
+        if (lab[id]) s += capHTML(lx, ly, lab[id], a === "h1" || a === "h2" || id === "x1>h2" || id === "x2>h1" ? "start" : "middle");
     });
     Object.entries(P53).forEach(([id, [x, y]]) => {
         s += nodeHTML(x, y, id, n[id] || "n-idle", 22);
@@ -8049,7 +8185,7 @@ VIZ["ml54-q2-twins"] = {
             stage: stackHTML(stage(snaps[snaps.length - 1]), rowHTML("verdict", [opt === "same" ? { t: "one unit paid twice", c: "is-out" } : { t: "two separate units", c: "is-done" }])),
             note: opt === "same"
                 ? "<b>Conclusion.</b> Identical starts give identical gradients for ever. The layer has the power of one unit. Always start at random."
-                : "<b>Conclusion.</b> A random start lets units specialise. The gain is small on this nearly straight data, but a wide layer needs it to be wide at all.",
+                : "<b>Conclusion.</b> A random start lets the units differ. The gain is small on this nearly straight data, but a wide layer needs it to be wide at all.",
         });
         return frames;
     },
@@ -8332,6 +8468,102 @@ VIZ["ml56-q2-scaler"] = {
 };
     }
 
+    /* ---- 57. Scaling & Performance: Parallelism, Big Data & GPUs */
+    {
+const rmseChart = (xr, yr, pts, ylabel = "test RMSE in EUR", yticks = [], xlabel = "chunks seen") => chartHTML({
+    w: 540, h: 250, x: xr, y: yr, xlabel, ylabel, xticks: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], yticks,
+    hlines: [{ y: 61, s: "e-done" }],
+    caps: [{ x: 5, y: yr[0] + (yr[1] - yr[0]) * 0.8, text: "dashed line: whole table, 61" }],
+    curves: pts.length > 1 ? [{ pts: pts.map((v, i) => [i + 1, Math.min(v, yr[1])]), s: "e-act" }] : [],
+    points: pts.map((v, i) => ({ x: i + 1, y: Math.min(v, yr[1]), s: i === pts.length - 1 ? "n-act" : "n-cmp", r: 5 })),
+});
+const chunkRow = (order, step) => rowHTML("file", Array.from({ length: 10 }, (_, i) => {
+    const pos = order.indexOf(i);
+    return { t: `c${i + 1}`, c: pos === step ? "is-act" : pos < step && pos >= 0 ? "is-done" : "" };
+}));
+const inOrder = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+
+VIZ["ml57-stream"] = {
+    title: "10,000 flats, 1,000 in memory at a time",
+    legend: [["lg-act", "chunk in memory"], ["lg-done", "used and thrown away"], ["lg-cmp", "earlier result"]],
+    build() {
+        const e = [124.2, 63.7, 60.9, 60.9, 61.0, 61.2, 61.2, 61.3, 61.1, 61.0];
+        const pic = (step, n) => stackHTML(chunkRow(inOrder, step), rmseChart([0.5, 10.5], [55, 130], e.slice(0, n), "test RMSE in EUR", [60, 80, 100, 120]));
+        const frames = [{ stage: pic(-1, 0), note: "The file has 10 chunks of 1,000 flats. A first pass has fitted the scaler with <code>partial_fit</code>. The model has seen nothing yet." }];
+        e.forEach((v, i) => frames.push({ stage: pic(i, i + 1), note: `Read chunk ${i + 1}, call <code>partial_fit</code>, forget the chunk. Flats seen: <code>${(i + 1) * 1000}</code>. Test RMSE: <code>${v.toFixed(1)}</code>.` }));
+        frames.push({ stage: pic(10, 10), note: "<b>Conclusion.</b> One pass reaches the error of Ridge on the whole table (<code>61</code>) with a tenth of the rows in memory. It works because the file is in random order and the model is linear." });
+        return frames;
+    },
+};
+
+VIZ["ml57-q1-threads"] = {
+    title: "8 cores, a search with worker processes",
+    legend: [["lg-act", "being counted"], ["lg-done", "one thread per core"], ["lg-cmp", "waiting for a core"]],
+    options: [{ value: "bad", label: "OMP_NUM_THREADS=8" }, { value: "good", label: "1 thread per worker" }],
+    build(opt = "bad") {
+        const per = opt === "bad" ? 8 : 1;
+        const pic = (workers, verdict) => {
+            const cells = [];
+            for (let r = 0; r < 8; r++) {
+                const row = [`worker ${r + 1}`];
+                for (let c = 0; c < 8; c++) row.push(r < workers && c < per ? "T" : "");
+                cells.push(row);
+            }
+            const marks = {};
+            for (let r = 0; r < workers; r++) for (let c = 0; c < per; c++) marks[`${r},${c + 1}`] = r === workers - 1 && !verdict ? "is-act" : r * per + c < 8 ? "is-done" : "is-cmp";
+            const total = workers * per;
+            return stackHTML(dataGridHTML(cells, marks), rowHTML("count", [{ t: `${total} threads`, c: total > 8 ? "is-out" : "is-done" }, "8 cores"]));
+        };
+        const frames = [{ stage: pic(0, false), note: `The search starts 8 workers. Each worker will run <code>${per}</code> thread${per > 1 ? "s" : ""}. ${opt === "bad" ? "The variable in the shell profile decides that." : "That is <code>8 // 8 = 1</code>."}` }];
+        for (let w = 1; w <= 8; w++) frames.push({ stage: pic(w, false), note: `Worker ${w} starts. Busy threads: <code>${w} × ${per} = ${w * per}</code>. ${w * per > 8 ? "More threads than cores: they take turns." : "Every thread has a core."}` });
+        frames.push({ stage: pic(8, true), note: opt === "bad" ? "<b>Conclusion.</b> 64 threads share 8 cores. Time goes into switching. Unset the variable or limit the workers with <code>inner_max_num_threads</code>." : "<b>Conclusion.</b> 8 threads on 8 cores. All the work is parallel at the outer level, which suits a search with many candidates." });
+        return frames;
+    },
+};
+
+VIZ["ml57-q2-sorted"] = {
+    title: "A file sorted by area, read in 10 chunks",
+    legend: [["lg-act", "current chunk"], ["lg-done", "seen"], ["lg-cmp", "earlier result"]],
+    options: [{ value: "naive", label: "File order, first-chunk scaler" }, { value: "good", label: "Full scaler, random order" }],
+    build(opt = "naive") {
+        const areas = ["25-36", "36-48", "48-59", "59-70", "70-83", "83-95", "95-106", "106-118", "118-129", "129-140"];
+        const order = opt === "naive" ? inOrder : [4, 6, 2, 7, 3, 5, 9, 0, 8, 1];
+        const e = opt === "naive" ? [85.9, 170.7, 88.6, 95.7, 93.1, 65.7, 65.3, 66.3, 67.8, 80.1] : [536.5, 343.2, 183.9, 79.4, 69.0, 67.7, 63.7, 61.9, 61.4, 61.2];
+        const yr = [0, 210];
+        const pic = (step, n) => stackHTML(chunkRow(order, step), rmseChart([0.5, 10.5], yr, e.slice(0, n), "test RMSE in EUR (cut at 210)", [50, 100, 150, 200]));
+        const frames = [{ stage: pic(-1, 0), note: opt === "naive" ? "The scaler learns from chunk 1 only: mean area <code>31</code> m2. The true mean is <code>83</code> m2." : "A first pass fits the scaler on all chunks: mean area <code>83</code> m2. Then the chunks are visited in random order." }];
+        e.forEach((v, i) => frames.push({ stage: pic(i, i + 1), note: `Step ${i + 1}: chunk c${order[i] + 1}, areas <code>${areas[order[i]]}</code> m2. Test RMSE: <code>${v.toFixed(1)}</code>${v > 210 ? " (above the chart)" : ""}.` }));
+        frames.push({ stage: pic(10, 10), note: opt === "naive" ? "<b>Conclusion.</b> The error jumps with whatever the model saw last and ends at <code>80.1</code>. Order in the file became order in the model." : "<b>Conclusion.</b> One random-order pass ends at <code>61.2</code>, and five passes give <code>61.1</code>. The price is extra reads of the file." });
+        return frames;
+    },
+};
+
+VIZ["ml57-q4-latency"] = {
+    title: "4 flats on the page, one predict call each or one for all",
+    legend: [["lg-act", "running now"], ["lg-done", "done"], ["lg-cmp", "waiting"]],
+    options: [{ value: "single", label: "One call per flat" }, { value: "bulk", label: "One call for all" }],
+    build(opt = "single") {
+        const calls = opt === "single" ? [["flat 1"], ["flat 2"], ["flat 3"], ["flat 4"]] : [["flat 1", "flat 2", "flat 3", "flat 4"]];
+        const steps = [];
+        calls.forEach((rows, c) => {
+            steps.push({ c, label: "check input", kind: "fixed" });
+            steps.push({ c, label: "set up trees", kind: "fixed" });
+            rows.forEach((r) => steps.push({ c, label: `walk ${r}`, kind: "row" }));
+        });
+        const pic = (k) => {
+            const lanes = calls.map((rows, c) => rowHTML(`call ${c + 1}`, steps.map((s, i) => ({ s, i })).filter((x) => x.s.c === c).map(({ s, i }) => ({ t: s.label, c: i === k ? "is-act" : i < k ? "is-done" : "is-cmp" }))));
+            const fixed = steps.slice(0, k + 1).filter((s) => s.kind === "fixed").length;
+            const rows = steps.slice(0, k + 1).filter((s) => s.kind === "row").length;
+            return stackHTML(...lanes, rowHTML("so far", [`fixed-cost steps: ${fixed}`, `rows: ${rows}`]));
+        };
+        const frames = [{ stage: pic(-1), note: `${calls.length} call${calls.length > 1 ? "s" : ""} of <code>predict</code> for 4 flats. Each call pays for checks and set-up before it touches a row.` }];
+        steps.forEach((s, i) => frames.push({ stage: pic(i), note: s.kind === "fixed" ? `Call ${s.c + 1}: <b>${s.label}</b>. This costs the same for 1 row or 1,000 rows.` : `Call ${s.c + 1}: <b>${s.label}</b> through the trees. This part grows with the rows.` }));
+        frames.push({ stage: pic(steps.length), note: opt === "single" ? "<b>Conclusion.</b> 8 fixed-cost steps for 4 rows. With 1,000 flats it is 2,000, and they dominate the time." : "<b>Conclusion.</b> 2 fixed-cost steps for 4 rows, and still 2 for 1,000 rows. Same predictions, but the rows must be gathered first." });
+        return frames;
+    },
+};
+    }
+
     /* ---- 58. MLOps: Tracking, Reproducibility, Monitoring & Fairness */
     {
 /* Topic 58: MLOps. All numbers are copied from the Python snippets of the topic. */
@@ -8402,7 +8634,7 @@ VIZ["ml58-q1-drift-check"] = {
                     note: `Band <code>${b}</code> km: share goes from <code>${(TRAIN[i] / 1000).toFixed(3)}</code> to <code>${(NOW[i] / 1000).toFixed(3)}</code>, term <code>${terms[i].toFixed(3)}</code>. It is positive whether the share rose or fell.`,
                 });
             });
-            frames.push({ stage: stackHTML(table(7), rowHTML("PSI", [{ t: sum(6).toFixed(3), c: "is-out" }, { t: "normal month, ten bands: 0.023", c: "is-done" }])), note: `<b>Conclusion.</b> PSI <code>${sum(6).toFixed(3)}</code> is far above the noise of a normal month, so look at what changed. The value depends on the bands, so keep them fixed.` });
+            frames.push({ stage: stackHTML(table(7), rowHTML("PSI", [{ t: sum(6).toFixed(3), c: "is-out" }, { t: "normal month, same bands: 0.012", c: "is-done" }])), note: `<b>Conclusion.</b> PSI <code>${sum(6).toFixed(3)}</code> is far above the noise of a normal month, so look at what changed. The value depends on the bands, so keep them fixed.` });
             return frames;
         }
         const cum = (a) => a.reduce((acc, v) => acc.concat((acc.length ? acc[acc.length - 1] : 0) + v / 1000), []);
@@ -8510,9 +8742,362 @@ VIZ["ml58-q4-fairness"] = {
         d.forEach((n, i) => {
             frames.push({ stage: stackHTML(grid(i + 1, i), rowHTML("overall", [{ t: "recall 0.766" }])), note: `<code>${n}</code>: of ${found[i][1]} flats that went fast, the model found ${found[i][0]}. Recall <code>${rec[i].toFixed(3)}</code>.` });
         });
-        frames.push({ stage: stackHTML(grid(5), rowHTML("Centre", [{ t: "0.80 to 0.97", c: "is-done" }]), rowHTML("West", [{ t: "0.50 to 0.80", c: "is-out" }])), note: "95% intervals: the two ranges only touch at <code>0.80</code>. The gap is likely real, but the counts are small." });
+        frames.push({ stage: stackHTML(grid(5), rowHTML("Centre", [{ t: "0.80 to 0.97", c: "is-done" }]), rowHTML("West", [{ t: "0.50 to 0.80", c: "is-out" }])), note: "95% intervals: the two ranges barely part, near <code>0.80</code>. A hint, not proof: these are the best and worst of five, and the counts are small." });
         frames.push({ stage: stackHTML(rowHTML("cut 0.5", ["recall 0.667", "precision 0.923"]), rowHTML("cut 0.4", ["recall 0.778", "precision 0.875"]), rowHTML("cut 0.3", [{ t: "recall 0.944", c: "is-act" }, { t: "precision 0.654", c: "is-out" }])), note: "A lower threshold for West finds more fast flats and raises more false flags." });
         frames.push({ stage: stackHTML(grid(5), rowHTML("decide", [{ t: "which metric?", c: "is-cmp" }, { t: "which price?", c: "is-cmp" }, { t: "allowed?", c: "is-cmp" }])), note: "<b>Conclusion.</b> Leaving out the district did not give equal recall. Measure per group, show counts and intervals, and let people choose the trade-off." });
+        return frames;
+    },
+};
+    }
+
+    /* ---- 59. Case Study: The Nestly Rent Estimator */
+    {
+const C59_nodes = {
+    q: { x: 8, y: 8, w: 140, h: 46, label: "1 Question" }, a: { x: 168, y: 8, w: 140, h: 46, label: "2 Audit" },
+    s: { x: 328, y: 8, w: 140, h: 46, label: "3 Split" }, b: { x: 488, y: 8, w: 140, h: 46, label: "4 Baseline" },
+    c: { x: 488, y: 90, w: 140, h: 46, label: "5 Compare" }, t: { x: 328, y: 90, w: 140, h: 46, label: "6 Test once" },
+    r: { x: 168, y: 90, w: 140, h: 46, label: "7 Range" }, i: { x: 8, y: 90, w: 140, h: 46, label: "8 Read" },
+    v: { x: 8, y: 172, w: 140, h: 46, label: "9 Save" }, m: { x: 168, y: 172, w: 140, h: 46, label: "10 Monitor" },
+    p: { x: 328, y: 172, w: 300, h: 46, label: "11 Product 2: fast rent?" },
+};
+const C59_edges = [["q", "a"], ["a", "s"], ["s", "b"], ["b", "c"], ["c", "t"], ["t", "r"], ["r", "i"], ["i", "v"], ["v", "m"], ["m", "p"]].map(([a, b]) => ({ a, b }));
+
+VIZ["ml59-project"] = {
+    title: "The Nestly project, step by step, with the number that decides each step",
+    legend: [["lg-act", "current step"], ["lg-done", "decided"]],
+    build() {
+        const steps = [
+            ["q", "Metric: <b>MAE in EUR</b>, plus a range for 8 flats in 10.", "too high: empty flat · too low: lost rent"],
+            ["a", "2000 flats: about <code>10%</code> of ages and <code>6%</code> of heating types are missing.", "holes are filled inside the pipeline"],
+            ["s", "Split into <code>1500</code> training and <code>500</code> test flats. The test set is closed.", "choose on 1500 · judge on 500"],
+            ["b", "Quoting the median rent gives CV MAE <code>301.5</code>.", "baseline 301.5"],
+            ["c", "Same folds: forest <code>56.0</code>, boosting <code>53.1</code> (tuned <code>50.6</code>), Ridge <code>47.7</code>. Ship Ridge.", "56.0 · 50.6 · 47.7 ← Ridge"],
+            ["t", "Open the test set once: MAE <code>46.7</code>. It agrees with CV.", "CV 47.7 ≈ test 46.7"],
+            ["r", "Claimed 80%: boosting quantiles hold <code>62%</code>, linear ones <code>79%</code>.", "coverage is counted, not assumed"],
+            ["i", "Each m² adds about <code>10</code> EUR, each km takes <code>25</code> EUR.", "signs make sense"],
+            ["v", "One file holds the whole pipeline. The record beside it holds versions and scores.", "rent.joblib + record"],
+            ["m", "Watch inputs daily, error and coverage monthly.", "MAE above 55? look"],
+            ["p", "Calibrated logistic regression, cut at <code>0.2</code>: test cost <code>1120</code> EUR, at 0.5 it is <code>1650</code>.", "a miss 40 EUR · a false alarm 10 EUR"],
+        ];
+        const frames = steps.map(([id, text, cap], k) => {
+            const n = {}, e = {};
+            steps.slice(0, k).forEach(([d]) => { n[d] = "n-done"; });
+            n[id] = "n-act";
+            C59_edges.slice(0, k).forEach(({ a, b }, j) => { e[`${a}>${b}`] = j === k - 1 ? "e-act" : "e-done"; });
+            return { stage: scene(640, 256, C59_nodes, C59_edges, { n, e, caps: [[320, 248, cap, "middle"]] }), note: text };
+        });
+        const all = {};
+        steps.forEach(([d]) => { all[d] = "n-done"; });
+        frames.push({ stage: scene(640, 256, C59_nodes, C59_edges, { n: all, caps: [[320, 248, "after release, step 10 never ends", "middle"]] }), note: "<b>Conclusion.</b> Every step ends in a decision backed by a number. The order matters: choose on training rows, judge once, then keep watching." });
+        return frames;
+    },
+};
+
+VIZ["ml59-q1-copies"] = {
+    title: "Five flats, each listed three times, dealt into five folds",
+    legend: [["lg-out", "validation row, copy in training"], ["lg-cmp", "its copy in training"], ["lg-done", "flat unseen in training"]],
+    options: [{ value: "plain", label: "Plain KFold" }, { value: "group", label: "GroupKFold" }],
+    build(opt = "plain") {
+        const folds = opt === "group"
+            ? ["A", "B", "C", "D", "E"].map((f) => [f, f, f])
+            : [["A", "C", "D"], ["B", "A", "E"], ["E", "D", "B"], ["C", "B", "A"], ["D", "E", "C"]];
+        const view = (k) => panesHTML(folds.map((fold, j) => ({
+            title: j === k ? `fold ${j + 1}: validate` : `fold ${j + 1}`,
+            items: fold.map((flat) => ({
+                text: `flat ${flat}`,
+                cls: k < 0 ? "" : j === k ? (folds.some((o, m) => m !== k && o.includes(flat)) ? "is-out" : "is-done") : folds[k].includes(flat) ? "is-cmp" : "",
+            })),
+        })));
+        const frames = [
+            { stage: rowHTML("training flats", ["A", "B", "C", "D", "E"]), note: "Start: five different flats. Each appears once." },
+            { stage: view(-1), note: opt === "group" ? "Each flat now has three copies. <code>GroupKFold</code> puts all copies of a flat into <b>one</b> fold." : "Each flat now has three copies. <code>KFold</code> deals <b>rows</b> at random, so copies scatter." },
+        ];
+        folds.forEach((fold, k) => {
+            const seen = [...new Set(fold)].filter((f) => folds.some((o, m) => m !== k && o.includes(f)));
+            frames.push({ stage: view(k), note: seen.length ? `Validate on fold ${k + 1}: copies of <code>${seen.join(", ")}</code> are in the training folds too. The forest has seen the answers.` : `Validate on fold ${k + 1}: flat <code>${fold[0]}</code> is nowhere in the training folds. It is truly new.` });
+        });
+        frames.push({
+            stage: rowHTML("2000-flat project", opt === "group" ? [{ t: "grouped CV 60.8", c: "is-done" }, { t: "test 60.9", c: "is-done" }] : [{ t: "plain CV 14.1", c: "is-out" }, { t: "test 60.9", c: "is-cmp" }]),
+            note: opt === "group" ? "<b>Conclusion.</b> Grouped CV says <code>60.8</code>, the test set <code>60.9</code>. Rows that belong together must stay in one fold." : "<b>Conclusion.</b> CV says <code>14.1</code>, the test set <code>60.9</code>. The good score measured memory, not skill.",
+        });
+        return frames;
+    },
+};
+
+VIZ["ml59-q4-paired"] = {
+    title: "Old minus new error, flat by flat, then the interval for the mean gain",
+    legend: [["lg-act", "current flat"], ["lg-done", "new model better"], ["lg-out", "new model worse"]],
+    build() {
+        const old = [62, 35, 80, 14, 55, 41, 97, 28], neu = [50, 38, 71, 15, 46, 43, 86, 27];
+        const d = old.map((v, i) => v - neu[i]);
+        const table = (k) => {
+            const rows = [["flat", ...old.map((_, i) => i + 1)], ["old", ...old], ["new", ...neu], ["gain", ...d.map((v, i) => (i <= k ? v : "?"))]];
+            const marks = {};
+            for (let i = 0; i <= Math.min(k, 7); i++) marks[`3,${i + 1}`] = d[i] > 0 ? "is-done" : "is-cmp";
+            if (k >= 0 && k < 8) { marks[`1,${k + 1}`] = "is-act"; marks[`2,${k + 1}`] = "is-act"; }
+            return dataGridHTML(rows, marks);
+        };
+        const frames = [{ stage: table(-1), note: "Absolute error in EUR of both models on the same eight flats." }];
+        let sum = 0;
+        d.forEach((v, i) => {
+            sum += v;
+            frames.push({ stage: table(i), note: `Flat ${i + 1}: <code>${old[i]} − ${neu[i]} = ${v}</code>. Mean gain so far <code>${(sum / (i + 1)).toFixed(1)}</code> EUR.` });
+        });
+        frames.push({ stage: table(8), note: "Mean <code>4.5</code>, standard error <code>2.24</code>, ratio <code>2.01</code>. Eight flats can only hint." });
+        const chart = (rows) => chartHTML({
+            w: 520, h: 190, x: [-3, 5], y: [0, 3], xlabel: "mean gain in EUR", xticks: [-2, 0, 2, 4],
+            vlines: [{ x: 0, s: "e-idle", label: "no gain" }],
+            lines: rows.map(([, lo, hi, , y, ok]) => ({ x1: lo, y1: y, x2: hi, y2: y, s: ok ? "e-done" : "e-act" })),
+            points: rows.map(([, , , m, y, ok]) => ({ x: m, y, s: ok ? "n-done" : "n-act" })),
+            caps: rows.map(([text, lo, , , y]) => ({ x: lo, y: y + 0.3, text })),
+        });
+        const small = ["100 flats: -2.3 to 4.5", -2.3, 4.5, 1.2, 2, false], big = ["500 flats: 0.6 to 3.6", 0.6, 3.6, 2.1, 0.9, true];
+        frames.push({ stage: chart([small]), note: "Real models, 100 test flats: gain <code>1.2</code>, interval <code>-2.3</code> to <code>4.5</code>. Zero is inside." });
+        frames.push({ stage: chart([small, big]), note: "All 500 flats: gain <code>2.1</code>, interval <code>0.6</code> to <code>3.6</code>. Zero is outside." });
+        frames.push({ stage: chart([big]), note: "<b>Conclusion.</b> The gain is small but real, and heating is cheap to use: ship it, shadow first. The interval says nothing about a changing market." });
+        return frames;
+    },
+};
+
+VIZ["ml59-q5-drift"] = {
+    title: "Finding what made the error jump: undo one change at a time",
+    legend: [["lg-act", "current test"], ["lg-out", "bad month"], ["lg-done", "healthy or repaired"], ["lg-cmp", "earlier result"]],
+    build() {
+        const runs = [["before", 47, 1], ["now", 101, 94], ["form fixed", 94, 87], ["old rents", 52, 8], ["retrained", 59, 4]];
+        const chart = (k, act, extra = "") => chartHTML({
+            w: 540, h: 270, x: [0, 5], y: [0, 120], ylabel: "MAE in EUR", yticks: [0, 50, 100],
+            areas: runs.slice(0, k).map(([, m], i) => ({ x1: i + 0.18, y1: 0, x2: i + 0.82, y2: m, s: i === act ? "is-act" : i === 1 ? "is-out" : i === 0 ? "is-done" : "is-cmp" })),
+            caps: runs.slice(0, k).flatMap(([name, m], i) => [{ x: i + 0.5, y: m + 5, text: String(m), anchor: "middle" }, { x: i + 0.5, y: -9, text: name, anchor: "middle" }]).concat(extra ? [{ x: 2.6, y: 116, text: extra }] : []),
+        });
+        const frames = [
+            { stage: chart(1, 0), note: "Before: MAE <code>47</code>, signed error <code>+1</code>, ages missing <code>9%</code>." },
+            { stage: chart(2, 1), note: "Six months later: MAE <code>101</code>. The alarm is real." },
+            { stage: chart(2, -1, "signed +94"), note: "Signed error <code>+94</code>: rents are now higher than the model says. This is a shift, not scatter." },
+            { stage: chart(2, -1, "age missing 59%"), note: "Check the inputs: missing ages went from <code>9%</code> to <code>59%</code>. A second suspect." },
+            { stage: chart(3, 2), note: "Test 1: restore the ages. MAE only falls to <code>94</code>. The form is not the main cause." },
+            { stage: chart(4, 3), note: "Test 2: restore old rents, keep the broken ages. MAE <code>52</code>: the market rise explains most of the jump." },
+            { stage: chart(4, -1, "repair the form"), note: "Two faults, two fixes. Repair the form today. The changed rent rule needs new data." },
+            { stage: chart(5, 4), note: "Retrain on 300 recent flats and test on the next 100: MAE <code>59</code>, signed <code>+4</code>." },
+            { stage: chart(5, -1), note: "<b>Conclusion.</b> Diagnose before retraining. Signed error finds a shifted rule, missing shares find a broken input. They need different repairs." },
+        ];
+        return frames;
+    },
+};
+    }
+
+    /* ---- 60. How to Approach Different Kinds of Machine Learning Problems */
+    {
+const steps60 = ["decide", "split", "baseline", "pipeline", "diagnose", "improve", "test", "monitor"];
+const stepRow60 = (now, all = false) => rowHTML("step", steps60.map((t, i) => ({ t, c: all || i < now ? "is-done" : i === now ? "is-act" : "" })));
+/* bars from 0 to 1 for cross-validated accuracy */
+const bars60 = (list) => chartHTML({
+    w: 560, h: 240, x: [0, 5], y: [0, 1], ylabel: "accuracy, 5 folds of 150 flats", yticks: [0, 0.5, 1],
+    areas: list.map(([, v, s], i) => ({ x1: i + 0.18, x2: i + 0.82, y1: 0, y2: v, s })),
+    hlines: [{ y: 0.627, s: "e-idle" }],
+    caps: list.flatMap(([name, v], i) => [{ x: i + 0.5, y: v + 0.14, text: name, anchor: "middle" }, { x: i + 0.5, y: v + 0.05, text: v.toFixed(3), anchor: "middle" }]),
+});
+const cost60 = [[0.1, 830], [0.2, 740], [0.3, 660], [0.4, 690], [0.5, 970], [0.6, 1320]];
+const costChart60 = (k, best) => chartHTML({
+    w: 560, h: 240, x: [0, 0.7], y: [0, 1500], xlabel: "cut-off on the probability", ylabel: "cost in EUR, training flats",
+    xticks: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6], yticks: [0, 500, 1000, 1500],
+    curves: [{ pts: cost60.slice(0, k), s: "e-act" }],
+    points: cost60.slice(0, k).map(([x, y]) => ({ x, y, s: x === best ? "n-done" : "n-cmp" })),
+    caps: cost60.slice(0, k).map(([x, y]) => ({ x, y: y + 130, text: String(y), anchor: "middle" })),
+});
+
+VIZ["ml60-workflow-walk"] = {
+    title: "The workflow on one case: should Nestly pre-book a photographer?",
+    legend: [["lg-act", "current step"], ["lg-done", "finished"], ["lg-cmp", "compared"], ["lg-out", "wrong / rejected"]],
+    build() {
+        const frames = [];
+        const add = (step, detail, note, all = false) => frames.push({ stage: stackHTML(stepRow60(step, all), detail), note });
+        add(-1, panesHTML([{ title: "the request", items: [{ text: "book a photographer", cls: "is-cmp" }, { text: "for fast-renting flats", cls: "is-cmp" }] }]),
+            "Omar brings one sentence. It names no model, no metric and no data. The row above lists the eight steps.");
+        add(0, panesHTML([
+            { title: "unneeded booking", items: [{ text: "10 EUR lost", cls: "is-out" }] },
+            { title: "fast flat, no booking", items: [{ text: "40 EUR lost", cls: "is-out" }] },
+        ]), "<b>Decide.</b> A miss costs four times a false alarm. The target is yes or no, so this is classification, and we need a probability to cut.");
+        add(1, panesHTML([
+            { title: "training: 150 flats", items: [{ text: "56 rented fast", cls: "is-act" }, { text: "94 not", cls: "is-cmp" }] },
+            { title: "test: 50 flats", items: [{ text: "locked", cls: "is-ghost" }] },
+        ]), "<b>Split.</b> The flats are independent rows, so a stratified random split copies real use. The 50 test flats are put away.");
+        add(2, bars60([["baseline", 0.627, "is-cmp"]]),
+            "<b>Baseline.</b> Always answering \"not fast\" scores <code>0.627</code>. Every model has to clear this line.");
+        add(3, panesHTML([
+            { title: "pipeline", items: [{ text: "StandardScaler", cls: "is-act" }, { text: "logistic regr.", cls: "is-act" }] },
+            { title: "columns", items: ["area_m2, rooms", "distance_km", "age_years", "has_balcony"] },
+        ]), "<b>Pipeline.</b> The scaler learns again inside every fold, so no fold sees the rows that score it.");
+        add(4, bars60([["baseline", 0.627, "is-cmp"], ["logistic", 0.667, "is-act"], ["forest", 0.593, "is-out"]]),
+            "<b>Diagnose.</b> Logistic regression gets <code>0.667</code>, a forest <code>0.593</code>. Neither clearly beats the baseline, so a bigger model is not the answer.");
+        add(5, bars60([["baseline", 0.627, "is-cmp"], ["logistic", 0.667, "is-cmp"], ["forest", 0.593, "is-cmp"], ["log.+rent", 0.793, "is-done"], ["forest+rent", 0.68, "is-act"]]),
+            "<b>Improve the data.</b> The rent is set at listing time, so add it. Logistic regression jumps to <code>0.793</code>, the forest only to <code>0.680</code>.");
+        add(5, costChart60(3, 0),
+            "Still on training flats: score each one with a model that did not see it, then price every cut-off. <code>0.5</code> is not tested yet.");
+        add(5, costChart60(6, 0.3),
+            "The cheapest tested cut is <code>0.3</code> at <code>660</code> EUR. At the default <code>0.5</code> the cost is <code>970</code>. The model and the cut are now fixed.");
+        add(6, dataGridHTML([["50 test flats", "booked", "not booked"], ["rented fast", "15", "3"], ["not fast", "11", "21"]],
+            { "0,0": "is-head", "0,1": "is-head", "0,2": "is-head", "1,0": "is-head", "2,0": "is-head", "1,1": "is-done", "2,2": "is-done", "1,2": "is-act", "2,1": "is-cmp" }),
+            "<b>Test once.</b> Cost: <code>3 × 40 + 11 × 10 = 230</code> EUR. Never booking costs <code>720</code>, always booking <code>320</code>.");
+        add(7, panesHTML([
+            { title: "watch now", items: [{ text: "inputs, scores", cls: "is-act" }] },
+            { title: "after 7 days", items: [{ text: "outcomes, cost", cls: "is-cmp" }] },
+        ]), "<b>Monitor.</b> Save the whole pipeline with its cut-off. Inputs arrive at once, true answers a week later.");
+        add(8, panesHTML([{ title: "what moved the result", items: [{ text: "costs chose the cut-off", cls: "is-done" }, { text: "data beat model size", cls: "is-done" }] }]),
+            "<b>Conclusion.</b> Price the mistakes, set a bar, then fix the data before the model. The price is patience: the test set is opened only once.", true);
+        return frames;
+    },
+};
+    }
+
+    /* ---- 61. Mental Models & Visualisation Guide */
+    {
+/* Topic 61: sketching one problem, one stroke at a time */
+/* every fourth training flat: distance, rent per m2, rented fast */
+const train = [[2.3, 23.57, 1], [11.4, 10.59, 1], [5.6, 13.89, 0], [2.0, 14.34, 1], [2.7, 14.52, 1], [0.8, 13.92, 1], [9.5, 10.83, 0], [3.3, 13.33, 0], [5.0, 13.29, 0], [4.0, 13.12, 0], [3.6, 12.18, 1], [10.2, 12.5, 0], [1.7, 14.88, 0], [2.3, 21.9, 0], [6.7, 15.28, 1], [11.5, 12.12, 0], [7.9, 13.16, 1], [1.6, 14.47, 1], [8.4, 14.11, 1], [2.2, 13.83, 0], [3.1, 20.4, 0], [1.0, 16.09, 1], [5.2, 14.69, 0], [2.4, 14.66, 0]];
+/* test probabilities of the standard six-feature model (topic 6), as in the threshold diagram */
+const pos = [0.218, 0.286, 0.289, 0.357, 0.366, 0.403, 0.423, 0.447, 0.473, 0.544, 0.546, 0.558, 0.601, 0.615, 0.631, 0.673, 0.703, 0.735];
+const neg = [0.077, 0.104, 0.112, 0.116, 0.125, 0.125, 0.135, 0.137, 0.141, 0.142, 0.152, 0.153, 0.158, 0.159, 0.196, 0.207, 0.218, 0.233, 0.238, 0.239, 0.241, 0.301, 0.31, 0.314, 0.332, 0.377, 0.38, 0.416, 0.428, 0.488, 0.488, 0.489];
+
+const table = (marks) => dataGridHTML([["distance_km", "rent per m2", "fast?"], ["4.8", "12.04", "0"], ["7.4", "11.47", "1"], ["0.7", "15.65", "1"], ["4.8", "16.19", "0"]], marks);
+
+const wall = () => svgHTML(520, 150,
+    boxHTML(20, 40, 270, 60, "train: 150 flats", "n-cmp") +
+    `<line x1="330" y1="14" x2="330" y2="130" class="e-act" stroke-width="6"/>` +
+    boxHTML(370, 40, 130, 60, "test: 50", "n-idle") +
+    capHTML(155, 124, "learn here") + capHTML(435, 124, "only judge here"));
+
+const sheet = ({ line = false, query = false, dots = true }) => chartHTML({
+    x: [0, 12], y: [10, 26], xlabel: "distance in km", ylabel: "rent per m2, EUR", xticks: [0, 2, 4, 6, 8, 10, 12], yticks: [10, 14, 18, 22, 26],
+    points: (dots ? train.map(([x, y, k]) => ({ x, y, s: k ? "n-done" : "n-out" })) : []).concat(query ? [{ x: 0.7, y: 15.65, s: "n-act", r: 9 }] : []),
+    lines: line ? [{ x1: 0, y1: 18.45, x2: 7.49, y2: 10, s: "e-act" }] : [],
+    caps: [...(line ? [{ x: 5, y: 17.5, text: "price = 18.45 − 1.128 × distance" }] : []), ...(query ? [{ x: 1.0, y: 14.4, text: "new flat" }] : [])],
+});
+
+const stacked = (list, base, s) => {
+    const used = [];
+    return list.map((v) => {
+        let lvl = 0;
+        while (used.some(([u, l]) => l === lvl && Math.abs(u - v) < 0.017)) lvl++;
+        used.push([v, lvl]);
+        return { x: v, y: base + lvl * 0.2, s, r: 4.5 };
+    });
+};
+const numberLine = (bar) => chartHTML({
+    h: 230, x: [0, 0.82], y: [0, 3], xlabel: "predicted probability of fast", xticks: [0, 0.2, 0.3, 0.5, 0.8],
+    points: stacked(pos, 1.8, "n-done").concat(stacked(neg, 0.35, "n-out")),
+    vlines: bar === null ? [] : [{ x: bar, s: "e-act" }],
+    caps: [{ x: 0.66, y: 2.75, text: "18 fast" }, { x: 0.66, y: 1.1, text: "32 slow" }, ...(bar === null ? [] : [{ x: bar + 0.01, y: 2.85, text: `cut at ${bar}` }])],
+});
+
+const matrix = (tp, fp, fn, tn) => dataGridHTML([["", "says slow", "says fast", "total"], ["truly slow", `TN ${tn}`, `FP ${fp}`, "32"], ["truly fast", `FN ${fn}`, `TP ${tp}`, "18"]],
+    { "1,3": "is-done", "2,3": "is-done" });
+
+VIZ["ml61-sketch"] = {
+    title: "Sketching \"rented within 7 days?\" one stroke at a time",
+    legend: [["lg-done", "rented fast"], ["lg-out", "not fast"], ["lg-act", "what you draw now"]],
+    build() {
+        return [
+            { stage: table({}), note: "Stroke 1: draw the table. One row per flat, two features and the answer. These four are test flats." },
+            { stage: table({ "0,2": "is-act", "1,2": "is-act", "2,2": "is-act", "3,2": "is-act", "4,2": "is-act" }), note: "Circle the target column. It must be unknown at the moment you predict." },
+            { stage: wall(), note: "Stroke 2: draw the wall. 150 flats to learn from, 50 to judge. <b>Invariant:</b> nothing learned crosses back." },
+            { stage: sheet({}), note: "Stroke 3: two features, two axes. Here is every fourth training flat." },
+            { stage: sheet({ line: true }), note: "Stroke 4: the boundary of a logistic regression that sees only these two features. Below the line it says fast." },
+            { stage: sheet({ line: true, query: true, dots: false }), note: "A test flat at <code>0.7 km</code> and <code>15.65 EUR/m2</code> falls below the line. The two-feature model gives p = <code>0.63</code>." },
+            { stage: numberLine(null), note: "Stroke 5: switch to the standard model with six features. Put all 50 test flats on a number line at its probabilities." },
+            { stage: stackHTML(numberLine(0.5), matrix(9, 0, 9, 32)), note: "Stroke 6: the bar at <code>0.5</code>. Right of it is yes: 9 hits, no false alarms, 9 misses." },
+            { stage: stackHTML(numberLine(0.3), matrix(15, 11, 3, 21)), note: "Change one constraint: a miss is costly, so the bar moves to <code>0.3</code>. 15 hits, 11 false alarms, 3 misses. (In real work, choose the bar on training folds.)" },
+            { stage: stackHTML(rowHTML("fast", [{ t: "9 + 9 = 18", c: "is-done" }, { t: "15 + 3 = 18", c: "is-done" }]), rowHTML("slow", [{ t: "32 + 0 = 32", c: "is-done" }, { t: "21 + 11 = 32", c: "is-done" }])), note: "<b>Conclusion.</b> The picture changed, the invariant did not: each true class keeps its total, 18 and 32. A lower bar only buys hits with false alarms." },
+        ];
+    },
+};
+    }
+
+    /* ---- 62. Tips, Heuristics & Common Pitfalls */
+    {
+const T62_COLS = ["area_m2", "rooms", "distance_km", "age_years", "has_balcony", "rent_eur", "contract_messages"];
+const T62_AUC = [0.57, 0.51, 0.69, 0.54, 0.55, 0.53, 0.98];
+const T62_STEPS = ["baseline", "gap", "each column", "write time", "serve check", "remove, refit"];
+const t62Steps = (at, bad = []) => rowHTML("checks", T62_STEPS.map((t, i) => ({ t, c: bad.includes(i) ? "is-out" : i < at ? "is-done" : i === at ? "is-act" : "" })));
+const t62Scores = (rows) => dataGridHTML([["model", "test accuracy"], ...rows.map(([a, b]) => [a, b])], Object.assign({ "0,0": "is-head", "0,1": "is-head" }, ...rows.map(([, , m], i) => (m ? { [`${i + 1},1`]: m } : {}))));
+const t62Cols = (n, hit, gone) => dataGridHTML([["column", "AUC alone"], ...T62_COLS.map((c, i) => [c, i < n ? T62_AUC[i].toFixed(2) : "?"])],
+    Object.assign({ "0,0": "is-head", "0,1": "is-head" }, n <= T62_COLS.length && n > 0 ? { [`${n},1`]: "is-act" } : {}, hit ? { "7,0": "is-cmp", "7,1": "is-cmp" } : {}, gone ? { "7,0": "is-empty", "7,1": "is-empty" } : {}));
+
+VIZ["ml62-too-good"] = {
+    title: "A score that is too good: Mia's forest jumps from 0.76 to 0.96",
+    legend: [["lg-act", "current check"], ["lg-done", "passed"], ["lg-out", "problem found"]],
+    build() {
+        const f = [];
+        const add = (at, body, note, bad) => f.push({ stage: stackHTML(t62Steps(at, bad), body), note });
+        add(-1, t62Scores([["six flat columns", "0.76"], ["+ contract_messages", "0.96", "is-act"]]), "One new column lifts a random forest from <code>0.76</code> to <code>0.96</code>. Before celebrating, run the checks from the top.");
+        add(0, t62Scores([["always 'not rented'", "0.64", "is-cmp"], ["six flat columns", "0.76"], ["+ contract_messages", "0.96"]]), "<b>Baseline.</b> Ignoring every column scores <code>0.64</code>. Six columns add 0.12. The seventh adds another 0.20 on its own, which is a large jump.");
+        add(1, t62Scores([["training rows", "1.00", "is-cmp"], ["test rows", "0.96", "is-done"]]), "<b>Gap.</b> Training <code>1.00</code>, test <code>0.96</code>. A small gap looks healthy. It cannot see a column that is wrong in both parts alike.");
+        add(2, t62Cols(3, false), "<b>Score each column alone.</b> AUC 0.5 is a coin toss and 1.0 is perfect. Area, rooms and distance are all modest.");
+        add(2, t62Cols(6, false), "Age, balcony and rent are modest too. No single honest column comes close to separating the classes.");
+        add(2, t62Cols(7, true), "<code>contract_messages</code> alone scores <code>0.98</code>. One column that nearly solves the problem is the first to question.", [2]);
+        add(3, panesHTML([{ title: "known when the advert goes online", items: ["area", "rooms", "distance", "age", "balcony", "rent"] }, { title: "written weeks later", items: [{ text: "contract_messages", cls: "is-out" }] }]), "<b>Ask when it is first filled in.</b> Messages arrive after publishing, mostly for flats that get rented. The column knows the outcome.", [2, 3]);
+        add(4, t62Scores([["old test adverts", "0.96"], ["same adverts, 0 messages", "0.62", "is-act"]]), "<b>Send the row the service will see.</b> A new advert has 0 messages. Accuracy falls to <code>0.62</code>, below the baseline of 0.64.", [2, 3]);
+        add(4, barsHTML([18, 1], { 0: "is-cmp", 1: "is-out" }) + rowHTML("bars", ["18 rented test flats", "1 found"]), "Of <code>18</code> rented test flats the forest finds <code>1</code>. The 0.96 was never available to a user.", [2, 3, 4]);
+        add(5, t62Cols(7, false, true), "<b>Remove the column</b> and refit. The model may only use what exists at the moment of prediction.", [2, 3, 4]);
+        add(6, t62Scores([["always 'not rented'", "0.64"], ["six flat columns", "0.76", "is-done"]]), "The honest score is <code>0.76</code>: lower on paper, but it is the one new adverts will get.", []);
+        add(6, rowHTML("keep", [{ t: "moment of prediction written down", c: "is-done" }, { t: "0.76 reported", c: "is-done" }]), "<b>Conclusion.</b> A train/test gap cannot catch a leak. Score columns alone, ask when each is written, and test the row the service sees. It costs minutes and saves a failed release.");
+        return f;
+    },
+};
+    }
+
+    /* ---- 63. Cheat Sheet, Templates & Where to Go Next */
+    {
+const toolSteps = ["Split", "Baseline", "Pipeline", "Threshold", "Test", "Save"];
+const toolPipe = (act, subs = {}) => {
+    const nodes = {}, edges = [], state = { n: {}, e: {}, sub: subs };
+    toolSteps.forEach((label, i) => {
+        nodes["s" + i] = { x: 6 + i * 106, y: 14, w: 88, h: 40, label, sub: " " };
+        state.n["s" + i] = i < act ? "n-done" : i === act ? "n-act" : "n-ghost";
+        if (i) {
+            edges.push({ a: "s" + (i - 1), b: "s" + i });
+            state.e[`s${i - 1}>s${i}`] = i <= act ? "e-done" : "e-idle";
+        }
+    });
+    return scene(640, 82, nodes, edges, state);
+};
+/* Confusion matrix of the 50 test flats: tn, fp, fn, tp */
+const toolMatrix = (tn, fp, fn, tp, mark = {}) =>
+    dataGridHTML([["", "said slow", "said fast"], ["was slow", tn, fp], ["was fast", fn, tp]],
+        Object.assign({ "0,1": "is-head", "0,2": "is-head", "1,0": "is-head", "2,0": "is-head" }, mark));
+const toolCost = (fp, fn) => 40 * fn + 10 * fp;
+
+VIZ["ml63-ship"] = {
+    title: "The templates in order: from the fast-rental question to a saved model",
+    legend: [["lg-act", "current step"], ["lg-done", "finished"], ["lg-out", "costly misses"]],
+    build() {
+        const done = { s0: "150 / 50", s1: "dummy", s2: "alpha 1", s3: "0.238", s4: "0.460", s5: "1.10.0" };
+        const subs = (k) => Object.fromEntries(Object.entries(done).slice(0, k));
+        const frames = [];
+        const add = (act, known, extra, note) => frames.push({ stage: stackHTML(toolPipe(act, subs(known)), extra), note });
+        add(0, 0, rowHTML("question", [{ t: "rented within 7 days?", c: "is-act" }, "200 flats", "6 numeric columns"]),
+            "Nestly wants to know which new flats will be rented fast. Six facts are known when the advert goes online.");
+        add(0, 1, panesHTML([{ title: "train", items: [{ text: "150 flats", cls: "is-act" }] }, { title: "test", items: [{ text: "50 flats, 18 fast", cls: "is-cmp" }] }]),
+            "Split first, with <code>stratify=y</code>. The 50 test flats are locked away until every choice is made.");
+        add(1, 2, rowHTML("baseline", [{ t: "guess the training share for every flat", c: "is-act" }, { t: "scored on test later", c: "is-cmp" }]),
+            "A baseline ignores all features. It is learned from the training flats, and any model has to beat it.");
+        add(2, 2, codeHTML(["make_pipeline(", "    StandardScaler(),", "    LogisticRegression())"], { 1: "is-act", 2: "is-cmp" }),
+            "The pipeline holds the scaler and the model. The scaler learns from the training flats only.");
+        add(2, 3, rowHTML("fit(X_train, y_train)", [{ t: "scaler: means and spreads", c: "is-done" }, { t: "model: 6 weights + intercept", c: "is-done" }]),
+            "One <code>fit</code> call learns both steps. The default strength is <code>alpha=1.0</code>.");
+        add(3, 3, rowHTML("prices", [{ t: "missed fast flat: 40 EUR", c: "is-out" }, { t: "false alarm: 10 EUR", c: "is-cmp" }]),
+            "Before the test, price the mistakes. A missed fast flat costs 40 EUR, a false alarm 10 EUR, so the default threshold 0.5 is unlikely to be best.");
+        add(3, 4, rowHTML("5 folds of train", [{ t: "try many cut points", c: "is-done" }, { t: "keep the cheapest: 0.238", c: "is-act" }]),
+            "<code>TunedThresholdClassifierCV</code> picks the threshold by cross-validation on the 150 training flats, not on the test flats.");
+        add(4, 5, rowHTML("test log loss", [{ t: "baseline 0.654", c: "is-dim" }, { t: "model 0.460", c: "is-done" }]),
+            "Now open the test set. The probabilities beat the baseline: log loss <code>0.460</code> against <code>0.654</code>.");
+        add(4, 5, stackHTML(toolMatrix(32, 0, 9, 9, { "2,1": "is-act" }), rowHTML("cost", [{ t: `9 × 40 EUR = ${toolCost(0, 9)} EUR`, c: "is-out" }])),
+            `For comparison, the default 0.5 has accuracy <code>0.82</code> but misses 9 of the 18 fast flats: <code>${toolCost(0, 9)}</code> EUR.`);
+        add(4, 5, stackHTML(toolMatrix(19, 13, 1, 17, { "2,2": "is-done", "1,2": "is-cmp" }), rowHTML("cost", [{ t: `1 × 40 + 13 × 10 = ${toolCost(13, 1)} EUR`, c: "is-done" }])),
+            `With 0.238 only 1 fast flat is missed, for 13 false alarms. The cost is <code>${toolCost(13, 1)}</code> EUR instead of 360.`);
+        add(5, 6, panesHTML([{ title: "model file", items: [{ text: "scaler + model + threshold", cls: "is-act" }] }, { title: "record", items: ["library versions", "feature names", "sample rows + answers"] }]),
+            "Save the whole fitted object with <code>joblib</code>, and a record beside it. Load only files you trust.");
+        add(6, 6, rowHTML("after release", [{ t: "replay sample rows", c: "is-done" }, { t: "watch drift", c: "is-cmp" }, { t: "score new labels", c: "is-cmp" }]),
+            "<b>Conclusion.</b> Split, baseline, pipeline, threshold from costs, one test at the end, save with versions. Each shortcut saves minutes and costs trust in the number.");
         return frames;
     },
 };

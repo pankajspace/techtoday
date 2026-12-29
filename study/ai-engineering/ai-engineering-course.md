@@ -7092,11 +7092,12 @@ Build these in order — each project locks in a core skill from this course, an
 #### Further reading & official resources
 
 1. [AI Engineering Courses Catalog](ai-engineering-courses.html) — return to the TechToday AI Engineering catalog.
-2. [Anthropic — Building Effective Agents](https://www.anthropic.com/engineering/building-effective-agents) and [Effective Context Engineering](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents) — practical production patterns for workflows, agents and context hygiene.
-3. [OWASP Top 10 for LLM Applications](https://genai.owasp.org/llm-top-10/) — the security checklist to audit every LLM architecture against before launch. The current edition is 2026.
-4. [Model Context Protocol Specification](https://modelcontextprotocol.io/specification/latest) — official spec and transports. Its changelog page is the fastest way to see what a new revision changes.
-5. [OpenTelemetry GenAI Semantic Conventions](https://github.com/open-telemetry/semantic-conventions-genai) — standard trace attributes for LLM calls, tokens and tools.
-6. Model names, prices and shutdown dates: [OpenAI models](https://developers.openai.com/api/docs/models) and [deprecations](https://developers.openai.com/api/docs/deprecations), [Claude models](https://platform.claude.com/docs/en/about-claude/models/overview) and [deprecations](https://platform.claude.com/docs/en/about-claude/model-deprecations), [Gemini models](https://ai.google.dev/gemini-api/docs/models).
+2. [Machine Learning](../machine-learning/machine-learning-course.html) — how models learn from data: training, honest evaluation, boosting and neural networks, for the day you must train a model and not only call one.
+3. [Anthropic — Building Effective Agents](https://www.anthropic.com/engineering/building-effective-agents) and [Effective Context Engineering](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents) — practical production patterns for workflows, agents and context hygiene.
+4. [OWASP Top 10 for LLM Applications](https://genai.owasp.org/llm-top-10/) — the security checklist to audit every LLM architecture against before launch. The current edition is 2026.
+5. [Model Context Protocol Specification](https://modelcontextprotocol.io/specification/latest) — official spec and transports. Its changelog page is the fastest way to see what a new revision changes.
+6. [OpenTelemetry GenAI Semantic Conventions](https://github.com/open-telemetry/semantic-conventions-genai) — standard trace attributes for LLM calls, tokens and tools.
+7. Model names, prices and shutdown dates: [OpenAI models](https://developers.openai.com/api/docs/models) and [deprecations](https://developers.openai.com/api/docs/deprecations), [Claude models](https://platform.claude.com/docs/en/about-claude/models/overview) and [deprecations](https://platform.claude.com/docs/en/about-claude/model-deprecations), [Gemini models](https://ai.google.dev/gemini-api/docs/models).
 
 ### Questions
 

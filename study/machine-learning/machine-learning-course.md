@@ -12018,7 +12018,7 @@ Alpha has the units of the impurity. 50 is tiny for squared euros and huge for G
 
 #### Missing Values
 
-Trees accept `NaN` in dense tables. At each threshold the split search tries the missing flats **on the left and on the right**, and also tries "missing against the rest". The better side is stored in the node.
+Trees accept `NaN` in dense tables. At each threshold the split search tries the missing flats **on the left and on the right**, and also tries "missing against the rest". The better side is stored in the node. (With `splitter="random"` the side is picked at random for each feature instead.)
 
 > **Diagram:** `ml28-missing-side` — The Split Tries the Missing Flat on Both Sides. The 120 m² flat has no area: left scores 48221, right scores 19406 → missing goes right.
 
@@ -12378,6 +12378,519 @@ print(round(root_mean_squared_error(y_test, tree.predict(X_test))))  # 100
 
 1. Here the rule also helps accuracy, because it stops the tree from fitting noise. That is not guaranteed.
 2. The test set has 50 flats, so confirm the gain with cross-validation before you promise it.
+
+<a id="29-forests-in-depth"></a>
+
+## 29. Bagging, Random Forests & Extra-Trees in Depth
+
+### Theory
+
+- **Averaging** `Cuts variance, not bias` <!-- great -->
+- **Limit** `Correlation between trees` <!-- ok -->
+- **Built-in check** `Out-of-bag score` <!-- good -->
+- **Model size** `O(trees × rows × log rows)` <!-- bad -->
+
+[Topic 9](#9-random-forests) built a forest. Here we measure why it works.
+
+1. **Bagging** wraps any model and gives each copy a different random subset of the data.
+2. **A random forest** is bagged trees that also draw random features at every split.
+3. **Extra-trees** (extremely randomised trees) also draw the split thresholds at random.
+4. **The invariant:** trees are trained independently, so fitting and predicting can run in parallel.
+
+For regression the forest averages numbers. For classification scikit-learn averages the trees' class probabilities; it does not count one vote per tree.
+
+#### Why Bagging Cuts Variance, and Where It Stops
+
+**Variance** is how much a prediction moves between training sets ([topic 10](#10-overfitting)). Let each tree have variance `σ²`, and let any two trees have correlation `ρ` (0 = unrelated, 1 = identical). Then the average of `B` trees has:
+
+```text
+variance of the average = ρ·σ² + (1 − ρ)·σ² / B
+                          ─────   ──────────────
+                          floor   shrinks as B grows
+```
+
+We can measure this. Draw 30 different training sets of 150 flats, fit a forest on each, and watch how predictions for the same 100 new flats move.
+
+```python
+import numpy as np
+from sklearn.ensemble import RandomForestRegressor
+from nestly import load_flats
+
+F = ["area_m2", "rooms", "distance_km", "age_years", "has_balcony"]
+new = load_flats(n=100, seed=999)
+
+for max_features in [1.0, 2]:
+    preds = []  # shape: 30 training sets, 100 trees, 100 flats
+    for s in range(30):
+        d = load_flats(n=150, seed=100 + s)
+        forest = RandomForestRegressor(max_features=max_features, random_state=s)
+        forest.fit(d[F].values, d["rent_eur"])
+        preds.append([tree.predict(new[F].values) for tree in forest.estimators_])
+    preds = np.array(preds)
+    one = preds.var(axis=0).mean()                  # one tree across training sets
+    many = preds.mean(axis=1).var(axis=0).mean()    # the average of 100 trees
+    rho = (many / one - 1 / 100) / (1 - 1 / 100)    # solve the formula for rho
+    rmse = np.sqrt(((preds.mean(axis=1) - new["rent_eur"].values) ** 2).mean(axis=1)).mean()
+    print(f"{max_features}: tree {one**0.5:.0f} forest {many**0.5:.0f} rho {rho:.3f} rmse {rmse:.0f}")
+# 1.0: tree 100 forest 45 rho 0.196 rmse 87
+# 2: tree 149 forest 41 rho 0.065 rmse 90
+```
+
+Spreads are in euros.
+
+1. **Averaging works.** A spread of 100 EUR per tree becomes 45 EUR.
+2. **The floor is `σ·√ρ`.** With all features that is about 44 EUR. More trees cannot pass it.
+3. **Fewer features per split** make each tree jumpier (149) but less alike (0.065), so the floor drops to 38 EUR. Yet the error (`rmse`) rises from 87 to 90: bias grew more.
+4. **Bias stays.** The average is as biased as a typical tree. So forests use deep, low-bias trees.
+
+> **Diagram:** `ml29-floor` — Less Alike Trees Have a Lower Floor. Number of trees → spread: all features stops at 44 EUR; two features starts higher, reaches 41.
+
+> **Interactive animation:** `ml29-averaging`
+
+#### Four Ways to Draw: BaggingClassifier and BaggingRegressor
+
+The meta-estimators `BaggingClassifier` and `BaggingRegressor` wrap any model. The default model is a decision tree, and the default `n_estimators` is only 10. What you draw gives the method its name.
+
+1. **Bagging:** rows with replacement. `bootstrap=True` (default).
+2. **Pasting:** rows without replacement. `bootstrap=False` with `max_samples` below 1.0.
+3. **Random subspaces:** a subset of features, all rows. `max_features` below 1.0 and `bootstrap=False`.
+4. **Random patches:** subsets of both rows and features.
+
+`max_samples` and `max_features` take a count (int) or a fraction (float). `bootstrap_features` draws features with replacement (default `False`).
+
+> **Diagram:** `ml29-draws` — Four Ways to Hand Each Model Part of the Table. A table of rows and features → pasting keeps some rows once, bagging repeats rows, subspaces keeps some columns, patches keeps some of both.
+
+```python
+from sklearn.ensemble import BaggingRegressor
+from sklearn.metrics import root_mean_squared_error
+from sklearn.model_selection import train_test_split
+from nestly import load_flats
+
+flats = load_flats()
+X = flats[["area_m2", "rooms", "distance_km", "age_years", "has_balcony"]]
+X_train, X_test, y_train, y_test = train_test_split(X, flats["rent_eur"], test_size=0.25, random_state=42)
+
+ways = {
+    "pasting": dict(bootstrap=False, max_samples=0.5),
+    "bagging": dict(),
+    "subspaces": dict(bootstrap=False, max_features=0.6),
+    "patches": dict(max_samples=0.5, max_features=0.6),
+}
+for name, options in ways.items():
+    model = BaggingRegressor(n_estimators=100, random_state=0, **options).fit(X_train, y_train)
+    print(name, round(root_mean_squared_error(y_test, model.predict(X_test))))
+# pasting 98
+# bagging 101
+# subspaces 129
+# patches 119
+```
+
+With five features, a model without `area_m2` suffers.
+
+> **Warning**
+>
+> `max_features` means two different things. In `Bagging*` it is drawn once per model, and that model never sees the other columns. In forests it is drawn again at **every split**.
+
+#### Extra-Trees: Random Thresholds
+
+A forest looks at each drawn feature and tries every useful threshold. `ExtraTreesRegressor` and `ExtraTreesClassifier` draw **one random threshold per drawn feature** and keep the best of those few. The draw is uniform between the smallest and largest value in the node.
+
+> **Diagram:** `ml29-thresholds` — A Forest Tries Every Cut, Extra-Trees Draws One. Eight areas on a line → the forest tests seven midpoints and picks 92.5 → extra-trees draws one cut, 85.8, which splits the flats the same way.
+
+1. **More randomness** lowers variance a bit more and raises bias a bit more.
+2. **`bootstrap=False` by default:** every tree sees all rows. The random cuts alone make the trees differ. So there is no out-of-bag score unless you set `bootstrap=True`.
+3. **No sorting of values** is needed to find the cut, so each split is cheaper. The trees often grow larger.
+
+```text
+model (defaults)         train RMSE   test RMSE    nodes
+RandomForestRegressor            35         101    17572
+ExtraTreesRegressor               0          99    28872
+```
+
+Extra-trees score 0 on training, as every tree saw every row. Test scores are close; the model is bigger.
+
+#### max_features, Number of Trees and Out-of-Bag
+
+The `max_features` default is `"sqrt"` for both forest classifiers (2 of our 5 features) and `1.0`, all features, for both regressors. So a default regression forest is just bagged trees.
+
+1. **Lower `max_features`:** less variance, more bias. About 0.3 is a common choice for regression; cross-validate it. If no drawn feature allows a split, the search goes on to more features.
+2. **`n_estimators`** (default 100): more is better until the curve flattens. It does not cause overfitting; too few trees can underfit.
+3. **`max_samples`** (default: as many draws as rows) makes each bootstrap sample smaller: faster, and the trees are less alike.
+4. **Out-of-bag (OOB):** a row is missing from a bootstrap sample with chance `(1 − 1/n)^n`, here `(1 − 1/150)^150 = 0.367`. So about 37 of 100 trees never saw it. `oob_score=True` scores each row with only those trees. It needs `bootstrap=True`.
+
+The OOB score is accuracy for classifiers and `R²` for regressors, or your own metric function. It costs no extra fit, unlike [cross-validation](#40-cv-strategies).
+
+> **Tip**
+>
+> Grow a forest in steps with `warm_start=True`: raise `n_estimators`, call `fit` again, and only the new trees are built. Watch `oob_score_` and stop when it is flat. Question 4 does this.
+
+#### Cost: Memory, Prediction Time and n_jobs
+
+With default settings the model size is about `O(M · N · log N)` for `M` trees and `N` rows.
+
+1. **Fit** time grows with trees, rows and features.
+2. **Prediction** walks one path in every tree. 400 trees cost about four times as much as 100.
+3. **Memory** holds every node. Shrink with `min_samples_leaf`, `max_leaf_nodes`, `max_depth` or fewer trees.
+4. **`n_jobs`** (default `None`, one core) parallelises `fit`, `predict` and more over the trees. `-1` uses all cores. The speed-up is usually less than the core count because of overhead.
+5. **Alternative:** histogram [gradient boosting](#30-gradient-boosting) builds small trees on binned values, often faster.
+
+#### Impurity Importance and Its Bias
+
+`feature_importances_` is the **mean decrease in impurity** (MDI). Every split lowers impurity; the drop is weighted by the share of rows in the node, summed per feature, normalised to 1 and averaged over trees. A column with many distinct values offers many cuts, so it gets more chances to look useful by luck.
+
+We add three columns of pure chance to 1000 flats: a coin (2 values), a digit (10 values) and a serial number (1000 values).
+
+```python
+import numpy as np
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.inspection import permutation_importance
+from sklearn.model_selection import train_test_split
+from nestly import load_flats
+
+flats = load_flats(n=1000)
+X = flats[["area_m2", "rooms", "distance_km", "age_years", "has_balcony"]].copy()
+rng = np.random.default_rng(0)
+X["coin"] = rng.integers(0, 2, 1000)
+X["digit"] = rng.integers(0, 10, 1000)
+X["serial"] = rng.permutation(1000)
+y = flats["rented_in_7_days"]
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=42, stratify=y)
+
+forest = RandomForestClassifier(random_state=0).fit(X_train, y_train)
+shuffled = permutation_importance(forest, X_test, y_test, n_repeats=30, random_state=0)
+for name, mdi, perm in zip(X.columns, forest.feature_importances_, shuffled.importances_mean):
+    if name in ["distance_km", "coin", "digit", "serial"]:
+        print(f"{name:12s}{X[name].nunique():5d}{mdi:7.3f}{perm:7.3f}")
+# distance_km   118  0.296  0.174
+# coin            2  0.032  0.003
+# digit          10  0.100  0.009
+# serial       1000  0.177  0.002
+```
+
+All three columns are useless, yet MDI rises with the number of values. Permutation importance on test rows puts them near zero. [Topic 45](#45-interpretation) covers it.
+
+> **Diagram:** `ml29-mdi` — Useless Columns Gain Importance With More Values. Coin, digit and serial number → MDI climbs 0.032, 0.100, 0.177 while permutation importance stays near 0.
+
+#### Categorical Features (New in 1.10)
+
+The four forest classes now accept `categorical_features`, a list of columns or `"from_dtype"` (every pandas `Categorical` column). A node can then send a **set** of categories left, such as `{Centre, North}`, instead of cutting integer codes.
+
+1. **Default** is still `None`. `"from_dtype"` becomes the default in 1.13.
+2. **Random forests:** binary classification or single-output regression, at most 255 categories per column.
+3. **Extra-trees:** also multiclass and multi-output, up to `2**24 - 1` categories.
+4. **No `warm_start` growth:** a second `fit` that would add trees raises `ValueError`.
+5. **A false alarm in 1.10.0:** this fit prints a `UserWarning` about missing feature names, although `X` has them.
+
+```python
+import warnings
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.metrics import root_mean_squared_error
+from sklearn.model_selection import train_test_split
+from nestly import load_flats
+
+# Version 1.10.0 raises a false UserWarning (feature names) during this fit; hide only that one.
+warnings.filterwarnings("ignore", message="X does not have valid feature names")
+flats = load_flats(n=600)
+X = flats[["area_m2", "distance_km", "age_years", "has_balcony", "district", "heating"]].copy()
+X["district"] = X["district"].astype("category")
+X["heating"] = X["heating"].astype("category")
+X_train, X_test, y_train, y_test = train_test_split(X, flats["rent_eur"], test_size=0.25, random_state=42)
+
+forest = RandomForestRegressor(categorical_features="from_dtype", random_state=0).fit(X_train, y_train)
+print(round(root_mean_squared_error(y_test, forest.predict(X_test))))  # 80
+```
+
+Integer codes (78) and one-hot columns (79) do as well here. Forests also handle [missing values](#28-tree-internals).
+
+#### RandomTreesEmbedding: Trees as a Feature Maker
+
+`RandomTreesEmbedding` uses no target. It grows completely random trees (100 of depth 5 by default) and encodes each row by the leaf it lands in, one-hot, per tree. The result is a sparse vector with one 1 per tree, at most `n_estimators × 2^max_depth` long. A linear model on top can draw curved boundaries.
+
+```python
+from sklearn.datasets import make_circles
+from sklearn.ensemble import RandomTreesEmbedding
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import train_test_split
+
+# Two rings on a map: flats on the inner ring rent fast, flats on the outer ring do not.
+X, y = make_circles(n_samples=600, factor=0.5, noise=0.08, random_state=0)
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=42, stratify=y)
+
+embed = RandomTreesEmbedding(n_estimators=20, max_depth=3, random_state=0).fit(X_train)
+Z_train = embed.transform(X_train)
+print(Z_train.shape, int(Z_train[0].sum()))  # (450, 153) 20
+raw = LogisticRegression().fit(X_train, y_train)
+leaves = LogisticRegression().fit(Z_train, y_train)
+print(raw.score(X_test, y_test), leaves.score(embed.transform(X_test), y_test))  # 0.44 1.0
+```
+
+> **Analogy** 🎬
+>
+> **Picture it — estate agents who went to the same school**
+>
+> Lena averages 100 agents' rents. Private slips cancel. A habit learnt at the same school does not, even with 1000 agents. Track how shaky one agent is (`σ`) and how alike they think (`ρ`).
+
+#### When to Use It & How to Approach Problems with It
+
+1. **A model that fits well but jumps around,** such as a deep tree: bag it.
+2. **Mixed columns, little time.** Try a random forest, then extra-trees; no scaling needed.
+3. **A slow or unstable custom model.** Wrap it in `Bagging*` with a small `max_samples` and `n_jobs=-1`.
+4. **Recipe.** Use `oob_score=True`, tune `max_features` and `min_samples_leaf`, add trees until flat, check permutation importance and model size.
+5. **Do not bag** a model that underfits, such as a straight line. Use [boosting](#30-gradient-boosting) or better features.
+6. **Rows that come in groups or repeat** make OOB too optimistic. Use a group split.
+
+- **Strength — Hard to overfit by adding trees.** Tree count is a budget.
+- **Strength — Parallel by design.** Trees do not wait for each other.
+- **Weakness — A floor set by correlation.** Past it, more trees only cost money.
+- **Weakness — Heavy models.** Nodes add up.
+
+> **Key idea**
+>
+> Averaging removes only the part of the error that differs between trees. So lower the correlation between trees, without making each tree much worse.
+
+> **Interview**
+>
+> "Does adding trees overfit?" No: the average settles. But very deep trees on noisy data can still overfit.
+
+### Questions
+
+1. One split, chosen two ways
+
+```text
+The eight flats in SMALL, features area_m2, rooms and distance_km. Find the root split
+  a) as a random forest with max_features=1.0 does: every midpoint of every feature
+  b) as extra-trees does: one random cut per feature. Three trees draw these fractions
+     of the way from a feature's minimum to its maximum (area, rooms, distance):
+     A: 0.62 0.35 0.81    B: 0.30 0.35 0.15    C: 0.45 0.80 0.40
+Predict a flat with 70 m2, 3 rooms, 3 km.
+```
+
+#### 1. Try Every Midpoint **17 cuts scored**
+
+A forest scores every midpoint by the squared error left on the two sides: 7 areas, 3 room counts and 7 distances. The smallest is `area_m2 ≤ 92.5` with 155250 (tied with `rooms ≤ 3.5`, which makes the same two groups). Without bootstrap sampling, every tree would choose it, so the 70 m2 flat gets the left mean, **930 EUR**.
+
+#### 2. Draw One Cut per Feature **3 scores, trees differ**
+
+Now the knife falls in a random place once per feature. You only compare three scores. A feature can lose because its draw was poor, so different trees choose differently.
+
+```python
+# Approach: one random cut per feature, keep the best of the three; average three trees.
+rows = [[30, 1, 2.0], [45, 2, 5.0], [50, 2, 1.0], [62, 2, 6.0], [70, 3, 3.0], [85, 3, 8.0], [100, 4, 4.0],
+        [120, 4, 10.0]]
+rent = [700, 780, 950, 900, 1150, 1100, 1500, 1450]
+names = ["area_m2", "rooms", "distance_km"]
+draws = {"A": [0.62, 0.35, 0.81], "B": [0.30, 0.35, 0.15], "C": [0.45, 0.80, 0.40]}
+flat = [70, 3, 3.0]
+
+answers = []
+for tree, fractions in draws.items():
+    options = []
+    for j, u in enumerate(fractions):
+        column = [x[j] for x in rows]
+        t = min(column) + u * (max(column) - min(column))
+        sides = [[r for x, r in zip(rows, rent) if x[j] <= t], [r for x, r in zip(rows, rent) if x[j] > t]]
+        means = [sum(s) / len(s) for s in sides]
+        sse = sum((r - m) ** 2 for s, m in zip(sides, means) for r in s)
+        options.append((sse, j, t, means))
+    sse, j, t, means = min(options)
+    answers.append(means[0] if flat[j] <= t else means[1])
+    print(tree, names[j], f"{t:.2f}", round(sse), "->", round(answers[-1]))
+# A area_m2 85.80 155250 -> 930
+# B rooms 2.05 163675 -> 1300
+# C rooms 3.40 155250 -> 930
+print("average", round(sum(answers) / 3))  # average 1053
+# Trade-off: one tree may pick a worse cut; the average is smoother.
+```
+
+```javascript
+// Approach: the same steps in plain JavaScript.
+const rows = [[30, 1, 2], [45, 2, 5], [50, 2, 1], [62, 2, 6],
+              [70, 3, 3], [85, 3, 8], [100, 4, 4], [120, 4, 10]];
+const rent = [700, 780, 950, 900, 1150, 1100, 1500, 1450];
+const names = ["area_m2", "rooms", "distance_km"];
+const draws = { A: [0.62, 0.35, 0.81], B: [0.30, 0.35, 0.15], C: [0.45, 0.80, 0.40] };
+const flat = [70, 3, 3];
+
+const answers = Object.entries(draws).map(([tree, fractions]) => {
+    const options = fractions.map((u, j) => {
+        const column = rows.map((x) => x[j]);
+        const [lo, hi] = [Math.min(...column), Math.max(...column)];
+        const t = lo + u * (hi - lo);
+        const sides = [true, false].map((low) => rent.filter((_, i) => (rows[i][j] <= t) === low));
+        const means = sides.map((s) => s.reduce((a, r) => a + r, 0) / s.length);
+        const sse = sides.reduce((sum, s, k) => sum + s.reduce((a, r) => a + (r - means[k]) ** 2, 0), 0);
+        return { j, t, sse, means };
+    });
+    const best = options.reduce((a, b) => (b.sse < a.sse ? b : a));
+    const value = best.means[flat[best.j] <= best.t ? 0 : 1];
+    console.log(tree, names[best.j], best.t.toFixed(2), Math.round(best.sse), "->", Math.round(value));
+    return value;
+});
+// A area_m2 85.80 155250 -> 930
+// B rooms 2.05 163675 -> 1300
+// C rooms 3.40 155250 -> 930
+console.log("average", Math.round(answers.reduce((a, v) => a + v, 0) / 3)); // average 1053
+// Trade-off: one tree may pick a worse cut; the average is smoother.
+```
+
+> **Interactive animation:** `ml29-q1-cuts`
+
+2. Explain this output: bagging changed nothing
+
+```text
+Mia wraps three setups in BaggingRegressor with 100 models. Two of them barely move
+the test RMSE. Which two, and why?
+```
+
+#### 1. Ask What Differs Between the Models **Only real variety pays**
+
+A straight line hardly moves when rows are redrawn, so 100 bagged lines average to the same line. With `bootstrap=False` and the default `max_samples`, every tree gets all rows once: the copies differ only in tie-breaks. A bootstrapped tree is the case with variety.
+
+```python
+# Approach: the same split for a single model and three bagging setups.
+from sklearn.ensemble import BaggingRegressor
+from sklearn.linear_model import LinearRegression
+from sklearn.metrics import root_mean_squared_error
+from sklearn.model_selection import train_test_split
+from sklearn.tree import DecisionTreeRegressor
+from nestly import load_flats
+
+flats = load_flats()
+X = flats[["area_m2", "rooms", "distance_km", "age_years", "has_balcony"]]
+X_train, X_test, y_train, y_test = train_test_split(X, flats["rent_eur"], test_size=0.25, random_state=42)
+
+line, tree = LinearRegression(), DecisionTreeRegressor(random_state=0)
+for name, model in [
+    ("line", line),
+    ("bagged lines", BaggingRegressor(line, n_estimators=100, random_state=0)),
+    ("tree", tree),
+    ("pasted trees, all rows", BaggingRegressor(tree, n_estimators=100, bootstrap=False, random_state=0)),
+    ("bagged trees", BaggingRegressor(tree, n_estimators=100, random_state=0)),
+]:
+    print(name, round(root_mean_squared_error(y_test, model.fit(X_train, y_train).predict(X_test))))
+# line 70
+# bagged lines 71
+# tree 135
+# pasted trees, all rows 134
+# bagged trees 101
+# Trade-off: without diversity, 100 models cost 100 times more for nothing.
+```
+
+3. OOB says 15 EUR, new flats say 86
+
+```text
+A scraper saved every Nestly listing three times (the flat was re-posted). Mia trains on
+all 600 rows with oob_score=True and reports an OOB RMSE of 15 EUR. The noise in rents
+is about 60 EUR. What happened?
+```
+
+#### 1. Trust the OOB Score **Leaks through copies**
+
+An error below the noise is the alarm. A row may be out of bag while one of its two copies is in the bag. The tree has then seen the answer.
+
+```python
+# Approach: OOB on a table where each flat appears three times.
+import numpy as np
+import pandas as pd
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.metrics import root_mean_squared_error
+from nestly import load_flats
+
+F = ["area_m2", "rooms", "distance_km", "age_years", "has_balcony"]
+flats = pd.concat([load_flats()] * 3, ignore_index=True)
+forest = RandomForestRegressor(oob_score=True, random_state=0).fit(flats[F], flats["rent_eur"])
+print("OOB", round(root_mean_squared_error(flats["rent_eur"], forest.oob_prediction_)))  # OOB 15
+
+# Of the (tree, out-of-bag row) pairs, how many had a copy of that flat in the bag?
+seen_copy = out = 0
+for sample in forest.estimators_samples_:
+    in_bag = np.zeros(600, dtype=bool)
+    in_bag[sample] = True
+    flat_seen = in_bag.reshape(3, 200).any(axis=0)
+    seen_copy += (~in_bag & np.tile(flat_seen, 3)).sum()
+    out += (~in_bag).sum()
+print(f"{seen_copy / out:.2f}")  # 0.87
+# Trade-off: free to compute, but it assumes rows are independent.
+```
+
+#### 2. Keep Copies Together **108 by flat, 86 on new**
+
+Split by flat, not by row, so all copies land on the same side ([topic 40](#40-cv-strategies)). Better still, remove the copies first.
+
+```python
+# Approach: group-aware cross-validation, then remove the duplicates.
+import pandas as pd
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.metrics import root_mean_squared_error
+from sklearn.model_selection import GroupKFold, cross_val_predict
+from nestly import load_flats
+
+F = ["area_m2", "rooms", "distance_km", "age_years", "has_balcony"]
+base = load_flats().assign(flat_id=range(200))
+tripled = pd.concat([base] * 3, ignore_index=True)
+new = load_flats(n=1000, seed=1)
+preds = cross_val_predict(RandomForestRegressor(random_state=0), tripled[F], tripled["rent_eur"],
+                          groups=tripled["flat_id"], cv=GroupKFold(5))
+print("grouped CV", round(root_mean_squared_error(tripled["rent_eur"], preds)))  # grouped CV 108
+
+for name, data in [("tripled", tripled), ("deduplicated", base)]:
+    forest = RandomForestRegressor(oob_score=True, random_state=0).fit(data[F], data["rent_eur"])
+    oob = root_mean_squared_error(data["rent_eur"], forest.oob_prediction_)
+    fresh = root_mean_squared_error(new["rent_eur"], forest.predict(new[F]))
+    print(name, "OOB", round(oob), "new flats", round(fresh))
+# tripled OOB 15 new flats 86
+# deduplicated OOB 94 new flats 78
+# Cost: five more fits; each trains on 4/5 of the flats, so grouped CV reads a little high.
+```
+
+> **Interactive animation:** `ml29-q3-oob-leak`
+
+4. The model is too big for the server
+
+```text
+Omar wants faster answers from the rent forest. It has 100 full trees and 17572 nodes.
+Make it smaller without using the test set to choose.
+```
+
+#### 1. Fewer Trees, Then Smaller Trees **3 times smaller**
+
+Grow the forest in steps with `warm_start` and stop where the OOB error is flat. Then require more flats per leaf: full trees keep a leaf for almost every flat. Calling `fit` again without raising `n_estimators` builds nothing and only warns.
+
+```python
+# Approach: choose tree count and leaf size by out-of-bag error and node count.
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.metrics import root_mean_squared_error
+from sklearn.model_selection import train_test_split
+from nestly import load_flats
+
+flats = load_flats()
+X = flats[["area_m2", "rooms", "distance_km", "age_years", "has_balcony"]]
+X_train, X_test, y_train, y_test = train_test_split(X, flats["rent_eur"], test_size=0.25, random_state=42)
+
+forest = RandomForestRegressor(oob_score=True, warm_start=True, random_state=0)
+for n in [50, 100, 200, 400]:
+    forest.set_params(n_estimators=n).fit(X_train, y_train)
+    print(n, "trees", round(root_mean_squared_error(y_train, forest.oob_prediction_)))
+# 50 trees 98
+# 100 trees 95
+# 200 trees 96
+# 400 trees 95
+
+for leaf in [1, 3, 5, 10]:
+    forest = RandomForestRegressor(min_samples_leaf=leaf, oob_score=True, random_state=0).fit(X_train, y_train)
+    nodes = sum(tree.tree_.node_count for tree in forest.estimators_)
+    print(leaf, round(root_mean_squared_error(y_train, forest.oob_prediction_)), nodes)
+    if leaf == 3:
+        chosen = forest
+# 1 95 17572
+# 3 98 5152
+# 5 102 2870
+# 10 114 1376
+print("test", round(root_mean_squared_error(y_test, chosen.predict(X_test))))  # test 94
+# Trade-off: 3 flats per leaf costs about 3 EUR of OOB error and saves 70% of the nodes.
+```
+
+Out-of-bag results pick 3. Only then is the test set opened: 94 EUR, against 101 for full trees.
 
 <a id="30-gradient-boosting"></a>
 
@@ -13480,7 +13993,7 @@ Suppose the base models predict the same rows they were trained on. A forest has
 **AdaBoost** (adaptive boosting) builds **weak learners** in sequence. A weak learner is only a little better than guessing. The default for classification is a **decision stump**: a tree with one question, such as "is the flat within 2.5 km?".
 
 1. **Start equal.** With `n` rows, each row has weight `1/n`.
-2. **Fit a stump** that makes the weighted error small. The error `err` is the total weight of the rows it gets wrong.
+2. **Fit a stump** to the weighted rows. Its error `err` is the total weight of the rows it gets wrong. scikit-learn picks the cut with weighted [Gini impurity](#28-tree-internals), which need not give the smallest possible `err`.
 3. **Give the stump a say:** `alpha = learning_rate × (ln((1 − err) / err) + ln(K − 1))` for `K` classes. With two classes the last term is 0.
 4. **Raise the misses:** multiply each wrong row's weight by `exp(alpha)`, then rescale so the weights add to 1.
 5. **Repeat.** The final answer is a vote of all stumps, each weighted by its `alpha`.
@@ -13533,7 +14046,8 @@ print(round(p.min(), 2), round(p.max(), 2))  # 0.3 0.8
 Compare the stack with its best single member, fold by fold, on the training data. Here the best is plain logistic regression.
 
 ```text
-15 folds (5-fold CV repeated 3 times), same folds for both models
+150 training flats, RepeatedStratifiedKFold(n_splits=5, n_repeats=3, random_state=0)
+15 folds, the same folds for both models
   logistic regression   mean accuracy 0.636
   stack of three        mean accuracy 0.642
   gain per fold         mean 0.007, standard deviation 0.066
@@ -14028,7 +14542,7 @@ The second guard is **cross fitting**. `fit_transform` splits the training rows 
 
 1. **Set `target_type="continuous"` for whole-number targets.** Otherwise integer rents are read as class labels. On the street data this returns 87 columns, not 1.
 2. **Unseen categories** get the overall training mean.
-3. **To shuffle the folds,** pass a splitter such as `KFold(shuffle=True, random_state=0)` as `cv`. The `shuffle` and `random_state` arguments are deprecated since 1.9.
+3. **Folds are shuffled by default, with no seed,** so `fit_transform` differs between runs. To repeat a result, pass `KFold(shuffle=True, random_state=0)` as `cv`. The `shuffle` and `random_state` arguments are deprecated since 1.9.
 
 #### Which Transform Matters for Which Model
 
@@ -14043,7 +14557,7 @@ trees, forests, boosting      no       little or no effect   often no need  ordi
 
 1. **Trees split on thresholds.** A change that keeps the order leaves the training splits the same. Only a new value between two training values can fall on the other side.
 2. **Trees can cut a raw month into ranges,** so sine and cosine are optional for them.
-3. **`HistGradientBoosting` takes categories directly** through `categorical_features` ([topic 30](#30-gradient-boosting)).
+3. **`HistGradientBoosting` takes categories directly** through `categorical_features` ([topic 30](#30-gradient-boosting)). Since 1.10 single trees and forests can too.
 4. **Ratios help every family,** because a tree needs many splits to imitate a division.
 
 > **Analogy** 🎬
@@ -14092,7 +14606,8 @@ trees, forests, boosting      no       little or no effect   often no need  ordi
 
 ```text
 Mia adds rent_per_m2 = rent_eur / area_m2 to a model that predicts rent_eur.
-The test error drops below the noise in the data (standard deviation 60 EUR).
+The test MAE falls from about 79 to 50 EUR. Noise in the rents (standard deviation
+60 EUR) alone costs about 48 EUR of MAE, so this is nearly a perfect score.
 ```
 
 #### 1. With the New Ratio **Leaks the answer**
@@ -14881,9 +15396,9 @@ for n in [16, 64, 256, 1024]:
 
 Statisticians use three names. They describe what the chance of a hole depends on.
 
-1. **MCAR, missing completely at random.** The chance depends on nothing. A sync job loses 30% of the areas by accident.
-2. **MAR, missing at random.** The chance depends on columns you can see. Landlords of 4-room flats skip the area more often, and the room count is still there.
-3. **MNAR, missing not at random.** The chance depends on the hidden value itself. Owners of large flats leave the area out.
+1. **MCAR, missing completely at random.** The chance depends on nothing, seen or hidden. A sync job loses 30% of the areas by accident.
+2. **MAR, missing at random.** The chance depends only on columns you can see, not on the hidden value once you know them. Landlords of 4-room flats skip the area more often, and the room count is still there.
+3. **MNAR, missing not at random.** The chance depends on the hidden value itself, even after you look at the other columns. Owners of large flats leave the area out.
 
 Below, 2,000 flats lose some areas in each of the three ways. Then the holes are filled twice: with the column mean, and with a model that uses `rooms` (`IterativeImputer`, explained further down).
 
@@ -14970,6 +15485,8 @@ Example 1: flat 4 of SMALL lost its area. It has 2 rooms and is 6 km out (3 colu
 4. **Move to the next column**, using the new values. One pass over all columns with holes is a **round**.
 5. **Repeat** up to `max_iter=10` rounds. It stops early when the largest change is small compared with `tol=0.001`.
 
+The picture and the animation below use a plain least-squares line as the regressor, so you can check it by hand. On `SMALL` it settles at 51.8 m² for flat 4's area and 3.54 rooms for flat 7. The default regressor gives almost the same: 52.0 and 3.53.
+
 > **Diagram:** `ml35-round-robin` — Each Column Takes a Turn as the Target. Mean start → predict area from rooms → predict rooms from area → next round.
 
 > **Interactive animation:** `ml35-round-robin`
@@ -14997,7 +15514,7 @@ The options that matter:
 Some models need no imputer. Check this before you build one.
 
 1. **`HistGradientBoostingRegressor` and `...Classifier`** learn at every split whether holes go left or right, by the gain ([topic 30](#30-gradient-boosting)).
-2. **Decision trees, random forests and extra-trees** also accept `NaN` in dense data. With the usual best-split search they try each threshold with the holes on either side ([topic 28](#28-tree-internals)).
+2. **Decision trees, random forests and extra-trees** also accept `NaN` in dense data. Trees and forests try each threshold with the holes on either side ([topic 28](#28-tree-internals)). Extra-trees draw a random threshold and send the holes to a random side.
 3. **A column with no holes at `fit`** can still have one later. The row then goes to the child with the most training samples.
 4. **A split can be "missing or not"**, so a meaningful hole is used without a flag.
 5. **`Ridge`, k-nearest neighbours and SVM raise an error.** So does the older `GradientBoostingRegressor`.
@@ -15033,7 +15550,7 @@ X = np.array([[50.0, np.nan], [70.0, np.nan]])
 print(SimpleImputer(keep_empty_features=True).fit_transform(X).tolist())  # [[50.0, 0.0], [70.0, 0.0]]
 ```
 
-In the installed 1.10, `IterativeImputer(keep_empty_features=True)` failed on a pandas `DataFrame` with `assignment destination is read-only`. The same data as a NumPy array worked.
+In the installed 1.10 (with pandas 3.1), `IterativeImputer(keep_empty_features=True)` failed on a `DataFrame` with such a column: `assignment destination is read-only`. Passing `X.to_numpy().copy()`, a writable array, worked.
 
 #### Comparing Strategies by Cross-Validation
 
@@ -15077,10 +15594,10 @@ for how in ["random", "large"]:
 # large iterative+flag 116.4
 ```
 
-> **Diagram:** `ml35-flag-scores` — A Flag Pays Off When the Hole Carries a Message. RMSE of median, median plus flag and iterative fills, for random and for value-driven holes.
+> **Diagram:** `ml35-flag-scores` — A Flag Pays Off When the Hole Carries a Message. RMSE of median and iterative fills, each with and without a flag, for random and for value-driven holes.
 
 1. **Random holes:** guessing from other columns wins. The flag adds nothing here.
-2. **Value-driven holes:** adding a flag to the median beats the clever imputer without one.
+2. **Value-driven holes:** adding a flag to the median beats the clever imputer without one. The clever imputer with a flag is best of all (116.4).
 3. **These results belong to this table.** Run the comparison on yours. The folds also vary by more than 10 EUR, so ignore differences of 1 or 2.
 
 #### When to Use It & How to Approach Problems with It
@@ -15180,7 +15697,7 @@ for k, weights in [(2, "uniform"), (2, "distance"), (3, "uniform")]:
 2. The filled column looks calmer than the real one
 
 ```text
-About 40% of the areas of 400 flats are missing at random. After mean filling, Mia notices that
+About 40% of the areas of 400 flats are missing completely at random. After mean filling, Mia notices that
 area seems to matter less for rent than it used to. What happens, and what are the options?
 ```
 
@@ -16053,9 +16570,9 @@ shutil.rmtree(folder)
 2. **Routing on.** Call `set_config(enable_metadata_routing=True)`, then pass `sample_weight=w` once. It reaches every object that **requests** it, including scorers in a search.
 3. **scikit-learn objects ask by themselves.** Since 1.10, `sample_weight` is auto-requested where it is accepted.
 4. **Opt out or rename** with `set_fit_request(sample_weight=False)` or `set_fit_request(sample_weight="fit_weight")`.
-5. **Your own class does not ask.** Passing weights then raises `UnsetMetadataPassedError`. Call `set_fit_request(sample_weight=True)`, or also inherit `AutoRequestMixin`.
+5. **Your own class does not ask.** Passing weights then raises `UnsetMetadataPassedError`. Call `set_fit_request(sample_weight=True)`, or also inherit `AutoRequestMixin` (from `sklearn.utils.metadata_routing`).
 6. **Not everything routes yet.** The API is experimental, and `AdaBoost` is one estimator without it.
-7. **Validation data too.** `Pipeline` transforms `X_val` like `X` (`transform_input`, since 1.10 by default).
+7. **Validation data too.** Some models watch extra rows, `X_val`, to decide when to stop. `Pipeline` transforms `X_val` like `X` (`transform_input`, the default since 1.10).
 
 ```python
 import numpy as np
@@ -16138,6 +16655,8 @@ print(log[["task_name", "accuracy"]].head(3).to_string(index=False))
 # lbfgs-iter     0.685
 # lbfgs-iter     0.680
 ```
+
+The `fit` row is the finished model. Each `lbfgs-iter` row is one step of the solver.
 
 > **Analogy** 🎬
 >
@@ -16410,13 +16929,14 @@ for (const weights of [[1, 1, 1, 1], [3, 1, 1, 1]]) {
 
 #### 2. Pass It Through the Pipeline **Step name or routing**
 
-With routing off, `ridge__sample_weight` weights the model but not the scaler. With routing on, one `sample_weight` reaches both.
+With routing off, `ridge__sample_weight` weights the model but not the scaler. With routing on, one `sample_weight` reaches both. A search then passes it to every fold's steps and to the scorer.
 
 ```python
 # Approach: compare the two ways and read what the scaler learned.
 import numpy as np
 import sklearn
 from sklearn.linear_model import Ridge
+from sklearn.model_selection import GridSearchCV
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from nestly import load_flats
@@ -16429,6 +16949,10 @@ print(pipe[0].mean_.round(2))  # [82.83  5.85]
 sklearn.set_config(enable_metadata_routing=True)
 pipe = make_pipeline(StandardScaler(), Ridge()).fit(X, y, sample_weight=w)
 print(pipe[0].mean_.round(2))  # [82.55  4.99]
+# The same call works on a search. The score is now a weighted MAE.
+search = GridSearchCV(pipe, {"ridge__alpha": [0.1, 1, 10]}, scoring="neg_mean_absolute_error")
+search.fit(X, y, sample_weight=w)
+print(search.best_params_, round(-search.best_score_, 1))  # {'ridge__alpha': 1} 68.5
 # Trade-off: routing is cleaner and reaches scorers, but it is experimental.
 ```
 
@@ -17049,10 +17573,11 @@ Splitters and many models draw random numbers. `random_state` controls them.
 2. **`np.random.RandomState` instance.** Each call uses up numbers from the generator, so fitting the same forest twice gives two different forests.
 3. **`None`** (the default). It uses NumPy's global generator, so results differ between calls and between runs.
 
-Meta-estimators such as `GridSearchCV` or `cross_validate` usually **clone** the model (copy its settings) before each fit. The 1.10 user guide says an instance gives each fold a different random stream. In version 1.10.0 we observed something else: `clone` makes a copy of the generator, so every fold started from the same state.
+Tools such as `cross_validate` and `GridSearchCV` **clone** the model before each fit: they build a new, unfitted copy with the same settings. The 1.10 user guide says that with an instance each fold's fit starts from a different random state, and that a clone shares the original's generator. Version 1.10.0 did not behave that way when we ran it. `clone` gave each copy its own duplicate of the generator, so every fold started from the same state, just as with an integer.
 
 ```python
 import numpy as np
+from sklearn.base import clone
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.model_selection import cross_validate
 from nestly import load_flats
@@ -17067,9 +17592,11 @@ for name, state in (("int", 0), ("instance", np.random.RandomState(0)), ("None",
 # int 1 different seed(s) in 5 folds
 # instance 1 different seed(s) in 5 folds
 # None 5 different seed(s) in 5 folds
+forest = RandomForestClassifier(random_state=np.random.RandomState(0))
+print(clone(forest).random_state is forest.random_state)  # False: not shared
 ```
 
-Check this in your own version. For splitters, pass an integer: then every model you compare gets the same folds. For reproducible runs, leave no `None` anywhere. The user guide advises against relying on `np.random.seed`.
+The guide wants the seed to vary between folds, so that one lucky seed cannot decide the score. Here only `None` did that, and `None` is not reproducible. Check this in your own version. For splitters, pass an integer: then every model you compare gets the same folds. For reproducible runs, leave no `None` anywhere. The user guide advises against relying on `np.random.seed`.
 
 > **Diagram:** `ml39-random-state` — Only an Integer Repeats the Same Folds on Every Call. Two calls to `split`: integer → same folds; instance → new folds; None → new folds that also change between runs.
 
@@ -17165,7 +17692,7 @@ print(int(forest.predict(new_adverts).sum()), "of", y_test.sum(), "rented flats 
 
 #### 2. Score Each Column Alone **1.00 is a suspect**
 
-Take one column and every pair of one rented and one not rented advert. Count how often the rented one ranks higher. This share is the **AUC** of that column ([topic 42](#42-metrics-in-depth)): 0.5 is a coin toss, 1.0 separates perfectly. Here it is by hand on eight example adverts, where flats 1, 4 and 5 were rented.
+Take one column and every pair of one rented and one not rented advert. Count how often the rented one ranks higher; a tie counts half. This share is the **AUC** of that column ([topic 42](#42-metrics-in-depth)): 0.5 is a coin toss, 1.0 separates perfectly. Here it is by hand on eight example adverts, where flats 1, 4 and 5 were rented.
 
 ```python
 # Approach: count the pairs that one column orders correctly
@@ -17302,11 +17829,12 @@ print(f"{np.mean(test):.2f} {np.mean(fresh):.2f}")  # 0.69 0.66
 
 #### 2. Choose on Training Folds, Test Once **Honest: 0.64**
 
-The same trap holds for real settings. Picking among 78 neighbour settings by test score gives 0.72, but 0.64 on new flats. Let cross-validation choose on the training rows. The test score of that single winner is 0.64 and agrees with the new flats.
+The same trap holds for real settings. Picking among 78 neighbour settings by test score gives 0.72, but 0.64 on new flats (the last lines of the code). Let cross-validation choose on the training rows. The test score of that single winner is 0.64 and agrees with the new flats.
 
 ```python
 # Approach: search with cross-validation on the training rows, open the test set once
-from sklearn.model_selection import GridSearchCV, StratifiedKFold, train_test_split
+from sklearn.base import clone
+from sklearn.model_selection import GridSearchCV, ParameterGrid, StratifiedKFold, train_test_split
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
@@ -17323,7 +17851,12 @@ search = GridSearchCV(make_pipeline(StandardScaler(), KNeighborsClassifier()), g
                       cv=StratifiedKFold(5, shuffle=True, random_state=0)).fit(X_train, y_train)
 print(f"{search.score(X_test, y_test):.2f}")  # 0.64
 print(f"{search.score(new[columns], new['rented_in_7_days']):.2f}")  # 0.64
-# Cost: 78 settings times 5 folds, so 390 fits plus one refit
+# for contrast, the wrong way: keep the setting with the best test score
+models = [clone(search.estimator).set_params(**p).fit(X_train, y_train) for p in ParameterGrid(grid)]
+lucky = max(models, key=lambda m: m.score(X_test, y_test))
+print(len(models), f"{lucky.score(X_test, y_test):.2f}")  # 78 0.72
+print(f"{lucky.score(new[columns], new['rented_in_7_days']):.2f}")  # 0.64
+# Cost: the search is 78 settings times 5 folds, so 390 fits plus one refit
 ```
 
 4. The same model gets two different scores
@@ -17458,9 +17991,11 @@ Splits that match how the model will be used, faster search for good settings, t
 
 1. **`KFold(k)`** cuts the rows into k blocks in file order, unless `shuffle=True`. When rows do not divide evenly, the first folds get one row more.
 2. **`StratifiedKFold(k)`** keeps about the same share of each class in every fold. It helps with rare classes. The scikit-learn guide warns that it can also make the spread between folds look smaller than the real uncertainty.
-3. **`RepeatedKFold(n_splits, n_repeats)`** runs k-fold several times with new shuffles (10 repeats by default). `RepeatedStratifiedKFold` does the same with strata.
-4. **`ShuffleSplit(n_splits, test_size)`** draws a fresh random test part each time. You pick the number of rounds and the size separately, but a row may be tested twice or never.
+3. **`RepeatedKFold(n_splits, n_repeats)`** runs k-fold several times with new shuffles (10 repeats by default). `RepeatedStratifiedKFold` does the same and keeps the class shares.
+4. **`ShuffleSplit(n_splits, test_size)`** draws a fresh random test part each time. You pick the number of rounds (default 10) and the test share (default 0.1) separately, but a row may be tested twice or never.
 5. **`LeaveOneOut()`** tests one row at a time. It equals `KFold(n_splits=n)`.
+
+Set an integer `random_state` on any splitter that shuffles. It then returns the same folds on every call. With `shuffle=True` and no seed, each call to `split` draws new folds. `KFold` and `StratifiedKFold` raise an error if you set a seed but leave `shuffle=False`.
 
 > **Diagram:** `ml40-splitters` — Three Ways to Pick Test Flats from the Same Ten. ten flats → KFold uses each once → ShuffleSplit repeats some and skips others → LeaveOneOut takes one at a time.
 
@@ -17576,11 +18111,11 @@ A search reports `best_score_`, the highest of many cross-validated scores. The 
 
 > **Diagram:** `ml40-nested` — The Outer Fold Never Takes Part in the Search. 100 flats → outer fold of 20 set aside → inner 5-fold search on 80 → refit → score on the 20 → repeat five times.
 
-In code it is one line, `cross_val_score(search, X, y, cv=outer_cv)`. With groups, both loops need the labels. That needs metadata routing: `sklearn.set_config(enable_metadata_routing=True)` and `params={"groups": landlord_id}`. Passing only `groups=` leaves the inner search without them, and it fails.
+In code it is one line, `cross_val_score(search, X, y, cv=outer_cv)`. With groups, both loops need the labels. That needs metadata routing, a setting that passes extra inputs down to inner steps: `sklearn.set_config(enable_metadata_routing=True)` and `params={"groups": landlord_id}`. Passing only `groups=` leaves the inner search without them, and it fails.
 
 #### cross_val_predict and Its Caveat
 
-`cross_val_predict` returns one prediction per row, made by the model that did not see that row. It needs a splitter that tests every row exactly once, so `ShuffleSplit` and repeated folds raise an error. Use it to plot predictions, or to feed a second model ([topic 32](#32-stacking-voting)). Do not treat a metric on these pooled predictions as the CV score.
+`cross_val_predict` returns one prediction per row, made by the model that did not see that row. It needs a splitter that tests every row exactly once, so `ShuffleSplit` and repeated folds raise an error. Use it to plot predictions, or to feed a second model ([topic 32](#32-stacking-voting)). Do not treat a metric on these pooled predictions as the CV score. The scikit-learn guide says it is not an appropriate measure of generalisation error.
 
 ```python
 from sklearn.linear_model import LinearRegression
@@ -17604,7 +18139,7 @@ MAE is an average over rows and the folds have equal size, so both ways agree. R
 
 #### Is the Score Better Than Chance?
 
-`permutation_test_score` shuffles the target, runs the same CV, and repeats this many times. Shuffling destroys any link between features and target. The p-value is `(C + 1) / (n_permutations + 1)`, where C counts shuffles that scored at least as well as the real data.
+`permutation_test_score` shuffles the target, runs the same CV, and repeats this many times. Shuffling destroys any link between features and target. The p-value estimates how often chance alone scores this well. It is `(C + 1) / (n_permutations + 1)`, where C counts shuffles that scored at least as well as the real data. `n_permutations` defaults to 100; the example uses 120.
 
 ```python
 from sklearn.linear_model import LogisticRegression
@@ -17624,7 +18159,7 @@ print(f"real {score:.3f}, shuffled mean {shuffled.mean():.3f}, max {shuffled.max
 print(f"p-value {p:.3f}")  # p-value 0.025
 ```
 
-Only 2 of the 120 shuffles reached 0.670 or more, so p is (2 + 1) / 121 ≈ 0.025. A link that strong is unlikely to be chance. It is still weak: always answering "not rented" scores about 0.63. A small p-value says "better than guessing", not "useful". The test fits `(n_permutations + 1) × k` models.
+Only 2 of the 120 shuffles reached 0.670 or more, so p is (2 + 1) / 121 ≈ 0.025. So the link is unlikely to be chance. The model is still weak: always answering "not rented" scores about 0.63. A small p-value says "better than guessing", not "useful". The test fits `(n_permutations + 1) × k` models.
 
 > **Diagram:** `ml40-permutation` — The Real Score Sits at the Far Edge of the Shuffled Ones. 120 shuffled-label scores pile around 0.61 → real score 0.670, beaten by only 2 of them.
 
@@ -17711,12 +18246,13 @@ print(shared)  # [18, 18, 18, 18, 18]
 
 #### 2. GroupKFold by Landlord **MAE 130.6, honest**
 
-Pass the landlord as `groups`. Now each test landlord is a stranger. On 1000 newly simulated landlords the same forest has an MAE of about 119, so 130.6 is close and 74.7 was far off.
+Pass the landlord as `groups`. Now each test landlord is a stranger. Only a simulation can check this: the last lines draw 1000 new landlords from the same rule. The forest fitted on all 200 flats gets an MAE of 118.8 there. So 130.6 is fairly close and 74.7 was far off.
 
 ```python
 # Approach: keep all flats of a landlord on one side.
 import numpy as np
 from sklearn.ensemble import RandomForestRegressor
+from sklearn.metrics import mean_absolute_error
 from sklearn.model_selection import GroupKFold, cross_val_score
 
 rng = np.random.default_rng(7)
@@ -17732,6 +18268,16 @@ forest = RandomForestRegressor(n_estimators=50, random_state=0)
 maes = -cross_val_score(forest, X, rent, groups=landlord, cv=GroupKFold(5),
                         scoring="neg_mean_absolute_error")
 print(maes.round(1), round(float(maes.mean()), 1))  # [199.6  46.6 139.9  96.2 170.6] 130.6
+# Check: 1000 new landlords (10000 flats), same rule, another seed.
+rng = np.random.default_rng(99)
+who = np.repeat(np.arange(1000), 10)
+d = rng.uniform(0.5, 12, 1000).round(1)[who]
+a = rng.integers(0, 61, 1000)[who]
+p = rng.normal(0, 120, 1000)[who]
+s = rng.uniform(25, 140, 10000).round()
+new_rent = (450 + 10 * s - 25 * d - 2 * a + p + rng.normal(0, 30, 10000)).round(-1)
+forecast = forest.fit(X, rent).predict(np.column_stack([s, d, a]))
+print(round(float(mean_absolute_error(new_rent, forecast)), 1))  # 118.8
 # Cost: the same 5 fits. The wide spread says that 4 landlords per fold is very few.
 ```
 
@@ -17852,11 +18398,11 @@ for train, test in cv.split(np.zeros((48, 1))):
 # Trade-off: a short window forgets old behaviour but has less data.
 ```
 
-4. The search found 57% accuracy on coin flips
+4. The search scores 57% on coin flips
 
 ```text
 To test the process, Mia replaces "rented in 7 days" with coin flips: no model can
-beat 50% in the long run. A grid of 15 trees still reports best_score_ above 0.5.
+beat 50% in the long run. On five sets of flips, a grid of 15 trees reports best_score_ 0.57 on average.
 Why, and what number should be reported?
 ```
 
@@ -18562,11 +19108,11 @@ log loss of this flat           0.11    0.69    2.30   36.04
 Brier score of this flat        0.01    0.25    0.81    1.00
 ```
 
-1. **Proper scoring rules.** Suppose 70% of some kind of flat rents fast. The expected penalty is lowest when the model says 0.7. Honesty wins.
-2. **Log loss has no upper limit.** A confident miss dominates the mean. scikit-learn clips 0 to the smallest float step, so it prints 36.04 and not infinity.
+1. **Proper scoring rules** are penalties that are smallest, on average, for the true probability. Suppose 70% of some kind of flat rents fast. The expected penalty is lowest when the model says 0.7. Honesty wins.
+2. **Log loss has no upper limit.** A confident miss dominates the mean. scikit-learn moves a 0 up to the machine epsilon (about `2e-16`), so it prints 36.04 and not infinity.
 3. **Brier stays in 0 to 1** for two classes. For more classes it goes up to 2, unless `scale_by_half=True`.
 4. **Compare with a baseline.** `d2_log_loss_score` and `d2_brier_score` work like R²: 0 means "always predict the class shares", 1 is perfect, below 0 is worse.
-5. **Neither measures calibration alone.** See [topic 43](#43-calibration-thresholds).
+5. **Neither measures calibration alone.** Calibration asks whether flats given 0.7 really rent fast about 7 times in 10. See [topic 43](#43-calibration-thresholds).
 
 > **Diagram:** `ml42-penalty` — A Confident Miss Costs Far More in Log Loss. A fast flat given 0.1 costs 2.30 in log loss and 0.81 in Brier score.
 
@@ -18594,7 +19140,7 @@ for name, model in [("dummy", DummyClassifier()),
 
 #### Balanced Accuracy, MCC and Kappa
 
-Each turns the four counts into one number that "always say slow" cannot fool. On the 50 test flats the model has TP 9, FP 0, FN 9, TN 32 and accuracy 0.82.
+Each turns the four counts into one number that "always say slow" cannot fool. On the 50 test flats the logistic regression of [topic 6](#6-logistic-regression) has TP 9, FP 0, FN 9, TN 32 and accuracy 0.82.
 
 1. **Balanced accuracy** is the mean recall of the classes: `(9/18 + 32/32) / 2 = 0.75`. Guessing one class gives 0.5. `adjusted=True` rescales that to 0.
 2. **Matthews correlation (MCC)** is `(TP×TN − FP×FN) / √((TP+FP)(TP+FN)(TN+FP)(TN+FN))`. Here it is 0.62. It uses all four boxes; +1 is perfect, 0 is random, −1 is exactly backwards.
@@ -18646,7 +19192,7 @@ for scheme in ["ovr", "ovo"]:
 
 #### The scoring Parameter and make_scorer
 
-`cross_val_score` and `GridSearchCV` take `scoring=`. It is `None` (own `score`), a name such as `"roc_auc"`, a **scorer**, or a list or dictionary of several. A scorer is called as `scorer(model, X, y)`. `get_scorer_names()` lists all the names.
+`cross_val_score` and `GridSearchCV` take `scoring=`. It is `None` (the model's own `score`), a name such as `"roc_auc"`, or a **scorer**: a function called as `scorer(model, X, y)`. `GridSearchCV` and `cross_validate` also take a list or dictionary of several. `get_scorer_names()` lists all the names.
 
 1. **Higher is always better.** So losses have negated names: `"neg_log_loss"`, `"neg_brier_score"`, `"neg_mean_absolute_error"`. A score of −0.46 means a log loss of 0.46.
 2. **`make_scorer(func, ...)`** turns your `func(y_true, y_pred)` into a scorer. Extra keyword arguments go to `func`, for example `beta=2` for `fbeta_score`.
@@ -18687,7 +19233,7 @@ With `normalize="true"` each row sums to 1, so the diagonal shows the recall of 
 
 #### Regression: Pinball, D² and Poisson Deviance
 
-Each regression loss rewards a different prediction. Squared error rewards the mean, absolute error the median. **Pinball loss** rewards a **quantile**: a value that a chosen share `alpha` of flats stays below. With `alpha=0.9`, each euro too low costs 0.9 and each euro too high costs 0.1.
+Each regression loss rewards a different prediction. Squared error rewards the mean, absolute error the median. **Pinball loss** rewards a **quantile**: a value that a chosen share `alpha` of flats stays below. With `alpha=0.9`, a prediction costs 0.9 for each euro it is too low and 0.1 for each euro it is too high.
 
 ```python
 from sklearn.linear_model import QuantileRegressor
@@ -18990,7 +19536,7 @@ A **reliability diagram** (also called a calibration curve) compares what the mo
 
 > **Diagram:** `ml43-reliability` — Naive Bayes Says 96%, Only 63% Happen. Each dot is one bin: what the model said → what really happened; the diagonal is perfect.
 
-`calibration_curve` does the binning and returns two arrays: the share that happened, then the mean probability. Its defaults are changing, so pass both `n_bins` and `strategy`. In 1.10, leaving them out gives a `FutureWarning`: `n_bins=5` will become `"cube_root"` and `strategy="uniform"` (equal widths) will become `"quantile"` (equal counts). `CalibrationDisplay` draws the same curve as a plot.
+`calibration_curve` does the binning and returns two arrays: the share that happened, then the mean probability. Its defaults are changing, so pass both `n_bins` and `strategy`. In 1.10, leaving them out gives a `FutureWarning`: in 1.12 `n_bins=5` will become `"cube_root"` and `strategy="uniform"` (equal widths) will become `"quantile"` (equal counts). `CalibrationDisplay` draws the same curve as a plot.
 
 ```python
 from sklearn.calibration import calibration_curve
@@ -19044,10 +19590,10 @@ Brier score = the average of these over all flats
 These are tendencies, not laws. Check your own model.
 
 1. **Logistic regression** is often well calibrated as it is, because it is trained on log loss. That holds when its shape fits the data and `alpha` is sensible. Ours has Brier 0.091.
-2. **Naive Bayes** tends to push towards 0 and 1. It treats the features as independent clues. Copy a column and it counts the same clue twice.
+2. **Naive Bayes** tends to push towards 0 and 1. It treats the features as independent clues. Copy a column and it counts the same clue twice, so it is over-confident.
 3. **A full decision tree** says only 0 or 1. On the same 1000 test flats it has Brier 0.289 and log loss above 10.
-4. **Random forests** tend to avoid 0 and 1, because averaging many noisy trees pulls towards the middle. On our flats this barely shows.
-5. **Margin models** such as `LinearSVC` give scores, not probabilities. Squeezed into 0 to 1 as they are, their curve is strongly S-shaped.
+4. **Random forests** tend to avoid 0 and 1, because averaging many noisy trees pulls towards the middle. That makes them a little under-confident. On our flats this barely shows.
+5. **Margin models** such as `LinearSVC` give scores, not probabilities. They concentrate on the hard cases near the boundary. Squeezed into 0 to 1 as they are, their curve is strongly S-shaped.
 6. **Class weights and resampling** change the class balance the model sees, so its probabilities shift ([topic 38](#38-imbalanced-data)).
 
 > **Interactive animation:** `ml43-reliability-build`
@@ -19058,9 +19604,9 @@ A **calibrator** is a small second model that turns the classifier's score into 
 
 `CalibratedClassifierCV` arranges this with cross-validation (`cv`, 5 folds by default).
 
-1. **`ensemble=True`** (used for an unfitted model): each fold gives one pair of model and calibrator. `predict_proba` averages the pairs.
+1. **`ensemble=True`** (what the default `"auto"` picks for an unfitted model): each fold gives one pair of model and calibrator. `predict_proba` averages the pairs.
 2. **`ensemble=False`**: the folds only produce out-of-fold scores. One calibrator learns from them, and one model is refit on all the data. It is smaller and faster to predict.
-3. **Already fitted model:** wrap it in `FrozenEstimator` and fit the calibrator on separate data. This replaces `cv="prefit"`. The default `ensemble="auto"` then means `False`.
+3. **Already fitted model:** wrap it in `FrozenEstimator` (a wrapper that stops it being refitted) and fit the calibrator on separate data. This replaces `cv="prefit"`. The default `ensemble="auto"` then means `False`.
 4. **`predict`** returns the class with the highest calibrated probability, so the answers can differ from those of the raw model.
 
 > **Diagram:** `ml43-folds` — Every Flat Calibrates a Model That Never Saw It. 3000 training flats → 5 folds → either five model-calibrator pairs or one calibrator and one refit model.
@@ -19069,7 +19615,7 @@ There are three values of `method`.
 
 1. **`"sigmoid"`** (default, also called Platt scaling): fits an S-shaped curve `1 / (1 + exp(A·f + B))` with two numbers. It suits small calibration sets and under-confident models. It keeps the ranking.
 2. **`"isotonic"`:** fits any non-decreasing step shape. It can repair more kinds of distortion, but overfits small sets; the docs advise against it far below about 1000 samples. Its flat steps create ties, so AUC can change a little.
-3. **`"temperature"`** (new in 1.8): divides the logits by one number `T` before softmax. It handles many classes directly and never changes which class scores highest. The other two calibrate each class against the rest and then rescale to a sum of 1.
+3. **`"temperature"`** (new in 1.8): divides the logits by one number `T` before softmax (which turns them into probabilities that add to 1). It handles many classes directly and never changes which class scores highest. The other two calibrate each class against the rest and then rescale to a sum of 1.
 
 In 1.10, `"sigmoid"` turns `predict_proba` output into **logits**, `log(p / (1 − p))`, before fitting, so results can differ from older versions. For `SVC`, use `CalibratedClassifierCV(SVC(), ensemble=False)` instead of the deprecated `SVC(probability=True)`.
 
@@ -19106,7 +19652,7 @@ Between points it draws straight lines. Outside the training range the default `
 3. **`TunedThresholdClassifierCV`** searches for the threshold that maximises `scoring` with internal cross-validation (stratified 5 folds by default). It tries 100 cut points between the smallest and largest score.
 4. **Neither changes the probabilities.** ROC and precision-recall curves stay the same; only `predict` changes.
 
-On our rent data (4000 flats, unweighted logistic regression), the default metric, balanced accuracy, moves the threshold from 0.5 to 0.404.
+On our rent data (4000 flats, unweighted logistic regression), the default metric, balanced accuracy (the mean of the recall on each class), picks 0.404 instead of 0.5.
 
 Your own money rule becomes a scorer with `make_scorer`: write a function of `y_true` and `y_pred` that returns the cost, and pass `greater_is_better=False`.
 
@@ -19210,7 +19756,6 @@ The class weights make the rarer class "rented fast" count for more, as if fast 
 
 ```python
 # Approach: compare the average probability with the real rate
-from sklearn.calibration import CalibratedClassifierCV
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import brier_score_loss
 from sklearn.model_selection import train_test_split
@@ -19353,8 +19898,7 @@ Test set: 1000 flats, logistic regression.
 ```python
 # Approach: call predict() and accept the built-in cut at 0.5
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import make_scorer
-from sklearn.model_selection import FixedThresholdClassifier, TunedThresholdClassifierCV, train_test_split
+from sklearn.model_selection import train_test_split
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from nestly import load_flats
@@ -19380,8 +19924,7 @@ Booking pays when `p × 40 > (1 − p) × 10`, which means `p > 0.2`. No search 
 ```python
 # Approach: work out the threshold from the two prices
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import make_scorer
-from sklearn.model_selection import FixedThresholdClassifier, TunedThresholdClassifierCV, train_test_split
+from sklearn.model_selection import FixedThresholdClassifier, train_test_split
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from nestly import load_flats
@@ -19412,7 +19955,7 @@ On training folds only, the search finds 0.263; `-1435` is the negative cost ave
 # Approach: let cross-validation search for the cheapest threshold
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import make_scorer
-from sklearn.model_selection import FixedThresholdClassifier, TunedThresholdClassifierCV, train_test_split
+from sklearn.model_selection import TunedThresholdClassifierCV, train_test_split
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from nestly import load_flats
@@ -19448,7 +19991,7 @@ report(model)  # cost 2110 EUR
 - **Validation curve** `Score against one setting` <!-- good -->
 - **Price** `Sizes or values × folds fits` <!-- ok -->
 
-**Model diagnosis** means finding out *why* a model is not good enough before you try to fix it. One score says how large the error is. It does not say whether to buy data, change the model, add a column or repair the data. [Topic 10](#10-overfitting) introduced under- and overfitting. This topic gives you the tools to tell them apart from four other problems.
+**Model diagnosis** means finding out *why* a model is not good enough before you try to fix it. One score says how large the error is. It does not say whether to buy data, change the model, add a column or repair the data. [Topic 10](#10-overfitting) introduced under- and overfitting. This topic gives you the tools to tell them apart from three other problems.
 
 1. **Compare two numbers.** The error on the training rows and the error on rows the model did not see.
 2. **Change one thing at a time.** The number of rows, or one setting of the model. Plot both errors.
@@ -19608,22 +20151,15 @@ print(fit_times.shape, score_times.shape)  # (2, 5) (2, 5)
 print(bool(mean_fit[1] > mean_fit[0]))  # True
 ```
 
-Times depend on the machine, so plot your own. One run on a 4-core machine, seconds for one fit, on larger `load_flats` tables:
+A **scalability curve** plots `fit_times` against the training size. Seconds depend on the machine and on what else it is running, so measure your own. What carries over is how the work grows:
 
-```text
-training rows       500    1000    2000    4000    8000   16000
-line                  -    0.05    0.03    0.02    0.03    0.04
-forest (100 trees)    -    1.4     2.4     4.8     9.0     18.6
-SVR (scaled, C=100) 0.1    0.2     0.8     3.4       -       -
-```
-
-1. **The line** is too fast to see a trend.
-2. **The forest** roughly doubles when the rows double.
-3. **The kernel SVR** grows about four times per doubling at the end. The libsvm solver scales between `n²` and `n³` ([topic 24](#24-svm)).
-4. **Plot score against fit time** too. From 1000 to 16000 rows the forest went from 73 to 68 EUR for about 13 times the time.
+1. **The curve itself** costs sizes × folds fits: 2 × 5 = 10 in the snippet above.
+2. **Linear regression** on dense data costs about `n × p²` for `n` rows and `p` columns (with `n` > `p`). Doubling the rows about doubles the work.
+3. **A kernel SVR** ([topic 24](#24-svm)) is solved by libsvm, whose work grows between `n²` and `n³`. Doubling the rows means about 4 to 8 times the work.
+4. **Set score against cost.** On `load_flats(20000)` with 5 shuffled folds, the forest goes from 73 to 68 EUR when its training rows grow from 1000 to 16000. That is 16 times the data for 5 EUR.
 5. **`exploit_incremental_learning=True`** (default `False`) can speed up the curve for models that support incremental learning ([topic 23](#23-sgd-online)).
 
-> **Diagram:** `ml44-fit-time` — Fit Time Grows at Very Different Speeds. Forest fits take 1.4 s at 1000 rows and 18.6 s at 16000; SVR already needs 3.4 s at 4000; the line stays under 0.1 s.
+> **Diagram:** `ml44-fit-time` — Doubling the Rows Costs a Kernel SVR Far More Than a Line. From 1000 to 8000 rows the work of a linear regression grows 8 times; the documented range for a kernel SVR is 64 to 512 times.
 
 #### Residual Analysis: What Is Left Over
 
@@ -19758,7 +20294,7 @@ The recipe: baseline, then training and cross-validation error, then floor check
 
 > **Warning**
 >
-> Do not slice by the true target. "Cheap flats are over-predicted" appears even for a sound model, because flats that happen to be cheap had bad luck. Slice by the prediction or by a column known before predicting (question 4).
+> Do not slice by the true target. "Cheap flats are over-predicted" appears even for a sound model. Flats land in the cheap group partly because their rent fell below what the columns suggest. Slice by the prediction or by a column known before predicting (question 4).
 
 > **Tip**
 >
@@ -19783,7 +20319,7 @@ Rents carry about 60 EUR of noise. Decide for each model.
 
 #### 1. Gap and Slope by Hand **Buy for the forest**
 
-Average the folds. The gap is validation minus training at the largest size. The gain is how much the validation error fell when the rows doubled. As a rule of thumb, more rows are worth trying when both are clearly above the noise between folds.
+Average the folds. The gap is validation minus training at the largest size. The gain is how much the validation error fell when the rows doubled. As a rule of thumb, more rows are worth trying when the gap is wide and the gain is big enough to matter to you.
 
 ```python
 # Approach: average the folds, then read the gap and the gain.
@@ -19818,7 +20354,7 @@ for (const [name, [train480, valid240, valid480]] of Object.entries(folds)) {
 // Trade-off: seconds to compute, but it only hints at what 1000 more rows would do.
 ```
 
-The forest has a 46.8 EUR gap and still gains, so rows help it. The line has no gap and sits at the floor. Since the line already beats the forest (61.6 against 75.8), ship the line and spend nothing.
+The forest has a 46.8 EUR gap and gains in every fold (2 to 10 EUR), so more rows are likely to help it. The line has no gap and sits at the floor. Since the line already beats the forest (61.6 against 75.8), ship the line and spend nothing.
 
 > **Interactive animation:** `ml44-q1-by-hand`
 
@@ -19955,12 +20491,12 @@ The model is not tilted. It is just weak: 218 EUR of error. The cure is to ask f
 
 ### Theory
 
-- **Permutation importance** `Which features the score needs` <!-- great -->
+- **Permutation importance** `Which features the score relies on` <!-- great -->
 - **Partial dependence** `How the prediction moves with a feature` <!-- good -->
 - **SHAP** `Why this one flat got this number` <!-- good -->
 - **None of them** `Shows cause and effect` <!-- bad -->
 
-**Model interpretation** means asking a fitted model why it answers as it does. Omar wants to know what drives rents. Lena wants to know why her flat got 1395 EUR. Mia wants to know whether the model leans on something silly.
+**Model interpretation** means asking a fitted model why it answers as it does. Omar wants to know what the model's rent estimates depend on. Lena wants to know why her flat got 1395 EUR. Mia wants to know whether the model leans on something silly.
 
 A **global** explanation describes the whole model. A **local** explanation describes one prediction.
 
@@ -19989,7 +20525,7 @@ print(model.coef_.round(1))  # [  9.5   8.7 -24.4  -1.7  67.2]
 print((model.coef_ * X_train.std()).round().to_numpy())  # [324.  13. -79. -30.  34.]
 ```
 
-1. **Units decide the size.** Balcony (67) looks seven times as important as area (9.5). But a balcony is 0 or 1, while areas spread over about 34 m². Per typical step, area moves the rent by 324 EUR and a balcony by 34 EUR.
+1. **Units decide the size.** Balcony (67) looks seven times as important as area (9.5). But a balcony is 0 or 1, while areas spread over about 34 m². Per typical step, area moves the model's prediction by 324 EUR and a balcony by 34 EUR.
 2. **[Scaling](#13-preprocessing) makes coefficients comparable**, but not causal.
 3. **Correlated features make coefficients unstable.** Add a second, slightly noisy measurement of the area and the fit can split the weight almost any way.
 4. **[Regularisation](#20-regularisation) changes them on purpose.** A penalised coefficient is shrunk, so it is not the plain effect.
@@ -20049,7 +20585,7 @@ for i in result.importances_mean.argsort()[::-1][:3]:
 A drop above 1 is possible, because R² goes below zero when predictions are worse than the average rent. An importance near zero, or slightly negative, means shuffling made no real difference.
 
 1. **It works for any fitted model**, including a whole [pipeline](#14-pipelines). Pass the raw columns and you get one number per raw column.
-2. **`scoring` changes the answer.** Choose the metric you care about. A list of metrics reuses the same predictions.
+2. **`scoring` changes the answer.** The default is the model's own `score` (R² here, accuracy for a classifier). Choose the metric you care about. A list of metrics reuses the same predictions.
 3. **Cost** is about `features × n_repeats` scoring runs. For big data, lower `max_samples` or set `n_jobs`.
 
 Forests also offer `feature_importances_`, the **impurity importance**: how much each feature reduced impurity in the splits, scaled to sum to 1. It is free, but it comes from the training data. It also favours features with many different values. Test it by adding a random `listing_code` to the "rented within 7 days" classifier.
@@ -20115,7 +20651,7 @@ print(pd_area["individual"][0, 1].round())  # [ 497.  731.  965. 1393. 1471.]
 The options that matter:
 
 1. `grid_resolution=100` sets the number of grid points. `percentiles=(0.05, 0.95)` cuts off the extreme values. `custom_values` lets you give the grid yourself.
-2. `method="brute"` does exactly the steps above. `"recursion"` is a faster shortcut for some tree models that reads the trees instead. It averages over the training data, so its numbers can differ a little. It cannot produce ICE lines.
+2. `method="brute"` does exactly the steps above. `"recursion"` is a faster shortcut for some tree models that reads the trees instead. The default `"auto"` picks it when the model supports it and `kind="average"`. It averages over the training data, so its numbers can differ a little. It cannot produce ICE lines.
 3. `kind` is `"average"` (PD), `"individual"` (ICE) or `"both"`.
 4. In 1.10 the grid percentiles use NumPy's linear interpolation, so values can differ slightly from older versions.
 
@@ -20197,7 +20733,7 @@ print(abs(values.values).mean(axis=0).round())  # [248.   4.  51.  15.   8.]
 1. **Plots.** `shap.plots.waterfall(values[0])` shows one flat. `shap.plots.beeswarm(values)` and `shap.plots.bar(values)` summarise many.
 2. **Know the output scale.** For an XGBoost classifier the default output is log-odds, not a probability.
 3. **`feature_perturbation` decides how correlated features are treated.** With `data=` the default is `"interventional"`: features are swapped in from the background. Without data it is `"tree_path_dependent"`, which follows the training counts inside the trees. The two can give different shares.
-4. **Size the background.** Run time grows with it. The library suggests 100 to 1000 random rows.
+4. **Size the background.** Run time grows with it. The library's docstring suggests 100 to 1000 random rows, but version 0.54 cuts a larger table to 100 rows, with a warning.
 
 #### Explanation Is Not Causation
 
@@ -20243,7 +20779,7 @@ All four tools report what the **model** does with its inputs. If a feature stan
 
 ### Questions
 
-1. Share Lena's rent between two features
+1. Share one flat's rent between two features
 
 ```text
 A model knows two things about a flat: area (50 or 90 m²) and distance (2 or 8 km).
@@ -20575,7 +21111,9 @@ print(cut.n_clusters_, np.bincount(cut.labels_).tolist())  # 3 [50, 50, 50]
 
 > **Interactive animation:** `ml46-merge`
 
-A long vertical gap in the tree suggests a natural place to cut. SciPy's `dendrogram` draws the picture, but it needs a linkage matrix built from `children_` and `distances_`.
+With `"ward"`, the height is not a distance between two rows. It is the distance between the two group centres, scaled up as the groups grow.
+
+A long vertical gap in the tree suggests a natural place to cut. SciPy's `dendrogram` draws the picture, but it needs a linkage matrix: `children_`, `distances_` and the number of rows in each merged group.
 
 A **connectivity** matrix says which rows may merge: only neighbours. `kneighbors_graph` builds one. It adds structure and makes large runs faster.
 
@@ -20609,7 +21147,7 @@ Connectivity with single, complete or average linkage can make one group swallow
 5. A **noise** row is neither. Its label is `-1`.
 6. A group is a set of core rows linked within `eps`, plus their border rows. It can have any shape.
 
-> **Diagram:** `ml46-dbscan-kinds` — Core Rows Grow the Group, Border Rows Only Join. One radius `eps = 1.5`, `min_samples = 4`: B is core, E is border, K is noise.
+> **Diagram:** `ml46-dbscan-kinds` — Core Rows Grow the Group, Border Rows Only Join. Eleven renters, `eps = 1.5`, `min_samples = 4`: B is core, E and J are border, K is noise.
 
 `eps` is the setting that matters. Too small and most rows are noise. Too large and groups merge, up to one single group. It depends on your units, so the default is rarely right. A common aid is to sort each row's distance to its `min_samples`-th neighbour, counting itself, and look for the bend.
 
@@ -20620,19 +21158,19 @@ The same data gives the same core rows every time. A border row within reach of 
 DBSCAN uses one `eps` for the whole table. A dense city centre and thin suburbs cannot share it (question 3).
 
 1. **`HDBSCAN`** looks at every value of `eps` at once, builds a hierarchy and keeps the groups that persist longest. You set `min_cluster_size` (default 5): smaller groups count as noise.
-2. **Core distance** is how far a row must reach to find `min_samples` rows. The distance between two rows is raised to at least both core distances, so thin areas are pushed apart. `min_samples` defaults to `min_cluster_size`.
+2. **Core distance** is how far a row must reach to find `min_samples` rows, itself included. The distance between two rows is raised to at least both core distances, so thin areas are pushed apart. `min_samples` defaults to `min_cluster_size`.
 3. **`probabilities_`** says how firmly each row belongs; noise gets 0.
 4. **`OPTICS`** sorts the rows so that neighbours sit together and stores a **reachability** distance for each. Valleys in that plot are groups. `cluster_optics_dbscan` cuts it at any `eps` without refitting. Its default extraction uses steep slopes (`xi=0.05`).
 5. **Memory:** HDBSCAN runs faster than OPTICS but can need memory that grows with `n²`. OPTICS grows with `n`; lower `max_eps` to make it quicker.
-6. **In 1.10** the `HDBSCAN` default `copy` changed to `True`.
+6. **In 1.10** the `HDBSCAN` default `copy` changed to `True`, so fitting cannot overwrite your input array.
 
 > **Diagram:** `ml46-densities` — One Radius Cannot Fit Two Densities. Small `eps` loses the thin suburb → large `eps` merges the dense pair → HDBSCAN keeps all three.
 
 #### Mean Shift, Spectral, Affinity Propagation and BIRCH
 
-1. **`MeanShift`** slides candidate centres uphill towards crowded spots. It finds the number of groups from `bandwidth`, the window size, and estimates it if you leave it empty. Use it on small tables with round blobs.
+1. **`MeanShift`** slides candidate centres uphill towards crowded spots. It finds the number of groups from `bandwidth`, the window size, and estimates it if you leave it empty. Use it on small tables to find blobs, even many of uneven size.
 2. **`SpectralClustering`** links similar rows into a graph, turns the graph into a few new coordinates and runs k-means there. It handles curved shapes. You give `n_clusters`; keep it small and the table medium-sized. The default similarity is `affinity="rbf"`.
-3. **`AffinityPropagation`** lets rows exchange messages until some become **exemplars**, real rows that stand for a group. `preference` raises or lowers the number found; `damping` (0.5 to 1) calms swinging updates. Time grows with `n²` per pass and memory with `n²`.
+3. **`AffinityPropagation`** lets rows exchange messages until some become **exemplars**, real rows that stand for a group. `preference` raises or lowers the number found; `damping` (at least 0.5, below 1) calms swinging updates. Time grows with `n²` per pass and memory with `n²`.
 4. **`Birch`** compresses rows into a tree of small summaries, then clusters the summaries. Use it for very many rows with few features (roughly 20 or fewer) and `partial_fit` for data that arrives in pieces.
 5. **Other choices:** Gaussian mixtures give soft, oval groups; see [topic 47](#47-gmm-density).
 
@@ -20640,9 +21178,9 @@ DBSCAN uses one `eps` for the whole table. A dense city centre and thin suburbs 
 
 **Without true labels**, three scores look at the geometry only.
 
-1. **Silhouette** (−1 to 1, higher is better): is each row closer to its own group than to the next one?
-2. **Calinski-Harabasz** (higher is better): spread between groups divided by spread inside them. Fast.
-3. **Davies-Bouldin** (0 is best): how alike each group is to its most similar neighbour.
+1. **Silhouette** (−1 to 1, higher is better): for each row, `(b − a) / max(a, b)`. `a` is its mean distance to its own group, `b` to the nearest other group. The score is the average.
+2. **Calinski-Harabasz** (0 or more, higher is better): spread between groups divided by spread inside them, times `(n − k) / (k − 1)` for `n` rows and `k` groups. Fast.
+3. **Davies-Bouldin** (0 is best): for two groups, add their spreads and divide by the distance between their centres. Take the worst value for each group, then average.
 4. All three favour round, compact groups, so they can punish a correct curved result.
 5. They treat DBSCAN's `-1` rows as one more group. Decide what to do with noise before scoring.
 
@@ -20653,6 +21191,7 @@ true   0 0 0 1 1 1
 found  0 0 1 1 2 2
 Of 15 pairs of rows, 10 are treated alike (both together or both apart): Rand index 10/15 = 0.67
 Adjusted for chance: ARI = 0.24
+ARI: 1 = same grouping, about 0 = chance, lowest -0.5
 ```
 
 ```python
@@ -20677,7 +21216,8 @@ print(round(float(adjusted_mutual_info_score(true, found)), 2))  # 0.3
 2. **Agglomerative:** costly without a connectivity matrix, because every possible merge is considered.
 3. **DBSCAN:** uses neighbour trees. When they cannot be used (for example sparse input), memory grows with `n²`.
 4. **Spectral:** medium `n` and few groups. **Affinity propagation** and **mean shift:** small tables.
-5. **New rows:** `KMeans`, `MiniBatchKMeans`, `BisectingKMeans`, `Birch`, `MeanShift` and `AffinityPropagation` have `predict`. Agglomerative, DBSCAN, HDBSCAN, OPTICS and spectral only label the rows they were fitted on. To label new renters, train a classifier on the groups.
+5. **HDBSCAN** and **OPTICS:** large tables, with the memory limits above. **BIRCH:** very many rows and many groups.
+6. **New rows:** `KMeans`, `MiniBatchKMeans`, `BisectingKMeans`, `Birch`, `MeanShift` and `AffinityPropagation` have `predict`. Agglomerative, DBSCAN, HDBSCAN, OPTICS and spectral only label the rows they were fitted on. To label new renters, train a classifier on the groups.
 
 #### Biclustering: Rows and Columns Together
 
@@ -20713,7 +21253,7 @@ for k in range(2):
 1. **Large table, round groups:** `KMeans` or `MiniBatchKMeans`.
 2. **You want a hierarchy, or do not know `k`:** agglomerative with a dendrogram.
 3. **Odd shapes, noise to set aside, maps of locations:** `HDBSCAN` first; `DBSCAN` when one distance has a clear business meaning.
-4. **Curved shapes and a known small `k`:** spectral clustering.
+4. **Curved shapes, a known small `k`, groups of similar size:** spectral clustering.
 5. **Recipe:** define "similar", clean and scale, try two different families, look at sizes and a plot, then score. Re-run on a sample: groups that vanish are not real.
 6. **Decide how new rows get a label** before you promise a live feature.
 
@@ -20869,7 +21409,7 @@ Neither answer is "true". These rents have no natural break, and the linkage dec
 
 ```text
 Flat locations in km: two dense neighbourhoods 1.6 km apart (60 flats each, spread 0.25)
-and one thin suburb far away (60 flats, spread 1.3).
+and one thin suburb far away (60 flats, spread 1.3). `min_samples` stays at 5.
 ```
 
 #### 1. Turn the eps Dial **Always one short**
@@ -20988,7 +21528,7 @@ If you knew who belonged to which group, fitting each bell would be easy: take t
 1. **Start.** Pick first means, variances and weights. scikit-learn gets them from k-means by default.
 2. **E step (expectation).** Keep the bells fixed. Compute every point's responsibilities.
 3. **M step (maximisation).** Keep the responsibilities fixed. Let `N_k` be the sum of column k. The new mean is the responsibility-weighted average, the new variance the weighted average squared distance, the new weight `N_k / n`.
-4. **Repeat** until the **log likelihood** hardly changes. It is the sum of `log p(x)` over all points: how well the curve explains the data.
+4. **Repeat** until the **log likelihood** hardly changes. It is the sum of `log p(x)` over all points: how well the curve explains the data. scikit-learn watches the mean per point (a lower bound of it).
 5. **A round does not make the fit worse.** But EM stops at a **local optimum**: a solution that small steps cannot improve, though a better one may exist. The start matters.
 
 > **Diagram:** `ml47-em-loop` — EM Alternates Between Memberships and Bells. The loop: start bells → E step gives responsibilities → M step gives new bells; on eight rents the log likelihood rises from `−19.57` to `−18.74` in one round.
@@ -21040,7 +21580,7 @@ print(new.ravel().round(), y)
 2. **`sample(n)`** draws new points from the fitted curve. The rows come grouped by component, so shuffle them if order matters.
 3. **`n_init`** (default 1) runs EM from several starts and keeps the best one. Raise it for real work.
 4. **`init_params`** chooses the start: `"kmeans"` (default), `"k-means++"` (only the seeding step), `"random_from_data"` (random rows as means) or `"random"` (random responsibilities).
-5. **`tol`** (default 0.001) and **`max_iter`** (default 100) decide when to stop. `converged_`, `n_iter_` and `lower_bounds_` (added in 1.7) show what happened.
+5. **`tol`** (default 0.001) and **`max_iter`** (default 100) decide when to stop: a round that gains less than `tol` in mean log likelihood per point ends the run. `converged_`, `n_iter_` and `lower_bounds_` (added in 1.7) show what happened.
 6. **`reg_covar`** (default `1e-6`) is added to each variance so that a bell cannot shrink to zero width.
 
 A bad start can fail silently. Random responsibilities make all three starting bells almost identical, and EM stops at once:
@@ -21158,7 +21698,7 @@ print(kde.sample(3, random_state=0).ravel().round())
 2. **`kernel`** is the shape of the bump: `"gaussian"` (default), `"tophat"` (a flat block), `"epanechnikov"`, `"exponential"`, `"linear"` or `"cosine"`.
 3. **`sample`** works only for the `"gaussian"` and `"tophat"` kernels.
 4. **`metric`** can be changed, but the result is a properly normalised density only for Euclidean distance.
-5. **`"scott"` and `"silverman"`** are rules for the bandwidth. In scikit-learn 1.10 they use only the number of rows and columns, not the spread of the data. Standardise first (see [topic 13](#13-preprocessing)).
+5. **`"scott"` and `"silverman"`** are rules for the bandwidth. In scikit-learn 1.10, with `n` rows and `d` columns, they are exactly `n^(−1/(d+4))` and `(n × (d + 2) / 4)^(−1/(d+4))`. The spread of the data does not appear. Standardise first (see [topic 13](#13-preprocessing)).
 6. **Cost.** The model keeps the training points and reads them at prediction time, through a KD tree or ball tree. `rtol` and `atol` trade accuracy for speed.
 7. **Dimensions.** KDE works with several columns, but it degrades as their number grows: points become too far apart.
 
@@ -21326,16 +21866,16 @@ Three is also what Omar can act on. A score should support a decision that makes
 
 > **Interactive animation:** `ml47-q2-bic`
 
-3. BIC asks for a fourth segment. Is it real?
+3. BIC asks for four segments. Are there four kinds of renter?
 
 ```text
-This month's export has 170 rows. A fourth component lowers BIC from 1965 to 1939.
+This month's export has 170 rows. Going from three to four components lowers BIC from 1965 to 1939.
 One component reports a standard deviation of 0.001 EUR.
 ```
 
-#### 1. Read the Components **A spike, not a segment**
+#### 1. Read the Components **One is a spike**
 
-A standard deviation of `0.001` is the square root of `reg_covar`: the bell has collapsed onto one repeated value. Its density there is enormous, which inflates the likelihood and so lowers BIC. Picture a needle standing on 2000 EUR.
+A standard deviation of `0.001` is the square root of `reg_covar`: the bell has collapsed onto one repeated value. Its density there is enormous, which inflates the likelihood. Picture a needle standing on 2000 EUR. With `k = 3` the needle takes one component, so two real groups share one wide bell (165). The fourth component only gives that group back: three kinds of renter and one needle.
 
 ```python
 # Approach: print the weight and standard deviation of every component
@@ -21485,7 +22025,7 @@ Keep the first `k` directions and multiply back: that is `inverse_transform`. Th
 ```text
 Example 1: the eight flats, scaled.  S² = 26.741, 5.042, 0.205, 0.012  (total 32 = 8 rows × 4 columns)
   k = 1   error = 5.042 + 0.205 + 0.012 = 5.259
-  k = 2   error = 0.205 + 0.012         = 0.217
+  k = 2   error = 0.205 + 0.012         = 0.216  (sum before rounding)
   k = 3   error = 0.012
 ```
 
@@ -21495,7 +22035,7 @@ Example 1: the eight flats, scaled.  S² = 26.741, 5.042, 0.205, 0.012  (total 3
 
 1. **Use the error to choose `k`,** or to spot odd rows: a row with a large error does not follow the common pattern.
 2. **`whiten=True`** also divides each score column by its standard deviation, so each has variance 1. It helps models that expect all directions to be equally wide, such as k-means or an RBF SVM.
-3. **Whitening loses information:** which direction was large.
+3. **Whitened scores lose information:** which direction was large.
 
 ```python
 from sklearn.decomposition import PCA
@@ -21512,13 +22052,14 @@ for whiten in (False, True):
 
 #### Which SVD Solver Runs
 
-`svd_solver="auto"` (the default) looks at the shape of the table and at `n_components`. In scikit-learn 1.10 the first rule that fits wins.
+`svd_solver="auto"` (the default) looks at the input and at `n_components`. Sparse input goes straight to `arpack`, an iterative method for the top `k`. For dense tables, scikit-learn 1.10 takes the first rule that fits.
 
 1. **`covariance_eigh`:** at most 1000 columns and at least 10 times as many rows. It decomposes the small columns × columns covariance matrix. Fast, but numerically less stable when singular values differ hugely.
 2. **`full`:** neither side above 500. An exact SVD, cut down afterwards.
-3. **`randomized`:** larger tables with a whole number `k` below 80% of the smaller side. It approximates only the top `k`.
+3. **`randomized`:** larger tables with a whole number `k` of at least 1 and below 80% of the smaller side. It approximates only the top `k`.
 4. **`full`** for everything else, including a fraction such as `0.95`.
-5. **`arpack`:** an iterative method for the top `k`, with `k` below both sides. `"auto"` picks it for sparse input.
+
+The docstring words the limits more loosely ("fewer than 1000 features", "more than 10 times"). The list above is what the installed code does.
 
 > **Diagram:** `ml48-solver` — How "auto" Picks a Solver. The path in words: tall and narrow → covariance_eigh → else small → full → else a small whole k → randomized → else full.
 
@@ -21544,7 +22085,7 @@ for shape, k in [((200, 7), 2), ((200, 50), 2), ((600, 600), 10), ((600, 600), 0
 
 1. **Memory** grows with `batch_size × columns`, not with the number of rows.
 2. **`batch_size`** defaults to `5 × columns` and is used only by `fit`.
-3. **Each batch** given to `partial_fit` first needs at least `n_components` rows.
+3. **The first batch** given to `partial_fit` needs at least `n_components` rows.
 4. **The result** is close to `PCA`, not identical. It centres but does not scale, so scale each batch with an already fitted scaler.
 
 ```python
@@ -21563,7 +22104,7 @@ print(PCA(n_components=2).fit(Z).explained_variance_ratio_.round(3))  # [0.882 0
 
 #### TruncatedSVD and Latent Semantic Analysis
 
-Text turned into word weights is **sparse**: almost all cells are 0, and only the others are stored. Centring would turn the zeros into non-zeros and fill the memory. **`TruncatedSVD`** skips centring and computes only the top `k` singular values. On tf-idf text this is called **latent semantic analysis** (LSA): words that appear together share a direction.
+Text turned into word weights is **sparse**: almost all cells are 0, and only the others are stored. Centring would turn the zeros into non-zeros and fill the memory. **`TruncatedSVD`** skips centring and computes only the top `k` singular values. (`PCA` also takes sparse input, with `arpack` or `covariance_eigh`: it centres without filling in the zeros.) On tf-idf text this is called **latent semantic analysis** (LSA): words that appear together share a direction.
 
 ```python
 from sklearn.decomposition import TruncatedSVD
@@ -21582,7 +22123,7 @@ print(svd.explained_variance_ratio_.round(3))  # [0.041 0.165]
 
 1. **The sign of column 2 separates scam from genuine** on these 12 listings, without seeing a label. Do not expect that on real data.
 2. **The first ratio is the smaller one.** Without centring, the first direction mostly points at the average listing.
-3. **The scikit-learn guide recommends** `sublinear_tf=True` with idf for LSA. About 100 components is the usual advice for real collections.
+3. **The scikit-learn guide recommends** `sublinear_tf=True` with idf for LSA. The docstring recommends 100 components for LSA.
 
 #### KernelPCA for Curved Shapes
 
@@ -21632,7 +22173,7 @@ print(SparsePCA(n_components=2, alpha=1, random_state=0).fit(Z).components_.roun
 1. **`init`** sets the start. The default uses `nndsvda` (built from an SVD) when `k` fits inside the table, else random. The plain `nndsvd` has many zeros, which the `mu` solver can never change.
 2. **`beta_loss`** is the measure of misfit: `"frobenius"` (squared error, default), `"kullback-leibler"` (suits counts) or `"itakura-saito"` (no zeros allowed). Only `solver="mu"` offers the last two; the default `"cd"` does squared error.
 3. **`alpha_W`, `alpha_H`, `l1_ratio`** add penalties.
-4. **There is no single answer.** The problem is not convex, so another start can give other parts.
+4. **There is no single answer.** The problem is not convex (it has many local best points), so another start can give other parts. The default `max_iter` is 200.
 
 #### FactorAnalysis
 
@@ -21895,7 +22436,7 @@ console.log([0, 1, 2, 3, 4].map((j) => p(0, j).toFixed(1)).join(" "));  // 4.6 4
 // Cost: each round is a few small matrix products; 11 guesses rest on only 19 ratings.
 ```
 
-For renter 1 the best unseen flat is flat 5, predicted 3.7. A real system would hold out some ratings to test this, add a penalty, and handle new renters who have no ratings.
+For renter 1 the best unseen flat is flat 5, predicted 3.7. Nothing keeps a guess inside 1 to 5: two cells come out as 0.0. A real system would clip guesses, hold out some ratings to test this, add a penalty, and handle new renters who have no ratings.
 
 > **Interactive animation:** `ml48-q2-mask`
 
@@ -22012,8 +22553,8 @@ Isomap does have `transform`. A new row is joined to its neighbours and placed u
 
 #### LLE, Spectral Embedding and MDS
 
-1. **`LocallyLinearEmbedding` (LLE).** Write each row as a weighted mix of its neighbours. Then find 2-D points that obey the same weights. A flat of 3 (in any unit) between neighbours at 0 and 4 gets weights 0.25 and 0.75, because `0.25 × 0 + 0.75 × 4 = 3`.
-2. **LLE settings.** `n_neighbors=5`, `reg=0.001` and `method="standard"` are the defaults. `"modified"`, `"hessian"` and `"ltsa"` are variants that often distort less and need enough neighbours. It has `transform`.
+1. **`LocallyLinearEmbedding` (LLE).** Write each row as a weighted mix of its neighbours, with weights that add to 1. Then find 2-D points that obey the same weights. A flat of 3 (in any unit) between neighbours at 0 and 4 gets weights 0.25 and 0.75, because `0.25 × 0 + 0.75 × 4 = 3`.
+2. **LLE settings.** `n_neighbors=5`, `reg=0.001` and `method="standard"` are the defaults. `"modified"` and `"hessian"` are variants that fix a weakness of the standard method and distort less. `"ltsa"` is a close relative. The first two need enough neighbours. LLE has `transform`.
 3. **`SpectralEmbedding`** (Laplacian Eigenmaps). Build the neighbour graph and place joined rows close together. When `n_neighbors` is not set, it uses a tenth of the rows. It has no `transform`.
 4. **`MDS`** (multidimensional scaling). Start from a table of distances between items and find 2-D points with similar distances. The mismatch is called **stress** (`stress_`). `metric_mds=False` keeps only the order of the distances. It has no `transform`.
 5. **`ClassicalMDS`.** An exact version with an eigendecomposition. On plain straight-line distances it gives the same picture as PCA, so it cannot unroll anything.
@@ -22103,7 +22644,7 @@ Each perplexity defines different probabilities, so these three KL values cannot
 4. **No new rows.** `TSNE` has `fit_transform` but no `transform`. A new flat means a new run, and the old points move.
 5. **Check the neighbourhoods.** `trustworthiness(X, Z, n_neighbors=5)` is between 0 and 1. It drops when the map shows neighbours that were not close in the original columns.
 
-> **Diagram:** `ml49-map-lies` — t-SNE Keeps the Groups but Not Their Sizes or Gaps. The path: data with gaps 10 and 49 and one wide group → t-SNE → gaps 31 and 34 and three groups of one size.
+> **Diagram:** `ml49-map-lies` — t-SNE Keeps the Groups but Not Their Sizes or Gaps. The path: data with gaps 10 and 49 and one wide group → t-SNE → three gaps of 31 to 34 and three groups of one size.
 
 **UMAP** is another popular method for such maps. It comes from a separate library, not from scikit-learn, and this course does not run it. The same care applies: check the settings and do not read the map as a ruler.
 
@@ -22306,6 +22847,8 @@ report("t-SNE", TSNE(perplexity=30, random_state=42).fit_transform(data))
 # t-SNE: gap ratio 1.1, widest/narrowest 1.0
 # Trade-off: the map separates the groups clearly and gives up their scale
 ```
+
+In the data the three groups lie on one line, so A to C is the longest gap (59). On the map that gap is 31, about the same as the other two: the centres form a near-equal triangle.
 
 So what may Omar say? "There are three separate groups, and these flats belong together." For sizes and gaps he needs numbers from the original columns.
 
@@ -22524,8 +23067,8 @@ The scores are the same in both runs. Only the line moved. With `"auto"` the for
 1. **Path length** `h(x)` is the number of cuts from the root to the row's leaf.
 2. **Average over trees.** One random tree is luck. `n_estimators=100` trees by default.
 3. **Small samples.** Each tree sees `max_samples="auto"` rows, which means `min(256, n_samples)`. The depth limit is `ceil(log2(max_samples))`.
-4. **Score.** `s = 2^(-average h / c(n))`, where `c(n)` is the average path length for `n` rows: `2(ln(n−1) + 0.5772) − 2(n−1)/n`. A leaf that still holds `m` rows adds `c(m)`.
-5. **Sign.** `score_samples` returns `-s`. Near `-1` is odd. Inliers are near `0` according to the documented rule, and typical rows often land around `-0.4` to `-0.5`.
+4. **Score.** `s = 2^(-average h / c(n))`, where `n` is the number of rows per tree and `c(n)` is the average path length for `n` rows: `2(ln(n−1) + 0.5772) − 2(n−1)/n` (and `c(2) = 1`). A leaf that still holds `m` rows adds `c(m)`.
+5. **Sign.** `score_samples` returns `-s`. Near `-1` is odd. The docstring says inlier scores are close to `0`, but typical rows often land around `-0.4` to `-0.5`.
 6. **Cost.** Trees are small because of the sampling, so it suits large and high-dimensional data. No scaling is needed.
 
 > **Diagram:** `ml50-isolation-cuts` — Two Cuts Isolate an Odd Listing. Eight flats and 110 m² for 850 EUR → rent cut, then area cut.
@@ -22573,9 +23116,29 @@ print((-lof.negative_outlier_factor_).round(2))
 2. **`gamma`** (default `"scale"`) sets how tightly the frontier follows single points. No formula gives the right value.
 3. **Best for novelty.** It is sensitive to outliers in the training data.
 4. **Cost.** Training is at best quadratic in the number of rows.
-5. **`SGDOneClassSVM`** is a linear version trained with [SGD](#23-sgd-online). Its time grows linearly with the rows. Add `Nystroem` (a kernel approximation) to get a curved frontier. It suits more than about 10,000 rows. In 1.9 its formula was fixed, so results differ from older versions.
+5. **`SGDOneClassSVM`** is a linear version trained with [SGD](#23-sgd-online). Its time grows linearly with the rows. Add `Nystroem` (a kernel approximation) to get a curved frontier. It is meant for more than about 10,000 rows. In 1.9 its formula was fixed, so results differ from older versions.
 
-On the 200 genuine flats, `nu=0.01` made the exact model flag 1.5% and the SGD version none; `nu=0.2` gave 19% and 22%. So compare the two on your data.
+Here both versions fit the 200 genuine flats with the same `gamma`, and the code prints the share each one flags.
+
+```python
+from sklearn.kernel_approximation import Nystroem
+from sklearn.linear_model import SGDOneClassSVM
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+from sklearn.svm import OneClassSVM
+from nestly import load_flats
+
+X = load_flats()[["area_m2", "rent_eur"]].to_numpy(float)
+for nu in [0.01, 0.2]:
+    exact = make_pipeline(StandardScaler(), OneClassSVM(nu=nu, gamma=0.5)).fit(X)
+    sgd = make_pipeline(StandardScaler(), Nystroem(gamma=0.5, random_state=0),
+                        SGDOneClassSVM(nu=nu, tol=1e-6, random_state=0)).fit(X)
+    print(nu, f"{(exact.predict(X) == -1).mean():.3f}", f"{(sgd.predict(X) == -1).mean():.3f}")
+# 0.01 0.015 0.000
+# 0.2 0.190 0.220
+```
+
+The approximation does not flag the same share as the exact model. On a table this small, use `OneClassSVM`.
 
 #### Robust Ellipse: EllipticEnvelope
 
@@ -22818,7 +23381,7 @@ print("scams flagged", (model.score_samples(scams) < line).sum())
 # Trade-off: fewer alerts, but a subtle scam could now slip under the line.
 ```
 
-`contamination="auto"` is no safer: above, it flagged 50 of 208 rows. Count what a setting flags.
+For the forest, `contamination="auto"` is no safer: above, it flagged 50 of 208 rows. Count what a setting flags.
 
 > **Interactive animation:** `ml50-q2-threshold`
 
@@ -23152,7 +23715,7 @@ forecast = y[24:36].values + model.predict(X[36:])
 print(round(forecast.max()), f"{mean_absolute_error(y[36:], forecast):.1f}")  # 1323 24.5
 ```
 
-Differencing (or removing a fitted line first, called **detrending**) gives the tree a target that stays in a familiar range. Boosted trees share the limit, see [topic 30](#30-gradient-boosting). A model for the change still assumes that future changes look like past ones.
+Differencing (or removing a fitted line first, called **detrending**) gives the tree a target that stays in a familiar range. Boosted trees cannot follow a trend either: past the last training month, `t` changes nothing in their prediction, see [topic 30](#30-gradient-boosting). A model for the change still assumes that future changes look like past ones.
 
 > **Diagram:** `ml51-trees-trend` — A Forest Stays Flat While Demand Keeps Rising. The forest on the level stops near 1173; the forest on the yearly change follows the real 2026 values.
 
@@ -23400,7 +23963,7 @@ Forecast all of 2026 from December 2025. Which strategy wins?
 
 #### 1. Recursive **MAE 38.3**
 
-One model learns "next month" from 24 rows. To go further, you append each forecast to the history and predict again. By spring the inputs are all forecasts, so an early miss is carried forward.
+One model learns "next month" from 24 rows. To go further, you append each forecast to the history and predict again. From April the three newest inputs are all forecasts, so an early miss is carried forward.
 
 ```python
 # Approach: one model, fed with its own forecasts
@@ -23447,7 +24010,7 @@ print(f"{mean_absolute_error(v[36:], forecast):.1f}")  # 27.9
 # Cost: 12 fits instead of 1
 ```
 
-Direct wins here, but it is not a law. With the same two programs and a random forest, recursive scores 61.3 and direct 66.6, both poor because of the trend. Measure both on walk-forward folds. One test year is a small sample.
+Direct wins here, but it is not a law. Swap `LinearRegression()` for `RandomForestRegressor(random_state=0)` in the same two programs. Recursive then scores 61.3 and direct 66.6, both poor because of the trend. Measure both on walk-forward folds. One test year is a small sample.
 
 > **Interactive animation:** `ml51-q4-horizon`
 
@@ -23518,7 +24081,7 @@ Example 1: The XOR table (x1 = large, x2 = central)
     1       1        0      large and central: waits
 ```
 
-1. **One neuron draws one straight line.** No line puts the two "fast" corners on one side and the two "waits" corners on the other.
+1. **One neuron draws one straight line.** It says "fast" when `w1*x1 + w2*x2 + b > 0`. No line puts the two "fast" corners on one side and the two "waits" corners on the other.
 2. **The proof takes three lines.** You need `b ≤ 0`, `w1 + b > 0` and `w2 + b > 0`. Adding the last two gives `w1 + w2 + b > −b ≥ 0`. So the fourth corner also says "fast".
 3. **A hidden layer moves the points.** Take `h1 = max(0, x1 + x2)` and `h2 = max(0, x1 + x2 − 1)`. In the `(h1, h2)` plane one line separates the classes.
 
@@ -23540,8 +24103,8 @@ activation     formula                    output range    at z = 1.25   at z = -
 2. **tanh and logistic** squash large sums. Their slope is nearly 0 far from the middle, which slows learning in deep networks.
 3. **identity** does nothing. Use it only when you want a linear model.
 4. **Why bend at all.** Two straight-line layers give `W2 (W1 x + b1) + b2`. That is again `W x + b`: one layer, however many you stack.
-5. **Seen on Nestly.** An `MLPRegressor` with 8 hidden neurons and `identity` has a test RMSE of 70.4 EUR, the same as linear regression.
-6. **How far it can go.** With enough hidden neurons and the right weights, one hidden layer can approximate any function; finding those weights from data is the hard part.
+5. **Seen on Nestly.** An `MLPRegressor` with 8 hidden neurons, `identity` and `solver="lbfgs"`, on scaled inputs and target, has a test RMSE of 70.4 EUR. That is the same as linear regression.
+6. **How far it can go.** With a bending activation, enough hidden neurons and the right weights, one hidden layer can approximate any continuous function on a bounded range; finding those weights from data is the hard part.
 
 > **Diagram:** `ml52-activations` — Three Activations Bend the Sum, Identity Does Not. The sum `z` on the horizontal axis → the neuron output on the vertical axis.
 
@@ -23570,7 +24133,7 @@ Example 2: The 2-2-1 network, all activations sigmoid
 
 The last layer and the **loss** (the number that training makes small) depend on the question. scikit-learn chooses both for you.
 
-1. **Regression.** No activation (identity). The loss is squared error. `MLPRegressor` also offers `loss="poisson"` for counts (since 1.7).
+1. **Regression.** No activation (identity). The loss is squared error. `MLPRegressor` also offers `loss="poisson"` for counts (since 1.7). Its output is then `exp(z)`, which is never negative.
 2. **Two classes.** One output neuron with a sigmoid. The loss is **log loss**, also called binary cross-entropy: `−ln(p)` if the truth is 1, `−ln(1 − p)` if it is 0.
 3. **Three or more classes.** One output neuron per class, then **softmax**: `p_i = exp(z_i) / Σ exp(z_k)`. The probabilities are positive and add to 1. The loss is **cross-entropy**: `−ln` of the probability of the true class.
 4. **Several yes/no labels.** One sigmoid per label, as in [topic 27](#27-label-shapes).
@@ -23580,7 +24143,7 @@ Example 3: Softmax for three answers: fast, this month, later
   scores z        2.0      1.0      0.1
   exp(z)          7.389    2.718    1.105     sum 11.212
   probability     0.659    0.242    0.099     sum 1
-  truth "this month":  loss = -ln(0.242) = 1.417
+  truth "this month":  loss = -ln(0.2424) = 1.417
 ```
 
 > **Diagram:** `ml52-outputs` — The Question Picks the Last Layer and the Loss. Rent → identity and squared error; fast or not → sigmoid and log loss; three speeds → softmax and cross-entropy.
@@ -23612,11 +24175,11 @@ The settings that matter most, with their defaults in scikit-learn 1.10:
 
 1. **`hidden_layer_sizes=(100,)`** is one layer of 100 neurons. `(16, 8)` is two layers.
 2. **`activation="relu"`**, or `"tanh"`, `"logistic"`, `"identity"`.
-3. **`solver="adam"`** works in **mini-batches** (small groups of rows) with `batch_size=min(200, n)`. `"sgd"` adds `momentum=0.9`. `"lbfgs"` uses all rows at once and often does better on small data.
+3. **`solver="adam"`** is the method that adjusts the weights ([topic 53](#53-backprop-optimisers) explains it). It works in **mini-batches** (small groups of rows): the default `batch_size="auto"` means `min(200, n)`. `"sgd"` takes simpler gradient steps and adds `momentum=0.9` (part of the last step). `"lbfgs"` uses all rows at once and often does better on small data.
 4. **`alpha=0.0001`** is the L2 penalty that keeps weights small. The docs suggest searching `10.0 ** -np.arange(1, 7)`. On tiny data, try larger values too.
 5. **`learning_rate_init=0.001`** is the step size of `adam` and `sgd`.
-6. **`max_iter=200`** counts **epochs** (full passes over the data) for `adam` and `sgd`. Training also stops when the loss gains less than `tol=1e-4` for 10 epochs.
-7. **`early_stopping=True`** holds out `validation_fraction=0.1` of the training rows and stops when their score stops improving. Not used by `lbfgs`.
+6. **`max_iter=200`** counts **epochs** (full passes over the data) for `adam` and `sgd`. Training stops sooner when the loss has not improved by at least `tol=1e-4` for `n_iter_no_change=10` epochs in a row.
+7. **`early_stopping=False`** by default. `True` holds out `validation_fraction=0.1` of the training rows and watches their score instead of the training loss. `lbfgs` does not use it.
 8. **`random_state`** fixes the random start weights. Different starts give different networks.
 
 ```python
@@ -23645,8 +24208,9 @@ The network stopped after 168 epochs, long before `max_iter`. The 0.922 is R² o
 Each layer has one weight per (input, neuron) pair and one bias per neuron: `(inputs + 1) × neurons`.
 
 ```text
-Example 4: 5 features, one output
+Example 4: Parameters with one output
   2-2-1 network         (2+1)*2  + (2+1)*1                  =   9
+  5 features, then:
   hidden (8,)           (5+1)*8  + (8+1)*1                  =  57
   hidden (16, 16)       (5+1)*16 + (16+1)*16 + (16+1)*1     = 385
   hidden (100,)         (5+1)*100 + (100+1)*1               = 701
@@ -23660,8 +24224,8 @@ Example 4: 5 features, one output
 #### When a Neural Network Is the Wrong Choice
 
 1. **A small table of rows and columns.** Try a linear model and [gradient boosting](#30-gradient-boosting) first. The scikit-learn guide calls boosted trees an excellent model for tabular data.
-2. **You must explain each prediction.** 701 weights do not read like 5 coefficients.
-3. **No time to tune.** An MLP needs scaling and a choice of size, `alpha` and stopping. Its training has many local minima, so seeds matter.
+2. **You must explain each prediction.** 701 weights and biases do not read like 5 coefficients.
+3. **No time to tune.** An MLP needs scaling and a choice of size, `alpha` and stopping. Training can get stuck in one of many poor spots (local minima), so the random seed matters.
 4. **Very large data or images and text.** scikit-learn has no GPU support. Use a deep learning library; see [topic 55](#55-deep-architectures).
 
 #### When to Use It & How to Approach Problems with It
@@ -23776,7 +24340,7 @@ Rented fast:                             0      1      1      0
 
 #### 1. One Layer: Logistic Regression **Stuck at 50%**
 
-By symmetry, the best straight line is no line at all. All weights stay 0 and every flat gets probability 0.5.
+A line set by hand can get 3 of 4 right. Training minimises log loss, not the count of right answers, and by symmetry its best choice is no line at all. All weights stay 0 and every flat gets probability 0.5.
 
 ```python
 # Approach: fit a model with no hidden layer and look at what it can do
@@ -23851,12 +24415,13 @@ for activation, size in [("tanh", 2), ("tanh", 8), ("identity", 8)]:
 ```text
 Mia trains MLPRegressor with default settings on 150 Nestly flats.
 The code runs, warns that it did not converge, and the rent predictions are far off.
+She scales the inputs, and the mean prediction drops to 11 EUR.
 Test set: 50 flats. A linear model reaches an RMSE of 70 EUR.
 ```
 
 #### 1. Scale the Inputs Only **RMSE 1192.6**
 
-The inputs are fine now, but the target is still around 1100. The output starts near 0, and `adam` moves each weight by only about 0.001 per step. With 150 rows one epoch is one step, so 200 epochs are far too few.
+The inputs are fine now, but the target is still around 1100. The output starts near 0. The size of an `adam` step follows `learning_rate_init=0.001`, not the size of the error: each weight moves by roughly 0.001 per step. With 150 rows one epoch is one step, so 200 steps are far too few to reach 1100.
 
 ```python
 # Approach: compare the two half-fixes; both end at max_iter with a ConvergenceWarning
@@ -23918,9 +24483,9 @@ Omar asks: "Can we say we use AI?"
 200 flats, 5 numeric features. Which model do you ship, and why?
 ```
 
-#### 1. Ship the Default Network **Loses to linear**
+#### 1. Ship the Default Network **Behind linear**
 
-Take `MLPRegressor()` with scaling and compare it honestly: 5-fold cross-validation, the same folds for every model. Look at the mean and at the spread between folds.
+Take `MLPRegressor()` with scaling, raise only `max_iter` so that it can finish, and compare it honestly: 5-fold cross-validation, the same folds for every model. Look at the mean and at the spread between folds.
 
 ```python
 # Approach: cross-validate three models on the same folds
@@ -23957,7 +24522,7 @@ for name, model in [("linear", LinearRegression()),
 
 #### 2. Ship the Linear Model **Simplest that wins**
 
-The hidden rule behind Nestly rents is close to a straight line plus noise. A small tuned network only ties with the linear model: 74.1 against 73.6, well inside the fold spread. Choose the model you can explain.
+The hidden rule behind Nestly rents is close to a straight line plus noise. A small network with a stronger `alpha` only ties with the linear model: 74.1 against 73.6, well inside the fold spread. Choose the model you can explain.
 
 Ship linear regression with its cross-validated RMSE of about 74 EUR. Revisit when there are far more flats, or new inputs such as photos and listing text.
 
@@ -24676,9 +25241,9 @@ With sigmoid, the first weight table gets a gradient about six million times sma
 
 **Initialisation** is the choice of the weights before the first step. Two things matter.
 
-1. **Break the symmetry.** If two units of a layer start with the same weights, they compute the same output, get the same gradient and stay twins. Random starting values prevent this.
+1. **Break the symmetry.** If two units of a layer start with the same incoming and outgoing weights, they compute the same output, get the same gradient and stay twins. Random starting values prevent this.
 2. **Xavier (Glorot).** Draw weights with variance `2 / (n_in + n_out)`. Here `n_in` and `n_out` count the inputs and outputs of the layer. It aims to keep the size of signals and gradients steady.
-3. **He.** Draw weights with variance `2 / n_in`, made for ReLU. ReLU sets about half the values to zero, and the factor 2 makes up for it.
+3. **He.** Draw weights with variance `2 / n_in`. He and others proposed it for ReLU in 2015 (the paper "Delving deep into rectifiers"). The idea is to keep the variance steady: for inputs centred on 0, ReLU sets about half the values to zero, and the factor 2 makes up for it.
 
 The same network, with only the starting scale changed. `std` is the standard deviation: the typical size of the numbers in a layer.
 
@@ -24711,7 +25276,7 @@ for name, scale in starts.items():
 
 #### Normalisation Layers and Gradient Clipping
 
-A **normalisation layer** rescales the numbers inside the network to mean 0 and std 1, then applies a learned scale and shift.
+A **normalisation layer** rescales the numbers inside the network to mean 0 and std 1, then applies a learned scale `γ` and shift `β`: `out = γ × (h − mean) / std + β`. A tiny constant keeps the division away from 0.
 
 1. **Batch normalisation** takes one unit and uses the mean and std over the rows of the **mini-batch** (the few rows used for one step).
 2. At prediction time it uses averages collected during training. It behaves differently in the two modes, and tiny batches make it noisy.
@@ -24734,7 +25299,7 @@ print(layer[0].round(2))  # [-1.34 -0.45  0.45  1.34]
 
 **Gradient clipping** limits the length of the whole gradient. If the length `|g|` is above a limit `θ`, multiply the gradient by `θ / |g|`. The direction stays; only the step gets shorter. With `θ = 1`, the gradient `[3, 4]` has length 5 and becomes `[0.6, 0.8]`. Clipping helps against explosions. It does nothing for vanishing gradients.
 
-It also does not repair badly scaled data. Fit `rent = b + w × area` on the eight `SMALL` flats with raw areas. The first gradient is about 82,000 long, almost all of it along `w`, so the clipped step barely moves `b`. Scaling the area is the real fix.
+It also does not repair badly scaled data. Fit `rent = b + w × area` on the eight `SMALL` flats with raw areas. Start both at 0 and take the loss as half the mean squared error. The first gradient is about 82,000 long, almost all of it along `w`, so the clipped step barely moves `b`. Scaling the area is the real fix.
 
 #### Regularisation: Weight Decay, Dropout, Early Stopping and More Data
 
@@ -24831,7 +25396,7 @@ Its documentation rules out large applications and GPUs. Its parameters offer no
 
 > **Warning**
 >
-> A falling training loss proves only that the network fits the training rows. The default network on the Nestly flats reaches an RMSE (typical error, [topic 11](#11-regression-metrics)) of 26 EUR in training and 101 EUR on test flats, although the rent has noise of 60 EUR.
+> A falling training loss proves only that the network fits the training rows. A network with two hidden layers of 100 units on the Nestly flats reaches an RMSE (typical error, [topic 11](#11-regression-metrics)) of 26 EUR in training and 101 EUR on test flats, although the rent has noise of 60 EUR.
 
 > **Tip**
 >
@@ -25179,7 +25744,7 @@ Deep learning libraries call this *convolution*. Strictly it is **cross-correlat
 
 Two settings control the size of the output.
 
-1. **Padding `p`** adds `p` rows of zeros on each side. Without it the grid shrinks at every layer and corners count less.
+1. **Padding `p`** adds `p` rows or columns of zeros on each of the four sides. Without it the grid shrinks at every layer and corners count less.
 2. **Stride `s`** is how far the window jumps. Stride 2 roughly halves the height and width.
 3. **The size formula**, for input size `n` and kernel size `k`: `out = floor((n − k + 2p) / s) + 1`.
 
@@ -25201,9 +25766,9 @@ A colour image has three **channels**. A kernel then has one grid per channel, a
 **Pooling** slides a window too, but it has no weights. **Max pooling** keeps the largest value in the window; **average pooling** keeps the mean. It works on each channel separately.
 
 ```text
-after ReLU      2x2 max pooling, stride 1
-0  2  0              2  2
-0  1  0              1  1
+after ReLU      2x2 max pooling, stride 1      2x2 average pooling, stride 1
+0  2  0              2  2                          0.75  0.75
+0  1  0              1  1                          0.25  0.25
 0  0  0
 ```
 
@@ -25211,7 +25776,7 @@ after ReLU      2x2 max pooling, stride 1
 2. **It forgives small shifts.** If the edge moves by one pixel, the maximum of the window often stays the same.
 3. **It loses exact position.** Do not pool heavily when the position is the answer.
 
-**Parameter sharing** is the bigger saving. Take a 100×100 floor plan and 100 outputs or kernels.
+**Parameter sharing** is the bigger saving. Take a 100×100 floor plan. Compare a dense layer (every input connects to every unit) with 100 units and a convolution layer with 100 kernels.
 
 ```text
 dense layer, 100 units:    10,000 inputs x 100 + 100 biases = 1,000,100 parameters
@@ -25261,7 +25826,7 @@ With the forget or update gate near 1, information survives many steps. This eas
 
 #### Attention: Queries, Keys and Values
 
-**Attention** lets a token collect information directly from any other token. A *token* is one unit of a sequence, for example a word. Each token is turned into three vectors.
+**Attention** lets a token collect information directly from any other token. A *token* is one unit of a sequence, for example a word. Each token is turned into three vectors by weights that the network learns.
 
 1. **Query:** what this token looks for.
 2. **Key:** what it offers, to be matched against queries.
@@ -25276,12 +25841,12 @@ output  = weights · V
 **Softmax** raises `e` to each score and divides by the total. This is **scaled dot-product attention**. In **self-attention**, queries, keys and values all come from the same sequence. Take the listing words "pay", "deposit", "today" with 2-number vectors:
 
 ```text
-token     query    key     value      weights over (pay, deposit, today)
+token     query    key     value      weights over (pay, deposit, today), rounded
 pay       (2,0)    (1,0)   (10,0)     0.45  0.11  0.45
 deposit   (0,2)    (0,1)   (0,10)     0.11  0.45  0.45
 today     (2,2)    (1,1)   (10,10)    0.16  0.16  0.67
 
-new "pay" = 0.45·(10,0) + 0.11·(0,10) + 0.45·(10,10) = (8.9, 5.5)
+new "pay" = 0.446·(10,0) + 0.108·(0,10) + 0.446·(10,10) = (8.9, 5.5)
 ```
 
 The division by `√d` keeps scores moderate when vectors are long. Without it, softmax gives almost all weight to one token and gradients become tiny.
@@ -25290,7 +25855,7 @@ The division by `√d` keeps scores moderate when vectors are long. Without it, 
 
 #### The Transformer: Positions, Encoder and Decoder
 
-Self-attention has no idea of order. A Transformer therefore adds a **positional encoding** to each token's vector. The original design uses sines and cosines of the position at different speeds; positions can also be learned.
+Self-attention has no idea of order. A Transformer therefore adds a **positional encoding** to each token's vector. The original design uses sines and cosines at different speeds. For position `i` and a vector of length `d`, entry `2j` is `sin(i / 10000^(2j/d))` and entry `2j+1` is the `cos` of the same angle. Positions can also be learned.
 
 A **Transformer** stacks identical blocks. Each block has these parts.
 
@@ -25314,7 +25879,7 @@ An **embedding** is a learned vector that stands for an item, such as a word or 
 
 **Transfer learning** starts from a network already trained on a large, related dataset, instead of random weights.
 
-1. **Feature extraction:** freeze the old layers and train only a new last layer. Needs little data.
+1. **Feature extraction:** freeze the old layers (the *body*) and train only a new last layer (the *head*). Needs little data.
 2. **Fine-tuning:** also update the old layers, usually with a small learning rate. Needs more data and compute.
 
 > **Diagram:** `ml55-transfer` — Keep the Trained Body, Replace the Head. The path in words: trained body → frozen → new head for Nestly labels.
@@ -25585,7 +26150,7 @@ for ngrams in [(1, 1), (2, 2)]:
 
 #### 2. Self-Attention With and Without Positions **Positions are needed**
 
-Use the word vectors as `Q`, `K` and `V`. Without positions, swapping words only swaps output rows, so "deposit" gets the same vector. Adding the position changes it.
+Use the word vectors as `Q`, `K` and `V`. With 2-number vectors, the positional encoding of position `i` is just `(sin i, cos i)`. Without positions, swapping words only swaps output rows, so "deposit" gets the same vector. Adding the position changes it.
 
 ```python
 # Approach: compute the new vector of "deposit" in both word orders
@@ -25757,7 +26322,7 @@ An attacker would put a command that deletes files or steals passwords where `pr
 #### Safer and Portable Formats: skops, ONNX and cloudpickle
 
 1. **`skops.io`** gives you the Python object back without using pickle. It loads only types that are trusted by default or by you. It supports fewer types, is slower, and needs the same environment as training.
-2. **ONNX** stores the computation itself, not a Python object. A separate runtime gives predictions, even without Python. The Python object is lost, and not every model converts. The scikit-learn guide calls it the most secure option, and still advises a sandbox.
+2. **ONNX** stores the computation itself, not a Python object. A separate runtime gives predictions, even without Python. The Python object is lost, and not every model converts. The scikit-learn guide calls it the most secure option, and still advises a sandbox, a locked-down place where a bad file can do little harm.
 3. **`cloudpickle`** can save code that pickle cannot, such as a `lambda`. It is pickle underneath, so the trust rule applies, and it promises no compatibility with later versions.
 
 With `skops.io` you ask which types are unknown, read the list, and only then load. Here the pipeline uses a function of ours.
@@ -25817,7 +26382,7 @@ print(np.allclose(answers, model.predict(X), atol=0.01))  # True
 
 The file stores numbers in the shape that one version of the code expects. scikit-learn does not support loading a model saved with another version. It may load, fail, or load and predict differently.
 
-1. **The warning.** Loading an estimator saved by another scikit-learn version raises `InconsistentVersionWarning`. Its `original_sklearn_version` says which version wrote the file.
+1. **The warning.** Loading an estimator saved by another scikit-learn version gives an `InconsistentVersionWarning`. It is only a warning, so loading goes on. Its `original_sklearn_version` says which version wrote the file.
 2. **Make it an error.** In a service, turn that warning into an error, so a wrong environment stops at start-up.
 3. **Pin everything.** Train and serve with the same versions of scikit-learn, NumPy, SciPy and joblib, for example from one lock file or one container image.
 4. **To upgrade, retrain.** Keep the training data and script, fit again in the new environment and compare the scores.
@@ -25927,7 +26492,8 @@ per_row_atomic = (time.perf_counter() - start) / 100
 start = time.perf_counter()
 model.predict(many)
 per_row_bulk = (time.perf_counter() - start) / len(many)
-print(per_row_atomic > 5 * per_row_bulk)  # True
+# timings differ between machines, so print a verdict with a wide margin
+print(per_row_atomic > 2 * per_row_bulk)  # True
 ```
 
 1. **What drives latency.** The number of features, the form of the input (dense or sparse), the model size, and the feature extraction.
@@ -26194,6 +26760,537 @@ Only now look further, and time each part before you change it. Often the slow p
 3. Run several copies of the job, each on a part of the listings.
 4. Buy a bigger machine when the numbers show that computing is the limit.
 
+<a id="57-scaling-performance"></a>
+
+## 57. Scaling & Performance: Parallelism, Big Data & GPUs
+
+### Theory
+
+- **Three limits** `Time, memory, latency` <!-- good -->
+- **All your cores** `Not automatic for every estimator` <!-- ok -->
+- **File bigger than RAM** `partial_fit, one chunk at a time` <!-- great -->
+- **GPU in scikit-learn** `Experimental, some estimators only` <!-- bad -->
+
+**Scaling** means keeping training and prediction inside the time and memory you have, as the data or the traffic grows. Nestly has 200 flats today. This topic is about the day it has 10 million listings and every search page asks for a rent estimate.
+
+1. **Find the limit first.** Is training too slow, does the data not fit in memory, or is one prediction too slow? Each has a different cure.
+2. **Measure before you change.** Time each step of the pipeline on its own.
+3. **A better algorithm beats more cores.** 4 cores give at best 4 times the speed. An algorithm that grows with the square of the rows loses that with twice the rows.
+4. **Speed settings should not change the answer.** After any speed change, compare the predictions and the score with the old ones.
+
+#### Where the Time Goes
+
+**Latency** is the time for one prediction. **Throughput** is the number of predictions per second. Training time and prediction time are separate problems.
+
+1. **Linear models with SGD** (stochastic gradient descent, [topic 23](#23-sgd-online)) cost about `passes × rows × non-zero features per row`. Twice the rows, about twice the time.
+2. **Kernel SVMs** (`SVC`, `SVR`) grow between `rows²` and `rows³` while training. Twice the rows means 4 to 8 times the time.
+3. **Preparing the input often costs more than the model.** In the text example of the scikit-learn guide, reading, tokenising and hashing take 100 to 500 times longer than the prediction itself.
+4. **Temporary arrays** can fill the memory. Distances between 100,000 listings are 10 billion numbers.
+
+> **Diagram:** `ml57-growth` — Twice the Rows Can Mean Eight Times the Work. Rows double from left to right: linear work goes 1 → 2 → 4 → 8, square 1 → 4 → 16 → 64, cube 1 → 8 → 64 → 512.
+
+Some scikit-learn functions work through a big table in blocks. The `working_memory` setting (default 1024 MiB) says how large a block may be. The distances from 5,000 flats to each other need about 191 MiB. Under `config_context(working_memory=16)`, `pairwise_distances_chunked` returns them in 12 blocks of rows.
+
+#### n_jobs, Processes and Threads
+
+scikit-learn can use several cores in three separate ways.
+
+1. **joblib, controlled by `n_jobs`.** joblib is the library that runs many independent jobs at once: trees of a forest, folds of a cross-validation, candidates of a search.
+2. **OpenMP, controlled by `OMP_NUM_THREADS`.** OpenMP is a standard for threads inside compiled code. `HistGradientBoostingRegressor` uses it. By default it takes at most one thread per CPU core. Since 1.10 this estimator picks fewer threads during `fit` when the data is small or medium.
+3. **BLAS, controlled by `OPENBLAS_NUM_THREADS`, `MKL_NUM_THREADS` or `BLIS_NUM_THREADS`.** BLAS is the linear algebra library under NumPy and SciPy. It multiplies matrices with its own threads.
+
+`n_jobs` controls only the first one. `n_jobs=None` means 1 job (unless a joblib context says otherwise), `-1` means all cores, `-2` all but one.
+
+> **Diagram:** `ml57-three-layers` — Three Kinds of Parallelism, Three Different Switches. A search call → joblib workers (`n_jobs`) → OpenMP threads in the model and BLAS threads in NumPy (environment variables or `threadpoolctl`).
+
+A **process** has its own memory. A **thread** shares memory with the other threads of its process. joblib's default backend, `loky`, starts processes. For data above 1 MB it uses a memory-mapped file (a file that processes read like memory), so they do not each hold a copy. Threads are used when the code releases the GIL (Python's global lock, which lets only one thread run Python code at a time).
+
+1. **The first parallel call is slower**, because the worker processes must start. Later calls reuse them.
+2. **Small jobs can get slower** with more workers, because sending the work costs more than doing it. Try and measure.
+3. **Choose the backend** with `joblib.parallel_config(backend="threading", n_jobs=4)` around your code. The scikit-learn guide shows the older `parallel_backend`.
+4. **Free-threaded Python** is a build of CPython without the GIL. scikit-learn ships free-threaded wheels (ready-built packages) for Python 3.14 on all its supported platforms. The 1.10 notes report faster parallel `LogisticRegressionCV` on it, except with the `sag` and `saga` solvers.
+
+With a fixed `random_state`, a forest gives the same predictions on one core and on four:
+
+```python
+import numpy as np
+from sklearn.ensemble import RandomForestRegressor
+from nestly import load_flats
+
+flats = load_flats(2000)
+X, y = flats[["area_m2", "distance_km", "age_years"]], flats["rent_eur"]
+
+# Same seed, different number of jobs: only the speed may differ
+one = RandomForestRegressor(n_estimators=40, random_state=42, n_jobs=1).fit(X, y).predict(X)
+four = RandomForestRegressor(n_estimators=40, random_state=42, n_jobs=4).fit(X, y).predict(X)
+print(np.allclose(one, four))  # True
+```
+
+#### Oversubscription and threadpoolctl
+
+**Oversubscription** means more busy threads than CPU cores. The threads then wait for each other and switch all the time. On 8 cores, a search with `n_jobs=8` over a model that starts 8 threads gives `8 × 8 = 64` threads.
+
+1. **loky protects you a little.** Each worker process is told to use `cores // n_jobs` threads.
+2. **Your environment variables win** over that rule. With `OMP_NUM_THREADS=8` and `n_jobs=8` you get 64 threads again.
+3. **The threading backend has no protection** when the threads call native libraries.
+4. **threadpoolctl** reads and limits the OpenMP and BLAS pools while the program runs.
+
+> **Diagram:** `ml57-oversubscribed` — 8 Workers Times 8 Threads Is 64 Threads on 8 Cores. Left: every worker starts 8 threads. Right: every worker gets `8 // 8 = 1` thread.
+
+```python
+import numpy as np
+from threadpoolctl import threadpool_info, threadpool_limits
+
+np.ones((10, 10)) @ np.ones((10, 10))  # make sure the BLAS library is loaded
+
+# Inside the block every BLAS and OpenMP pool may use one thread only
+with threadpool_limits(limits=1):
+    print(sorted({pool["num_threads"] for pool in threadpool_info()}))  # [1]
+```
+
+#### Out-of-Core Learning
+
+**Out-of-core** learning trains on data that does not fit in RAM. It needs three parts: a reader that gives one chunk at a time, features that can be made chunk by chunk, and a model with `partial_fit`.
+
+1. **`partial_fit` updates the model** with one chunk and keeps what it learned before. `fit` starts again from nothing.
+2. **Models that have it:** `SGDRegressor`, `SGDClassifier`, `Perceptron`, `MultinomialNB`, `BernoulliNB`, `MiniBatchKMeans`, `IncrementalPCA`, the MLPs. `StandardScaler` has it too. Forests, boosting and SVMs do not.
+3. **Classifiers need `classes=`** on the first call, because one chunk may not contain every class.
+4. **Text needs a stateless vectoriser.** `HashingVectorizer` turns each word into a column number with a hash function. It stores no vocabulary. The price: you cannot map a column back to a word, two words can share a column, and there is no IDF weighting.
+5. **Row order matters.** SGD makes its steps smaller over time. Shuffle the file, or visit the chunks in random order.
+
+> **Diagram:** `ml57-out-of-core` — Only One Chunk Is Ever in Memory. A 10,000-row file → chunk of 1,000 → scale → `partial_fit` → the chunk is thrown away; test RMSE goes 124.2 → 63.7 → 60.9 and stays near 61.
+
+The file is read twice: once for the scaling, once to train. Ridge on the whole table also reaches 61.0.
+
+```python
+import numpy as np
+import pandas as pd
+from sklearn.linear_model import SGDRegressor
+from sklearn.preprocessing import StandardScaler
+from nestly import load_flats
+
+F = ["area_m2", "distance_km", "age_years", "has_balcony"]
+load_flats(10000).to_csv("flats.csv", index=False)
+test = load_flats(1000, seed=99)
+chunks = lambda: pd.read_csv("flats.csv", chunksize=1000)  # a reader, not a table
+
+scaler = StandardScaler()
+for chunk in chunks():
+    scaler.partial_fit(chunk[F])
+
+model = SGDRegressor(random_state=42)
+for i, chunk in enumerate(chunks()):
+    model.partial_fit(scaler.transform(chunk[F]), chunk["rent_eur"])
+    if i in (0, 1, 2, 9):
+        error = model.predict(scaler.transform(test[F])) - test["rent_eur"]
+        print(i + 1, round(float(np.sqrt((error**2).mean())), 1))
+# 1 124.2
+# 2 63.7
+# 3 60.9
+# 10 61.0
+```
+
+> **Interactive animation:** `ml57-stream`
+
+#### Sparse Matrices and float32
+
+A **dense** table stores every value. A **sparse matrix** stores only the values that are not zero, plus their positions. The common layout, **CSR** (compressed sparse row), has three arrays: the values, the column of each value, and where each row starts.
+
+The 12 Nestly listings become a `12 × 262,144` table of word columns with 127 non-zero values.
+
+```python
+from sklearn.feature_extraction.text import HashingVectorizer
+from nestly import LISTINGS
+
+texts = [text for text, _ in LISTINGS]
+X = HashingVectorizer(n_features=2**18).transform(texts)
+print(X.shape, X.nnz, X.format)  # (12, 262144) 127 csr
+
+# values (float64) + column numbers (int32) + row starts (int32)
+print(X.data.nbytes + X.indices.nbytes + X.indptr.nbytes)  # 1576
+print(12 * 2**18 * 8)  # 25165824
+```
+
+> **Diagram:** `ml57-csr` — CSR Keeps Only the Non-Zeros. A small table with 4 non-zeros → values, column numbers and row starts; on the listings, 1,576 bytes replace 25 MB.
+
+1. **Who accepts sparse input:** most linear models, SVMs, `MultinomialNB` and `BernoulliNB`, k-nearest neighbours, trees and forests.
+2. **Who does not:** for example `HistGradientBoostingRegressor` and `GaussianNB` raise a `TypeError`.
+3. **Scaling:** `StandardScaler` refuses to centre sparse data, because subtracting the mean would fill all the zeros. Use `with_mean=False` or `MaxAbsScaler`.
+4. **Speed:** sparse is not always faster. As a rule of thumb it pays above about 90% zeros.
+5. **`toarray()` on a big sparse matrix** is a common way to run out of memory.
+
+**float32** uses 4 bytes per number instead of the 8 of float64. A table of 10 million listings × 4 features takes 320 MB in float64 and 160 MB in float32. It only saves memory when the estimator keeps it:
+
+1. `Ridge`, `StandardScaler` and `SGDRegressor` can work in float32.
+2. Random forests convert the features to float32 themselves.
+3. `SVR` and `HistGradientBoostingRegressor` convert to float64, so float32 input creates an extra copy.
+4. float32 has about 7 correct digits, float64 about 16. Compare the scores after you switch.
+
+#### Faster Predictions
+
+Four things set the latency: the number of features, the input format, the complexity of the model, and the feature preparation.
+
+1. **Predict in bulk.** One call for 1,000 flats is far cheaper than 1,000 calls for one flat, because each call pays a fixed cost for checks and set-up.
+2. **Use a smaller model.** A linear model needs one multiplication per feature. A forest walks every tree. A kernel SVM compares the flat with every support vector (a training row the model keeps).
+3. **`assume_finite=True`** in `sklearn.config_context` skips the check for missing and infinite values. Use it only when an earlier step has checked them.
+4. **`sparsify()`** stores the coefficients of a model such as `SGDRegressor` or `LogisticRegression` as a sparse matrix (`Ridge` has no such method). It helps when most are zero.
+5. **Drop unused features** before they are computed, not only inside the model.
+6. **Run more copies** of the service to raise throughput ([topic 56](#56-persistence-serving)).
+
+> **Diagram:** `ml57-bulk` — One Big Call Pays the Fixed Cost Once. 4 single calls pay check and set-up 4 times; 1 call with 4 rows pays it once.
+
+#### GPU Arrays: the Array API
+
+A **GPU** is a chip that does the same arithmetic on very many numbers at once. The **Array API** is a shared standard for array libraries such as PyTorch and CuPy. Some scikit-learn estimators can run their maths on those arrays, and so on a GPU. The support is **experimental**.
+
+1. **Install an array library** that scikit-learn tests against: PyTorch, CuPy or dpnp. Use recent versions of all dependencies.
+2. **Turn it on:** set the environment variable `SCIPY_ARRAY_API=1` before importing SciPy or scikit-learn, then `array_api_dispatch=True`.
+3. **Supported, for example:** `Ridge` (`cholesky`, `svd`), `LogisticRegression` (`lbfgs`, `newton-cg`), `PCA` (some solvers), `GaussianNB`, `StandardScaler`, many metrics.
+4. **Not supported:** trees, forests and boosting, and also k-means and k-nearest neighbours. Their inner loops are written in Cython, which the Array API cannot express.
+5. **Everything follows `X`.** `y` and weights are moved to the device of `X`. `predict` needs the same library and device as `fit`, or you get a `ValueError`.
+6. **To serve on a CPU**, move the fitted model with `move_estimator_to` from `sklearn.utils._array_api`.
+7. **Some devices have no float64** (Apple's MPS, some Intel GPUs). scikit-learn then uses float32, and results can be less stable.
+
+```python
+# not run here: needs a GPU
+import os
+os.environ["SCIPY_ARRAY_API"] = "1"  # before the next imports
+
+import torch
+from sklearn import config_context
+from sklearn.linear_model import Ridge
+from nestly import load_flats
+
+flats = load_flats(10000)
+X = torch.asarray(flats[["area_m2", "distance_km"]].to_numpy(), device="cuda")
+y = torch.asarray(flats["rent_eur"].to_numpy(), device="cuda")
+
+with config_context(array_api_dispatch=True):
+    model = Ridge().fit(X, y)
+    predictions = model.predict(X)  # a tensor on the GPU
+```
+
+#### Choosing an Algorithm by Data Size
+
+This is a simplified reading of the scikit-learn estimator map (the last row is added here). The row counts suggest where to start. They are not limits.
+
+```text
+Rows          Regression / classification            Clustering
+under 50      get more data first                    get more data first
+under 10K     linear models, SVM, ensembles          KMeans
+10K to 100K   the same, but kernel SVMs get slow     MiniBatchKMeans
+100K and up   SGDRegressor / SGDClassifier           MiniBatchKMeans
+beyond RAM    partial_fit on chunks                  partial_fit on chunks
+```
+
+1. **Big table, tree quality wanted:** `HistGradientBoostingRegressor` ([topic 30](#30-gradient-boosting)) groups values into bins and scales far better than classic boosting.
+2. **Kernel effect on many rows:** approximate the kernel with `Nystroem` and fit a linear model on the result ([topic 25](#25-kernel-ridge-gp)).
+3. **More rows stop helping?** Plot a learning curve ([topic 44](#44-diagnosing-models)). If the score is flat, train on a sample.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **"Training takes all night."** Find the slowest step. Try fewer rows, then a cheaper algorithm, then `n_jobs`.
+2. **"The search got slower with more cores."** Count the threads: jobs × threads per job. Keep it at or below the cores.
+3. **"MemoryError."** Check the dense size `rows × columns × 8` bytes. Keep data sparse, use float32 where it is kept, or go out-of-core.
+4. **"The page is slow."** Time preparation and `predict` separately. Batch the calls. Then shrink the model.
+5. **"We bought a GPU and nothing changed."** A GPU works only if the arrays are on it, dispatch is on and the estimator is on the Array API list. Then measure: small tables rarely gain.
+
+> **Analogy** 🎬
+>
+> **Picture it — a restaurant kitchen**
+>
+> Cores are stoves, threads are cooks, memory is the counter. Oversubscription is 64 cooks around 8 stoves. Out-of-core learning is cooking from a large cellar, one tray at a time.
+>
+> Track two numbers in your head: how many cooks are busy at once, and how much has to lie on the counter.
+
+- **Strength — Cheap wins exist.** Bulk prediction and a sensible thread count need no change to the model.
+- **Strength — Long files are fine.** `partial_fit` needs memory for one chunk only.
+- **Weakness — Limited model choice at scale.** Forests and SVMs have no `partial_fit`.
+- **Weakness — More moving parts.** Threads, chunks and devices add new ways to fail.
+
+> **Key idea**
+>
+> Time and memory follow from `rows × features × passes` and the algorithm. Shrink that product or pick a cheaper algorithm first, then add hardware.
+
+> **Warning**
+>
+> `assume_finite=True` removes a safety check. A missing value (`NaN`) in a feature can then give a `NaN` prediction with no error.
+
+> **Tip**
+>
+> Develop on a 1% random sample: a wrong idea then costs seconds.
+
+> **Interview**
+>
+> Expect: "What is the difference between `n_jobs` and `OMP_NUM_THREADS`?" and "How would you train on 500 GB with 16 GB of RAM?"
+
+### Questions
+
+1. The search uses all cores and gets slower
+
+```text
+A server has 8 cores. Mia runs a grid search with n_jobs=8 over HistGradientBoostingRegressor.
+Her shell profile sets OMP_NUM_THREADS=8. The table is very large, so each fit can use all 8 threads.
+The search is slower than with n_jobs=1. Why, and what now?
+```
+
+#### 1. Count the Threads **64 on 8 cores**
+
+Multiply the jobs by the threads of each job. Without a variable, loky gives each worker `cores // n_jobs` threads. A variable set by you replaces that number.
+
+```python
+# Approach: jobs x threads per job, compared with the cores
+def total_threads(cores, n_jobs, omp=None):
+    per_job = omp if omp else max(cores // n_jobs, 1)
+    return n_jobs * per_job
+
+for n_jobs, omp in [(8, 8), (8, None), (2, None), (4, 2)]:
+    total = total_threads(8, n_jobs, omp)
+    print(n_jobs, omp or "unset", total, "too many" if total > 8 else "fits")
+# 8 8 64 too many
+# 8 unset 8 fits
+# 2 unset 8 fits
+# 4 2 8 fits
+# Cost: none, this is arithmetic to do before you start the search.
+```
+
+```javascript
+// Approach: jobs x threads per job, compared with the cores
+const totalThreads = (cores, nJobs, omp) => nJobs * (omp ?? Math.max(Math.floor(cores / nJobs), 1));
+
+for (const [nJobs, omp] of [[8, 8], [8, null], [2, null], [4, 2]]) {
+  const total = totalThreads(8, nJobs, omp);
+  console.log(nJobs, omp ?? "unset", total, total > 8 ? "too many" : "fits");
+}
+// 8 8 64 too many
+// 8 unset 8 fits
+// 2 unset 8 fits
+// 4 2 8 fits
+// Cost: none, this is arithmetic to do before you start the search.
+```
+
+#### 2. Limit the Workers Explicitly **1 thread each**
+
+Remove the variable from the profile, or set the limit for the workers in code. Ask the workers themselves what they got: that is the proof.
+
+```python
+# Approach: set the inner thread limit and let each worker report it
+import numpy as np
+from joblib import Parallel, delayed, parallel_config
+from threadpoolctl import threadpool_info
+
+def threads_in_worker(_):
+    np.ones((5, 5)) @ np.ones((5, 5))  # loads BLAS inside the worker
+    return max(pool["num_threads"] for pool in threadpool_info())
+
+with parallel_config(backend="loky", inner_max_num_threads=1):
+    print(Parallel(n_jobs=4)(delayed(threads_in_worker)(i) for i in range(4)))  # [1, 1, 1, 1]
+# Trade-off: with few candidates and many cores, more inner threads can be the better split.
+```
+
+> **Interactive animation:** `ml57-q1-threads`
+
+2. The file is sorted by area and does not fit in memory
+
+```text
+10,000 flats, exported sorted by area, read in 10 chunks of 1,000.
+Train a rent model with partial_fit. A model trained on the whole table has RMSE 61 EUR.
+```
+
+#### 1. One Pass in File Order **RMSE 80 EUR**
+
+The scaler sees only the first chunk, the smallest flats: it takes the mean area for 31 m² instead of 83 m². The model then follows whatever it read last. Fixing only the scaler or only the order is not enough: after one pass, each half-fix ends above 600 EUR.
+
+```python
+# Approach (wrong): scaler from the first chunk, chunks in file order, one pass
+import numpy as np
+from sklearn.linear_model import SGDRegressor
+from sklearn.preprocessing import StandardScaler
+from sklearn.utils import gen_batches
+from nestly import load_flats
+
+F = ["area_m2", "distance_km", "age_years", "has_balcony"]
+train = load_flats(10000).sort_values("area_m2", kind="stable")
+test = load_flats(1000, seed=99)
+chunks = [train.iloc[s] for s in gen_batches(10000, 1000)]  # stands for 10 pieces of a file
+
+scaler = StandardScaler().fit(chunks[0][F])
+model = SGDRegressor(random_state=42)
+for chunk in chunks:
+    model.partial_fit(scaler.transform(chunk[F]), chunk["rent_eur"])
+
+error = model.predict(scaler.transform(test[F])) - test["rent_eur"]
+print(round(float(scaler.mean_[0])), round(float(train["area_m2"].mean())))  # 31 83
+print(round(float(np.sqrt((error**2).mean())), 1))  # 80.1
+# Cost: one read of the file, and a model that is 19 EUR worse than it could be.
+```
+
+#### 2. Scale on All Chunks, Then Shuffle **RMSE 61 EUR**
+
+Fit the scaler on every chunk first. Then visit the chunks in random order and shuffle the rows inside each.
+
+```python
+# Approach: two kinds of pass, random chunk order
+import numpy as np
+from sklearn.linear_model import SGDRegressor
+from sklearn.preprocessing import StandardScaler
+from sklearn.utils import gen_batches
+from nestly import load_flats
+
+F = ["area_m2", "distance_km", "age_years", "has_balcony"]
+train = load_flats(10000).sort_values("area_m2", kind="stable")
+test = load_flats(1000, seed=99)
+chunks = [train.iloc[s] for s in gen_batches(10000, 1000)]
+
+scaler = StandardScaler()
+for chunk in chunks:
+    scaler.partial_fit(chunk[F])
+
+model = SGDRegressor(random_state=42)
+rng = np.random.default_rng(0)
+for epoch in range(5):
+    for i in rng.permutation(10):
+        part = chunks[i].sample(frac=1, random_state=epoch)
+        model.partial_fit(scaler.transform(part[F]), part["rent_eur"])
+
+error = model.predict(scaler.transform(test[F])) - test["rent_eur"]
+print(round(float(scaler.mean_[0])))  # 83
+print(round(float(np.sqrt((error**2).mean())), 1))  # 61.1
+# Trade-off: six reads of the file instead of one. Shuffling the file once on disk also works.
+```
+
+> **Interactive animation:** `ml57-q2-sorted`
+
+3. Will a million listings fit in memory?
+
+```text
+Omar wants a scam filter on 1,000,000 listings with 2^18 = 262,144 hashed word columns.
+The server has 16 GB of RAM. A listing has about 10.6 non-zero columns (127 in 12 listings).
+```
+
+#### 1. Size It Before You Build It **About 131 MB sparse**
+
+Dense costs `rows × columns × 8` bytes. CSR costs about 12 bytes per non-zero (8 for the value, 4 for the column) plus 4 bytes per row. Do this sum before you write any code.
+
+```python
+# Approach: compare the two layouts by arithmetic
+rows, cols, nnz_per_row = 1_000_000, 2**18, 127 / 12
+
+dense = rows * cols * 8
+sparse = rows * nnz_per_row * (8 + 4) + rows * 4
+print(round(dense / 1e12, 1), "TB dense")  # 2.1 TB dense
+print(round(sparse / 1e6), "MB sparse")  # 131 MB sparse
+# Cost: the sparse table fits easily, the dense one is over 100 times the RAM.
+```
+
+```javascript
+// Approach: compare the two layouts by arithmetic
+const rows = 1000000, cols = 2 ** 18, nnzPerRow = 127 / 12;
+
+const dense = rows * cols * 8;
+const sparse = rows * nnzPerRow * (8 + 4) + rows * 4;
+console.log((dense / 1e12).toFixed(1), "TB dense");  // 2.1 TB dense
+console.log(Math.round(sparse / 1e6), "MB sparse");  // 131 MB sparse
+// Cost: the sparse table fits easily, the dense one is over 100 times the RAM.
+```
+
+#### 2. Stream and Shrink the Model **38 non-zero weights**
+
+If the raw texts do not fit either, hash them chunk by chunk and call `partial_fit` with `classes=`. After training, `sparsify()` keeps only the non-zero weights. The 12 listings stand in for the stream here, so the score says nothing about quality.
+
+```python
+# Approach: hashing + partial_fit, then a sparse model
+from sklearn.feature_extraction.text import HashingVectorizer
+from sklearn.linear_model import SGDClassifier
+from sklearn.utils import gen_batches
+from nestly import LISTINGS
+
+vectorizer = HashingVectorizer(n_features=2**18)
+model = SGDClassifier(random_state=42)
+for epoch in range(5):
+    for s in gen_batches(len(LISTINGS), 4):  # 4 listings at a time
+        texts, labels = zip(*LISTINGS[s])
+        model.partial_fit(vectorizer.transform(texts), labels, classes=[0, 1])
+
+print(model.coef_.nbytes)  # 2097152
+model.sparsify()
+print(model.coef_.nnz)  # 38
+print(model.predict(vectorizer.transform(["Pay deposit by wire transfer, keys by post"])))  # [1]
+# Trade-off: hashed columns cannot be turned back into words, so the weights are hard to explain.
+```
+
+4. The rent estimate is too slow on the search page
+
+```text
+The page shows 1,000 flats. It calls predict once per flat on a forest of 100 trees.
+The team asks for a faster page without a clearly worse estimate.
+```
+
+#### 1. One Call for All Flats **100 times fewer tree calls**
+
+Collect the rows, call `predict` once. The predictions are the same. Each call has a fixed cost, in the forest and again in every tree, so count the calls. Then time both versions on your own server: the bulk call is usually many times faster.
+
+```python
+# Approach: count how often the trees are called, one flat at a time and all at once
+import numpy as np
+from sklearn.ensemble import RandomForestRegressor
+from nestly import load_flats
+
+flats = load_flats(2000)
+X = flats[["area_m2", "distance_km", "age_years", "has_balcony"]]
+model = RandomForestRegressor(random_state=42).fit(X, flats["rent_eur"])
+
+calls = []
+
+def counted(predict):
+    def wrapper(*args, **kwargs):
+        calls.append(1)  # one more call into one tree
+        return predict(*args, **kwargs)
+    return wrapper
+
+for tree in model.estimators_:
+    tree.predict = counted(tree.predict)
+
+single = np.concatenate([model.predict(X[i:i + 1]) for i in range(100)])
+print(len(calls))  # 10000
+calls.clear()
+bulk = model.predict(X[:100])
+print(len(calls))  # 100
+print(np.allclose(single, bulk))  # True
+# Cost: the page must gather its rows first. Nothing about the model changes.
+```
+
+#### 2. A Simpler Model **RMSE 61 against 68**
+
+Check whether the big model earns its price. Here the hidden rent rule is close to a straight line, so Ridge wins on both counts. On other data it may not.
+
+```python
+# Approach: compare error and size of the candidates on the same test flats
+import numpy as np
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.linear_model import Ridge
+from nestly import load_flats
+
+F = ["area_m2", "distance_km", "age_years", "has_balcony"]
+train, test = load_flats(2000), load_flats(1000, seed=99)
+
+def rmse(model):
+    return round(float(np.sqrt(((model.predict(test[F]) - test["rent_eur"]) ** 2).mean())), 1)
+
+for trees in (100, 25, 10):
+    forest = RandomForestRegressor(n_estimators=trees, random_state=42).fit(train[F], train["rent_eur"])
+    print(trees, rmse(forest), sum(tree.tree_.node_count for tree in forest.estimators_))
+ridge = Ridge().fit(train[F], train["rent_eur"])
+print("ridge", rmse(ridge), ridge.coef_.size + 1)
+# 100 67.8 231960
+# 25 68.0 57867
+# 10 70.5 23182
+# ridge 61.0 5
+# Trade-off: fewer trees save time and memory, and cost 2.7 EUR of error at 10 trees.
+```
+
+> **Interactive animation:** `ml57-q4-latency`
+
 <a id="58-mlops"></a>
 
 ## 58. MLOps: Tracking, Reproducibility, Monitoring & Fairness
@@ -26205,7 +27302,7 @@ Only now look further, and time each part before you change it. Often the slow p
 - **Cheapest alarm** `Compare inputs, no labels needed` <!-- good -->
 - **Blind spot** `Concept drift needs real outcomes` <!-- ok -->
 
-A notebook gives you one score on one day. Then the model meets new flats for months. **MLOps** (machine learning operations) is the set of habits that keep it honest: write down how it was built, be able to build it again, release it with care, watch it, and check who it serves badly. Saving and serving the file is [topic 56](#56-persistence-serving).
+A notebook gives one score on one day; a model runs for months. **MLOps** (machine learning operations) is the set of habits that keep it honest: write down how it was built, be able to build it again, release it with care, watch it, and check who it serves badly. Saving and serving the file is [topic 56](#56-persistence-serving).
 
 1. **Every model has a record.** Settings, scores, files and versions.
 2. **One set of preparation steps.** Training and serving run the same code on the same columns.
@@ -26217,7 +27314,7 @@ A notebook gives you one score on one day. Then the model meets new flats for mo
 
 #### Experiment Tracking with MLflow
 
-**Experiment tracking** means the computer writes your lab notes. **MLflow** is an open-source tool for this.
+**Experiment tracking** means the computer writes your lab notes. **MLflow** is an open-source tool for it.
 
 1. **Run.** One execution of training code.
 2. **Parameter, metric, tag.** A setting you chose (`alpha`), a score you measured (`test_mae`), a free label.
@@ -26264,14 +27361,14 @@ The **model registry** is the shelf of models that somebody may actually use.
 
 1. **Registered model and versions.** One name, `nestly-rent`. Each registration under it adds version 1, 2, 3.
 2. **Alias.** A movable name such as `champion`. Serving code loads `models:/nestly-rent@champion`.
-3. **Promote and roll back.** Move the alias to another version. The serving code does not change.
+3. **Promote and roll back.** Move the alias to another version. Serving code stays the same.
 4. **Lineage.** A version points back to the run that made it.
 5. **Old advice.** Fixed stages (Staging, Production) are deprecated. A shared server needs a database for the registry.
 
 ```python
 import os
 from pathlib import Path
-os.environ["MLFLOW_DISABLE_TELEMETRY"] = "true"
+os.environ["MLFLOW_DISABLE_TELEMETRY"] = "true"      # do not send usage data
 import mlflow
 from mlflow import MlflowClient
 from sklearn.linear_model import LinearRegression
@@ -26280,7 +27377,7 @@ from nestly import SMALL
 Path("registry.db").unlink(missing_ok=True)
 mlflow.set_tracking_uri("sqlite:///registry.db")
 X, y = SMALL[["area_m2"]].astype(float), SMALL["rent_eur"]
-for rows in [6, 8]:                                   # version 2 saw two more flats
+for rows in [6, 8]:
     with mlflow.start_run():
         model = LinearRegression().fit(X[:rows], y[:rows])
         mlflow.sklearn.log_model(model, name="model", registered_model_name="nestly-rent",
@@ -26325,14 +27422,14 @@ def fingerprint(table):                               # changes with any value o
     return hashlib.sha256(pd.util.hash_pandas_object(table).values.tobytes()).hexdigest()[:12]
 
 edited = flats.copy()
-edited.loc[0, "rent_eur"] += 10                       # one landlord corrects one rent
+edited.loc[0, "rent_eur"] += 10                       # one corrected rent
 print(fingerprint(flats) == fingerprint(load_flats()), fingerprint(flats) == fingerprint(edited))  # True False
 print(fingerprint(flats), sklearn.__version__)        # 3208fba45aee 1.10.0
 ```
 
 > **Tip**
 >
-> Put the fingerprint, the commit and the library versions into every run as tags. MLflow saves a `requirements.txt` next to each model it logs; install from it to rebuild the environment.
+> Tag every run with the fingerprint, commit and library versions. MLflow saves a `requirements.txt` next to each model it logs; install from it to rebuild the environment.
 
 #### Training-Serving Skew
 
@@ -26394,17 +27491,19 @@ for column in ["distance_km", "rent_eur"]:
 # rent_eur    moved  PSI 0.078  KS 0.101  p 7e-05
 ```
 
-Every rent rose by 12%, yet the rent PSI is only 0.078: the extra far flats are cheaper and hide part of the rise. One number per column does not tell the whole story.
+Every rent rose by 12%, yet the rent PSI is only 0.078: the extra far flats are cheaper and hide part of the rise.
 
 > **Warning**
 >
-> A KS p-value answers "is there any difference?", not "does it matter?". With very many rows a tiny harmless gap gets a tiny p. With few rows PSI is noisy: over 200 samples from the unchanged rule, the distance PSI reached 0.141 at the 95th percentile with 200 flats, and 0.057 with 1000.
+> A KS p-value answers "is there any difference?", not "does it matter?". With very many rows a tiny harmless gap gets a tiny p. With few rows PSI is noisy: in 200 fresh samples from the unchanged rule, 95% of distance PSI values stayed below about 0.14 with 200 flats, and 0.06 with 1000.
 
-People often quote 0.1 and 0.25 as PSI alarm levels: a habit, not a law. Set your level from the noise of your own data, as in the warning.
+0.1 and 0.25 are often quoted as PSI alarm levels: a common convention, not a rule. Set your level from the noise of your own data, as in the warning.
 
 **When to retrain.** Retrain on a fixed schedule, or on a trigger: the error on newly labelled rows passes a limit, or a drift alarm is confirmed by a person. Train on recent labelled data, and let the new model beat the old one on later rows before it takes over.
 
 #### Releasing Safely: Shadow, Canary and A/B Test
+
+General engineering practice.
 
 1. **Shadow.** The new model gets the same requests, and its answers are only logged. Users see nothing. It tests crashes, speed and disagreement.
 2. **Canary.** A small share, say 5%, sees the new model. Watch errors and complaints, then widen or switch back.
@@ -26440,22 +27539,20 @@ An average says nothing about who carries the errors. Compute the same metric fo
 2. **Proxy.** Another column that carries the same information. Distance can stand in for a district, and a district can stand in for the people who live there.
 3. **Leaving the column out is not enough.** The model can still use the proxy.
 4. **A gap is a question, not a verdict.** It can come from small groups, from different real rates, from worse data for one group, or from the model.
-5. **Fairness goals can clash.** Equal selection rates and equal recall usually cannot both hold when real rates differ. People choose the goal; code only measures.
+5. **Fairness goals can clash.** When real rates differ, a useful model cannot give groups equal selection rates and also equal recall and equal false-alarm rates. People choose the goal.
 6. **Feedback.** If flats flagged "fast" get better placement, the model helps to create its own training labels.
-
-Question 4 measures this on Nestly's districts.
 
 > **Diagram:** `ml58-fair-recall` — Similar Accuracy Can Hide Very Different Recall. The path: one overall score → one score per district → West 0.667 against Centre 0.915.
 
 #### Model Cards and Privacy
 
-A **model card** is a short document that travels with the model. Write it for someone who never saw your notebook.
+A **model card** is a short document that travels with the model.
 
 1. **Intended use.** Sort new listings for review. Not for setting or refusing rents.
 2. **Data and metrics.** Data fingerprint and dates. Accuracy 0.868; recall by district from 0.667 to 0.915.
 3. **Limits and owner.** Small districts, wide intervals. Retrain check monthly. Owner: Mia.
 
-**Privacy.** Data about people stays risky after training. Collect only the columns you need, limit who can read them and how long they live, and delete copies in logs and run folders too. Some models carry their training rows inside:
+**Privacy.** Collect only the columns you need, limit who can read them and how long they live, and delete copies in logs and run folders too. Some models carry their training rows inside:
 
 ```python
 from sklearn.neighbors import KNeighborsRegressor
@@ -26485,7 +27582,9 @@ print(model._fit_X[0].tolist())    # [30.0, 2.0]
 6. **A one-off analysis?** A fixed seed and pinned versions are enough.
 
 - **Strength — Failures become visible.** A tracked, monitored model tells you what changed and lets you go back.
+- **Strength — Cheap start.** A run log, a fingerprint and a per-group table take little code.
 - **Weakness — Alarms need judgement.** Drift scores flag harmless changes and can miss a changed rule.
+- **Weakness — Upkeep.** Stores and reviews need an owner.
 
 > **Key idea**
 >
@@ -26508,7 +27607,7 @@ this month   47   119   111   240   210    273
 
 #### 1. PSI by Hand **PSI 0.275**
 
-Turn counts into shares and use the formula band by band. Both factors have the same sign, so no band cancels another.
+Use shares, band by band. Both factors share a sign, so no band cancels another.
 
 ```python
 # Approach: one term per band, then the sum.
@@ -26543,11 +27642,11 @@ this month     0.047  0.166  0.277  0.517  0.727
 gap            0.049  0.150  0.251  0.189  0.110
 ```
 
-On the raw distances `ks_2samp` finds 0.257 at 6.3 km with p 2e-29, the `moved` line in the Theory output. KS needs no bands, but any real gap gets a tiny p once the samples are large.
+On the raw distances `ks_2samp` finds 0.257 at 6.3 km with p 2e-29, the `moved` line in the Theory output.
 
 > **Interactive animation:** `ml58-q1-drift-check`
 
-2. The error tripled but no drift alarm fired. Explain it
+2. The error nearly tripled but no drift alarm fired. Explain it
 
 ```text
 Nestly's rent model had a test MAE of 47.6 EUR. Each month Mia compares the input
@@ -26556,7 +27655,7 @@ columns with the training data. All PSI values stay small. Landlords still compl
 
 #### 1. Add Error on Labelled Rows **Concept drift**
 
-Input checks look at `x` only. If rents rise for unchanged flats, `x` looks normal. Once signed rents arrive, track the MAE and the **bias** (mean of real minus predicted). A bias that grows in one direction is a moved rule, not noise.
+Input checks look at `x` only. If rents rise for unchanged flats, `x` looks normal. Once signed rents arrive, track the MAE and the **bias** (mean of real minus predicted). A bias that keeps growing is not noise: suspect a changed rule or a broken data feed.
 
 ```python
 # Approach: watch inputs and, when labels arrive, the error of the same months.
@@ -26587,12 +27686,12 @@ for month in range(7):
 # 4 PSI area 0.030  MAE  99.8  bias  +96.5
 # 5 PSI area 0.014  MAE 124.6  bias +118.4
 # 6 PSI area 0.061  MAE 136.6  bias +134.5
-# Cost: one predict per month; late by as long as the labels are.
+# Cost: one predict a month; late as the labels.
 ```
 
-#### 2. Retrain on Recent Labels **MAE 64 again**
+#### 2. Retrain on Recent Labels **MAE 137 to 64**
 
-Fit on the last months with signed rents, and test on a month neither model saw.
+Fit on the last months with signed rents, and test on a month neither model saw. The error stays above 47.6, partly because rents rose again after those months.
 
 ```python
 # Approach: compare old and retrained model on the same later month.
@@ -26693,7 +27792,7 @@ cannot discriminate, because it does not know the district."
 
 #### 1. Measure Each District **Recall 0.92 to 0.67**
 
-Make one table with a row per group. Accuracy looks similar everywhere. Recall does not. Recall counts only the real positives, 32 to 47 per district, so add a 95% **Wilson interval**: the range such a small count can support.
+Make one row per group. Accuracy looks similar; recall does not. Recall counts only the real positives, 32 to 47 per district, so add a 95% **Wilson interval**: the range such a small count can support.
 
 ```python
 # Approach: the same metrics, grouped by a column the model never saw.
@@ -26730,7 +27829,7 @@ for district in ["Centre", "West"]:
     print(district, f"{low:.2f} to {high:.2f} from {len(pred)} cases")
 # Centre 0.80 to 0.97 from 47 cases
 # West 0.50 to 0.80 from 36 cases
-# Cost: a few lines. The gap is a strong hint, not a proof: the intervals nearly touch.
+# Cost: a few lines. A hint, not proof: best and worst of five, and the intervals barely part.
 ```
 
 #### 2. Look for the Cause and the Price **Recall costs precision**
@@ -26764,6 +27863,1637 @@ for cut in [0.5, 0.4, 0.3]:
 # Trade-off: a different cut-off per group treats equal scores differently. Law and policy must allow it.
 ```
 
-So Omar is wrong twice: distance largely tells the centre apart, and not knowing a group does not give equal errors.
+So Omar is wrong twice: distance largely tells the centre apart, and not knowing a group does not give equal errors. The cause stays open: Centre flats also go fast more often. West's recall is not clearly below North's, East's or South's.
 
 > **Interactive animation:** `ml58-q4-fairness`
+
+<a id="59-case-study"></a>
+
+## 59. Case Study: The Nestly Rent Estimator
+
+### Theory
+
+- **Product 1** `A rent estimate in EUR, with a range` <!-- great -->
+- **Product 2** `Chance of being rented in 7 days` <!-- great -->
+- **Winner** `Ridge, not the bigger models` <!-- ok -->
+- **Trap** `An 80% range that holds 62%` <!-- bad -->
+
+One project puts the course together: 2000 Nestly flats with holes in them, from the first question to a watched model.
+
+1. **Start from the decision** and the cost of a mistake.
+2. **Lock the test set early.** Choose on training rows ([topic 39](#39-leakage-pitfalls)).
+3. **Beat a simple baseline.**
+4. **Measure what you promise.**
+5. **Plan for after release.**
+
+#### The Question and the Cost of Errors
+
+Lena types in her flat and gets a price. Too high: it stays empty. Too low: she loses money.
+
+1. **Target.** `rent_eur`, predicted when the ad is written.
+2. **Metric.** **MAE**, the mean absolute error, in EUR ([topic 11](#11-regression-metrics)). Both directions count alike, and Lena can read it.
+3. **Promise.** An estimate and a range holding 8 flats in 10.
+
+#### Data Audit, Split and Baseline
+
+```python
+from nestly import load_flats
+
+flats = load_flats(n=2000, missing=True)
+print(flats.shape, flats.duplicated().sum())  # (2000, 9) 0
+print(flats.isna().mean().loc[["age_years", "heating"]].round(3).to_dict())
+# {'age_years': 0.096, 'heating': 0.061}
+print(flats["rent_eur"].min(), flats["rent_eur"].median(), flats["rent_eur"].max())  # 290 1090.0 1980
+```
+
+1. **Holes.** 10% of ages and 6% of heating types: fill them inside the model ([topic 13](#13-preprocessing), [topic 39](#39-leakage-pitfalls)).
+2. **No exact duplicates** that could leak across a split.
+3. **Split.** 1500 training and 500 test flats, `random_state=42` ([topic 3](#3-data-and-splits)).
+4. **Baseline.** Quoting the median rent to everyone misses by 301.5 EUR in cross-validation (next run).
+
+#### One Pipeline, Three Models
+
+The [pipeline](#14-pipelines) marks a missing heating type as `unknown`. It fills a missing age with the median and adds a yes/no column that says "was missing". **Cross-validation** (CV) scores each model on 5 folds of the training rows ([topic 15](#15-cv-and-tuning)).
+
+```python
+from math import pi, sqrt
+from nestly import load_flats
+from sklearn.compose import make_column_transformer
+from sklearn.dummy import DummyRegressor
+from sklearn.ensemble import HistGradientBoostingRegressor, RandomForestRegressor
+from sklearn.impute import SimpleImputer
+from sklearn.linear_model import Ridge
+from sklearn.metrics import mean_absolute_error
+from sklearn.model_selection import GridSearchCV, KFold, cross_val_score, train_test_split
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
+
+flats = load_flats(n=2000, missing=True)
+X, y = flats.drop(columns=["rent_eur", "rented_in_7_days"]), flats["rent_eur"]
+X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.25, random_state=42)
+words = make_pipeline(SimpleImputer(strategy="constant", fill_value="unknown"),
+                      OneHotEncoder(handle_unknown="ignore"))
+numbers = make_pipeline(SimpleImputer(strategy="median", add_indicator=True), StandardScaler())
+prep = make_column_transformer((words, ["district", "heating"]), remainder=numbers)
+
+models = {"median": DummyRegressor(strategy="median"), "ridge": Ridge(),
+          "forest": RandomForestRegressor(random_state=0),
+          "boosting": HistGradientBoostingRegressor(random_state=0)}
+cv = KFold(5, shuffle=True, random_state=0)
+for name, model in models.items():
+    s = -cross_val_score(make_pipeline(prep, model), X_tr, y_tr, cv=cv, scoring="neg_mean_absolute_error")
+    print(f"{name}: {s.mean():.1f} +- {s.std():.1f}")
+# median: 301.5 +- 9.7
+# ridge: 47.7 +- 2.5
+# forest: 56.0 +- 2.9
+# boosting: 53.1 +- 2.7
+
+# tune two hyper-parameters of the challenger
+grid = {"histgradientboostingregressor__learning_rate": [0.05, 0.1],
+        "histgradientboostingregressor__max_leaf_nodes": [7, 31]}
+search = GridSearchCV(make_pipeline(prep, models["boosting"]), grid, cv=cv, scoring="neg_mean_absolute_error")
+print("tuned boosting", round(-search.fit(X_tr, y_tr).best_score_, 1))  # tuned boosting 50.6
+
+# decided; only now open the test set
+final = make_pipeline(prep, Ridge()).fit(X_tr, y_tr)
+print("test MAE", round(mean_absolute_error(y_te, final.predict(X_te)), 1))  # test MAE 46.7
+print((y_te - final.predict(X_te)).abs().groupby(X_te["district"]).mean().round(1).to_dict())
+# {'Centre': 49.7, 'East': 42.2, 'North': 49.6, 'South': 49.5, 'West': 43.3}
+print("MAE noise floor", round(60 * sqrt(2 / pi), 1))  # MAE noise floor 47.9
+```
+
+> **Diagram:** `ml59-models` — The Simplest Real Model Has the Smallest Error. CV MAE on the same folds: median 301.5 → forest 56.0 → boosting 53.1 → Ridge 47.7, close to the MAE noise floor of about 48.
+
+Ridge wins because rent here is nearly a sum of effects. Trees build a slope out of steps ([topic 30](#30-gradient-boosting)). The noise has a standard deviation of 60 EUR, the floor for RMSE. For bell-shaped noise the floor for MAE is `60 × √(2/π)`, about 48 EUR; one sample may land slightly below. **Decision:** no model can do much better.
+
+Tuning brings boosting from 53.1 to 50.6 ([topic 41](#41-hyperparameter-search)); Ridge wins without tuning. **Decision:** ship Ridge. The test MAE of 46.7 EUR agrees with CV, so nothing suggests a leak. **Error analysis:** by district it runs from 42 to 50 EUR (question 3).
+
+#### A Price Range and Its Coverage
+
+A **quantile** model aims above a chosen share of rents. A 10% and a 90% model give a range that should hold 80% of flats ([topic 21](#21-glm-robust)). **Coverage** is the share that really falls inside.
+
+```python
+from nestly import load_flats
+from sklearn.compose import make_column_transformer
+from sklearn.ensemble import HistGradientBoostingRegressor
+from sklearn.impute import SimpleImputer
+from sklearn.linear_model import QuantileRegressor
+from sklearn.model_selection import KFold, cross_val_predict, train_test_split
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
+
+flats = load_flats(n=2000, missing=True)
+X, y = flats.drop(columns=["rent_eur", "rented_in_7_days"]), flats["rent_eur"]
+X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.25, random_state=42)
+words = make_pipeline(SimpleImputer(strategy="constant", fill_value="unknown"),
+                      OneHotEncoder(handle_unknown="ignore"))
+numbers = make_pipeline(SimpleImputer(strategy="median", add_indicator=True), StandardScaler())
+prep = make_column_transformer((words, ["district", "heating"]), remainder=numbers)
+
+cv = KFold(5, shuffle=True, random_state=0)
+for name in ["boosting", "linear"]:
+    ends = []
+    for q in [0.1, 0.9]:
+        model = (QuantileRegressor(quantile=q, alpha=0) if name == "linear" else
+                 HistGradientBoostingRegressor(loss="quantile", quantile=q, random_state=0))
+        ends.append(cross_val_predict(make_pipeline(prep, model), X_tr, y_tr, cv=cv))
+    low, high = ends
+    print(name, f"coverage {((y_tr >= low) & (y_tr <= high)).mean():.2f}, width {(high - low).mean():.0f}")
+# boosting coverage 0.62, width 122
+# linear coverage 0.79, width 152
+low, high = [make_pipeline(prep, QuantileRegressor(quantile=q, alpha=0)).fit(X_tr, y_tr).predict(X_te)
+             for q in [0.1, 0.9]]
+print(f"test {y_te.between(low, high).mean():.2f}, width {(high - low).mean():.0f}")  # test 0.81, width 151
+```
+
+> **Diagram:** `ml59-range` — A Narrow Range Is Worthless If It Misses. Both ranges claim 80%: default boosting holds 62% with 122 EUR width, the linear model holds 79% with 152 EUR.
+
+**Decision:** use the linear quantile model. On the test flats it holds 81% with a mean width of 151 EUR.
+
+#### Reading the Model
+
+Mia turns the coefficients back into original units (divide by the scaler's spread) and checks that they make sense ([topic 45](#45-interpretation)).
+
+```python
+import joblib
+import sklearn
+from nestly import load_flats
+from sklearn.compose import make_column_transformer
+from sklearn.impute import SimpleImputer
+from sklearn.inspection import permutation_importance
+from sklearn.linear_model import Ridge
+from sklearn.model_selection import train_test_split
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
+
+flats = load_flats(n=2000, missing=True)
+X, y = flats.drop(columns=["rent_eur", "rented_in_7_days"]), flats["rent_eur"]
+X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.25, random_state=42)
+words = make_pipeline(SimpleImputer(strategy="constant", fill_value="unknown"),
+                      OneHotEncoder(handle_unknown="ignore"))
+numbers = make_pipeline(SimpleImputer(strategy="median", add_indicator=True), StandardScaler())
+final = make_pipeline(make_column_transformer((words, ["district", "heating"]), remainder=numbers),
+                      Ridge()).fit(X_tr, y_tr)
+
+names = list(final[0].get_feature_names_out())
+spread = final[0].named_transformers_["remainder"][-1].scale_
+for i, column in enumerate(["area_m2", "rooms", "distance_km", "age_years", "has_balcony"]):
+    print(column, round(final[1].coef_[names.index(f"remainder__{column}")] / spread[i], 1))
+# area_m2 9.9
+# rooms 2.8
+# distance_km -25.0
+# age_years -2.1
+# has_balcony 58.2
+imp = permutation_importance(final, X_te, y_te, scoring="neg_mean_absolute_error", random_state=0)
+print({X.columns[i]: round(float(imp.importances_mean[i])) for i in imp.importances_mean.argsort()[::-1][:3]})
+# {'area_m2': 330, 'distance_km': 62, 'age_years': 15}
+
+# the whole pipeline in one file
+joblib.dump(final, "rent.joblib")
+print(sklearn.__version__, joblib.__version__)  # 1.10.0 1.6.0
+```
+
+Each m² adds about 10 EUR, each km takes 25. Shuffling `area_m2` adds 330 EUR of error. **Decision:** the signs are what a landlord expects. Patterns, not proof of cause.
+
+#### Saving With Versions, Then Monitoring
+
+Beside `rent.joblib` goes a record: versions, a data fingerprint, scores and a few example predictions. Never load a file from a stranger ([topic 56](#56-persistence-serving)). Write the monitoring plan before release ([topic 58](#58-mlops)):
+
+1. **Daily, inputs.** Missing share, unknown words and drift per column.
+2. **Monthly, error.** MAE and signed error (actual − predicted, the bias of [topic 58](#58-mlops)) on let flats, also by district.
+3. **Monthly, promises.** Range coverage near 80%, and log loss for product 2.
+4. **Triggers, rules of thumb.** Look if MAE passes 55 EUR, coverage drops under 75% or missing ages pass 20%.
+
+#### Product 2: Will It Be Rented Within 7 Days?
+
+Nestly pre-books a photographer for flats likely to rent fast, as in [topic 43](#43-calibration-thresholds): an unneeded booking costs 10 EUR, a fast flat without one 40 EUR. With honest probabilities, book when `p ≥ 10 / (10 + 40) = 0.2`. Unlike the standard classifier of [topic 6](#6-logistic-regression), it also uses district and heating, fills holes and tries a weaker penalty.
+
+```python
+from nestly import load_flats
+from sklearn.compose import make_column_transformer
+from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassifier
+from sklearn.impute import SimpleImputer
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import log_loss
+from sklearn.model_selection import StratifiedKFold, cross_val_predict, train_test_split
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
+
+flats = load_flats(n=2000, missing=True)
+X, y = flats.drop(columns=["rented_in_7_days"]), flats["rented_in_7_days"]
+X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.25, random_state=42, stratify=y)
+words = make_pipeline(SimpleImputer(strategy="constant", fill_value="unknown"),
+                      OneHotEncoder(handle_unknown="ignore"))
+numbers = make_pipeline(SimpleImputer(strategy="median", add_indicator=True), StandardScaler())
+prep = make_column_transformer((words, ["district", "heating"]), remainder=numbers)
+
+cv = StratifiedKFold(5, shuffle=True, random_state=0)
+rivals = {"forest": RandomForestClassifier(min_samples_leaf=5, random_state=0),
+          "boosting": HistGradientBoostingClassifier(learning_rate=0.05, max_leaf_nodes=7, random_state=0),
+          "alpha=1": LogisticRegression(max_iter=1000),
+          "alpha=0.01": LogisticRegression(alpha=0.01, max_iter=1000)}
+# log loss, then (said, was) near the cut and above 0.8
+for name, model in rivals.items():
+    p = cross_val_predict(make_pipeline(prep, model), X_tr, y_tr, cv=cv, method="predict_proba")[:, 1]
+    bands = [(p >= 0.1) & (p < 0.3), p >= 0.8]
+    print(name, f"{log_loss(y_tr, p):.2f}", [(f"{p[k].mean():.2f}", f"{y_tr[k].mean():.2f}") for k in bands])
+# forest 0.56 [('0.20', '0.18'), ('0.84', '0.59')]
+# boosting 0.54 [('0.19', '0.16'), ('0.82', '0.86')]
+# alpha=1 0.36 [('0.19', '0.13'), ('0.90', '0.97')]
+# alpha=0.01 0.32 [('0.19', '0.21'), ('0.94', '0.93')]
+
+p = make_pipeline(prep, rivals["alpha=0.01"]).fit(X_tr, y_tr).predict_proba(X_te)[:, 1]
+for name, cut in [("never", 2), ("always", 0), ("cut 0.5", 0.5), ("cut 0.2", 0.2)]:
+    cost = 40 * ((y_te == 1) & (p < cut)).sum() + 10 * ((y_te == 0) & (p >= cut)).sum()
+    print(name, cost, "EUR")
+# never 7520 EUR
+# always 3120 EUR
+# cut 0.5 1650 EUR
+# cut 0.2 1120 EUR
+```
+
+> **Diagram:** `ml59-threshold` — Costs Put the Cut at 0.2, Not 0.5. Probability → cut → action: on 500 test flats the cost falls from 1650 EUR to 1120 EUR.
+
+The default penalty (`alpha=1`) made the model under-confident: it said 0.90 where 97% happened. Forest and boosting did clearly worse in log loss. **Decision:** logistic regression with `alpha=0.01`, the best calibrated, and the cut at 0.2 from the costs, not from the test set.
+
+> **Analogy** 🎬
+>
+> **Picture it — opening a small restaurant**
+>
+> Taste three recipes on the same guests, write the winner down and keep hearing complaints. Track which data chose and which only judged.
+
+> **Interactive animation:** `ml59-project`
+
+#### When to Use It & How to Approach Problems with It
+
+1. **A new question?** Write the action and the cost of each mistake first.
+2. **A table of a few thousand rows?** Compare linear and tree models on the same folds.
+3. **Users act on it?** Give a range or a probability and measure it.
+
+- **Strength — Traceable.** Each choice has a number behind it.
+- **Strength — Simple winner.** Ridge is fast and easy to explain.
+- **Weakness — Made-up data.** Expect larger errors on real listings.
+- **Weakness — One snapshot.** Only a time split shows how a model ages ([topic 40](#40-cv-strategies)).
+
+> **Warning**
+>
+> A quantile range may be dishonest. Count the coverage first.
+
+> **Tip**
+>
+> The noise floor tells you when to stop tuning.
+
+> **Interview**
+>
+> "Walk me through a project": decision, metric, baseline, split, winner, surprise, monitoring.
+
+> **Key idea**
+>
+> Choose on training folds, judge once on the test set, keep judging after release.
+
+### Questions
+
+1. The CV score is far better than the test score: find the cause
+
+```text
+Mia adds old listing history to the training table: each flat now appears 3 times
+(re-posted ads). A forest reports a much better CV MAE than before. The test MAE
+does not move with it. What happened?
+```
+
+#### 1. Trust the CV Score **Leaks across folds**
+
+A plain `KFold` deals rows, not flats. A flat in the validation fold usually has copies in the training folds, so the forest has already seen the answer.
+
+```python
+# Approach: score the copied table with ordinary shuffled folds, then on the test set.
+import pandas as pd
+from nestly import load_flats
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.metrics import mean_absolute_error
+from sklearn.model_selection import KFold, cross_val_score, train_test_split
+
+flats = load_flats(n=2000, missing=True)
+X = flats[["area_m2", "distance_km", "age_years", "has_balcony"]]
+X_tr, X_te, y_tr, y_te = train_test_split(X, flats["rent_eur"], test_size=0.25, random_state=42)
+X3, y3 = pd.concat([X_tr] * 3), pd.concat([y_tr] * 3)
+
+forest = RandomForestRegressor(n_estimators=50, random_state=0)
+s = -cross_val_score(forest, X3, y3, cv=KFold(5, shuffle=True, random_state=0),
+                     scoring="neg_mean_absolute_error")
+print("CV", round(s.mean(), 1))  # CV 14.1
+print("test", round(mean_absolute_error(y_te, forest.fit(X3, y3).predict(X_te)), 1))  # test 60.9
+# Trade-off: looks great, says nothing about new flats.
+```
+
+#### 2. Keep Each Flat in One Fold **Honest again**
+
+Give every copy the number of its flat and use `GroupKFold`, which never splits a group ([topic 40](#40-cv-strategies)). Removing the copies works too. **Decision:** split by flat, so that validation flats are new. Still a gap? Check preprocessing outside the pipeline and at columns that contain the answer ([topic 39](#39-leakage-pitfalls)).
+
+```python
+# Approach: group copies by the flat's row label.
+import pandas as pd
+from nestly import load_flats
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.model_selection import GroupKFold, cross_val_score, train_test_split
+
+flats = load_flats(n=2000, missing=True)
+X = flats[["area_m2", "distance_km", "age_years", "has_balcony"]]
+X_tr, X_te, y_tr, y_te = train_test_split(X, flats["rent_eur"], test_size=0.25, random_state=42)
+X3, y3 = pd.concat([X_tr] * 3), pd.concat([y_tr] * 3)
+
+forest = RandomForestRegressor(n_estimators=50, random_state=0)
+s = -cross_val_score(forest, X3, y3, groups=X3.index, cv=GroupKFold(5), scoring="neg_mean_absolute_error")
+print("grouped CV", round(s.mean(), 1))  # grouped CV 60.8
+# Cost: needs an ID per flat.
+```
+
+> **Interactive animation:** `ml59-q1-copies`
+
+2. Omar wants one number for the board: which metric and why?
+
+```text
+The board knows no ML. Candidates: R² and MAE in EUR.
+```
+
+#### 1. Report R² **Depends on the spread**
+
+R² compares squared error with the spread of rents. On a narrower group it falls, although the misses in EUR do not grow.
+
+```python
+# Approach: a shortened Ridge model, scored on all test flats and on mid-sized ones.
+import pandas as pd
+from nestly import load_flats
+from sklearn.compose import make_column_transformer
+from sklearn.impute import SimpleImputer
+from sklearn.linear_model import Ridge
+from sklearn.metrics import mean_absolute_error, r2_score
+from sklearn.model_selection import train_test_split
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import OneHotEncoder
+
+flats = load_flats(n=2000, missing=True)
+X = flats.drop(columns=["rent_eur", "rented_in_7_days"])
+X_tr, X_te, y_tr, y_te = train_test_split(X, flats["rent_eur"], test_size=0.25, random_state=42)
+prep = make_column_transformer((OneHotEncoder(handle_unknown="ignore"), ["district", "heating"]),
+                               remainder=SimpleImputer(strategy="median", add_indicator=True))
+model = make_pipeline(prep, Ridge()).fit(X_tr, y_tr)
+pred = pd.Series(model.predict(X_te), index=X_te.index)
+for name, keep in [("all flats", X_te["area_m2"] > 0), ("60-90 m2", X_te["area_m2"].between(60, 90))]:
+    truth, guess = y_te[keep], pred[keep]
+    print(name, "R2", round(r2_score(truth, guess), 3), "MAE", round(mean_absolute_error(truth, guess)))
+# all flats R2 0.971 MAE 47
+# 60-90 m2 R2 0.839 MAE 47
+print("median rent for all: MAE", round(mean_absolute_error(y_te, [y_tr.median()] * len(y_te))))
+# median rent for all: MAE 298
+# Trade-off: a unit-free score, but it moves with the mix of flats.
+```
+
+#### 2. MAE Next to the Baseline **47 EUR vs 298**
+
+Say: "We miss by 47 EUR on average; quoting the typical rent would miss by 298." The team watches more. If huge misses hurt far more than small ones, use RMSE or a cost instead ([topic 11](#11-regression-metrics)).
+
+**Decision:** report MAE beside the baseline, measured on 500 unseen flats, because the board can read it.
+
+3. The model is worst in the Centre district: what do you do?
+
+```text
+Test MAE by district: Centre 49.7, North 49.6, South 49.5, West 43.3, East 42.2.
+Omar suggests a separate model for the Centre.
+```
+
+#### 1. Train a Centre Model **Fewer rows, no gain**
+
+An own model gets only the Centre's 223 training flats. It helps only if a group follows different rules. Tried below, the error on the Centre test flats is 49.6 EUR, against 49.7 for the shared model. You would train, save and watch a second model for nothing.
+
+#### 2. Ask Whether the Gap Is Real **Noise, not a district**
+
+Slice by a column known before predicting ([topic 44](#44-diagnosing-models)), then put a 95% interval on each mean. With 73 flats the Centre interval is wide. Out-of-fold errors give a second opinion.
+
+```python
+# Approach: bootstrap per district, then slice out-of-fold errors.
+import pandas as pd
+from nestly import load_flats
+from scipy.stats import bootstrap
+from sklearn.base import clone
+from sklearn.compose import make_column_transformer
+from sklearn.impute import SimpleImputer
+from sklearn.linear_model import Ridge
+from sklearn.model_selection import KFold, cross_val_predict, train_test_split
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import OneHotEncoder
+
+flats = load_flats(n=2000, missing=True)
+X = flats.drop(columns=["rent_eur", "rented_in_7_days"])
+X_tr, X_te, y_tr, y_te = train_test_split(X, flats["rent_eur"], test_size=0.25, random_state=42)
+prep = make_column_transformer((OneHotEncoder(handle_unknown="ignore"), ["district", "heating"]),
+                               remainder=SimpleImputer(strategy="median", add_indicator=True))
+model = make_pipeline(prep, Ridge()).fit(X_tr, y_tr)
+miss = (y_te - model.predict(X_te)).abs()
+for name in ["Centre", "East"]:
+    part = miss[X_te["district"] == name].to_numpy()
+    ci = bootstrap((part,), lambda v, axis: v.mean(axis=axis), random_state=0).confidence_interval
+    print(name, len(part), round(part.mean(), 1), "interval", round(ci.low), "-", round(ci.high))
+# Centre 73 49.7 interval 42 - 59
+# East 103 42.2 interval 36 - 49
+oof = cross_val_predict(model, X_tr, y_tr, cv=KFold(5, shuffle=True, random_state=0))
+print((y_tr - oof).abs().groupby(flats.loc[X_tr.index, "district"]).mean().round().to_dict())
+# {'Centre': 48.0, 'East': 47.0, 'North': 46.0, 'South': 47.0, 'West': 51.0}
+rows = X_tr["district"] == "Centre"
+own = clone(model).fit(X_tr[rows], y_tr[rows])
+print(rows.sum(), "own", round((y_te - own.predict(X_te))[X_te["district"] == "Centre"].abs().mean(), 1))
+# 223 own 49.6
+# Trade-off: "watch it" is less exciting than a new model.
+```
+
+The intervals overlap, and out of fold the worst district is West. **Decision:** build nothing, because the gap can be chance. Watch the slice monthly and act if one district stays worst.
+
+4. The new model is 2 EUR better in MAE: do you ship it?
+
+```text
+The old model ignores heating. The new one uses it. On 500 test flats the MAE
+drops from 48.8 to 46.7 EUR.
+```
+
+#### 1. Paired Differences by Hand **Same flats, both models**
+
+Subtract the two errors flat by flat. Hard flats are hard for both, so the difference is much less noisy than two separate means ([topic 40](#40-cv-strategies)). Divide the mean difference by its standard error (spread / √n).
+
+```python
+# Approach: eight flats, absolute error in EUR of the old and the new model.
+old = [62, 35, 80, 14, 55, 41, 97, 28]
+new = [50, 38, 71, 15, 46, 43, 86, 27]
+d = [a - b for a, b in zip(old, new)]
+mean = sum(d) / len(d)
+spread = (sum((v - mean) ** 2 for v in d) / (len(d) - 1)) ** 0.5
+se = spread / len(d) ** 0.5
+print(mean, round(se, 2), round(mean / se, 2))  # 4.5 2.24 2.01
+# Cost: O(n); on so few flats this is only a hint.
+```
+
+```javascript
+// Approach: eight flats, absolute error in EUR of the old and the new model.
+const oldErr = [62, 35, 80, 14, 55, 41, 97, 28];
+const newErr = [50, 38, 71, 15, 46, 43, 86, 27];
+const d = oldErr.map((v, i) => v - newErr[i]);
+const mean = d.reduce((s, v) => s + v, 0) / d.length;
+const spread = Math.sqrt(d.reduce((s, v) => s + (v - mean) ** 2, 0) / (d.length - 1));
+const se = spread / Math.sqrt(d.length);
+console.log(mean, se.toFixed(2), (mean / se).toFixed(2));  // 4.5 2.24 2.01
+// Cost: O(n); on so few flats this is only a hint.
+```
+
+#### 2. Bootstrap the Real Test Set **Real but small**
+
+Resample the differences many times. In 100 flats the gain is invisible.
+
+```python
+# Approach: a confidence interval for the mean of the paired differences.
+import pandas as pd
+from nestly import load_flats
+from scipy.stats import bootstrap
+from sklearn.compose import make_column_transformer
+from sklearn.impute import SimpleImputer
+from sklearn.linear_model import Ridge
+from sklearn.model_selection import train_test_split
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import OneHotEncoder
+
+flats = load_flats(n=2000, missing=True)
+X = flats.drop(columns=["rent_eur", "rented_in_7_days"])
+X_tr, X_te, y_tr, y_te = train_test_split(X, flats["rent_eur"], test_size=0.25, random_state=42)
+prep = make_column_transformer((OneHotEncoder(handle_unknown="ignore"), ["district", "heating"]),
+                               remainder=SimpleImputer(strategy="median", add_indicator=True))
+model = make_pipeline(prep, Ridge()).fit(X_tr, y_tr)
+old_prep = make_column_transformer((OneHotEncoder(), ["district"]), ("drop", ["heating"]),
+                                   remainder=SimpleImputer(strategy="median", add_indicator=True))
+old_miss = (y_te - make_pipeline(old_prep, Ridge()).fit(X_tr, y_tr).predict(X_te)).abs()
+new_miss = (y_te - model.predict(X_te)).abs()
+print(round(old_miss.mean(), 1), round(new_miss.mean(), 1))  # 48.8 46.7
+d = (old_miss - new_miss).to_numpy()
+for n in [100, 500]:
+    ci = bootstrap((d[:n],), lambda v, axis: v.mean(axis=axis), random_state=0).confidence_interval
+    print(n, "gain", round(d[:n].mean(), 1), "interval", round(ci.low, 1), "to", round(ci.high, 1))
+# 100 gain 1.2 interval -2.3 to 4.5
+# 500 gain 2.1 interval 0.6 to 3.6
+# Trade-off: covers chance in which flats were tested, not a changing market.
+```
+
+**Decision:** ship it: the interval stays above zero and heating is cheap to add. Run it in the shadow of the old one first ([topic 58](#58-mlops)). Picking many versions on these flats would wear out the test set ([topic 39](#39-leakage-pitfalls)).
+
+> **Interactive animation:** `ml59-q4-paired`
+
+5. Six months later the error has more than doubled: diagnose it
+
+```text
+New month: 400 flats. Rents on the market are up, and a new web form often
+leaves the age empty. MAE was about 47 EUR. Both facts are unknown to Mia.
+```
+
+#### 1. Retrain at Once **Cause still unknown**
+
+A retrained model would learn from a broken form, and nobody would repair it. Check inputs first (missing shares, drift), then the **signed error**, the mean of actual − predicted. Near zero means scatter; far from zero means a shift.
+
+#### 2. Switch One Cause Off at a Time **Rule changed mostly**
+
+A signed error of +94 EUR says the model is now too low on average. Missing ages jumped. The simulation can undo one change at a time.
+
+```python
+# Approach: build the bad month, then undo one change at a time.
+import numpy as np
+from nestly import load_flats
+from sklearn.impute import SimpleImputer
+from sklearn.linear_model import LinearRegression
+from sklearn.pipeline import make_pipeline
+
+columns = ["area_m2", "distance_km", "age_years", "has_balcony"]  # a small stand-in model
+old = load_flats(n=2000, missing=True)
+model = make_pipeline(SimpleImputer(strategy="median", add_indicator=True), LinearRegression())
+model.fit(old[columns], old["rent_eur"])
+
+true_month = load_flats(n=400, seed=59, missing=True)
+now = true_month.copy()
+now["rent_eur"] = (now["rent_eur"] * 1.08).round(-1)          # the market rose 8%
+now.loc[np.random.default_rng(0).random(400) < 0.6, "age_years"] = np.nan  # the form broke
+
+def report(name, rows):
+    e = rows["rent_eur"] - model.predict(rows[columns])
+    print(f"{name}: MAE {e.abs().mean():.0f}, signed {e.mean():+.0f}, "
+          f"age missing {rows['age_years'].isna().mean():.0%}")
+
+report("before", true_month)
+report("now", now)
+report("form fixed", now.assign(age_years=true_month["age_years"]))
+report("old rents", now.assign(rent_eur=true_month["rent_eur"]))
+# before: MAE 47, signed +1, age missing 9%
+# now: MAE 101, signed +94, age missing 59%
+# form fixed: MAE 94, signed +87, age missing 9%
+# old rents: MAE 52, signed +8, age missing 59%
+
+model.fit(now[columns][:300], now["rent_eur"][:300])
+report("retrained", now[300:])
+# retrained: MAE 59, signed +4, age missing 64%
+# Cost: retraining waits for agreed rents, weeks after the ads.
+```
+
+The changed rule is the large part. This is **concept drift**: the same flats rent for more, so input checks miss it. **Decision:** repair the form today and retrain on recent flats, because old rents will not return. Retraining on 300 of them gives 59 EUR.
+
+> **Interactive animation:** `ml59-q5-drift`
+
+<a id="60-approach"></a>
+
+## 60. How to Approach Different Kinds of Machine Learning Problems
+
+### Theory
+
+New problems rarely arrive with a label such as "regression". Omar says "find the scams" or "plan next month". This topic turns such a sentence into a kind of problem, then into a plan. It adds no new facts: each line links to the topic that teaches it.
+
+1. **Name one sample and one target.** Say which columns are known at the moment of prediction. [topic 1](#1-what-is-ml), [topic 39](#39-leakage-pitfalls)
+2. **Ask what the answer is for.** A number, a yes or no, an ordered list or a set of groups each need a different score. [topic 42](#42-metrics-in-depth)
+3. **Price the mistakes.** A miss and a false alarm rarely cost the same. [topic 43](#43-calibration-thresholds)
+4. **Start simple and keep a bar to beat.** A baseline is a model that ignores the features, or the simplest rule you have. [topic 3](#3-data-and-splits)
+
+> **Diagram:** `ml60-decision-tree` — Two Questions Name the Kind of Problem. Is there a target column? → no: groups, odd rows or fewer columns; yes: a number, a class, a rare class or an ordered list.
+
+Then check four things that change the plan for any of them: **time order**, **text**, **many columns for few rows**, and **very many rows**.
+
+#### Predict a Number or a Class
+
+1. **When you see "how much?"** → reach for `LinearRegression`, because it is exact and readable (watch out for curves and outliers). [topic 4](#4-linear-regression)
+2. **When you see residuals that bend or a feature that depends on another** → reach for splines, products or boosted trees, because a straight sum cannot draw them (watch out for trees that cannot go beyond the training range). [topic 22](#22-nonlinear-features), [topic 30](#30-gradient-boosting)
+3. **When you see counts, a long right tail or "give me a range"** → reach for Poisson, Gamma or quantile regression, because the loss decides what the model predicts (watch out for the default `alpha=1.0`). [topic 21](#21-glm-robust)
+4. **When you see "yes or no?"** → reach for `LogisticRegression`, because it gives a probability and readable weights (watch out for accuracy that barely beats the common class). [topic 6](#6-logistic-regression), [topic 12](#12-classification-metrics)
+5. **When you see one of many classes, several ticks or several numbers** → write one row of `y` first, because that picks multiclass, multilabel or multi-output (watch out for rare classes). [topic 27](#27-label-shapes)
+6. **When you see a table with mixed columns** → compare the line with a forest and `HistGradientBoosting*`, because they need no scaling (watch out for untuned settings). [topic 9](#9-random-forests), [topic 29](#29-forests-in-depth), [topic 30](#30-gradient-boosting)
+
+#### Rankings, Rare Events and Odd Points
+
+1. **When you see "show the most likely first"** → rank by `predict_proba` and compare models with ROC AUC (average precision when positives are rare), because only the order matters (watch out: a good order does not make honest probabilities). [topic 42](#42-metrics-in-depth), [topic 43](#43-calibration-thresholds)
+2. **When you see a team that can check only `k` alerts** → report precision at `k`, because that is what their day looks like (watch out for a high ROC AUC with a poor top of the list). [topic 50](#50-anomaly-detection)
+3. **When you see a labelled class of a few percent** → reach for average precision, `stratify=y` and a moved threshold, because flagging nothing already scores 0.981 accuracy on Nestly scams (watch out for resampling before the split). [topic 38](#38-imbalanced-data)
+4. **When you see odd rows and no labels** → reach for `IsolationForest`, because it only needs features (watch out: rare is not the same as bad). [topic 50](#50-anomaly-detection)
+
+#### No Labels, Time and Text
+
+1. **When you see "what kinds of renter do we have?"** → scale, then try k-means, because its centres read as typical rows (watch out: it returns `k` groups even from noise). [topic 16](#16-kmeans)
+2. **When you see odd shapes or overlapping groups** → reach for HDBSCAN or a Gaussian mixture, because each uses another meaning of "group" (watch out for settings that change the answer). [topic 46](#46-clustering-in-depth), [topic 47](#47-gmm-density)
+3. **When you see many numeric columns and "show me"** → reach for PCA, then t-SNE, because a map suggests what to check (watch out: far distances on a t-SNE map mean little). [topic 17](#17-pca), [topic 49](#49-manifold-learning)
+4. **When you see a value per month** → score seasonal naive first, then build lag features and split with `TimeSeriesSplit`, because only the past is known (watch out for a rolling window that includes the target). [topic 51](#51-time-series)
+5. **When you see short texts and a label** → reach for `TfidfVectorizer` with logistic regression, because it is fast and each weight is a word (watch out for disguised spellings); with very few texts, try `MultinomialNB` as well. [topic 34](#34-text-features), [topic 26](#26-naive-bayes-lda)
+6. **When you see images, or text where word order matters** → start from a pretrained network, because the structure is built into its wiring (watch out for the data and hardware that training from scratch needs). [topic 55](#55-deep-architectures)
+
+#### Many Columns, Few Rows or Huge Data
+
+1. **When you see about as many columns as rows** → reach for Ridge, Lasso or Elastic Net, because a price on large weights steadies them (watch out: tune `alpha` again for each model). [topic 20](#20-regularisation)
+2. **When you see thousands of mostly useless columns** → try a filter or an L1 model inside the pipeline, because choosing columns is training (watch out for selection done before the split). [topic 36](#36-feature-selection)
+3. **When you see a small, wide table with two classes** → try a linear SVM or shrinkage LDA, because simple boundaries need fewer rows (watch out for scaling). [topic 24](#24-svm), [topic 26](#26-naive-bayes-lda)
+4. **When you see tens of thousands of rows or more** → reach for `HistGradientBoosting*`, XGBoost or LightGBM, because they bin the values (watch out: libraries name and default settings differently). [topic 30](#30-gradient-boosting), [topic 31](#31-xgboost-lightgbm)
+5. **When you see data that does not fit in memory** → reach for `partial_fit`, sparse matrices and SGD, because one chunk is enough at a time (watch out for a sorted file). [topic 23](#23-sgd-online), [topic 57](#57-scaling-performance)
+
+#### Make the Split Copy the Real Use
+
+Ask what will be new when the model is used. The rows that score the model must be new in the same way.
+
+1. **New flats, rows independent** → shuffled `KFold`, or `StratifiedKFold` for classes. [topic 15](#15-cv-and-tuning), [topic 40](#40-cv-strategies)
+2. **New landlords** → `GroupKFold`, so that no landlord sits on both sides. [topic 40](#40-cv-strategies)
+3. **Next month** → `TimeSeriesSplit`, training on the past only. [topic 40](#40-cv-strategies), [topic 51](#51-time-series)
+
+> **Diagram:** `ml60-split-mimics-use` — The Split Must Copy What Will Be New. New flat → shuffled folds; new landlord → whole landlords held out (MAE 74.7 becomes 130.6); next month → train on earlier months.
+
+#### One Workflow for Every Kind
+
+1. **Clarify the decision.** Who acts on the answer, and what does each mistake cost? [topic 43](#43-calibration-thresholds)
+2. **Frame and split.** Name sample and target, then lock the test set away. [topic 3](#3-data-and-splits), [topic 40](#40-cv-strategies)
+3. **Baseline.** Score a dummy model, or seasonal naive for a forecast. [topic 3](#3-data-and-splits), [topic 51](#51-time-series)
+4. **Pipeline.** Put every step that learns (imputer, scaler, encoder, selector) in front of the model. [topic 13](#13-preprocessing), [topic 14](#14-pipelines)
+5. **Diagnose.** Compare training and validation errors, and read the worst rows. [topic 10](#10-overfitting), [topic 44](#44-diagnosing-models)
+6. **Improve the data before the model.** Look for a missing column, wrong values and leaks. Then tune. [topic 33](#33-feature-engineering), [topic 41](#41-hyperparameter-search)
+7. **Test once.** Fix the model and the threshold first, then score the test set and report it. [topic 15](#15-cv-and-tuning)
+8. **Ship and monitor.** Save the whole pipeline, then watch inputs early and errors when the true answers arrive. [topic 56](#56-persistence-serving), [topic 58](#58-mlops)
+
+The case study in [topic 59](#59-case-study) walks two Nestly products through this whole loop, from the question to the monitoring plan.
+
+> **Diagram:** `ml60-workflow` — One Loop Takes You from a Sentence to a Monitored Model. Decision → split → baseline → pipeline → diagnose → improve data → test once → monitor; while the score is not good enough, go from improve back to diagnose.
+
+Take one Nestly case. A photographer is pre-booked for flats likely to rent within 7 days. An unneeded booking costs 10 EUR, and a fast flat without one costs 40 EUR. Steps 2 to 6 use the training flats only.
+
+```python
+from sklearn.dummy import DummyClassifier
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import cross_val_score, train_test_split
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+from nestly import load_flats
+
+flats = load_flats()
+size = ["area_m2", "rooms", "distance_km", "age_years", "has_balcony"]
+y = flats["rented_in_7_days"]
+train, test, y_train, y_test = train_test_split(flats, y, test_size=0.25, random_state=42, stratify=y)
+
+# Every candidate is scored on the same five folds of the 150 training flats. The test flats stay shut.
+logistic = make_pipeline(StandardScaler(), LogisticRegression())
+forest = RandomForestClassifier(random_state=42)
+for label, model, columns in [("baseline", DummyClassifier(), size),
+                              ("logistic", logistic, size),
+                              ("forest", forest, size),
+                              ("logistic + rent", logistic, size + ["rent_eur"]),
+                              ("forest + rent", forest, size + ["rent_eur"])]:
+    print(label, round(cross_val_score(model, train[columns], y_train, cv=5).mean(), 3))
+# baseline 0.627
+# logistic 0.667
+# forest 0.593
+# logistic + rent 0.793
+# forest + rent 0.68
+```
+
+Swapping the model changed little: 0.667 and 0.593, against 0.627 for the baseline. The folds differ by several points, so none of these is a clear win. Adding one column, the rent, gave 0.793. The rent is set when the flat is listed, so it is known in time.
+
+> **Diagram:** `ml60-data-before-model` — A Missing Column Mattered More Than the Model. Cross-validated accuracy: baseline 0.627, logistic 0.667, forest 0.593; with rent: logistic 0.793, forest 0.680.
+
+Now choose the cut-off on training predictions, and only then open the test set.
+
+```python
+import numpy as np
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import FixedThresholdClassifier, cross_val_predict, train_test_split
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+from nestly import load_flats
+
+flats = load_flats()
+X = flats[["area_m2", "rooms", "distance_km", "age_years", "has_balcony", "rent_eur"]]
+y = flats["rented_in_7_days"]
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=42, stratify=y)
+model = make_pipeline(StandardScaler(), LogisticRegression())
+
+def cost(truth, flag):
+    # 10 EUR for a needless booking, 40 EUR for a fast flat without one
+    return int(10 * (flag & (truth == 0)).sum() + 40 * (~flag & (truth == 1)).sum())
+
+# Out-of-fold probabilities: each training flat is scored by a model that did not see it.
+p = cross_val_predict(model, X_train, y_train, cv=5, method="predict_proba")[:, 1]
+costs = {t: cost(y_train, p >= t) for t in [0.1, 0.2, 0.3, 0.4, 0.5, 0.6]}
+print(costs)  # {0.1: 830, 0.2: 740, 0.3: 660, 0.4: 690, 0.5: 970, 0.6: 1320}
+best = min(costs, key=costs.get)
+
+# One visit to the test set, with everything already decided.
+final = FixedThresholdClassifier(model, threshold=best, response_method="predict_proba")
+flag = final.fit(X_train, y_train).predict(X_test) == 1
+nobody = np.zeros(len(y_test), dtype=bool)
+print(best, cost(y_test, flag), cost(y_test, nobody), cost(y_test, ~nobody))  # 0.3 230 720 320
+print(int((flag & (y_test == 1)).sum()), int((flag & (y_test == 0)).sum()), int((~flag & (y_test == 1)).sum()))
+# 15 11 3
+```
+
+On the 50 test flats the plan costs 230 EUR. Never booking costs 720 EUR and always booking 320 EUR. It books 15 of the 18 fast flats and 11 slow ones. The formula `10 / (10 + 40) = 0.2` is the right cut for calibrated probabilities ([topic 43](#43-calibration-thresholds)). Here 150 rows put the cheapest tested cut at 0.3, with 0.4 close behind, so read it as "well below 0.5".
+
+> **Interactive animation:** `ml60-workflow-walk`
+
+#### When the First Idea Fails
+
+Change one thing, measure on the same folds, and keep it only if it helps.
+
+1. **When you see a score near the baseline** → check the target and the columns, then look for new information, because no setting can create it. [topic 33](#33-feature-engineering)
+2. **When you see high training and validation errors, close together** → use a more flexible model or better columns, because the model underfits. [topic 10](#10-overfitting), [topic 22](#22-nonlinear-features)
+3. **When you see low training error and a wide gap** → restrain the model, average many, or add rows, because it overfits. [topic 29](#29-forests-in-depth), [topic 44](#44-diagnosing-models)
+4. **When you see a score too good to be true** → hunt for a leak: one column, duplicates, shared groups or future values. [topic 39](#39-leakage-pitfalls)
+5. **When you see a good average and unhappy users** → slice the errors by district or price, and print the count of each slice. [topic 44](#44-diagnosing-models)
+6. **When you see holes, unknown words or raw units** → fix preparation inside the pipeline. [topic 35](#35-imputation), [topic 37](#37-pipelines-in-depth)
+7. **When you see several decent but different models** → try soft voting or stacking, and keep it only if the gain pays for the cost. [topic 32](#32-stacking-voting)
+8. **When you see a good notebook and a bad service** → send the same raw row through both paths and compare. [topic 56](#56-persistence-serving), [topic 58](#58-mlops)
+9. **When you see an error at the noise floor** → stop tuning, because only new information can lower it. [topic 10](#10-overfitting)
+
+#### When to Use It & How to Approach Problems with It
+
+1. **A vague request** → write "given ___ of one ___, predict ___, so that someone can ___". [topic 1](#1-what-is-ml)
+2. **No labels and a request that needs them** → label a sample by hand, or say what an unlabelled method can and cannot promise. [topic 27](#27-label-shapes), [topic 50](#50-anomaly-detection)
+3. **Someone must understand each answer** → prefer a linear model or a small tree, and check importances on held-out rows. [topic 8](#8-decision-trees), [topic 45](#45-interpretation)
+4. **Someone proposes a neural network for a table** → compare it with a linear model and boosted trees on the same folds. [topic 52](#52-neural-networks)
+5. **A decision about people** → report every score per group as well. [topic 58](#58-mlops)
+
+> **Key idea**
+>
+> The kind of problem comes from the decision, not from the data file. Name what one answer is used for, then make the score and the split copy that use.
+
+> **Tip**
+>
+> Get a baseline and the simplest pipeline running on day one. Every later idea is then one changed line and one comparison on the same folds. [topic 18](#18-basic-recap)
+
+> **Warning**
+>
+> Do not return to the test set after each new idea. Each visit lets it help choose the model, and its score turns optimistic.
+
+<a id="61-mental-models"></a>
+
+## 61. Mental Models & Visualisation Guide
+
+### Theory
+
+A **mental model** is a small picture of how a method works that you can draw from memory. It does not replace the maths. It tells you what should happen, so that you notice when your code does something else. This topic collects one sketch for each kind of problem in the course. Each sketch has the same four parts.
+
+1. **Draw this.** A small case: eight flats, two features, five folds. If you cannot draw it small, you do not yet understand it large.
+2. **Mark that.** Colour what was learned apart from what was given: the line, the centres, the threshold.
+3. **The invariant.** An **invariant** is a statement that stays true at every step. Write it under the picture. When your numbers break it, you have a bug or a wrong assumption.
+4. **Change one constraint.** Grouped rows, rare positives, a curved shape. Redraw only the part that moves.
+
+#### Which Sketch for Which Question
+
+[Topic 60](#60-approach) helps you name the kind of problem. Then pick the paper.
+
+```text
+Your question                       Sketch                        Invariant to track
+Is this score honest?               table with a wall             nothing learned crosses the wall
+Which setting is better?            fold grid                     a row is never fitted on and scored in one round
+Why does training not improve?      loss valley                   the step goes against the slope
+What does the classifier believe?   boundary on a flat sheet      one side of the line, one answer
+Why did the tree say that?          nested boxes                  each flat is in exactly one box
+How does boosting get there?        stack of corrections          each tree aims at what is still wrong
+More complex or simpler?            U curve                       judge on rows not used for fitting
+Where do I cut?                     number line and four boxes    the two true-class totals never move
+What groups exist?                  points and crosses            inertia never goes up
+What comes next month?              timeline                      only the past is visible
+Why is the gradient that number?    computational graph           value in × error signal back
+```
+
+#### The Table and the Wall
+
+Draw the table of [topic 3](#3-data-and-splits) as a rectangle, one row per flat, with the target as the last column. Draw a thick wall before you do anything else. This is the first sketch of every supervised project from [topic 1](#1-what-is-ml) on.
+
+1. **Draw this:** 200 rows cut into 150 training flats and 50 test flats.
+2. **Mark that:** every box that learns something (a mean, a list of districts, a weight) and the side it read.
+3. **The invariant:** information flows from the training side to the test side, never back.
+4. **Change one constraint:** several flats per landlord. The wall must keep a whole landlord on one side ([topic 40](#40-cv-strategies)). Monthly data: the wall is a date, with the future on the right ([topic 51](#51-time-series)). A column written after the flat was rented leaks through any wall ([topic 39](#39-leakage-pitfalls)).
+
+> **Diagram:** `ml61-wall` — Nothing Learned Crosses the Wall Backwards. 150 training flats → a scaler learns mean area 82.4 and std 33.4 → the same two numbers scale a test flat of 103 m2 to 0.62.
+
+#### The Fold Grid
+
+Draw one bar for the training flats, cut it into blocks, and copy it once per round. Shade the block that is held out ([topic 15](#15-cv-and-tuning)).
+
+```text
+              flats 1-30   31-60   61-90   91-120   121-150     MAE in EUR
+round 1       [SCORE]      fit     fit     fit      fit            73.7
+round 2       fit          [SCORE] fit     fit      fit            54.5
+round 3       fit          fit     [SCORE] fit      fit            63.8
+round 4       fit          fit     fit     [SCORE]  fit            67.4
+round 5       fit          fit     fit     fit      [SCORE]        54.9      mean 62.9
+```
+
+1. **Draw this:** five rows, one shaded block in each, moving one step to the right.
+2. **Mark that:** everything that is fitted inside a round, including scalers and column choices ([topic 36](#36-feature-selection)).
+3. **The invariant:** each training flat is scored exactly once, by a model that did not see it. The test set is not in the picture.
+4. **Change one constraint:** groups make the blocks follow landlords. Time makes each round train on the left and score the next block only. A search over many settings needs a second grid around the first, called nested cross-validation ([topic 41](#41-hyperparameter-search)).
+
+#### The Pipeline as a Conveyor Belt
+
+Draw the steps of [topic 14](#14-pipelines) as machines on a belt. Flats go in on the left and predictions come out on the right.
+
+```text
+           raw flat  ->  [ fill holes ]  ->  [ scale / encode ]  ->  [ model ]  ->  answer
+fit        train       learns medians       learns means          learns weights
+predict    new flat    uses the medians     uses the means        uses the weights
+```
+
+1. **Draw this:** one machine per step, with a small memory box under each.
+2. **Mark that:** what each memory holds: medians ([topic 35](#35-imputation)), category lists ([topic 13](#13-preprocessing)), a vocabulary for listing texts ([topic 34](#34-text-features)).
+3. **The invariant:** `fit` writes the memories, `predict` only reads them.
+4. **Change one constraint:** your own feature needs its own machine, not a line of code outside the belt ([topic 37](#37-pipelines-in-depth)). Going live means saving the whole belt ([topic 56](#56-persistence-serving)). Data bigger than memory means the belt takes one chunk at a time, and only steps with `partial_fit` can learn that way ([topic 57](#57-scaling-performance)).
+
+#### The Loss Valley
+
+For any model that learns by small steps, draw the loss as a landscape and the parameters as your position in it ([topic 5](#5-gradient-descent)). Draw it from above, as rings of equal loss.
+
+1. **Draw this:** rings, a start point and the bottom. For the eight flats and the line `b + w × z`, where `z` is the standardised area, the bottom is at `b = 1066`, `w = 259`.
+2. **Mark that:** each step, from `(0, 0)` to `(213, 52)` to `(384, 93)`.
+3. **The invariant:** each step goes against the slope. With all rows and a small enough step (here `lr = 0.1`), the loss never rises: 1,211,988 → 778,592 → 501,218.
+4. **Change one constraint:** raw areas stretch the rings into a long narrow valley. One row per step makes the path jitter, so the loss may rise for a step ([topic 23](#23-sgd-online)). A penalty adds a fence around zero, a circle for Ridge and a diamond for Lasso ([topic 20](#20-regularisation)). A network has many valleys and flat places, so the start matters ([topic 54](#54-training-deep-networks)).
+
+> **Diagram:** `ml61-valley` — Round Rings Walk Straight, a Narrow Valley Zigzags. Standardised area → steps head straight for the bottom; raw area → steps bounce between the walls and crawl along the floor.
+
+#### The Decision Boundary on a Flat Sheet
+
+Keep two features, put one on each axis, and colour the dots by class. Here they are the distance and the rent per m². Then draw where the model changes its answer. The shape of that line is the personality of the model.
+
+1. **Draw this:** dots, then the boundary. Logistic regression ([topic 6](#6-logistic-regression)) draws `price = 18.45 − 1.128 × distance`.
+2. **Mark that:** the side that says "yes", and the dots on the wrong side.
+3. **The invariant:** the boundary is where the model is exactly undecided. Crossing it flips the answer and nothing else does.
+4. **Change one constraint:** swap the model and only the line changes shape. kNN draws a ragged line that gets smoother as `k` grows ([topic 7](#7-knn)). An SVM draws the widest street, and only the flats on its kerbs, inside it or on the wrong side matter ([topic 24](#24-svm)). LDA draws a straight line, QDA a curved one ([topic 26](#26-naive-bayes-lda)). Extra columns let a linear model bend ([topic 22](#22-nonlinear-features)), and a hidden layer builds such columns itself ([topic 52](#52-neural-networks)). Three classes give three regions ([topic 27](#27-label-shapes)).
+
+#### A Tree as Nested Boxes
+
+On the same sheet, a tree ([topic 8](#8-decision-trees)) can only cut parallel to an axis. Each question cuts one box into two ([topic 28](#28-tree-internals)).
+
+1. **Draw this:** the first cut across the whole sheet, then each later cut inside its own box.
+2. **Mark that:** in each box, the count of yes and all flats. That share is what `predict_proba` returns.
+3. **The invariant:** every flat lands in exactly one box, and no split raises the weighted impurity.
+4. **Change one constraint:** a number to predict gives each box one rent, so the prediction is a staircase that stays flat outside the data ([topic 22](#22-nonlinear-features)). No depth limit gives ever smaller boxes, down to single flats.
+
+> **Diagram:** `ml61-boxes` — A Tree Cuts Boxes Where a Line Cuts Once. Distance ≤ 2.05 → then distance ≤ 1.45 on the left, price ≤ 13.29 on the right → four boxes with 8 of 8, 5 of 7, 32 of 66 and 11 of 69 rented fast.
+
+#### Boosting as a Stack of Corrections
+
+Draw ensembles by how the trees are arranged. A forest ([topic 9](#9-random-forests), [topic 29](#29-forests-in-depth)) is many trees **side by side**, then an average. Boosting ([topic 30](#30-gradient-boosting)) is small trees **stacked**, each on top of the sum so far.
+
+1. **Draw this:** a column that starts at the mean rent, plus one block per tree. For the 70 m2 flat: `1066.25 − 68.12 + 82.81 = 1080.94`.
+2. **Mark that:** the gap to the real rent after each block.
+3. **The invariant:** each new tree is fitted to the negative gradient of the loss at the current sum. For squared error that is the residual, what is still missing.
+4. **Change one constraint:** a smaller `learning_rate` means thinner blocks, so you need more of them. Another loss changes what "still wrong" means. XGBoost and LightGBM add penalties and grow their trees differently, but the stack is the same ([topic 31](#31-xgboost-lightgbm)). Stacking is a third shape: models side by side and a second model reading their out-of-fold answers ([topic 32](#32-stacking-voting)).
+
+> **Diagram:** `ml61-stack` — Each Tree Adds a Correction to the Sum Below It. 70 m2 flat: start 1066.25 → minus 68.12 → plus 82.81 → 1080.94, still 69 below the real 1150.
+
+#### The Bias–Variance U Curve
+
+Draw complexity on the horizontal axis and error on the vertical axis ([topic 10](#10-overfitting)). One curve for training rows, one for unseen rows.
+
+1. **Draw this:** training error falling, unseen error falling and then rising: a rough U.
+2. **Mark that:** the noise floor, about 60 EUR on Nestly, and the gap between the two curves.
+3. **The invariant:** both errors high means too simple. A low training error with a wide gap means too complex. Choose on validation folds, not on the test set.
+4. **Change one constraint:** more rows usually shrink the gap. For that, put rows on the horizontal axis and you have a learning curve ([topic 44](#44-diagnosing-models)). Averaging trees lowers variance, boosting lowers bias. With kNN the complex end is `k = 1`. A very large network may bend the right side down again, so treat the U as a model, not a law ([topic 10](#10-overfitting)).
+
+> **Diagram:** `ml61-ucurve` — Read the Two Errors Together, Not One Alone. Tree depth 1 → 10: training RMSE 199 → 2; unseen RMSE 199 → 107 at depth 4 → 133 at depth 10.
+
+#### The Confusion Matrix and the Moving Threshold
+
+Draw a number line from 0 to 1 and put every test flat on it at its probability, fast flats in one row and slow flats in another. The threshold is a vertical bar. The four counts of [topic 12](#12-classification-metrics) are the four pieces it cuts.
+
+1. **Draw this:** the standard model has 18 fast and 32 slow test flats.
+2. **Mark that:** right of the bar is "yes". At 0.5: TP 9, FP 0, FN 9, TN 32.
+3. **The invariant:** moving the bar never changes the row totals: `TP + FN = 18`, `FP + TN = 32`. It only moves flats between the two columns.
+4. **Change one constraint:** at 0.3 you get TP 15, FP 11, FN 3, TN 21. Sweep the bar across and you draw the ROC and precision-recall curves ([topic 42](#42-metrics-in-depth)). If mistakes have prices, choose the bar with the lowest total cost on training folds; a cut worked out from the prices alone needs calibrated probabilities ([topic 43](#43-calibration-thresholds)). The case study in [topic 59](#59-case-study) takes such a cut from two prices and counts its cost on test flats. With 2% scams, the slow row dwarfs the other one, so accuracy says nothing ([topic 38](#38-imbalanced-data)). For a number to predict, draw the residuals around zero instead ([topic 11](#11-regression-metrics)).
+
+> **Diagram:** `ml61-threshold` — Moving the Bar Trades Missed Flats for False Alarms. 50 probabilities in two rows → bar at 0.5 gives 9 hits and 0 false alarms → bar at 0.3 gives 15 hits and 11.
+
+> **Interactive animation:** `ml61-sketch`
+
+#### Clusters, Centres and Other Maps
+
+Without a target there is nothing to be right about, so the sketch shows what the method means by "group" or "near".
+
+```text
+k-means     dots + crosses; each dot joins the nearest cross, each cross moves to its mean
+dendrogram  a family tree of merges; a horizontal cut gives the groups
+DBSCAN      circles of radius eps; dense circles chain into a group, lonely dots are noise
+mixture     soft ovals; each dot belongs partly to several
+PCA         a new pair of axes; the first one lies along the longest spread
+t-SNE       a flattened map; trust near neighbours, not far distances
+anomaly     random cuts; an odd flat is fenced off after very few
+```
+
+1. **Draw this:** for [k-means](#16-kmeans), six renters and two crosses that walk to `(6.5, 3)` and `(12, 7.5)`.
+2. **Mark that:** who changed group, and how far each cross moved.
+3. **The invariant:** inertia never goes up (208 → 35.2 → 27.5). It may still stop in a poor local minimum.
+4. **Change one constraint:** curved rows of points need another method, such as DBSCAN or HDBSCAN ([topic 46](#46-clustering-in-depth)). Overlapping groups need a mixture, where the likelihood never goes down ([topic 47](#47-gmm-density)). Too many columns: rotate and keep the first axes ([topic 17](#17-pca), [topic 48](#48-pca-in-depth)). A curved sheet of points needs a neighbour map ([topic 49](#49-manifold-learning)). Looking for the odd one out turns this into detection ([topic 50](#50-anomaly-detection)).
+
+#### A Forecast on a Timeline
+
+Draw the months left to right and a vertical line at "today" ([topic 51](#51-time-series)).
+
+```text
+2023-01 ........................ today | ......... month to predict
+        everything here is allowed     |   nothing here exists yet
+```
+
+1. **Draw this:** the forecast date, the horizon and one arrow from each feature back to the month it comes from.
+2. **Mark that:** any arrow that starts right of the line.
+3. **The invariant:** features, training and validation use only what was known on the forecast date.
+4. **Change one constraint:** forecasting six months ahead instead of one removes the newest lags. Late data needs a gap.
+
+#### The Computational Graph
+
+Draw each operation of a network as a node, values flowing right and error signals flowing left ([topic 53](#53-backprop-optimisers)).
+
+```text
+forward    x1 = 0.5  --(w11)-->  z1  -->  h1 = 0.7773  --(v1)-->  z_out  -->  p = 0.5950  -->  loss
+backward   dL/dw11 = (p - y) × v1  × h1(1 − h1) × x1
+                   = -0.4050 × 1.2 × 0.1731     × 0.5  =  -0.0421
+```
+
+1. **Draw this:** one path from a weight to the loss.
+2. **Mark that:** the local slope on every link.
+3. **The invariant:** gradient of a weight = the value that went in × the error signal that comes back. Slopes multiply along a path and paths add.
+4. **Change one constraint:** many sigmoid layers multiply many small slopes, so the signal fades; ReLU and careful scaling help ([topic 54](#54-training-deep-networks)). Reusing the same weights across space, time or words gives CNNs, RNNs and Transformers ([topic 55](#55-deep-architectures)).
+
+#### Check the Invariants in Code
+
+An invariant you can write down, you can test. Each block below checks one of the pictures. Keep checks like these next to your experiments ([topic 58](#58-mlops)).
+
+```python
+import numpy as np
+from sklearn.ensemble import GradientBoostingRegressor
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import confusion_matrix, root_mean_squared_error
+from sklearn.model_selection import KFold, train_test_split
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+from sklearn.tree import DecisionTreeClassifier
+from nestly import SMALL, load_flats
+
+flats = load_flats()
+cols = ["area_m2", "rooms", "distance_km", "age_years", "has_balcony", "rent_eur"]
+X_train, X_test, y_train, y_test = train_test_split(flats[cols], flats["rented_in_7_days"], test_size=0.25,
+    random_state=42, stratify=flats["rented_in_7_days"])
+model = make_pipeline(StandardScaler(), LogisticRegression()).fit(X_train, y_train)
+
+# Threshold: the two row totals of the confusion matrix never move
+p = model.predict_proba(X_test)[:, 1]
+totals = {tuple(confusion_matrix(y_test, p > t).sum(axis=1).tolist()) for t in [0.1, 0.3, 0.5, 0.7, 0.9]}
+print(totals)  # {(32, 18)}
+
+# Folds: every training row is held out exactly once
+held = np.zeros(len(X_train), dtype=int)
+for fit_rows, held_rows in KFold(5).split(X_train):
+    assert not set(fit_rows) & set(held_rows)
+    held[held_rows] += 1
+print(held.min(), held.max())  # 1 1
+
+# Tree: the leaf counts add up to the training rows
+tree = DecisionTreeClassifier(max_depth=2, random_state=0).fit(X_train, y_train)
+leaf = tree.apply(X_train)
+print([int((leaf == n).sum()) for n in np.unique(leaf)], len(X_train))  # [14, 1, 86, 49] 150
+
+# Loss valley: with a small enough step the loss never rises
+area, rent = SMALL["area_m2"].to_numpy(), SMALL["rent_eur"].to_numpy()
+z = (area - area.mean()) / area.std()
+b = w = 0.0
+losses = []
+for _ in range(50):
+    error = b + w * z - rent
+    losses.append(np.mean(error ** 2))
+    b, w = b - 0.2 * error.mean(), w - 0.2 * (error * z).mean()
+print(bool((np.diff(losses) <= 0).all()), round(float(losses[-1])))  # True 8110
+
+# Boosting: here each correction lowers the training error
+boost = GradientBoostingRegressor(n_estimators=2, learning_rate=0.5, max_depth=1).fit(SMALL[["area_m2"]], rent)
+steps = boost.staged_predict(SMALL[["area_m2"]])
+print([round(float(root_mean_squared_error(rent, q))) for q in steps])  # [183, 113]
+
+# k-means: inertia never rises (budget in 100s of EUR, area in 10s of m2)
+R = np.array([[6, 3], [7, 3], [11, 5], [10, 6], [14, 9], [13, 10]], dtype=float)
+centres, inertia = R[:2].copy(), []
+for _ in range(4):
+    d2 = ((R[:, None] - centres[None]) ** 2).sum(axis=2)
+    inertia.append(round(float(d2.min(axis=1).sum()), 1))
+    centres = np.array([R[d2.argmin(axis=1) == k].mean(axis=0) for k in range(2)])
+print(inertia)  # [208.0, 35.2, 27.5, 27.5]
+```
+
+The blocks check the pictures of [topic 12](#12-classification-metrics), [topic 15](#15-cv-and-tuning), [topic 8](#8-decision-trees), [topic 5](#5-gradient-descent), [topic 30](#30-gradient-boosting) and [topic 16](#16-kmeans). A SHAP explanation has an invariant too: the base value plus all contributions equals the prediction ([topic 45](#45-interpretation)). A Gaussian process has one to sketch: the band pinches near known flats and widens far from them ([topic 25](#25-kernel-ridge-gp)).
+
+> **Tip**
+>
+> Before running an experiment, sketch the picture and write down one number you expect. A surprise is then a finding or a bug, and you notice it in the first minute.
+
+> **Warning**
+>
+> A two-feature sketch is not the model. In six or sixty dimensions, points that look close on paper may be far apart, and boundaries have shapes you cannot draw. Use the picture to choose what to check, then check it with numbers.
+
+> **Key idea**
+>
+> Every method has a picture and one thing that must stay true in it. Draw the small case, track the invariant, then change one constraint and see what moves.
+
+<a id="62-tips"></a>
+
+## 62. Tips, Heuristics & Common Pitfalls
+
+### Theory
+
+A **rule of thumb** is a good first guess that saves time. It is not a law. This page collects the guesses, checks and traps of the course. Each line links to the topic that shows the evidence. [Topic 60](#60-approach) covers how to frame a problem, so here the frame is already chosen.
+
+1. **Check before you tune.** A wrong split or a leaked column beats any setting.
+2. **Compare with something dumb.** A score means nothing on its own ([topic 3](#3-data-and-splits)).
+3. **Change one thing at a time.** Then you know what moved the score ([topic 44](#44-diagnosing-models)).
+4. **Measure the rule on your data.** When a rule and a cross-validation score disagree, believe the score.
+
+#### Which Model First
+
+1. **A number to predict** → `LinearRegression`, or `Ridge` in a pipeline, after a mean baseline ([topic 4](#4-linear-regression), [topic 20](#20-regularisation)).
+2. **A yes/no or a class** → scaled `LogisticRegression` ([topic 6](#6-logistic-regression)).
+3. **A second opinion on a table** → a random forest with defaults, or `HistGradientBoosting*` ([topic 9](#9-random-forests), [topic 30](#30-gradient-boosting)).
+4. **Short texts** → TF-IDF and logistic regression; naive Bayes on counts as a cheap rival ([topic 34](#34-text-features), [topic 26](#26-naive-bayes-lda)).
+5. **A series over time** → seasonal naive with drift, before any model ([topic 51](#51-time-series)).
+6. **No labels** → k-means for groups, `IsolationForest` for odd rows ([topic 16](#16-kmeans), [topic 50](#50-anomaly-detection)).
+7. **Images or free text where word order matters** → a pretrained network, not one trained from nothing ([topic 55](#55-deep-architectures)).
+
+#### Defaults Worth Changing
+
+Most defaults are a fair start. These are the ones to look at first. Search them together with [cross-validation](#15-cv-and-tuning), over a wide range.
+
+```text
+Estimator                Default                     Try first
+kNN                      n_neighbors=5               several k, after scaling
+Decision tree            max_depth=None              tune max_depth or ccp_alpha
+Random forest            n_jobs=None                 n_jobs=-1, oob_score=True
+HistGradientBoosting     early_stopping="auto"       True, high max_iter, rate 0.05-0.1
+XGBoost                  learning_rate=0.3           0.05-0.1 with early stopping
+Ridge, Lasso             alpha=1.0                   alpha on a log grid
+LogisticRegression       alpha=1.0                   alpha on a log grid
+SVC                      C=1.0, gamma="scale"        C and gamma, powers of 10
+OneHotEncoder            handle_unknown="error"      "ignore", if new words are normal
+SimpleImputer            add_indicator=False         True
+```
+
+1. **Trees and forests** need no scaling. Distances, penalties, gradient steps and PCA do ([topic 13](#13-preprocessing), [topic 7](#7-knn), [topic 8](#8-decision-trees)).
+2. **`HistGradientBoosting*`** turns early stopping on by itself only above 10,000 rows. It needs 20 rows per leaf, so below 40 rows it cannot split at all ([topic 30](#30-gradient-boosting)).
+3. **Forest size** is not a setting to search: add trees until the score is flat ([topic 29](#29-forests-in-depth)).
+4. **A winner at the edge** of its range means the range is wrong ([topic 41](#41-hyperparameter-search)).
+
+#### How Much Data
+
+No row count fits every problem. Use these checks instead.
+
+1. **Draw a learning curve.** More rows are worth buying if the gap between training and validation is wide and still closing ([topic 44](#44-diagnosing-models)).
+2. **Both errors high and close?** More rows will not help. Add information or flexibility ([topic 10](#10-overfitting)).
+3. **Count the rare class, not the rows.** With 19 test scams, one scam moves recall by about 5 points ([topic 38](#38-imbalanced-data)).
+4. **Small test sets are noisy.** With 50 test flats, 18 of them rented fast, one flat moves accuracy by 0.02 and recall by about 0.06 ([topic 12](#12-classification-metrics)).
+5. **Few rows** → cross-validate, prefer simple models, and avoid isotonic calibration ([topic 15](#15-cv-and-tuning), [topic 43](#43-calibration-thresholds)).
+6. **Too many rows** → develop on a sample, then use SGD or a histogram method ([topic 57](#57-scaling-performance), [topic 23](#23-sgd-online)).
+7. **More columns than rows** → a penalty or a linear kernel, and selection inside the folds ([topic 24](#24-svm), [topic 36](#36-feature-selection)).
+
+#### Sanity Checks Before You Believe a Score
+
+A **sanity check** is a cheap test with an answer you know in advance. Run these three on every new model.
+
+1. **Baseline.** `DummyClassifier` or `DummyRegressor` ignores every column. Your model must beat it clearly.
+2. **Gap.** Compare the training score with a validation score. A large gap means overfitting ([topic 10](#10-overfitting)).
+3. **Shuffled labels.** Mix up the answers and train again. The score must drop to about what guessing earns ([topic 40](#40-cv-strategies)).
+
+```python
+# Three sanity checks on the "rented within 7 days" model
+from sklearn.dummy import DummyClassifier
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import StratifiedKFold, cross_val_score, permutation_test_score, train_test_split
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+from nestly import load_flats
+
+flats = load_flats()
+columns = ["area_m2", "rooms", "distance_km", "age_years", "has_balcony", "rent_eur"]
+y = flats["rented_in_7_days"]
+X_train, X_test, y_train, y_test = train_test_split(
+    flats[columns], y, test_size=0.25, random_state=42, stratify=y)
+model = make_pipeline(StandardScaler(), LogisticRegression())
+cv = StratifiedKFold(5, shuffle=True, random_state=0)
+
+# 1. Baseline: what does ignoring every column score?
+dummy = DummyClassifier().fit(X_train, y_train)
+model.fit(X_train, y_train)
+print(f"dummy {dummy.score(X_test, y_test):.2f}, model {model.score(X_test, y_test):.2f}")
+# dummy 0.64, model 0.82
+
+# 2. Gap: score on the training rows against cross-validation
+valid = cross_val_score(model, X_train, y_train, cv=cv)
+print(f"train {model.score(X_train, y_train):.2f}, cross-validation {valid.mean():.2f} +- {valid.std():.2f}")
+# train 0.85, cross-validation 0.78 +- 0.05
+
+# 3. Shuffled labels: with the link destroyed, the score must fall back to the baseline
+score, shuffled, p = permutation_test_score(model, X_train, y_train, cv=cv, n_permutations=100, random_state=0)
+print(f"real {score:.2f}, shuffled mean {shuffled.mean():.2f}, shuffled max {shuffled.max():.2f}, p {p:.3f}")
+# real 0.78, shuffled mean 0.60, shuffled max 0.67, p 0.010
+```
+
+> **Diagram:** `ml62-shuffle` — Real Labels Beat All 100 Shuffles. Shuffled labels → scores pile up around 0.60; real labels → 0.78, to the right of every one.
+
+A real score inside the shuffled pile means the model found nothing. A high score on shuffled labels means the evaluation itself is broken. The test does not prove that there is no leak: a leaked column passes it easily ([topic 39](#39-leakage-pitfalls)).
+
+#### Debugging: the Score Is Too Good
+
+On Nestly, rents carry noise of 60 EUR, so an RMSE well below 60 on new flats is not skill. Work down this list and stop at the first hit.
+
+1. **A column written after the outcome.** Ask when each column is first filled in ([topic 39](#39-leakage-pitfalls)).
+2. **One column dominates.** Score each column alone and check permutation importance ([topic 45](#45-interpretation)).
+3. **The same flat on both sides.** Count duplicates, then split by group ([topic 40](#40-cv-strategies)). With each training flat copied three times, a forest scored an MAE of 29 EUR in cross-validation and 59 on the test set ([topic 59](#59-case-study)).
+4. **A step fitted before the split.** Scalers, encoders, selectors and samplers belong in the pipeline ([topic 14](#14-pipelines), [topic 37](#37-pipelines-in-depth)).
+5. **Future rows in training.** Use `TimeSeriesSplit` and `shift` before `rolling` ([topic 51](#51-time-series)).
+6. **Many tries on one test set**, including seeds. The winner is partly luck ([topic 41](#41-hyperparameter-search)).
+
+> **Interactive animation:** `ml62-too-good`
+
+#### Debugging: the Score Is Too Bad
+
+Look at where the training and validation errors sit. The rent numbers below are RMSE in EUR, for models on area, distance, age and balcony.
+
+1. **No better than the baseline** (about 344) → check that rows and labels line up, the units, and the columns ([topic 11](#11-regression-metrics)).
+2. **Wide gap** (the forest: about 36 in training, 100 on test) → more rows, `min_samples_leaf`, or more regularisation ([topic 28](#28-tree-internals)).
+3. **Both high and close** → a new column, a curve or an interaction ([topic 33](#33-feature-engineering), [topic 22](#22-nonlinear-features)).
+4. **A few huge misses** → read the ten worst rows; typos hide there ([topic 44](#44-diagnosing-models), [topic 21](#21-glm-robust)).
+5. **Near the floor** (the line: 70) → stop tuning. Only new information can help.
+6. **Good in validation, bad live** → compare a live row with a training row, column by column ([topic 58](#58-mlops)).
+
+> **Diagram:** `ml62-ladder` — Read Every Error Between the Floor and the Baseline. RMSE in EUR: noise floor 60 → linear model 70 → forest 100 → mean baseline 344; the forest's 36 in training sits below the floor.
+
+#### Debugging: Warnings, NaN and Strange Numbers
+
+1. **`ConvergenceWarning`** → scale the features first, then raise `max_iter` ([topic 6](#6-logistic-regression), [topic 20](#20-regularisation)).
+2. **Loss climbs or turns `nan`** → divide the learning rate by 10 and check scaling ([topic 5](#5-gradient-descent), [topic 53](#53-backprop-optimisers)).
+3. **Trillion-sized errors from SGD** → unscaled features or the wrong schedule ([topic 23](#23-sgd-online)).
+4. **`nan` scores in a search** → a fit failed; set `error_score="raise"` to read the error ([topic 41](#41-hyperparameter-search)).
+5. **`NaN` in the input** → kNN raises an error; trees, forests and `HistGradientBoosting*` accept it; otherwise impute ([topic 35](#35-imputation)).
+6. **Every prediction the same** → check `alpha` ([topic 20](#20-regularisation)), leaf size against row count ([topic 30](#30-gradient-boosting)) and unscaled SVM columns ([topic 24](#24-svm)).
+7. **Weights with strange signs** → two columns say the same thing; print `rank_` or the VIF ([topic 19](#19-least-squares-solvers)).
+8. **A network that will not learn** → make it overfit 8 flats; if it cannot, the setup is broken ([topic 54](#54-training-deep-networks)).
+9. **Any first error** → print `X.shape`, `y.shape` and `X.dtypes` ([topic 2](#2-workflow-toolkit)).
+
+> **Tip**
+>
+> Before drawing any curve, sort the out-of-fold residuals and read the ten worst rows. It takes minutes and often finds a unit error or a typo ([topic 44](#44-diagnosing-models)).
+
+#### Edge Cases to Test Before Shipping
+
+A pipeline answers almost anything you send it. Send the awkward rows yourself.
+
+```python
+# Send awkward rows through the fitted pipeline before a user does
+from sklearn.compose import make_column_transformer
+from sklearn.impute import SimpleImputer
+from sklearn.linear_model import LinearRegression
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import OneHotEncoder
+from nestly import load_flats
+
+flats = load_flats()
+numbers, words = ["area_m2", "distance_km", "age_years", "has_balcony"], ["district"]
+model = make_pipeline(
+    make_column_transformer(
+        (SimpleImputer(strategy="median", add_indicator=True), numbers),
+        (OneHotEncoder(handle_unknown="ignore"), words)),
+    LinearRegression())
+model.fit(flats[numbers + words], flats["rent_eur"])
+
+normal = flats.loc[[0], numbers + words]
+cases = {"normal flat": normal,
+         "new district": normal.assign(district="Harbour"),
+         "age missing": normal.assign(age_years=float("nan")),
+         "area -70": normal.assign(area_m2=-70)}
+for name, row in cases.items():
+    print(f"{name:13s} {model.predict(row)[0]:.0f} EUR")
+# normal flat 1188 EUR
+# new district 1185 EUR
+# age missing 1239 EUR
+# area -70 -447 EUR
+print("duplicate rows:", int(flats.duplicated().sum()))  # duplicate rows: 0
+print("smallest class:", int(flats["rented_in_7_days"].value_counts().min()), "of", len(flats))
+# smallest class: 74 of 200
+```
+
+> **Diagram:** `ml62-serve` — A Pipeline Answers Bad Rows Without Complaint. Normal flat → 1188 EUR; new district, missing age and area −70 → a number each time, no error.
+
+1. **Unseen category** → decide on purpose: refuse, ignore, or group as rare ([topic 13](#13-preprocessing)).
+2. **Missing value at serve time** → a column with no holes in training gets no flag ([topic 35](#35-imputation)).
+3. **Impossible value** → check ranges before `predict` and refuse the row ([topic 56](#56-persistence-serving)).
+4. **Out of the training range** → lines extrapolate, trees stay flat ([topic 9](#9-random-forests), [topic 22](#22-nonlinear-features)).
+5. **Duplicates and repeated landlords** → remove copies, split by group ([topic 40](#40-cv-strategies)).
+6. **Tiny classes** → `stratify`, and count the rows per fold ([topic 27](#27-label-shapes), [topic 38](#38-imbalanced-data)).
+7. **A retrained or upgraded model** → predict saved rows again and compare ([topic 56](#56-persistence-serving)).
+
+> **Warning**
+>
+> No error message does not mean a correct answer. Unscaled columns, a new district, a wrong `scoring` function and a leaked column all run without complaint. Only a check with a known answer finds them.
+
+#### Common Myths
+
+1. **"A more complex model is better."** On 200 Nestly flats the line's test RMSE is 70 EUR and the default forest's about 100 ([topic 9](#9-random-forests)).
+2. **"High accuracy means a good model."** Calling every listing genuine is right 98 times in 100 and catches no scam ([topic 38](#38-imbalanced-data)).
+3. **"More trees overfit a random forest."** They do not. More boosting rounds can ([topic 29](#29-forests-in-depth), [topic 30](#30-gradient-boosting)).
+4. **"Imbalance needs SMOTE."** Try the right metric and a moved threshold first ([topic 38](#38-imbalanced-data), [topic 42](#42-metrics-in-depth)).
+5. **"`predict_proba` is a true probability."** Check calibration first ([topic 43](#43-calibration-thresholds)).
+6. **"An important feature is a cause."** It describes the model, not the world ([topic 45](#45-interpretation)).
+7. **"PCA helps any model."** It can drop the direction that predicts the target ([topic 17](#17-pca), [topic 48](#48-pca-in-depth)).
+8. **"Gaps on a t-SNE map are real distances."** Trust near neighbours only ([topic 49](#49-manifold-learning)).
+9. **"Clusters are facts."** k-means returns `k` groups even from noise ([topic 16](#16-kmeans)).
+10. **"It converged, so it is right."** It only stopped moving ([topic 47](#47-gmm-density)).
+11. **"Deep learning wins on any data."** For rows and named columns, start with linear models and trees ([topic 52](#52-neural-networks)).
+12. **"A pipeline stops all leakage."** It cannot stop a leaked column or a shuffled time series ([topic 39](#39-leakage-pitfalls)).
+
+#### The Traps That Cost the Most
+
+1. **Calling `fit_transform` on test or live rows** → changes what every number means ([topic 13](#13-preprocessing)).
+2. **Tuning on the test set** → the test score becomes a training score ([topic 15](#15-cv-and-tuning)).
+3. **Resampling before the split** → copies of a scam land on both sides ([topic 38](#38-imbalanced-data)).
+4. **`make_scorer(roc_auc_score)` without `response_method`** → the AUC is computed from class labels ([topic 42](#42-metrics-in-depth)).
+5. **Averaging the target per category by hand** → each row sees its own answer ([topic 33](#33-feature-engineering)).
+6. **Ranking features by a forest's `feature_importances_`** → a random ID can look important ([topic 36](#36-feature-selection)).
+7. **Loading a `joblib` or `pickle` file you do not trust** → it can run any code ([topic 56](#56-persistence-serving)).
+8. **Shipping without monitoring** → the world drifts and nothing crashes ([topic 58](#58-mlops)).
+9. **Showing a price range nobody counted** → an "80%" range from default quantile boosting held 63% of flats ([topic 59](#59-case-study)).
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Starting a task** → read "Which Model First", then run the three sanity checks on the baseline.
+2. **A score surprises you** → decide: too good or too bad, then walk that list from the top.
+3. **Before a release** → send the edge-case rows through the saved file, not the notebook object ([topic 56](#56-persistence-serving)).
+4. **In a review** → ask: what is the baseline, how were rows split, and how often was the test set opened?
+5. **Looking for a picture, a template or a worked path** → [topic 61](#61-mental-models), [topic 63](#63-cheat-sheet) and [the case study](#59-case-study).
+
+> **Key idea**
+>
+> Know what the answer should be before you read the score: above the baseline, not below the noise, and gone when the labels are shuffled.
+
+<a id="63-cheat-sheet"></a>
+
+## 63. Cheat Sheet, Templates & Where to Go Next
+
+### Theory
+
+This is the page to keep open while you work. It adds nothing new. Each line points to the topic that explains it, so follow the link when a line is not enough. All examples use Nestly: the rent question, the "rented within 7 days" question, the listing texts and the monthly viewing requests.
+
+#### The Estimator API in Ten Lines
+
+Every model and preparation step follows the same rules ([topic 2](#2-workflow-toolkit)). These ten lines are most of them.
+
+```python
+from sklearn.linear_model import Ridge
+from sklearn.model_selection import train_test_split
+from nestly import load_flats
+
+flats = load_flats()
+X, y = flats[["area_m2", "distance_km", "age_years", "has_balcony"]], flats["rent_eur"]
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=42)
+model = Ridge(alpha=1.0).fit(X_train, y_train)   # settings in, then learn
+print(model.predict(X_test[:2]).round())  # [1353. 1137.]  new rows
+print(round(model.score(X_test, y_test), 3))  # 0.958  R² here, accuracy for classifiers
+print(model.coef_.round(1))  # [  9.8 -24.1  -1.6  65.9]  learned values end with _
+```
+
+1. **Settings** go in the constructor. Learning happens in `fit`, and learned values end with `_`.
+2. **Transformers** have `fit` and `transform`. `fit_transform` does both, on training rows only ([topic 13](#13-preprocessing)).
+3. **Classifiers** add `predict_proba` or `decision_function` ([topic 6](#6-logistic-regression)).
+4. **Every setting** can be read with `get_params()` and changed with `set_params()`; in a pipeline its name is `step__setting` ([topic 14](#14-pipelines)).
+
+#### The Most Used Classes by Task
+
+```text
+Task                  First try                          Next
+a number              DummyRegressor, Ridge              RandomForestRegressor, HistGradientBoostingRegressor
+a class               DummyClassifier, LogisticRegression  RandomForestClassifier, HistGradientBoostingClassifier
+text                  TfidfVectorizer + LogisticRegression  MultinomialNB, ComplementNB
+groups, no labels     KMeans                             HDBSCAN, GaussianMixture
+fewer columns         PCA                                TruncatedSVD, NMF
+odd rows              IsolationForest                    LocalOutlierFactor, OneClassSVM
+a series              seasonal naive baseline            lag features + Ridge or boosting
+preparation           ColumnTransformer, make_pipeline   StandardScaler, OneHotEncoder, SimpleImputer
+choosing and judging  train_test_split, cross_val_score  GridSearchCV, RandomizedSearchCV
+```
+
+The rows come from [topic 9](#9-random-forests), [topic 30](#30-gradient-boosting), [topic 26](#26-naive-bayes-lda), [topic 46](#46-clustering-in-depth), [topic 48](#48-pca-in-depth), [topic 50](#50-anomaly-detection) and [topic 51](#51-time-series).
+
+#### Metric Chooser
+
+Ask what the product uses: a number, a class, a ranking or a probability.
+
+1. **A number, "how wrong in euros?"** MAE. If a big miss is much worse, RMSE. If percentages matter and no true value is near zero, MAPE ([topic 11](#11-regression-metrics)).
+2. **A range** (too low and too high cost differently): pinball loss at the matching `alpha` ([topic 21](#21-glm-robust)).
+3. **An action** (block a listing): precision, recall, or a cost function of your own ([topic 12](#12-classification-metrics)).
+4. **A ranked list:** ROC AUC; average precision when positives are rare ([topic 38](#38-imbalanced-data)).
+5. **A probability someone reads:** log loss or the Brier score, plus a reliability diagram ([topic 43](#43-calibration-thresholds)).
+6. **One number for unequal classes:** balanced accuracy or MCC, with the confusion matrix beside it ([topic 42](#42-metrics-in-depth)).
+7. **A forecast:** MAE and MASE against seasonal naive ([topic 51](#51-time-series)).
+8. **Groups:** silhouette, group sizes and a plot ([topic 16](#16-kmeans)); BIC for mixtures ([topic 47](#47-gmm-density)).
+
+> **Diagram:** `ml63-metric-chooser` — What the Product Uses Picks the Metric. Number → MAE or RMSE; class → precision and recall; ranking → ROC AUC or AP; probability → log loss.
+
+#### Which Models Need Scaling
+
+Ask: does the model compare or add up sizes across columns ([topic 13](#13-preprocessing))?
+
+1. **Scale:** kNN ([topic 7](#7-knn)), k-means ([topic 16](#16-kmeans)), SVMs ([topic 24](#24-svm)), PCA ([topic 17](#17-pca)), SGD ([topic 23](#23-sgd-online)), neural networks ([topic 52](#52-neural-networks)).
+2. **Scale when weights are penalised:** `Ridge`, `Lasso` and `LogisticRegression` ([topic 20](#20-regularisation)).
+3. **No need:** trees, forests and boosted trees ([topic 8](#8-decision-trees)); plain `LinearRegression` usually gives the same predictions in any unit, but check `rank_` when sizes differ hugely ([topic 19](#19-least-squares-solvers)).
+4. **Sparse text:** do not centre it. Use `MaxAbsScaler` or `StandardScaler(with_mean=False)` if you scale at all.
+
+#### Hyper-Parameters to Tune First
+
+Tune one or two settings that matter before anything else. Search log-spaced values for strengths and rates ([topic 41](#41-hyperparameter-search)).
+
+1. **Linear models:** `alpha`; for Elastic Net also `l1_ratio` ([topic 20](#20-regularisation)).
+2. **kNN:** `n_neighbors`, then `weights` ([topic 7](#7-knn)).
+3. **One tree:** `max_depth` or `min_samples_leaf`, or `ccp_alpha` for pruning ([topic 28](#28-tree-internals)).
+4. **Forest:** `max_features`, `min_samples_leaf`; add trees until the score is flat ([topic 29](#29-forests-in-depth)).
+5. **HistGradientBoosting:** `learning_rate`, `max_leaf_nodes`, `min_samples_leaf`, with early stopping choosing the tree count ([topic 30](#30-gradient-boosting)).
+6. **XGBoost:** `max_depth`, `min_child_weight`. **LightGBM:** `num_leaves`, `min_child_samples` ([topic 31](#31-xgboost-lightgbm)).
+7. **SVM:** kernel, `C`, `gamma` ([topic 24](#24-svm)).
+8. **MLP:** `alpha` and `hidden_layer_sizes` together ([topic 52](#52-neural-networks)).
+9. **Unsupervised:** `n_clusters`; `eps` or `min_cluster_size` ([topic 46](#46-clustering-in-depth)); `n_components` for GMM and PCA.
+
+#### Cost Tiers: Which Algorithm for How Much Data
+
+These are rules of thumb. Width, sparsity and hardware move the borders, so time a sample first ([topic 57](#57-scaling-performance)).
+
+1. **Hundreds to a few thousand rows:** everything runs, including `SVC`, kernel ridge and Gaussian processes ([topic 25](#25-kernel-ridge-gp)). Judge with cross-validation, as one split is noisy.
+2. **From about 10,000 rows:** `SGDRegressor` becomes an option ([topic 23](#23-sgd-online)); kernel methods get slow.
+3. **Tens of thousands and more:** use `HistGradientBoosting*` for tables; `SVC` may be impractical ([topic 24](#24-svm)).
+4. **Hundreds of thousands:** linear models, `Nystroem` plus a linear model, or trees.
+5. **Bigger than memory:** `partial_fit`, chunk by chunk, with `HashingVectorizer` for text ([topic 57](#57-scaling-performance)).
+
+> **Diagram:** `ml63-cost-tiers` — More Rows Rule Out the Expensive Methods. Few thousand: all methods; 10,000+: SGD joins, kernels slow; 100,000s: linear and trees; more than memory: partial_fit.
+
+#### Copy-Ready Templates
+
+Copy one, change the columns, and keep the order of the steps. Each runs as written and shows its real output.
+
+> **Diagram:** `ml63-template-anatomy` — Every Learning Step Sits Inside the Pipeline. Template 1: 150 training flats → numbers and words prepared in two branches → logistic regression, searched over alpha → 50 test flats, used once.
+
+**Template 1: a tabular pipeline with a search** ([topic 14](#14-pipelines), [topic 15](#15-cv-and-tuning), [topic 35](#35-imputation)). The table has holes in two columns.
+
+```python
+from scipy.stats import loguniform
+from sklearn.compose import ColumnTransformer
+from sklearn.dummy import DummyClassifier
+from sklearn.impute import SimpleImputer
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import log_loss
+from sklearn.model_selection import RandomizedSearchCV, train_test_split
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
+from nestly import load_flats
+
+flats = load_flats(missing=True)  # holes in age_years and heating
+numbers = ["area_m2", "rooms", "distance_km", "age_years", "has_balcony", "rent_eur"]
+words = ["district", "heating"]
+X, y = flats[numbers + words], flats["rented_in_7_days"]
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=42, stratify=y)
+
+prepare = ColumnTransformer([
+    ("num", make_pipeline(SimpleImputer(strategy="median", add_indicator=True), StandardScaler()), numbers),
+    ("cat", make_pipeline(SimpleImputer(strategy="most_frequent"),
+                          OneHotEncoder(handle_unknown="ignore")), words),
+])
+model = make_pipeline(prepare, LogisticRegression(max_iter=1000))
+search = RandomizedSearchCV(model, {"logisticregression__alpha": loguniform(1e-2, 1e2)},
+                            n_iter=20, cv=5, scoring="neg_log_loss", random_state=42)
+search.fit(X_train, y_train)
+
+dummy = DummyClassifier(strategy="prior").fit(X_train, y_train)
+alpha = search.best_params_["logisticregression__alpha"]
+print(round(float(alpha), 3), round(float(-search.best_score_), 3))  # 0.042 0.31  best alpha, CV log loss
+print(round(log_loss(y_test, dummy.predict_proba(X_test)), 3))  # 0.654  baseline on the test set
+probabilities = search.predict_proba(X_test)
+accuracy = search.best_estimator_.score(X_test, y_test)
+print(round(log_loss(y_test, probabilities), 3), round(accuracy, 2))  # 0.475 0.78  model: log loss, accuracy
+```
+
+The search's best log loss in cross-validation is 0.31, but the test log loss is 0.475. Report the test number. Both numbers and the baseline 0.654 use the same target, and lower is better.
+
+**Template 2: a text classifier** ([topic 34](#34-text-features)). Twelve texts are far too few to trust: perfect fold scores here only show that the code works.
+
+```python
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import StratifiedKFold, cross_val_score
+from sklearn.pipeline import make_pipeline
+from nestly import LISTINGS
+
+texts = [text for text, _ in LISTINGS]
+labels = [label for _, label in LISTINGS]  # 1 = scam
+model = make_pipeline(TfidfVectorizer(), LogisticRegression())
+cv = StratifiedKFold(n_splits=3, shuffle=True, random_state=42)
+print(cross_val_score(model, texts, labels, cv=cv).round(2))  # [1. 1. 1.]
+
+model.fit(texts, labels)
+new = ["Pay the deposit by wire transfer today, no viewing",
+       "Two room flat, viewing on Sunday, contract at the office"]
+print(model.predict_proba(new)[:, 1].round(2))  # [0.61 0.35]
+words = model[0].get_feature_names_out()
+print(words[model[-1].coef_[0].argsort()[::-1][:5]])  # ['by' 'cheap' 'no' 'post' 'keys']
+```
+
+The top words include "by". It says nothing about scams and comes from "keys by post". Read the largest weights before you trust a text model.
+
+**Template 3: a time-series split** ([topic 40](#40-cv-strategies), [topic 51](#51-time-series)). Every fold trains on the past and tests on the next six months.
+
+```python
+import pandas as pd
+from sklearn.linear_model import Ridge
+from sklearn.metrics import mean_absolute_error
+from sklearn.model_selection import TimeSeriesSplit
+from nestly import load_demand
+
+y = load_demand()
+table = pd.DataFrame({"y": y, "lag1": y.shift(1), "lag12": y.shift(12),
+                      "mean3": y.shift(1).rolling(3).mean()}).dropna()
+X, target = table[["lag1", "lag12", "mean3"]], table["y"]
+# one-step forecast: predict the change against the same month last year
+change = target - X["lag12"]
+
+model_error, drift_error = [], []
+for train, test in TimeSeriesSplit(n_splits=4, test_size=6).split(X):
+    model = Ridge().fit(X.iloc[train], change.iloc[train])
+    forecast = X["lag12"].iloc[test] + model.predict(X.iloc[test])
+    model_error.append(mean_absolute_error(target.iloc[test], forecast))
+    drift = X["lag12"].iloc[test] + change.iloc[train].mean()  # last year plus the average rise
+    drift_error.append(mean_absolute_error(target.iloc[test], drift))
+print([round(float(e)) for e in model_error], round(float(sum(model_error) / 4)))  # [38, 47, 27, 27] 35
+print([round(float(e)) for e in drift_error], round(float(sum(drift_error) / 4)))  # [38, 35, 24, 26] 30
+```
+
+Here the simple drift forecast (mean MAE 30) beats the model (35). That is a real result: ship the baseline until better features win.
+
+**Template 4: a threshold tuner** ([topic 43](#43-calibration-thresholds)). The threshold is chosen by cross-validation on the training rows. The test set only judges it.
+
+```python
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import confusion_matrix, make_scorer
+from sklearn.model_selection import TunedThresholdClassifierCV, train_test_split
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+from nestly import load_flats
+
+flats = load_flats()
+X = flats[["area_m2", "rooms", "distance_km", "age_years", "has_balcony", "rent_eur"]]
+y = flats["rented_in_7_days"]
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=42, stratify=y)
+
+def cost(y_true, y_pred):  # a missed fast flat costs 40 EUR, a false alarm 10 EUR
+    tn, fp, fn, tp = confusion_matrix(y_true, y_pred).ravel()
+    return 40 * fn + 10 * fp
+
+base = make_pipeline(StandardScaler(), LogisticRegression())
+tuned = TunedThresholdClassifierCV(base, scoring=make_scorer(cost, greater_is_better=False), cv=5)
+tuned.fit(X_train, y_train)
+base.fit(X_train, y_train)
+print(round(float(tuned.best_threshold_), 3))  # 0.238
+for model in (base, tuned):
+    predicted = model.predict(X_test)
+    print(confusion_matrix(y_test, predicted).ravel(), cost(y_test, predicted))
+# [32  0  9  9] 360
+# [19 13  1 17] 170
+```
+
+The counts are TN, FP, FN, TP. The threshold moves from 0.5 to 0.238 and the test cost falls from 360 to 170 EUR.
+
+**Template 5: save and load with versions** ([topic 56](#56-persistence-serving)). A `joblib` file can run any code when loaded, so load only your own files.
+
+```python
+import json
+import warnings
+import joblib
+import numpy as np
+import pandas as pd
+import sklearn
+from sklearn.exceptions import InconsistentVersionWarning
+from sklearn.linear_model import Ridge
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+from nestly import load_flats
+
+flats = load_flats()
+features = ["area_m2", "distance_km", "age_years", "has_balcony"]
+model = make_pipeline(StandardScaler(), Ridge()).fit(flats[features], flats["rent_eur"])
+joblib.dump(model, "rent.joblib")
+record = {"sklearn": sklearn.__version__, "numpy": np.__version__, "features": features,
+          "sample": flats[features].head(2).to_dict("records"),
+          "answers": model.predict(flats[features].head(2)).round(1).tolist()}
+with open("rent.json", "w") as f:
+    json.dump(record, f)
+
+# In the service: load only files you trust, and stop on a version mismatch
+with open("rent.json") as f:
+    saved = json.load(f)
+assert saved["sklearn"] == sklearn.__version__, "different scikit-learn version"
+warnings.simplefilter("error", InconsistentVersionWarning)
+loaded = joblib.load("rent.joblib")
+again = loaded.predict(pd.DataFrame(saved["sample"])[saved["features"]]).round(1)
+print(saved["sklearn"], saved["answers"], again.tolist() == saved["answers"])  # 1.10.0 [1186.9, 1525.9] True
+```
+
+> **Interactive animation:** `ml63-ship`
+
+#### When You See X, Use Y
+
+1. When you see a number to predict → reach for a mean baseline then `Ridge`, because it is quick and readable (watch out for bends: [topic 22](#22-nonlinear-features)).
+2. When you see a yes/no question → reach for `LogisticRegression`, because it gives probabilities (watch out for the share of the common class).
+3. When you see mixed columns and curved effects → reach for a forest or boosting, because no scaling is needed (watch out for [extrapolation](#9-random-forests)).
+4. When you see a rare class → reach for a plain model plus a tuned threshold, because the model ranks and the threshold decides (watch out for resampling before the split: [topic 38](#38-imbalanced-data)).
+5. When you see several rows per landlord → reach for `GroupKFold`, because a new landlord is what is new (watch out: `KFold` ignores `groups`).
+6. When you see dates → reach for `TimeSeriesSplit` and lags, because only the past is known (watch out for `rolling` without `shift`).
+7. When you see text → reach for TF-IDF and a linear model, because it is a strong baseline (watch out for IDs and names among the top weights).
+8. When you see a word column with many values → reach for `TargetEncoder` in a pipeline, because one-hot grows too wide ([topic 33](#33-feature-engineering)).
+9. When you see thousands of columns → reach for L1 or a filter inside the pipeline, because choosing columns is training ([topic 36](#36-feature-selection)).
+10. When you see a positive, long-tailed target → reach for a log transform or a Gamma model, because misses scale with size (watch out to compare errors in euros: [topic 37](#37-pipelines-in-depth)).
+11. When you see several yes/no labels on one row → reach for one model per label, because it is the baseline ([topic 27](#27-label-shapes)).
+12. When you see no labels but "which are alike?" → reach for k-means on scaled columns, because it is simple (watch out: it returns groups even from noise).
+13. When you see "which rows are odd?" → reach for `IsolationForest`, because it needs no labels (watch out: the threshold is your decision).
+14. When you see "why this answer?" → reach for permutation importance, partial dependence or SHAP, because they show what the model uses (watch out: that is not the cause; [topic 45](#45-interpretation)).
+15. When you see several good but different models → reach for soft voting first, then stacking, because voting adds no new training step ([topic 32](#32-stacking-voting)).
+16. When you see "should we buy more data?" → reach for a learning curve, because it shows whether the gap still closes ([topic 44](#44-diagnosing-models)).
+17. When you see images or long free text → reach for a pretrained network, because it brings what your few examples cannot ([topic 55](#55-deep-architectures)).
+18. When you see "give me a price range" → reach for two quantile models, because one number hides the doubt (watch out: count the coverage, as a range claiming 80% can hold 63%: [topic 59](#59-case-study)).
+
+#### Edge-Case and Debugging Checklist
+
+1. **Shapes and types:** print `X.shape`, `y.shape` and `X.dtypes` ([topic 2](#2-workflow-toolkit)).
+2. **Holes:** count them per column, in training and in live data ([topic 35](#35-imputation)).
+3. **New category:** set `handle_unknown="ignore"` in `OneHotEncoder`.
+4. **Class counts:** run `np.unique(y, return_counts=True)` before the first `fit` ([topic 27](#27-label-shapes)).
+5. **Duplicates:** check before splitting ([topic 39](#39-leakage-pitfalls)).
+6. **Too good a score:** ask when the top column is written.
+7. **Wild weights:** check scales and `rank_` ([topic 19](#19-least-squares-solvers)).
+8. **Loss grows or is `nan`:** lower the learning rate and check scaling ([topic 5](#5-gradient-descent), [topic 53](#53-backprop-optimisers)).
+9. **Network learns nothing:** try to overfit one batch ([topic 54](#54-training-deep-networks)).
+10. **Winner at the edge of a search range:** widen the range and search again.
+11. **Good in the notebook, bad live:** send one raw row through both code paths and compare.
+12. **Quality slipping:** check input drift, then errors on the newest labelled rows ([topic 58](#58-mlops)).
+
+#### Mistakes and Their Fixes
+
+1. **Scaler fitted on all rows** → put it in a pipeline ([topic 14](#14-pipelines)).
+2. **Threshold or settings chosen on the test set** → choose on training folds ([topic 15](#15-cv-and-tuning)).
+3. **Accuracy alone on a rare class** → compare with a dummy and report precision and recall.
+4. **A shuffled split for a time series** → `TimeSeriesSplit`.
+5. **No baseline** → add `DummyRegressor` or `DummyClassifier` first ([topic 10](#10-overfitting)).
+6. **`make_scorer(roc_auc_score)` as written** → it sends class labels; use `scoring="roc_auc"` ([topic 42](#42-metrics-in-depth)).
+7. **Importance read from a weak model** → check the held-out score first ([topic 45](#45-interpretation)).
+8. **Model saved without its preparation or versions** → save the pipeline and a record ([topic 56](#56-persistence-serving)).
+9. **A fixed seed hunted until the score looks good** → report the spread over folds ([topic 39](#39-leakage-pitfalls)).
+
+#### Easily Confused Terms
+
+1. **Parameter / hyper-parameter:** learned by `fit` / chosen by you before `fit` ([topic 15](#15-cv-and-tuning)).
+2. **Validation / test:** used to choose / used once to judge ([topic 3](#3-data-and-splits)).
+3. **Precision / recall:** how many alarms were right / how many real cases were caught ([topic 12](#12-classification-metrics)).
+4. **Bagging / boosting:** trees built apart and averaged / trees built in turn and added up ([topic 30](#30-gradient-boosting)).
+5. **Outlier / novelty detection:** training data holds odd rows / training data is clean and new rows are judged ([topic 50](#50-anomaly-detection)).
+6. **L1 / L2:** makes some weights exactly zero / shrinks all weights ([topic 20](#20-regularisation)).
+7. **Standardise / normalise:** mean 0 and spread 1 per column / often a 0 to 1 range per column; `Normalizer` instead rescales each row to length 1.
+8. **Accuracy / calibration:** how often the class is right / whether "80%" comes true 8 times in 10 ([topic 43](#43-calibration-thresholds)).
+9. **Loss / metric:** what training makes small / what you report ([topic 42](#42-metrics-in-depth)).
+10. **Data drift / concept drift:** the inputs change / the rule from inputs to answer changes ([topic 58](#58-mlops)).
+
+#### Practice Tasks on Nestly Data
+
+1. Fit a line to `SMALL`, check `419.0 + 9.21 × area`, and price a 70 m2 flat by hand ([topic 4](#4-linear-regression)).
+2. On `load_flats()`, predict rent from area alone, then add distance, age and balcony. The test R² should rise from 0.895 to 0.957.
+3. Change the two costs in template 4 and predict which way the threshold moves before you run it.
+4. On `load_renters()`, try `k` from 2 to 6 and describe each centre in euros and square metres ([topic 16](#16-kmeans)).
+5. On `LISTINGS`, switch to `analyzer="char_wb"` and compare the top features ([topic 34](#34-text-features)).
+6. Invent a `landlord_id` column, split by group, and compare with a plain split ([topic 40](#40-cv-strategies)).
+7. Beat the drift forecast in template 3. Count how many feature sets you tried ([topic 39](#39-leakage-pitfalls)).
+8. Swap the model in template 1 for a random forest, rename the search setting to match, then write the record of template 5 for it ([topic 56](#56-persistence-serving)).
+9. Rebuild the case study's 80% rent range with `QuantileRegressor` at 0.1 and 0.9 and count its coverage by cross-validation; expect about 0.79 ([topic 59](#59-case-study)).
+
+#### Where to Go Next
+
+The course's facts come from official documentation and textbooks, and its code was tested on Python 3.13, scikit-learn 1.10, NumPy 2.6, pandas 3.1, XGBoost 3.5 and LightGBM 4.7.
+
+1. [All Machine Learning courses](machine-learning-courses.html): the catalogue of courses on this subject.
+2. [AI Engineering](../ai-engineering/ai-engineering-course.html): building applications on top of AI models.
+3. [Python](../programming-languages/python/python-course.html): the language behind every snippet here.
+4. [DevOps](../devops/devops-course.html): shipping and running services, including model services.
+5. [scikit-learn user guide](https://scikit-learn.org/stable/user_guide.html): how each method works and when to use it.
+6. [scikit-learn API reference](https://scikit-learn.org/stable/api/index.html): exact parameters, defaults and attributes.
+7. [scikit-learn release notes](https://scikit-learn.org/stable/whats_new.html): what changed before you upgrade.
+8. [scikit-learn common pitfalls](https://scikit-learn.org/stable/common_pitfalls.html): leakage and randomness traps.
+9. [XGBoost documentation](https://xgboost.readthedocs.io/en/stable/): XGBoost settings and tutorials.
+10. [LightGBM documentation](https://lightgbm.readthedocs.io/en/stable/): LightGBM settings and tuning advice.
+11. [imbalanced-learn documentation](https://imbalanced-learn.org/stable/): resampling for rare classes.
+12. [pandas documentation](https://pandas.pydata.org/docs/): loading and shaping tables.
+13. [Dive into Deep Learning](https://d2l.ai/): neural networks with code.
+14. [An Introduction to Statistical Learning](https://www.statlearning.com/): the statistics behind the models, with Python labs.
+
+> **Tip**
+>
+> Practise by rebuilding one template from memory on Nestly data each week, then compare it with this page and note what you forgot.
+
+> **Key idea**
+>
+> Split first, fit every learning step on training rows inside a pipeline, and choose with cross-validation or a validation set. Then judge once on data that looks like the future, compare with a baseline, and keep watching after you ship.

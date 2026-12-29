@@ -4769,6 +4769,20 @@ pre.is-collapsible-code.is-code-collapsed > code[hidden="until-found"] {
     }
 }
 
+/* === COURSE-SPECIFIC STYLES START === */
+/* Styles only the Machine Learning course needs. */
+
+/* Data charts inside animations (chartHTML in machine-learning-viz.js): on phones keep them
+   wide enough to read the axis labels, and swipe inside the stage instead of shrinking. */
+@media (max-width: 700px) {
+    .viz-stage svg.ml-chart {
+        width: 470px;
+        max-width: none;
+    }
+}
+
+/* === COURSE-SPECIFIC STYLES END === */
+
 /* === TIGHT BOX SPACING START === */
 /* Less margin and padding around every box, so the content itself gets the room. */
 @media (min-width: 961px) {
