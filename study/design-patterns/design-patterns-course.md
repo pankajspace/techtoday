@@ -221,6 +221,8 @@ const key = Symbol.for("payments");                     // 5: same symbol for th
 }
 ```
 
+> **Interactive animation:** `q-1-classify-intent`
+
 2. Same class diagram: what makes Strategy, State and Bridge differ?
 
 Strategy, State and Bridge have almost the same class diagram. If the structure is the same, what makes them different patterns?
@@ -452,6 +454,8 @@ class Order {
 
 console.log(new Order(new Customer(new Address("DE")), 10_000).totalCents()); // 11900
 ```
+
+> **Interactive animation:** `q-2-ask-dont-dig`
 
 3. Is a team using an event bus now "fully decoupled"?
 
@@ -854,6 +858,8 @@ class Invoice extends Validated(Audited(Model)) {}
 console.log(new Invoice().save().join(" > ")); // validate > audit > write row
 ```
 
+> **Interactive animation:** `q-3-mixin-mro`
+
 <a id="unit-2"></a>
 
 ## Unit 2 — Everyday Creational Patterns
@@ -1052,6 +1058,8 @@ export function getDb(url: string): Promise<Database> {
 const [a, b] = await Promise.all([getDb("postgres://..."), getDb("postgres://...")]);
 console.assert(a === b); // both callers got the one connection
 ```
+
+> **Interactive animation:** `q-4-promise-cache`
 
 2. This Python singleton uses `__new__`. Why does its counter go back to zero?
 
@@ -1408,6 +1416,8 @@ class SafePricingCache {
 container.register(SafePricingCache, () => new SafePricingCache(() => container.scope().resolve(UnitOfWork)), "singleton");
 console.log(container.scope().resolve(SafePricingCache).price("A-17"));
 ```
+
+> **Interactive animation:** `q-5-captive-dependency`
 
 2. Make a function that reads the clock and randomness testable
 
@@ -1770,6 +1780,8 @@ class InjectedHttpClient {
 const internalCa = readFileSync("/etc/ssl/internal-ca.pem");
 const client = new InjectedHttpClient((host) => new Connection(host, internalCa));
 ```
+
+> **Interactive animation:** `q-6-connection-factory`
 
 2. Replace an exporter `if` chain with a self-registering registry
 
@@ -2235,6 +2247,8 @@ const pending = base.build();
 console.assert(pending.status === "pending"); // base was not mutated by the line above
 ```
 
+> **Interactive animation:** `q-7-immutable-builder`
+
 2. Make "forgot the table" impossible in a query builder
 
 A query must have a table before it can run. How do you make "forgot the table" impossible, rather than an error at runtime?
@@ -2534,6 +2548,8 @@ export function promisify2<A extends unknown[], T>(
 console.log(await fetchUser("u-42")); // { id: 'u-42', name: 'Ana' }
 console.log(await promisify2(legacyFetchUser)("u-7")); // { id: 'u-7', name: 'Ana' }
 ```
+
+> **Interactive animation:** `q-8-callback-to-await`
 
 2. Put two weather providers behind one interface
 
@@ -2904,6 +2920,8 @@ export class CheckoutFacade {
   }
 }
 ```
+
+> **Interactive animation:** `q-9-split-facade`
 
 2. Design an e-mail facade with a one-line common case
 
@@ -3301,6 +3319,8 @@ work();
 // outer: end
 ```
 
+> **Interactive animation:** `q-10-decorator-order`
+
 3. In what order do you stack a cache, a retry and a timer?
 
 You wrap an API client with a cache, a retry and a timer. In which order do you stack them?
@@ -3629,6 +3649,8 @@ const shippingCost = (method: Method, grams: number): number => shipping[method]
 console.log(shippingCost("standard", 2500)); // 499
 // shippingCost("teleport", 1); // compile error: not assignable to parameter of type Method
 ```
+
+> **Interactive animation:** `q-11-shipping-dict`
 
 3. Strategy, State and Template Method all swap behaviour. When do you use which?
 
@@ -3987,6 +4009,8 @@ console.log(bus.emit("paid", 20).length, "error");
 // 1 error
 bus.emit("paid", 35); // receipt for 35
 ```
+
+> **Interactive animation:** `q-12-safe-emit`
 
 3. Which reactions to "Order placed" belong in observers?
 
@@ -4430,6 +4454,8 @@ box.redo(); // nothing to redo
 console.log(box.text); // hello world!
 ```
 
+> **Interactive animation:** `q-13-text-undo`
+
 3. When is a command object worth it over a plain function?
 
 A command with only `execute()` looks like a function. When is the object worth it?
@@ -4829,6 +4855,8 @@ order.ship("1Z999");
 order.cancel(); // InvalidTransition: cannot cancel an order that is shipped
 ```
 
+> **Interactive animation:** `q-14-order-lifecycle`
+
 2. How do you test a state machine thoroughly?
 
 How do you test a state machine thoroughly, so that adding a transition can't silently allow something it shouldn't?
@@ -5054,6 +5082,8 @@ Your handler creates the order, sends an e-mail and writes an audit line. Market
 #### 1. Publish an Event **One small first step**
 
 Keep creating the order as a direct call and publish an `order_placed` event **after** it is saved. Move the e-mail and the coupon to listeners (**Observer**). Before you do that, ask about the audit line. If the law requires it, it must not be lost, so it belongs in the same transaction as the order and not in a listener. The first safe step is small: add the event and move *one* reaction, then stop and look.
+
+> **Interactive animation:** `q-15-order-event`
 
 4. Which of these situations need a pattern?
 
@@ -5361,6 +5391,8 @@ class Cart {
 
 console.log(new Cart([new HalfPrice()]).checkout(1000).total); // 500
 ```
+
+> **Interactive animation:** `q-16-arrows-to-code`
 
 <a id="17-srp-and-ocp"></a>
 
@@ -5764,6 +5796,8 @@ class Triangle implements Shape {
 console.log(totalArea([new Circle(1), new Rect(2, 3), new Triangle(4, 5)]).toFixed(2)); // 19.14
 ```
 
+> **Interactive animation:** `q-17-total-area`
+
 3. Does a class with ten methods break the Single Responsibility Principle?
 
 #### 1. Count Sources of Change **Not by method count**
@@ -6024,6 +6058,8 @@ console.log(printInvoice(new CheapPrinter())); // printed invoice
 console.log(archive(new OfficeMachine())); // scanned page
 // archive(new CheapPrinter()); // compile error: Property 'scan' is missing
 ```
+
+> **Interactive animation:** `q-18-split-printer`
 
 3. Which of these subclasses break Liskov?
 
@@ -6391,6 +6427,8 @@ test("receipt is stored and announced", async () => {
 });
 ```
 
+> **Interactive animation:** `q-19-choose-factory`
+
 2. Do light and dark themes need a factory class hierarchy?
 
 A design system has light and dark themes. Buttons, dialogs and inputs must never mix. Do you need a class hierarchy?
@@ -6687,6 +6725,8 @@ const base: Config = Object.freeze({ plan: "pro", features: Object.freeze({ beta
 const tenantC: Config = { ...base, features: { ...base.features, beta: true } };
 console.assert(base.features.beta === false && tenantC.features.beta === true);
 ```
+
+> **Interactive animation:** `q-20-shared-flags`
 
 2. Write a correct `clone()` for TypeScript and Python
 
@@ -7062,6 +7102,8 @@ console.log(new Remote(tv()).louder()); // TV at 20
 console.log(new PartyRemote(radio()).party()); // Radio at full volume
 ```
 
+> **Interactive animation:** `q-21-remote-bridge`
+
 3. How can you tell a Bridge was needed and never built?
 
 You open an old codebase. What tells you that a Bridge was needed and never built?
@@ -7387,6 +7429,8 @@ console.log(staff.contains("Mia")); // true
 console.log(staff.contains("Zoe")); // false
 ```
 
+> **Interactive animation:** `q-22-group-cycle`
+
 3. Should `add(child)` live on every node, or only on groups?
 
 #### 1. Keep It on Groups **Type safety wins**
@@ -7706,6 +7750,8 @@ const layer = new MarkerLayer([markerStyle("pin", "red"), markerStyle("pin", "bl
 for (let i = 0; i < 2_000_000; i++) layer.add(51 + (i % 1000) * 1e-3, -1 + Math.floor(i / 1000) * 1e-3, i % 3);
 console.log([...layer.visible(51.2, 51.21, -0.5, -0.49)].length); // markers in one small viewport
 ```
+
+> **Interactive animation:** `q-23-marker-columns`
 
 2. Before building a flyweight, how do you estimate what it will save?
 
@@ -8055,6 +8101,8 @@ const withCustomers = await prisma.order.findMany({ take: 50, include: { custome
 for (const order of withCustomers) console.log(order.id, order.customer.name);
 ```
 
+> **Interactive animation:** `q-24-n-plus-one`
+
 2. Write a generic proxy that records every method call
 
 Write a generic proxy that records every method call on any object, without knowing its class.
@@ -8361,6 +8409,8 @@ console.log(await runBatch(() => ["A-1,9.99", "bad row", "B-2,4.50"], storePrice
 // skipped "bad row": expected sku,price
 // { ok: 2, failed: 1, ms: 1 }
 ```
+
+> **Interactive animation:** `q-25-run-batch`
 
 2. Design a base class so nobody can forget `super().close()`
 
@@ -8722,6 +8772,8 @@ console.log(resolve("debug", chain)); // debug="" from environment
 console.log(resolve("host", chain)); // host="localhost" from defaults
 ```
 
+> **Interactive animation:** `q-26-setting-chain`
+
 3. Is middleware Chain of Responsibility or Decorator?
 
 Middleware is called a chain, but each piece also wraps the next one. Is it Chain of Responsibility or Decorator?
@@ -8961,6 +9013,8 @@ for await (const customer of allCustomers(fakeApi)) {
 }
 console.log(requests); // 1: the other nine pages were never requested
 ```
+
+> **Interactive animation:** `q-27-lazy-pages`
 
 2. Show that a lazy pipeline reads fewer numbers
 
@@ -9362,6 +9416,8 @@ console.log(ben.inbox.join()); // Mia: lunch?
 console.log(zoe.inbox.join()); // Ben: yes!
 ```
 
+> **Interactive animation:** `q-28-chat-room`
+
 3. Mediator, Observer and Facade: how do you keep them apart?
 
 Mediator, Observer and Facade all put something in the middle. How do you keep them apart?
@@ -9715,6 +9771,8 @@ form.cancel();
 console.log(form.current.name); // Mia
 ```
 
+> **Interactive animation:** `q-29-form-snapshot`
+
 3. For image editor undo, commands with inverses or mementos?
 
 You must add undo to an image editor. Would you use commands with an inverse, or mementos?
@@ -9984,6 +10042,8 @@ export function evaluate(e: Expr, env: Record<string, number>): number {
 
 console.log(evaluate({ kind: "add", left: { kind: "num", value: 2 }, right: { kind: "neg", operand: { kind: "var", name: "x" } } }, { x: 5 })); // -3
 ```
+
+> **Interactive animation:** `q-30-neg-node`
 
 2. Convert types you don't own into JSON-friendly data
 
@@ -10455,6 +10515,8 @@ console.log(evaluate(rule, { plan: "pro", seats: 8 })); // true
 console.log(evaluate(rule, { plan: "free", seats: 8 })); // false
 ```
 
+> **Interactive animation:** `q-31-json-rule`
+
 3. Users want loops in your rule language. What do you do?
 
 Your rule language has `==`, `>`, `and` and `or`. Users now ask for variables, functions and loops. What do you do?
@@ -10804,6 +10866,8 @@ const byObject = new Map([[a, 3]]);
 const byValue = new Map([[a.value, 3]]);
 console.log(byObject.get(b), byValue.get(b.value)); // undefined 3
 ```
+
+> **Interactive animation:** `q-32-email-value`
 
 3. `null` means both "not found" and "database down". Fix it
 
@@ -11248,6 +11312,8 @@ try {
 console.log(orders.get("A-1").note, orders.get("A-1").version); // call customer 2
 ```
 
+> **Interactive animation:** `q-33-optimistic-lock`
+
 3. You load one customer twice and change both. Which change wins?
 
 Inside one request, you load the same customer twice and change both objects. Which change wins, and what does an identity map do about it?
@@ -11532,6 +11598,8 @@ app({ path: "/", user: "Mia" }); // / -> hello Mia
 app({ path: "/admin" }); // /admin -> 401
 ```
 
+> **Interactive animation:** `q-34-middleware`
+
 3. A closure can replace a one-method class. When should you keep the class?
 
 #### 1. Keep Classes for More **Otherwise use a closure**
@@ -11793,6 +11861,8 @@ export class Order {
   }
 }
 ```
+
+> **Interactive animation:** `q-35-anemic-order`
 
 2. An `InvoicePrinter` method reads six `Customer` fields. Fix it
 
@@ -12101,6 +12171,8 @@ test("fees match the golden master", () => {
   expect(actual).toMatchSnapshot(); // the first run records today's behaviour, bugs included
 });
 ```
+
+> **Interactive animation:** `q-36-golden-master`
 
 2. Refactor five functions that take the same four arguments
 
@@ -12534,6 +12606,8 @@ function testTokenExpiresAfter15Minutes(): void {
 testTokenExpiresAfter15Minutes();
 console.log("ok"); // ok
 ```
+
+> **Interactive animation:** `q-37-fake-clock`
 
 3. Which test doubles for saving an order and sending an e-mail?
 
@@ -13107,6 +13181,8 @@ Start from the inside and wrap outwards. Every layer has the same interface, so 
 6. **Cache:** outermost, so a hit costs none of the above.
 
 The position of the rate limiter deserves a sentence in an interview. If it sits *outside* the retry, repeated attempts aren't counted, and you can go over the limit. Moving it inside, next to the adapter, makes it count every real call. That is why "draw the layers and follow one failing request through them" is worth the two minutes.
+
+> **Interactive animation:** `q-39-api-client`
 
 4. Design a plugin system for third-party export formats
 

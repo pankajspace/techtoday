@@ -259,6 +259,7 @@ const key = Symbol.for("payments");                     // 5: same symbol for th
 }
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-1-classify-intent"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -497,6 +498,7 @@ class Order {
 console.log(new Order(new Customer(new Address("DE")), 10_000).totalCents()); // 11900
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-2-ask-dont-dig"></div>
 </div>
 <div class="worked">
 <b>Q3</b>
@@ -907,6 +909,7 @@ class Invoice extends Validated(Audited(Model)) {}
 console.log(new Invoice().save().join(" &gt; ")); // validate &gt; audit &gt; write row
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-3-mixin-mro"></div>
 </div>
                             </div>
                         </div>
@@ -1112,6 +1115,7 @@ const [a, b] = await Promise.all([getDb("postgres://..."), getDb("postgres://...
 console.assert(a === b); // both callers got the one connection
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-4-promise-cache"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -1485,6 +1489,7 @@ container.register(SafePricingCache, () =&gt; new SafePricingCache(() =&gt; cont
 console.log(container.scope().resolve(SafePricingCache).price("A-17"));
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-5-captive-dependency"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -1859,6 +1864,7 @@ const internalCa = readFileSync("/etc/ssl/internal-ca.pem");
 const client = new InjectedHttpClient((host) =&gt; new Connection(host, internalCa));
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-6-connection-factory"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -2342,6 +2348,7 @@ const pending = base.build();
 console.assert(pending.status === "pending"); // base was not mutated by the line above
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-7-immutable-builder"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -2657,6 +2664,7 @@ console.log(await fetchUser("u-42")); // { id: 'u-42', name: 'Ana' }
 console.log(await promisify2(legacyFetchUser)("u-7")); // { id: 'u-7', name: 'Ana' }
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-8-callback-to-await"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -3046,6 +3054,7 @@ export class CheckoutFacade {
 }
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-9-split-facade"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -3458,6 +3467,7 @@ work();
 // outer: end
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-10-decorator-order"></div>
 </div>
 <div class="worked">
 <b>Q3</b>
@@ -3805,6 +3815,7 @@ console.log(shippingCost("standard", 2500)); // 499
 // shippingCost("teleport", 1); // compile error: not assignable to parameter of type Method
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-11-shipping-dict"></div>
 </div>
 <div class="worked">
 <b>Q3</b>
@@ -4172,6 +4183,7 @@ console.log(bus.emit("paid", 20).length, "error");
 bus.emit("paid", 35); // receipt for 35
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-12-safe-emit"></div>
 </div>
 <div class="worked">
 <b>Q3</b>
@@ -4632,6 +4644,7 @@ box.redo(); // nothing to redo
 console.log(box.text); // hello world!
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-13-text-undo"></div>
 </div>
 <div class="worked">
 <b>Q3</b>
@@ -5053,6 +5066,7 @@ order.ship("1Z999");
 order.cancel(); // InvalidTransition: cannot cancel an order that is shipped
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-14-order-lifecycle"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -5300,6 +5314,7 @@ console.log(states.map(label).join(" | ")); // Start | 40% | Open a.zip | Retry 
 <p>Your handler creates the order, sends an e-mail and writes an audit line. Marketing now wants a coupon too, and next month there will be more. What do you change first?</p>
 <h4 id="15-basic-recap-q3-publish-an-event" class="theory-subheading">1. Publish an Event <span class="sol-complexity">One small first step</span><a class="headerlink" href="#15-basic-recap-q3-publish-an-event" title="Permanent link">#</a></h4>
 <p>Keep creating the order as a direct call and publish an <code>order_placed</code> event <strong>after</strong> it is saved. Move the e-mail and the coupon to listeners (<strong>Observer</strong>). Before you do that, ask about the audit line. If the law requires it, it must not be lost, so it belongs in the same transaction as the order and not in a listener. The first safe step is small: add the event and move <em>one</em> reaction, then stop and look.</p>
+<div class="viz" data-viz="q-15-order-event"></div>
 </div>
 <div class="worked">
 <b>Q4</b>
@@ -5626,6 +5641,7 @@ class Cart {
 console.log(new Cart([new HalfPrice()]).checkout(1000).total); // 500
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-16-arrows-to-code"></div>
 </div>
                             </div>
                         </div>
@@ -6048,6 +6064,7 @@ class Triangle implements Shape {
 console.log(totalArea([new Circle(1), new Rect(2, 3), new Triangle(4, 5)]).toFixed(2)); // 19.14
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-17-total-area"></div>
 </div>
 <div class="worked">
 <b>Q3</b>
@@ -6334,6 +6351,7 @@ console.log(archive(new OfficeMachine())); // scanned page
 // archive(new CheapPrinter()); // compile error: Property 'scan' is missing
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-18-split-printer"></div>
 </div>
 <div class="worked">
 <b>Q3</b>
@@ -6725,6 +6743,7 @@ test("receipt is stored and announced", async () =&gt; {
 });
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-19-choose-factory"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -7034,6 +7053,7 @@ const tenantC: Config = { ...base, features: { ...base.features, beta: true } };
 console.assert(base.features.beta === false &amp;&amp; tenantC.features.beta === true);
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-20-shared-flags"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -7433,6 +7453,7 @@ console.log(new Remote(tv()).louder()); // TV at 20
 console.log(new PartyRemote(radio()).party()); // Radio at full volume
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-21-remote-bridge"></div>
 </div>
 <div class="worked">
 <b>Q3</b>
@@ -7774,6 +7795,7 @@ console.log(staff.contains("Mia")); // true
 console.log(staff.contains("Zoe")); // false
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-22-group-cycle"></div>
 </div>
 <div class="worked">
 <b>Q3</b>
@@ -8093,6 +8115,7 @@ for (let i = 0; i &lt; 2_000_000; i++) layer.add(51 + (i % 1000) * 1e-3, -1 + Ma
 console.log([...layer.visible(51.2, 51.21, -0.5, -0.49)].length); // markers in one small viewport
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-23-marker-columns"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -8456,6 +8479,7 @@ const withCustomers = await prisma.order.findMany({ take: 50, include: { custome
 for (const order of withCustomers) console.log(order.id, order.customer.name);
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-24-n-plus-one"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -8778,6 +8802,7 @@ console.log(await runBatch(() =&gt; ["A-1,9.99", "bad row", "B-2,4.50"], storePr
 // { ok: 2, failed: 1, ms: 1 }
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-25-run-batch"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -9159,6 +9184,7 @@ console.log(resolve("debug", chain)); // debug="" from environment
 console.log(resolve("host", chain)); // host="localhost" from defaults
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-26-setting-chain"></div>
 </div>
 <div class="worked">
 <b>Q3</b>
@@ -9414,6 +9440,7 @@ for await (const customer of allCustomers(fakeApi)) {
 console.log(requests); // 1: the other nine pages were never requested
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-27-lazy-pages"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -9834,6 +9861,7 @@ console.log(ben.inbox.join()); // Mia: lunch?
 console.log(zoe.inbox.join()); // Ben: yes!
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-28-chat-room"></div>
 </div>
 <div class="worked">
 <b>Q3</b>
@@ -10205,6 +10233,7 @@ form.cancel();
 console.log(form.current.name); // Mia
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-29-form-snapshot"></div>
 </div>
 <div class="worked">
 <b>Q3</b>
@@ -10498,6 +10527,7 @@ export function evaluate(e: Expr, env: Record&lt;string, number&gt;): number {
 console.log(evaluate({ kind: "add", left: { kind: "num", value: 2 }, right: { kind: "neg", operand: { kind: "var", name: "x" } } }, { x: 5 })); // -3
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-30-neg-node"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -10987,6 +11017,7 @@ console.log(evaluate(rule, { plan: "pro", seats: 8 })); // true
 console.log(evaluate(rule, { plan: "free", seats: 8 })); // false
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-31-json-rule"></div>
 </div>
 <div class="worked">
 <b>Q3</b>
@@ -11361,6 +11392,7 @@ const byValue = new Map([[a.value, 3]]);
 console.log(byObject.get(b), byValue.get(b.value)); // undefined 3
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-32-email-value"></div>
 </div>
 <div class="worked">
 <b>Q3</b>
@@ -11816,6 +11848,7 @@ try {
 console.log(orders.get("A-1").note, orders.get("A-1").version); // call customer 2
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-33-optimistic-lock"></div>
 </div>
 <div class="worked">
 <b>Q3</b>
@@ -12120,6 +12153,7 @@ app({ path: "/", user: "Mia" }); // / -&gt; hello Mia
 app({ path: "/admin" }); // /admin -&gt; 401
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-34-middleware"></div>
 </div>
 <div class="worked">
 <b>Q3</b>
@@ -12404,6 +12438,7 @@ export class Order {
 }
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-35-anemic-order"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -12728,6 +12763,7 @@ test("fees match the golden master", () =&gt; {
 });
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-36-golden-master"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -13189,6 +13225,7 @@ testTokenExpiresAfter15Minutes();
 console.log("ok"); // ok
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-37-fake-clock"></div>
 </div>
 <div class="worked">
 <b>Q3</b>
@@ -13749,6 +13786,7 @@ None of the above, or nothing varies yet? .................. no pattern: write t
     <li><strong>Cache:</strong> outermost, so a hit costs none of the above.</li>
 </ol>
 <p>The position of the rate limiter deserves a sentence in an interview. If it sits <em>outside</em> the retry, repeated attempts aren't counted, and you can go over the limit. Moving it inside, next to the adapter, makes it count every real call. That is why "draw the layers and follow one failing request through them" is worth the two minutes.</p>
+<div class="viz" data-viz="q-39-api-client"></div>
 </div>
 <div class="worked">
 <b>Q4</b>
