@@ -229,6 +229,7 @@ for (const zones of [2, 3, 4]) console.log(JSON.stringify(plan(4, zones)));
 </code></pre></div>
 </div>
 <div class="callout callout-interview"><p>The follow-up is usually "can Auto Scaling just add the missing instances when the AZ fails?" Do not count on it. Every other customer in that AZ is asking for the same instances at the same moment, and launching is a control-plane action that may itself be slow that day. Capacity you already run is the only capacity you can trust. AWS calls this <strong>static stability</strong>.</p></div>
+<div class="viz" data-viz="q-1-az-capacity"></div>
 </div>
             </div>
         </div>
@@ -361,6 +362,7 @@ for r in result["EvaluationResults"]:
 #    matched: deny-unencrypted-uploads IAM Policy
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-2-lambda-denied"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -573,6 +575,7 @@ await withRetry(async () =&gt; { calls++; throw fail("AccessDenied"); }).catch((
 // AccessDenied after 1 call
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-3-retry-layers"></div>
 </div>
             </div>
         </div>
@@ -695,6 +698,7 @@ S3Endpoint:
     RouteTableIds: [!Ref PrivateRouteTable]
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-4-private-egress"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -848,6 +852,7 @@ console.log("saved per month:  $", (viaNat - viaEndpoint).toFixed(0));
 </code></pre></div>
 </div>
 <p>Transfer between S3 and EC2 in the same Region is free, so the endpoint path has no hidden second charge. The lesson for an interview: <strong>remove the cost before you discount it</strong>.</p>
+<div class="viz" data-viz="q-5-nat-endpoint"></div>
 </div>
             </div>
         </div>
@@ -1021,6 +1026,7 @@ export async function writeOnce(Bucket, Key, Body) {
 </code></pre></div>
 </div>
 <p>For updates, use <code>IfMatch</code> with the ETag you read. The write then succeeds only if nobody changed the object in between, which is optimistic locking without a database.</p>
+<div class="viz" data-viz="q-6-conditional-write"></div>
 </div>
             </div>
         </div>
@@ -1158,6 +1164,7 @@ def handler(event, context):
     return {"batchItemFailures": failures}
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-7-batch-buffer"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -1297,6 +1304,7 @@ print(res["Count"], res["ConsumedCapacity"])
 # 12 {'TableName': 'orders', 'CapacityUnits': 1.5}
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-8-cpu-ladder"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -1449,6 +1457,7 @@ console.log({ direct, viaEdge });
 </code></pre></div>
 </div>
 <p>That is one hour of work and removes more than half of the wait for the first request. A second Region would also remove the last 250 ms, but it needs a copy of the data in Sydney and an answer to "which copy is right?". Do that only when measurements after CloudFront still miss the target.</p>
+<div class="viz" data-viz="q-9-edge-roundtrips"></div>
 </div>
             </div>
         </div>
@@ -1575,6 +1584,7 @@ EmailRule:
 <p>These are two separate writes, and the process can die between them. The database commit succeeded, the event was never sent, so there is no message that could land in a DLQ. Swapping the order only moves the bug: then the warehouse may ship an order that was rolled back. This is the <strong>dual-write problem</strong>.</p>
 <ol><li><strong>Outbox table</strong>: write the order <em>and</em> a row in an <code>outbox</code> table in the same database transaction. A small worker reads the outbox, publishes, and marks the row as sent. If it dies, it simply publishes again.</li><li><strong>Change stream</strong>: with DynamoDB, let DynamoDB Streams and EventBridge Pipes publish the event from the committed write itself. No worker to run.</li><li>Both can publish twice, so every consumer must be <strong>idempotent</strong> on the order ID.</li></ol>
 <div class="cs-diagram" data-cs-diagram="dual-write"></div>
+<div class="viz" data-viz="q-10-outbox"></div>
 </div>
             </div>
         </div>
@@ -1716,6 +1726,7 @@ for (const [name, errors, total] of [["quiet night", 40, 100_000], ["bad deploy"
 // bad deploy: burn rate 15.0, budget lasts 2.0 days, page: true
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-11-burn-rate"></div>
 </div>
             </div>
         </div>
@@ -1848,6 +1859,7 @@ creds = get_secret("prod/db")
 <h4 id="12-security-q2-deactivate-the-key-first" class="theory-subheading">1. Deactivate the Key First <span class="sol-complexity">Deleting the commit changes nothing</span><a class="headerlink" href="#12-security-q2-deactivate-the-key-first" title="Permanent link">#</a></h4>
 <ol><li><strong>Deactivate the key now.</strong> Deleting the commit changes nothing: public commits are copied by bots within seconds and stay reachable by their hash. Deactivate instead of delete, so you can still see how it was used.</li><li><strong>Cut off sessions made from it.</strong> Temporary credentials that were created with the key keep working until they expire. Attach a policy that denies everything for tokens issued before now (<code>aws:TokenIssueTime</code>), and check for <em>new</em> IAM users, keys and roles, which is the first thing an attacker creates.</li><li><strong>Read CloudTrail for that key ID</strong>, in all Regions. Look for <code>CreateUser</code>, <code>CreateAccessKey</code>, <code>RunInstances</code> and <code>GetCallerIdentity</code> from unknown addresses. AWS often attaches a quarantine policy by itself, but it blocks only some actions.</li></ol>
 <p>Then remove the reason the key existed: Identity Center or <code>aws login</code> for people, OIDC for CI. Secret scanning with push protection stops the next one before it leaves the laptop.</p>
+<div class="viz" data-viz="q-12-leaked-key"></div>
 </div>
             </div>
         </div>
@@ -1988,6 +2000,7 @@ console.log(dangerous([
 // [ 'Orders: Modify (replacement: True)' ]
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-13-rds-rename"></div>
 </div>
             </div>
         </div>
@@ -2152,6 +2165,7 @@ for (const [name, seconds] of [["healthy", 0.2], ["slow, 30 s timeout", 30], ["s
 // slow, 300 ms timeout: 50 requests in progress, pool ok
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-14-slow-dependency"></div>
 </div>
             </div>
         </div>
@@ -2317,6 +2331,7 @@ console.log("50 ms round trip:", maxKm(50), "km");
 // 50 ms round trip: 3333 km
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-16-latency-budget"></div>
 </div>
             </div>
         </div>
@@ -2490,6 +2505,7 @@ console.log("deny list,  cloudtrail:StopLogging ", scpAllows(denyList, "cloudtra
 // deny list,  cloudtrail:StopLogging  false
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-17-scp-levels"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -2680,6 +2696,7 @@ console.log("no-MFA key blocked by BoolIfExists: ", denies("BoolIfExists", "aws:
 </code></pre></div>
 </div>
 <p>The third line is the real hole. "Deny when MFA is false" does nothing for a plain access key, because the key <code>aws:MultiFactorAuthPresent</code> is not in that request at all.</p>
+<div class="viz" data-viz="q-18-missing-key"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -2864,6 +2881,7 @@ aws eks create-pod-identity-association \
 <p>The risk is the <strong>confused deputy</strong>. The vendor's product holds one powerful identity that may assume roles in <em>many</em> customers' accounts. Another customer of the same vendor could type <strong>your</strong> role ARN into the product's settings. The product would then assume your role, with permission, and show your data to them.</p>
 <p>The external ID is an agreement about <em>whose behalf</em> the vendor is acting on. The vendor generates one ID per customer and always sends it when working for that customer. Your trust policy accepts the role only with <em>your</em> ID. When the attacker enters your ARN, the vendor sends the attacker's ID, and STS refuses.</p>
 <p>It does not need to be secret, because the attacker cannot choose which ID the vendor sends. It must be <strong>unique per customer and chosen by the vendor</strong>. If the customer may choose it, the protection is gone.</p>
+<div class="viz" data-viz="q-19-external-id"></div>
 </div>
             </div>
         </div>
@@ -2974,6 +2992,7 @@ console.log("spread over 3 AZs, one AZ lost:", smallestFor(Math.ceil(300 / 2) * 
 <p>The most specific matching route wins, whatever the order of the lines.</p>
 <ol><li><code>10.1.5.9</code> matches the <code>/16</code> and the <code>/24</code>. The <code>/24</code> is longer, so it goes to the <strong>Transit Gateway</strong>.</li><li><code>10.1.9.9</code> matches only <code>10.1.0.0/16</code>, so it goes over the <strong>peering</strong>.</li><li><code>10.2.0.1</code> matches only <code>0.0.0.0/0</code>, so it goes to the <strong>NAT Gateway</strong> and out to the internet, where a private address leads nowhere. The application sees a timeout.</li></ol>
 <p>The third one is the trap. A missing internal route never says "no route", because the default route happily accepts the packet. When a connection to a <em>private</em> address hangs, look for the route first.</p>
+<div class="viz" data-viz="q-20-longest-prefix"></div>
 </div>
             </div>
         </div>
@@ -3088,6 +3107,7 @@ aws ec2 create-nat-gateway \
 <h4 id="21-vpc-connectivity-q1-add-the-s3-gateway-endpoint" class="theory-subheading">1. Add the S3 Gateway Endpoint <span class="sol-complexity">Layers live in S3</span><a class="headerlink" href="#21-vpc-connectivity-q1-add-the-s3-gateway-endpoint" title="Permanent link">#</a></h4>
 <p><strong>The S3 gateway endpoint.</strong> ECR stores image <em>layers</em> in S3. The task gets the token and the list of layers through the two ECR endpoints, and then downloads each layer from an S3 address in the same Region. Without a path to S3 that download hangs.</p>
 <ol><li>Add a gateway endpoint for S3 to the private route tables. It is free.</li><li>If the endpoint has a restrictive policy, allow the bucket that ECR uses: <code>arn:aws:s3:::prod-REGION-starport-layer-bucket/*</code>. An "only our own buckets" policy blocks it.</li><li>If tasks read secrets at start, add <code>secretsmanager</code> or <code>ssm</code> too, and <code>kms</code> if a customer managed key is used directly.</li><li>Check that the endpoints' security group allows port 443 from the tasks, and that private DNS is on.</li></ol>
+<div class="viz" data-viz="q-21-image-pull"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -3234,6 +3254,7 @@ for (const r of naclRules(app, db, 5432)) console.log(r.join("  "));
 </code></pre></div>
 </div>
 <p>A security group needs <strong>one</strong> rule for the same connection. That is the practical argument for leaving the NACLs at "allow all".</p>
+<div class="viz" data-viz="q-22-reply-ports"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -3322,6 +3343,7 @@ for (const n of [12, 18]) {
 </div>
 <p>Peering is cheaper on the bill: no hourly price and no processing fee. Transit Gateway is cheaper in <em>work and risk</em>: one attachment per VPC, and route tables that say "production may not talk to development" in one place. A common mix is a Transit Gateway for everything, plus one direct peering between the two VPCs that exchange most of the data.</p>
 <p>Before any of this, compare the address plans. If the new company also uses <code>10.0.0.0/16</code>, neither option works, and PrivateLink or renumbering comes first.</p>
+<div class="viz" data-viz="q-23-mesh-or-tgw"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -3441,6 +3463,7 @@ console.log("baseline CPU:", (24 / (2 * 60) * 100).toFixed(0) + "%");
 </code></pre></div>
 </div>
 <p>Fix it by moving to an <code>m</code> family instance of the same size, which has no credits. <code>unlimited</code> mode, the default for T3, avoids the slowdown but bills the extra CPU, so check it: with it on, the same problem shows up on the invoice. And alarm on <code>CPUCreditBalance</code>, not only on CPU.</p>
+<div class="viz" data-viz="q-24-cpu-credits"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -3537,6 +3560,7 @@ for (const q of [0, 1_000, 9_000, 100_000]) console.log(`queue ${q} -&gt; ${desi
 </code></pre></div>
 </div>
 <p>At 100,000 messages the maximum of 50 is reached and the promise is broken: 167 instances would be needed. That is exactly what an alarm on <code>ApproximateAgeOfOldestMessage</code> is for. Publish the metric with metric math in the scaling policy, so no extra Lambda is needed.</p>
+<div class="viz" data-viz="q-25-backlog-per-instance"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -3636,6 +3660,7 @@ console.log("safe:", server.keepAliveTimeout &gt; ALB_IDLE_MS &amp;&amp; server.
 </code></pre></div>
 </div>
 <p>The rule holds for every pair of proxy and server: the side that <strong>sends</strong> the next request must give up on an idle connection <em>before</em> the side that receives it.</p>
+<div class="viz" data-viz="q-26-keepalive-502"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -3732,6 +3757,7 @@ console.log("50 TB:  ", partSize(50e12));
 </code></pre></div>
 </div>
 <p>Leave some room: 128 MB parts give 4,800 parts and allow the file to double. Send several parts in parallel, retry each part alone, and remember the lifecycle rule that aborts unfinished uploads, because the failed attempt left up to 160 GB of invisible, billed parts behind.</p>
+<div class="viz" data-viz="q-27-part-size"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -3866,6 +3892,7 @@ export async function undelete(s3, Bucket, since) {
 </code></pre></div>
 </div>
 <p>The date filter matters: without it you would also bring back files that were deleted on purpose last month. Two things could still have destroyed the data: a lifecycle rule that expires non-current versions after one day, and a script that deletes <em>versions</em> (<code>s3:DeleteObjectVersion</code>). Give that permission to almost nobody.</p>
+<div class="viz" data-viz="q-28-delete-markers"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -3964,6 +3991,7 @@ for (const [where, ms] of Object.entries(latencyMs)) console.log(where + ":", fi
 </code></pre></div>
 </div>
 <ol><li><strong>Code goes into the image.</strong> Build a container or an AMI. Every server has its own local copy, and a deployment replaces servers.</li><li><strong>User uploads go to S3</strong>, served through CloudFront.</li><li><strong>Sessions go to ElastiCache</strong> or into a signed cookie.</li><li>After that, nothing is left that needs a shared folder. If one old module really does, mount EFS for that one directory only.</li></ol>
+<div class="viz" data-viz="q-29-code-off-efs"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -4108,6 +4136,7 @@ console.log("largest safe pool per task:", poolThatFits);
 <p>It fails <em>during deployments</em>, which is why it looks random.</p>
 <ol><li><strong>Smaller pools.</strong> 20 connections per task are rarely needed. A database with 16 cores does useful work on perhaps 30–50 queries at once, and more connections only wait inside the database instead of outside.</li><li><strong>RDS Proxy</strong> in front, at least for Lambda. Hundreds of clients share a few dozen database connections. Avoid session state such as <code>SET</code> or temporary tables, because it pins a connection to one client.</li></ol>
 <p>Raising <code>max_connections</code> is the tempting third option. Each connection costs memory, so it exchanges a clear error for a slow database.</p>
+<div class="viz" data-viz="q-30-connection-sum"></div>
 </div>
             </div>
         </div>
@@ -4223,6 +4252,7 @@ export async function reserve(sku, quantity) {
 </code></pre></div>
 </div>
 <p>Two details for the follow-up questions. A failed condition still costs write capacity. And if the SDK retries after a lost reply, the stock may go down twice, so for money or stock add an idempotency record in the same transaction (<code>TransactWriteItems</code> with a <code>ClientRequestToken</code>).</p>
+<div class="viz" data-viz="q-31-conditional-write"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -4352,6 +4382,7 @@ console.log(pages.length, "requests,", queries, "database query");
 <p>Two requests, A and B, change the same profile. The database applies A and then B, so B is final. But the two cache writes may arrive in the other order: B, then A. Now the cache holds A until the TTL ends, although the database holds B.</p>
 <ol><li><strong>Delete instead of set.</strong> After the commit, delete the key. The next read loads the current row. Deleting twice in any order does no harm.</li><li>A small gap remains: a reader may have loaded the old row just before the commit and store it just after your delete. A short TTL limits the damage.</li><li>If that is not acceptable, store a <strong>version</strong> with the value and let the cache accept only a higher one (a small script in Valkey), or fill the cache from the database's change stream, which has one order.</li></ol>
 <p>The sentence to remember: <em>the cache is a copy, so let the database decide the order</em>.</p>
+<div class="viz" data-viz="q-32-reordered-writes"></div>
 </div>
             </div>
         </div>
@@ -4441,6 +4472,7 @@ console.log("keeping 5 warm at 512 MB: $" + monthlyProvisioned(5, 0.5).toFixed(0
 </code></pre></div>
 </div>
 <ol><li><strong>Look at <code>Init Duration</code></strong> in the <code>REPORT</code> log lines. If it is 1,500 ms, your start-up code is the problem, not AWS.</li><li><strong>Make INIT smaller</strong>: bundle with esbuild, import only the clients you use, load large libraries only in the path that needs them.</li><li><strong>Give it more memory.</strong> INIT gets more CPU too.</li><li><strong>SnapStart</strong> is not available for Node.js. For Java, Python and .NET it would be the next step.</li><li><strong>Provisioned concurrency</strong> for the few environments that a burst needs, if the business cares about those seconds.</li><li>Ask whether p99 matters here at all. For a nightly webhook it does not.</li></ol>
+<div class="viz" data-viz="q-33-cold-start-burst"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -4532,6 +4564,7 @@ for (const perDay of [100_000, 1_000_000, 10_000_000]) {
 <h4 id="34-api-gateway-q1-read-the-actual-response-status" class="theory-subheading">1. Read the Actual Response Status <span class="sol-complexity">Likely 401, 403 or 429</span><a class="headerlink" href="#34-api-gateway-q1-read-the-actual-response-status" title="Permanent link">#</a></h4>
 <p>Probably not in CORS at all. The preflight passed, so the CORS configuration is there. The <code>POST</code> itself was refused <em>before</em> it reached your code, most likely with <code>401</code> or <code>403</code> from the authorizer, or <code>429</code> from throttling. That response is made by API Gateway and has no <code>Access-Control-Allow-Origin</code> header, so the browser hides it from your script and reports the only thing it may say: CORS.</p>
 <ol><li>Open the Network tab and read the <strong>status code</strong> of the POST. Postman does not enforce CORS and sent a different token, which is why it works there.</li><li>On a REST API, add the CORS headers to the <strong>gateway responses</strong> <code>DEFAULT_4XX</code> and <code>DEFAULT_5XX</code>. On an HTTP API, configure CORS on the API itself.</li><li>Fix the real problem: an expired token, a missing scope, or an <code>Authorization</code> header that is not in <code>Access-Control-Allow-Headers</code>.</li></ol>
+<div class="viz" data-viz="q-34-cors-real-status"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -4629,6 +4662,7 @@ aws ecs describe-tasks --cluster prod --tasks TASK_ARN \
 </code></pre></div>
 </div>
 <ol><li><strong><code>CannotPullContainerError</code>, <code>ResourceInitializationError</code></strong>: your code never ran. Look at the image tag, the <em>execution</em> role, and the network path to ECR, S3, Secrets Manager and CloudWatch Logs.</li><li><strong>Exit code 1 (or any number of your own)</strong>: the application crashed. Read its log; often a missing environment variable.</li><li><strong>Exit code 137 with <code>OutOfMemoryError</code></strong>: more memory, or a leak.</li><li><strong>"Task failed ELB health checks"</strong>: the process runs, but the load balancer gets no 200. Usual causes are a wrong port or path, an app that listens on <code>127.0.0.1</code> instead of <code>0.0.0.0</code>, a security group that does not allow the load balancer, or a start-up longer than the <code>healthCheckGracePeriodSeconds</code>.</li><li><strong><code>exec format error</code></strong>: an x86 image on ARM tasks, or the reverse.</li></ol>
+<div class="viz" data-viz="q-35-stopped-reason"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -4819,6 +4853,7 @@ console.log(await saga([step("reserve stock"), step("charge card"), step("book s
 </code></pre></div>
 </div>
 <p>The e-mail is last on purpose. You can refund a payment, but you cannot unsend a message. Put steps that cannot be undone at the end.</p>
+<div class="viz" data-viz="q-36-saga-undo"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -4940,6 +4975,7 @@ console.log("queue B:", judge({ depth: 5000, sent: 4, deleted: 0, oldestSec: 74_
 <p>Within one message group SQS hands out the next message only after the previous one is deleted. With a single group the whole queue is one line at one counter: at about 33 ms per message that is 30 per second, however many consumers you start.</p>
 <p>Order is needed <em>per customer</em>, not globally. Use the <strong>customer ID</strong> as <code>MessageGroupId</code>. Now up to 10,000 lines move in parallel, and each stays in order.</p>
 <ol><li>Above 300 API calls per second, switch on <strong>high-throughput mode</strong>, which counts the limit per message group.</li><li>One poison message now blocks only its own customer. Set <code>maxReceiveCount</code> and a FIFO dead-letter queue. After that the <em>next</em> message of this customer is processed, so decide whether it may run without the failed one.</li><li>The 5-minute deduplication covers repeated <em>sends</em>. A consumer that crashes after the database write and before the delete still sees the message again, so it must be idempotent.</li></ol>
+<div class="viz" data-viz="q-37-message-groups"></div>
 </div>
             </div>
         </div>
@@ -5033,6 +5069,7 @@ console.log("enhanced fan-out:", shards({ ...load, enhancedFanOut: true }));
 <h4 id="38-streaming-q2-isolate-the-poison-record" class="theory-subheading">1. Isolate the Poison Record <span class="sol-complexity">Failing batch blocks the shard</span><a class="headerlink" href="#38-streaming-q2-isolate-the-poison-record" title="Permanent link">#</a></h4>
 <p>A <strong>poison record</strong>. Order within a shard is a promise, so Lambda does not skip a failing batch. It tries the same batch again and again until it succeeds or the records expire (24 hours by default). Everything behind it waits. The other nine shards are fine, which is why the total throughput looked almost normal.</p>
 <ol><li><strong>Now</strong>: find the record in the logs, fix the code or make it skip that record, and deploy.</li><li><strong>For the future</strong>, on the event source mapping: <code>BisectBatchOnFunctionError</code> (split the batch to isolate the bad record), <code>MaximumRetryAttempts</code> (for example 3), <code>MaximumRecordAgeInSeconds</code>, and an <strong>on-failure destination</strong> so that the skipped record's position is kept.</li><li><strong>Alarm</strong> on <code>IteratorAge</code>. It is the "age of the oldest message" of streams.</li><li>After the repair, the shard has six hours to catch up. <code>ParallelizationFactor</code> up to 10 speeds this up and still keeps the order per partition key.</li></ol>
+<div class="viz" data-viz="q-38-poison-record"></div>
 </div>
             </div>
         </div>
@@ -5117,6 +5154,7 @@ for (const [name, t] of steps) console.log(name.padEnd(34), (t * 1000).toFixed(2
 </code></pre></div>
 </div>
 <p>From $270 a month to two cents. Partitioning did almost all of it, so do that first. Parquet matters more for queries over long periods, and it is what makes them fast: a gzip file of JSON cannot be split between workers, a Parquet file can. Convert the old data once with <code>CREATE TABLE AS SELECT</code>, and let Firehose write Parquet from now on.</p>
+<div class="viz" data-viz="q-39-athena-cost"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -5399,6 +5437,7 @@ console.log(refundOrder({ orderId: "991", amount: 40 }, { customerId: "c-7" }));
 // refused: more than was paid
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-40-refund-guard"></div>
 </div>
             </div>
         </div>
@@ -5492,6 +5531,7 @@ console.log("not lowered:            ", show(lastMove({ loweredHoursBefore: 0, o
 </code></pre></div>
 </div>
 <p>An <em>alias</em> record has no TTL of its own; it uses that of the target (60 seconds for a load balancer). One more reason to prefer it.</p>
+<div class="viz" data-viz="q-41-ttl-move"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -5601,6 +5641,7 @@ console.log("path + session cookie:     ", show(hitRatio(1000, 890)));
 </code></pre></div>
 </div>
 <p>Look at the <code>X-Cache</code> header of two identical requests, then compare the cache policy before and after the release. For static files the key should be the <strong>path only</strong>, plus the accepted compression.</p>
+<div class="viz" data-viz="q-42-hit-ratio"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -5734,6 +5775,7 @@ aws cloudwatch get-metric-statistics \
 # }
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-43-warm-standby"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -5843,6 +5885,7 @@ console.log("route x status x customer:", metricCost(3, { route: 20, status: 5, 
 </code></pre></div>
 </div>
 <p>Remove the customer from the dimensions and write it into the <em>log event</em> instead. Embedded Metric Format does both in one line. For "the ten worst customers", a Logs Insights query or a <strong>Contributor Insights</strong> rule gives the answer without 60,000 metrics.</p>
+<div class="viz" data-viz="q-44-bill-lines"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -5937,6 +5980,7 @@ aws cloudtrail lookup-events \
 <h4 id="45-security-services-q1-compare-the-object-encryption" class="theory-subheading">1. Compare the Object Encryption <span class="sol-complexity">SSE-KMS needs <code>kms:Decrypt</code></span><a class="headerlink" href="#45-security-services-q1-compare-the-object-encryption" title="Permanent link">#</a></h4>
 <p>Look at their <strong>encryption</strong>. Objects encrypted with SSE-S3 need only the S3 permissions. Objects encrypted with <strong>SSE-KMS</strong> also need <code>kms:Decrypt</code> on the key, and S3 asks KMS in the name of the caller.</p>
 <ol><li><code>aws s3api head-object</code> shows <code>ServerSideEncryption: aws:kms</code> and the key's ARN for the failing objects.</li><li>If the key is the AWS managed key <code>aws/s3</code>, access from another account is <strong>impossible</strong>, because its key policy cannot be changed. Copy the objects to use a customer managed key.</li><li>With a customer managed key, both sides must agree, as always across accounts: the <strong>key policy</strong> allows the other account's role, and the role's own policy allows <code>kms:Decrypt</code> on the key ARN.</li><li>Add the condition <code>kms:ViaService = s3.eu-west-1.amazonaws.com</code>, so the role can use the key only through S3.</li></ol>
+<div class="viz" data-viz="q-45-cross-account-kms"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -6182,6 +6226,7 @@ console.log(policy.Properties.PolicyDocument.Statement[0].Action.join(" "));
 <ol><li>Add the new subnet to <code>network</code> with a <strong>new</strong> export (<code>network-SubnetA2</code>) and deploy.</li><li>Change <code>app</code> to import the new export and deploy.</li><li>Remove the old subnet and its export from <code>network</code> and deploy.</li></ol>
 <p>Three deployments for one change: that is the price of exports. The lock is also a protection, because it stops you from deleting a subnet that is in use.</p>
 <p>For values that change, prefer a <strong>loose</strong> connection: <code>network</code> writes the ID into an SSM parameter, and <code>app</code> reads it with <code>{{resolve:ssm:/network/subnet-a}}</code>. No lock, but also no protection: you must update the consumers yourself. Use exports for things that almost never change (the VPC ID) and parameters for the rest.</p>
+<div class="viz" data-viz="q-46-export-swap"></div>
 </div>
             </div>
         </div>
@@ -6318,6 +6363,7 @@ for (const minutes of [5, 30, 60]) {
 <p>While the rollout runs, <strong>old code writes to the new schema</strong>. The old <code>INSERT</code> does not know <code>currency</code>, the database refuses <code>NULL</code>, and the order fails. Every schema change must therefore work with the version before <em>and</em> the version after.</p>
 <ol><li><strong>Expand</strong>: add the column as nullable, or with a default. Old code keeps working.</li><li><strong>Deploy</strong> the code that writes <code>currency</code>. It must still accept rows without it.</li><li><strong>Backfill</strong> the old rows in small batches, so that locks stay short.</li><li><strong>Check</strong> that no <code>NULL</code> is left and that no old version is running.</li><li><strong>Contract</strong>: add the <code>NOT NULL</code> constraint in a later release. In PostgreSQL add it as <code>NOT VALID</code> first and validate it afterwards, which avoids a long lock.</li></ol>
 <p>Now rollback works at every step, because each version of the code fits the schema of its neighbours. A rename is the same story: add the new column, write both, read the new one, then drop the old one.</p>
+<div class="viz" data-viz="q-47-expand-contract"></div>
 </div>
             </div>
         </div>
@@ -6428,6 +6474,7 @@ console.log(`$${total}  = ${(total / 50000 * 100).toFixed(0)}% of the bill`);
 </code></pre></div>
 </div>
 <p>The first three lines take a week and give half of the result. That is worth saying to the CEO: results in the first month build trust for the rest. State your assumptions (that $6,000 of EC2 is non-production, for example) and replace them with real numbers from the Cost and Usage Report before you promise anything.</p>
+<div class="viz" data-viz="q-48-savings-plan"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -6508,6 +6555,7 @@ console.log(`$${total}  = ${(total / 50000 * 100).toFixed(0)}% of the bill`);
 <p><strong>The first three changes, in order of risk removed per day of work:</strong></p>
 <ol><li>Move the database to <strong>RDS</strong> with automated backups, and test one restore. This removes the only risk that could end the company.</li><li>Move the images to <strong>S3</strong> behind CloudFront. The instance then holds no state.</li><li>Build an <strong>image and an Auto Scaling group</strong> of two across two AZs behind a load balancer, deployed from a pipeline. Close SSH and use Session Manager.</li></ol>
 <p>Do not start with Kubernetes or a second Region. Neither fixes the backup.</p>
+<div class="viz" data-viz="q-49-shop-review"></div>
 </div>
 <div class="worked">
 <b>Q2</b>

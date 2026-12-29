@@ -233,6 +233,8 @@ for (const zones of [2, 3, 4]) console.log(JSON.stringify(plan(4, zones)));
 >
 > The follow-up is usually "can Auto Scaling just add the missing instances when the AZ fails?" Do not count on it. Every other customer in that AZ is asking for the same instances at the same moment, and launching is a control-plane action that may itself be slow that day. Capacity you already run is the only capacity you can trust. AWS calls this **static stability**.
 
+> **Interactive animation:** `q-1-az-capacity`
+
 <a id="2-iam"></a>
 
 ## 2. IAM — Who Can Do What
@@ -359,6 +361,8 @@ for r in result["EvaluationResults"]:
 # s3:PutObject explicitDeny
 #    matched: deny-unencrypted-uploads IAM Policy
 ```
+
+> **Interactive animation:** `q-2-lambda-denied`
 
 2. Downloads work but `aws s3 ls` is denied. Fix the policy
 
@@ -599,6 +603,8 @@ await withRetry(async () => { calls++; throw fail("AccessDenied"); }).catch((e) 
 // AccessDenied after 1 call
 ```
 
+> **Interactive animation:** `q-3-retry-layers`
+
 <a id="4-vpc"></a>
 
 ## 4. The VPC — Where Your Resources Live
@@ -713,6 +719,8 @@ S3Endpoint:
     VpcEndpointType: Gateway
     RouteTableIds: [!Ref PrivateRouteTable]
 ```
+
+> **Interactive animation:** `q-4-private-egress`
 
 2. A Lambda in a VPC can no longer reach the internet. Fix it
 
@@ -870,6 +878,8 @@ console.log("saved per month:  $", (viaNat - viaEndpoint).toFixed(0));
 ```
 
 Transfer between S3 and EC2 in the same Region is free, so the endpoint path has no hidden second charge. The lesson for an interview: **remove the cost before you discount it**.
+
+> **Interactive animation:** `q-5-nat-endpoint`
 
 <a id="unit-2"></a>
 
@@ -1038,6 +1048,8 @@ export async function writeOnce(Bucket, Key, Body) {
 
 For updates, use `IfMatch` with the ETag you read. The write then succeeds only if nobody changed the object in between, which is optimistic locking without a database.
 
+> **Interactive animation:** `q-6-conditional-write`
+
 <a id="7-compute"></a>
 
 ## 7. Compute — Lambda, Containers & EC2
@@ -1171,6 +1183,8 @@ def handler(event, context):
     return {"batchItemFailures": failures}
 ```
 
+> **Interactive animation:** `q-7-batch-buffer`
+
 2. Would containers be cheaper than Lambda for a steady API?
 
 A team runs a small internal API on Lambda. It gets a steady 40 requests per second, day and night, and each request takes 200 ms at 512 MB. Finance asks whether containers would be cheaper. Work it out.
@@ -1303,6 +1317,8 @@ res = boto3.resource("dynamodb").Table("orders").query(
 print(res["Count"], res["ConsumedCapacity"])
 # 12 {'TableName': 'orders', 'CapacityUnits': 1.5}
 ```
+
+> **Interactive animation:** `q-8-cpu-ladder`
 
 2. Explain why you chose PostgreSQL over DynamoDB for orders
 
@@ -1456,6 +1472,8 @@ console.log({ direct, viaEdge });
 
 That is one hour of work and removes more than half of the wait for the first request. A second Region would also remove the last 250 ms, but it needs a copy of the data in Sydney and an answer to "which copy is right?". Do that only when measurements after CloudFront still miss the target.
 
+> **Interactive animation:** `q-9-edge-roundtrips`
+
 <a id="10-messaging"></a>
 
 ## 10. Decoupling — SQS, SNS & EventBridge
@@ -1579,6 +1597,8 @@ These are two separate writes, and the process can die between them. The databas
 3. Both can publish twice, so every consumer must be **idempotent** on the order ID.
 
 > **Diagram:** `dual-write` — The dual-write gap. Left: the service commits the order, crashes, and never publishes, so the event is lost. Right: order row and outbox row commit in one transaction, and a relay publishes later and may repeat, so consumers must be idempotent.
+
+> **Interactive animation:** `q-10-outbox`
 
 <a id="unit-3"></a>
 
@@ -1714,6 +1734,8 @@ for (const [name, errors, total] of [["quiet night", 40, 100_000], ["bad deploy"
 // bad deploy: burn rate 15.0, budget lasts 2.0 days, page: true
 ```
 
+> **Interactive animation:** `q-11-burn-rate`
+
 <a id="12-security"></a>
 
 ## 12. Security Beyond IAM — KMS, Secrets & Blast Radius
@@ -1841,6 +1863,8 @@ A developer pushed an access key to a public repository ten minutes ago and has 
 3. **Read CloudTrail for that key ID**, in all Regions. Look for `CreateUser`, `CreateAccessKey`, `RunInstances` and `GetCallerIdentity` from unknown addresses. AWS often attaches a quarantine policy by itself, but it blocks only some actions.
 
 Then remove the reason the key existed: Identity Center or `aws login` for people, OIDC for CI. Secret scanning with push protection stops the next one before it leaves the laptop.
+
+> **Interactive animation:** `q-12-leaked-key`
 
 <a id="13-iac"></a>
 
@@ -1975,6 +1999,8 @@ console.log(dangerous([
 ]));
 // [ 'Orders: Modify (replacement: True)' ]
 ```
+
+> **Interactive animation:** `q-13-rds-rename`
 
 <a id="14-resilience"></a>
 
@@ -2132,6 +2158,8 @@ for (const [name, seconds] of [["healthy", 0.2], ["slow, 30 s timeout", 30], ["s
 // slow, 30 s timeout: 3000 requests in progress, pool EXHAUSTED
 // slow, 300 ms timeout: 50 requests in progress, pool ok
 ```
+
+> **Interactive animation:** `q-14-slow-dependency`
 
 <a id="15-basic-recap"></a>
 
@@ -2340,6 +2368,8 @@ console.log("50 ms round trip:", maxKm(50), "km");
 // 50 ms round trip: 3333 km
 ```
 
+> **Interactive animation:** `q-16-latency-budget`
+
 <a id="17-accounts-and-organizations"></a>
 
 ## 17. Accounts, Organizations & Landing Zones
@@ -2538,6 +2568,8 @@ console.log("deny list,  cloudtrail:StopLogging ", scpAllows(denyList, "cloudtra
 // deny list,  ec2:RunInstances        true
 // deny list,  cloudtrail:StopLogging  false
 ```
+
+> **Interactive animation:** `q-17-scp-levels`
 
 2. Split a one-account start-up in a day: what changes, what waits?
 
@@ -2758,6 +2790,8 @@ console.log("no-MFA key blocked by BoolIfExists: ", denies("BoolIfExists", "aws:
 
 The third line is the real hole. "Deny when MFA is false" does nothing for a plain access key, because the key `aws:MultiFactorAuthPresent` is not in that request at all.
 
+> **Interactive animation:** `q-18-missing-key`
+
 2. Let developers create roles that are never stronger than them
 
 You want developers to create IAM roles for their own Lambda functions, but never a role that is stronger than they are. How?
@@ -2965,6 +2999,8 @@ The external ID is an agreement about *whose behalf* the vendor is acting on. Th
 
 It does not need to be secret, because the attacker cannot choose which ID the vendor sends. It must be **unique per customer and chosen by the vendor**. If the customer may choose it, the protection is gone.
 
+> **Interactive animation:** `q-19-external-id`
+
 <a id="unit-5"></a>
 
 ## Unit 5 — Networking in Depth
@@ -3091,6 +3127,8 @@ The most specific matching route wins, whatever the order of the lines.
 
 The third one is the trap. A missing internal route never says "no route", because the default route happily accepts the packet. When a connection to a *private* address hangs, look for the route first.
 
+> **Interactive animation:** `q-20-longest-prefix`
+
 <a id="21-vpc-connectivity"></a>
 
 ## 21. VPC Connectivity — Gateways, NAT & PrivateLink
@@ -3213,6 +3251,8 @@ You remove the NAT Gateway to save money and add interface endpoints for `ecr.ap
 2. If the endpoint has a restrictive policy, allow the bucket that ECR uses: `arn:aws:s3:::prod-REGION-starport-layer-bucket/*`. An "only our own buckets" policy blocks it.
 3. If tasks read secrets at start, add `secretsmanager` or `ssm` too, and `kms` if a customer managed key is used directly.
 4. Check that the endpoints' security group allows port 443 from the tasks, and that private DNS is on.
+
+> **Interactive animation:** `q-21-image-pull`
 
 2. Seven interface endpoints or a NAT Gateway per AZ? Decide
 
@@ -3370,6 +3410,8 @@ for (const r of naclRules(app, db, 5432)) console.log(r.join("  "));
 
 A security group needs **one** rule for the same connection. That is the practical argument for leaving the NACLs at "allow all".
 
+> **Interactive animation:** `q-22-reply-ports`
+
 2. A NACL deny rule does not stop an attack. What went wrong?
 
 During an attack you add a NACL rule `200 DENY tcp 443 from 198.51.100.0/24`, but the traffic continues. Rule 100 says `ALLOW tcp 443 from 0.0.0.0/0`. What went wrong, and is a NACL the right tool?
@@ -3453,6 +3495,8 @@ for (const n of [12, 18]) {
 Peering is cheaper on the bill: no hourly price and no processing fee. Transit Gateway is cheaper in *work and risk*: one attachment per VPC, and route tables that say "production may not talk to development" in one place. A common mix is a Transit Gateway for everything, plus one direct peering between the two VPCs that exchange most of the data.
 
 Before any of this, compare the address plans. If the new company also uses `10.0.0.0/16`, neither option works, and PrivateLink or renumbering comes first.
+
+> **Interactive animation:** `q-23-mesh-or-tgw`
 
 2. The VPN did not take over from Direct Connect. What to check?
 
@@ -3582,6 +3626,8 @@ console.log("baseline CPU:", (24 / (2 * 60) * 100).toFixed(0) + "%");
 
 Fix it by moving to an `m` family instance of the same size, which has no credits. `unlimited` mode, the default for T3, avoids the slowdown but bills the extra CPU, so check it: with it on, the same problem shows up on the invoice. And alarm on `CPUCreditBalance`, not only on CPU.
 
+> **Interactive animation:** `q-24-cpu-credits`
+
 2. Cut a nightly batch cost by 60% and still meet 07:00
 
 A batch job runs 6 hours a night on 40 On-Demand instances. You are asked to cut the cost by 60% or more without missing the 07:00 deadline. What do you propose, and what can go wrong?
@@ -3688,6 +3734,8 @@ for (const q of [0, 1_000, 9_000, 100_000]) console.log(`queue ${q} -> ${desired
 
 At 100,000 messages the maximum of 50 is reached and the promise is broken: 167 instances would be needed. That is exactly what an alarm on `ApproximateAgeOfOldestMessage` is for. Publish the metric with metric math in the scaling policy, so no extra Lambda is needed.
 
+> **Interactive animation:** `q-25-backlog-per-instance`
+
 2. A bad launch template loops all night. How do you stop it?
 
 A new launch template version has a typo in the user data. The Auto Scaling group launches instances, marks them unhealthy after five minutes, terminates them and starts again, all night. The site stays up. What do you see in the morning, and how do you stop it from happening?
@@ -3791,6 +3839,8 @@ console.log("safe:", server.keepAliveTimeout > ALB_IDLE_MS && server.headersTime
 ```
 
 The rule holds for every pair of proxy and server: the side that **sends** the next request must give up on an idle connection *before* the side that receives it.
+
+> **Interactive animation:** `q-26-keepalive-502`
 
 2. Deployments cause 20 seconds of errors. Which settings do you check?
 
@@ -3915,6 +3965,8 @@ console.log("50 TB:  ", partSize(50e12));
 ```
 
 Leave some room: 128 MB parts give 4,800 parts and allow the file to double. Send several parts in parallel, retry each part alone, and remember the lifecycle rule that aborts unfinished uploads, because the failed attempt left up to 160 GB of invisible, billed parts behind.
+
+> **Interactive animation:** `q-27-part-size`
 
 2. Dated prefixes get `503 Slow Down`. Which engineer is right?
 
@@ -4068,6 +4120,8 @@ export async function undelete(s3, Bucket, since) {
 
 The date filter matters: without it you would also bring back files that were deleted on purpose last month. Two things could still have destroyed the data: a lifecycle rule that expires non-current versions after one day, and a script that deletes *versions* (`s3:DeleteObjectVersion`). Give that permission to almost nobody.
 
+> **Interactive animation:** `q-28-delete-markers`
+
 2. Moving small objects to Glacier raised the bill. Why?
 
 A bucket holds 200 million objects of 20 KB each. A lifecycle rule moves them to Glacier Instant Retrieval after 30 days "to save money". The next bill is higher. Why?
@@ -4161,6 +4215,8 @@ for (const [where, ms] of Object.entries(latencyMs)) console.log(where + ":", fi
 2. **User uploads go to S3**, served through CloudFront.
 3. **Sessions go to ElastiCache** or into a signed cookie.
 4. After that, nothing is left that needs a shared folder. If one old module really does, mount EFS for that one directory only.
+
+> **Interactive animation:** `q-29-code-off-efs`
 
 2. Why does a shared SQLite file on EFS get corrupted?
 
@@ -4326,6 +4382,8 @@ It fails *during deployments*, which is why it looks random.
 
 Raising `max_connections` is the tempting third option. Each connection costs memory, so it exchanges a clear error for a slow database.
 
+> **Interactive animation:** `q-30-connection-sum`
+
 <a id="31-dynamodb"></a>
 
 ## 31. DynamoDB — Single-Table Modelling, Capacity & Indexes
@@ -4454,6 +4512,8 @@ export async function reserve(sku, quantity) {
 ```
 
 Two details for the follow-up questions. A failed condition still costs write capacity. And if the SDK retries after a lost reply, the stock may go down twice, so for money or stock add an idempotency record in the same transaction (`TransactWriteItems` with a `ClientRequestToken`).
+
+> **Interactive animation:** `q-31-conditional-write`
 
 2. The largest tenant is throttled at 15% average use. Fix it
 
@@ -4587,6 +4647,8 @@ Two requests, A and B, change the same profile. The database applies A and then 
 
 The sentence to remember: *the cache is a copy, so let the database decide the order*.
 
+> **Interactive animation:** `q-32-reordered-writes`
+
 <a id="unit-8"></a>
 
 ## Unit 8 — Serverless, Containers, Data & AI
@@ -4689,6 +4751,8 @@ console.log("keeping 5 warm at 512 MB: $" + monthlyProvisioned(5, 0.5).toFixed(0
 5. **Provisioned concurrency** for the few environments that a burst needs, if the business cares about those seconds.
 6. Ask whether p99 matters here at all. For a nightly webhook it does not.
 
+> **Interactive animation:** `q-33-cold-start-burst`
+
 2. Why are batched records lost or duplicated in a Lambda function?
 
 A function writes to a global array "to collect a batch" and flushes it with `setTimeout` after 2 seconds. In production some records are lost and others appear twice. Explain both.
@@ -4784,6 +4848,8 @@ Probably not in CORS at all. The preflight passed, so the CORS configuration is 
 1. Open the Network tab and read the **status code** of the POST. Postman does not enforce CORS and sent a different token, which is why it works there.
 2. On a REST API, add the CORS headers to the **gateway responses** `DEFAULT_4XX` and `DEFAULT_5XX`. On an HTTP API, configure CORS on the API itself.
 3. Fix the real problem: an expired token, a missing scope, or an `Authorization` header that is not in `Access-Control-Allow-Headers`.
+
+> **Interactive animation:** `q-34-cors-real-status`
 
 2. One customer causes `429` for everyone else. What do you configure?
 
@@ -4902,6 +4968,8 @@ aws ecs describe-tasks --cluster prod --tasks TASK_ARN \
 3. **Exit code 137 with `OutOfMemoryError`**: more memory, or a leak.
 4. **"Task failed ELB health checks"**: the process runs, but the load balancer gets no 200. Usual causes are a wrong port or path, an app that listens on `127.0.0.1` instead of `0.0.0.0`, a security group that does not allow the load balancer, or a start-up longer than the `healthCheckGracePeriodSeconds`.
 5. **`exec format error`**: an x86 image on ARM tasks, or the reverse.
+
+> **Interactive animation:** `q-35-stopped-reason`
 
 2. A Fargate app still gets `AccessDenied` after a role change. Why?
 
@@ -5110,6 +5178,8 @@ console.log(await saga([step("reserve stock"), step("charge card"), step("book s
 
 The e-mail is last on purpose. You can refund a payment, but you cannot unsend a message. Put steps that cannot be undone at the end.
 
+> **Interactive animation:** `q-36-saga-undo`
+
 2. Improve an approval workflow that polls every hour for five days
 
 A workflow must wait until a manager approves an expense, which can take five days. A colleague builds it with a loop: wait one hour, check the database, repeat. Improve it.
@@ -5248,6 +5318,8 @@ Order is needed *per customer*, not globally. Use the **customer ID** as `Messag
 2. One poison message now blocks only its own customer. Set `maxReceiveCount` and a FIFO dead-letter queue. After that the *next* message of this customer is processed, so decide whether it may run without the failed one.
 3. The 5-minute deduplication covers repeated *sends*. A consumer that crashes after the database write and before the delete still sees the message again, so it must be idempotent.
 
+> **Interactive animation:** `q-37-message-groups`
+
 <a id="38-streaming"></a>
 
 ## 38. Streaming — Kinesis, Firehose & MSK
@@ -5342,6 +5414,8 @@ A **poison record**. Order within a shard is a promise, so Lambda does not skip 
 3. **Alarm** on `IteratorAge`. It is the "age of the oldest message" of streams.
 4. After the repair, the shard has six hours to catch up. `ParallelizationFactor` up to 10 speeds this up and still keeps the order per partition key.
 
+> **Interactive animation:** `q-38-poison-record`
+
 <a id="39-analytics"></a>
 
 ## 39. Analytics — Athena, Glue, Redshift & OpenSearch
@@ -5427,6 +5501,8 @@ for (const [name, t] of steps) console.log(name.padEnd(34), (t * 1000).toFixed(2
 ```
 
 From $270 a month to two cents. Partitioning did almost all of it, so do that first. Parquet matters more for queries over long periods, and it is what makes them fast: a gzip file of JSON cannot be split between workers, a Parquet file can. Convert the old data once with `CREATE TABLE AS SELECT`, and let Firehose write Parquet from now on.
+
+> **Interactive animation:** `q-39-athena-cost`
 
 2. 200 dashboard users make Athena slow and costly. Fix it
 
@@ -5755,6 +5831,8 @@ console.log(refundOrder({ orderId: "991", amount: 40 }, { customerId: "c-7" }));
 // refused: more than was paid
 ```
 
+> **Interactive animation:** `q-40-refund-guard`
+
 <a id="unit-9"></a>
 
 ## Unit 9 — Edge, Resilience & Operating at Scale
@@ -5848,6 +5926,8 @@ console.log("not lowered:            ", show(lastMove({ loweredHoursBefore: 0, o
 ```
 
 An *alias* record has no TTL of its own; it uses that of the target (60 seconds for a load balancer). One more reason to prefer it.
+
+> **Interactive animation:** `q-41-ttl-move`
 
 2. Why is a Mumbai user sent to Singapore? Give three reasons
 
@@ -5974,6 +6054,8 @@ console.log("path + session cookie:     ", show(hitRatio(1000, 890)));
 ```
 
 Look at the `X-Cache` header of two identical requests, then compare the cache policy before and after the release. For static files the key should be the **path only**, plus the accepted compression.
+
+> **Interactive animation:** `q-42-hit-ratio`
 
 2. Sell S3 video lessons so shared links stop working
 
@@ -6126,6 +6208,8 @@ aws cloudwatch get-metric-statistics \
 # }
 ```
 
+> **Interactive animation:** `q-43-warm-standby`
+
 2. Route 53 failover still sends users to a dead Region. Fix it
 
 Why might a Route 53 failover record still send 20% of mobile app users to a failed Region for 15 minutes after health checks turn red, and how do you fix it?
@@ -6252,6 +6336,8 @@ console.log("route x status x customer:", metricCost(3, { route: 20, status: 5, 
 
 Remove the customer from the dimensions and write it into the *log event* instead. Embedded Metric Format does both in one line. For "the ten worst customers", a Logs Insights query or a **Contributor Insights** rule gives the answer without 60,000 metrics.
 
+> **Interactive animation:** `q-44-bill-lines`
+
 2. Find who opened a security group to the world and alert on it
 
 A production security group was opened to `0.0.0.0/0` last night. Nobody admits it. Find out who did it and make sure it cannot stay unnoticed again.
@@ -6364,6 +6450,8 @@ Look at their **encryption**. Objects encrypted with SSE-S3 need only the S3 per
 2. If the key is the AWS managed key `aws/s3`, access from another account is **impossible**, because its key policy cannot be changed. Copy the objects to use a customer managed key.
 3. With a customer managed key, both sides must agree, as always across accounts: the **key policy** allows the other account's role, and the role's own policy allows `kms:Decrypt` on the key ARN.
 4. Add the condition `kms:ViaService = s3.eu-west-1.amazonaws.com`, so the role can use the key only through S3.
+
+> **Interactive animation:** `q-45-cross-account-kms`
 
 2. Encrypt a small file yourself with envelope encryption
 
@@ -6628,6 +6716,8 @@ Three deployments for one change: that is the price of exports. The lock is also
 
 For values that change, prefer a **loose** connection: `network` writes the ID into an SSM parameter, and `app` reads it with `{{resolve:ssm:/network/subnet-a}}`. No lock, but also no protection: you must update the consumers yourself. Use exports for things that almost never change (the VPC ID) and parameters for the rest.
 
+> **Interactive animation:** `q-46-export-swap`
+
 <a id="47-cicd"></a>
 
 ## 47. CI/CD on AWS — CodePipeline, CodeBuild & Deployment Safety
@@ -6769,6 +6859,8 @@ While the rollout runs, **old code writes to the new schema**. The old `INSERT` 
 
 Now rollback works at every step, because each version of the code fits the schema of its neighbours. A rename is the same story: add the new column, write both, read the new one, then drop the old one.
 
+> **Interactive animation:** `q-47-expand-contract`
+
 <a id="48-cost"></a>
 
 ## 48. Cost Management & FinOps Optimisation
@@ -6893,6 +6985,8 @@ console.log(`$${total}  = ${(total / 50000 * 100).toFixed(0)}% of the bill`);
 
 The first three lines take a week and give half of the result. That is worth saying to the CEO: results in the first month build trust for the rest. State your assumptions (that $6,000 of EC2 is non-production, for example) and replace them with real numbers from the Cost and Usage Report before you promise anything.
 
+> **Interactive animation:** `q-48-savings-plan`
+
 2. Work out each customer's cost on shared infrastructure
 
 Finance wants to know what each customer costs you. Everything runs on shared clusters and one shared database. How do you answer without giving each customer an own account?
@@ -6983,6 +7077,8 @@ Review this design in five minutes: a web shop with one EC2 instance in a public
 3. Build an **image and an Auto Scaling group** of two across two AZs behind a load balancer, deployed from a pipeline. Close SSH and use Session Manager.
 
 Do not start with Kubernetes or a second Region. Neither fixes the backup.
+
+> **Interactive animation:** `q-49-shop-review`
 
 2. Settle seven-year versus 14-day retention for 2 TB of logs a day
 
