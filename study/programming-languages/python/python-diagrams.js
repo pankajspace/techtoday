@@ -941,6 +941,39 @@
                 mid(360, 200, "each await hands the thread back to the event loop, so the next coroutine can start", "p") +
                 mid(360, 224, "gather returns auth, billing, analytics: the order passed, not the order finished", "g");
         }, "Waits overlap, so the total is about the longest one. time.sleep() would block them all", "g"),
+
+        /* ---- python: closing topics (case study and mental models) */
+        "case-import-pipeline": diagram("Each Batch Is All or Nothing, So a Rerun Only Adds What Is Missing", 312, () => {
+            const lines = [["A1 north 1200", "b"], ["A2 south 800", "b"], ["oops", "r"], ["A3 north 500", "b"], ["A4 south 950", "b"]];
+            return mid(105, 24, "the file, line by line") + mid(335, 24, "batches of 2", "p") + mid(575, 24, "database (on disk)", "g") +
+                lines.map(([s, k], i) => card(20, 36 + i * 40, 170, 30, s, k, 11)).join("") +
+                arr(190, 51, 246, 62, "g") + arr(190, 91, 246, 80, "g") + arr(190, 131, 246, 131, "r") +
+                arr(190, 171, 246, 182, "a") + arr(190, 211, 246, 200, "a") +
+                card2(250, 46, 170, 50, "batch 1", "commit", "g") + card(250, 116, 170, 30, "rejects: line 3", "r", 11) +
+                card2(250, 166, 170, 50, "batch 2", "crash before commit", "a") +
+                arr(420, 71, 456, 71, "g") + seg(420, 191, 456, 191, "r", "4 4") + mid(438, 184, "lost", "r") +
+                panel(460, 36, 240, 94, "after the crash", "a") + mid(580, 90, "A1  A2", "w", 12) + mid(580, 114, "batch 2 left no trace", "a") +
+                panel(460, 146, 240, 94, "after the second run", "g") + mid(580, 200, "A1  A2  A3  A4", "w", 12) + mid(580, 224, "A1, A2 skipped, A3, A4 added", "g");
+        }, "order_id is the primary key, so stored orders are skipped on the next run", "g"),
+
+        "mm-names-arrows": diagram("b = a Adds a Second Arrow to One List; a.copy() Makes a New List", 270, () => {
+            return panel(14, 14, 340, 200, "b = a ; b.append(3)", "r") + panel(366, 14, 340, 200, "c = a.copy() ; c.append(3)", "g") +
+                pill(34, 70, 50, 32, "a", "b", 12) + pill(34, 140, 50, 32, "b", "b", 12) +
+                card(190, 104, 140, 36, "[1, 2, 3]", "r", 12) + arr(84, 86, 186, 114, "r") + arr(84, 156, 186, 130, "r") +
+                mid(184, 196, "a changed too", "r") +
+                pill(386, 70, 50, 32, "a", "b", 12) + pill(386, 140, 50, 32, "c", "b", 12) +
+                card(542, 68, 140, 36, "[1, 2]", "b", 12) + card(542, 138, 140, 36, "[1, 2, 3]", "g", 12) +
+                arr(436, 86, 538, 86, "b") + arr(436, 156, 538, 156, "g") + mid(536, 196, "a stays as it was", "g");
+        }, "Count the arrows into a box: two arrows mean one change is seen through both names", "b"),
+
+        "mm-text-boundary": diagram("Text Is str Inside the Program and bytes Only at the Edges", 240, () => {
+            return panel(228, 24, 264, 150, "inside: str only", "g") +
+                card2(264, 78, 192, 50, "'caf\u00e9'", "len 4 (characters)", "g") +
+                card2(14, 78, 160, 50, "b'caf\\xc3\\xa9'", "len 5 (bytes)", "b") + card2(546, 78, 160, 50, "b'caf\\xc3\\xa9'", "len 5 (bytes)", "b") +
+                arr(174, 103, 260, 103, "p") + arr(456, 103, 542, 103, "p") +
+                mid(202, 66, "decode", "p") + mid(518, 66, "encode", "p") +
+                mid(94, 150, "file, socket", "b") + mid(626, 150, "file, socket", "b");
+        }, "Decode once on the way in, encode once on the way out, and name the encoding: utf-8", "b"),
     };
 
     /* Node: export for check-diagrams.js. Browser: fill the placeholders. */

@@ -58,10 +58,11 @@ This course runs from everyday Python fundamentals to CPython internals and prod
 37. [Packaging, Dependency Management & Tooling](#37-packaging-and-tooling)
 38. [Testing & Debugging](#38-testing-and-debugging)
 39. [Pythonic Idioms, Pitfalls & Performance](#39-pythonic-idioms)
-40. [Python Cheat Sheet](#40-cheat-sheet)
-41. [Pattern-Recognition & Decision Playbook](#41-decision-playbook)
-42. [Where to Go Next](#42-where-to-go-next)
-
+40. [Case Study: The Nightly Order Importer](#40-case-study)
+41. [How to Approach Different Kinds of Python Problems](#41-how-to-approach)
+42. [Mental Models & Visualisation Guide](#42-mental-models)
+43. [Tips, Heuristics & Common Pitfalls](#43-tips-and-pitfalls)
+44. [Cheat Sheet, Templates & Where to Go Next](#44-cheat-sheet)
 ---
 
 <a id="basic"></a>
@@ -6190,39 +6191,289 @@ Name the Python feature that replaces each of these patterns: manual index, manu
 
 `enumerate`, `with`, `Counter`, and tuple unpacking. Code reviewers look for these because each one removes a common kind of bug: an index off by one, a file left open, a missing first count, and a value overwritten too early.
 
-<a id="40-cheat-sheet"></a>
+<a id="40-case-study"></a>
 
-## 40. Python Cheat Sheet
+## 40. Case Study: The Nightly Order Importer
 
 ### Theory
 
-- **Scope** `Topics 1–39 in one screen` <!-- great -->
+- **Goal** `Each order stored exactly once` <!-- great -->
+- **Memory** `A small batch, not the whole file` <!-- good -->
+- **Bad lines** `Noted, not fatal` <!-- good -->
+- **Danger** `The process dies half-way` <!-- bad -->
 
-#### Core Syntax & Collections
+Every night some shops send one file with their orders. The format is **JSON Lines**: one JSON object per line. Your program must load it into a database and write the total per shop. In this case study we build it from pieces of the course.
 
-1. **Types & Checks:** `int`, `float`, `bool`, `str`, `None`, `bytes` (immutable) · `list`, `dict`, `set`, `bytearray` (mutable) · `isinstance(x, (int, float))` · `x is None`.
-2. **Strings:** `s[start:stop:step]`, `s[::-1]`, `s.strip()`, `s.split(",")`, `",".join(parts)`, `f"{val:,.2f}"`, `f"{var=}"`, `s.encode("utf-8")` / `b.decode("utf-8")`.
-3. **Lists & Tuples:** `a.append(x)`, `a.extend(it)`, `a.pop()`, `sorted(a, key=..., reverse=True)`, `x, *mid, y = seq`, single tuple `(42,)`.
-4. **Dicts & Sets:** `d.get(k, default)`, `d.setdefault(k, [])`, `d1 | d2`, `for k, v in d.items():`, empty set `set()`, ops `a | b`, `a & b`, `a - b`, `a ^ b`.
-5. **Comprehensions:** `[f(x) for x in xs if ok(x)]` · `{k: v for k, v in pairs}` · `{x for x in xs}` · lazy generator `(f(x) for x in xs)`.
+#### Requirements
 
-#### Functions, OOP & Protocols
+1. The file may be larger than the memory of the machine.
+2. A broken or wrong line is reported with its line number. The other lines still count.
+3. Money is stored in whole cents.
+4. You can start the program again at any time. No order is counted twice.
+5. A reader of the report never sees a half-written file.
 
-1. **Signatures:** `def f(pos_only, /, std, *args, kw_only=1, **kwargs):` · never `items=[]`, always `items=None`.
-2. **Scope:** LEGB (`Local → Enclosing → Global → Built-in`) · `nonlocal` rebinds enclosing · capture loop vars via `lambda i=i: i`.
-3. **OOP & Dataclasses:** `@dataclass(frozen=True, slots=True)` · `field(default_factory=list)` · `@property` · `@classmethod` (alt constructor) · `super()` walks `Cls.__mro__`.
-4. **Dunders:** `__repr__`, `__str__`, `__eq__` + `__hash__`, `__lt__` + `@total_ordering`, `__len__`, `__getitem__`, `__iter__`/`__next__`, `__enter__`/`__exit__`, `__call__`.
-5. **Decorators & Contexts:** `@functools.wraps(fn)` · `@lru_cache` / `@cached_property` · `@contextlib.contextmanager` with `try: yield finally: ...`.
+> **Diagram:** `case-import-pipeline` — Each batch is all or nothing, so a rerun only adds what is missing. File lines → check → batches of 2 → database. A crash loses the open batch; the second run adds it.
 
-#### Stdlib, Concurrency & CLI
+#### Step 1: Read and Check One Line at a Time
 
-1. **Stdlib:** `pathlib.Path`, `collections` (`Counter`, `defaultdict`, `deque`), `itertools` (`islice`, `chain`, `groupby`), `heapq` (`nsmallest`, `merge`), `bisect`, `re.compile(r"...")`, `datetime.now(timezone.utc)`, `ZoneInfo`, `logging.getLogger(__name__)`.
-2. **Concurrency:** `asyncio.run(main())`, `asyncio.TaskGroup`, `await asyncio.to_thread(sync_fn)` · `ThreadPoolExecutor` (I/O) · `ProcessPoolExecutor` (CPU).
-3. **CLI:** `python3 -m venv .venv` · `pip install -e ".[dev]"` · `uv sync` · `uv run pytest` · `ruff check --fix . && ruff format .` · `mypy src/` · `pytest -q` · `python3 -m cProfile -s cumtime app.py`.
+`read_orders` is a **generator** ([topic 26](#26-iterators-and-generators)): it hands out one order, then pauses. So memory does not grow with the number of good lines. Pass it an open file, and it reads line by line ([topic 14](#14-file-io)).
 
-<a id="41-decision-playbook"></a>
+`Order` is a frozen dataclass ([topic 25](#25-dataclasses-and-enums)). A dataclass does not check types, so `parse` checks them. All kinds of bad input become one exception of our own ([topic 12](#12-error-handling)).
 
-## 41. Pattern-Recognition & Decision Playbook
+```python
+import json
+from dataclasses import dataclass
+
+@dataclass(frozen=True, slots=True)
+class Order:
+    order_id: str
+    shop: str
+    cents: int                                    # whole cents, never a float
+
+class BadLine(ValueError):
+    pass
+
+def parse(line):
+    try:
+        data = json.loads(line)
+        order = Order(data["id"], data["shop"], data["cents"])
+    except (json.JSONDecodeError, KeyError, TypeError) as err:
+        raise BadLine(type(err).__name__) from err
+    if type(order.cents) is not int or order.cents <= 0:
+        raise BadLine("cents must be a positive whole number")
+    return order
+
+def read_orders(lines, rejected):
+    for number, line in enumerate(lines, start=1):
+        try:
+            yield parse(line)
+        except BadLine as err:
+            rejected.append((number, str(err)))   # remember it and go on
+
+lines = [
+    '{"id": "A1", "shop": "north", "cents": 1200}',
+    '{"id": "A2", "shop": "south", "cents": 800}',
+    'oops',
+    '{"id": "A3", "shop": "north", "cents": "500"}',
+]
+rejected = []
+for order in read_orders(lines, rejected):
+    print(order.order_id, order.shop, order.cents)
+# A1 north 1200
+# A2 south 800
+print(rejected)
+# [(3, 'JSONDecodeError'), (4, 'cents must be a positive whole number')]
+```
+
+The line `"cents": "500"` is valid JSON, but the value is text. Without the check it would be stored and break the totals later.
+
+#### Step 2: Store Each Order Once
+
+The order id is the **primary key**: the database refuses a second row with the same id. `ON CONFLICT (order_id) DO NOTHING` skips such a row without an error. `batched` cuts the stream into small groups, and each group is one **transaction**: all its rows are saved, or none ([topic 34](#34-files-serialization-logging)).
+
+```python
+import sqlite3
+from itertools import batched                     # Python 3.12+
+
+def store(db, orders, size=2):
+    added = 0
+    for batch in batched(orders, size):
+        with db:                                  # one transaction: all of the batch or nothing
+            cursor = db.executemany(
+                "INSERT INTO orders VALUES (?, ?, ?) ON CONFLICT (order_id) DO NOTHING", batch)
+        added += cursor.rowcount                  # rows really inserted
+    return added
+
+db = sqlite3.connect(":memory:")
+db.execute("CREATE TABLE orders (order_id TEXT PRIMARY KEY, shop TEXT, cents INTEGER)")
+rows = [("A1", "north", 1200), ("A2", "south", 800), ("A3", "north", 500), ("A4", "south", 950)]
+
+print("first run: ", store(db, rows))       # first run:  4
+print("second run:", store(db, rows))       # second run: 0
+print(db.execute("SELECT COUNT(*), SUM(cents) FROM orders").fetchone())
+# (4, 3450)
+db.close()
+```
+
+A batch of 2 keeps the example small. In real use, start with about 1,000 and measure.
+
+#### Step 3: Write the Report in One Move
+
+Write into a temporary file in the same folder, then rename it over the old report. `os.replace` swaps the name in one step.
+
+```python
+import json
+import os
+import sqlite3
+import tempfile
+from pathlib import Path
+
+def write_report(db, target):
+    totals = dict(db.execute("SELECT shop, SUM(cents) FROM orders GROUP BY shop ORDER BY shop"))
+    temp = target.with_suffix(".tmp")             # same folder as the target
+    with temp.open("w", encoding="utf-8") as file:
+        json.dump(totals, file)
+        file.flush()
+        os.fsync(file.fileno())                   # ask the system to put it on disk
+    os.replace(temp, target)                      # old report or new one, never half
+
+db = sqlite3.connect(":memory:")
+db.execute("CREATE TABLE orders (order_id TEXT PRIMARY KEY, shop TEXT, cents INTEGER)")
+db.executemany("INSERT INTO orders VALUES (?, ?, ?)",
+               [("A1", "north", 1200), ("A2", "south", 800), ("A3", "north", 500), ("A4", "south", 950)])
+
+with tempfile.TemporaryDirectory() as folder:
+    target = Path(folder) / "report.json"
+    write_report(db, target)
+    print(target.read_text(encoding="utf-8"))   # {"north": 1700, "south": 1750}
+    print(os.listdir(folder))                   # ['report.json']
+db.close()
+```
+
+> **Interactive animation:** `case-import-crash`
+
+#### What Holds If the Process Dies Here?
+
+1. **While reading or checking?** Nothing from the open batch is saved. Start again.
+2. **Inside a transaction?** The database undoes the whole batch.
+3. **Between two batches?** The saved batches stay. The next run skips their ids.
+4. **While writing the report?** The old report is still there. A `.tmp` file may remain, and the next run overwrites it.
+5. **The list of rejected lines?** It lives in memory, so it is lost. The next run finds the same lines again. For a very bad file, write rejects to a log as you go, or the list grows too large.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **A job reads a lot and writes to a store?** Stream the input and write in batches.
+2. **It may run twice?** Find an id that comes with the data. Do not make a new random id on each run.
+3. **Input comes from outside?** Check it at the door, and use typed objects after that.
+4. **Unsure about a crash?** Point at each step and ask: what is on disk if the program stops exactly here?
+5. **Testing it?** Pass in the lines and the database, so a test needs no real file ([topic 38](#38-testing-and-debugging)).
+
+> **Key idea**
+>
+> Do not try to prevent every crash. Make the work safe to repeat: small transactions, a unique id and an atomic rename.
+
+### Questions
+
+1. The program is killed in the middle. What is in the database after you start it again?
+
+The file has four orders: A1 1200, A2 800, A3 500 and A4 950 cents. The program dies after the third one. Then you run it again.
+
+#### 1. Commit Every Row **Orders counted twice**
+
+Each row is saved at once, and nothing stops a second copy. The second run cannot know where the first one stopped, so it inserts everything again.
+
+```python
+# Approach: commit every row by itself, with no unique key.
+import sqlite3
+
+db = sqlite3.connect(":memory:")
+db.execute("CREATE TABLE orders (order_id TEXT, cents INTEGER)")
+rows = [("A1", 1200), ("A2", 800), ("A3", 500), ("A4", 950)]
+
+def run(crash_after=None):
+    for count, row in enumerate(rows, start=1):
+        with db:
+            db.execute("INSERT INTO orders VALUES (?, ?)", row)
+        if count == crash_after:
+            raise RuntimeError("power cut")
+
+try:
+    run(crash_after=3)
+except RuntimeError as err:
+    print(err)                                    # power cut
+run()                                             # start again
+print(db.execute("SELECT COUNT(*), SUM(cents) FROM orders").fetchone())
+# (7, 5950)   the right answer is (4, 3450): A1, A2 and A3 are in twice
+db.close()
+```
+
+#### 2. Batch and Primary Key **Safe to run again**
+
+The child process dies with `os._exit`, so no `except` or `finally` runs. Row 3 was inserted but not committed. The second run skips A1 and A2 and adds A3 and A4.
+
+```python
+# Approach: one transaction per batch, and the order id is the primary key.
+import os
+import sqlite3
+import subprocess
+import sys
+import tempfile
+
+CHILD = """
+import os, sqlite3, sys
+db = sqlite3.connect(sys.argv[1])
+rows = [("A1", 1200), ("A2", 800), ("A3", 500), ("A4", 950)]
+for start in (0, 2):
+    with db:
+        for number, row in enumerate(rows[start:start + 2], start=start + 1):
+            db.execute("INSERT INTO orders VALUES (?, ?) ON CONFLICT DO NOTHING", row)
+            if number == int(sys.argv[2]):
+                os._exit(1)                       # die at once: no commit, no cleanup
+"""
+
+with tempfile.TemporaryDirectory() as folder:
+    path = os.path.join(folder, "shop.db")
+    db = sqlite3.connect(path)
+    db.execute("CREATE TABLE orders (order_id TEXT PRIMARY KEY, cents INTEGER)")
+    for crash_at in (3, 0):                       # die at row 3, then run again
+        code = subprocess.run([sys.executable, "-c", CHILD, path, str(crash_at)], timeout=30).returncode
+        print(code, db.execute("SELECT COUNT(*), SUM(cents) FROM orders").fetchone())
+    # 1 (2, 2000)
+    # 0 (4, 3450)
+    db.close()
+```
+
+2. The same order id arrives again, with a different amount
+
+A shop sends `A1` for 1200 cents, sends it once more, and later sends `A1` for 1500 cents. What should happen?
+
+#### 1. Replace the Row **Silently changes money**
+
+The last line wins. Nobody learns that the two amounts differ, and an old file that is run again can put an old value back.
+
+```python
+# Approach: replace the row, whatever was there.
+import sqlite3
+
+db = sqlite3.connect(":memory:")
+db.execute("CREATE TABLE orders (order_id TEXT PRIMARY KEY, cents INTEGER)")
+for order in [("A1", 1200), ("A1", 1500)]:
+    with db:
+        db.execute("INSERT OR REPLACE INTO orders VALUES (?, ?)", order)
+print(db.execute("SELECT * FROM orders").fetchall())   # [('A1', 1500)]
+db.close()
+```
+
+#### 2. Skip, Compare and Report **Conflicts become visible**
+
+The same values are a harmless repeat. Different values are a question for a person, so keep the stored row and report the conflict.
+
+```python
+# Approach: skip the id if it exists, but compare the values first.
+import sqlite3
+
+db = sqlite3.connect(":memory:")
+db.execute("CREATE TABLE orders (order_id TEXT PRIMARY KEY, cents INTEGER)")
+
+def add(order_id, cents):
+    with db:
+        cursor = db.execute("INSERT INTO orders VALUES (?, ?) ON CONFLICT DO NOTHING", (order_id, cents))
+        if cursor.rowcount == 1:
+            return "added"
+        (stored,) = db.execute("SELECT cents FROM orders WHERE order_id = ?", (order_id,)).fetchone()
+    return "repeat" if stored == cents else f"conflict: stored {stored}, got {cents}"
+
+for order in [("A1", 1200), ("A1", 1200), ("A1", 1500)]:
+    print(add(*order))
+# added
+# repeat
+# conflict: stored 1200, got 1500
+db.close()
+```
+
+<a id="41-how-to-approach"></a>
+
+## 41. How to Approach Different Kinds of Python Problems
 
 ### Theory
 
@@ -6445,13 +6696,162 @@ Which tool do you pick: resize 5,000 images, call 5,000 URLs, or keep a chat ope
 
 The question to ask is always the same: *is the program calculating or waiting, and how many waits happen at once?* ([topic 35](#35-asyncio), [topic 36](#36-concurrency-and-gil))
 
-<a id="42-where-to-go-next"></a>
+<a id="42-mental-models"></a>
 
-## 42. Where to Go Next
+## 42. Mental Models & Visualisation Guide
 
 ### Theory
+
+A good picture makes a Python problem smaller. For each kind of problem, draw one picture and find the sentence that must always be true. Where it stops being true, the bug is near.
+
+#### Picture 1: Names and Arrows
+
+Write names on the left, objects on the right, and one arrow per name. Use it for "why did it change?" questions. **Always true:** assignment moves an arrow; it never copies an object.
+
+> **Diagram:** `mm-names-arrows` — b = a adds a second arrow to one list; a.copy() makes a new list. a and b → one list, both see the 3; c → its own list, a stays [1, 2].
+
+#### Picture 2: The Numbered Buckets
+
+Draw a row of boxes for every `dict` or `set`. The hash of a key picks the box. **Always true:** a key's hash must not change while it is stored. That is why a list cannot be a key.
+
+#### Picture 3: The Conveyor Belt
+
+For generators, draw stations on a belt: read → check → store. One item travels through all stations before the next one starts. **Always true:** nothing moves until the last station asks for an item.
+
+```text
+  file --line--> parse --Order--> batch --rows--> database
+                                    ^ asks for the next one
+```
+
+#### Picture 4: The Stack of Plates
+
+For recursion and tracebacks, draw each call as a plate on top of its caller. **Always true:** only the top plate runs. A function returns to the plate below it. Without a base case the stack grows until `RecursionError`, at about 1,000 calls by default.
+
+#### Picture 5: One Lane per Task
+
+For `asyncio` and threads, draw time from left to right and one lane per task. Mark working and waiting with different strokes. **Always true for asyncio:** only one task runs at a time, and it gives up the thread only at an `await` that has to wait.
+
+```text
+  task A: ##....##          # = working
+  task B:   ##......#       . = waiting
+```
+
+#### Picture 6: The Two Edges
+
+Draw your program as a box with data going in and out. Outside there are bytes; inside there is text. The same edge is the place to check input and to attach time zones.
+
+> **Diagram:** `mm-text-boundary` — Text is str inside the program and bytes only at the edges. bytes b'caf\xc3\xa9' → decode → str 'café' → encode → bytes.
+
+#### Picture 7: The Flat Line of Classes
+
+For inheritance, write the **MRO** (method resolution order, the order in which Python searches the classes) as one line from left to right. **Always true:** the first class that has the name wins, and `super()` means "the next one in this line".
+
+#### Picture 8: The Door That Closes Itself
+
+For files, locks and transactions, draw a room with one door in and one door out. **Always true:** if you got in through `with`, the exit code runs, also after an exception. A killed process runs no exit code at all, so data on disk needs its own protection.
+
+#### How a New Condition Changes the Picture
+
+1. **The file no longer fits in memory:** the list becomes a conveyor belt.
+2. **Two threads use one dictionary:** add one lane per thread, and put a door with a lock around every read-then-write.
+3. **The work changes from waiting to computing:** one `asyncio` thread is not enough; draw several processes, each with its own memory.
+4. **The program may run twice:** the store needs a unique id on every item.
+5. **Data comes from a stranger:** draw a checkpoint on the edge, and never unpickle it.
+
+<a id="43-tips-and-pitfalls"></a>
+
+## 43. Tips, Heuristics & Common Pitfalls
+
+### Theory
+
+Short rules for daily work. The topic links lead to the explanation.
+
+#### Rules of Thumb with Numbers
+
+1. **Many `in` tests on the same list?** Build a `set` once: about `O(1)` per test, not `O(n)`.
+2. **Taking items from the front?** Use `deque`: `popleft()` is `O(1)`, `list.pop(0)` is `O(n)`.
+3. **20 to 100 blocking I/O calls?** A `ThreadPoolExecutor` is often enough.
+4. **1,000 or more waits at once?** Use `asyncio`, with a `Semaphore` to limit them.
+5. **Pure-Python heavy calculation?** Use processes; threads of the standard build share one GIL ([topic 36](#36-concurrency-and-gil)).
+6. **Recursion deeper than about 1,000?** Rewrite it with your own stack.
+7. **Network call or child program?** Always give a `timeout`.
+
+#### Classic Mistakes and Their Repair
+
+1. **`def f(items=[])`:** use `None`, and make the list inside ([topic 10](#10-functions)).
+2. **`[[0] * 3] * 3`:** use `[[0] * 3 for _ in range(3)]`.
+3. **Lambdas in a loop all see the last value:** bind it with `lambda i=i: i` ([topic 18](#18-scope-and-closures)).
+4. **`x = items.sort()` gives `None`:** use `sorted(items)`.
+5. **Changing a list while looping over it:** build a new list.
+6. **`is` to compare values:** use `==`; keep `is` for `None`.
+7. **`except:` or `except Exception: pass`:** catch the errors you expect, and log them.
+8. **Money as `float`:** use whole cents or `Decimal`.
+9. **`open(path)` without an encoding:** write `encoding="utf-8"`.
+10. **`bool("False")` is `True`:** compare the text, for example `value.lower() == "true"`.
+11. **`datetime.now()` for stored times:** use `datetime.now(timezone.utc)` ([topic 33](#33-datetime)).
+12. **`time.time()` to measure a duration:** use `time.perf_counter()`.
+13. **`time.sleep()` inside `async def`:** use `await asyncio.sleep()` ([topic 35](#35-asyncio)).
+14. **SQL built with an f-string:** pass values with `?` placeholders.
+15. **`pickle.loads` on foreign data:** use `json`.
+16. **A file called `random.py` or `json.py`:** rename it; it can hide the standard module.
+
+#### Debugging Shortcuts
+
+1. **Read a traceback from the bottom:** the error type first, then the lowest line in your code.
+2. **A value looks right but fails:** print `repr(x)` to see quotes and hidden spaces.
+3. **Need to look around:** put `breakpoint()` before the failing line.
+4. **Your change has no effect:** print `module.__file__` to see which file is loaded.
+5. **A script hangs:** run it with `python3 -X faulthandler`, then on Linux or macOS send `kill -ABRT` to see where it is.
+6. **Slow code:** run `python3 -m cProfile -s cumulative app.py` before you change anything.
+
+#### Edge Cases to Test Every Time
+
+1. Empty input, one item, many items.
+2. Duplicates, and input that is already sorted or reversed.
+3. Zero, negative numbers, very large numbers.
+4. `None`, an empty string, only spaces, accents and emoji.
+5. A missing file, a missing key, a wrong type.
+6. The end of a month, 29 February, and the night the clocks change.
+7. The same run twice, and a stop in the middle.
+
+> **Tip**
+>
+> After a bug that cost you an hour, add a test for it and one line to your own list of mistakes.
+
+<a id="44-cheat-sheet"></a>
+
+## 44. Cheat Sheet, Templates & Where to Go Next
+
+### Theory
+
+- **Scope** `Topics 1–39 in one screen` <!-- great -->
+
+#### Core Syntax & Collections
+
+1. **Types & Checks:** `int`, `float`, `bool`, `str`, `None`, `bytes` (immutable) · `list`, `dict`, `set`, `bytearray` (mutable) · `isinstance(x, (int, float))` · `x is None`.
+2. **Strings:** `s[start:stop:step]`, `s[::-1]`, `s.strip()`, `s.split(",")`, `",".join(parts)`, `f"{val:,.2f}"`, `f"{var=}"`, `s.encode("utf-8")` / `b.decode("utf-8")`.
+3. **Lists & Tuples:** `a.append(x)`, `a.extend(it)`, `a.pop()`, `sorted(a, key=..., reverse=True)`, `x, *mid, y = seq`, single tuple `(42,)`.
+4. **Dicts & Sets:** `d.get(k, default)`, `d.setdefault(k, [])`, `d1 | d2`, `for k, v in d.items():`, empty set `set()`, ops `a | b`, `a & b`, `a - b`, `a ^ b`.
+5. **Comprehensions:** `[f(x) for x in xs if ok(x)]` · `{k: v for k, v in pairs}` · `{x for x in xs}` · lazy generator `(f(x) for x in xs)`.
+
+#### Functions, OOP & Protocols
+
+1. **Signatures:** `def f(pos_only, /, std, *args, kw_only=1, **kwargs):` · never `items=[]`, always `items=None`.
+2. **Scope:** LEGB (`Local → Enclosing → Global → Built-in`) · `nonlocal` rebinds enclosing · capture loop vars via `lambda i=i: i`.
+3. **OOP & Dataclasses:** `@dataclass(frozen=True, slots=True)` · `field(default_factory=list)` · `@property` · `@classmethod` (alt constructor) · `super()` walks `Cls.__mro__`.
+4. **Dunders:** `__repr__`, `__str__`, `__eq__` + `__hash__`, `__lt__` + `@total_ordering`, `__len__`, `__getitem__`, `__iter__`/`__next__`, `__enter__`/`__exit__`, `__call__`.
+5. **Decorators & Contexts:** `@functools.wraps(fn)` · `@lru_cache` / `@cached_property` · `@contextlib.contextmanager` with `try: yield finally: ...`.
+
+#### Stdlib, Concurrency & CLI
+
+1. **Stdlib:** `pathlib.Path`, `collections` (`Counter`, `defaultdict`, `deque`), `itertools` (`islice`, `chain`, `groupby`), `heapq` (`nsmallest`, `merge`), `bisect`, `re.compile(r"...")`, `datetime.now(timezone.utc)`, `ZoneInfo`, `logging.getLogger(__name__)`.
+2. **Concurrency:** `asyncio.run(main())`, `asyncio.TaskGroup`, `await asyncio.to_thread(sync_fn)` · `ThreadPoolExecutor` (I/O) · `ProcessPoolExecutor` (CPU).
+3. **CLI:** `python3 -m venv .venv` · `pip install -e ".[dev]"` · `uv sync` · `uv run pytest` · `ruff check --fix . && ruff format .` · `mypy src/` · `pytest -q` · `python3 -m cProfile -s cumtime app.py`.
+
+#### Where to Go Next
 
 1. [Programming Languages Catalog](../programming-languages.html) — Browse the other Python and JavaScript courses on TechToday.
 2. [Official Python Documentation](https://docs.python.org/3/) — Authoritative reference for the Language Reference, Data Model (`3.3`), and Standard Library.
 3. [Python Enhancement Proposals (PEPs)](https://peps.python.org/) — Read the design rationale behind PEP 8 (Style), PEP 484 (Type Hints), PEP 634 (Pattern Matching), PEP 703 (Free-Threaded CPython), PEP 750 (Template Strings), and PEP 810 (Lazy Imports).
 4. [CPython Developer's Guide](https://devguide.python.org/) — Dive into CPython's C internals, bytecode compiler, memory allocator, and contribution workflow.
+

@@ -2787,4 +2787,43 @@ VIZ["env-config-load"] = {
         return frames;
     },
 };
+
+/* ---- Case study: the order import is killed and started again ---- */
+VIZ["case-import-crash"] = {
+    title: "The order import is killed half-way, then run again",
+    legend: [["lg-act", "current step"], ["lg-done", "safe on disk"], ["lg-out", "rejected or lost"]],
+    build() {
+        const text = ["1: A1 north 1200", "2: A2 south 800", "3: oops", "4: A3 north 500", "5: A4 south 950"];
+        const act = (t) => ({ text: t, cls: "is-act" });
+        const ok = (t) => ({ text: t, cls: "is-done" });
+        const no = (t) => ({ text: t, cls: "is-out" });
+        const frames = [];
+        const f = (run, at, batch, db, bad, note) => frames.push({
+            stage: panesHTML([
+                { title: `File (${run})`, items: text.map((t, i) => ({ text: t, cls: i === at ? "is-act" : i < at ? "is-done" : "" })) },
+                { title: "Batch in memory", items: batch, empty: "empty" },
+                { title: "Database on disk", items: db, empty: "no rows" },
+                { title: "Rejected", items: bad, empty: "none" },
+            ]),
+            note,
+        });
+        const first = [ok("A1 1200"), ok("A2 800")];
+        const all = [...first, ok("A3 500"), ok("A4 950")];
+        const bad = [no("line 3")];
+        f("run 1", -1, [], [], [], "Five lines wait in the file. The program reads <b>one line at a time</b> and writes in batches of 2.");
+        f("run 1", 0, [act("A1 1200")], [], [], "Line 1 is checked and becomes an <code>Order</code>. It is only in memory so far.");
+        f("run 1", 1, [act("A1 1200"), act("A2 800")], [], [], "Line 2 fills the batch.");
+        f("run 1", 1, [], first, [], "<code>with db:</code> ends without an error, so it <b>commits</b>. A1 and A2 are now on disk.");
+        f("run 1", 2, [], first, bad, "Line 3 is not JSON. <code>BadLine</code> is caught, the line number is noted, and the import goes on.");
+        f("run 1", 3, [act("A3 500")], first, bad, "Line 4 starts the second batch.");
+        f("run 1", 4, [act("A3 500"), act("A4 950")], first, bad, "Line 5 fills it. The insert has started, but there is no commit yet.");
+        f("killed", 4, [no("A3 lost"), no("A4 lost")], first, [no("list lost")], "<b>The process is killed.</b> Memory is gone. SQLite throws away the unfinished transaction, so the disk holds exactly batch 1.");
+        f("run 2", 1, [act("A1 1200"), act("A2 800")], first, [], "We start the same program on the same file. It reads from line 1 again.");
+        f("run 2", 1, [], first, [], "Both ids exist already. <code>ON CONFLICT DO NOTHING</code> skips them: <code>0</code> rows added, no double order.");
+        f("run 2", 4, [act("A3 500"), act("A4 950")], first, bad, "Line 3 is rejected again. Lines 4 and 5 fill the second batch.");
+        f("run 2", 4, [], all, bad, "This time the batch commits. The totals are <code>north 1700</code> and <code>south 1750</code>.");
+        f("done", 5, [], all, bad, "<b>Conclusion.</b> Small transactions plus a unique id make the whole import safe to run again. You do not need to know where it stopped.");
+        return frames;
+    },
+};
 });

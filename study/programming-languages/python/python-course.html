@@ -77,9 +77,11 @@
                     <li><a href="#37-packaging-and-tooling">Packaging, Dependency Management &amp; Tooling</a></li>
                     <li><a href="#38-testing-and-debugging">Testing &amp; Debugging</a></li>
                     <li><a href="#39-pythonic-idioms">Pythonic Idioms, Pitfalls &amp; Performance</a></li>
-                    <li><a href="#40-cheat-sheet">Python Cheat Sheet</a></li>
-                    <li><a href="#41-decision-playbook">Pattern-Recognition &amp; Decision Playbook</a></li>
-                    <li><a href="#42-where-to-go-next">Where to Go Next</a></li>
+                    <li><a href="#40-case-study">Case Study: The Nightly Order Importer</a></li>
+                    <li><a href="#41-how-to-approach">How to Approach Different Kinds of Python Problems</a></li>
+                    <li><a href="#42-mental-models">Mental Models &amp; Visualisation Guide</a></li>
+                    <li><a href="#43-tips-and-pitfalls">Tips, Heuristics &amp; Common Pitfalls</a></li>
+                    <li><a href="#44-cheat-sheet">Cheat Sheet, Templates &amp; Where to Go Next</a></li>
                 </ol>
             </details>
         </nav>
@@ -93,7 +95,7 @@
                 <div class="course-toolbar-info">
                     <a class="level-pill level-pill-basic" href="#basic">Basic &middot; 16 Topics</a>
                     <span class="dot">&bull;</span>
-                    <a class="level-pill level-pill-advanced" href="#advanced">Advanced &middot; 26 Topics</a>
+                    <a class="level-pill level-pill-advanced" href="#advanced">Advanced &middot; 28 Topics</a>
                     <span class="dot">&bull;</span>
                     <span>Mental Models, Interactive Animations &amp; Runnable Code</span>
                 </div>
@@ -2765,7 +2767,7 @@ print(password_problems("Hello2026"))   # []
             <!-- ==== ADVANCED -->
             <div class="level-group level-advanced">
             <div class="level-divider level-advanced" id="advanced">
-                <div class="level-divider-badge">Level 2 &middot; Topics 17&ndash;42</div>
+                <div class="level-divider-badge">Level 2 &middot; Topics 17&ndash;44</div>
                 <h2 class="level-divider-title">Advanced<a class="headerlink" href="#advanced" title="Permanent link">#</a></h2>
                 <p class="level-divider-desc">Everything beneath the surface — CPython&#x27;s object and memory model, closures, descriptors, the data model, lazy generators, decorators, static typing, the standard library toolkit, <code>asyncio</code>, threading/multiprocessing, testing, and production idioms.</p>
             </div>
@@ -7421,79 +7423,303 @@ print(common_slow(a, b) == common_fast(a, b), len(common_fast(a, b)))   # True 5
                     </div>
                 </div>
             </section>
-            <!-- ============================================================ 40 -->
-            <section class="topic-section is-collapsed" id="sec-40-cheat-sheet" data-topic="40-cheat-sheet">
-                <div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-40-cheat-sheet">
-                    <div class="topic-header-main">
-                        <span class="topic-badge">40</span>
-                        <h2 id="40-cheat-sheet" class="topic-title">Python Cheat Sheet<a class="headerlink" href="#40-cheat-sheet" title="Permanent link">#</a></h2>
-                    </div>
-                    <div class="topic-header-meta"><span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
-                </div>
-                <div class="topic-content" id="content-40-cheat-sheet">
-                    <div class="part-section is-collapsed" id="40-cheat-sheet-theory">
-                        <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-40-cheat-sheet-theory">
-                            <div class="part-header-left">
-                                <span class="part-indicator ind-theory"></span>
-                                <h3 class="part-heading">Theory<a class="headerlink" href="#40-cheat-sheet-theory" title="Permanent link">#</a></h3>
-                            </div>
-                            <div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
-                        </div>
-                        <div class="part-body" id="body-40-cheat-sheet-theory">
+            <!-- ====== 40: Case Study: The Nightly Order Importer ====== -->
+<section class="topic-section is-collapsed" id="sec-40-case-study" data-topic="40-case-study">
+<div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-40-case-study">
+<div class="topic-header-main"><span class="topic-badge">40</span><h2 id="40-case-study" class="topic-title">Case Study: The Nightly Order Importer<a class="headerlink" href="#40-case-study" title="Permanent link">#</a></h2></div>
+<div class="topic-header-meta"><span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="topic-content" id="content-40-case-study">
+<div class="part-section is-collapsed" id="40-case-study-theory">
+<div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-40-case-study-theory">
+<div class="part-header-left"><span class="part-indicator ind-theory"></span><h3 class="part-heading">Theory<a class="headerlink" href="#40-case-study-theory" title="Permanent link">#</a></h3></div>
+<div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="part-body" id="body-40-case-study-theory">
 <ul class="meta-strip">
-    <li><b>Scope</b> <code class="big-o o-great">Topics 1–39 in one screen</code></li>
+<li><b>Goal</b> <code class="big-o o-great">Each order stored exactly once</code></li>
+<li><b>Memory</b> <code class="big-o o-good">A small batch, not the whole file</code></li>
+<li><b>Bad lines</b> <code class="big-o o-good">Noted, not fatal</code></li>
+<li><b>Danger</b> <code class="big-o o-bad">The process dies half-way</code></li>
 </ul>
-
-<h4 id="40-cheat-sheet-core-syntax-collections" class="theory-subheading">Core Syntax &amp; Collections<a class="headerlink" href="#40-cheat-sheet-core-syntax-collections" title="Permanent link">#</a></h4>
-
+<p>Every night some shops send one file with their orders. The format is <strong>JSON Lines</strong>: one JSON object per line. Your program must load it into a database and write the total per shop. In this case study we build it from pieces of the course.</p>
+<h4 id="40-case-study-requirements" class="theory-subheading">Requirements<a class="headerlink" href="#40-case-study-requirements" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list">
-    <li><strong>Types &amp; Checks:</strong> <code>int</code>, <code>float</code>, <code>bool</code>, <code>str</code>, <code>None</code>, <code>bytes</code> (immutable) · <code>list</code>, <code>dict</code>, <code>set</code>, <code>bytearray</code> (mutable) · <code>isinstance(x, (int, float))</code> · <code>x is None</code>.</li>
-    <li><strong>Strings:</strong> <code>s[start:stop:step]</code>, <code>s[::-1]</code>, <code>s.strip()</code>, <code>s.split(&quot;,&quot;)</code>, <code>&quot;,&quot;.join(parts)</code>, <code>f&quot;{val:,.2f}&quot;</code>, <code>f&quot;{var=}&quot;</code>, <code>s.encode(&quot;utf-8&quot;)</code> / <code>b.decode(&quot;utf-8&quot;)</code>.</li>
-    <li><strong>Lists &amp; Tuples:</strong> <code>a.append(x)</code>, <code>a.extend(it)</code>, <code>a.pop()</code>, <code>sorted(a, key=..., reverse=True)</code>, <code>x, *mid, y = seq</code>, single tuple <code>(42,)</code>.</li>
-    <li><strong>Dicts &amp; Sets:</strong> <code>d.get(k, default)</code>, <code>d.setdefault(k, [])</code>, <code>d1 | d2</code>, <code>for k, v in d.items():</code>, empty set <code>set()</code>, ops <code>a | b</code>, <code>a &amp; b</code>, <code>a - b</code>, <code>a ^ b</code>.</li>
-    <li><strong>Comprehensions:</strong> <code>[f(x) for x in xs if ok(x)]</code> · <code>{k: v for k, v in pairs}</code> · <code>{x for x in xs}</code> · lazy generator <code>(f(x) for x in xs)</code>.</li>
+<li>The file may be larger than the memory of the machine.</li>
+<li>A broken or wrong line is reported with its line number. The other lines still count.</li>
+<li>Money is stored in whole cents.</li>
+<li>You can start the program again at any time. No order is counted twice.</li>
+<li>A reader of the report never sees a half-written file.</li>
 </ol>
+<div class="cs-diagram" data-cs-diagram="case-import-pipeline"></div>
+<h4 id="40-case-study-step-1-read-and-check-one-line-at-a-time" class="theory-subheading">Step 1: Read and Check One Line at a Time<a class="headerlink" href="#40-case-study-step-1-read-and-check-one-line-at-a-time" title="Permanent link">#</a></h4>
+<p><code>read_orders</code> is a <strong>generator</strong> (<a href="#26-iterators-and-generators">topic 26</a>): it hands out one order, then pauses. So memory does not grow with the number of good lines. Pass it an open file, and it reads line by line (<a href="#14-file-io">topic 14</a>).</p>
+<p><code>Order</code> is a frozen dataclass (<a href="#25-dataclasses-and-enums">topic 25</a>). A dataclass does not check types, so <code>parse</code> checks them. All kinds of bad input become one exception of our own (<a href="#12-error-handling">topic 12</a>).</p>
+<pre><code data-lang="python">
+import json
+from dataclasses import dataclass
 
-<h4 id="40-cheat-sheet-functions-oop-protocols" class="theory-subheading">Functions, OOP &amp; Protocols<a class="headerlink" href="#40-cheat-sheet-functions-oop-protocols" title="Permanent link">#</a></h4>
+@dataclass(frozen=True, slots=True)
+class Order:
+    order_id: str
+    shop: str
+    cents: int                                    # whole cents, never a float
 
+class BadLine(ValueError):
+    pass
+
+def parse(line):
+    try:
+        data = json.loads(line)
+        order = Order(data["id"], data["shop"], data["cents"])
+    except (json.JSONDecodeError, KeyError, TypeError) as err:
+        raise BadLine(type(err).__name__) from err
+    if type(order.cents) is not int or order.cents &lt;= 0:
+        raise BadLine("cents must be a positive whole number")
+    return order
+
+def read_orders(lines, rejected):
+    for number, line in enumerate(lines, start=1):
+        try:
+            yield parse(line)
+        except BadLine as err:
+            rejected.append((number, str(err)))   # remember it and go on
+
+lines = [
+    '{"id": "A1", "shop": "north", "cents": 1200}',
+    '{"id": "A2", "shop": "south", "cents": 800}',
+    'oops',
+    '{"id": "A3", "shop": "north", "cents": "500"}',
+]
+rejected = []
+for order in read_orders(lines, rejected):
+    print(order.order_id, order.shop, order.cents)
+# A1 north 1200
+# A2 south 800
+print(rejected)
+# [(3, 'JSONDecodeError'), (4, 'cents must be a positive whole number')]
+</code></pre>
+<p>The line <code>"cents": "500"</code> is valid JSON, but the value is text. Without the check it would be stored and break the totals later.</p>
+<h4 id="40-case-study-step-2-store-each-order-once" class="theory-subheading">Step 2: Store Each Order Once<a class="headerlink" href="#40-case-study-step-2-store-each-order-once" title="Permanent link">#</a></h4>
+<p>The order id is the <strong>primary key</strong>: the database refuses a second row with the same id. <code>ON CONFLICT (order_id) DO NOTHING</code> skips such a row without an error. <code>batched</code> cuts the stream into small groups, and each group is one <strong>transaction</strong>: all its rows are saved, or none (<a href="#34-files-serialization-logging">topic 34</a>).</p>
+<pre><code data-lang="python">
+import sqlite3
+from itertools import batched                     # Python 3.12+
+
+def store(db, orders, size=2):
+    added = 0
+    for batch in batched(orders, size):
+        with db:                                  # one transaction: all of the batch or nothing
+            cursor = db.executemany(
+                "INSERT INTO orders VALUES (?, ?, ?) ON CONFLICT (order_id) DO NOTHING", batch)
+        added += cursor.rowcount                  # rows really inserted
+    return added
+
+db = sqlite3.connect(":memory:")
+db.execute("CREATE TABLE orders (order_id TEXT PRIMARY KEY, shop TEXT, cents INTEGER)")
+rows = [("A1", "north", 1200), ("A2", "south", 800), ("A3", "north", 500), ("A4", "south", 950)]
+
+print("first run: ", store(db, rows))       # first run:  4
+print("second run:", store(db, rows))       # second run: 0
+print(db.execute("SELECT COUNT(*), SUM(cents) FROM orders").fetchone())
+# (4, 3450)
+db.close()
+</code></pre>
+<p>A batch of 2 keeps the example small. In real use, start with about 1,000 and measure.</p>
+<h4 id="40-case-study-step-3-write-the-report-in-one-move" class="theory-subheading">Step 3: Write the Report in One Move<a class="headerlink" href="#40-case-study-step-3-write-the-report-in-one-move" title="Permanent link">#</a></h4>
+<p>Write into a temporary file in the same folder, then rename it over the old report. <code>os.replace</code> swaps the name in one step.</p>
+<pre><code data-lang="python">
+import json
+import os
+import sqlite3
+import tempfile
+from pathlib import Path
+
+def write_report(db, target):
+    totals = dict(db.execute("SELECT shop, SUM(cents) FROM orders GROUP BY shop ORDER BY shop"))
+    temp = target.with_suffix(".tmp")             # same folder as the target
+    with temp.open("w", encoding="utf-8") as file:
+        json.dump(totals, file)
+        file.flush()
+        os.fsync(file.fileno())                   # ask the system to put it on disk
+    os.replace(temp, target)                      # old report or new one, never half
+
+db = sqlite3.connect(":memory:")
+db.execute("CREATE TABLE orders (order_id TEXT PRIMARY KEY, shop TEXT, cents INTEGER)")
+db.executemany("INSERT INTO orders VALUES (?, ?, ?)",
+               [("A1", "north", 1200), ("A2", "south", 800), ("A3", "north", 500), ("A4", "south", 950)])
+
+with tempfile.TemporaryDirectory() as folder:
+    target = Path(folder) / "report.json"
+    write_report(db, target)
+    print(target.read_text(encoding="utf-8"))   # {"north": 1700, "south": 1750}
+    print(os.listdir(folder))                   # ['report.json']
+db.close()
+</code></pre>
+<div class="viz" data-viz="case-import-crash"></div>
+<h4 id="40-case-study-what-holds-if-the-process-dies-here" class="theory-subheading">What Holds If the Process Dies Here?<a class="headerlink" href="#40-case-study-what-holds-if-the-process-dies-here" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list">
-    <li><strong>Signatures:</strong> <code>def f(pos_only, /, std, *args, kw_only=1, **kwargs):</code> · never <code>items=[]</code>, always <code>items=None</code>.</li>
-    <li><strong>Scope:</strong> LEGB (<code>Local → Enclosing → Global → Built-in</code>) · <code>nonlocal</code> rebinds enclosing · capture loop vars via <code>lambda i=i: i</code>.</li>
-    <li><strong>OOP &amp; Dataclasses:</strong> <code>@dataclass(frozen=True, slots=True)</code> · <code>field(default_factory=list)</code> · <code>@property</code> · <code>@classmethod</code> (alt constructor) · <code>super()</code> walks <code>Cls.__mro__</code>.</li>
-    <li><strong>Dunders:</strong> <code>__repr__</code>, <code>__str__</code>, <code>__eq__</code> + <code>__hash__</code>, <code>__lt__</code> + <code>@total_ordering</code>, <code>__len__</code>, <code>__getitem__</code>, <code>__iter__</code>/<code>__next__</code>, <code>__enter__</code>/<code>__exit__</code>, <code>__call__</code>.</li>
-    <li><strong>Decorators &amp; Contexts:</strong> <code>@functools.wraps(fn)</code> · <code>@lru_cache</code> / <code>@cached_property</code> · <code>@contextlib.contextmanager</code> with <code>try: yield finally: ...</code>.</li>
+<li><strong>While reading or checking?</strong> Nothing from the open batch is saved. Start again.</li>
+<li><strong>Inside a transaction?</strong> The database undoes the whole batch.</li>
+<li><strong>Between two batches?</strong> The saved batches stay. The next run skips their ids.</li>
+<li><strong>While writing the report?</strong> The old report is still there. A <code>.tmp</code> file may remain, and the next run overwrites it.</li>
+<li><strong>The list of rejected lines?</strong> It lives in memory, so it is lost. The next run finds the same lines again. For a very bad file, write rejects to a log as you go, or the list grows too large.</li>
 </ol>
-
-<h4 id="40-cheat-sheet-stdlib-concurrency-cli" class="theory-subheading">Stdlib, Concurrency &amp; CLI<a class="headerlink" href="#40-cheat-sheet-stdlib-concurrency-cli" title="Permanent link">#</a></h4>
-
+<h4 id="40-case-study-when-to-use-it-and-how-to-approach-problems-with" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#40-case-study-when-to-use-it-and-how-to-approach-problems-with" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list">
-    <li><strong>Stdlib:</strong> <code>pathlib.Path</code>, <code>collections</code> (<code>Counter</code>, <code>defaultdict</code>, <code>deque</code>), <code>itertools</code> (<code>islice</code>, <code>chain</code>, <code>groupby</code>), <code>heapq</code> (<code>nsmallest</code>, <code>merge</code>), <code>bisect</code>, <code>re.compile(r&quot;...&quot;)</code>, <code>datetime.now(timezone.utc)</code>, <code>ZoneInfo</code>, <code>logging.getLogger(__name__)</code>.</li>
-    <li><strong>Concurrency:</strong> <code>asyncio.run(main())</code>, <code>asyncio.TaskGroup</code>, <code>await asyncio.to_thread(sync_fn)</code> · <code>ThreadPoolExecutor</code> (I/O) · <code>ProcessPoolExecutor</code> (CPU).</li>
-    <li><strong>CLI:</strong> <code>python3 -m venv .venv</code> · <code>pip install -e &quot;.[dev]&quot;</code> · <code>uv sync</code> · <code>uv run pytest</code> · <code>ruff check --fix . &amp;&amp; ruff format .</code> · <code>mypy src/</code> · <code>pytest -q</code> · <code>python3 -m cProfile -s cumtime app.py</code>.</li>
+<li><strong>A job reads a lot and writes to a store?</strong> Stream the input and write in batches.</li>
+<li><strong>It may run twice?</strong> Find an id that comes with the data. Do not make a new random id on each run.</li>
+<li><strong>Input comes from outside?</strong> Check it at the door, and use typed objects after that.</li>
+<li><strong>Unsure about a crash?</strong> Point at each step and ask: what is on disk if the program stops exactly here?</li>
+<li><strong>Testing it?</strong> Pass in the lines and the database, so a test needs no real file (<a href="#38-testing-and-debugging">topic 38</a>).</li>
 </ol>
-                        </div>
-                    </div>
-                </div>
-            </section>
-            <!-- ============================================================ 41 -->
-            <section class="topic-section is-collapsed" id="sec-41-decision-playbook" data-topic="41-decision-playbook">
-                <div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-41-decision-playbook">
+<div class="callout callout-key"><p>Do not try to prevent every crash. Make the work safe to repeat: small transactions, a unique id and an atomic rename.</p></div>
+</div>
+</div>
+<div class="part-section is-collapsed" id="40-case-study-questions">
+<div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-40-case-study-questions">
+<div class="part-header-left"><span class="part-indicator ind-questions"></span><h3 class="part-heading">Questions<a class="headerlink" href="#40-case-study-questions" title="Permanent link">#</a></h3></div>
+<div class="part-header-right"><span class="part-counter">2</span><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="part-body" id="body-40-case-study-questions">
+<div class="worked">
+<b>Q1</b>
+<p class="worked-q">The program is killed in the middle. What is in the database after you start it again?</p>
+<p>The file has four orders: A1 1200, A2 800, A3 500 and A4 950 cents. The program dies after the third one. Then you run it again.</p>
+<h4 id="40-case-study-q1-commit-every-row" class="theory-subheading">1. Commit Every Row <span class="sol-complexity">Orders counted twice</span><a class="headerlink" href="#40-case-study-q1-commit-every-row" title="Permanent link">#</a></h4>
+<p>Each row is saved at once, and nothing stops a second copy. The second run cannot know where the first one stopped, so it inserts everything again.</p>
+<div class="code-tabs">
+<div class="tab-pane" data-lang="python"><pre><code data-lang="python">
+# Approach: commit every row by itself, with no unique key.
+import sqlite3
+
+db = sqlite3.connect(":memory:")
+db.execute("CREATE TABLE orders (order_id TEXT, cents INTEGER)")
+rows = [("A1", 1200), ("A2", 800), ("A3", 500), ("A4", 950)]
+
+def run(crash_after=None):
+    for count, row in enumerate(rows, start=1):
+        with db:
+            db.execute("INSERT INTO orders VALUES (?, ?)", row)
+        if count == crash_after:
+            raise RuntimeError("power cut")
+
+try:
+    run(crash_after=3)
+except RuntimeError as err:
+    print(err)                                    # power cut
+run()                                             # start again
+print(db.execute("SELECT COUNT(*), SUM(cents) FROM orders").fetchone())
+# (7, 5950)   the right answer is (4, 3450): A1, A2 and A3 are in twice
+db.close()
+</code></pre></div>
+</div>
+<h4 id="40-case-study-q1-batch-and-primary-key" class="theory-subheading">2. Batch and Primary Key <span class="sol-complexity">Safe to run again</span><a class="headerlink" href="#40-case-study-q1-batch-and-primary-key" title="Permanent link">#</a></h4>
+<p>The child process dies with <code>os._exit</code>, so no <code>except</code> or <code>finally</code> runs. Row 3 was inserted but not committed. The second run skips A1 and A2 and adds A3 and A4.</p>
+<div class="code-tabs">
+<div class="tab-pane" data-lang="python"><pre><code data-lang="python">
+# Approach: one transaction per batch, and the order id is the primary key.
+import os
+import sqlite3
+import subprocess
+import sys
+import tempfile
+
+CHILD = """
+import os, sqlite3, sys
+db = sqlite3.connect(sys.argv[1])
+rows = [("A1", 1200), ("A2", 800), ("A3", 500), ("A4", 950)]
+for start in (0, 2):
+    with db:
+        for number, row in enumerate(rows[start:start + 2], start=start + 1):
+            db.execute("INSERT INTO orders VALUES (?, ?) ON CONFLICT DO NOTHING", row)
+            if number == int(sys.argv[2]):
+                os._exit(1)                       # die at once: no commit, no cleanup
+"""
+
+with tempfile.TemporaryDirectory() as folder:
+    path = os.path.join(folder, "shop.db")
+    db = sqlite3.connect(path)
+    db.execute("CREATE TABLE orders (order_id TEXT PRIMARY KEY, cents INTEGER)")
+    for crash_at in (3, 0):                       # die at row 3, then run again
+        code = subprocess.run([sys.executable, "-c", CHILD, path, str(crash_at)], timeout=30).returncode
+        print(code, db.execute("SELECT COUNT(*), SUM(cents) FROM orders").fetchone())
+    # 1 (2, 2000)
+    # 0 (4, 3450)
+    db.close()
+</code></pre></div>
+</div>
+</div>
+<div class="worked">
+<b>Q2</b>
+<p class="worked-q">The same order id arrives again, with a different amount</p>
+<p>A shop sends <code>A1</code> for 1200 cents, sends it once more, and later sends <code>A1</code> for 1500 cents. What should happen?</p>
+<h4 id="40-case-study-q2-replace-the-row" class="theory-subheading">1. Replace the Row <span class="sol-complexity">Silently changes money</span><a class="headerlink" href="#40-case-study-q2-replace-the-row" title="Permanent link">#</a></h4>
+<p>The last line wins. Nobody learns that the two amounts differ, and an old file that is run again can put an old value back.</p>
+<div class="code-tabs">
+<div class="tab-pane" data-lang="python"><pre><code data-lang="python">
+# Approach: replace the row, whatever was there.
+import sqlite3
+
+db = sqlite3.connect(":memory:")
+db.execute("CREATE TABLE orders (order_id TEXT PRIMARY KEY, cents INTEGER)")
+for order in [("A1", 1200), ("A1", 1500)]:
+    with db:
+        db.execute("INSERT OR REPLACE INTO orders VALUES (?, ?)", order)
+print(db.execute("SELECT * FROM orders").fetchall())   # [('A1', 1500)]
+db.close()
+</code></pre></div>
+</div>
+<h4 id="40-case-study-q2-skip-compare-and-report" class="theory-subheading">2. Skip, Compare and Report <span class="sol-complexity">Conflicts become visible</span><a class="headerlink" href="#40-case-study-q2-skip-compare-and-report" title="Permanent link">#</a></h4>
+<p>The same values are a harmless repeat. Different values are a question for a person, so keep the stored row and report the conflict.</p>
+<div class="code-tabs">
+<div class="tab-pane" data-lang="python"><pre><code data-lang="python">
+# Approach: skip the id if it exists, but compare the values first.
+import sqlite3
+
+db = sqlite3.connect(":memory:")
+db.execute("CREATE TABLE orders (order_id TEXT PRIMARY KEY, cents INTEGER)")
+
+def add(order_id, cents):
+    with db:
+        cursor = db.execute("INSERT INTO orders VALUES (?, ?) ON CONFLICT DO NOTHING", (order_id, cents))
+        if cursor.rowcount == 1:
+            return "added"
+        (stored,) = db.execute("SELECT cents FROM orders WHERE order_id = ?", (order_id,)).fetchone()
+    return "repeat" if stored == cents else f"conflict: stored {stored}, got {cents}"
+
+for order in [("A1", 1200), ("A1", 1200), ("A1", 1500)]:
+    print(add(*order))
+# added
+# repeat
+# conflict: stored 1200, got 1500
+db.close()
+</code></pre></div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+            <!-- ====== 41: How to Approach Different Kinds of Python Problems ====== -->
+<section class="topic-section is-collapsed" id="sec-41-how-to-approach" data-topic="41-how-to-approach">
+                <div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-41-how-to-approach">
                     <div class="topic-header-main">
                         <span class="topic-badge">41</span>
-                        <h2 id="41-decision-playbook" class="topic-title">Pattern-Recognition &amp; Decision Playbook<a class="headerlink" href="#41-decision-playbook" title="Permanent link">#</a></h2>
+                        <h2 id="41-how-to-approach" class="topic-title">How to Approach Different Kinds of Python Problems<a class="headerlink" href="#41-how-to-approach" title="Permanent link">#</a></h2>
                     </div>
                     <div class="topic-header-meta"><span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
                 </div>
-                <div class="topic-content" id="content-41-decision-playbook">
-                    <div class="part-section is-collapsed" id="41-decision-playbook-theory">
-                        <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-41-decision-playbook-theory">
+                <div class="topic-content" id="content-41-how-to-approach">
+                    <div class="part-section is-collapsed" id="41-how-to-approach-theory">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-41-how-to-approach-theory">
                             <div class="part-header-left">
                                 <span class="part-indicator ind-theory"></span>
-                                <h3 class="part-heading">Theory<a class="headerlink" href="#41-decision-playbook-theory" title="Permanent link">#</a></h3>
+                                <h3 class="part-heading">Theory<a class="headerlink" href="#41-how-to-approach-theory" title="Permanent link">#</a></h3>
                             </div>
                             <div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
                         </div>
-                        <div class="part-body" id="body-41-decision-playbook-theory">
+                        <div class="part-body" id="body-41-how-to-approach-theory">
 <ul class="meta-strip">
     <li><b>Use</b> <code class="big-o o-great">When you see X → reach for Y</code></li>
 </ul>
@@ -7516,7 +7742,7 @@ print(common_slow(a, b) == common_fast(a, b), len(common_fast(a, b)))   # True 5
     <li><strong>Need to serialize data across untrusted boundaries:</strong> Reach for <code>json</code> (never <code>pickle</code>).</li>
 </ol>
 
-<h4 id="41-decision-playbook-how-to-approach-a-python-problem" class="theory-subheading">How to approach a Python problem<a class="headerlink" href="#41-decision-playbook-how-to-approach-a-python-problem" title="Permanent link">#</a></h4>
+<h4 id="41-how-to-approach-how-to-approach-a-python-problem" class="theory-subheading">How to approach a Python problem<a class="headerlink" href="#41-how-to-approach-how-to-approach-a-python-problem" title="Permanent link">#</a></h4>
 
 <ol class="theory-ordered-list">
     <li><strong>Restate it with an example.</strong> Write one input and its exact output. Add an empty input and one odd case.</li>
@@ -7531,7 +7757,7 @@ print(common_slow(a, b) == common_fast(a, b), len(common_fast(a, b)))   # True 5
 
 <div class="viz" data-viz="solve-first-repeat"></div>
 
-<h4 id="41-decision-playbook-what-to-draw-for-each-kind-of-problem" class="theory-subheading">What to draw for each kind of problem<a class="headerlink" href="#41-decision-playbook-what-to-draw-for-each-kind-of-problem" title="Permanent link">#</a></h4>
+<h4 id="41-how-to-approach-what-to-draw-for-each-kind-of-problem" class="theory-subheading">What to draw for each kind of problem<a class="headerlink" href="#41-how-to-approach-what-to-draw-for-each-kind-of-problem" title="Permanent link">#</a></h4>
 
 <ol class="theory-ordered-list">
     <li><strong>Aliasing bugs:</strong> names on the left, objects on the right, arrows between them. Two arrows to one box explain most &quot;why did it change?&quot; questions.</li>
@@ -7540,7 +7766,7 @@ print(common_slow(a, b) == common_fast(a, b), len(common_fast(a, b)))   # True 5
     <li><strong>Inheritance:</strong> the MRO as a flat list from left to right.</li>
 </ol>
 
-<h4 id="41-decision-playbook-error-messages-translated" class="theory-subheading">Error messages, translated<a class="headerlink" href="#41-decision-playbook-error-messages-translated" title="Permanent link">#</a></h4>
+<h4 id="41-how-to-approach-error-messages-translated" class="theory-subheading">Error messages, translated<a class="headerlink" href="#41-how-to-approach-error-messages-translated" title="Permanent link">#</a></h4>
 
 <ol class="theory-ordered-list">
     <li><strong><code>TypeError: &#x27;NoneType&#x27; object is not subscriptable</code></strong> — a function returned <code>None</code>. Often you forgot <code>return</code>, or kept the result of <code>list.sort()</code>.</li>
@@ -7553,7 +7779,7 @@ print(common_slow(a, b) == common_fast(a, b), len(common_fast(a, b)))   # True 5
     <li><strong><code>RecursionError</code></strong> — the base case is missing or is never reached (<a href="#10-functions">topic 10</a>).</li>
 </ol>
 
-<h4 id="41-decision-playbook-when-you-are-stuck-a-debugging-checklist" class="theory-subheading">When you are stuck: a debugging checklist<a class="headerlink" href="#41-decision-playbook-when-you-are-stuck-a-debugging-checklist" title="Permanent link">#</a></h4>
+<h4 id="41-how-to-approach-when-you-are-stuck-a-debugging-checklist" class="theory-subheading">When you are stuck: a debugging checklist<a class="headerlink" href="#41-how-to-approach-when-you-are-stuck-a-debugging-checklist" title="Permanent link">#</a></h4>
 
 <ol class="theory-ordered-list">
     <li>Read the last line of the traceback, then the lowest line in your own code.</li>
@@ -7563,7 +7789,7 @@ print(common_slow(a, b) == common_fast(a, b), len(common_fast(a, b)))   # True 5
     <li>Check that the file you edit is the file that runs: <code>print(__file__)</code>.</li>
     <li>Write a test that fails because of the bug, then fix it.</li>
 </ol>
-                        <h4 id="41-decision-playbook-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#41-decision-playbook-when-to-use" title="Permanent link">#</a></h4>
+                        <h4 id="41-how-to-approach-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#41-how-to-approach-when-to-use" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list">
 <li><strong>Facing a new task?</strong> Write down the input, the output and the size, then look for the matching signal in the list.</li>
 <li><strong>Which operation repeats most?</strong> Pick the structure for it: set for membership, <code>deque</code> for a queue, <code>Counter</code> for counts.</li>
@@ -7572,20 +7798,20 @@ print(common_slow(a, b) == common_fast(a, b), len(common_fast(a, b)))   # True 5
 </ol>
 </div>
                     </div>
-                        <div class="part-section is-collapsed" id="41-decision-playbook-questions">
-                        <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-41-decision-playbook-questions">
+                        <div class="part-section is-collapsed" id="41-how-to-approach-questions">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-41-how-to-approach-questions">
                             <div class="part-header-left">
                                 <span class="part-indicator ind-questions"></span>
-                                <h3 class="part-heading">Questions<a class="headerlink" href="#41-decision-playbook-questions" title="Permanent link">#</a></h3>
+                                <h3 class="part-heading">Questions<a class="headerlink" href="#41-how-to-approach-questions" title="Permanent link">#</a></h3>
                             </div>
                             <div class="part-header-right"><span class="part-counter">6</span><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
                         </div>
-                        <div class="part-body" id="body-41-decision-playbook-questions">
+                        <div class="part-body" id="body-41-how-to-approach-questions">
 <div class="worked">
 <b>Q1</b>
 <p class="worked-q">From a log, find the top two error codes and their hours</p>
 <p>From a log, find the two most common error codes and the hours in which they happened.</p>
-<h4 id="41-decision-playbook-q1-count-and-group" class="theory-subheading">1. Count and Group <span class="sol-complexity">One pass</span><a class="headerlink" href="#41-decision-playbook-q1-count-and-group" title="Permanent link">#</a></h4>
+<h4 id="41-how-to-approach-q1-count-and-group" class="theory-subheading">1. Count and Group <span class="sol-complexity">One pass</span><a class="headerlink" href="#41-how-to-approach-q1-count-and-group" title="Permanent link">#</a></h4>
 <p><strong>Recognise it:</strong> "count things" points to <code>Counter</code>, and "group things" points to <code>defaultdict</code>. One pass over the lines can do both. Take the lines as an <em>iterable</em>, so that the function works with a list in a test and with an open file in production.</p>
 <div class="code-tabs">
 <div class="tab-pane" data-lang="python"><pre><code data-lang="python">
@@ -7616,7 +7842,7 @@ print(top_errors(log))   # [('E42', 3, ['09', '11', '12']), ('E7', 2, ['10', '11
 <div class="worked">
 <b>Q2</b>
 <p class="worked-q">Allow at most 3 calls per user in any 10 seconds.</p>
-<h4 id="41-decision-playbook-q2-sliding-window-with-deques" class="theory-subheading">1. Sliding Window With Deques <span class="sol-complexity">O(1) average per call</span><a class="headerlink" href="#41-decision-playbook-q2-sliding-window-with-deques" title="Permanent link">#</a></h4>
+<h4 id="41-how-to-approach-q2-sliding-window-with-deques" class="theory-subheading">1. Sliding Window With Deques <span class="sol-complexity">O(1) average per call</span><a class="headerlink" href="#41-how-to-approach-q2-sliding-window-with-deques" title="Permanent link">#</a></h4>
 <p><strong>Recognise it:</strong> "in any N seconds" is a sliding window, and old entries leave from the front, so use a <code>deque</code> per user. Drop the timestamps that are too old, then check how many are left. Pass the time in as an argument, so that the test doesn't have to wait (<a href="#38-testing-and-debugging">topic 38</a>). Each timestamp is added once and removed once, so the average cost per call is <code>O(1)</code>.</p>
 <div class="code-tabs">
 <div class="tab-pane" data-lang="python"><pre><code data-lang="python">
@@ -7647,7 +7873,7 @@ print(limiter.allow("ben", 3))   # True
 <b>Q3</b>
 <p class="worked-q">Flatten nested settings into dotted keys</p>
 <p>Flatten nested settings: <code>{"db": {"host": "x", "port": 1}}</code> becomes <code>{"db.host": "x", "db.port": 1}</code>.</p>
-<h4 id="41-decision-playbook-q3-recursive-generator" class="theory-subheading">1. Recursive Generator <span class="sol-complexity">Handles any depth</span><a class="headerlink" href="#41-decision-playbook-q3-recursive-generator" title="Permanent link">#</a></h4>
+<h4 id="41-how-to-approach-q3-recursive-generator" class="theory-subheading">1. Recursive Generator <span class="sol-complexity">Handles any depth</span><a class="headerlink" href="#41-how-to-approach-q3-recursive-generator" title="Permanent link">#</a></h4>
 <p><strong>Recognise it:</strong> the data is nested to an unknown depth, so use recursion, with "the value isn't a dictionary" as the base case. A generator with <code>yield from</code> is the cleanest form, because no helper list has to be passed around (<a href="#26-iterators-and-generators">topic 26</a>). Say what you do with an empty dictionary: here it simply disappears.</p>
 <div class="code-tabs">
 <div class="tab-pane" data-lang="python"><pre><code data-lang="python">
@@ -7669,7 +7895,7 @@ print(dict(flatten(settings)))
 <b>Q4</b>
 <p class="worked-q">Retry a function with growing waits, only for temporary errors</p>
 <p>Retry a function up to 4 times, waiting 1, 2 and 4 seconds between attempts, and only for errors that can go away.</p>
-<h4 id="41-decision-playbook-q4-backoff-retry-decorator" class="theory-subheading">1. Backoff Retry Decorator <span class="sol-complexity">Original error re-raised</span><a class="headerlink" href="#41-decision-playbook-q4-backoff-retry-decorator" title="Permanent link">#</a></h4>
+<h4 id="41-how-to-approach-q4-backoff-retry-decorator" class="theory-subheading">1. Backoff Retry Decorator <span class="sol-complexity">Original error re-raised</span><a class="headerlink" href="#41-how-to-approach-q4-backoff-retry-decorator" title="Permanent link">#</a></h4>
 <p><strong>Recognise it:</strong> extra behaviour around a call points to a decorator (<a href="#27-decorators">topic 27</a>). Three details matter. Name the exceptions that may be retried, because repeating a <code>ValueError</code> only fails again. Don't sleep after the last attempt. And let the original error out at the end, so the caller sees the real reason. Real systems also add a little randomness to each wait, so that a thousand clients don't come back at the same moment.</p>
 <div class="code-tabs">
 <div class="tab-pane" data-lang="python"><pre><code data-lang="python">
@@ -7706,7 +7932,7 @@ print(fetch(), waits)   # ok [1.0, 2.0]
 <div class="worked">
 <b>Q5</b>
 <p class="worked-q">Tasks depend on each other. Print them in an order that works, and detect a circle.</p>
-<h4 id="41-decision-playbook-q5-topological-sort" class="theory-subheading">1. Topological Sort <span class="sol-complexity">CycleError on circles</span><a class="headerlink" href="#41-decision-playbook-q5-topological-sort" title="Permanent link">#</a></h4>
+<h4 id="41-how-to-approach-q5-topological-sort" class="theory-subheading">1. Topological Sort <span class="sol-complexity">CycleError on circles</span><a class="headerlink" href="#41-how-to-approach-q5-topological-sort" title="Permanent link">#</a></h4>
 <p><strong>Recognise it:</strong> "must come before" is a graph, and an order that respects it is a <strong>topological sort</strong>. You can write it with a queue of tasks that have no open dependencies, but the standard library already has it. <code>graphlib.TopologicalSorter</code> takes a dictionary from each task to the tasks it <strong>needs</strong>, and raises <code>CycleError</code> for a circle. Knowing that it exists is the real answer. In an interview, offer to write the queue version by hand.</p>
 <div class="code-tabs">
 <div class="tab-pane" data-lang="python"><pre><code data-lang="python">
@@ -7727,7 +7953,7 @@ except CycleError as err:
 <b>Q6</b>
 <p class="worked-q">Pick a concurrency tool for resizing, fetching or chat</p>
 <p>Which tool do you pick: resize 5,000 images, call 5,000 URLs, or keep a chat open for 5,000 users?</p>
-<h4 id="41-decision-playbook-q6-match-tool-to-workload" class="theory-subheading">1. Match Tool to Workload <span class="sol-complexity">CPU work or waiting</span><a class="headerlink" href="#41-decision-playbook-q6-match-tool-to-workload" title="Permanent link">#</a></h4>
+<h4 id="41-how-to-approach-q6-match-tool-to-workload" class="theory-subheading">1. Match Tool to Workload <span class="sol-complexity">CPU work or waiting</span><a class="headerlink" href="#41-how-to-approach-q6-match-tool-to-workload" title="Permanent link">#</a></h4>
 <ol>
     <li><strong>Resizing images</strong> is work for the CPU. Use a <code>ProcessPoolExecutor</code>. If the image library releases the GIL while it works, as Pillow often does, threads may be enough, so measure.</li>
     <li><strong>Calling 5,000 URLs</strong> is waiting. Use <code>asyncio</code> with an async client and a <code>Semaphore</code>. A <code>ThreadPoolExecutor</code> with 50 threads is simpler, and fine if you only have a blocking library.</li>
@@ -7739,32 +7965,179 @@ except CycleError as err:
                         </div>
                 </div>
             </section>
-            <!-- ============================================================ 42 -->
-            <section class="topic-section is-collapsed" id="sec-42-where-to-go-next" data-topic="42-where-to-go-next">
-                <div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-42-where-to-go-next">
+            <!-- ====== 42: Mental Models & Visualisation Guide ====== -->
+<section class="topic-section is-collapsed" id="sec-42-mental-models" data-topic="42-mental-models">
+<div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-42-mental-models">
+<div class="topic-header-main"><span class="topic-badge">42</span><h2 id="42-mental-models" class="topic-title">Mental Models &amp; Visualisation Guide<a class="headerlink" href="#42-mental-models" title="Permanent link">#</a></h2></div>
+<div class="topic-header-meta"><span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="topic-content" id="content-42-mental-models">
+<div class="part-section is-collapsed" id="42-mental-models-theory">
+<div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-42-mental-models-theory">
+<div class="part-header-left"><span class="part-indicator ind-theory"></span><h3 class="part-heading">Theory<a class="headerlink" href="#42-mental-models-theory" title="Permanent link">#</a></h3></div>
+<div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="part-body" id="body-42-mental-models-theory">
+<p>A good picture makes a Python problem smaller. For each kind of problem, draw one picture and find the sentence that must always be true. Where it stops being true, the bug is near.</p>
+<h4 id="42-mental-models-picture-1-names-and-arrows" class="theory-subheading">Picture 1: Names and Arrows<a class="headerlink" href="#42-mental-models-picture-1-names-and-arrows" title="Permanent link">#</a></h4>
+<p>Write names on the left, objects on the right, and one arrow per name. Use it for "why did it change?" questions. <strong>Always true:</strong> assignment moves an arrow; it never copies an object.</p>
+<div class="cs-diagram" data-cs-diagram="mm-names-arrows"></div>
+<h4 id="42-mental-models-picture-2-the-numbered-buckets" class="theory-subheading">Picture 2: The Numbered Buckets<a class="headerlink" href="#42-mental-models-picture-2-the-numbered-buckets" title="Permanent link">#</a></h4>
+<p>Draw a row of boxes for every <code>dict</code> or <code>set</code>. The hash of a key picks the box. <strong>Always true:</strong> a key's hash must not change while it is stored. That is why a list cannot be a key.</p>
+<h4 id="42-mental-models-picture-3-the-conveyor-belt" class="theory-subheading">Picture 3: The Conveyor Belt<a class="headerlink" href="#42-mental-models-picture-3-the-conveyor-belt" title="Permanent link">#</a></h4>
+<p>For generators, draw stations on a belt: read → check → store. One item travels through all stations before the next one starts. <strong>Always true:</strong> nothing moves until the last station asks for an item.</p>
+<div class="ascii">  file --line--&gt; parse --Order--&gt; batch --rows--&gt; database
+                                    ^ asks for the next one</div>
+<h4 id="42-mental-models-picture-4-the-stack-of-plates" class="theory-subheading">Picture 4: The Stack of Plates<a class="headerlink" href="#42-mental-models-picture-4-the-stack-of-plates" title="Permanent link">#</a></h4>
+<p>For recursion and tracebacks, draw each call as a plate on top of its caller. <strong>Always true:</strong> only the top plate runs. A function returns to the plate below it. Without a base case the stack grows until <code>RecursionError</code>, at about 1,000 calls by default.</p>
+<h4 id="42-mental-models-picture-5-one-lane-per-task" class="theory-subheading">Picture 5: One Lane per Task<a class="headerlink" href="#42-mental-models-picture-5-one-lane-per-task" title="Permanent link">#</a></h4>
+<p>For <code>asyncio</code> and threads, draw time from left to right and one lane per task. Mark working and waiting with different strokes. <strong>Always true for asyncio:</strong> only one task runs at a time, and it gives up the thread only at an <code>await</code> that has to wait.</p>
+<div class="ascii">  task A: ##....##          # = working
+  task B:   ##......#       . = waiting</div>
+<h4 id="42-mental-models-picture-6-the-two-edges" class="theory-subheading">Picture 6: The Two Edges<a class="headerlink" href="#42-mental-models-picture-6-the-two-edges" title="Permanent link">#</a></h4>
+<p>Draw your program as a box with data going in and out. Outside there are bytes; inside there is text. The same edge is the place to check input and to attach time zones.</p>
+<div class="cs-diagram" data-cs-diagram="mm-text-boundary"></div>
+<h4 id="42-mental-models-picture-7-the-flat-line-of-classes" class="theory-subheading">Picture 7: The Flat Line of Classes<a class="headerlink" href="#42-mental-models-picture-7-the-flat-line-of-classes" title="Permanent link">#</a></h4>
+<p>For inheritance, write the <strong>MRO</strong> (method resolution order, the order in which Python searches the classes) as one line from left to right. <strong>Always true:</strong> the first class that has the name wins, and <code>super()</code> means "the next one in this line".</p>
+<h4 id="42-mental-models-picture-8-the-door-that-closes-itself" class="theory-subheading">Picture 8: The Door That Closes Itself<a class="headerlink" href="#42-mental-models-picture-8-the-door-that-closes-itself" title="Permanent link">#</a></h4>
+<p>For files, locks and transactions, draw a room with one door in and one door out. <strong>Always true:</strong> if you got in through <code>with</code>, the exit code runs, also after an exception. A killed process runs no exit code at all, so data on disk needs its own protection.</p>
+<h4 id="42-mental-models-how-a-new-condition-changes-the-picture" class="theory-subheading">How a New Condition Changes the Picture<a class="headerlink" href="#42-mental-models-how-a-new-condition-changes-the-picture" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>The file no longer fits in memory:</strong> the list becomes a conveyor belt.</li>
+<li><strong>Two threads use one dictionary:</strong> add one lane per thread, and put a door with a lock around every read-then-write.</li>
+<li><strong>The work changes from waiting to computing:</strong> one <code>asyncio</code> thread is not enough; draw several processes, each with its own memory.</li>
+<li><strong>The program may run twice:</strong> the store needs a unique id on every item.</li>
+<li><strong>Data comes from a stranger:</strong> draw a checkpoint on the edge, and never unpickle it.</li>
+</ol>
+</div>
+</div>
+</div>
+</section>
+            <!-- ====== 43: Tips, Heuristics & Common Pitfalls ====== -->
+<section class="topic-section is-collapsed" id="sec-43-tips-and-pitfalls" data-topic="43-tips-and-pitfalls">
+<div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-43-tips-and-pitfalls">
+<div class="topic-header-main"><span class="topic-badge">43</span><h2 id="43-tips-and-pitfalls" class="topic-title">Tips, Heuristics &amp; Common Pitfalls<a class="headerlink" href="#43-tips-and-pitfalls" title="Permanent link">#</a></h2></div>
+<div class="topic-header-meta"><span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="topic-content" id="content-43-tips-and-pitfalls">
+<div class="part-section is-collapsed" id="43-tips-and-pitfalls-theory">
+<div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-43-tips-and-pitfalls-theory">
+<div class="part-header-left"><span class="part-indicator ind-theory"></span><h3 class="part-heading">Theory<a class="headerlink" href="#43-tips-and-pitfalls-theory" title="Permanent link">#</a></h3></div>
+<div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="part-body" id="body-43-tips-and-pitfalls-theory">
+<p>Short rules for daily work. The topic links lead to the explanation.</p>
+<h4 id="43-tips-and-pitfalls-rules-of-thumb-with-numbers" class="theory-subheading">Rules of Thumb with Numbers<a class="headerlink" href="#43-tips-and-pitfalls-rules-of-thumb-with-numbers" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Many <code>in</code> tests on the same list?</strong> Build a <code>set</code> once: about <code>O(1)</code> per test, not <code>O(n)</code>.</li>
+<li><strong>Taking items from the front?</strong> Use <code>deque</code>: <code>popleft()</code> is <code>O(1)</code>, <code>list.pop(0)</code> is <code>O(n)</code>.</li>
+<li><strong>20 to 100 blocking I/O calls?</strong> A <code>ThreadPoolExecutor</code> is often enough.</li>
+<li><strong>1,000 or more waits at once?</strong> Use <code>asyncio</code>, with a <code>Semaphore</code> to limit them.</li>
+<li><strong>Pure-Python heavy calculation?</strong> Use processes; threads of the standard build share one GIL (<a href="#36-concurrency-and-gil">topic 36</a>).</li>
+<li><strong>Recursion deeper than about 1,000?</strong> Rewrite it with your own stack.</li>
+<li><strong>Network call or child program?</strong> Always give a <code>timeout</code>.</li>
+</ol>
+<h4 id="43-tips-and-pitfalls-classic-mistakes-and-their-repair" class="theory-subheading">Classic Mistakes and Their Repair<a class="headerlink" href="#43-tips-and-pitfalls-classic-mistakes-and-their-repair" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong><code>def f(items=[])</code>:</strong> use <code>None</code>, and make the list inside (<a href="#10-functions">topic 10</a>).</li>
+<li><strong><code>[[0] * 3] * 3</code>:</strong> use <code>[[0] * 3 for _ in range(3)]</code>.</li>
+<li><strong>Lambdas in a loop all see the last value:</strong> bind it with <code>lambda i=i: i</code> (<a href="#18-scope-and-closures">topic 18</a>).</li>
+<li><strong><code>x = items.sort()</code> gives <code>None</code>:</strong> use <code>sorted(items)</code>.</li>
+<li><strong>Changing a list while looping over it:</strong> build a new list.</li>
+<li><strong><code>is</code> to compare values:</strong> use <code>==</code>; keep <code>is</code> for <code>None</code>.</li>
+<li><strong><code>except:</code> or <code>except Exception: pass</code>:</strong> catch the errors you expect, and log them.</li>
+<li><strong>Money as <code>float</code>:</strong> use whole cents or <code>Decimal</code>.</li>
+<li><strong><code>open(path)</code> without an encoding:</strong> write <code>encoding="utf-8"</code>.</li>
+<li><strong><code>bool("False")</code> is <code>True</code>:</strong> compare the text, for example <code>value.lower() == "true"</code>.</li>
+<li><strong><code>datetime.now()</code> for stored times:</strong> use <code>datetime.now(timezone.utc)</code> (<a href="#33-datetime">topic 33</a>).</li>
+<li><strong><code>time.time()</code> to measure a duration:</strong> use <code>time.perf_counter()</code>.</li>
+<li><strong><code>time.sleep()</code> inside <code>async def</code>:</strong> use <code>await asyncio.sleep()</code> (<a href="#35-asyncio">topic 35</a>).</li>
+<li><strong>SQL built with an f-string:</strong> pass values with <code>?</code> placeholders.</li>
+<li><strong><code>pickle.loads</code> on foreign data:</strong> use <code>json</code>.</li>
+<li><strong>A file called <code>random.py</code> or <code>json.py</code>:</strong> rename it; it can hide the standard module.</li>
+</ol>
+<h4 id="43-tips-and-pitfalls-debugging-shortcuts" class="theory-subheading">Debugging Shortcuts<a class="headerlink" href="#43-tips-and-pitfalls-debugging-shortcuts" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Read a traceback from the bottom:</strong> the error type first, then the lowest line in your code.</li>
+<li><strong>A value looks right but fails:</strong> print <code>repr(x)</code> to see quotes and hidden spaces.</li>
+<li><strong>Need to look around:</strong> put <code>breakpoint()</code> before the failing line.</li>
+<li><strong>Your change has no effect:</strong> print <code>module.__file__</code> to see which file is loaded.</li>
+<li><strong>A script hangs:</strong> run it with <code>python3 -X faulthandler</code>, then on Linux or macOS send <code>kill -ABRT</code> to see where it is.</li>
+<li><strong>Slow code:</strong> run <code>python3 -m cProfile -s cumulative app.py</code> before you change anything.</li>
+</ol>
+<h4 id="43-tips-and-pitfalls-edge-cases-to-test-every-time" class="theory-subheading">Edge Cases to Test Every Time<a class="headerlink" href="#43-tips-and-pitfalls-edge-cases-to-test-every-time" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li>Empty input, one item, many items.</li>
+<li>Duplicates, and input that is already sorted or reversed.</li>
+<li>Zero, negative numbers, very large numbers.</li>
+<li><code>None</code>, an empty string, only spaces, accents and emoji.</li>
+<li>A missing file, a missing key, a wrong type.</li>
+<li>The end of a month, 29 February, and the night the clocks change.</li>
+<li>The same run twice, and a stop in the middle.</li>
+</ol>
+<div class="callout callout-tip"><p>After a bug that cost you an hour, add a test for it and one line to your own list of mistakes.</p></div>
+</div>
+</div>
+</div>
+</section>
+            <!-- ====== 44: Cheat Sheet, Templates & Where to Go Next ====== -->
+<section class="topic-section is-collapsed" id="sec-44-cheat-sheet" data-topic="44-cheat-sheet">
+                <div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-44-cheat-sheet">
                     <div class="topic-header-main">
-                        <span class="topic-badge">42</span>
-                        <h2 id="42-where-to-go-next" class="topic-title">Where to Go Next<a class="headerlink" href="#42-where-to-go-next" title="Permanent link">#</a></h2>
+                        <span class="topic-badge">44</span>
+                        <h2 id="44-cheat-sheet" class="topic-title">Cheat Sheet, Templates &amp; Where to Go Next<a class="headerlink" href="#44-cheat-sheet" title="Permanent link">#</a></h2>
                     </div>
                     <div class="topic-header-meta"><span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
                 </div>
-                <div class="topic-content" id="content-42-where-to-go-next">
-                    <div class="part-section is-collapsed" id="42-where-to-go-next-theory">
-                        <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-42-where-to-go-next-theory">
+                <div class="topic-content" id="content-44-cheat-sheet">
+                    <div class="part-section is-collapsed" id="44-cheat-sheet-theory">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-44-cheat-sheet-theory">
                             <div class="part-header-left">
                                 <span class="part-indicator ind-theory"></span>
-                                <h3 class="part-heading">Theory<a class="headerlink" href="#42-where-to-go-next-theory" title="Permanent link">#</a></h3>
+                                <h3 class="part-heading">Theory<a class="headerlink" href="#44-cheat-sheet-theory" title="Permanent link">#</a></h3>
                             </div>
                             <div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
                         </div>
-                        <div class="part-body" id="body-42-where-to-go-next-theory">
+                        <div class="part-body" id="body-44-cheat-sheet-theory">
+<ul class="meta-strip">
+    <li><b>Scope</b> <code class="big-o o-great">Topics 1–39 in one screen</code></li>
+</ul>
+
+<h4 id="44-cheat-sheet-core-syntax-collections" class="theory-subheading">Core Syntax &amp; Collections<a class="headerlink" href="#44-cheat-sheet-core-syntax-collections" title="Permanent link">#</a></h4>
+
+<ol class="theory-ordered-list">
+    <li><strong>Types &amp; Checks:</strong> <code>int</code>, <code>float</code>, <code>bool</code>, <code>str</code>, <code>None</code>, <code>bytes</code> (immutable) · <code>list</code>, <code>dict</code>, <code>set</code>, <code>bytearray</code> (mutable) · <code>isinstance(x, (int, float))</code> · <code>x is None</code>.</li>
+    <li><strong>Strings:</strong> <code>s[start:stop:step]</code>, <code>s[::-1]</code>, <code>s.strip()</code>, <code>s.split(&quot;,&quot;)</code>, <code>&quot;,&quot;.join(parts)</code>, <code>f&quot;{val:,.2f}&quot;</code>, <code>f&quot;{var=}&quot;</code>, <code>s.encode(&quot;utf-8&quot;)</code> / <code>b.decode(&quot;utf-8&quot;)</code>.</li>
+    <li><strong>Lists &amp; Tuples:</strong> <code>a.append(x)</code>, <code>a.extend(it)</code>, <code>a.pop()</code>, <code>sorted(a, key=..., reverse=True)</code>, <code>x, *mid, y = seq</code>, single tuple <code>(42,)</code>.</li>
+    <li><strong>Dicts &amp; Sets:</strong> <code>d.get(k, default)</code>, <code>d.setdefault(k, [])</code>, <code>d1 | d2</code>, <code>for k, v in d.items():</code>, empty set <code>set()</code>, ops <code>a | b</code>, <code>a &amp; b</code>, <code>a - b</code>, <code>a ^ b</code>.</li>
+    <li><strong>Comprehensions:</strong> <code>[f(x) for x in xs if ok(x)]</code> · <code>{k: v for k, v in pairs}</code> · <code>{x for x in xs}</code> · lazy generator <code>(f(x) for x in xs)</code>.</li>
+</ol>
+
+<h4 id="44-cheat-sheet-functions-oop-protocols" class="theory-subheading">Functions, OOP &amp; Protocols<a class="headerlink" href="#44-cheat-sheet-functions-oop-protocols" title="Permanent link">#</a></h4>
+
+<ol class="theory-ordered-list">
+    <li><strong>Signatures:</strong> <code>def f(pos_only, /, std, *args, kw_only=1, **kwargs):</code> · never <code>items=[]</code>, always <code>items=None</code>.</li>
+    <li><strong>Scope:</strong> LEGB (<code>Local → Enclosing → Global → Built-in</code>) · <code>nonlocal</code> rebinds enclosing · capture loop vars via <code>lambda i=i: i</code>.</li>
+    <li><strong>OOP &amp; Dataclasses:</strong> <code>@dataclass(frozen=True, slots=True)</code> · <code>field(default_factory=list)</code> · <code>@property</code> · <code>@classmethod</code> (alt constructor) · <code>super()</code> walks <code>Cls.__mro__</code>.</li>
+    <li><strong>Dunders:</strong> <code>__repr__</code>, <code>__str__</code>, <code>__eq__</code> + <code>__hash__</code>, <code>__lt__</code> + <code>@total_ordering</code>, <code>__len__</code>, <code>__getitem__</code>, <code>__iter__</code>/<code>__next__</code>, <code>__enter__</code>/<code>__exit__</code>, <code>__call__</code>.</li>
+    <li><strong>Decorators &amp; Contexts:</strong> <code>@functools.wraps(fn)</code> · <code>@lru_cache</code> / <code>@cached_property</code> · <code>@contextlib.contextmanager</code> with <code>try: yield finally: ...</code>.</li>
+</ol>
+
+<h4 id="44-cheat-sheet-stdlib-concurrency-cli" class="theory-subheading">Stdlib, Concurrency &amp; CLI<a class="headerlink" href="#44-cheat-sheet-stdlib-concurrency-cli" title="Permanent link">#</a></h4>
+
+<ol class="theory-ordered-list">
+    <li><strong>Stdlib:</strong> <code>pathlib.Path</code>, <code>collections</code> (<code>Counter</code>, <code>defaultdict</code>, <code>deque</code>), <code>itertools</code> (<code>islice</code>, <code>chain</code>, <code>groupby</code>), <code>heapq</code> (<code>nsmallest</code>, <code>merge</code>), <code>bisect</code>, <code>re.compile(r&quot;...&quot;)</code>, <code>datetime.now(timezone.utc)</code>, <code>ZoneInfo</code>, <code>logging.getLogger(__name__)</code>.</li>
+    <li><strong>Concurrency:</strong> <code>asyncio.run(main())</code>, <code>asyncio.TaskGroup</code>, <code>await asyncio.to_thread(sync_fn)</code> · <code>ThreadPoolExecutor</code> (I/O) · <code>ProcessPoolExecutor</code> (CPU).</li>
+    <li><strong>CLI:</strong> <code>python3 -m venv .venv</code> · <code>pip install -e &quot;.[dev]&quot;</code> · <code>uv sync</code> · <code>uv run pytest</code> · <code>ruff check --fix . &amp;&amp; ruff format .</code> · <code>mypy src/</code> · <code>pytest -q</code> · <code>python3 -m cProfile -s cumtime app.py</code>.</li>
+</ol>
+                        <h4 id="44-cheat-sheet-where-to-go-next" class="theory-subheading">Where to Go Next<a class="headerlink" href="#44-cheat-sheet-where-to-go-next" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list">
     <li><a href="../programming-languages.html">Programming Languages Catalog</a> — Browse the other Python and JavaScript courses on TechToday.</li>
     <li><a href="https://docs.python.org/3/">Official Python Documentation</a> — Authoritative reference for the Language Reference, Data Model (<code>3.3</code>), and Standard Library.</li>
     <li><a href="https://peps.python.org/">Python Enhancement Proposals (PEPs)</a> — Read the design rationale behind PEP 8 (Style), PEP 484 (Type Hints), PEP 634 (Pattern Matching), PEP 703 (Free-Threaded CPython), PEP 750 (Template Strings), and PEP 810 (Lazy Imports).</li>
     <li><a href="https://devguide.python.org/">CPython Developer&#x27;s Guide</a> — Dive into CPython&#x27;s C internals, bytecode compiler, memory allocator, and contribution workflow.</li>
 </ol>
-                        </div>
+</div>
                     </div>
                 </div>
             </section>
