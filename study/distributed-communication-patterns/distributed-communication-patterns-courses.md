@@ -11,7 +11,7 @@ Navigation: [TechToday](../../index.html) · [← Home](../../index.html)
 
 How services actually talk to each other — and the patterns that exist because the network can fail halfway through.
 
-1. **[Distributed Communication Patterns Course (Basic → Advanced)](distributed-communication-patterns-course.html)** — 46 topics (15 Basic, 31 Advanced) with 84 worked questions, 44 animations, 24 diagrams and runnable JavaScript and Python code — covering REST/gRPC/GraphQL, retries, idempotency, circuit breakers, Kafka, outbox, sagas, service meshes, consensus, and tracing.
+1. **[Distributed Communication Patterns Course (Basic → Advanced)](distributed-communication-patterns-course.html)** — 48 topics (15 Basic, 33 Advanced) with 86 worked questions, 106 animations, 59 diagrams and runnable JavaScript and Python code — covering REST/gRPC/GraphQL, retries, idempotency, circuit breakers, Kafka, outbox, sagas, service meshes, consensus, and tracing.
 
 ---
 

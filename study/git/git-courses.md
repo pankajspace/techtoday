@@ -11,7 +11,7 @@ Navigation: [TechToday](../../index.html) · [← Home](../../index.html)
 
 Three trees, a graph of immutable snapshots, and a handful of pointers — every command explained as a move on that structure, with animations.
 
-1. **[Git Course](git-course.html)** — 43 topics (Basic to Advanced) with diagrams, animations and 122 worked questions — covering the three trees, branching, merging, rebase, stash, reflog, `.git/` internals, packfiles, bisect, worktrees, hooks, sparse checkout, signing, real error messages, and the changes planned for Git 3.0.
+1. **[Git Course](git-course.html)** — 45 topics (Basic to Advanced) with diagrams, animations and 125 worked questions — covering the three trees, branching, merging, rebase, stash, reflog, `.git/` internals, packfiles, bisect, worktrees, hooks, sparse checkout, signing, real error messages, and the changes planned for Git 3.0.
 
 ---
 

@@ -117,26 +117,26 @@ projects/techtoday/
 │   └── info.js                  ← scripts for project explanation pages
 └── study/
     ├── ai-bootcamp/             ← ai-bootcamp-courses.html catalog (26 numbered topics + 3 projects): 7 Agentic AI on AWS sections, 13 basics topics (LLM building blocks, memory & MCP, observability & guardrails, evals, Inventory Agent on AWS, AI Agents in Finance, RAG labs), interview workshop, Codex for Backend Engineering (codex-*.html), RAG & Deep Search sections + revision notes (ai-bootcamp-study.css/js), and 3 hands-on projects; multi-page topics open a topic catalog page (e.g. memory-and-mcp.html, codex-for-backend-engineering.html) with one tile per inner page; pages without their own theme switch load ai-bootcamp-theme.js for a light/dark "Theme" button in the TechToday header (follows the system setting, choice shared via localStorage `fws-theme`)
-    ├── ai-engineering/          ← ai-engineering-courses.html catalog + course (Basic + Advanced)
+    ├── ai-engineering/          ← ai-engineering-courses.html catalog + course (Basic + Advanced, 55 topics incl. 1 case study)
     ├── ai-projects/             ← ai-projects.html catalog (10 container projects) + shared study theme/scripts; each NN-project/index.html is a step-by-step demo walkthrough (one demo at a time, plain "what happens" / "why it matters" text per step) rendered by demo-walkthrough.js/.css from that project's walkthrough-data.js
     ├── ai-study/                ← ai-study-courses.html catalog + 25 revision modules (including 25-bedrock-agents.html inner catalog with 5 Bedrock & AgentCore guides, from ai-bootcamp/all-study-material Revision.md) with curated reference code snippets, SVG architecture diagrams, and collapsible self-check Q&As (ai-study-study.css/js)
-    ├── aws/                     ← aws-courses.html catalog + course (Basic + Advanced)
+    ├── aws/                     ← aws-courses.html catalog + course (Basic + Advanced, 54 topics incl. 1 case study)
     ├── databases/               ← databases-courses.html catalog + course (Basic + Advanced)
-    ├── design-patterns/         ← design-patterns-courses.html catalog + course (Basic + Advanced)
-    ├── devops/                  ← devops-courses.html catalog + course (Basic + Advanced)
-    ├── distributed-communication-patterns/ ← distributed-communication-patterns-courses.html catalog + course (Basic + Advanced)
+    ├── design-patterns/         ← design-patterns-courses.html catalog + course (Basic + Advanced, 42 topics incl. 1 case study)
+    ├── devops/                  ← devops-courses.html catalog + course (Basic + Advanced, 46 topics incl. 1 case study)
+    ├── distributed-communication-patterns/ ← distributed-communication-patterns-courses.html catalog + course (Basic + Advanced, 48 topics incl. 1 case study)
     ├── dsa/                     ← dsa-courses.html catalog + A2Z course (84 topics), 75 / 150 / 180 courses (extracts of A2Z in the order of those sheets), course (dsa-course.html, Basic + Advanced; the complete course: 87 topics and 957 questions merged from all other DSA courses without repeats, recordings read from all step folders, topics are prepared when opened via `data-lazy="topics"`, recursion animations through dsa-recursion-kit.js), DSA 108 course (dsa-108-course.html; 20 patterns, 108 problems + toolkit; recordings in dsa-108-steps/), data structures course (data-structures-course.html; implementation of data structures only, no problems that just use them; 22 topics, 130 questions; reuses the diagram and animation files of the my all and 108 courses, recordings of its own builds in data-structures-steps/; not on the homepage tile), Blind 75 and Grind 75 courses (blind-75-course.html, grind-75-course.html; official order, LeetCode samples and constraints; shared recordings in blind-grind-steps/, one file per LeetCode number), my and my all courses
     │   └── recursion/           ← recursion-course.html (Basic + Advanced, 44 topics, 139 questions, 188 animations)
-    ├── fde/                     ← fde-courses.html catalog + course (Basic + Advanced)
-    ├── git/                     ← git-courses.html catalog + course (Basic + Advanced)
+    ├── fde/                     ← fde-courses.html catalog + course (Basic + Advanced, 64 topics incl. 1 case study)
+    ├── git/                     ← git-courses.html catalog + course (Basic + Advanced, 45 topics incl. 1 case study)
     ├── hld/                     ← hld-courses.html catalog + course (Basic + Advanced, 58 topics incl. 21 case studies)
     ├── html-css/                ← html-css-courses.html catalog + course (Basic + Advanced)
     ├── lld/                     ← lld-courses.html catalog + course (Basic + Advanced)
-    ├── networking/              ← networking-courses.html catalog + course (Basic + Advanced)
-    ├── os/                      ← os-courses.html catalog + course (Basic + Advanced)
+    ├── networking/              ← networking-courses.html catalog + course (Basic + Advanced, 54 topics incl. 1 case study)
+    ├── os/                      ← os-courses.html catalog + course (Basic + Advanced, 50 topics incl. 1 case study)
     ├── programming-languages/   ← programming-languages.html catalog (3 cards)
-    │   ├── javascript/          ← javascript-course.html (Basic + Advanced)
-    │   └── python/              ← python-course.html (Basic + Advanced) + my course
+    │   ├── javascript/          ← javascript-course.html (Basic + Advanced, 48 topics incl. 1 case study)
+    │   └── python/              ← python-course.html (Basic + Advanced, 44 topics incl. 1 case study) + my course
     ├── mern-stack/              ← mern-stack-courses.html catalog + course (Basic + Advanced, 56 topics incl. 1 case study)
     ├── react-stack/             ← react-stack-courses.html catalog + course (Basic + Advanced, 56 topics incl. 1 case study)
     ├── software-architecture/   ← software-architecture-courses.html catalog + course (Basic + Advanced, 60 topics incl. 8 case studies)

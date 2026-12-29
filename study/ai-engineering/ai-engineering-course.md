@@ -8,7 +8,7 @@ Description: A complete AI Engineering course from Basic everyday fundamentals (
 
 # AI Engineering
 
-AI engineering is not machine learning. You are not training a model — you are building a reliable software system around one you did not train, cannot fully predict, and pay for by the token. Start with **Basic** (15 topics) for the everyday primitives every AI engineer touches weekly, then continue to **Advanced** (38 topics) for model internals, constrained decoding, MCP and harness engineering, production RAG, multi-agent architectures, evaluation, fine-tuning, inference serving and security. Press **Play** on any animation to watch the mechanism move.
+AI engineering is not machine learning. You are not training a model — you are building a reliable software system around one you did not train, cannot fully predict, and pay for by the token. Start with **Basic** (15 topics) for the everyday primitives every AI engineer touches weekly, then continue to **Advanced** (40 topics) for model internals, constrained decoding, MCP and harness engineering, production RAG, multi-agent architectures, evaluation, fine-tuning, inference serving and security. Press **Play** on any animation to watch the mechanism move.
 
 <a id="table-of-contents"></a>
 

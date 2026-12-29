@@ -13,7 +13,7 @@ Embedded delivery, customer discovery, production AI inside someone else's const
 
 ### FDE Course
 
-62 topics (15 Basic, 47 Advanced) — covering customer discovery, rapid prototyping, ontologies, hybrid/graph RAG, agents, MCP, evals, guardrails, entitlements, the EU AI Act, on-call and adoption, with more than 110 worked customer situations, diagrams, animations and copy-ready templates.
+64 topics (15 Basic, 49 Advanced) — covering customer discovery, rapid prototyping, ontologies, hybrid/graph RAG, agents, MCP, evals, guardrails, entitlements, the EU AI Act, on-call and adoption, with more than 110 worked customer situations, diagrams, animations and copy-ready templates.
 
 [Start learning →](fde-course.html)
 

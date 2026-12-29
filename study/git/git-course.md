@@ -1,7 +1,7 @@
 <!--
 Source: git-course.html
 Title: Git Course | TechToday
-Description: A complete Git course from everyday fundamentals (three trees, commits, branches, staging, diffs, undo, merging, conflicts, rebase, stash, remotes, tags, reflog) to advanced internals, history surgery, hooks, bisect, worktrees, scaling, packfiles, and signing. With diagrams, animations, 122 worked questions, real error messages, and the changes planned for Git 3.0.
+Description: A complete Git course from everyday fundamentals (three trees, commits, branches, staging, diffs, undo, merging, conflicts, rebase, stash, remotes, tags, reflog) to advanced internals, history surgery, hooks, bisect, worktrees, scaling, packfiles, and signing. With diagrams, animations, 125 worked questions, real error messages, and the changes planned for Git 3.0.
 Theme-color: #0b0d10
 Stylesheets: git-study.css, ../../site-header.css
 Scripts: git-diagrams.js, git-viz.js, git-study.js
