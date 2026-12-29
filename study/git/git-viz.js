@@ -2403,4 +2403,43 @@ VIZ["secret-scrub"] = {
         return frames;
     },
 };
+
+/* ---- Case study: a hotfix on top of the release tag ---- */
+
+VIZ["case-hotfix-run"] = {
+    title: "The Friday hotfix, from bug report to two release lines",
+    legend: [["lg-act", "working here"], ["lg-done", "good or fixed"], ["lg-out", "the bug"], ["lg-idle", "existing"]],
+    build() {
+        const frames = [];
+        const W = 660;
+        const H = 260;
+        const all = { A: 50, B: 140, C: 230, D: 320, E: 410, W: 500, "R'": 600 };
+        const chain = [["B", "A"], ["C", "B"], ["D", "C"], ["E", "D"], ["W", "E"], ["R'", "W"]];
+        const push = (states, refs, cmd, note) => {
+            const commits = Object.keys(all).filter((id) => id !== "R'" || states[id]).map((id) => ({ id, x: all[id], y: 170, state: states[id] || "n-idle" }));
+            const edges = [...chain];
+            if (states.R) {
+                commits.push({ id: "R", x: 500, y: 80, state: states.R });
+                edges.push(["R", "E"]);
+            }
+            const shown = edges.filter(([c]) => commits.some((x) => x.id === c));
+            frames.push({ stage: dagHTML(W, H, commits, shown, refs) + belowHTML(codeHTML([cmd], { 0: "is-act" })), note });
+        };
+        const ref = (at, label, state = "n-idle", dy = 34) => ({ at, label, state, dy });
+        const rel = [ref("A", "v1.3.0"), ref("E", "v1.4.0")];
+        const tags = [...rel, ref("W", "main")];
+
+        push({}, tags, "feat/cart: cart.txt has uncommitted edits", "Customers report a wrong tax. <code>v1.4.0</code> is live, <code>main</code> already has an unreleased commit <code>W</code>, and you are in the middle of a feature.");
+        push({ W: "n-act" }, tags, "$ git worktree add --detach ../wt-hotfix main", "A second folder opens at <code>W</code>. Your feature folder keeps its files and its uncommitted edits.");
+        push({ A: "n-done", E: "n-out", C: "n-act" }, tags, "$ git bisect start v1.4.0 v1.3.0", "You name one bad and one good release. Git checks out the middle commit, <code>C</code>.");
+        push({ A: "n-done", C: "n-out", B: "n-act", E: "n-out" }, tags, "$ git bisect run node ../check.mjs", "<code>C</code> fails the test, so the bug is in <code>C</code> or before it. Git now tests <code>B</code>.");
+        push({ A: "n-done", B: "n-done", C: "n-out" }, tags, "4e39ecc is the first bad commit", "<code>B</code> passes. So <code>C</code>, the commit <code>4e39ecc</code>, brought the bug.");
+        push({ C: "n-out", E: "n-act" }, [...tags, ref("E", "HEAD", "n-act", -60)], "$ git bisect reset && git switch -c hotfix/1.4.1 v1.4.0", "The fix starts at the tag, not at <code>main</code>. So the unreleased commit <code>W</code> cannot ship by accident.");
+        push({ C: "n-out", R: "n-act" }, [...tags, ref("R", "hotfix/1.4.1", "n-act", -60)], "$ git revert --no-edit 4e39ecc", "<code>R</code> is a new commit that undoes <code>C</code>. The test passes again.");
+        push({ C: "n-out", R: "n-done" }, [...tags, ref("R", "v1.4.1", "n-done", -60)], "$ git push --atomic origin hotfix/1.4.1 v1.4.1", "You tag <code>R</code> and push branch and tag together. The server takes both or neither.");
+        push({ C: "n-out", R: "n-done", "R'": "n-act" }, [...rel, ref("R", "v1.4.1", "n-idle", -60), ref("R'", "main", "n-act")], "$ git switch main && git cherry-pick -x hotfix/1.4.1", "A copy <code>R'</code> lands on <code>main</code>. It has a new hash, and its message names the original.");
+        push({ C: "n-out", R: "n-done", "R'": "n-done" }, [...rel, ref("R", "v1.4.1", "n-idle", -60), ref("R'", "main")], "$ git push origin main && git worktree remove ../wt-hotfix", "<b>Conclusion.</b> The release has only the fix, <code>main</code> has it too, and your feature work was never touched.");
+        return frames;
+    },
+};
 });

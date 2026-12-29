@@ -273,6 +273,7 @@ strace -c echo hello
 #  ...
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-1-write-syscalls"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -410,6 +411,7 @@ int main(void) {
 }
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-2-fork-exec-wait"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -554,6 +556,7 @@ int main(void) {
 }
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-3-locked-counter"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -694,6 +697,7 @@ vmstat 1 2
 <p>A round-robin scheduler can use a 1 ms or a 100 ms quantum. What does each choice cost?</p>
 <h4 id="4-cpu-scheduling-q2-weigh-the-quantum-size" class="theory-subheading">1. Weigh the Quantum Size <span class="sol-complexity">Throughput against response time</span><a class="headerlink" href="#4-cpu-scheduling-q2-weigh-the-quantum-size" title="Permanent link">#</a></h4>
 <p>With 1 ms everyone runs soon, but if a switch costs 5 µs plus cold caches, a noticeable part of the machine is spent switching. With 100 ms the overhead vanishes, but the tenth task in the queue waits almost a full second for its first turn, and typing feels broken. The quantum trades <strong>throughput</strong> against <strong>response time</strong>. Real systems settle on a few milliseconds, and let tasks that sleep a lot jump ahead so that interactive work feels instant.</p>
+<div class="viz" data-viz="q-4-quantum-cost"></div>
 </div>
                         </div>
                     </div>
@@ -802,6 +806,7 @@ head -5 /proc/self/maps
 <p>Where does each of these live: a local variable, a <code>malloc</code>ed buffer, a global set to 5, a global left unset, and a string literal?</p>
 <h4 id="5-address-space-q2-map-variables-to-segments" class="theory-subheading">1. Map Variables to Segments <span class="sol-complexity"><code>.bss</code> takes no file space</span><a class="headerlink" href="#5-address-space-q2-map-variables-to-segments" title="Permanent link">#</a></h4>
 <p>In order: the stack, the heap, <code>.data</code>, <code>.bss</code> and read-only data. The difference between the middle two is worth knowing: <code>.bss</code> takes no space in the executable, because the file only records its <em>size</em> and the kernel supplies zeroed pages. So <code>int a[1000000];</code> barely changes the size of a binary, while <code>int a[1000000] = {1};</code> adds 4 MB. Writing to a string literal crashes because its page is mapped read-only.</p>
+<div class="viz" data-viz="q-5-where-variables-live"></div>
 </div>
                         </div>
                     </div>
@@ -921,6 +926,7 @@ pidstat -r -p $$ 1 1
 # 12:00:02 1000  1024      0.00      0.00   12480    5120  0.03  bash
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-6-lazy-allocation"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -1023,6 +1029,7 @@ lscpu | grep -i cache
 <p>An array and a linked list hold the same million integers. Both sums are O(n). Why is the array many times faster?</p>
 <h4 id="7-memory-hierarchy-q2-cache-lines-and-prefetching" class="theory-subheading">1. Cache Lines and Prefetching <span class="sol-complexity">At most 1 miss per 16</span><a class="headerlink" href="#7-memory-hierarchy-q2-cache-lines-and-prefetching" title="Permanent link">#</a></h4>
 <p>Sixteen 4-byte integers fit in one 64-byte cache line, so the array misses at most once per sixteen elements, and the prefetcher sees the pattern and hides most of those too. Each list node is somewhere else in memory, so nearly every step can be a miss of around 100 ns. The CPU also cannot start the next load until the current one returns, because the address of the next node is <em>inside</em> the node it is waiting for.</p>
+<div class="viz" data-viz="q-7-array-vs-list"></div>
 </div>
                         </div>
                     </div>
@@ -1173,6 +1180,7 @@ int main(void) {
 }
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-8-bounded-buffer"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -1295,6 +1303,7 @@ print(acquire_both(a, b))         # acquired both
 <p>Two threads each call <code>transfer(x, y)</code>, locking <code>x</code> then <code>y</code>. One moves A→B and the other B→A. What happens, and what is the smallest fix?</p>
 <h4 id="9-deadlock-q2-order-locks-by-account-id" class="theory-subheading">1. Order Locks by Account ID <span class="sol-complexity">Smaller ID first</span><a class="headerlink" href="#9-deadlock-q2-order-locks-by-account-id" title="Permanent link">#</a></h4>
 <p>Each can take its first lock and then wait forever for the other&#x27;s: a deadlock, even though both run <em>the same code</em>. That is the trap: &quot;always lock the source first&quot; sounds like an ordering but is not one, because the source differs per call. The smallest fix is to order by something fixed, such as the account ID: lock the smaller ID first, whichever direction the money moves.</p>
+<div class="viz" data-viz="q-9-lock-order"></div>
 </div>
                         </div>
                     </div>
@@ -1410,6 +1419,7 @@ printf &quot;a\nb\nc\n&quot; | wc -l
 # 3
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-10-pipeline"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -1521,6 +1531,7 @@ lsof +L1
 : &gt; /proc/1234/fd/7
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-11-deleted-open-log"></div>
 </div>
 <div class="worked">
 <b>Q2</b>

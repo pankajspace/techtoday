@@ -68,10 +68,11 @@ Start with **Basic** to build a solid mental model of everyday Git — three tre
 38. [Submodules, Subtrees, Sparse Checkout, Partial Clone, and LFS](#38-submodules-subtrees-and-monorepos)
 39. [Packfiles, Delta Compression, `gc`, Commit-Graph, and `git maintenance`](#39-packfiles-gc-and-maintenance)
 40. [Commit Signing (GPG & SSH), Verification, and Scrubbing Secrets (`git-filter-repo`)](#40-security-signing-and-scrubbing)
-41. [Git Cheat Sheet](#41-cheat-sheet)
-42. [Pattern-Recognition & Decision Playbook](#42-pattern-recognition-playbook)
-43. [Where to Go Next](#43-where-to-go-next)
-
+41. [Case Study: The Friday Hotfix](#41-case-study)
+42. [How to Approach Different Kinds of Git Problems](#42-how-to-approach)
+43. [Mental Models & Visualisation Guide](#43-mental-models)
+44. [Tips, Heuristics & Common Pitfalls](#44-tips-and-pitfalls)
+45. [Cheat Sheet, Templates & Where to Go Next](#45-cheat-sheet)
 ---
 
 <a id="basic"></a>
@@ -5679,9 +5680,397 @@ gitleaks git --staged          # in the pre-commit hook
 gitleaks git                   # the complete history, for example every night in CI
 ```
 
-<a id="41-cheat-sheet"></a>
+<a id="41-case-study"></a>
 
-## 41. Git Cheat Sheet
+## 41. Case Study: The Friday Hotfix
+
+### Theory
+
+- **Goal** `Ship only the fix` <!-- great -->
+- **Find the bug** `2 bisect tests` <!-- great -->
+- **Feature work** `Never touched` <!-- good -->
+- **Release tags** `Never moved` <!-- ok -->
+
+It is Friday afternoon. Version `v1.4.0` of a shop charges the wrong tax: for 999 cents it takes 199 instead of 200. `main` already holds an unreleased commit. You are on `feat/cart` with half-done, uncommitted edits. All commands below ran in a small practice repository, so your commit ids will differ.
+
+#### Requirements
+
+1. Find the commit that broke the tax.
+2. Release a fix built from `v1.4.0`, without unreleased work.
+3. Leave the half-done edits on `feat/cart` alone.
+4. Put the fix on `main` too, so that the next release does not bring the bug back.
+5. Never move a published tag.
+
+> **Diagram:** `case-hotfix-graph` — The fix starts at the release tag, then a copy goes to main. v1.3.0 → B → bad commit 4e39ecc → D → v1.4.0 → revert 0c0f7f7 (v1.4.1); main: v1.4.0 → W → copy 8264e8e.
+
+> **Interactive animation:** `case-hotfix-run`
+
+#### Step 1: Open a Second Desk and Find the Commit
+
+A **worktree** is a second folder with its own files that shares the same repository ([topic 37](#37-worktrees)). **Bisect** then halves the commits between a good and a bad release ([topic 36](#36-bisect-and-automated-bug-hunting)). The test script lies outside the repository. It exits with 0 when `tax(999)` is 200, and with 1 when it is not.
+
+```bash
+git worktree add --detach ../wt-hotfix main
+cd ../wt-hotfix
+git bisect start v1.4.0 v1.3.0        # bad first, then good
+git bisect run node ../check.mjs
+# ...
+# 4e39eccbb5764f6adb98a52d3858cfc0cea50952 is the first bad commit
+# ...
+git bisect reset
+```
+
+#### Step 2: Fix on Top of the Release
+
+Branch from the tag, not from `main`. `git revert` adds a new commit that undoes the bad one ([topic 7](#7-undoing-safely)). If the bad commit also holds changes you need, write a small fix commit instead. Then create an annotated tag ([topic 13](#13-tags-and-releases)) and push branch and tag together.
+
+```bash
+git switch -c hotfix/1.4.1 v1.4.0
+git revert --no-edit 4e39ecc
+node ../check.mjs; echo $?
+# 0
+git tag -a v1.4.1 -m "Release v1.4.1"
+git log --oneline v1.4.0..v1.4.1
+# 0c0f7f7 Revert "refactor: simplify tax"
+git push --atomic origin hotfix/1.4.1 v1.4.1
+#  * [new branch]      hotfix/1.4.1 -> hotfix/1.4.1
+#  * [new tag]         v1.4.1 -> v1.4.1
+```
+
+#### Step 3: Bring the Fix Home and Clean Up
+
+**Cherry-pick** copies one commit to another branch ([topic 11](#11-stash-and-cherry-pick)). The option `-x` writes the original id into the message.
+
+```bash
+git switch main
+git cherry-pick -x hotfix/1.4.1
+git push origin main
+#    7f8638d..8264e8e  main -> main
+cd ../shop
+git worktree remove ../wt-hotfix
+git status --short --branch
+# ## feat/cart
+#  M cart.txt
+```
+
+#### When Something Fails Half-Way
+
+1. **Bisect is interrupted:** `git bisect reset` in the hotfix folder returns to where you started.
+2. **Cherry-pick conflicts:** `git cherry-pick --abort` restores the state before it.
+3. **The tag name is already taken on the server:** with `--atomic`, the branch is refused too. Nothing is half published.
+4. **The released fix is wrong:** do not move `v1.4.1`. Publish `v1.4.2`.
+5. **A commit seems lost:** look it up in `git reflog`.
+
+The reflog is Git's private diary of where `HEAD` has been ([topic 14](#14-reflog-and-rescue)).
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Which version is broken?** Start from its tag, not from `main`.
+2. **Busy with other work?** Open a worktree. Your files stay where they are.
+3. **Unknown cause, but a clear test?** Let `git bisect run` find the commit.
+4. **Fix done?** Ask which other branches need it, and check each one.
+
+> **Key idea**
+>
+> Fix where the problem was released, then carry the fix forward. A tag, once published, stays where it is.
+
+### Questions
+
+1. The push of the fix to `main` is rejected
+
+You cherry-picked the fix onto `main`. Meanwhile a colleague pushed a commit. `git push origin main` answers `! [rejected] main -> main (fetch first)`. What do you do?
+
+#### 1. Force the Push **Deletes a colleague's work**
+
+`git push --force` makes the server take your `main` as it is. The colleague's commit is then no longer on the branch. Never force a shared branch.
+
+#### 2. Rebase, Then Push **Safe**
+
+Fetch the new commit and replay your one commit on top of it. Run the test again if the new commit touches the same code. Then push normally.
+
+```bash
+git pull --rebase
+# ...
+# Successfully rebased and updated refs/heads/main.
+git push origin main
+#    6c49c85..6f0cff9  main -> main
+git log --oneline -2
+# 6f0cff9 Revert "refactor: simplify tax"
+# 6c49c85 docs: add FAQ
+```
+
+2. The cherry-pick to `main` stops with a conflict
+
+On `main`, a colleague renamed `cents` to `amount` on the same line that your fix changes. How do you finish the cherry-pick?
+
+#### 1. Combine Both Changes **Keep the rename and the fix**
+
+A conflict means both sides changed the same lines. The `zdiff3` style also shows the old line in the middle. So you see that one side renamed and the other side rounded. Write the line that does both, test it, then continue.
+
+```bash
+git -c merge.conflictStyle=zdiff3 cherry-pick -x hotfix/1.4.1
+# ...
+# CONFLICT (content): Merge conflict in tax.mjs
+# ...
+cat tax.mjs
+# <<<<<<< HEAD
+# export const tax = (amount) => Math.floor(amount * 0.2);
+# ||||||| parent of 0c0f7f7 (Revert "refactor: simplify tax")
+# export const tax = (cents) => Math.floor(cents * 0.2);
+# =======
+# export const tax = (cents) => Math.round(cents * 0.2);
+# >>>>>>> 0c0f7f7 (Revert "refactor: simplify tax")
+
+echo 'export const tax = (amount) => Math.round(amount * 0.2);' > tax.mjs
+node ../check.mjs; echo $?
+# 0
+git add tax.mjs
+git cherry-pick --continue
+```
+
+3. Prove that the fix reached `main`
+
+Your manager asks: "Is the fix from `v1.4.1` in `main`, too?" You solved a conflict during the cherry-pick. How do you answer?
+
+#### 1. Compare the Patches **Misleading after a conflict**
+
+`git cherry` compares changes. It prints `-` when `main` has the same change and `+` when it does not. After a conflict your change looks different, so you get `+` although the fix is there.
+
+```bash
+git cherry -v main v1.4.1
+# + 0c0f7f7bb19aa4c568111765051aecadcb425b68 Revert "refactor: simplify tax"
+```
+
+#### 2. Search for the Recorded Id **Reliable trace**
+
+`-x` stored the original id in the message. Search `main` for it. Then run the test on `main`, because only the test proves the behaviour.
+
+```bash
+git log --oneline main --grep="cherry picked from commit 0c0f7f7"
+# da0f23d Revert "refactor: simplify tax"
+```
+
+<a id="42-how-to-approach"></a>
+
+## 42. How to Approach Different Kinds of Git Problems
+
+### Theory
+
+- **Mindset** `symptom → exact Git move` <!-- great -->
+
+When you hit a real-world Git situation, match the symptom to the right tool immediately:
+
+1. **You committed to `main` instead of a new feature branch (not pushed yet):**
+   `git branch feat/x && git reset --hard HEAD~1 && git switch feat/x`.
+2. **You need to undo a commit already pushed to `main`:**
+   `git revert <hash>` (never `reset` or force-push `main`).
+3. **You staged a file, edited it again, and `git status -s` shows `MM`:**
+   Run `git add <file>` again if you want the latest edit in the commit, or `git diff --staged` to verify what is actually staged.
+4. **A file is in `.gitignore` yet still shows as modified:**
+   It is already tracked. Run `git rm --cached <file>` and commit.
+5. **You committed while in detached HEAD and want to save your work:**
+   `git switch -c <new-branch>` right where you are.
+6. **You ran `git reset --hard` or botched a rebase and "lost" commits:**
+   Run `git reflog`, find the pre-disaster hash, and `git reset --hard <hash>` (or `git switch -c rescue <hash>`).
+7. **You branched `feat/ui` off `feat/api`, and `feat/api` was squash-merged into `main`:**
+   Run `git rebase --onto main feat/api feat/ui` (not plain `git rebase main`).
+8. **You rebased your own PR branch and need to push it safely:**
+   Run `git push --force-with-lease --force-if-includes`.
+9. **You need to switch branches for a hotfix without stashing or breaking your IDE state:**
+   Run `git worktree add -b hotfix/x ../wt-hotfix main`.
+10. **A bug appeared somewhere in the last 500 commits and you have a failing test:**
+    Run `git bisect start HEAD <last-good> && git bisect run <test-cmd>`.
+11. **You accidentally pushed a secret/API key:**
+    **Rotate/revoke the key first.** Rewrite history with `git filter-repo --sensitive-data-removal` only when the data cannot be revoked.
+12. **A 20 GB monorepo takes very long to clone:**
+    Use `git clone --filter=blob:none --sparse <url>` and `git sparse-checkout set <dirs>`.
+
+#### Error messages and what they mean
+
+1. **`fatal: Need to specify how to reconcile divergent branches`:**
+   Both sides have new commits. Choose `git pull --rebase` or `git pull --no-rebase`, and set a default ([topic 12](#12-remotes-fetch-pull-push)).
+2. **`! [rejected] ... (fetch first)` or `(non-fast-forward)`:**
+   The server has commits that you do not have. Fetch, integrate, push again. Never answer with `--force` on a shared branch ([topic 12](#12-remotes-fetch-pull-push)).
+3. **`! [rejected] ... (stale info)`:**
+   The lease protected a commit that you have not seen. Fetch and look ([topic 33](#33-tracking-branches-and-push-policies)).
+4. **`fatal: detected dubious ownership in repository`:**
+   The folder belongs to another user, which is typical in containers. Add exactly this folder to `safe.directory` ([topic 16](#16-repository-on-disk)).
+5. **`Unable to create '.git/index.lock': File exists`:**
+   Another Git process is running, or one was killed. Check, then delete the lock file ([topic 16](#16-repository-on-disk)).
+6. **`cannot lock ref ... 'refs/heads/fix' exists`:**
+   A branch `fix` blocks `fix/login`. Rename the short one ([topic 20](#20-refs-packed-refs-and-detached-head)).
+7. **`fatal: 'main' is already used by worktree at ...`:**
+   The branch is open in another worktree. Use that folder, or `--detach` ([topic 37](#37-worktrees)).
+8. **`fatal: No names found, cannot describe anything`:**
+   A shallow clone without tags. Fetch the history and the tags ([topic 13](#13-tags-and-releases)).
+9. **`upload-pack: not our ref`:**
+   A submodule points to a commit that was never pushed ([topic 38](#38-submodules-subtrees-and-monorepos)).
+10. **`error: Your local changes to the following files would be overwritten by checkout`:**
+    Commit or stash, then switch. Or use `git switch -m <branch>`, which carries the edits over; since Git 2.55 a stash keeps a copy if they conflict.
+
+#### Common mistakes in teams
+
+1. **Long-lived branches.** Every extra day makes the merge harder. Merge small steps behind a feature flag ([topic 34](#34-branching-strategies-and-pr-workflows)).
+2. **`git add .` without looking.** Read `git diff --staged` before each commit ([topic 5](#5-staging-and-committing)).
+3. **Force-push without a lease.** Use an alias, so that the safe form is also the shortest ([topic 33](#33-tracking-branches-and-push-policies)).
+4. **Solving conflicts with `-X theirs` or "accept all".** You throw away work of others and nobody sees it ([topic 26](#26-merge-strategies-and-ort)).
+5. **Trusting local hooks as a security rule.** They can be skipped; the server decides ([topic 35](#35-hooks-and-automation)).
+6. **Rewriting history to hide a leaked key.** The key is already copied. Revoke it ([topic 40](#40-security-signing-and-scrubbing)).
+7. **Building from a branch name in production.** Deploy a tag or a commit id, so that you can say exactly what is running ([topic 13](#13-tags-and-releases)).
+
+<a id="43-mental-models"></a>
+
+## 43. Mental Models & Visualisation Guide
+
+### Theory
+
+Most Git confusion goes away with a quick drawing. For each kind of problem there is one picture and one thing that stays true in it. Draw it before you type a command that you cannot easily undo.
+
+#### Picture 1: Three Boxes
+
+Draw the working tree, the index and `HEAD` side by side. Use it for `add`, `commit`, `restore` and `reset`. What stays true: every command copies between boxes or moves the branch. Name the source and the target before you run it.
+
+#### Picture 2: A Chain With Sticky Notes
+
+Draw commits as circles, with an arrow from each to its parent. Stick branch names on circles. Use it for `switch`, `branch` and `reset`. What stays true: a commit never changes. Only the notes move.
+
+```text
+  A <- B <- C <- D
+            ^    ^
+           fix  main <- HEAD
+```
+
+#### Picture 3: The Path You Walked
+
+Under the graph, write a numbered list of the places where `HEAD` has been. Use it when a commit seems lost. What stays true: the reflog remembers local moves for a while, even when no branch points there.
+
+```text
+  HEAD@{0}  reset: moving to HEAD~2
+  HEAD@{1}  commit: feat: add coupons   <- still there
+```
+
+#### Picture 4: Three Inputs
+
+For a merge, a cherry-pick or a revert, write three boxes: base, ours, theirs. The **base** is the version both changes are measured from. What stays true: Git applies the change from base to theirs on top of ours. A conflict means both sides touched the same place.
+
+> **Diagram:** `mm-three-inputs` — Three operations, one method, three bases. merge: common ancestor; cherry-pick C: parent of C; revert C: C itself, with the parent of C as theirs.
+
+#### Picture 5: The Photocopy
+
+For rebase and cherry-pick, draw new circles next to the old ones and mark them `D'` and `E'`. What stays true: a copy has a new id, because the id covers the parent. Anyone who has the old commits still has them.
+
+```text
+  A - B - C          main
+       \   \
+        \   D' - E'  feature (now)
+         D - E       old commits, still in the reflog
+```
+
+#### Picture 6: Two Buildings
+
+Draw your laptop and the server apart. On the laptop, draw both `main` and `origin/main`. What stays true: `origin/main` only shows the server as you last saw it.
+
+> **Diagram:** `mm-two-repos` — origin/main is your memory of the server. server main → fetch → origin/main → merge or rebase → your main → push → server main.
+
+#### Picture 7: Two Circles of Commits
+
+For ranges, circle what each branch can reach. What stays true: in `git log`, `A..B` is what `B` reaches and `A` does not. `A...B` is what only one of the two reaches. `git diff` reads three dots differently.
+
+```text
+  git log main..feat     only in feat
+  git log main...feat    in feat or in main, not in both
+  git diff main...feat   change on feat since the common ancestor
+```
+
+#### Picture 8: The Halving Line
+
+For a bug of unknown age, draw a line from the good commit to the bad one and cross out half after each test. What stays true: the first bad commit is inside the part that is left, if the test gives the same answer every time.
+
+```text
+  good |----------------|----------------| bad
+                  test here: bad -> keep the left half
+```
+
+#### How a New Condition Changes the Picture
+
+1. **The commit is already pushed:** do not move sticky notes backwards. Add a new circle with `revert`.
+2. **Other people use your branch:** no photocopies. Merge instead of rebase.
+3. **You have uncommitted edits:** the three boxes come first. Commit or stash before you move a branch.
+4. **A second task arrives:** draw a second working tree and index beside the same chain (a worktree).
+5. **The secret is already on the server:** the picture now has copies you cannot reach. Revoke the secret first.
+
+<a id="44-tips-and-pitfalls"></a>
+
+## 44. Tips, Heuristics & Common Pitfalls
+
+### Theory
+
+These habits prevent most accidents. Each one is short on purpose. The topics of the course give the reasons.
+
+#### Rules of Thumb with Numbers
+
+1. **Subject line:** about 50 characters, as an order: "fix: reject expired token".
+2. **Lost commit:** the reflog keeps entries 90 days by default, and 30 days for commits no longer reachable from the branch tip.
+3. **Unreachable loose objects:** `git gc` may remove them after about 2 weeks, once no reflog entry holds them.
+4. **1,000 suspect commits:** bisect needs about 10 tests.
+5. **Work that waits more than a day:** use a WIP branch, not a stash.
+
+#### Before a Risky Command
+
+1. Run `git status`. Know what is uncommitted.
+2. Keep a name on the old position: `git branch backup`.
+3. Preview when a command can: `git clean -n`, `git push --dry-run`.
+4. Ask whether somebody else already has these commits.
+
+#### Classic Mistakes and Their Repair
+
+1. **Committed to `main` instead of a branch (not pushed):** `git branch feat/x`, then `git reset --keep HEAD~1`.
+2. **Typo in the last commit message (not pushed):** `git commit --amend`.
+3. **Forgot a file in the last commit (not pushed):** `git add` it, then `git commit --amend --no-edit`.
+4. **Staged too much:** `git restore --staged <file>` keeps your edits.
+5. **A tracked file ignores `.gitignore`:** `git rm --cached <file>`, then commit.
+6. **Pushed a bad commit to a shared branch:** `git revert <commit>`, not `reset`.
+7. **Lost commits after `reset --hard`:** find them in `git reflog` and create a branch there.
+8. **Committed on a detached `HEAD`:** `git switch -c <name>` before you leave.
+9. **A merge went wrong (not finished):** `git merge --abort`.
+10. **A merge went wrong (finished, not pushed):** `git reset --keep ORIG_HEAD`, before another command changes `ORIG_HEAD`.
+11. **New files left behind by `git stash`:** use `git stash push -u`.
+12. **Force-push after a rebase:** `git push --force-with-lease --force-if-includes`.
+13. **Tag missing on the server:** `git push origin <tag>`.
+14. **Pushed a password:** revoke it first. Rewrite history only afterwards, if you must.
+15. **Line endings differ between laptops:** commit a `.gitattributes` with `* text=auto`.
+
+#### Debugging Shortcuts
+
+1. **"Why is this file ignored?"** `git check-ignore -v <path>`.
+2. **"Where does this setting come from?"** `git config --show-origin <name>`.
+3. **"What is really staged?"** `git diff --staged`.
+4. **"Who removed this line?"** `git log -S "text" -- <path>`.
+5. **"What moved this branch?"** `git reflog show <branch>`.
+6. **"Which release has this fix?"** `git tag --contains <commit>`.
+7. **"What does this command run inside?"** Start it with `GIT_TRACE=1`.
+8. **"Back to the last branch":** `git switch -`.
+
+#### Edge Cases to Test Every Time
+
+Test these before you trust a script or an alias that runs Git.
+
+1. A detached `HEAD`, as CI systems often leave it.
+2. A shallow clone, where old commits and tags are missing.
+3. A file name with spaces.
+4. Uncommitted and untracked files in the working tree.
+5. A merge commit: `revert` and `cherry-pick` need `-m` to name the main parent.
+6. A change that is already there: a cherry-pick stops as empty, and `--skip` moves on.
+7. A branch that is open in another worktree.
+8. Names that differ only in upper and lower case, on macOS and Windows.
+
+> **Tip**
+>
+> Make a throwaway clone and try the dangerous command there first. It costs a few seconds.
+
+<a id="45-cheat-sheet"></a>
+
+## 45. Cheat Sheet, Templates & Where to Go Next
 
 ### Theory
 
@@ -5772,79 +6161,7 @@ Every line is explained in the topic named beside it. Delete what you do not nee
    - `git worktree add -b <branch> ../<dir> main` — parallel checkout
    - `git range-diff <old-base>..<old-tip> <new-base>..<new-tip>` — diff two rebased PR versions
 
-<a id="42-pattern-recognition-playbook"></a>
-
-## 42. Pattern-Recognition & Decision Playbook
-
-### Theory
-
-- **Mindset** `symptom → exact Git move` <!-- great -->
-
-When you hit a real-world Git situation, match the symptom to the right tool immediately:
-
-1. **You committed to `main` instead of a new feature branch (not pushed yet):**
-   `git branch feat/x && git reset --hard HEAD~1 && git switch feat/x`.
-2. **You need to undo a commit already pushed to `main`:**
-   `git revert <hash>` (never `reset` or force-push `main`).
-3. **You staged a file, edited it again, and `git status -s` shows `MM`:**
-   Run `git add <file>` again if you want the latest edit in the commit, or `git diff --staged` to verify what is actually staged.
-4. **A file is in `.gitignore` yet still shows as modified:**
-   It is already tracked. Run `git rm --cached <file>` and commit.
-5. **You committed while in detached HEAD and want to save your work:**
-   `git switch -c <new-branch>` right where you are.
-6. **You ran `git reset --hard` or botched a rebase and "lost" commits:**
-   Run `git reflog`, find the pre-disaster hash, and `git reset --hard <hash>` (or `git switch -c rescue <hash>`).
-7. **You branched `feat/ui` off `feat/api`, and `feat/api` was squash-merged into `main`:**
-   Run `git rebase --onto main feat/api feat/ui` (not plain `git rebase main`).
-8. **You rebased your own PR branch and need to push it safely:**
-   Run `git push --force-with-lease --force-if-includes`.
-9. **You need to switch branches for a hotfix without stashing or breaking your IDE state:**
-   Run `git worktree add -b hotfix/x ../wt-hotfix main`.
-10. **A bug appeared somewhere in the last 500 commits and you have a failing test:**
-    Run `git bisect start HEAD <last-good> && git bisect run <test-cmd>`.
-11. **You accidentally pushed a secret/API key:**
-    **Rotate/revoke the key first.** Rewrite history with `git filter-repo --sensitive-data-removal` only when the data cannot be revoked.
-12. **A 20 GB monorepo takes very long to clone:**
-    Use `git clone --filter=blob:none --sparse <url>` and `git sparse-checkout set <dirs>`.
-
-#### Error messages and what they mean
-
-1. **`fatal: Need to specify how to reconcile divergent branches`:**
-   Both sides have new commits. Choose `git pull --rebase` or `git pull --no-rebase`, and set a default ([topic 12](#12-remotes-fetch-pull-push)).
-2. **`! [rejected] ... (fetch first)` or `(non-fast-forward)`:**
-   The server has commits that you do not have. Fetch, integrate, push again. Never answer with `--force` on a shared branch ([topic 12](#12-remotes-fetch-pull-push)).
-3. **`! [rejected] ... (stale info)`:**
-   The lease protected a commit that you have not seen. Fetch and look ([topic 33](#33-tracking-branches-and-push-policies)).
-4. **`fatal: detected dubious ownership in repository`:**
-   The folder belongs to another user, which is typical in containers. Add exactly this folder to `safe.directory` ([topic 16](#16-repository-on-disk)).
-5. **`Unable to create '.git/index.lock': File exists`:**
-   Another Git process is running, or one was killed. Check, then delete the lock file ([topic 16](#16-repository-on-disk)).
-6. **`cannot lock ref ... 'refs/heads/fix' exists`:**
-   A branch `fix` blocks `fix/login`. Rename the short one ([topic 20](#20-refs-packed-refs-and-detached-head)).
-7. **`fatal: 'main' is already used by worktree at ...`:**
-   The branch is open in another worktree. Use that folder, or `--detach` ([topic 37](#37-worktrees)).
-8. **`fatal: No names found, cannot describe anything`:**
-   A shallow clone without tags. Fetch the history and the tags ([topic 13](#13-tags-and-releases)).
-9. **`upload-pack: not our ref`:**
-   A submodule points to a commit that was never pushed ([topic 38](#38-submodules-subtrees-and-monorepos)).
-10. **`error: Your local changes to the following files would be overwritten by checkout`:**
-    Commit or stash, then switch. Or use `git switch -m <branch>`, which carries the edits over; since Git 2.55 a stash keeps a copy if they conflict.
-
-#### Common mistakes in teams
-
-1. **Long-lived branches.** Every extra day makes the merge harder. Merge small steps behind a feature flag ([topic 34](#34-branching-strategies-and-pr-workflows)).
-2. **`git add .` without looking.** Read `git diff --staged` before each commit ([topic 5](#5-staging-and-committing)).
-3. **Force-push without a lease.** Use an alias, so that the safe form is also the shortest ([topic 33](#33-tracking-branches-and-push-policies)).
-4. **Solving conflicts with `-X theirs` or "accept all".** You throw away work of others and nobody sees it ([topic 26](#26-merge-strategies-and-ort)).
-5. **Trusting local hooks as a security rule.** They can be skipped; the server decides ([topic 35](#35-hooks-and-automation)).
-6. **Rewriting history to hide a leaked key.** The key is already copied. Revoke it ([topic 40](#40-security-signing-and-scrubbing)).
-7. **Building from a branch name in production.** Deploy a tag or a commit id, so that you can say exactly what is running ([topic 13](#13-tags-and-releases)).
-
-<a id="43-where-to-go-next"></a>
-
-## 43. Where to Go Next
-
-### Theory
+#### Where to Go Next
 
 - **Next steps** `catalog + official references` <!-- great -->
 
@@ -5877,3 +6194,4 @@ You are done when you can explain each command **before** you press Enter: which
 2. [Pro Git Book (2nd Edition)](https://git-scm.com/book/en/v2) — the free, official deep-dive book by Scott Chacon and Ben Straub (especially Chapter 10: *Git Internals*).
 3. [Official Git Reference Manual (`git-scm.com/docs`)](https://git-scm.com/docs) — authoritative documentation for every porcelain and plumbing command, config key, and revision syntax.
 4. [Learn Git Branching](https://learngitbranching.js.org/) — interactive visual sandbox for drilling branching, merging, rebasing, and `--onto` muscle memory.
+

@@ -580,6 +580,39 @@
             }).join("");
             return s + note(150, 66, "tiny bars are enlarged so they show", "") + note(150, 84, "one by one: up to 999 tests", "r") + note(150, 102, "halving: about 10 tests", "g");
         }, "1,000,000 commits would need only about 20 tests: the cost grows with log2(N)", "g"),
+
+        "case-hotfix-graph": diagram("The Fix Starts at the Release Tag, Then a Copy Goes to main", 330, () => {
+            const y = 150;
+            let s = commits([[60, y, "A", "b"], [160, y, "B", "b"], [260, y, "C", "r"], [360, y, "D", "b"], [460, y, "E", "b"], [560, y, "W", "b"], [660, y, "R'", "g"], [560, 60, "R", "g"]]);
+            s += link(160, y, 60, y) + link(260, y, 160, y) + link(360, y, 260, y) + link(460, y, 360, y) + link(560, y, 460, y) + link(660, y, 560, y) + link(560, 60, 460, y, "g");
+            s += mid(60, 190, "v1.3.0", "g") + mid(60, 206, "good", "") + mid(260, 190, "4e39ecc", "r") + mid(260, 206, "the bug", "r");
+            s += mid(460, 190, "v1.4.0", "a") + mid(460, 206, "bad", "") + mid(560, 190, "unreleased", "") + mid(660, 190, "main", "b") + mid(660, 206, "8264e8e", "");
+            s += note(530, 48, "v1.4.1", "g", "end") + note(530, 64, "hotfix/1.4.1", "", "end") + note(530, 80, "0c0f7f7", "", "end");
+            s += curve("M 580 66 Q 660 88 661 128", "p", "5 4") + mid(668, 116, "-x", "p", 11);
+            return s + mid(260, 244, "bisect finds it", "r") + mid(560, 244, "W is not in v1.4.1", "w");
+        }, "R undoes C on top of v1.4.0  •  R' is the same change on main, with a new hash", "g"),
+
+        "mm-three-inputs": diagram("Merge, Cherry-pick and Revert Differ Only in Their Base", 300, () => {
+            let s = mid(245, 28, "base: compare from", "", 10.4) + mid(415, 28, "ours", "", 10.4) + mid(590, 28, "theirs", "", 10.4);
+            const rows = [
+                ["git merge feat", "common ancestor", "HEAD", "feat", "b"],
+                ["git cherry-pick C", "parent of C", "HEAD", "C", "p"],
+                ["git revert C", "C itself", "HEAD", "parent of C", "a"],
+            ];
+            return s + rows.map(([cmd, base, ours, theirs, k], i) => {
+                const y = 42 + i * 62;
+                return note(20, y + 26, cmd, "w", "start", 11.4) + card(165, y, 160, 44, base, k) + card(335, y, 160, 44, ours, "s") + card(510, y, 160, 44, theirs, "g");
+            }).join("");
+        }, "Apply what changed from base to theirs on top of ours", "p"),
+
+        "mm-two-repos": diagram("origin/main Is Your Memory of the Server, Not the Server", 320, () => {
+            let s = panel(20, 16, 440, 246, "your laptop", "b") + panel(520, 16, 180, 246, "server", "g");
+            s += card2(40, 70, 150, 54, "main", "you commit here", "a") + card2(285, 70, 155, 54, "origin/main", "last seen", "p") + card2(535, 70, 150, 54, "main", "the team's truth", "g");
+            s += arr(531, 84, 444, 84, "p") + mid(490, 74, "fetch", "p");
+            s += arr(281, 97, 194, 97, "a") + mid(238, 87, "merge", "a") + mid(238, 115, "or rebase", "a");
+            s += curve("M 115 126 C 115 215 610 215 610 128", "g") + mid(240, 208, "push updates server main and origin/main", "g");
+            return s + mid(240, 250, "git pull = fetch + merge or rebase", "w");
+        }, "Only fetch, pull and push talk to the server. Everything else works offline", "b"),
     };
 
     /* Node: export for check-diagrams.js. Browser: fill the placeholders. */

@@ -216,6 +216,8 @@ strace -c echo hello
 #  ...
 ```
 
+> **Interactive animation:** `q-1-write-syscalls`
+
 2. Is the operating system the same thing as the kernel?
 
 #### 1. Kernel Plus Everything Shipped **Not the same**
@@ -349,6 +351,8 @@ int main(void) {
 }
 ```
 
+> **Interactive animation:** `q-2-fork-exec-wait`
+
 2. What survives `exec`, and why does that matter?
 
 #### 1. Descriptors Carry Across Exec **PID stays, memory goes**
@@ -472,6 +476,8 @@ int main(void) {
 }
 ```
 
+> **Interactive animation:** `q-3-locked-counter`
+
 2. When would you choose processes over threads?
 
 #### 1. Contain Failures With Processes **Isolation or easy sharing**
@@ -591,7 +597,7 @@ A round-robin scheduler can use a 1 ms or a 100 ms quantum. What does each choic
 
 With 1 ms everyone runs soon, but if a switch costs 5 µs plus cold caches, a noticeable part of the machine is spent switching. With 100 ms the overhead vanishes, but the tenth task in the queue waits almost a full second for its first turn, and typing feels broken. The quantum trades **throughput** against **response time**. Real systems settle on a few milliseconds, and let tasks that sleep a lot jump ahead so that interactive work feels instant.
 
----
+> **Interactive animation:** `q-4-quantum-cost`
 
 <a id="unit-2"></a>
 
@@ -679,6 +685,8 @@ Where does each of these live: a local variable, a `malloc`ed buffer, a global s
 #### 1. Map Variables to Segments **`.bss` takes no file space**
 
 In order: the stack, the heap, `.data`, `.bss` and read-only data. The difference between the middle two is worth knowing: `.bss` takes no space in the executable, because the file only records its *size* and the kernel supplies zeroed pages. So `int a[1000000];` barely changes the size of a binary, while `int a[1000000] = {1};` adds 4 MB. Writing to a string literal crashes because its page is mapped read-only.
+
+> **Interactive animation:** `q-5-where-variables-live`
 
 <a id="6-virtual-memory-and-paging"></a>
 
@@ -783,6 +791,8 @@ pidstat -r -p $$ 1 1
 # 12:00:02 1000  1024      0.00      0.00   12480    5120  0.03  bash
 ```
 
+> **Interactive animation:** `q-6-lazy-allocation`
+
 2. Why can two processes see different values at address `0x5000`?
 
 Two processes both print the address `0x5000` and different values. How is that possible, and how could they see the same value?
@@ -867,7 +877,7 @@ An array and a linked list hold the same million integers. Both sums are O(n). W
 
 Sixteen 4-byte integers fit in one 64-byte cache line, so the array misses at most once per sixteen elements, and the prefetcher sees the pattern and hides most of those too. Each list node is somewhere else in memory, so nearly every step can be a miss of around 100 ns. The CPU also cannot start the next load until the current one returns, because the address of the next node is *inside* the node it is waiting for.
 
----
+> **Interactive animation:** `q-7-array-vs-list`
 
 <a id="unit-3"></a>
 
@@ -998,6 +1008,8 @@ int main(void) {
 }
 ```
 
+> **Interactive animation:** `q-8-bounded-buffer`
+
 2. Thread A holds a mutex and is preempted. What happens to the threads that want it?
 
 #### 1. The Lock Stays Held **Keep critical sections short**
@@ -1098,6 +1110,8 @@ Two threads each call `transfer(x, y)`, locking `x` then `y`. One moves A→B an
 
 Each can take its first lock and then wait forever for the other's: a deadlock, even though both run *the same code*. That is the trap: "always lock the source first" sounds like an ordering but is not one, because the source differs per call. The smallest fix is to order by something fixed, such as the account ID: lock the smaller ID first, whichever direction the money moves.
 
+> **Interactive animation:** `q-9-lock-order`
+
 <a id="10-ipc-basics"></a>
 
 ## 10. Talking Between Processes
@@ -1193,13 +1207,13 @@ printf "a\nb\nc\n" | wc -l
 # 3
 ```
 
+> **Interactive animation:** `q-10-pipeline`
+
 2. What happens if you write to a pipe or socket whose reader has gone?
 
 #### 1. Ignore the Signal, Handle `EPIPE` **`SIGPIPE` kills by default**
 
 The kernel sends you `SIGPIPE`, whose default action is to kill the process — silently, with no error message. It is a feature in a shell: in `yes | head -1`, `head` exits and `SIGPIPE` stops `yes`. In a server it is a disaster, because one client closing its browser would stop the whole service. Servers therefore ignore the signal and handle the `EPIPE` error from `write` instead. Node, Python and Go do this for you; in C you must do it yourself.
-
----
 
 <a id="unit-4"></a>
 
@@ -1288,6 +1302,8 @@ lsof +L1
 # Reclaim the space immediately without restarting the process:
 : > /proc/1234/fd/7
 ```
+
+> **Interactive animation:** `q-11-deleted-open-log`
 
 2. What is the difference between a hard link and a symbolic link?
 
@@ -1864,8 +1880,6 @@ docker run --init my-image
 # Check who PID 1 really is inside the container:
 docker exec my-container cat /proc/1/cmdline | tr '\0' ' '
 ```
-
----
 
 <a id="unit-6"></a>
 
@@ -2763,8 +2777,6 @@ A service gets slower after moving from an 8-core machine to a 2-socket, 64-core
 
 Three things, in this order. **Remote memory:** if threads run on both sockets but the heap was first touched on one, half of all misses cross the interconnect — `numastat -p` shows it. **Shared cache lines:** a lock or counter bouncing between 64 cores costs far more than between 8, and more still across sockets. **Pool sizing:** thread pools derived from the core count just grew eightfold, and so did contention. A quick experiment separates them: run `numactl --cpunodebind=0 --membind=0 ./service`. If one socket is *faster* than two, the problem is locality or sharing, not a lack of CPU.
 
----
-
 <a id="unit-7"></a>
 
 ## Unit 7 — Concurrency Internals & Classic Problems
@@ -3386,8 +3398,6 @@ console.log(findCycle({ T1: ["T2"], T2: ["T3"], T3: ["T1"], T4: ["T1"] }));
 console.log(findCycle({ T1: ["T2"], T2: ["T3"], T4: ["T3"] }));
 // null
 ```
-
----
 
 <a id="unit-8"></a>
 
@@ -4188,8 +4198,6 @@ async function time(label, slotB) {
 // same cache line (4 bytes apart)  : 2055 ms
 // separate lines  (256 bytes apart): 240 ms      (4-core x86 VM; ratio varies)
 ```
-
----
 
 <a id="unit-9"></a>
 
@@ -5065,8 +5073,6 @@ for (const [name, order] of Object.entries(policies)) {
 // sstf 236 tracks
 // look 299 tracks
 ```
-
----
 
 <a id="unit-10"></a>
 

@@ -2258,4 +2258,365 @@ VIZ["slow-service-triage"] = {
         ];
     },
 };
+
+/* ---- question animations, batch 1 ---- */
+
+VIZ["q-1-write-syscalls"] = {
+    title: "1,000 one-byte writes: unbuffered, then buffered",
+    legend: [["lg-act", "working now"], ["lg-cmp", "bytes waiting in RAM"], ["lg-done", "finished"], ["lg-idle", "idle"]],
+    build() {
+        const draw = (st) => {
+            let s = bandHTML(10, 8, 500, 100, "USER MODE - ring 3");
+            s += bandHTML(10, 134, 500, 100, "KERNEL MODE - ring 0");
+            s += edgeHTML(180, 84, 180, 162, st.e1 || "e-idle");
+            s += edgeHTML(385, 84, 385, 162, st.e2 || "e-idle");
+            s += boxHTML(40, 40, 170, 42, st.loop || "write loop", st.l || "n-idle");
+            s += boxHTML(300, 40, 170, 42, st.buf || "buffer: empty", st.b || "n-idle");
+            s += boxHTML(40, 164, 170, 42, "write()", st.w || "n-idle");
+            s += boxHTML(300, 164, 170, 42, st.cache || "file: 0 bytes", st.c || "n-idle", "page cache");
+            s += edgeHTML(212, 185, 298, 185, st.e3 || "e-idle");
+            s += capHTML(260, 260, `syscalls so far: ${st.n}`);
+            return svgHTML(520, 272, s);
+        };
+        return [
+            { stage: draw({ n: 0 }), note: "The task: put 1,000 bytes in a file. First the slow way, one <code>os.write</code> of 1 byte per loop turn." },
+            { stage: draw({ n: 1, loop: "byte 1", l: "n-act", w: "n-act", e1: "e-act" }), note: "The first <code>write()</code> traps from ring 3 into ring 0. Crossing the boundary alone costs about 0.1 to 1 µs." },
+            { stage: draw({ n: 1, loop: "byte 1", w: "n-act", e3: "e-act", cache: "file: 1 byte", c: "n-act" }), note: "The kernel checks the descriptor and pointer, copies <b>one</b> byte into the page cache, and returns. All that work moved a single byte." },
+            { stage: draw({ n: 2, loop: "byte 2", l: "n-act", w: "n-act", e1: "e-act", cache: "file: 2 bytes" }), note: "Byte 2 pays the whole cost again: trap, check, copy, return." },
+            { stage: draw({ n: 1000, loop: "loop done", l: "n-done", cache: "file: 1000 bytes", c: "n-done" }), note: "After 1,000 turns there were <b>1,000 syscalls</b>. The crossing tax alone adds up to about 0.1 to 1 ms." },
+            { stage: draw({ n: 0, loop: "byte 1", l: "n-act", buf: "buffer: 1 byte", b: "n-cmp" }), note: "Now the buffered way. The file is reopened (emptied) and the count restarts. <code>f.write</code> only copies the byte into a 4096-byte buffer in user space." },
+            { stage: draw({ n: 0, loop: "loop done", l: "n-done", buf: "buffer: 1000", b: "n-cmp" }), note: "All 1,000 bytes collect in the buffer, which is not full. So far the kernel has not been entered for any of them." },
+            { stage: draw({ n: 1, loop: "close file", buf: "buffer: 1000", b: "n-act", w: "n-act", e2: "e-act" }), note: "Closing the file flushes the buffer. One trap carries all 1,000 bytes." },
+            { stage: draw({ n: 1, loop: "close file", w: "n-done", e3: "e-done", cache: "file: 1000 bytes", c: "n-done" }), note: "The final size is 1000 again, but it took <b>1 syscall</b> instead of 1,000." },
+            { stage: draw({ n: 1, loop: "1 syscall", l: "n-done", w: "n-done", cache: "file: 1000 bytes", c: "n-done" }), note: "<b>Conclusion.</b> The cost is per crossing far more than per byte. Batch small writes in user space, as <code>stdio</code> and <code>BufferedWriter</code> do, and pay the tax once." },
+        ];
+    },
+};
+
+VIZ["q-2-fork-exec-wait"] = {
+    title: "fork, exec, wait: one call, two returns",
+    legend: [["lg-act", "running now"], ["lg-cmp", "blocked or waiting"], ["lg-done", "finished"], ["lg-idle", "not created"]],
+    build() {
+        const draw = (st) => {
+            let s = boxHTML(20, 20, 220, 44, st.p || "python", st.ps || "n-idle", "parent");
+            s += boxHTML(280, 20, 220, 44, st.c || "no child yet", st.cs || "n-idle", "child");
+            s += edgeHTML(242, 42, 278, 42, st.e || "e-idle");
+            s += boxHTML(20, 100, 220, 40, st.pv || "pid: not set", st.pvs || "n-idle");
+            s += boxHTML(280, 100, 220, 40, st.cv || "pid: none", st.cvs || "n-idle");
+            s += bandHTML(20, 160, 480, 82, "TERMINAL");
+            s += capHTML(36, 202, st.o1 || "", "start");
+            s += capHTML(36, 224, st.o2 || "", "start");
+            return svgHTML(520, 252, s);
+        };
+        const two = { c: "child copy", pv: "pid: child's PID", cv: "pid: 0" };
+        const hello = "hello from child";
+        return [
+            { stage: draw({ ps: "n-act" }), note: "One Python process is running. It flushes <code>stdout</code> first, so buffered text is not copied into a second process." },
+            { stage: draw({ p: "fork()", ps: "n-act", c: "child copy", cs: "n-act", e: "e-act" }), note: "<code>fork()</code> duplicates the process. Both copies now stand at the same point, just returning from the call." },
+            { stage: draw({ ...two, ps: "n-act", cs: "n-cmp", cv: "pid: none", pvs: "n-act" }), note: "First return, in the parent: <code>pid</code> is the child's PID, a positive number. So the parent takes the <code>else</code> branch." },
+            { stage: draw({ ...two, ps: "n-cmp", cs: "n-act", cvs: "n-act" }), note: "Second return, in the child: <code>pid</code> is <code>0</code>. That single difference is how each copy knows who it is." },
+            { stage: draw({ ...two, p: "waitpid()", ps: "n-cmp", cs: "n-act" }), note: "The parent calls <code>waitpid</code> and blocks until the child exits." },
+            { stage: draw({ ...two, p: "waitpid()", ps: "n-cmp", c: "execvp(echo)", cs: "n-act", cv: "Python memory" }), note: "The child calls <code>execvp</code> to run <code>echo</code> with the argument <code>hello from child</code>." },
+            { stage: draw({ ...two, p: "waitpid()", ps: "n-cmp", c: "echo program", cs: "n-act", cv: "old code gone" }), note: "Exec replaces the child's program image. The PID stays, the Python code is gone, and <code>sys.exit(1)</code> is never reached." },
+            { stage: draw({ ...two, p: "waitpid()", ps: "n-cmp", c: "echo program", cs: "n-act", cv: "old code gone", o1: hello }), note: "<code>echo</code> writes its line to the terminal." },
+            { stage: draw({ ...two, p: "waitpid()", ps: "n-cmp", c: "exit status 0", cs: "n-done", cv: "old code gone", o1: hello }), note: "<code>echo</code> finishes with exit status <code>0</code>. The kernel keeps that status until the parent collects it." },
+            { stage: draw({ ...two, p: "status read", ps: "n-act", c: "reaped", cv: "old code gone", o1: hello, pvs: "n-act" }), note: "<code>waitpid</code> returns in the parent, which collects the status. The child is now fully removed." },
+            { stage: draw({ ...two, p: "print status", ps: "n-done", c: "reaped", cv: "old code gone", o1: hello, o2: "child exited with 0" }), note: "<b>Conclusion.</b> <code>fork()</code> returns twice because there are two processes after it, one return each. The child replaces itself with <code>exec</code>, and the parent reaps it with <code>wait</code>." },
+        ];
+    },
+};
+
+VIZ["q-3-locked-counter"] = {
+    title: "Two threads, one counter: lost update, then a lock",
+    legend: [["lg-act", "running this step"], ["lg-cmp", "waiting"], ["lg-out", "update lost"], ["lg-done", "correct"]],
+    build() {
+        const draw = (st) => {
+            let s = boxHTML(20, 14, 170, 44, "thread A", st.a || "n-idle", `reads: ${st.ra ?? "-"}`);
+            s += boxHTML(330, 14, 170, 44, "thread B", st.b || "n-idle", `reads: ${st.rb ?? "-"}`);
+            s += edgeHTML(140, 78, 220, 112, st.ea || "e-idle");
+            s += edgeHTML(380, 78, 300, 112, st.eb || "e-idle");
+            s += boxHTML(175, 116, 170, 44, `counter = ${st.n}`, st.c || "n-idle");
+            s += boxHTML(175, 180, 170, 38, st.lock || "no lock", st.l || "n-idle");
+            s += capHTML(260, 244, st.cap || "");
+            return svgHTML(520, 256, s);
+        };
+        return [
+            { stage: draw({ n: 0, cap: "without a lock" }), note: "<code>counter += 1</code> is really three steps: load, add, store. Watch one increment from each thread, without a lock." },
+            { stage: draw({ n: 0, a: "n-act", ea: "e-act", ra: 0, cap: "without a lock" }), note: "A loads <code>0</code>, then is preempted before it can store." },
+            { stage: draw({ n: 0, a: "n-cmp", b: "n-act", eb: "e-act", ra: 0, rb: 0, cap: "without a lock" }), note: "B loads the counter and also sees <code>0</code>." },
+            { stage: draw({ n: 1, a: "n-act", b: "n-cmp", ea: "e-act", ra: 0, rb: 0, c: "n-act", cap: "A stores 0 + 1" }), note: "A adds one to its <code>0</code> and stores <code>1</code>." },
+            { stage: draw({ n: 1, b: "n-act", eb: "e-act", ra: 0, rb: 0, c: "n-out", cap: "B stores 0 + 1" }), note: "B also stores <code>1</code>. Two increments ran but the counter rose by one: an update vanished." },
+            { stage: draw({ n: 0, lock: "lock: free", cap: "again, with a lock" }), note: "Start over with <code>with lock:</code> around the increment, so only one thread at a time may run the three steps." },
+            { stage: draw({ n: 0, a: "n-act", lock: "A holds lock", l: "n-act", ra: 0, ea: "e-act", cap: "with a lock" }), note: "A takes the lock and loads <code>0</code>. It may still be preempted here." },
+            { stage: draw({ n: 0, a: "n-act", b: "n-cmp", lock: "A holds lock", l: "n-act", ra: 0, cap: "B blocked" }), note: "B asks for the lock and must wait. It cannot read a value that is about to change." },
+            { stage: draw({ n: 1, a: "n-done", b: "n-cmp", lock: "lock: free", ra: 0, ea: "e-done", c: "n-done", cap: "A stored and released" }), note: "A stores <code>1</code> and releases the lock." },
+            { stage: draw({ n: 1, b: "n-act", lock: "B holds lock", l: "n-act", ra: 0, rb: 1, eb: "e-act", cap: "B reads the new value" }), note: "B takes the lock and loads <code>1</code>, the up-to-date value." },
+            { stage: draw({ n: 2, b: "n-done", lock: "lock: free", ra: 0, rb: 1, eb: "e-done", c: "n-done", cap: "both updates kept" }), note: "B stores <code>2</code> and releases. Both increments count." },
+            { stage: draw({ n: 200000, a: "n-done", b: "n-done", lock: "lock: free", c: "n-done", cap: "100,000 + 100,000" }), note: "<b>Conclusion.</b> With the lock every increment is indivisible, so the result is exactly <code>200000</code>. Without it anything up to that is possible, and a passing test proves nothing." },
+        ];
+    },
+};
+
+VIZ["q-4-quantum-cost"] = {
+    title: "Round robin with 100 ms and with 1 ms",
+    legend: [["lg-act", "running"], ["lg-cmp", "the tenth task"], ["lg-done", "had its turn"], ["lg-idle", "waiting"]],
+    build() {
+        const draw = (run, done, a, b) => {
+            let s = "";
+            for (let i = 1; i <= 10; i++) {
+                const state = i === run ? "n-act" : i <= done ? "n-done" : i === 10 ? "n-cmp" : "n-idle";
+                s += boxHTML(65 + ((i - 1) % 5) * 80, 8 + Math.floor((i - 1) / 5) * 46, 70, 36, `T${i}`, state);
+            }
+            s += boxHTML(10, 108, 240, 40, a, "n-idle") + boxHTML(270, 108, 240, 40, b, "n-idle");
+            return svgHTML(520, 156, s);
+        };
+        return [
+            { stage: draw(0, 0, "quantum: 100 ms", "switch cost: 5 µs"), note: "Ten tasks are ready, <code>T1</code> to <code>T10</code>. A switch costs <code>5 µs</code> plus cold caches. First try a long quantum of <code>100 ms</code>." },
+            { stage: draw(1, 0, "quantum: 100 ms", "T10 waited: 0 ms"), note: "<code>T1</code> runs for up to 100 ms while the other nine wait." },
+            { stage: draw(2, 1, "quantum: 100 ms", "T10 waited: 100 ms"), note: "<code>T2</code> runs next. <code>T10</code> has already waited 100 ms." },
+            { stage: draw(6, 5, "quantum: 100 ms", "T10 waited: 500 ms"), note: "Five full turns later <code>T10</code> is at 500 ms. A key press it should handle would sit there all that time." },
+            { stage: draw(10, 9, "switching: 0.005%", "T10 waited: 900 ms"), note: "<code>T10</code> starts after 900 ms, almost a second. Switching overhead is tiny, 5 µs per 100 ms, but typing would feel broken." },
+            { stage: draw(1, 0, "quantum: 1 ms", "T10 waited: 0 ms"), note: "Now restart with a <code>1 ms</code> quantum." },
+            { stage: draw(6, 5, "quantum: 1 ms", "T10 waited: 5 ms"), note: "Turns pass quickly: after five of them only about 5 ms have gone by." },
+            { stage: draw(10, 9, "quantum: 1 ms", "T10 waited: 9 ms"), note: "<code>T10</code> gets its first turn after about 9 ms, so every task responds soon." },
+            { stage: draw(1, 0, "switching: 0.5%+", "cold caches too"), note: "The price: 5 µs on every 1 ms is 0.5% in direct cost alone, and refilling cold caches after each switch adds much more." },
+            { stage: draw(0, 0, "a few ms", "sleepers go first"), note: "<b>Conclusion.</b> The quantum trades throughput against response time. Real systems pick a few milliseconds and let tasks that sleep a lot jump ahead, so interactive work feels instant." },
+        ];
+    },
+};
+
+VIZ["q-5-where-variables-live"] = {
+    title: "Which segment holds each variable?",
+    legend: [["lg-act", "placing now"], ["lg-done", "placed"], ["lg-out", "crash"], ["lg-idle", "empty"]],
+    build() {
+        const segs = [["stack", "local"], ["heap", "malloc buffer"], [".bss", "unset global"], [".data", "global = 5"], ["read-only", "string literal"]];
+        const draw = (n, cur, file, st = "n-idle", cap = "") => {
+            let s = capHTML(160, 14, "process memory");
+            segs.forEach(([name, what], i) => {
+                const state = cur === i ? "n-act" : i < 0 || n.includes(i) ? "n-done" : "n-idle";
+                const y = 26 + i * 46;
+                s += boxHTML(20, y, 110, 36, name, state);
+                s += boxHTML(140, y, 180, 36, n.includes(i) || cur === i ? what : "", cur === i && st === "n-out" ? "n-out" : state);
+            });
+            s += capHTML(425, 14, "executable file");
+            s += boxHTML(350, 118, 150, 36, file[0], file[2] || "n-idle");
+            s += boxHTML(350, 164, 150, 36, file[1], file[3] || "n-idle");
+            s += capHTML(260, 270, cap);
+            return svgHTML(520, 280, s);
+        };
+        const f = [".bss: size only", ".data: values"];
+        return [
+            { stage: draw([], -1, f), note: "Five things to place: a local, a <code>malloc</code> buffer, a global set to 5, an unset global and a string literal." },
+            { stage: draw([], 0, f), note: "A local variable lives on the <b>stack</b>. It disappears when its function returns." },
+            { stage: draw([0], 1, f), note: "A <code>malloc</code> buffer lives on the <b>heap</b>. It stays until you free it." },
+            { stage: draw([0, 1], 3, [f[0], "holds the 5", "n-idle", "n-act"]), note: "A global set to <code>5</code> goes in <code>.data</code>. The value 5 must be stored in the executable file." },
+            { stage: draw([0, 1, 3], 2, [f[0], "holds the 5", "n-act"]), note: "An unset global goes in <code>.bss</code>. The file records only its size, and the kernel supplies zeroed pages." },
+            { stage: draw([0, 1, 2, 3], 4, [f[0], "holds the 5"]), note: "A string literal goes in <b>read-only data</b>." },
+            { stage: draw([0, 1, 3, 4], 2, ["a[1000000]", "file: no growth", "n-act", "n-done"]), note: "<code>int a[1000000];</code> is in <code>.bss</code>, so the binary barely grows." },
+            { stage: draw([0, 1, 2, 4], 3, ["a[] = {1}", "file: +4 MB", "n-act", "n-out"]), note: "<code>int a[1000000] = {1};</code> is in <code>.data</code>: every element is stored in the file, adding 4 MB." },
+            { stage: draw([0, 1, 2, 3], 4, f, "n-out", "write to the literal: page fault"), note: "Writing into a string literal crashes, because its page is mapped read-only." },
+            { stage: draw([0, 1, 2, 3, 4], -1, f), note: "<b>Conclusion.</b> Stack, heap, <code>.data</code>, <code>.bss</code>, read-only data. Lifetime decides stack or heap; for globals, an initial value decides whether the file must carry the bytes." },
+        ];
+    },
+};
+
+VIZ["q-6-lazy-allocation"] = {
+    title: "Reserving 4 GiB without using RAM",
+    legend: [["lg-act", "changing now"], ["lg-cmp", "reserved only"], ["lg-done", "real RAM"], ["lg-idle", "not mapped"]],
+    build() {
+        const draw = (st) => {
+            let s = boxHTML(20, 20, 220, 44, st.r || "no region yet", st.rs || "n-idle", "virtual addresses");
+            s += boxHTML(280, 20, 220, 44, st.f || "no new frame", st.fs || "n-idle", "physical RAM");
+            s += edgeHTML(242, 42, 278, 42, st.e || "e-idle");
+            s += boxHTML(20, 108, 220, 40, st.vsz || "VmSize: small", st.vs || "n-idle");
+            s += boxHTML(280, 108, 220, 40, st.rss || "VmRSS: ~12000 kB", st.ss || "n-idle");
+            s += capHTML(260, 180, st.cap || "");
+            return svgHTML(520, 192, s);
+        };
+        const big = { r: "4 GiB region", rs: "n-cmp", vsz: "VmSize: ~4200000" };
+        return [
+            { stage: draw({ cap: "before mmap" }), note: "Two counters matter. <code>VmSize</code> (VSZ) counts reserved addresses. <code>VmRSS</code> (RSS) counts pages really held in RAM." },
+            { stage: draw({ ...big, vsz: "VmSize: small", rs: "n-act", cap: "mmap(-1, 4 * 1024 ** 3)" }), note: "The program asks <code>mmap</code> for 4 GiB. The kernel only notes that this address range is now valid." },
+            { stage: draw({ ...big, vs: "n-act", cap: "the promise" }), note: "<code>VmSize</code> jumps to about <code>4200000</code> kB, the size of the promise." },
+            { stage: draw({ ...big, ss: "n-done", cap: "the reality" }), note: "<code>VmRSS</code> is still about <code>12000</code> kB. No frame was given to the region, so it costs no RAM." },
+            { stage: draw({ ...big, rs: "n-act", cap: "region[0] = 1" }), note: "Now the program writes one byte. That page has no frame yet, so the access causes a page fault." },
+            { stage: draw({ ...big, f: "one 4 KB frame", fs: "n-act", e: "e-act", cap: "fault handled" }), note: "The kernel finds one free 4 KB frame, maps it at that page, and lets the write continue." },
+            { stage: draw({ ...big, f: "one 4 KB frame", fs: "n-done", e: "e-done", rss: "VmRSS: ~12004 kB", ss: "n-act", cap: "up by 4 kB, not 4 GiB" }), note: "<code>VmRSS</code> rises by 4 kB to about <code>12004</code>. Only the touched page uses memory." },
+            { stage: draw({ r: "12 GB VSZ", rs: "n-cmp", f: "8 GB machine", fs: "n-done", e: "e-done", vsz: "untouched pages", vs: "n-cmp", rss: "no swapping", ss: "n-done", cap: "the same effect at your scale" }), note: "So 12 GB of VSZ on 8 GB is fine: untouched pages, mapped files and shared libraries all raise VSZ without filling RAM." },
+            { stage: draw({ r: "12 GB VSZ", rs: "n-cmp", f: "check RSS, PSS", fs: "n-done", e: "e-done", vsz: "VSZ: promise", vs: "n-cmp", rss: "RSS: real use", ss: "n-done" }), note: "<b>Conclusion.</b> Only resident pages use RAM. Watch RSS, not VSZ, and since RSS counts shared pages in full, use PSS for a fairer figure." },
+        ];
+    },
+};
+
+VIZ["q-7-array-vs-list"] = {
+    title: "Summing an array and a linked list",
+    legend: [["lg-act", "cache miss"], ["lg-done", "read from cache"], ["lg-cmp", "in cache, not read yet"], ["lg-idle", "in RAM only"]],
+    build() {
+        const array = (read, loaded, miss, cap) => {
+            let s = capHTML(260, 14, "array: one 64-byte line = 16 ints");
+            for (let i = 0; i < 16; i++) {
+                const state = i === miss ? "n-act" : i < read ? "n-done" : i < loaded ? "n-cmp" : "n-idle";
+                s += boxHTML(12 + (i % 8) * 62, 26 + Math.floor(i / 8) * 46, 56, 36, `a[${i}]`, state);
+            }
+            s += capHTML(260, 136, cap);
+            return svgHTML(520, 148, s);
+        };
+        const spots = [[30, 26], [350, 96], [190, 26], [50, 110]];
+        const list = (n, cap) => {
+            let s = capHTML(260, 14, "linked list: nodes scattered in RAM");
+            spots.forEach(([x, y], i) => {
+                if (i && i < n) s += edgeHTML(spots[i - 1][0] + 60, spots[i - 1][1] + 18, x + 60, y + 18, "e-done");
+            });
+            spots.forEach(([x, y], i) => {
+                s += boxHTML(x, y, 120, 36, `node ${i + 1}`, i === n - 1 ? "n-act" : i < n ? "n-done" : "n-idle");
+            });
+            s += capHTML(260, 170, cap);
+            return svgHTML(520, 182, s);
+        };
+        return [
+            { stage: array(0, 0, -1, "nothing cached yet"), note: "Both sums visit a million integers, so both are O(n). What differs is how often the CPU must wait for RAM, about <code>100 ns</code> per miss." },
+            { stage: array(0, 16, 0, "misses so far: 1"), note: "Reading <code>a[0]</code> misses. The CPU fetches its whole 64-byte line, which also brings <code>a[1]</code> to <code>a[15]</code>." },
+            { stage: array(8, 16, -1, "misses so far: 1"), note: "The next reads are already in the cache. No waiting." },
+            { stage: array(16, 16, -1, "misses so far: 1"), note: "All 16 integers are read for a single miss: 1 miss, then 15 hits." },
+            { stage: array(16, 16, -1, "million ints: at most 62,500 misses"), note: "So a million integers cost at most 62,500 misses. The prefetcher sees the straight pattern and hides most of those too." },
+            { stage: list(1, "misses so far: 1"), note: "Now the list. Reading the first node misses, and the line it brings in need not hold the next node." },
+            { stage: list(2, "misses so far: 2"), note: "Node 2's address is stored inside node 1, so its load could not start early. It is somewhere else and misses again." },
+            { stage: list(3, "misses so far: 3"), note: "Node 3 is the same story: wait for one node, learn the next address, wait again." },
+            { stage: list(4, "million nodes: up to 1,000,000 misses"), note: "Nearly every step can miss. At 100 ns each, a million misses is about 0.1 s of waiting." },
+            { stage: array(16, 16, -1, "1 miss per 16, not per element"), note: "<b>Conclusion.</b> Same O(n), very different speed. Data packed side by side shares cache lines and can be prefetched; pointer chasing pays a wait at almost every element." },
+        ];
+    },
+};
+
+VIZ["q-8-bounded-buffer"] = {
+    title: "A bounded buffer of 4 slots",
+    legend: [["lg-act", "working now"], ["lg-done", "item in slot"], ["lg-out", "blocked"], ["lg-idle", "empty"]],
+    build() {
+        const draw = (slots, st) => {
+            let s = boxHTML(20, 14, 150, 42, "producer", st.p || "n-idle");
+            s += boxHTML(350, 14, 150, 42, "consumer", st.c || "n-idle");
+            s += edgeHTML(95, 58, 130, 92, st.e1 || "e-idle");
+            s += edgeHTML(390, 92, 425, 58, st.e2 || "e-idle");
+            slots.forEach((v, i) => {
+                s += boxHTML(44 + i * 110, 96, 102, 42, v, i === st.hot ? "n-act" : v ? "n-done" : "n-idle", `slot ${i}`);
+            });
+            s += boxHTML(20, 176, 150, 36, `empty = ${st.em}`, "n-idle");
+            s += boxHTML(185, 176, 150, 36, `full = ${st.fu}`, "n-idle");
+            s += boxHTML(350, 176, 150, 36, `total = ${st.t}`, "n-idle");
+            return svgHTML(520, 224, s);
+        };
+        return [
+            { stage: draw(["", "", "", ""], { em: 4, fu: 0, t: 0 }), note: "The buffer has <code>N = 4</code> slots. <code>empty</code> counts free slots, <code>full</code> counts waiting items. Suppose the producer is faster than the consumer." },
+            { stage: draw(["1", "", "", ""], { p: "n-act", e1: "e-act", hot: 0, em: 3, fu: 1, t: 0 }), note: "The producer claims a free slot with <code>sem_wait(&amp;empty)</code>, locks, stores <code>1</code>, unlocks and posts <code>full</code>." },
+            { stage: draw(["1", "2", "", ""], { p: "n-act", e1: "e-act", hot: 1, em: 2, fu: 2, t: 0 }), note: "It adds <code>2</code> before the consumer has taken anything." },
+            { stage: draw(["1", "2", "3", "4"], { p: "n-act", e1: "e-act", hot: 3, em: 0, fu: 4, t: 0 }), note: "Items <code>3</code> and <code>4</code> fill the buffer. <code>empty</code> is now <code>0</code>." },
+            { stage: draw(["1", "2", "3", "4"], { p: "n-out", em: 0, fu: 4, t: 0 }), note: "A producer with a fifth item would now sleep in <code>sem_wait(&amp;empty)</code>. That is back-pressure: the queue cannot grow." },
+            { stage: draw(["", "2", "3", "4"], { c: "n-act", e2: "e-act", em: 1, fu: 3, t: 1 }), note: "The consumer takes <code>1</code> and posts <code>empty</code>. That post is what would wake a blocked producer." },
+            { stage: draw(["", "", "3", "4"], { c: "n-act", e2: "e-act", em: 2, fu: 2, t: 3 }), note: "It takes <code>2</code>, so the total is <code>3</code>." },
+            { stage: draw(["", "", "", "4"], { c: "n-act", e2: "e-act", em: 3, fu: 1, t: 6 }), note: "It takes <code>3</code>, so the total is <code>6</code>." },
+            { stage: draw(["", "", "", ""], { c: "n-act", e2: "e-done", em: 4, fu: 0, t: 10 }), note: "It takes <code>4</code>. The buffer is empty again and the program prints <code>sum=10</code>." },
+            { stage: draw(["", "", "", ""], { p: "n-done", c: "n-done", em: 4, fu: 0, t: 10 }), note: "<b>Conclusion.</b> A bound turns a speed mismatch into waiting by the producer. Without it, even a 1% faster producer grows the queue until the OOM killer ends the process." },
+        ];
+    },
+};
+
+VIZ["q-9-lock-order"] = {
+    title: "Opposite transfers: deadlock, then lock ordering",
+    legend: [["lg-act", "acting now"], ["lg-cmp", "held or waiting"], ["lg-out", "deadlocked"], ["lg-done", "finished"]],
+    build() {
+        const draw = (st) => {
+            let s = boxHTML(20, 20, 170, 44, "thread 1", st.t1 || "n-idle", "moves A to B");
+            s += boxHTML(330, 20, 170, 44, "thread 2", st.t2 || "n-idle", "moves B to A");
+            s += boxHTML(20, 150, 170, 44, st.a || "lock A: free", st.as || "n-idle");
+            s += boxHTML(330, 150, 170, 44, st.b || "lock B: free", st.bs || "n-idle");
+            s += edgeHTML(105, 84, 105, 148, st.e1a || "e-idle");
+            s += edgeHTML(175, 84, 345, 148, st.e1b || "e-idle");
+            s += edgeHTML(415, 84, 415, 148, st.e2b || "e-idle");
+            s += edgeHTML(345, 84, 175, 148, st.e2a || "e-idle");
+            s += capHTML(260, 226, st.cap);
+            return svgHTML(520, 238, s);
+        };
+        const cross = { a: "A: thread 1", as: "n-cmp", b: "B: thread 2", bs: "n-cmp", e1a: "e-done", e2b: "e-done" };
+        const rule = "rule: smaller account ID first";
+        return [
+            { stage: draw({ cap: "rule: source first" }), note: "Both threads run the same code: lock the source, then the destination. But the source differs for each call." },
+            { stage: draw({ t1: "n-act", a: "A: thread 1", as: "n-cmp", e1a: "e-act", cap: "rule: source first" }), note: "Thread 1 locks its source, <code>A</code>." },
+            { stage: draw({ ...cross, t2: "n-act", e2b: "e-act", cap: "rule: source first" }), note: "Before thread 1 gets further, thread 2 locks its source, <code>B</code>." },
+            { stage: draw({ ...cross, t1: "n-cmp", e1b: "e-act", cap: "thread 1 wants B" }), note: "Thread 1 now asks for <code>B</code>. Thread 2 holds it, so thread 1 waits." },
+            { stage: draw({ ...cross, t1: "n-out", t2: "n-out", e1b: "e-act", e2a: "e-act", as: "n-out", bs: "n-out", cap: "circular wait: deadlock" }), note: "Thread 2 asks for <code>A</code> and waits too. Each holds what the other needs, so neither ever continues." },
+            { stage: draw({ cap: rule }), note: "Fix: order by something fixed. Assume <code>A</code> has the smaller ID, so <b>both</b> threads lock <code>A</code> first, whichever way the money moves." },
+            { stage: draw({ t1: "n-act", a: "A: thread 1", as: "n-cmp", e1a: "e-act", cap: rule }), note: "Thread 1 locks <code>A</code>." },
+            { stage: draw({ t1: "n-act", t2: "n-cmp", a: "A: thread 1", as: "n-cmp", e1a: "e-done", e2a: "e-act", cap: rule }), note: "Thread 2 also wants <code>A</code> first. It waits while holding nothing, so it blocks nobody." },
+            { stage: draw({ t1: "n-act", t2: "n-cmp", a: "A: thread 1", as: "n-cmp", b: "B: thread 1", bs: "n-cmp", e1a: "e-done", e1b: "e-act", cap: rule }), note: "<code>B</code> is free, so thread 1 gets it and moves the money." },
+            { stage: draw({ t1: "n-done", t2: "n-act", a: "A: thread 2", as: "n-cmp", e2a: "e-act", cap: rule }), note: "Thread 1 releases both locks, and thread 2 gets <code>A</code>." },
+            { stage: draw({ t1: "n-done", t2: "n-act", a: "A: thread 2", as: "n-cmp", b: "B: thread 2", bs: "n-cmp", e2a: "e-done", e2b: "e-act", cap: rule }), note: "Thread 2 locks <code>B</code> and does its transfer." },
+            { stage: draw({ t1: "n-done", t2: "n-done", cap: "both transfers completed" }), note: "<b>Conclusion.</b> A global lock order breaks circular wait. Order by a fixed property such as account ID, never by a role like source or destination." },
+        ];
+    },
+};
+
+VIZ["q-10-pipeline"] = {
+    title: "Building a pipeline: one pipe, two forks",
+    legend: [["lg-act", "acting now"], ["lg-cmp", "data or waiting"], ["lg-done", "finished"], ["lg-idle", "idle"]],
+    build() {
+        const draw = (st) => {
+            let s = boxHTML(185, 14, 150, 40, "parent", st.p || "n-idle", st.pf || "");
+            s += boxHTML(10, 110, 140, 44, st.c1 || "no child 1", st.s1 || "n-idle", st.f1 || "");
+            s += boxHTML(190, 110, 140, 44, st.pipe || "no pipe", st.ps || "n-idle", "kernel buffer");
+            s += boxHTML(370, 110, 140, 44, st.c2 || "no child 2", st.s2 || "n-idle", st.f2 || "");
+            s += edgeHTML(152, 132, 188, 132, st.e1 || "e-idle");
+            s += edgeHTML(332, 132, 368, 132, st.e2 || "e-idle");
+            s += boxHTML(370, 196, 140, 36, st.out || "terminal", st.os || "n-idle");
+            s += edgeHTML(440, 172, 440, 194, st.e3 || "e-idle");
+            return svgHTML(520, 244, s);
+        };
+        const both = { pipe: "empty", pf: "holds r, w", c1: "child 1", c2: "child 2" };
+        const wired = { pipe: "empty", c1: "printf", c2: "wc -l", f1: "stdout: pipe", f2: "stdin: pipe", e1: "e-done", e2: "e-done" };
+        return [
+            { stage: draw({ p: "n-act" }), note: "The code plays the shell, with <code>printf</code> in the place of <code>ls</code>. The goal is to connect its output to <code>wc -l</code>." },
+            { stage: draw({ p: "n-act", pipe: "empty", ps: "n-act", pf: "holds r, w" }), note: "<code>os.pipe()</code> creates a kernel buffer with a read end <code>r</code> and a write end <code>w</code>." },
+            { stage: draw({ ...both, c2: "no child 2", s1: "n-act", f1: "has r, w" }), note: "First fork. Child 1 gets copies of both descriptors." },
+            { stage: draw({ ...both, s2: "n-act", f1: "has r, w", f2: "has r, w" }), note: "Second fork. Child 2 gets copies too, so three processes now hold the pipe's ends." },
+            { stage: draw({ ...both, c1: "printf", s1: "n-act", f1: "stdout: pipe", e1: "e-act", f2: "has r, w" }), note: "Child 1 closes <code>r</code>, does <code>dup2(w, 1)</code>, closes <code>w</code> and execs <code>printf</code>. Its standard output is now the pipe." },
+            { stage: draw({ ...wired, pf: "holds r, w", s2: "n-act", e2: "e-act" }), note: "Child 2 closes <code>w</code>, does <code>dup2(r, 0)</code>, closes <code>r</code> and execs <code>wc -l</code>. Its standard input is now the pipe." },
+            { stage: draw({ ...wired, p: "n-act", pf: "closed r, w" }), note: "The parent closes both ends. This is essential: while any write end stays open, <code>wc</code> can never see end of file." },
+            { stage: draw({ ...wired, pf: "closed r, w", s1: "n-act", s2: "n-cmp", pipe: "a b c", ps: "n-cmp", e1: "e-act" }), note: "<code>printf</code> writes three lines, <code>a</code>, <code>b</code> and <code>c</code>, into the buffer." },
+            { stage: draw({ ...wired, pf: "closed r, w", s1: "n-done", f1: "exited", s2: "n-act", pipe: "read: a b c", e2: "e-act" }), note: "<code>printf</code> exits, closing the last write end. <code>wc</code> reads the lines and then gets end of file." },
+            { stage: draw({ ...wired, pf: "closed r, w", s1: "n-done", f1: "exited", s2: "n-act", pipe: "drained", out: "3", os: "n-done", e3: "e-act" }), note: "<code>wc -l</code> counts the lines and prints <code>3</code> to the terminal, which it still has as standard output." },
+            { stage: draw({ ...wired, p: "n-done", pf: "waited twice", s1: "n-done", f1: "exited", s2: "n-done", f2: "exited", pipe: "gone", out: "3", os: "n-done", e3: "e-done" }), note: "<b>Conclusion.</b> A pipeline is <code>pipe</code>, two forks, <code>dup2</code> onto 1 and 0, then exec. Close every unused end, and the parent waits for both children." },
+        ];
+    },
+};
+
+VIZ["q-11-deleted-open-log"] = {
+    title: "A deleted log that still fills the disk",
+    legend: [["lg-act", "changing now"], ["lg-cmp", "still referenced"], ["lg-out", "problem"], ["lg-done", "reclaimed"]],
+    build() {
+        const draw = (st) => {
+            let s = boxHTML(20, 20, 190, 44, st.name || "access.log", st.ns || "n-idle", "name in /var/log");
+            s += boxHTML(310, 20, 190, 44, "nginx, fd 7", st.p || "n-cmp", "PID 1234");
+            s += edgeHTML(150, 84, 215, 112, st.e1 || "e-done");
+            s += edgeHTML(370, 84, 305, 112, st.e2 || "e-done");
+            s += boxHTML(165, 116, 190, 44, "inode 8421", st.i || "n-cmp", `links ${st.links}, opens 1`);
+            s += boxHTML(20, 198, 190, 40, `data: ${st.size}`, st.d || "n-cmp");
+            s += boxHTML(310, 198, 190, 40, `df: ${st.df}`, st.f || "n-out");
+            s += capHTML(260, 262, st.cap || "");
+            return svgHTML(520, 274, s);
+        };
+        const gone = { name: "(removed)", ns: "n-out", e1: "e-idle", links: 0, size: "40 GB", df: "100% full" };
+        return [
+            { stage: draw({ links: 1, size: "40 GB", df: "100% full" }), note: "The 40 GB log has two things pointing at its inode: the directory entry, and descriptor 7 held open by <code>nginx</code>." },
+            { stage: draw({ links: 1, size: "40 GB", df: "100% full", ns: "n-act", cap: "rm access.log" }), note: "You run <code>rm</code> on the log. It works on the name, not on the data." },
+            { stage: draw({ ...gone, i: "n-act", cap: "name removed" }), note: "The directory entry is gone and the link count drops to <code>0</code>." },
+            { stage: draw({ ...gone, p: "n-act", e2: "e-act", cap: "the file is still open" }), note: "<code>nginx</code> still has it open, so the kernel must keep the inode and its blocks. <code>df</code> still counts them." },
+            { stage: draw({ ...gone, p: "n-act", cap: "lsof +L1" }), note: "<code>lsof +L1</code> lists open files with no name left: PID <code>1234</code>, descriptor <code>7w</code>, link count <code>0</code>, marked <code>(deleted)</code>." },
+            { stage: draw({ ...gone, p: "n-cmp", e2: "e-act", i: "n-act", cap: ": > /proc/1234/fd/7" }), note: "Without restarting anything, open the file through <code>/proc/1234/fd/7</code> and truncate it." },
+            { stage: draw({ ...gone, size: "0 bytes", d: "n-done", f: "n-out", cap: "blocks released" }), note: "The file's length becomes 0, so its data blocks are released even though it is still open." },
+            { stage: draw({ ...gone, size: "0 bytes", d: "n-done", df: "space back", f: "n-done", cap: "nginx keeps running" }), note: "<code>df</code> shows the space again, and <code>nginx</code> never stopped." },
+            { stage: draw({ ...gone, size: "0 bytes", d: "n-done", df: "space back", f: "n-done", p: "n-act", cap: "or: restart or signal to reopen logs" }), note: "Where you can, restart or signal the daemon so it reopens its log. The nameless file is then closed and removed for good." },
+            { stage: draw({ ...gone, name: "rm = unlink", ns: "n-idle", size: "0 bytes", d: "n-done", df: "space back", f: "n-done", p: "n-done", i: "n-done" }), note: "<b>Conclusion.</b> <code>rm</code> removes a name. Space is freed only when no links <b>and</b> no open descriptors remain, or when the content is truncated." },
+        ];
+    },
+};
+
 });

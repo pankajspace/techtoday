@@ -79,9 +79,11 @@
                     <li><a href="#38-submodules-subtrees-and-monorepos">Submodules, Subtrees, Sparse Checkout, Partial Clone, and LFS</a></li>
                     <li><a href="#39-packfiles-gc-and-maintenance">Packfiles, Delta Compression, <code>gc</code>, Commit-Graph, and <code>git maintenance</code></a></li>
                     <li><a href="#40-security-signing-and-scrubbing">Commit Signing (GPG &amp; SSH), Verification, and Scrubbing Secrets (<code>git-filter-repo</code>)</a></li>
-                    <li><a href="#41-cheat-sheet">Git Cheat Sheet</a></li>
-                    <li><a href="#42-pattern-recognition-playbook">Pattern-Recognition &amp; Decision Playbook</a></li>
-                    <li><a href="#43-where-to-go-next">Where to Go Next</a></li>
+                    <li><a href="#41-case-study">Case Study: The Friday Hotfix</a></li>
+                    <li><a href="#42-how-to-approach">How to Approach Different Kinds of Git Problems</a></li>
+                    <li><a href="#43-mental-models">Mental Models &amp; Visualisation Guide</a></li>
+                    <li><a href="#44-tips-and-pitfalls">Tips, Heuristics &amp; Common Pitfalls</a></li>
+                    <li><a href="#45-cheat-sheet">Cheat Sheet, Templates &amp; Where to Go Next</a></li>
                 </ol>
             </details>
         </nav>
@@ -99,7 +101,7 @@
                 <div class="course-toolbar-info">
                     <a class="level-pill level-pill-basic" href="#basic">Basic &middot; 15 Topics</a>
                     <span class="dot">&bull;</span>
-                    <a class="level-pill level-pill-advanced" href="#advanced">Advanced &middot; 28 Topics</a>
+                    <a class="level-pill level-pill-advanced" href="#advanced">Advanced &middot; 30 Topics</a>
                     <span class="dot">&bull;</span>
                     <span>Mental Models, Interactive Animations &amp; Runnable Code</span>
                 </div>
@@ -2412,7 +2414,7 @@ git push origin &#x27;origin/main@{1}:refs/heads/main&#x27;
 <!-- ==== ADVANCED -->
 <div class="level-group level-advanced">
   <div class="level-divider level-advanced" id="advanced">
-    <div class="level-divider-badge">Level 2 &middot; Topics 16&ndash;43</div>
+    <div class="level-divider-badge">Level 2 &middot; Topics 16&ndash;45</div>
     <h2 class="level-divider-title">Advanced<a class="headerlink" href="#advanced" title="Permanent link">#</a></h2>
     <p class="level-divider-desc">Everything under the hood and in the senior engineer&#x27;s toolkit &mdash; the object database, plumbing, deep history surgery, team workflows, monorepo scaling, maintenance, and security.</p>
   </div>
@@ -6305,31 +6307,398 @@ gitleaks git                   # the complete history, for example every night i
       </div>
     </div>
   </section>
-<!-- ============================================================ 41 -->
-  <section class="topic-section is-collapsed" id="sec-41-cheat-sheet" data-topic="41-cheat-sheet">
-    <div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-41-cheat-sheet">
+<!-- ====== 41: Case Study: The Friday Hotfix ====== -->
+<section class="topic-section is-collapsed" id="sec-41-case-study" data-topic="41-case-study">
+<div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-41-case-study">
+<div class="topic-header-main"><span class="topic-badge">41</span><h2 id="41-case-study" class="topic-title">Case Study: The Friday Hotfix<a class="headerlink" href="#41-case-study" title="Permanent link">#</a></h2></div>
+<div class="topic-header-meta"><span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="topic-content" id="content-41-case-study">
+<div class="part-section is-collapsed" id="41-case-study-theory">
+<div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-41-case-study-theory">
+<div class="part-header-left"><span class="part-indicator ind-theory"></span><h3 class="part-heading">Theory<a class="headerlink" href="#41-case-study-theory" title="Permanent link">#</a></h3></div>
+<div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="part-body" id="body-41-case-study-theory">
+<ul class="meta-strip">
+<li><b>Goal</b> <code class="big-o o-great">Ship only the fix</code></li>
+<li><b>Find the bug</b> <code class="big-o o-great">2 bisect tests</code></li>
+<li><b>Feature work</b> <code class="big-o o-good">Never touched</code></li>
+<li><b>Release tags</b> <code class="big-o o-ok">Never moved</code></li>
+</ul>
+<p>It is Friday afternoon. Version <code>v1.4.0</code> of a shop charges the wrong tax: for 999 cents it takes 199 instead of 200. <code>main</code> already holds an unreleased commit. You are on <code>feat/cart</code> with half-done, uncommitted edits. All commands below ran in a small practice repository, so your commit ids will differ.</p>
+<h4 id="41-case-study-requirements" class="theory-subheading">Requirements<a class="headerlink" href="#41-case-study-requirements" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li>Find the commit that broke the tax.</li>
+<li>Release a fix built from <code>v1.4.0</code>, without unreleased work.</li>
+<li>Leave the half-done edits on <code>feat/cart</code> alone.</li>
+<li>Put the fix on <code>main</code> too, so that the next release does not bring the bug back.</li>
+<li>Never move a published tag.</li>
+</ol>
+<div class="cs-diagram" data-cs-diagram="case-hotfix-graph"></div>
+<div class="viz" data-viz="case-hotfix-run"></div>
+<h4 id="41-case-study-step-1-open-a-second-desk-and-find-the-commit" class="theory-subheading">Step 1: Open a Second Desk and Find the Commit<a class="headerlink" href="#41-case-study-step-1-open-a-second-desk-and-find-the-commit" title="Permanent link">#</a></h4>
+<p>A <strong>worktree</strong> is a second folder with its own files that shares the same repository (<a href="#37-worktrees">topic 37</a>). <strong>Bisect</strong> then halves the commits between a good and a bad release (<a href="#36-bisect-and-automated-bug-hunting">topic 36</a>). The test script lies outside the repository. It exits with 0 when <code>tax(999)</code> is 200, and with 1 when it is not.</p>
+<pre><code data-lang="bash">
+git worktree add --detach ../wt-hotfix main
+cd ../wt-hotfix
+git bisect start v1.4.0 v1.3.0        # bad first, then good
+git bisect run node ../check.mjs
+# ...
+# 4e39eccbb5764f6adb98a52d3858cfc0cea50952 is the first bad commit
+# ...
+git bisect reset
+</code></pre>
+<h4 id="41-case-study-step-2-fix-on-top-of-the-release" class="theory-subheading">Step 2: Fix on Top of the Release<a class="headerlink" href="#41-case-study-step-2-fix-on-top-of-the-release" title="Permanent link">#</a></h4>
+<p>Branch from the tag, not from <code>main</code>. <code>git revert</code> adds a new commit that undoes the bad one (<a href="#7-undoing-safely">topic 7</a>). If the bad commit also holds changes you need, write a small fix commit instead. Then create an annotated tag (<a href="#13-tags-and-releases">topic 13</a>) and push branch and tag together.</p>
+<pre><code data-lang="bash">
+git switch -c hotfix/1.4.1 v1.4.0
+git revert --no-edit 4e39ecc
+node ../check.mjs; echo $?
+# 0
+git tag -a v1.4.1 -m "Release v1.4.1"
+git log --oneline v1.4.0..v1.4.1
+# 0c0f7f7 Revert "refactor: simplify tax"
+git push --atomic origin hotfix/1.4.1 v1.4.1
+#  * [new branch]      hotfix/1.4.1 -&gt; hotfix/1.4.1
+#  * [new tag]         v1.4.1 -&gt; v1.4.1
+</code></pre>
+<h4 id="41-case-study-step-3-bring-the-fix-home-and-clean-up" class="theory-subheading">Step 3: Bring the Fix Home and Clean Up<a class="headerlink" href="#41-case-study-step-3-bring-the-fix-home-and-clean-up" title="Permanent link">#</a></h4>
+<p><strong>Cherry-pick</strong> copies one commit to another branch (<a href="#11-stash-and-cherry-pick">topic 11</a>). The option <code>-x</code> writes the original id into the message.</p>
+<pre><code data-lang="bash">
+git switch main
+git cherry-pick -x hotfix/1.4.1
+git push origin main
+#    7f8638d..8264e8e  main -&gt; main
+cd ../shop
+git worktree remove ../wt-hotfix
+git status --short --branch
+# ## feat/cart
+#  M cart.txt
+</code></pre>
+<h4 id="41-case-study-when-something-fails-half-way" class="theory-subheading">When Something Fails Half-Way<a class="headerlink" href="#41-case-study-when-something-fails-half-way" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Bisect is interrupted:</strong> <code>git bisect reset</code> in the hotfix folder returns to where you started.</li>
+<li><strong>Cherry-pick conflicts:</strong> <code>git cherry-pick --abort</code> restores the state before it.</li>
+<li><strong>The tag name is already taken on the server:</strong> with <code>--atomic</code>, the branch is refused too. Nothing is half published.</li>
+<li><strong>The released fix is wrong:</strong> do not move <code>v1.4.1</code>. Publish <code>v1.4.2</code>.</li>
+<li><strong>A commit seems lost:</strong> look it up in <code>git reflog</code>.</li>
+</ol>
+<p>The reflog is Git's private diary of where <code>HEAD</code> has been (<a href="#14-reflog-and-rescue">topic 14</a>).</p>
+<h4 id="41-case-study-when-to-use-it-and-how-to-approach-problems-with" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#41-case-study-when-to-use-it-and-how-to-approach-problems-with" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Which version is broken?</strong> Start from its tag, not from <code>main</code>.</li>
+<li><strong>Busy with other work?</strong> Open a worktree. Your files stay where they are.</li>
+<li><strong>Unknown cause, but a clear test?</strong> Let <code>git bisect run</code> find the commit.</li>
+<li><strong>Fix done?</strong> Ask which other branches need it, and check each one.</li>
+</ol>
+<div class="callout callout-key"><p>Fix where the problem was released, then carry the fix forward. A tag, once published, stays where it is.</p></div>
+</div>
+</div>
+<div class="part-section is-collapsed" id="41-case-study-questions">
+<div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-41-case-study-questions">
+<div class="part-header-left"><span class="part-indicator ind-questions"></span><h3 class="part-heading">Questions<a class="headerlink" href="#41-case-study-questions" title="Permanent link">#</a></h3></div>
+<div class="part-header-right"><span class="part-counter">3</span><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="part-body" id="body-41-case-study-questions">
+<div class="worked">
+<b>Q1</b>
+<p class="worked-q">The push of the fix to <code>main</code> is rejected</p>
+<p>You cherry-picked the fix onto <code>main</code>. Meanwhile a colleague pushed a commit. <code>git push origin main</code> answers <code>! [rejected] main -&gt; main (fetch first)</code>. What do you do?</p>
+<h4 id="41-case-study-q1-force-the-push" class="theory-subheading">1. Force the Push <span class="sol-complexity">Deletes a colleague's work</span><a class="headerlink" href="#41-case-study-q1-force-the-push" title="Permanent link">#</a></h4>
+<p><code>git push --force</code> makes the server take your <code>main</code> as it is. The colleague's commit is then no longer on the branch. Never force a shared branch.</p>
+<h4 id="41-case-study-q1-rebase-then-push" class="theory-subheading">2. Rebase, Then Push <span class="sol-complexity">Safe</span><a class="headerlink" href="#41-case-study-q1-rebase-then-push" title="Permanent link">#</a></h4>
+<p>Fetch the new commit and replay your one commit on top of it. Run the test again if the new commit touches the same code. Then push normally.</p>
+<div class="code-tabs">
+<div class="tab-pane" data-lang="bash"><pre><code data-lang="bash">
+git pull --rebase
+# ...
+# Successfully rebased and updated refs/heads/main.
+git push origin main
+#    6c49c85..6f0cff9  main -&gt; main
+git log --oneline -2
+# 6f0cff9 Revert "refactor: simplify tax"
+# 6c49c85 docs: add FAQ
+</code></pre></div>
+</div>
+</div>
+<div class="worked">
+<b>Q2</b>
+<p class="worked-q">The cherry-pick to <code>main</code> stops with a conflict</p>
+<p>On <code>main</code>, a colleague renamed <code>cents</code> to <code>amount</code> on the same line that your fix changes. How do you finish the cherry-pick?</p>
+<h4 id="41-case-study-q2-combine-both-changes" class="theory-subheading">1. Combine Both Changes <span class="sol-complexity">Keep the rename and the fix</span><a class="headerlink" href="#41-case-study-q2-combine-both-changes" title="Permanent link">#</a></h4>
+<p>A conflict means both sides changed the same lines. The <code>zdiff3</code> style also shows the old line in the middle. So you see that one side renamed and the other side rounded. Write the line that does both, test it, then continue.</p>
+<div class="code-tabs">
+<div class="tab-pane" data-lang="bash"><pre><code data-lang="bash">
+git -c merge.conflictStyle=zdiff3 cherry-pick -x hotfix/1.4.1
+# ...
+# CONFLICT (content): Merge conflict in tax.mjs
+# ...
+cat tax.mjs
+# &lt;&lt;&lt;&lt;&lt;&lt;&lt; HEAD
+# export const tax = (amount) =&gt; Math.floor(amount * 0.2);
+# ||||||| parent of 0c0f7f7 (Revert "refactor: simplify tax")
+# export const tax = (cents) =&gt; Math.floor(cents * 0.2);
+# =======
+# export const tax = (cents) =&gt; Math.round(cents * 0.2);
+# &gt;&gt;&gt;&gt;&gt;&gt;&gt; 0c0f7f7 (Revert "refactor: simplify tax")
+
+echo 'export const tax = (amount) =&gt; Math.round(amount * 0.2);' &gt; tax.mjs
+node ../check.mjs; echo $?
+# 0
+git add tax.mjs
+git cherry-pick --continue
+</code></pre></div>
+</div>
+</div>
+<div class="worked">
+<b>Q3</b>
+<p class="worked-q">Prove that the fix reached <code>main</code></p>
+<p>Your manager asks: "Is the fix from <code>v1.4.1</code> in <code>main</code>, too?" You solved a conflict during the cherry-pick. How do you answer?</p>
+<h4 id="41-case-study-q3-compare-the-patches" class="theory-subheading">1. Compare the Patches <span class="sol-complexity">Misleading after a conflict</span><a class="headerlink" href="#41-case-study-q3-compare-the-patches" title="Permanent link">#</a></h4>
+<p><code>git cherry</code> compares changes. It prints <code>-</code> when <code>main</code> has the same change and <code>+</code> when it does not. After a conflict your change looks different, so you get <code>+</code> although the fix is there.</p>
+<div class="code-tabs">
+<div class="tab-pane" data-lang="bash"><pre><code data-lang="bash">
+git cherry -v main v1.4.1
+# + 0c0f7f7bb19aa4c568111765051aecadcb425b68 Revert "refactor: simplify tax"
+</code></pre></div>
+</div>
+<h4 id="41-case-study-q3-search-for-the-recorded-id" class="theory-subheading">2. Search for the Recorded Id <span class="sol-complexity">Reliable trace</span><a class="headerlink" href="#41-case-study-q3-search-for-the-recorded-id" title="Permanent link">#</a></h4>
+<p><code>-x</code> stored the original id in the message. Search <code>main</code> for it. Then run the test on <code>main</code>, because only the test proves the behaviour.</p>
+<div class="code-tabs">
+<div class="tab-pane" data-lang="bash"><pre><code data-lang="bash">
+git log --oneline main --grep="cherry picked from commit 0c0f7f7"
+# da0f23d Revert "refactor: simplify tax"
+</code></pre></div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+  <!-- ====== 42: How to Approach Different Kinds of Git Problems ====== -->
+<section class="topic-section is-collapsed" id="sec-42-how-to-approach" data-topic="42-how-to-approach">
+    <div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-42-how-to-approach">
       <div class="topic-header-main">
-        <span class="topic-badge">41</span>
-        <h2 id="41-cheat-sheet" class="topic-title">Git Cheat Sheet<a class="headerlink" href="#41-cheat-sheet" title="Permanent link">#</a></h2>
+        <span class="topic-badge">42</span>
+        <h2 id="42-how-to-approach" class="topic-title">How to Approach Different Kinds of Git Problems<a class="headerlink" href="#42-how-to-approach" title="Permanent link">#</a></h2>
       </div>
       <div class="topic-header-meta"><span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
     </div>
-    <div class="topic-content" id="content-41-cheat-sheet">
-      <div class="part-section is-collapsed" id="41-cheat-sheet-theory">
-        <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-41-cheat-sheet-theory">
+    <div class="topic-content" id="content-42-how-to-approach">
+      <div class="part-section is-collapsed" id="42-how-to-approach-theory">
+        <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-42-how-to-approach-theory">
           <div class="part-header-left">
             <span class="part-indicator ind-theory"></span>
-            <h3 class="part-heading">Theory<a class="headerlink" href="#41-cheat-sheet-theory" title="Permanent link">#</a></h3>
+            <h3 class="part-heading">Theory<a class="headerlink" href="#42-how-to-approach-theory" title="Permanent link">#</a></h3>
           </div>
           <div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
         </div>
-        <div class="part-body" id="body-41-cheat-sheet-theory">
+        <div class="part-body" id="body-42-how-to-approach-theory">
+<ul class="meta-strip">
+<li><b>Mindset</b> <code class="big-o o-great">symptom → exact Git move</code></li>
+</ul>
+<p>When you hit a real-world Git situation, match the symptom to the right tool immediately:</p>
+<ol class="theory-ordered-list">
+<li><strong>You committed to <code>main</code> instead of a new feature branch (not pushed yet):</strong> <code>git branch feat/x &amp;&amp; git reset --hard HEAD~1 &amp;&amp; git switch feat/x</code>.</li>
+<li><strong>You need to undo a commit already pushed to <code>main</code>:</strong> <code>git revert &lt;hash&gt;</code> (never <code>reset</code> or force-push <code>main</code>).</li>
+<li><strong>You staged a file, edited it again, and <code>git status -s</code> shows <code>MM</code>:</strong> Run <code>git add &lt;file&gt;</code> again if you want the latest edit in the commit, or <code>git diff --staged</code> to verify what is actually staged.</li>
+<li><strong>A file is in <code>.gitignore</code> yet still shows as modified:</strong> It is already tracked. Run <code>git rm --cached &lt;file&gt;</code> and commit.</li>
+<li><strong>You committed while in detached HEAD and want to save your work:</strong> <code>git switch -c &lt;new-branch&gt;</code> right where you are.</li>
+<li><strong>You ran <code>git reset --hard</code> or botched a rebase and &quot;lost&quot; commits:</strong> Run <code>git reflog</code>, find the pre-disaster hash, and <code>git reset --hard &lt;hash&gt;</code> (or <code>git switch -c rescue &lt;hash&gt;</code>).</li>
+<li><strong>You branched <code>feat/ui</code> off <code>feat/api</code>, and <code>feat/api</code> was squash-merged into <code>main</code>:</strong> Run <code>git rebase --onto main feat/api feat/ui</code> (not plain <code>git rebase main</code>).</li>
+<li><strong>You rebased your own PR branch and need to push it safely:</strong> Run <code>git push --force-with-lease --force-if-includes</code>.</li>
+<li><strong>You need to switch branches for a hotfix without stashing or breaking your IDE state:</strong> Run <code>git worktree add -b hotfix/x ../wt-hotfix main</code>.</li>
+<li><strong>A bug appeared somewhere in the last 500 commits and you have a failing test:</strong> Run <code>git bisect start HEAD &lt;last-good&gt; &amp;&amp; git bisect run &lt;test-cmd&gt;</code>.</li>
+<li><strong>You accidentally pushed a secret/API key:</strong> <strong>Rotate/revoke the key first.</strong> Rewrite history with <code>git filter-repo --sensitive-data-removal</code> only when the data cannot be revoked.</li>
+<li><strong>A 20 GB monorepo takes very long to clone:</strong> Use <code>git clone --filter=blob:none --sparse &lt;url&gt;</code> and <code>git sparse-checkout set &lt;dirs&gt;</code>.</li>
+</ol>
+<h4 id="42-how-to-approach-s1" class="theory-subheading">Error messages and what they mean<a class="headerlink" href="#42-how-to-approach-s1" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong><code>fatal: Need to specify how to reconcile divergent branches</code>:</strong> Both sides have new commits. Choose <code>git pull --rebase</code> or <code>git pull --no-rebase</code>, and set a default (<a href="#12-remotes-fetch-pull-push">topic 12</a>).</li>
+<li><strong><code>! [rejected] ... (fetch first)</code> or <code>(non-fast-forward)</code>:</strong> The server has commits that you do not have. Fetch, integrate, push again. Never answer with <code>--force</code> on a shared branch (<a href="#12-remotes-fetch-pull-push">topic 12</a>).</li>
+<li><strong><code>! [rejected] ... (stale info)</code>:</strong> The lease protected a commit that you have not seen. Fetch and look (<a href="#33-tracking-branches-and-push-policies">topic 33</a>).</li>
+<li><strong><code>fatal: detected dubious ownership in repository</code>:</strong> The folder belongs to another user, which is typical in containers. Add exactly this folder to <code>safe.directory</code> (<a href="#16-repository-on-disk">topic 16</a>).</li>
+<li><strong><code>Unable to create &#x27;.git/index.lock&#x27;: File exists</code>:</strong> Another Git process is running, or one was killed. Check, then delete the lock file (<a href="#16-repository-on-disk">topic 16</a>).</li>
+<li><strong><code>cannot lock ref ... &#x27;refs/heads/fix&#x27; exists</code>:</strong> A branch <code>fix</code> blocks <code>fix/login</code>. Rename the short one (<a href="#20-refs-packed-refs-and-detached-head">topic 20</a>).</li>
+<li><strong><code>fatal: &#x27;main&#x27; is already used by worktree at ...</code>:</strong> The branch is open in another worktree. Use that folder, or <code>--detach</code> (<a href="#37-worktrees">topic 37</a>).</li>
+<li><strong><code>fatal: No names found, cannot describe anything</code>:</strong> A shallow clone without tags. Fetch the history and the tags (<a href="#13-tags-and-releases">topic 13</a>).</li>
+<li><strong><code>upload-pack: not our ref</code>:</strong> A submodule points to a commit that was never pushed (<a href="#38-submodules-subtrees-and-monorepos">topic 38</a>).</li>
+<li><strong><code>error: Your local changes to the following files would be overwritten by checkout</code>:</strong> Commit or stash, then switch. Or use <code>git switch -m &lt;branch&gt;</code>, which carries the edits over; since Git 2.55 a stash keeps a copy if they conflict.</li>
+</ol>
+<h4 id="42-how-to-approach-s2" class="theory-subheading">Common mistakes in teams<a class="headerlink" href="#42-how-to-approach-s2" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Long-lived branches.</strong> Every extra day makes the merge harder. Merge small steps behind a feature flag (<a href="#34-branching-strategies-and-pr-workflows">topic 34</a>).</li>
+<li><strong><code>git add .</code> without looking.</strong> Read <code>git diff --staged</code> before each commit (<a href="#5-staging-and-committing">topic 5</a>).</li>
+<li><strong>Force-push without a lease.</strong> Use an alias, so that the safe form is also the shortest (<a href="#33-tracking-branches-and-push-policies">topic 33</a>).</li>
+<li><strong>Solving conflicts with <code>-X theirs</code> or &quot;accept all&quot;.</strong> You throw away work of others and nobody sees it (<a href="#26-merge-strategies-and-ort">topic 26</a>).</li>
+<li><strong>Trusting local hooks as a security rule.</strong> They can be skipped; the server decides (<a href="#35-hooks-and-automation">topic 35</a>).</li>
+<li><strong>Rewriting history to hide a leaked key.</strong> The key is already copied. Revoke it (<a href="#40-security-signing-and-scrubbing">topic 40</a>).</li>
+<li><strong>Building from a branch name in production.</strong> Deploy a tag or a commit id, so that you can say exactly what is running (<a href="#13-tags-and-releases">topic 13</a>).</li>
+</ol>
+        </div>
+      </div>
+
+    </div>
+  </section>
+  <!-- ====== 43: Mental Models & Visualisation Guide ====== -->
+<section class="topic-section is-collapsed" id="sec-43-mental-models" data-topic="43-mental-models">
+<div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-43-mental-models">
+<div class="topic-header-main"><span class="topic-badge">43</span><h2 id="43-mental-models" class="topic-title">Mental Models &amp; Visualisation Guide<a class="headerlink" href="#43-mental-models" title="Permanent link">#</a></h2></div>
+<div class="topic-header-meta"><span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="topic-content" id="content-43-mental-models">
+<div class="part-section is-collapsed" id="43-mental-models-theory">
+<div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-43-mental-models-theory">
+<div class="part-header-left"><span class="part-indicator ind-theory"></span><h3 class="part-heading">Theory<a class="headerlink" href="#43-mental-models-theory" title="Permanent link">#</a></h3></div>
+<div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="part-body" id="body-43-mental-models-theory">
+<p>Most Git confusion goes away with a quick drawing. For each kind of problem there is one picture and one thing that stays true in it. Draw it before you type a command that you cannot easily undo.</p>
+<h4 id="43-mental-models-picture-1-three-boxes" class="theory-subheading">Picture 1: Three Boxes<a class="headerlink" href="#43-mental-models-picture-1-three-boxes" title="Permanent link">#</a></h4>
+<p>Draw the working tree, the index and <code>HEAD</code> side by side. Use it for <code>add</code>, <code>commit</code>, <code>restore</code> and <code>reset</code>. What stays true: every command copies between boxes or moves the branch. Name the source and the target before you run it.</p>
+<h4 id="43-mental-models-picture-2-a-chain-with-sticky-notes" class="theory-subheading">Picture 2: A Chain With Sticky Notes<a class="headerlink" href="#43-mental-models-picture-2-a-chain-with-sticky-notes" title="Permanent link">#</a></h4>
+<p>Draw commits as circles, with an arrow from each to its parent. Stick branch names on circles. Use it for <code>switch</code>, <code>branch</code> and <code>reset</code>. What stays true: a commit never changes. Only the notes move.</p>
+<div class="ascii">  A &lt;- B &lt;- C &lt;- D
+            ^    ^
+           fix  main &lt;- HEAD</div>
+<h4 id="43-mental-models-picture-3-the-path-you-walked" class="theory-subheading">Picture 3: The Path You Walked<a class="headerlink" href="#43-mental-models-picture-3-the-path-you-walked" title="Permanent link">#</a></h4>
+<p>Under the graph, write a numbered list of the places where <code>HEAD</code> has been. Use it when a commit seems lost. What stays true: the reflog remembers local moves for a while, even when no branch points there.</p>
+<div class="ascii">  HEAD@{0}  reset: moving to HEAD~2
+  HEAD@{1}  commit: feat: add coupons   &lt;- still there</div>
+<h4 id="43-mental-models-picture-4-three-inputs" class="theory-subheading">Picture 4: Three Inputs<a class="headerlink" href="#43-mental-models-picture-4-three-inputs" title="Permanent link">#</a></h4>
+<p>For a merge, a cherry-pick or a revert, write three boxes: base, ours, theirs. The <strong>base</strong> is the version both changes are measured from. What stays true: Git applies the change from base to theirs on top of ours. A conflict means both sides touched the same place.</p>
+<div class="cs-diagram" data-cs-diagram="mm-three-inputs"></div>
+<h4 id="43-mental-models-picture-5-the-photocopy" class="theory-subheading">Picture 5: The Photocopy<a class="headerlink" href="#43-mental-models-picture-5-the-photocopy" title="Permanent link">#</a></h4>
+<p>For rebase and cherry-pick, draw new circles next to the old ones and mark them <code>D'</code> and <code>E'</code>. What stays true: a copy has a new id, because the id covers the parent. Anyone who has the old commits still has them.</p>
+<div class="ascii">  A - B - C          main
+       \   \
+        \   D' - E'  feature (now)
+         D - E       old commits, still in the reflog</div>
+<h4 id="43-mental-models-picture-6-two-buildings" class="theory-subheading">Picture 6: Two Buildings<a class="headerlink" href="#43-mental-models-picture-6-two-buildings" title="Permanent link">#</a></h4>
+<p>Draw your laptop and the server apart. On the laptop, draw both <code>main</code> and <code>origin/main</code>. What stays true: <code>origin/main</code> only shows the server as you last saw it.</p>
+<div class="cs-diagram" data-cs-diagram="mm-two-repos"></div>
+<h4 id="43-mental-models-picture-7-two-circles-of-commits" class="theory-subheading">Picture 7: Two Circles of Commits<a class="headerlink" href="#43-mental-models-picture-7-two-circles-of-commits" title="Permanent link">#</a></h4>
+<p>For ranges, circle what each branch can reach. What stays true: in <code>git log</code>, <code>A..B</code> is what <code>B</code> reaches and <code>A</code> does not. <code>A...B</code> is what only one of the two reaches. <code>git diff</code> reads three dots differently.</p>
+<div class="ascii">  git log main..feat     only in feat
+  git log main...feat    in feat or in main, not in both
+  git diff main...feat   change on feat since the common ancestor</div>
+<h4 id="43-mental-models-picture-8-the-halving-line" class="theory-subheading">Picture 8: The Halving Line<a class="headerlink" href="#43-mental-models-picture-8-the-halving-line" title="Permanent link">#</a></h4>
+<p>For a bug of unknown age, draw a line from the good commit to the bad one and cross out half after each test. What stays true: the first bad commit is inside the part that is left, if the test gives the same answer every time.</p>
+<div class="ascii">  good |----------------|----------------| bad
+                  test here: bad -&gt; keep the left half</div>
+<h4 id="43-mental-models-how-a-new-condition-changes-the-picture" class="theory-subheading">How a New Condition Changes the Picture<a class="headerlink" href="#43-mental-models-how-a-new-condition-changes-the-picture" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>The commit is already pushed:</strong> do not move sticky notes backwards. Add a new circle with <code>revert</code>.</li>
+<li><strong>Other people use your branch:</strong> no photocopies. Merge instead of rebase.</li>
+<li><strong>You have uncommitted edits:</strong> the three boxes come first. Commit or stash before you move a branch.</li>
+<li><strong>A second task arrives:</strong> draw a second working tree and index beside the same chain (a worktree).</li>
+<li><strong>The secret is already on the server:</strong> the picture now has copies you cannot reach. Revoke the secret first.</li>
+</ol>
+</div>
+</div>
+</div>
+</section>
+  <!-- ====== 44: Tips, Heuristics & Common Pitfalls ====== -->
+<section class="topic-section is-collapsed" id="sec-44-tips-and-pitfalls" data-topic="44-tips-and-pitfalls">
+<div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-44-tips-and-pitfalls">
+<div class="topic-header-main"><span class="topic-badge">44</span><h2 id="44-tips-and-pitfalls" class="topic-title">Tips, Heuristics &amp; Common Pitfalls<a class="headerlink" href="#44-tips-and-pitfalls" title="Permanent link">#</a></h2></div>
+<div class="topic-header-meta"><span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="topic-content" id="content-44-tips-and-pitfalls">
+<div class="part-section is-collapsed" id="44-tips-and-pitfalls-theory">
+<div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-44-tips-and-pitfalls-theory">
+<div class="part-header-left"><span class="part-indicator ind-theory"></span><h3 class="part-heading">Theory<a class="headerlink" href="#44-tips-and-pitfalls-theory" title="Permanent link">#</a></h3></div>
+<div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="part-body" id="body-44-tips-and-pitfalls-theory">
+<p>These habits prevent most accidents. Each one is short on purpose. The topics of the course give the reasons.</p>
+<h4 id="44-tips-and-pitfalls-rules-of-thumb-with-numbers" class="theory-subheading">Rules of Thumb with Numbers<a class="headerlink" href="#44-tips-and-pitfalls-rules-of-thumb-with-numbers" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Subject line:</strong> about 50 characters, as an order: "fix: reject expired token".</li>
+<li><strong>Lost commit:</strong> the reflog keeps entries 90 days by default, and 30 days for commits no longer reachable from the branch tip.</li>
+<li><strong>Unreachable loose objects:</strong> <code>git gc</code> may remove them after about 2 weeks, once no reflog entry holds them.</li>
+<li><strong>1,000 suspect commits:</strong> bisect needs about 10 tests.</li>
+<li><strong>Work that waits more than a day:</strong> use a WIP branch, not a stash.</li>
+</ol>
+<h4 id="44-tips-and-pitfalls-before-a-risky-command" class="theory-subheading">Before a Risky Command<a class="headerlink" href="#44-tips-and-pitfalls-before-a-risky-command" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li>Run <code>git status</code>. Know what is uncommitted.</li>
+<li>Keep a name on the old position: <code>git branch backup</code>.</li>
+<li>Preview when a command can: <code>git clean -n</code>, <code>git push --dry-run</code>.</li>
+<li>Ask whether somebody else already has these commits.</li>
+</ol>
+<h4 id="44-tips-and-pitfalls-classic-mistakes-and-their-repair" class="theory-subheading">Classic Mistakes and Their Repair<a class="headerlink" href="#44-tips-and-pitfalls-classic-mistakes-and-their-repair" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Committed to <code>main</code> instead of a branch (not pushed):</strong> <code>git branch feat/x</code>, then <code>git reset --keep HEAD~1</code>.</li>
+<li><strong>Typo in the last commit message (not pushed):</strong> <code>git commit --amend</code>.</li>
+<li><strong>Forgot a file in the last commit (not pushed):</strong> <code>git add</code> it, then <code>git commit --amend --no-edit</code>.</li>
+<li><strong>Staged too much:</strong> <code>git restore --staged &lt;file&gt;</code> keeps your edits.</li>
+<li><strong>A tracked file ignores <code>.gitignore</code>:</strong> <code>git rm --cached &lt;file&gt;</code>, then commit.</li>
+<li><strong>Pushed a bad commit to a shared branch:</strong> <code>git revert &lt;commit&gt;</code>, not <code>reset</code>.</li>
+<li><strong>Lost commits after <code>reset --hard</code>:</strong> find them in <code>git reflog</code> and create a branch there.</li>
+<li><strong>Committed on a detached <code>HEAD</code>:</strong> <code>git switch -c &lt;name&gt;</code> before you leave.</li>
+<li><strong>A merge went wrong (not finished):</strong> <code>git merge --abort</code>.</li>
+<li><strong>A merge went wrong (finished, not pushed):</strong> <code>git reset --keep ORIG_HEAD</code>, before another command changes <code>ORIG_HEAD</code>.</li>
+<li><strong>New files left behind by <code>git stash</code>:</strong> use <code>git stash push -u</code>.</li>
+<li><strong>Force-push after a rebase:</strong> <code>git push --force-with-lease --force-if-includes</code>.</li>
+<li><strong>Tag missing on the server:</strong> <code>git push origin &lt;tag&gt;</code>.</li>
+<li><strong>Pushed a password:</strong> revoke it first. Rewrite history only afterwards, if you must.</li>
+<li><strong>Line endings differ between laptops:</strong> commit a <code>.gitattributes</code> with <code>* text=auto</code>.</li>
+</ol>
+<h4 id="44-tips-and-pitfalls-debugging-shortcuts" class="theory-subheading">Debugging Shortcuts<a class="headerlink" href="#44-tips-and-pitfalls-debugging-shortcuts" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>"Why is this file ignored?"</strong> <code>git check-ignore -v &lt;path&gt;</code>.</li>
+<li><strong>"Where does this setting come from?"</strong> <code>git config --show-origin &lt;name&gt;</code>.</li>
+<li><strong>"What is really staged?"</strong> <code>git diff --staged</code>.</li>
+<li><strong>"Who removed this line?"</strong> <code>git log -S "text" -- &lt;path&gt;</code>.</li>
+<li><strong>"What moved this branch?"</strong> <code>git reflog show &lt;branch&gt;</code>.</li>
+<li><strong>"Which release has this fix?"</strong> <code>git tag --contains &lt;commit&gt;</code>.</li>
+<li><strong>"What does this command run inside?"</strong> Start it with <code>GIT_TRACE=1</code>.</li>
+<li><strong>"Back to the last branch":</strong> <code>git switch -</code>.</li>
+</ol>
+<h4 id="44-tips-and-pitfalls-edge-cases-to-test-every-time" class="theory-subheading">Edge Cases to Test Every Time<a class="headerlink" href="#44-tips-and-pitfalls-edge-cases-to-test-every-time" title="Permanent link">#</a></h4>
+<p>Test these before you trust a script or an alias that runs Git.</p>
+<ol class="theory-ordered-list">
+<li>A detached <code>HEAD</code>, as CI systems often leave it.</li>
+<li>A shallow clone, where old commits and tags are missing.</li>
+<li>A file name with spaces.</li>
+<li>Uncommitted and untracked files in the working tree.</li>
+<li>A merge commit: <code>revert</code> and <code>cherry-pick</code> need <code>-m</code> to name the main parent.</li>
+<li>A change that is already there: a cherry-pick stops as empty, and <code>--skip</code> moves on.</li>
+<li>A branch that is open in another worktree.</li>
+<li>Names that differ only in upper and lower case, on macOS and Windows.</li>
+</ol>
+<div class="callout callout-tip"><p>Make a throwaway clone and try the dangerous command there first. It costs a few seconds.</p></div>
+</div>
+</div>
+</div>
+</section>
+  <!-- ====== 45: Cheat Sheet, Templates & Where to Go Next ====== -->
+<section class="topic-section is-collapsed" id="sec-45-cheat-sheet" data-topic="45-cheat-sheet">
+    <div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-45-cheat-sheet">
+      <div class="topic-header-main">
+        <span class="topic-badge">45</span>
+        <h2 id="45-cheat-sheet" class="topic-title">Cheat Sheet, Templates &amp; Where to Go Next<a class="headerlink" href="#45-cheat-sheet" title="Permanent link">#</a></h2>
+      </div>
+      <div class="topic-header-meta"><span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+    </div>
+    <div class="topic-content" id="content-45-cheat-sheet">
+      <div class="part-section is-collapsed" id="45-cheat-sheet-theory">
+        <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-45-cheat-sheet-theory">
+          <div class="part-header-left">
+            <span class="part-indicator ind-theory"></span>
+            <h3 class="part-heading">Theory<a class="headerlink" href="#45-cheat-sheet-theory" title="Permanent link">#</a></h3>
+          </div>
+          <div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+        </div>
+        <div class="part-body" id="body-45-cheat-sheet-theory">
 <ul class="meta-strip">
 <li><b>Daily loop</b> <code class="big-o o-great">status → add -p → diff --staged → commit</code></li>
 <li><b>Sync safely</b> <code class="big-o o-great">fetch --prune</code> <code class="big-o o-great">pull --ff-only</code> <code class="big-o o-great">push --force-with-lease</code></li>
 <li><b>Emergency</b> <code class="big-o o-good">git reflog</code> <code class="big-o o-good">git merge --abort</code> <code class="big-o o-good">git bisect reset</code></li>
 </ul>
-<h4 id="41-cheat-sheet-s1" class="theory-subheading">A copy-ready <code>~/.gitconfig</code><a class="headerlink" href="#41-cheat-sheet-s1" title="Permanent link">#</a></h4>
+<h4 id="45-cheat-sheet-s1" class="theory-subheading">A copy-ready <code>~/.gitconfig</code><a class="headerlink" href="#45-cheat-sheet-s1" title="Permanent link">#</a></h4>
 <p>Every line is explained in the topic named beside it. Delete what you do not need:</p>
 <pre><code data-lang="ini">
 [user]
@@ -6363,7 +6732,7 @@ gitleaks git                   # the complete history, for example every night i
 [includeIf &quot;gitdir:~/work/&quot;]
     path = ~/.gitconfig-work          # §4: work identity
 </code></pre>
-<h4 id="41-cheat-sheet-s2" class="theory-subheading">Commands by task<a class="headerlink" href="#41-cheat-sheet-s2" title="Permanent link">#</a></h4>
+<h4 id="45-cheat-sheet-s2" class="theory-subheading">Commands by task<a class="headerlink" href="#45-cheat-sheet-s2" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list">
 <li><strong>Inspect &amp; orient:</strong>
 <ul>
@@ -6424,99 +6793,11 @@ gitleaks git                   # the complete history, for example every night i
 </ul>
 </li>
 </ol>
-        </div>
-      </div>
-
-    </div>
-  </section>
-<!-- ============================================================ 42 -->
-  <section class="topic-section is-collapsed" id="sec-42-pattern-recognition-playbook" data-topic="42-pattern-recognition-playbook">
-    <div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-42-pattern-recognition-playbook">
-      <div class="topic-header-main">
-        <span class="topic-badge">42</span>
-        <h2 id="42-pattern-recognition-playbook" class="topic-title">Pattern-Recognition &amp; Decision Playbook<a class="headerlink" href="#42-pattern-recognition-playbook" title="Permanent link">#</a></h2>
-      </div>
-      <div class="topic-header-meta"><span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
-    </div>
-    <div class="topic-content" id="content-42-pattern-recognition-playbook">
-      <div class="part-section is-collapsed" id="42-pattern-recognition-playbook-theory">
-        <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-42-pattern-recognition-playbook-theory">
-          <div class="part-header-left">
-            <span class="part-indicator ind-theory"></span>
-            <h3 class="part-heading">Theory<a class="headerlink" href="#42-pattern-recognition-playbook-theory" title="Permanent link">#</a></h3>
-          </div>
-          <div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
-        </div>
-        <div class="part-body" id="body-42-pattern-recognition-playbook-theory">
-<ul class="meta-strip">
-<li><b>Mindset</b> <code class="big-o o-great">symptom → exact Git move</code></li>
-</ul>
-<p>When you hit a real-world Git situation, match the symptom to the right tool immediately:</p>
-<ol class="theory-ordered-list">
-<li><strong>You committed to <code>main</code> instead of a new feature branch (not pushed yet):</strong> <code>git branch feat/x &amp;&amp; git reset --hard HEAD~1 &amp;&amp; git switch feat/x</code>.</li>
-<li><strong>You need to undo a commit already pushed to <code>main</code>:</strong> <code>git revert &lt;hash&gt;</code> (never <code>reset</code> or force-push <code>main</code>).</li>
-<li><strong>You staged a file, edited it again, and <code>git status -s</code> shows <code>MM</code>:</strong> Run <code>git add &lt;file&gt;</code> again if you want the latest edit in the commit, or <code>git diff --staged</code> to verify what is actually staged.</li>
-<li><strong>A file is in <code>.gitignore</code> yet still shows as modified:</strong> It is already tracked. Run <code>git rm --cached &lt;file&gt;</code> and commit.</li>
-<li><strong>You committed while in detached HEAD and want to save your work:</strong> <code>git switch -c &lt;new-branch&gt;</code> right where you are.</li>
-<li><strong>You ran <code>git reset --hard</code> or botched a rebase and &quot;lost&quot; commits:</strong> Run <code>git reflog</code>, find the pre-disaster hash, and <code>git reset --hard &lt;hash&gt;</code> (or <code>git switch -c rescue &lt;hash&gt;</code>).</li>
-<li><strong>You branched <code>feat/ui</code> off <code>feat/api</code>, and <code>feat/api</code> was squash-merged into <code>main</code>:</strong> Run <code>git rebase --onto main feat/api feat/ui</code> (not plain <code>git rebase main</code>).</li>
-<li><strong>You rebased your own PR branch and need to push it safely:</strong> Run <code>git push --force-with-lease --force-if-includes</code>.</li>
-<li><strong>You need to switch branches for a hotfix without stashing or breaking your IDE state:</strong> Run <code>git worktree add -b hotfix/x ../wt-hotfix main</code>.</li>
-<li><strong>A bug appeared somewhere in the last 500 commits and you have a failing test:</strong> Run <code>git bisect start HEAD &lt;last-good&gt; &amp;&amp; git bisect run &lt;test-cmd&gt;</code>.</li>
-<li><strong>You accidentally pushed a secret/API key:</strong> <strong>Rotate/revoke the key first.</strong> Rewrite history with <code>git filter-repo --sensitive-data-removal</code> only when the data cannot be revoked.</li>
-<li><strong>A 20 GB monorepo takes very long to clone:</strong> Use <code>git clone --filter=blob:none --sparse &lt;url&gt;</code> and <code>git sparse-checkout set &lt;dirs&gt;</code>.</li>
-</ol>
-<h4 id="42-pattern-recognition-playbook-s1" class="theory-subheading">Error messages and what they mean<a class="headerlink" href="#42-pattern-recognition-playbook-s1" title="Permanent link">#</a></h4>
-<ol class="theory-ordered-list">
-<li><strong><code>fatal: Need to specify how to reconcile divergent branches</code>:</strong> Both sides have new commits. Choose <code>git pull --rebase</code> or <code>git pull --no-rebase</code>, and set a default (<a href="#12-remotes-fetch-pull-push">topic 12</a>).</li>
-<li><strong><code>! [rejected] ... (fetch first)</code> or <code>(non-fast-forward)</code>:</strong> The server has commits that you do not have. Fetch, integrate, push again. Never answer with <code>--force</code> on a shared branch (<a href="#12-remotes-fetch-pull-push">topic 12</a>).</li>
-<li><strong><code>! [rejected] ... (stale info)</code>:</strong> The lease protected a commit that you have not seen. Fetch and look (<a href="#33-tracking-branches-and-push-policies">topic 33</a>).</li>
-<li><strong><code>fatal: detected dubious ownership in repository</code>:</strong> The folder belongs to another user, which is typical in containers. Add exactly this folder to <code>safe.directory</code> (<a href="#16-repository-on-disk">topic 16</a>).</li>
-<li><strong><code>Unable to create &#x27;.git/index.lock&#x27;: File exists</code>:</strong> Another Git process is running, or one was killed. Check, then delete the lock file (<a href="#16-repository-on-disk">topic 16</a>).</li>
-<li><strong><code>cannot lock ref ... &#x27;refs/heads/fix&#x27; exists</code>:</strong> A branch <code>fix</code> blocks <code>fix/login</code>. Rename the short one (<a href="#20-refs-packed-refs-and-detached-head">topic 20</a>).</li>
-<li><strong><code>fatal: &#x27;main&#x27; is already used by worktree at ...</code>:</strong> The branch is open in another worktree. Use that folder, or <code>--detach</code> (<a href="#37-worktrees">topic 37</a>).</li>
-<li><strong><code>fatal: No names found, cannot describe anything</code>:</strong> A shallow clone without tags. Fetch the history and the tags (<a href="#13-tags-and-releases">topic 13</a>).</li>
-<li><strong><code>upload-pack: not our ref</code>:</strong> A submodule points to a commit that was never pushed (<a href="#38-submodules-subtrees-and-monorepos">topic 38</a>).</li>
-<li><strong><code>error: Your local changes to the following files would be overwritten by checkout</code>:</strong> Commit or stash, then switch. Or use <code>git switch -m &lt;branch&gt;</code>, which carries the edits over; since Git 2.55 a stash keeps a copy if they conflict.</li>
-</ol>
-<h4 id="42-pattern-recognition-playbook-s2" class="theory-subheading">Common mistakes in teams<a class="headerlink" href="#42-pattern-recognition-playbook-s2" title="Permanent link">#</a></h4>
-<ol class="theory-ordered-list">
-<li><strong>Long-lived branches.</strong> Every extra day makes the merge harder. Merge small steps behind a feature flag (<a href="#34-branching-strategies-and-pr-workflows">topic 34</a>).</li>
-<li><strong><code>git add .</code> without looking.</strong> Read <code>git diff --staged</code> before each commit (<a href="#5-staging-and-committing">topic 5</a>).</li>
-<li><strong>Force-push without a lease.</strong> Use an alias, so that the safe form is also the shortest (<a href="#33-tracking-branches-and-push-policies">topic 33</a>).</li>
-<li><strong>Solving conflicts with <code>-X theirs</code> or &quot;accept all&quot;.</strong> You throw away work of others and nobody sees it (<a href="#26-merge-strategies-and-ort">topic 26</a>).</li>
-<li><strong>Trusting local hooks as a security rule.</strong> They can be skipped; the server decides (<a href="#35-hooks-and-automation">topic 35</a>).</li>
-<li><strong>Rewriting history to hide a leaked key.</strong> The key is already copied. Revoke it (<a href="#40-security-signing-and-scrubbing">topic 40</a>).</li>
-<li><strong>Building from a branch name in production.</strong> Deploy a tag or a commit id, so that you can say exactly what is running (<a href="#13-tags-and-releases">topic 13</a>).</li>
-</ol>
-        </div>
-      </div>
-
-    </div>
-  </section>
-<!-- ============================================================ 43 -->
-  <section class="topic-section is-collapsed" id="sec-43-where-to-go-next" data-topic="43-where-to-go-next">
-    <div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-43-where-to-go-next">
-      <div class="topic-header-main">
-        <span class="topic-badge">43</span>
-        <h2 id="43-where-to-go-next" class="topic-title">Where to Go Next<a class="headerlink" href="#43-where-to-go-next" title="Permanent link">#</a></h2>
-      </div>
-      <div class="topic-header-meta"><span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
-    </div>
-    <div class="topic-content" id="content-43-where-to-go-next">
-      <div class="part-section is-collapsed" id="43-where-to-go-next-theory">
-        <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-43-where-to-go-next-theory">
-          <div class="part-header-left">
-            <span class="part-indicator ind-theory"></span>
-            <h3 class="part-heading">Theory<a class="headerlink" href="#43-where-to-go-next-theory" title="Permanent link">#</a></h3>
-          </div>
-          <div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
-        </div>
-        <div class="part-body" id="body-43-where-to-go-next-theory">
+        <h4 id="45-cheat-sheet-where-to-go-next" class="theory-subheading">Where to Go Next<a class="headerlink" href="#45-cheat-sheet-where-to-go-next" title="Permanent link">#</a></h4>
 <ul class="meta-strip">
 <li><b>Next steps</b> <code class="big-o o-great">catalog + official references</code></li>
 </ul>
-<h4 id="43-where-to-go-next-s1" class="theory-subheading">Practice: break it, then repair it<a class="headerlink" href="#43-where-to-go-next-s1" title="Permanent link">#</a></h4>
+<h4 id="45-cheat-sheet-next-s1" class="theory-subheading">Practice: break it, then repair it<a class="headerlink" href="#45-cheat-sheet-next-s1" title="Permanent link">#</a></h4>
 <p>Reading about recovery is not enough. Create a throwaway repository and do each exercise until you no longer need the notes:</p>
 <pre><code data-lang="bash">
 mkdir /tmp/git-lab &amp;&amp; cd /tmp/git-lab &amp;&amp; git init -q -b main
@@ -6536,14 +6817,14 @@ git log --oneline
 <li><strong>Lost stash:</strong> stash, run <code>git stash clear</code>, and restore the stash (<a href="#31-reflog-internals-and-dangling-recovery">topic 31</a>).</li>
 </ol>
 <p>You are done when you can explain each command <strong>before</strong> you press Enter: which pointer moves, and which of the three trees changes.</p>
-<h4 id="43-where-to-go-next-s2" class="theory-subheading">Read next<a class="headerlink" href="#43-where-to-go-next-s2" title="Permanent link">#</a></h4>
+<h4 id="45-cheat-sheet-next-s2" class="theory-subheading">Read next<a class="headerlink" href="#45-cheat-sheet-next-s2" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list">
 <li><a href="git-courses.html">Git Courses Catalog</a> &mdash; return to the TechToday Git catalog page.</li>
 <li><a href="https://git-scm.com/book/en/v2" target="_blank" rel="noopener">Pro Git Book (2nd Edition)</a> &mdash; the free, official deep-dive book by Scott Chacon and Ben Straub (especially Chapter 10: <em>Git Internals</em>).</li>
 <li><a href="https://git-scm.com/docs" target="_blank" rel="noopener">Official Git Reference Manual (<code>git-scm.com/docs</code>)</a> &mdash; authoritative documentation for every porcelain and plumbing command, config key, and revision syntax.</li>
 <li><a href="https://learngitbranching.js.org/" target="_blank" rel="noopener">Learn Git Branching</a> &mdash; interactive visual sandbox for drilling branching, merging, rebasing, and <code>--onto</code> muscle memory.</li>
 </ol>
-        </div>
+</div>
       </div>
 
     </div>
