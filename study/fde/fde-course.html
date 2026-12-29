@@ -265,6 +265,7 @@
     <li><strong>Day 3, decide.</strong> Write one page: what we stop, the one workflow we fix, the number that will tell us, and a date. Show it to an operator before the sponsor sees it.</li>
 </ol>
 <p>What not to do: change the prompt or the model in the first three days. You do not know yet which part is broken, and a change now destroys your evidence.</p>
+<div class="viz" data-viz="q-1-month-four-triage"></div>
 </div>
                         </div>
                     </div>
@@ -377,6 +378,7 @@ calendar mostly yours                calendar mostly theirs</div>
     <li><strong>Tell all three the order, on the same day.</strong> A clear "Thursday" costs less trust than silence.</li>
 </ol>
 <p>The interviewer listens for one thing: do you protect the running system and the customer's trust when your own company is one of the people asking?</p>
+<div class="viz" data-viz="q-2-three-asks"></div>
 </div>
                         </div>
                     </div>
@@ -472,6 +474,7 @@ Needs        same team   SSO works    security sign-off, on-call,
                          tests pass   practised
 Earliest     Monday      week 9       week 12</div>
 <p>The sponsor gets progress on Monday. You keep the order of the gates, and two of the three open tasks now have an owner on their side.</p>
+<div class="viz" data-viz="q-3-rollout-gates"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -637,6 +640,7 @@ NOT DOING    Auto-approval. Anything touching payment. The mobile app.</div>
     <li><strong>Give something back the same day.</strong> Send her your notes and ask what is wrong in them. Correcting you is easy and pleasant, and the corrections are the best information you will get.</li>
 </ol>
 <p>Never use her name when you report a gap between the process and reality. If the first thing you find is used against somebody, nobody on that floor will tell you anything again.</p>
+<div class="viz" data-viz="q-4-real-case"></div>
 </div>
                         </div>
                     </div>
@@ -786,6 +790,7 @@ app.listen(8080);
     <li><strong>Do not go around the rules.</strong> Do not borrow a colleague's login, even if someone offers it. If this is found later, it ends your access and maybe the project.</li>
 </ol>
 <p>By Friday you have a working page, two corrections from users and an access request that the owner has already read.</p>
+<div class="viz" data-viz="q-5-export-first"></div>
 </div>
                         </div>
                     </div>
@@ -961,6 +966,7 @@ console.log(isPayingCustomer(c, now), hasOpenContract(c, now));   // false true
 </code></pre></div>
 </div>
 <p>One customer, two answers, and both are correct. That line is also the best thing to show in the meeting with both departments: it moves the talk from "who is right" to "which question are we asking".</p>
+<div class="viz" data-viz="q-6-two-definitions"></div>
 </div>
                         </div>
                     </div>
@@ -1105,6 +1111,7 @@ export const SYSTEM =
     <li><strong>Did it reach the model, and the model ignored it?</strong> Only now look at the prompt.</li>
 </ol>
 <p>Tell the user what you found and add the question to the golden set with the right document id. This one case now protects every later change. And check cause 3 with care: "you may not see it" and "it does not exist" must not look the same to you, even if the user should see the same polite text.</p>
+<div class="viz" data-viz="q-7-not-found"></div>
 </div>
                         </div>
                     </div>
@@ -1273,6 +1280,7 @@ export async function runAgent(goal, ctx) {
     <li><strong>Agree on the next step with numbers.</strong> "After 500 changes with fewer than 1% corrections, we look together at small cases without a click."</li>
 </ol>
 <p>You now have an agreement where the risky part is small, visible and belongs to the team that knows the system. That is a much shorter conversation than the one about "AI access".</p>
+<div class="viz" data-viz="q-8-one-function"></div>
 </div>
                         </div>
                     </div>
@@ -1437,6 +1445,7 @@ for (const c of cases) console.log(`${c.claimId}: ${routeDecision(c)}`);
 </ol>
 <p>Then change what the user sees. A bare "I cannot answer" wastes the work that was done. Show the closest passages, say what is missing, and offer the button to the right person.</p>
 <p>For the customer, compare the two errors in money: "An abstention costs you two minutes. A wrong approval costs you about £400. At 35% we are too careful, so we will reduce it in steps, and stop when wrong answers start to rise." Now the limit is their business decision, with numbers.</p>
+<div class="viz" data-viz="q-9-abstain-sorting"></div>
 </div>
                         </div>
                     </div>
@@ -1603,6 +1612,7 @@ export async function run(cases, baseline) {
     <li><strong>Fix a small, regular slot.</strong> 30 minutes every Tuesday with a cup of coffee works. "When you have time" does not.</li>
 </ol>
 <p>Mark every case with who signed it. When you report the score, separate the cases with a signature from the drafts. And if nobody at the customer can spend 30 minutes a week, tell the sponsor now: nobody will be able to say if the system is right, and that is a reason to stop.</p>
+<div class="viz" data-viz="q-10-draft-and-sign"></div>
 </div>
                         </div>
                     </div>
@@ -1737,6 +1747,7 @@ openssl s_client -connect "$HOST:443" -servername "$HOST" &lt;/dev/null 2&gt;/de
     <li>Why it is needed, and the name of the business owner who approved it.</li>
 </ol>
 <p>A timeout in step 3 with a correct answer in step 1 is almost always a firewall rule. With this ticket the change often takes one day. With "the AI does not work" it takes two weeks.</p>
+<div class="viz" data-viz="q-11-timeout-layers"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -1873,6 +1884,7 @@ export async function answerWithTrace(question, user) {
 }
 </code></pre></div>
     </div>
+<div class="viz" data-viz="q-12-trace-record"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -1987,6 +1999,7 @@ SYMPTOM   Decision looks wrong on ONE claim
 DO NOT    change the prompt.
 DO        take the run_id from the UI footer, add it to evals/cases.jsonl
           with the expected answer, then fix and prove it with `make eval`.</div>
+<div class="viz" data-viz="q-13-runbook-symptom"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -2137,6 +2150,7 @@ THEM  "No. Crossings and schools first."
          limit for dangerous places.</div>
 <p>Then say your summary aloud: "So the first version is not a prediction. It joins the meter alarms and the calls into one list, removes duplicates, puts crossings and schools first, and gives it to the planner every morning. We measure days from failure to repair, separately for dangerous places. I would use a model for one small thing: reading the free text of the calls to find the street."</p>
 <p>You have used ten minutes, and you have a user, a metric, a first version and one modest place for AI. That is what is scored.</p>
+<div class="viz" data-viz="q-14-street-lights"></div>
 </div>
                         </div>
                     </div>
@@ -2314,6 +2328,7 @@ THEM  "No. Crossings and schools first."
     <li><strong>When I would change.</strong> "If the 95th percentile of search time goes above 100 ms at real load, or if we pass about 50 million chunks. We measure the first one from day one."</li>
 </ol>
 <p>The same four parts work for every choice in this course. An answer with only a product name has none of them.</p>
+<div class="viz" data-viz="q-16-pgvector-choice"></div>
 </div>
                         </div>
                     </div>
@@ -2491,6 +2506,7 @@ search + rerank         0.4 s       0.5 s
 prefill (14k tokens)    1.5 s       1.6 s     &lt;- shorter prompt, cache
 first token             1.9 s       6.0 s</div>
 <p>In this example both things are true. The cheap fix comes first: cut the prompt and use the cache. That lowers the work per request, so the queue gets shorter too. Then measure again before anybody buys hardware.</p>
+<div class="viz" data-viz="q-17-first-token"></div>
 </div>
 <div class="worked">
 <b>Q3</b>
@@ -2641,6 +2657,7 @@ decide, several rules   71%  3 s       84%  9 s        90%  31 s</div>
     <li><strong>Keep the door open.</strong> The route is a setting per task type, tested by the golden set. If a new model changes the picture, you run the same test again.</li>
 </ol>
 <p>You did not say "too expensive" even once. You showed where the quality is.</p>
+<div class="viz" data-viz="q-18-three-settings"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -2826,6 +2843,7 @@ for (const [name, c] of Object.entries({ low, base, high })) {
     <li><strong>Name the driver.</strong> The high case is 50 times the low case, and the price per token did not change. Users, questions per day and prompt size did it.</li>
     <li><strong>Offer a limit.</strong> "We set a hard budget of $2,000 a month and an alert at 70%. If we get close, we talk first." Now the worst case is a decision and not a surprise.</li>
 </ol>
+<div class="viz" data-viz="q-19-cost-cases"></div>
 </div>
                         </div>
                     </div>
@@ -3070,6 +3088,7 @@ console.log(estimateCachedCost({ prefixTokens: 12000, dynamicTokens: 800, output
 // { noCache: 0.429, withCache: 0.1464, savingsPct: 66 }
 </code></pre></div>
     </div>
+<div class="viz" data-viz="q-20-cache-cost"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -3233,6 +3252,7 @@ export class Session {
     <li><strong>Show him the result.</strong> "38 of 40 rules are active. These two contradict each other, please choose."</li>
 </ol>
 <p>In most cases about ten of the 40 sentences stay in the prompt. It gets shorter, the rules get stronger, and he can prove to an auditor that they are followed.</p>
+<div class="viz" data-viz="q-21-sort-rules"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -3490,6 +3510,7 @@ console.log(check(note, { supplier: "Nord" }));
 </code></pre></div>
 </div>
 <p>Notes with an empty list go straight through. The others go to a person with the problem already written down. Then report two numbers: how many went to a person, and how many errors were found later. The second one is the one accounting cares about.</p>
+<div class="viz" data-viz="q-22-cross-check"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -3736,6 +3757,7 @@ console.log(key === keyFor("run-81", "create_ticket", { title: "Printer offline"
 <ol start="4">
     <li><strong>Tell the customer what to do with the old duplicates.</strong> Give them the list with the pairs. Finding them is your job, not theirs.</li>
 </ol>
+<div class="viz" data-viz="q-23-idempotency-key"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -3865,6 +3887,7 @@ accuracy points: it moves the workload down a price tier.</div>
     <li><strong>The gain is noise.</strong> On 20 test cases, one case is 5 points. A change from 15 to 17 correct answers proves nothing.</li>
 </ol>
 <p>What to do on site: label 60 more cases from last week's traffic with the operators, two afternoons of work. Run the old and the new prompt on exactly these. If the new one still wins, keep it. If not, you have lost two afternoons and won a test set you can trust.</p>
+<div class="viz" data-viz="q-24-suspect-measurement"></div>
 </div>
                         </div>
                     </div>
@@ -3992,6 +4015,7 @@ const out = await Promise.all(docs.map((d) =&gt; limit(() =&gt; summarise(d))));
     <li><strong>Do less.</strong> How many of the 40,000 documents changed since yesterday? Often 3%. Store a hash of the text and skip the rest.</li>
 </ol>
 <p>Point 5 usually solves it. The job then needs 20 minutes, and the discussion about threads is over. Keep one thing from it: save progress after every document, so a crash at 5:30 does not start again at zero.</p>
+<div class="viz" data-viz="q-25-find-the-limit"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -4169,6 +4193,7 @@ The ordering is stable; the numbers are not.</div>
     <li><strong>Check in the end.</strong> The answer must name the contract. A rule compares it with the one in the question.</li>
 </ol>
 <p>This is a typical case on site: a good general chunking method, and one document family that needs its own treatment. Look at results by document type, not only at the average. The average was fine here.</p>
+<div class="viz" data-viz="q-26-chunk-identity"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -4325,6 +4350,7 @@ small local model            26                 35</div>
     <li><strong>Offer the switch as a normal task.</strong> "The test takes one hour to repeat. If you have a candidate that may run here, let us add it now."</li>
 </ol>
 <p>He may find a better one. Then you have a better system and a colleague who trusts the method. If you only defend your choice, you have neither.</p>
+<div class="viz" data-viz="q-27-own-test"></div>
 </div>
                         </div>
                     </div>
@@ -4459,6 +4485,7 @@ LIMIT  10;
     <li><strong>Add a test.</strong> One question for the smallest branch belongs in the golden set. The average over all users will never show this problem.</li>
 </ol>
 <p>It is also a permission question. A filter on user groups has the same effect: the person with the fewest rights gets the emptiest answers and thinks that the documents do not exist. So measure "number of results" per group of users, not only the average.</p>
+<div class="viz" data-viz="q-28-filter-after"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -4623,6 +4650,7 @@ console.log(plan("why are flood claims slow?"));            // { step: 'hybrid-s
 </code></pre></div>
 </div>
 <p>In almost every company the first question of a manager contains a number or a name. Prepare the demo for exactly this.</p>
+<div class="viz" data-viz="q-29-exact-lookup"></div>
 </div>
                         </div>
                     </div>
@@ -4795,6 +4823,7 @@ hybrid search only           47/50     34/50
     <li><strong>Offer the exit.</strong> It is one function behind a setting. If it is down, the search order is used, and the answers are a bit worse, not missing.</li>
 </ol>
 <p>And say when it would <em>not</em> help: if the top-50 number were 30 of 50, a reranker cannot bring back what was never found. Then the money belongs into chunking and search.</p>
+<div class="viz" data-viz="q-30-reranker-case"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -4966,6 +4995,7 @@ console.log(result);
 </code></pre></div>
 </div>
 <p>There is no loop and no agent, so the cost is known: one small call, three searches, one answer. The <code>missing</code> list is worth as much as the answer: the user learns that contract C was never scanned.</p>
+<div class="viz" data-viz="q-31-split-compare"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -5258,6 +5288,7 @@ export function promote(run, expertAnswer, why) {
 }
 </code></pre></div>
     </div>
+<div class="viz" data-viz="q-32-traffic-to-evals"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -5440,6 +5471,7 @@ FROM   vehicles v JOIN affected a ON a.part_id = v.top_part_id;
 </ol>
 <p>Use a model for one job here: reading a letterhead and extracting the number that rule one needs. Do not ask it "are these the same company?". It will answer, and it will sound sure.</p>
 <p>Start with the 200 suppliers that make up 80% of the money. That is one or two afternoons for a person from purchasing, and it is better than any algorithm for the rest of the year.</p>
+<div class="viz" data-viz="q-33-supplier-merge"></div>
 </div>
                         </div>
                     </div>
@@ -5568,6 +5600,7 @@ five seconds.</div>
     <li><strong>Set a money limit.</strong> Above an amount that hurts, a person always confirms, whatever the checks say.</li>
 </ol>
 <p>Then handle the incident itself: stop automatic payments today, look for the same pattern in the past weeks (invoice clearly above order), and tell the customer the number of affected cases. The customer will forgive a wrong digit. They will not forgive hearing about the second case from a supplier.</p>
+<div class="viz" data-viz="q-34-wrong-digit"></div>
 </div>
                         </div>
                     </div>
@@ -5733,6 +5766,7 @@ a new exception          goes to a person     tries something</div>
     <li><strong>Repair the message, not only the cause.</strong> "Empty" and "not allowed" and "system down" must look different to the model. For the last one the agent should stop at once and say so.</li>
 </ol>
 <p>Tell the users the same day: "Since Tuesday 14:00 about one third of the requests end without a result. The cause is the connection to the order system. Please use the old search until we write again." And add an alert on the share of each stop reason. It would have told you on Tuesday at 14:30.</p>
+<div class="viz" data-viz="q-35-budget-stops"></div>
 </div>
                         </div>
                     </div>
@@ -5930,6 +5964,7 @@ console.log(out.decision.approvedBy, out.steps);   // j.mills 4
     <li><strong>Give every pause an end.</strong> After five working days the run ends, the person is informed, and the case goes back to the queue. Runs that wait forever block every change.</li>
     <li><strong>Test it.</strong> Save a run at the pause with the old version, load it with the new one. This test is ten lines, and it catches exactly this error.</li>
 </ol>
+<div class="viz" data-viz="q-36-renamed-step"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -6085,6 +6120,7 @@ without "planner" (fixed plan)   49/60   $1.10   38 s
     <li><strong>Week 3, hand over the smaller system</strong> with the table above. Three parts are left, each with its own tools and its own test cases.</li>
 </ol>
 <p>The table is the most important result. It shows the customer what was removed and that nothing was lost. It also protects the team from the next proposal to "add an agent for that".</p>
+<div class="viz" data-viz="q-37-remove-agents"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -6254,6 +6290,7 @@ painful to retrofit:
    7  only a wish about style      -&gt; 1 change in the prompt
    5  single exceptions            -&gt; no change, answered by a person</div>
 <p>Why not save them as memory directly? Because one wrong correction by one person would then change the answers for everybody, without a check and without a trace.</p>
+<div class="viz" data-viz="q-38-corrections"></div>
 </div>
                         </div>
                     </div>
@@ -6445,6 +6482,7 @@ the trust boundary with your customer's data. Treat it accordingly.</div>
     <li><strong>Look at the maintenance.</strong> Who publishes it, how old is the last release, and how fast were security reports answered?</li>
 </ol>
 <p>Give an answer with a way forward: "Not directly from the internet. Yes, if we copy version 1.4.2 into our own repository, remove the two tools that write, use personal tokens, and run it without internet access. Effort: two days. After that, updates only after a review." The security team gets a decision they can sign, and the department gets its tool.</p>
+<div class="viz" data-viz="q-39-check-mcp-server"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -6633,6 +6671,7 @@ def build_dataset(rows: list[dict]) -&gt; list[dict]:
     <li><strong>Look at the wish again.</strong> If the reason was a stable format, constrained output does this without any training.</li>
 </ol>
 <p>Tell the customer openly: "The model is better at its task and must only be used for it. That is now fixed in the routing." The mistake was to use a specialist as a receptionist.</p>
+<div class="viz" data-viz="q-40-route-trained-task"></div>
 </div>
                         </div>
                     </div>
@@ -6772,6 +6811,7 @@ console.log(" 8B fp16:", weightsGb(8, 16), "GB, users:", users(weightsGb(8, 16),
     <li><strong>Name the third way.</strong> The small model for daily work here, and the few difficult cases to a model in their approved cloud account, if the rules allow it.</li>
 </ol>
 <p>If only the big model passes the test set, you also have a clear reason for a hardware request, with a number of users in it.</p>
+<div class="viz" data-viz="q-41-70b-on-48gb"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -7065,6 +7105,7 @@ export async function loadClaims(runId) {
 }
 </code></pre></div>
     </div>
+<div class="viz" data-viz="q-42-load-step"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -7298,6 +7339,7 @@ SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE usename = 'ai_reade
 </code></pre></div>
 </div>
 <p>A note for yourself: a user can change the two <code>SET</code> values in its own session. The parser prevents this, because it allows only a <code>SELECT</code>. The real wall is that the role has no right to write anything.</p>
+<div class="viz" data-viz="q-43-worst-query"></div>
 </div>
                         </div>
                     </div>
@@ -7489,6 +7531,7 @@ console.log(await openDocuments("j.mills", hits, source));   // [ { docId: 'D-1'
     <li><strong>Test it.</strong> Add a test user with 250 groups. The identity team can create one in five minutes, and nobody has such a user by accident.</li>
 </ol>
 <p>A useful sentence for the project meeting: "The error hits your most experienced people first, so we want to repair it this week."</p>
+<div class="viz" data-viz="q-44-group-overage"></div>
 </div>
                         </div>
                     </div>
@@ -7748,6 +7791,7 @@ who can read        2 engineers                 audit, on request</div>
     <li><strong>Let both sign.</strong> Bring the table to one meeting with security and audit. They usually agree in 20 minutes, because each side sees its own column.</li>
 </ol>
 <p>One point needs a clear word: the case number still points to a person. The record is smaller, but it is still personal data and needs access rules and a deletion date.</p>
+<div class="viz" data-viz="q-45-trace-vs-record"></div>
 </div>
 <div class="worked">
 <b>Q3</b>
@@ -7949,6 +7993,7 @@ console.log(cleanAnswer("See [the claim](https://claims.customer.example/C-1).")
 </code></pre></div>
 </div>
 <p>This function is one layer. The page must also escape HTML, because a stranger can write an <code>&lt;img&gt;</code> tag as well. Then write the case into the test set in three versions, and tell the customer which data could have left in the time before the test.</p>
+<div class="viz" data-viz="q-46-image-exfil"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -8139,6 +8184,7 @@ console.log(attempts(3, 0, 0));   // 4
 </code></pre></div>
 </div>
 <p>Show the customer's team this one line of arithmetic. After that, everybody checks the settings of their own libraries, and usually finds one more place.</p>
+<div class="viz" data-viz="q-47-retry-multiply"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -8367,6 +8413,7 @@ ORDER  BY 1;
     <li><strong>Run the golden set today.</strong> If it is good and her cases are bad, the set does not contain her kind of question. Add the three cases.</li>
 </ol>
 <p>Call her back on the same day, also if you have no answer: "I have your three cases. Two of them used an old version of the price list. I will write tomorrow at 10." People who get this call report the next problem as well. People who do not get it stop using the system quietly.</p>
+<div class="viz" data-viz="q-48-worse-answers"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -8575,6 +8622,7 @@ FIX       Add the group to GROUP_MAP (config/groups.yaml), PR + deploy.
     <li><strong>Keep the promised time,</strong> even if the message is "nothing new".</li>
     <li><strong>Afterwards, one page without blame.</strong> Why did no alert come at 2:00? "The feed is two days old" is easy to detect. This alert is the real repair.</li>
 </ol>
+<div class="viz" data-viz="q-49-first-30"></div>
 </div>
                         </div>
                     </div>
@@ -8834,6 +8882,7 @@ spec:
 </code></pre></div>
 </div>
 <p>Test it with them: start a long answer, deploy, and watch. Ten minutes together with the platform team are better than ten messages.</p>
+<div class="viz" data-viz="q-50-shutdown-grace"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -9044,6 +9093,7 @@ console.log(Math.round(ownPerMonth / perRequest));           // 1763889
     <li><strong>When the calculation is not the reason:</strong> data that must not leave, or a place without internet. Then your own model is a rule, and the calculation only tells you what the rule costs.</li>
 </ol>
 <p>The interviewer looks for the fixed cost, a fair comparison, and the sentence "at our volume, the answer is the API, and I would check again at one million requests".</p>
+<div class="viz" data-viz="q-51-breakeven"></div>
 </div>
                         </div>
                     </div>
@@ -9257,6 +9307,7 @@ Excel export     yes, this week     second filter page      M. Lind, 4 Dec
 mobile view      no; morning mail   -                       M. Lind, 4 Dec
 second language  after the pilot    -                       M. Lind, 4 Dec</div>
 <p>This table is friendly and firm at the same time. The customer decides, and the date stays honest.</p>
+<div class="viz" data-viz="q-52-three-extras"></div>
 </div>
                         </div>
                     </div>
@@ -9385,6 +9436,7 @@ second language  after the pilot    -                       M. Lind, 4 Dec</div>
     <li><strong>Measure one thing:</strong> of the people who used it last month, how many used it again this month?</li>
 </ol>
 <p>Tell the sponsor: "I need one week and 15 conversations before we pay for a training for 400 people." It is a small request, and it usually saves the training.</p>
+<div class="viz" data-viz="q-53-kind-of-no"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -9547,6 +9599,7 @@ NEXT     Cause and permanent repair: tomorrow 12:00, in writing.</div>
     <li><strong>Do not speculate about the cause</strong> in the first message. A wrong explanation has to be corrected later, and this costs more trust than the error.</li>
 </ol>
 <p>Most customers have seen many errors. What they rarely see is a supplier who reports one without being asked. Relationships often become stronger after a call like this.</p>
+<div class="viz" data-viz="q-54-wrong-advice"></div>
 </div>
                         </div>
                     </div>
@@ -9684,6 +9737,7 @@ to someone else.</div>
     <li><strong>End with the decision,</strong> not with "any questions?". "Can we get your approval for the pilot with 40 users, with these two conditions?"</li>
 </ol>
 <p>A board remembers two things: did the speaker know the weak points, and did the questions get an answer.</p>
+<div class="viz" data-viz="q-55-review-talk"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -9904,6 +9958,7 @@ free -m                          # memory?
     <li><strong>Write it down while you remember it:</strong> time, sign, step, result. Tomorrow this is the new entry in the runbook.</li>
 </ol>
 <p>If the memory is the reason, do not only raise the limit. Find out which request needs it. In AI services it is often one very large document that is read completely into memory.</p>
+<div class="viz" data-viz="q-56-restart-loop"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -10051,6 +10106,7 @@ attention         drop recurrence. Let every position look at every other
     <li>Keep the answer that was given. You cannot produce it again later for an audit.</li>
 </ol>
 <p>The last point is the one that customers forget, and an interviewer likes to hear it.</p>
+<div class="viz" data-viz="q-57-two-answers"></div>
 </div>
                         </div>
                     </div>
@@ -10202,6 +10258,7 @@ Where they do not:
     <li><strong>Day 3, talk to a person.</strong> Show a developer your drawing and ask: "What is wrong here?" This gives you the reasons, and reasons are not in the code.</li>
 </ol>
 <p>Write the result into an <code>AGENTS.md</code> and a drawing on one page. Both stay with the customer. Two warnings: ask first if their code may be sent to this tool at all, and do not repeat a statement of the agent to the customer that you have not checked.</p>
+<div class="viz" data-viz="q-58-three-days"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -10418,6 +10475,7 @@ MIN 52-60  WHAT I WOULD NOT BUILD.
   - Anything that overbooks on predicted DNAs. That is a policy
     decision with real patient harm attached and it is not mine to
     make.</div>
+<div class="viz" data-viz="q-59-no-shows"></div>
 </div>
 <div class="worked">
 <b>Q2</b>

@@ -197,6 +197,8 @@ Go from the user back to the model, not the other way round. The cheapest checks
 
 What not to do: change the prompt or the model in the first three days. You do not know yet which part is broken, and a change now destroys your evidence.
 
+> **Interactive animation:** `q-1-month-four-triage`
+
 <a id="2-what-an-fde-actually-is"></a>
 
 ## 2. What an FDE Actually Is
@@ -292,6 +294,8 @@ Start from what you are accountable for: the system that people already use.
 
 The interviewer listens for one thing: do you protect the running system and the customer's trust when your own company is one of the people asking?
 
+> **Interactive animation:** `q-2-three-asks`
+
 <a id="3-the-engagement-loop"></a>
 
 ## 3. The Engagement Loop
@@ -362,6 +366,8 @@ Earliest     Monday      week 9       week 12
 ```
 
 The sponsor gets progress on Monday. You keep the order of the gates, and two of the three open tasks now have an owner on their side.
+
+> **Interactive animation:** `q-3-rollout-gates`
 
 2. Nothing you learn reaches the product team. What do you change?
 
@@ -514,6 +520,8 @@ People say this when they think you are checking them. So change what you ask fo
 
 Never use her name when you report a gap between the process and reality. If the first thing you find is used against somebody, nobody on that floor will tell you anything again.
 
+> **Interactive animation:** `q-4-real-case`
+
 <a id="5-ship-on-day-one"></a>
 
 ## 5. Ship on Day One
@@ -638,6 +646,8 @@ The goal of day one is to learn if you can reach the data and if the idea fits. 
 5. **Do not go around the rules.** Do not borrow a colleague's login, even if someone offers it. If this is found later, it ends your access and maybe the project.
 
 By Friday you have a working page, two corrections from users and an access request that the owner has already read.
+
+> **Interactive animation:** `q-5-export-first`
 
 <a id="unit-2"></a>
 
@@ -785,6 +795,8 @@ console.log(isPayingCustomer(c, now), hasOpenContract(c, now));   // false true
 
 One customer, two answers, and both are correct. That line is also the best thing to show in the meeting with both departments: it moves the talk from "who is right" to "which question are we asking".
 
+> **Interactive animation:** `q-6-two-definitions`
+
 <a id="7-grounding"></a>
 
 ## 7. Grounding in the Customer's Data
@@ -900,6 +912,8 @@ A user says: "The assistant told me there is no policy for flood damage. There i
 5. **Did it reach the model, and the model ignored it?** Only now look at the prompt.
 
 Tell the user what you found and add the question to the golden set with the right document id. This one case now protects every later change. And check cause 3 with care: "you may not see it" and "it does not exist" must not look the same to you, even if the user should see the same polite text.
+
+> **Interactive animation:** `q-7-not-found`
 
 <a id="8-agents-and-tools"></a>
 
@@ -1040,6 +1054,8 @@ The SAP team is right to refuse the request in this form, because "write access 
 5. **Agree on the next step with numbers.** "After 500 changes with fewer than 1% corrections, we look together at small cases without a click."
 
 You now have an agreement where the risky part is small, visible and belongs to the team that knows the system. That is a much shorter conversation than the one about "AI access".
+
+> **Interactive animation:** `q-8-one-function`
 
 <a id="9-human-in-the-loop"></a>
 
@@ -1185,6 +1201,8 @@ Then change what the user sees. A bare "I cannot answer" wastes the work that wa
 
 For the customer, compare the two errors in money: "An abstention costs you two minutes. A wrong approval costs you about £400. At 35% we are too careful, so we will reduce it in steps, and stop when wrong answers start to rise." Now the limit is their business decision, with numbers.
 
+> **Interactive animation:** `q-9-abstain-sorting`
+
 <a id="10-evals"></a>
 
 ## 10. Evals — The Golden Set & Proving It Works
@@ -1328,6 +1346,8 @@ Do not accept it as a replacement, and do not only say no. The real problem is t
 
 Mark every case with who signed it. When you report the score, separate the cases with a signature from the drafts. And if nobody at the customer can spend 30 minutes a week, tell the sponsor now: nobody will be able to say if the system is right, and that is a reason to stop.
 
+> **Interactive animation:** `q-10-draft-and-sign`
+
 <a id="unit-3"></a>
 
 ## Unit 3 — Production, Handover & Basic Recap
@@ -1440,6 +1460,8 @@ Then write the ticket so that somebody can act on it without calling you:
 
 A timeout in step 3 with a correct answer in step 1 is almost always a firewall rule. With this ticket the change often takes one day. With "the AI does not work" it takes two weeks.
 
+> **Interactive animation:** `q-11-timeout-layers`
+
 2. Vendor-hosted in a week or in-house in three months. What do you do?
 
 Your sponsor wants the vendor-hosted version because it is live in a week. Their security team wants everything inside the company network, which takes three months. How do you handle it?
@@ -1548,6 +1570,8 @@ export async function answerWithTrace(question, user) {
 }
 ```
 
+> **Interactive animation:** `q-12-trace-record`
+
 2. A manager wants "accuracy: 97%" but you have no labels
 
 A manager asks for a dashboard with "accuracy: 97%". You do not have labels for production traffic. What do you put on the screen instead?
@@ -1640,6 +1664,8 @@ DO        take the run_id from the UI footer, add it to evals/cases.jsonl
           with the expected answer, then fix and prove it with `make eval`.
 ```
 
+> **Interactive animation:** `q-13-runbook-symptom`
+
 2. No engineer will run the system after you leave. What do you do?
 
 Your engagement ends in four weeks and the customer has no engineer for the system. The manager says: "Just write good documentation." What do you do?
@@ -1655,8 +1681,6 @@ Documentation without a reader does not run a system. Raise the problem now, whi
 5. **Get the decision in writing** and with a name.
 
 If they choose none of these, say it openly: the honest plan is then to switch the system off on the last day. This sentence often finds an engineer.
-
----
 
 <a id="14-the-decomposition-interview"></a>
 
@@ -1774,6 +1798,8 @@ THEM  "No. Crossings and schools first."
 Then say your summary aloud: "So the first version is not a prediction. It joins the meter alarms and the calls into one list, removes duplicates, puts crossings and schools first, and gives it to the planner every morning. We measure days from failure to repair, separately for dangerous places. I would use a model for one small thing: reading the free text of the calls to find the street."
 
 You have used ten minutes, and you have a user, a metric, a first version and one modest place for AI. That is what is scored.
+
+> **Interactive animation:** `q-14-street-lights`
 
 <a id="15-basic-recap"></a>
 
@@ -1917,6 +1943,8 @@ A strong answer has four parts: the constraint, a number, the thing you give up,
 4. **When I would change.** "If the 95th percentile of search time goes above 100 ms at real load, or if we pass about 50 million chunks. We measure the first one from day one."
 
 The same four parts work for every choice in this course. An answer with only a product name has none of them.
+
+> **Interactive animation:** `q-16-pgvector-choice`
 
 <a id="17-transformer-internals"></a>
 
@@ -2100,6 +2128,8 @@ first token             1.9 s       6.0 s
 
 In this example both things are true. The cheap fix comes first: cut the prompt and use the cache. That lowers the work per request, so the queue gets shorter too. Then measure again before anybody buys hardware.
 
+> **Interactive animation:** `q-17-first-token`
+
 3. Why does the same model stall for one customer but not another?
 
 Two customers use the same model on the same hardware. One is happy, the other says that it "stops" when more than ten people work. The first asks short questions. The second pastes complete contracts. Explain it to a manager, with a drawing of one sentence.
@@ -2230,6 +2260,8 @@ decide, several rules   71%  3 s       84%  9 s        90%  31 s
 2. **Keep the door open.** The route is a setting per task type, tested by the golden set. If a new model changes the picture, you run the same test again.
 
 You did not say "too expensive" even once. You showed where the quality is.
+
+> **Interactive animation:** `q-18-three-settings`
 
 2. A regulator asks for the model's reasoning on a declined claim
 
@@ -2400,6 +2432,8 @@ for (const [name, c] of Object.entries({ low, base, high })) {
 
 1. **Name the driver.** The high case is 50 times the low case, and the price per token did not change. Users, questions per day and prompt size did it.
 2. **Offer a limit.** "We set a hard budget of $2,000 a month and an alert at 70%. If we get close, we talk first." Now the worst case is a decision and not a surprise.
+
+> **Interactive animation:** `q-19-cost-cases`
 
 <a id="20-context-engineering-and-prompt-caching"></a>
 
@@ -2631,6 +2665,8 @@ console.log(estimateCachedCost({ prefixTokens: 12000, dynamicTokens: 800, output
 // { noCache: 0.429, withCache: 0.1464, savingsPct: 66 }
 ```
 
+> **Interactive animation:** `q-20-cache-cost`
+
 2. A 15-turn agent forgets constraints and slows down. Fix it
 
 Your customer's 15-turn enterprise agent keeps forgetting constraints stated in turn 1 and its tool calls slow down sharply after turn 6. They suggest "just switch to a 1M-token model." How do you diagnose and fix this?
@@ -2781,6 +2817,8 @@ He should own the rules, but the prompt is not the right place for him to write 
 5. **Show him the result.** "38 of 40 rules are active. These two contradict each other, please choose."
 
 In most cases about ten of the 40 sentences stay in the prompt. It gets shorter, the rules get stronger, and he can prove to an auditor that they are followed.
+
+> **Interactive animation:** `q-21-sort-rules`
 
 2. Answers in German are worse. What do you check before translating?
 
@@ -3026,6 +3064,8 @@ console.log(check(note, { supplier: "Nord" }));
 
 Notes with an empty list go straight through. The others go to a person with the problem already written down. Then report two numbers: how many went to a person, and how many errors were found later. The second one is the one accounting cares about.
 
+> **Interactive animation:** `q-22-cross-check`
+
 2. After a model upgrade, long documents return invalid output
 
 Your structured output worked for months. After a model upgrade, 2% of the calls return text that is not valid for the schema, only for long documents. Where do you look?
@@ -3253,6 +3293,8 @@ console.log(key === keyFor("run-81", "create_ticket", { title: "Printer offline"
 
 1. **Tell the customer what to do with the old duplicates.** Give them the list with the pairs. Finding them is your job, not theirs.
 
+> **Interactive animation:** `q-23-idempotency-key`
+
 2. The customer wants all 60 API endpoints given to the agent
 
 The customer gives you their internal API with 60 endpoints and says: "Just make all of them available to the agent." What do you do?
@@ -3367,6 +3409,8 @@ Suspect the measurement first. There are four common reasons.
 
 What to do on site: label 60 more cases from last week's traffic with the operators, two afternoons of work. Run the old and the new prompt on exactly these. If the new one still wins, keep it. If not, you have lost two afternoons and won a test set you can trust.
 
+> **Interactive animation:** `q-24-suspect-measurement`
+
 <a id="25-async-and-throughput"></a>
 
 ## 25. Async Python and Throughput
@@ -3473,6 +3517,8 @@ First find the limit. More parallel calls only help if the limit is not the prov
 5. **Do less.** How many of the 40,000 documents changed since yesterday? Often 3%. Store a hash of the text and skip the rest.
 
 Point 5 usually solves it. The job then needs 20 minutes, and the discussion about threads is over. Keep one thing from it: save progress after every document, so a crash at 5:30 does not start again at zero.
+
+> **Interactive animation:** `q-25-find-the-limit`
 
 2. With 80 users everything freezes for 20 seconds. What is it?
 
@@ -3633,6 +3679,8 @@ The chunks are nearly identical, so similarity cannot separate them. The informa
 
 This is a typical case on site: a good general chunking method, and one document family that needs its own treatment. Look at results by document type, not only at the average. The average was fine here.
 
+> **Interactive animation:** `q-26-chunk-identity`
+
 2. Re-chunk 60,000 documents while the assistant stays in use
 
 You improved the chunking. Now 60,000 documents must be processed again, and the assistant is in daily use. How do you switch without a bad day?
@@ -3775,6 +3823,8 @@ small local model            26                 35
 
 He may find a better one. Then you have a better system and a colleague who trusts the method. If you only defend your choice, you have neither.
 
+> **Interactive animation:** `q-27-own-test`
+
 <a id="28-vector-indexes"></a>
 
 ## 28. Vector Indexes and Vector Databases
@@ -3888,6 +3938,8 @@ The filter runs after the search. The index returns the 40 nearest chunks of the
 4. **Add a test.** One question for the smallest branch belongs in the golden set. The average over all users will never show this problem.
 
 It is also a permission question. A filter on user groups has the same effect: the person with the fewest rights gets the emptiest answers and thinks that the documents do not exist. So measure "number of results" per group of users, not only the average.
+
+> **Interactive animation:** `q-28-filter-after`
 
 2. New databases are forbidden and you need vector search. Options?
 
@@ -4034,6 +4086,8 @@ console.log(plan("why are flood claims slow?"));            // { step: 'hybrid-s
 ```
 
 In almost every company the first question of a manager contains a number or a name. Prepare the demo for exactly this.
+
+> **Interactive animation:** `q-29-exact-lookup`
 
 <a id="30-reranking"></a>
 
@@ -4193,6 +4247,8 @@ hybrid search only           47/50     34/50
 
 And say when it would *not* help: if the top-50 number were 30 of 50, a reranker cannot bring back what was never found. Then the money belongs into chunking and search.
 
+> **Interactive animation:** `q-30-reranker-case`
+
 2. A reranker helps everyone except one department. Why?
 
 After go-live, the reranker makes answers worse for one department. For all others it helps. What could be the reason?
@@ -4348,6 +4404,8 @@ console.log(result);
 ```
 
 There is no loop and no agent, so the cost is known: one small call, three searches, one answer. The `missing` list is worth as much as the answer: the user learns that contract C was never scanned.
+
+> **Interactive animation:** `q-31-split-compare`
 
 2. The customer wants agentic RAG, and you score 88%. How to decide?
 
@@ -4643,6 +4701,8 @@ export function promote(run, expertAnswer, why) {
 }
 ```
 
+> **Interactive animation:** `q-32-traffic-to-evals`
+
 2. Two testers agree only 70% of the time. Is the average enough?
 
 Two weeks before go-live, the customer's test team rates 200 answers. Two testers agree with each other in only 70% of the cases. The project lead wants to use the average as the quality number. What do you say?
@@ -4818,6 +4878,8 @@ Use a model for one job here: reading a letterhead and extracting the number tha
 
 Start with the 200 suppliers that make up 80% of the money. That is one or two afternoons for a person from purchasing, and it is better than any algorithm for the rest of the year.
 
+> **Interactive animation:** `q-33-supplier-merge`
+
 <a id="34-multimodal-rag"></a>
 
 ## 34. Multimodal RAG and Document AI
@@ -4931,6 +4993,8 @@ Do not promise that reading will be perfect. Build it so that a wrong digit meet
 6. **Set a money limit.** Above an amount that hurts, a person always confirms, whatever the checks say.
 
 Then handle the incident itself: stop automatic payments today, look for the same pattern in the past weeks (invoice clearly above order), and tell the customer the number of affected cases. The customer will forgive a wrong digit. They will not forgive hearing about the second case from a supplier.
+
+> **Interactive animation:** `q-34-wrong-digit`
 
 <a id="unit-6"></a>
 
@@ -5076,6 +5140,8 @@ The agent needs more steps to reach the same goal, or it can no longer reach it.
 5. **Repair the message, not only the cause.** "Empty" and "not allowed" and "system down" must look different to the model. For the last one the agent should stop at once and say so.
 
 Tell the users the same day: "Since Tuesday 14:00 about one third of the requests end without a result. The cause is the connection to the order system. Please use the old search until we write again." And add an alert on the share of each stop reason. It would have told you on Tuesday at 14:30.
+
+> **Interactive animation:** `q-35-budget-stops`
 
 <a id="36-langgraph"></a>
 
@@ -5251,6 +5317,8 @@ The saved state belongs to the old graph. It says "continue at step `approve`", 
 4. **Give every pause an end.** After five working days the run ends, the person is informed, and the case goes back to the queue. Runs that wait forever block every change.
 5. **Test it.** Save a run at the pause with the old version, load it with the new one. This test is ten lines, and it catches exactly this error.
 
+> **Interactive animation:** `q-36-renamed-step`
+
 2. Is a 100-line loop enough instead of LangGraph?
 
 A customer's engineer asks: "Why LangGraph? I can write a loop and a status column in 100 lines." Is he right?
@@ -5392,6 +5460,8 @@ without "planner" (fixed plan)   49/60   $1.10   38 s
 3. **Week 3, hand over the smaller system** with the table above. Three parts are left, each with its own tools and its own test cases.
 
 The table is the most important result. It shows the customer what was removed and that nothing was lost. It also protects the team from the next proposal to "add an agent for that".
+
+> **Interactive animation:** `q-37-remove-agents`
 
 2. Another vendor's agent must talk to yours. What do you clarify?
 
@@ -5545,6 +5615,8 @@ They want their corrections to have an effect. That needs a process, not a model
 ```
 
 Why not save them as memory directly? Because one wrong correction by one person would then change the answers for everybody, without a check and without a trace.
+
+> **Interactive animation:** `q-38-corrections`
 
 <a id="39-mcp"></a>
 
@@ -5723,6 +5795,8 @@ Stars say that it is popular, not that it is safe. One hour is enough for a firs
 
 Give an answer with a way forward: "Not directly from the internet. Yes, if we copy version 1.4.2 into our own repository, remove the two tools that write, use personal tokens, and run it without internet access. Effort: two days. After that, updates only after a review." The security team gets a decision they can sign, and the department gets its tool.
 
+> **Interactive animation:** `q-39-check-mcp-server`
+
 2. When would you advise a customer against MCP?
 
 #### 1. Weigh One Team Against Reuse **Plain functions may do**
@@ -5895,6 +5969,8 @@ The training made the model very good at one format and weaker at everything it 
 
 Tell the customer openly: "The model is better at its task and must only be used for it. That is now fixed in the routing." The mistake was to use a specialist as a receptionist.
 
+> **Interactive animation:** `q-40-route-trained-task`
+
 <a id="41-quantisation-and-placement"></a>
 
 ## 41. Quantisation, Local Inference and Model Placement
@@ -6011,6 +6087,8 @@ console.log(" 8B fp16:", weightsGb(8, 16), "GB, users:", users(weightsGb(8, 16),
 4. **Name the third way.** The small model for daily work here, and the few difficult cases to a model in their approved cloud account, if the rules allow it.
 
 If only the big model passes the test set, you also have a clear reason for a hardware request, with a number of users in it.
+
+> **Interactive animation:** `q-41-70b-on-48gb`
 
 2. What do you prepare for an air-gapped machine before you travel?
 
@@ -6307,6 +6385,8 @@ export async function loadClaims(runId) {
 }
 ```
 
+> **Interactive animation:** `q-42-load-step`
+
 2. A nightly file lost 40% of its rows and nobody noticed
 
 The nightly file from the ERP system arrives every day at 2:00. Yesterday it had 40% fewer rows than usual, and nobody noticed. The assistant said "no open orders" to a customer who has twelve. What do you change?
@@ -6516,6 +6596,8 @@ SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE usename = 'ai_reade
 
 A note for yourself: a user can change the two `SET` values in its own session. The parser prevents this, because it allows only a `SELECT`. The real wall is that the role has no right to write anything.
 
+> **Interactive animation:** `q-43-worst-query`
+
 <a id="44-identity-and-entitlements"></a>
 
 ## 44. Identity, Entitlements and Permission-Aware Retrieval
@@ -6700,6 +6782,8 @@ People who stay for ten years collect groups. With Microsoft Entra ID, the token
 5. **Test it.** Add a test user with 250 groups. The identity team can create one in five minutes, and nobody has such a user by accident.
 
 A useful sentence for the project meeting: "The error hits your most experienced people first, so we want to repair it this week."
+
+> **Interactive animation:** `q-44-group-overage`
 
 <a id="45-deployment-governance"></a>
 
@@ -6954,6 +7038,8 @@ who can read        2 engineers                 audit, on request
 
 One point needs a clear word: the case number still points to a person. The record is smaller, but it is still personal data and needs access rules and a deletion date.
 
+> **Interactive animation:** `q-45-trace-vs-record`
+
 3. A customer wants the assistant to rank job applications
 
 A customer wants the assistant to rank job applications "to save time". It is a small internal tool. What do you tell them before you write any code?
@@ -7147,6 +7233,8 @@ console.log(cleanAnswer("See [the claim](https://claims.customer.example/C-1).")
 
 This function is one layer. The page must also escape HTML, because a stranger can write an `<img>` tag as well. Then write the case into the test set in three versions, and tell the customer which data could have left in the time before the test.
 
+> **Interactive animation:** `q-46-image-exfil`
+
 2. Can you guarantee that prompt injection is impossible?
 
 The security team asks: "Can you guarantee that prompt injection is impossible?" The project needs their signature. What do you say?
@@ -7316,6 +7404,8 @@ console.log(attempts(3, 0, 0));   // 4
 ```
 
 Show the customer's team this one line of arithmetic. After that, everybody checks the settings of their own libraries, and usually finds one more place.
+
+> **Interactive animation:** `q-47-retry-multiply`
 
 2. The budget ran out and blocked the support team. Was it a mistake?
 
@@ -7524,6 +7614,8 @@ ORDER  BY 1;
 
 Call her back on the same day, also if you have no answer: "I have your three cases. Two of them used an old version of the price list. I will write tomorrow at 10." People who get this call report the next problem as well. People who do not get it stop using the system quietly.
 
+> **Interactive animation:** `q-48-worse-answers`
+
 2. The customer forbids storing prompts and answers. How do you debug quality problems?
 
 #### 1. Store Facts About the Text **Opt-in case sharing**
@@ -7722,6 +7814,8 @@ Limit the damage first, then look for the cause. And talk before you know everyt
 2. **You speak, they type.** So the runbook must contain commands they can copy, not explanations.
 3. **Keep the promised time,** even if the message is "nothing new".
 4. **Afterwards, one page without blame.** Why did no alert come at 2:00? "The feed is two days old" is easy to detect. This alert is the real repair.
+
+> **Interactive animation:** `q-49-first-30`
 
 <a id="50-serving-and-infrastructure"></a>
 
@@ -7981,6 +8075,8 @@ spec:
 
 Test it with them: start a long answer, deploy, and watch. Ten minutes together with the platform team are better than ten messages.
 
+> **Interactive animation:** `q-50-shutdown-grace`
+
 2. Changes only on Thursdays, but a bad prompt hurts daily
 
 The customer's rule: production changes only on Thursdays after the change board. But a wrong prompt can hurt every day. How do you work with this?
@@ -8172,6 +8268,8 @@ console.log(Math.round(ownPerMonth / perRequest));           // 1763889
 5. **When the calculation is not the reason:** data that must not leave, or a place without internet. Then your own model is a rule, and the calculation only tells you what the rule costs.
 
 The interviewer looks for the fixed cost, a fair comparison, and the sentence "at our volume, the answer is the API, and I would check again at one million requests".
+
+> **Interactive animation:** `q-51-breakeven`
 
 <a id="unit-8"></a>
 
@@ -8395,6 +8493,8 @@ second language  after the pilot    -                       M. Lind, 4 Dec
 
 This table is friendly and firm at the same time. The customer decides, and the date stays honest.
 
+> **Interactive animation:** `q-52-three-extras`
+
 <a id="53-adoption-and-platform"></a>
 
 ## 53. Measuring Adoption, Platform Feedback & Failure Modes
@@ -8536,6 +8636,8 @@ Find out which kind of "no" you have. Training only repairs one of them: "I do n
 5. **Measure one thing:** of the people who used it last month, how many used it again this month?
 
 Tell the sponsor: "I need one week and 15 conversations before we pay for a training for 400 people." It is a small request, and it usually saves the training.
+
+> **Interactive animation:** `q-53-kind-of-no`
 
 2. Reuse a connector that has four special cases by Friday
 
@@ -8689,6 +8791,8 @@ NEXT     Cause and permanent repair: tomorrow 12:00, in writing.
 
 Most customers have seen many errors. What they rarely see is a supplier who reports one without being asked. Relationships often become stronger after a call like this.
 
+> **Interactive animation:** `q-54-wrong-advice`
+
 <a id="55-reference-architectures"></a>
 
 ## 55. Two Reference Architectures & The Framework Landscape
@@ -8820,6 +8924,8 @@ Do not explain every box. The board must decide if they can live with this syste
 4. **End with the decision,** not with "any questions?". "Can we get your approval for the pilot with 40 users, with these two conditions?"
 
 A board remembers two things: did the speaker know the weak points, and did the questions get an answer.
+
+> **Interactive animation:** `q-55-review-talk`
 
 2. A Java team must own your Python prototype. What do you do?
 
@@ -9030,6 +9136,8 @@ free -m                          # memory?
 
 If the memory is the reason, do not only raise the limit. Find out which request needs it. In AI services it is often one very large document that is read completely into memory.
 
+> **Interactive animation:** `q-56-restart-loop`
+
 2. Only fixed IPs are allowed, but the provider's addresses change
 
 The network team approves only fixed IP addresses for outgoing traffic. The model provider says that its addresses can change at any time. How do you get out of this?
@@ -9168,6 +9276,8 @@ Someone asks: "Why can the same question give two different answers, and can you
 
 The last point is the one that customers forget, and an interviewer likes to hear it.
 
+> **Interactive animation:** `q-57-two-answers`
+
 <a id="58-agentic-ides"></a>
 
 ## 58. AI-Assisted Development with Agentic IDEs
@@ -9303,6 +9413,8 @@ Use it as a guide that must show its evidence for every statement.
 5. **Day 3, talk to a person.** Show a developer your drawing and ask: "What is wrong here?" This gives you the reasons, and reasons are not in the code.
 
 Write the result into an `AGENTS.md` and a drawing on one page. Both stay with the customer. Two warnings: ask first if their code may be sent to this tool at all, and do not repeat a statement of the agent to the customer that you have not checked.
+
+> **Interactive animation:** `q-58-three-days`
 
 2. A developer refuses to review your AI-written pull requests
 
@@ -9513,6 +9625,8 @@ MIN 52-60  WHAT I WOULD NOT BUILD.
     decision with real patient harm attached and it is not mine to
     make.
 ```
+
+> **Interactive animation:** `q-59-no-shows`
 
 2. Tell me about a time when a customer was wrong
 
