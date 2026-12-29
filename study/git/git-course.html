@@ -279,6 +279,7 @@ cat limit.txt
 # 1        (the committed value)
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-1-restore-source"></div>
 </div>
 <div class="worked">
 <b>Q3</b>
@@ -433,6 +434,7 @@ git rev-parse HEAD~1:cart.js HEAD:basket.js
 # 45b983be36b73c0788dc9cbcb76cbb80fc7bb057
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-2-rename-storage"></div>
 </div>
         </div>
       </div>
@@ -563,6 +565,7 @@ git switch fix/login
 </code></pre></div>
 </div>
 <p>Check <code>git status</code> first: <code>reset --hard</code> also deletes uncommitted edits.</p>
+<div class="viz" data-viz="q-3-move-pointers"></div>
 </div>
 <div class="worked">
 <b>Q3</b>
@@ -764,6 +767,7 @@ git log --format=&#x27;%h %ae %s&#x27; main..
 </code></pre></div>
 </div>
 <p><code>--reset-author</code> also sets the author date to now. If the dates matter, use <code>git commit --amend --no-edit --author=&quot;Ada Lovelace &lt;ada@work.example&gt;&quot;</code> in the <code>--exec</code> command.</p>
+<div class="viz" data-viz="q-4-reset-author"></div>
 </div>
 <div class="worked">
 <b>Q3</b>
@@ -945,6 +949,7 @@ git diff
 # +  console.log(&quot;DEBUG&quot;, x);      (still on disk, not staged)
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-5-edit-hunk"></div>
 </div>
 <div class="worked">
 <b>Q3</b>
@@ -1117,6 +1122,7 @@ git diff --stat main origin/main
 #  2 files changed, 41 insertions(+), 1 deletion(-)
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-6-after-holiday"></div>
 </div>
         </div>
       </div>
@@ -1255,6 +1261,7 @@ git revert --continue
 # (or: git revert --abort)
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-7-revert-conflict"></div>
 </div>
 <div class="worked">
 <b>Q3</b>
@@ -1393,6 +1400,7 @@ git merge --no-ff feat/port-a -m &quot;Merge feat/port-a&quot;
 # Merge made by the &#x27;ort&#x27; strategy.
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-8-merge-base"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -1583,6 +1591,7 @@ npm ci &amp;&amp; npm test
 </code></pre></div>
 </div>
 <p>If <code>package.json</code> still has markers, npm stops with <code>Merge conflict detected in your package.json</code>.</p>
+<div class="viz" data-viz="q-9-lock-file"></div>
 </div>
         </div>
       </div>
@@ -1724,6 +1733,7 @@ git log --oneline -n 4
 # git pull --rebase
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-10-transplant"></div>
 </div>
 <div class="worked">
 <b>Q3</b>
@@ -1888,6 +1898,7 @@ git commit -am &quot;wip: retry backoff&quot;
 git rebase main
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-11-stash-branch"></div>
 </div>
 <div class="worked">
 <b>Q3</b>
@@ -2022,6 +2033,7 @@ git push
 #    ba416d7..7e2c91a  main -&gt; main
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-12-push-rejected"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -2212,6 +2224,7 @@ git describe
 # v1.0.0-4-g0e9b1c5
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-13-describe-shallow"></div>
 </div>
         </div>
       </div>
@@ -2355,6 +2368,7 @@ git push origin &#x27;origin/main@{1}:refs/heads/main&#x27;
 </code></pre></div>
 </div>
 <p>If somebody already pushed new commits on top of the wrong state, merge or cherry-pick them first.</p>
+<div class="viz" data-viz="q-14-repair-forced-main"></div>
 </div>
         </div>
       </div>
@@ -2577,6 +2591,7 @@ rm .git/index.lock            # only when nothing is running
 git status
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-16-index-lock"></div>
 </div>
         </div>
       </div>
@@ -2727,6 +2742,7 @@ console.log(createHash(&quot;sha1&quot;).update(&#x27;print(&quot;hello&quot;)\n
 // 43d0290e3b7d152633351f1428fdcdea4a750ef1
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-17-header-hash"></div>
 </div>
         </div>
       </div>
@@ -2869,6 +2885,7 @@ git status                        # the first run starts the daemon and fills th
 time git status --short
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-18-slow-status"></div>
 </div>
         </div>
       </div>
@@ -3020,6 +3037,7 @@ git config set --global pull.ff only     # everyone: no accidental merges on mai
 </code></pre></div>
 </div>
 <p>The real protection is on the server: do not allow direct pushes to <code>main</code>, only pull requests.</p>
+<div class="viz" data-viz="q-19-foxtrot-merge"></div>
 </div>
         </div>
       </div>
@@ -3157,6 +3175,7 @@ git switch -c fix/login
 </code></pre></div>
 </div>
 <p>If the conflict is only with an old remote-tracking branch, <code>git fetch --prune</code> removes it.</p>
+<div class="viz" data-viz="q-20-ref-file-folder"></div>
 </div>
         </div>
       </div>
@@ -3325,6 +3344,7 @@ git commit -m &quot;fix: store shell scripts with LF&quot; .gitattributes deploy
 rm deploy.sh &amp;&amp; git restore deploy.sh      # write the file again, now with LF
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-21-crlf-script"></div>
 </div>
 <div class="worked">
 <b>Q4</b>
@@ -3468,6 +3488,7 @@ git status --short
 </code></pre></div>
 </div>
 <p><code>git log -- discount.js</code> without the star finds nothing here, because a path without a wildcard is relative to your current folder.</p>
+<div class="viz" data-viz="q-22-restore-deleted"></div>
 </div>
         </div>
       </div>
@@ -3619,6 +3640,7 @@ git diff --stat -w main...feat/rate      # and without whitespace changes
 </code></pre></div>
 </div>
 <p>The first view claims that the branch deletes a line in <code>README.md</code>. In fact <code>main</code> added it later. It also hides <code>tests/t</code>, because <code>main</code> already contains a copy of that commit.</p>
+<div class="viz" data-viz="q-23-forty-files"></div>
 </div>
         </div>
       </div>
@@ -3755,6 +3777,7 @@ git log --merges --oneline --reverse --ancestry-path 510adec..main | head -n 1
 </code></pre></div>
 </div>
 <p>On GitHub, opening the commit page also shows the pull request below the title.</p>
+<div class="viz" data-viz="q-24-find-pr"></div>
 </div>
         </div>
       </div>
@@ -3861,6 +3884,7 @@ git reset --soft HEAD~3
 git commit -m &quot;feat: implement complete tax calculator&quot;
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-25-soft-squash"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -4006,6 +4030,7 @@ git merge-base --all A B
 # (two lines = two merge bases; a normal pair of branches prints one)
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-26-criss-cross"></div>
 </div>
 <div class="worked">
 <b>Q3</b>
@@ -4189,6 +4214,7 @@ git checkout --conflict=zdiff3 cfg.txt    # bring the markers back and solve it 
 # Recreated 1 merge conflict
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-27-rerere-forget"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -4366,6 +4392,7 @@ git add file_b.py &amp;&amp; git commit -m &quot;feat: part two&quot;
 git rebase --continue
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-28-split-commit"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -4552,6 +4579,7 @@ git rebase --autosquash --update-refs main
 git push --force-with-lease origin feat/db feat/api feat/ui
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-29-stacked-prs"></div>
 </div>
         </div>
       </div>
@@ -4676,6 +4704,7 @@ git format-patch main..feat/fix -o patches/
 git am --abort   # restores repo to pre-am state
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-30-am-conflict"></div>
 </div>
 <div class="worked">
 <b>Q3</b>
@@ -4822,6 +4851,7 @@ git stash list
 # stash@{0}: recovered: retry backoff
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-31-stash-recover"></div>
 </div>
         </div>
       </div>
@@ -4964,6 +4994,7 @@ git switch feat/cart
 </code></pre></div>
 </div>
 <p>Other reasons: the branch is on another remote (a fork), or the name has different upper and lower case letters.</p>
+<div class="viz" data-viz="q-32-widen-refspec"></div>
 </div>
         </div>
       </div>
@@ -5125,6 +5156,7 @@ git cherry-pick 216d1f7
 git push --force-with-lease
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-33-stale-lease"></div>
 </div>
         </div>
       </div>
@@ -5262,6 +5294,7 @@ npm test                                                    # ... but the tests 
 git switch -
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-34-merge-queue"></div>
 </div>
         </div>
       </div>
@@ -5454,6 +5487,7 @@ fi
 npx --no-install lint-staged
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-35-ide-path"></div>
 </div>
         </div>
       </div>
@@ -5634,6 +5668,7 @@ exit 0
 </code></pre></div>
 </div>
 <p>If the bug appears in 30% of the runs, ten clean runs happen by luck in only about 3% of the cases (0.7 to the power of 10).</p>
+<div class="viz" data-viz="q-36-flaky-bisect"></div>
 </div>
         </div>
       </div>
@@ -5778,6 +5813,7 @@ git worktree remove ../wt-cart
 # fatal: &#x27;../wt-cart&#x27; contains modified or untracked files, use --force to delete it
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-37-parallel-worktrees"></div>
 </div>
         </div>
       </div>
@@ -5935,6 +5971,7 @@ git push origin main
 git push --recurse-submodules=on-demand      # pushes lib first, then the parent
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-38-submodule-unpushed"></div>
 </div>
 <div class="worked">
 <b>Q4</b>
@@ -6112,6 +6149,7 @@ git rev-list --objects --all \
 # 2049.3 MB in reachable blobs
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-39-gc-reachable"></div>
 </div>
         </div>
       </div>
@@ -6283,6 +6321,7 @@ git log -1 --format=&#x27;%cn &lt;%ce&gt;  %G?  %GF&#x27;
 ssh-keygen -lf ~/.ssh/id_ed25519.pub       # must be the same SHA256 value as the key on GitHub
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-40-unverified-signature"></div>
 </div>
 <div class="worked">
 <b>Q4</b>

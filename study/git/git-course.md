@@ -220,6 +220,8 @@ cat limit.txt
 # 1        (the committed value)
 ```
 
+> **Interactive animation:** `q-1-restore-source`
+
 3. What do `commit`, `commit -a` and `commit b.js` include?
 
 `a.js` is staged and `b.js` is edited but not staged. What exactly do `git commit -m "x"`, `git commit -am "x"` and `git commit -m "x" b.js` put into the commit?
@@ -355,6 +357,8 @@ git rev-parse HEAD~1:cart.js HEAD:basket.js
 # 45b983be36b73c0788dc9cbcb76cbb80fc7bb057
 ```
 
+> **Interactive animation:** `q-2-rename-storage`
+
 <a id="3-branches-and-head"></a>
 
 ## 3. Branches Are Pointers — and So Is HEAD
@@ -468,6 +472,8 @@ git switch fix/login
 ```
 
 Check `git status` first: `reset --hard` also deletes uncommitted edits.
+
+> **Interactive animation:** `q-3-move-pointers`
 
 3. Does deleting a branch lose its commits?
 
@@ -660,6 +666,8 @@ git log --format='%h %ae %s' main..
 
 `--reset-author` also sets the author date to now. If the dates matter, use `git commit --amend --no-edit --author="Ada Lovelace <ada@work.example>"` in the `--exec` command.
 
+> **Interactive animation:** `q-4-reset-author`
+
 3. A new developer is missing `.env`. What should the team do?
 
 A new developer cloned the project and cannot start it, because `.env` is missing. The file is ignored on purpose. How should the team solve this?
@@ -829,6 +837,8 @@ git diff
 # +  console.log("DEBUG", x);      (still on disk, not staged)
 ```
 
+> **Interactive animation:** `q-5-edit-hunk`
+
 3. Commit every changed file except `config.json`
 
 You changed 12 files and want to commit all of them except `config.json`. What is the shortest safe way?
@@ -985,6 +995,8 @@ git diff --stat main origin/main
 #  2 files changed, 41 insertions(+), 1 deletion(-)
 ```
 
+> **Interactive animation:** `q-6-after-holiday`
+
 <a id="7-undoing-safely"></a>
 
 ## 7. Undoing — `restore`, `reset`, and `revert`
@@ -1110,6 +1122,8 @@ git revert --continue
 # (or: git revert --abort)
 ```
 
+> **Interactive animation:** `q-7-revert-conflict`
+
 3. What can you still save after `git reset --hard`?
 
 You ran `git reset --hard` with an hour of uncommitted work. What can you still save?
@@ -1229,6 +1243,8 @@ git merge-base main feat/port-a
 git merge --no-ff feat/port-a -m "Merge feat/port-a"
 # Merge made by the 'ort' strategy.
 ```
+
+> **Interactive animation:** `q-8-merge-base`
 
 2. Undo a local merge into the wrong branch
 
@@ -1408,6 +1424,8 @@ npm ci && npm test
 
 If `package.json` still has markers, npm stops with `Merge conflict detected in your package.json`.
 
+> **Interactive animation:** `q-9-lock-file`
+
 <a id="10-rebase-vs-merge"></a>
 
 ## 10. Rebase vs Merge, and the Golden Rule
@@ -1530,6 +1548,8 @@ git log --oneline -n 4
 # Shorter, with the same result:
 # git pull --rebase
 ```
+
+> **Interactive animation:** `q-10-transplant`
 
 3. "Always rebase" or "always merge": what do you recommend?
 
@@ -1679,6 +1699,8 @@ git commit -am "wip: retry backoff"
 git rebase main
 ```
 
+> **Interactive animation:** `q-11-stash-branch`
+
 3. Is a cherry-picked fix applied twice after the merge?
 
 You cherry-picked a hotfix from `feat/pay` to `main`. Later `feat/pay` is merged as a whole. Is the fix applied twice?
@@ -1794,6 +1816,8 @@ git push
 # To https://github.com/org/repo.git
 #    ba416d7..7e2c91a  main -> main
 ```
+
+> **Interactive animation:** `q-12-push-rejected`
 
 2. A push gets error 403 although your work account has access
 
@@ -1972,6 +1996,8 @@ git describe
 # v1.0.0-4-g0e9b1c5
 ```
 
+> **Interactive animation:** `q-13-describe-shallow`
+
 <a id="14-reflog-and-rescue"></a>
 
 ## 14. Getting Out of Trouble with `reflog`
@@ -2096,6 +2122,8 @@ git push origin 'origin/main@{1}:refs/heads/main'
 ```
 
 If somebody already pushed new commits on top of the wrong state, merge or cherry-pick them first.
+
+> **Interactive animation:** `q-14-repair-forced-main`
 
 <a id="15-basic-recap"></a>
 
@@ -2287,6 +2315,8 @@ rm .git/index.lock            # only when nothing is running
 git status
 ```
 
+> **Interactive animation:** `q-16-index-lock`
+
 <a id="17-blobs-and-content-addressing"></a>
 
 ## 17. Content-Addressable Storage — Blobs, SHA-1/SHA-256 & Compression
@@ -2423,6 +2453,8 @@ console.log(createHash("sha1").update('print("hello")\n').digest("hex"));
 // 43d0290e3b7d152633351f1428fdcdea4a750ef1
 ```
 
+> **Interactive animation:** `q-17-header-hash`
+
 <a id="18-trees-and-index-format"></a>
 
 ## 18. Trees, Modes, and the Binary Index
@@ -2550,6 +2582,8 @@ git config set core.untrackedCache true
 git status                        # the first run starts the daemon and fills the cache
 time git status --short
 ```
+
+> **Interactive animation:** `q-18-slow-status`
 
 <a id="19-commits-parents-and-dag"></a>
 
@@ -2688,6 +2722,8 @@ git config set --global pull.ff only     # everyone: no accidental merges on mai
 
 The real protection is on the server: do not allow direct pushes to `main`, only pull requests.
 
+> **Interactive animation:** `q-19-foxtrot-merge`
+
 <a id="20-refs-packed-refs-and-detached-head"></a>
 
 ## 20. Refs, `packed-refs`, Symrefs, and Detached HEAD
@@ -2809,6 +2845,8 @@ git switch -c fix/login
 ```
 
 If the conflict is only with an old remote-tracking branch, `git fetch --prune` removes it.
+
+> **Interactive animation:** `q-20-ref-file-folder`
 
 <a id="unit-6"></a>
 
@@ -2964,6 +3002,8 @@ git commit -m "fix: store shell scripts with LF" .gitattributes deploy.sh
 rm deploy.sh && git restore deploy.sh      # write the file again, now with LF
 ```
 
+> **Interactive animation:** `q-21-crlf-script`
+
 4. Which tracked files should be ignored per `.gitignore`?
 
 Which tracked files in the repository should not be there according to `.gitignore`?
@@ -3089,6 +3129,8 @@ git status --short
 ```
 
 `git log -- discount.js` without the star finds nothing here, because a path without a wildcard is relative to your current folder.
+
+> **Interactive animation:** `q-22-restore-deleted`
 
 <a id="23-four-diffs-and-diff-algorithms"></a>
 
@@ -3228,6 +3270,8 @@ git diff --stat -w main...feat/rate      # and without whitespace changes
 
 The first view claims that the branch deletes a line in `README.md`. In fact `main` added it later. It also hides `tests/t`, because `main` already contains a copy of that commit.
 
+> **Interactive animation:** `q-23-forty-files`
+
 <a id="24-blame-pickaxe-and-show"></a>
 
 ## 24. `show`, `blame -C`, and Pickaxe (`-S` / `-G`) Archaeology
@@ -3349,6 +3393,8 @@ git log --merges --oneline --reverse --ancestry-path 510adec..main | head -n 1
 
 On GitHub, opening the commit page also shows the pull request below the title.
 
+> **Interactive animation:** `q-24-find-pr`
+
 <a id="25-reset-and-clean-in-depth"></a>
 
 ## 25. `reset` Modes, Path-Level Reset, and `git clean`
@@ -3440,6 +3486,8 @@ Run `git reset --soft HEAD~3` (moves the branch pointer back 3 commits while kee
 git reset --soft HEAD~3
 git commit -m "feat: implement complete tax calculator"
 ```
+
+> **Interactive animation:** `q-25-soft-squash`
 
 2. Why does `git clean` refuse to run when you invoke it with no flags?
 
@@ -3564,6 +3612,8 @@ git merge-base --all A B
 # 60f3ea8094319adeebf26949932d4d25bc0e85a5
 # (two lines = two merge bases; a normal pair of branches prints one)
 ```
+
+> **Interactive animation:** `q-26-criss-cross`
 
 3. Report which open branches would conflict with `main`
 
@@ -3740,6 +3790,8 @@ git checkout --conflict=zdiff3 cfg.txt    # bring the markers back and solve it 
 # Recreated 1 merge conflict
 ```
 
+> **Interactive animation:** `q-27-rerere-forget`
+
 2. View `zdiff3` markers for one conflicted file
 
 Can you temporarily view `zdiff3` markers on a single conflicted file even if you haven't set `merge.conflictStyle = zdiff3` globally?
@@ -3901,6 +3953,8 @@ git add file_a.py && git commit -m "feat: part one"
 git add file_b.py && git commit -m "feat: part two"
 git rebase --continue
 ```
+
+> **Interactive animation:** `q-28-split-commit`
 
 2. What does `--fixup=amend:` do differently from `--fixup`?
 
@@ -4077,6 +4131,8 @@ git rebase --autosquash --update-refs main
 git push --force-with-lease origin feat/db feat/api feat/ui
 ```
 
+> **Interactive animation:** `q-29-stacked-prs`
+
 <a id="30-patches-format-patch-and-am"></a>
 
 ## 30. Patches, `format-patch`, `am`, and `apply`
@@ -4184,6 +4240,8 @@ Either resolve the conflict, `git add` the file, and run `git am --continue`, or
 ```bash
 git am --abort   # restores repo to pre-am state
 ```
+
+> **Interactive animation:** `q-30-am-conflict`
 
 3. Patches or a bundle for an offline network?
 
@@ -4313,6 +4371,8 @@ git stash list
 # stash@{0}: recovered: retry backoff
 ```
 
+> **Interactive animation:** `q-31-stash-recover`
+
 <a id="unit-8"></a>
 
 ## Unit 8 — Remotes, Collaboration & Team Workflows
@@ -4439,6 +4499,8 @@ git switch feat/cart
 ```
 
 Other reasons: the branch is on another remote (a fork), or the name has different upper and lower case letters.
+
+> **Interactive animation:** `q-32-widen-refspec`
 
 <a id="33-tracking-branches-and-push-policies"></a>
 
@@ -4588,6 +4650,8 @@ git cherry-pick 216d1f7
 git push --force-with-lease
 ```
 
+> **Interactive animation:** `q-33-stale-lease`
+
 <a id="34-branching-strategies-and-pr-workflows"></a>
 
 ## 34. Branching Strategies (Trunk-Based, GitHub Flow, Git Flow) and PR Hygiene
@@ -4706,6 +4770,8 @@ git merge --no-edit pr-101 && git merge --no-edit pr-102    # no text conflict .
 npm test                                                    # ... but the tests fail
 git switch -
 ```
+
+> **Interactive animation:** `q-34-merge-queue`
 
 <a id="35-hooks-and-automation"></a>
 
@@ -4894,6 +4960,8 @@ fi
 npx --no-install lint-staged
 ```
 
+> **Interactive animation:** `q-35-ide-path`
+
 <a id="unit-9"></a>
 
 ## Unit 9 — Power Tools, Scaling, Maintenance & Security
@@ -5059,6 +5127,8 @@ exit 0
 
 If the bug appears in 30% of the runs, ten clean runs happen by luck in only about 3% of the cases (0.7 to the power of 10).
 
+> **Interactive animation:** `q-36-flaky-bisect`
+
 <a id="37-worktrees"></a>
 
 ## 37. Parallel Checkouts with `git worktree`
@@ -5188,6 +5258,8 @@ done
 git worktree remove ../wt-cart
 # fatal: '../wt-cart' contains modified or untracked files, use --force to delete it
 ```
+
+> **Interactive animation:** `q-37-parallel-worktrees`
 
 <a id="38-submodules-subtrees-and-monorepos"></a>
 
@@ -5340,6 +5412,8 @@ git push origin main
 
 git push --recurse-submodules=on-demand      # pushes lib first, then the parent
 ```
+
+> **Interactive animation:** `q-38-submodule-unpushed`
 
 4. A push still fails after you delete a 300 MB video. Why?
 
@@ -5505,6 +5579,8 @@ git rev-list --objects --all \
 # 2049.3 MB in reachable blobs
 ```
 
+> **Interactive animation:** `q-39-gc-reachable`
+
 <a id="40-security-signing-and-scrubbing"></a>
 
 ## 40. Commit Signing (GPG & SSH), Verification, and Scrubbing Secrets (`git-filter-repo`)
@@ -5662,6 +5738,8 @@ git log -1 --format='%cn <%ce>  %G?  %GF'
 
 ssh-keygen -lf ~/.ssh/id_ed25519.pub       # must be the same SHA256 value as the key on GitHub
 ```
+
+> **Interactive animation:** `q-40-unverified-signature`
 
 4. Which protections keep secrets out of Git?
 
