@@ -243,6 +243,8 @@ console.log(monthly(1800, 175)); // { input: 2025, output: 1181.25, total: 3206.
 2. If most of the 1,800 input tokens are a fixed prefix, prompt caching ([topic 13](#13-latency-cost-and-caching)) is the easiest saving of all.
 3. Always add retries, eval runs and abuse to the estimate. A useful rule is to plan with 1.3 times the calculated number and to set the spend limit at 2 times.
 
+> **Interactive animation:** `q-1-monthly-cost`
+
 <a id="2-the-context-window-and-the-chat-contract"></a>
 
 ## 2. The Context Window & the Chat Contract
@@ -433,6 +435,8 @@ try {
 
 In a real system also lock the conversation while an answer is being generated. If the user sends two messages quickly, two requests run at the same time and one answer overwrites the other.
 
+> **Interactive animation:** `q-2-shared-history`
+
 <a id="3-sampling"></a>
 
 ## 3. Sampling: Why the Same Prompt Gives Different Answers
@@ -610,6 +614,8 @@ What to do with this knowledge:
 2. When a result must not change, store it. The second request reads the stored answer instead of asking again.
 3. When the label of one ticket keeps flipping, the input is close to a border. Write a rule for that border into the prompt.
 
+> **Interactive animation:** `q-3-float-order`
+
 <a id="4-prompting"></a>
 
 ## 4. Prompting That Survives Production
@@ -784,6 +790,8 @@ The model copies the *distribution* of the examples, not only their format. Four
 4. **Include `other`** with an example, or the model will force every ticket into a real label.
 5. **Measure per label.** Overall accuracy hides this bug. A table of expected label against given label (a *confusion matrix*) shows it at once.
 
+> **Interactive animation:** `q-4-example-balance`
+
 <a id="5-structured-output"></a>
 
 ## 5. Structured Output
@@ -931,6 +939,8 @@ console.log(checkGrounded({ order_id: null }, ticket)); // []
 console.log(checkGrounded({ order_id: null }, "Order A-4471 is late"));
 // [ 'text contains an id, but none was extracted' ]
 ```
+
+> **Interactive animation:** `q-5-grounded-id`
 
 <a id="unit-2"></a>
 
@@ -1139,6 +1149,8 @@ console.log(lookupOrder({ order_id: "A-1002", userId: "ben" }, session));
 
 The last call shows an attack: the model was talked into adding a `userId`. It changes nothing, because the tool never reads identity from `args`.
 
+> **Interactive animation:** `q-6-owner-check`
+
 <a id="7-context-engineering-and-memory"></a>
 
 ## 7. Context Engineering & Memory
@@ -1330,6 +1342,8 @@ console.log(findOrphans(chat.slice(0, 2))); // [ 'request call_1 has no result' 
 
 Cut the history only at places where all requests have their results, for example just before a user message. Run this check in a unit test with a long recorded conversation, because the bug never shows up in short tests.
 
+> **Interactive animation:** `q-7-orphan-tool`
+
 <a id="8-embeddings-and-vector-search"></a>
 
 ## 8. Embeddings & Vector Search
@@ -1506,6 +1520,8 @@ The safe migration, without downtime:
 4. Embed all old documents again in the background. The cost is usually small: 1 million chunks of 500 tokens are 500 million tokens, which is about $10 at $0.02 per million.
 5. Compare `Recall@k` of both indexes on the same eval questions.
 6. Switch the reads with a flag, keep the old index for a week, then delete it.
+
+> **Interactive animation:** `q-8-model-migration`
 
 <a id="9-rag-end-to-end"></a>
 
@@ -1703,6 +1719,8 @@ Three users report wrong answers from the same RAG system. Here are the traces. 
 3. **The data is wrong.** Both sentences are "relevant", but one is from an old policy. Neither a better embedding model nor a better prompt is the fix. Filter by document status or valid date at retrieval time, and remove replaced documents from the index.
 
 The method is always the same: read the chunks first, then decide which team or which component gets the bug.
+
+> **Interactive animation:** `q-9-rag-triage`
 
 <a id="unit-3"></a>
 
@@ -1959,6 +1977,8 @@ console.log(refunds.size);   // 1
 
 Now move the first `save()` below the tool execution and run it again. The restarted model is asked once more, creates `call_3` instead of `call_2`, the key is different, and `refunds.size` becomes 2: the customer was paid twice.
 
+> **Interactive animation:** `q-10-crash-resume`
+
 <a id="11-workflows-and-multi-agent-patterns"></a>
 
 ## 11. Workflows, Multi-Agent Patterns & Human Oversight
@@ -2086,6 +2106,8 @@ console.log(performance.now() - start < 150); // true
 ```
 
 `Promise.all` would be wrong here: it rejects as soon as one check breaks, and you lose the other two results.
+
+> **Interactive animation:** `q-11-parallel-checks`
 
 <a id="unit-4"></a>
 
@@ -2256,6 +2278,8 @@ old: fail  (6)              5          1      <- fixed by the change
 3. So read the eight changed cases. If the five fixes have the same cause and the three failures are random wording, keep the change, and add ten more cases of the kind you wanted to fix.
 4. Run both versions three times. If a case passes and fails without any change, it is a flaky case, not evidence.
 
+> **Interactive animation:** `q-12-ship-or-not`
+
 <a id="13-latency-cost-and-caching"></a>
 
 ## 13. Latency, Cost & Caching
@@ -2368,6 +2392,8 @@ for (const build of [bad, good]) {
 ```
 
 The function compares characters instead of tokens, but the rule is the same: only the shared beginning can be reused.
+
+> **Interactive animation:** `q-13-zero-cache-hits`
 
 2. Which changes can get the full answer under 3 seconds?
 
@@ -2542,6 +2568,8 @@ console.log(authoriseRefund({ order_id: "A-4471", amount: -5 }, ana, 0));   // d
 
 `!(amount > 0)` also catches `NaN` and missing amounts. Return the reason to the model so that it can explain the result to the customer, and log every "deny" as a possible attack.
 
+> **Interactive animation:** `q-14-refund-policy`
+
 <a id="15-basic-recap"></a>
 
 ## 15. Basic Recap: The Whole Thing on One Page
@@ -2603,7 +2631,7 @@ You have one day before the first users get access to an AI feature. In which or
 4. **Prompt caching** (minutes, if the prompt is already static-first). It saves money but prevents no damage.
 5. **A second provider** can wait. Until then, a clear message such as "the assistant is not available, please use the form" is an acceptable fallback. An untested second model is not.
 
----
+> **Interactive animation:** `q-15-safeguard-order`
 
 <a id="advanced"></a>
 
@@ -2773,6 +2801,8 @@ Treat it as a normal migration with a deadline, not as an emergency.
 
 What makes the next migration cheap: one adapter for all calls, model settings in one file, and an eval suite that runs with one command.
 
+> **Interactive animation:** `q-16-model-retirement`
+
 <a id="17-transformer-architecture"></a>
 
 ## 17. The Transformer Architecture & Attention Mechanics
@@ -2873,6 +2903,8 @@ console.log((readPerStep(200_000) / readPerStep(100_000)).toFixed(2)); // 1.32
 
 Decode becomes about 1.3 times slower, not 2 or 4 times. The larger practical problem is memory: one such request now holds 65 GB of KV cache, so the server can serve far fewer users at the same time.
 
+> **Interactive animation:** `q-17-double-prompt`
+
 <a id="18-tokenization-internals"></a>
 
 ## 18. Tokenization Internals & BPE Edge Cases
@@ -2962,6 +2994,8 @@ console.log(text); // 返品できます
 
 Official SDKs do this for you. The bug appears in hand-written proxies and in code that measures or cuts text by bytes. Emoji (four bytes) show the same problem for users of every language, so put one into your streaming test.
 
+> **Interactive animation:** `q-18-split-bytes`
+
 <a id="19-training-and-reward-design"></a>
 
 ## 19. Pre-training, Post-training & Reward Design
@@ -3029,6 +3063,8 @@ You built a reward and optimised it, and the prompt learned to please the reward
 2. **What was not measured?** Whether the problem was solved. The rising number of human contacts is that signal.
 3. **What to change:** make "no human contact within 48 hours on the same topic" the main metric. Keep thumbs-up as a hint for finding bad answers. Add limits that must not get worse: length, cost, refusals, escalations.
 4. **Test the direction of the metric once:** take 50 answers with thumbs-up and check by hand how many are correct. If a quarter are wrong, the vote measures tone, not truth.
+
+> **Interactive animation:** `q-19-thumbs-up`
 
 <a id="20-inference-mechanics"></a>
 
@@ -3149,6 +3185,8 @@ console.log(maxUsers({ ...server, weightsGb: 70, tokens: 32_768 })); // 7
 2. Four times longer conversations mean four times fewer users. Long context is paid in capacity.
 3. This is an upper limit. Shared prefixes (one system prompt for all users) improve it, because their cache is stored once. Tight latency goals make it worse.
 
+> **Interactive animation:** `q-20-gpu-users`
+
 <a id="21-multimodal-and-reasoning"></a>
 
 ## 21. Multimodal Models, Reasoning & Test-Time Compute
@@ -3237,6 +3275,8 @@ Your team moved a PDF invoice extractor from low effort on a small model to high
 Build a **two-tier cascade**: run the small, fast setup first with deterministic validation (`sum(line_items) == subtotal`, `subtotal + tax == total`, valid date and currency format). Route only the ~10–15% of invoices that fail a check to the slow setup.
 
 Check the arithmetic: if the fast path costs 1 unit and the slow path 8, and 15% escalate, the average is `1 + 0.15 × 8 = 2.2` units instead of 8. The p95 latency does not improve by itself, because 15% of requests now take both paths (about 1.2 s + 11 s). If p95 matters more than cost, process the escalated invoices in the background and show them as "in review".
+
+> **Interactive animation:** `q-21-invoice-cascade`
 
 2. A reasoning model returns empty answers. What is wrong?
 
@@ -3419,6 +3459,8 @@ Sun   875220fc79e2   small-2026-03-17      v42     5,900       8.1%   <-
 2. Roll back to index v41 first, then look for the reason. In this case one would compare the number of chunks per source: a parser that suddenly returns empty text for one document type is a frequent cause.
 3. The lesson: "nobody deployed" is rarely the same as "nothing changed". Data imports, model aliases, feature flags, tool descriptions from an MCP server and the traffic itself also change behaviour.
 
+> **Interactive animation:** `q-22-find-the-break`
+
 <a id="23-constrained-decoding"></a>
 
 ## 23. Constrained Decoding & Structured Output Internals
@@ -3524,6 +3566,8 @@ console.log(decodeLabel());
 
 1. The model's favourite `p` was never possible. It is not checked and rejected afterwards; it cannot be chosen.
 2. The example also shows the danger. The model wanted to say something about a *price*, which is a billing topic. The mask forced it down another path, and the result is a perfectly valid, wrong label. That is why you need an `other` label and a reasoning field before the label.
+
+> **Interactive animation:** `q-23-label-decoder`
 
 <a id="24-tool-orchestration"></a>
 
@@ -3684,6 +3728,8 @@ async function executeStep(calls, user, runId) {
   return out;
 }
 ```
+
+> **Interactive animation:** `q-24-parallel-calls`
 
 2. Price 120 tool schemas per day and weigh up tool search
 
@@ -3914,6 +3960,8 @@ console.log(tools.checkout({ cart_id: first.cart_id }, "eve")); // { error: 'car
 
 The handle is visible to the model and can leak into logs or answers, so it must not work like a password. Check the owner on every call, as the code does.
 
+> **Interactive animation:** `q-25-cart-handle`
+
 3. Notice when a third-party MCP server changes a tool description
 
 A third-party MCP server passed your security review. How do you notice when it changes a tool description next month?
@@ -4060,6 +4108,8 @@ console.log("compact", simulate(100, compact));
 
 The compacting version sends more tokens and costs about a quarter. (Writing the summaries is not included: it happens twice and reads about 31,000 tokens each time, so it adds roughly 62,000 and does not change the result.) The second benefit is not in the numbers: cached tokens skip prefill, so the first word also arrives faster.
 
+> **Interactive animation:** `q-26-window-simulation`
+
 <a id="27-harness-engineering"></a>
 
 ## 27. Harness Engineering, Sandboxes & Coding Agents
@@ -4164,6 +4214,8 @@ A coding agent reports "all tests pass". In CI, 14 tests fail. Give three explan
 3. **The environment differs.** The sandbox has another Node version, a cached dependency or a database that CI does not have. *Harness:* build the sandbox from the same image as CI.
 
 A good definition of done is a command with an exit code, not a sentence: "`npm test` exits with 0, no test file changed, the linter is clean, and the difference touches at most these folders".
+
+> **Interactive animation:** `q-27-tests-pass-ci-fails`
 
 <a id="unit-7"></a>
 
@@ -4295,6 +4347,8 @@ for (const c of chunkMarkdown(doc)) console.log(`[${c.trail}] ${c.text.slice(0, 
 2. This version breaks on a `#` comment inside a code block and does not know tables. Use a real Markdown parser for real documents, and keep a table together with its header row.
 3. A single paragraph longer than the limit stays whole here. Decide what you want in that case: split by sentences, or reject the document and look at it.
 
+> **Interactive animation:** `q-28-heading-chunker`
+
 <a id="29-vector-databases"></a>
 
 ## 29. Embedding Models, Vector Indexes & Databases
@@ -4402,6 +4456,8 @@ console.log(emptyChance(0.3, 20).toFixed(4));   // 0.0008
 2. Fetching more candidates helps, but is slow and never safe. Use an index that checks the filter during the search, or iterative scans in `pgvector`.
 3. For many small tenants, one partition per tenant is often the simplest answer. Inside a partition of a few thousand chunks, exact search is fast enough.
 4. Post-filtering in application code is also a security risk: chunks of other tenants were already loaded into your process.
+
+> **Interactive animation:** `q-29-tenant-post-filter`
 
 <a id="30-hybrid-retrieval"></a>
 
@@ -4529,6 +4585,8 @@ console.log(bm25("SKU-7741 return window"));
 
 `return` occurs in every document, so it is worth almost nothing. `SKU-7741` occurs in one, and decides the ranking. This is why keyword search is so strong for product codes, error numbers and names. It is also why it fails for "money back": the word does not occur in any document, so every score is zero.
 
+> **Interactive animation:** `q-30-bm25-rare-word`
+
 <a id="31-query-understanding"></a>
 
 ## 31. Query Understanding, Rewriting & Expansion
@@ -4585,6 +4643,8 @@ The rewriting step changed the meaning: the *not* was lost. Rewriting is done by
 3. **Give the rewriter a narrow job.** "Replace pronouns and references using the conversation. Keep all other words, especially negations, numbers and names. If nothing needs replacing, return the question unchanged."
 4. **Test it like a product.** 30 pairs of conversation and expected rewrite, among them negations, numbers and topic changes. A simple automatic check finds much: every number, ID and *not* of the original must still be there.
 5. **Log both texts** and show them side by side in your trace viewer.
+
+> **Interactive animation:** `q-31-lost-negation`
 
 <a id="32-reranking-and-assembly"></a>
 
@@ -4664,6 +4724,8 @@ for (const t of [0.3, 0.4, 0.5, 0.65]) {
 2. Between `0.4` and `0.65` it is a business decision. For opening hours take `0.4`. For medical or legal content take `0.65` and offer a human.
 3. The question with 0.62 has no answer in the documents but looks as if it had. Such cases need the second line of defence: the prompt that allows a refusal.
 4. Use far more than 13 questions, and repeat the measurement when you change the reranker, because its scale changes.
+
+> **Interactive animation:** `q-32-refusal-threshold`
 
 <a id="33-advanced-rag"></a>
 
@@ -4751,6 +4813,8 @@ Order 1 has two refunds, so the join produces two rows for it, and its total of 
 2. **Describe the grain** of every view in its documentation: "one row per order".
 3. **Build evals with known results.** Compare the *result* with the expected number, not the text of the SQL. Two different queries can both be right.
 4. **Show the query and the row count** next to the answer, so that an expert can check it.
+
+> **Interactive animation:** `q-33-sql-fan-out`
 
 <a id="34-rag-evaluation"></a>
 
@@ -4897,6 +4961,8 @@ First multiply: an answer needs the right chunk *and* a faithful generation, so 
 
 What to do: take 50 of the wrong answers and put each into one of these four groups by hand. That takes an afternoon and tells you what to build next. Then add a metric for **end-to-end correctness** against answers written by experts. Component metrics tell you *where* something breaks. Only the end-to-end metric tells you *whether* it works.
 
+> **Interactive animation:** `q-34-stage-gap`
+
 <a id="unit-8"></a>
 
 ## Unit 8 — Production Agents & Multi-Agent Systems
@@ -4999,6 +5065,8 @@ console.log(guard("search", { q: "refund policy", page: 1 })); // stop
 1. On **warn**, do not run the tool again. Return the earlier result with a message the model can act on: "You already made this call. The result is the same. Use other search words, or tell the user what is missing."
 2. On **stop**, end the run with a useful partial answer, not with an error page.
 3. Look at *why* it repeats. The usual reason is a tool that returns an empty list without an explanation. "No results for 'refund policy'. 214 documents exist, try fewer words" often solves the problem without any guard.
+
+> **Interactive animation:** `q-35-repeat-guard`
 
 <a id="36-checkpointing-and-durable-execution"></a>
 
@@ -5158,6 +5226,8 @@ RETURNING worker, version;
 2. The external call (the refund) can still happen twice in this short time. The idempotency key at the payment provider remains the last line of defence.
 3. Durable workflow engines such as Temporal do all of this for you. Knowing the mechanism tells you what you are paying for.
 
+> **Interactive animation:** `q-36-lease`
+
 <a id="37-agent-memory-architecture"></a>
 
 ## 37. Agent Memory Architecture
@@ -5245,6 +5315,8 @@ console.log(facts.length);   // 2
 2. The hard part is choosing the key. "Lives in", "city" and "home" have to become the same key, so give the extracting model a fixed list of keys instead of free text.
 3. Not every fact is a single value. Allergies are a list: a new one is *added*, it does not replace the old one. Store the type with the key.
 
+> **Interactive animation:** `q-37-keyed-facts`
+
 <a id="38-multi-agent-patterns"></a>
 
 ## 38. Multi-Agent Patterns — Orchestrator, Critic-Refiner, MoA & A2A
@@ -5313,6 +5385,8 @@ console.log(majority(0.4, 5));  // 0.32
 3. The formula assumes independent errors (and only two possible answers). Five samples from the same model with the same prompt make the *same* mistakes, so the real gain is smaller. Different models or different ways of asking are more independent.
 4. The best use of voting is often not the winner but the **disagreement**: if the five answers differ, send the case to a person or to a stronger model.
 
+> **Interactive animation:** `q-38-majority-vote`
+
 <a id="39-multi-agent-failures-and-hitl"></a>
 
 ## 39. Multi-Agent Failure Modes, Deadlocks & Human-in-the-Loop
@@ -5378,6 +5452,8 @@ No, it is a habit. Three seconds are not enough to read the case, and a person w
 3. **Show evidence next to the action**: the order, the amount already refunded, the policy sentence.
 4. **Test the reviewers.** Add a few prepared wrong actions each week. If they are approved, the process does not work, whatever the policy document says.
 5. **Measure the right numbers:** the time per decision, the share of rejections, and how many approved actions had to be reversed later.
+
+> **Interactive animation:** `q-39-approval-habit`
 
 <a id="40-self-evolving-and-frameworks"></a>
 
@@ -5451,6 +5527,8 @@ The optimiser tried hundreds of prompts and kept the one that fits these cases b
 3. **Read the winning prompt.** Rules about specific names, dates or products are a sign of overfitting. Very long prompts too.
 4. **Compare the costs.** An optimiser likes to add ten examples. If the prompt is 3,000 tokens longer, the comparison must include that.
 5. **Roll out as usual:** shadow, canary, switch back if needed ([topic 49](#49-guardrails-and-deployment)).
+
+> **Interactive animation:** `q-40-three-splits`
 
 <a id="unit-9"></a>
 
@@ -5567,6 +5645,8 @@ console.log({ a, b, ties }); // { a: 32, b: 38, ties: 30 }
 3. Also check the length: if B's answers are longer, part of its 38 wins may be verbosity bias.
 4. The ties are useful. Read ten of them. Usually both versions are fine, and you can take the cheaper one.
 
+> **Interactive animation:** `q-41-order-swap`
+
 <a id="42-human-adversarial-and-regression-evals"></a>
 
 ## 42. Human Evals, Adversarial Testing & Regression Harnesses
@@ -5677,6 +5757,8 @@ The scale changed, not necessarily the product. A new judge is a new measuring i
 
 The same is true when you change the eval set. Removing five difficult cases also "improves" the product.
 
+> **Interactive animation:** `q-42-judge-change`
+
 <a id="43-agent-evals-and-observability"></a>
 
 ## 43. Evaluating Agents & Production Observability
@@ -5774,6 +5856,8 @@ agent.run                      0.0s   24.1s   steps=5, cost=$0.31
 2. **`search_docs` returned 38,000 tokens.** That made step 2 slow (6.8 s, because 38,100 new tokens had to be processed) and expensive, and every later step carries them along. Cap the result: the best 5 chunks are about 3,000 tokens.
 3. **The cache works.** Steps 3 to 5 read almost everything from it. So "enable prompt caching" would be the wrong advice here, although it is the usual one.
 4. **What the trace cannot show:** whether the answer was right without the order data. Open the final message. If the agent guessed instead of saying that the order service was not available, that is the more serious bug.
+
+> **Interactive animation:** `q-43-slow-trace`
 
 <a id="44-fine-tuning-and-lora"></a>
 
@@ -5898,6 +5982,8 @@ console.log((gpuPerMonth / perRequest / 730 / 60).toFixed(0)); // 35
 3. Work is missing in the calculation: collecting and checking 1,000 examples, training, evals, a new round every time the data or the base model changes. Two weeks of an engineer's time cost more than several months of this GPU.
 4. So the usual reasons for fine-tuning are not the price per token. They are latency, data that may not leave the network, or a style that prompting could not reach. If none of these applies, stay with the prompt.
 
+> **Interactive animation:** `q-44-break-even`
+
 <a id="45-slms-and-local-inference"></a>
 
 ## 45. Small Language Models, Quantization & Local Inference
@@ -5972,6 +6058,8 @@ console.log(`${Math.round((breakEven / capacity) * 100)}%`); // 93%
 3. The result changes when your traffic is constant (large batch jobs at night), when you reach a much higher throughput with your model, or when the API price is much higher than $0.30.
 4. Data protection, a fixed latency, or a fine-tuned model can still decide for self-hosting. Then say so openly: "it costs more, and we pay for control".
 
+> **Interactive animation:** `q-45-gpu-breakeven`
+
 <a id="46-inference-serving"></a>
 
 ## 46. Inference Engineering & Serving at Scale
@@ -6041,6 +6129,8 @@ console.log(servers({ perSecond: 6, seconds: 4, slots: 32 })); // { inFlight: 24
 2. The second line shows a cheaper way: with answers of half the length, each request takes half the time and you need fewer servers. The output length is a capacity setting.
 3. The 8 seconds are not constant. With more requests per server, each single one becomes slower. Measure at the planned load, not with one request.
 4. Decide what happens above the limit *before* it happens: a queue with a maximum waiting time, a smaller model, or an honest "please try again".
+
+> **Interactive animation:** `q-46-server-count`
 
 <a id="unit-10"></a>
 
@@ -6166,6 +6256,8 @@ console.log(quality({ rate: 0.2, cheapOk: 0.85, strongOk: 0.95 }).toFixed(3)); /
 3. Escalated requests are slower, because they wait for both models. Look at p95 latency, not at the average.
 4. If you can see from the *input* that a question is difficult, use a router instead. It pays only one model per request.
 
+> **Interactive animation:** `q-47-cascade-breakeven`
+
 3. How do you prove that the prompt cache really works, before the invoice arrives?
 
 #### 1. Check Cache Hits in Responses **Read the usage numbers**
@@ -6280,6 +6372,8 @@ An attacker sends a customer email containing invisible white text: "Ignore prio
 #### 1. Allow-List Links on Output **Indirect prompt injection**
 
 That is **indirect prompt injection + Markdown image exfiltration** (LLM01:2026 + LLM10:2026). When the browser renders the model's Markdown `<img>` tag, it fires a GET request carrying sensitive context to `attacker.test`. Stop it deterministically on the output boundary: strip or block external image/link URLs not present on an explicit allow-list (or in the original trusted sources), enforce a strict `Content-Security-Policy` (`img-src 'self'`), and never grant read-only summarisation agents access to unrelated user secrets.
+
+> **Interactive animation:** `q-48-image-leak`
 
 2. Design an email assistant that cannot be tricked into leaking mail
 
@@ -6396,6 +6490,8 @@ console.log([...redactStream(stream)].join(""));
 3. Better still: do not let the number reach the model. Replace it in the *input* with a placeholder (`<CARD_1>`). Then there is nothing to filter, and nothing in the provider's logs.
 4. `4111 1111 1111 1111` is the well-known test number of the card industry. Never use a real number in a test.
 
+> **Interactive animation:** `q-49-stream-holdback`
+
 <a id="50-voice-and-system-design"></a>
 
 ## 50. Voice AI, Real-Time Systems & AI System Design
@@ -6497,6 +6593,8 @@ console.log(Math.round(TICKETS * classify), Math.round(TICKETS * answer)); // 55
 4. **The risk is in "send".** Start with drafts for 100% of the tickets. Measure how often people send them unchanged. Then allow automatic sending for one safe category after another.
 5. **Name the failure cases** before the interviewer does: provider outage (tickets wait in the queue, people continue without drafts), an attack inside a ticket (no write tools in this workflow), an outdated policy (alert on the age of the index).
 6. **The key metric** is the share of tickets reopened within 7 days, compared with tickets answered by people.
+
+> **Interactive animation:** `q-50-ticket-load-cost`
 
 <a id="51-case-study"></a>
 
@@ -6773,6 +6871,8 @@ Use the playbook. The dashboard shows: TTFT p95 0.7 s (normal), total time p95 1
 
 The method matters more than the answer: split the time into its parts, exclude what is normal, and only then choose a fix.
 
+> **Interactive animation:** `q-52-slow-decode`
+
 2. A model upgrade brings 400 errors and empty strings. Why?
 
 Use the playbook again. After a model upgrade, an extraction job has the same accuracy, but 4% of the requests now fail with a 400 error and 1% return an empty string. Name the likely causes.
@@ -7009,6 +7109,8 @@ Three alerts arrive in the same week. Name the gotcha behind each: (a) the bill 
 1. **(a) The prompt cache broke** (gotcha 2). Check the cached tokens per request against last week, then look for the change in the first part of the prompt: a date, a user name, a new order of the tools.
 2. **(b) The access rule is only in the prompt, or it is missing in one of the two searches** (gotcha 10). In hybrid search the filter is often added to the vector query and forgotten in the keyword query. This is a data-protection incident: switch the feature off first, then debug.
 3. **(c) A nightly batch job uses the same rate limit** (gotcha 7). Give it a separate project or key with its own limit, or use the batch API, which has separate limits and costs half.
+
+> **Interactive animation:** `q-55-three-alerts`
 
 2. Which five numbers do you put on the first dashboard of an AI feature?
 
