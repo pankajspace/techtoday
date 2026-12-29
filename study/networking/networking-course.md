@@ -191,13 +191,13 @@ with socket.create_connection(("10.0.4.21", 5432), timeout=2) as s:
     print("tcp to the IP works:", s.getpeername())
 ```
 
+> **Interactive animation:** `q-1-ip-but-not-name`
+
 2. A router and a switch both forward traffic. What is the real difference?
 
 #### 1. Compare What Each Reads **MAC vs IP**
 
 What they look at, and what they change. A **switch** reads the MAC address, works inside one network, and passes the frame on unmodified. A **router** reads the IP address, joins *different* networks, and builds a completely new frame for the next hop while lowering the TTL. The box from your internet provider confuses people because it is five devices in one: a router, a switch, a Wi-Fi access point, a NAT and a DHCP server.
-
----
 
 <a id="2-the-link-layer"></a>
 
@@ -303,6 +303,8 @@ function isLocal(src, dst, prefix) {
 console.log(isLocal("10.0.0.7", "10.0.0.9", 24));      // true
 console.log(isLocal("10.0.0.7", "10.0.0.130", 25));    // false -> sent to the gateway
 ```
+
+> **Interactive animation:** `q-2-same-switch-no-ping`
 
 2. Whose MAC address is on the frame as it leaves your laptop?
 
@@ -424,6 +426,8 @@ function subnets(cidr, extraBits) {
 console.table(subnets("10.20.0.0/16", 3).slice(0, 6));
 ```
 
+> **Interactive animation:** `q-3-carve-slash16`
+
 2. Is `10.0.5.200` in the same subnet as `10.0.4.7/22`?
 
 #### 1. Find the Block Size **Yes, same /22**
@@ -517,6 +521,8 @@ ss -tino state established '( dport = :5432 )'
 
 ---
 
+> **Interactive animation:** `q-4-stale-connection`
+
 2. Your address is 192.168.1.20, but a site says 203.0.113.5. Which?
 
 Your home address shows as `192.168.1.20`, but a website says you are `203.0.113.5`. Which is right?
@@ -524,8 +530,6 @@ Your home address shows as `192.168.1.20`, but a website says you are `203.0.113
 #### 1. Private Versus Public Address **Both are right**
 
 Both. The first is your private address, valid only inside your home. The second belongs to your router, which replaces the source address on everything that leaves. If the router's *own* outside address is also private, or starts with `100.64`, your provider is running a second NAT for many customers at once. Then port forwarding on your router cannot work, because the packets never get as far as your router.
-
----
 
 <a id="unit-2"></a>
 
@@ -640,6 +644,8 @@ function readMessages(socket, onMessage) {
 const socket = net.createConnection({ host: "127.0.0.1", port: 9000 });
 readMessages(socket, (msg) => console.log("message:", msg.toString()));
 ```
+
+> **Interactive animation:** `q-5-recv-exactly`
 
 2. Three `write()` calls over TCP. What does the receiver read?
 
@@ -756,6 +762,8 @@ sysctl net.ipv4.ip_local_port_range        # 32768 60999 -> ~28k
 sysctl -w net.ipv4.ip_local_port_range="10240 65535"
 ```
 
+> **Interactive animation:** `q-6-port-exhaustion`
+
 2. What does a client see if the server crashes or loses power?
 
 A server process crashes while a client is connected. What does the client see? And if the whole server loses power?
@@ -818,6 +826,8 @@ Losing a packet in the middle of a large download is barely noticeable, but losi
 #### 1. Count the Duplicate ACKs **No hint, timer only**
 
 In the middle of a download, later packets keep arriving, and each triggers a duplicate ACK. Three of them tell the sender what is missing within about one round trip. After the *last* packet there is nothing more to arrive, so there are no duplicates and no hint. The sender has to wait for its timer, at least 200 ms on Linux. Small replies are nearly all "last packet", which is why APIs feel loss much more than downloads do.
+
+> **Interactive animation:** `q-7-lost-last-packet`
 
 2. Does the TCP checksum guarantee that a file arrived intact?
 
@@ -923,6 +933,8 @@ sysctl -w net.ipv4.tcp_wmem="4096 131072 16777216"
 ss -ti dst 10.20.0.9 | grep -E 'cwnd|rtt|send'
 ```
 
+> **Interactive animation:** `q-8-window-limits-scp`
+
 2. Phone downloading from a fast server. Which window limits it?
 
 A phone on a slow connection downloads from a fast server. Which window limits the transfer, and how would you tell?
@@ -930,8 +942,6 @@ A phone on a slow connection downloads from a fast server. Which window limits t
 #### 1. Read the Socket Statistics **Usually cwnd**
 
 Usually **cwnd**, the network's limit: the slow radio link is the bottleneck, so the sender discovers its capacity through loss or rising delay. It would be **rwnd** if the app stopped reading, for example because it is writing to slow storage. Look at the sender with `ss -ti`. A small `cwnd` with retransmissions points to the network; output containing `rwnd_limited` points to the receiver, and that is an application problem, not a network one.
-
----
 
 <a id="unit-3"></a>
 
@@ -1018,6 +1028,8 @@ for _ in range(3):
 # but "forever" on older versions with a security manager - set it explicitly
 ```
 
+> **Interactive animation:** `q-9-ttl-expiry`
+
 2. You create a missing DNS record. Why does the name still fail?
 
 You type a name that does not exist, then create the record a minute later. Why does it still fail?
@@ -1074,6 +1086,8 @@ Which of these can a client safely retry after a timeout: `GET /order/7`, `PUT /
 #### 1. Check for Idempotency **POST needs a key**
 
 The first three. After a timeout you do not know whether the server did the work, so the question is whether doing it *twice* is harmful. Reading twice, setting the same value twice or deleting twice all leave the same result: they are **idempotent**. `POST /orders` may create two orders. Make it safe with an idempotency key: the client sends a unique ID, and the server remembers it and returns the first result again.
+
+> **Interactive animation:** `q-10-safe-to-retry`
 
 2. You switched to HTTP/2 and the site is no faster. What do you check?
 
@@ -1154,6 +1168,8 @@ with socket.create_connection(("example.com", 443), timeout=3) as raw:
 # means the SERVER omitted an intermediate - not that you should disable verification
 ```
 
+> **Interactive animation:** `q-11-missing-intermediate`
+
 2. Can your employer or a café read your HTTPS traffic?
 
 #### 1. Metadata Versus Content **Unless their root installed**
@@ -1227,6 +1243,8 @@ console.log(clientIp("10.0.0.5", "1.2.3.4, 203.0.113.9"));   // 203.0.113.9
 console.log(clientIp("203.0.113.9", "1.2.3.4"));             // 203.0.113.9
 ```
 
+> **Interactive animation:** `q-12-real-client-ip`
+
 2. Is a CDN any use in front of an API it cannot cache?
 
 A CDN cannot cache a personalised API. Is there any reason to put one in front of it?
@@ -1234,8 +1252,6 @@ A CDN cannot cache a personalised API. Is there any reason to put one in front o
 #### 1. Terminate Near the User **About 300 ms to 115 ms**
 
 Yes: distance. A new HTTPS connection to an origin 100 ms away costs about 300 ms before the first byte (TCP, TLS, then the request). With an edge 5 ms away, the handshakes finish in 10 ms, and the edge forwards the request over a connection that is *already open*. The total falls to roughly 115 ms with nothing cached. You also gain protection against attacks and a second chance to retry on a better route.
-
----
 
 <a id="unit-4"></a>
 
@@ -1344,6 +1360,8 @@ print(f"server {t_first - t_tls:.3f}s")  # slow here -> and only here is it your
 #### 1. Compare Environments by Layer **Silence means dropped**
 
 A timeout means silence, so think "dropped" or "sent to the wrong place", not "nothing listening". Compare the two environments one layer at a time. Does the name resolve to the same address in both? Inside a container, `localhost` is the *container*, not your machine. Which route does each use (`ip route get`)? Docker's `172.17.0.0/16` may overlap with the network you are trying to reach, in which case the packets never leave the host. Finally, is a firewall or VPN admitting your laptop's address but not the container's?
+
+> **Interactive animation:** `q-13-container-timeout`
 
 <a id="14-basic-recap"></a>
 
@@ -1457,6 +1475,8 @@ TCP already retransmits lost data. Why does Wi-Fi also retransmit at its own lay
 
 It is, and it is worth it. This is the **end-to-end argument**: only the endpoints can guarantee correct delivery, so TCP must do it whatever the lower layers do. But a lower layer may *also* repair errors as an optimisation when that is much cheaper. Wi-Fi loses many frames and can resend within a millisecond, while TCP would need a full round trip and would slow down as well. Wired Ethernet loses almost nothing, so it does not bother. Reliability belongs at the ends; performance shortcuts may live in the middle.
 
+> **Interactive animation:** `q-15-wifi-retransmit`
+
 <a id="16-osi-and-tcp-ip"></a>
 
 ## 16. The OSI and TCP/IP Models
@@ -1495,6 +1515,8 @@ Layers 5 and 6 are the weakest part of OSI and the reason practitioners quietly 
 #### 1. Describe What It Does **Labels are loose**
 
 Say what the protocol *does*, then admit that the label is loose. TLS sits between a transport and an application and offers a byte stream to whatever is above: OSI would call it presentation, while the TCP/IP model puts it in the application layer. QUIC is a transport by function, with streams, ordering and congestion control, although it travels inside UDP and is implemented in a library. The model is a vocabulary for conversation, not a filing system that every protocol must fit.
+
+> **Interactive animation:** `q-16-layer-labels`
 
 <a id="17-encapsulation"></a>
 
@@ -1583,6 +1605,8 @@ You open an SSH session over a VPN and copy a file. How many headers wrap each p
 #### 1. Add Up the Headers **About 1,380 bytes**
 
 With WireGuard: Ethernet (14), outer IP (20), UDP (8), WireGuard (32), inner IP (20), inner TCP (20, or 32 with timestamps). The outer packet must still fit in 1,500 bytes, so the tunnel's MTU is `1500 − 60 = 1440`, or 1,420 to leave room for an IPv6 outer header, which is the default. That leaves about 1,380 bytes for TCP. The 5–8% you lose is small. The *danger* is a machine that does not know about it and keeps sending 1,500-byte packets.
+
+> **Interactive animation:** `q-17-vpn-headers`
 
 <a id="18-latency-and-bandwidth"></a>
 
@@ -1675,6 +1699,8 @@ iperf3 -c 10.30.0.7 -t 20            # single stream
 iperf3 -c 10.30.0.7 -t 20 -P 8       # eight streams: 8 windows in parallel
 ```
 
+> **Interactive animation:** `q-18-window-limited`
+
 <a id="unit-6"></a>
 
 ## Unit 6 — The Link Layer in Depth
@@ -1748,6 +1774,8 @@ Two hosts show heavy packet loss, but only when transferring in bulk. `ethtool` 
 
 A **duplex mismatch**. One side was fixed at "100 Mbit/s full duplex" by hand; the other tried to negotiate, got no answer, and fell back to half duplex. The half-duplex side still believes in collisions: when it hears incoming data while sending, it stops and retries. Light traffic survives, because the two rarely talk at the same moment. Bulk transfers collapse. Leave both ends on auto-negotiation, and look for a rising count of late collisions or CRC errors in `ethtool -S`.
 
+> **Interactive animation:** `q-19-duplex-mismatch`
+
 <a id="20-switching-and-vlans"></a>
 
 ## 20. Switching, VLANs and Spanning Tree
@@ -1804,6 +1832,8 @@ Two servers are in the same VLAN but on different switches, and cannot reach eac
 #### 1. Check the Trunk List **VLAN not on trunk**
 
 The link between the switches does not carry that VLAN. A trunk forwards only the VLANs on its allowed list, and a new VLAN is easily added to both switches' ports and forgotten on the trunk between them. A close relative is a **native VLAN mismatch**, where untagged frames change VLAN as they cross. Confirm it by checking whether each switch has learned the *other* server's MAC address: if ARP requests never arrive on the far side, the frame is dying on the trunk.
+
+> **Interactive animation:** `q-20-vlan-trunk`
 
 <a id="21-arp-and-ndp"></a>
 
@@ -1897,6 +1927,8 @@ After a failover, the virtual IP answers ping from the same subnet but not from 
 
 Everyone has an old mapping from the IP to the *failed* machine's MAC. The new owner sends a gratuitous ARP to correct it, and the hosts nearby updated. The **router** did not: some ignore unsolicited ARP for security, or the packet was lost, since it is sent once and never acknowledged. Traffic from other networks enters through that router, so it goes to the dead MAC until the entry expires. Send the announcement several times, or keep a *virtual MAC* that moves together with the IP, as VRRP does.
 
+> **Interactive animation:** `q-21-stale-arp`
+
 <a id="unit-7"></a>
 
 ## Unit 7 — The Network Layer & Internet Routing
@@ -1946,6 +1978,8 @@ Your Docker containers cannot reach one particular office server, though everyth
 #### 1. Longest Prefix Match Wins **Docker range overlaps**
 
 Docker's default bridge uses `172.17.0.0/16`. The host therefore has a directly connected route for that whole range, and longest prefix match prefers it to the default route. The packet goes to the local bridge, where nobody has that address, instead of to the office. `ip route get 172.17.8.20` shows `dev docker0` and ends the argument. Move Docker's networks with `default-address-pools` in `/etc/docker/daemon.json`, to a range that your organisation has reserved for it.
+
+> **Interactive animation:** `q-22-docker-overlap`
 
 <a id="23-subnetting"></a>
 
@@ -2052,6 +2086,8 @@ console.log(cidrInfo("10.42.0.0/19"));
 console.log(overlaps("10.42.0.0/19", "10.42.16.0/20"));   // true
 ```
 
+> **Interactive animation:** `q-23-vpc-plan`
+
 <a id="24-ipv6"></a>
 
 ## 24. IPv6
@@ -2124,6 +2160,8 @@ console.log("addresses in one /64:", (2n ** 64n).toLocaleString("en-US"));
 // fe80::5054:ff:fe12:3456
 // addresses in one /64: 18,446,744,073,709,551,616
 ```
+
+> **Interactive animation:** `q-24-slaac-64`
 
 <a id="25-the-ip-header"></a>
 
@@ -2216,6 +2254,8 @@ HTTPS to one partner hangs right after the ClientHello, but only from the office
 
 A path MTU black hole, and post-quantum TLS is making it more common. The TCP handshake is tiny and succeeds. Then the ClientHello, now close to 2 KB with the hybrid key exchange, fills a complete packet for the first time. The tunnel cannot carry 1,500 bytes, a firewall eats the ICMP reply, and the sender resends the same oversized packet for ever. Prove it with `ping -M do -s 1372` and larger. Fix it by allowing ICMP type 3 code 4, or by clamping the MSS on the VPN gateway.
 
+> **Interactive animation:** `q-25-mtu-black-hole`
+
 <a id="26-icmp"></a>
 
 ## 26. ICMP, ping and traceroute
@@ -2253,6 +2293,8 @@ A path MTU black hole, and post-quantum TLS is making it more common. The TCP ha
 #### 1. Probe the Real Port **Probes ignored, not traffic**
 
 No. The probes are being ignored, not the traffic. Some device from hop 6 on discards the UDP packets traceroute sends by default, or does not send ICMP replies. The site works because your browser uses TCP 443, which is allowed. Repeat it with `traceroute -T -p 443`, which sends the kind of packet that the firewall must accept. Only when the *destination* stops answering on the port you actually need do you have evidence of a fault.
+
+> **Interactive animation:** `q-26-traceroute-stars`
 
 <a id="27-routing"></a>
 
@@ -2388,6 +2430,8 @@ Traffic to a server arrives, but the replies never come back. The server's logs 
 
 **Asymmetric routing.** The request and the reply choose their paths independently, and the reply is following the server's own table, perhaps out of a second interface. If a stateful firewall sits on only one of the paths, it sees a reply to a connection it never saw begin, and drops it. Linux may do the same through reverse path filtering (`rp_filter`). Run `ip route get <client-ip>` *on the server* to see where replies really go, and capture on every interface at once with `tcpdump -ni any`.
 
+> **Interactive animation:** `q-27-asymmetric-route`
+
 <a id="28-interior-routing"></a>
 
 ## 28. Interior Routing — RIP and OSPF
@@ -2459,6 +2503,8 @@ console.log("at 30 s per update:", rounds * 30 / 60, "minutes of looping");
 // at 30 s per update: 4 minutes of looping
 ```
 
+> **Interactive animation:** `q-28-count-to-infinity`
+
 <a id="29-bgp"></a>
 
 ## 29. BGP and the Shape of the Internet
@@ -2523,6 +2569,8 @@ A provider you have never heard of announces `203.0.113.0/25`, and half of your 
 
 A hijack, or an accident with the same effect. The /25 is more specific, so longest prefix match sends the lower half of your addresses to them, however good your own route is. The IPv4 internet generally ignores anything longer than a /24, so normally a /25 would not spread, and you cannot win by announcing /26s. Call your transit providers to have it filtered, and contact the network concerned. The lasting protection is a signed **ROA** in RPKI with the maximum length set to /24, so that networks that validate reject the bogus route automatically.
 
+> **Interactive animation:** `q-29-slash25-hijack`
+
 <a id="30-nat"></a>
 
 ## 30. NAT and Private Addressing
@@ -2586,6 +2634,8 @@ console.log("per instance, 500 instances:", 55_000 / 500, "connections each");
 // per instance, 500 instances: 110 connections each
 ```
 
+> **Interactive animation:** `q-30-nat-ports`
+
 <a id="31-dhcp"></a>
 
 ## 31. DHCP and Autoconfiguration
@@ -2628,6 +2678,8 @@ New laptops in one office get `169.254` addresses, while existing ones work. Wha
 #### 1. Check the Lease Pool **Pool exhausted**
 
 The address pool is **exhausted**. Existing machines renew addresses they already hold; new ones find nothing left. A pool of 200 with a lease of eight days fills up quickly when visitors and phones each take one for an hour and keep it for a week. Check the server's lease table, then shorten the lease or enlarge the pool. If the pool has room, capture the traffic: a DISCOVER with no OFFER points to the relay or the VLAN, and an OFFER from an unknown server points to a rogue one.
+
+> **Interactive animation:** `q-31-pool-exhausted`
 
 <a id="unit-8"></a>
 
@@ -2850,6 +2902,8 @@ receiver.bind(0, "127.0.0.1", () => {
 // datagram: three
 ```
 
+> **Interactive animation:** `q-33-game-udp`
+
 <a id="34-tcp-connections"></a>
 
 ## 34. TCP Connection Management
@@ -2912,6 +2966,8 @@ A **RST** tears a connection down immediately with no four-way exchange. You get
 #### 1. Close Your Own Sockets **No, fix the code**
 
 No. `CLOSE_WAIT` has no timeout, because the kernel is waiting for *you*. The other side has finished and sent its FIN; your program has not called `close()`. The usual causes are an HTTP response whose body is never read or closed, an exception that skips the cleanup, or a pool that never checks its idle connections. Each one keeps a file descriptor until the process fails with "too many open files". Find the owner with `ss -tnp state close-wait`, then look at the code path that talks to that address.
+
+> **Interactive animation:** `q-34-close-wait`
 
 <a id="35-tcp-reliability"></a>
 
@@ -3011,6 +3067,8 @@ console.log("jumping 50-250 ms  :", Math.round(last(Array.from({ length: 30 }, (
 // jumping 50-250 ms  : 583 ms
 ```
 
+> **Interactive animation:** `q-35-rto-timer`
+
 <a id="36-tcp-flow-control"></a>
 
 ## 36. TCP Flow Control
@@ -3051,6 +3109,8 @@ Your producer calls `send()`, and it suddenly blocks for seconds. The network is
 #### 1. Follow the Backpressure **Receiver stopped reading**
 
 The consumer has stopped reading. Its receive buffer filled up, it advertised a window of zero, your own send buffer then filled up behind it, and the kernel made `send()` wait. This is backpressure doing its job, and it protects both machines' memory. In Node the same signal is `write()` returning `false`: if you ignore it and keep writing, the data piles up in your own process instead, until it is killed. Stop, wait for `drain`, or let `stream.pipeline()` do it for you.
+
+> **Interactive animation:** `q-36-send-blocks`
 
 <a id="37-tcp-congestion-control"></a>
 
@@ -3166,6 +3226,8 @@ for (let rtt = 1; rtt <= 200; rtt++) {
 // rtt 200: 37 37        <- equal, and nobody told either flow about the other
 ```
 
+> **Interactive animation:** `q-37-aimd-fairness`
+
 <a id="38-tcp-tuning"></a>
 
 ## 38. TCP Performance Tuning
@@ -3202,6 +3264,8 @@ A request over a fresh connection takes 5 round trips to deliver 100 KB, but onl
 #### 1. Slow Start Ramp **Reuse beats tuning**
 
 Slow start. A new connection may send 10 segments (about 14 KB) in its first round trip, then 28 KB, then 56 KB, so 100 KB needs four trips after the handshake. An established connection already has a large window and sends everything at once. That is why connection reuse beats most kernel tuning. One catch: Linux shrinks the window again after a period of silence. If your traffic arrives in bursts over long-lived connections, `net.ipv4.tcp_slow_start_after_idle=0` is one of the few settings worth changing.
+
+> **Interactive animation:** `q-38-slow-start`
 
 <a id="unit-9"></a>
 
@@ -3314,6 +3378,8 @@ Resolving a name inside your cluster takes exactly 5 seconds, occasionally. What
 #### 1. Read the Number as Timeout **One lost packet**
 
 It is a **timeout**, not slowness. The stub resolver sends a UDP question, waits five seconds by default, and asks again. So one packet is being lost. In Kubernetes the classic cause is a race when the A and AAAA questions leave from the same source port at the same moment and connection tracking drops one. Run a DNS cache on each node (NodeLocal DNSCache), or add `single-request-reopen` to the resolver options. The general lesson: *a suspiciously round latency is always a timer.*
+
+> **Interactive animation:** `q-39-dns-5s`
 
 <a id="40-http11"></a>
 
@@ -3459,6 +3525,8 @@ const server = http.createServer((req, res) => {
 
 The page was stored and shown again without asking the server. Personal pages need `Cache-Control: no-store`, which keeps no copy at all. `no-cache` is not enough, because it permits storing. Worse is `public`, or a `max-age` without `private`, on the same page: a CDN could then store one user's page and hand it to *another* user. Make `private, no-store` the default for everything behind a login, and choose caching deliberately for each public route.
 
+> **Interactive animation:** `q-40-back-after-logout`
+
 <a id="41-http2"></a>
 
 ## 41. HTTP/2
@@ -3497,6 +3565,8 @@ Server push — the ability to send resources the client had not requested — w
 
 Because it uses one TCP connection where HTTP/1.1 uses six. When a packet is lost, TCP holds back everything behind it, so all the HTTP/2 streams stop. With six connections, one loss stalls a sixth of the traffic, and only that connection halves its speed. At 0% loss HTTP/2 wins clearly; at about 2% it can lose. HTTP/3 gives you both: one connection, with each stream recovering by itself.
 
+> **Interactive animation:** `q-41-h2-loss`
+
 <a id="42-http3"></a>
 
 ## 42. HTTP/3 and QUIC
@@ -3534,6 +3604,8 @@ Why UDP rather than a new protocol number? Because **middleboxes** — NATs, fir
 #### 1. Discovery Through Alt-Svc **Normal on first visit**
 
 Probably not. A browser cannot assume that a server speaks QUIC, so it connects with TCP, sees the `Alt-Svc` header in the response, and uses HTTP/3 from the *next* connection. An HTTPS record in DNS lets it start with HTTP/3 straight away. If later visits do not switch either, check the usual suspects: UDP 443 is closed in the security group, or the load balancer in front does not support it. A few percent of networks block UDP altogether, and their users will always fall back.
+
+> **Interactive animation:** `q-42-alt-svc`
 
 <a id="43-tls"></a>
 
@@ -3616,6 +3688,8 @@ openssl s_client -connect cloudflare.com:443 -groups X25519MLKEM768 </dev/null 2
 #### 1. Replay the Early Data **Allow only safe requests**
 
 They cannot read or change it. They can **send it again**, because the server has not yet contributed any fresh randomness of its own when it accepts early data. If the recording contains `POST /transfer`, the transfer may happen twice. So accept 0-RTT only for requests that are safe to repeat. Servers behind a proxy can look for the `Early-Data: 1` header and answer `425 Too Early`, which makes the client repeat the request after the full handshake.
+
+> **Interactive animation:** `q-43-zero-rtt-replay`
 
 <a id="44-network-code"></a>
 
@@ -3763,6 +3837,8 @@ A service has a 2-second timeout and 3 attempts, and it calls another service co
 
 Each user request becomes up to 9 calls to a service that is already failing, and may take more than 12 seconds, long after the user has gone. Retries multiply at every layer. Retry at **one** layer only, normally the one nearest the failure. Pass the remaining time budget down with the request, so that inner calls stop when the outer one has given up. And add a retry budget, so that during an outage retries stay a small percentage of the traffic instead of tripling it.
 
+> **Interactive animation:** `q-44-retry-layers`
+
 <a id="unit-10"></a>
 
 ## Unit 10 — Networks in Production & Playbooks
@@ -3851,6 +3927,8 @@ console.log("consistent hash:", moved(ring(four), ring(three)), "of keys move");
 // consistent hash: 22% of keys move
 ```
 
+> **Interactive animation:** `q-45-cache-rehash`
+
 <a id="46-cdns"></a>
 
 ## 46. CDNs and Anycast
@@ -3888,6 +3966,8 @@ Users are steered to a nearby edge by **anycast** (the same IP address announced
 #### 1. Work Outward From User **Browser cannot be purged**
 
 Work outward from the user. The **browser** has its own copy, and no CDN purge can reach it: with `max-age` of a year, it is gone from your control. A **service worker** may be serving from its own store. Another **edge location** may not have processed the purge yet. A **shield** tier between the edges and your origin may have refilled the edge with the old version. And the **origin** itself may still be serving it from its own cache. That is the case for file names with a hash: a new name cannot be stale.
+
+> **Interactive animation:** `q-46-purge-hiding`
 
 <a id="47-cloud-networking"></a>
 
@@ -3959,6 +4039,8 @@ An instance in a private subnet cannot reach the internet. The security group al
 
 Follow the packet out *and back*. The subnet's **route table** needs `0.0.0.0/0` pointing to a NAT gateway. The NAT gateway must sit in a **public** subnet, whose own table points to the internet gateway. The **network ACL** must allow the outbound traffic *and* the replies on ports 1024–65535, because it remembers nothing. And **DNS** must work, or it will only look like a connection problem. The most common mistake is a NAT gateway placed in the private subnet that it is meant to serve.
 
+> **Interactive animation:** `q-47-nat-path`
+
 <a id="48-security"></a>
 
 ## 48. Network Security
@@ -4017,6 +4099,8 @@ Your server fetches a preview image from a URL that the user supplies. What can 
 #### 1. Resolve Once, Then Check **SSRF risk**
 
 **Server-side request forgery.** The user supplies `http://169.254.169.254/` and your server hands over its cloud credentials, or `http://10.0.0.8:6379/` and it probes your internal network. Checking the host name is not enough: a name can resolve to a public address when you check it and a private one when you connect (*DNS rebinding*), and a redirect can lead anywhere. Resolve the name once, check the **IP**, connect to *that* IP, and repeat for every redirect. Better still, make the fetch from an isolated service with no route to the internal network, and require IMDSv2.
+
+> **Interactive animation:** `q-48-ssrf-check`
 
 <a id="49-performance-debugging"></a>
 
@@ -4135,6 +4219,8 @@ Median latency is 20 ms, but the 99th percentile is 220 ms. CPU, memory and data
 #### 1. Read the Latency Gap **Tail packet loss**
 
 The *gap* is the clue: 200 ms, the floor of TCP's retransmission margin on Linux. About one request in a hundred is losing a packet at the tail of a message. Averages hide it, and application metrics cannot see it. Compare `nstat TcpRetransSegs` with the total sent, look for `retrans` in `ss -ti`, and find out whether the slow requests share a host, a rack or a path. Learn the family: 40 ms suggests delayed ACK, 200 ms a retransmission, 1 s a lost SYN, 5 s a DNS timeout.
+
+> **Interactive animation:** `q-49-tail-loss`
 
 <a id="50-case-study"></a>
 

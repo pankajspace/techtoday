@@ -2506,4 +2506,1490 @@ VIZ["case-sydney-checkout"] = {
         ];
     },
 };
+
+/* ---- question animations, batch 1 ---- */
+
+VIZ["q-1-ip-but-not-name"] = {
+    title: "IP works, name fails: which layer is broken?",
+    legend: [["lg-act", "testing now"], ["lg-done", "proven to work"], ["lg-out", "broken"], ["lg-idle", "not tested"]],
+    build() {
+        const draw = (states, lines, names = ["link", "network", "transport", "application"]) => {
+            let s = capHTML(20, 22, "your service → database", "start");
+            names.forEach((n, i) => (s += boxHTML(20 + i * 158, 36, 146, 42, n, states[i] || "n-idle")));
+            lines.forEach((t, i) => (s += capHTML(330, 110 + i * 20, t)));
+            return svgHTML(660, 160, s);
+        };
+        const ok3 = ["n-done", "n-done", "n-done"];
+        return [
+            { stage: draw([], ["by IP: the database answers", "by hostname: the connection fails"]), note: "Your service can reach the database by <b>IP address</b> but not by hostname. One works and one does not, and that difference is the clue." },
+            { stage: draw(["n-done"], ["frames leave this machine", "and replies come back"]), note: "A working IP connection sends frames out and gets replies. So the <b>link layer</b> is fine." },
+            { stage: draw(["n-done", "n-done"], ["ip route get 10.0.4.21", "ping -c2 10.0.4.21"]), note: "Routing works too: there is a route to <code>10.0.4.21</code> and the far end answers. The <b>network layer</b> is fine." },
+            { stage: draw(ok3, ["nc -vz 10.0.4.21 5432", "the port is open"]), note: "<code>nc -vz</code> shows that port <code>5432</code> accepts connections. The <b>transport layer</b> is fine, firewalls on the path included." },
+            { stage: draw([...ok3, "n-act"], ["dig +short db.internal", "resolvectl query db.internal"]), note: "Only one step is left: turning the name into an address. Test it with <code>dig</code> and <code>resolvectl query</code>." },
+            { stage: draw([...ok3, "n-out"], ["db.internal → no usable address", "DNS is the failing step"]), note: "The name does not resolve. That step is <b>DNS</b>, an application-layer service, so the fault is at the top of the stack." },
+            { stage: draw(["n-act", "n-idle", "n-idle"], ["where can the fault be?", "check these three"], ["resolver config", "DNS server", "DNS record"]), note: "First suspect: the <b>resolver configuration</b> on this machine. Is it asking the right DNS server?" },
+            { stage: draw(["n-idle", "n-act", "n-act"], ["where can the fault be?", "never routing or firewalls"], ["resolver config", "DNS server", "DNS record"]), note: "Then the <b>DNS server</b> and the <b>record</b> itself. Routing and firewall rules are already proven, so leave them alone." },
+            { stage: draw([...ok3, "n-out"], ["working IP + failing name = DNS", "a two-line diagnosis"]), note: "<b>Conclusion.</b> Reaching it by IP proves link, network and transport. Only name resolution failed, so look at DNS and nowhere else." },
+        ];
+    },
+};
+
+VIZ["q-2-same-switch-no-ping"] = {
+    title: "Two hosts on one switch cannot ping",
+    legend: [["lg-act", "checking now"], ["lg-done", "ruled out or fine"], ["lg-out", "fault here"], ["lg-idle", "not checked"]],
+    build() {
+        const draw = ({ a = "n-idle", b = "n-idle", sw = "n-idle", gw = "n-idle", gwl = "gateway", wire = "e-idle", arp = "ARP: ?", as = "n-idle", lines = [] }) => {
+            let s = boxHTML(20, 20, 140, 44, "host A", a) + boxHTML(260, 20, 140, 44, "switch", sw) + boxHTML(500, 20, 140, 44, "host B", b);
+            s += arrowHTML(162, 42, 256, 42, wire) + arrowHTML(402, 42, 496, 42, wire);
+            s += boxHTML(260, 82, 140, 34, gwl, gw) + boxHTML(20, 82, 190, 34, arp, as);
+            lines.forEach((t, i) => (s += capHTML(330, 146 + i * 20, t)));
+            return svgHTML(660, 190, s);
+        };
+        return [
+            { stage: draw({ a: "n-out", b: "n-out", lines: ["same switch, same subnet", "ping fails"] }), note: "Host A and host B are plugged into the same switch, in the same subnet, yet they cannot ping each other." },
+            { stage: draw({ gw: "n-done", gwl: "not involved", lines: ["traffic goes switch to host", "no routing at all"] }), note: "Same subnet means <b>no routing</b>. The gateway, the routing table and forwarding firewall rules are all irrelevant." },
+            { stage: draw({ a: "n-act", b: "n-act", gw: "n-done", gwl: "not involved", lines: ["ip -brief addr", "do both agree on address and mask?"] }), note: "Run <code>ip -brief addr</code> on both. If the masks disagree, one host thinks the other is remote and sends via the gateway." },
+            { stage: draw({ a: "n-act", gw: "n-done", gwl: "not involved", as: "n-act", arp: "ip neigh", lines: ["ip neigh flush all", "force a fresh ARP round"] }), note: "Next read the ARP cache with <code>ip neigh</code>. Flush it first with <code>ip neigh flush all</code> for a clean test." },
+            { stage: draw({ a: "n-act", sw: "n-act", b: "n-act", wire: "e-act", arp: "ARP request", as: "n-act", lines: ["sudo tcpdump -ni eth0 arp", "watch the question and the reply"] }), note: "Ping again and watch the wire with <code>tcpdump</code>. The ARP cache state now splits the problem in two." },
+            { stage: draw({ a: "n-act", b: "n-out", arp: "INCOMPLETE", as: "n-out", lines: ["case 1: the ARP request gets no reply", "the fault is at layer 2"] }), note: "Case 1: the entry is <code>INCOMPLETE</code>. Nothing replied to the ARP request." },
+            { stage: draw({ sw: "n-out", b: "n-out", wire: "e-idle", arp: "INCOMPLETE", as: "n-out", lines: ["check: physical link, VLAN mismatch,", "host firewall blocking ARP"] }), note: "So check the <b>physical link</b>, the <b>VLAN</b> on the switch ports, and a host firewall that blocks ARP." },
+            { stage: draw({ a: "n-done", sw: "n-done", b: "n-out", wire: "e-done", arp: "REACHABLE", as: "n-done", lines: ["case 2: frames arrive, ping still fails", "a host firewall drops ICMP"] }), note: "Case 2: the entry resolves but ping still fails. Frames are arriving, so a <b>host firewall</b> is dropping ICMP." },
+            { stage: draw({ a: "n-out", sw: "n-done", gw: "n-out", gwl: "used wrongly", arp: "no entry for B", lines: ["case 3: the masks disagree", "one host sends via the gateway"] }), note: "Case 3: the masks disagree. One host treats the other as remote, so it asks ARP for the gateway and not for its neighbour." },
+            { stage: draw({ a: "n-done", sw: "n-done", b: "n-done", wire: "e-done", arp: "ARP decides", as: "n-done", lines: ["INCOMPLETE → link, VLAN, ARP blocked", "REACHABLE → ICMP filtered"] }), note: "<b>Conclusion.</b> Ignore routing. Check address and mask, then the ARP cache: its state tells you whether layer 2 is broken or only ICMP is filtered." },
+        ];
+    },
+};
+
+VIZ["q-3-carve-slash16"] = {
+    title: "Carving 10.20.0.0/16 into /19 subnets",
+    legend: [["lg-act", "assigned now"], ["lg-done", "assigned"], ["lg-cmp", "held in reserve"], ["lg-idle", "not yet assigned"]],
+    build() {
+        const NAMES = ["public-a", "private-a", "public-b", "private-b", "public-c", "private-c"];
+        const THIRD = [0, 32, 64, 96, 128, 160, 192, 224];
+        const draw = (n, fresh, reserve, lines) => {
+            let s = capHTML(20, 20, "VPC 10.20.0.0/16", "start");
+            THIRD.forEach((t, i) => {
+                const x = 20 + (i % 4) * 158;
+                const y = 32 + Math.floor(i / 4) * 72;
+                const state = fresh.includes(i) ? "n-act" : i < n ? "n-done" : reserve && i > 5 ? "n-cmp" : "n-idle";
+                const label = i < n ? NAMES[i] : reserve && i > 5 ? "reserve" : "/19";
+                s += boxHTML(x, y, 146, 40, label, state, `10.20.${t}.0/19`);
+            });
+            lines.forEach((t, i) => (s += capHTML(330, 190 + i * 20, t)));
+            return svgHTML(660, 222, s);
+        };
+        const whole = () => svgHTML(660, 222, capHTML(20, 20, "VPC 10.20.0.0/16", "start") + boxHTML(20, 32, 620, 112, "10.20.0.0/16", "n-idle") + capHTML(330, 190, "need: 3 zones × (public + private) = 6 subnets"));
+        return [
+            { stage: whole(), note: "You have <code>10.20.0.0/16</code> and need three availability zones, each with a public and a private subnet: <b>six</b> subnets." },
+            { stage: draw(0, [], false, ["borrow 3 bits: 2³ = 8 blocks", "each /19 has 8,190 usable hosts"]), note: "Borrow <b>three bits</b>: <code>/16</code> becomes <code>/19</code>, giving 8 blocks. Each step in the third octet is 32." },
+            { stage: draw(2, [0, 1], false, ["zone a: 2 subnets", "10.20.0.1 to 10.20.63.254"]), note: "Zone a takes the first two blocks: <code>public-a</code> and <code>private-a</code>." },
+            { stage: draw(4, [2, 3], false, ["zone b: 2 subnets", "10.20.64.1 to 10.20.127.254"]), note: "Zone b takes the next two: <code>public-b</code> and <code>private-b</code>." },
+            { stage: draw(6, [4, 5], false, ["zone c: 2 subnets", "10.20.128.1 to 10.20.191.254"]), note: "Zone c takes two more. All six subnets are placed, with no overlap." },
+            { stage: draw(6, [], true, ["2 blocks left for growth", "10.20.192.0 to 10.20.255.255"]), note: "Two <code>/19</code> blocks stay empty. They are room for growth, so leave the gap on purpose." },
+            { stage: draw(6, [1], true, ["too small and it fills up", "resize = rebuild what is in it"]), note: "Why so large? A subnet <b>cannot be resized</b> once it holds resources. If it is too small you have to rebuild." },
+            { stage: draw(6, [], false, ["a peered network must not overlap", "so choose the whole range with care"]), note: "Also plan for <b>peering</b>: another network you connect to later must not use an overlapping range. Do not grab space you may need elsewhere." },
+            { stage: draw(6, [1], true, ["10.20.36.9 in 10.20.32.0/19?", "yes: private-a"]), note: "A router's membership test: <code>10.20.36.9</code> falls between <code>10.20.32.0</code> and <code>10.20.63.255</code>, so it is in <code>private-a</code>." },
+            { stage: draw(6, [], true, ["6 × /19 used, 2 × /19 spare", "generous now, no rebuild later"]), note: "<b>Conclusion.</b> Allocate a large block, subnet it sparsely and leave gaps: six <code>/19</code>s used, two spare. Resizing and overlapping ranges are costly to fix." },
+        ];
+    },
+};
+
+VIZ["q-4-stale-connection"] = {
+    title: "The connection that goes stale overnight",
+    legend: [["lg-act", "sending now"], ["lg-done", "healthy"], ["lg-out", "lost or broken"], ["lg-idle", "idle"]],
+    build() {
+        const draw = ({ w = "ESTABLISHED", ws = "n-done", n = "mapping kept", ns = "n-done", d = "ESTABLISHED", ds = "n-done", l = "e-idle", r = "e-idle", lines = [] }) => {
+            let s = boxHTML(20, 30, 150, 48, "worker", ws, w) + boxHTML(255, 30, 150, 48, "NAT gateway", ns, n) + boxHTML(490, 30, 150, 48, "database", ds, d);
+            s += arrowHTML(172, 54, 251, 54, l) + arrowHTML(407, 54, 486, 54, r);
+            lines.forEach((t, i) => (s += capHTML(330, 128 + i * 20, t)));
+            return svgHTML(660, 172, s);
+        };
+        return [
+            { stage: draw({ l: "e-act", r: "e-act", ws: "n-act", lines: ["daytime: queries flow", "NAT idle timeout: 350 s"] }), note: "The worker talks to the database through a <b>NAT gateway</b>, which remembers a mapping for the connection. Cloud NAT often has a 350 s idle timeout." },
+            { stage: draw({ ns: "n-idle", n: "idle 300 s", ws: "n-idle", ds: "n-idle", lines: ["night: nothing is sent", "the idle timer is running"] }), note: "Overnight the worker has nothing to do. No packet crosses the NAT, so its idle timer keeps counting." },
+            { stage: draw({ ns: "n-out", n: "mapping deleted", lines: ["350 s of silence", "neither end is told"] }), note: "After the timeout the NAT <b>silently deletes</b> the mapping. Both ends still believe the connection is <code>ESTABLISHED</code>." },
+            { stage: draw({ ns: "n-out", n: "no mapping", ws: "n-act", l: "e-act", lines: ["morning: first query is sent", "it goes into a void"] }), note: "The next query is sent. The NAT no longer knows this connection, so the query never reaches the database." },
+            { stage: draw({ ns: "n-out", n: "no mapping", ws: "n-out", w: "waiting", l: "e-act", lines: ["TCP retransmits, again and again", "the query blocks for minutes"] }), note: "The worker blocks while TCP retransmits. It gives up only minutes later. A retry alone does not help: the first query after a gap is always lost." },
+            { stage: draw({ ws: "n-act", w: "keep-alive on", ns: "n-done", n: "new mapping", lines: ["fix: probe after 60 s idle", "then every 15 s, at most 4 failures"] }), note: "The fix: enable TCP <b>keep-alive</b> with <code>TCP_KEEPIDLE 60</code>, well below 350 s. A connection pool that recycles idle connections also works." },
+            { stage: draw({ ws: "n-act", w: "probe", l: "e-act", r: "e-act", n: "timer reset", lines: ["60 s idle: a small probe crosses", "60 is far below 350"] }), note: "After 60 idle seconds the worker sends a probe. It passes through the NAT and resets the idle timer." },
+            { stage: draw({ l: "e-done", r: "e-done", n: "mapping kept", lines: ["all night: probes answered", "the mapping never expires"] }), note: "The database answers each probe. All night the NAT sees traffic often enough to keep the mapping." },
+            { stage: draw({ ws: "n-act", w: "notices it", ds: "n-out", d: "really dead", l: "e-act", ns: "n-idle", lines: ["60 s + 4 × 15 s", "detected in about 2 minutes"] }), note: "A bonus: if the peer is truly dead, four failed probes end the connection in about <b>2 minutes</b> instead of about 15." },
+            { stage: draw({ lines: ["send more often than the idle timeout", "keep-alive, ping or pool recycling"] }), note: "<b>Conclusion.</b> A NAT or load balancer forgets idle connections without telling anyone. Send traffic more often than its timeout." },
+        ];
+    },
+};
+
+VIZ["q-5-recv-exactly"] = {
+    title: "Reading a length-prefixed message in pieces",
+    legend: [["lg-act", "just arrived"], ["lg-done", "in the buffer"], ["lg-out", "connection lost"], ["lg-idle", "not yet arrived"]],
+    build() {
+        const HEAD = ["00", "00", "00", "05"];
+        const BODY = ["h", "e", "l", "l", "o"];
+        const draw = (h, hf, b, bf, call, state = "n-idle", bad = false) => {
+            let s = capHTML(20, 20, "header: 4 bytes", "start") + capHTML(330, 20, "payload", "start");
+            HEAD.forEach((v, i) => (s += boxHTML(20 + i * 60, 30, 52, 40, i < h ? v : "?", i >= h ? (bad ? "n-out" : "n-idle") : i >= h - hf ? "n-act" : "n-done")));
+            BODY.forEach((v, i) => (s += boxHTML(330 + i * 62, 30, 54, 40, i < b ? v : "?", i >= b ? (bad ? "n-out" : "n-idle") : i >= b - bf ? "n-act" : "n-done")));
+            s += boxHTML(130, 98, 400, 38, call, state);
+            return svgHTML(660, 150, s);
+        };
+        return [
+            { stage: draw(0, 0, 0, 0, "need 4 header bytes"), note: "The sender wrote a 4-byte length, here <code>5</code>, then the 5 bytes <code>hello</code>. TCP keeps the order but not the message boundaries." },
+            { stage: draw(3, 3, 0, 0, "recv(4) returns 3 bytes", "n-act"), note: "<code>recv(4)</code> means \"<b>up to</b> 4 bytes\". Only 3 have arrived, so it returns 3. One call would leave you with a broken header." },
+            { stage: draw(3, 0, 0, 0, "len(buf) = 3, still short"), note: "<code>recv_exactly</code> appends them to <code>buf</code>. <code>3 &lt; 4</code>, so the loop runs again and asks for just 1 more byte." },
+            { stage: draw(4, 1, 0, 0, "recv(1) returns 1 byte", "n-act"), note: "The last header byte arrives. The buffer now holds exactly 4 bytes." },
+            { stage: draw(4, 0, 0, 0, "length = 5, under 10 MB", "n-done"), note: "<code>struct.unpack(\"!I\", ...)</code> reads the length: 5. It is checked against a 10 MB limit, because a length off the wire is never trusted." },
+            { stage: draw(4, 0, 2, 2, "recv(5) returns 2 bytes", "n-act"), note: "Now read the payload the same way. <code>recv(5)</code> returns only <code>he</code>." },
+            { stage: draw(4, 0, 5, 3, "recv(3) returns 3 bytes", "n-act"), note: "The loop asks for the 3 missing bytes and gets <code>llo</code>." },
+            { stage: draw(4, 0, 5, 0, "return b\"hello\"", "n-done"), note: "5 of 5 bytes are present, so the message is complete. No byte of the next message was taken, because each call asked only for what was missing." },
+            { stage: draw(4, 0, 2, 0, "recv returns empty: raise error", "n-out", true), note: "Other ending: the peer closes after <code>he</code>. <code>recv</code> returns empty bytes, and the code raises <code>ConnectionError</code> instead of looping forever." },
+            { stage: draw(4, 0, 5, 0, "loop until exactly n bytes", "n-done"), note: "<b>Conclusion.</b> <code>recv(n)</code> may return fewer than <code>n</code> bytes. Loop until you have exactly the header, then exactly the length it announces." },
+        ];
+    },
+};
+
+VIZ["q-6-port-exhaustion"] = {
+    title: "Running out of source ports",
+    legend: [["lg-act", "happening now"], ["lg-done", "healthy"], ["lg-cmp", "held in TIME_WAIT"], ["lg-out", "failing"], ["lg-idle", "free"]],
+    build() {
+        const draw = ({ used = 0, state = "n-cmp", app = "n-idle", call = "request", api = "n-done", line = "e-idle", label = "ports in TIME_WAIT: 0", lines = [] }) => {
+            let s = boxHTML(20, 24, 160, 46, "your service", app, call) + boxHTML(480, 24, 160, 46, "internal API", api, "fixed IP and port");
+            s += arrowHTML(182, 47, 476, 47, line);
+            s += capHTML(20, 112, "about 28,000 source ports", "start");
+            for (let i = 0; i < 6; i++) s += boxHTML(20 + i * 104, 122, 98, 30, "", i < used ? state : "n-idle");
+            s += capHTML(330, 172, label);
+            lines.forEach((t, i) => (s += capHTML(330, 194 + i * 19, t)));
+            return svgHTML(660, 222, s);
+        };
+        return [
+            { stage: draw({ app: "n-act", line: "e-act", call: "new connection", lines: ["every request: connect, ask, close"] }), note: "The service opens a <b>new TCP connection</b> for every request and closes it afterwards. The API itself is fine." },
+            { stage: draw({ used: 1, call: "close", label: "this port: TIME_WAIT for about 60 s", lines: ["the four-tuple cannot be reused yet"] }), note: "Each close leaves a <code>TIME_WAIT</code> holding that four-tuple for around a minute. Three of its four values are fixed, so only the source port can vary." },
+            { stage: draw({ used: 1, app: "n-act", line: "e-act", label: "about 4,700 held after 10 s", lines: ["470 new connections per second"] }), note: "Under load, take about <code>470</code> new connections per second. After 10 seconds some 4,700 ports are waiting." },
+            { stage: draw({ used: 3, app: "n-act", line: "e-act", label: "about 14,100 held after 30 s", lines: ["none are released yet"] }), note: "After 30 seconds half the range is taken. No port has been released, because none is a minute old." },
+            { stage: draw({ used: 6, app: "n-act", line: "e-act", label: "about 28,000 held at 60 s", lines: ["ports are taken as fast as they return"] }), note: "Near 60 seconds the range is full: <code>470 × 60</code> is about 28,000. Ports are used at least as fast as they come back." },
+            { stage: draw({ used: 6, state: "n-out", app: "n-out", api: "n-idle", call: "cannot connect", label: "no free source port", lines: ["\"cannot assign requested address\""] }), note: "The next connect finds no free port and fails with <b>cannot assign requested address</b>. No packet reaches the API." },
+            { stage: draw({ used: 4, app: "n-act", line: "e-act", call: "wider range", label: "more ports, same leak", lines: ["ip_local_port_range: a stopgap"] }), note: "Widening <code>ip_local_port_range</code> buys only a small multiple. Enough load fills the larger range too." },
+            { stage: draw({ used: 1, state: "n-done", app: "n-act", line: "e-done", call: "one Session", label: "a few connections held open", lines: ["keep-alive: requests share sockets"] }), note: "The fix: <b>pool and reuse</b> connections. One <code>requests.Session</code> keeps sockets alive, up to <code>pool_maxsize=100</code> per host." },
+            { stage: draw({ used: 1, state: "n-done", app: "n-done", line: "e-done", call: "470 requests/s", label: "a handful of ports in use", lines: ["no handshake and no TIME_WAIT per call"] }), note: "The same 470 requests per second now ride on a handful of open connections, so ports are no longer used up." },
+            { stage: draw({ used: 1, state: "n-done", app: "n-done", line: "e-done", call: "reuse", label: "connections reused, ports free", lines: ["new connection per call → exhaustion", "pooled connections → stable"] }), note: "<b>Conclusion.</b> The error is local: source ports are tied up in <code>TIME_WAIT</code>. Reuse connections; do not just enlarge the port range." },
+        ];
+    },
+};
+
+VIZ["q-7-lost-last-packet"] = {
+    title: "Losing a middle packet versus the last one",
+    legend: [["lg-act", "sent now"], ["lg-done", "arrived"], ["lg-out", "lost"], ["lg-idle", "not sent"]],
+    build() {
+        const draw = (title, st, sender, ss, ack, as = "n-idle") => {
+            let s = capHTML(20, 20, title, "start");
+            st.forEach((c, i) => (s += boxHTML(20 + i * 105, 32, 92, 40, "pkt " + (i + 1), c)));
+            s += boxHTML(20, 100, 300, 40, sender, ss) + boxHTML(340, 100, 300, 40, ack, as);
+            return svgHTML(660, 154, s);
+        };
+        const I = "n-idle", A = "n-act", D = "n-done", L = "n-out";
+        const BIG = "large download", SM = "small reply: 3 packets";
+        return [
+            { stage: draw(BIG, [A, A, A, A, A, I], "sending a long stream", A, "no ACKs yet"), note: "In a large download the sender keeps many packets in flight, one after another." },
+            { stage: draw(BIG, [D, L, A, A, A, I], "keeps sending", A, "ACK: have pkt 1"), note: "Packet 2 is <b>lost</b>. The packets behind it are still on their way." },
+            { stage: draw(BIG, [D, L, D, A, A, A], "keeps sending", A, "duplicate ACK 1", A), note: "Packet 3 arrives. The receiver is still missing 2, so it repeats its last ACK: the first duplicate." },
+            { stage: draw(BIG, [D, L, D, D, D, A], "3 duplicates seen", A, "duplicate ACK 3", L), note: "Packets 4 and 5 bring duplicates 2 and 3. Three duplicate ACKs tell the sender that packet 2 is missing." },
+            { stage: draw(BIG, [D, A, D, D, D, D], "resend pkt 2 now", A, "about 1 round trip", D), note: "The sender <b>retransmits at once</b>, about one round trip after the loss. The download barely notices." },
+            { stage: draw(SM, [A, A, A], "reply sent", A, "no ACKs yet"), note: "Now a small API reply of three packets. This time the <b>last</b> one is going to be lost." },
+            { stage: draw(SM, [D, D, L], "nothing left to send", I, "ACK: have pkt 2"), note: "Packets 1 and 2 are acknowledged. Packet 3 is lost, and there is nothing after it." },
+            { stage: draw(SM, [D, D, L], "waiting for the timer", L, "no duplicate ACKs", L), note: "No later packet arrives, so the receiver sends <b>no duplicate ACK</b>. The sender gets no hint at all." },
+            { stage: draw(SM, [D, D, L], "timer: 200 ms or more", L, "visible pause", L), note: "Only the retransmission timer can notice this. On Linux it is at least <code>200 ms</code>, and the user waits." },
+            { stage: draw(SM, [D, D, A], "timer fired: resend pkt 3", A, "reply completes", D), note: "The timer fires and packet 3 is sent again. The reply is complete, but late." },
+            { stage: draw(SM, [D, D, D], "middle loss: duplicate ACKs", D, "tail loss: timer only", L), note: "<b>Conclusion.</b> Later packets reveal a loss quickly; a lost last packet leaves only the timer. Small replies are mostly \"last packet\", so APIs feel loss much more." },
+        ];
+    },
+};
+
+VIZ["q-8-window-limits-scp"] = {
+    title: "Why scp gets 6 Mbit/s on a 1 Gbit/s link",
+    legend: [["lg-act", "working out now"], ["lg-done", "fills the pipe"], ["lg-out", "too small"], ["lg-idle", "unused"]],
+    build() {
+        const draw = ({ win, share, state, rate, lines = [] }) => {
+            let s = capHTML(20, 20, "pipe: 1 Gbit/s × 80 ms RTT", "start");
+            s += boxHTML(20, 32, 620, 40, "", "n-idle");
+            if (share) s += boxHTML(20, 32, Math.max(8, Math.round(620 * share)), 40, "", state);
+            s += boxHTML(20, 90, 250, 40, win, state) + boxHTML(390, 90, 250, 40, rate, state);
+            s += arrowHTML(274, 110, 386, 110, "e-act");
+            lines.forEach((t, i) => (s += capHTML(330, 158 + i * 20, t)));
+            return svgHTML(660, 200, s);
+        };
+        const SMALL = 64 / 10000;
+        return [
+            { stage: draw({ win: "window: ?", state: "n-idle", rate: "about 6 Mbit/s", lines: ["the link is not busy", "one scp transfer"] }), note: "Two data centres share a <code>1 Gbit/s</code> link with <code>80 ms</code> RTT. One <code>scp</code> reaches only 6 Mbit/s although the link is idle." },
+            { stage: draw({ win: "need: 10 MB", share: 1, state: "n-act", rate: "1 Gbit/s", lines: ["BDP = 1 Gbit/s × 0.08 s = 10 MB"] }), note: "Compute the <b>bandwidth-delay product</b>: <code>10 MB</code> must be in flight to keep this pipe full." },
+            { stage: draw({ win: "window: 64 KB", share: SMALL, state: "n-out", rate: "waits for ACKs", lines: ["64 KB of 10 MB in flight", "the rest of the pipe is empty"] }), note: "Suppose the window is <code>64 KB</code>. The sender puts 64 KB on the wire, then must stop until ACKs return." },
+            { stage: draw({ win: "window: 64 KB", share: SMALL, state: "n-out", rate: "about 6.5 Mbit/s", lines: ["64 KB ÷ 0.08 s", "matches what you observe"] }), note: "<code>64 KB ÷ 0.08 s</code> is about <b>6.5 Mbit/s</b>. That matches the measurement, so the window is the bottleneck." },
+            { stage: draw({ win: "stuck at 64 KB", share: SMALL, state: "n-act", rate: "why?", lines: ["scaling off, stripped by a middlebox,", "or a small fixed socket buffer"] }), note: "64 KB is the largest window without <b>window scaling</b>. So scaling is off or stripped, or the socket buffer is fixed small." },
+            { stage: draw({ win: "window: 1024 KB", share: 1024 / 10000, state: "n-act", rate: "104.9 Mbit/s", lines: ["scaling on, buffers still modest"] }), note: "Enable scaling and raise the buffer limits. With <code>1024 KB</code> the transfer reaches 104.9 Mbit/s: better, but still not full." },
+            { stage: draw({ win: "window: 16384 KB", share: 1, state: "n-done", rate: "link: 1 Gbit/s", lines: ["window allows 1677.7 Mbit/s", "the link is now the limit"] }), note: "With <code>16384 KB</code> the window would allow 1677.7 Mbit/s. That is more than the link, so the window no longer limits you." },
+            { stage: draw({ win: "parallel streams", share: 0.5, state: "n-act", rate: "adds up", lines: ["each stream has its own window"] }), note: "You can also sidestep the limit with <b>parallel streams</b>: each has its own window, and their throughput adds up." },
+            { stage: draw({ win: "one lost packet", share: 0.5, state: "n-out", rate: "slow recovery", lines: ["one segment per 80 ms: minutes", "CUBIC: much quicker, still seconds"] }), note: "Watch for loss on such a path. Regrowing a large window one segment per 80 ms takes minutes; Linux's default <code>CUBIC</code> still needs seconds." },
+            { stage: draw({ win: "window ≥ 10 MB", share: 1, state: "n-done", rate: "pipe stays full", lines: ["throughput = window ÷ RTT", "nothing was broken"] }), note: "<b>Conclusion.</b> On a long fast path, throughput is capped at window ÷ RTT. Compare the window with the bandwidth-delay product before blaming the link." },
+        ];
+    },
+};
+
+VIZ["q-9-ttl-expiry"] = {
+    title: "Why some users still reach the old server",
+    legend: [["lg-act", "changing now"], ["lg-done", "has the new address"], ["lg-cmp", "cached old address"], ["lg-out", "stuck on old"], ["lg-idle", "nothing cached"]],
+    build() {
+        const draw = (when, auth, as, list, names = ["resolver A", "resolver B", "resolver C"]) => {
+            let s = capHTML(20, 20, when, "start") + boxHTML(230, 30, 200, 40, auth, as, "authoritative server");
+            list.forEach(([label, state], i) => (s += boxHTML(20 + i * 215, 114, 190, 40, label, state, names[i])));
+            return svgHTML(660, 178, s);
+        };
+        const O = "n-cmp", N = "n-done", A = "n-act", X = "n-out";
+        return [
+            { stage: draw("before the change (example TTL: 1 hour)", "old address", "n-idle", [["old, 10 min left", O], ["old, 50 min left", O], ["empty", "n-idle"]]), note: "Each resolver cached the record when it happened to ask. With a TTL of, say, 1 hour, A has 10 minutes left, B has 50, and C has nothing." },
+            { stage: draw("minute 0: you change the record", "new address", A, [["old, 10 min left", O], ["old, 50 min left", O], ["empty", "n-idle"]]), note: "You point the domain at the new server. Only the authoritative server knows. <b>Nothing is pushed</b> to any cache." },
+            { stage: draw("minute 1: a user behind C asks", "new address", N, [["old, 9 min left", O], ["old, 49 min left", O], ["new", A]]), note: "Resolver C had no copy, so it asks and gets the new address. Its users reach the new server immediately." },
+            { stage: draw("minute 1: users behind A and B ask", "new address", N, [["old, 9 min left", A], ["old, 49 min left", A], ["new", N]]), note: "A and B answer from their caches with the <b>old</b> address. They do not ask again until their TTL runs out." },
+            { stage: draw("minute 10: A's copy expires", "new address", N, [["new", A], ["old, 40 min left", O], ["new", N]]), note: "A's countdown reaches zero. It asks again and learns the new address." },
+            { stage: draw("minute 50: B's copy expires", "new address", N, [["new", N], ["new", A], ["new", N]]), note: "B switches 40 minutes after A. Same record, different start times, so different expiry times." },
+            { stage: draw("later: client caches", "new address", N, [["pooled socket", X], ["old JVM", X], ["browser cache", O]], ["client 1", "client 2", "client 3"]), note: "Some clients hold on longer: connection pools keep the first address, some old JVMs cached forever, and browsers have their own cache." },
+            { stage: draw("plan ahead: lower the TTL first", "short TTL", A, [["expires soon", O], ["expires soon", O], ["expires soon", O]]), note: "Next time, <b>lower the TTL in advance</b>, and wait for the old long TTL to pass before changing the address." },
+            { stage: draw("during the move: both servers run", "new address", N, [["old server ok", O], ["new server ok", N], ["new server ok", N]], ["user behind A", "user behind B", "user behind C"]), note: "Keep the <b>old server running</b> until the longest TTL has passed, so users with cached answers are still served." },
+            { stage: draw("records expire; nothing propagates", "new address", N, [["new", N], ["new", N], ["new", N]]), note: "<b>Conclusion.</b> \"DNS propagation\" is really separate caches expiring at separate times. Lower the TTL early and keep the old server up." },
+        ];
+    },
+};
+
+VIZ["q-10-safe-to-retry"] = {
+    title: "Which requests are safe to retry?",
+    legend: [["lg-act", "sent now"], ["lg-done", "safe"], ["lg-out", "harmful"], ["lg-idle", "waiting"]],
+    build() {
+        const REQS = ["GET", "PUT", "DELETE", "POST"];
+        const draw = (st, req, rs, server, ss) => {
+            let s = "";
+            REQS.forEach((r, i) => (s += boxHTML(20 + i * 158, 20, 146, 36, r, st[i] || "n-idle")));
+            s += boxHTML(20, 88, 250, 44, req, rs, "client") + boxHTML(390, 88, 250, 44, server, ss, "server state");
+            s += arrowHTML(274, 110, 386, 110, rs === "n-act" ? "e-act" : "e-idle");
+            return svgHTML(660, 156, s);
+        };
+        const D = "n-done", A = "n-act", X = "n-out", I = "n-idle";
+        return [
+            { stage: draw([], "request timed out", X, "done or not?", I), note: "After a timeout you do not know whether the server did the work. So ask: is doing it <b>twice</b> harmful?" },
+            { stage: draw([A], "GET /order/7 again", A, "order 7 unchanged", D), note: "<code>GET /order/7</code> only reads. Reading twice changes nothing." },
+            { stage: draw([D, A], "PUT /order/7", A, "order 7 = new value", D), note: "<code>PUT /order/7</code> sets the order to a given value. Say the first try worked." },
+            { stage: draw([D, D], "PUT /order/7 again", A, "same value", D), note: "Setting the same value again leaves the same result. <code>PUT</code> is <b>idempotent</b>." },
+            { stage: draw([D, D, A], "DELETE /order/7", A, "order 7 gone", D), note: "<code>DELETE /order/7</code> removes the order. Say the reply was lost afterwards." },
+            { stage: draw([D, D, D], "DELETE /order/7 again", A, "still gone", D), note: "Deleting again leaves it gone. The reply may differ, but the server state is the same, so it is safe." },
+            { stage: draw([D, D, D, A], "POST /orders", A, "1 new order", D), note: "<code>POST /orders</code> creates an order. The server did it, but the reply timed out." },
+            { stage: draw([D, D, D, X], "POST /orders again", A, "2 orders!", X), note: "A blind retry creates a <b>second order</b>. <code>POST</code> is not idempotent." },
+            { stage: draw([D, D, D, A], "POST + key abc", A, "1 order, key saved", D), note: "Make it safe with an <b>idempotency key</b>: the client sends a unique ID, say <code>abc</code>, and the server remembers it." },
+            { stage: draw([D, D, D, D], "retry with key abc", A, "still 1 order", D), note: "On the retry the server recognises <code>abc</code> and returns the first result again, creating nothing." },
+            { stage: draw([D, D, D, D], "retry is safe", D, "no duplicates", D), note: "<b>Conclusion.</b> <code>GET</code>, <code>PUT</code> and <code>DELETE</code> are idempotent, so retry them. Retry <code>POST /orders</code> only with an idempotency key." },
+        ];
+    },
+};
+
+/* ---- question animations, batch 2 ---- */
+
+VIZ["q-11-missing-intermediate"] = {
+    title: "Why the browser accepts a chain that your service rejects",
+    legend: [["lg-act", "checking now"], ["lg-cmp", "found elsewhere"], ["lg-done", "verified"], ["lg-out", "missing or failed"], ["lg-idle", "not checked"]],
+    build() {
+        const draw = ({ srv = ["n-idle", ""], cli = "client", leaf = "n-idle", inter = "n-idle", root = "n-idle", interSub = "", status = "", st = "n-idle" }) => {
+            let s = capHTML(200, 16, "server sends: " + (srv[1] || "nothing yet"));
+            s += boxHTML(130, 26, 140, 34, "server", srv[0]);
+            s += arrowHTML(200, 62, 200, 82, "e-idle");
+            s += boxHTML(110, 86, 180, 34, "leaf cert", leaf);
+            s += boxHTML(110, 144, 180, 34, "intermediate", inter);
+            s += capHTML(300, 165, interSub, "start");
+            s += boxHTML(110, 202, 180, 34, "trusted root", root);
+            s += arrowHTML(200, 122, 200, 142, "e-idle") + arrowHTML(200, 180, 200, 200, "e-idle");
+            s += boxHTML(20, 254, 360, 36, status || cli, st);
+            return svgHTML(400, 298, s);
+        };
+        const F = (o, note) => ({ stage: draw(o), note });
+        return [
+            F({ cli: "both trust the same root CA", root: "n-done" }, "Two machines trust the same CA. A browser loads the site, but your service fails with <code>unable to get local issuer certificate</code>."),
+            F({ srv: ["n-act", "the leaf only"], leaf: "n-act", root: "n-done", status: "handshake: only the leaf arrives" }, "Look at what the server really sends with <code>openssl s_client -showcerts</code>. Only the leaf arrives. The intermediate is <b>not</b> in the bundle."),
+            F({ srv: ["n-idle", "the leaf only"], leaf: "n-act", inter: "n-out", root: "n-done", status: "service: who signed the leaf?", st: "n-act" }, "Your service tries to link the leaf to a root. The leaf was signed by an intermediate, and the service does not have it."),
+            F({ srv: ["n-idle", "the leaf only"], leaf: "n-out", inter: "n-out", root: "n-done", status: "service: verification fails", st: "n-out" }, "Most libraries check the chain exactly as presented. The path to the root has a gap, so the service rejects a perfectly good certificate."),
+            F({ srv: ["n-idle", "the leaf only"], leaf: "n-act", inter: "n-cmp", interSub: "AIA/cache", root: "n-done", status: "browser: fetches what is missing", st: "n-cmp" }, "The browser hides the fault. It fetches the intermediate through the <code>AIA</code> extension, or already has it cached."),
+            F({ srv: ["n-idle", "the leaf only"], leaf: "n-done", inter: "n-cmp", interSub: "AIA/cache", root: "n-done", status: "browser: page loads", st: "n-done" }, "With the gap filled, the browser reaches the root and the page loads. So a browser is a poor test of the server's bundle."),
+            F({ srv: ["n-act", "leaf + intermediate"], inter: "n-act", root: "n-done", status: "fix: add it to the chain file" }, "Fix the server: put the leaf and every intermediate in the chain file. Never add the root, because the client must already trust it."),
+            F({ srv: ["n-done", "leaf + intermediate"], leaf: "n-done", inter: "n-act", root: "n-done", status: "service: checks the intermediate", st: "n-act" }, "Now the server presents both. Your service verifies the leaf against the intermediate, then moves up."),
+            F({ srv: ["n-done", "leaf + intermediate"], leaf: "n-done", inter: "n-done", root: "n-done", status: "service and curl: verified", st: "n-done" }, "The chain reaches the trusted root. Confirm with <code>curl -sSv</code>, which does not fill gaps the way a browser does."),
+            F({ srv: ["n-done", "leaf + intermediate"], leaf: "n-done", inter: "n-done", root: "n-done", status: "serve the full chain", st: "n-done" }, "<b>Conclusion.</b> The certificate and trust store were fine; the server's bundle was incomplete. Serve leaf plus intermediates, and test with a strict client."),
+        ];
+    },
+};
+
+VIZ["q-12-real-client-ip"] = {
+    title: "Finding the real client IP: read X-Forwarded-For from the right",
+    legend: [["lg-act", "checking now"], ["lg-done", "our proxy / answer"], ["lg-out", "not to be believed"], ["lg-idle", "not checked"]],
+    build() {
+        const draw = ({ head, peer, chain = [], status, st = "n-idle" }) => {
+            let s = capHTML(200, 16, "X-Forwarded-For: " + head);
+            s += capHTML(200, 34, "socket peer: " + peer);
+            s += capHTML(200, 68, "chain = header entries + peer");
+            chain.forEach(([ip, cls], i) => (s += boxHTML(10 + i * 130, 78, 120, 38, ip, cls)));
+            if (!chain.length) s += boxHTML(10, 78, 380, 38, "not built yet", "n-idle");
+            s += capHTML(20, 136, "left: oldest", "start") + capHTML(380, 136, "start here: right", "end");
+            s += boxHTML(20, 152, 360, 36, status, st);
+            return svgHTML(400, 196, s);
+        };
+        const HEAD = "1.2.3.4, 203.0.113.9";
+        const F = (o, note) => ({ stage: draw(o), note });
+        const A = "1.2.3.4", B = "203.0.113.9", P = "10.0.0.5";
+        const base = { head: HEAD, peer: P };
+        return [
+            F({ ...base, status: "app logs show only 10.0.0.5", st: "n-out" }, "Every request seems to come from <code>10.0.0.5</code>. That is your load balancer: it ended the client's connection and opened a new one."),
+            F({ ...base, chain: [[A, "n-idle"], [B, "n-idle"], [P, "n-idle"]], status: "trusted: 10.0.0.5, 10.0.0.6" }, "Build one chain: the <code>X-Forwarded-For</code> entries, then the socket peer. The client sent <code>1.2.3.4</code> itself; our proxy appended <code>203.0.113.9</code>."),
+            F({ ...base, chain: [[A, "n-idle"], [B, "n-idle"], [P, "n-act"]], status: "is 10.0.0.5 our proxy?", st: "n-act" }, "Start at the right. The last entry is the peer of the socket, which nobody can fake in a header. It is <code>10.0.0.5</code>."),
+            F({ ...base, chain: [[A, "n-idle"], [B, "n-idle"], [P, "n-done"]], status: "yes: drop it, move left", st: "n-done" }, "It is in the trusted set, so we believe what it appended. Remove it and look at the entry before it."),
+            F({ ...base, chain: [[A, "n-idle"], [B, "n-act"], [P, "n-done"]], status: "is 203.0.113.9 our proxy?", st: "n-act" }, "The next entry is <code>203.0.113.9</code>. Our proxy wrote it down, so it is what the proxy really saw."),
+            F({ ...base, chain: [[A, "n-idle"], [B, "n-done"], [P, "n-done"]], status: "no: client is 203.0.113.9", st: "n-done" }, "It is not one of our proxies, so the walk stops. This is the real client address."),
+            F({ ...base, chain: [[A, "n-out"], [B, "n-done"], [P, "n-done"]], status: "1.2.3.4 is never used", st: "n-done" }, "Everything further left came from outside. Reading from the left would have logged the attacker's chosen value, <code>1.2.3.4</code>."),
+            F({ head: A, peer: B, chain: [[A, "n-idle"], [B, "n-act"]], status: "bypass: peer is not ours", st: "n-act" }, "Second case: someone calls the app directly and sends <code>X-Forwarded-For: 1.2.3.4</code>. The peer is <code>203.0.113.9</code>."),
+            F({ head: A, peer: B, chain: [[A, "n-out"], [B, "n-done"]], status: "client is 203.0.113.9", st: "n-done" }, "The peer is not trusted, so the walk stops at once and the header is ignored. The answer is still <code>203.0.113.9</code>."),
+            F({ ...base, chain: [[A, "n-out"], [B, "n-done"], [P, "n-done"]], status: "trust only your own proxies", st: "n-done" }, "<b>Conclusion.</b> Walk from the right, skip only proxies you operate, and take the first address you do not recognise."),
+        ];
+    },
+};
+
+VIZ["q-13-container-timeout"] = {
+    title: "curl works on the laptop, times out in a container",
+    legend: [["lg-act", "comparing now"], ["lg-done", "matches"], ["lg-out", "differs"], ["lg-idle", "not checked"]],
+    build() {
+        const NAMES = ["DNS", "localhost", "route", "firewall"];
+        const draw = ({ cls = [], lap = "laptop: ?", con = "container: ?", head = "" }) => {
+            let s = capHTML(200, 16, head);
+            NAMES.forEach((n, i) => (s += boxHTML(8 + i * 98, 28, 90, 36, n, cls[i] || "n-idle")));
+            s += boxHTML(20, 82, 360, 36, lap, "n-idle");
+            s += boxHTML(20, 126, 360, 36, con, "n-idle");
+            return svgHTML(400, 170, s);
+        };
+        const F = (o, note) => ({ stage: draw(o), note });
+        const D = "n-done";
+        return [
+            F({ head: "same machine, two results", lap: "laptop: curl works", con: "container: curl times out" }, "One service, one machine, two results. A timeout means silence: think <b>dropped</b> or <b>sent to the wrong place</b>, not nothing listening."),
+            F({ head: "1. does the name resolve alike?", cls: ["n-act"], lap: "laptop: resolve the name", con: "container: resolve the name" }, "Compare one layer at a time. First resolve the name in both places and compare the addresses."),
+            F({ head: "if the addresses differ, stop here", cls: ["n-out"], lap: "laptop: address A", con: "container: address B" }, "If the answers differ, the container is asking for another machine. Fix its DNS. If they match, go on."),
+            F({ head: "2. what does localhost mean?", cls: [D, "n-act"], lap: "localhost = your machine", con: "localhost = the container" }, "Inside a container, <code>localhost</code> is the container itself. A URL that uses it reaches a different place."),
+            F({ head: "3. which route does each use?", cls: [D, D, "n-act"], lap: "laptop: ip route get", con: "container: ip route get" }, "Run <code>ip route get</code> for the target address on both sides and compare the paths."),
+            F({ head: "suppose the target is 172.17.5.10", cls: [D, D, "n-out"], lap: "laptop: route leaves the host", con: "but Docker owns 172.17.0.0/16" }, "Docker's <code>172.17.0.0/16</code> may overlap the target network. Then the address looks local and packets never leave the host."),
+            F({ head: "4. who does the firewall admit?", cls: [D, D, D, "n-act"], lap: "laptop address: admitted", con: "container address: ?" }, "If routes are sound, check the firewall or VPN. It may see a different source address from the container."),
+            F({ head: "laptop admitted, container not", cls: [D, D, D, "n-out"], lap: "laptop address: admitted", con: "container address: dropped" }, "A rule that admits only the laptop's address drops the container's packets silently, which curl shows as a timeout."),
+            F({ head: "the first difference is the lead", cls: ["n-act", "n-act", "n-act", "n-act"], lap: "silence: dropped or misrouted", con: "compare layer by layer" }, "<b>Conclusion.</b> Compare laptop and container by name, <code>localhost</code>, route and firewall. The first difference explains where the packets went."),
+        ];
+    },
+};
+
+VIZ["q-15-wifi-retransmit"] = {
+    title: "Why Wi-Fi retransmits although TCP already does",
+    legend: [["lg-act", "sending"], ["lg-cmp", "waiting"], ["lg-done", "delivered"], ["lg-out", "lost"], ["lg-idle", "quiet"]],
+    build() {
+        const draw = ({ a = "n-idle", ap = "n-idle", b = "n-idle", w = "e-idle", e = "e-idle", head, status, st = "n-idle" }) => {
+            let s = capHTML(200, 16, head);
+            s += boxHTML(12, 40, 96, 40, "laptop", a) + boxHTML(152, 40, 96, 40, "Wi-Fi AP", ap) + boxHTML(292, 40, 96, 40, "server", b);
+            s += arrowHTML(110, 60, 150, 60, w) + arrowHTML(250, 60, 290, 60, e);
+            s += capHTML(130, 98, "radio") + capHTML(270, 98, "wired");
+            s += boxHTML(20, 114, 360, 36, status, st);
+            return svgHTML(400, 158, s);
+        };
+        const F = (o, note) => ({ stage: draw(o), note });
+        return [
+            F({ head: "one TCP connection, two hops", status: "TCP retransmits end to end" }, "TCP runs from laptop to server and already resends lost data. The first hop is Wi-Fi, which loses many frames. The wired hop loses almost none."),
+            F({ head: "without Wi-Fi repair", a: "n-act", w: "e-act", status: "frame sent over radio" }, "First imagine Wi-Fi did not retry. The laptop sends a segment, and it goes onto the radio link."),
+            F({ head: "without Wi-Fi repair", a: "n-cmp", ap: "n-out", status: "frame lost on the radio", st: "n-out" }, "The frame is lost. Only TCP can notice, and it learns this from the far end of the whole path."),
+            F({ head: "without Wi-Fi repair", a: "n-cmp", b: "n-cmp", status: "TCP waits about a round trip", st: "n-cmp" }, "Repair takes at least a full round trip. TCP also treats the loss as congestion and slows down."),
+            F({ head: "with Wi-Fi repair", a: "n-act", ap: "n-out", w: "e-act", status: "frame lost, no link-layer ACK", st: "n-out" }, "Now let the link layer help. The same frame is lost, but Wi-Fi expects a quick acknowledgement on this one hop and gets none."),
+            F({ head: "with Wi-Fi repair", a: "n-act", ap: "n-act", w: "e-act", status: "resent within about 1 ms", st: "n-act" }, "Wi-Fi resends the frame itself, within about a millisecond. TCP has not had to do anything."),
+            F({ head: "with Wi-Fi repair", a: "n-done", ap: "n-done", b: "n-done", w: "e-done", e: "e-done", status: "delivered, TCP never noticed", st: "n-done" }, "The frame crosses both hops. TCP sees no loss, so it keeps its speed. This is a cheap local repair."),
+            F({ head: "why TCP is still needed", a: "n-cmp", ap: "n-out", b: "n-cmp", e: "e-idle", status: "loss beyond the radio hop", st: "n-out" }, "Wi-Fi cannot guarantee delivery: data can still be lost after its hop, or if its retries fail. Only the two ends can check that."),
+            F({ head: "why TCP is still needed", a: "n-done", ap: "n-done", b: "n-done", w: "e-done", e: "e-done", status: "TCP resends end to end", st: "n-done" }, "TCP resends the missing data and the server receives it. Ethernet skips link repair because it loses almost nothing."),
+            F({ head: "the end-to-end argument", a: "n-done", ap: "n-done", b: "n-done", status: "ends: reliability, middle: speed", st: "n-done" }, "<b>Conclusion.</b> The duplication is worth it. Reliability belongs at the ends; the middle may add shortcuts when local repair is much cheaper."),
+        ];
+    },
+};
+
+VIZ["q-16-layer-labels"] = {
+    title: "Is TLS layer 6 or 7? Is QUIC layer 4?",
+    legend: [["lg-act", "looking at"], ["lg-cmp", "label in a model"], ["lg-done", "answer"], ["lg-idle", "other"]],
+    build() {
+        const draw = ({ up = "n-idle", mid = "n-idle", low = "n-idle", m = "TLS", osi = "?", ip = "?", status, st = "n-idle" }) => {
+            let s = boxHTML(100, 14, 200, 36, "application", up);
+            s += boxHTML(100, 58, 200, 36, m, mid);
+            s += boxHTML(100, 102, 200, 36, m === "TLS" ? "transport" : "UDP", low);
+            s += capHTML(20, 160, "OSI label: " + osi, "start") + capHTML(380, 160, "TCP/IP label: " + ip, "end");
+            s += boxHTML(20, 174, 360, 36, status, st);
+            return svgHTML(400, 218, s);
+        };
+        const F = (o, note) => ({ stage: draw(o), note });
+        return [
+            F({ mid: "n-act", status: "which number is it?" }, "The question asks for a layer number. A good answer starts with what the protocol does, not with the number."),
+            F({ mid: "n-act", low: "n-cmp", status: "below TLS: a transport", st: "n-cmp" }, "<code>TLS</code> sits on top of a transport, which carries its bytes."),
+            F({ mid: "n-act", up: "n-cmp", low: "n-cmp", status: "offers a byte stream upward", st: "n-act" }, "To whatever is above, TLS offers a byte stream. That description is true in every model."),
+            F({ mid: "n-cmp", osi: "presentation (6)", status: "OSI view", st: "n-cmp" }, "OSI would file TLS under presentation, layer 6."),
+            F({ mid: "n-cmp", osi: "presentation (6)", ip: "application", status: "two models, two labels", st: "n-cmp" }, "The TCP/IP model puts it in the application layer. Both are defensible, so the label is loose."),
+            F({ m: "QUIC", mid: "n-act", osi: "?", status: "now QUIC" }, "Apply the same method to <code>QUIC</code>. Ask what it does before asking where it goes."),
+            F({ m: "QUIC", mid: "n-done", status: "streams, order, congestion", st: "n-done" }, "It provides streams, ordering and congestion control. By function, QUIC is a transport."),
+            F({ m: "QUIC", mid: "n-done", low: "n-act", status: "travels inside UDP, in a library", st: "n-act" }, "Yet it travels inside <code>UDP</code> and is implemented in a library. Its position does not match a neat layer 4 box."),
+            F({ m: "QUIC", mid: "n-done", up: "n-done", low: "n-done", osi: "loose", ip: "loose", status: "describe first, then label", st: "n-done" }, "<b>Conclusion.</b> Say what the protocol does, then admit the label is loose. The model is a vocabulary for conversation, not a filing system."),
+        ];
+    },
+};
+
+VIZ["q-17-vpn-headers"] = {
+    title: "SSH over WireGuard: counting the headers",
+    legend: [["lg-act", "just added"], ["lg-done", "counted"], ["lg-out", "too big"], ["lg-idle", "not yet added"]],
+    build() {
+        const PARTS = ["Ethernet 14", "outer IP 20", "UDP 8", "WireGuard 32", "inner IP 20", "inner TCP 20", "SSH data"];
+        const draw = ({ from = 7, all = false, status, st = "n-idle", bad = false }) => {
+            let s = "";
+            PARTS.forEach((p, i) => {
+                const x = 14 + (i % 3) * 126;
+                const y = 12 + Math.floor(i / 3) * 46;
+                const cls = bad && i === 6 ? "n-out" : all ? "n-done" : i < from ? "n-idle" : i === from ? "n-act" : "n-done";
+                s += boxHTML(x, y, i === 6 ? 372 : 118, 36, p, cls);
+            });
+            s += boxHTML(20, 158, 360, 36, status, st);
+            return svgHTML(400, 202, s);
+        };
+        const F = (o, note) => ({ stage: draw(o), note });
+        return [
+            F({ from: 6, status: "the file bytes to send" }, "You copy a file with SSH over a WireGuard VPN. Start with the data and wrap it, from the inside out."),
+            F({ from: 5, status: "inside: 20 (32 with timestamps)" }, "The inner <code>TCP</code> header adds 20 bytes, or 32 with timestamps."),
+            F({ from: 4, status: "inside: 20 + 20 = 40" }, "The inner <code>IP</code> header adds 20. This is the packet your SSH session thinks it sends."),
+            F({ from: 3, status: "tunnel: 32" }, "WireGuard encrypts that whole inner packet and adds 32 bytes."),
+            F({ from: 2, status: "tunnel: 32 + 8 = 40" }, "The encrypted packet travels in <code>UDP</code>, another 8 bytes."),
+            F({ from: 1, status: "tunnel: 32 + 8 + 20 = 60" }, "An outer <code>IP</code> header adds 20. The tunnel costs 60 bytes inside the outer packet."),
+            F({ from: 0, status: "Ethernet 14, outside the MTU" }, "Ethernet adds 14 on the link. It is not counted in the 1,500-byte limit on the IP packet."),
+            F({ from: 0, all: true, status: "tunnel MTU: 1500 - 60 = 1440" }, "The outer packet must fit in 1,500 bytes, leaving <code>1440</code> for the inner packet."),
+            F({ all: true, status: "default MTU 1420 (IPv6 outer)" }, "An IPv6 outer header is 20 bytes larger, so the default tunnel MTU is <code>1420</code>."),
+            F({ all: true, status: "1420 - 20 - 20 = 1380 of data", st: "n-done" }, "Take off the inner IP and TCP headers: about <code>1,380</code> bytes remain for TCP data."),
+            F({ bad: true, all: true, status: "a 1500-byte sender does not fit", st: "n-out" }, "A machine that does not know about the tunnel keeps sending 1,500-byte packets. They are too big, and that is the real danger."),
+            F({ all: true, status: "payload about 1,380 bytes", st: "n-done" }, "<b>Conclusion.</b> Six headers wrap the data and about 1,380 bytes fit. The small overhead matters less than making senders respect the tunnel's MTU."),
+        ];
+    },
+};
+
+VIZ["q-18-window-limited"] = {
+    title: "5.8 Mbit/s on a 1 Gbit/s link: find the limit",
+    legend: [["lg-act", "working out"], ["lg-done", "fixed"], ["lg-out", "the limit"], ["lg-idle", "not known"]],
+    build() {
+        const draw = ({ link = "n-idle", bdp = ["?", "n-idle"], win = ["?", "n-idle"], rate = "5.8 Mbit/s", rcls = "n-out", fill = 0, fcls = "n-out", status, st = "n-idle" }) => {
+            let s = boxHTML(12, 24, 120, 40, "1 Gbit/s", link, "link");
+            s += boxHTML(140, 24, 120, 40, "90 ms", link, "RTT");
+            s += boxHTML(268, 24, 120, 40, rate, rcls, "measured");
+            s += boxHTML(60, 98, 130, 40, bdp[0], bdp[1], "needed in flight");
+            s += boxHTML(210, 98, 130, 40, win[0], win[1], "window");
+            s += capHTML(20, 176, "pipe", "start");
+            for (let i = 0; i < 8; i++) s += boxHTML(56 + i * 41, 164, 36, 22, "", i < fill ? fcls : "n-idle");
+            s += boxHTML(20, 202, 360, 36, status, st);
+            return svgHTML(400, 246, s);
+        };
+        const F = (o, note) => ({ stage: draw(o), note });
+        const BDP = ["11.25 MB", "n-act"];
+        return [
+            F({ status: "backup is slow: where is the limit?" }, "The backup has 1 Gbit/s available and a 90 ms round trip, yet sustains only <code>5.8 Mbit/s</code>."),
+            F({ link: "n-act", bdp: BDP, status: "125 MB/s x 0.09 s = 11.25 MB", st: "n-act" }, "Bandwidth-delay product: <code>125 MB/s × 0.09 s</code> = <code>11.25 MB</code> must be in flight to fill the link."),
+            F({ bdp: ["11.25 MB", "n-idle"], win: ["about 64 KB", "n-out"], fill: 1, status: "5.8 Mbit/s x 0.09 s = about 65 KB", st: "n-act" }, "Work backwards from the measured rate. It implies a window of about <code>64 KB</code>, the classic unscaled TCP maximum."),
+            F({ bdp: ["11.25 MB", "n-idle"], win: ["about 64 KB", "n-out"], fill: 1, status: "window-limited, not bandwidth", st: "n-out" }, "The sender sends its small window, then waits for ACKs. Most of the pipe is empty, so more bandwidth would not help."),
+            F({ bdp: ["11.25 MB", "n-idle"], win: ["512 KB", "n-act"], rate: "46.6 Mbit/s", rcls: "n-act", fill: 1, fcls: "n-act", status: "fix 1: raise socket buffer limits", st: "n-act" }, "First fix: raise the socket buffer ceilings so auto-tuning can grow the window. A <code>512 KB</code> window gives <code>46.6 Mbit/s</code>."),
+            F({ bdp: ["11.25 MB", "n-idle"], win: ["4096 KB", "n-act"], rate: "372.8 Mbit/s", rcls: "n-act", fill: 3, fcls: "n-act", status: "throughput = window / RTT", st: "n-act" }, "At <code>4096 KB</code> the same link gives <code>372.8 Mbit/s</code>. Throughput rises with the window."),
+            F({ bdp: ["11.25 MB", "n-done"], win: ["16384 KB", "n-done"], rate: "link full", rcls: "n-done", fill: 8, fcls: "n-done", status: "window is now above the BDP", st: "n-done" }, "A <code>16384 KB</code> window is above the BDP. The formula gives 1491.3 Mbit/s, so the 1 Gbit/s link becomes the limit."),
+            F({ bdp: ["11.25 MB", "n-idle"], win: ["many", "n-act"], rate: "adds up", rcls: "n-act", fill: 5, fcls: "n-act", status: "fix 2: parallel streams", st: "n-act" }, "Second choice: run parallel streams. Each has its own window, and several windows add up."),
+            F({ bdp: ["11.25 MB", "n-idle"], win: ["recovers", "n-act"], rate: "if lossy", rcls: "n-act", fill: 6, fcls: "n-act", status: "fix 3: BBR on a lossy path", st: "n-act" }, "Third, if the path also loses packets, use <b>BBR</b>. A loss-based algorithm rebuilds a large window very slowly at 90 ms per round trip."),
+            F({ bdp: ["11.25 MB", "n-done"], win: ["above BDP", "n-done"], rate: "fast", rcls: "n-done", fill: 8, fcls: "n-done", status: "compute the BDP first", st: "n-done" }, "<b>Conclusion.</b> The limit was the window, not the link. Compare the window implied by the rate with the BDP before changing anything."),
+        ];
+    },
+};
+
+VIZ["q-19-duplex-mismatch"] = {
+    title: "Duplex mismatch: fine when quiet, broken in bulk",
+    legend: [["lg-act", "sending"], ["lg-done", "healthy"], ["lg-out", "collision or error"], ["lg-idle", "quiet"]],
+    build() {
+        const draw = ({ a = "n-idle", b = "n-idle", sa = "fixed: full", sb = "negotiating", ab = "e-idle", ba = "e-idle", status, st = "n-idle" }) => {
+            let s = boxHTML(16, 30, 116, 48, "host A", a, sa) + boxHTML(268, 30, 116, 48, "host B", b, sb);
+            s += arrowHTML(136, 42, 264, 42, ab) + arrowHTML(264, 68, 136, 68, ba);
+            s += boxHTML(20, 116, 360, 36, status, st);
+            return svgHTML(400, 160, s);
+        };
+        const F = (o, note) => ({ stage: draw(o), note });
+        const H = { sb: "half duplex" };
+        return [
+            F({ sb: "auto", status: "A set by hand: 100 full" }, "One end was fixed by hand at <code>100 Mbit/s full duplex</code>. The other is left to auto-negotiate."),
+            F({ b: "n-act", ba: "e-act", status: "B asks, gets no answer", st: "n-act" }, "B tries to negotiate. A has a fixed setting and does not answer."),
+            F({ ...H, b: "n-out", status: "B falls back to half duplex", st: "n-out" }, "With no answer, B falls back to <b>half duplex</b>. Now the two ends disagree."),
+            F({ ...H, a: "n-act", ab: "e-act", status: "light traffic: A talks alone" }, "With light traffic, one side talks at a time. A's frame arrives."),
+            F({ ...H, b: "n-act", ba: "e-act", status: "then B talks alone" }, "Then B replies. They rarely overlap, so the link looks healthy and <code>ping</code> works."),
+            F({ ...H, a: "n-act", b: "n-act", ab: "e-act", ba: "e-act", status: "bulk transfer: both send at once", st: "n-act" }, "A bulk transfer starts. Data flows one way and ACKs the other, so both often send at the same moment."),
+            F({ ...H, a: "n-act", b: "n-out", ab: "e-act", status: "B sees a collision and stops", st: "n-out" }, "B still believes in collisions. Hearing data while it sends, it stops and retries. A, in full duplex, just carries on."),
+            F({ ...H, a: "n-out", b: "n-out", status: "late collisions, CRC errors", st: "n-out" }, "Cut-off frames are lost. In <code>ethtool -S</code>, late collisions or CRC errors keep rising, and throughput collapses."),
+            F({ sa: "auto", sb: "auto", a: "n-act", b: "n-act", ab: "e-act", ba: "e-act", status: "set both ends to auto", st: "n-act" }, "Put both ends on auto-negotiation, so they can talk and agree."),
+            F({ sa: "full duplex", sb: "full duplex", a: "n-done", b: "n-done", ab: "e-done", ba: "e-done", status: "both send at once: no collisions", st: "n-done" }, "Both now use full duplex. Sending in both directions together is normal, and the errors stop."),
+            F({ sa: "auto", sb: "auto", a: "n-done", b: "n-done", status: "never fix only one end", st: "n-done" }, "<b>Conclusion.</b> Loss only under load plus half duplex on one side points to a duplex mismatch. Auto-negotiate both ends."),
+        ];
+    },
+};
+
+VIZ["q-20-vlan-trunk"] = {
+    title: "Same VLAN, two switches: the frame dies on the trunk",
+    legend: [["lg-act", "frame here"], ["lg-done", "works"], ["lg-out", "dropped or missing"], ["lg-idle", "quiet"]],
+    build() {
+        const draw = ({ a = "n-idle", s1 = "n-idle", s2 = "n-idle", b = "n-idle", up = "e-idle", tr = "e-idle", down = "e-idle", allow = "10, 20", status, st = "n-idle" }) => {
+            let s = boxHTML(16, 20, 130, 38, "server A", a) + boxHTML(254, 20, 130, 38, "server B", b);
+            s += boxHTML(16, 96, 130, 38, "switch 1", s1) + boxHTML(254, 96, 130, 38, "switch 2", s2);
+            s += arrowHTML(81, 60, 81, 94, up) + arrowHTML(319, 94, 319, 60, down) + arrowHTML(148, 115, 252, 115, tr);
+            s += capHTML(200, 104, "trunk") + capHTML(200, 132, "allows " + allow) + capHTML(200, 40, "both: VLAN 30");
+            s += boxHTML(20, 154, 360, 36, status, st);
+            return svgHTML(400, 198, s);
+        };
+        const F = (o, note) => ({ stage: draw(o), note });
+        return [
+            F({ status: "A cannot reach B" }, "Both servers are in the same VLAN, say <code>30</code>, on different switches. Hosts on one switch can talk; these two cannot."),
+            F({ a: "n-act", up: "e-act", status: "A broadcasts an ARP request", st: "n-act" }, "A needs B's MAC address, so it broadcasts an <code>ARP</code> request."),
+            F({ a: "n-done", s1: "n-act", up: "e-done", status: "switch 1 has the frame", st: "n-act" }, "The access port puts the frame in VLAN 30. Switch 1 floods it within that VLAN."),
+            F({ a: "n-done", s1: "n-out", tr: "e-act", status: "30 is not on the trunk list", st: "n-out" }, "The trunk forwards only the VLANs on its allowed list. It lists 10 and 20, so the frame is dropped."),
+            F({ s2: "n-out", b: "n-out", status: "switch 2 never learns A's MAC", st: "n-out" }, "Confirm it: switch 2 has not learned A's MAC address and B never sees the ARP request."),
+            F({ s1: "n-act", s2: "n-act", allow: "10, 20, 30", status: "add VLAN 30 to the trunk", st: "n-act" }, "Add VLAN 30 to the allowed list at both ends of the trunk. Check the native VLAN matches too."),
+            F({ a: "n-act", s1: "n-done", s2: "n-act", up: "e-done", tr: "e-act", allow: "10, 20, 30", status: "the request crosses, tagged 30", st: "n-act" }, "A sends the request again. This time it crosses the trunk tagged as VLAN 30."),
+            F({ s1: "n-done", s2: "n-done", b: "n-act", tr: "e-done", down: "e-act", allow: "10, 20, 30", status: "B receives it and replies", st: "n-act" }, "Switch 2 delivers it to B, which replies with its MAC address."),
+            F({ a: "n-done", s1: "n-done", s2: "n-done", b: "n-done", up: "e-done", tr: "e-done", down: "e-done", allow: "10, 20, 30", status: "A and B can talk", st: "n-done" }, "Both switches learn both MAC addresses, and traffic flows."),
+            F({ a: "n-done", s1: "n-done", s2: "n-done", b: "n-done", allow: "10, 20, 30", status: "check the trunk list", st: "n-done" }, "<b>Conclusion.</b> A new VLAN is easy to add on access ports and forget on the trunk. Check the allowed list, and whether MACs cross."),
+        ];
+    },
+};
+
+VIZ["q-21-stale-arp"] = {
+    title: "After failover: the router still holds the old MAC",
+    legend: [["lg-act", "sending"], ["lg-done", "up to date"], ["lg-out", "stale or dead"], ["lg-idle", "quiet"]],
+    build() {
+        const draw = ({ r = "n-idle", h = "n-idle", o = "n-done", n = "n-idle", rm = "old aa:01", hm = "old aa:01", rc = "n-idle", hc = "n-idle", os = "active", status, st = "n-idle" }) => {
+            let s = boxHTML(16, 16, 150, 38, "router", r) + boxHTML(234, 16, 150, 38, "subnet host", h);
+            s += boxHTML(16, 68, 150, 32, rm, rc) + boxHTML(234, 68, 150, 32, hm, hc);
+            s += capHTML(200, 122, "virtual IP 10.0.0.50");
+            s += boxHTML(16, 132, 150, 38, "node 1", o, os + ", aa:01") + boxHTML(234, 132, 150, 38, "node 2", n, "bb:02");
+            s += boxHTML(20, 198, 360, 36, status, st);
+            return svgHTML(400, 242, s);
+        };
+        const F = (o, note) => ({ stage: draw(o), note });
+        const D = { o: "n-out", os: "failed" };
+        const H = { hm: "new bb:02", hc: "n-done" };
+        return [
+            F({ rc: "n-done", hc: "n-done", status: "both map the VIP to aa:01", st: "n-done" }, "Take virtual IP <code>10.0.0.50</code> on node 1, MAC <code>aa:01</code>. The router and nearby hosts have cached that mapping."),
+            F({ ...D, rc: "n-out", hc: "n-out", n: "n-act", status: "node 2 takes over the IP", st: "n-act" }, "Node 1 fails and node 2 takes the address. The cached entries still point to the dead MAC."),
+            F({ ...D, n: "n-act", h: "n-act", r: "n-act", rc: "n-out", hc: "n-out", status: "gratuitous ARP: sent once", st: "n-act" }, "Node 2 announces the new mapping with a gratuitous <code>ARP</code>. It is sent once and never acknowledged."),
+            F({ ...D, ...H, n: "n-done", h: "n-done", rc: "n-out", r: "n-out", status: "host updates, router does not", st: "n-out" }, "Nearby hosts update. The router does not: it ignores unsolicited ARP for security, or the packet was lost."),
+            F({ ...D, ...H, n: "n-done", h: "n-act", rc: "n-out", status: "ping from the same subnet: works", st: "n-done" }, "A host on the subnet uses <code>bb:02</code> and reaches node 2, so ping works locally."),
+            F({ ...D, ...H, n: "n-done", r: "n-act", rc: "n-out", status: "outside traffic goes to aa:01", st: "n-out" }, "Traffic from other networks enters through the router, which sends it to the dead <code>aa:01</code>. This lasts until the entry expires."),
+            F({ ...D, ...H, n: "n-act", r: "n-act", rc: "n-out", status: "announce several times", st: "n-act" }, "Fix one: send the announcement several times, so a single lost packet does not matter."),
+            F({ ...D, ...H, n: "n-done", r: "n-done", rm: "new bb:02", rc: "n-done", status: "router now uses bb:02", st: "n-done" }, "Once the router accepts the update, or its old entry expires, outside traffic reaches node 2."),
+            F({ ...D, n: "n-done", r: "n-done", h: "n-done", rm: "virtual MAC", hm: "virtual MAC", rc: "n-done", hc: "n-done", status: "fix two: move the MAC too", st: "n-done" }, "Fix two, as <b>VRRP</b> does: a virtual MAC moves with the IP. Caches then stay correct and need no update."),
+            F({ ...D, n: "n-done", r: "n-done", h: "n-done", rm: "right MAC", hm: "right MAC", rc: "n-done", hc: "n-done", status: "check the router's ARP table", st: "n-done" }, "<b>Conclusion.</b> Local success and remote failure after failover means the router has a stale entry. Repeat the announcement or use a virtual MAC."),
+        ];
+    },
+};
+
+/* ---- question animations, batch 3 ---- */
+
+/* ---- 22. Docker range overlaps the office ---- */
+
+VIZ["q-22-docker-overlap"] = {
+    title: "Why packets for 172.17.8.20 never leave the host",
+    legend: [["lg-act", "checking now"], ["lg-done", "works"], ["lg-out", "fails"], ["lg-idle", "not used"]],
+    build() {
+        const draw = ({ c = "n-idle", h = "n-idle", br = "n-idle", up = "n-idle", srv = "n-idle", e0 = "e-idle", e1 = "e-idle", e2 = "e-idle", range = "172.17.0.0/16", marks = {}, line = "" }) => {
+            let s = boxHTML(10, 78, 110, 44, "container", c);
+            s += boxHTML(170, 78, 110, 44, "host", h, "picks a route");
+            s += boxHTML(350, 14, 140, 44, "docker0", br, range);
+            s += boxHTML(350, 142, 140, 44, "uplink", up, "default route");
+            s += boxHTML(170, 200, 140, 44, "office server", srv, "172.17.8.20");
+            s += arrowHTML(122, 100, 166, 100, e0);
+            s += arrowHTML(282, 90, 346, 42, e1);
+            s += arrowHTML(282, 110, 346, 158, e2);
+            s += pathHTML("M492 164 H496 V222 H314", e2);
+            s += capHTML(250, 282, line);
+            const table = dataGridHTML([["route", "goes out by"], ["0.0.0.0/0", "uplink"], [range, "docker0"]], { "0,0": "is-head", "0,1": "is-head", ...marks });
+            return svgHTML(500, 296, s) + table;
+        };
+        const sel = { "2,0": "is-act", "2,1": "is-act" };
+        return [
+            { stage: draw({ srv: "n-cmp", line: "destination: 172.17.8.20" }), note: "Containers reach everything except one office server at <code>172.17.8.20</code>. The host has to choose an exit for each packet they send." },
+            { stage: draw({ c: "n-act", h: "n-act", e0: "e-act", line: "packet to 172.17.8.20" }), note: "A container sends a packet to <code>172.17.8.20</code>. It reaches the host, which looks in its routing table." },
+            { stage: draw({ h: "n-act", marks: { "1,0": "is-cmp", "1,1": "is-cmp" }, line: "match 1: default route, /0" }), note: "The <b>default route</b> matches, as it matches every address. Its prefix length is <code>/0</code>." },
+            { stage: draw({ h: "n-act", br: "n-cmp", marks: { "1,0": "is-cmp", "1,1": "is-cmp", "2,0": "is-cmp", "2,1": "is-cmp" }, line: "match 2: Docker bridge, /16" }), note: "Docker's default bridge uses <code>172.17.0.0/16</code>, so the host also has a connected route that contains <code>172.17.8.20</code>." },
+            { stage: draw({ h: "n-act", br: "n-act", e1: "e-act", marks: sel, line: "/16 is longer than /0: docker0 wins" }), note: "<b>Longest prefix match</b> picks <code>/16</code> over <code>/0</code>. The packet is sent to the local bridge." },
+            { stage: draw({ br: "n-out", e1: "e-act", srv: "n-out", marks: sel, line: "nobody on the bridge has 172.17.8.20" }), note: "Nobody on the bridge has that address, so nothing answers. The office server never sees the packet." },
+            { stage: draw({ h: "n-act", br: "n-out", e1: "e-act", marks: sel, line: "ip route get 172.17.8.20 -> dev docker0" }), note: "Prove it with <code>ip route get 172.17.8.20</code>. It shows <code>dev docker0</code>, which ends the argument." },
+            { stage: draw({ br: "n-act", range: "reserved range", marks: { "2,0": "is-act" }, line: "set default-address-pools in daemon.json" }), note: "Fix: set <code>default-address-pools</code> in <code>/etc/docker/daemon.json</code> to a range your organisation has reserved for Docker." },
+            { stage: draw({ h: "n-act", up: "n-act", e2: "e-act", range: "reserved range", marks: { "1,0": "is-act", "1,1": "is-act" }, line: "only the default route matches now" }), note: "The Docker route no longer contains <code>172.17.8.20</code>. Only the default route matches, so the packet leaves by the uplink." },
+            { stage: draw({ c: "n-done", h: "n-done", up: "n-done", srv: "n-done", e0: "e-done", e2: "e-done", range: "reserved range", marks: { "1,0": "is-done", "1,1": "is-done" }, line: "the office server is reachable" }), note: "<b>Conclusion.</b> A local route that overlaps a remote range wins by longest prefix match. Keep Docker's networks in a range reserved for them." },
+        ];
+    },
+};
+
+/* ---- 23. VPC subnet plan ---- */
+
+VIZ["q-23-vpc-plan"] = {
+    title: "Planning 10.42.0.0/16 for three zones",
+    legend: [["lg-act", "deciding now"], ["lg-done", "allocated"], ["lg-cmp", "left free"], ["lg-idle", "not yet"]],
+    build() {
+        const X = 10;
+        const PX = 480 / 65536;
+        const draw = ({ priv = 0, pub = 0, act = "", free = false, rows = [], marks = {}, line = "" }) => {
+            let s = capHTML(X, 16, "VPC 10.42.0.0/16 - 65536 addresses", "start");
+            s += boxHTML(X, 26, 480, 40, "", "n-idle");
+            for (let i = 0; i < priv; i++) s += boxHTML(X + i * 8192 * PX, 26, 8192 * PX, 40, "abc"[i], act === "priv" && i === priv - 1 ? "n-act" : "n-done");
+            for (let i = 0; i < pub; i++) s += `<rect x="${X + (32768 + i * 1024) * PX + 1}" y="26" width="${1024 * PX - 1.5}" height="40" class="${act === "pub" && i === pub - 1 ? "n-act" : "n-done"}"/>`;
+            if (free) s += boxHTML(X + 36864 * PX, 26, 28672 * PX, 40, "free", "n-cmp");
+            s += capHTML(X, 82, "10.42.0.0", "start");
+            s += capHTML(X + 32768 * PX, 82, "10.42.128.0", "start");
+            s += capHTML(490, 82, "10.42.255.255", "end");
+            s += capHTML(250, 104, line);
+            const table = rows.length ? dataGridHTML([["subnet", "range", "usable"], ...rows], { "0,0": "is-head", "0,1": "is-head", "0,2": "is-head", ...marks }) : "";
+            return svgHTML(500, 114, s) + table;
+        };
+        const PRIV = [["private-a", "10.42.0.0/19", "8190"], ["private-b", "10.42.32.0/19", "8190"], ["private-c", "10.42.64.0/19", "8190"]];
+        const PUB = [["public-a", "10.42.128.0/22", "1022"], ["public-b", "10.42.132.0/22", "1022"], ["public-c", "10.42.136.0/22", "1022"]];
+        const lit = (r, st) => ({ [`${r},0`]: st, [`${r},1`]: st, [`${r},2`]: st });
+        return [
+            { stage: draw({ line: "3 zones, each: public ~500, private ~4000" }), note: "Three zones each need a public subnet of about <code>500</code> hosts and a private one of about <code>4000</code>, with room to double. Start from <code>10.42.0.0/16</code>." },
+            { stage: draw({ line: "private: need 4000 -> /20 gives 4094" }), note: "For <code>4000</code> private hosts the smallest fit is a <code>/20</code>, with <code>4094</code> usable. That leaves no room to double." },
+            { stage: draw({ line: "double it -> /19 gives 8190" }), note: "Doubling the need calls for a <code>/19</code>, with <code>8190</code> usable. Each private subnet will be a <code>/19</code>." },
+            { stage: draw({ line: "public: need 500 -> /23 gives 510, take /22" }), note: "Public subnets need <code>500</code>. A <code>/23</code> (<code>510</code>) fits, but a <code>/22</code> gives headroom." },
+            { stage: draw({ priv: 1, act: "priv", rows: PRIV.slice(0, 1), marks: lit(1, "is-act"), line: "private blocks start at the bottom" }), note: "Allocate private subnets from the bottom of the range. Zone a gets <code>10.42.0.0/19</code>." },
+            { stage: draw({ priv: 3, rows: PRIV, marks: { ...lit(2, "is-act"), ...lit(3, "is-act") }, line: "three /19 blocks side by side" }), note: "Zones b and c follow at <code>10.42.32.0/19</code> and <code>10.42.64.0/19</code>. Keeping them together lets one firewall or route rule summarise them." },
+            { stage: draw({ priv: 3, pub: 1, act: "pub", rows: [...PRIV, ...PUB.slice(0, 1)], marks: lit(4, "is-act"), line: "public blocks start at 10.42.128.0" }), note: "Public subnets come from a separate region. Zone a gets <code>10.42.128.0/22</code>." },
+            { stage: draw({ priv: 3, pub: 3, rows: [...PRIV, ...PUB], marks: { ...lit(5, "is-act"), ...lit(6, "is-act") }, line: "three /22 blocks side by side" }), note: "Zones b and c get <code>10.42.132.0/22</code> and <code>10.42.136.0/22</code>, so the public group can be summarised too." },
+            { stage: draw({ priv: 3, pub: 3, free: true, rows: [...PRIV, ...PUB], line: "everything above 10.42.144.0 stays free" }), note: "Leave everything above <code>10.42.144.0</code> unallocated. A subnet cannot be resized once resources live in it, so tight packing is the common mistake." },
+            { stage: draw({ priv: 3, pub: 3, free: true, rows: [...PRIV, ...PUB], marks: { ...lit(1, "is-done"), ...lit(2, "is-done"), ...lit(3, "is-done"), ...lit(4, "is-done"), ...lit(5, "is-done"), ...lit(6, "is-done") }, line: "no overlaps, all inside the VPC" }), note: "Check the plan in code: no two subnets overlap and all sit inside the VPC. Put that check in your infrastructure tests." },
+            { stage: draw({ priv: 3, pub: 3, free: true, line: "used 27648 of 65536 addresses (42%)" }), note: "<b>Conclusion.</b> Size for double the need, group subnets so they summarise, and leave space. This plan uses <code>27648</code> of <code>65536</code> addresses, or <code>42%</code>." },
+        ];
+    },
+};
+
+/* ---- 24. Why /64 ---- */
+
+VIZ["q-24-slaac-64"] = {
+    title: "A device builds its own address inside a /64",
+    legend: [["lg-act", "changing now"], ["lg-done", "ready"], ["lg-cmp", "from the MAC"], ["lg-idle", "bytes"]],
+    build() {
+        const draw = (bytes, states, head, line) => {
+            let s = capHTML(250, 16, head);
+            bytes.forEach((b, i) => {
+                s += boxHTML(64 + (i % 4) * 95, 28 + Math.floor(i / 4) * 52, 86, 40, b, states[i] || "n-idle");
+            });
+            s += capHTML(250, 150, line);
+            return svgHTML(500, 162, s);
+        };
+        const net = (p, h, ps, hs, line) => {
+            let s = boxHTML(60, 30, 185, 50, p, ps, "64 bits: network");
+            s += boxHTML(255, 30, 185, 50, h, hs, "64 bits: host");
+            s += capHTML(250, 128, line);
+            return svgHTML(500, 162, s);
+        };
+        const MAC = ["52", "54", "00", "12", "34", "56"];
+        const FLIP = ["50", "54", "00", "12", "34", "56"];
+        const EUI = ["50", "54", "00", "ff", "fe", "12", "34", "56"];
+        const cm = Array(6).fill("n-cmp");
+        const ins = ["n-cmp", "n-cmp", "n-cmp", "n-act", "n-act", "n-cmp", "n-cmp", "n-cmp"];
+        return [
+            { stage: net("prefix", "?", "n-idle", "n-act", "one IPv6 subnet = /64"), note: "A <code>/64</code> splits the address in half. The host half is far bigger than any LAN needs: the size was chosen for <b>simplicity</b>, not capacity." },
+            { stage: draw(MAC, cm, "the MAC address: 6 bytes", "52:54:00:12:34:56"), note: "With 64 host bits, a device can build its own address with no server. The older method starts from the MAC, here <code>52:54:00:12:34:56</code>." },
+            { stage: draw(FLIP, ["n-act", ...cm.slice(1)], "flip one bit in the first byte", "0x52 xor 0x02 = 0x50"), note: "First, flip bit 1 of the first byte (<code>^ 0x02</code>). <code>52</code> becomes <code>50</code>." },
+            { stage: draw(EUI, ins, "insert ff:fe in the middle", "6 bytes + 2 = 8 bytes = 64 bits"), note: "Then insert <code>ff:fe</code> in the middle. That makes 8 bytes, exactly the 64 bits of the host part (EUI-64)." },
+            { stage: draw(EUI, Array(8).fill("n-done"), "group into 16-bit pieces", "5054:ff:fe12:3456"), note: "Pair the bytes into four groups and drop leading zeros: <code>5054:ff:fe12:3456</code>." },
+            { stage: net("fe80::", "5054:ff:fe12:3456", "n-act", "n-done", "fe80::5054:ff:fe12:3456"), note: "Put the link-local prefix in front: <code>fe80::5054:ff:fe12:3456</code>. The device built it alone and is practically certain nobody else has it." },
+            { stage: net("any network", "5054:ff:fe12:3456", "n-idle", "n-out", "same host part on every network"), note: "The weakness: a MAC-based host part stays the same on every network, so a laptop could be recognised wherever it joined." },
+            { stage: net("any network", "random bits", "n-idle", "n-act", "privacy address, changes daily"), note: "Modern systems use a random <b>privacy address</b> that changes daily. 64 bits leave plenty of room to pick at random." },
+            { stage: net("prefix", "2^64 choices", "n-idle", "n-done", "18,446,744,073,709,551,616 addresses"), note: "One <code>/64</code> holds <code>18,446,744,073,709,551,616</code> addresses, so an attacker scanning it has no real hope of finding hosts." },
+            { stage: net("/64", "self-assigned", "n-done", "n-done", "simple rule: every subnet is /64"), note: "<b>Conclusion.</b> A <code>/64</code> is normal because it lets every device make its own address safely with no server. Hard-to-scan networks come as a bonus." },
+        ];
+    },
+};
+
+/* ---- 25. MTU black hole ---- */
+
+VIZ["q-25-mtu-black-hole"] = {
+    title: "An MTU black hole on the VPN",
+    legend: [["lg-act", "sending now"], ["lg-done", "gets through"], ["lg-out", "dropped"], ["lg-idle", "quiet"]],
+    build() {
+        const draw = ({ a = "n-idle", t = "n-idle", f = "n-idle", b = "n-idle", e1 = "e-idle", e2 = "e-idle", e3 = "e-idle", back = false, pkt = "n-idle", size = "", line = "" }) => {
+            let s = boxHTML(10, 40, 96, 44, "you", a, "office VPN");
+            s += boxHTML(266, 40, 96, 44, "tunnel", t, "< 1500 B");
+            s += boxHTML(138, 40, 96, 44, "firewall", f);
+            s += boxHTML(394, 40, 96, 44, "partner", b, "HTTPS");
+            [[108, 136, e1], [236, 264, e2], [364, 392, e3]].forEach(([x1, x2, st]) => {
+                s += back ? arrowHTML(x2, 62, x1, 62, st) : arrowHTML(x1, 62, x2, 62, st);
+            });
+            if (size) s += boxHTML(160, 126, 180, 36, size, pkt);
+            s += capHTML(250, 190, line);
+            return svgHTML(500, 202, s);
+        };
+        return [
+            { stage: draw({ a: "n-cmp", b: "n-cmp", line: "HTTPS to one partner hangs" }), note: "HTTPS to one partner hangs right after the ClientHello, only from the office VPN. Small requests to other sites work." },
+            { stage: draw({ a: "n-done", t: "n-done", f: "n-done", b: "n-done", e1: "e-done", e2: "e-done", e3: "e-done", pkt: "n-done", size: "SYN: tiny", line: "TCP handshake succeeds" }), note: "The TCP handshake uses tiny packets, so it crosses the tunnel and succeeds. The connection looks healthy." },
+            { stage: draw({ a: "n-act", e1: "e-act", pkt: "n-act", size: "ClientHello ~2 KB", line: "first full-size packet" }), note: "Next comes the ClientHello, close to <code>2 KB</code> with the hybrid post-quantum key exchange. For the first time a packet is completely full." },
+            { stage: draw({ a: "n-act", t: "n-out", e1: "e-act", e2: "e-act", pkt: "n-out", size: "1500-byte packet", line: "too big for the tunnel: dropped" }), note: "The tunnel cannot carry <code>1500</code> bytes, so the full packet is dropped there." },
+            { stage: draw({ t: "n-act", f: "n-out", back: true, e2: "e-act", pkt: "n-act", size: "ICMP: too big", line: "ICMP type 3 code 4" }), note: "An ICMP reply should tell you to send smaller packets (<code>type 3 code 4</code>). A firewall eats it." },
+            { stage: draw({ a: "n-act", t: "n-out", f: "n-out", e1: "e-act", e2: "e-act", pkt: "n-out", size: "same size again", line: "you never learn the limit" }), note: "You never hear the reason, so the same oversized packet is resent for ever. This is a <b>path MTU black hole</b>." },
+            { stage: draw({ a: "n-act", t: "n-act", e1: "e-act", e2: "e-act", pkt: "n-act", size: "ping -M do -s 1372", line: "do not fragment; try larger sizes" }), note: "Prove it with <code>ping -M do -s 1372</code>, then larger sizes. Where the replies stop, you have found the size the path cannot carry." },
+            { stage: draw({ t: "n-act", f: "n-done", back: true, e1: "e-done", e2: "e-done", pkt: "n-done", size: "ICMP delivered", line: "fix A: allow ICMP type 3 code 4" }), note: "Fix A: allow ICMP <code>type 3 code 4</code>. The reply now reaches you and your system sends smaller packets." },
+            { stage: draw({ a: "n-done", f: "n-done", t: "n-done", e1: "e-done", e2: "e-done", e3: "e-done", pkt: "n-done", size: "smaller MSS", line: "fix B: clamp MSS on the VPN gateway" }), note: "Fix B: <b>clamp the MSS</b> on the VPN gateway. Both ends then agree on segments small enough for the tunnel from the start." },
+            { stage: draw({ a: "n-done", t: "n-done", f: "n-done", b: "n-done", e1: "e-done", e2: "e-done", e3: "e-done", pkt: "n-done", size: "ClientHello arrives", line: "TLS handshake continues" }), note: "<b>Conclusion.</b> Small packets working while large ones hang points to path MTU. Never block the ICMP \"too big\" message, or clamp the MSS." },
+        ];
+    },
+};
+
+/* ---- 26. traceroute stars ---- */
+
+VIZ["q-26-traceroute-stars"] = {
+    title: "Stars from hop 6, yet the website loads",
+    legend: [["lg-act", "probing now"], ["lg-done", "answers"], ["lg-out", "silent"], ["lg-idle", "not probed"]],
+    build() {
+        const draw = ({ ok = 0, at = -1, silent = [], web = "n-idle", line = "", cmd = "" }) => {
+            let s = capHTML(250, 16, cmd);
+            for (let i = 0; i < 6; i++) {
+                const st = i === at ? "n-act" : silent.includes(i) ? "n-out" : i < ok ? "n-done" : "n-idle";
+                s += boxHTML(12 + i * 81, 30, 70, 40, "hop " + (i + 1), st);
+            }
+            s += boxHTML(12, 100, 150, 40, "later hops", silent.includes(6) ? "n-out" : "n-idle");
+            s += boxHTML(338, 100, 150, 40, "website", web);
+            s += capHTML(250, 170, line);
+            return svgHTML(500, 182, s);
+        };
+        const U = "traceroute (UDP probes)";
+        const T = "traceroute -T -p 443 (TCP probes)";
+        return [
+            { stage: draw({ web: "n-done", line: "the website loads in the browser" }), note: "<code>traceroute</code> shows <code>* * *</code> from hop 6 onwards, yet the website loads. Is the network broken?" },
+            { stage: draw({ at: 0, cmd: U, line: "TTL 1: hop 1 replies" }), note: "traceroute sends UDP probes by default, with a growing TTL. The router where a TTL runs out reports back, so hop 1 shows up." },
+            { stage: draw({ ok: 4, at: 4, cmd: U, line: "TTL 2 to 5: all reply" }), note: "Raising the TTL one step at a time reveals hops 2 to 5 in turn. All of them answer." },
+            { stage: draw({ ok: 5, silent: [5], cmd: U, line: "TTL 6: no reply, printed as *" }), note: "At TTL 6 nothing comes back. A device there discards the probes, or does not send ICMP replies, so traceroute prints <code>*</code>." },
+            { stage: draw({ ok: 5, silent: [5, 6], cmd: U, line: "higher TTL: still * * *" }), note: "Later hops stay silent too. This shows only that the <b>probes</b> are not answered." },
+            { stage: draw({ ok: 5, silent: [5, 6], web: "n-done", cmd: "browser: TCP 443", line: "real traffic gets through" }), note: "Your browser uses TCP <code>443</code>, which is allowed. The page loads, so your real traffic is getting through." },
+            { stage: draw({ ok: 5, silent: [5, 6], web: "n-act", cmd: T, line: "probe the port you really use" }), note: "Repeat with <code>traceroute -T -p 443</code>. It sends the kind of packet the firewall must accept." },
+            { stage: draw({ ok: 5, web: "n-done", cmd: T, line: "destination answers on 443" }), note: "The destination answers on port <code>443</code>. Some middle devices may still stay quiet, and that alone is not a fault." },
+            { stage: draw({ ok: 5, web: "n-done", line: "fault = destination silent on the needed port" }), note: "<b>Conclusion.</b> Stars mean ignored probes, not necessarily lost traffic. Only a destination that stops answering on the port you need is evidence of a fault." },
+        ];
+    },
+};
+
+/* ---- 27. Asymmetric routing ---- */
+
+VIZ["q-27-asymmetric-route"] = {
+    title: "The reply takes a different road home",
+    legend: [["lg-act", "packet here"], ["lg-done", "passed"], ["lg-out", "dropped"], ["lg-idle", "not used"]],
+    build() {
+        const draw = ({ c = "n-idle", r = "n-idle", f = "n-idle", v = "n-idle", q1 = "e-idle", q2 = "e-idle", p1 = "e-idle", p2 = "e-idle", line = "" }) => {
+            let s = boxHTML(10, 88, 110, 44, "client", c);
+            s += boxHTML(190, 20, 120, 44, "router", r, "request path");
+            s += boxHTML(190, 156, 120, 44, "firewall", f, "stateful");
+            s += boxHTML(380, 88, 110, 44, "server", v);
+            s += arrowHTML(66, 86, 186, 42, q1);
+            s += arrowHTML(314, 42, 434, 86, q2);
+            s += arrowHTML(434, 134, 314, 178, p1);
+            s += arrowHTML(186, 178, 66, 134, p2);
+            s += capHTML(250, 232, line);
+            return svgHTML(500, 244, s);
+        };
+        return [
+            { stage: draw({ c: "n-cmp", v: "n-cmp", line: "requests arrive, replies never return" }), note: "Traffic reaches the server and its logs look fine, but the client never gets a reply." },
+            { stage: draw({ c: "n-act", q1: "e-act", line: "request leaves the client" }), note: "The request follows its own path towards the server, chosen by the routers on the way." },
+            { stage: draw({ c: "n-done", r: "n-done", v: "n-act", q1: "e-done", q2: "e-act", line: "request arrives" }), note: "It arrives, so the server logs it. This direction works and it never crossed the firewall." },
+            { stage: draw({ v: "n-act", q1: "e-done", q2: "e-done", p1: "e-act", line: "reply follows the server's own table" }), note: "The reply is routed <b>independently</b>, by the server's own table. Here it leaves through a second interface onto another path." },
+            { stage: draw({ f: "n-act", p1: "e-act", line: "firewall never saw this connection start" }), note: "A stateful firewall sits only on this path. It sees a reply to a connection it never saw begin." },
+            { stage: draw({ c: "n-out", f: "n-out", p1: "e-act", line: "reply dropped" }), note: "The firewall drops the reply. The client waits, while the server believes it has answered. Linux can do the same with <code>rp_filter</code>." },
+            { stage: draw({ v: "n-act", line: "ip route get <client-ip>" }), note: "Run <code>ip route get &lt;client-ip&gt;</code> on the server to see where replies really go." },
+            { stage: draw({ v: "n-act", p1: "e-act", q2: "e-done", line: "tcpdump -ni any" }), note: "Capture on every interface with <code>tcpdump -ni any</code>: the request comes in on one and the reply goes out on another." },
+            { stage: draw({ v: "n-act", r: "n-act", q2: "e-act", line: "correct the route on the server" }), note: "Correct the server's routing so the reply goes back the way the request came." },
+            { stage: draw({ c: "n-done", r: "n-done", v: "n-done", q1: "e-done", q2: "e-done", line: "both directions share one path" }), note: "<b>Conclusion.</b> A request arriving proves only one direction. Each side routes on its own, so always check the return path." },
+        ];
+    },
+};
+
+/* ---- 28. RIP count to infinity ---- */
+
+VIZ["q-28-count-to-infinity"] = {
+    title: "RIP counts to infinity",
+    legend: [["lg-act", "updating now"], ["lg-done", "correct"], ["lg-out", "broken"], ["lg-idle", "unchanged"]],
+    build() {
+        const draw = ({ a, b, as = "n-idle", bs = "n-idle", link = "e-idle", ab = "", line = "" }) => {
+            let s = boxHTML(20, 40, 110, 46, "router A", as, a === "gone" ? "X: gone" : "X: " + a + " hops");
+            s += boxHTML(195, 40, 110, 46, "router B", bs, b === "gone" ? "X: gone" : "X: " + b + " hops");
+            s += boxHTML(370, 40, 110, 46, "network X", link === "n" ? "n-out" : "n-idle");
+            if (ab === "toB") s += arrowHTML(132, 63, 191, 63, "e-act");
+            else if (ab === "toA") s += arrowHTML(193, 63, 134, 63, "e-act");
+            else s += arrowHTML(132, 63, 193, 63, "e-idle");
+            s += pathHTML("M307 63 H368", link === "n" ? "e-idle" : "e-done");
+            if (link === "n") s += capHTML(338, 56, "cut");
+            s += capHTML(250, 140, line);
+            return svgHTML(500, 154, s);
+        };
+        const toB = (a, b) => draw({ a, b, bs: "n-act", link: "n", ab: "toB", line: "A says " + a + " -> B sets " + b });
+        const toA = (a, b) => draw({ a, b, as: "n-act", link: "n", ab: "toA", line: "B says " + b + " -> A sets " + a });
+        return [
+            { stage: draw({ a: 2, b: 1, as: "n-done", bs: "n-done", line: "A reaches X through B" }), note: "B reaches network <code>X</code> in <code>1</code> hop. A reaches it through B in <code>2</code>. RIP routers only tell each other distances." },
+            { stage: draw({ a: 2, b: 16, bs: "n-out", link: "n", line: "B's link to X fails: 16 = unreachable" }), note: "B loses its link to X and marks it <code>16</code>, which RIP defines as unreachable." },
+            { stage: toB(2, 3), note: "A still advertises <code>2</code>. B does not know that route runs through B itself, and adopts it at <code>3</code>." },
+            { stage: toA(4, 3), note: "A's next hop is B, and B's cost went up, so A corrects itself to <code>4</code>. That was exchange 1." },
+            { stage: toB(4, 5), note: "B now hears <code>4</code> and moves to <code>5</code>. Packets for X bounce between A and B until their TTL runs out." },
+            { stage: toA(6, 5), note: "A follows with <code>6</code>. Neither router can see that they form a circle. Exchange 2 is done." },
+            { stage: toA(10, 9), note: "Each exchange adds 2. After exchange 4, B holds <code>9</code> and A holds <code>10</code>." },
+            { stage: toA(14, 13), note: "After exchange 6, B holds <code>13</code> and A holds <code>14</code>. Still nobody has given up." },
+            { stage: toA(16, 15), note: "Exchange 7: B reaches <code>15</code> and A hits <code>16</code>, so A now treats X as unreachable." },
+            { stage: draw({ a: 16, b: 16, as: "n-out", bs: "n-out", link: "n", line: "exchange 8: both at 16" }), note: "In exchange 8 B reaches <code>16</code> too. Both finally agree that X is gone." },
+            { stage: draw({ a: 16, b: 16, as: "n-out", bs: "n-out", link: "n", line: "8 exchanges x 30 s = 4 minutes" }), note: "With one update every <code>30 s</code>, those <code>8</code> exchanges mean <code>4</code> minutes of looping." },
+            { stage: draw({ a: "gone", b: "gone", as: "n-done", bs: "n-done", link: "n", line: "OSPF: every router holds the map" }), note: "<b>Conclusion.</b> RIP trusts a neighbour's opinion, so a dead route can circle and climb to <code>16</code>. OSPF avoids this because every router holds the map itself." },
+        ];
+    },
+};
+
+/* ---- 29. BGP more specific hijack ---- */
+
+VIZ["q-29-slash25-hijack"] = {
+    title: "A /25 steals half of your /24",
+    legend: [["lg-act", "acting now"], ["lg-done", "traffic reaches you"], ["lg-out", "stolen or rejected"], ["lg-idle", "not involved"]],
+    build() {
+        const draw = ({ me = "n-idle", them = "n-idle", net = "n-idle", low = "n-idle", high = "n-idle", e1 = "e-idle", e2 = "e-idle", their = "silent", line = "" }) => {
+            let s = boxHTML(160, 14, 180, 44, "internet routers", net);
+            s += boxHTML(30, 110, 170, 44, "you", me, "203.0.113.0/24");
+            s += boxHTML(300, 110, 170, 44, "stranger", them, their);
+            s += arrowHTML(210, 60, 120, 108, e1);
+            s += arrowHTML(290, 60, 380, 108, e2);
+            s += boxHTML(30, 196, 215, 36, "lower .0 - .127", low);
+            s += boxHTML(255, 196, 215, 36, "upper .128 - .255", high);
+            s += capHTML(250, 262, line);
+            return svgHTML(500, 274, s);
+        };
+        const BAD = "203.0.113.0/25";
+        return [
+            { stage: draw({ me: "n-done", low: "n-done", high: "n-done", e1: "e-done", line: "normal: all traffic reaches you" }), note: "You announce <code>203.0.113.0/24</code>, and traffic for all of it comes to you." },
+            { stage: draw({ me: "n-done", them: "n-act", net: "n-act", low: "n-done", high: "n-done", e1: "e-done", e2: "e-act", their: BAD, line: "a provider you never heard of" }), note: "A stranger announces <code>203.0.113.0/25</code>, the lower half of your block." },
+            { stage: draw({ me: "n-done", them: "n-out", net: "n-act", low: "n-out", high: "n-done", e1: "e-done", e2: "e-act", their: BAD, line: "/25 beats /24: longest prefix match" }), note: "Routers prefer the <b>more specific</b> route. Half your traffic goes to the stranger, however good your own route is." },
+            { stage: draw({ me: "n-act", them: "n-out", low: "n-out", high: "n-done", e1: "e-done", e2: "e-act", their: BAD, line: "/26 would not spread" }), note: "You cannot win with <code>/26</code>s: the IPv4 internet generally ignores anything longer than <code>/24</code>. So a <code>/25</code> should not normally spread either." },
+            { stage: draw({ me: "n-act", net: "n-act", them: "n-out", low: "n-out", high: "n-done", e1: "e-act", e2: "e-act", their: BAD, line: "call your transit providers" }), note: "In the next ten minutes, call your transit providers and ask them to <b>filter the /25</b>." },
+            { stage: draw({ me: "n-act", them: "n-act", low: "n-out", high: "n-done", e1: "e-done", e2: "e-act", their: BAD, line: "contact the network concerned" }), note: "Also contact the network concerned. It may be a hijack or an accident with the same effect." },
+            { stage: draw({ me: "n-done", net: "n-done", them: "n-out", low: "n-done", high: "n-done", e1: "e-done", their: "filtered", line: "/25 filtered: traffic returns" }), note: "Once providers filter the <code>/25</code>, only your <code>/24</code> matches and the lower half comes back." },
+            { stage: draw({ me: "n-act", net: "n-act", low: "n-done", high: "n-done", e1: "e-done", their: "silent", line: "signed ROA, max length /24" }), note: "For lasting protection, publish a signed <b>ROA</b> in RPKI for your prefix, with maximum length <code>/24</code>." },
+            { stage: draw({ me: "n-done", net: "n-done", them: "n-out", low: "n-done", high: "n-done", e1: "e-done", e2: "e-idle", their: "/25 rejected", line: "validating networks reject it" }), note: "Next time, networks that validate reject the bogus <code>/25</code> automatically." },
+            { stage: draw({ me: "n-done", net: "n-done", low: "n-done", high: "n-done", e1: "e-done", their: "rejected", line: "filter now, ROA for later" }), note: "<b>Conclusion.</b> A more specific route wins. You cannot out-announce a <code>/25</code>: get it filtered now, and sign a ROA so it is rejected in future." },
+        ];
+    },
+};
+
+/* ---- 30. NAT port exhaustion ---- */
+
+VIZ["q-30-nat-ports"] = {
+    title: "500 instances share one set of NAT ports",
+    legend: [["lg-act", "looking here"], ["lg-done", "healthy"], ["lg-out", "exhausted"], ["lg-idle", "not the problem"]],
+    build() {
+        const draw = ({ i = "n-idle", g = "n-idle", a = "n-idle", e = "e-idle", ips = "1 public IP", top = "500", rows }) => {
+            let s = boxHTML(10, 24, 130, 46, top + " instances", i);
+            s += boxHTML(185, 24, 130, 46, "NAT gateway", g, ips);
+            s += boxHTML(360, 24, 130, 46, "external API", a, "one address:port");
+            if (ips === "bypassed") {
+                s += pathHTML("M75 22 V8 H425 V22", e);
+            } else {
+                s += arrowHTML(142, 47, 181, 47, e);
+                s += arrowHTML(317, 47, 356, 47, e);
+            }
+            const marks = { "0,0": "is-head", "0,1": "is-head" };
+            const data = rows.map(([k, v, st], n) => {
+                if (st) marks[`${n + 1},0`] = marks[`${n + 1},1`] = st;
+                return [k, v];
+            });
+            return svgHTML(500, 92, s) + dataGridHTML([["what", "value"], ...data], marks);
+        };
+        const P = ["ports per public IP", "~55,000"];
+        const E = ["average per instance", "110"];
+        return [
+            { stage: draw({ a: "n-cmp", i: "n-cmp", e: "e-act", rows: [["failures begin at", "~55,000 open", "is-cmp"]] }), note: "500 instances call one external API through one NAT gateway. Failures begin at about <code>55,000</code> simultaneous connections." },
+            { stage: draw({ g: "n-act", e: "e-act", rows: [["flows told apart by", "source port", "is-act"]] }), note: "The gateway rewrites each connection to its own source port. For one destination address and port, the port is what tells flows apart." },
+            { stage: draw({ g: "n-act", e: "e-act", rows: [[...P, "is-act"]] }), note: "For that one destination, it has about <code>55,000</code> ports to offer per public IP." },
+            { stage: draw({ i: "n-act", g: "n-idle", e: "e-act", rows: [P, [...E, "is-act"]] }), note: "All instances share them: <code>55,000 / 500 = 110</code> connections each, on average." },
+            { stage: draw({ i: "n-done", g: "n-out", a: "n-done", e: "e-act", rows: [[...P, "is-out"], E] }), note: "When the ports run out, new connections fail. The API and the instances are healthy, which makes this hard to find." },
+            { stage: draw({ g: "n-act", rows: [[...P, "is-out"], E, ["metric to watch", "ErrorPortAllocation", "is-act"]] }), note: "The evidence is on the gateway: watch its <code>ErrorPortAllocation</code> metric." },
+            { stage: draw({ i: "n-act", g: "n-done", e: "e-done", rows: [P, ["open connections", "far fewer", "is-done"]] }), note: "Fix 1: <b>reuse connections</b>. Far fewer are open at once, so far fewer ports are needed." },
+            { stage: draw({ g: "n-act", ips: "2 public IPs", e: "e-done", rows: [["ports, 2 public IPs", "~110,000", "is-done"], ["average per instance", "220", "is-done"]] }), note: "Fix 2: <b>add public IPs</b>. Each brings another <code>55,000</code>; with two, the average per instance doubles." },
+            { stage: draw({ g: "n-idle", ips: "bypassed", a: "n-done", e: "e-done", rows: [["path to the API", "private endpoint", "is-done"], ["NAT ports used", "none", "is-done"]] }), note: "Fix 3: use a <b>private endpoint</b> for the API, so this traffic does not go through NAT at all." },
+            { stage: draw({ i: "n-done", g: "n-done", a: "n-done", e: "e-done", ips: "shared ports", rows: [[...P, "is-done"], [...E, "is-done"]] }), note: "<b>Conclusion.</b> NAT ports per destination are a shared, finite pool. Do the port arithmetic, then reuse connections, add IPs or bypass NAT." },
+        ];
+    },
+};
+
+/* ---- 31. DHCP pool exhausted ---- */
+
+VIZ["q-31-pool-exhausted"] = {
+    title: "New laptops get 169.254 addresses",
+    legend: [["lg-act", "asking or checking"], ["lg-done", "has an address"], ["lg-out", "gets nothing"], ["lg-idle", "not involved"]],
+    build() {
+        const draw = ({ old = "n-done", neu = "n-idle", srv = "n-idle", nsub = "no address", pool = "200 of 200 in use", ps = "n-out", e1 = "e-idle", e2 = "e-idle", line = "" }) => {
+            let s = boxHTML(14, 24, 140, 44, "old laptop", old, "has a lease");
+            s += boxHTML(14, 120, 140, 44, "new laptop", neu, nsub);
+            s += boxHTML(346, 70, 140, 44, "DHCP server", srv);
+            s += boxHTML(316, 156, 170, 36, pool, ps);
+            s += arrowHTML(158, 46, 342, 84, e1);
+            s += arrowHTML(158, 142, 342, 102, e2);
+            s += capHTML(250, 228, line);
+            return svgHTML(500, 240, s);
+        };
+        return [
+            { stage: draw({ neu: "n-out", nsub: "169.254.x.x", ps: "n-idle", pool: "pool: unknown", line: "old machines work, new ones do not" }), note: "New laptops in one office get <code>169.254</code> addresses, while existing machines work. First guess: the pool is exhausted." },
+            { stage: draw({ old: "n-act", srv: "n-act", e1: "e-act", pool: "pool of 200", ps: "n-idle", line: "lease time: eight days" }), note: "Take a pool of <code>200</code> with a lease of eight days. Every device that joins takes one address." },
+            { stage: draw({ srv: "n-act", line: "visitors and phones fill the pool" }), note: "A visitor's phone stays an hour but its address stays reserved for the lease time. The pool fills up quickly." },
+            { stage: draw({ old: "n-act", srv: "n-done", e1: "e-done", line: "renewal keeps the same address" }), note: "Existing machines <b>renew</b> the addresses they already hold, so they notice nothing." },
+            { stage: draw({ neu: "n-act", srv: "n-act", e2: "e-act", line: "DISCOVER" }), note: "A new laptop broadcasts <code>DISCOVER</code> to ask for an address." },
+            { stage: draw({ neu: "n-out", srv: "n-out", nsub: "169.254.x.x", e2: "e-idle", line: "nothing left to offer" }), note: "No address is free, so no offer comes. The laptop gives itself a <code>169.254</code> address." },
+            { stage: draw({ neu: "n-out", srv: "n-act", ps: "n-act", nsub: "169.254.x.x", line: "check the lease table" }), note: "Check the server's lease table. A full table confirms it; if there is room, capture the traffic for a relay, VLAN or rogue-server problem." },
+            { stage: draw({ srv: "n-act", ps: "n-act", pool: "shorter lease", nsub: "169.254.x.x", neu: "n-out", line: "or a larger pool" }), note: "Fix it by shortening the lease, so addresses of devices that left are freed sooner, or by enlarging the pool." },
+            { stage: draw({ neu: "n-act", srv: "n-act", pool: "free addresses", ps: "n-done", e2: "e-act", nsub: "asking again", line: "DISCOVER, then OFFER" }), note: "With free addresses again, the new laptop's <code>DISCOVER</code> gets an <code>OFFER</code>." },
+            { stage: draw({ neu: "n-done", srv: "n-done", pool: "free addresses", ps: "n-done", e1: "e-done", e2: "e-done", nsub: "has a lease", line: "everyone has an address" }), note: "<b>Conclusion.</b> Old clients working while new ones fail points to a full pool. Check the leases first, then match lease time and pool size to how devices come and go." },
+        ];
+    },
+};
+
+/* ---- question animations, batch 4 ---- */
+
+VIZ["q-33-game-udp"] = {
+    title: "One lost position: TCP against UDP",
+    legend: [["lg-act", "sent now"], ["lg-cmp", "held back"], ["lg-done", "used by the game"], ["lg-out", "lost"], ["lg-idle", "not sent yet"]],
+    build() {
+        const draw = (who, st, lines) => {
+            let s = capHTML(200, 18, who);
+            st.forEach(([state, sub], i) => {
+                s += boxHTML(8 + i * 98, 34, 90, 40, `pos ${i + 1}`, state, sub);
+            });
+            lines.forEach((t, i) => (s += capHTML(200, 122 + i * 20, t)));
+            return svgHTML(400, 170, s);
+        };
+        const I = ["n-idle", "waiting"];
+        const D = ["n-done", "used"];
+        const L = ["n-out", "lost"];
+        const H = ["n-cmp", "held"];
+        const A = ["n-act", "sent"];
+        return [
+            { stage: draw("the game: 30 positions a second", [I, I, I, I], ["one position every 33 ms"]), note: "A game sends the player's position <b>30 times a second</b>, so a new one leaves every <code>33 ms</code>. Four of them are shown." },
+            { stage: draw("over TCP", [D, L, I, I], ["position 2 is lost on the way"]), note: "With TCP, position 1 arrives and position 2 is <b>lost</b>. TCP promises every byte in order, so it must send position 2 again." },
+            { stage: draw("over TCP", [D, L, H, I], ["position 3 arrived, but waits behind 2"]), note: "Position 3 arrives, but TCP <b>holds it back</b>. The game cannot see it until the missing one has been resent." },
+            { stage: draw("over TCP", [D, L, H, H], ["the player on screen is frozen"]), note: "Position 4 is held too. Every newer position queues behind one old one, and a single loss becomes a <b>visible freeze</b>." },
+            { stage: draw("over TCP", [D, ["n-act", "resent"], H, H], ["position 2 is already out of date"]), note: "The resend arrives at last. It carries an <b>old position</b> that nobody needs any more." },
+            { stage: draw("over UDP", [D, L, I, I], ["same loss, nothing is resent"]), note: "Now use UDP. Position 2 is lost again, and UDP does <b>not</b> resend it." },
+            { stage: draw("over UDP", [D, L, D, I], ["33 ms later position 3 replaces it"]), note: "Position 3 arrives <code>33 ms</code> later and is used at once. It simply replaces the lost one." },
+            { stage: draw("over UDP: add a sequence number", [D, ["n-out", "late: drop"], D, D], ["a late packet is older than 4: ignore it"]), note: "UDP keeps no order, so you add a <b>sequence number</b>. If position 2 turns up late, the game sees it is old and ignores it." },
+            { stage: draw("over UDP: react to loss", [D, L, D, A], ["loss rises: send less often"]), note: "UDP does not slow down by itself. You add a <b>send rate that drops when loss rises</b>, so the game does not flood a full link." },
+            { stage: draw("over UDP: the few events that must arrive", [D, L, D, D], ["goal or purchase: wait for an ack", "or use a separate TCP connection"]), note: "A goal or a purchase must not vanish. For those few, add <b>acknowledgements</b> or use a separate TCP connection." },
+            { stage: draw("rule", [D, D, D, D], ["fresh data: UDP", "add only what the game needs"]), note: "<b>Conclusion.</b> When newer data replaces older data, resends only cause delay. Use UDP and add just the parts you need: order, rate control and a few acknowledgements." },
+        ];
+    },
+};
+
+VIZ["q-34-close-wait"] = {
+    title: "Why sockets pile up in CLOSE_WAIT",
+    legend: [["lg-act", "happening now"], ["lg-cmp", "waiting"], ["lg-done", "closed properly"], ["lg-out", "stuck"], ["lg-idle", "normal"]],
+    build() {
+        const draw = ({ you = "ESTABLISHED", ys = "n-idle", peer = "ESTABLISHED", ps = "n-idle", msg = "", back = false, ms = "e-act", socks = [], lines = [] }) => {
+            let s = boxHTML(10, 24, 140, 44, "your service", ys, you) + boxHTML(250, 24, 140, 44, "other side", ps, peer);
+            if (msg) s += back ? arrowHTML(246, 46, 154, 46, ms, msg) : arrowHTML(154, 46, 246, 46, ms, msg);
+            socks.forEach((st, i) => {
+                s += boxHTML(10 + (i % 4) * 98, 104 + Math.floor(i / 4) * 52, 86, 34, `socket ${i + 1}`, st);
+            });
+            lines.forEach((t, i) => (s += capHTML(200, 226 + i * 19, t)));
+            return svgHTML(400, 270, s);
+        };
+        const O = (n) => Array(n).fill("n-out");
+        return [
+            { stage: draw({ socks: ["n-idle"], lines: ["one open connection"] }), note: "Your service has a connection to another machine. Both sides are <code>ESTABLISHED</code>." },
+            { stage: draw({ peer: "FIN_WAIT_1", ps: "n-act", msg: "FIN", back: true, socks: ["n-idle"], lines: ["the other side has finished"] }), note: "The other side is done and sends <code>FIN</code>, which means \"I have no more data\"." },
+            { stage: draw({ you: "CLOSE_WAIT", ys: "n-cmp", peer: "FIN_WAIT_2", msg: "ACK", socks: ["n-cmp"], lines: ["kernel waits for your close()"] }), note: "Your kernel answers <code>ACK</code> by itself and moves the socket to <code>CLOSE_WAIT</code>. Now it waits for your program to call <code>close()</code>." },
+            { stage: draw({ you: "CLOSE_WAIT", ys: "n-out", peer: "FIN_WAIT_2", socks: O(1), lines: ["response body never closed", "no timeout ends CLOSE_WAIT"] }), note: "Your code never closes it, for example a response body that is never read or closed. <code>CLOSE_WAIT</code> has <b>no timeout</b>, so the socket stays." },
+            { stage: draw({ you: "more in CLOSE_WAIT", ys: "n-out", peer: "closed their end", socks: O(4), lines: ["an exception skips the cleanup", "a pool never checks idle connections"] }), note: "Each request that takes the same path leaves one more. Each socket keeps a <b>file descriptor</b>." },
+            { stage: draw({ you: "more in CLOSE_WAIT", ys: "n-out", peer: "closed their end", socks: O(8), lines: ["a kernel setting cannot close these"] }), note: "Thousands pile up. A kernel setting does not help, because the kernel is doing exactly what it should: <b>waiting for you</b>." },
+            { stage: draw({ you: "too many open files", ys: "n-out", peer: "closed their end", socks: O(8), lines: ["the process runs out of descriptors"] }), note: "In the end the process has no descriptors left and fails with <code>too many open files</code>." },
+            { stage: draw({ you: "find the owner", ys: "n-act", peer: "note its address", ps: "n-act", socks: O(8), lines: ["ss -tnp state close-wait", "shows the process and the peer address"] }), note: "Run <code>ss -tnp state close-wait</code>. It shows which process holds the sockets and which address they talk to." },
+            { stage: draw({ you: "fix the code", ys: "n-act", msg: "FIN", ms: "e-done", peer: "gets the FIN", socks: Array(8).fill("n-act"), lines: ["close on every path, errors too"] }), note: "Look at the code that talks to that address and <b>close on every path</b>, also when an exception is thrown. <code>close()</code> sends your own <code>FIN</code>." },
+            { stage: draw({ you: "CLOSED", ys: "n-done", peer: "done", ps: "n-done", socks: Array(8).fill("n-done"), lines: ["descriptors are free again"] }), note: "<b>Conclusion.</b> <code>CLOSE_WAIT</code> means the other side closed and your program did not. It is a bug in your code, so fix the code, not the kernel." },
+        ];
+    },
+};
+
+VIZ["q-35-rto-timer"] = {
+    title: "Retransmission timeout: steady path and jumpy path",
+    legend: [["lg-act", "new value"], ["lg-done", "final timeout"], ["lg-cmp", "floor in use"], ["lg-idle", "other values"]],
+    build() {
+        const run = (samples) => {
+            let srtt = null, rttvar = 0;
+            return samples.map((x) => {
+                if (srtt === null) { srtt = x; rttvar = x / 2; }
+                else {
+                    rttvar = 0.75 * rttvar + 0.25 * Math.abs(srtt - x);
+                    srtt = 0.875 * srtt + 0.125 * x;
+                }
+                return { x, srtt, v4: 4 * rttvar, margin: Math.max(200, 4 * rttvar), rto: srtt + Math.max(200, 4 * rttvar) };
+            });
+        };
+        const steady = run(Array(30).fill(100));
+        const jumpy = run(Array.from({ length: 30 }, (_, i) => (i % 2 ? 250 : 50)));
+        const draw = (path, n, r, { ms = "n-act", ts = "n-act" } = {}) => {
+            let s = capHTML(200, 18, path) + capHTML(200, 38, r ? `measurement ${n}: ${r.x} ms` : "no measurement yet");
+            const v = r ? [Math.round(r.srtt), Math.round(r.v4), Math.round(r.margin), Math.round(r.rto)] : ["?", "?", "?", "?"];
+            s += boxHTML(20, 54, 160, 40, `${v[0]} ms`, r ? "n-act" : "n-idle", "smoothed RTT");
+            s += boxHTML(220, 54, 160, 40, `${v[1]} ms`, "n-idle", "4 x variation");
+            s += boxHTML(20, 124, 160, 40, `${v[2]} ms`, r ? ms : "n-idle", "margin, floor 200");
+            s += boxHTML(220, 124, 160, 40, `${v[3]} ms`, r ? ts : "n-idle", "timeout (RTO)");
+            return svgHTML(400, 190, s);
+        };
+        const S = "steady path: always 100 ms";
+        const J = "jumpy path: 50, 250, 50, 250 ...";
+        return [
+            { stage: draw(S, 0, null), note: "TCP's timer is the <b>smoothed round trip</b> plus a margin of <code>4 x variation</code>. Linux never lets the margin drop below <code>200 ms</code>." },
+            { stage: draw(S, 1, steady[0]), note: "First measurement, <code>100 ms</code>. The variation starts at half of it, so the margin is <code>200</code> and the timeout is <code>300 ms</code>." },
+            { stage: draw(S, 5, steady[4], { ms: "n-cmp" }), note: "Every new measurement is the same, so the variation shrinks each time. Without a floor the margin would get smaller and smaller." },
+            { stage: draw(S, 30, steady[29], { ms: "n-cmp", ts: "n-done" }), note: "After 30 samples the variation is almost zero. The <b>floor of 200 ms</b> holds the margin, so the steady path gets <code>300 ms</code>." },
+            { stage: draw(J, 1, jumpy[0]), note: "Now the jumpy path. The first measurement is <code>50 ms</code>, so the timeout starts at <code>250 ms</code>." },
+            { stage: draw(J, 2, jumpy[1]), note: "The next one is <code>250 ms</code>, far from the average. The variation jumps, and the margin rises above the floor." },
+            { stage: draw(J, 3, jumpy[2]), note: "Back to <code>50 ms</code>. This one is nearer to the average, so the variation eases a little, but stays above the floor." },
+            { stage: draw(J, 6, jumpy[5]), note: "The measurements keep swinging. The average settles in the middle, but every sample misses it widely, so the margin is now the large part." },
+            { stage: draw(J, 30, jumpy[29], { ts: "n-done" }), note: "After 30 samples the margin dominates and the timeout is <code>583 ms</code>, more than half a second." },
+            { stage: svgHTML(400, 130, boxHTML(20, 30, 160, 44, "300 ms", "n-done", "steady 100 ms") + boxHTML(220, 30, 160, 44, "583 ms", "n-out", "jumps 50 to 250")), note: "<b>Conclusion.</b> Jitter hurts as much as delay. The less predictable the path, the longer TCP must wait before it dares to call a packet lost." },
+        ];
+    },
+};
+
+VIZ["q-36-send-blocks"] = {
+    title: "Why send() blocks on an idle network",
+    legend: [["lg-act", "active"], ["lg-cmp", "waiting"], ["lg-done", "flowing"], ["lg-out", "full or stopped"], ["lg-idle", "empty"]],
+    build() {
+        const draw = ({ p = "n-act", pl = "calls send()", sb = 0, rb = 0, c = "n-done", cl = "reading", wire = "e-act", win = "window: open" }) => {
+            const buf = (y, n, label) => {
+                let s = capHTML(10, y - 8, label, "start");
+                for (let i = 0; i < 4; i++) s += boxHTML(10 + i * 62, y, 56, 30, i < n ? "data" : "", i < n ? (n === 4 ? "n-out" : "n-cmp") : "n-idle");
+                return s;
+            };
+            let s = boxHTML(10, 14, 130, 40, "producer", p, pl);
+            s += buf(96, sb, "your send buffer");
+            s += arrowHTML(130, 134, 130, 172, wire) + capHTML(146, 158, win, "start");
+            s += buf(192, rb, "consumer's receive buffer");
+            s += boxHTML(10, 244, 130, 40, "consumer", c, cl);
+            return svgHTML(400, 306, s);
+        };
+        return [
+            { stage: draw({ sb: 1, rb: 1 }), note: "Normal flow: <code>send()</code> puts data in your <b>send buffer</b>, TCP moves it to the consumer's <b>receive buffer</b>, and the consumer reads it." },
+            { stage: draw({ sb: 1, rb: 1, c: "n-out", cl: "stopped reading" }), note: "The consumer <b>stops reading</b>. The network is still fine, and you keep sending." },
+            { stage: draw({ sb: 1, rb: 3, c: "n-out", cl: "stopped reading", win: "window: shrinking" }), note: "Data still arrives but nothing leaves, so the receive buffer fills up. The advertised window gets smaller." },
+            { stage: draw({ sb: 1, rb: 4, c: "n-out", cl: "stopped reading", wire: "e-idle", win: "window: 0" }), note: "The receive buffer is full. The consumer advertises a <b>window of zero</b>, which means \"send nothing more\"." },
+            { stage: draw({ sb: 3, rb: 4, c: "n-out", cl: "stopped reading", wire: "e-idle", win: "window: 0" }), note: "The network is now idle, but your program still calls <code>send()</code>. The data collects in your own send buffer." },
+            { stage: draw({ p: "n-cmp", pl: "blocked in send()", sb: 4, rb: 4, c: "n-out", cl: "stopped reading", wire: "e-idle", win: "window: 0" }), note: "Your send buffer is full too, so the kernel makes <code>send()</code> <b>wait</b>. This is backpressure, and it protects the memory of both machines." },
+            { stage: draw({ p: "n-out", pl: "write() = false", sb: 4, rb: 4, c: "n-out", cl: "stopped reading", wire: "e-idle", win: "window: 0" }), note: "In Node the same signal is <code>write()</code> returning <code>false</code>. If you keep writing anyway, data piles up in your process until it is killed." },
+            { stage: draw({ p: "n-cmp", pl: "waits for drain", sb: 4, rb: 4, c: "n-out", cl: "stopped reading", wire: "e-idle", win: "window: 0" }), note: "So stop and wait for <code>drain</code>, or let <code>stream.pipeline()</code> do it for you." },
+            { stage: draw({ p: "n-cmp", pl: "waits for drain", sb: 4, rb: 2, cl: "reading again", win: "window: open" }), note: "When the consumer reads again, room appears in its buffer and it advertises a window larger than zero." },
+            { stage: draw({ p: "n-act", pl: "sends again", sb: 1, rb: 2, cl: "reading again" }), note: "Your send buffer drains, <code>drain</code> fires, and the producer continues." },
+            { stage: draw({ p: "n-done", pl: "paced", sb: 1, rb: 1 }), note: "<b>Conclusion.</b> A blocked <code>send()</code> on an idle network points at a slow reader. Look at the consumer, and respect the backpressure signal." },
+        ];
+    },
+};
+
+VIZ["q-37-aimd-fairness"] = {
+    title: "AIMD: two unequal flows become equal",
+    legend: [["lg-act", "both add 1"], ["lg-out", "both halve"], ["lg-done", "equal share"], ["lg-idle", "start"]],
+    build() {
+        let a = 80, b = 10;
+        const at = [{ a, b }];
+        for (let rtt = 1; rtt <= 200; rtt++) {
+            if (a + b >= 100) { a /= 2; b /= 2; } else { a += 1; b += 1; }
+            at.push({ a, b });
+        }
+        const draw = (rtt, state, what) => {
+            const v = at[rtt];
+            const bar = (y, name, n) =>
+                capHTML(10, y - 6, `${name}: ${n.toFixed(0)}`, "start") +
+                `<rect x="10" y="${y}" width="380" height="20" rx="6" class="n-idle" stroke-width="2"/>` +
+                `<rect x="10" y="${y}" width="${(n * 3.8).toFixed(1)}" height="20" rx="6" class="${state}" stroke-width="2"/>`;
+            let s = capHTML(200, 18, `round trip ${rtt}: ${what}`);
+            s += bar(48, "flow A", v.a) + bar(100, "flow B", v.b);
+            s += capHTML(200, 148, `gap ${(v.a - v.b).toFixed(0)}  -  link holds 100`);
+            return svgHTML(400, 165, s);
+        };
+        return [
+            { stage: draw(0, "n-idle", "the start"), note: "Two flows share a link of <code>100</code> units. Flow A uses <code>80</code> and flow B <code>10</code>. Nobody coordinates them." },
+            { stage: draw(1, "n-act", "room left"), note: "There is room, so <b>both add 1</b>. The gap stays <code>70</code>." },
+            { stage: draw(5, "n-act", "link is full"), note: "After five round trips they are at <code>85</code> and <code>15</code>. The link is full, and adding has not changed the gap at all." },
+            { stage: draw(6, "n-out", "overflow"), note: "Overflow: <b>both halve</b>. The bigger flow loses much more, so the gap is cut from <code>70</code> to <code>35</code>." },
+            { stage: draw(25, "n-act", "adding again"), note: "They add together again. At round trip 25 they are at <code>62</code> and <code>27</code>, still <code>35</code> apart." },
+            { stage: draw(32, "n-out", "overflow"), note: "The next overflow halves both again, and the gap is halved again." },
+            { stage: draw(50, "n-act", "adding again"), note: "At round trip 50 they are at <code>52</code> and <code>34</code>. Every cycle shrinks the difference." },
+            { stage: draw(100, "n-act", "adding again"), note: "At round trip 100 they are at <code>43</code> and <code>39</code>, almost equal." },
+            { stage: draw(200, "n-done", "equal"), note: "At round trip 200 both have <code>37</code>. Neither flow was ever told about the other." },
+            { stage: svgHTML(400, 130, boxHTML(20, 30, 160, 44, "add the same", "n-act", "gap unchanged") + boxHTML(220, 30, 160, 44, "cut by half", "n-done", "gap halved")), note: "<b>Conclusion.</b> Additive increase and multiplicative decrease give fairness without a referee. But ten connections grab more, and short round trips still win." },
+        ];
+    },
+};
+
+VIZ["q-38-slow-start"] = {
+    title: "100 KB: a new connection against an old one",
+    legend: [["lg-act", "sent this trip"], ["lg-done", "delivered"], ["lg-idle", "not sent yet"], ["lg-out", "window reset"]],
+    build() {
+        const draw = (head, parts, lines) => {
+            let s = capHTML(200, 18, head);
+            const names = ["14 KB", "28 KB", "56 KB", "2 KB"];
+            parts.forEach((st, i) => (s += boxHTML(8 + i * 98, 34, 90, 40, names[i], st, `data trip ${i + 1}`)));
+            lines.forEach((t, i) => (s += capHTML(200, 122 + i * 20, t)));
+            return svgHTML(400, 170, s);
+        };
+        const I = "n-idle", A = "n-act", D = "n-done";
+        return [
+            { stage: draw("new connection, 100 KB to send", [I, I, I, I], ["round trips used: 0", "delivered: 0 of 100 KB"]), note: "A request over a <b>fresh</b> connection has to deliver <code>100 KB</code>." },
+            { stage: draw("handshake", [I, I, I, I], ["round trips used: 1", "delivered: 0 of 100 KB"]), note: "The first round trip is spent on the handshake. No part of the <code>100 KB</code> moves yet." },
+            { stage: draw("slow start: 10 segments", [A, I, I, I], ["round trips used: 2", "delivered: 14 of 100 KB"]), note: "A new connection may send only <b>10 segments</b>, about <code>14 KB</code>, and must then wait for ACKs." },
+            { stage: draw("window doubles", [D, A, I, I], ["round trips used: 3", "delivered: 42 of 100 KB"]), note: "The ACKs come back and the window <b>doubles</b>: <code>28 KB</code> this trip, <code>42 KB</code> in total." },
+            { stage: draw("window doubles again", [D, D, A, I], ["round trips used: 4", "delivered: 98 of 100 KB"]), note: "It doubles again to <code>56 KB</code>. Now <code>98 KB</code> are delivered." },
+            { stage: draw("the last piece", [D, D, D, A], ["round trips used: 5", "delivered: 100 of 100 KB"]), note: "The last <code>2 KB</code> need one more trip. That makes <b>5 round trips</b>: 1 handshake and 4 for data." },
+            { stage: svgHTML(400, 170, capHTML(200, 18, "established connection") + boxHTML(60, 40, 280, 44, "100 KB at once", "n-act", "window already large") + capHTML(200, 130, "round trips used: 1")), note: "An old connection already has a <b>large window</b> and needs no handshake. It sends everything in <code>1</code> round trip." },
+            { stage: svgHTML(400, 170, capHTML(200, 18, "old connection after a silence") + boxHTML(60, 40, 280, 44, "window shrinks", "n-out", "Linux default") + capHTML(200, 130, "the next burst ramps up again")), note: "One catch: Linux shrinks the window again after a period of silence, so bursty traffic pays slow start again." },
+            { stage: svgHTML(400, 170, capHTML(200, 18, "setting for bursty, long-lived connections") + boxHTML(40, 40, 320, 44, "window kept", "n-done", "tcp_slow_start_after_idle=0") + capHTML(200, 130, "net.ipv4.tcp_slow_start_after_idle=0")), note: "Setting <code>net.ipv4.tcp_slow_start_after_idle=0</code> keeps the window. It is one of the few kernel settings worth changing." },
+            { stage: svgHTML(400, 130, boxHTML(20, 30, 160, 44, "5 trips", "n-out", "new connection") + boxHTML(220, 30, 160, 44, "1 trip", "n-done", "reused one")), note: "<b>Conclusion.</b> The extra trips are the handshake and slow start. Reusing connections beats most kernel tuning." },
+        ];
+    },
+};
+
+VIZ["q-39-dns-5s"] = {
+    title: "Why a lookup sometimes takes exactly 5 seconds",
+    legend: [["lg-act", "sending"], ["lg-cmp", "waiting"], ["lg-done", "answered"], ["lg-out", "dropped"], ["lg-idle", "idle"]],
+    build() {
+        const draw = ({ clock = "0 s", app = "n-idle", al = "", ct = "n-idle", cl = "connection table", dns = "n-idle", dl = "DNS server", q = "n-idle", qq = "n-idle", ql = "", qql = "" }) => {
+            let s = capHTML(200, 18, clock.startsWith("fix") ? clock : `time: ${clock}`);
+            s += boxHTML(8, 34, 110, 40, "resolver", app, al);
+            s += boxHTML(145, 34, 110, 40, "conntrack", ct, cl);
+            s += boxHTML(282, 34, 110, 40, "DNS", dns, dl);
+            s += arrowHTML(120, 54, 143, 54, "e-act") + arrowHTML(257, 54, 280, 54, "e-act");
+            s += boxHTML(60, 118, 130, 36, "A question", q, ql) + boxHTML(210, 118, 130, 36, "AAAA question", qq, qql);
+            return svgHTML(400, 185, s);
+        };
+        return [
+            { stage: draw({ app: "n-act", al: "needs a name" }), note: "A program in the cluster looks up a name. The stub resolver will ask two questions: <code>A</code> for IPv4 and <code>AAAA</code> for IPv6." },
+            { stage: draw({ app: "n-act", al: "one source port", q: "n-act", qq: "n-act", ql: "UDP", qql: "UDP" }), note: "Both questions leave as <b>UDP</b> packets from the <b>same source port</b> at the same moment." },
+            { stage: draw({ ct: "n-out", cl: "race", q: "n-act", qq: "n-out", qql: "dropped" }), note: "Connection tracking tries to record both at once. It loses the race and <b>drops one packet</b>." },
+            { stage: draw({ app: "n-cmp", al: "waiting", dns: "n-done", dl: "got one", q: "n-done", ql: "answered", qq: "n-out", qql: "lost" }), note: "The other question gets its answer. The resolver still waits for the missing one, and UDP itself will never resend it." },
+            { stage: draw({ clock: "2.5 s", app: "n-cmp", al: "still waiting", q: "n-done", ql: "answered", qq: "n-out", qql: "lost" }), note: "Nothing is slow here. No server is working on it. The resolver is only <b>waiting for a timer</b>." },
+            { stage: draw({ clock: "5 s", app: "n-act", al: "timeout", q: "n-done", ql: "answered", qq: "n-act", qql: "asked again" }), note: "After the default timeout of <code>5 s</code> the resolver asks again." },
+            { stage: draw({ clock: "just over 5 s", app: "n-done", al: "has both", ct: "n-idle", dns: "n-done", dl: "answers", q: "n-done", ql: "answered", qq: "n-done", qql: "answered" }), note: "The retry gets through and the lookup ends. It took the 5 second timer plus the normal few milliseconds." },
+            { stage: draw({ clock: "fix 1", app: "n-act", al: "asks nearby", ct: "n-done", cl: "avoided", dns: "n-done", dl: "node cache" }), note: "Fix: run a DNS cache on each node (<code>NodeLocal DNSCache</code>), so the lookups avoid the race." },
+            { stage: draw({ clock: "fix 2", app: "n-act", al: "new socket", ct: "n-done", cl: "no clash", q: "n-done", qq: "n-done", ql: "first socket", qql: "reopened" }), note: "Or add <code>single-request-reopen</code> to the resolver options, so the two questions do not clash on one socket." },
+            { stage: svgHTML(400, 130, boxHTML(20, 30, 160, 44, "exactly 5 s", "n-out", "a timer") + boxHTML(220, 30, 160, 44, "lost packet", "n-act", "what to look for")), note: "<b>Conclusion.</b> A suspiciously round latency is always a timer. Exactly 5 seconds means a DNS packet was lost and asked again." },
+        ];
+    },
+};
+
+VIZ["q-40-back-after-logout"] = {
+    title: "Back button after logout shows the account page",
+    legend: [["lg-act", "active now"], ["lg-done", "safe"], ["lg-out", "leak"], ["lg-idle", "not involved"]],
+    build() {
+        const draw = ({ user = "Ann", us = "n-idle", cache = "empty", cs = "n-idle", ss = "n-idle", sl = "server", left = "", right = "", head = "" }) => {
+            let s = capHTML(200, 18, head);
+            s += boxHTML(8, 36, 110, 42, user, us, "browser");
+            s += boxHTML(145, 36, 110, 42, cache, cs, "stored copy");
+            s += boxHTML(282, 36, 110, 42, sl, ss, "origin");
+            if (left) s += arrowHTML(143, 57, 121, 57, left);
+            if (right) s += arrowHTML(257, 57, 280, 57, right);
+            return svgHTML(400, 120, s);
+        };
+        return [
+            { stage: draw({ us: "n-act", ss: "n-act", right: "e-act", head: "logged in: GET /account" }), note: "Ann is logged in and opens her account page. The request goes to the server." },
+            { stage: draw({ cache: "account page", cs: "n-act", left: "e-act", head: "response allows storing" }), note: "The response does not forbid storing, so the browser <b>keeps a copy</b> of the page." },
+            { stage: draw({ us: "n-act", cache: "account page", ss: "n-act", sl: "session ended", right: "e-act", head: "Ann logs out" }), note: "Ann logs out. The server ends the session, but the stored copy is still on the machine." },
+            { stage: draw({ us: "n-out", cache: "account page", cs: "n-out", left: "e-act", head: "Ann presses Back" }), note: "Back shows the stored page <b>without asking the server</b>. Anyone at this computer can see the account." },
+            { stage: draw({ cache: "account page", cs: "n-out", head: "no-cache: stored all the same" }), note: "<code>no-cache</code> is not enough, because it still <b>permits storing</b> the page." },
+            { stage: draw({ user: "Bob", us: "n-out", cache: "Ann's page", cs: "n-out", left: "e-act", head: "public on a CDN: worse" }), note: "Worse: with <code>public</code>, or <code>max-age</code> without <code>private</code>, a CDN could store Ann's page and hand it to another user, here Bob." },
+            { stage: draw({ us: "n-act", ss: "n-act", right: "e-act", head: "Cache-Control: private, no-store" }), note: "The fix: send <code>Cache-Control: private, no-store</code> with every page behind a login." },
+            { stage: draw({ cache: "nothing kept", cs: "n-done", left: "e-done", head: "no copy at all" }), note: "<code>no-store</code> keeps no copy at all, and <code>private</code> tells shared caches that the page is for one user." },
+            { stage: draw({ us: "n-done", cache: "nothing kept", cs: "n-done", ss: "n-done", sl: "asks login", right: "e-done", head: "Back again, after logout" }), note: "Now there is nothing to show from storage. The browser must ask the server, which has ended the session and asks for a login." },
+            { stage: svgHTML(400, 130, boxHTML(20, 30, 160, 44, "private pages", "n-done", "private, no-store") + boxHTML(220, 30, 160, 44, "public routes", "n-act", "choose per route")), note: "<b>Conclusion.</b> Make <code>private, no-store</code> the default for everything behind a login, and choose caching on purpose for each public route." },
+        ];
+    },
+};
+
+VIZ["q-41-h2-loss"] = {
+    title: "One lost packet: HTTP/2 against HTTP/1.1",
+    legend: [["lg-act", "sending"], ["lg-done", "moving"], ["lg-out", "stalled or lost"], ["lg-cmp", "slowed"], ["lg-idle", "not started"]],
+    build() {
+        const draw = (head, st, foot) => {
+            let s = capHTML(200, 18, head);
+            st.forEach((c, i) => (s += boxHTML(8 + (i % 3) * 132, 34 + Math.floor(i / 3) * 54, 120, 36, st.length === 6 ? (head.startsWith("HTTP/1.1") ? `conn ${i + 1}` : `stream ${i + 1}`) : "", c)));
+            s += capHTML(200, 154, foot);
+            return svgHTML(400, 168, s);
+        };
+        const all = (c) => Array(6).fill(c);
+        const one = (c, other) => [other, c, other, other, other, other];
+        return [
+            { stage: draw("HTTP/2: six streams", all("n-idle"), "all share one TCP connection"), note: "HTTP/2 sends many requests as <b>streams over one TCP connection</b>. Six streams are shown." },
+            { stage: draw("HTTP/2: no loss", all("n-done"), "0% loss: HTTP/2 wins clearly"), note: "With <code>0%</code> loss all streams flow together, and HTTP/2 wins clearly." },
+            { stage: draw("HTTP/2: one packet is lost", one("n-out", "n-done"), "the packet belonged to stream 2"), note: "A poor mobile link loses a packet. It carried data for stream 2 only." },
+            { stage: draw("HTTP/2: TCP holds back the rest", all("n-out"), "all streams stop until the resend"), note: "TCP delivers bytes in order, so it holds back everything behind the gap. <b>All streams stop</b>, also those that lost nothing." },
+            { stage: draw("HTTP/2: after the resend", all("n-cmp"), "the one connection halves its speed"), note: "The resend arrives, but TCP also halves the speed of the only connection, so every stream is slower." },
+            { stage: draw("HTTP/1.1: six connections", all("n-done"), "each has its own TCP state"), note: "HTTP/1.1 uses <b>six connections</b> instead." },
+            { stage: draw("HTTP/1.1: one packet is lost", one("n-out", "n-done"), "only a sixth of the traffic stalls"), note: "The same loss now stalls only one connection. The other five keep moving." },
+            { stage: draw("HTTP/1.1: after the resend", one("n-cmp", "n-done"), "only one connection halves its speed"), note: "Only that connection halves its speed. At about <code>2%</code> loss this can beat HTTP/2." },
+            { stage: draw("HTTP/3: six streams", one("n-out", "n-done"), "one connection, streams recover alone"), note: "HTTP/3 keeps one connection, but each stream recovers by itself. A loss stalls only the stream that lost data." },
+            { stage: svgHTML(400, 130, boxHTML(8, 30, 120, 44, "HTTP/2", "n-out", "all stall") + boxHTML(140, 30, 120, 44, "HTTP/1.1", "n-cmp", "one of six") + boxHTML(272, 30, 120, 44, "HTTP/3", "n-done", "one stream")), note: "<b>Conclusion.</b> HTTP/2 puts everything on one TCP connection, so one lost packet stops all of it. On lossy links it can be slower; HTTP/3 fixes this." },
+        ];
+    },
+};
+
+VIZ["q-42-alt-svc"] = {
+    title: "How a browser discovers HTTP/3",
+    legend: [["lg-act", "active now"], ["lg-done", "using HTTP/3"], ["lg-cmp", "using HTTP/2"], ["lg-out", "blocked"], ["lg-idle", "not involved"]],
+    build() {
+        const draw = ({ bs = "n-idle", bl = "knows nothing", ss = "n-idle", sl = "speaks both", req = "", res = "", rs = "e-act", lines = [] }) => {
+            let s = boxHTML(8, 24, 130, 44, "browser", bs, bl) + boxHTML(262, 24, 130, 44, "server", ss, sl);
+            if (req) s += arrowHTML(142, 34, 258, 34, rs, req);
+            if (res) s += arrowHTML(258, 62, 142, 62, rs) + capHTML(200, 80, res);
+            lines.forEach((t, i) => (s += capHTML(200, 116 + i * 20, t)));
+            return svgHTML(400, 160, s);
+        };
+        return [
+            { stage: draw({ lines: ["first visit ever"] }), note: "Your server has HTTP/3 enabled, but this browser cannot know that. It may not assume that a server speaks QUIC." },
+            { stage: draw({ bs: "n-act", req: "TCP + TLS", lines: ["so it starts the safe way"] }), note: "So the first connection uses <b>TCP</b>." },
+            { stage: draw({ bs: "n-cmp", bl: "uses HTTP/2", ss: "n-cmp", req: "GET /", res: "200 + Alt-Svc: h3", lines: ["the response advertises HTTP/3"] }), note: "The request goes over HTTP/2. The response carries an <code>Alt-Svc</code> header that says HTTP/3 is available." },
+            { stage: draw({ bs: "n-act", bl: "remembers h3", lines: ["this is normal: nothing is broken"] }), note: "The browser <b>remembers</b> the header. That is why most first visits show HTTP/2 in your logs." },
+            { stage: draw({ bs: "n-done", bl: "uses HTTP/3", ss: "n-done", req: "QUIC, UDP 443", res: "200 over HTTP/3", rs: "e-done", lines: ["next connection"] }), note: "From the <b>next connection</b> it uses HTTP/3 over QUIC, which runs on UDP port 443." },
+            { stage: draw({ bs: "n-done", bl: "h3 at once", ss: "n-done", req: "QUIC first", rs: "e-done", lines: ["DNS HTTPS record said: h3"] }), note: "To get HTTP/3 on the first visit too, publish an <b>HTTPS record in DNS</b>. The browser then starts with HTTP/3 straight away." },
+            { stage: draw({ bs: "n-cmp", bl: "stays on HTTP/2", ss: "n-out", sl: "UDP 443 closed", req: "QUIC", rs: "e-idle", lines: ["check the security group"] }), note: "If later visits do not switch either, check the usual suspect first: <b>UDP 443 closed</b> in the security group." },
+            { stage: draw({ bs: "n-cmp", bl: "stays on HTTP/2", ss: "n-out", sl: "balancer: no h3", req: "QUIC", rs: "e-idle", lines: ["check the load balancer in front"] }), note: "Or the <b>load balancer</b> in front does not support HTTP/3." },
+            { stage: draw({ bs: "n-cmp", bl: "falls back", req: "QUIC blocked", rs: "e-idle", lines: ["a few percent of networks block UDP", "their users always use HTTP/2"] }), note: "Some networks block UDP altogether. Their users will always fall back, whatever you configure." },
+            { stage: svgHTML(400, 130, boxHTML(20, 30, 160, 44, "first visit", "n-cmp", "HTTP/2 is normal") + boxHTML(220, 30, 160, 44, "later visits", "n-done", "should be HTTP/3")), note: "<b>Conclusion.</b> HTTP/3 is discovered through <code>Alt-Svc</code> or a DNS record. HTTP/2 on a first visit is expected; on later visits, check UDP 443 and the balancer." },
+        ];
+    },
+};
+
+/* ---- question animations, batch 5 ---- */
+
+VIZ["q-43-zero-rtt-replay"] = {
+    title: "Replaying recorded 0-RTT data",
+    legend: [["lg-act", "sending now"], ["lg-done", "accepted safely"], ["lg-out", "attack or harm"], ["lg-idle", "not involved"]],
+    build() {
+        const draw = ({ c = "n-idle", a = "n-idle", s = "n-idle", e1 = "e-idle", e2 = "e-idle", lines = [], sub = "waiting" }) => {
+            let out = boxHTML(20, 24, 150, 48, "client", c);
+            out += boxHTML(255, 112, 150, 48, "attacker", a);
+            out += boxHTML(490, 24, 150, 48, "server", s, sub);
+            out += arrowHTML(172, 48, 486, 48, e1);
+            out += pathHTML("M405 136 H565 V92", e2);
+            lines.forEach((t, i) => (out += capHTML(330, 196 + i * 19, t)));
+            return svgHTML(660, 230, out);
+        };
+        const f = (state, note) => ({ stage: draw(state), note });
+        return [
+            f({ lines: ["client has a ticket from an earlier visit", "request: POST /transfer"] }, "A returning client can send a request in <b>0-RTT early data</b>, inside its first message. Here the request is <code>POST /transfer</code>."),
+            f({ c: "n-act", e1: "e-act", lines: ["ClientHello + early data", "POST /transfer (encrypted)"] }, "The client sends the handshake opening and the encrypted request together. It does not wait for the server."),
+            f({ c: "n-done", a: "n-out", e1: "e-done", lines: ["attacker records a copy", "cannot read it, cannot change it"] }, "An attacker on the path <b>records</b> these bytes. The data is encrypted, so the attacker cannot read or change it."),
+            f({ c: "n-done", s: "n-done", e1: "e-done", sub: "transfer 1 done", lines: ["server accepts early data", "no fresh server randomness yet"] }, "The server accepts the early data and makes the transfer. It has not yet added any fresh randomness of its own to this data."),
+            f({ a: "n-act", s: "n-act", e2: "e-act", sub: "transfer 1 done", lines: ["the same bytes arrive again", "they still look valid"] }, "Later the attacker <b>sends the same bytes again</b>. Nothing in them depends on a fresh value from the server, so they still look valid."),
+            f({ a: "n-out", s: "n-out", e2: "e-act", sub: "transfer 2 done", lines: ["POST /transfer ran twice", "that is a replay attack"] }, "If the server processes it, the transfer happens <b>twice</b>. The attacker never needed to decrypt anything."),
+            f({ c: "n-done", s: "n-done", e1: "e-done", sub: "safe request", lines: ["rule: 0-RTT only for requests", "that are safe to repeat"] }, "Defence one: accept 0-RTT only for requests that are <b>safe to repeat</b>. Running one of those twice does no harm."),
+            f({ c: "n-act", s: "n-act", e1: "e-act", sub: "behind a proxy", lines: ["proxy marks the request", "Early-Data: 1"] }, "Defence two, behind a proxy: the server looks for the <code>Early-Data: 1</code> header, which says this request arrived as early data."),
+            f({ c: "n-act", s: "n-out", e1: "e-idle", sub: "425 Too Early", lines: ["POST /transfer not run yet", "answer: 425 Too Early"] }, "For an unsafe request the server does not run it. It answers <code>425 Too Early</code>."),
+            f({ c: "n-done", s: "n-done", e1: "e-done", sub: "transfer done once", lines: ["full handshake completes", "client repeats the request"] }, "The client repeats the request <b>after the full handshake</b>, which includes fresh values from both sides. Now the server runs it."),
+            f({ lines: ["recorded 0-RTT data can be replayed", "not read, not changed"] }, "<b>Conclusion.</b> Recorded 0-RTT data can be replayed, though not read or changed. Allow it only for requests that are safe to repeat."),
+        ];
+    },
+};
+
+VIZ["q-44-retry-layers"] = {
+    title: "Retries at two layers multiply",
+    legend: [["lg-act", "calling now"], ["lg-done", "fixed design"], ["lg-out", "failing or wasted"], ["lg-idle", "not involved"]],
+    build() {
+        const draw = ({ u = "n-idle", a = "n-idle", b = "n-idle", c = "n-out", e1 = "e-idle", e2 = "e-idle", e3 = "e-idle", tries = [], count = 0, lines = [] }) => {
+            let s = boxHTML(16, 26, 130, 46, "user", u);
+            s += boxHTML(182, 26, 130, 46, "service A", a, "3 attempts, 2 s");
+            s += boxHTML(348, 26, 130, 46, "service B", b, "3 attempts, 2 s");
+            s += boxHTML(514, 26, 130, 46, "bottom", c, "down");
+            s += arrowHTML(148, 49, 178, 49, e1) + arrowHTML(314, 49, 344, 49, e2) + arrowHTML(480, 49, 510, 49, e3);
+            s += capHTML(20, 116, "calls that reach bottom: " + count, "start");
+            for (let i = 0; i < 9; i++) {
+                const x = 20 + (i % 3) * 210;
+                const y = 128 + Math.floor(i / 3) * 40;
+                s += boxHTML(x, y, 200, 30, i < count ? `A try ${Math.floor(i / 3) + 1}, B try ${(i % 3) + 1}` : "·", i < count ? (tries[i] || "n-out") : "n-idle");
+            }
+            lines.forEach((t, i) => (s += capHTML(330, 268 + i * 19, t)));
+            return svgHTML(660, 300, s);
+        };
+        const f = (state, note) => ({ stage: draw(state), note });
+        const now = (n) => Array.from({ length: 9 }, (_, i) => (i === n - 1 ? "n-act" : "n-out"));
+        return [
+            f({ lines: ["A calls B, B calls bottom", "both: 2 s timeout, 3 attempts"] }, "<code>A</code> calls <code>B</code>, and <code>B</code> calls a bottom service. Both use a <code>2 s</code> timeout and <code>3</code> attempts. The bottom service is down."),
+            f({ u: "n-act", a: "n-act", b: "n-act", e1: "e-act", e2: "e-act", e3: "e-act", count: 1, tries: now(1), lines: ["one user request arrives"] }, "One user request arrives. <code>A</code> calls <code>B</code>, and <code>B</code> makes its first call to the bottom service. It fails."),
+            f({ a: "n-act", b: "n-act", e2: "e-act", e3: "e-act", count: 2, tries: now(2), lines: ["B retries"] }, "<code>B</code> retries. That is a second call to a service that is already down."),
+            f({ a: "n-act", b: "n-out", e3: "e-act", count: 3, tries: now(3), lines: ["B has used all 3 attempts"] }, "<code>B</code> makes its third attempt and gives up. One call from <code>A</code> has cost <b>3 calls</b> at the bottom."),
+            f({ a: "n-act", b: "n-act", e2: "e-act", e3: "e-act", count: 6, lines: ["A tries again, B starts over with 3 attempts"] }, "<code>A</code> treats this as a failure and retries. <code>B</code> knows nothing about the earlier round, so it makes <b>3 more</b> calls."),
+            f({ a: "n-out", b: "n-out", e2: "e-act", e3: "e-act", count: 9, lines: ["3 × 3 = 9 calls"] }, "<code>A</code> makes its third attempt. Retries <b>multiply</b> at each layer: <code>3 × 3 = 9</code> calls for one user request."),
+            f({ u: "n-out", a: "n-out", b: "n-out", count: 9, lines: ["the user has left", "work may still be running below"] }, "The waiting adds up too. The work can go on long after the user has gone, while the failing service gets extra load."),
+            f({ u: "n-act", a: "n-idle", b: "n-done", e2: "e-done", e3: "e-done", count: 3, lines: ["fix 1: only B retries", "A makes one attempt: 1 × 3 = 3 calls"] }, "Fix one: <b>retry at one layer only</b>, normally the one nearest the failure. Here only <code>B</code> retries, so the bottom gets <code>3</code> calls."),
+            f({ a: "n-done", b: "n-done", e2: "e-done", count: 3, lines: ["fix 2: A sends the time left", "B stops when the budget is gone"] }, "Fix two: pass the <b>remaining time budget</b> down with the request. Inner calls stop when the outer caller has given up."),
+            f({ a: "n-done", b: "n-done", c: "n-out", e2: "e-done", e3: "e-done", count: 1, lines: ["fix 3: a retry budget", "in an outage most requests get 1 try"] }, "Fix three: add a <b>retry budget</b>. During an outage retries stay a small percentage of the traffic instead of tripling it."),
+            f({ u: "n-idle", c: "n-out", lines: ["one retrying layer + time budget + retry budget"] }, "<b>Conclusion.</b> Two layers of 3 attempts turn one request into up to 9 calls. Retry at one layer, pass down the time budget and limit retries."),
+        ];
+    },
+};
+
+VIZ["q-45-cache-rehash"] = {
+    title: "4 cache nodes become 3: how many keys move?",
+    legend: [["lg-act", "new owner"], ["lg-done", "stays"], ["lg-out", "moves or lost"], ["lg-idle", "not checked yet"]],
+    build() {
+        const NODES = ["a", "b", "c", "d"];
+        const RING = ["a", "b", "c", "d", "a", "c", "d", "b", "a", "b", "d", "c"];
+        const draw = (heading, cell, lines) => {
+            let s = capHTML(20, 20, heading, "start");
+            for (let i = 0; i < 12; i++) {
+                const [label, state] = cell(i);
+                s += boxHTML(20 + (i % 4) * 158, 32 + Math.floor(i / 4) * 48, 146, 38, label, state);
+            }
+            lines.forEach((t, i) => (s += capHTML(330, 196 + i * 19, t)));
+            return svgHTML(660, 230, s);
+        };
+        const before = (h) => NODES[h % 4];
+        const after = (h) => NODES[h % 3];
+        const mod = (upto) => (h) => {
+            if (h >= upto) return [`${h}: on ${before(h)}`, "n-idle"];
+            return before(h) === after(h) ? [`${h}: stays ${after(h)}`, "n-done"] : [`${h}: ${before(h)} → ${after(h)}`, "n-out"];
+        };
+        const ringMoved = { 3: "a", 6: "b", 10: "c" };
+        const f = (heading, cell, lines, note) => ({ stage: draw(heading, cell, lines), note });
+        return [
+            f("hash % 4: 12 sample key hashes", (h) => [`${h}: on ${before(h)}`, "n-done"], ["nodes a, b, c, d", "3 keys each"], "Take 12 keys with hashes <code>0-11</code> on 4 nodes <code>a-d</code>. With <code>hash % 4</code>, each node holds 3 of them."),
+            f("node d is removed", (h) => [`${h}: on ${before(h)}`, before(h) === "d" ? "n-out" : "n-done"], ["only d's keys have lost their node", "but the formula changes for every key"], "Node <code>d</code> goes. Only its keys 3, 7 and 11 have lost their home, but the formula now becomes <code>hash % 3</code> for <b>every</b> key."),
+            f("recompute with hash % 3", mod(3), ["hashes 0, 1, 2: same answer"], "Recompute. Hashes <code>0</code>, <code>1</code> and <code>2</code> give the same node as before, so they stay."),
+            f("recompute with hash % 3", mod(6), ["3, 4, 5 all change node"], "Hash <code>3</code> moves from <code>d</code> to <code>a</code>. Hashes <code>4</code> and <code>5</code> also move, although their nodes are still alive."),
+            f("recompute with hash % 3", mod(9), ["6, 7, 8 all change node"], "Hashes <code>6</code>, <code>7</code> and <code>8</code> get a different node too."),
+            f("recompute with hash % 3", mod(12), ["9 of 12 keys move = 75%"], "Hashes <code>9-11</code> also move. In total <b>9 of 12</b> keys move: <b>75%</b>, about three quarters of the cache."),
+            f("what the database sees", (h) => (before(h) === after(h) ? [`${h}: hit`, "n-done"] : [`${h}: miss → DB`, "n-out"]), ["the database gets nearly the full load", "while the cluster is already weak"], "Every moved key is a cache miss. The database suddenly gets nearly the full load, which can finish off a weakened system."),
+            f("consistent hashing: 4 nodes on a ring", (i) => [`key ${i}: on ${RING[i]}`, "n-done"], ["each key: next node clockwise", "many points per node keep shares even"], "Now place nodes and keys on a circle. Each key belongs to the <b>next node clockwise</b>. Here each node holds 3 sample keys."),
+            f("node d leaves the ring", (i) => [`key ${i}: on ${RING[i]}`, RING[i] === "d" ? "n-out" : "n-done"], ["only d's keys need a new owner", "3 of 12 = 25%"], "Remove <code>d</code>. The other nodes' points do not move, so only keys 3, 6 and 10 need a new owner: about <b>25%</b>."),
+            f("d's keys go to the survivors", (i) => (i in ringMoved ? [`key ${i}: d → ${ringMoved[i]}`, "n-act"] : [`key ${i}: on ${RING[i]}`, "n-done"]), ["many points per node", "spread d's load over a, b and c"], "With many points per node, <code>d</code>'s keys spread over all the survivors instead of landing on one neighbour."),
+            f("the measured result for 10,000 keys", (i) => (i < 9 ? [`modulo: moves`, "n-out"] : [`stays`, "n-done"]), ["hash % n: 75% move", "consistent hashing: 22% move"], "The code in the answer measures it on 10,000 keys: <code>hash % n</code> moves <b>75%</b>, the ring moves <b>22%</b>. The 12 boxes show the modulo share."),
+            f("consistent hashing", (i) => [`key ${i}: on ${i in ringMoved ? ringMoved[i] : RING[i]}`, "n-done"], ["75% vs about 25%"], "<b>Conclusion.</b> Going from 4 to 3 nodes, <code>hash % n</code> loses about 75% of the cache and consistent hashing only about 25%, the removed node's share."),
+        ];
+    },
+};
+
+VIZ["q-46-purge-hiding"] = {
+    title: "Where an old file can hide after a purge",
+    legend: [["lg-act", "looking here"], ["lg-done", "fresh"], ["lg-out", "may hold the old file"], ["lg-idle", "not checked"]],
+    build() {
+        const NAMES = ["browser", "worker", "edge", "shield", "origin"];
+        const draw = (states, lines, file = "file: app.js") => {
+            let s = capHTML(20, 22, file, "start");
+            NAMES.forEach((n, i) => {
+                const x = 12 + i * 130;
+                s += boxHTML(x, 36, 114, 44, n, states[i] || "n-idle");
+                if (i) s += arrowHTML(x - 15, 58, x - 2, 58, "e-idle");
+            });
+            lines.forEach((t, i) => (s += capHTML(330, 110 + i * 19, t)));
+            return svgHTML(660, 150, s);
+        };
+        const f = (states, lines, note, file) => ({ stage: draw(states, lines, file), note });
+        return [
+            f([], ["purge: succeeded", "some users still see the old file"], "The CDN says the purge <b>succeeded</b>, yet some users still get the old file. Work outward from the user, one cache at a time."),
+            f(["n-out"], ["browser keeps its own copy", "a CDN purge cannot reach it"], "First the <b>browser</b>. It has its own copy and no CDN purge can reach it."),
+            f(["n-out"], ["max-age of one year", "out of your control"], "If that copy was sent with a <code>max-age</code> of a year, it is out of your control. The browser will not even ask again."),
+            f(["n-out", "n-act"], ["a service worker has its own store"], "Next, a <b>service worker</b> may answer from its own store, before the request ever reaches the network."),
+            f(["n-out", "n-out", "n-act"], ["another edge location", "may not have processed the purge"], "Then the <b>edge</b>. This user's edge location may be one that has not processed the purge yet."),
+            f(["n-out", "n-out", "n-out", "n-act"], ["shield still holds the old version"], "Between the edges and the origin there may be a <b>shield</b> tier that still holds the old version."),
+            f(["n-out", "n-out", "n-out", "n-out"], ["purged edge asks the shield", "and is refilled with the old file"], "A freshly purged edge then asks the shield and is <b>refilled with the old version</b>. The purge worked and was undone."),
+            f(["n-out", "n-out", "n-out", "n-out", "n-act"], ["origin may have its own cache"], "Last, the <b>origin</b> itself may still be serving the old file from its own cache."),
+            f(["n-done", "n-done", "n-done", "n-done", "n-done"], ["new build, new name", "no cache has this name yet"], "The way out: put a <b>hash in the file name</b>. A new version is a new URL, so no cache anywhere can hold a stale copy of it.", "file: app.9f2a1c.js"),
+            f(["n-done", "n-done", "n-done", "n-done", "n-done"], ["browser → worker → edge → shield → origin", "hashed names cannot be stale"], "<b>Conclusion.</b> A purge covers only CDN caches, and they can refill. Check browser, service worker, edges, shield and origin, or use hashed file names.", "file: app.9f2a1c.js"),
+        ];
+    },
+};
+
+VIZ["q-47-nat-path"] = {
+    title: "Follow the packet: private instance to the internet",
+    legend: [["lg-act", "checking now"], ["lg-done", "correct"], ["lg-out", "broken"], ["lg-idle", "not checked"]],
+    build() {
+        const draw = ({ st = [], edge = "e-idle", back = false, lines = [] }) => {
+            let s = bandHTML(8, 8, 170, 100, "private subnet") + bandHTML(190, 8, 170, 100, "public subnet");
+            const boxes = [[22, "instance"], [204, "NAT gateway"], [380, "internet GW"], [522, "internet"]];
+            boxes.forEach(([x, label], i) => (s += boxHTML(x, 46, i < 2 ? 142 : 120, 44, label, st[i] || "n-idle")));
+            [[166, 200], [348, 376], [502, 518]].forEach(([x1, x2]) => {
+                s += back ? arrowHTML(x2, 68, x1, 68, edge) : arrowHTML(x1, 68, x2, 68, edge);
+            });
+            lines.forEach((t, i) => (s += capHTML(330, 138 + i * 19, t)));
+            return svgHTML(660, 200, s);
+        };
+        const f = (state, note) => ({ stage: draw(state), note });
+        return [
+            f({ st: ["n-out"], lines: ["cannot reach the internet", "security group: all outbound allowed"] }, "An instance in a private subnet cannot reach the internet. Its security group allows all outbound traffic, so check the rest of the path."),
+            f({ st: ["n-act"], edge: "e-act", lines: ["private route table", "0.0.0.0/0 → NAT gateway"] }, "The private subnet's <b>route table</b> needs <code>0.0.0.0/0</code> pointing to a NAT gateway."),
+            f({ st: ["n-done", "n-act"], lines: ["NAT gateway must be in a PUBLIC subnet"] }, "The <b>NAT gateway</b> must sit in a public subnet, not in the private one that it serves."),
+            f({ st: ["n-done", "n-act", "n-act"], edge: "e-act", lines: ["public route table", "0.0.0.0/0 → internet gateway"] }, "The public subnet has its own route table, and it must point to the <b>internet gateway</b>. Now the packet can get out."),
+            f({ st: ["n-done", "n-done", "n-done", "n-act"], edge: "e-done", lines: ["network ACL, outbound: traffic allowed"] }, "Each subnet's <b>network ACL</b> must allow the outbound traffic on the way."),
+            f({ st: ["n-done", "n-done", "n-done", "n-act"], edge: "e-act", back: true, lines: ["network ACL, inbound: replies", "ports 1024-65535 allowed"] }, "Now follow the reply back. The ACL remembers nothing, so it must allow the replies on ports <code>1024-65535</code>."),
+            f({ st: ["n-act"], lines: ["DNS: does the name resolve?"] }, "<b>DNS</b> must work too. A name that does not resolve looks just like a connection problem."),
+            f({ st: ["n-out", "n-out"], lines: ["common mistake:", "NAT gateway placed in the private subnet"] }, "The most common mistake is a NAT gateway placed in the <b>private</b> subnet that it is meant to serve. It then has no way to the internet gateway."),
+            f({ st: ["n-done", "n-done", "n-done", "n-done"], edge: "e-done", lines: ["routes, NAT placement, ACLs, DNS: all correct"] }, "With the routes, the NAT placement, the ACL rules and DNS all correct, the packet goes out and the reply comes back."),
+            f({ st: ["n-done", "n-done", "n-done", "n-done"], edge: "e-done", back: true, lines: ["follow the packet both ways"] }, "<b>Conclusion.</b> Follow the packet out and back: private route to NAT, NAT in a public subnet, public route to the internet gateway, ACLs both ways and DNS."),
+        ];
+    },
+};
+
+VIZ["q-48-ssrf-check"] = {
+    title: "SSRF: fetching a user-supplied URL safely",
+    legend: [["lg-act", "working now"], ["lg-done", "safe"], ["lg-out", "attack or blocked"], ["lg-idle", "not reached"]],
+    build() {
+        const draw = ({ u = "n-idle", s = "n-idle", pub = "n-idle", meta = "n-idle", red = "n-idle", e0 = "e-idle", e1 = "e-idle", e2 = "e-idle", e3 = "e-idle", lines = [] }) => {
+            let o = boxHTML(16, 80, 130, 46, "user", u);
+            o += boxHTML(230, 80, 150, 46, "your server", s);
+            o += boxHTML(470, 14, 172, 44, "public image", pub);
+            o += boxHTML(470, 80, 172, 44, "cloud metadata", meta, "169.254.169.254");
+            o += boxHTML(470, 160, 172, 44, "internal service", red, "10.0.0.8:6379");
+            o += arrowHTML(148, 103, 226, 103, e0);
+            o += pathHTML("M382 103 H424 V36 H470", e1);
+            o += arrowHTML(382, 103, 466, 103, e2);
+            o += pathHTML("M382 103 H424 V182 H470", e3);
+            lines.forEach((t, i) => (o += capHTML(330, 244 + i * 19, t)));
+            return svgHTML(660, 276, o);
+        };
+        const f = (state, note) => ({ stage: draw(state), note });
+        return [
+            f({ u: "n-act", s: "n-act", pub: "n-done", e0: "e-act", e1: "e-done", lines: ["intended use:", "fetch a preview image from the URL"] }, "Your server fetches a preview image from a URL that the user supplies. The intended target is a public image."),
+            f({ u: "n-out", s: "n-act", meta: "n-out", e0: "e-act", e2: "e-act", lines: ["URL: http://169.254.169.254/", "server hands over cloud credentials"] }, "An attacker supplies <code>http://169.254.169.254/</code>. Your server calls it and hands over its cloud credentials. This is <b>SSRF</b>."),
+            f({ u: "n-out", s: "n-act", red: "n-out", e0: "e-act", e3: "e-act", lines: ["URL: http://10.0.0.8:6379/", "server probes the internal network"] }, "With <code>http://10.0.0.8:6379/</code> the server probes your internal network. It can reach places the attacker cannot."),
+            f({ s: "n-act", pub: "n-done", e1: "e-act", lines: ["weak check: the host name", "at check time: public address"] }, "Checking only the <b>host name</b> is not enough. When you check it, the name can resolve to a public address."),
+            f({ u: "n-out", s: "n-out", meta: "n-out", e2: "e-act", lines: ["at connect time: private address", "DNS rebinding"] }, "When you connect, the same name resolves again and gives a <b>private</b> address. This is <b>DNS rebinding</b>."),
+            f({ u: "n-out", s: "n-out", pub: "n-act", red: "n-out", e1: "e-act", e3: "e-act", lines: ["a public URL answers with a redirect", "to an internal address"] }, "A <b>redirect</b> is another way round: a URL that passes the check can send your server anywhere."),
+            f({ s: "n-act", lines: ["step 1: resolve the name once", "keep that IP"] }, "The defence: <b>resolve the name once</b> and keep the address you got."),
+            f({ s: "n-act", meta: "n-done", red: "n-done", lines: ["step 2: check the IP", "private or link-local: reject"] }, "<b>Check that IP</b>, not the name. Addresses like <code>169.254.169.254</code> or <code>10.0.0.8</code> are rejected."),
+            f({ s: "n-act", pub: "n-done", e1: "e-done", lines: ["step 3: connect to the checked IP", "repeat all checks for every redirect"] }, "<b>Connect to that same IP</b>, so a second lookup cannot swap it. Run the same checks again for every redirect."),
+            f({ s: "n-done", pub: "n-done", e1: "e-done", lines: ["better: isolated fetch service", "no internal route, IMDSv2 required"] }, "Better still, fetch from an <b>isolated service</b> with no route to the internal network, and require <code>IMDSv2</code>."),
+            f({ u: "n-idle", s: "n-done", pub: "n-done", meta: "n-done", red: "n-done", e1: "e-done", lines: ["resolve once, check the IP, connect to it"] }, "<b>Conclusion.</b> A user URL makes your server a proxy for attackers. Check the resolved IP, connect to it, recheck redirects and isolate the fetcher."),
+        ];
+    },
+};
+
+VIZ["q-49-tail-loss"] = {
+    title: "Median 20 ms, p99 220 ms: a lost last packet",
+    legend: [["lg-act", "happening now"], ["lg-done", "arrived"], ["lg-out", "lost or slow"], ["lg-idle", "not sent yet"]],
+    build() {
+        const draw = ({ p = [], edge = "e-idle", time = "", lines = [] }) => {
+            let s = boxHTML(20, 24, 140, 44, "sender", "n-idle") + boxHTML(500, 24, 140, 44, "receiver", "n-idle");
+            s += arrowHTML(162, 46, 496, 46, edge);
+            s += capHTML(330, 30, time);
+            ["packet 1", "packet 2", "packet 3"].forEach((n, i) => (s += boxHTML(100 + i * 160, 92, 140, 40, n, p[i] || "n-idle")));
+            lines.forEach((t, i) => (s += capHTML(330, 166 + i * 19, t)));
+            return svgHTML(660, 200, s);
+        };
+        const D = ["n-done", "n-done", "n-done"];
+        const f = (state, note) => ({ stage: draw(state), note });
+        return [
+            f({ lines: ["median: 20 ms, p99: 220 ms", "CPU, memory, database: fine"] }, "Median latency is <code>20 ms</code> but the 99th percentile is <code>220 ms</code>. CPU, memory and database all look fine."),
+            f({ lines: ["220 - 20 = 200 ms", "a familiar number"] }, "The <b>gap</b> is the clue: <code>200 ms</code>, the floor of TCP's retransmission margin on Linux. That suggests a lost packet."),
+            f({ p: D, edge: "e-done", time: "20 ms", lines: ["most requests: nothing lost"] }, "A normal request: every packet of the message arrives and it takes about <code>20 ms</code>."),
+            f({ p: ["n-done", "n-done", "n-out"], edge: "e-act", lines: ["about 1 request in 100", "the last packet is lost"] }, "About one request in a hundred loses a packet at the <b>tail</b>, the end of the message."),
+            f({ p: ["n-done", "n-done", "n-out"], time: "waiting", lines: ["no later packet to reveal the gap", "sender waits for its timer"] }, "Nothing follows the last packet, so the receiver cannot signal a gap. The sender must wait for its retransmission timer."),
+            f({ p: ["n-done", "n-done", "n-act"], edge: "e-act", time: "+200 ms", lines: ["timer fires, packet 3 sent again"] }, "After about <code>200 ms</code> more, the timer fires and the packet is sent again."),
+            f({ p: D, edge: "e-done", time: "220 ms", lines: ["20 ms + 200 ms = 220 ms", "averages and app metrics hide it"] }, "The request finishes in <code>220 ms</code>. Averages hide this and application metrics cannot see the lost packet."),
+            f({ time: "check", lines: ["nstat: TcpRetransSegs vs total sent", "ss -ti: look for retrans"] }, "Test the hypothesis: compare <code>nstat</code> <code>TcpRetransSegs</code> with the total sent, and look for <code>retrans</code> in <code>ss -ti</code>."),
+            f({ time: "narrow", p: ["n-act", "n-act", "n-act"], lines: ["do slow requests share", "a host, a rack or a path?"] }, "Then find where the loss is: do the slow requests share a <b>host</b>, a <b>rack</b> or a <b>path</b>?"),
+            f({ time: "other delays", lines: ["40 ms: delayed ACK, 200 ms: retransmission", "1 s: lost SYN, 5 s: DNS timeout"] }, "Learn the family: <code>40 ms</code> suggests delayed ACK, <code>200 ms</code> a retransmission, <code>1 s</code> a lost SYN, <code>5 s</code> a DNS timeout."),
+            f({ p: ["n-done", "n-done", "n-out"], time: "220 ms", lines: ["a fixed extra delay names its cause"] }, "<b>Conclusion.</b> A tail that is 200 ms above the median points to tail packet loss. Check retransmissions before blaming CPU or the database."),
+        ];
+    },
+};
+
 });
