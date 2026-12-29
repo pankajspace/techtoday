@@ -261,6 +261,7 @@ await Promise.all([wait(50), wait(50), wait(50)]);
 console.log(Date.now() - start &lt; 120);   // true
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-1-three-downloads"></div>
 </div>
                         </div>
                     </div>
@@ -404,6 +405,7 @@ rename(person);
 console.log(person.name);   // Grace
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-2-change-parameter"></div>
 </div>
 
 <div class="worked">
@@ -517,6 +519,7 @@ for (let i = 0; i &lt; 3; i++) {
 console.log(fns.map((fn) =&gt; fn()));   // [ 0, 1, 2 ]
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-3-loop-timers"></div>
 </div>
 
 <div class="worked">
@@ -688,6 +691,7 @@ console.log([] == false);               // true
 console.log(null &gt;= 0, null == 0);      // true false
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-4-coercion-trace"></div>
 </div>
 
 <div class="worked">
@@ -839,6 +843,7 @@ const cents = 1999 * 3;
 console.log((cents / 100).toFixed(2)); // 59.97
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-5-tofixed-rounding"></div>
 </div>
                         </div>
                     </div>
@@ -962,6 +967,7 @@ const firstEven = [1, 3, 4, 6].find((n) =&gt; n % 2 === 0);
 console.log(firstEven);   // 4
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-6-leave-loop-early"></div>
 </div>
 
 <div class="worked">
@@ -1156,6 +1162,7 @@ const doubled = Object.fromEntries(
 console.log(doubled);  // { tea: 4, cake: 10 }
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-7-entries-and-back"></div>
 </div>
 
 <div class="worked">
@@ -1304,6 +1311,7 @@ function chunk(items, size) {
 console.log(chunk([1, 2, 3, 4, 5], 2));   // [ [ 1, 2 ], [ 3, 4 ], [ 5 ] ]
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-8-chunk-array"></div>
 </div>
 
 <div class="worked">
@@ -1462,6 +1470,7 @@ const box = (w, h = w) =&gt; `${w}x${h}`;
 console.log(box(3), box(3, 5), box(3, null));   // 3x3 3x5 3xnull
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-9-default-each-call"></div>
 </div>
 
 <div class="worked">
@@ -1592,6 +1601,7 @@ console.log(state.user.address.city, next.user.address.city);   // Pune Oslo
 console.log(next.user === state.user);                          // false
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-10-copy-the-path"></div>
 </div>
 
 <div class="worked">
@@ -1754,6 +1764,7 @@ try {
 }
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-11-late-callback"></div>
 </div>
                         </div>
                     </div>
@@ -1893,6 +1904,7 @@ const together = await time(async () =&gt; { await Promise.all([wait(50), wait(5
 console.log(oneByOne &gt; 95, together &lt; 90);   // true true
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-12-await-together"></div>
 </div>
 
 <div class="worked">
@@ -2035,6 +2047,7 @@ import config from &quot;./config.json&quot; with { type: &quot;json&quot; };
 <p class="worked-q">Two files import the same module. Does its code run twice?</p>
 <h4 id="13-modules-basics-q2-single-shared-module-instance" class="theory-subheading">1. Single Shared Module Instance <span class="sol-complexity">Runs once</span><a class="headerlink" href="#13-modules-basics-q2-single-shared-module-instance" title="Permanent link">#</a></h4>
 <p>No. A module runs once, and every importer gets the same instance. That makes a module a natural place for one shared object, such as a database pool. It also means tests can affect each other through state kept in a module.</p>
+<div class="viz" data-viz="q-13-runs-once"></div>
 </div>
 
 <div class="worked">
@@ -2171,6 +2184,7 @@ document.querySelector(&quot;#rows&quot;).addEventListener(&quot;click&quot;, (e
 });
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-14-delegate-rows"></div>
 </div>
 
 <div class="worked">
@@ -2328,6 +2342,7 @@ server.closeAllConnections();
 server.close();
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-15-get-json"></div>
 </div>
 
 <div class="worked">
@@ -2506,6 +2521,7 @@ console.log(a + b);       // 3
 <p>Why does <code>const x = 1\n[1, 2, 3].forEach(console.log)</code> throw a <code>TypeError</code> when semicolons are omitted?</p>
 <h4 id="17-syntax-and-asi-q1-trace-the-joined-lines" class="theory-subheading">1. Trace the Joined Lines <span class="sol-complexity">Parsed as property access</span><a class="headerlink" href="#17-syntax-and-asi-q1-trace-the-joined-lines" title="Permanent link">#</a></h4>
 <p>Without a semicolon after <code>1</code>, the parser joins the two lines into <code>const x = 1[1, 2, 3].forEach(...)</code>. The comma operator <code>(1, 2, 3)</code> evaluates to <code>3</code>, <code>1[3]</code> evaluates to <code>undefined</code>, and calling <code>.forEach</code> on <code>undefined</code> throws <code>TypeError: Cannot read properties of undefined</code>.</p>
+<div class="viz" data-viz="q-17-joined-lines"></div>
 </div>
 
 <div class="worked">
@@ -2648,6 +2664,7 @@ for (let i = 0; i &lt; 200_000; i++) tree = { children: [tree] };
 console.log(depthOf(tree));   // 200001
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-18-own-stack"></div>
 </div>
                         </div>
                     </div>
@@ -2757,6 +2774,7 @@ const init = once((x) =&gt; x * 10);
 console.log(init(3), init(99));   // 30 30
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-19-once"></div>
 </div>
 
 <div class="worked">
@@ -2896,6 +2914,7 @@ console.log(new Person(&quot;Lin&quot;).name);               // Lin
 <p class="worked-q">What is the difference between <code>call</code>, <code>apply</code>, and <code>bind</code>?</p>
 <h4 id="20-this-binding-q2-invoke-now-or-bind-later" class="theory-subheading">1. Invoke Now or Bind Later <span class="sol-complexity">Only bind defers</span><a class="headerlink" href="#20-this-binding-q2-invoke-now-or-bind-later" title="Permanent link">#</a></h4>
 <p><code>call</code> and <code>apply</code> invoke the function immediately with the specified <code>this</code> (<code>call</code> takes comma-separated arguments, <code>apply</code> takes an array of arguments). <code>bind</code> does <strong>not</strong> invoke the function — it returns a new function with <code>this</code> (and optional leading arguments) permanently bound.</p>
+<div class="viz" data-viz="q-20-call-apply-bind"></div>
 </div>
 
 <div class="worked">
@@ -3033,7 +3052,7 @@ console.log(box.value);                      // 25
 <b>Q2</b>
 <p class="worked-q">Write <code>deepFreeze</code>, and say when you would not use it.</p>
 <h4 id="21-property-descriptors-q2-freeze-children-first" class="theory-subheading">1. Freeze Children First <span class="sol-complexity">Costly on large data</span><a class="headerlink" href="#21-property-descriptors-q2-freeze-children-first" title="Permanent link">#</a></h4>
-<p>Freeze the children first, then the object. Skip values that are already frozen, which also stops endless loops on circular data. Freezing large data costs time, so many teams do it only in development and rely on not mutating in production.</p>
+<p>Freeze the object first, then its children. Skip values that are already frozen, which also stops endless loops on circular data. Freezing large data costs time, so many teams do it only in development and rely on not mutating in production.</p>
 <div class="code-tabs">
 <div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
 function deepFreeze(value) {
@@ -3051,6 +3070,7 @@ try {
 }
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-21-deep-freeze"></div>
 </div>
                         </div>
                     </div>
@@ -3178,6 +3198,7 @@ const p = create(Person, &quot;Ada&quot;);
 console.log(p.hi(), p instanceof Person);   // Hi, Ada true
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-22-my-new"></div>
 </div>
                         </div>
                     </div>
@@ -3334,6 +3355,7 @@ console.log(run(() =&gt; counter.increment()));    // 1
 console.log(run(counter.incrementBound));       // 2
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-23-private-callback"></div>
 </div>
 
 <div class="worked">
@@ -3461,6 +3483,7 @@ const p = new Point(3, 4);
 console.log(structuredClone(p) instanceof Point, p.clone().length());   // false 5
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-24-clone-class"></div>
 </div>
 
 <div class="worked">
@@ -3632,6 +3655,7 @@ state.name = &quot;y&quot;;        // nobody reads name, so nothing runs
 // count is 2
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-25-reactive-effect"></div>
 </div>
                         </div>
                     </div>
@@ -3788,6 +3812,7 @@ cache.set(&quot;c&quot;, 3);
 console.log(cache.keys());   // [ &#x27;a&#x27;, &#x27;c&#x27; ]
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-26-lru-cache"></div>
 </div>
                         </div>
                     </div>
@@ -3921,6 +3946,7 @@ const price = new Money(1250);
 console.log(`${price}`, price * 2, price &gt; new Money(999));   // $12.50 2500 true
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-27-to-primitive"></div>
 </div>
                         </div>
                     </div>
@@ -4037,10 +4063,11 @@ console.log(ages.entries().filter(([, age]) =&gt; age &gt;= 18).map(([name]) =&g
 <div class="code-tabs">
 <div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
 function* take(iterable, n) {
+  if (n &lt;= 0) return;
   let i = 0;
   for (const item of iterable) {
-    if (i++ &gt;= n) return;
     yield item;
+    if (++i &gt;= n) return;   // stop before the loop asks for one more
   }
 }
 function* naturals() { let n = 1; while (true) yield n++; }
@@ -4072,6 +4099,7 @@ console.log([...inOrder(tree)]);                             // [ 1, 2, 4, 5, 8 
 console.log(inOrder(tree).find((v) =&gt; v &gt; 2));               // 4
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-28-tree-walk"></div>
 </div>
 
 <div class="worked">
@@ -4197,6 +4225,7 @@ console.log(tenths.reduce((a, b) =&gt; a + b, 0));                          // 0
 console.log(tenths.reduce((sum, n) =&gt; sum + Math.round(n * 100), 0) / 100);   // 1
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-29-tenths-sum"></div>
 </div>
 
 <div class="worked">
@@ -4337,6 +4366,7 @@ console.log(withCommas(1234567));                              // 1,234,567
 console.log(new Intl.NumberFormat(&quot;de-DE&quot;).format(1234567));   // 1.234.567
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-30-thousands"></div>
 </div>
                         </div>
                     </div>
@@ -4472,6 +4502,7 @@ const lastDay = (year, month) =&gt; new Date(Date.UTC(year, month, 0)).getUTCDat
 console.log(lastDay(2026, 2), lastDay(2028, 2));              // 28 29
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-31-month-overflow"></div>
 </div>
 
 <div class="worked">
@@ -4601,6 +4632,7 @@ console.log(&quot;E&quot;);
 // timer
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-32-print-order"></div>
 </div>
 
 <div class="worked">
@@ -4725,6 +4757,7 @@ console.log(await divideAsync(10, 4));                             // 2.5
 await divideAsync(1, 0).catch((err) =&gt; console.log(err.message));  // divide by zero
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-33-promisify"></div>
 </div>
                         </div>
                     </div>
@@ -4856,6 +4889,7 @@ console.log(await all([]));                                               // []
 await all([later(1, 5), Promise.reject(new Error(&quot;no&quot;))]).catch((e) =&gt; console.log(e.message));   // no
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-34-promise-all"></div>
 </div>
                         </div>
                     </div>
@@ -4992,6 +5026,7 @@ const results = await Promise.allSettled([slow(), failsFast()]);
 console.log(results.map((r) =&gt; r.value ?? r.reason.message));   // [ &#x27;ok&#x27;, &#x27;early failure&#x27; ]
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-35-early-rejection"></div>
 </div>
                         </div>
                     </div>
@@ -5154,6 +5189,7 @@ const out = await mapLimit([1, 2, 3, 4, 5], 2, async (n) =&gt; {
 console.log(out, &quot;peak:&quot;, peak);   // [ 10, 20, 30, 40, 50 ] peak: 2
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-36-pool-of-workers"></div>
 </div>
 
 <div class="worked">
@@ -5331,6 +5367,7 @@ console.log(await Promise.all([client.call(1), client.call(21)]));   // [ 2, 42 
 port1.close();
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-37-request-ids"></div>
 </div>
                         </div>
                     </div>
@@ -5450,6 +5487,7 @@ console.log(counter.count);   // 1
 try { counter.count = 5; } catch (err) { console.log(err.name); }   // TypeError
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-38-live-binding"></div>
 </div>
 
 <div class="worked">
@@ -5591,6 +5629,7 @@ function remember(key, value, max = 2) {
 console.log([...recent.keys()]);                              // [ &#x27;b&#x27;, &#x27;c&#x27; ]
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-39-two-cache-fixes"></div>
 </div>
                         </div>
                     </div>
@@ -5738,6 +5777,7 @@ const observer = new IntersectionObserver(async ([entry]) =&gt; {
 observer.observe(sentinel);
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-40-sentinel-scroll"></div>
 </div>
 
 <div class="worked">
@@ -5873,6 +5913,7 @@ const fake = Readable.from([&quot;INFO ok\nERR&quot;, &quot;OR disk\nERROR net\n
 console.log(await countErrors(fake));   // 2
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-41-line-by-line"></div>
 </div>
 
 <div class="worked">
@@ -6073,6 +6114,7 @@ console.log(&quot;debounce works&quot;);        // debounce works
 mock.timers.reset();
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-42-fake-timers"></div>
 </div>
 
 <div class="worked">
@@ -6212,6 +6254,7 @@ const joined = orders.map((o) =&gt; ({ ...o, name: userById.get(o.userId).name }
 console.log(joined[0], joined.length);   // { userId: 9999, name: &#x27;user9999&#x27; } 10000
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-43-join-with-map"></div>
 </div>
 
 <div class="worked">

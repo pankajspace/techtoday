@@ -185,6 +185,8 @@ await Promise.all([wait(50), wait(50), wait(50)]);
 console.log(Date.now() - start < 120);   // true
 ```
 
+> **Interactive animation:** `q-1-three-downloads`
+
 <a id="2-values-and-types"></a>
 
 ## 2. Values, Primitive Types & `typeof`
@@ -300,6 +302,8 @@ rename(person);
 console.log(person.name);   // Grace
 ```
 
+> **Interactive animation:** `q-2-change-parameter`
+
 3. What is the difference between `"hi"` and `new String("hi")`?
 
 #### 1. Primitive Versus Wrapper Object **Never use `new String`**
@@ -384,6 +388,8 @@ for (let i = 0; i < 3; i++) {
 }
 console.log(fns.map((fn) => fn()));   // [ 0, 1, 2 ]
 ```
+
+> **Interactive animation:** `q-3-loop-timers`
 
 2. What does this print, and why does it not print the outer value?
 
@@ -523,6 +529,8 @@ console.log([] == false);               // true
 console.log(null >= 0, null == 0);      // true false
 ```
 
+> **Interactive animation:** `q-4-coercion-trace`
+
 3. What does `a && b` return?
 
 #### 1. Return One Operand **Not a boolean**
@@ -641,6 +649,8 @@ const cents = 1999 * 3;
 console.log((cents / 100).toFixed(2)); // 59.97
 ```
 
+> **Interactive animation:** `q-5-tofixed-rounding`
+
 <a id="6-control-flow-and-loops"></a>
 
 ## 6. Control Flow & Loops
@@ -734,6 +744,8 @@ search: for (const row of grid) {
 const firstEven = [1, 3, 4, 6].find((n) => n % 2 === 0);
 console.log(firstEven);   // 4
 ```
+
+> **Interactive animation:** `q-6-leave-loop-early`
 
 2. Rewrite a long `switch` that only maps one value to another.
 
@@ -896,6 +908,8 @@ const doubled = Object.fromEntries(
 console.log(doubled);  // { tea: 4, cake: 10 }
 ```
 
+> **Interactive animation:** `q-7-entries-and-back`
+
 3. What is the value of `cache[key]` when `key` is an object?
 
 #### 1. Use a Map for Objects **Every object key collides**
@@ -1011,6 +1025,8 @@ function chunk(items, size) {
 
 console.log(chunk([1, 2, 3, 4, 5], 2));   // [ [ 1, 2 ], [ 3, 4 ], [ 5 ] ]
 ```
+
+> **Interactive animation:** `q-8-chunk-array`
 
 3. Why does `["1", "2", "3"].map(parseInt)` return `[1, NaN, NaN]`?
 
@@ -1138,6 +1154,8 @@ const box = (w, h = w) => `${w}x${h}`;
 console.log(box(3), box(3, 5), box(3, null));   // 3x3 3x5 3xnull
 ```
 
+> **Interactive animation:** `q-9-default-each-call`
+
 3. When should you not use an arrow function?
 
 #### 1. Check Whether You Need this **Methods, constructors, generators**
@@ -1236,6 +1254,8 @@ const next = {
 console.log(state.user.address.city, next.user.address.city);   // Pune Oslo
 console.log(next.user === state.user);                          // false
 ```
+
+> **Interactive animation:** `q-10-copy-the-path`
 
 3. Does a default in destructuring apply to `null`?
 
@@ -1371,6 +1391,8 @@ try {
 }
 ```
 
+> **Interactive animation:** `q-11-late-callback`
+
 <a id="unit-3"></a>
 
 ## Unit 3 — Everyday Async, Modules & the Browser
@@ -1481,6 +1503,8 @@ const oneByOne = await time(async () => { await wait(50); await wait(50); });
 const together = await time(async () => { await Promise.all([wait(50), wait(50)]); });
 console.log(oneByOne > 95, together < 90);   // true true
 ```
+
+> **Interactive animation:** `q-12-await-together`
 
 3. Write `retry(fn, times)` that tries an async function again when it fails.
 
@@ -1596,6 +1620,8 @@ Curly braces `{ foo }` import a **named export** whose exact exported identifier
 
 No. A module runs once, and every importer gets the same instance. That makes a module a natural place for one shared object, such as a database pool. It also means tests can affect each other through state kept in a module.
 
+> **Interactive animation:** `q-13-runs-once`
+
 3. Fix "Cannot use import statement outside a module"
 
 You see `SyntaxError: Cannot use import statement outside a module`. What is wrong?
@@ -1703,6 +1729,8 @@ document.querySelector("#rows").addEventListener("click", (event) => {
   button.closest("li").remove();
 });
 ```
+
+> **Interactive animation:** `q-14-delegate-rows`
 
 3. A script in the `<head>` gets `null` from `querySelector`. Why?
 
@@ -1831,6 +1859,8 @@ server.closeAllConnections();
 server.close();
 ```
 
+> **Interactive animation:** `q-15-get-json`
+
 3. What does `JSON.stringify` do with a `Date`, `undefined`, `NaN` and a `Map`?
 
 #### 1. Check Each Special Type **Map becomes `{}`**
@@ -1957,6 +1987,8 @@ Why does `const x = 1\n[1, 2, 3].forEach(console.log)` throw a `TypeError` when 
 
 Without a semicolon after `1`, the parser joins the two lines into `const x = 1[1, 2, 3].forEach(...)`. The comma operator `(1, 2, 3)` evaluates to `3`, `1[3]` evaluates to `undefined`, and calling `.forEach` on `undefined` throws `TypeError: Cannot read properties of undefined`.
 
+> **Interactive animation:** `q-17-joined-lines`
+
 2. What three silent bugs does `"use strict"` turn into thrown errors?
 
 #### 1. Strict Mode Error Checks **Fails loudly**
@@ -2068,6 +2100,8 @@ for (let i = 0; i < 200_000; i++) tree = { children: [tree] };
 console.log(depthOf(tree));   // 200001
 ```
 
+> **Interactive animation:** `q-18-own-stack`
+
 <a id="19-scope-chain-and-closures"></a>
 
 ## 19. Scope Chain & Closures In Depth
@@ -2150,6 +2184,8 @@ function once(fn) {
 const init = once((x) => x * 10);
 console.log(init(3), init(99));   // 30 30
 ```
+
+> **Interactive animation:** `q-19-once`
 
 2. Does a returned closure keep an unused huge array in memory?
 
@@ -2260,6 +2296,8 @@ An object literal `{ ... }` does **not** create a lexical scope! So the arrow fu
 
 `call` and `apply` invoke the function immediately with the specified `this` (`call` takes comma-separated arguments, `apply` takes an array of arguments). `bind` does **not** invoke the function — it returns a new function with `this` (and optional leading arguments) permanently bound.
 
+> **Interactive animation:** `q-20-call-apply-bind`
+
 3. Predict the output of each call.
 
 #### 1. Look Left of the Dot **Arrows borrow outer this**
@@ -2364,7 +2402,7 @@ Because `length` is defined on arrays with `enumerable: false`. `Object.keys()` 
 
 #### 1. Freeze Children First **Costly on large data**
 
-Freeze the children first, then the object. Skip values that are already frozen, which also stops endless loops on circular data. Freezing large data costs time, so many teams do it only in development and rely on not mutating in production.
+Freeze the object first, then its children. Skip values that are already frozen, which also stops endless loops on circular data. Freezing large data costs time, so many teams do it only in development and rely on not mutating in production.
 
 ```javascript
 function deepFreeze(value) {
@@ -2381,6 +2419,8 @@ try {
   console.log(err.name, config.db.host);   // TypeError localhost
 }
 ```
+
+> **Interactive animation:** `q-21-deep-freeze`
 
 <a id="22-prototypes-and-chain"></a>
 
@@ -2477,6 +2517,8 @@ Person.prototype.hi = function () { return `Hi, ${this.name}`; };
 const p = create(Person, "Ada");
 console.log(p.hi(), p instanceof Person);   // Hi, Ada true
 ```
+
+> **Interactive animation:** `q-22-my-new`
 
 <a id="23-classes-and-private-fields"></a>
 
@@ -2606,6 +2648,8 @@ console.log(run(() => counter.increment()));    // 1
 console.log(run(counter.incrementBound));       // 2
 ```
 
+> **Interactive animation:** `q-23-private-callback`
+
 3. Share behaviour between classes that have no common parent.
 
 #### 1. Composition or a Mixin **No common parent needed**
@@ -2702,6 +2746,8 @@ class Point {
 const p = new Point(3, 4);
 console.log(structuredClone(p) instanceof Point, p.clone().length());   // false 5
 ```
+
+> **Interactive animation:** `q-24-clone-class`
 
 3. Write `deepEqual(a, b)` for plain objects, arrays and primitives.
 
@@ -2844,6 +2890,8 @@ state.name = "y";        // nobody reads name, so nothing runs
 // count is 2
 ```
 
+> **Interactive animation:** `q-25-reactive-effect`
+
 <a id="unit-6"></a>
 
 ## Unit 6 — Built-in Collections, Iteration & Data
@@ -2972,6 +3020,8 @@ cache.set("c", 3);
 console.log(cache.keys());   // [ 'a', 'c' ]
 ```
 
+> **Interactive animation:** `q-26-lru-cache`
+
 <a id="27-symbols"></a>
 
 ## 27. Symbols & Well-Known Symbols
@@ -3078,6 +3128,8 @@ const price = new Money(1250);
 console.log(`${price}`, price * 2, price > new Money(999));   // $12.50 2500 true
 ```
 
+> **Interactive animation:** `q-27-to-primitive`
+
 <a id="28-iterators-and-generators"></a>
 
 ## 28. Iterators & Generators
@@ -3168,10 +3220,11 @@ Loop with `for...of` and `return` as soon as `n` items have been yielded — sto
 
 ```javascript
 function* take(iterable, n) {
+  if (n <= 0) return;
   let i = 0;
   for (const item of iterable) {
-    if (i++ >= n) return;
     yield item;
+    if (++i >= n) return;   // stop before the loop asks for one more
   }
 }
 function* naturals() { let n = 1; while (true) yield n++; }
@@ -3200,6 +3253,8 @@ const tree = {
 console.log([...inOrder(tree)]);                             // [ 1, 2, 4, 5, 8 ]
 console.log(inOrder(tree).find((v) => v > 2));               // 4
 ```
+
+> **Interactive animation:** `q-28-tree-walk`
 
 3. What happens to a generator when a `for...of` loop stops early?
 
@@ -3295,6 +3350,8 @@ const tenths = Array(10).fill(0.1);
 console.log(tenths.reduce((a, b) => a + b, 0));                          // 0.9999999999999999
 console.log(tenths.reduce((sum, n) => sum + Math.round(n * 100), 0) / 100);   // 1
 ```
+
+> **Interactive animation:** `q-29-tenths-sum`
 
 3. Why do you need `DataView` when you already have typed arrays?
 
@@ -3404,6 +3461,8 @@ console.log(withCommas(1234567));                              // 1,234,567
 console.log(new Intl.NumberFormat("de-DE").format(1234567));   // 1.234.567
 ```
 
+> **Interactive animation:** `q-30-thousands`
+
 <a id="31-dates-json-intl"></a>
 
 ## 31. Dates, JSON & `Intl`
@@ -3510,6 +3569,8 @@ const lastDay = (year, month) => new Date(Date.UTC(year, month, 0)).getUTCDate()
 console.log(lastDay(2026, 2), lastDay(2028, 2));              // 28 29
 ```
 
+> **Interactive animation:** `q-31-month-overflow`
+
 2. Users west of London see a birthday one day early. Why?
 
 #### 1. Treat Birthdays as Dates **Midnight UTC shifts back**
@@ -3609,6 +3670,8 @@ console.log("E");
 // timer
 ```
 
+> **Interactive animation:** `q-32-print-order`
+
 3. Keep the page responsive during a 100,000-item loop without a Worker
 
 A loop over 100,000 items freezes the page. How do you keep the page responsive without a Worker?
@@ -3704,6 +3767,8 @@ const divideAsync = promisify(divide);
 console.log(await divideAsync(10, 4));                             // 2.5
 await divideAsync(1, 0).catch((err) => console.log(err.message));  // divide by zero
 ```
+
+> **Interactive animation:** `q-33-promisify`
 
 <a id="34-promises-in-depth"></a>
 
@@ -3808,6 +3873,8 @@ console.log(await all([later("slow", 20), "plain", later("fast", 1)]));   // [ '
 console.log(await all([]));                                               // []
 await all([later(1, 5), Promise.reject(new Error("no"))]).catch((e) => console.log(e.message));   // no
 ```
+
+> **Interactive animation:** `q-34-promise-all`
 
 <a id="35-async-await-internals"></a>
 
@@ -3916,6 +3983,8 @@ const failsFast = async () => { throw new Error("early failure"); };
 const results = await Promise.allSettled([slow(), failsFast()]);
 console.log(results.map((r) => r.value ?? r.reason.message));   // [ 'ok', 'early failure' ]
 ```
+
+> **Interactive animation:** `q-35-early-rejection`
 
 <a id="36-concurrency-and-cancellation"></a>
 
@@ -4048,6 +4117,8 @@ const out = await mapLimit([1, 2, 3, 4, 5], 2, async (n) => {
 });
 console.log(out, "peak:", peak);   // [ 10, 20, 30, 40, 50 ] peak: 2
 ```
+
+> **Interactive animation:** `q-36-pool-of-workers`
 
 2. Let a request stop on a timeout **or** when the user clicks Cancel.
 
@@ -4197,6 +4268,8 @@ console.log(await Promise.all([client.call(1), client.call(21)]));   // [ 2, 42 
 port1.close();
 ```
 
+> **Interactive animation:** `q-37-request-ids`
+
 <a id="unit-8"></a>
 
 ## Unit 8 — Modules, Memory, Runtimes & Production Mastery
@@ -4282,6 +4355,8 @@ counter.add();
 console.log(counter.count);   // 1
 try { counter.count = 5; } catch (err) { console.log(err.name); }   // TypeError
 ```
+
+> **Interactive animation:** `q-38-live-binding`
 
 2. Tree-shaking does not remove code you never use. What are the usual reasons?
 
@@ -4391,6 +4466,8 @@ function remember(key, value, max = 2) {
 ["a", "b", "c"].forEach((k) => remember(k, 1));
 console.log([...recent.keys()]);                              // [ 'b', 'c' ]
 ```
+
+> **Interactive animation:** `q-39-two-cache-fixes`
 
 <a id="40-dom-and-fetch-in-depth"></a>
 
@@ -4507,6 +4584,8 @@ const observer = new IntersectionObserver(async ([entry]) => {
 observer.observe(sentinel);
 ```
 
+> **Interactive animation:** `q-40-sentinel-scroll`
+
 3. The browser sends an `OPTIONS` request before your `POST`. Why?
 
 #### 1. Answer the CORS Preflight **Permission asked first**
@@ -4613,6 +4692,8 @@ async function countErrors(stream) {
 const fake = Readable.from(["INFO ok\nERR", "OR disk\nERROR net\n"]);
 console.log(await countErrors(fake));   // 2
 ```
+
+> **Interactive animation:** `q-41-line-by-line`
 
 2. How do you shut down a Node.js server without dropping requests?
 
@@ -4780,6 +4861,8 @@ console.log("debounce works");        // debounce works
 mock.timers.reset();
 ```
 
+> **Interactive animation:** `q-42-fake-timers`
+
 2. Which tests should you write first when a project has none?
 
 #### 1. Start Where Bugs Cost Most **Bug first, then fix**
@@ -4889,6 +4972,8 @@ const userById = new Map(users.map((u) => [u.id, u]));            // O(n), once
 const joined = orders.map((o) => ({ ...o, name: userById.get(o.userId).name }));
 console.log(joined[0], joined.length);   // { userId: 9999, name: 'user9999' } 10000
 ```
+
+> **Interactive animation:** `q-43-join-with-map`
 
 2. What is wrong with `items.reduce((acc, x) => ({ ...acc, [x.id]: x }), {})`?
 

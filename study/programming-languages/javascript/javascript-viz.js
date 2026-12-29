@@ -2446,4 +2446,1462 @@ VIZ["case-book-search"] = {
         return f;
     },
 };
+
+/* ---- question animations, batch 1 ---- */
+
+VIZ["q-1-three-downloads"] = {
+    title: "One thread, three waits at the same time",
+    legend: [["lg-act", "thread running"], ["lg-cmp", "waiting"], ["lg-done", "finished"], ["lg-idle", "not started"]],
+    build() {
+        const src = [
+            "const wait = (ms) =>",
+            "  new Promise((resolve) => setTimeout(resolve, ms));",
+            "const start = Date.now();",
+            "await Promise.all([wait(50), wait(50), wait(50)]);",
+            "console.log(Date.now() - start < 120);",
+        ];
+        const f = [];
+        const w = (n, t, cls) => ({ text: `wait ${n}: ${t}`, cls });
+        const step = (marks, thread, runtime, queue, out, note) =>
+            f.push({
+                stage: codeHTML(src, marks) + panesHTML([
+                    { title: "Your one thread", items: thread, empty: "free" },
+                    { title: "Runtime (waits)", items: runtime, empty: "nothing" },
+                    { title: "Callback queue", items: queue, empty: "empty" },
+                    { title: "Console", items: out, empty: "no output yet" },
+                ]),
+                note,
+            });
+        const run = (t) => [{ text: t, cls: "is-act" }];
+        const all = (t, cls) => [w(1, t, cls), w(2, t, cls), w(3, t, cls)];
+        step({}, [], [], [], [], "Three waits of 50 ms stand in for three downloads. JavaScript has only <b>one thread</b> to run your code.");
+        step({ 3: "is-act" }, run("call wait(50) #1"), [w(1, "50 ms", "is-cmp")], [], [], "The first <code>wait(50)</code> starts a timer. The <b>runtime</b> does the waiting, so the call returns at once.");
+        step({ 3: "is-act" }, run("call wait(50) #2"), [w(1, "50 ms", "is-cmp"), w(2, "50 ms", "is-cmp")], [], [], "The second call starts right away. It does not wait for the first one to finish.");
+        step({ 3: "is-act" }, run("call wait(50) #3"), all("50 ms", "is-cmp"), [], [], "The third timer starts. All three waits now run <b>in parallel</b>, outside your thread.");
+        step({ 3: "is-cmp" }, [], all("50 ms", "is-cmp"), [], [], "<code>await Promise.all</code> pauses this code. The thread is free to do other work meanwhile.");
+        step({ 3: "is-cmp" }, [], [], all("callback", "is-cmp"), [], "After about 50 ms the timers fire. The runtime puts their callbacks in a <b>queue</b>.");
+        step({ 3: "is-cmp" }, run("callback #1"), [], [w(2, "callback", "is-cmp"), w(3, "callback", "is-cmp")], [], "The thread takes the first callback and runs it. Only one piece of your JavaScript runs at a time.");
+        step({ 3: "is-cmp" }, run("callback #2"), [], [w(3, "callback", "is-cmp")], [], "Then it runs the second callback.");
+        step({ 3: "is-cmp" }, run("callback #3"), [], [], [], "Then the third. All three promises are now fulfilled, so <code>Promise.all</code> can fulfill too.");
+        step({ 3: "is-done", 4: "is-act" }, run("resume after await"), [], [], [{ text: "true", cls: "is-done" }], "The code resumes. The time passed is under 120 ms, about one wait and not three added up, so it logs <code>true</code>.");
+        step({ 3: "is-done", 4: "is-done" }, [], [], [], [{ text: "true", cls: "is-done" }], "<b>Conclusion.</b> Waiting happens in parallel in the runtime. Running your JavaScript does not: one thread takes the callbacks one by one.");
+        return f;
+    },
+};
+
+VIZ["q-2-change-parameter"] = {
+    title: "A parameter is a copy of the reference",
+    legend: [["lg-act", "line running"], ["lg-cmp", "reference"], ["lg-done", "seen by caller"], ["lg-out", "local only"]],
+    build() {
+        const src = [
+            "function rename(user) {",
+            "  user.name = \"Grace\";",
+            "  user = { name: \"Zoe\" };",
+            "}",
+            "",
+            "const person = { name: \"Ada\" };",
+            "rename(person);",
+            "console.log(person.name);",
+        ];
+        const f = [];
+        const step = (marks, names, heap, out, note) =>
+            f.push({
+                stage: codeHTML(src, marks) + panesHTML([
+                    { title: "Names", items: names, empty: "none yet" },
+                    { title: "Heap objects", items: heap, empty: "empty" },
+                    { title: "Console", items: out, empty: "no output yet" },
+                ]),
+                note,
+            });
+        const p = { text: "person → #1", cls: "is-cmp" };
+        const u = (n, cls) => ({ text: `user → #${n}`, cls });
+        const obj = (n, name, cls) => ({ text: `#${n}  { name: '${name}' }`, cls });
+        step({}, [], [], [], "The question: which changes made inside <code>rename</code> can the caller see?");
+        step({ 5: "is-act" }, [p], [obj(1, "Ada", "is-act")], [], "Line 6 creates object <code>#1</code>. <code>person</code> holds a <b>reference</b> to it, not the object itself.");
+        step({ 6: "is-act" }, [p, u(1, "is-act")], [obj(1, "Ada")], [], "The call copies the reference into <code>user</code>. Two names now lead to the same object.");
+        step({ 1: "is-act" }, [p, u(1, "is-act")], [obj(1, "Grace", "is-done")], [], "<code>user.name = \"Grace\"</code> follows the reference and changes <code>#1</code>. <code>person</code> leads there too.");
+        step({ 2: "is-act" }, [p, u(1, "is-cmp")], [obj(1, "Grace"), obj(2, "Zoe", "is-act")], [], "Line 3 first builds a new object, <code>#2</code>. Nothing points to it yet.");
+        step({ 2: "is-act" }, [p, u(2, "is-out")], [obj(1, "Grace"), obj(2, "Zoe", "is-out")], [], "The assignment only moves the local <code>user</code> to <code>#2</code>. <code>person</code> still leads to <code>#1</code>.");
+        step({ 6: "is-done" }, [p], [obj(1, "Grace"), obj(2, "Zoe", "is-out")], [], "The function returns and <code>user</code> is gone. No name leads to <code>#2</code> any more.");
+        step({ 7: "is-act" }, [p], [obj(1, "Grace", "is-done")], [{ text: "Grace", cls: "is-done" }], "<code>person.name</code> reads from <code>#1</code>, so it prints <code>Grace</code>, not <code>Zoe</code>.");
+        step({ 1: "is-done", 2: "is-out", 7: "is-done" }, [p], [obj(1, "Grace", "is-done")], [{ text: "Grace", cls: "is-done" }], "<b>Conclusion.</b> Changing a property is seen by the caller. Assigning a new value to the parameter is not: it only moves the local name.");
+        return f;
+    },
+};
+
+VIZ["q-3-loop-timers"] = {
+    title: "var shares one i, let makes one per turn",
+    legend: [["lg-act", "running now"], ["lg-cmp", "timer waiting"], ["lg-done", "printed"], ["lg-out", "surprise"]],
+    build() {
+        const code = (k) => [
+            `for (${k} i = 0; i < 3; i++) {`,
+            "  setTimeout(() => console.log(i), 0);",
+            "}",
+        ];
+        const f = [];
+        const step = (k, marks, binds, timers, out, note) =>
+            f.push({
+                stage: codeHTML(code(k), marks) + panesHTML([
+                    { title: "Bindings of i", items: binds, empty: "none yet" },
+                    { title: "Waiting timers", items: timers, empty: "none" },
+                    { title: "Console", items: out, empty: "no output yet" },
+                ]),
+                note,
+            });
+        const one = (v, cls) => [{ text: `i = ${v}`, cls }];
+        const t = (n, to) => ({ text: `timer ${n} → ${to}`, cls: "is-cmp" });
+        const bad = (n) => Array.from({ length: n }, () => ({ text: "3", cls: "is-out" }));
+        const each = (n) => Array.from({ length: n }, (_, i) => ({ text: `i${i + 1} = ${i}`, cls: "is-done" }));
+        const good = (n) => Array.from({ length: n }, (_, i) => ({ text: String(i), cls: "is-done" }));
+        step("var", {}, [], [], [], "First with <code>var</code>. The loop asks for three timers with delay 0.");
+        step("var", { 1: "is-act" }, one(0, "is-act"), [t(1, "shared i")], [], "Turn 1: <code>var</code> makes <b>one</b> <code>i</code> for the whole function. Timer 1 keeps a link to it, not a copy of <code>0</code>.");
+        step("var", { 1: "is-act" }, one(1, "is-act"), [t(1, "shared i"), t(2, "shared i")], [], "Turn 2: the same <code>i</code> is now <code>1</code>. Timer 2 links to that same binding.");
+        step("var", { 1: "is-act" }, one(2, "is-act"), [t(1, "shared i"), t(2, "shared i"), t(3, "shared i")], [], "Turn 3: <code>i</code> is <code>2</code>. Three timers wait, all linked to one <code>i</code>.");
+        step("var", { 0: "is-act" }, one(3, "is-out"), [t(1, "shared i"), t(2, "shared i"), t(3, "shared i")], [], "<code>i++</code> makes <code>i</code> equal <code>3</code> and the loop ends. No timer has run yet.");
+        step("var", { 1: "is-act", 2: "is-done" }, one(3, "is-out"), [], bad(3), "Now the timers fire. Each one reads the shared <code>i</code>, so the output is <code>3, 3, 3</code>.");
+        step("let", { 0: "is-act" }, [], [], [], "Now change <code>var</code> to <code>let</code> and run the loop again.");
+        step("let", { 1: "is-act" }, each(1), [t(1, "i1")], [], "Turn 1: <code>let</code> gives this turn its own binding, holding <code>0</code>. Timer 1 links to it.");
+        step("let", { 1: "is-act" }, each(2), [t(1, "i1"), t(2, "i2")], [], "Turn 2: a <b>fresh</b> binding holds <code>1</code>. The first one is left untouched.");
+        step("let", { 1: "is-act" }, each(3), [t(1, "i1"), t(2, "i2"), t(3, "i3")], [], "Turn 3: a third binding holds <code>2</code>. Each timer has its own.");
+        step("let", { 1: "is-done", 2: "is-done" }, each(3), [], good(3), "The timers fire and each reads its own binding: <code>0, 1, 2</code>.");
+        step("let", { 0: "is-done" }, each(3), [], good(3), "<b>Conclusion.</b> A closure keeps the binding, not the value. <code>var</code> gives one shared binding; <code>let</code> gives a new one for every turn of the loop.");
+        return f;
+    },
+};
+
+VIZ["q-4-coercion-trace"] = {
+    title: "Tracing four surprising comparisons",
+    legend: [["lg-act", "converting now"], ["lg-done", "result"], ["lg-out", "special rule"]],
+    build() {
+        const src = [
+            "[] + []",
+            "[] == false",
+            "null >= 0",
+            "null == 0",
+        ];
+        const f = [];
+        const step = (line, steps, results, note, marks) => {
+            const m = marks || {};
+            for (let i = 0; i < results.length; i++) if (!m[i]) m[i] = "is-done";
+            if (!marks && line >= 0) m[line] = "is-act";
+            f.push({
+                stage: codeHTML(src, m) + panesHTML([
+                    { title: "Working", items: steps, empty: "pick a line" },
+                    { title: "Results", items: results.map((t) => ({ text: t, cls: "is-done" })), empty: "none yet" },
+                ]),
+                note,
+            });
+        };
+        const a = (text) => ({ text, cls: "is-act" });
+        const x = (text) => ({ text, cls: "is-out" });
+        const r1 = "[] + []  →  \"\"", r2 = "[] == false  →  true", r3 = "null >= 0  →  true", r4 = "null == 0  →  false";
+        step(-1, [], [], "Four lines, and each one converts its values by a rule before it gives an answer.");
+        step(0, [a("[] → \"\"")], [], "An array turns into text by joining its items. An empty array has none, so each <code>[]</code> becomes <code>\"\"</code>.");
+        step(0, [{ text: "[] → \"\"" }, a("\"\" + \"\" → \"\"")], [r1], "Joining two empty strings gives an empty string.");
+        step(1, [a("false → 0")], [r1], "Next line. With <code>==</code>, the boolean <code>false</code> is converted to the number <code>0</code>.");
+        step(1, [{ text: "false → 0" }, a("[] → \"\"")], [r1], "The array is converted to text, which is <code>\"\"</code>.");
+        step(1, [{ text: "false → 0" }, { text: "[] → \"\"" }, a("\"\" → 0")], [r1], "A string compared with a number becomes a number: <code>\"\"</code> turns into <code>0</code>.");
+        step(1, [a("0 == 0")], [r1, r2], "Now it compares <code>0</code> with <code>0</code>, so <code>[] == false</code> is <code>true</code>.");
+        step(2, [a("null → 0")], [r1, r2], "For <code>&gt; &lt; &gt;= &lt;=</code>, <code>null</code> is converted to <code>0</code>.");
+        step(2, [a("0 >= 0")], [r1, r2, r3], "<code>0 &gt;= 0</code> holds, so <code>null &gt;= 0</code> is <code>true</code>.");
+        step(3, [x("== has its own rule"), x("null: special rule")], [r1, r2, r3], "<code>==</code> does <b>not</b> turn <code>null</code> into <code>0</code>. It has a special rule for <code>null</code>.");
+        step(3, [x("0 is not a nullish value")], [r1, r2, r3, r4], "So <code>null == 0</code> is <code>false</code>, although <code>null &gt;= 0</code> was <code>true</code>.");
+        step(-1, [a("use ===, convert yourself")], [r1, r2, r3, r4], "<b>Conclusion.</b> Do not memorise the table. Use <code>===</code>, and convert values yourself before you compare them.", {});
+        return f;
+    },
+};
+
+VIZ["q-5-tofixed-rounding"] = {
+    title: "Why 1.005 rounds down, and how cents avoid it",
+    legend: [["lg-act", "working"], ["lg-done", "safe result"], ["lg-out", "surprise"]],
+    build() {
+        const float = ["console.log((1.005).toFixed(2));"];
+        const money = [
+            "const cents = 1999 * 3;",
+            "console.log((cents / 100).toFixed(2));",
+        ];
+        const f = [];
+        const step = (src, marks, stored, out, note) =>
+            f.push({
+                stage: codeHTML(src, marks) + panesHTML([
+                    { title: "Number in memory", items: stored, empty: "nothing yet" },
+                    { title: "Console", items: out, empty: "no output yet" },
+                ]),
+                note,
+            });
+        const t = (text, cls) => ({ text, cls });
+        const bad = t("1.00", "is-out"), good = t("59.97", "is-done");
+        step(float, {}, [], [], "You might expect <code>(1.005).toFixed(2)</code> to give <code>1.01</code>.");
+        step(float, { 0: "is-act" }, [t("you wrote 1.005", "is-act")], [], "You write <code>1.005</code>, and the computer must store it in binary.");
+        step(float, { 0: "is-act" }, [t("slightly below 1.005", "is-out")], [], "Binary cannot hold <code>1.005</code> exactly. The stored value is <b>slightly smaller</b>.");
+        step(float, { 0: "is-act" }, [t("slightly below 1.005", "is-out"), t("keep 2 decimals", "is-act")], [], "<code>toFixed(2)</code> rounds what is stored, which is just under the halfway point.");
+        step(float, { 0: "is-done" }, [t("slightly below 1.005", "is-out")], [bad], "So it rounds <b>down</b> and prints <code>1.00</code>.");
+        step(money, { 0: "is-act" }, [t("1999 cents each", "is-act")], [bad], "For money, keep whole cents. A price is stored as the integer <code>1999</code>.");
+        step(money, { 0: "is-act" }, [t("cents = 5997", "is-done")], [bad], "<code>1999 * 3</code> is exactly <code>5997</code>. Whole numbers of this size have no rounding error.");
+        step(money, { 1: "is-act" }, [t("cents = 5997", "is-done"), t("5997 / 100", "is-act")], [bad], "Divide by <code>100</code> only at the end, when the value is about to be shown.");
+        step(money, { 1: "is-done" }, [t("cents = 5997", "is-done")], [bad, good], "<code>toFixed(2)</code> formats it as <code>59.97</code>.");
+        step(money, {}, [t("cents = 5997", "is-done")], [good], "<b>Conclusion.</b> Decimals are often stored only approximately. Calculate money in whole cents and format it just for display.");
+        return f;
+    },
+};
+
+VIZ["q-6-leave-loop-early"] = {
+    title: "return in forEach skips, find stops",
+    legend: [["lg-act", "checking"], ["lg-done", "found"], ["lg-out", "not wanted"], ["lg-cmp", "visited after the match"]],
+    build() {
+        const arr = [1, 3, 4, 6];
+        const each = [
+            "[1, 3, 4, 6].forEach((n) => {",
+            "  if (n % 2 === 0) return;",
+            "});",
+        ];
+        const find = ["const firstEven =", "  [1, 3, 4, 6].find((n) => n % 2 === 0);"];
+        const f = [];
+        const step = (src, marks, cells, calls, result, note) =>
+            f.push({
+                stage: codeHTML(src, marks) + cellsHTML(arr, cells) + panesHTML([
+                    { title: "Callback calls", items: [{ text: String(calls) }] },
+                    { title: "Result", items: result ? [{ text: result, cls: "is-done" }] : [], empty: "none yet" },
+                ]),
+                note,
+            });
+        step(each, {}, {}, 0, "", "We want to stop at the first even number. Try it with <code>forEach</code> and <code>return</code>.");
+        step(each, { 1: "is-act" }, { 0: "is-act" }, 1, "", "<code>forEach</code> calls the function for <code>1</code>. It is odd, so nothing happens.");
+        step(each, { 1: "is-act" }, { 0: "is-out", 1: "is-act" }, 2, "", "A second, separate call handles <code>3</code>. Also odd.");
+        step(each, { 1: "is-act" }, { 0: "is-out", 1: "is-out", 2: "is-act" }, 3, "", "<code>4</code> is even and <code>return</code> runs. It ends <b>only this one call</b>.");
+        step(each, { 1: "is-act" }, { 0: "is-out", 1: "is-out", 2: "is-cmp", 3: "is-act" }, 4, "", "<code>forEach</code> carries on and calls the function for <code>6</code>. So <code>return</code> acts like <code>continue</code>.");
+        step(each, { 1: "is-out" }, { 0: "is-out", 1: "is-out", 2: "is-cmp", 3: "is-cmp" }, 4, "", "<code>break</code> would not help: inside a callback it is a syntax error. <code>forEach</code> has no early exit.");
+        step(find, { 1: "is-act" }, {}, 0, "", "Now use <code>find</code>, which stops at the first item its callback accepts.");
+        step(find, { 1: "is-act" }, { 0: "is-act" }, 1, "", "It checks <code>1</code>: the test is false, so it moves on.");
+        step(find, { 1: "is-act" }, { 0: "is-out", 1: "is-act" }, 2, "", "It checks <code>3</code>: false again.");
+        step(find, { 1: "is-act" }, { 0: "is-out", 1: "is-out", 2: "is-done" }, 3, "", "It checks <code>4</code>: the test is true.");
+        step(find, { 0: "is-done", 1: "is-done" }, { 0: "is-out", 1: "is-out", 2: "is-done" }, 3, "firstEven = 4", "<code>find</code> returns <code>4</code> at once. <code>6</code> is never checked.");
+        step(find, {}, { 2: "is-done" }, 3, "firstEven = 4", "<b>Conclusion.</b> When you need to leave early, use <code>for...of</code> with <code>break</code>, or <code>find</code>, <code>some</code> or <code>every</code>, not <code>forEach</code>.");
+        return f;
+    },
+};
+
+VIZ["q-7-entries-and-back"] = {
+    title: "From array to object, then transform the values",
+    legend: [["lg-act", "working on"], ["lg-done", "built"], ["lg-idle", "waiting"]],
+    build() {
+        const src = [
+            "const byId = Object.fromEntries(",
+            "  users.map((u) => [u.id, u.name]));",
+            "const doubled = Object.fromEntries(",
+            "  Object.entries(prices).map(",
+            "    ([item, price]) => [item, price * 2]));",
+        ];
+        const f = [];
+        const t = (text, cls = "is-done") => ({ text, cls });
+        const step = (marks, input, pairs, result, note) =>
+            f.push({
+                stage: codeHTML(src, marks) + panesHTML([
+                    { title: "Input", items: input, empty: "none" },
+                    { title: "[key, value] pairs", items: pairs, empty: "none yet" },
+                    { title: "New object", items: result, empty: "none yet" },
+                ]),
+                note,
+            });
+        const u1 = "{ id: 7, name: 'Ada' }", u2 = "{ id: 9, name: 'Lin' }";
+        const users = (a, b) => [t(u1, a), t(u2, b)];
+        const prices = (a, b) => [t("tea: 2", a), t("cake: 5", b)];
+        step({}, users("", ""), [], [], "Start with an array of two users. We want an object keyed by <code>id</code>.");
+        step({ 1: "is-act" }, users("is-act", ""), [t("[7, 'Ada']", "is-act")], [], "<code>map</code> turns the first user into a pair: the key <code>7</code> and the value <code>'Ada'</code>.");
+        step({ 1: "is-act" }, users("", "is-act"), [t("[7, 'Ada']"), t("[9, 'Lin']", "is-act")], [], "The second user becomes <code>[9, 'Lin']</code>.");
+        step({ 0: "is-act" }, users("", ""), [t("[7, 'Ada']"), t("[9, 'Lin']")], [t("'7': 'Ada'"), t("'9': 'Lin'")], "<code>Object.fromEntries</code> builds <code>byId</code> from the pairs. The number keys become the strings <code>'7'</code> and <code>'9'</code>.");
+        step({ 2: "is-cmp" }, prices("", ""), [], [], "Second job: double every price in <code>prices</code>. An object has no <code>map</code> of its own.");
+        step({ 3: "is-act" }, prices("is-act", "is-act"), [t("['tea', 2]", "is-act"), t("['cake', 5]", "is-act")], [], "<code>Object.entries</code> turns the object into an array of pairs. Now array methods work.");
+        step({ 4: "is-act" }, prices("is-act", ""), [t("['tea', 4]", "is-act"), t("['cake', 5]", "")], [], "<code>map</code> keeps the key <code>tea</code> and doubles <code>2</code> to <code>4</code>.");
+        step({ 4: "is-act" }, prices("", "is-act"), [t("['tea', 4]"), t("['cake', 10]", "is-act")], [], "Then <code>cake</code>: <code>5</code> becomes <code>10</code>.");
+        step({ 2: "is-act" }, prices("", ""), [t("['tea', 4]"), t("['cake', 10]")], [t("tea: 4"), t("cake: 10")], "<code>Object.fromEntries</code> turns the pairs back into an object. <code>prices</code> itself is unchanged.");
+        step({ 0: "is-done", 2: "is-done", 3: "is-done" }, [], [], [t("byId: two users by id"), t("doubled: { tea: 4, cake: 10 }")], "<b>Conclusion.</b> <code>entries</code> takes an object to pairs and <code>fromEntries</code> brings pairs back, so you can use array methods on objects.");
+        return f;
+    },
+};
+
+VIZ["q-8-chunk-array"] = {
+    title: "Chunking an array: step by size, then slice",
+    legend: [["lg-act", "current slice"], ["lg-done", "already copied"]],
+    build() {
+        const src = [
+            "function chunk(items, size) {",
+            "  const out = [];",
+            "  for (let i = 0; i < items.length; i += size)",
+            "    out.push(items.slice(i, i + size));",
+            "  return out;",
+            "}",
+        ];
+        const items = [1, 2, 3, 4, 5];
+        const f = [];
+        const step = (marks, done, act, i, out, note) => {
+            const cells = {};
+            for (let k = 0; k < done; k++) cells[k] = "is-done";
+            act.forEach((k) => (cells[k] = "is-act"));
+            f.push({
+                stage: codeHTML(src, marks) + cellsHTML(items, cells, i === null || i > 4 ? {} : { [i]: "i" }) + panesHTML([
+                    { title: "i (size = 2)", items: i === null ? [] : [{ text: `i = ${i}` }], empty: "not set" },
+                    { title: "out", items: out.map((t) => ({ text: t, cls: "is-done" })), empty: "[ ]" },
+                ]),
+                note,
+            });
+        };
+        const a = "[1, 2]", b = "[3, 4]", c = "[5]";
+        step({ 1: "is-act" }, 0, [], null, [], "Split <code>[1, 2, 3, 4, 5]</code> into chunks of <code>2</code>. <code>out</code> starts empty.");
+        step({ 2: "is-act" }, 0, [], 0, [], "<code>i</code> starts at <code>0</code>. <code>0 &lt; 5</code>, so the loop body runs.");
+        step({ 3: "is-act" }, 0, [0, 1], 0, [], "<code>slice(0, 2)</code> copies positions 0 and 1. The end position is not included.");
+        step({ 3: "is-done" }, 2, [], 0, [a], "The chunk <code>[1, 2]</code> is pushed into <code>out</code>.");
+        step({ 2: "is-act" }, 2, [], 2, [a], "<code>i += size</code> jumps straight to <code>2</code>, the start of the next chunk.");
+        step({ 3: "is-act" }, 2, [2, 3], 2, [a], "<code>slice(2, 4)</code> copies <code>3</code> and <code>4</code>.");
+        step({ 3: "is-done" }, 4, [], 2, [a, b], "<code>[3, 4]</code> joins <code>out</code>.");
+        step({ 2: "is-act" }, 4, [], 4, [a, b], "<code>i</code> becomes <code>4</code>. <code>4 &lt; 5</code>, so there is one more turn.");
+        step({ 3: "is-act" }, 4, [4], 4, [a, b], "<code>slice(4, 6)</code> asks past the end. <code>slice</code> stops at the end by itself and copies only <code>5</code>.");
+        step({ 3: "is-done" }, 5, [], 4, [a, b, c], "The shorter last chunk <code>[5]</code> is pushed. No special case was needed.");
+        step({ 4: "is-act" }, 5, [], 6, [a, b, c], "<code>i</code> becomes <code>6</code>, which is not below <code>5</code>. The loop ends and <code>out</code> is returned.");
+        step({ 4: "is-done" }, 5, [], null, [a, b, c], "<b>Conclusion.</b> Move forward by <code>size</code> and take a <code>slice</code> each time. The result is <code>[[1, 2], [3, 4], [5]]</code>.");
+        return f;
+    },
+};
+
+VIZ["q-9-default-each-call"] = {
+    title: "A default value is created again on each call",
+    legend: [["lg-act", "running now"], ["lg-done", "result"], ["lg-out", "default skipped"]],
+    build() {
+        const list = [
+            "function add(item, list = []) {",
+            "  list.push(item);",
+            "  return list;",
+            "}",
+            "console.log(add(1), add(2));",
+        ];
+        const box = [
+            "const box = (w, h = w) => `${w}x${h}`;",
+            "console.log(box(3), box(3, 5), box(3, null));",
+        ];
+        const f = [];
+        const step = (code, marks, params, results, note) =>
+            f.push({
+                stage: codeHTML(code, marks) + panesHTML([
+                    { title: "Parameters of this call", items: params, empty: "no call yet" },
+                    { title: "Results", items: results.map((t) => ({ text: t, cls: "is-done" })), empty: "none yet" },
+                ]),
+                note,
+            });
+        const p = (text, cls = "is-act") => ({ text, cls });
+        const r1 = "add(1) → [ 1 ]", r2 = "add(2) → [ 2 ]", r3 = "box(3) → 3x3", r4 = "box(3, 5) → 3x5", r5 = "box(3, null) → 3xnull";
+        step(list, {}, [], [], "<code>add</code> has a default of <code>[]</code>. Is that one array for all calls, or a new one each time?");
+        step(list, { 0: "is-act", 4: "is-act" }, [p("item = 1"), p("list = new [ ]")], [], "<code>add(1)</code> passes no list, so the default runs now and makes a new empty array.");
+        step(list, { 1: "is-act" }, [p("item = 1"), p("list = [ 1 ]")], [], "<code>1</code> is pushed into that array.");
+        step(list, { 2: "is-act" }, [p("list = [ 1 ]", "is-done")], [r1], "The call returns <code>[ 1 ]</code>.");
+        step(list, { 0: "is-act", 4: "is-act" }, [p("item = 2"), p("list = new [ ]")], [r1], "<code>add(2)</code> also passes no list. The default runs <b>again</b> and makes a second, empty array.");
+        step(list, { 1: "is-act", 2: "is-act" }, [p("item = 2"), p("list = [ 2 ]")], [r1, r2], "It returns <code>[ 2 ]</code>, not <code>[ 1, 2 ]</code>. Python would share one default list here; JavaScript does not.");
+        step(box, { 0: "is-act" }, [p("w = 3"), p("h = w → 3")], [r1, r2, r3], "A default can use an earlier parameter. In <code>box(3)</code>, <code>h</code> takes the value of <code>w</code>.");
+        step(box, { 1: "is-act" }, [p("w = 3"), p("h = 5", "is-out")], [r1, r2, r3, r4], "<code>box(3, 5)</code> passes <code>h</code>, so the default is skipped.");
+        step(box, { 1: "is-act" }, [p("w = 3"), p("h = null", "is-out")], [r1, r2, r3, r4, r5], "<code>null</code> counts as a passed value. The default is skipped again and the result is <code>3xnull</code>.");
+        step(box, { 1: "is-done" }, [], [r1, r2, r3, r4, r5], "<b>Conclusion.</b> A default is evaluated on every call that needs it, so no list is shared between calls.");
+        return f;
+    },
+};
+
+VIZ["q-10-copy-the-path"] = {
+    title: "Copy only the path that changes",
+    legend: [["lg-act", "copying now"], ["lg-done", "new object"], ["lg-cmp", "shared"], ["lg-idle", "old"]],
+    build() {
+        const src = [
+            "const next = {",
+            "  ...state,",
+            "  user: {",
+            "    ...state.user,",
+            "    address: { ...state.user.address,",
+            "      city: \"Oslo\" },",
+            "  },",
+            "};",
+        ];
+        const f = [];
+        const old = (cls = {}) => [
+            { text: "state", cls: cls.s },
+            { text: "state.user (Ada)", cls: cls.u },
+            { text: "address: Pune", cls: cls.a },
+        ];
+        const step = (marks, oldCls, next, note) =>
+            f.push({
+                stage: codeHTML(src, marks) + panesHTML([
+                    { title: "Old objects", items: old(oldCls) },
+                    { title: "New objects", items: next, empty: "none yet" },
+                ]),
+                note,
+            });
+        const n = (text, cls = "is-done") => ({ text, cls });
+        step({}, {}, [], "Change the city from <code>Pune</code> to <code>Oslo</code> without touching <code>state</code>. The path is <code>state</code>, <code>user</code>, <code>address</code>.");
+        step({ 0: "is-act" }, {}, [n("next { }", "is-act")], "Start a new outer object, <code>next</code>.");
+        step({ 1: "is-act" }, { s: "is-cmp" }, [n("next: user, theme", "is-act")], "<code>...state</code> copies the top properties. For now <code>next.user</code> is still the old object, and <code>theme</code> is <code>\"dark\"</code>.");
+        step({ 2: "is-act" }, { u: "is-cmp" }, [n("next"), n("next.user { }", "is-act")], "<code>user</code> is on the path, so it gets a new object that replaces the copied reference.");
+        step({ 3: "is-act" }, { u: "is-cmp" }, [n("next"), n("next.user (Ada)", "is-act")], "<code>...state.user</code> copies <code>name</code> and the reference to <code>address</code>.");
+        step({ 4: "is-act" }, { a: "is-cmp" }, [n("next"), n("next.user (Ada)"), n("address: Pune", "is-act")], "<code>address</code> is on the path too. Its properties are copied into a third new object.");
+        step({ 5: "is-act" }, {}, [n("next"), n("next.user (Ada)"), n("address: Oslo", "is-act")], "Only now is <code>city</code> set to <code>\"Oslo\"</code>, on the new address.");
+        step({ 7: "is-done" }, { a: "is-cmp" }, [n("next"), n("next.user (Ada)"), n("address: Oslo")], "The old address still says <code>Pune</code>. Logging both cities prints <code>Pune Oslo</code>.");
+        step({ 2: "is-done", 3: "is-done" }, { u: "is-cmp" }, [n("next"), n("next.user (Ada)", "is-act"), n("address: Oslo")], "<code>next.user === state.user</code> is <code>false</code>. A library can see at once that <code>user</code> changed.");
+        step({}, {}, [n("next"), n("next.user (Ada)"), n("address: Oslo")], "<b>Conclusion.</b> Copy every level on the path to the change and share the rest. The original stays as it was.");
+        return f;
+    },
+};
+
+VIZ["q-11-late-callback"] = {
+    title: "Why try / catch misses a timer callback",
+    legend: [["lg-act", "on the stack"], ["lg-cmp", "waiting"], ["lg-done", "caught"], ["lg-out", "not caught"]],
+    build() {
+        const wrong = [
+            "try {",
+            "  setTimeout(() => {",
+            "    throw new Error(\"late\");",
+            "  }, 10);",
+            "} catch {}",
+        ];
+        const right = [
+            "try {",
+            "  await wait(10);",
+            "  throw new Error(\"late\");",
+            "} catch (err) {",
+            "  console.log(\"caught:\", err.message);",
+            "}",
+        ];
+        const f = [];
+        const step = (src, marks, stack, waiting, out, note) =>
+            f.push({
+                stage: codeHTML(src, marks) + panesHTML([
+                    { title: "Call stack", items: stack, stack: true, empty: "empty" },
+                    { title: "Waiting", items: waiting, empty: "nothing" },
+                    { title: "Outcome", items: out, empty: "none yet" },
+                ]),
+                note,
+            });
+        const a = (text) => ({ text, cls: "is-act" });
+        const w = (text) => ({ text, cls: "is-cmp" });
+        step(wrong, { 0: "is-act" }, [a("try block")], [], [], "The wrong version first. The <code>try</code> block starts running.");
+        step(wrong, { 1: "is-act", 3: "is-act" }, [a("try block")], [w("timer 10 ms")], [], "<code>setTimeout</code> only <b>registers</b> the callback. Nothing is thrown yet.");
+        step(wrong, { 4: "is-done" }, [], [w("timer 10 ms")], [], "The <code>try</code> finishes with no error and leaves the stack. Its <code>catch</code> can no longer help.");
+        step(wrong, { 2: "is-act" }, [a("timer callback")], [], [], "10 ms later the callback runs on a fresh stack. No <code>try</code> surrounds it.");
+        step(wrong, { 2: "is-out" }, [], [], [{ text: "uncaught: late", cls: "is-out" }], "The <code>throw</code> finds no <code>catch</code>, so the error goes <b>uncaught</b>.");
+        step(right, { 0: "is-act" }, [a("try block")], [], [], "Now the fix: turn the timer into a promise with <code>wait</code> and <code>await</code> it.");
+        step(right, { 1: "is-cmp" }, [], [w("paused inside try"), w("timer 10 ms")], [], "<code>await</code> pauses the code <b>inside</b> the <code>try</code>. The stack is free while the timer runs.");
+        step(right, { 1: "is-act" }, [a("resumed try block")], [], [], "When the timer ends, the same code resumes, still inside its <code>try</code>.");
+        step(right, { 2: "is-act" }, [a("resumed try block")], [], [{ text: "Error: late thrown", cls: "is-act" }], "The error is thrown while the <code>try</code> is active.");
+        step(right, { 3: "is-act", 4: "is-act" }, [a("catch block")], [], [{ text: "caught: late", cls: "is-done" }], "<code>catch</code> receives it and logs <code>caught: late</code>.");
+        step(right, { 4: "is-done" }, [], [], [{ text: "caught: late", cls: "is-done" }], "<b>Conclusion.</b> <code>try</code> only catches errors thrown while it is running. Put it inside the callback, or <code>await</code> a promise inside it.");
+        return f;
+    },
+};
+
+/* ---- question animations, batch 2 ---- */
+
+VIZ["q-12-await-together"] = {
+    title: "Waiting one by one vs waiting together",
+    legend: [["lg-act", "starts now"], ["lg-cmp", "timer running"], ["lg-done", "finished"]],
+    build() {
+        const src = [
+            "// one by one",
+            "await wait(50);",
+            "await wait(50);",
+            "// together",
+            "await Promise.all([",
+            "  wait(50), wait(50)]);",
+        ];
+        const f = [];
+        const step = (marks, a, b, total, note) =>
+            f.push({
+                stage: codeHTML(src, marks) + panesHTML([
+                    { title: "Timer 1", items: a, empty: "not created" },
+                    { title: "Timer 2", items: b, empty: "not created" },
+                    { title: "Time so far", items: total, empty: "0 ms" },
+                ]),
+                note,
+            });
+        const i = (text, cls) => ({ text, cls });
+        step({}, [], [], [], "Two waits of 50 ms each. The code runs them in two different ways and measures the time of each.");
+        step({ 1: "is-act" }, [i("0 → 50 ms", "is-act")], [], [], "One by one: <code>wait(50)</code> creates the first promise, and its timer starts at once.");
+        step({ 1: "is-cmp" }, [i("running", "is-cmp")], [], [], "<code>await</code> pauses the function. The second <code>wait(50)</code> has not been called, so timer 2 does not exist yet.");
+        step({ 1: "is-done", 2: "is-act" }, [i("done at 50", "is-done")], [i("50 → 100 ms", "is-act")], [i("about 50 ms", "is-cmp")], "Timer 1 ends. Only now is the second timer created, so it starts 50 ms late.");
+        step({ 1: "is-done", 2: "is-done" }, [i("done at 50", "is-done")], [i("done at 100", "is-done")], [i("about 100 ms", "is-done")], "The waits added up to about 100 ms, so <code>oneByOne &gt; 95</code> is <b>true</b>.");
+        step({ 5: "is-act" }, [i("0 → 50 ms", "is-act")], [i("0 → 50 ms", "is-act")], [], "Together: the clock starts again. Both <code>wait(50)</code> calls run first, so both timers start at time 0.");
+        step({ 4: "is-cmp", 5: "is-cmp" }, [i("running", "is-cmp")], [i("running", "is-cmp")], [], "Now <code>await Promise.all</code> pauses until both promises are fulfilled. The two timers run at the same time.");
+        step({ 4: "is-done", 5: "is-done" }, [i("done at 50", "is-done")], [i("done at 50", "is-done")], [i("about 50 ms", "is-done")], "Both end at about 50 ms, so <code>together &lt; 90</code> is <b>true</b>. The output is <code>true true</code>.");
+        step({ 4: "is-done" }, [i("total = max", "is-done")], [i("not the sum", "is-done")], [i("100 vs 50", "is-done")], "<b>Conclusion.</b> A promise starts its work when it is created, not when awaited. For independent work, create all first, then wait for them together.");
+        return f;
+    },
+};
+
+VIZ["q-13-runs-once"] = {
+    title: "Two importers, one run of the module",
+    legend: [["lg-act", "running now"], ["lg-cmp", "waiting"], ["lg-done", "evaluated"]],
+    build() {
+        const W = 320;
+        const H = 210;
+        const draw = (s, e, extra) => {
+            let g = boxHTML(105, 8, 110, 36, "main.js", s.main);
+            g += arrowHTML(140, 44, 75, 80, e.ma) + arrowHTML(180, 44, 245, 80, e.mb);
+            g += boxHTML(20, 82, 110, 36, "a.js", s.a) + boxHTML(190, 82, 110, 36, "b.js", s.b);
+            g += arrowHTML(75, 118, 140, 154, e.ad) + arrowHTML(245, 118, 180, 154, e.bd);
+            g += boxHTML(105, 156, 110, 36, "db.js", s.db);
+            return svgHTML(W, H, g) + panesHTML([
+                { title: "db.js has run", items: [extra.runs] },
+                { title: "Shared pool", items: extra.pool, empty: "not created" },
+            ]);
+        };
+        const f = [];
+        const step = (s, e, runs, pool, note) => f.push({ stage: draw(s, e, { runs, pool }), note });
+        const pool = (text, cls) => [{ text, cls }];
+        step({}, {}, "0 times", [], "Two files, <code>a.js</code> and <code>b.js</code>, both import <code>db.js</code>, which creates a database pool.");
+        step({ main: "n-act" }, { ma: "e-act", mb: "e-act" }, "0 times", [], "<code>main.js</code> imports both files. Before any body runs, the loader follows all the <code>import</code> lines.");
+        step({ main: "n-cmp", a: "n-cmp", b: "n-cmp" }, { ad: "e-act", bd: "e-act" }, "0 times", [], "Both paths lead to the same <code>db.js</code>. The loader keeps only one record for it.");
+        step({ main: "n-cmp", a: "n-cmp", b: "n-cmp", db: "n-act" }, {}, { text: "1 time", cls: "is-act" }, pool("pool #1", "is-act"), "<code>db.js</code> runs first, because others depend on it. Its code creates one pool.");
+        step({ main: "n-cmp", a: "n-act", b: "n-cmp", db: "n-done" }, { ad: "e-act" }, "1 time", pool("a.js uses #1", "is-act"), "<code>a.js</code> runs next. Its import is linked to that pool.");
+        step({ main: "n-cmp", a: "n-done", b: "n-act", db: "n-done" }, { bd: "e-act" }, "1 time", pool("b.js uses #1", "is-act"), "<code>b.js</code> runs. <code>db.js</code> is already evaluated, so it does <b>not</b> run again. <code>b.js</code> gets the same pool.");
+        step({ main: "n-act", a: "n-done", b: "n-done", db: "n-done" }, {}, "1 time", pool("one instance", "is-done"), "<code>main.js</code> runs last. Every importer shares one module instance.");
+        step({ main: "n-done", a: "n-act", b: "n-done", db: "n-done" }, {}, "1 time", pool("a.js changes it", "is-act"), "If a test run through <code>a.js</code> changes state kept in the module, the change stays there.");
+        step({ main: "n-done", a: "n-done", b: "n-act", db: "n-done" }, {}, "1 time", pool("b.js sees it", "is-cmp"), "<code>b.js</code> sees that change too. This is how tests can affect each other.");
+        step({ main: "n-done", a: "n-done", b: "n-done", db: "n-done" }, {}, { text: "1 time", cls: "is-done" }, pool("shared by all", "is-done"), "<b>Conclusion.</b> A module runs once, and all importers share it. That suits a database pool, but shared state can leak between tests.");
+        return f;
+    },
+};
+
+VIZ["q-14-delegate-rows"] = {
+    title: "Rows added later: move the listener to the parent",
+    legend: [["lg-act", "happening now"], ["lg-done", "has a listener"], ["lg-out", "no reaction"], ["lg-idle", "plain"]],
+    build() {
+        const W = 320;
+        const draw = (list, rows) => {
+            const h = 70 + rows.length * 46;
+            let s = boxHTML(60, 8, 200, 36, list[0], list[1]);
+            rows.forEach((r, i) => {
+                const y = 62 + i * 46;
+                s += boxHTML(90, y, 140, 34, r[0], r[1]);
+            });
+            return svgHTML(W, h, s);
+        };
+        const f = [];
+        const step = (list, rows, status, note) =>
+            f.push({ stage: draw(list, rows) + panesHTML([{ title: "What happens", items: [status] }]), note });
+        const ul = (state = "n-idle", label = "#rows") => [label, state];
+        const r = (n, state = "n-idle") => [`Row ${n}`, state];
+        step(ul(), [r(1), r(2)], "page has 2 rows", "The list <code>#rows</code> has two rows, each with a delete button.");
+        step(ul(), [r(1, "n-done"), r(2, "n-done")], "2 listeners added", "The first try adds one click listener to every row that exists at that moment.");
+        step(ul(), [r(1, "n-done"), r(2, "n-done"), r(3, "n-act")], "Row 3 is added", "Later a third row is added. The old loop is over, so nothing gives this row a listener.");
+        step(ul(), [r(1, "n-done"), r(2, "n-done"), r(3, "n-out")], "click Row 3: nothing", "A click on row 3 finds no listener that does the work. This is the bug.");
+        step(ul("n-done", "#rows + listener"), [r(1), r(2), r(3)], "1 listener on parent", "The fix: remove the row listeners and put <b>one</b> listener on the parent <code>#rows</code>.");
+        step(ul("n-done", "#rows + listener"), [r(1), r(2), r(3, "n-act")], "click in Row 3", "The user clicks the delete button in row 3. The event starts at the button.");
+        step(ul("n-act", "#rows + listener"), [r(1), r(2), r(3, "n-cmp")], "event bubbles up", "The click <b>bubbles</b> up from the button through the row to <code>#rows</code>, where the listener runs.");
+        step(ul("n-done", "#rows + listener"), [r(1), r(2), r(3, "n-act")], "button found", "<code>event.target.closest(...)</code> finds the delete button. A click elsewhere gives no button, and the listener returns early.");
+        step(ul("n-done", "#rows + listener"), [r(1), r(2)], "Row 3 removed", "<code>button.closest(\"li\").remove()</code> removes the clicked row. The new row worked without its own listener.");
+        step(ul("n-done", "#rows + listener"), [r(1, "n-done"), r(2, "n-done")], "old and new rows work", "<b>Conclusion.</b> Delegate: listen on a parent that stays on the page. Clicks bubble to it from old and new rows alike.");
+        return f;
+    },
+};
+
+VIZ["q-15-get-json"] = {
+    title: "getJson: every response ends as data or a clear error",
+    legend: [["lg-act", "happening now"], ["lg-cmp", "waiting"], ["lg-done", "data"], ["lg-out", "error"]],
+    build() {
+        const src = [
+            "const res = await fetch" + "(url, {",   // text shown on screen, not a call
+            "  signal: AbortSignal.timeout(timeout) });",
+            "if (!res.ok) throw new Error(...);",
+            "return res.status === 204",
+            "  ? null : res.json();",
+        ];
+        const f = [];
+        const step = (marks, req, server, out, note) =>
+            f.push({
+                stage: codeHTML(src, marks) + panesHTML([
+                    { title: "Request", items: req, empty: "none" },
+                    { title: "Server", items: server, empty: "listening" },
+                    { title: "Caller gets", items: out, empty: "nothing yet" },
+                ]),
+                note,
+            });
+        const i = (text, cls) => ({ text, cls });
+        step({}, [], [], [], "A small local server knows three cases: <code>/ok</code> answers, <code>/slow</code> never answers, and any other path gets status 500.");
+        step({ 0: "is-act", 1: "is-act" }, [i("/ok, 5000 ms", "is-act")], [], [], "<code>getJson('/ok')</code> sends the request. The default timeout of 5000 ms starts counting.");
+        step({ 2: "is-act" }, [i("/ok", "")], [i("200 {\"ok\":true}", "is-done")], [], "Status 200 arrives. <code>res.ok</code> is true, so no error is thrown.");
+        step({ 3: "is-act", 4: "is-act" }, [i("body parsed", "is-done")], [i("done", "is-done")], [i("{ ok: true }", "is-done")], "The status is not 204, so <code>res.json()</code> parses the body. The caller gets <code>{ ok: true }</code>.");
+        step({ 0: "is-act" }, [i("/bad", "is-act")], [i("500 oops", "is-out")], [], "Next call: <code>/bad</code>. The server answers 500. <code>fetch</code> still resolves, because an answer did arrive.");
+        step({ 2: "is-out" }, [i("res.ok = false", "is-out")], [i("done", "")], [i("HTTP 500 for /bad", "is-out")], "The <code>res.ok</code> check throws. The message names the status and the path.");
+        step({ 0: "is-act", 1: "is-act" }, [i("/slow, 50 ms", "is-cmp")], [i("no answer", "is-cmp")], [], "Next call: <code>/slow</code> with a timeout of 50 ms. The server never answers.");
+        step({ 1: "is-out" }, [i("aborted", "is-out")], [i("no answer", "")], [i("TimeoutError", "is-out")], "After 50 ms the signal aborts the request. <code>fetch</code> rejects with <code>TimeoutError</code>.");
+        step({ 4: "is-out" }, [i("status 200", "")], [i("not JSON text", "is-out")], [i("SyntaxError", "is-out")], "A case the run does not call: a 200 body that is not JSON. <code>res.json()</code> rejects with <code>SyntaxError</code>, so the caller still gets an error.");
+        step({ 2: "is-done", 3: "is-done", 4: "is-done" }, [i("timeout", "is-done"), i("status", "is-done"), i("parse", "is-done")], [], [i("data or error", "is-done")], "<b>Conclusion.</b> Put the timeout, status check and parsing in one helper. Every caller then gets data or a clear error.");
+        return f;
+    },
+};
+
+VIZ["q-17-joined-lines"] = {
+    title: "A missing semicolon joins two lines",
+    legend: [["lg-act", "being read"], ["lg-cmp", "joined"], ["lg-done", "fixed"], ["lg-out", "throws"]],
+    build() {
+        const src = ["const x = 1", "[1, 2, 3].forEach(console.log)"];
+        const fixed = ["const x = 1;", "[1, 2, 3].forEach(console.log)"];
+        const f = [];
+        const step = (code, marks, reads, note) =>
+            f.push({
+                stage: codeHTML(code, marks) + panesHTML([{ title: "The engine sees", items: reads, empty: "nothing yet" }]),
+                note,
+            });
+        const i = (text, cls) => ({ text, cls });
+        step(src, {}, [], "Two lines without semicolons. They look like a constant and then a loop over an array.");
+        step(src, { 0: "is-act" }, [i("const x = 1", "is-act")], "The parser reads line 1 and reaches the line break.");
+        step(src, { 1: "is-act" }, [i("const x = 1 [ ...", "is-act")], "The next token is <code>[</code>. It can continue <code>1</code> as property access, so no semicolon is inserted.");
+        step(src, { 0: "is-cmp", 1: "is-cmp" }, [i("const x = 1[1, 2, 3].forEach(...)", "is-cmp")], "The two lines are now one statement.");
+        step(src, { 1: "is-cmp" }, [i("1[3].forEach(...)", "is-cmp")], "Inside the brackets, <code>1, 2, 3</code> is the comma operator, not an array. It gives the last value, <code>3</code>.");
+        step(src, { 1: "is-act" }, [i("(no value).forEach(...)", "is-act")], "<code>1[3]</code> reads property <code>3</code> of the number <code>1</code>. There is no such property, so there is no value.");
+        step(src, { 0: "is-out", 1: "is-out" }, [i("TypeError", "is-out")], "Calling <code>.forEach</code> on a missing value throws a <code>TypeError</code>. Nothing is logged.");
+        step(fixed, { 0: "is-act" }, [i("const x = 1;", "is-done")], "Now add the semicolon after <code>1</code>. The first statement ends there.");
+        step(fixed, { 1: "is-act" }, [i("const x = 1;", "is-done"), i("[1, 2, 3].forEach(...);", "is-act")], "Line 2 starts a new statement, so <code>[1, 2, 3]</code> is an array and <code>forEach</code> visits it.");
+        step(fixed, { 0: "is-done", 1: "is-done" }, [i("two statements", "is-done")], "<b>Conclusion.</b> A line that starts with <code>[</code> can join the line above. Write semicolons, or let a formatter guard such lines.");
+        return f;
+    },
+};
+
+VIZ["q-18-own-stack"] = {
+    title: "Tree walk with your own stack",
+    legend: [["lg-act", "popped now"], ["lg-cmp", "waiting on stack"], ["lg-done", "visited"], ["lg-idle", "not reached"]],
+    build() {
+        const names = ["A", "B", "C", "D"];
+        const draw = (states, stack, deepest) => {
+            let s = "";
+            names.forEach((n, i) => {
+                s += boxHTML(10 + i * 80, 10, 56, 34, n, states[i] || "n-idle");
+                if (i < 3) s += arrowHTML(66 + i * 80, 27, 89 + i * 80, 27, "e-idle");
+            });
+            return svgHTML(320, 56, s) + panesHTML([
+                { title: "stack (an array)", stack: true, items: stack, empty: "empty" },
+                { title: "deepest", items: [deepest] },
+            ]);
+        };
+        const f = [];
+        const step = (states, stack, deepest, note) => f.push({ stage: draw(states, stack, deepest), note });
+        const e = (text, cls) => ({ text, cls });
+        step([], [], "0", "A small version of the example: each node has one child, giving 4 levels. The real code builds 200,000 wraps around <code>{}</code>.");
+        step(["n-cmp"], [e("[A, 1]", "is-cmp")], "0", "The walk starts with the root and its depth on the stack: <code>[[root, 1]]</code>.");
+        step(["n-act"], [], "1", "<code>pop()</code> takes <code>[A, 1]</code>. <code>deepest</code> becomes 1.");
+        step(["n-done", "n-cmp"], [e("[B, 2]", "is-cmp")], "1", "The child of A is pushed with depth 2. No function calls itself.");
+        step(["n-done", "n-act"], [], "2", "The loop pops B. <code>deepest</code> becomes 2.");
+        step(["n-done", "n-done", "n-cmp"], [e("[C, 3]", "is-cmp")], "2", "The child of B is pushed with depth 3.");
+        step(["n-done", "n-done", "n-act"], [], "3", "C is popped, so <code>deepest</code> becomes 3.");
+        step(["n-done", "n-done", "n-done", "n-cmp"], [e("[D, 4]", "is-cmp")], "3", "The child of C is pushed with depth 4.");
+        step(["n-done", "n-done", "n-done", "n-act"], [], "4", "D is popped and <code>deepest</code> becomes 4. D has no children, so nothing is pushed.");
+        step(["n-done", "n-done", "n-done", "n-done"], [], "return 4", "The stack is empty, so the loop ends. For the real tree the same steps return <code>200001</code>.");
+        step(["n-done", "n-done", "n-done", "n-done"], [e("lives on the heap", "is-done")], "no overflow", "<b>Conclusion.</b> Keep the pending work in your own array. Its size is limited by memory, not by the call stack.");
+        return f;
+    },
+};
+
+VIZ["q-19-once"] = {
+    title: "once(fn): the closure remembers the first call",
+    legend: [["lg-act", "running now"], ["lg-cmp", "reads saved value"], ["lg-done", "stored"]],
+    build() {
+        const src = [
+            "return function (...args) {",
+            "  if (!called) {",
+            "    called = true;",
+            "    result = fn.apply(this, args);",
+            "  }",
+            "  return result;",
+            "};",
+        ];
+        const f = [];
+        const step = (marks, called, result, call, note) =>
+            f.push({
+                stage: codeHTML(src, marks) + panesHTML([
+                    { title: "Closure variables", items: [called, result] },
+                    { title: "Current call", items: call, empty: "none" },
+                ]),
+                note,
+            });
+        const i = (text, cls) => ({ text, cls });
+        const no = i("called = false", "");
+        const yes = i("called = true", "is-done");
+        const empty = i("result: not set", "");
+        const saved = i("result = 30", "is-done");
+        step({}, no, empty, [], "<code>init = once((x) =&gt; x * 10)</code>. The returned function keeps <code>called</code> and <code>result</code>. Outside code cannot reach them.");
+        step({ 0: "is-act" }, no, empty, [i("init(3)", "is-act")], "The first call is <code>init(3)</code>.");
+        step({ 1: "is-act" }, no, empty, [i("init(3)", "is-act")], "<code>called</code> is false, so the code goes inside the <code>if</code>.");
+        step({ 2: "is-act" }, i("called = true", "is-act"), empty, [i("init(3)", "is-act")], "The flag is set before <code>fn</code> runs.");
+        step({ 3: "is-act" }, yes, i("result = 30", "is-act"), [i("fn(3) = 30", "is-act")], "<code>fn</code> runs with 3 and returns 30, which is saved in <code>result</code>.");
+        step({ 5: "is-done" }, yes, saved, [i("returns 30", "is-done")], "The first call returns 30.");
+        step({ 0: "is-act" }, yes, saved, [i("init(99)", "is-act")], "Now <code>init(99)</code>. It sees the same two variables, still holding their values.");
+        step({ 1: "is-cmp" }, i("called = true", "is-cmp"), saved, [i("init(99)", "is-act")], "<code>called</code> is true, so the block is skipped. <code>fn</code> does not run and 99 is ignored.");
+        step({ 5: "is-cmp" }, yes, i("result = 30", "is-cmp"), [i("returns 30", "is-done")], "The saved result is returned, so the output is <code>30 30</code>.");
+        step({}, yes, saved, [i("fn ran one time", "is-done")], "<b>Conclusion.</b> A closure keeps private state between calls. A flag plus a cached result makes <code>fn</code> run at most once.");
+        return f;
+    },
+};
+
+VIZ["q-20-call-apply-bind"] = {
+    title: "call, apply and bind: now or later",
+    legend: [["lg-act", "running now"], ["lg-cmp", "stored for later"], ["lg-done", "returned"]],
+    build() {
+        const src = [
+            "function greet(word, mark) {",
+            "  return word + ' ' + this.name + mark;",
+            "}",
+            "greet.call(ada, 'Hi', '!');",
+            "greet.apply(ada, ['Hey', '?']);",
+            "const later = greet.bind(ada, 'Yo');",
+            "later('.');",
+            "later.call(bob, '!');",
+        ];
+        const f = [];
+        const step = (marks, self, args, out, note) =>
+            f.push({
+                stage: codeHTML(src, marks) + panesHTML([
+                    { title: "this", items: self, empty: "not set" },
+                    { title: "Arguments", items: args, empty: "none" },
+                    { title: "Result", items: out, empty: "nothing yet" },
+                ]),
+                note,
+            });
+        const i = (text, cls) => ({ text, cls });
+        step({}, [], [], [], "One function and two objects: <code>ada</code> with name Ada, and <code>bob</code> with name Bob. <code>greet</code> needs a <code>this</code>.");
+        step({ 3: "is-act" }, [i("ada", "is-act")], [i("'Hi'", "is-act"), i("'!'", "is-act")], [], "<code>call</code> sets <code>this</code> to <code>ada</code> and takes the arguments one by one, separated by commas.");
+        step({ 3: "is-done" }, [i("ada", "")], [], [i("Hi Ada!", "is-done")], "The function runs <b>at once</b> and returns its result.");
+        step({ 4: "is-act" }, [i("ada", "is-act")], [i("['Hey', '?']", "is-act")], [], "<code>apply</code> also sets <code>this</code>, but takes all arguments in <b>one array</b>.");
+        step({ 4: "is-done" }, [i("ada", "")], [], [i("Hey Ada?", "is-done")], "It also runs at once.");
+        step({ 5: "is-act" }, [i("ada (locked)", "is-cmp")], [i("'Yo' (saved)", "is-cmp")], [i("new function", "is-cmp")], "<code>bind</code> does <b>not</b> run <code>greet</code>. It returns a new function that keeps <code>this = ada</code> and the first argument.");
+        step({ 6: "is-act" }, [i("ada (locked)", "is-cmp")], [i("'Yo' (saved)", "is-cmp"), i("'.'", "is-act")], [], "Calling <code>later('.')</code> adds the second argument to the saved one.");
+        step({ 6: "is-done" }, [i("ada (locked)", "is-cmp")], [], [i("Yo Ada.", "is-done")], "Now the original function runs, with <code>this</code> still <code>ada</code>.");
+        step({ 7: "is-act" }, [i("bob is ignored", "is-act")], [i("'Yo' (saved)", "is-cmp"), i("'!'", "is-act")], [i("Yo Ada!", "is-done")], "A bound function cannot be re-pointed. <code>call(bob, ...)</code> still uses <code>ada</code>.");
+        step({ 3: "is-done", 4: "is-done", 5: "is-cmp" }, [], [i("call: list", "is-done"), i("apply: array", "is-done"), i("bind: later", "is-cmp")], [], "<b>Conclusion.</b> <code>call</code> and <code>apply</code> run the function now and differ only in how arguments are passed. <code>bind</code> returns a function to run later.");
+        return f;
+    },
+};
+
+VIZ["q-21-deep-freeze"] = {
+    title: "deepFreeze: freeze every level",
+    legend: [["lg-act", "checked now"], ["lg-done", "frozen"], ["lg-out", "write rejected"], ["lg-idle", "can change"]],
+    build() {
+        const draw = (a, b, c) =>
+            svgHTML(320, 190,
+                boxHTML(80, 8, 160, 36, "config", a) + arrowHTML(160, 44, 160, 70, "e-idle") +
+                boxHTML(80, 72, 160, 36, "db", b) + arrowHTML(160, 108, 160, 134, "e-idle") +
+                boxHTML(80, 136, 160, 36, "'localhost'", c));
+        const f = [];
+        const step = (a, b, c, status, cls, note) =>
+            f.push({ stage: draw(a, b, c) + panesHTML([{ title: "Step", items: [{ text: status, cls }] }]), note });
+        step("n-idle", "n-idle", "n-idle", "nothing frozen", "", "The data has two objects, <code>config</code> and <code>config.db</code>, and one string.");
+        step("n-act", "n-idle", "n-idle", "deepFreeze(config)", "is-act", "<code>config</code> is an object and not yet frozen, so the function goes on.");
+        step("n-done", "n-idle", "n-idle", "Object.freeze(config)", "is-done", "<code>config</code> is frozen. This is shallow: the object <code>db</code> inside it can still change.");
+        step("n-done", "n-act", "n-idle", "deepFreeze(db)", "is-act", "<code>Object.values(value)</code> gives <code>db</code>, and the function calls itself on it.");
+        step("n-done", "n-done", "n-idle", "Object.freeze(db)", "is-done", "<code>db</code> is frozen too.");
+        step("n-done", "n-done", "n-act", "deepFreeze('localhost')", "is-act", "The next value is a string. It is not an object, so the function returns it at once.");
+        step("n-done", "n-done", "n-done", "all levels safe", "is-done", "Every object is frozen. A second visit to a frozen object would stop early, which also prevents endless loops on circular data.");
+        step("n-done", "n-out", "n-done", "db.host = 'evil'", "is-out", "Code now tries <code>config.db.host = \"evil\"</code>. The object <code>db</code> is frozen.");
+        step("n-done", "n-done", "n-done", "TypeError localhost", "is-done", "The write throws <code>TypeError</code> (in strict code, such as a module), and the host is still <code>localhost</code>.");
+        step("n-done", "n-done", "n-done", "cost: visits all data", "is-cmp", "<b>Conclusion.</b> Freeze every level, not only the top. On large data this costs time, so many teams use it only in development.");
+        return f;
+    },
+};
+
+VIZ["q-22-my-new"] = {
+    title: "create(): the four steps of new",
+    legend: [["lg-act", "current step"], ["lg-done", "done"], ["lg-cmp", "linked prototype"]],
+    build() {
+        const src = [
+            "const obj = Object.create(",
+            "  Constructor.prototype);",
+            "const result =",
+            "  Constructor.apply(obj, args);",
+            "return result !== null &&",
+            "  typeof result === \"object\"",
+            "  ? result : obj;",
+        ];
+        const f = [];
+        const step = (marks, obj, proto, extra, note) =>
+            f.push({
+                stage: codeHTML(src, marks) + panesHTML([
+                    { title: "obj", items: obj, empty: "not created" },
+                    { title: "Person.prototype", items: [proto] },
+                    { title: "result / returned", items: extra, empty: "-" },
+                ]),
+                note,
+            });
+        const i = (text, cls) => ({ text, cls });
+        const hi = i("hi()", "");
+        step({}, [], hi, [], "We call <code>create(Person, \"Ada\")</code>. <code>Person.prototype</code> has the method <code>hi</code>.");
+        step({ 0: "is-act" }, [i("{ }", "is-act")], hi, [], "Step 1: <code>Object.create</code> makes a new empty object.");
+        step({ 1: "is-act" }, [i("{ }", ""), i("[[Prototype]] →", "is-cmp")], i("hi()", "is-cmp"), [], "Step 2: the same call links that object to <code>Person.prototype</code>.");
+        step({ 3: "is-act" }, [i("this = obj", "is-act"), i("[[Prototype]] →", "is-cmp")], hi, [], "Step 3: <code>apply</code> runs <code>Person</code> with <code>this</code> set to the new object.");
+        step({ 3: "is-done" }, [i("name: 'Ada'", "is-act"), i("[[Prototype]] →", "is-cmp")], hi, [], "Inside, <code>this.name = name</code> adds the property <code>name</code> to the object.");
+        step({ 2: "is-act" }, [i("name: 'Ada'", "")], hi, [i("result: none", "is-act")], "<code>Person</code> has no <code>return</code>, so <code>result</code> holds no object.");
+        step({ 4: "is-act", 5: "is-act", 6: "is-act" }, [i("name: 'Ada'", "is-done")], hi, [i("returns obj", "is-done")], "Step 4: since <code>result</code> is not an object, <code>create</code> returns <code>obj</code>. A returned object would win instead.");
+        step({}, [i("p.hi()", "is-act")], i("hi() found", "is-done"), [i("Hi, Ada", "is-done")], "<code>p.hi()</code> is not on <code>p</code> itself. It is found on the prototype, with <code>this = p</code>.");
+        step({}, [i("p", "is-done")], i("in p's chain", "is-done"), [i("Hi, Ada true", "is-done")], "<code>p instanceof Person</code> is <b>true</b> because <code>Person.prototype</code> is in the chain of <code>p</code>.");
+        step({ 0: "is-done", 1: "is-done", 3: "is-done", 6: "is-done" }, [i("1. create", "is-done"), i("2. link", "is-done"), i("3. call", "is-done"), i("4. return", "is-done")], hi, [], "<b>Conclusion.</b> <code>new</code> is four small steps: create an object, link it, call the constructor with it, and return it.");
+        return f;
+    },
+};
+
+VIZ["q-23-private-callback"] = {
+    title: "A detached method loses this",
+    legend: [["lg-act", "calling now"], ["lg-done", "works"], ["lg-out", "fails"]],
+    build() {
+        const src = [
+            "increment() { return ++this.#n; }",
+            "incrementBound = () => ++this.#n;",
+            "",
+            "run(counter.increment);",
+            "run(() => counter.increment());",
+            "run(counter.incrementBound);",
+        ];
+        const f = [];
+        const step = (marks, self, n, out, note) =>
+            f.push({
+                stage: codeHTML(src, marks) + panesHTML([
+                    { title: "this inside", items: self, empty: "no call yet" },
+                    { title: "counter.#n", items: [n] },
+                    { title: "Printed", items: out, empty: "nothing yet" },
+                ]),
+                note,
+            });
+        const i = (text, cls) => ({ text, cls });
+        const a = i("TypeError", "is-out");
+        const b = i("1", "is-done");
+        const c = i("2", "is-done");
+        step({}, [], i("0", ""), [], "<code>counter</code> has a private field <code>#n</code> with value 0. <code>run(fn)</code> calls <code>fn()</code> and returns the error name if it throws.");
+        step({ 3: "is-act" }, [i("function only", "is-act")], i("0", ""), [], "<code>run(counter.increment)</code> passes just the function. The object <code>counter</code> is not passed with it.");
+        step({ 0: "is-out", 3: "is-act" }, [i("none", "is-out")], i("0", ""), [], "<code>fn()</code> is a plain call, with nothing left of a dot. So <code>this</code> is not <code>counter</code>.");
+        step({ 0: "is-out", 3: "is-out" }, [i("none", "is-out")], i("0", ""), [a], "Reading <code>this.#n</code> fails, so <code>TypeError</code> is printed. <code>#n</code> stays 0.");
+        step({ 4: "is-act" }, [i("counter", "is-act")], i("0", ""), [a], "Fix 1: pass an arrow that calls <code>counter.increment()</code>. Now <code>counter</code> is left of the dot.");
+        step({ 0: "is-done", 4: "is-done" }, [i("counter", "is-done")], i("1", "is-act"), [a, b], "<code>#n</code> goes from 0 to 1.");
+        step({ 1: "is-act" }, [i("counter (captured)", "is-act")], i("1", ""), [a, b], "Fix 2: <code>incrementBound</code> is an arrow field. It took <code>this</code> from the instance when the instance was built.");
+        step({ 1: "is-done", 5: "is-done" }, [i("counter", "is-done")], i("2", "is-act"), [a, b, c], "So it works even when passed alone, and <code>#n</code> becomes 2.");
+        step({ 0: "is-cmp", 1: "is-cmp" }, [i("method: shared", "is-cmp"), i("field: per object", "is-cmp")], i("2", ""), [a, b, c], "The trade-off: a normal method is shared by all instances, but an arrow field creates one function for every instance.");
+        step({ 4: "is-done", 5: "is-done" }, [i("keep this", "is-done")], i("2", "is-done"), [a, b, c], "<b>Conclusion.</b> When a method is a callback, keep its <code>this</code>: wrap the call in an arrow, or declare the method as an arrow field.");
+        return f;
+    },
+};
+
+/* ---- question animations, batch 3 ---- */
+
+VIZ["q-24-clone-class"] = {
+    title: "What structuredClone keeps of a class instance",
+    legend: [["lg-act", "working now"], ["lg-done", "copied or kept"], ["lg-out", "lost"], ["lg-idle", "untouched"]],
+    build() {
+        const src = [
+            "const p = new Point(3, 4);",
+            "structuredClone(p) instanceof Point",
+            "p.clone().length()",
+        ];
+        const f = [];
+        const step = (line, orig, copy, note) =>
+            f.push({
+                stage: codeHTML(src, line === null ? {} : { [line]: "is-act" }) + panesHTML([
+                    { title: "p (original)", items: orig.map(([text, cls]) => ({ text, cls })), empty: "none" },
+                    { title: "copy", items: copy.map(([text, cls]) => ({ text, cls })), empty: "none yet" },
+                ]),
+                note,
+            });
+        const data = [["x: 3", ""], ["y: 4", ""]];
+        const full = data.concat([["prototype: Point", ""]]);
+        const got = [["x: 3", "is-done"], ["y: 4", "is-done"]];
+        step(0, full, [], "<code>p</code> holds the data <code>x</code> and <code>y</code>. Its methods <code>length</code> and <code>clone</code> live on <code>Point.prototype</code>.");
+        step(1, full, [["{ }", "is-act"]], "<code>structuredClone</code> starts a new <b>plain object</b>.");
+        step(1, full, [["x: 3", "is-act"]], "It copies the public property <code>x</code>.");
+        step(1, full, got, "Then it copies <code>y</code>. All the public data is there.");
+        step(1, data.concat([["prototype: Point", "is-act"]]), got.concat([["prototype: Object", "is-out"]]), "The prototype is not copied, so <code>length</code> and <code>clone</code> are gone. Private fields would be lost too.");
+        step(1, full, got.concat([["instanceof: false", "is-out"]]), "So <code>instanceof Point</code> gives <code>false</code>.");
+        step(2, full, [], "The fix is your own method. <code>p.clone()</code> runs <code>new Point(this.x, this.y)</code>.");
+        step(2, full, got.concat([["prototype: Point", "is-done"]]), "The constructor builds a real <code>Point</code>, with the same data and all its methods.");
+        step(2, full, got.concat([["length(): 5", "is-done"]]), "<code>length()</code> works on the copy: the square root of 9 + 16 is <code>5</code>.");
+        step(null, full, got.concat([["prototype: Point", "is-done"]]), "<b>Conclusion.</b> <code>structuredClone</code> copies data, not the class. Give your class a <code>clone()</code> method when the copy must keep its behaviour.");
+        return f;
+    },
+};
+VIZ["q-25-reactive-effect"] = {
+    title: "Track on read, rerun on write",
+    legend: [["lg-act", "running now"], ["lg-done", "recorded or printed"], ["lg-cmp", "waiting"], ["lg-idle", "no readers"]],
+    build() {
+        const src = [
+            "const state = reactive({",
+            "  count: 1, name: 'x' });",
+            "effect(() => console.log(",
+            "  'count is', state.count));",
+            "state.count = 2;",
+            "state.name = 'y';",
+        ];
+        const f = [];
+        const step = (marks, count, name, active, readers, out, note) =>
+            f.push({
+                stage: codeHTML(src, marks) + panesHTML([
+                    { title: "state", items: [`count: ${count}`, `name: '${name}'`] },
+                    { title: "activeEffect", items: active ? [{ text: "the logger", cls: "is-act" }] : [], empty: "null" },
+                ]) + panesHTML([
+                    { title: "readers", items: readers ? [{ text: "count → logger", cls: readers }] : [], empty: "empty" },
+                    { title: "Console", items: out.map((text) => ({ text, cls: "is-done" })), empty: "nothing yet" },
+                ]),
+                note,
+            });
+        const one = ["count is 1"], two = ["count is 1", "count is 2"];
+        step({ 0: "is-act", 1: "is-act" }, 1, "x", false, "", [], "<code>reactive</code> wraps the object in a Proxy. Nobody has read anything yet.");
+        step({ 2: "is-act" }, 1, "x", true, "", [], "<code>effect</code> stores the function in <code>activeEffect</code> and then runs it.");
+        step({ 3: "is-act" }, 1, "x", true, "is-done", [], "The function reads <code>state.count</code>. The <code>get</code> trap records the active effect as a reader of <code>count</code>.");
+        step({ 3: "is-act" }, 1, "x", true, "is-done", one, "The read returns 1 and the function prints <code>count is 1</code>.");
+        step({ 2: "is-done", 3: "is-done" }, 1, "x", false, "is-done", one, "The run is over, so <code>activeEffect</code> goes back to <code>null</code>. The list of readers stays.");
+        step({ 4: "is-act" }, 2, "x", false, "is-done", one, "Writing <code>count</code> goes through the <code>set</code> trap, which stores 2 first.");
+        step({ 4: "is-act" }, 2, "x", false, "is-act", one, "The trap then looks up the readers of <code>count</code> and finds the logger.");
+        step({ 3: "is-act", 4: "is-cmp" }, 2, "x", false, "is-done", two, "It runs the logger again, which prints <code>count is 2</code>.");
+        step({ 5: "is-act" }, 2, "y", false, "is-done", two, "Writing <code>name</code> also goes through <code>set</code>. No function ever read <code>name</code>, so nothing runs.");
+        step({}, 2, "y", false, "is-done", two, "<b>Conclusion.</b> The <code>get</code> trap learns who depends on a key, and the <code>set</code> trap reruns only those. This is the idea behind Vue.");
+        return f;
+    },
+};
+VIZ["q-26-lru-cache"] = {
+    title: "An LRU cache built on a Map",
+    legend: [["lg-act", "being used"], ["lg-done", "newest"], ["lg-out", "evicted"], ["lg-idle", "stored"]],
+    build() {
+        const f = [];
+        const step = (call, items, note) =>
+            f.push({
+                stage: codeHTML([call], { 0: "is-act" }) + panesHTML([{
+                    title: "Map, oldest first (capacity 2)", stack: false,
+                    items: items.map(([text, cls]) => ({ text, cls })), empty: "empty",
+                }]),
+                note,
+            });
+        step("const cache = new LRU(2);", [], "The cache holds at most 2 items. A Map keeps them in insertion order.");
+        step('cache.set("a", 1);', [["a: 1", "is-done"]], "<code>a</code> is stored. It is the only item.");
+        step('cache.set("b", 2);', [["a: 1", ""], ["b: 2", "is-done"]], "<code>b</code> goes to the end. Now <code>a</code> is the oldest.");
+        step('cache.get("a");', [["a: 1", "is-act"], ["b: 2", ""]], "We read <code>a</code>. It was just used, so it must no longer count as the oldest.");
+        step('cache.get("a");  // delete', [["b: 2", ""]], "<code>get</code> saves the value 1 and deletes the key.");
+        step('cache.get("a");  // set again', [["b: 2", ""], ["a: 1", "is-done"]], "Setting it again puts <code>a</code> at the end. Now <code>b</code> is the oldest.");
+        step('cache.set("c", 3);', [["b: 2", ""], ["a: 1", ""], ["c: 3", "is-done"]], "<code>c</code> is added at the end. The size is now 3, which is more than the capacity of 2.");
+        step('cache.set("c", 3);  // evict', [["b: 2", "is-out"], ["a: 1", ""], ["c: 3", ""]], "The first key, <code>keys().next().value</code>, is <code>b</code>: the least recently used.");
+        step("cache.keys();  // ['a', 'c']", [["a: 1", ""], ["c: 3", "is-done"]], "<code>b</code> is deleted. The keys are <code>a</code> and <code>c</code>.");
+        step("// delete + set = move to end", [["a: 1", "is-done"], ["c: 3", "is-done"]], "<b>Conclusion.</b> Reinsert a key on every use and the first key is always the oldest. Each step is O(1).");
+        return f;
+    },
+};
+VIZ["q-27-to-primitive"] = {
+    title: "One method answers every conversion",
+    legend: [["lg-act", "converting now"], ["lg-done", "result"], ["lg-idle", "not yet"]],
+    build() {
+        const src = [
+            "[Symbol.toPrimitive](hint) {",
+            "  return hint === 'string'",
+            "    ? `$${(this.cents / 100).toFixed(2)}`",
+            "    : this.cents;",
+            "}",
+        ];
+        const f = [];
+        const step = (marks, expr, hint, out, note) =>
+            f.push({
+                stage: codeHTML(src, marks) + panesHTML([
+                    { title: "Expression", items: [{ text: expr, cls: "is-act" }] },
+                    { title: "hint", items: hint ? [{ text: hint, cls: "is-act" }] : [], empty: "-" },
+                    { title: "Printed values", items: out.map((text) => ({ text, cls: "is-done" })), empty: "none yet" },
+                ]),
+                note,
+            });
+        const s = "$12.50";
+        step({}, "new Money(1250)", "", [], "<code>price</code> is an object holding <code>cents = 1250</code>. An operator needs a primitive value from it.");
+        step({ 0: "is-act" }, "`${price}`", "\"string\"", [], "A template literal wants text, so JavaScript calls the method with the hint <code>\"string\"</code>.");
+        step({ 2: "is-done" }, "`${price}`", "\"string\"", [s], "The hint is <code>\"string\"</code>, so the cents are formatted as <code>$12.50</code>.");
+        step({ 0: "is-act" }, "price * 2", "\"number\"", [s], "Multiplication wants a number. The same method runs with the hint <code>\"number\"</code>.");
+        step({ 3: "is-done" }, "1250 * 2", "\"number\"", [s, "2500"], "It returns the raw cents, 1250, and 1250 times 2 is 2500.");
+        step({ 0: "is-act" }, "price > new Money(999)", "\"number\"", [s, "2500"], "A comparison converts both objects, each with the hint <code>\"number\"</code>.");
+        step({ 3: "is-done" }, "1250 > 999", "\"number\"", [s, "2500", "true"], "The two calls return 1250 and 999, so the comparison is <code>true</code>.");
+        step({ 1: "is-done", 2: "is-done", 3: "is-done" }, "all three done", "", [s, "2500", "true"], "<b>Conclusion.</b> Define <code>Symbol.toPrimitive</code> once. The hint tells you whether to give back text or a number.");
+        return f;
+    },
+};
+VIZ["q-28-tree-walk"] = {
+    title: "yield* walks the tree: left, node, right",
+    legend: [["lg-act", "yielding now"], ["lg-cmp", "paused at yield*"], ["lg-done", "already yielded"], ["lg-idle", "not visited"]],
+    build() {
+        const pos = { 5: [160, 30], 2: [90, 95], 8: [240, 95], 1: [45, 160], 4: [135, 160] };
+        const links = [[5, 2], [5, 8], [2, 1], [2, 4]];
+        const f = [];
+        const step = (states, out, note) => {
+            let s = links.map(([p, c]) => `<line x1="${pos[p][0]}" y1="${pos[p][1]}" x2="${pos[c][0]}" y2="${pos[c][1]}" class="e-idle"/>`).join("");
+            Object.keys(pos).forEach((v) => { s += nodeHTML(pos[v][0], pos[v][1], v, states[v] || "n-idle"); });
+            f.push({ stage: svgHTML(320, 190, s) + panesHTML([{ title: "Values yielded", items: out.length ? [out.join(", ")] : [], empty: "none yet" }]), note });
+        };
+        const d = "n-done", c = "n-cmp", a = "n-act";
+        step({}, [], "<code>[...inOrder(tree)]</code> asks for every value. The rule for each node is: left side, this node, right side.");
+        step({ 5: c }, [], "At 5, <code>yield* inOrder(node.left)</code> hands over to the generator for 2. Node 5 waits.");
+        step({ 5: c, 2: c }, [], "Node 2 does the same and hands over to node 1. Now two generators are waiting.");
+        step({ 5: c, 2: c, 1: a }, [1], "Node 1 has no left child, so it yields <b>1</b>. It has no right child either, so it finishes.");
+        step({ 5: c, 2: a, 1: d }, [1, 2], "Control returns to node 2, which yields its own value, <b>2</b>.");
+        step({ 5: c, 2: c, 1: d, 4: a }, [1, 2, 4], "Node 2 now delegates to its right child, which yields <b>4</b>.");
+        step({ 5: a, 2: d, 1: d, 4: d }, [1, 2, 4, 5], "The whole left side is done, so node 5 resumes and yields <b>5</b>.");
+        step({ 5: c, 2: d, 1: d, 4: d, 8: a }, [1, 2, 4, 5, 8], "Last, 5 delegates to the right side, and node 8 yields <b>8</b>.");
+        step({ 5: d, 2: d, 1: d, 4: d, 8: d }, [1, 2, 4, 5, 8], "All generators finish. The array is <code>[1, 2, 4, 5, 8]</code>.");
+        step({ 4: a, 1: d, 2: d, 5: c }, [1, 2, 4], "A new walk with <code>.find((v) =&gt; v &gt; 2)</code> pulls 1, 2, then 4, and stops there. 5 and 8 are never produced.");
+        step({ 4: d }, [4], "<b>Conclusion.</b> <code>yield*</code> makes the code read like the definition of in-order, and values are produced only when asked for.");
+        return f;
+    },
+};
+VIZ["q-29-tenths-sum"] = {
+    title: "Adding 0.1 ten times",
+    legend: [["lg-act", "adding now"], ["lg-done", "exact"], ["lg-out", "rounding error"]],
+    build() {
+        const f = [];
+        const step = (n, floatSum, floatCls, cents, note) =>
+            f.push({
+                stage: panesHTML([
+                    { title: "Numbers added", items: [`${n} of 10`] },
+                    { title: "Sum of 0.1", items: [{ text: floatSum, cls: floatCls }] },
+                    { title: "Sum in cents", items: [{ text: cents, cls: "is-done" }] },
+                ]),
+                note,
+            });
+        step(0, "0", "", "0", "Ten copies of <code>0.1</code>. We add them as floats, and also as whole cents with <code>Math.round(n * 100)</code>.");
+        step(1, "0.1", "is-act", "10", "The float <code>0.1</code> is only close to one tenth. In cents it is exactly 10.");
+        step(2, "0.2", "is-act", "20", "The second number is added. Both sums look right so far.");
+        step(3, "0.30000000000000004", "is-out", "30", "After the third addition the rounding error shows up. The cents stay exact.");
+        step(5, "0.5", "is-act", "50", "Two more additions. The float sum prints as 0.5 again, so errors are not always visible.");
+        step(7, "0.7", "is-act", "70", "Seven numbers in. The float sum still prints as 0.7.");
+        step(8, "0.7999999999999999", "is-out", "80", "The eighth addition rounds downwards, and the sum is now slightly too small.");
+        step(10, "0.9999999999999999", "is-out", "100", "After all ten the float sum is <code>0.9999999999999999</code>, not 1.");
+        step(10, "0.9999999999999999", "is-out", "100 / 100 = 1", "The cents are whole numbers, so 100 divided by 100 gives exactly <code>1</code>.");
+        step(10, "not 1", "is-out", "exactly 1", "<b>Conclusion.</b> Small float errors add up. Sum in whole units, or use <code>Math.sumPrecise</code> (ES2026) after checking support.");
+        return f;
+    },
+};
+VIZ["q-30-thousands"] = {
+    title: "Where the lookahead allows a comma",
+    legend: [["lg-act", "position being tested"], ["lg-done", "comma goes here"], ["lg-out", "rejected"]],
+    build() {
+        const digits = ["1", "2", "3", "4", "5", "6", "7"];
+        const f = [];
+        const step = (marks, rest, out, note) =>
+            f.push({
+                stage: cellsHTML(digits, marks) + codeHTML(["/\\B(?=(\\d{3})+$)/g"], { 0: "is-act" }) + panesHTML([
+                    { title: "Digits to the right", items: rest ? [rest] : [], empty: "-" },
+                    { title: "Result so far", items: [out] },
+                ]),
+                note,
+            });
+        step({}, "", "1234567", "<code>\\B</code> matches a position between two digits. The lookahead accepts it only if the rest splits into groups of exactly three.");
+        step({ 1: "is-done" }, "234 567", "1,234567", "Before the 2 there are 6 digits to the right: two groups of three. A comma goes here.");
+        step({ 1: "is-done", 2: "is-out" }, "34567 (5)", "1,234567", "Before the 3 there are 5 digits. They do not split into threes, so no comma.");
+        step({ 1: "is-done", 3: "is-out" }, "4567 (4)", "1,234567", "Before the 4 there are 4 digits. Rejected again.");
+        step({ 1: "is-done", 4: "is-done" }, "567", "1,234,567", "Before the 5 there are exactly 3 digits. The second comma goes here.");
+        step({ 1: "is-done", 4: "is-done", 5: "is-out" }, "67 (2)", "1,234,567", "Before the 6 only 2 digits are left. No comma.");
+        step({ 1: "is-done", 4: "is-done", 6: "is-out" }, "7 (1)", "1,234,567", "Before the 7 only 1 digit is left. No comma.");
+        step({ 1: "is-done", 4: "is-done" }, "", "1,234,567", "The lookahead only looked and consumed nothing. <code>replace</code> just inserted commas, giving <code>1,234,567</code>.");
+        step({}, "", "de-DE: 1.234.567", "<b>Conclusion.</b> The regex works, but use <code>Intl.NumberFormat</code> in real code: it knows each country's style, such as <code>1.234.567</code> in Germany.");
+        return f;
+    },
+};
+VIZ["q-31-month-overflow"] = {
+    title: "31 January plus one month",
+    legend: [["lg-act", "changing now"], ["lg-done", "correct"], ["lg-out", "wrong result"]],
+    build() {
+        const f = [];
+        const step = (line, fields, note) =>
+            f.push({
+                stage: codeHTML([line], { 0: "is-act" }) + panesHTML(fields.map(([title, text, cls]) => ({ title, items: [{ text, cls }] }))),
+                note,
+            });
+        const make = "new Date(Date.UTC(2026, 0, 31))";
+        const set = "d.setUTCMonth(1);";
+        step(make, [["Month", "January"], ["Day", "31"]], "We start on 31 January 2026. Months count from 0, so January is month 0.");
+        step(set, [["Month", "February", "is-act"], ["Day", "31"]], "Only the month is changed to 1, February. The day stays 31.");
+        step(set, [["Month", "February"], ["Day", "31 of 28", "is-out"]], "February 2026 has only 28 days, so 31 February does not exist. Date raises no error.");
+        step(set, [["Month", "March", "is-act"], ["Day", "31 - 28 = 3", "is-act"]], "The extra 3 days roll over into the next month.");
+        step("d.toISOString().slice(0, 10)", [["Printed", "2026-03-03", "is-out"]], "The result is <code>2026-03-03</code>, not a day in February.");
+        step("Date.UTC(year, month, 0)", [["Meaning", "day before the 1st"]], "To get the last day of a month, ask for day 0 of the month after it.");
+        step("lastDay(2026, 2)", [["Asked", "day 0 of March"], ["Answer", "28", "is-done"]], "Index 2 is March, so day 0 is the last day of February 2026: <b>28</b>.");
+        step("lastDay(2028, 2)", [["Asked", "day 0 of March"], ["Answer", "29", "is-done"]], "2028 is a leap year, so the same call gives <b>29</b>.");
+        step("// last day of the month", [["2026", "28 Feb", "is-done"], ["2028", "29 Feb", "is-done"]], "<b>Conclusion.</b> <code>Date</code> silently rolls an impossible day forward. Use day 0 for month ends, and build the dates in UTC.");
+        return f;
+    },
+};
+VIZ["q-32-print-order"] = {
+    title: "Sync, then microtasks, then the timer",
+    legend: [["lg-act", "running now"], ["lg-cmp", "queued"], ["lg-done", "printed"]],
+    build() {
+        const src = [
+            "console.log('A');",
+            "setTimeout(() => log('timer'), 0);",
+            "new Promise(r => { log('B'); r(); })",
+            "  .then(() => { log('C');",
+            "    queueMicrotask(() => log('D'));",
+            "  });",
+            "console.log('E');",
+        ];
+        const f = [];
+        const step = (line, micro, task, out, note) =>
+            f.push({
+                stage: codeHTML(src, line === null ? {} : { [line]: "is-act" }) + panesHTML([
+                    { title: "Microtasks", items: micro.map((text) => ({ text, cls: "is-cmp" })) },
+                    { title: "Tasks", items: task.map((text) => ({ text, cls: "is-cmp" })) },
+                ]) + panesHTML([{ title: "Console", items: out.length ? [{ text: out.join(" "), cls: "is-done" }] : [], empty: "nothing yet" }]),
+                note,
+            });
+        const T = ["timer"];
+        step(0, [], [], ["A"], "The script runs top to bottom. <code>A</code> prints at once. (<code>log</code> is short for <code>console.log</code>.)");
+        step(1, [], T, ["A"], "<code>setTimeout</code> only queues its callback as a task. It does not run now.");
+        step(2, [], T, ["A", "B"], "The promise executor runs at once, so <code>B</code> prints now, and <code>r()</code> resolves the promise.");
+        step(3, ["then: C"], T, ["A", "B"], "The promise is already resolved, so the <code>.then</code> callback goes to the microtask queue.");
+        step(6, ["then: C"], T, ["A", "B", "E"], "The last synchronous line prints <code>E</code>. The script is now finished.");
+        step(3, [], T, ["A", "B", "E", "C"], "Microtasks come before timers. The <code>then</code> callback runs and prints <code>C</code>.");
+        step(4, ["D"], T, ["A", "B", "E", "C"], "While running, it adds another microtask, <code>D</code>.");
+        step(4, [], T, ["A", "B", "E", "C", "D"], "The microtask queue is emptied completely, including new entries, so <code>D</code> prints now.");
+        step(1, [], [], ["A", "B", "E", "C", "D", "timer"], "Only now does the event loop take the next task: <code>timer</code>.");
+        step(null, [], [], ["A", "B", "E", "C", "D", "timer"], "<b>Conclusion.</b> First all synchronous code, then every microtask, then the next task such as a timer.");
+        return f;
+    },
+};
+VIZ["q-33-promisify"] = {
+    title: "promisify turns a callback into a promise",
+    legend: [["lg-act", "running now"], ["lg-cmp", "pending"], ["lg-done", "fulfilled"], ["lg-out", "rejected"]],
+    build() {
+        const src = [
+            "return new Promise((resolve, reject) => {",
+            "  fn.call(this, ...args, (err, data) =>",
+            "    (err ? reject(err) : resolve(data)));",
+            "});",
+        ];
+        const f = [];
+        const step = (marks, call, state, cls, out, note) =>
+            f.push({
+                stage: codeHTML(src, marks) + panesHTML([
+                    { title: "Call", items: [call] },
+                    { title: "Promise", items: state ? [{ text: state, cls }] : [], empty: "none yet" },
+                ]) + panesHTML([{ title: "Console", items: out.map(([text, c]) => ({ text, cls: c })), empty: "nothing yet" }]),
+                note,
+            });
+        const a = "divideAsync(10, 4)", b = "divideAsync(1, 0)", r = [["2.5", "is-done"]];
+        step({}, "promisify(divide)", "", "", [], "<code>promisify</code> returns a new function, <code>divideAsync</code>. Nothing has run yet.");
+        step({ 0: "is-act" }, a, "pending", "is-cmp", [], "Calling it creates a promise that is still pending.");
+        step({ 1: "is-act" }, a, "pending", "is-cmp", [], "<code>divide</code> is called with 10, 4 and an extra last argument: our own callback. <code>this</code> is passed on.");
+        step({ 1: "is-cmp" }, "timer: 1 ms", "pending", "is-cmp", [], "<code>divide</code> only starts a timer. <code>await</code> waits for the promise to settle.");
+        step({ 2: "is-act" }, "cb(null, 2.5)", "fulfilled: 2.5", "is-done", [], "The timer fires. There is no error, so the callback calls <code>resolve(2.5)</code>.");
+        step({}, a, "fulfilled: 2.5", "is-done", r, "<code>await</code> gets the value and <code>2.5</code> is printed.");
+        step({ 1: "is-act" }, b, "pending", "is-cmp", r, "The second call makes a new promise and calls <code>divide(1, 0, callback)</code>.");
+        step({ 2: "is-act" }, "cb(Error)", "rejected", "is-out", r, "<code>b</code> is 0, so the callback receives an error and calls <code>reject(err)</code>.");
+        step({}, ".catch(...)", "rejected", "is-out", [["2.5", "is-done"], ["divide by zero", "is-out"]], "<code>.catch</code> handles the rejection and prints the error message.");
+        step({ 2: "is-done" }, "both calls done", "", "", [["2.5", "is-done"], ["divide by zero", "is-out"]], "<b>Conclusion.</b> Wrap the call in a promise and supply the callback yourself: <code>err</code> rejects, otherwise <code>data</code> resolves.");
+        return f;
+    },
+};
+VIZ["q-34-promise-all"] = {
+    title: "Promise.all keeps one slot per input",
+    legend: [["lg-act", "settling now"], ["lg-cmp", "open"], ["lg-done", "filled"], ["lg-out", "rejected"]],
+    build() {
+        const f = [];
+        const step = (slots, open, state, cls, note, inputs = ["slow: 20 ms", "plain", "fast: 1 ms"]) =>
+            f.push({
+                stage: panesHTML([
+                    { title: "Inputs", items: inputs },
+                    { title: "results", items: slots.map(([text, c], i) => ({ text: `${i}: ${text}`, cls: c })), empty: "[ ]" },
+                ]) + panesHTML([
+                    { title: "open", items: [String(open)] },
+                    { title: "Promise", items: [{ text: state, cls }] },
+                ]),
+                note,
+            });
+        const e = ["-", "is-cmp"], slow = ["slow", "is-done"], plain = ["plain", "is-done"], fast = ["fast", "is-done"];
+        const p = "pending", c = "is-cmp";
+        step([e, e, e], 3, p, c, "Three inputs give three empty result slots, and <code>open</code> starts at 3.");
+        step([e, e, e], 3, p, c, "Each input goes through <code>Promise.resolve</code>, so the plain string can use <code>.then</code> too.", ["slow: waiting", "plain: ready", "fast: waiting"]);
+        step([e, ["plain", "is-act"], e], 2, p, c, "<code>plain</code> is ready first. It goes into slot 1, its own position, and <code>open</code> drops to 2.");
+        step([e, plain, ["fast", "is-act"]], 1, p, c, "After 1 ms <code>fast</code> fulfils. It fills slot 2, and <code>open</code> is 1.");
+        step([["slow", "is-act"], plain, fast], 0, p, c, "After 20 ms <code>slow</code> arrives and fills slot 0. <code>open</code> reaches 0.");
+        step([slow, plain, fast], 0, "fulfilled", "is-done", "The outer promise resolves with <code>['slow', 'plain', 'fast']</code>: input order, not finishing order.");
+        step([], 0, "fulfilled: []", "is-done", "An empty list has nothing to wait for, so it must resolve at once. Without that check it would stay pending forever.", ["(empty list)"]);
+        step([e, e], 2, p, c, "A new call: one value that takes 5 ms, and one promise that is already rejected.", ["1: 5 ms", "Error: no"]);
+        step([e, e], 2, "rejected: no", "is-out", "The first rejection calls <code>reject</code> at once. <code>Promise.all</code> does not wait for the other input.", ["1: 5 ms", "Error: no"]);
+        step([slow, plain, fast], 0, "fulfilled", "is-done", "<b>Conclusion.</b> Store by index, count what is still open, resolve the empty list at once and reject on the first error.");
+        return f;
+    },
+};
+
+/* ---- question animations, batch 4 ---- */
+
+VIZ["q-35-early-rejection"] = {
+    title: "The second request fails while you await the first",
+    legend: [["lg-act", "happening now"], ["lg-cmp", "waiting"], ["lg-done", "handled / done"], ["lg-out", "rejected / unhandled"]],
+    build() {
+        const risky = ["const a = slow();", "const b = failsFast();", "await a;", "await b;"];
+        const safe = ["const results = await", "  Promise.allSettled([", "    slow(), failsFast()]);"];
+        const f = [];
+        const step = (src, marks, a, b, proc, note) =>
+            f.push({
+                stage: codeHTML(src, marks) + panesHTML([
+                    { title: "slow()", items: a, empty: "not started" },
+                    { title: "failsFast()", items: b, empty: "not started" },
+                    { title: "Node.js process", items: proc, empty: "running" },
+                ]),
+                note,
+            });
+        const i = (text, cls) => ({ text, cls });
+        step(risky, {}, [], [], [], "The risky version: two requests are started, then awaited one after the other. <code>slow</code> takes 20 ms. <code>failsFast</code> throws at once.");
+        step(risky, { 0: "is-act" }, [i("pending (20 ms)", "is-cmp")], [], [], "<code>slow()</code> starts and returns a pending promise.");
+        step(risky, { 1: "is-act" }, [i("pending (20 ms)", "is-cmp")], [i("rejected", "is-out"), i("no handler", "is-out")], [], "<code>failsFast()</code> returns a promise that is already rejected with <code>early failure</code>. Nothing handles it yet.");
+        step(risky, { 2: "is-act" }, [i("has a handler", "is-done"), i("pending", "is-cmp")], [i("rejected", "is-out"), i("no handler", "is-out")], [], "<code>await a</code> pauses the code. Only <code>a</code> has a handler now. The line <code>await b</code> has not run.");
+        step(risky, { 2: "is-cmp", 3: "is-out" }, [i("still pending", "is-cmp")], [i("unhandled rejection", "is-out")], [i("process ends", "is-out")], "Node.js sees a rejection that nobody handles and ends the process. This happens long before the 20 ms are over.");
+        step(safe, {}, [], [], [], "The fix: hand both promises to <code>Promise.allSettled</code> (or <code>Promise.all</code>) right away.");
+        step(safe, { 2: "is-act" }, [i("pending (20 ms)", "is-cmp")], [i("rejected", "is-out")], [], "Both functions are called, one right after the other. The second promise is rejected as before.");
+        step(safe, { 1: "is-act" }, [i("has a handler", "is-done"), i("pending", "is-cmp")], [i("has a handler", "is-done"), i("rejected", "is-out")], [i("keeps running", "is-done")], "<code>allSettled</code> attaches a handler to <b>both</b> promises at once. The early rejection is now handled.");
+        step(safe, { 0: "is-cmp" }, [i("fulfilled: ok", "is-done")], [i("rejected", "is-out"), i("kept in results", "is-done")], [i("keeps running", "is-done")], "After 20 ms <code>slow</code> fulfils with <code>ok</code>. Both are settled, so the <code>await</code> continues.");
+        step(safe, { 0: "is-done", 1: "is-done", 2: "is-done" }, [i("'ok'", "is-done")], [i("'early failure'", "is-done")], [i("no crash", "is-done")], "Mapping <code>r.value ?? r.reason.message</code> gives <code>[ 'ok', 'early failure' ]</code>.");
+        step(safe, {}, [i("handled", "is-done")], [i("handled", "is-done")], [i("no crash", "is-done")], "<b>Conclusion.</b> Attach handlers as soon as you start the work. Do not leave a promise unwatched while you await another one.");
+        return f;
+    },
+};
+VIZ["q-36-pool-of-workers"] = {
+    title: "mapLimit: 5 jobs, at most 2 at once",
+    legend: [["lg-act", "running"], ["lg-cmp", "waiting"], ["lg-done", "finished"], ["lg-idle", "not used"]],
+    build() {
+        const f = [];
+        const step = (marks, next, a, b, res, running, note) =>
+            f.push({
+                stage: cellsHTML([1, 2, 3, 4, 5], marks) + panesHTML([
+                    { title: "Worker A", items: [a], empty: "" },
+                    { title: "Worker B", items: [b], empty: "" },
+                    { title: `next = ${next}, running = ${running}`, items: [`[${res.join(", ")}]`] },
+                ]),
+                note,
+            });
+        const i = (text, cls) => ({ text, cls });
+        const off = i("not started", ""), end = i("loop ended", "is-done");
+        const run = (n) => i(`fn(${n}) running`, "is-act");
+        const all = { 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-done", 4: "is-done" };
+        step({}, 0, off, off, ["_", "_", "_", "_", "_"], 0, "Five items and <code>limit = 2</code>. Two workers share one counter, <code>next</code>.");
+        step({ 0: "is-act" }, 1, run(1), off, ["_", "_", "_", "_", "_"], 1, "Worker A takes index <code>0</code> with <code>next++</code>, then pauses at <code>await fn(1)</code>.");
+        step({ 0: "is-act", 1: "is-act" }, 2, run(1), run(2), ["_", "_", "_", "_", "_"], 2, "Worker B takes index <code>1</code>. Now 2 jobs run, so <code>peak</code> is 2. Items 3, 4 and 5 wait.");
+        step({ 0: "is-done", 1: "is-act" }, 2, i("got 10", "is-done"), run(2), [10, "_", "_", "_", "_"], 1, "After about 5 ms <code>fn(1)</code> ends. A stores <code>10</code> at index 0.");
+        step({ 0: "is-done", 1: "is-act", 2: "is-act" }, 3, run(3), run(2), [10, "_", "_", "_", "_"], 2, "A loops again and takes index <code>2</code>. No new worker is needed.");
+        step({ 0: "is-done", 1: "is-done", 2: "is-act", 3: "is-act" }, 4, run(3), run(4), [10, 20, "_", "_", "_"], 2, "B stores <code>20</code> and takes index <code>3</code>. Two workers can never get the same index.");
+        step({ 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-act", 4: "is-act" }, 5, run(5), run(4), [10, 20, 30, "_", "_"], 2, "A stores <code>30</code> and takes the last index, <code>4</code>.");
+        step({ 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-done", 4: "is-act" }, 5, run(5), end, [10, 20, 30, 40, "_"], 1, "B stores <code>40</code>. <code>next</code> is 5, which is not below <code>items.length</code>, so B stops.");
+        step(all, 5, end, end, [10, 20, 30, 40, 50], 0, "A stores <code>50</code> and stops too. <code>Promise.all</code> resolves and <code>mapLimit</code> returns the results in input order.");
+        step({}, 5, end, end, [10, 20, 30, 40, 50], 0, "<b>Conclusion.</b> Start <code>limit</code> workers that pull from one list. At most <code>limit</code> jobs run at once, here a peak of 2.");
+        return f;
+    },
+};
+VIZ["q-37-request-ids"] = {
+    title: "Matching Worker answers to requests by id",
+    legend: [["lg-act", "happening now"], ["lg-cmp", "waiting"], ["lg-done", "resolved"]],
+    build() {
+        const f = [];
+        const step = (main, pending, wire, worker, note) =>
+            f.push({
+                stage: panesHTML([
+                    { title: "Caller", items: main, empty: "no calls yet" },
+                    { title: "#pending Map", items: pending, empty: "empty" },
+                    { title: "Messages", items: wire, empty: "none" },
+                    { title: "Worker side", items: worker, empty: "waiting" },
+                ]),
+                note,
+            });
+        const i = (text, cls) => ({ text, cls });
+        const w1 = i("call(1) waits", "is-cmp"), w2 = i("call(21) waits", "is-cmp");
+        const p1 = i("1 → resolve", "is-cmp"), p2 = i("2 → resolve", "is-cmp");
+        step([], [], [], [], "<code>postMessage</code> has no built-in replies, so the client keeps a <code>Map</code> from id to <code>resolve</code>. A <code>MessageChannel</code> stands in for a Worker.");
+        step([i("call(1) waits", "is-act")], [i("1 → resolve", "is-act")], [], [], "<code>call(1)</code> takes id <code>1</code> and stores its <code>resolve</code> function under that id.");
+        step([w1], [p1], [i("{id:1, value:1} →", "is-act")], [], "It posts the value together with the id.");
+        step([w1, i("call(21) waits", "is-act")], [p1, i("2 → resolve", "is-act")], [i("{id:1, value:1} →", "is-cmp")], [], "<code>call(21)</code> gets id <code>2</code>. Now two requests are open at the same time.");
+        step([w1, w2], [p1, p2], [i("{id:1, value:1} →", "is-cmp"), i("{id:2, value:21} →", "is-act")], [], "The second request is posted. <code>Promise.all</code> waits for both promises.");
+        step([w1, w2], [p1, p2], [i("← {id:1, result:2}", "is-act"), i("{id:2, value:21} →", "is-cmp")], [i("1 × 2 = 2", "is-done")], "The other side doubles the value and sends the <b>same id</b> back with the result.");
+        step([i("call(1) = 2", "is-done"), w2], [p2], [i("{id:2, value:21} →", "is-cmp")], [i("waiting", "")], "<code>onmessage</code> looks up id <code>1</code>, calls its <code>resolve</code> with <code>2</code>, and deletes the entry.");
+        step([i("call(1) = 2", "is-done"), w2], [p2], [i("← {id:2, result:42}", "is-act")], [i("21 × 2 = 42", "is-done")], "The second request is handled the same way. Its answer carries id <code>2</code>.");
+        step([i("call(1) = 2", "is-done"), i("call(21) = 42", "is-done")], [], [], [], "Id <code>2</code> resolves with <code>42</code>. The <code>Map</code> is empty again, and the result is <code>[ 2, 42 ]</code>.");
+        step([i("[ 2, 42 ]", "is-done")], [i("nothing left", "is-done")], [i("port1 closed", "is-done")], [], "<b>Conclusion.</b> Send an id with each request and echo it in the answer. Each reply then finds its own promise, in whatever order it arrives.");
+        return f;
+    },
+};
+VIZ["q-38-live-binding"] = {
+    title: "A live binding: the importer sees the exporter's variable",
+    legend: [["lg-act", "line running"], ["lg-done", "value seen"], ["lg-out", "refused"]],
+    build() {
+        const src = [
+            "const counter = await import(url);",
+            "console.log(counter.count);  // 0",
+            "counter.add();",
+            "console.log(counter.count);  // 1",
+            "try { counter.count = 5; }",
+            "catch (err) {",
+            "  console.log(err.name);     // TypeError",
+            "}",
+        ];
+        const f = [];
+        const step = (marks, mod, view, out, note) =>
+            f.push({
+                stage: codeHTML(src, marks) + panesHTML([
+                    { title: "Module variable", items: mod, empty: "not loaded" },
+                    { title: "counter (view)", items: view, empty: "not yet" },
+                    { title: "Console", items: out, empty: "no output" },
+                ]),
+                note,
+            });
+        const i = (text, cls) => ({ text, cls });
+        const v = (n, cls) => [i(`count = ${n}`, cls)];
+        const see = (n, cls) => [i(`count → ${n}`, cls), i("add", "")];
+        step({}, [], [], [], "The module is built from text. It exports <code>let count = 0</code> and a function <code>add</code> that runs <code>count++</code>.");
+        step({ 0: "is-act" }, v(0, "is-act"), see(0, "is-act"), [], "<code>import()</code> loads it. <code>counter</code> holds no copy of <code>count</code>. It is a read-only view of the module's variable.");
+        step({ 1: "is-act" }, v(0), see(0, "is-done"), [i("0", "is-done")], "Reading <code>counter.count</code> looks at the variable and finds <code>0</code>.");
+        step({ 2: "is-act" }, v(0, "is-act"), [i("count → 0", ""), i("add", "is-act")], [i("0")], "<code>counter.add()</code> calls the function inside the module.");
+        step({ 2: "is-done" }, v(1, "is-act"), see(1, "is-act"), [i("0")], "<code>count++</code> changes the module variable to <code>1</code>. The view follows at once.");
+        step({ 3: "is-act" }, v(1), see(1, "is-done"), [i("0"), i("1", "is-done")], "The same expression now prints <code>1</code>. A copy would still show 0.");
+        step({ 4: "is-act" }, v(1), [i("count = 5 ?", "is-act"), i("add", "")], [i("0"), i("1")], "Now the importer tries to write: <code>counter.count = 5</code>.");
+        step({ 4: "is-out" }, v(1, "is-done"), [i("write refused", "is-out"), i("add", "")], [i("0"), i("1")], "The view is read-only, so the assignment throws. The module variable stays <code>1</code>.");
+        step({ 6: "is-act" }, v(1), see(1), [i("0"), i("1"), i("TypeError", "is-out")], "<code>catch</code> prints the error name, <code>TypeError</code>.");
+        step({}, v(1, "is-done"), see(1, "is-done"), [i("0"), i("1"), i("TypeError")], "<b>Conclusion.</b> An import is a live, read-only binding. Only the exporting module can change the value, and importers see each change.");
+        return f;
+    },
+};
+VIZ["q-39-two-cache-fixes"] = {
+    title: "Two caches that do not grow forever",
+    legend: [["lg-act", "new in this step"], ["lg-cmp", "kept"], ["lg-done", "released / fixed"], ["lg-out", "leaks / over limit"]],
+    build() {
+        const f = [];
+        const step = (titles, cols, note) =>
+            f.push({ stage: panesHTML(titles.map((title, k) => ({ title, items: cols[k], empty: "empty" }))), note });
+        const i = (text, cls) => ({ text, cls });
+        const leak = ["Users in use", "cache (Map)"], weak = ["Variable", "permissions (WeakMap)"], lim = ["recent (Map), max 2", "Removed"];
+        step(leak, [[i("none", "")], [i("user 1 → data", "is-out"), i("user 2 → data", "is-out")]], "The leak: a <code>Map</code> with user objects as keys. The users are gone elsewhere, but the <code>Map</code> still holds every one.");
+        step(weak, [[i("user → { id: 1 }", "is-act")], []], "Fix 1, when an entry belongs to an object: use a <code>WeakMap</code>.");
+        step(weak, [[i("user → { id: 1 }", "is-cmp")], [i("user → ['read']", "is-act")]], "The first <code>getPermissions(user)</code> finds nothing, so it stores <code>['read']</code> and returns it.");
+        step(weak, [[i("user → { id: 1 }", "is-cmp")], [i("user → ['read']", "is-done")]], "The second call returns the same array, so the comparison prints <code>true</code>.");
+        step(weak, [[i("user dropped", "is-done")], [i("entry can go", "is-done")]], "If nothing else refers to the user object, the collector may free it, and the entry goes with it.");
+        step(lim, [[], []], "Fix 2, when keys are strings: a <code>WeakMap</code> cannot use them. Keep a <code>Map</code> and set a maximum size, here <code>2</code>.");
+        step(lim, [[i("'a' → 1", "is-act")], []], "<code>remember('a', 1)</code> adds the first entry. Size 1 is within the limit.");
+        step(lim, [[i("'a' → 1", "is-cmp"), i("'b' → 1", "is-act")], []], "<code>remember('b', 1)</code> makes the size 2. That is still allowed.");
+        step(lim, [[i("'a' → 1", "is-out"), i("'b' → 1", "is-cmp"), i("'c' → 1", "is-act")], []], "<code>remember('c', 1)</code> makes the size 3, which is over the limit. A <code>Map</code> keeps insertion order, so <code>'a'</code> is the oldest.");
+        step(lim, [[i("'b' → 1", "is-cmp"), i("'c' → 1", "is-cmp")], [i("'a'", "is-done")]], "<code>recent.keys().next().value</code> is <code>'a'</code>, and it is deleted. The keys are now <code>[ 'b', 'c' ]</code>.");
+        step(["Object keys", "String keys"], [[i("WeakMap", "is-done")], [i("size limit", "is-done")]], "<b>Conclusion.</b> Give every cache a way to lose entries: a <code>WeakMap</code> for data tied to an object, a size limit for string keys.");
+        return f;
+    },
+};
+VIZ["q-40-sentinel-scroll"] = {
+    title: "Infinite list: watching a sentinel element",
+    legend: [["lg-act", "happening now"], ["lg-cmp", "waiting"], ["lg-done", "loaded"], ["lg-idle", "quiet"]],
+    build() {
+        const f = [];
+        const step = (list, obs, state, note) =>
+            f.push({
+                stage: panesHTML([
+                    { title: "Page, top to bottom", items: list, stack: false },
+                    { title: "Observer", items: obs, empty: "silent" },
+                    { title: "Variables", items: state },
+                ]),
+                note,
+            });
+        const i = (text, cls) => ({ text, cls });
+        const vars = (p, l, cls) => [i(`page = ${p}`, cls), i(`loading = ${l}`, cls)];
+        const end = (where, cls) => i(`#end-of-list: ${where}`, cls);
+        const p1 = i("items of page 1", "is-done"), p2 = i("items of page 2", "is-done");
+        step([i("list", ""), end("far below", "")], [i("observing", "is-cmp")], vars(1, false), "An empty sentinel sits at the end of the list. The observer watches it with a <code>rootMargin</code> of <code>300px</code>.");
+        step([i("list", ""), end("within 300px", "is-act")], [i("isIntersecting: true", "is-act")], vars(1, false), "The user scrolls near the end. The sentinel enters the margin, so the observer reports it before it is visible.");
+        step([i("list", ""), end("within 300px", "is-cmp")], [], vars(2, true, "is-act"), "The callback sets <code>loading = true</code> and calls <code>loadPage(1)</code>. <code>page++</code> raises <code>page</code> to 2.");
+        step([i("list", ""), p1, end("below margin", "")], [], vars(2, true), "The items arrive and <code>renderItems</code> adds them. They push the sentinel down.");
+        step([i("list", ""), p1, end("below margin", "")], [i("unobserve, observe", "is-act")], vars(2, false, "is-act"), "<code>loading</code> becomes false. Observing the sentinel again asks for a fresh report.");
+        step([i("list", ""), p1, end("below margin", "")], [i("isIntersecting: false", "is-cmp")], vars(2, false), "The fresh report says it is not near the screen, so the callback returns at once. Nothing more is loaded.");
+        step([i("list", ""), p1, end("within 300px", "is-act")], [i("isIntersecting: true", "is-act")], vars(2, false), "The user scrolls down again. The sentinel enters the margin and the observer reports the change.");
+        step([i("list", ""), p1, p2, end("still within", "is-act")], [], vars(3, true, "is-act"), "Page 2 loads. This time suppose the new items are too few to push the sentinel out of the margin.");
+        step([i("list", ""), p1, p2, end("still within", "is-act")], [i("fresh report: true", "is-act")], vars(3, false), "Observing again gives a new report that it still intersects, so the next page loads. Without this, the observer would stay silent.");
+        step([i("list", ""), p1, p2, i("items of page 3", "is-done"), end("after page 3", "")], [i("not observed", "is-done")], vars(5, false), "Later <code>loadPage(4)</code> returns no items. The sentinel is not observed again, so loading stops.");
+        step([i("all items shown", "is-done")], [i("stopped", "is-done")], [i("no extra requests", "is-done")], "<b>Conclusion.</b> Watch a sentinel with <code>IntersectionObserver</code>, guard with <code>loading</code>, and observe again after each load.");
+        return f;
+    },
+};
+VIZ["q-41-line-by-line"] = {
+    title: "Counting ERROR lines from a stream",
+    legend: [["lg-act", "happening now"], ["lg-cmp", "held in the buffer"], ["lg-done", "matched"], ["lg-idle", "no match"]],
+    build() {
+        const f = [];
+        const step = (chunk, buf, line, count, note) =>
+            f.push({
+                stage: panesHTML([
+                    { title: "Chunk from stream", items: chunk, empty: "none" },
+                    { title: "readline buffer", items: buf, empty: "empty" },
+                    { title: "line in the loop", items: line, empty: "none" },
+                    { title: "count", items: [count] },
+                ]),
+                note,
+            });
+        const i = (text, cls) => ({ text, cls });
+        const n = (v, cls) => i(String(v), cls);
+        step([], [], [], n(0), "The fake stream sends two chunks. A real log file would arrive the same way, piece by piece, so it never has to fit in memory.");
+        step([i("INFO ok\\nERR", "is-act")], [], [], n(0), "The first chunk arrives. It ends in the middle of a word.");
+        step([], [i("ERR", "is-cmp")], [i("INFO ok", "is-act")], n(0), "<code>readline</code> gives out the complete line <code>INFO ok</code> and keeps the unfinished <code>ERR</code>.");
+        step([], [i("ERR", "is-cmp")], [i("INFO ok: no", "")], n(0), "The line has no <code>ERROR</code>, so <code>count</code> stays 0.");
+        step([i("OR disk\\nERROR net\\n", "is-act")], [i("ERR", "is-cmp")], [], n(0), "The second chunk arrives. Its start is the rest of the unfinished line.");
+        step([i("ERROR net\\n", "is-cmp")], [], [i("ERROR disk", "is-act")], n(0), "<code>ERR</code> and <code>OR disk</code> are joined into one line, <code>ERROR disk</code>.");
+        step([i("ERROR net\\n", "is-cmp")], [], [i("ERROR disk: yes", "is-done")], n(1, "is-done"), "It contains <code>ERROR</code>, so <code>count</code> becomes 1.");
+        step([], [], [i("ERROR net", "is-act")], n(1), "The next line is complete: <code>ERROR net</code>.");
+        step([], [], [i("ERROR net: yes", "is-done")], n(2, "is-done"), "It matches too, so <code>count</code> becomes 2. The stream ends and the loop finishes.");
+        step([i("split by hand", "")], [i("ERR | OR disk", "")], [i("would miss one", "")], n(2, "is-done"), "<b>Conclusion.</b> Read a large file line by line with <code>readline</code>. It joins split chunks, and the result here is <code>2</code>.");
+        return f;
+    },
+};
+VIZ["q-42-fake-timers"] = {
+    title: "Testing debounce with fake timers",
+    legend: [["lg-act", "line running"], ["lg-cmp", "timer waiting"], ["lg-done", "assertion passes"], ["lg-out", "cancelled"]],
+    build() {
+        const src = [
+            "debounced(\"a\");",
+            "mock.timers.tick(999);",
+            "debounced(\"b\");",
+            "mock.timers.tick(999);",
+            "assert.equal(/* calls */, 0);",
+            "mock.timers.tick(1);",
+            "assert.deepEqual(/* args */, [\"b\"]);",
+        ];
+        const f = [];
+        const step = (marks, clock, timers, calls, note) =>
+            f.push({
+                stage: codeHTML(src, marks) + panesHTML([
+                    { title: "Fake clock", items: [`${clock} ms`] },
+                    { title: "Timer", items: timers, empty: "none" },
+                    { title: "save calls", items: calls, empty: "0 calls" },
+                ]),
+                note,
+            });
+        const i = (text, cls) => ({ text, cls });
+        step({}, 0, [], [], "<code>mock.timers.enable</code> replaces the real timers. Time moves only when the test says so. The debounce wait is 1000 ms.");
+        step({ 0: "is-act" }, 0, [i("\"a\" at 1000", "is-cmp")], [], "<code>debounced(\"a\")</code> sets a timer that is due at 1000 ms.");
+        step({ 1: "is-act" }, 999, [i("\"a\" at 1000", "is-cmp")], [], "The clock jumps to 999 ms at once. The timer is 1 ms short, so nothing fires.");
+        step({ 2: "is-act" }, 999, [i("\"a\" cancelled", "is-out")], [], "<code>debounced(\"b\")</code> first runs <code>clearTimeout</code>, so the call with <code>\"a\"</code> is dropped.");
+        step({ 2: "is-done" }, 999, [i("\"b\" at 1999", "is-cmp")], [], "It then sets a new timer for 999 + 1000 = 1999 ms. The wait starts again.");
+        step({ 3: "is-act" }, 1998, [i("\"b\" at 1999", "is-cmp")], [], "Another 999 ms pass. The clock shows 1998, still 1 ms short.");
+        step({ 4: "is-done" }, 1998, [i("\"b\" at 1999", "is-cmp")], [], "<code>save.mock.callCount()</code> is 0, so the first assertion passes.");
+        step({ 5: "is-act" }, 1999, [i("\"b\" fires", "is-act")], [i("save(\"b\")", "is-act")], "One more millisecond. The timer fires and calls <code>save</code> with <code>\"b\"</code>.");
+        step({ 6: "is-done" }, 1999, [], [i("save(\"b\")", "is-done")], "The first call has the arguments <code>[\"b\"]</code>, so the test prints <code>debounce works</code>.");
+        step({}, 1999, [i("mocks reset", "")], [i("save(\"b\")", "is-done")], "<b>Conclusion.</b> Fake timers let you move time yourself, so a timing test runs instantly and gives the same result every time.");
+        return f;
+    },
+};
+VIZ["q-43-join-with-map"] = {
+    title: "Joining 10,000 orders to 10,000 users",
+    legend: [["lg-act", "looking now"], ["lg-cmp", "checked, no match"], ["lg-done", "found"], ["lg-out", "too slow"]],
+    build() {
+        const users = ["id 0", "id 1", "id 2", "…", "id 9999"];
+        const f = [];
+        const step = (marks, order, cost, note, map) =>
+            f.push({
+                stage: cellsHTML(users, marks) + panesHTML([
+                    { title: "Current order", items: order, empty: "none yet" },
+                    map ? { title: "userById Map", items: map, empty: "empty" } : { title: "Method", items: ["users.find"] },
+                    { title: "Work done", items: cost, empty: "none" },
+                ]),
+                note,
+            });
+        const i = (text, cls) => ({ text, cls });
+        step({}, [], [], "There are 10,000 users with ids 0 to 9999, and 10,000 orders. The first order has <code>userId: 9999</code>.");
+        step({ 0: "is-act" }, [i("userId 9999", "is-act")], [i("1 comparison", "is-cmp")], "The slow version calls <code>users.find</code> for this order. It starts at the first user.");
+        step({ 0: "is-cmp", 1: "is-cmp", 2: "is-cmp", 3: "is-cmp", 4: "is-done" }, [i("userId 9999", "is-done")], [i("10,000 comparisons", "is-out")], "It checks every user until it reaches id 9999, the last one.");
+        step({ 0: "is-act" }, [i("userId 9998", "is-act")], [i("starts over", "is-out")], "The next order starts again from the first user. Nothing learned before is kept.");
+        step({ 0: "is-cmp", 1: "is-cmp", 2: "is-cmp", 3: "is-cmp", 4: "is-cmp" }, [i("10,000 orders", "is-out")], [i("up to 10,000 × 10,000", "is-out")], "Every order scans the list, so the work grows with orders times users. That is why it takes seconds.");
+        step({ 0: "is-act", 1: "is-act", 2: "is-act", 3: "is-act", 4: "is-act" }, [], [i("10,000 once", "is-act")], "The fix: walk the users <b>once</b> and put each one into a <code>Map</code> by id. This is O(n).", [i("id → user", "is-act")]);
+        step({ 4: "is-done" }, [i("userId 9999", "is-act")], [i("1 lookup", "is-done")], "<code>userById.get(9999)</code> goes straight to the user. No scan is needed.", [i("9999 → user9999", "is-done"), i("10,000 entries", "")]);
+        step({ 4: "is-done" }, [i("name: user9999", "is-done")], [i("1 lookup", "is-done")], "The joined row is <code>{ userId: 9999, name: 'user9999' }</code>.", [i("10,000 entries", "")]);
+        step({}, [i("10,000 orders", "is-done")], [i("10,000 lookups", "is-done")], "Each order costs one O(1) lookup. All 10,000 rows are joined.", [i("10,000 entries", "is-done")]);
+        step({}, [i("joined: 10000", "is-done")], [i("build once + lookup", "is-done")], "<b>Conclusion.</b> When you search the same list again and again, build a <code>Map</code> first. Each lookup is then O(1).", [i("reused", "is-done")]);
+        return f;
+    },
+};
+
 });
